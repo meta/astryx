@@ -67,6 +67,7 @@ jobs:
           ref: ${{ github.sha }}
           sparse-checkout: |
             .github/scripts/chrome-macos-stills.mjs
+            .github/scripts/lib/main-artifact.cjs
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
@@ -98,12 +99,12 @@ jobs:
               scriptBlob: await blob('.github/scripts/chrome-macos-stills.mjs'),
             });
             core.setOutput('key', key);
-            const {data} = await github.rest.actions.listArtifactsForRepo({
-              ...context.repo,
-              name: `chrome-macos-stills-key-${key}`,
-              per_page: 5,
-            });
-            const earlier = data.artifacts.find(artifact => !artifact.expired);
+            // A moved head reuses nothing, so the stills job reports the move.
+            const {data: pull} = await github.rest.pulls.get({...context.repo, pull_number: Number(process.env.PR)});
+            if (pull.head.sha !== process.env.HEAD_SHA) return;
+            // Only this workflow's own runs on main count: a pull request's run can upload any artifact name.
+            const {mainArtifacts} = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/lib/main-artifact.cjs`);
+            const [earlier] = await mainArtifacts({github, ...context.repo, name: `chrome-macos-stills-key-${key}`});
             if (earlier) {
               const url = `https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${earlier.workflow_run.id}`;
               core.setOutput('reuse', url);
@@ -125,6 +126,8 @@ jobs:
     timeout-minutes: 90
     outputs:
       same_repo: ${{ steps.pr.outputs.same_repo }}
+      # Whether the base built and captured; a key records only a complete run.
+      base_ok: ${{ steps.base.outcome == 'success' && steps.base-capture.outcome == 'success' }}
     steps:
       # Before any checkout: the head must be the pull request's current head,
       # and a fork's head must carry the ci:run label. Whether the pull request
@@ -234,6 +237,7 @@ jobs:
           node .github/scripts/build-packages-and-storybook.mjs
 
       - name: Capture the base
+        id: base-capture
         if: steps.base.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 10
@@ -320,8 +324,8 @@ jobs:
           HEAD_SHA: ${{ inputs.head_sha }}
         run: node .github/scripts/publish-stills.mjs --input stills --pr "$PR" --head-sha "$HEAD_SHA" --repository "$GITHUB_REPOSITORY"
 
-  # The dedupe key of a complete run: its stills succeeded, and published when
-  # asked. It expires before the stills artifact, so a key never names an
+  # The dedupe key of a complete run: its stills succeeded with their base
+  # built and captured, and published when asked. It expires before the stills artifact, so a key never names an
   # expired image set.
   record:
     needs: [dedupe, stills, publish]
@@ -329,6 +333,7 @@ jobs:
       ${{ !cancelled() &&
       needs.dedupe.outputs.key != '' &&
       needs.stills.result == 'success' &&
+      needs.stills.outputs.base_ok == 'true' &&
       (needs.publish.result == 'success' || !inputs.publish) }}
     runs-on: ubuntu-slim
     permissions: {}

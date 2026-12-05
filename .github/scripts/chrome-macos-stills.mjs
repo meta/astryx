@@ -26,12 +26,25 @@ import {pathToFileURL} from 'node:url';
 /** The report's first line: what the stills are, and what they are not. */
 export const TITLE = 'Branded Chrome on macOS (Playwright chrome channel)';
 
+/** A value with every object's keys in sorted order, so equal values serialize alike. */
+function canonical(value) {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map(key => [key, canonical(value[key])]),
+    );
+  }
+  return value;
+}
+
 /**
  * The dedupe key of a dispatch: the same key means the same stills. It covers
  * every input that changes a capture (the pull request, its head, the base as
  * given, the cells and whether they publish) and the blob of this workflow
  * and of this script, so a change to either captures again. Cells that parse
- * as JSON key by their value, not their spacing.
+ * as JSON key by their value: not their spacing, and not their key order.
  * @param {{pr: string, headSha: string, baseSha: string, cells: string,
  *   publish: boolean | string, workflowBlob: string, scriptBlob: string}} input
  * @returns {string} sha256, hex
@@ -47,7 +60,7 @@ export function stillsKey({
 }) {
   let cellValue = cells;
   try {
-    cellValue = JSON.parse(cells);
+    cellValue = canonical(JSON.parse(cells));
   } catch {
     // A cell list that does not parse fails its own check later; it keys as given.
   }

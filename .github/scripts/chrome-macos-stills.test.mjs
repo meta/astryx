@@ -1190,6 +1190,13 @@ describe('the stills dedupe', () => {
           '[ { "story": "core-button--primary", "viewport": "1280x800" } ]',
       }),
     ).toBe(stillsKey(base));
+    // Key order does not change the key either.
+    expect(
+      stillsKey({
+        ...base,
+        cells: '[{"viewport":"1280x800","story":"core-button--primary"}]',
+      }),
+    ).toBe(stillsKey(base));
     expect(stillsKey(base)).toMatch(/^[0-9a-f]{64}$/);
   });
 
@@ -1218,6 +1225,15 @@ describe('the stills dedupe', () => {
     expect(stills.if).toContain('!cancelled()');
     expect(record.needs).toEqual(['dedupe', 'stills', 'publish']);
     expect(record.if).toContain("needs.stills.result == 'success'");
+    expect(record.if).toContain("needs.stills.outputs.base_ok == 'true'");
+    expect(stills.outputs.base_ok).toContain(
+      "steps.base-capture.outcome == 'success'",
+    );
+    const find = dedupe.steps.find(step => step.id === 'find').with.script;
+    // Only main's own runs count, and a moved head reuses nothing.
+    expect(find).toContain('mainArtifacts');
+    expect(find).not.toContain('listArtifactsForRepo');
+    expect(find).toContain('pull.head.sha !== process.env.HEAD_SHA');
     expect(record.if).toContain(
       "needs.publish.result == 'success' || !inputs.publish",
     );
