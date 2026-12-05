@@ -153,7 +153,9 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 - **PR1 — Entry and exit handling.** FR4's entry handling runs only on focus
   events with an empty `value`. Its exit handling runs only on a Tab key press
-  from one of the group's own radios. Neither adds a global listener.
+  from one of the group's own radios, through `useRadioGroupTabStop`
+  (`packages/core/src/utils/radioGroupTabStop.ts`, shared with
+  `component:SelectableCardGroup`). Neither adds a global listener.
 
 ## Accessibility contract
 
