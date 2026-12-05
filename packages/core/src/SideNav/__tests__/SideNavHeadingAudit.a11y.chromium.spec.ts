@@ -85,6 +85,13 @@ const KNOWN: {
     reason:
       'Recorded gap: the open menu heading button repeats the heading links.',
   },
+  {
+    story: LINKS_MENU_STORY,
+    rule: 'target-size',
+    within: `${TARGET} .astryx-link`,
+    reason:
+      'axe measures the suite link box, not its hit layer; checkWholeTarget samples the 24 px area.',
+  },
 ];
 
 test.describe.configure({retries: 0});
