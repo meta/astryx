@@ -59,12 +59,12 @@ When `B >= 16` and no text size is set, the mobile profile retains the desktop b
 
 ## Responsive and input behavior
 
-- **DR3 — Activation.** By default, mobile MUST match `(width < 1024px) and (pointer: coarse)`.
-  DR3 gap: activation keys on `pointer: coarse` as well as width;
+- **DR3 — Activation.** By default, mobile MUST match `(width < 1024px)`.
+  DR3 gap: today activation also requires `pointer: coarse`;
   `architecture:public-component-api` INV32 keys a viewport difference on the
   viewport alone.
 
-Width is the layout viewport; coarse refers to the primary pointer.
+Width is the layout viewport; in the gap, coarse refers to the primary pointer.
 Use the effective `lg` breakpoint governed by `spec:AST-012`; the stock value is
 1024 CSS px and the upper edge is exclusive.
 Browser support and fallback follow `spec:AST-013`; browser-specific behavior
@@ -83,12 +83,12 @@ heading-2: 25→25px; body: 14→16px; display-1: 79→60px
 
 ### Verification
 
-| Contract | Verification                       | Representative states                     | Failure signal                  |
-| -------- | ---------------------------------- | ----------------------------------------- | ------------------------------- |
-| DR2      | Review the ratio-to-target mapping | Below, at, and above 1.25/1.414           | Wrong target or boundary        |
-| DR1, DR2 | Compare the required sizes         | Worked example; B>=16                     | Changed anchor or base          |
-| DR3      | Check activation                   | Narrow/wide × coarse/fine; exactly 1024px | Wrong conjunction or boundary   |
-| DR4      | Check root sizing                  | Mobile profile active/inactive            | Changed document-root font size |
+| Contract | Verification                       | Representative states                                         | Failure signal                                                               |
+| -------- | ---------------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| DR2      | Review the ratio-to-target mapping | Below, at, and above 1.25/1.414                               | Wrong target or boundary                                                     |
+| DR1, DR2 | Compare the required sizes         | Worked example; B>=16                                         | Changed anchor or base                                                       |
+| DR3      | Check activation                   | Narrow/wide under a coarse and a fine pointer; exactly 1024px | Wrong boundary; a narrow fine-pointer viewport that does not match (DR3 gap) |
+| DR4      | Check root sizing                  | Mobile profile active/inactive                                | Changed document-root font size                                              |
 
 ## Visual references
 
