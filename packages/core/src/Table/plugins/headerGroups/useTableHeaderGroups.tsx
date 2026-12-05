@@ -116,10 +116,11 @@ const renderer: TableHeaderGroupRenderer = {
     ));
   },
   renderColumns: (columns, widths, columnLayout) => {
-    // A resize drag writes a col's width inline. A committed width gives the
-    // col a new key, so it replaces the col and its inline width. The last
-    // column absorbs the drag and commits no width, so its col keeps the drag
-    // width, as its header cell does.
+    // A resize drag writes a col's width inline. A commit that changes the
+    // column's width gives the col a new key, so it replaces the col and its
+    // inline width. A column whose width the commit leaves as it was, such as
+    // the last column, which absorbs the drag, keeps the drag width on its
+    // col, as on its header cell.
     const renderColumn = (columnIndex: number) => {
       const width = widths[columnIndex];
       return (
