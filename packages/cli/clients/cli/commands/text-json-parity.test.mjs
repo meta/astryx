@@ -33,21 +33,6 @@ import * as crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {runCli} from '../../../test-utils/run-cli.mjs';
 import {writeIconPackage} from '../../../test-utils/icon-set-fixture.mjs';
-import {
-  makeLinkedFixture,
-  removeLinkedFixture,
-} from '../../../test-utils/linked-fixture.mjs';
-import {
-  FIXTURE_PACKAGES,
-  writeFixtureBaseTheme,
-} from '../../../test-utils/base-theme-fixture.mjs';
-import {
-  themeEditNew,
-  themeEditPreviewAdd,
-  themeEditPreviewRemove,
-  themeEditSet,
-  themeEditUndo,
-} from '../../../api/theme-edit/theme-edit.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../../../../..');
@@ -335,31 +320,6 @@ function jsonContainsKey(obj, target) {
  * @property {(cwd: string) => Promise<void>} [beforeEachRun] - Run before the text run and before the JSON run.
  */
 
-/** @type {Promise<string> | null} */
-let themeProjectMade = null;
-/**
- * One app with Core and a theme `brand` made by the editor, shared by the
- * editor and preview cases, and a routes folder for the preview.
- * @returns {Promise<string>}
- */
-function themeProject() {
-  themeProjectMade ??= (async () => {
-    const dir = makeLinkedFixture('astryx-parity-theme-', FIXTURE_PACKAGES);
-    // CI builds only Core, so the base theme is a fixture, not a built package.
-    writeFixtureBaseTheme(dir, 'neutral');
-    fs.mkdirSync(path.join(dir, 'src', 'app'), {recursive: true});
-    // A routes folder has a root layout, which loads Core's stylesheet.
-    if (!fs.existsSync(path.join(dir, 'src/app/layout.tsx')))
-      fs.writeFileSync(
-        path.join(dir, 'src/app/layout.tsx'),
-        "import '@astryxdesign/core/astryx.css';\nexport default function RootLayout({children}) { return children; }\n",
-      );
-    await themeEditNew('brand', {cwd: dir, like: 'neutral'});
-    return dir;
-  })();
-  return themeProjectMade;
-}
-
 /** @type {ParityCase[]} */
 const CASES = [
   {
@@ -481,13 +441,6 @@ const CASES = [
     args: ['integration', 'pack', '--check'],
     skipFieldChecks: true,
   },
-  // A bare experimental theme group answers --json with its help: the
-  // text is the group's --help.
-  ...[
-    'experimental theme',
-    'experimental theme editor',
-    'experimental theme preview',
-  ].map(name => ({name, args: name.split(' '), skipFieldChecks: true})),
   {
     name: 'experimental icon',
     args: ['experimental', 'icon', 'remove'],
@@ -555,6 +508,37 @@ const CASES = [
     jsonFieldAllowlist: [
       'warnings — listed under Warnings when present',
       "code — each warning's kind; the text prints its message",
+    ],
+  },
+  {
+    // A page that gives a Core component a prop it does not take: the text
+    // prints the unknown-prop warning the JSON carries. It shares the folder
+    // of the cases above; TypeScript and React's types let the export read
+    // Core's.
+    name: 'experimental export',
+    args: ['experimental', 'export', 'wrong-prop.tsx'],
+    cwd: '__TMP__',
+    setup: dir => {
+      fs.mkdirSync(path.join(dir, 'node_modules', '@types'), {recursive: true});
+      fs.symlinkSync(
+        path.join(REPO_ROOT, 'node_modules', '@types', 'react'),
+        path.join(dir, 'node_modules', '@types', 'react'),
+      );
+      fs.symlinkSync(
+        path.join(REPO_ROOT, 'node_modules', 'typescript'),
+        path.join(dir, 'node_modules', 'typescript'),
+      );
+      fs.writeFileSync(
+        path.join(dir, 'wrong-prop.tsx'),
+        'import {AlertDialog} from \'@astryxdesign/core/AlertDialog\';\nexport default function Page() { return <AlertDialog isOpen onOpenChange={() => {}} title="Delete?" description="Gone for good." actionLabel="Delete" onAction={() => {}} onConfirm={() => {}} />; }\n',
+      );
+    },
+    jsonFieldAllowlist: [
+      'warnings — listed under Warnings when present',
+      "code — each warning's kind; the text prints its message",
+    ],
+    textBlockAllowlist: [
+      "The file's markup and stylesheets load nothing from outside the file. — the text form of an empty checks.outside",
     ],
   },
   {
@@ -824,234 +808,6 @@ const CASES = [
       'alternative — the path in the suggested template command; null when --overwrite works',
     ],
   },
-  // The experimental copies of the theme commands: the same cases.
-  {
-    name: 'experimental theme add',
-    args: ['experimental', 'theme', 'add', '--list'],
-    skipFieldChecks: true,
-  },
-  {
-    name: 'experimental theme remove',
-    args: ['experimental', 'theme', 'remove', 'does-not-exist'],
-    errorExpected: true,
-    skipFieldChecks: true,
-  },
-  {
-    name: 'experimental theme use',
-    args: ['experimental', 'theme', 'use', 'does-not-exist'],
-    errorExpected: true,
-    skipFieldChecks: true,
-  },
-  {
-    name: 'experimental theme eject',
-    args: ['experimental', 'theme', 'eject', 'does-not-exist'],
-    errorExpected: true,
-    skipFieldChecks: true,
-  },
-  {
-    name: 'experimental theme compile',
-    args: ['experimental', 'theme', 'compile', 'nonexistent.ts'],
-    errorExpected: true,
-    skipFieldChecks: true,
-  },
-  {
-    name: 'experimental theme list',
-    args: ['experimental', 'theme', 'list'],
-    skipFieldChecks: true,
-  },
-  {
-    name: 'experimental theme targets',
-    args: ['experimental', 'theme', 'targets'],
-    jsonFieldAllowlist: [
-      'filter — null when no filter given; not shown',
-      'componentCount — shown in section heading subtitle',
-    ],
-  },
-  {
-    name: 'experimental theme template',
-    args: ['experimental', 'theme', 'template'],
-    cwd: '__TMP__',
-    jsonFieldAllowlist: [
-      'written — stated in status token ([ok] / [skip])',
-      'path — stated in the "[ok] Wrote ..." line',
-      'reason — absent; only in skip envelopes',
-      'overwritable — stated by the hint after [skip]: --overwrite, or a new path',
-      'alternative — the path in the suggested template command; null when --overwrite works',
-    ],
-  },
-  // The theme editor: refusals before any build, and a list.
-  {
-    name: 'experimental theme editor new',
-    args: ['experimental', 'theme', 'editor', 'new', 'Not-Kebab'],
-    errorExpected: true,
-    skipFieldChecks: true,
-  },
-  {
-    name: 'experimental theme editor new',
-    args: [
-      'experimental',
-      'theme',
-      'editor',
-      'new',
-      'fresh',
-      '--like',
-      'neutral',
-    ],
-    prepare: themeProject,
-    // The theme and its app copy go, so each run is the same first write.
-    beforeEachRun: async cwd => {
-      for (const dir of [
-        path.join(cwd, 'themes', 'fresh'),
-        path.join(cwd, 'src', 'themes', 'fresh'),
-      ])
-        fs.rmSync(dir, {recursive: true, force: true});
-    },
-  },
-  {
-    name: 'experimental theme editor new',
-    args: [
-      'experimental',
-      'theme',
-      'editor',
-      'new',
-      'flagged',
-      '--like',
-      'neutral',
-      '--accent',
-      '#7c3aed',
-      '--corners',
-      'round',
-    ],
-    prepare: themeProject,
-    // The theme and its app copy go, so each run is the same first write.
-    beforeEachRun: async cwd => {
-      for (const dir of [
-        path.join(cwd, 'themes', 'flagged'),
-        path.join(cwd, 'src', 'themes', 'flagged'),
-      ])
-        fs.rmSync(dir, {recursive: true, force: true});
-    },
-    jsonFieldAllowlist: [
-      'missedParts — a small count the missed line says as "on N parts", next to the parts it names',
-    ],
-  },
-  {
-    name: 'experimental theme editor set',
-    args: [
-      'experimental',
-      'theme',
-      'editor',
-      'set',
-      'brand',
-      'corners',
-      'pill',
-    ],
-    prepare: themeProject,
-    // Both runs start from the same theme, so both make the same change.
-    beforeEachRun: async cwd => {
-      await themeEditUndo('brand', {cwd, thing: 'corners'}).catch(() => null);
-    },
-  },
-  {
-    name: 'experimental theme editor show',
-    args: ['experimental', 'theme', 'editor', 'show', 'brand'],
-    prepare: themeProject,
-  },
-  {
-    name: 'experimental theme editor undo',
-    args: ['experimental', 'theme', 'editor', 'undo', 'brand'],
-    prepare: themeProject,
-    beforeEachRun: async cwd => {
-      await themeEditSet('brand', 'spacing', 'roomy', {cwd});
-    },
-  },
-  {
-    name: 'experimental theme editor undo',
-    args: ['experimental', 'theme', 'editor', 'undo', 'brand', 'accent'],
-    prepare: themeProject,
-    beforeEachRun: async cwd => {
-      await themeEditSet('brand', 'accent', '#7c3aed', {cwd});
-    },
-  },
-  {
-    name: 'experimental theme editor how',
-    args: ['experimental', 'theme', 'editor', 'how', 'banner'],
-    prepare: themeProject,
-  },
-  {
-    name: 'experimental theme editor how',
-    args: [
-      'experimental',
-      'theme',
-      'editor',
-      'how',
-      'white text in the banner',
-    ],
-    prepare: themeProject,
-  },
-  {
-    name: 'experimental theme editor how',
-    args: ['experimental', 'theme', 'editor', 'how', '--color-accent'],
-    prepare: themeProject,
-  },
-  {
-    name: 'experimental theme editor how',
-    args: ['experimental', 'theme', 'editor', 'how', 'corners'],
-    prepare: themeProject,
-  },
-  {
-    name: 'experimental theme editor how',
-    args: ['experimental', 'theme', 'editor', 'how', '--list', 'dials'],
-    prepare: themeProject,
-  },
-  {
-    name: 'experimental theme editor how',
-    args: ['experimental', 'theme', 'editor', 'how', '--list', 'parts'],
-    prepare: themeProject,
-  },
-  {
-    name: 'experimental theme preview add',
-    args: ['experimental', 'theme', 'preview', 'add'],
-    cwd: '__TMP__',
-    errorExpected: true,
-    skipFieldChecks: true,
-  },
-  {
-    name: 'experimental theme preview app',
-    args: [
-      'experimental',
-      'theme',
-      'preview',
-      'app',
-      'theme-app',
-      '--theme',
-      'nope',
-    ],
-    cwd: '__TMP__',
-    errorExpected: true,
-    skipFieldChecks: true,
-  },
-  {
-    name: 'experimental theme preview add',
-    args: ['experimental', 'theme', 'preview', 'add'],
-    prepare: themeProject,
-    beforeEachRun: async cwd => {
-      await themeEditPreviewRemove(undefined, {cwd}).catch(() => null);
-    },
-  },
-  {
-    name: 'experimental theme preview list',
-    args: ['experimental', 'theme', 'preview', 'list'],
-    prepare: themeProject,
-  },
-  {
-    name: 'experimental theme preview remove',
-    args: ['experimental', 'theme', 'preview', 'remove'],
-    prepare: themeProject,
-    beforeEachRun: async cwd => {
-      await themeEditPreviewAdd(undefined, {cwd});
-    },
-  },
   {
     name: 'upgrade',
     args: ['upgrade', '--list'],
@@ -1143,7 +899,6 @@ describe('text-json-parity', () => {
 
   afterAll(async () => {
     fs.rmSync(tmpDir, {recursive: true, force: true});
-    if (themeProjectMade) removeLinkedFixture(await themeProjectMade);
   });
 
   // ── Gate: every JSON-capable command has a parity case ──────────────
@@ -1168,45 +923,40 @@ describe('text-json-parity', () => {
       /** @type {{text: string, json: any, textStatus: number, jsonStatus: number}} */
       let run;
 
-      beforeAll(
-        async () => {
-          let cwd = tc.cwd === '__TMP__' ? tmpDir : tc.cwd || REPO_ROOT;
-          if (tc.cwd === '__TMP__') {
-            const sub = path.join(
-              tmpDir,
-              (tc.dir ?? tc.name).replace(/\s+/g, '-'),
-            );
-            fs.mkdirSync(sub, {recursive: true});
-            if (tc.setup) tc.setup(sub);
-            cwd = sub;
-          }
-          if (tc.prepare) cwd = await tc.prepare();
+      beforeAll(async () => {
+        let cwd = tc.cwd === '__TMP__' ? tmpDir : tc.cwd || REPO_ROOT;
+        if (tc.cwd === '__TMP__') {
+          const sub = path.join(
+            tmpDir,
+            (tc.dir ?? tc.name).replace(/\s+/g, '-'),
+          );
+          fs.mkdirSync(sub, {recursive: true});
+          if (tc.setup) tc.setup(sub);
+          cwd = sub;
+        }
+        if (tc.prepare) cwd = await tc.prepare();
 
-          // Run sequentially: runCli uses process.chdir, which is global
-          // state and races under Promise.all.
-          await tc.beforeEachRun?.(cwd);
-          const textResult = await runCli(tc.args, {cwd});
-          await tc.beforeEachRun?.(cwd);
-          const jsonResult = await runCli([...tc.args, '--json'], {cwd});
+        // Run sequentially: runCli uses process.chdir, which is global
+        // state and races under Promise.all.
+        await tc.beforeEachRun?.(cwd);
+        const textResult = await runCli(tc.args, {cwd});
+        await tc.beforeEachRun?.(cwd);
+        const jsonResult = await runCli([...tc.args, '--json'], {cwd});
 
-          let jsonData;
-          try {
-            jsonData = JSON.parse(jsonResult.stdout);
-          } catch {
-            jsonData = null;
-          }
+        let jsonData;
+        try {
+          jsonData = JSON.parse(jsonResult.stdout);
+        } catch {
+          jsonData = null;
+        }
 
-          run = {
-            text: textResult.stdout,
-            json: jsonData,
-            textStatus: textResult.status,
-            jsonStatus: jsonResult.status,
-          };
-          // The editor commands build and render a theme twice here, which can
-          // pass the default hook budget on a loaded CI runner.
-        },
-        tc.name.startsWith('experimental theme editor') ? 120_000 : undefined,
-      );
+        run = {
+          text: textResult.stdout,
+          json: jsonData,
+          textStatus: textResult.status,
+          jsonStatus: jsonResult.status,
+        };
+      });
 
       it('JSON output is a valid envelope', () => {
         expect(run.json).not.toBeNull();

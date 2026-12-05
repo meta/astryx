@@ -3,7 +3,7 @@
 'use client';
 
 import {useCallback, use} from 'react';
-import {createRoot} from 'react-dom/client';
+import {createRoot, type Root} from 'react-dom/client';
 import {dataAttr} from '../naming';
 import {ToastContext, type ToastContextValue} from './ToastContext';
 import {ToastViewport} from './ToastViewport';
@@ -25,7 +25,7 @@ import {sharedSequence} from '../utils/sharedRealm';
 // root, so a second React keeps its own.
 const fallback = sharedForReact('toast/use-toast/fallback', 1, () => ({
   context: null as ToastContextValue | null,
-  root: null as ReturnType<typeof createRoot> | null,
+  root: null as Root | null,
 }));
 
 const ROOT_THEME_ATTRS = ['data-theme', dataAttr('theme')] as const;

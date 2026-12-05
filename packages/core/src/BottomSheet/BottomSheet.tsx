@@ -68,6 +68,9 @@ import * as stylex from '@stylexjs/stylex';
 import type {BaseProps} from '../BaseProps';
 import type {DialogPurpose} from '../Dialog';
 import type {SpacingStep} from '../utils/types';
+import {isHTMLElement, isNode} from '../utils/nodeType';
+import {subscribeInput} from '../utils/inputStream';
+import {isFocusDetached} from '../utils/isFocusDetached';
 import {
   colorVars,
   durationVars,
@@ -132,6 +135,8 @@ export type {BottomSheetHeight, BottomSheetSnapPoint} from './BottomSheetPanel';
 import type {BottomSheetHeight, BottomSheetSnapPoint} from './BottomSheetPanel';
 import {BottomSheetEscapeContext} from './bottomSheetEscape';
 import {layerClickBoundary} from '../Layer/layerClickBoundary';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
+import {useBackdropPress} from '../Layer/useBackdropPress';
 
 const styles = stylex.create({
   dialog: {
@@ -242,7 +247,7 @@ const styles = stylex.create({
   positionerStackMotion: {
     transformOrigin: '50% 0',
     transitionProperty: 'transform',
-    transitionDuration: durationVars['--duration-medium'],
+    transitionDuration: `calc(${durationVars['--duration-medium']} * ${reducedMotionTransform.factor} + ${reducedMotionTransform.settle})`,
     transitionTimingFunction: easeVars['--ease-standard'],
     '@media (prefers-reduced-motion: reduce)': {
       transitionDuration: '0.01s',
@@ -437,10 +442,27 @@ function StandaloneBottomSheet({
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
+  // A field with `autoFocus` takes focus while React commits it, before the
+  // sheet is shown. The focus event it fires names the element that lost
+  // focus, which is the opener.
+  const autoFocusOpenerRef = useRef<Element | null>(null);
   // Whether focus was inside this sheet when its close began. A non-modal
   // sheet leaves the page interactive, so it returns focus to its opener
   // only if the person was still in the sheet; a modal sheet always does.
   const hadFocusAtCloseRef = useRef(false);
+  // The element in this sheet that last had focus, until focus moves out.
+  // Content that closes with the sheet is removed before the close's layout
+  // effect runs, and its focus falls to the page body. This element shows
+  // that the focus was in the sheet.
+  const focusedInSheetRef = useRef<Node | null>(null);
+  // While the note is held, focus landing on the page clears it, also after
+  // its element was removed, when the element fires no blur.
+  const stopFocusWatchRef = useRef<(() => void) | null>(null);
+  const forgetFocusInSheet = useCallback(() => {
+    focusedInSheetRef.current = null;
+    stopFocusWatchRef.current?.();
+    stopFocusWatchRef.current = null;
+  }, []);
   // The committed `finalFocusRef`. The stack reads it when it closes the
   // sheet, which can happen in a layout effect.
   const finalFocusRefRef = useCommittedRef(finalFocusRef);
@@ -610,8 +632,16 @@ function StandaloneBottomSheet({
             return;
           }
           if (triggerRef.current == null) {
-            triggerRef.current = document.activeElement as HTMLElement | null;
+            const focused = document.activeElement as HTMLElement | null;
+            const opener = autoFocusOpenerRef.current;
+            triggerRef.current =
+              focused != null &&
+              dialog.contains(focused) &&
+              isHTMLElement(opener)
+                ? opener
+                : focused;
           }
+          autoFocusOpenerRef.current = null;
           if (!hasScrim) {
             showSheetHostNonModal(dialog, panelRef.current);
             return;
@@ -658,6 +688,7 @@ function StandaloneBottomSheet({
       hasScrim,
     );
     return () => {
+      forgetFocusInSheet();
       // Read before the registry lets go of the sheet beneath. Focus the
       // person had already moved out of the sheet to the page body stays
       // there: the removal did not lose it.
@@ -682,14 +713,30 @@ function StandaloneBottomSheet({
       }
       leave();
     };
-  }, [finalFocusRefRef, hasScrim, shouldPresent, writeScrim]);
+  }, [
+    finalFocusRefRef,
+    forgetFocusInSheet,
+    hasScrim,
+    shouldPresent,
+    writeScrim,
+  ]);
   useLayoutEffect(() => {
     if (!isOpen) {
       // Where focus was when the person closed the sheet. The closing sheet
       // is not inert yet, so focus has not moved.
       const dialog = dialogRef.current;
-      hadFocusAtCloseRef.current =
-        dialog != null && dialog.contains(dialog.ownerDocument.activeElement);
+      const focusedInSheet = focusedInSheetRef.current;
+      forgetFocusInSheet();
+      if (dialog == null) {
+        hadFocusAtCloseRef.current = false;
+      } else {
+        const doc = dialog.ownerDocument;
+        hadFocusAtCloseRef.current =
+          dialog.contains(doc.activeElement) ||
+          (focusedInSheet != null &&
+            !focusedInSheet.isConnected &&
+            isFocusDetached(doc));
+      }
     }
     if (shouldPresent) {
       setBottomSheetOpen(stackKeyRef.current, isOpen);
@@ -700,7 +747,7 @@ function StandaloneBottomSheet({
       // eslint-disable-next-line @eslint-react/set-state-in-effect -- settles the close once the registry has answered
       setIsCloseSettled(true);
     }
-  }, [hasScrim, isOpen, shouldPresent]);
+  }, [forgetFocusInSheet, hasScrim, isOpen, shouldPresent]);
 
   // An open modal sheet hosts app-global surfaces (toasts), so they stay
   // visible above it. The latest outlet follows the sheet stack's order, so a
@@ -857,13 +904,14 @@ function StandaloneBottomSheet({
     },
     [dismissOnEscape, shouldDismissOnCloseRequest],
   );
-  const handleClick = useCallback(
-    (event: React.MouseEvent<HTMLDialogElement>) => {
-      if (hasScrim && event.target === event.currentTarget) {
-        dismissOnLightInteraction();
-      }
-    },
-    [dismissOnLightInteraction, hasScrim],
+  // A press on the ::backdrop targets the <dialog> itself. The press must
+  // start and end there.
+  const handleBackdropPress = useCallback(() => {
+    dismissOnLightInteraction();
+  }, [dismissOnLightInteraction]);
+  const backdropPress = useBackdropPress(
+    handleBackdropPress,
+    hasScrim && isOpen && purpose === 'info',
   );
 
   const isExiting = !isOpen && isPresented;
@@ -926,9 +974,71 @@ function StandaloneBottomSheet({
         hasScrim && stackView.depth > 0 ? stackView.depth : undefined
       }
       onCancel={handleCancel}
+      onFocusCapture={event => {
+        // Only a no-scrim close reads the note; a modal sheet always returns
+        // focus.
+        const view = event.currentTarget.ownerDocument.defaultView;
+        if (!hasScrim) {
+          focusedInSheetRef.current = event.target;
+          if (stopFocusWatchRef.current == null && view != null) {
+            stopFocusWatchRef.current = subscribeInput(
+              view,
+              'focusin',
+              page => {
+                const dialog = dialogRef.current;
+                if (
+                  dialog != null &&
+                  isNode(page.target) &&
+                  !dialog.contains(page.target)
+                ) {
+                  forgetFocusInSheet();
+                }
+              },
+            );
+          }
+        }
+        const from = event.relatedTarget;
+        if (
+          isOpenRef.current &&
+          !isSheetHostPresented(event.currentTarget) &&
+          autoFocusOpenerRef.current == null &&
+          !(isNode(from) && event.currentTarget.contains(from))
+        ) {
+          autoFocusOpenerRef.current = from;
+        }
+      }}
+      onBlurCapture={event => {
+        const to = event.relatedTarget;
+        if (isNode(to) && event.currentTarget.contains(to)) {
+          return;
+        }
+        const from = event.target;
+        if (to != null) {
+          if (focusedInSheetRef.current === from) {
+            forgetFocusInSheet();
+          }
+          return;
+        }
+        // Focus went to the page body. An element that is still in the page
+        // lost focus to a press on the page; a removed element did not. A tab
+        // or app switch also blurs it, but the page then has no focus and the
+        // person has not left the sheet.
+        queueMicrotask(() => {
+          if (
+            from.isConnected &&
+            from.ownerDocument.hasFocus() &&
+            focusedInSheetRef.current === from
+          ) {
+            forgetFocusInSheet();
+          }
+        });
+      }}
       // Presses inside the sheet do not reach handlers around where it is
       // written. The dialog, not the panel, is the root, as in a switcher.
-      {...layerClickBoundary({onClick: handleClick})}>
+      {...layerClickBoundary({onClick: backdropPress.onClick})}
+      onPointerDownCapture={backdropPress.onPointerDownCapture}
+      onPointerUpCapture={backdropPress.onPointerUpCapture}
+      onPointerCancelCapture={backdropPress.onPointerCancelCapture}>
       <BottomSheetPanel
         {...props}
         ref={ref}
@@ -1012,6 +1122,9 @@ function SwitcherBottomSheetItem({
     onDialogCancel,
     onDialogClick,
     onDialogKeyDown,
+    onDialogPointerDownCapture,
+    onDialogPointerUpCapture,
+    onDialogPointerCancelCapture,
     settledSheet,
     releaseSettledSheet,
   } = switcher;
@@ -1284,7 +1397,10 @@ function SwitcherBottomSheetItem({
       {...layerClickBoundary({
         ...switcherDialogProps,
         onClick: onDialogClick,
-      })}>
+      })}
+      onPointerDownCapture={onDialogPointerDownCapture}
+      onPointerUpCapture={onDialogPointerUpCapture}
+      onPointerCancelCapture={onDialogPointerCancelCapture}>
       <div
         {...stylex.props(
           styles.positioner,

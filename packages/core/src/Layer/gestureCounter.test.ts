@@ -25,10 +25,13 @@ import {
   claimContextMenuPress,
   claimPress,
   currentGesture,
+  currentInputTarget,
   isPressInFlight,
   isReleaseInFlight,
+  isReleaseWithoutClick,
   listenForGestures,
 } from './gestureCounter';
+import {UIKIT_TAP} from '../motion/uikit/gestures';
 import {armClickGuard, disarmClickGuard} from '../utils/clickGuard';
 
 /** A touch pointer event of `type` for `pointerId`. */
@@ -406,6 +409,41 @@ describe('claimPress', () => {
   });
 });
 
+describe('a release that brings no click', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  /** A press of `pointerType` that lands at (0, 0) and lifts `travel` px away. */
+  function releaseAt(pointerType: string, travel: number): boolean {
+    const button = document.createElement('button');
+    document.body.append(button);
+    currentGesture();
+    const at = (type: string, x: number) =>
+      Object.assign(pointerEvent(type, 7, {x}), {pointerType});
+    button.dispatchEvent(at('pointerdown', 0));
+    let withoutClick = false;
+    button.addEventListener('pointerup', () => {
+      withoutClick = isReleaseWithoutClick();
+    });
+    button.dispatchEvent(at('pointerup', travel));
+    browserClick(button);
+    return withoutClick;
+  }
+
+  it('is a touch or pen that lifts further than a UIKit tap may travel', () => {
+    const limit = UIKIT_TAP.allowableMovement.value;
+    for (const pointerType of ['touch', 'pen']) {
+      expect(releaseAt(pointerType, limit), pointerType).toBe(false);
+      expect(releaseAt(pointerType, limit + 1), pointerType).toBe(true);
+    }
+  });
+
+  it('is never a mouse release, however far it travels', () => {
+    expect(releaseAt('mouse', 200)).toBe(false);
+  });
+});
+
 describe('the release in flight and afterRelease', () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -615,6 +653,38 @@ describe('the release in flight and afterRelease', () => {
     browserClick(button);
     vi.runOnlyPendingTimers();
     expect(callback).not.toHaveBeenCalled();
+  });
+});
+
+describe('currentInputTarget', () => {
+  it('names the element a press or a click landed on while that event is dispatched, and nothing after', () => {
+    const button = document.createElement('button');
+    document.body.append(button);
+    // Starts the listeners.
+    currentInputTarget();
+    const seen: (EventTarget | null)[] = [];
+    const read = () => seen.push(currentInputTarget());
+    button.addEventListener('pointerdown', read);
+    button.addEventListener('click', read);
+
+    button.dispatchEvent(
+      Object.assign(
+        new MouseEvent('pointerdown', {bubbles: true, composed: true}),
+        {pointerId: 31, isPrimary: true, pointerType: 'mouse'},
+      ),
+    );
+    expect(currentInputTarget()).toBeNull();
+    button.dispatchEvent(
+      Object.assign(
+        new MouseEvent('pointerup', {bubbles: true, composed: true}),
+        {pointerId: 31, isPrimary: true, pointerType: 'mouse'},
+      ),
+    );
+    button.dispatchEvent(new MouseEvent('click', {bubbles: true}));
+    expect(currentInputTarget()).toBeNull();
+
+    expect(seen).toEqual([button, button]);
+    button.remove();
   });
 });
 
