@@ -782,11 +782,14 @@ export function ContextMenu({
   );
 
   // The trigger answers context requests, so an attached menu around it
-  // leaves the requests that start on the trigger to this menu. A replaced
-  // trigger element claims them at once, and a disabled one never does. A
-  // detached element left in the set is never an event's target again.
+  // leaves the requests that start on the trigger to this menu. The claim
+  // rides the cursor anchor, which this menu owns inside its trigger: a
+  // replaced trigger element claims at once, a disabled one never does, and
+  // a caller's own ref on the trigger runs only for the element. A detached
+  // element left in the set is never an event's target again.
   const claimTrigger = useCallback(
-    (trigger: HTMLElement | null) => {
+    (anchor: HTMLElement | null) => {
+      const trigger = attachment == null ? anchor?.parentElement : null;
       if (trigger != null) {
         if (isDisabled) {
           contextMenuClaims.delete(trigger);
@@ -795,7 +798,7 @@ export function ContextMenu({
         }
       }
     },
-    [isDisabled],
+    [attachment, isDisabled],
   );
 
   const handleContextMenu = useCallback(
@@ -1060,8 +1063,12 @@ export function ContextMenu({
   const SheetForContent = usesSheetActionList
     ? MenuBottomSheet
     : MenuBottomSheetWithoutActionList;
-  const triggerElementRef = useMergedRefs(ref, triggerRef, claimTrigger);
-  const cursorAnchorElementRef = useMergedRefs(cursorAnchorRef, layer.ref);
+  const triggerElementRef = useMergedRefs(ref, triggerRef);
+  const cursorAnchorElementRef = useMergedRefs(
+    cursorAnchorRef,
+    layer.ref,
+    claimTrigger,
+  );
 
   const cursorAnchor = (
     <span
