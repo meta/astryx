@@ -104,7 +104,7 @@ jobs:
             // A moved head reuses nothing, so the stills job reports the move.
             const {data: pull} = await github.rest.pulls.get({...context.repo, pull_number: Number(process.env.PR)});
             if (pull.head.sha !== process.env.HEAD_SHA) return;
-            // Only this workflow's own runs on main count: a pull request's run can upload any artifact name.
+            // Only runs on main in this repository count: a pull request's run can upload any artifact name.
             const {mainArtifacts} = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/lib/main-artifact.cjs`);
             const keys = await mainArtifacts({github, ...context.repo, name: `chrome-macos-stills-key-${key}`});
             // A key reuses only while its run's stills are still kept: a late re-run's key can outlive them.
@@ -130,8 +130,9 @@ jobs:
 
   stills:
     needs: dedupe
-    # Runs unless an earlier run already has these stills; a failed dedupe
-    # still runs it.
+    # Runs unless dedupe found a kept complete run from main, in the last six
+    # days and at the current head, with these stills; a failed dedupe still
+    # runs it.
     if: ${{ !cancelled() && needs.dedupe.outputs.reuse == '' }}
     # The macOS image the native Swift job uses.
     runs-on: macos-15
