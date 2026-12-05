@@ -638,6 +638,26 @@ const a = <ListItem label="A" swipeActions={{trailing: [{label: 'Archive', onAct
     await expectStable(moduleRaw);
   });
 
+  it('migrates a row outside a namespace that declares Item, and keeps the props where a namespace const names the swipe value', async () => {
+    const migrated =
+      await applyTransform(`import {Item} from '@astryxdesign/core';
+namespace Rows {
+  const Item = Other;
+}
+export const row = <Item swipeActions={{trailing: [{label: 'Archive', onActivate: archive}]}} />;`);
+    expect(migrated).not.toContain('swipeActions=');
+    expect(migrated).toMatch(/swipe=\{/);
+    await expectStable(migrated);
+    const kept = await applyTransform(`import {Item} from '@astryxdesign/core';
+import {createSwipe} from '@astryxdesign/core/Swipe';
+namespace Swipes {
+  const fixed = createSwipe({trailing: [{id: 'a', label: 'A', onActivate: a}]});
+}
+export const row = <Item swipe={fixed} swipeActions={old} />;`);
+    expect(kept).toContain('swipeActions={old}');
+    await expectStable(kept);
+  });
+
   it('keeps the props when a namespace import alias shadows the swipe value', async () => {
     const source = `import {Item} from '@astryxdesign/core';
 import {createSwipe} from '@astryxdesign/core/Swipe';

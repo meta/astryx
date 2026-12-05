@@ -87,6 +87,8 @@ const BLOCK_TYPES = new Set([
   // A declaration in a case belongs to the whole switch body.
   'SwitchStatement',
   'StaticBlock',
+  // A TypeScript namespace or ambient module body.
+  'TSModuleBlock',
   'ForStatement',
   'ForInStatement',
   'ForOfStatement',
@@ -119,7 +121,7 @@ export function isModuleBinding(path, localName) {
     const shadows = bindings.some(
       (/** @type {any} */ binding) =>
         !IMPORT_SPECIFIERS.has(binding.parent?.node?.type) &&
-        (isFunctionScoped(binding) || isInside(path.node, blockOf(binding))),
+        isInside(path.node, holderOf(binding)),
     );
     if (shadows) {
       return false;
@@ -133,25 +135,35 @@ export function isModuleBinding(path, localName) {
 }
 
 /**
- * Whether a binding is function-scoped: a `var`, or a parameter. It holds the
- * whole function, whatever block it sits in.
+ * The node whose range a binding covers: a `var` holds its function, `static`
+ * block, namespace body or program; a parameter holds its function; a
+ * `catch` parameter holds its clause; anything else, a function
+ * declaration's own name included, holds its block or the program.
  * @param {any} binding
+ * @returns {any}
  */
-function isFunctionScoped(binding) {
+function holderOf(binding) {
+  let isVar = false;
   for (let at = binding.parent; at != null; at = at.parent) {
-    const type = at.node?.type;
+    const node = at.node;
+    const type = node?.type ?? '';
     if (type === 'VariableDeclaration') {
-      return at.node.kind === 'var';
-    }
-    if (FUNCTION_SCOPE_TYPES.test(type ?? '')) {
-      // A function declaration's own name is block-scoped, as a class is.
-      return at.node.id !== binding.node;
-    }
-    if (BLOCK_TYPES.has(type) || type === 'Program') {
-      return false;
+      isVar = node.kind === 'var';
+    } else if (FUNCTION_SCOPE_TYPES.test(type)) {
+      if (isVar || node.id !== binding.node) {
+        return node;
+      }
+    } else if (
+      type === 'StaticBlock' ||
+      type === 'TSModuleBlock' ||
+      type === 'Program'
+    ) {
+      return node;
+    } else if (!isVar && (type === 'CatchClause' || BLOCK_TYPES.has(type))) {
+      return node;
     }
   }
-  return false;
+  return null;
 }
 
 /**
@@ -305,8 +317,15 @@ function declarationsOf(node, name) {
     return null;
   };
   const nearestBlock = () => nearest(n => BLOCK_SCOPE_TYPES.has(n.type));
+  // A `var` holds its function, `static` block, namespace body or program.
   const nearestFunction = () =>
-    nearest(n => FUNCTION_SCOPE_TYPES.test(n.type) || n.type === 'Program');
+    nearest(
+      n =>
+        FUNCTION_SCOPE_TYPES.test(n.type) ||
+        n.type === 'StaticBlock' ||
+        n.type === 'TSModuleBlock' ||
+        n.type === 'Program',
+    );
   // A reference in a parameter's default value or computed key means the
   // outer binding, but the lookup gives it to a declaration of the same name
   // in the body.
