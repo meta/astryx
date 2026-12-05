@@ -118,6 +118,20 @@ const dependents = (flag('dependents') ?? '').split(',').filter(Boolean);
  * `skipped` verdict, which the workflow also answers with the whole plan.
  */
 const BROADEN_EXIT_CODE = 3;
+/** Touched components with no stable story, left out of the check; the summary names each one. */
+let notCaptured = [];
+/** The summary's list of touched components the check could not capture. */
+function notCapturedSection() {
+  if (notCaptured.length === 0) return '';
+  return `\n**Not captured:**\n\n${notCaptured.map(name => `- \`${name}\`: no stable visual story, not captured`).join('\n')}\n`;
+}
+/** Asks the caller for the whole plan, with the not-captured list in the summary. */
+function broaden() {
+  if (flag('summary-output')) {
+    fs.writeFileSync(flag('summary-output'), `## Visual gate: nothing to capture in scope\n${notCapturedSection()}`);
+  }
+  process.exit(BROADEN_EXIT_CODE);
+}
 /** For the `theme-matrix` tier: only these shipped themes changed. */
 const matrixThemes = (flag('themes') ?? '').split(',').filter(Boolean);
 const explicitMaxShots = has('max-shots') ? flag('max-shots') : null;
@@ -260,8 +274,9 @@ async function plan({scoutOnly = false} = {}) {
     if (scope.dropped.length > 0) {
       console.log(`Components with no stable story, left out of the check: ${scope.dropped.join(', ')}`);
     }
+    notCaptured = scope.dropped;
     components = scope.components;
-    if (components.length === 0 && dependents.length === 0) process.exit(BROADEN_EXIT_CODE);
+    if (components.length === 0 && dependents.length === 0) broaden();
   }
   if (dependents.length > 0) {
     const scope = visualComponentScope(stories, components, dependents);
@@ -402,6 +417,12 @@ async function runCapture(shots, releasePlan = null) {
   // one here, on the way in, so a scope whose keys are missing from the
   // accepted baseline cannot report the absence of evidence as evidence.
   if (shots.length === 0) {
+    // A touched scope with nothing to capture asks for the whole plan, as a
+    // scope with no stable story does; any other empty plan fails.
+    if (components.length > 0 || dependents.length > 0) {
+      console.log(emptyVisualPlanMessage(plannedScope()));
+      broaden();
+    }
     throw new Error(emptyVisualPlanMessage(plannedScope()));
   }
   if (shots.length > config.visualPlanSafetyLimit) {
@@ -540,7 +561,7 @@ async function check() {
     };
     fs.mkdirSync(outDir, {recursive: true});
     fs.writeFileSync(path.join(outDir, 'verdict.json'), `${JSON.stringify(verdict, null, 2)}\n`);
-    const summary = `## Visual gate: skipped\n\n${verdict.reason}\n`;
+    const summary = `## Visual gate: skipped\n\n${verdict.reason}\n${notCapturedSection()}`;
     process.stdout.write(summary);
     if (flag('summary-output')) fs.writeFileSync(flag('summary-output'), summary);
     if (process.env.GITHUB_OUTPUT) {
@@ -646,7 +667,7 @@ async function check() {
   // and the verdict has a stable URL next to the pictures it describes.
   fs.writeFileSync(path.join(reportDir, 'verdict.json'), verdictJson);
 
-  const summary = summarize(verdict, exists);
+  const summary = `${summarize(verdict, exists)}${notCapturedSection()}`;
   process.stdout.write(summary);
   if (flag('summary-output')) fs.writeFileSync(flag('summary-output'), summary);
   if (process.env.GITHUB_OUTPUT) {

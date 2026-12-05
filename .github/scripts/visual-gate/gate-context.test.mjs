@@ -333,9 +333,37 @@ describe(
       expect(planned(mixed.stdout)).toEqual(planned(alone.stdout));
     });
 
-    it('asks for the whole plan (exit 3) when no touched component has a stable story', () => {
+    it('asks for the whole plan (exit 3) when no touched component has a stable story, naming it in the summary', () => {
       const result = gate('plan', '--components', 'nosuchfolder');
       expect(result.status, result.stderr).toBe(3);
+      const summary = path.join(root, 'summary.md');
+      const checked = gate(
+        'check',
+        '--components',
+        'nosuchfolder',
+        '--summary-output',
+        summary,
+      );
+      expect(checked.status, checked.stderr).toBe(3);
+      expect(fs.readFileSync(summary, 'utf8')).toContain(
+        '- `nosuchfolder`: no stable visual story, not captured',
+      );
+    });
+
+    it('names a left-out touched component in the summary of a check that runs', () => {
+      const summary = path.join(root, 'summary.md');
+      const result = gate(
+        'check',
+        '--components',
+        `${folders.join(',')},nosuchfolder`,
+        '--summary-output',
+        summary,
+      );
+      expect(result.status, result.stderr).toBe(0);
+      expect(verdict().status).toBe('skipped');
+      expect(fs.readFileSync(summary, 'utf8')).toContain(
+        '- `nosuchfolder`: no stable visual story, not captured',
+      );
     });
 
     it('asks for the whole plan (exit 3) when nothing the scope reaches has a stable story', () => {

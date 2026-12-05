@@ -624,10 +624,11 @@ describe('pr-touched-components routing', () => {
       ASTRYX_PR_BASE_SHA: '${{ github.event.pull_request.base.sha }}',
       ASTRYX_VISUAL_SCOPE: 'touched',
     });
-    // A scope with nothing to compare leaves no verdict instead of failing.
-    expect(check.run).toContain(
-      'planned no shots|no stable visual representative',
-    );
+    // Only exit 3, a scope with nothing to capture, leaves no verdict; any
+    // other failure fails the check (spec:AST-030 FR12).
+    expect(check.run).toContain('3) rm -f .visual-run/verdict.json ;;');
+    expect(check.run).not.toContain('planned no shots');
+    expect(check.run).not.toMatch(/^\s*1\)/m);
   });
 
   it('reads the accessibility baseline from the head that built the audited Storybook', () => {

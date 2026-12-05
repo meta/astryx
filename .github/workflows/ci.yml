@@ -6336,15 +6336,11 @@ jobs:
             --summary-output visual-summary.md 2> >(tee visual-gate.err >&2)
           code=$?
           set -e
+          # Only exit 3 (nothing to capture in scope) leaves no verdict; any
+          # other failure, a crash included, is the pull request's own
+          # incomplete run (spec:AST-030 FR12).
           case "$code" in
             0|2) ;;
-            1)
-              if grep -qE 'planned no shots|no stable visual representative' visual-gate.err; then
-                rm -f .visual-run/verdict.json
-              else
-                exit 1
-              fi
-              ;;
             3) rm -f .visual-run/verdict.json ;;
             *) exit "$code" ;;
           esac
