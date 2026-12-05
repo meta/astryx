@@ -764,7 +764,7 @@ describe('the PR report on a deferred push', () => {
     ).toBe(false);
   });
 
-  it("still reports when pr-visual is skipped or fails, and fails only on pr-visual's visual_blocks output (spec:AST-030 FR12)", () => {
+  it("still reports when pr-visual is skipped or fails, and fails on pr-visual's visual_blocks output or on a pr-visual that ended undecided (spec:AST-030 FR12)", () => {
     const github = pushEvent();
     const join = ci.jobs.test;
     const blockStep = join.steps.find(

@@ -57,7 +57,7 @@ export function main(argv = process.argv.slice(2), env = process.env) {
   ) {
     console.log('No visual verdict: nothing to decide.');
     if (env.GITHUB_OUTPUT)
-      fs.appendFileSync(env.GITHUB_OUTPUT, 'blocks=false\n');
+      fs.appendFileSync(env.GITHUB_OUTPUT, 'blocks=false\nreason=none\n');
     return 0;
   }
   const reportDir = arg('main-report');

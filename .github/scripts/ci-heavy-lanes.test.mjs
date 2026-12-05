@@ -248,7 +248,8 @@ describe('visual, accessibility and RTL owners', () => {
     expect(visual.outputs.visual_blocks).toBe(
       '${{ steps.blocking.outputs.blocks }}',
     );
-    // The test join fails on the output, never on pr-visual's own result.
+    // The test join fails on the output, and on a pr-visual that ended
+    // undecided while the switch is on; never on pr-visual's result alone.
     const join = ci.jobs.test.steps.find(
       candidate =>
         candidate.name === "Fail on the pull request's own screenshot changes",

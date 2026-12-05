@@ -306,6 +306,12 @@ describe('blocking.mjs', () => {
           .filter(line => line.startsWith('blocks='))
           .map(line => `${line}\n`)
           .join(''),
+        reason:
+          fs
+            .readFileSync(path.join(dir, 'out.txt'), 'utf8')
+            .split('\n')
+            .find(line => line.startsWith('reason='))
+            ?.slice('reason='.length) ?? null,
         record: fs.existsSync(path.join(dir, out))
           ? JSON.parse(fs.readFileSync(path.join(dir, out), 'utf8'))
           : null,
@@ -319,6 +325,8 @@ describe('blocking.mjs', () => {
     for (const input of ['base', 'main-baseline', 'report']) {
       const r = run({prBlocksOwnChanges: true}, {drop: [input]});
       expect(r.output, input).toBe('blocks=false\n');
+      // test reads the reason too: a run that decides nothing names none.
+      expect(r.reason, input).toBe('none');
       expect(r.record.failures.own, input).toEqual([]);
       expect(r.record.failures.main, input).toHaveLength(1);
     }
@@ -395,10 +403,13 @@ describe('blocking.mjs', () => {
       ).output,
     ).toBe('blocks=true\n');
     // A capture that succeeded and planned no shots has nothing to decide.
-    expect(
-      run({prBlocksOwnChanges: true}, {capture: 'success', verdict: null})
-        .output,
-    ).toBe('blocks=false\n');
+    const empty = run(
+      {prBlocksOwnChanges: true},
+      {capture: 'success', verdict: null},
+    );
+    expect(empty.output).toBe('blocks=false\n');
+    // It still names a reason, so test never reads an empty one.
+    expect(empty.reason).toBe('none');
   });
 
   it("outputs blocks=true for an own change only while the base's config turns blocking on, and always exits 0", () => {
