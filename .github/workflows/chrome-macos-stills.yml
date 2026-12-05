@@ -13,8 +13,8 @@
 name: Chrome macOS stills
 # GitHub sets this title from the dispatch inputs before any job runs, so no code a run executes can change it;
 # dedupe trusts an earlier run's key only when that run's title names the same pull request, head, base and publish
-# choice. The title does not name the cells: the key does, and only that pull request's own code can upload a key in
-# a run with its title.
+# choice. The title does not name the cells: the key does, and only code that a run with that title executes (the
+# pull request's head and the base it names) can upload a key in it.
 run-name: "Chrome macOS stills #${{ inputs.pr }} at ${{ inputs.head_sha }} base ${{ inputs.base_sha || '-' }} publish ${{ inputs.publish }}"
 
 on:
@@ -149,8 +149,9 @@ jobs:
     needs: dedupe
     # Runs unless dedupe found a kept complete run of this workflow from main,
     # dispatched in the last six days for this pull request, head, base and
-    # publish choice, with a key for these cells (a key only this pull request's
-    # own code could also have uploaded); a failed dedupe still runs it.
+    # publish choice, with a key for these cells (a key that only the code such
+    # a run executes, its head and the base it names, could also have uploaded);
+    # a failed dedupe still runs it.
     if: ${{ !cancelled() && needs.dedupe.outputs.reuse == '' }}
     # The macOS image the native Swift job uses.
     runs-on: macos-15
