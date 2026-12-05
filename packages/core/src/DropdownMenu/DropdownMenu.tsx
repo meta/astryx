@@ -539,6 +539,9 @@ export type DropdownMenuProps =
 // When the consumer doesn't pass `button`, the default label is looked up
 // at render time so it respects the active InternationalizationProvider
 // locale.
+/** A bottom sheet's action rows: ListItem renders its action as a button or a link. */
+const SHEET_ROW_SELECTOR = 'button, a[href]';
+
 const DEFAULT_BUTTON_I18N_KEY = '@astryx.dropdownMenu.label' as const;
 
 /**
@@ -632,6 +635,16 @@ function DropdownMenuBottomSheet({
   const triggerId = useId();
   const sheetId = useId();
   const actionListRef = useRef<HTMLDivElement>(null);
+  // The sheet's action rows alone: a keyboard open focuses the first or the
+  // last enabled row, never a header or footer control.
+  const {
+    listRef: sheetRowListRef,
+    getItems: getSheetRows,
+    focusFirst: focusFirstSheetRow,
+    focusLast: focusLastSheetRow,
+  } = useInternalListFocus<HTMLUListElement>({
+    itemSelector: SHEET_ROW_SELECTOR,
+  });
   const openModalityRef = useRef<'keyboard' | 'pointer'>('pointer');
   const focusLastOnOpenRef = useRef(false);
   const {
@@ -742,41 +755,30 @@ function DropdownMenuBottomSheet({
     if (!isOpen || openModalityRef.current !== 'keyboard') {
       return;
     }
-    const findAction = () => {
-      const actions = actionListRef.current?.querySelectorAll<HTMLElement>(
-        'button:not(:disabled), a[href]',
-      );
-      if (actions == null || actions.length === 0) {
-        return null;
-      }
-      return focusLastOnOpenRef.current
-        ? actions[actions.length - 1]
-        : actions[0];
-    };
-    const focusAction = (action: HTMLElement) => {
+    const hasRows = () => getSheetRows().length > 0;
+    const focusEdgeRow = () => {
+      const focusEdge = focusLastOnOpenRef.current
+        ? focusLastSheetRow
+        : focusFirstSheetRow;
       focusLastOnOpenRef.current = false;
-      action.focus({preventScroll: true});
+      focusEdge();
     };
     let observer: MutationObserver | null = null;
     let frame = requestAnimationFrame(() => {
-      const action = findAction();
-      if (action != null) {
-        focusAction(action);
+      if (hasRows()) {
+        focusEdgeRow();
         return;
       }
       // The sheet loads on demand, so a keyboard open can arrive before its
       // rows exist. Wait for them, then focus a frame later so the sheet's
       // own open-focus has already run.
       observer = new MutationObserver(() => {
-        const loaded = findAction();
-        if (loaded == null) {
+        if (!hasRows()) {
           return;
         }
         observer?.disconnect();
         observer = null;
-        frame = requestAnimationFrame(() => {
-          focusAction(loaded);
-        });
+        frame = requestAnimationFrame(focusEdgeRow);
       });
       observer.observe(document.body, {childList: true, subtree: true});
     });
@@ -962,6 +964,7 @@ function DropdownMenuBottomSheet({
             <div {...stylex.props(bottomSheetStyles.region)}>{header}</div>
           )}
           <MenuBottomSheetActionList
+            listRef={sheetRowListRef}
             items={currentItems}
             onSelect={handleSelect}
             onOpenSubmenu={(item, title) => {

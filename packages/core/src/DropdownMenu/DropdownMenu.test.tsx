@@ -764,6 +764,45 @@ describe('DropdownMenu', () => {
     );
   });
 
+  it('opens a bottom sheet on ArrowUp at the last action row, not a footer control', async () => {
+    const user = userEvent.setup();
+    render(
+      <DropdownMenu
+        button={{label: 'Actions'}}
+        presentation="bottom-sheet"
+        items={[{label: 'Edit'}, {label: 'Delete'}]}
+        footer={<button type="button">Manage</button>}
+      />,
+    );
+
+    screen.getByRole('button', {name: /Actions/}).focus();
+    await user.keyboard('{ArrowUp}');
+    await waitFor(() =>
+      expect(screen.getByRole('button', {name: 'Delete'})).toHaveFocus(),
+    );
+  });
+
+  it('opens a bottom sheet on ArrowUp at the last enabled row, past a disabled one', async () => {
+    const user = userEvent.setup();
+    render(
+      <DropdownMenu
+        button={{label: 'Actions'}}
+        presentation="bottom-sheet"
+        items={[
+          {label: 'Edit'},
+          {label: 'Share'},
+          {label: 'Delete', isDisabled: true},
+        ]}
+      />,
+    );
+
+    screen.getByRole('button', {name: /Actions/}).focus();
+    await user.keyboard('{ArrowUp}');
+    await waitFor(() =>
+      expect(screen.getByRole('button', {name: 'Share'})).toHaveFocus(),
+    );
+  });
+
   it('keeps focus on the row a keyboard user activated when the open sheet re-renders with new items', async () => {
     const user = userEvent.setup();
     function Counter() {
