@@ -481,7 +481,8 @@ The exhaustive coverage obligation follows the membership and adoption tables.
 
 - `spec:AST-144` — TextInput and TextArea fill a choice card's or option's
   `labelField`, an answer in the person's own words in the label's place;
-  inside it, the card supplies the input's name from its own `label`.
+  inside it, the member, a RadioListItem or a card, supplies the input's name
+  from its own `label`.
 
 ### DEC-1 — Selector is the standalone inline-size exception
 

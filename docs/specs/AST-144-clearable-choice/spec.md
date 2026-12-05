@@ -128,7 +128,7 @@ clicks.
   chosen option again clears it. It comes after any description the builder
   gives and the group's own description, and before a status message and a
   disabled reason (`component:RadioList` FR1, `component:SegmentedControl`
-  FR8). A disabled group, which cannot clear, carries no sentence. That
+  FR8, `component:SelectableCardGroup` FR1). A disabled group, which cannot clear, carries no sentence. That
   sentence is the only hint the group adds.
 
 ### "Something else": a member whose input is its label
@@ -231,7 +231,8 @@ clicks.
   checked option's input as the one Tab stop it adds and how its radio is
   named. FR7 gap: `component:TextInput` and `component:TextArea` require
   their own `label`, so their types ask for it inside `labelField` too, where
-  the card already supplies it from its own `label`.
+  the member, a RadioListItem or a card, already supplies it from its own
+  `label`.
 - SelectableCard's guard for nested content covers keys as well as clicks and
   reads the shared `INTERACTIVE_SELECTORS` list (FR13), which includes editable
   content. This record does not change that list or any other reader of it.
