@@ -25,9 +25,7 @@ export {
 // selection: one choice is a radio group, several a group of checkboxes
 export {
   SelectableCardGroup,
-  SelectableCardGroupItem,
   type SelectableCardGroupProps,
-  type SelectableCardGroupItemProps,
 } from './SelectableCardGroup';
 
 // CircleCheckIndicator — the iOS multiple-selection circle, a checkbox-family
@@ -340,6 +338,10 @@ export * from './CircularProgress';
 export * from './ListInput';
 
 export {useTableInfinityVirtualization} from './TableInfinity/useTableInfinityVirtualization';
+export {
+  useTableInfinityMeasuredRows,
+  type TableInfinityMeasuredRows,
+} from './TableInfinity/useTableInfinityMeasuredRows';
 
 // LogStream — experimental streaming log viewer
 export {
