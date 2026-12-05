@@ -88,9 +88,7 @@ placement and file-drop targets require separate design specifications.
   the insertion line under insertion-line feedback, and the opened gap under shift feedback, except where `spec:AST-103` FR9 keeps the insertion line: a candidate in another tree parent, and under Reduce Motion with a primary pointer that is not coarse.
 - **DR8 — Reduced motion updates directly.** When motion is reduced, the final
   order MUST update without animated travel, and under shift feedback the
-  neighbours do not travel during the drag: an in-place cross-fade marks the
-  candidate position under a coarse primary pointer, and the insertion cue
-  otherwise (`design:reduced-motion` DR1–DR3).
+  neighbours do not travel during the drag: an in-place cross-fade marks the candidate position under every pointer (`design:reduced-motion` DR1, DR2). DR8 gap: under a fine primary pointer the insertion cue marks it instead.
 
 ## Accessibility intent
 

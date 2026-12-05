@@ -133,9 +133,7 @@ Supporting one does not justify omitting another from the durable contract.
   change while the same logical row remains the target of all three styling
   inputs and keeps the observable boundary in FR6.
 - **AV5 — Expansion motion.** Without an `animatedLayout` handle, under a fine
-  pointer a group appears and leaves at once; under reduced motion nothing travels: under a coarse primary
-  pointer the group fades in where it lands and out where it is (DR2), and
-  otherwise it changes at once (`design:reduced-motion` DR3).
+  pointer a group appears and leaves at once; under reduced motion nothing travels: under every pointer the group fades in where it lands and out where it is (`design:reduced-motion` DR2). AV5 gap: under a fine primary pointer it changes at once.
 
 ### Representative states
 

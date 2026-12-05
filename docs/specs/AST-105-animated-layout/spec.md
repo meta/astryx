@@ -99,9 +99,7 @@ const animatedLayout = useAnimatedLayout({containerRef: scrollRef});
   platform-measured curve for it (`spec:AST-094` FR45). A gesture's release
   settles on `spec:AST-094`'s spring from its release velocity; curve tokens
   govern glides that no gesture releases. Both start on the same frame, and
-  Reduce Motion reaches both, as `design:reduced-motion` DR1–DR3
-  require: a cross-fade under a coarse primary pointer, an immediate change
-  otherwise.
+  Reduce Motion reaches both, as `design:reduced-motion` DR1 and DR2 require: a cross-fade under every pointer (gap: under a fine primary pointer it changes at once).
 - **FR5 — Every pointer.** The glide applies under every pointer, a mouse
   included: it removes a layout jump that people using a fine pointer see
   too, so it is a named fine-pointer change under `spec:AST-017` FR59, and
@@ -124,9 +122,7 @@ const animatedLayout = useAnimatedLayout({containerRef: scrollRef});
   another in the same place, such as a skeleton for its content: the two
   overlap so the area is never empty, a short show delay keeps a fast load
   from flashing the first, and a direction carries a forward or back page
-  change. The swap shares FR4's one motion. Under reduced motion it follows
-  `design:reduced-motion` DR1–DR3: an opacity-only cross-fade under a coarse
-  primary pointer, an immediate change otherwise. Layer exits stay with the
+  change. The swap shares FR4's one motion. Under reduced motion it follows `design:reduced-motion` DR1 and DR2: an opacity-only cross-fade under every pointer (gap: under a fine primary pointer it changes at once). Layer exits stay with the
   layer runtime's exit copy (`architecture:layer-runtime` INV14). A swap can
   also hold the area's old content as one transient copy, inert and hidden from
   assistive technology, while the new content enters, and removes it when the
@@ -151,8 +147,7 @@ const animatedLayout = useAnimatedLayout({containerRef: scrollRef});
   paints, keeps a clip that moves with the edge. An optional
   two-state form holds the element's old state as FR8's swap holds it, while
   the element rides the glide of the content beside its moving edge; a reversal
-  from the shown state starts from where it is. Under Reduce Motion it follows
-  `design:reduced-motion` DR2 under a coarse primary pointer and DR3 otherwise.
+  from the shown state starts from where it is. Under Reduce Motion it cross-fades under every pointer (`design:reduced-motion` DR2; gap: under a fine primary pointer it changes at once).
   Every edge reveal in Core is this one:
   - Collapsible, TreeList and Table's row expansion keep its block-end form
     (`component:Collapsible`, `component:TreeList`, `component:Table` FR15).

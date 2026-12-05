@@ -34,10 +34,9 @@ deciding_specs: []
 ## User intent
 
 A person who asks their device to reduce motion still sees every change Astryx
-shows, with no travel, scaling, or springing. On a touch screen a change
-cross-fades, as iOS does with Reduce Motion and Prefer Cross-Fade, except an
-in-place value change and a hover or selection color, which apply at once;
-with a mouse, trackpad, or keyboard the change is immediate.
+shows, with no travel, scaling, or springing. A change cross-fades whatever the pointer, as iOS does with Reduce Motion and
+Prefer Cross-Fade, except an in-place value change and a hover or selection
+color, which apply at once.
 
 ## Design principles
 
@@ -129,10 +128,10 @@ No normative assets are included.
 
 ## Component contract links
 
-- `spec:AST-057` FR5 implements DR2 and DR3 for a swiped row's slide out,
-  spring back, and hold-out.
-- `component:BottomSheetSwitcher` FR3 and ORD1 implement DR2 and DR3 for a
-  handoff between sheets.
+- `spec:AST-057` FR5 implements DR2 for a swiped row's slide out, spring back,
+  and hold-out.
+- `component:BottomSheetSwitcher` FR3 and ORD1 implement DR2 for a handoff
+  between sheets.
 
 ### Verification
 
