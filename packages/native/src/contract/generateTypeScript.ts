@@ -35,7 +35,7 @@ function tsType(type: PropType, content = 'AstryxContentNode'): string {
     case 'record':
       return `{${members(type.fields, ' ', content)}}`;
     case 'fn':
-      return `(${type.args.map((arg, i) => `arg${i}: ${tsType(arg, content)}`).join(', ')}) => void`;
+      return `(${type.args.map((arg, i) => `arg${i}: ${tsType(arg, content)}`).join(', ')}) => ${type.async ? 'void | Promise<void>' : 'void'}`;
     case 'content':
       return `ReadonlyArray<${content}>`;
     case 'icon':

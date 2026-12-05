@@ -52,6 +52,39 @@ describe('fromComponentDoc', () => {
     expect(contract.webOnly.map(prop => prop.name)).toContain('onPick');
   });
 
+  it('keeps a declared Action as an async callback, and an undeclared one on the web', () => {
+    const actionDoc: ComponentDocLike = {
+      name: 'Saver',
+      props: [
+        {name: 'saveAction', type: '(e: MouseEvent) => void | Promise<void>'},
+        {
+          name: 'changeAction',
+          type: '(value: string) => void | Promise<void>',
+        },
+        {name: 'otherAction', type: '(e: MouseEvent) => void | Promise<void>'},
+      ],
+    };
+    const saver = fromComponentDoc(actionDoc, {
+      name: 'Saver',
+      baseTarget: 'root',
+      actions: ['saveAction', 'changeAction'],
+    });
+    expect(saver.core.saveAction?.type).toEqual({
+      kind: 'fn',
+      args: [],
+      async: true,
+    });
+    expect(saver.core.changeAction?.type).toEqual({
+      kind: 'fn',
+      args: [{kind: 'string'}],
+      async: true,
+    });
+    expect(saver.webOnly.map(prop => prop.name)).toContain('otherAction');
+    expect(generateSwift([saver])['Saver.swift']).toContain(
+      'public var saveAction: (@MainActor () async -> Void)?',
+    );
+  });
+
   it('projects a wider web type to its portable values, each one web value', () => {
     const sized = fromComponentDoc(
       {

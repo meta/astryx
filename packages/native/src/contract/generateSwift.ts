@@ -82,8 +82,13 @@ class SwiftWriter {
         this.decls.push(this.struct(name, type.fields, RECORD_CONFORMANCES));
         return name;
       }
-      case 'fn':
-        return `(${type.args.map((arg, i) => this.type(owner, `${prop}Arg${i}`, arg)).join(', ')}) -> Void`;
+      case 'fn': {
+        const args = `(${type.args.map((arg, i) => this.type(owner, `${prop}Arg${i}`, arg)).join(', ')})`;
+        // An Action runs on the main actor, where the view awaits it.
+        return type.async
+          ? `@MainActor ${args} async -> Void`
+          : `${args} -> Void`;
+      }
       case 'content':
         return '[AstryxNode]';
       case 'icon':

@@ -70,6 +70,12 @@ export interface NativeAdditions {
    */
   readonly callbacks?: readonly string[];
   /**
+   * Callbacks core documents as an Action, returning `void | Promise<void>`,
+   * such as a button's `clickAction`. Their core form is an async callback
+   * that takes no DOM event; a native component is pending while one runs.
+   */
+  readonly actions?: readonly string[];
+  /**
    * Core props whose name a platform toolkit also uses, with the same meaning
    * (AST-082 FR8 forbids only a different meaning), and why: a button's
    * `onClick` is a press in Compose too.
@@ -201,13 +207,22 @@ export function fromComponentDoc(
       };
       continue;
     }
-    let parsed = parseDocType(String(prop.type ?? ''));
+    const isAction = additions.actions?.includes(prop.name) === true;
+    const docType = String(prop.type ?? '');
+    // An Action's promise is what the platform awaits; without it the type is
+    // the callback's own.
+    let parsed = parseDocType(
+      isAction ? docType.replace(/\s*\|\s*Promise<void>\s*$/, '') : docType,
+    );
     if (
       !parsed.ok &&
       parsed.eventOnly === true &&
-      additions.callbacks?.includes(prop.name)
+      (isAction || additions.callbacks?.includes(prop.name))
     ) {
       parsed = {ok: true, type: {kind: 'fn', args: []}};
+    }
+    if (isAction && parsed.ok && parsed.type.kind === 'fn') {
+      parsed = {ok: true, type: {...parsed.type, async: true}};
     }
     if (!parsed.ok) {
       webOnly.push({name: prop.name, reason: parsed.reason});

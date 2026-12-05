@@ -209,3 +209,68 @@ import Testing
   #expect(Astryx.Button(label: "Go").iconSize == .sm)
   #expect(Astryx.Button(label: "Go", size: .lg).iconSize == .md)
 }
+
+// Core Button's clickAction: it runs after onClick, once per press in flight
+// unless interruptible, and the Button is busy until it returns.
+
+@MainActor
+private func settle(_ done: () -> Bool) async {
+  for _ in 0..<1000 where !done() {
+    await Task.yield()
+  }
+}
+
+@MainActor
+@Test func aClickActionRunsAfterOnClickOncePerActionInFlight() async {
+  var order: [String] = []
+  var release: CheckedContinuation<Void, Never>?
+  let button = Astryx.Button(label: "Save", onClick: { order.append("click") }, clickAction: {
+    order.append("action")
+    await withCheckedContinuation { release = $0 }
+  })
+  button.activate()
+  button.activate()
+  await settle { release != nil }
+  #expect(order == ["click", "action"])
+  #expect(button.isPending)
+  #expect(button.loadingValue == "Loading")
+  release?.resume()
+  await settle { !button.isPending }
+  #expect(!button.isPending)
+  #expect(button.loadingValue == nil)
+}
+
+@MainActor
+@Test func anInterruptibleButtonStartsAnActionOnEachPress() async {
+  var runs = 0
+  var releases: [CheckedContinuation<Void, Never>] = []
+  let button = Astryx.Button(label: "Retry", isInterruptible: true, clickAction: {
+    runs += 1
+    await withCheckedContinuation { releases.append($0) }
+  })
+  button.activate()
+  button.activate()
+  await settle { releases.count == 2 }
+  #expect(runs == 2)
+  releases.forEach { $0.resume() }
+  await settle { !button.isPending }
+  #expect(!button.isPending)
+}
+
+@MainActor
+@Test func aPendingActionRevealsItsSpinnerOnlyAfterTheDelay() async throws {
+  var release: CheckedContinuation<Void, Never>?
+  let button = Astryx.Button(label: "Save", clickAction: {
+    await withCheckedContinuation { release = $0 }
+  })
+  button.activate()
+  await settle { release != nil }
+  #expect(!button.showsSpinner)
+  try await Task.sleep(for: .milliseconds(450))
+  #expect(button.showsSpinner)
+  release?.resume()
+  await settle { !button.isPending }
+  #expect(!button.showsSpinner)
+  // Explicit loading on a Button that is not interruptible shows it at once.
+  #expect(Astryx.Button(label: "Save", isLoading: true).showsSpinner)
+}

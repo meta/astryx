@@ -17,6 +17,12 @@ public struct Button<EndContent: View>: View {
   @Environment(\.colorSchemeContrast) private var contrast
   /// Whether a system bar hosts this Button, as its bar probe reports.
   @State private var isInBar = false
+  /// The `clickAction`s in flight (core Button FR6–FR8).
+  @State private var actions = ButtonActions()
+  /// Whether an interruptible Button's `isLoading` spinner shows yet: it
+  /// waits the reveal delay, as a pending Action's does (core Button FR8).
+  @State private var isLoadingRevealed = false
+  @Environment(\.accessibilityReduceMotion) private var reducesMotion
   /// Which part of a Button with `href` holds focus: its link, or the button
   /// it draws while disabled.
   enum Part: Hashable { case link, button }
@@ -37,7 +43,7 @@ public struct Button<EndContent: View>: View {
   ///   - isLoading: core's `isLoading`: a spinner over the label, undimmed and
   ///     focusable, "Loading" spoken, presses ignored until it finishes.
   ///   - isInterruptible: core's `isInterruptible`: presses still land while
-  ///     loading, so they can interrupt it.
+  ///     loading or while an Action is pending, and each starts a new Action.
   ///   - isDisabled: core's `isDisabled`.
   ///   - icon: core's `icon`, a shared icon name drawn before the words; an
   ///     unsized icon is `sm` in a small or medium button and `md` in a large
@@ -55,6 +61,9 @@ public struct Button<EndContent: View>: View {
   ///     system opens.
   ///   - base: core's base props.
   ///   - onClick: core's `onClick`, the press.
+  ///   - clickAction: core's `clickAction`, an Action that runs after
+  ///     `onClick` on each press that lands; the Button is pending until it
+  ///     returns.
   ///   - endContent: core's `endContent`, one trailing `Icon` or `Badge`
   ///     after the words; the icon-only form does not draw it.
   public init(
@@ -73,6 +82,7 @@ public struct Button<EndContent: View>: View {
     href: String? = nil,
     base: AstryxBaseProps = AstryxBaseProps(),
     onClick: (() -> Void)? = nil,
+    clickAction: (@MainActor () async -> Void)? = nil,
     @ViewBuilder endContent: () -> EndContent = { EmptyView() }
   ) {
     self.init(
@@ -90,6 +100,7 @@ public struct Button<EndContent: View>: View {
         children: children,
         tooltip: tooltip,
         onClick: onClick,
+        clickAction: clickAction,
         href: href,
         base: base
       ),
@@ -98,6 +109,24 @@ public struct Button<EndContent: View>: View {
   }
 
   var isLoading: Bool { props.isLoading == true }
+  /// Whether a `clickAction` is in flight.
+  var isPending: Bool { actions.pending > 0 }
+  /// Busy: loading, or an Action in flight (core Button FR8).
+  var isBusy: Bool { isLoading || isPending }
+  var isInterruptible: Bool { props.isInterruptible == true }
+
+  /// Whether the spinner shows. Explicit `isLoading` on a Button that is not
+  /// interruptible and has no Action pending shows it at once; a pending
+  /// Action, and any busy state of an interruptible Button, waits the reveal
+  /// delay, so a fast Action never flashes a spinner (core Button FR8).
+  var showsSpinner: Bool {
+    if isLoading && !isInterruptible && !isPending { return true }
+    return isPending ? actions.isRevealed : isLoading && isLoadingRevealed
+  }
+
+  /// Core's default `--duration-medium-min`; the Swift theme carries no
+  /// motion tokens. Reduce Motion shows the spinner at once.
+  var revealDelay: Duration { reducesMotion ? .zero : .milliseconds(310) }
   var isIconOnly: Bool { props.isIconOnly == true }
 
   /// The size an unsized `Icon` in the button draws at, as in core: `sm` in
@@ -128,8 +157,14 @@ public struct Button<EndContent: View>: View {
       .astryxTooltip(props.tooltip, hint: props.tooltip, focus: .control)
       .accessibilityLabel(SwiftUI.Text(accessibilityText))
       .accessibilityValue(SwiftUI.Text(loadingValue ?? ""))
-      .onChange(of: isLoading) { _, loading in
-        if loading { AccessibilityNotification.Announcement(AstryxStrings.buttonLoading).post() }
+      .onChange(of: isBusy) { _, busy in
+        if busy { AccessibilityNotification.Announcement(AstryxStrings.buttonLoading).post() }
+      }
+      .task(id: isLoading) {
+        isLoadingRevealed = false
+        guard isLoading, isInterruptible else { return }
+        try? await Task.sleep(for: revealDelay)
+        if !Task.isCancelled { isLoadingRevealed = true }
       }
       .astryxBase(props.base)
   }
@@ -146,7 +181,7 @@ public struct Button<EndContent: View>: View {
         SwiftUI.Link(destination: destination) { content }
           .environment(\.openURL, OpenURLAction { _ in
             let lands = acceptsPress
-            if lands { props.onClick?() }
+            if lands { press() }
             return lands ? .systemAction : .handled
           })
           .focused($focus, equals: .link)
@@ -195,9 +230,9 @@ public struct Button<EndContent: View>: View {
     .environment(\.astryxIconDefaultSize, iconSize)
     // The content keeps its place while loading so the width holds; the
     // spinner draws over it.
-    .opacity(isLoading ? 0 : 1)
+    .opacity(showsSpinner ? 0 : 1)
       .overlay {
-        if isLoading {
+        if showsSpinner {
           ProgressView().controlSize(.small).tint(foreground)
         }
       }
@@ -285,18 +320,29 @@ public struct Button<EndContent: View>: View {
 
   /// What assistive technology reads after the label while loading: core's
   /// catalog message, in the person's language.
-  var loadingValue: String? { isLoading ? AstryxStrings.buttonLoading : nil }
+  /// It is read as soon as the Button is busy, before the spinner shows.
+  var loadingValue: String? { isBusy ? AstryxStrings.buttonLoading : nil }
 
-  /// Whether a press lands now: not while loading, unless interruptible.
-  var acceptsPress: Bool { !isDisabled && (!isLoading || props.isInterruptible == true) }
+  /// Whether a press lands now: not while loading or while an Action is
+  /// pending, unless interruptible (core Button FR7).
+  var acceptsPress: Bool { !isDisabled && (!isBusy || isInterruptible) }
 
   /// A disabled Button keeps its focus stop (core Button FR10).
   var keepsFocusWhileDisabled: Bool { isDisabled }
 
-  /// Runs `onClick` when a press lands.
+  /// Runs the press when it lands.
   func activate() {
     guard acceptsPress else { return }
+    press()
+  }
+
+  /// `onClick` first, then `clickAction` (core Button FR6). A native
+  /// `onClick` cannot prevent the Action.
+  private func press() {
     props.onClick?()
+    if let action = props.clickAction {
+      actions.run(action, revealAfter: revealDelay)
+    }
   }
 
   var height: CGFloat {
@@ -492,6 +538,36 @@ private struct SystemBarLabel: ViewModifier {
         )
     } else {
       content
+    }
+  }
+}
+
+/// The `clickAction`s a Button has in flight. A class, so a press reads the
+/// count the press before it raised, and two presses in one moment start one
+/// Action unless the Button is interruptible (core Button FR7).
+@MainActor @Observable
+final class ButtonActions {
+  private(set) var pending = 0
+  /// Whether the pending spinner shows: after the reveal delay, so a fast
+  /// Action never flashes one.
+  private(set) var isRevealed = false
+
+  nonisolated init() {}
+
+  func run(_ action: @escaping @MainActor () async -> Void, revealAfter delay: Duration) {
+    pending += 1
+    if pending == 1 {
+      Task { [weak self] in
+        try? await Task.sleep(for: delay)
+        guard let self, self.pending > 0 else { return }
+        self.isRevealed = true
+      }
+    }
+    Task { [weak self] in
+      await action()
+      guard let self else { return }
+      self.pending -= 1
+      if self.pending == 0 { self.isRevealed = false }
     }
   }
 }
