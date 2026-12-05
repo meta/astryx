@@ -226,9 +226,9 @@ they are separately named.
   `ci:run-visual`, `ci:run-a11y` or `ci:run-rtl`, in each case last applied by
   someone with write, maintain or admin access, and a lookup that cannot
   confirm that runs nothing. A label runs only its own suite. The swizzle
-  proof (`swizzle-proof`, `spec:AST-110` FR7) follows the same rule under
-  `ci:run-swizzle`: a pull request runs it only with that label, and no
-  default check replaces it. A Lab-only pull
+  proof (`swizzle-proof`, `spec:AST-110` FR7) differs: every pull request
+  proves the Core targets its own change reaches, unlabelled; `ci:run-swizzle`
+  proves every package's targets the change reaches (`spec:AST-110` DEC-3). A Lab-only pull
   request (FR26) runs no default touched-components check and no contract
   job; its labels still
   run their suites. Without a label, a pull request update
@@ -324,7 +324,7 @@ they are separately named.
   module it imports; a computed `import()`, a child process, or a library that
   reads sources for it (the TypeScript compiler, a bundler) counts as reading
   sources; and every test that loads a changed workspace package from its build,
-  by the package's name or a path into its `dist/`. A pull request's test run, scoped or full, leaves out the swizzle proof unless the pull request carries `ci:run-swizzle` (FR12); the proof runs on `main` after merge and in full at release (`spec:AST-110` FR7, DEC-3). When a pull request runs
+  by the package's name or a path into its `dist/`. A pull request's test run, scoped or full, leaves the swizzle proof to its own legs: every pull request proves the Core targets its own change reaches, unlabelled, and `ci:run-swizzle` proves every package's (FR12); the proof also runs on `main` after merge and in full at release (`spec:AST-110` FR7, DEC-3). When a pull request runs
   them at their opted-in scope (FR12: only with their `ci:run-visual` or
   `ci:run-rtl` label), the visual and RTL owners audit one affected set of
   component folders: the changed components
@@ -1249,6 +1249,11 @@ CI can still pass 120 in six bounded ways, the first three rare:
 - A pull request labelled `release-critical` starts at once whatever the
   load, even while a `main` check waits (DEC-30). CI is over by at most that run's jobs while it runs; such pull
   requests are rare.
+
+Admission also counts an unlabelled pull request's swizzle legs by the proof's
+own scope rule (every leg when the scope can't be read) and announces them as
+"Hold N more jobs for the swizzle proof"; the per-label reservation
+(`label-legs`) is unchanged.
 
 Rejected: a fixed reserve for `main` (it left about half the ceiling idle and
 stalled the pull-request queue); starting `main`'s checks at once (a burst would
