@@ -17,7 +17,7 @@ import * as stylex from '@stylexjs/stylex';
 import type {StyleXStyles} from '@stylexjs/stylex';
 import {renderIconSlot, type IconType} from '../Icon';
 import {Item} from '../Item';
-import {StaticLabelItem} from '../Item/Item';
+import {StaticLabelItem} from '../Item/StaticLabelItem';
 import {useSelectorRowLayout} from './SelectorRowLayoutContext';
 import type {BaseProps} from '../BaseProps';
 import {mergeProps} from '../utils';

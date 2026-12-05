@@ -12,7 +12,8 @@
 import * as stylex from '@stylexjs/stylex';
 import {describe, expect, it} from 'vitest';
 import {cleanup, render} from '@testing-library/react';
-import {Item, StaticLabelItem, type StaticLabelItemProps} from './Item';
+import {Item} from './Item';
+import {StaticLabelItem, type StaticLabelItemProps} from './StaticLabelItem';
 import {ItemLabelNeededContext} from './ItemLabelContext';
 import {ItemTrailingContext} from './ItemTrailingContext';
 
