@@ -101,29 +101,35 @@ const IMPORT_SPECIFIERS = new Set([
 /**
  * True when `localName` at `path` resolves to a module-scope import that no
  * other binding shadows there. A parameter or local declaration with the
- * same name shadows the import. A `const` in a top-level block or loop joins
- * the module scope beside the import, and shadows it only inside that block.
+ * same name shadows the import. The scope lookup puts a `const` in a block
+ * into the enclosing function's or the module's scope; it shadows the
+ * import only inside that block.
  * @param {any} path any node path inside the file
  * @param {string} localName
  */
 export function isModuleBinding(path, localName) {
-  const scope = lookupScope(path, localName);
-  if (scope?.path.node.type !== 'Program') {
-    return false;
-  }
-  const bindings = scope.getBindings()[localName] ?? [];
-  return (
-    bindings.every(
+  /** @type {Set<any>} */
+  const own = new Set();
+  let scope = lookupScope(path, localName);
+  while (scope != null) {
+    const bindings = scope.getBindings()[localName] ?? [];
+    for (const binding of bindings) {
+      own.add(binding.node);
+    }
+    const shadows = bindings.some(
       (/** @type {any} */ binding) =>
-        IMPORT_SPECIFIERS.has(binding.parent?.node?.type) ||
-        !isInside(path.node, blockOf(binding)),
-    ) &&
-    !declaredBesides(
-      path,
-      localName,
-      new Set(bindings.map((/** @type {any} */ b) => b.node)),
-    )
-  );
+        !IMPORT_SPECIFIERS.has(binding.parent?.node?.type) &&
+        isInside(path.node, blockOf(binding)),
+    );
+    if (shadows) {
+      return false;
+    }
+    if (scope.path.node.type === 'Program') {
+      return !declaredBesides(path, localName, own);
+    }
+    scope = lookupScope(scope.path.parent, localName);
+  }
+  return false;
 }
 
 /**
@@ -160,9 +166,31 @@ export function declaredBesides(path, name, own) {
     root = root.parent;
   }
   const use = path.node;
-  return declarationsOf(root.node, name).some(
+  return fileDeclarationsOf(root.node, name).some(
     ({id, holder}) => !own.has(id) && encloses(holder, use),
   );
+}
+
+/** Each file's declarations by name, so a file is walked once per name. */
+const declarationsByFile = new WeakMap();
+
+/**
+ * `declarationsOf` for a whole file, kept for the file's other references.
+ * @param {any} root @param {string} name
+ * @returns {Declaration[]}
+ */
+function fileDeclarationsOf(root, name) {
+  let byName = declarationsByFile.get(root);
+  if (byName == null) {
+    byName = new Map();
+    declarationsByFile.set(root, byName);
+  }
+  let found = byName.get(name);
+  if (found == null) {
+    found = declarationsOf(root, name);
+    byName.set(name, found);
+  }
+  return found;
 }
 
 /**
@@ -173,6 +201,22 @@ export function declaredBesides(path, name, own) {
  */
 export function declaredWithin(path, name, own) {
   return declarationsOf(path.node, name).some(({id}) => !own.has(id));
+}
+
+/**
+ * Whether `path`'s node holds a declaration of `name`, other than the
+ * identifiers in `own`, that the scope lookup puts in the wrong scope: a
+ * block-scoped declaration in a block that is not a function's body, one in a
+ * `catch` clause whose parameter is a pattern, a parameter of a method with a
+ * computed key, or an `import x =` alias. A
+ * reference under such a declaration may mean it, and the lookup cannot tell.
+ * @param {any} path @param {string} name @param {Set<any>} own
+ * @returns {boolean}
+ */
+export function misreadDeclaredWithin(path, name, own) {
+  return declarationsOf(path.node, name).some(
+    ({id, misread}) => misread && !own.has(id),
+  );
 }
 
 /** Whether `outer`'s source range holds `node`'s. */
@@ -189,16 +233,22 @@ const FUNCTION_SCOPE_TYPES = /Function|Method/;
 const BLOCK_SCOPE_TYPES = new Set([...BLOCK_TYPES, 'Program', 'TSModuleBlock']);
 
 /**
+ * @typedef {{id: any, holder: any, misread: boolean}} Declaration
+ * `holder` is the node whose range the declaration covers. `misread` marks a
+ * declaration that the scope lookup puts in the wrong scope.
+ */
+
+/**
  * Each identifier named `name` that `node` or anything inside it declares,
  * with the node whose range the declaration covers: a variable's block (or
  * function, for `var`), a function or class name's block (or the function or
  * class itself, for an expression), a parameter's function, a `catch`
  * parameter's clause, an import's program, or an `import x =` alias's block.
  * @param {any} node @param {string} name
- * @returns {{id: any, holder: any}[]}
+ * @returns {Declaration[]}
  */
 function declarationsOf(node, name) {
-  /** @type {{id: any, holder: any}[]} */
+  /** @type {Declaration[]} */
   const found = [];
   /** @type {any[]} */
   const ancestors = [];
@@ -214,6 +264,31 @@ function declarationsOf(node, name) {
   const nearestBlock = () => nearest(n => BLOCK_SCOPE_TYPES.has(n.type));
   const nearestFunction = () =>
     nearest(n => FUNCTION_SCOPE_TYPES.test(n.type) || n.type === 'Program');
+  // A block that is not a function's body, and a `catch` clause whose
+  // parameter is a pattern: the scope lookup does not scope these.
+  const inPatternCatch = () => {
+    for (let i = ancestors.length - 1; i >= 0; i--) {
+      const at = ancestors[i];
+      if (FUNCTION_SCOPE_TYPES.test(at.type)) {
+        return false;
+      }
+      if (at.type === 'CatchClause') {
+        return at.param != null && at.param.type !== 'Identifier';
+      }
+    }
+    return false;
+  };
+  /** @param {any} block */
+  const isNestedBlock = block => {
+    if (block == null || !BLOCK_TYPES.has(block.type)) {
+      return false;
+    }
+    const index = ancestors.lastIndexOf(block);
+    const above = index > 0 ? ancestors[index - 1] : null;
+    return !(above != null && FUNCTION_SCOPE_TYPES.test(above.type));
+  };
+  /** @type {boolean} */
+  let misread = false;
   /** @param {any} pattern @param {any} holder */
   const addPattern = (pattern, holder) => {
     if (pattern == null) {
@@ -222,7 +297,11 @@ function declarationsOf(node, name) {
     switch (pattern.type) {
       case 'Identifier':
         if (pattern.name === name) {
-          found.push({id: pattern, holder});
+          found.push({
+            id: pattern,
+            holder,
+            misread: misread || inPatternCatch(),
+          });
         }
         return;
       case 'ObjectPattern':
@@ -260,27 +339,36 @@ function declarationsOf(node, name) {
     }
     const parent = ancestors[ancestors.length - 1];
     if (current.type === 'VariableDeclarator') {
-      addPattern(
-        current.id,
-        parent?.kind === 'var' ? nearestFunction() : nearestBlock(),
-      );
+      const holder =
+        parent?.kind === 'var' ? nearestFunction() : nearestBlock();
+      misread = parent?.kind !== 'var' && isNestedBlock(holder);
+      addPattern(current.id, holder);
+      misread = false;
     } else if (current.type === 'CatchClause') {
       addPattern(current.param, current);
     } else if (IMPORT_SPECIFIERS.has(current.type)) {
       addPattern(current.local, ancestors[0]);
     } else if (current.type === 'TSImportEqualsDeclaration') {
+      misread = true;
       addPattern(current.id, nearestBlock());
+      misread = false;
     }
     if (Array.isArray(current.params)) {
+      // The lookup puts a method's computed key in the method's own scope,
+      // where a parameter of the same name hides the outer binding.
+      misread = current.computed === true && /Method/.test(current.type);
       for (const param of current.params) {
         addPattern(param, current);
       }
+      misread = false;
     }
     if (/Function|Class/.test(current.type) && current.id != null) {
-      addPattern(
-        current.id,
-        /Declaration$/.test(current.type) ? nearestBlock() : current,
-      );
+      const holder = /Declaration$/.test(current.type)
+        ? nearestBlock()
+        : current;
+      misread = holder !== current && isNestedBlock(holder);
+      addPattern(current.id, holder);
+      misread = false;
     }
     ancestors.push(current);
     for (const key of Object.keys(current)) {

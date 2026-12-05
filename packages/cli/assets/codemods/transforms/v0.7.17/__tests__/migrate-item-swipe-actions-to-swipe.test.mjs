@@ -465,6 +465,64 @@ export const Row = () => <Item {...extra} swipeActions={{trailing: []}} />;`;
     await expectStable(output);
   });
 
+  it('defines a swipe once when a parameter elsewhere has the name of a value it reads', async () => {
+    const moduleRaw =
+      await applyTransform(`import {ListItem} from '@astryxdesign/core/List';
+import {archive} from './actions';
+export function Toolbar({archive}) {
+  return archive;
+}
+const a = <ListItem label="A" swipeActions={{trailing: [{label: 'Archive', onActivate: archive}]}} />;`);
+    const moduleOutput = flat(moduleRaw);
+    expect(moduleOutput).toMatch(/const archiveSwipe = createSwipe\(/);
+    expect(moduleOutput).not.toContain('define this swipe once');
+    await expectStable(moduleRaw);
+    const memoRaw = await applyTransform(`import {useCallback} from 'react';
+import {ListItem} from '@astryxdesign/core/List';
+export function Inbox({items, onDelete}) {
+  const remove = useCallback(() => onDelete(), [onDelete]);
+  const labels = items.map(remove => remove.label);
+  return <ListItem label={labels[0]} swipeActions={{trailing: [{label: 'Delete', onActivate: remove}]}} />;
+}`);
+    const memoOutput = flat(memoRaw);
+    expect(memoOutput).toMatch(
+      /const deleteSwipe = useMemo\(\(\) => createSwipe\(.*\), \[remove\]\);/,
+    );
+    expect(memoOutput).not.toContain('define this swipe once');
+    await expectStable(memoRaw);
+  });
+
+  it('migrates rows inside a catch clause with no parameter without failing the file', async () => {
+    const source = `import {Item} from '@astryxdesign/core';
+const extra = {label: 'x'};
+const rows = [];
+try {
+  work();
+} catch {
+  rows.push(<Item {...extra} swipeActions={old} />);
+  rows.push(<Item swipeActions={{trailing: [{label: 'Delete', onActivate: remove}]}} />);
+}`;
+    const output = await applyTransform(source);
+    expect(output).toContain('swipeActions={old}');
+    expect(output).toMatch(/TODO/);
+    expect(output).toMatch(/swipe=\{/);
+    await expectStable(output);
+  });
+
+  it('reads Item as the import outside a nested block of a function that redeclares it', async () => {
+    const source = `import {Item} from '@astryxdesign/core';
+export function Rows({c, old}) {
+  if (c) {
+    const Item = Other;
+    use(Item);
+  }
+  return <Item swipe={undefined} swipeActions={old} />;
+}`;
+    const output = await applyTransform(source);
+    expect(output).toMatch(/TODO/);
+    await expectStable(output);
+  });
+
   it('keeps the props when a namespace import alias shadows the swipe value', async () => {
     const source = `import {Item} from '@astryxdesign/core';
 import {createSwipe} from '@astryxdesign/core/Swipe';

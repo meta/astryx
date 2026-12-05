@@ -44,7 +44,7 @@
 import {
   blockOf,
   declaredBesides,
-  declaredWithin,
+  misreadDeclaredWithin,
   importedComponents,
   isInside,
   lookupScope,
@@ -939,7 +939,7 @@ function fixedWhereDefined(j, objectPath, created, owner = null) {
     if (node?.type !== 'Identifier') {
       return false;
     }
-    const bindings = p.scope?.lookup(node.name)?.getBindings()[node.name] ?? [];
+    const bindings = lookupScope(p, node.name)?.getBindings()[node.name] ?? [];
     return (
       bindings.length > 0 &&
       bindings.every(
@@ -950,17 +950,17 @@ function fixedWhereDefined(j, objectPath, created, owner = null) {
   };
   /** Whether a name is one of the owner's locals: a dependency of its memo. */
   const ownerLocal = (/** @type {any} */ p, /** @type {string} */ name) =>
-    owner != null && p.scope?.lookup(name)?.path.node === owner;
+    owner != null && lookupScope(p, name)?.path.node === owner;
   /**
    * Whether an owner's local can change between renders, so its memo
    * depends on it. A ref or a setter is stable and stays out of the
    * dependencies: a ref's `current` read at render would freeze.
    */
   const changingLocal = (/** @type {any} */ p, /** @type {string} */ name) =>
-    ownerLocal(p, name) && !isStable(p.scope.lookup(name), name);
+    ownerLocal(p, name) && !isStable(lookupScope(p, name), name);
   /** Whether a name is bound inside the options, as a callback's parameter. */
   const ownBinding = (/** @type {any} */ p, /** @type {string} */ name) => {
-    const scope = p.scope?.lookup(name);
+    const scope = lookupScope(p, name);
     return scope != null && isInside(scope.path.node, object);
   };
   /** The identifier a chain of member reads and calls starts from, or null. */
@@ -1007,7 +1007,7 @@ function fixedWhereDefined(j, objectPath, created, owner = null) {
       if (ownerLocal(p, p.node.name) || ownBinding(p, p.node.name)) {
         return;
       }
-      const scope = p.scope?.lookup(p.node.name);
+      const scope = lookupScope(p, p.node.name);
       if (scope == null) {
         fixed = FIXED_GLOBALS.has(p.node.name);
         return;
@@ -1181,7 +1181,7 @@ function placementOf(j, root, rowPath, objectPath, created, swipeOptions) {
       movable = false;
       return;
     }
-    const scope = p.scope?.lookup(p.node.name);
+    const scope = lookupScope(p, p.node.name);
     if (scope != null && !isInside(scope.path.node, object)) {
       outer.push({
         name: p.node.name,
@@ -1736,7 +1736,7 @@ function carriesNoSwipeProps(spread, rowPath, j, created) {
     return false;
   }
   const bindings =
-    rowPath.scope?.lookup(argument.name)?.getBindings()[argument.name] ?? [];
+    lookupScope(rowPath, argument.name)?.getBindings()[argument.name] ?? [];
   if (bindings.length !== 1) {
     return false;
   }
@@ -1874,9 +1874,11 @@ function onlySpreadOrRead(j, binding, name, created) {
 }
 
 /**
- * Whether another declaration of `name` sits inside `scope`, other than the
- * binding itself. A reference under it may mean that name, and the scope
- * lookup can miss it, so no proof can tell the references apart: it refuses.
+ * Whether a declaration of `name` that the scope lookup puts in the wrong
+ * scope sits inside `scope`, other than the binding itself. A reference under
+ * it may mean that name, and the lookup cannot tell, so no proof can tell the
+ * references apart: it refuses. A declaration the lookup scopes correctly,
+ * such as a parameter of the same name, changes nothing.
  * @param {any} scope @param {string} name
  * @returns {boolean}
  */
@@ -1884,7 +1886,7 @@ function redeclaredInside(scope, name) {
   const own = new Set(
     (scope.getBindings()[name] ?? []).map((/** @type {any} */ b) => b.node),
   );
-  return declaredWithin(scope.path, name, own);
+  return misreadDeclaredWithin(scope.path, name, own);
 }
 
 /**
@@ -2107,7 +2109,7 @@ function chainRoot(node) {
 function readItemKey(j, rowPath, objectPath, sides, keyAttribute, created) {
   const key = chain(attributeValue(keyAttribute));
   const keyRoot = chainRoot(key);
-  const keyScope = keyRoot == null ? null : rowPath.scope?.lookup(keyRoot.name);
+  const keyScope = keyRoot == null ? null : lookupScope(rowPath, keyRoot.name);
   if (keyScope == null || keyScope.path.node.type === 'Program') {
     return;
   }
@@ -2141,7 +2143,7 @@ function readItemKey(j, rowPath, objectPath, sides, keyAttribute, created) {
           (/** @type {any} */ p) =>
             sameChain(p.node, key) &&
             (key.type !== 'Identifier' || isReference(p)) &&
-            p.scope?.lookup(keyRoot.name)?.path.node === keyScope.path.node,
+            lookupScope(p, keyRoot.name)?.path.node === keyScope.path.node,
         )
         .paths();
       if (reads.length === 0) {
