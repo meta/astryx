@@ -13,6 +13,10 @@ import type {NativeAdditions} from '../contract/fromComponentDoc.js';
 export const button: NativeAdditions = {
   name: 'Button',
   baseTarget: 'root',
+  // `icon` is a leading shared icon; `children` replaces the visible words
+  // while `label` stays the accessible name; `endContent` holds one trailing
+  // Icon or Badge.
+  slots: {icon: 'icon', children: 'text', endContent: 'content'},
   callbacks: ['onClick'],
   sameMeaning: {onClick: 'a press, as in Compose'},
   projections: {width: {content: 'auto', fill: '100%'}},
@@ -22,6 +26,5 @@ export const button: NativeAdditions = {
     form: 'HTML form owner',
     target: 'HTML link target',
     rel: 'HTML link relationship',
-    isIconOnly: 'needs an icon, which has no core slot yet',
   },
 };
