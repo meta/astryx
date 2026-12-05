@@ -149,7 +149,6 @@ export function isFocusStrandedByHiding(
   return isFocusInsideOrLost(surface) && frames.every(isFocusInsideOrLost);
 }
 
-/** An element that takes focus from script: an HTML or an SVG element. */
 type FocusTarget = HTMLElement | SVGElement;
 
 /**
@@ -202,7 +201,6 @@ function focusedInside(element: Element | null): Element | null {
     : focused;
 }
 
-/** Whether `value` is an element that takes focus from script. */
 function takesFocus(value: Element | null): value is FocusTarget {
   return (
     isElement(value) &&
