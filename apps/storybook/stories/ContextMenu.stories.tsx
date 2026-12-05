@@ -669,6 +669,10 @@ const headlessStyles = stylex.create({
   listItems: {
     maxWidth: '320px',
   },
+  region: {
+    padding: '32px',
+    maxWidth: '320px',
+  },
 });
 
 /**
@@ -827,4 +831,35 @@ export const HeadlessOnAModalDialog: Story = {
     },
   },
   render: () => <DialogWithMenu />,
+};
+
+/** A row with its own menu inside a ContextMenu region. */
+function RowInsideContextMenu() {
+  const rowRef = useRef<HTMLDivElement>(null);
+  useContextMenu(rowRef, {
+    label: 'Row menu',
+    items: [{label: 'Archive'}, {label: 'Delete'}],
+  });
+  return (
+    <ContextMenu items={[{label: 'Region action'}]} label="Region menu">
+      <div {...stylex.props(headlessStyles.region)}>
+        <div ref={rowRef} tabIndex={0} data-testid="nested-row">
+          A row with its own menu
+        </div>
+      </div>
+    </ContextMenu>
+  );
+}
+
+export const HeadlessRowInsideAContextMenu: Story = {
+  name: 'Headless / useContextMenu on a row inside a ContextMenu',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A row with its own menu sits inside a ContextMenu region. A right click, Shift+F10 or a long press on the row opens only the row menu; elsewhere in the region, the region menu opens.',
+      },
+    },
+  },
+  render: () => <RowInsideContextMenu />,
 };

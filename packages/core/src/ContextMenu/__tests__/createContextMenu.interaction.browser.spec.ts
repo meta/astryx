@@ -3,9 +3,10 @@
 /**
  * @file createContextMenu.interaction.browser.spec.ts
  * @input The built "Headless / createContextMenu on a list row",
- *   "Headless / useContextMenu on ListItem rows" and "Headless /
- *   useContextMenu on a modal dialog" ContextMenu stories, the engine's own
- *   finger, a mouse and the keyboard
+ *   "Headless / useContextMenu on ListItem rows", "Headless / useContextMenu
+ *   on a modal dialog" and "Headless / useContextMenu on a row inside a
+ *   ContextMenu" ContextMenu stories, the engine's own finger, a mouse and
+ *   the keyboard
  * @output Real-browser proof of the headless context menu: a held finger, a
  *   right click and Shift+F10 each open it once on a list row; the finger's
  *   release clicks nothing; Escape returns focus to the row, even from
@@ -17,7 +18,8 @@
  *   list keeps `ul > li` and every divider, and a right click opens the
  *   row's menu. On an element that is itself a modal dialog, the menu takes
  *   focus and keys, and a choice acts; a right click or Shift+F10 inside
- *   the open menu leaves it where it is.
+ *   the open menu leaves it where it is. A right click on a row with its
+ *   own menu inside a ContextMenu opens only the row's menu.
  * @position Run with `pnpm test:interaction createContextMenu`
  */
 
@@ -35,6 +37,7 @@ const storybook = withStorybook(test);
 const STORY = 'core-contextmenu--headless-on-a-list-row';
 const LIST_ITEMS_STORY = 'core-contextmenu--headless-on-list-items';
 const DIALOG_STORY = 'core-contextmenu--headless-on-a-modal-dialog';
+const NESTED_STORY = 'core-contextmenu--headless-row-inside-a-context-menu';
 
 async function centerOf(page: Page, testId: string) {
   const box = await page.getByTestId(testId).boundingBox();
@@ -307,4 +310,13 @@ test('on an element that is itself a modal dialog, a right click or Shift+F10 in
   expect(Math.abs((after?.x ?? 0) - before.x)).toBeLessThan(4);
   expect(Math.abs((after?.y ?? 0) - before.y)).toBeLessThan(4);
   await expect(page.getByTestId('dialog-log')).toHaveText('open');
+});
+
+test("a right click on a row with its own menu inside a ContextMenu opens only the row's menu (spec:AST-107 FR8)", async ({
+  page,
+}) => {
+  await openStory(page, storybook(), NESTED_STORY);
+  await page.getByTestId('nested-row').click({button: 'right'});
+  await expect(page.getByRole('menu', {name: 'Row menu'})).toBeVisible();
+  await expect(page.getByRole('menu', {name: 'Region menu'})).toBeHidden();
 });
