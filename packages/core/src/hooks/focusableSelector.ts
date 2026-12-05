@@ -14,7 +14,12 @@
  *   public barrel — internal implementation detail.
  */
 
-import {isDialogShown, isDisplayedWhileClosed} from '../utils/nodeType';
+import {parentAcrossShadow} from '../utils/flatTree';
+import {
+  isDialogShown,
+  isDisplayedWhileClosed,
+  isElement,
+} from '../utils/nodeType';
 import {sharedWeakMap} from '../utils/sharedRealm';
 
 /**
@@ -112,6 +117,35 @@ export function isVisiblyFocusable(el: HTMLElement): boolean {
     }
   }
   return true;
+}
+
+/**
+ * Whether a `display: none` ancestor inside `container` (the container
+ * included) hides the element, such as a wrapper hidden at some widths. The
+ * walk follows the flat tree, so a wrapper outside the shadow root that holds
+ * the element counts. `isVisiblyFocusable` reads only the element's own
+ * display, because a focus return reads it too. Internal.
+ */
+export function isInsideHiddenWrapper(
+  element: HTMLElement,
+  container: HTMLElement,
+): boolean {
+  if (typeof window === 'undefined' || !window.getComputedStyle) {
+    return false;
+  }
+  for (
+    let node = parentAcrossShadow(element);
+    node != null;
+    node = parentAcrossShadow(node)
+  ) {
+    if (isElement(node) && window.getComputedStyle(node).display === 'none') {
+      return true;
+    }
+    if (node === container) {
+      break;
+    }
+  }
+  return false;
 }
 
 /**
