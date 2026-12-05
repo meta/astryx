@@ -1735,34 +1735,70 @@ function carriesNoSwipeProps(spread, rowPath, j, created) {
   if (argument?.type !== 'Identifier') {
     return false;
   }
-  const bindings =
-    lookupScope(rowPath, argument.name)?.getBindings()[argument.name] ?? [];
+  const {name} = argument;
+  const bindings = lookupScope(rowPath, name)?.getBindings()[name] ?? [];
   if (bindings.length !== 1) {
     return false;
   }
-  const declarator = bindings[0].parent?.node;
-  if (declarator?.type !== 'VariableDeclarator') {
-    return (
-      mappedValuesHaveNoSwipeKey(j, bindings[0]) &&
-      onlySpreadOrRead(j, bindings[0], argument.name, created)
+  const [binding] = bindings;
+  const onlySpreadsAndReads = () =>
+    bindingProof(created, binding, 'onlySpreadOrRead', () =>
+      onlySpreadOrRead(j, binding, name, created),
     );
+  const declarator = binding.parent?.node;
+  if (declarator?.type !== 'VariableDeclarator') {
+    return mappedValuesHaveNoSwipeKey(j, binding) && onlySpreadsAndReads();
   }
   return (
-    declarator.id === bindings[0].node &&
-    bindings[0].parent.parent?.node?.kind === 'const' &&
-    isInside(spread, blockOf(bindings[0].parent.parent)) &&
-    !isExported(j, bindings[0], argument.name) &&
-    onlySpreadOrRead(j, bindings[0], argument.name, created) &&
-    !reassigned(
-      j,
-      bindings[0].scope,
-      argument.name,
-      true,
-      new Set(),
-      created,
+    declarator.id === binding.node &&
+    binding.parent.parent?.node?.kind === 'const' &&
+    isInside(spread, blockOf(binding.parent.parent)) &&
+    !bindingProof(created, binding, 'isExported', () =>
+      isExported(j, binding, name),
+    ) &&
+    onlySpreadsAndReads() &&
+    !bindingProof(created, binding, 'reassigned', () =>
+      reassigned(j, binding.scope, name, true, new Set(), created),
     ) &&
     hasNoSwipeKey(declarator.init)
   );
+}
+
+/**
+ * Proofs that read a binding's whole scope, kept per run and per binding, so
+ * a file with many rows that spread one binding walks its scope once. A kept
+ * answer that lets a row through stays right for the run: the nodes the
+ * codemod adds are in `created` and count for nothing, and it adds no write
+ * or use of a file binding. A kept refusal can only be stricter than a fresh
+ * one.
+ * @type {WeakMap<Set<any>, WeakMap<any, Map<string, boolean>>>}
+ */
+const bindingProofs = new WeakMap();
+
+/**
+ * The proof `kind` for `binding` in the run that `created` belongs to,
+ * computed once.
+ * @param {Set<any>} created @param {any} binding @param {string} kind
+ * @param {() => boolean} prove
+ * @returns {boolean}
+ */
+function bindingProof(created, binding, kind, prove) {
+  let byBinding = bindingProofs.get(created);
+  if (byBinding == null) {
+    byBinding = new WeakMap();
+    bindingProofs.set(created, byBinding);
+  }
+  let proofs = byBinding.get(binding.node);
+  if (proofs == null) {
+    proofs = new Map();
+    byBinding.set(binding.node, proofs);
+  }
+  let proof = proofs.get(kind);
+  if (proof == null) {
+    proof = prove();
+    proofs.set(kind, proof);
+  }
+  return proof;
 }
 
 /**
@@ -2199,6 +2235,8 @@ export default function transformer(file, api) {
   const rewrites = [];
   /** Nodes this codemod made, which read nothing from the file. */
   const created = new Set();
+  /** The local name of `createSwipe`, found or imported at the first rewrite. */
+  let createLocal = null;
   /**
    * Every object a row's `swipeActions` holds. A value stored in one is that
    * row's own, not one handed on.
@@ -2368,7 +2406,9 @@ export default function transformer(file, api) {
       const placeComment =
         resolved.component === 'ListItem' ? PLACE_COMMENT : ITEM_PLACE_COMMENT;
       rewrites.push(() => {
-        const create = ensureCreateImport(j, root);
+        // Every rewrite uses one import, so the file is searched once.
+        createLocal ??= ensureCreateImport(j, root);
+        const create = createLocal;
         let expression = unwrap(value);
         for (const [index, {object, sides, replace}] of objects.entries()) {
           const objectPath = j(rowPath)
