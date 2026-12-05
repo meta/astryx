@@ -258,6 +258,7 @@
     "/templates/CollapsibleHookUsage/",
     "/templates/CollapsibleMultipleAccordion/",
     "/templates/CollapsibleShowcase/",
+    "/templates/CollapsibleSidePanelTrigger/",
     "/templates/CollapsibleSingleAccordion/",
     "/templates/CollapsibleWithoutCard/",
     "/templates/ColumnResizeHookUsage/",
