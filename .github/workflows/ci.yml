@@ -2613,8 +2613,9 @@ jobs:
           exit 1
 
       # A screenshot the check captures that moves, without a baseline
-      # update, fails the check (spec:AST-030 FR12); pr-visual's step summary
-      # names each one. A failed or skipped pr-visual blocks nothing here.
+      # update and not main's change (spec:AST-030 FR12), fails the check;
+      # pr-visual's step summary names each one. A failed or skipped pr-visual
+      # blocks nothing here.
       - name: Fail on the pull request's own screenshot changes
         if: needs.pr-visual.outputs.visual_blocks == 'true'
         run: |
@@ -6323,8 +6324,10 @@ jobs:
           if [ -f visual-summary.md ]; then cat visual-summary.md >> "$GITHUB_STEP_SUMMARY"; fi
 
       # A changed shot fails as the pull request's own change unless the pull
-      # request updates its baseline; one main's latest green release report
-      # lists with the same new image is reported only (spec:AST-030 FR12).
+      # request updates its baseline. One whose baseline it leaves alone is
+      # main's, reported only, when main's latest green release report lists it
+      # with the same new image or main re-baselined it to that image after the
+      # branch point (spec:AST-030 FR12).
       # `test` fails on it only while the base's visual-gate.config.json sets
       # prBlocksOwnChanges; the pull request cannot flip that switch.
       - name: Decide which visual changes block
@@ -6345,7 +6348,7 @@ jobs:
           MERGE_BASE=$(api "compare/$BASE_SHA...$HEAD_SHA" | jq -r '.merge_base_commit.sha // empty' 2>/dev/null)
           rm -f .base-visual-baseline.json
           [ -z "$MERGE_BASE" ] || api "contents/.github/visual-baseline/manifest.json?ref=$MERGE_BASE" 'Accept: application/vnd.github.raw' > .base-visual-baseline.json 2>/dev/null || rm -f .base-visual-baseline.json
-          api "contents/.github/scripts/visual-gate/visual-gate.config.json?ref=$BASE_SHA" 'Accept: application/vnd.github.raw' > .base-visual-config.json 2>/dev/null || rm -f .base-visual-config.json
+          api "contents/.github/scripts/visual-gate/visual-gate.config.json?ref=$BASE_REF" 'Accept: application/vnd.github.raw' > .base-visual-config.json 2>/dev/null || rm -f .base-visual-config.json
           # The base branch's current baseline (its tip, not the event's base sha, which can predate a refresh): a shot
           # this pull request leaves alone and captures as the image main re-baselined it to is main's.
           api "contents/.github/visual-baseline/manifest.json?ref=$BASE_REF" 'Accept: application/vnd.github.raw' > .main-visual-baseline.json 2>/dev/null || rm -f .main-visual-baseline.json

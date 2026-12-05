@@ -79,6 +79,15 @@ describe('decideBlocking (spec:AST-030 FR12)', () => {
     });
     expect(same.blocks).toBe(false);
     expect(same.mainDrift.map(entry => entry.key)).toEqual(['core-a--x__l']);
+    // A shot the pull request re-baselines, while its render keeps the image
+    // main's report lists, still differs from its own baseline: its own.
+    const rebaselined = decideBlocking({
+      verdict: verdictOf('core-a--x__l'),
+      manifest: manifestOf(shot('core-a--x__l', 7)),
+      updatedBaselines: new Set(['core-a--x__l']),
+      mainReport,
+    });
+    expect(rebaselined.own.map(entry => entry.key)).toEqual(['core-a--x__l']);
     const different = decideBlocking({
       verdict: verdictOf('core-a--x__l'),
       manifest: manifestOf(shot('core-a--x__l', 8)),

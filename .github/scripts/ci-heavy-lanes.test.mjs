@@ -101,7 +101,7 @@ describe('visual, accessibility and RTL owners', () => {
     // The switch is read from the base, never from the pull request's tree.
     expect(blocking.env.VISUAL_GATE_BLOCKS).toBeUndefined();
     expect(blocking.run).toContain(
-      'contents/.github/scripts/visual-gate/visual-gate.config.json?ref=$BASE_SHA',
+      'contents/.github/scripts/visual-gate/visual-gate.config.json?ref=$BASE_REF',
     );
     expect(blocking.run).toContain('--base-config .base-visual-config.json');
     expect(blocking.run).toContain('status=success');

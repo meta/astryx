@@ -82,8 +82,9 @@ export function baselineUpdates(baseManifest, headManifest) {
 /**
  * Sorts each changed shot of this run (spec:AST-030 FR12):
  
- * - `mainDrift`: `main`'s latest green release report lists the shot as
- *   changed with the same new image, so the change is already on `main`;
+ * - `mainDrift`: the pull request leaves the shot's baseline alone and `main`'s
+ *   latest green release report lists it as changed with the same new image,
+ *   so the change is already on `main`;
  * - `mainBaselined`: the pull request leaves the shot's baseline alone, `main`
  *   updated that baseline after the branch point, and the captured image equals
  *   `main`'s new image, so a main merge picks it up;
@@ -93,8 +94,8 @@ export function baselineUpdates(baseManifest, headManifest) {
  * that still differs is `own`. `baselineUpdated` lists, for the report only, the
  * shots whose baseline the pull request adds or changes. A shot `main` drifted
  * that this run shows with a different image is `own`.
- * Without a release report every changed shot without a baseline update is
- * `own`.
+ * Without a release report no shot is `mainDrift`; `mainBaselined` still
+ * applies, and every other changed shot is `own`.
  * @param {object} options
  * @param {any} options.verdict this run's verdict
  * @param {any} options.manifest this run's raw manifest
@@ -128,7 +129,14 @@ export function decideBlocking({
       diffPixels: change.diffPixels ?? null,
     };
     const image = manifest?.shots?.[key]?.sha256;
-    if (drifted.has(key) && drifted.get(key) === image) mainDrift.push(entry);
+    // A shot the pull request re-baselines and still differs from is its own,
+    // whatever main shows.
+    if (
+      !updatedBaselines.has(key) &&
+      drifted.has(key) &&
+      drifted.get(key) === image
+    )
+      mainDrift.push(entry);
     else if (
       image &&
       branchShots &&
@@ -217,7 +225,7 @@ export function blockingSummary(decision, {enforced, baseUnreadable = false}) {
   }
   if (!decision.mainReportRead) {
     lines.push(
-      "**main report unreadable:** `main`'s latest green release report could not be read, so a changed screenshot counts as this pull request's own unless `main` re-baselined it to this image after the branch point.",
+      "**main report unreadable:** `main`'s latest green release report could not be read, so no changed screenshot counts as drift on `main`: each one counts as this pull request's own unless `main` re-baselined it to this image after the branch point.",
       '',
     );
   }
