@@ -41,12 +41,14 @@ function changeEvent(
 function MaskedPhone({
   initial = '',
   keepsValue = true,
-  name,
+  htmlName,
+  isDisabled,
   onReport,
 }: {
   initial?: string;
   keepsValue?: boolean;
-  name?: string;
+  htmlName?: string;
+  isDisabled?: boolean;
   onReport?: UseInputMaskOptions['onChange'];
 }) {
   const [phone, setPhone] = useState(initial);
@@ -59,13 +61,15 @@ function MaskedPhone({
         setPhone(raw);
       }
     },
-    name,
+    htmlName,
+    isDisabled,
   });
   return (
     <form aria-label="Contact">
       <TextInput
         label="Phone"
         description="Format: (555) 555-5555"
+        isDisabled={isDisabled}
         {...mask.inputProps}
       />
       {mask.hiddenInputProps != null && <input {...mask.hiddenInputProps} />}
@@ -398,7 +402,7 @@ describe('useInputMask on a TextInput', () => {
 
   it('posts the raw value under the name and nothing under the field', async () => {
     const user = userEvent.setup();
-    render(<MaskedPhone name="phone" />);
+    render(<MaskedPhone htmlName="phone" />);
     const field = screen.getByRole('textbox', {name: 'Phone'});
 
     await user.type(field, '5551234567');
@@ -408,6 +412,28 @@ describe('useInputMask on a TextInput', () => {
     expect(field).not.toHaveAttribute('name');
     expect(data.getAll('phone')).toEqual(['5551234567']);
     expect([...data.keys()]).toEqual(['phone']);
+  });
+
+  it('posts nothing for a disabled field, as a disabled TextInput does', () => {
+    render(
+      <>
+        <MaskedPhone initial="5551234567" htmlName="phone" isDisabled />
+        <form aria-label="Plain">
+          <TextInput
+            label="Plain"
+            htmlName="plain"
+            value="5551234567"
+            onChange={() => {}}
+            isDisabled
+          />
+        </form>
+      </>,
+    );
+
+    const masked = screen.getByRole<HTMLFormElement>('form', {name: 'Contact'});
+    const plain = screen.getByRole<HTMLFormElement>('form', {name: 'Plain'});
+    expect([...new FormData(plain).keys()]).toEqual([]);
+    expect([...new FormData(masked).keys()]).toEqual([]);
   });
 
   it('lets a caller inputMode after the spread win', () => {
@@ -444,13 +470,13 @@ describe('useInputMask on a TextInput', () => {
 });
 
 describe('useInputMask returned shape', () => {
-  it('returns exactly the input props, and hidden input props only with a name', () => {
+  it('returns exactly the input props, and hidden input props only with an htmlName', () => {
     const onChange = vi.fn();
     const {result: unnamed} = renderHook(() =>
       useInputMask({mask: PHONE, value: '555', onChange}),
     );
     const {result: named} = renderHook(() =>
-      useInputMask({mask: PHONE, value: '555', onChange, name: 'phone'}),
+      useInputMask({mask: PHONE, value: '555', onChange, htmlName: 'phone'}),
     );
 
     expect(Object.keys(unnamed.current).sort()).toEqual(['inputProps']);
@@ -518,7 +544,7 @@ describe('createInputMask parity with useInputMask', () => {
     ({mask, value, edit, caret}) => {
       const hookReport = vi.fn();
       const {result} = renderHook(() =>
-        useInputMask({mask, value, onChange: hookReport, name: 'field'}),
+        useInputMask({mask, value, onChange: hookReport, htmlName: 'field'}),
       );
       const hookEvent = changeEvent(edit, caret);
       act(() => result.current.inputProps.onChange(edit, hookEvent));
@@ -528,7 +554,7 @@ describe('createInputMask parity with useInputMask', () => {
         mask,
         value,
         onChange: plainReport,
-        name: 'field',
+        htmlName: 'field',
       });
       const input = document.createElement('input');
       input.value = edit;

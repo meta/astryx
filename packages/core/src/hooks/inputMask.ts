@@ -17,6 +17,8 @@ export interface InputMaskHiddenInput {
   name: string;
   /** The raw value, with none of the pattern's literals. */
   value: string;
+  /** Set when the field is disabled, so the form posts nothing for it. */
+  disabled?: true;
 }
 
 /** Configuration for createInputMask. */
@@ -28,7 +30,9 @@ export interface InputMaskOptions {
   /** Called with the raw value and the input event after a change. */
   onChange: (value: string, event: Event) => void;
   /** Form name for the raw value. With it, `hiddenInputProps` is returned. */
-  name?: string;
+  htmlName?: string;
+  /** The field is disabled: a disabled field submits nothing. */
+  isDisabled?: boolean;
 }
 
 /** What a plain input element that owns the mask takes. */
@@ -44,7 +48,7 @@ export interface InputMaskElement {
 /** Result of createInputMask. */
 export interface InputMask {
   inputProps: InputMaskElement;
-  /** Present only with the `name` option. */
+  /** Present only with the `htmlName` option. */
   hiddenInputProps?: InputMaskHiddenInput;
 }
 
@@ -345,10 +349,13 @@ export function applyMaskedEdit(
 
 /** Hidden input props that post the raw value under a form name. */
 export function hiddenInputPropsFor(
-  name: string,
+  htmlName: string,
   value: string,
+  isDisabled: boolean,
 ): InputMaskHiddenInput {
-  return {type: 'hidden', name, value};
+  return isDisabled
+    ? {type: 'hidden', name: htmlName, value, disabled: true}
+    : {type: 'hidden', name: htmlName, value};
 }
 
 /**
@@ -370,7 +377,8 @@ export function createInputMask({
   mask,
   value,
   onChange,
-  name,
+  htmlName,
+  isDisabled = false,
 }: InputMaskOptions): InputMask {
   const inputProps: InputMaskElement = {
     value: formatMaskedValue(value, mask),
@@ -383,7 +391,10 @@ export function createInputMask({
     },
     inputMode: 'numeric',
   };
-  return name == null
+  return htmlName == null
     ? {inputProps}
-    : {inputProps, hiddenInputProps: hiddenInputPropsFor(name, value)};
+    : {
+        inputProps,
+        hiddenInputProps: hiddenInputPropsFor(htmlName, value, isDisabled),
+      };
 }

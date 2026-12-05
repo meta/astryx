@@ -34,10 +34,17 @@ export const docs = {
       required: true,
     },
     {
-      name: 'options.name',
+      name: 'options.htmlName',
       type: 'string',
       description:
         'Form name for the raw value. With it, the hook returns hiddenInputProps.',
+      required: false,
+    },
+    {
+      name: 'options.isDisabled',
+      type: 'boolean',
+      description:
+        'The field is disabled. hiddenInputProps then carries disabled, so the form posts nothing for it, as for a disabled TextInput.',
       required: false,
     },
   ],
@@ -50,9 +57,9 @@ export const docs = {
     },
     {
       name: 'hiddenInputProps',
-      type: "{type: 'hidden'; name: string; value: string} | undefined",
+      type: "{type: 'hidden'; name: string; value: string; disabled?: true} | undefined",
       description:
-        'With the name option only: type "hidden", that name and the raw value. Render an input with them inside the form so the form posts the raw value; the field itself carries no name.',
+        'With the htmlName option only: type "hidden", that name as name, the raw value, and disabled when isDisabled is set. Render an input with them inside the form so the form posts the raw value; the field itself carries no name.',
     },
   ],
   usage: {
@@ -67,7 +74,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'To post raw digits with a form, pass name and render <input {...mask.hiddenInputProps} /> inside the form.',
+          'To post raw digits with a form, pass htmlName and render <input {...mask.hiddenInputProps} /> inside the form. Pass isDisabled with a disabled field, so the form posts nothing for it.',
       },
       {
         guidance: true,

@@ -35,7 +35,7 @@ export interface InputMaskInputProps {
 export interface UseInputMaskReturn {
   /** Spread these onto TextInput. */
   inputProps: InputMaskInputProps;
-  /** Spread these onto a hidden input in the form. Present only with `name`. */
+  /** Spread these onto a hidden input in the form. Present only with `htmlName`. */
   hiddenInputProps?: InputMaskHiddenInput;
 }
 
@@ -48,7 +48,9 @@ export interface UseInputMaskOptions {
   /** Called with the raw value and the change event after a change. */
   onChange: (value: string, event: ChangeEvent<HTMLInputElement>) => void;
   /** Form name for the raw value. With it, `hiddenInputProps` is returned. */
-  name?: string;
+  htmlName?: string;
+  /** The field is disabled: a disabled field submits nothing. */
+  isDisabled?: boolean;
 }
 
 /**
@@ -58,7 +60,7 @@ export interface UseInputMaskOptions {
  * while the browser still owns the edit, so no layout effect or pending caret
  * state is needed. Keep the value controlled: an uncontrolled default renders
  * an unformatted value on the server. To post the raw value with a form, pass
- * `name` and render an input with `hiddenInputProps`.
+ * `htmlName` and render an input with `hiddenInputProps`.
  *
  * @example
  * ```
@@ -67,7 +69,7 @@ export interface UseInputMaskOptions {
  *   mask: '(###) ###-####',
  *   value: phone,
  *   onChange: setPhone,
- *   name: 'phone',
+ *   htmlName: 'phone',
  * });
  * <TextInput
  *   label="Phone"
@@ -81,7 +83,8 @@ export function useInputMask({
   mask,
   value,
   onChange,
-  name,
+  htmlName,
+  isDisabled = false,
 }: UseInputMaskOptions): UseInputMaskReturn {
   const display = useMemo(() => formatMaskedValue(value, mask), [value, mask]);
 
@@ -98,7 +101,10 @@ export function useInputMask({
     onChange: handleChange,
     inputMode: 'numeric',
   };
-  return name == null
+  return htmlName == null
     ? {inputProps}
-    : {inputProps, hiddenInputProps: hiddenInputPropsFor(name, value)};
+    : {
+        inputProps,
+        hiddenInputProps: hiddenInputPropsFor(htmlName, value, isDisabled),
+      };
 }
