@@ -534,10 +534,10 @@ add('tooltip', async (page, check, frame) => {
   );
   await page.locator('body').click({position: {x: 1, y: 1}});
   await page.keyboard.press('Tab');
-  const focused = await page.evaluate(
-    () => document.activeElement?.getAttribute('aria-label') ?? null,
-  );
-  check(focused === 'Online', `Tab: focus on ${focused}`);
+  // The browser's computed role and name for the focused element, as a
+  // screen reader gets them on focus.
+  const focused = (await page.locator(':focus').ariaSnapshot()).trim();
+  check(focused === '- img "Online"', `Tab: focus on ${focused}`);
   await tooltip.waitFor({state: 'visible', timeout: 5_000}).catch(() => {});
   const onFocus = (await tooltip.isVisible().catch(() => false))
     ? (await tooltip.innerText()).trim()
