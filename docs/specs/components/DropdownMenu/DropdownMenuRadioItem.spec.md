@@ -169,12 +169,12 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Design relationships
 
-| Anatomy or state | Design requirement                                        | Representation authority         | Hierarchy role | Component contract |
-| ---------------- | --------------------------------------------------------- | -------------------------------- | -------------- | ------------------ |
-| Row              | Menu row paint and radius; focus paint is AR4.            | Current source and menu tokens   | structural     | FR7, AR4           |
-| Radio marker     | Shared radio Indicator at the menu's control size.        | Shared radio Indicator           | prominent      | FR1, FR6           |
-| Disabled         | Half-opacity row with a default cursor.                   | Current source                   | supporting     | FR4                |
-| Direction/touch  | Logical marker placement that mirrors and moves on touch. | Bidirectionality and current CSS | structural     | FR6                |
+| Anatomy or state | Design requirement                                                                                                 | Representation authority         | Hierarchy role | Component contract |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------- | -------------- | ------------------ |
+| Row              | Menu row paint and radius; focus paint is AR4.                                                                     | Current source and menu tokens   | structural     | FR7, AR4           |
+| Radio marker     | Shared radio Indicator at the menu's control size.                                                                 | Shared radio Indicator           | prominent      | FR1, FR6           |
+| Disabled         | Half-opacity row with a default cursor.                                                                            | Current source                   | supporting     | FR4                |
+| Direction/touch  | Logical marker placement that mirrors, at the inline start under every pointer (FR6 gap: it moves on touch today). | Bidirectionality and current CSS | structural     | FR6                |
 
 No component-local visual decision is recorded.
 
