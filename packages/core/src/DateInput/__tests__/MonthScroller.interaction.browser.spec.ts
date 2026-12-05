@@ -144,7 +144,7 @@ test.describe('with a mouse', () => {
     await expect(title).toHaveText(focused.month);
   });
 
-  test('under Reduced Motion an arrow changes the month at once', async ({
+  test('under Reduced Motion an arrow changes the month under an opacity dip, with no travel', async ({
     page,
   }) => {
     const viewport = await openCalendar(page);
@@ -153,12 +153,30 @@ test.describe('with a mouse', () => {
     ).toBe(false);
     const before = await viewport.evaluate(element => element.scrollLeft);
     await page.getByRole('button', {name: 'Next month'}).click();
-    // design:reduced-motion DR3: immediate, no animated property.
+    // design:reduced-motion DR2: the scroller dips its opacity, opacity
+    // only, and the month changes at the dip's middle, with no travel.
+    const animated = await viewport.evaluate(element =>
+      element
+        .getAnimations()
+        .flatMap(animation =>
+          (animation.effect as KeyframeEffect)
+            .getKeyframes()
+            .flatMap(frame =>
+              Object.keys(frame).filter(
+                key =>
+                  !['offset', 'computedOffset', 'easing', 'composite'].includes(
+                    key,
+                  ),
+              ),
+            ),
+        ),
+    );
+    expect(animated).toContain('opacity');
+    expect(animated.every(key => key === 'opacity')).toBe(true);
+    await expect
+      .poll(async () => viewport.evaluate(element => element.scrollLeft))
+      .not.toBe(before);
     const after = await viewport.evaluate(element => element.scrollLeft);
-    expect(after).not.toBe(before);
-    expect(
-      await viewport.evaluate(element => element.getAnimations().length),
-    ).toBe(0);
     // And it stays: the scroller does not move on by itself afterwards.
     const offsets = await viewport.evaluate(
       async element =>
