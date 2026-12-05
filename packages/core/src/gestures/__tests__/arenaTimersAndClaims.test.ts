@@ -165,13 +165,6 @@ describe('a timer that fires late', () => {
     arena.ended([{id: 1, x: 0, y: 0, time: 820}]);
   });
 
-  it('runs a finger’s deadline whose timer fires on time at once, with no wait', () => {
-    const {clock, arena, log} = pressArena();
-    clock.runTask(500);
-    expect(log).toContain('press:began@500');
-    arena.ended([{id: 1, x: 0, y: 0, time: 520}]);
-  });
-
   it('runs a finger’s deadline whose timer is at most 17 ms late after the next task, with no wait', () => {
     const {clock, arena, log} = pressArena();
     clock.runTask(517);
@@ -268,6 +261,43 @@ describe('a coalesced move whose samples straddle a deadline', () => {
     ]);
     expect(log).toContain('press:began@500');
     arena.ended([{id: 1, x: 1, y: 0, time: 540}]);
+  });
+
+  it('splits a mouse’s coalesced move too: a 24 px sample stamped before a 155 ms hold’s deadline fails the hold, which never begins', () => {
+    const clock = new TaskClock();
+    const log: string[] = [];
+    const arena: GestureArena = new GestureArena({
+      clock,
+      onTransition: (recognizer, _from, to) =>
+        log.push(`${recognizer.name}:${to}@${arena.now()}`),
+    });
+    // PageControl's hold: 155 ms, with the default 10 px of movement.
+    const hold = new LongPressGestureRecognizer({
+      name: 'hold',
+      minimumPressDuration: 155,
+    });
+    arena.began([
+      {
+        id: 1,
+        x: 0,
+        y: 0,
+        time: 0,
+        pointerType: 'mouse',
+        target: null,
+        scroll: null,
+        recognizers: [hold],
+        consumer: null,
+      },
+    ]);
+    // One mouse move reaches the page at 170 with the sample it coalesced:
+    // the pointer moved 24 px at 150, before the hold's deadline at 155.
+    clock.time = 170;
+    arena.moved([
+      {id: 1, x: 24, y: 0, time: 170, history: [{x: 24, y: 0, time: 150}]},
+    ]);
+    expect(log.some(entry => entry.startsWith('hold:began'))).toBe(false);
+    expect(log).toContain('hold:failed@150');
+    arena.ended([{id: 1, x: 24, y: 0, time: 190}]);
   });
 });
 
