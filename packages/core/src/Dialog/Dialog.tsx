@@ -5,7 +5,8 @@
 /**
  * @file Dialog.tsx
  * @input Uses React, DialogHTMLAttributes, ReactNode, container (Layout), DialogContext, layerTextReset,
- *   layerStructureReset, modalOutlet, interactionModality, chainEventHandlers, holdEntranceInput
+ *   layerStructureReset, modalOutlet, interactionModality, chainEventHandlers, holdEntranceInput,
+ *   useSurfaceInteraction and InteractionScope (the app's tracer, when one is set)
  * @output Exports Dialog component, DialogProps, DialogVariant, DialogPurpose types
  * @position Core implementation; consumed by index.ts, tested by Dialog.test.tsx
  *
@@ -60,6 +61,10 @@ import {useLayerDismissal} from '../Layer/useLayerDismissal';
 import {useBackdropPress} from '../Layer/useBackdropPress';
 import {useFocusRegionContainment} from '../hooks/useFocusTrap';
 import {useModalOutlet} from '../Layer/modalOutlet';
+import {
+  InteractionScope,
+  useSurfaceInteraction,
+} from '../interactionTracing/surface';
 import {
   colorVars,
   radiusVars,
@@ -590,6 +595,13 @@ export function Dialog({
   // module wraps it. An inline preview is not modal and contains nothing.
   useFocusRegionContainment(dialogRef, isOpen && !isInline);
 
+  const interaction = useSurfaceInteraction(
+    'dialog.open',
+    isOpen,
+    isInline,
+    dialogRef,
+  );
+
   // Callback ref on the <dialog>: sync the default aria-labelledby from the
   // DialogHeader title (if one rendered) in the same commit, with no second
   // render. Consumer aria-label/aria-labelledby win — when present we leave
@@ -982,7 +994,9 @@ export function Dialog({
       )}>
       <DialogContext value={dialogContextValue}>
         <LayoutContainerContext value="dialog">
-          {children}
+          <InteractionScope interaction={interaction}>
+            {children}
+          </InteractionScope>
         </LayoutContainerContext>
       </DialogContext>
     </div>
