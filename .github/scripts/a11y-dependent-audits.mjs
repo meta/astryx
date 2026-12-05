@@ -12,8 +12,9 @@
  *   audit; the notice for audits it defers; and the record merge-guard
  *   reads: owed, ran, deferred, complete.
  * @position The plan job writes the legs and the record; each leg runs its
- *   share. An `audit` spec otherwise runs only in its own component-audit pull
- *   request and in the release check.
+ *   share. Otherwise an `audit` spec runs in its own component-audit pull
+ *   request, in the release check, and, when a pull request changes the spec
+ *   file alone, in the default contract check.
  */
 
 import {execFileSync} from 'node:child_process';

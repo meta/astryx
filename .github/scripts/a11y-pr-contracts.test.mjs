@@ -10,6 +10,11 @@ import os from 'node:os';
 import path from 'node:path';
 
 import {
+  listAuditSpecs,
+  planDependentAudits,
+  readPrimitives,
+} from './a11y-dependent-audits.mjs';
+import {
   afterAll,
   afterEach,
   beforeAll,
@@ -136,12 +141,23 @@ describe('changedOnly (the default check runs changed specs)', () => {
     );
   });
 
-  it('runs a changed audit spec, only that file, when its component source is unchanged', () => {
+  it('runs a changed audit spec, only that file, unless the dependent-audit leg owes it', () => {
     expect(run([AUDIT])).toEqual([{file: AUDIT, reason: 'audit spec changed'}]);
-    // With the component's source changed too, the dependent-audit leg runs it.
+    // An audit spec the dependent-audit leg owes is not run twice.
     expect(
-      run([AUDIT, 'packages/core/src/Drawer/Drawer.tsx']).map(({file}) => file),
-    ).not.toContain(AUDIT);
+      changedOnly(
+        selectSpecs({
+          specs,
+          isPullRequest: true,
+          changedPaths: [AUDIT],
+          components: [],
+          title: '',
+        }),
+        [AUDIT],
+        specs,
+        new Set([AUDIT]),
+      ),
+    ).toEqual([]);
     // An unchanged audit spec still waits for its component-audit pull request.
     expect(run([NEW_SPEC]).map(({file}) => file)).not.toContain(AUDIT);
   });
@@ -551,6 +567,55 @@ describe('the default check of the touched components', () => {
           '--owned-by needs --changed-files with the list of changed paths',
         );
       }
+    } finally {
+      fs.rmSync(dir, {recursive: true, force: true});
+    }
+  });
+
+  it('leaves a changed audit spec to the dependent-audit leg when it owes it, as CI calls the runner', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'changed-audit-'));
+    const DRAWER_AUDIT =
+      'packages/core/src/Drawer/__tests__/DrawerAudit.a11y.chromium.spec.ts';
+    const plan = (specsChanged, filesChanged) => {
+      const specsFile = path.join(dir, 'specs.txt');
+      const filesFile = path.join(dir, 'files.txt');
+      fs.writeFileSync(specsFile, `${specsChanged.join('\n')}\n`);
+      fs.writeFileSync(filesFile, `${filesChanged.join('\n')}\n`);
+      return execFileSync(
+        process.execPath,
+        [
+          path.join(root, '.github/scripts/a11y-pr-contracts.mjs'),
+          '--changed-only',
+          specsFile,
+          '--changed-files',
+          filesFile,
+          '--dry-run',
+        ],
+        {cwd: root, encoding: 'utf8', env: {...process.env, BASE_SHA: 'HEAD'}},
+      );
+    };
+    try {
+      // The spec alone: no other run owes it, so the contract job runs it.
+      expect(plan([DRAWER_AUDIT], [DRAWER_AUDIT])).toContain(DRAWER_AUDIT);
+      // Its component changed too: the dependent-audit leg runs it.
+      expect(
+        plan(
+          [DRAWER_AUDIT],
+          [DRAWER_AUDIT, 'packages/core/src/Drawer/Drawer.tsx'],
+        ),
+      ).not.toContain(DRAWER_AUDIT);
+      // A primitive it renders changed: that leg runs it too. The folder that
+      // renders IconButton comes from the leg's own planner, not this test.
+      const PRIMITIVE = 'packages/core/src/IconButton/IconButton.tsx';
+      const owed = planDependentAudits({
+        changed: [PRIMITIVE],
+        primitives: readPrimitives(root),
+        specs: listAuditSpecs(root),
+        importers: importerGraph(root),
+        seconds: {},
+      }).owed.filter(file => !file.includes('/IconButton/'));
+      expect(owed.length).toBeGreaterThan(0);
+      expect(plan([owed[0]], [owed[0], PRIMITIVE])).not.toContain(owed[0]);
     } finally {
       fs.rmSync(dir, {recursive: true, force: true});
     }

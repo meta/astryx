@@ -7719,8 +7719,9 @@ jobs:
   # Dependent audits (spec:AST-030 FR12): a change to a component's source runs
   # that component's own `audit` specs, and a change to a shared primitive that
   # .github/a11y-shared-primitives.json lists also runs the `audit` specs of
-  # the components that use it. These otherwise run only in their own
-  # component-audit pull request and in the release check. The plan job reads
+  # the components that use it. Otherwise these run in their own
+  # component-audit pull request, in the release check, and, when a pull
+  # request changes the spec file alone, in the default contract check. The plan job reads
   # the changed files and the import graph at the merge commit and splits the
   # audits into at most three legs of about ten minutes each by recorded time,
   # or four on a first run when a fourth runs every owed audit.

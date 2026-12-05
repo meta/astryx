@@ -257,10 +257,8 @@ they are separately named.
   browser accessibility contracts of the components the change touches. It
   needs only the pull request's Storybook build. First it runs the browser
   accessibility spec files the change adds or modifies, at most four, in path
-  order, routed by their own `@pr-a11y` lines read from the merge commit; a
-  changed `audit` spec runs too, only that file, when its component's rendered
-  source is unchanged; when that source changes, the dependent-audit run below
-  runs it. Then, a wide change included, it runs the `scoped` and `release-only` spec files that
+  order, routed by their own `@pr-a11y` lines read from the merge commit; a changed `audit` spec runs too, only that file, unless the dependent-audit run
+  below owes it (its component, or a primitive it renders, changed). Then, a wide change included, it runs the `scoped` and `release-only` spec files that
   each touched component owns, in path order, found by the same `@pr-a11y`
   scope and spec-location mapping the labelled run uses. Then, in the time
   left and for at most one minute of it, it runs the `scoped` and
@@ -275,8 +273,7 @@ they are separately named.
   recorded duration fits what is left of those six, so a runner up to a third
   slower than the plan still finishes every file it starts. A contract file
   that cannot finish within the budget is reported as not run, not split. Each file it does not run, for that budget
-  or the four-file limit, is reported as not run in the check's summary and
-  annotations, with the label that runs it. A spec that starts and does not
+  or the four-file limit, is reported as not run in the check's summary and annotations, with the label or run that runs it (a cut audit spec names its component-audit pull request and main's contract shard). A spec that starts and does not
   finish fails. A failing contract fails the required `test` join (FR7) and
   blocks the merge. A not-run file passes the join, so a skip never reads as a
   pass and an overflow never reads as a failure. An opted-in PR's a11y MUST
@@ -999,8 +996,7 @@ browser accessibility spec file a pull request adds or modifies, and every
 `scoped` or `release-only` spec file a touched component owns, runs in its
 own job, in parallel with the unit-test jobs, so a component's own contracts
 are checked on its own pull request rather than first on `main`'s release
-check; an `audit` spec still first runs on its audit pull request, unless the
-pull request changes the spec file alone (FR12). A failing
+check; an `audit` spec still first runs on its audit pull request, unless this pull request runs it: as a changed spec file (FR12), or in the dependent-audit run when its component or a primitive it renders changes (DEC-25). A failing
 contract blocks the merge through the `test` join (DEC-22). A
 failure on `main` is repaired forward with an atomic pull request, not reverted
 first. This supersedes DEC-5's choice to keep these checks off main pushes:
@@ -1351,10 +1347,8 @@ unit-test job. The required `test` check waits on it, so a failure blocks the
 merge and no new required name appears.
 
 The result reports what happened. A file that the budget or a limit leaves out
-is "not run" in the check's summary and annotations, with the label that runs
-it, and is never split; it never reads as a pass and never fails the join. Shared modules keep their scope (DEC-23 covers wide changes and the folders
-that render a touched component), `audit` bindings still first run on their audit pull request, unless the pull
-request changes the spec file alone (FR12), and the release check still runs
+is "not run" in the check's summary and annotations, with the label or run that runs it (a cut audit spec names its component-audit pull request and main's contract shard), and is never split; it never reads as a pass and never fails the join. Shared modules keep their scope (DEC-23 covers wide changes and the folders
+that render a touched component), `audit` bindings still first run on their audit pull request, unless this pull request runs it: as a changed spec file (FR12), or in the dependent-audit run when its component or a primitive it renders changes (DEC-25), and the release check still runs
 every contract.
 
 Rejected: an advisory result (a red advisory check does not stop a merge when

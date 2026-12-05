@@ -52,8 +52,8 @@
  * component folders that render a touched folder or import a touched shared
  * module (`dependentSpecs`, nearest
  * first), in the time left. It reads no title and runs no component audit; a
- * changed `audit` spec runs as a changed file (only that file) unless its
- * component's source also changes, when the dependent-audit leg runs it. To stay inside the job's 15-minute budget
+ * changed `audit` spec runs as a changed file (only that file) unless the
+ * dependent-audit leg already owes it. To stay inside the job's 15-minute budget
  * it takes at most CHANGED_SPEC_LIMIT changed files, starts each file only
  * when the run still fits PLAN_BUDGET_MS at that file's recorded time
  * (.github/a11y-contract-durations.json), and stops at
@@ -1066,31 +1066,32 @@ export function runsItLater(entry) {
 /**
  * The changed-only selection: of the specs the routing selects, only those the
  * pull request itself adds or modifies, each because it changed. A changed
- * `audit` spec runs too when its component's rendered source is unchanged:
- * when that source changes, the dependent-audit leg runs the spec, so it does
- * not run twice. Only the changed file runs, never the rest of the audit class.
+ * `audit` spec runs too, unless the dependent-audit leg already owes it (a
+ * changed component's audits, or a changed primitive's and those of the
+ * folders that render it), so it does not run twice. Only the changed file
+ * runs, never the rest of the audit class.
  * @param {{file: string, reason: string}[]} selected
  * @param {string[]} changedPaths
  * @param {{file: string, routing: {mode: string}}[]} [specs]
+ * @param {Set<string>} [owedByDependentLeg] audit spec files that leg runs
  */
-export function changedOnly(selected, changedPaths, specs = []) {
+export function changedOnly(
+  selected,
+  changedPaths,
+  specs = [],
+  owedByDependentLeg = new Set(),
+) {
   const changed = new Set(changedPaths);
   const picked = selected
     .filter(({file}) => changed.has(file))
     .map(({file}) => ({file, reason: 'spec changed'}));
   const seen = new Set(picked.map(({file}) => file));
-  const auditedByDependentLeg = new Set(
-    changedPaths
-      .filter(isRenderedSource)
-      .map(componentFolderOf)
-      .filter(Boolean),
-  );
   for (const {file, routing} of specs) {
     if (
       routing.mode === 'audit' &&
       changed.has(file) &&
       !seen.has(file) &&
-      !auditedByDependentLeg.has(componentFolderOf(file))
+      !owedByDependentLeg.has(file)
     ) {
       picked.push({file, reason: AUDIT_SPEC_CHANGED});
     }
@@ -1301,7 +1302,27 @@ function listSpecs(root) {
   );
 }
 
-function main() {
+/**
+ * The audit spec files the dependent-audit leg owes for these changed paths,
+ * from that leg's own planner, so the two plans agree (DEC-25). Imported when
+ * needed: the planner imports this module.
+ * @param {string} root
+ * @param {string[]} changed every changed path
+ */
+async function dependentLegAudits(root, changed) {
+  const {listAuditSpecs, planDependentAudits, readPrimitives} =
+    await import('./a11y-dependent-audits.mjs');
+  const plan = planDependentAudits({
+    changed,
+    primitives: readPrimitives(root),
+    specs: listAuditSpecs(root),
+    importers: importerGraph(root),
+    seconds: {},
+  });
+  return new Set(plan.owed);
+}
+
+async function main() {
   const root = process.cwd();
   const argv = process.argv.slice(2);
   const isPullRequest = process.env.GITHUB_EVENT_NAME
@@ -1393,9 +1414,24 @@ function main() {
     (dependentsOf.length > 0 || sharedModuleFiles.length > 0)
       ? renderingFolders(importerGraph(root), dependentsOf, sharedModuleFiles)
       : [];
+  const allChangedPaths = readLines(changedFilesFile) ?? changedPaths;
+  const changedAuditSpec =
+    changedOnlyFile != null &&
+    specs.some(
+      ({file, routing}) =>
+        routing.mode === 'audit' && changedPaths.includes(file),
+    );
+  const owedByDependentLeg = changedAuditSpec
+    ? await dependentLegAudits(root, allChangedPaths)
+    : new Set();
   const budgeted = (() => {
     if (changedOnlyFile == null) return {run: routed, notRun: []};
-    const changed = changedOnly(routed, changedPaths, specs);
+    const changed = changedOnly(
+      routed,
+      changedPaths,
+      specs,
+      owedByDependentLeg,
+    );
     const owned = ownedSpecs({
       specs,
       components: ownedBy,
@@ -1611,7 +1647,15 @@ function main() {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  process.exitCode = main();
+  main().then(
+    code => {
+      process.exitCode = code;
+    },
+    error => {
+      console.error(`::error::${error.message}`);
+      process.exitCode = 1;
+    },
+  );
 }
 
 /**
