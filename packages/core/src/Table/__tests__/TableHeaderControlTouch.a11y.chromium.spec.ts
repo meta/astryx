@@ -149,26 +149,23 @@ test('the touch band reaches toward the Sort control beside the trigger, which k
       );
     await expect.poll(stop).toEqual([true, true, true]);
     // A tap on the Sort control's own box sorts, also where the trigger's
-    // band lies over it: the nearer box takes the click.
-    const sortEnds = await page.evaluate(() =>
-      Array.from(
-        document.querySelectorAll<HTMLElement>(
-          '#storybook-root button[aria-label="Filter Name"]',
-        ),
-      ).map(trigger => {
-        const sort = Array.from(
-          trigger.closest('th')?.querySelectorAll('button') ?? [],
-        ).find(button => button !== trigger);
+    // band lies over it: the nearer box takes the click. A sort reorders the
+    // rows, so each point is read just before its tap.
+    const headers = page.locator(
+      '#storybook-root th:has(button[aria-label="Filter Name"])',
+    );
+    const count = await headers.count();
+    for (let index = 0; index < count; index += 1) {
+      const point = await headers.nth(index).evaluate(cell => {
+        const trigger = cell.querySelector('button[aria-label="Filter Name"]');
+        const sort = Array.from(cell.querySelectorAll('button')).find(
+          button => button !== trigger,
+        );
         const box = sort?.getBoundingClientRect();
         return box == null
           ? null
           : {x: box.right - 0.5, y: box.top + box.height / 2};
-      }),
-    );
-    const headers = page.locator(
-      '#storybook-root th:has(button[aria-label="Filter Name"])',
-    );
-    for (const [index, point] of sortEnds.entries()) {
+      });
       expect(point).not.toBeNull();
       if (point == null) {
         continue;
