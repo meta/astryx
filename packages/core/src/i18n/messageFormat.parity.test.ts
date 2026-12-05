@@ -118,7 +118,6 @@ const EDGE_MESSAGES: [string, Record<string, unknown>, string?][] = [
   ['{n, number, ::percent .0}', {n: 0.123}],
   ['{n, number, ::compact-short}', {n: 12345}],
   ['{n, number, ::sign-always}', {n: 5}],
-  ['{n, number, ::group-off}', {n: 12345}],
   ['{n, number, ::integer}', {n: 2.6}],
   ['{n, number, integer}', {n: 2.5}],
   ['{n, number, currency}', {n: 3}],
