@@ -37,7 +37,6 @@ import * as stylex from '@stylexjs/stylex';
 import {BaseTypeaheadFocusContext} from './BaseTypeaheadFocusContext';
 import {OpeningQueryContext} from './OpeningQueryContext';
 import {useBusyIndicatorLane, useIsInputBusy} from './busyIndicatorLane';
-import {useFocusHandoff} from './focusHandoff';
 import {useTrailingKeyDown} from './trailingKeyDown';
 import {
   CommittedChoicesKeyContext,
@@ -843,9 +842,6 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // (`isLoading`, or a `changeAction` still pending). It reaches only the
   // combobox's `aria-busy` below; the search lifecycle never reads it.
   const isInputBusy = useIsInputBusy();
-  // Set by a wrapper that moves focus here to keep the person's place; that
-  // focus opens no suggestions.
-  const focusHandoffRef = useFocusHandoff();
   // Without a wrapper that took the indicator over, this input announces each
   // search's busy start (spec:AST-086 FR8); its Spinner stays named but is not
   // a live region (family:input-fields FR7).
@@ -1909,15 +1905,11 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
 
   // Handle focus
   const handleFocus = useCallback(() => {
-    if (focusHandoffRef?.current) {
-      focusHandoffRef.current = false;
-      return;
-    }
     if (isDialogFocusReturnRef.current) {
       return;
     }
     openIfEligible();
-  }, [openIfEligible, focusHandoffRef]);
+  }, [openIfEligible]);
 
   // Handle click — a click that focuses a previously-unfocused input is
   // already covered by handleFocus. A click on an input that was ALREADY

@@ -46,7 +46,6 @@ import {
   type BaseTypeaheadHandle,
   type BaseTypeaheadMenu,
 } from './BaseTypeahead';
-import {FocusHandoffContext} from './focusHandoff';
 import {useSize} from '../SizeContext/SizeContext';
 import {
   Field,
@@ -69,6 +68,7 @@ import {useInputGroup} from '../InputGroup/InputGroupContext';
 import {InputGroupInternalContext} from '../InputGroup/InputGroupInternalContext';
 import {getInputARIA, isImeKeyEvent, mergeProps} from '../utils';
 import {joinAriaIDs} from '../utils/inputAria';
+import {useFocusAcrossSwap} from '../utils/useFocusAcrossSwap';
 import {TrailingKeyDownContext} from './trailingKeyDown';
 import {
   type FieldInputBaseProps,
@@ -80,7 +80,6 @@ import type {SearchableItem, SearchSource} from './types';
 import {themeProps} from '../utils/themeProps';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
-import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {useInputStatusIcon} from '../hooks/useInputStatusIcon';
 import {isStatusButtonPress} from '../hooks/statusButtonPress';
 import {isRenderable} from '../utils/isRenderable';
@@ -457,10 +456,14 @@ function isSameItem<T extends SearchableItem>(a: T | null, b: T | null) {
   return a === b || (a != null && b != null && a.id === b.id);
 }
 
-/** Focus the token's internal button, the part keyboard users operate. */
+/** The token's internal button, the part keyboard users operate. */
+function tokenButton(tokenEl: HTMLElement): HTMLElement {
+  return tokenEl.querySelector('button') ?? tokenEl;
+}
+
 function focusToken(tokenEl: HTMLElement | null) {
   if (tokenEl) {
-    (tokenEl.querySelector('button') ?? tokenEl).focus();
+    tokenButton(tokenEl).focus();
   }
 }
 
@@ -531,19 +534,6 @@ export function Typeahead<T extends SearchableItem>({
   const wrapperRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const tokenRef = useRef<HTMLElement>(null);
-  // Whether the token held focus as it left. Read in the ref's cleanup, which
-  // React runs before it removes the node, while focus is still observable.
-  const tokenHadFocusRef = useRef(false);
-  const setTokenRef = useCallback((node: HTMLElement | null) => {
-    tokenRef.current = node;
-    if (node == null) {
-      return;
-    }
-    return () => {
-      tokenHadFocusRef.current = node.contains(document.activeElement);
-      tokenRef.current = null;
-    };
-  }, []);
 
   // Disabled-reason tooltip. The tooltip listeners attach to the input wrapper
   // (which already exists); a disabled input stays perceivable via
@@ -603,49 +593,14 @@ export function Typeahead<T extends SearchableItem>({
   // value, so a pending Action's proposed item is what the token shows.
   const showToken = optimisticValue != null && !isEditing;
 
-  // The token and the input take turns as the visible control, so when they
-  // swap, focus goes to the one that stays. A withdrawn token that held focus
-  // (an Action not accepted, the parent clearing the value) hands it to the
-  // input rather than dropping it to the document; a token restored over the
-  // focused input (a clear Action not accepted) takes it, since the input is
-  // now hidden and out of the Tab order. Transitions only, so a token present
-  // on mount leaves autofocus alone; Escape and blur have already moved focus
-  // off the input by the time the token returns, and a token that returns
-  // because the input lost focus takes none. Edit mode focuses the input
-  // itself once the label is in the query.
-  const wasTokenShownRef = useRef(showToken);
-  const isTokenReturningOnBlurRef = useRef(false);
-  // Set just before the handoff focuses the input, so that focus opens no
-  // suggestions on a `hasEntriesOnFocus` field.
-  const focusHandoffRef = useRef(false);
-  useIsomorphicLayoutEffect(() => {
-    // The blur that ends edit mode changes `isEditing`, so this runs for it
-    // and the flag never outlives that blur.
-    const isReturningOnBlur = isTokenReturningOnBlurRef.current;
-    isTokenReturningOnBlurRef.current = false;
-    if (wasTokenShownRef.current === showToken) {
-      return;
-    }
-    wasTokenShownRef.current = showToken;
-    if (showToken) {
-      if (!isReturningOnBlur && document.activeElement === inputRef.current) {
-        focusToken(tokenRef.current);
-      }
-      return;
-    }
-    const tokenHadFocus = tokenHadFocusRef.current;
-    tokenHadFocusRef.current = false;
-    if (
-      tokenHadFocus &&
-      !isEditing &&
-      (document.activeElement == null ||
-        document.activeElement === document.body)
-    ) {
-      focusHandoffRef.current = true;
-      inputRef.current?.focus();
-      focusHandoffRef.current = false;
-    }
-  }, [showToken, isEditing]);
+  // A pending Action can withdraw the focused token when the parent does not
+  // accept its item. Focus then goes to the input, not to the page. Without
+  // `changeAction`, no handoff runs.
+  const inputFallbackTarget = useCallback(() => inputRef.current, []);
+  const setTokenRef = useFocusAcrossSwap(tokenRef, {
+    getFocusTarget: tokenButton,
+    getFallbackTarget: changeAction ? inputFallbackTarget : undefined,
+  });
 
   // Enter edit mode: remove token visually, populate input with value label.
   //
@@ -689,7 +644,6 @@ export function Typeahead<T extends SearchableItem>({
       }
 
       if (editingValue && isEditing) {
-        isTokenReturningOnBlurRef.current = true;
         setIsEditing(false);
         setEditingValue(null);
         // Value was never cleared from parent, so no onChange needed
@@ -939,63 +893,61 @@ export function Typeahead<T extends SearchableItem>({
                 combobox's aria-busy covers a value being saved as well as a
                 search in flight. */}
             <InputBusyProvider value={isInputBusy}>
-              <FocusHandoffContext value={focusHandoffRef}>
-                <TrailingKeyDownContext value={onKeyDown}>
-                  <BaseTypeaheadFocusContext value={baseTypeaheadFocus}>
-                    <BaseTypeahead
-                      {...rest}
-                      ref={useMergedRefs(inputRef, ref)}
-                      searchSource={searchSource}
-                      value={optimisticValue}
-                      onChange={handleChange}
-                      renderItem={renderItem}
-                      placeholder={showToken ? undefined : placeholder}
-                      hasEntriesOnFocus={hasEntriesOnFocus}
-                      maxMenuItems={maxMenuItems}
-                      minQueryLength={minQueryLength}
-                      emptySearchText={emptySearchText}
-                      isDisabled={isDisabled}
-                      hasAutoFocus={hasAutoFocus}
-                      // A disabled field keeps its tab stop (spec:AST-085 FR1).
-                      isFocusableDisabled={isDisabled}
-                      inputId={inputId}
-                      ariaDescribedBy={
-                        [ariaDescribedByProp, ariaDescribedBy]
-                          .filter(Boolean)
-                          .join(' ') || undefined
-                      }
-                      ariaLabelledBy={inputLabelledBy}
-                      // The resolved required state reaches the combobox, also when a
-                      // FormLayout default hides the visible marker (component:FormLayout
-                      // FR5, AR2).
-                      aria-required={
-                        isEffectivelyRequired || rest['aria-required']
-                      }
-                      // An error status is exposed on the combobox as on every other field
-                      // (WCAG 4.1.2; spec:AST-020 FR9). Without one, a caller's own
-                      // aria-required / aria-invalid still applies.
-                      aria-invalid={
-                        status?.type === 'error' || rest['aria-invalid']
-                      }
-                      onChangeQuery={onChangeQuery}
-                      onOpenChange={handleOpenChange}
-                      menu={menu}
-                      handleRef={handleRef}
-                      debounceMs={debounceMs}
-                      anchorRef={wrapperRef}
-                      onKeyDown={handleKeyDown}
-                      inputXStyle={showToken ? styles.inputHidden : undefined}
-                      // While the token is shown the input is invisible and inert behind
-                      // it — take it out of the Tab order so keyboard users don't hit a
-                      // stop they cannot see (WCAG 2.4.3 / 2.4.7). It stays
-                      // programmatically focusable: entering edit mode and clearing both
-                      // refocus it once the token goes away.
-                      inputTabIndex={showToken ? -1 : undefined}
-                      size={size}
-                    />
-                  </BaseTypeaheadFocusContext>
-                </TrailingKeyDownContext>
-              </FocusHandoffContext>
+              <TrailingKeyDownContext value={onKeyDown}>
+                <BaseTypeaheadFocusContext value={baseTypeaheadFocus}>
+                  <BaseTypeahead
+                    {...rest}
+                    ref={useMergedRefs(inputRef, ref)}
+                    searchSource={searchSource}
+                    value={optimisticValue}
+                    onChange={handleChange}
+                    renderItem={renderItem}
+                    placeholder={showToken ? undefined : placeholder}
+                    hasEntriesOnFocus={hasEntriesOnFocus}
+                    maxMenuItems={maxMenuItems}
+                    minQueryLength={minQueryLength}
+                    emptySearchText={emptySearchText}
+                    isDisabled={isDisabled}
+                    hasAutoFocus={hasAutoFocus}
+                    // A disabled field keeps its tab stop (spec:AST-085 FR1).
+                    isFocusableDisabled={isDisabled}
+                    inputId={inputId}
+                    ariaDescribedBy={
+                      [ariaDescribedByProp, ariaDescribedBy]
+                        .filter(Boolean)
+                        .join(' ') || undefined
+                    }
+                    ariaLabelledBy={inputLabelledBy}
+                    // The resolved required state reaches the combobox, also when a
+                    // FormLayout default hides the visible marker (component:FormLayout
+                    // FR5, AR2).
+                    aria-required={
+                      isEffectivelyRequired || rest['aria-required']
+                    }
+                    // An error status is exposed on the combobox as on every other field
+                    // (WCAG 4.1.2; spec:AST-020 FR9). Without one, a caller's own
+                    // aria-required / aria-invalid still applies.
+                    aria-invalid={
+                      status?.type === 'error' || rest['aria-invalid']
+                    }
+                    onChangeQuery={onChangeQuery}
+                    onOpenChange={handleOpenChange}
+                    menu={menu}
+                    handleRef={handleRef}
+                    debounceMs={debounceMs}
+                    anchorRef={wrapperRef}
+                    onKeyDown={handleKeyDown}
+                    inputXStyle={showToken ? styles.inputHidden : undefined}
+                    // While the token is shown the input is invisible and inert behind
+                    // it — take it out of the Tab order so keyboard users don't hit a
+                    // stop they cannot see (WCAG 2.4.3 / 2.4.7). It stays
+                    // programmatically focusable: entering edit mode and clearing both
+                    // refocus it once the token goes away.
+                    inputTabIndex={showToken ? -1 : undefined}
+                    size={size}
+                  />
+                </BaseTypeaheadFocusContext>
+              </TrailingKeyDownContext>
             </InputBusyProvider>
           </div>
         </BusyIndicatorLaneProvider>

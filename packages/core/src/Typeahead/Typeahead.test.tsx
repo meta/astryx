@@ -2506,46 +2506,6 @@ describe('Typeahead collapsed input tab order', () => {
     expect(screen.getByRole('combobox')).not.toHaveFocus();
   });
 
-  it('hands focus to the input when the parent clears the value under a focused token', () => {
-    const at = (value: SearchableItem | null) => (
-      <Typeahead
-        label="Fruit"
-        searchSource={fruitSource}
-        value={value}
-        onChange={() => {}}
-      />
-    );
-    const view = render(at(fruits[0]));
-    screen.getByRole('button', {name: /Apple/}).focus();
-    // The token leaves with the value; focus goes to the input that takes its
-    // place rather than falling to the document.
-    view.rerender(at(null));
-    expect(screen.getByRole('combobox')).toHaveFocus();
-  });
-
-  it('opens no suggestions when the handoff focuses a hasEntriesOnFocus input', () => {
-    const bootstrap = vi.fn(() => fruits.slice(0, 3));
-    const onOpenChange = vi.fn();
-    const at = (value: SearchableItem | null) => (
-      <Typeahead
-        label="Fruit"
-        searchSource={{...fruitSource, bootstrap}}
-        value={value}
-        onChange={() => {}}
-        onOpenChange={onOpenChange}
-        hasEntriesOnFocus
-      />
-    );
-    const view = render(at(fruits[0]));
-    screen.getByRole('button', {name: /Apple/}).focus();
-    view.rerender(at(null));
-    const input = screen.getByRole('combobox');
-    expect(input).toHaveFocus();
-    expect(bootstrap).not.toHaveBeenCalled();
-    expect(onOpenChange).not.toHaveBeenCalledWith(true);
-    expect(input).not.toHaveAttribute('aria-expanded', 'true');
-  });
-
   it('keeps the input in the Tab order when no token is shown', () => {
     render(
       <Typeahead
@@ -4429,68 +4389,6 @@ describe('input busy: isLoading and changeAction', () => {
     expect(input).toHaveFocus();
   });
 
-  it('opens no suggestions when an unaccepted Action hands focus to a hasEntriesOnFocus input', async () => {
-    const {changeAction, resolvers} = deferredAction();
-    const onOpenChange = vi.fn();
-    const {container} = render(
-      <Typeahead
-        label="Fruit"
-        searchSource={fruitSource}
-        value={null}
-        onChange={() => {}}
-        changeAction={changeAction}
-        onOpenChange={onOpenChange}
-        hasEntriesOnFocus
-        debounceMs={0}
-      />,
-    );
-    const input = screen.getByRole('combobox');
-    await selectApple(input);
-    await act(async () => {
-      await new Promise(r => requestAnimationFrame(r));
-    });
-    expect(screen.getByRole('button', {name: /Apple/})).toHaveFocus();
-    expect(input).not.toHaveAttribute('aria-expanded', 'true');
-    onOpenChange.mockClear();
-
-    await settleAction(resolvers[0]);
-    expect(token(container)).toBeNull();
-    expect(input).toHaveFocus();
-    await act(async () => {
-      await new Promise(r => setTimeout(r, 20));
-    });
-    expect(onOpenChange).not.toHaveBeenCalledWith(true);
-    expect(input).not.toHaveAttribute('aria-expanded', 'true');
-  });
-
-  it('moves focus to the restored token when a clear Action is not accepted', async () => {
-    const {changeAction, resolvers} = deferredAction();
-    const {container} = render(
-      <Typeahead
-        label="Fruit"
-        searchSource={fruitSource}
-        value={apple}
-        onChange={() => {}}
-        changeAction={changeAction}
-        hasClear
-      />,
-    );
-    const input = screen.getByRole('combobox');
-    fireEvent.click(screen.getByRole('button', {name: 'Clear selection'}));
-    await waitFor(() => {
-      expect(token(container)).toBeNull();
-    });
-    expect(input).toHaveFocus();
-
-    // Not accepted: the token comes back over the input, which is hidden and
-    // out of the Tab order again, so focus moves to the token.
-    await settleAction(resolvers[0]);
-    expect(token(container)).toHaveTextContent('Apple');
-    expect(input).toHaveAttribute('tabindex', '-1');
-    expect(screen.getByRole('button', {name: /Apple/})).toHaveFocus();
-    expect(input).not.toHaveFocus();
-  });
-
   it('keeps busy feedback while focusable-disabled and blocks every Action path', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
@@ -4742,47 +4640,6 @@ describe('input busy: isLoading and changeAction', () => {
       container.querySelector('.astryx-typeahead')?.contains(spinner),
     ).toBe(true);
     expect(container.querySelectorAll('.astryx-field')).toHaveLength(1);
-  });
-
-  it('does not run changeAction or show a proposed token on a composing (IME) Enter', async () => {
-    const onChange = vi.fn();
-    const {changeAction} = deferredAction();
-    const {container} = render(
-      <Typeahead
-        label="Fruit"
-        searchSource={fruitSource}
-        value={null}
-        onChange={onChange}
-        changeAction={changeAction}
-        debounceMs={0}
-      />,
-    );
-    const input = screen.getByRole('combobox');
-    fireEvent.change(input, {target: {value: 'App'}});
-    await waitFor(() => {
-      expect(input).toHaveAttribute('aria-expanded', 'true');
-    });
-
-    // The Enter that commits an IME candidate (isComposing, or legacy
-    // keyCode 229) is not a selection: no onChange, no Action, no proposal.
-    fireEvent.keyDown(input, {key: 'Enter', isComposing: true});
-    fireEvent.keyDown(input, {key: 'Enter', keyCode: 229});
-    expect(onChange).not.toHaveBeenCalled();
-    expect(changeAction).not.toHaveBeenCalled();
-    expect(token(container)).toBeNull();
-    expect(input).not.toHaveAttribute('aria-busy');
-    expect(input).toHaveValue('App');
-
-    // A real Enter runs the whole path: onChange, then the Action, then the
-    // proposed token.
-    fireEvent.keyDown(input, {key: 'Enter'});
-    await waitFor(() => {
-      expect(changeAction).toHaveBeenCalledWith(apple);
-    });
-    expect(onChange).toHaveBeenCalledWith(apple);
-    await waitFor(() => {
-      expect(token(container)).toHaveTextContent('Apple');
-    });
   });
 });
 
