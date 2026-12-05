@@ -3,37 +3,30 @@
 'use client';
 
 /**
- * @file CommentPin.tsx
- * @input Ordered participants (grouped pins show at most three circles),
- *   total and unread represented thread counts (unread shows as a dot), a
- *   size on the element-size scale, controlled or uncontrolled selection,
- *   disabled state, and button DOM props
- * @output Exports the avatar-first CommentPin button and its props type
- * @position Lab collaboration primitive for annotation anchors over content or
- *   in content margins; callers own grouping, coordinates, and opened content
+ * @input Participants, thread counts, size, highlight and disabled state, and
+ *   button props, including an open area's trigger props
+ * @output The avatar-first CommentPin button, its props type, and the
+ *   CommentUser record its participants share with Comments
+ * @position Core annotation anchor over content or in a margin; callers own
+ *   grouping, coordinates, and opened content
  *
- * SYNC: When modified, update these files to stay in sync:
- * - /packages/lab/src/CommentPin/CommentPin.doc.mjs
- * - /docs/specs/components/CommentPin/CommentPin.spec.md
- * - /packages/lab/src/CommentPin/CommentPin.test.tsx
- * - /packages/lab/src/CommentPin/index.ts
- * - /apps/storybook/stories/CommentPin.stories.tsx
- * - /packages/lab/blocks/CommentPinShowcase.tsx
+ * SYNC: When modified, also update CommentPin.doc.mjs, its tests, index.ts,
+ * its spec record, its stories, and:
+ * - /packages/cli/assets/templates/blocks/components/CommentPin/CommentPinShowcase.tsx
  */
 
-import {useState} from 'react';
 import * as stylex from '@stylexjs/stylex';
-import type {BaseProps} from '@astryxdesign/core';
-import {Avatar, type AvatarSize} from '@astryxdesign/core/Avatar';
-import {AvatarGroup, AvatarGroupOverflow} from '@astryxdesign/core/AvatarGroup';
-import {
-  useDevWarning,
-  useMergedRefs,
-  usePressFeedback,
-} from '@astryxdesign/core/hooks';
-import {Icon, type IconSize} from '@astryxdesign/core/Icon';
-import type {ElementSize} from '@astryxdesign/core/SizeContext';
-import {StatusDot} from '@astryxdesign/core/StatusDot';
+import {Avatar, type AvatarSize} from '../Avatar/Avatar';
+import {avatarRing} from '../Avatar/avatarRing.stylex';
+import {AvatarGroup} from '../AvatarGroup/AvatarGroup';
+import {AvatarGroupOverflow} from '../AvatarGroup/AvatarGroupOverflow';
+import type {BaseProps} from '../BaseProps';
+import {useDevWarning} from '../hooks/useDevWarning';
+import {useMergedRefs} from '../hooks/useMergedRefs';
+import {usePressFeedback} from '../hooks/usePressFeedback';
+import {Icon, type IconSize} from '../Icon/Icon';
+import type {ElementSize} from '../SizeContext/SizeContext';
+import {StatusDot} from '../StatusDot/StatusDot';
 import {
   borderVars,
   colorVars,
@@ -43,15 +36,41 @@ import {
   spacingVars,
   typeScaleVars,
   typographyVars,
-} from '@astryxdesign/core/theme/tokens.stylex';
-import {useTooltip} from '@astryxdesign/core/Tooltip';
+} from '../theme/tokens.stylex';
+import {useTooltip} from '../Tooltip/useTooltip';
+import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {
-  focusOutlineProps,
-  interactionOverlayStyles,
-  mergeProps,
-  themeProps,
-} from '@astryxdesign/core/utils';
-import type {CommentUser} from '../Comments/types';
+  disabledInteractionProps,
+  withholdCallerHandlers,
+} from '../utils/disabledInteraction';
+import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
+import {mergeProps} from '../utils/mergeProps';
+import {themeProps} from '../utils/themeProps';
+
+/**
+ * A person or agent who writes comments, reacts, or acts on the item. A
+ * CommentPin's participants and the Comments family take the same records.
+ */
+export interface CommentUser {
+  /** Stable host-owned id, used for equality ("is this my comment?"). */
+  id: string;
+  /** Full display name. Never a viewer-relative label such as "You". */
+  name: string;
+  /**
+   * An agent shows its logo (`src`), or square-cornered initials without
+   * one, and an Agent badge beside its name in a comment. A CommentPin draws
+   * every participant the same way.
+   * @default 'person'
+   */
+  kind?: 'person' | 'agent';
+  /** Where the author's name links in a comment, such as their profile. */
+  href?: string;
+  /**
+   * Profile picture, or an agent's square logo, as Avatar's `src`. Initials
+   * without one.
+   */
+  src?: string;
+}
 
 export interface CommentPinProps extends Omit<
   BaseProps<HTMLButtonElement>,
@@ -76,7 +95,7 @@ export interface CommentPinProps extends Omit<
   participants: readonly [CommentUser, ...CommentUser[]];
   /**
    * Pin height on the element-size scale: `sm` 28px, `md` 32px, `lg` 36px,
-   * with 22px, 24px, and 28px participant circles.
+   * with 20px, 24px, and 28px participant circles.
    * @default 'sm'
    */
   size?: ElementSize;
@@ -95,20 +114,12 @@ export interface CommentPinProps extends Omit<
    */
   unreadCount?: number;
   /**
-   * Whether this pin is the selected annotation target. Pass it to control
-   * the selection; leave it out and the pin keeps its own.
-   */
-  isSelected?: boolean;
-  /**
-   * Whether the pin starts selected when `isSelected` is left out.
+   * Whether the pin is drawn as the current annotation target: a solid 2px
+   * accent outline outside the pin. Visual only; it sets no ARIA. Pass the
+   * open state of the area the pin opens, such as `isHighlighted={thread.isOpen}`.
    * @default false
    */
-  defaultIsSelected?: boolean;
-  /**
-   * Called with the requested selection when activation flips it: a click,
-   * Enter, or Space. A disabled pin does not call it.
-   */
-  onSelectedChange?: (isSelected: boolean) => void;
+  isHighlighted?: boolean;
   /** Whether activation is unavailable. */
   isDisabled?: boolean;
 }
@@ -156,11 +167,11 @@ const styles = stylex.create({
     justifyContent: 'flex-start',
     gap: spacingVars['--spacing-1'],
   },
-  selected: {
+  highlighted: {
     // Native buttons keep ButtonFace/ButtonText under forced colors unless the
-    // selected state opts out of UA remapping; author both sides together.
+    // highlighted state opts out of UA remapping; author both sides together.
     forcedColorAdjust: 'none',
-    // The border stays transparent so the selection reads as exactly one 2px
+    // The border stays transparent so the highlight reads as exactly one 2px
     // accent outline: the box-shadow ring below, drawn outside the pin.
     borderColor: {
       default: 'transparent',
@@ -186,16 +197,16 @@ const styles = stylex.create({
   disabled: {
     cursor: 'default',
     opacity: {
-      default: 0.45,
+      default: 0.5,
       '@media (forced-colors: active)': 1,
     },
   },
   // An aria-disabled button gets no system disabled paint in forced colors;
   // GrayText is the platform's disabled affordance there. Defaults repeat the
-  // base values, since StyleX merges per property. Only unselected pins take
-  // it — the selected treatment keeps its forced-colors Highlight, so a
-  // selected disabled pin stays prominent (ORD4).
-  disabledUnselected: {
+  // base values, since StyleX merges per property. Only pins without the
+  // highlight take it — the highlighted treatment keeps its forced-colors
+  // Highlight, so a highlighted disabled pin stays prominent.
+  disabledUnhighlighted: {
     borderColor: {
       default: 'transparent',
       '@media (forced-colors: active)': 'GrayText',
@@ -214,7 +225,7 @@ const styles = stylex.create({
   // ring in the start padding keeps the faces themselves as far from the start
   // edge as from the top and bottom, as on a single pin.
   groupedRail: {
-    marginInlineStart: -2,
+    marginInlineStart: `calc(-1 * ${avatarRing.width})`,
   },
   // AvatarGroupOverflow pads its content for multi-digit `+N` pills; the
   // ellipsis inside this pin stays a circle the size of its sibling Avatars.
@@ -249,8 +260,13 @@ const styles = stylex.create({
   },
 });
 
-// Each size pairs an element-size height with a participant circle diameter
-// (see AVATAR_SIZE). The padding is the inset that centers that circle in the
+// Participant circle diameter per pin size, on Avatar's numeric scale.
+const FACE_SM = 20;
+const FACE_MD = 24;
+const FACE_LG = 28;
+
+// Each size pairs an element-size height with a participant circle diameter.
+// The padding is the inset that centers that circle in the
 // height, applied on every side: the avatars and overflow sit the same
 // distance from all four edges. The three round corners are half the height,
 // which is fully round: the 9999px full-radius token would make the browser
@@ -260,7 +276,7 @@ const sizeStyles = stylex.create({
   sm: {
     minWidth: sizeVars['--size-element-sm'],
     height: sizeVars['--size-element-sm'],
-    padding: `calc((${sizeVars['--size-element-sm']} - 22px) / 2 - ${borderVars['--border-width']})`,
+    padding: `calc((${sizeVars['--size-element-sm']} - ${FACE_SM}px) / 2 - ${borderVars['--border-width']})`,
     borderStartStartRadius: `calc(${sizeVars['--size-element-sm']} / 2)`,
     borderStartEndRadius: `calc(${sizeVars['--size-element-sm']} / 2)`,
     borderEndEndRadius: `calc(${sizeVars['--size-element-sm']} / 2)`,
@@ -268,7 +284,7 @@ const sizeStyles = stylex.create({
   md: {
     minWidth: sizeVars['--size-element-md'],
     height: sizeVars['--size-element-md'],
-    padding: `calc((${sizeVars['--size-element-md']} - 24px) / 2 - ${borderVars['--border-width']})`,
+    padding: `calc((${sizeVars['--size-element-md']} - ${FACE_MD}px) / 2 - ${borderVars['--border-width']})`,
     borderStartStartRadius: `calc(${sizeVars['--size-element-md']} / 2)`,
     borderStartEndRadius: `calc(${sizeVars['--size-element-md']} / 2)`,
     borderEndEndRadius: `calc(${sizeVars['--size-element-md']} / 2)`,
@@ -276,22 +292,17 @@ const sizeStyles = stylex.create({
   lg: {
     minWidth: sizeVars['--size-element-lg'],
     height: sizeVars['--size-element-lg'],
-    padding: `calc((${sizeVars['--size-element-lg']} - 28px) / 2 - ${borderVars['--border-width']})`,
+    padding: `calc((${sizeVars['--size-element-lg']} - ${FACE_LG}px) / 2 - ${borderVars['--border-width']})`,
     borderStartStartRadius: `calc(${sizeVars['--size-element-lg']} / 2)`,
     borderStartEndRadius: `calc(${sizeVars['--size-element-lg']} / 2)`,
     borderEndEndRadius: `calc(${sizeVars['--size-element-lg']} / 2)`,
   },
 });
 
-/**
- * Participant circle diameter per pin size, matching the literals in
- * `sizeStyles`. Avatar renders any pixel size; its typed scale lists neither
- * 22 nor 28, hence the cast.
- */
 const AVATAR_SIZE: Record<ElementSize, AvatarSize> = {
-  sm: 22 as AvatarSize,
-  md: 24,
-  lg: 28 as AvatarSize,
+  sm: FACE_SM,
+  md: FACE_MD,
+  lg: FACE_LG,
 };
 
 /** The overflow ellipsis per pin size. */
@@ -302,7 +313,7 @@ const OVERFLOW_ICON_SIZE: Record<ElementSize, IconSize> = {
 };
 
 function takeDistinctParticipants(
-  participants: readonly CommentUser[],
+  participants: ReadonlyArray<CommentUser>,
   limit: number,
 ): CommentUser[] {
   const result: CommentUser[] = [];
@@ -345,35 +356,27 @@ const MAX_GROUP_CIRCLES = 3;
  * Avatar-first annotation anchor for one thread or a caller-defined group.
  *
  * The caller owns grouping, representative selection, coordinates, collision
- * handling, which pins render, and the content opened by activation. Absolute
+ * handling, which pins render, and the thread that activation opens. Absolute
  * placement maps the host anchor to the pin's logical bottom-start corner.
- * The pin owns its compact button surface and, when `isSelected` is left out,
- * its own selection. `size` sets its height on the element-size scale.
+ * The pin owns its compact button surface and keeps no state of its own.
+ * `isHighlighted` draws it as the current target, and `onClick` opens the
+ * area it annotates. A `usePopover` thread's `triggerProps` give the button
+ * its expanded state.
+ * `size` sets its height on the element-size scale.
  *
  * @example
  * ```
+ * const thread = usePopover({dialogLabel: 'Comment from Ada'});
+ *
  * <CommentPin
- *   label="Open annotation from Ada"
+ *   label="Open comment from Ada"
  *   participants={[{id: 'ada', name: 'Ada Lovelace'}]}
- *   isSelected={openThreadId === 'thread-1'}
- *   onSelectedChange={isSelected =>
- *     setOpenThreadId(isSelected ? 'thread-1' : null)
- *   }
+ *   isHighlighted={thread.isOpen}
+ *   ref={thread.triggerRef}
+ *   onClick={thread.toggle}
+ *   {...thread.triggerProps}
  * />
- * ```
- *
- * @example
- * ```
- * <CommentPin
- *   label="Open 6 grouped annotations from Ada, Lin, and 3 others, 2 unread"
- *   participants={[ada, lin, mira, noah, sam]}
- *   threadCount={6}
- *   unreadCount={2}
- *   isSelected={selectedId === 'cluster-1'}
- *   onSelectedChange={isSelected =>
- *     setSelectedId(isSelected ? 'cluster-1' : null)
- *   }
- * />
+ * {thread.render(<CommentThread />, {placement: 'below'})}
  * ```
  */
 export function CommentPin({
@@ -382,9 +385,7 @@ export function CommentPin({
   size = 'sm',
   threadCount = 1,
   unreadCount = 0,
-  isSelected: isSelectedProp,
-  defaultIsSelected = false,
-  onSelectedChange,
+  isHighlighted = false,
   isDisabled = false,
   ref,
   xstyle,
@@ -394,10 +395,6 @@ export function CommentPin({
 }: CommentPinProps): React.ReactNode {
   const resolvedSize: ElementSize =
     size === 'md' || size === 'lg' ? size : 'sm';
-  const [internalIsSelected, setInternalIsSelected] =
-    useState(defaultIsSelected);
-  const isControlled = isSelectedProp !== undefined;
-  const isSelected = isControlled ? isSelectedProp : internalIsSelected;
   const avatarSize = AVATAR_SIZE[resolvedSize];
   const validThreadCount = isValidThreadCount(threadCount);
   const resolvedThreadCount = validThreadCount ? threadCount : 1;
@@ -451,58 +448,33 @@ export function CommentPin({
   });
   const mergedRef = useMergedRefs(ref, hasTooltip ? tooltip.ref : undefined);
 
-  const avatarParticipants: readonly CommentUser[] =
+  const avatarParticipants: ReadonlyArray<CommentUser> =
     visibleParticipants.length > 0
       ? visibleParticipants
       : [{id: '__anonymous__', name: ''}];
 
+  // A disabled pin runs no caller handler except focus and blur, as a
+  // natively disabled button runs none.
+  const callerProps = withholdCallerHandlers(rest, isDisabled);
   const marker = (
     <button
-      {...rest}
+      {...callerProps}
       {...pressFeedback}
       ref={mergedRef}
       type="button"
       aria-label={label}
-      aria-pressed={isSelected}
       // A disabled pin keeps its tab stop and is announced as disabled through
-      // aria-disabled instead of the native attribute (spec:AST-085 FR1). The
-      // activation guards below keep it inert (FR2); focus is kept when the
-      // pin becomes disabled while focused (FR4), and the shared focus outline
-      // still paints, dimmed with the rest of the pin (FR6).
+      // aria-disabled instead of the native attribute. Focus stays when the
+      // pin becomes disabled while focused, and the shared focus outline
+      // still paints, dimmed with the rest of the pin.
       aria-disabled={isDisabled ? 'true' : undefined}
-      onClick={e => {
-        if (isDisabled) {
-          // A natively disabled element dispatched no click at all, so an
-          // aria-disabled pin must not reach the caller's handler, and the
-          // click must not leak to a clickable ancestor (annotation surface)
-          // the native attribute never let it reach either (FR2).
-          e.preventDefault();
-          e.stopPropagation();
-          return;
-        }
-        rest.onClick?.(e);
-        const nextIsSelected = !isSelected;
-        if (!isControlled) {
-          setInternalIsSelected(nextIsSelected);
-        }
-        onSelectedChange?.(nextIsSelected);
-      }}
-      // The keyboard paths to activation are Enter and Space; other keys still
-      // reach caller handlers, as on an enabled pin (FR2).
-      onKeyDown={e => {
-        if (isDisabled && (e.key === 'Enter' || e.key === ' ')) {
-          e.preventDefault();
-          e.stopPropagation();
-          return;
-        }
-        rest.onKeyDown?.(e);
-      }}
+      {...(isDisabled ? disabledInteractionProps<HTMLButtonElement>() : null)}
       {...mergeProps(
         themeProps('comment-pin', {
           size: resolvedSize,
           grouped: isGrouped ? 'grouped' : null,
           unread: hasUnread ? 'unread' : null,
-          selected: isSelected ? 'selected' : null,
+          highlighted: isHighlighted ? 'highlighted' : null,
           disabled: isDisabled ? 'disabled' : null,
         }),
         focusOutlineProps.focusVisible(
@@ -510,9 +482,9 @@ export function CommentPin({
           sizeStyles[resolvedSize],
           interactionOverlayStyles.backgroundImage,
           (isGrouped || hasUnread) && styles.withCount,
-          isSelected && styles.selected,
+          isHighlighted && styles.highlighted,
           isDisabled && styles.disabled,
-          isDisabled && !isSelected && styles.disabledUnselected,
+          isDisabled && !isHighlighted && styles.disabledUnhighlighted,
           xstyle,
         ),
         className,
