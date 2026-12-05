@@ -13,7 +13,8 @@ import {describe, it, expect, vi} from 'vitest';
 import {render, screen} from '@testing-library/react';
 import {Divider, type DividerVariant} from './Divider';
 import {declaredValue} from '../__tests__/stylexDeclarations';
-import {Theme, defineTheme} from '../theme';
+import {defineTheme} from '../theme/defineTheme';
+import {generateThemeCSS} from '../theme/generateThemeRules';
 
 describe('Divider', () => {
   it('renders horizontal by default', () => {
@@ -67,56 +68,45 @@ describe('Divider', () => {
     expect(element).toBeInTheDocument();
   });
 
-  it('draws a theme-added variant the theme does not paint exactly as subtle, still reflecting it', () => {
+  it('draws a theme-added variant the theme does not paint as the subtle line, still reflecting it', () => {
     render(
       <>
         <Divider data-testid="subtle" />
         <Divider variant={'hairline' as DividerVariant} data-testid="custom" />
       </>,
     );
-    const subtleRule = screen.getByTestId('subtle').firstElementChild;
-    const rule = screen.getByTestId('custom').firstElementChild;
-    expect(rule).not.toBeNull();
-    expect(rule?.className).toBe(subtleRule?.className);
-    expect(
-      declaredValue(rule as HTMLElement, 'background-color'),
-    ).not.toBeNull();
+    const subtlePaint = declaredValue(
+      screen.getByTestId('subtle').firstElementChild as HTMLElement,
+      'background-color',
+    );
+    const rulePaint = declaredValue(
+      screen.getByTestId('custom').firstElementChild as HTMLElement,
+      'background-color',
+    );
+    expect(subtlePaint).not.toBeNull();
+    // The theme's paint when it writes one, else the subtle paint.
+    expect(rulePaint?.replace(/\s/g, '')).toBe(
+      `var(--_divider-rule-paint,${subtlePaint})`,
+    );
     expect(screen.getByTestId('custom')).toHaveAttribute(
       'data-variant',
       'hairline',
     );
   });
 
-  it('leaves the rule unpainted for a theme-added variant the active theme paints, so the theme paint on the root shows', () => {
-    const theme = {
-      ...defineTheme({
+  it("gives a theme-added variant the theme paints the theme's line: its root fill also writes the rule's paint", () => {
+    const css = generateThemeCSS(
+      defineTheme({
         name: 'divider-hairline',
         components: {
-          divider: {'variant:hairline': {backgroundColor: 'rgb(200, 0, 0)'}},
+          divider: {'variant:hairline': {backgroundColor: '#c80000'}},
         },
       }),
-      __built: true as const,
-    };
-    render(
-      <Theme theme={theme}>
-        <Divider variant={'hairline' as DividerVariant} data-testid="painted" />
-        <Divider variant={'dotted' as DividerVariant} data-testid="unpainted" />
-      </Theme>,
-    );
-    const painted = screen.getByTestId('painted');
-    expect(painted).toHaveAttribute('data-variant', 'hairline');
-    expect(
-      declaredValue(
-        painted.firstElementChild as HTMLElement,
-        'background-color',
-      ),
-    ).toBeNull();
-    expect(
-      declaredValue(
-        screen.getByTestId('unpainted').firstElementChild as HTMLElement,
-        'background-color',
-      ),
-    ).not.toBeNull();
+    ).component;
+    const hairline =
+      /\.astryx-divider\[data-variant="hairline"\] \{([^}]*)\}/.exec(css)?.[1];
+    expect(hairline).toMatch(/background-color:\s*#c80000/);
+    expect(hairline).toMatch(/--_divider-rule-paint:\s*#c80000/);
   });
 
   it('forwards ref correctly', () => {

@@ -28,8 +28,6 @@ import {
 import {isRenderable} from '../utils/isRenderable';
 import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
-import type {DefinedTheme} from '../theme/defineTheme';
-import {useThemeDefinition} from '../theme/useTheme';
 import type {DividerVariantMap} from './index';
 
 /**
@@ -97,6 +95,12 @@ const lineStyles = stylex.create({
   subtle: {
     backgroundColor: colorVars['--color-border'],
   },
+  // A theme-added variant draws the theme's root background, which the theme
+  // compiler copies to `--_divider-rule-paint`. A theme that paints nothing
+  // for it leaves the subtle line.
+  themeAdded: {
+    backgroundColor: `var(--_divider-rule-paint, ${colorVars['--color-border']})`,
+  },
   strong: {
     backgroundColor: colorVars['--color-border-emphasized'],
   },
@@ -133,22 +137,6 @@ const fullBleedStyles = stylex.create({
 });
 
 /**
- * Whether the theme styles the `divider` target for this variant value, in a
- * key such as `variant:hairline` or `variant:hairline+orientation:vertical`.
- */
-function themePaintsVariant(
-  theme: DefinedTheme | undefined,
-  variant: string,
-): boolean {
-  const styles = theme?.components?.divider;
-  if (styles == null) {
-    return false;
-  }
-  const condition = `variant:${variant}`;
-  return Object.keys(styles).some(key => key.split('+').includes(condition));
-}
-
-/**
  * Divider component for visual separation of content.
  *
  * Provides horizontal and vertical dividers with optional labels.
@@ -174,16 +162,10 @@ export function Divider({
 }: DividerProps) {
   const isHorizontal = orientation === 'horizontal';
   const hasLabel = isRenderable(label);
-  // A theme-added variant draws exactly as `subtle` unless the active theme
-  // paints it. A theme paints it on the root, which an unpainted rule leaves
-  // in view. Only a value without built-in paint reads the theme.
-  const isBuiltIn = variant === 'subtle' || variant === 'strong';
-  const theme = useThemeDefinition(!isBuiltIn);
-  const ruleStyle = isBuiltIn
-    ? lineStyles[variant]
-    : themePaintsVariant(theme, variant)
-      ? null
-      : lineStyles.subtle;
+  const ruleStyle =
+    variant === 'subtle' || variant === 'strong'
+      ? lineStyles[variant]
+      : lineStyles.themeAdded;
   const labelId = useId();
 
   // A separator does not derive its accessible name from its content, so the

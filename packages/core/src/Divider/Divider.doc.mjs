@@ -67,6 +67,7 @@ export const docs = {
     targets: [
       {className: 'astryx-divider', visualProps: ['orientation', 'variant']},
     ],
+    derived: [{property: 'backgroundColor', vars: ['--_divider-rule-paint']}],
   },
   usage: {
     anatomy,
