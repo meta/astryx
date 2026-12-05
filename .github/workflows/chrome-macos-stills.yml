@@ -152,11 +152,11 @@ jobs:
 
   stills:
     needs: dedupe
-    # Runs unless dedupe found a kept complete run of this workflow from main,
-    # dispatched in the last six days for this pull request, head, base and
-    # publish choice, with a key for these cells (a key that only the code such
-    # a run executes, its head and the base it names, could also have uploaded);
-    # a failed dedupe still runs it.
+    # Runs unless dedupe found a kept run of this workflow from main, dispatched
+    # in the last six days for this pull request, head, base and publish choice,
+    # with a key for these cells (a key record uploads only after a complete
+    # run, and the code such a run executes, its head and the base it names,
+    # could also upload); a failed dedupe still runs it.
     if: ${{ !cancelled() && needs.dedupe.outputs.reuse == '' }}
     # The macOS image the native Swift job uses.
     runs-on: macos-15
