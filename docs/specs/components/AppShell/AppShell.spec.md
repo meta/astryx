@@ -401,7 +401,7 @@ on AppShell still apply.
 
 ### DEC-2 — Hidden regions on the shell
 
-**Decider:** `cixzhang`, `2026-11-06`
+**Decider:** `cixzhang`, `2026-11-06 05:42 PT`
 
 `hiddenRegions` is admitted under `spec:AST-002` FR4, because no existing prop
 hides a region while keeping its state; presence-based slots unmount (FR2). It
