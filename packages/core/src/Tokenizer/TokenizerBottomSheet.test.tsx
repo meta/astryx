@@ -1812,6 +1812,23 @@ describe('Tokenizer sheet presentation (single-sheet touch flow)', () => {
     expect(openTrigger()).toHaveTextContent('Add tags');
   });
 
+  it("does not open the sheet for a click on a custom token's disclosure summary (FR17)", () => {
+    render(
+      <Harness
+        renderToken={item => (
+          <details>
+            <summary>{`${item.label} details`}</summary>
+            {item.label}
+          </details>
+        )}
+      />,
+    );
+    const trigger = openTrigger();
+    fireEvent.click(within(sheetField()).getByText('Design details'));
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it("renders the sheet field's tokens through renderToken; a token's own remove control removes at once (FR17)", async () => {
     const spy = vi.fn();
     render(

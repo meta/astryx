@@ -56,6 +56,8 @@ const NESTED_CONTROL_ACTIVE =
   'input:not([type="radio"],[aria-readonly="true"]):active,' +
   'select:not([aria-readonly="true"]):active,' +
   'textarea:not([aria-readonly="true"]):active,' +
+  'summary:not([aria-readonly="true"]):active,' +
+  '[contenteditable]:not([contenteditable="false"]):not([aria-readonly="true"]):active,' +
   '[role="button"]:not([aria-readonly="true"]):active,' +
   '[role="link"]:not([aria-readonly="true"]):active,' +
   '[role="checkbox"]:not([aria-readonly="true"]):active,' +
@@ -63,6 +65,8 @@ const NESTED_CONTROL_ACTIVE =
   '[role="switch"]:not([aria-readonly="true"]):active,' +
   '[role="tab"]:not([aria-readonly="true"]):active,' +
   '[role="menuitem"]:not([aria-readonly="true"]):active,' +
+  '[role="menuitemcheckbox"]:not([aria-readonly="true"]):active,' +
+  '[role="menuitemradio"]:not([aria-readonly="true"]):active,' +
   '[role="option"]:not([aria-readonly="true"]):active,' +
   '[role="combobox"]:not([aria-readonly="true"]):active,' +
   '[role="listbox"]:not([aria-readonly="true"]):active,' +
