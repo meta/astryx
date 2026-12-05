@@ -7,7 +7,7 @@ export const docs = {
   subComponentOf: 'Layout',
   displayName: 'Layout Content',
   isHiddenFromOverview: true,
-  description: 'Scrollable main content area.',
+  description: 'Scrollable content area of a Layout. Inside AppShell, which renders the page\'s main landmark, do not set `role` to `main`.',
   props: [
     {
       name: 'children',
@@ -36,7 +36,7 @@ export const docs = {
     {
       name: 'role',
       type: 'AriaRole',
-      description: 'ARIA landmark role.',
+      description: 'ARIA landmark role. Inside AppShell, which renders the page\'s main landmark, do not set it to `main`.',
     },
     {
       name: 'ref',
@@ -50,7 +50,7 @@ export const docsZh = {
   name: 'LayoutContent',
   isHiddenFromOverview: true,
   displayName: 'Layout Content',
-  description: '可滚动的主内容区域。',
+  description: 'Layout 的可滚动内容区域。在 AppShell 内，AppShell 会渲染页面的 main 地标，请勿将 `role` 设为 `main`。',
   props: [
     {
       name: 'children',
@@ -78,7 +78,7 @@ export const docsZh = {
     {
       name: 'role',
       type: 'AriaRole',
-      description: 'ARIA 地标角色。',
+      description: 'ARIA 地标角色。在 AppShell 内，AppShell 会渲染页面的 main 地标，请勿设为 `main`。',
     },
     {
       name: 'ref',
@@ -92,7 +92,7 @@ export const docsDense = {
   name: 'LayoutContent',
   isHiddenFromOverview: true,
   displayName: 'Layout Content',
-  description: 'Scrollable main content area.',
+  description: 'Scrollable content area of a Layout. Inside AppShell, which renders the page\'s main landmark, do not set `role` to `main`.',
   propDescriptions: {
     children: 'Content.',
     padding: 'Internal padding on spacing scale. Overrides layout container default.',
@@ -100,7 +100,7 @@ export const docsDense = {
       'Enable scrollable overflow. With arithmetic contentWidth values, the scrollport reaches open sides while context-aware insets align children.',
     label:
       'Accessible label for landmark element; also names the region while it scrolls (default "Content").',
-    role: 'ARIA landmark role.',
+    role: 'ARIA landmark role; not `main` inside AppShell, which renders the page main landmark.',
     ref: 'Ref forwarded to the content region element.',
   },
 };

@@ -746,6 +746,7 @@ export function generateCompressedIndex(
   lines.push('- No <div> — components handle all layout and spacing.');
   lines.push('- Read `astryx docs layout` before changing a template\'s frame.');
   lines.push('- Dense data = rows (Table, List/Item), not Card-wrapped lists. Badge = counts only.');
+  lines.push("- Icons: use `Icon` from Core, with a built-in meaning when one fits, so a theme's `icons` can swap the artwork. Don't render an icon library's components directly.");
   // Styling guidance tailored to the project's configured system — never
   // recommend a path that isn't compiled here (xstyle needs the StyleX compiler;
   // utilities need Tailwind). Tokens are always the source of truth.

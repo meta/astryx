@@ -440,6 +440,26 @@ describe('generateCompressedIndex', () => {
   });
 });
 
+describe('the icon rule in the agent block', () => {
+  it.each(['stylex', 'tailwind', 'css'])(
+    'sends icons through Icon, with %s styling',
+    stylingSystem => {
+      const lines = generateCompressedIndex(null, {
+        invocation: 'pnpm exec astryx',
+        topics: ['getting-started'],
+        stylingSystem,
+      }).split('\n');
+      const rules = lines.indexOf('RULES:');
+      const icons = lines.findIndex(line =>
+        line.startsWith('- Icons: use `Icon` from Core'),
+      );
+      expect(rules).toBeGreaterThan(-1);
+      expect(icons).toBeGreaterThan(rules);
+      expect(lines[icons]).toContain("a theme's `icons` can swap the artwork");
+    },
+  );
+});
+
 describe('the icon finder line in the agent block', () => {
   /** @type {string} */
   let root;
