@@ -39,6 +39,7 @@ import {
 } from './themeAdaptations';
 import {parseStyleKey} from '../utils/parseStyleKey';
 import {
+  CONTAINER_RADIUS_VAR,
   LOGICAL_RADIUS_CORNERS,
   PHYSICAL_RADIUS_CORNERS,
   getDerivedVars,
@@ -508,9 +509,9 @@ const CONTAINER_PADDING_PROPS = new Set([
 
 /**
  * The corner longhands of `border-radius`, each with the corner name its
- * derived variable takes. Physical and logical corners stay apart: which
- * physical corner a logical one is depends on the direction, which only the
- * component reading them knows (as with paddingLeft above).
+ * container corner variable takes. Physical and logical corners stay apart:
+ * which physical corner a logical one is depends on the direction, which only
+ * the container reading them knows (as with paddingLeft above).
  */
 const RADIUS_CORNER_PROPS: Record<string, string> = {
   borderTopLeftRadius: 'top-left',
@@ -1708,41 +1709,38 @@ function expandComponentDeclarations(
   let containerExpanded = false;
   const replacedProps = new Set<string>();
 
-  // A radius of each corner, written to the corner variables of a
-  // `corners` entry. A later radius in the block replaces what an earlier one
-  // gave a corner, as the cascade does on the element.
+  // A radius of each corner, written to the container's corner variables
+  // for a `corners` entry. A later
+  // radius in the block replaces what an earlier one gave a corner, as the
+  // cascade does on the element.
   const cornerProps = new Map<string, string>();
-  const cornerVarRoots = getDerivedVars(component, 'borderRadius')
-    .filter(entry => entry.corners)
-    .flatMap(entry => entry.vars ?? []);
+  const writesRadiusCorners = getDerivedVars(component, 'borderRadius').some(
+    entry => entry.corners,
+  );
 
   for (const [prop, value] of props) {
-    if (cornerVarRoots.length > 0) {
+    if (writesRadiusCorners) {
       if (prop === 'borderRadius') {
         // The shorthand sets every corner: each physical one, and no
-        // logical one (a component reads a logical corner first), here or
+        // logical one (the container reads a logical corner first), here or
         // from a rule it overrides. `initial` leaves a variable without a
         // value, so the reader falls back to the physical corner.
         const corners = radiusCorners(value);
-        for (const varName of cornerVarRoots) {
-          for (const name of Object.values(RADIUS_CORNER_PROPS)) {
-            cornerProps.delete(`${varName}-${name}`);
-          }
-          if (corners) {
-            PHYSICAL_RADIUS_CORNERS.forEach((name, i) => {
-              cornerProps.set(`${varName}-${name}`, corners[i]);
-            });
-            for (const name of LOGICAL_RADIUS_CORNERS) {
-              cornerProps.set(`${varName}-${name}`, 'initial');
-            }
+        for (const name of Object.values(RADIUS_CORNER_PROPS)) {
+          cornerProps.delete(`${CONTAINER_RADIUS_VAR}-${name}`);
+        }
+        if (corners) {
+          PHYSICAL_RADIUS_CORNERS.forEach((name, i) => {
+            cornerProps.set(`${CONTAINER_RADIUS_VAR}-${name}`, corners[i]);
+          });
+          for (const name of LOGICAL_RADIUS_CORNERS) {
+            cornerProps.set(`${CONTAINER_RADIUS_VAR}-${name}`, 'initial');
           }
         }
       } else if (prop in RADIUS_CORNER_PROPS) {
-        for (const varName of cornerVarRoots) {
-          const name = `${varName}-${RADIUS_CORNER_PROPS[prop]}`;
-          cornerProps.delete(name);
-          cornerProps.set(name, value);
-        }
+        const name = `${CONTAINER_RADIUS_VAR}-${RADIUS_CORNER_PROPS[prop]}`;
+        cornerProps.delete(name);
+        cornerProps.set(name, value);
       }
     }
     const derived = getDerivedVars(component, prop);
