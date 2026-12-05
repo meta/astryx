@@ -523,6 +523,63 @@ export function Rows({c, old}) {
     await expectStable(output);
   });
 
+  it('reads a var in a nested block as the local in the whole function', async () => {
+    const source = `import {Item} from '@astryxdesign/core';
+import {createSwipe} from '@astryxdesign/core/Swipe';
+export function Row({c, Other}) {
+  if (c) {
+    var Item = Other;
+  }
+  return <Item swipeActions={{trailing: [{label: 'Archive', onActivate: archive}]}} />;
+}
+export function Fixed({c, maybe}) {
+  if (c) {
+    var createSwipe = maybe;
+  }
+  return <Item swipe={createSwipe({})} swipeActions={old} />;
+}`;
+    const output = await applyTransform(source);
+    expect(output).toContain(
+      "swipeActions={{trailing: [{label: 'Archive', onActivate: archive}]}}",
+    );
+    expect(output).toContain('swipeActions={old}');
+    await expectStable(output);
+  });
+
+  it('keeps the props when a parameter default writes a name the function body declares again', async () => {
+    const source = `import {Item} from '@astryxdesign/core';
+import {createSwipe} from '@astryxdesign/core/Swipe';
+const fixed = createSwipe({trailing: [{id: 'a', label: 'A', onActivate: a}]});
+const extra = {label: 'x'};
+function clear(run = () => { extra.swipe = undefined; }) {
+  var extra;
+  run();
+}
+clear();
+export const row = <Item swipe={fixed} {...extra} swipeActions={old} />;
+const legacy = {label: 'l'};
+const arm = (run = () => { legacy.swipeActions = actions; }) => {
+  const legacy = 1;
+  run();
+};
+arm();
+export const commits = <Item {...legacy} swipe={undefined} swipeBehavior="commit" />;
+const late = {label: 'z'};
+const fill = (run = () => { late.swipeActions = actions; }) => {
+  const late = 1;
+  run();
+};
+fill();
+export const ordered = <Item swipeActions={{trailing: [{label: 'Archive', onActivate: archive}]}} {...late} />;`;
+    const output = await applyTransform(source);
+    expect(output).toContain('swipeActions={old}');
+    expect(output).toContain('swipeBehavior="commit"');
+    expect(output).toContain(
+      "swipeActions={{trailing: [{label: 'Archive', onActivate: archive}]}}",
+    );
+    await expectStable(output);
+  });
+
   it('keeps the props when a namespace import alias shadows the swipe value', async () => {
     const source = `import {Item} from '@astryxdesign/core';
 import {createSwipe} from '@astryxdesign/core/Swipe';

@@ -111,6 +111,33 @@ switch (k) {
     expect(output).toContain('<Widget migratedtone="outside"');
   });
 
+  it('reads a var in a nested block or loop of a function as the local everywhere in that function, and a const there only inside its block', () => {
+    const output = apply(`import {Widget} from '@example/core';
+export function Blocked({c}) {
+  if (c) {
+    var Widget = Other;
+  }
+  return <Widget tone="var-block" />;
+}
+export function Looped({others}) {
+  for (var Widget of others) {
+    use(Widget);
+  }
+  return <Widget tone="var-loop" />;
+}
+export function Scoped({c}) {
+  if (c) {
+    const Widget = Other;
+    use(Widget);
+  }
+  return <Widget tone="const-block" />;
+}`);
+
+    expect(output).toContain('<Widget tone="var-block"');
+    expect(output).toContain('<Widget tone="var-loop"');
+    expect(output).toContain('<Widget migratedtone="const-block"');
+  });
+
   it('yields only configured props on configured components', () => {
     const output = apply(`import {Widget, Group} from '@example/core';
 const a = <Widget size="old" tone="old" />;

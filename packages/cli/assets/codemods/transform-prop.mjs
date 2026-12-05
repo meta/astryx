@@ -103,7 +103,7 @@ const IMPORT_SPECIFIERS = new Set([
  * other binding shadows there. A parameter or local declaration with the
  * same name shadows the import. The scope lookup puts a `const` in a block
  * into the enclosing function's or the module's scope; it shadows the
- * import only inside that block.
+ * import only inside that block. A `var` shadows it in the whole function.
  * @param {any} path any node path inside the file
  * @param {string} localName
  */
@@ -119,7 +119,7 @@ export function isModuleBinding(path, localName) {
     const shadows = bindings.some(
       (/** @type {any} */ binding) =>
         !IMPORT_SPECIFIERS.has(binding.parent?.node?.type) &&
-        isInside(path.node, blockOf(binding)),
+        (isFunctionScoped(binding) || isInside(path.node, blockOf(binding))),
     );
     if (shadows) {
       return false;
@@ -128,6 +128,27 @@ export function isModuleBinding(path, localName) {
       return !declaredBesides(path, localName, own);
     }
     scope = lookupScope(scope.path.parent, localName);
+  }
+  return false;
+}
+
+/**
+ * Whether a binding is function-scoped: a `var`, or a parameter. It holds the
+ * whole function, whatever block it sits in.
+ * @param {any} binding
+ */
+function isFunctionScoped(binding) {
+  for (let at = binding.parent; at != null; at = at.parent) {
+    const type = at.node?.type;
+    if (type === 'VariableDeclaration') {
+      return at.node.kind === 'var';
+    }
+    if (FUNCTION_SCOPE_TYPES.test(type ?? '')) {
+      return true;
+    }
+    if (BLOCK_TYPES.has(type) || type === 'Program') {
+      return false;
+    }
   }
   return false;
 }
@@ -194,16 +215,6 @@ function fileDeclarationsOf(root, name) {
 }
 
 /**
- * Whether `path`'s node holds a declaration of `name` other than the
- * identifiers in `own`. A reference under such a declaration may mean it.
- * @param {any} path @param {string} name @param {Set<any>} own
- * @returns {boolean}
- */
-export function declaredWithin(path, name, own) {
-  return declarationsOf(path.node, name).some(({id}) => !own.has(id));
-}
-
-/**
  * Whether `path`'s node holds a declaration of `name`, other than the
  * identifiers in `own`, that the scope lookup puts in the wrong scope: a
  * block-scoped declaration in a block that is not a function's body, one in a
@@ -230,6 +241,32 @@ function encloses(/** @type {any} */ outer, /** @type {any} */ node) {
 }
 
 const FUNCTION_SCOPE_TYPES = /Function|Method/;
+
+/**
+ * Whether a parameter, or any pattern inside it, has a default value.
+ * @param {any} pattern
+ * @returns {boolean}
+ */
+function hasDefault(pattern) {
+  switch (pattern?.type) {
+    case 'AssignmentPattern':
+      return true;
+    case 'ObjectPattern':
+      return pattern.properties.some((/** @type {any} */ property) =>
+        hasDefault(
+          property.type === 'RestElement' ? property.argument : property.value,
+        ),
+      );
+    case 'ArrayPattern':
+      return pattern.elements.some(hasDefault);
+    case 'RestElement':
+      return hasDefault(pattern.argument);
+    case 'TSParameterProperty':
+      return hasDefault(pattern.parameter);
+    default:
+      return false;
+  }
+}
 const BLOCK_SCOPE_TYPES = new Set([...BLOCK_TYPES, 'Program', 'TSModuleBlock']);
 
 /**
@@ -264,6 +301,17 @@ function declarationsOf(node, name) {
   const nearestBlock = () => nearest(n => BLOCK_SCOPE_TYPES.has(n.type));
   const nearestFunction = () =>
     nearest(n => FUNCTION_SCOPE_TYPES.test(n.type) || n.type === 'Program');
+  // A reference in a parameter's default value means the outer binding, but
+  // the lookup gives it to a declaration of the same name in the body.
+  const inDefaultedFunction = () => {
+    for (let i = ancestors.length - 1; i >= 0; i--) {
+      const at = ancestors[i];
+      if (FUNCTION_SCOPE_TYPES.test(at.type)) {
+        return (at.params ?? []).some(hasDefault);
+      }
+    }
+    return false;
+  };
   // A block that is not a function's body, and a `catch` clause whose
   // parameter is a pattern: the scope lookup does not scope these.
   const inPatternCatch = () => {
@@ -300,7 +348,7 @@ function declarationsOf(node, name) {
           found.push({
             id: pattern,
             holder,
-            misread: misread || inPatternCatch(),
+            misread: misread || inPatternCatch() || inDefaultedFunction(),
           });
         }
         return;
