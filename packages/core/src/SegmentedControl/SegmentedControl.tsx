@@ -464,8 +464,10 @@ export function SegmentedControl({
     (e: React.FocusEvent<HTMLDivElement>) => {
       hint.onFocus(e);
       handleFocus(e);
-      // A focused segment in a scrolling track comes into view.
-      if (isScrollingRef.current) {
+      // A focused segment in a scrolling track comes into view. A press's
+      // focus moves nothing: the content must stay under the pointer, and
+      // the lift reveals the segment it selects.
+      if (isScrollingRef.current && !selection.isPressing()) {
         revealInScroller(
           e.currentTarget,
           (e.target as HTMLElement | null)?.closest<HTMLElement>(
