@@ -500,11 +500,11 @@ export interface ComponentThemingDerivedVar {
    *  (e.g. TextArea's flush wrapper drives the inner textarea's inline
    *  padding). Without this, the property is emitted alongside the var. */
   replaces?: boolean;
-  /** On a `borderRadius` entry whose component reads each corner on its
-   *  own: the theme pipeline also writes every corner of the radius to
-   *  `<var>-top-left`, … (from the shorthand or a physical longhand) and
-   *  `<var>-start-start`, … (from a logical longhand), so a radius of
-   *  different corners reaches what the component hands each corner to. */
+  /** On a `borderRadius` entry of a rounded container host (a Card, a
+   *  Dialog): the theme pipeline also writes every corner of the radius to
+   *  the container's corner variables (from the shorthand or a physical or
+   *  logical longhand), so a radius of different corners reaches the host's
+   *  full-bleed child, corner by corner. */
   corners?: boolean;
 }
 

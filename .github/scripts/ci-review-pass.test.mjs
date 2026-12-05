@@ -439,6 +439,63 @@ describe('starting the heavy suites', () => {
     );
   });
 
+  describe('a head a push is about to replace (astryx/push-pending)', () => {
+    const pendingPush = (createdAt, state = 'pending') => ({
+      context: 'astryx/push-pending',
+      state,
+      description: 'ci-slot: a push is queued',
+      created_at: createdAt,
+    });
+    const start = async statuses => {
+      const stub = stubGithub({
+        pulls: [pull(1, 'h1')],
+        runs: [ciRun(11, 'h1')],
+        jobs: {11: deferredJobs},
+        statuses,
+      });
+      const said = await turn.startHeavy({
+        ...REVIEW,
+        ...stub,
+        owner: 'o',
+        repo: 'r',
+        pull: pull(1, 'h1'),
+      });
+      return {said, reruns: stub.calls.reRunWorkflow};
+    };
+
+    it('waits at an approved head with a fresh push-pending status', async () => {
+      const {said, reruns} = await start({
+        h1: [pendingPush('2026-11-17T13:50:00Z'), ...passed],
+      });
+      expect(reruns).toEqual([]);
+      expect(said).toContain(
+        'a push is pending (ci-slot: a push is queued), so its heavy suites wait for the new head',
+      );
+    });
+
+    it('re-runs when the push-pending status is older than 30 minutes', async () => {
+      const {reruns} = await start({
+        h1: [pendingPush('2026-11-17T13:20:00Z'), ...passed],
+      });
+      expect(reruns).toEqual([11]);
+    });
+
+    it('re-runs when the push-pending status is no longer pending', async () => {
+      const {reruns} = await start({
+        h1: [pendingPush('2026-11-17T13:55:00Z', 'success'), ...passed],
+      });
+      expect(reruns).toEqual([11]);
+    });
+
+    it("re-runs a new head: an older commit's status does not carry over", async () => {
+      const {reruns} = await start({
+        old: [pendingPush('2026-11-17T13:55:00Z')],
+        h1: passed,
+      });
+      expect(reruns).toEqual([11]);
+    });
+  });
+
   it("reads the newest run at the head, not an older head's", async () => {
     const stub = stubGithub({
       pulls: [pull(1, 'h1')],

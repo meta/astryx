@@ -1436,15 +1436,15 @@ describe('derived var expansion', () => {
         defineTheme({name, components: {card: {base: card}}}),
       ).find(r => r.includes('.astryx-card')) ?? '';
 
-    it('writes each corner of a card radius to its corner variable, and no logical corner', () => {
+    it('writes each corner of a card radius to the container corner variables, and no logical corner', () => {
       const css = rule('test-corners', {borderRadius: '12px 12px 0 0'});
       expect(css).toContain('border-radius: 12px 12px 0 0');
-      expect(css).toContain('--_card-radius-top-left: 12px');
-      expect(css).toContain('--_card-radius-top-right: 12px');
-      expect(css).toContain('--_card-radius-bottom-right: 0');
-      expect(css).toContain('--_card-radius-bottom-left: 0');
-      expect(css).toContain('--_card-radius-start-start: initial');
-      expect(css).toContain('--_card-radius-end-end: initial');
+      expect(css).toContain('--_container-radius-top-left: 12px');
+      expect(css).toContain('--_container-radius-top-right: 12px');
+      expect(css).toContain('--_container-radius-bottom-right: 0');
+      expect(css).toContain('--_container-radius-bottom-left: 0');
+      expect(css).toContain('--_container-radius-start-start: initial');
+      expect(css).toContain('--_container-radius-end-end: initial');
     });
 
     it('writes the same corner everywhere for one radius, so a rule it overrides leaves no corner behind', () => {
@@ -1456,7 +1456,7 @@ describe('derived var expansion', () => {
         'bottom-right',
         'bottom-left',
       ]) {
-        expect(css).toContain(`--_card-radius-${corner}: 32px`);
+        expect(css).toContain(`--_container-radius-${corner}: 32px`);
       }
     });
 
@@ -1466,10 +1466,42 @@ describe('derived var expansion', () => {
         borderStartStartRadius: '20px',
         borderBottomRightRadius: '6px',
       });
-      expect(css).toContain('--_card-radius-start-start: 20px');
-      expect(css).not.toContain('--_card-radius-start-start: initial');
-      expect(css).toContain('--_card-radius-bottom-right: 6px');
-      expect(css).not.toContain('--_card-radius-bottom-right: 0');
+      expect(css).toContain('--_container-radius-start-start: 20px');
+      expect(css).not.toContain('--_container-radius-start-start: initial');
+      expect(css).toContain('--_container-radius-bottom-right: 6px');
+      expect(css).not.toContain('--_container-radius-bottom-right: 0');
+    });
+
+    it('writes a dialog radius to the same container corner variables', () => {
+      const css =
+        generateThemeRules(
+          defineTheme({
+            name: 'test-corners-dialog',
+            components: {dialog: {base: {borderRadius: '0 0 16px 16px'}}},
+          }),
+        ).find(r => r.includes('.astryx-dialog')) ?? '';
+      expect(css).toContain('--_container-radius-bottom-left: 16px');
+      expect(css).not.toContain('--_dialog-radius-');
+    });
+
+    it('writes no corner variable for a menu, whose rows keep their own corners', () => {
+      const css =
+        generateThemeRules(
+          defineTheme({
+            name: 'test-corners-menu',
+            components: {
+              'dropdown-menu': {base: {borderRadius: '0 0 12px 12px'}},
+            },
+          }),
+        ).find(r => r.includes('.astryx-dropdown-menu')) ?? '';
+      expect(css).toContain('--_dropdown-menu-radius: 0 0 12px 12px');
+      expect(css).not.toContain('--_container-radius');
+      expect(css).not.toContain('--_dropdown-menu-radius-');
+    });
+
+    it('writes no card-specific corner variable', () => {
+      const css = rule('test-corners-no-host', {borderRadius: '12px 12px 0 0'});
+      expect(css).not.toContain('--_card-radius-');
     });
 
     it('a radius after a corner longhand replaces that corner', () => {
@@ -1477,11 +1509,11 @@ describe('derived var expansion', () => {
         borderStartStartRadius: '20px',
         borderRadius: '4px',
       });
-      expect(css).not.toContain('--_card-radius-start-start: 20px');
-      expect(css).toContain('--_card-radius-start-start: initial');
+      expect(css).not.toContain('--_container-radius-start-start: 20px');
+      expect(css).toContain('--_container-radius-start-start: initial');
     });
 
-    it('writes no corner variable for a component that reads one radius', () => {
+    it('writes no container corner variable for a component that reads one radius', () => {
       const css =
         generateThemeRules(
           defineTheme({
@@ -1490,7 +1522,7 @@ describe('derived var expansion', () => {
           }),
         ).find(r => r.includes('.astryx-button')) ?? '';
       expect(css).toContain('--_button-radius: 4px 4px 0 0');
-      expect(css).not.toContain('--_button-radius-top-left');
+      expect(css).not.toContain('--_container-radius');
     });
   });
 

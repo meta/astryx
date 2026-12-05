@@ -510,7 +510,8 @@ export class SwitchTouchController {
     // so nothing moves on screen. A spring keeps its target through the shift
     // and is sent to the new rest below. A spring already heading for the new
     // rest moves whole instead, keeping its start time and velocity. A
-    // reduced-motion dip shifts whole, its end included, and keeps going.
+    // reduced-motion dip keeps going, and its move still waiting to land keeps
+    // its target until the call below sends it to the new rest.
     // A value change before any measurement reads the boxes once here. The
     // track is the rendered one, but the circle is already the new value's.
     // The previous circle is the state it attached in: the theme's size for
