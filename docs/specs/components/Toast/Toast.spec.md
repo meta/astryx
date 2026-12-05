@@ -279,8 +279,7 @@ Read from source, with no focused test yet:
   resume.
 - FR4: a mouse drag dismissing, and a release moving back cancelling; the
   gesture tests assert today's touch-and-pen-only, net-travel rule.
-- FR5: a swipe's settle starting at the release velocity, and the
-  reduced-motion fade and immediate change; the motion tests assert today's
+- FR5: a swipe's settle starting at the release velocity, and the reduced-motion fade under every pointer; the motion tests assert today's
   0.01 ms transitions.
 - FR7: the default cap of 5, and `maxVisible={0}` showing every toast.
 - FR9: delivery through an open modal's containers by a top-layer viewport

@@ -60,9 +60,9 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Current-state impact
 
-- **Reduced motion on touch changes at once.** Under reduced motion the
-  chevron's rotation changes at once on every pointer; `design:reduced-motion`
-  DR2 has a touch-screen change cross-fade within 200 ms.
+- **Reduced motion changes at once.** Under reduced motion the chevron's
+  rotation changes at once on every pointer; `design:reduced-motion` DR2 has it
+  cross-fade within 200 ms.
 
 ## Ownership boundary
 

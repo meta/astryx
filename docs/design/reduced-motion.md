@@ -40,8 +40,7 @@ color, which apply at once.
 
 ## Design principles
 
-- **DR1 — No travel under reduced motion.** While the person prefers reduced
-  motion (`prefers-reduced-motion: reduce`), a transition that a core component
+- **DR1 — No travel under reduced motion.** While the person prefers reduced motion, a transition that a core component
   animates — an entrance, an exit, a switch between presentations, or a change
   of state — MUST NOT move, scale, resize, or spring its content. DR2 and DR3
   say what each pointer gets instead.
@@ -84,7 +83,8 @@ color, which apply at once.
   follows that cross-fade, such as Switch's track with its thumb
   (`component:Switch` FR15). A touch press's release keeps its fade of 200 ms or less. DR2 gap: under a fine
   primary pointer, today's components change at once instead of cross-fading,
-  except a transition a touch drag's release started.
+  except a transition a touch drag's release started, and the Button family's
+  Spinner, which fades on every pointer.
 - **DR2a — A theme may reduce motion for everyone.** A theme's
   `reducedMotion: 'always'` applies DR1–DR3 for every person, whatever their
   setting; `'system'` follows each person's setting (`spec:AST-108`). No theme
@@ -202,17 +202,6 @@ press's release keeps its fade of 200 ms or less, which confirms the tap.
 
 Rejected: a cross-fade of a hover or selection color on a touch screen.
 
-## Open questions
-
-None.
-
-## Content boundary
-
-This record defines what a person sees under reduced motion. It does not
-define durations or easing outside reduced motion, tokens, CSS properties,
-animation APIs, continuous status indicators such as a spinner, or audit
-checks.
-
 ### DEC-5 — Reduced motion cross-fades under every pointer
 
 **Reference:** `design:reduced-motion/DEC-5`
@@ -226,3 +215,14 @@ and with a mouse (`architecture:public-component-api` INV32).
 
 Rejected: an instant change on every device; a cross-fade on a touch screen and
 an instant change with a fine pointer.
+
+## Open questions
+
+None.
+
+## Content boundary
+
+This record defines what a person sees under reduced motion. It does not
+define durations or easing outside reduced motion, tokens, CSS properties,
+animation APIs, continuous status indicators such as a spinner, or audit
+checks.
