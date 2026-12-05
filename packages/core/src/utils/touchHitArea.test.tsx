@@ -772,6 +772,14 @@ describe('at a tap', () => {
       'an editor whose contenteditable is in capitals',
       <div key="capitals-editor" id="b" contentEditable={'TRUE' as 'true'} />,
     ],
+    [
+      'a button whose role is in capitals',
+      <div key="caps-role" id="b" role="BUTTON" />,
+    ],
+    [
+      'a switch whose role names a fallback',
+      <div key="fallback-role" id="b" role="switch checkbox" />,
+    ],
   ])('a tap on %s under the band', (_name, neighbour) => {
     it("goes to that target, not to the band's control", () => {
       const onA = vi.fn();
@@ -885,6 +893,14 @@ describe('at a tap', () => {
     it('focuses a target that is out of the tab order when it gives it the tap', () => {
       tapBeside(<div id="b" role="tab" tabIndex={-1} />);
       expect(document.activeElement?.id).toBe('b');
+    });
+
+    it('lets the control act on a region whose contenteditable is "FALSE"', () => {
+      const {isGivenAway, onA} = tapBeside(
+        <div id="b" contentEditable={'FALSE' as 'false'} />,
+      );
+      expect(isGivenAway).toBe(false);
+      expect(onA).toHaveBeenCalledTimes(1);
     });
 
     it('lets the control act beside a neighbour in an inert subtree', () => {
