@@ -140,7 +140,7 @@ describe('decideBlocking (spec:AST-030 FR12)', () => {
       expect(decide(7, {main}).own).toHaveLength(1);
   });
 
-  it("counts a shot main did not change as the pull request's own, and every shot as own without a report", () => {
+  it("counts a shot main did not change as the pull request's own, and, without a report, every shot main did not re-baseline after the branch point", () => {
     const mainReport = {
       verdict: verdictOf('core-b--x__l'),
       manifest: manifestOf(shot('core-b--x__l', 7)),
