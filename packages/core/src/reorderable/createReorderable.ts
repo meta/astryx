@@ -7,8 +7,9 @@
  * @input The reorder's options, and List's reorder machinery
  *   (List/listReorderEngine.ts: the session, its handle and its touch layer)
  * @output `createReorderable`, which makes the object a collection's
- *   `reorderable` prop takes, whose one public method, `start(key)`, enters
- *   reorder mode from the app's own UI. And its types: `Reorderable`,
+ *   `reorderable` prop takes. Its `start(key)` enters reorder mode from the
+ *   app's own UI, and its `attach` reorders plain elements
+ *   (reorderable/attachReorderable.ts). And its types: `Reorderable`,
  *   `ReorderableOptions`, `ReorderHandleOptions`, `ReorderMove`
  * @position Public Core API, exported from the package root.
  *   The machinery ships here, on the object: a collection imports only the
@@ -24,6 +25,10 @@ import {
   type ReorderableInternals,
 } from '../List/listReorderContext';
 import {listReorderEngine} from '../List/listReorderEngine';
+import {
+  attachReorderable,
+  type ReorderableAttachOptions,
+} from './attachReorderable';
 
 /** A committed move: the item that moved and where it went. */
 export interface ReorderMove<
@@ -112,6 +117,40 @@ export interface Reorderable<
    * in the one mounted last.
    */
   start(key: TKey): void;
+  /**
+   * Makes the items of `container`, plain elements the app renders, reorder
+   * without a collection component. `items()` returns each item's key,
+   * element and handle, in order; it is read again after each move. As of the
+   * latest `items()` read, while `container` is not inside a shadow root, the
+   * handle of each item with a key that `isReorderable` accepts, unless it is
+   * disabled, marked `aria-disabled`, a field that takes typing (a text input, a text area, or editable content), or outside its item or `container`, becomes a reorder
+   * mode toggle in the Tab order, named for its item. A move commits when `items()` reports the new order by
+   * the end of the task that ran `onReorder`; otherwise it is refused and
+   * announced. `start` reaches attached items whose handle is wired. A
+   * container inside a shadow root is not supported: it warns in development
+   * and its handles stay unwired while it is there. The document body is not
+   * supported as a container either: the call warns and does nothing. Returns `detach`, which removes everything
+   * `attach` added, except the page's shared live regions, which other components announce through too, and a dialog live region that another component's message is in or waiting for.
+   */
+  attach(
+    container: HTMLElement,
+    options: {
+      /** The container's items, in order: each one's key, element and handle. */
+      items: () => ReadonlyArray<{
+        readonly key: TKey;
+        readonly element: HTMLElement;
+        readonly handle: HTMLElement;
+      }>;
+    },
+  ): {
+    /**
+     * Ends any reorder mode and removes everything `attach` added, except
+     * the page's shared live regions, which other components announce through
+     * too, and a dialog live region that another component's message is in or
+     * waiting for.
+     */
+    detach(): void;
+  };
 }
 
 /**
@@ -144,6 +183,12 @@ export function createReorderable<
     options: options as unknown as ListReorderOptions,
     [REORDER_ENGINE]: listReorderEngine,
     start: key => listReorderEngine.start(internals.options, key),
+    attach: (container, attachOptions) =>
+      attachReorderable(
+        internals.options,
+        container,
+        attachOptions as ReorderableAttachOptions,
+      ),
   };
   return internals as unknown as Reorderable<TKey, TTo>;
 }
