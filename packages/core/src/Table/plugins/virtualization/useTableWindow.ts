@@ -12,9 +12,10 @@
  *   (`virtualization/useListWindow`); DOM refs are effect resources, with no
  *   owned observation
  */
-import {useMemo, useRef, useState, type RefObject} from 'react';
+import {useEffect, useMemo, useRef, useState, type RefObject} from 'react';
 import {useIsomorphicLayoutEffect} from '../../../hooks/useIsomorphicLayoutEffect';
 import {useDevWarningPerMessage} from '../../../hooks/useDevWarning';
+import {createDevWarnings} from '../../../utils/devWarning';
 import {
   calculateListWindow,
   isPositiveFinite,
@@ -35,6 +36,11 @@ import {
   getCellColumnIndex,
   getTableVirtualizationConfig,
 } from '../../tableColumnWindowing';
+
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
+
+const UNBOUNDED_PARENT_MESSAGE =
+  "Every row is mounted because the Table's scroll area is as tall as all of its rows. Give the Table's parent a height so windowing can bound them.";
 
 export type TableWindowGeometry = ListWindowGeometry;
 export type TableWindowGeometrySource = ListWindowGeometrySource;
@@ -403,16 +409,19 @@ export function useTableWindow<T>({
           },
     [config],
   );
-  const hasValidConfig =
-    declared !== undefined &&
-    calculateListWindow({
-      rowCount: data.length,
-      rowHeight: declared.rowHeight,
-      viewportHeight: declared.initialViewportHeight,
-      scrollTop: 0,
-      startOffset: 0,
-      isMeasured: false,
-    }) !== null;
+  // The first window, which the server and first client also mount.
+  const seedPlan =
+    declared === undefined
+      ? null
+      : calculateListWindow({
+          rowCount: data.length,
+          rowHeight: declared.rowHeight,
+          viewportHeight: declared.initialViewportHeight,
+          scrollTop: 0,
+          startOffset: 0,
+          isMeasured: false,
+        });
+  const hasValidConfig = seedPlan !== null;
   const isRejected =
     violation?.data === data &&
     violation.keys === keys &&
@@ -454,6 +463,61 @@ export function useTableWindow<T>({
     viewport,
     focusContainer: body,
   });
+
+  // A parent with no height and a sized parent with room for every row both
+  // show every row; the effect below tells them apart.
+  const showsEveryRow =
+    plan != null &&
+    seedPlan != null &&
+    data.length > seedPlan.end &&
+    snapshot.isMeasured &&
+    isPositiveFinite(snapshot.viewportHeight) &&
+    snapshot.viewportHeight + 1 >= snapshot.startOffset + plan.totalHeight;
+  const [warnings] = useState(createDevWarnings);
+  // This is an Effect because it reads layout after the shared scroll
+  // geometry commits a new height: no event or ref callback sees that commit,
+  // and render must not read layout. It writes only to the development
+  // console.
+  // It reruns when the measured height changes, since a sized parent can lose
+  // its height while every row still shows.
+  useEffect(() => {
+    // Development diagnostic: only a scroll area as tall as what its content
+    // box holds means the parent gives no height. A sized parent at least a
+    // pixel taller than its content, inside any horizontal scrollbar, leaves
+    // space below, and one that clips the Load more row scrolls.
+    const area = viewport.current;
+    // The content box useScrollableArea renders inside the scroll area.
+    const content = area?.firstElementChild as HTMLElement | null | undefined;
+    const first = content?.firstElementChild;
+    const last = content?.lastElementChild;
+    if (
+      process.env.NODE_ENV === 'production' ||
+      !showsEveryRow ||
+      area == null ||
+      content == null ||
+      first == null ||
+      last == null ||
+      content.offsetHeight === 0
+    ) {
+      return;
+    }
+    // Measure from the first held box to the last. The content box can
+    // stretch to a sized area, as the loading plugin's grid does. Round
+    // that one length once, as clientHeight is: rounding each box would add
+    // up their halves. Rects include ancestor transforms and clientHeight
+    // does not. The content box's own two heights give the scale. The scroll
+    // area's would include a horizontal scrollbar, which can be a fraction of
+    // a pixel thick under display scaling.
+    const scale = content.getBoundingClientRect().height / content.offsetHeight;
+    const held = Math.round(
+      (last.getBoundingClientRect().bottom -
+        first.getBoundingClientRect().top) /
+        scale,
+    );
+    if (held === area.clientHeight) {
+      warnings('Table', UNBOUNDED_PARENT_MESSAGE);
+    }
+  }, [showsEveryRow, snapshot.viewportHeight, viewport, warnings]);
 
   const totalHeight = plan?.totalHeight ?? 0;
   const revision = snapshot.revision;
