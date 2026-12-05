@@ -396,9 +396,7 @@ type ContextMenuRootProps = ContextMenuProps & {
  * </ContextMenu>
  * ```
  */
-export function ContextMenu(props: ContextMenuProps) {
-  return <ContextMenuRoot {...props} />;
-}
+export function ContextMenu(props: ContextMenuProps): React.JSX.Element;
 
 /**
  * ContextMenu's menu and its trigger, or, given an `attachment`, the menu
@@ -406,7 +404,7 @@ export function ContextMenu(props: ContextMenuProps) {
  * (createContextMenu.tsx): that element is the trigger, and the factory's
  * requests reach the menu through the attachment's handle.
  */
-function ContextMenuRoot({
+export function ContextMenu({
   children,
   menuWidth,
   size = 'md',
@@ -428,7 +426,7 @@ function ContextMenuRoot({
   'data-testid': testId,
   attachment = null,
   ...rest
-}: ContextMenuRootProps) {
+}: ContextMenuRootProps): React.JSX.Element {
   const t = useComponentTranslator();
   const label = labelFromProps ?? t('@astryx.contextMenu.label');
   const backLabel = t('@astryx.dropdownMenu.back');
@@ -1135,6 +1133,10 @@ function ContextMenuRoot({
 }
 
 ContextMenu.displayName = 'ContextMenu';
+
+/** ContextMenu with its `attachment`, which only this folder passes. */
+const ContextMenuRoot: (props: ContextMenuRootProps) => React.JSX.Element =
+  ContextMenu;
 
 /**
  * @internal The menu createContextMenu renders for its element, which is the
