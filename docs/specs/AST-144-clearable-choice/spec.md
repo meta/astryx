@@ -183,7 +183,7 @@ clicks.
 - `component:RadioList`, `component:SegmentedControl` and SelectableCardGroup
   never clear a single choice. RadioList and SegmentedControl gain
   `isClearable`, and SelectableCardGroup's `type` gains `'singleClearable'`
-  (FR1–FR6).
+  (FR1–FR6; `component:SelectableCardGroup` FR3 records it).
 - FR3 gap: in Chromium, a SelectableCardGroup with nothing picked makes every
   card a Tab stop instead of one.
 - `component:SelectableCard` and `component:RadioListItem` gain `labelField`
@@ -301,6 +301,21 @@ picks the card.
 
 Rejected: a guard list of SelectableCard's own, which would drift from the one
 every clickable container shares.
+
+### DEC-6 — SelectableCardGroup's new features are recorded after its Core graduation
+
+**Reference:** `spec:AST-144/DEC-6`
+**Decider:** `cixzhang`, `2026-12-04` (17:54:06), approved after trying the
+live prototype
+
+The owner said: "Okay the selectable card group looks good lets make sure to
+record the decision on the new features for it post core graduation".
+SelectableCardGroup's `type="singleClearable"`, `labelField` and the content
+guard are recorded on the group's Core record, `component:SelectableCardGroup`,
+and this record points to it.
+
+Rejected: recording the features on the Lab group before graduation, which
+the owner's order put after it.
 
 ## Open questions
 
