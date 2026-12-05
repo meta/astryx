@@ -6,6 +6,19 @@ import * as stylex from '@stylexjs/stylex';
 import {colorVars} from '../theme/tokens.stylex';
 import {StatusDot} from './StatusDot';
 import {getForcedColorsRules} from '../__tests__/forcedColors';
+import {declaredValue} from '../__tests__/stylexDeclarations';
+import {rulesDeclaredFor} from '../__tests__/pressState';
+import {
+  getTooltipDescriptions,
+  tooltipTextOnHover,
+} from '../__tests__/tooltipDescription';
+
+const callerStyles = stylex.create({
+  caller: {
+    width: '12px',
+    backgroundColor: 'transparent',
+  },
+});
 
 /** Renders a StatusDot and returns its root element. */
 function renderDot(props: React.ComponentProps<typeof StatusDot>) {
@@ -211,14 +224,143 @@ describe('StatusDot theme target names', () => {
   });
 });
 
-// jsdom cannot emulate forced colors, so this asserts the compiled rule the
-// status fill relies on (architecture:theme-tokens INV11): the fill becomes
-// Canvas, and a CanvasText boundary keeps its shape.
+// jsdom cannot emulate forced colors, so this asserts the compiled rule
+// each dot relies on: the fill becomes Canvas, and a CanvasText boundary
+// keeps its shape.
 describe('StatusDot forced colors', () => {
   it('keeps a visible boundary on the status fill', () => {
     render(<StatusDot variant="error" label="Offline" />);
     const css = getForcedColorsRules();
     expect(css).toContain('outline-style: solid;');
     expect(css).toContain('outline-color: canvastext;');
+  });
+
+  it('gives every variant, accent and neutral too, the same boundary', () => {
+    for (const variant of [
+      'success',
+      'warning',
+      'error',
+      'accent',
+      'neutral',
+    ] as const) {
+      const {unmount} = render(<StatusDot variant={variant} label={variant} />);
+      const dot = screen.getByRole('img', {name: variant});
+      const boundaryRules = getForcedColorsRules()
+        .split('\n')
+        .filter(rule => rule.includes('outline-style: solid'));
+      const hasBoundary = Array.from(dot.classList).some(name =>
+        boundaryRules.some(rule =>
+          new RegExp(`\\.${name}(?![\\w-])`).test(rule),
+        ),
+      );
+      expect(hasBoundary, variant).toBe(true);
+      unmount();
+    }
+  });
+});
+
+describe('StatusDot contract', () => {
+  it('draws an 8px inline-flex dot that does not shrink', () => {
+    const dot = renderDot({variant: 'success', label: 'Online'});
+    expect(declaredValue(dot, 'width')).toBe('8px');
+    expect(declaredValue(dot, 'height')).toBe('8px');
+    expect(declaredValue(dot, 'flex-shrink')).toBe('0');
+    expect(declaredValue(dot, 'display')).toBe('inline-flex');
+  });
+
+  it('paints the accent and neutral dots from their plate and ink tokens', () => {
+    const probe = stylex.create({
+      accent: {
+        backgroundColor: colorVars['--color-accent'],
+        color: colorVars['--color-on-accent'],
+      },
+      neutral: {
+        backgroundColor: colorVars['--color-icon-secondary'],
+        color: colorVars['--color-background-surface'],
+      },
+    });
+    for (const variant of ['accent', 'neutral'] as const) {
+      const expected = Object.assign(document.createElement('span'), {
+        className: stylex.props(probe[variant]).className ?? '',
+      });
+      const plate = declaredValue(expected, 'background-color');
+      const ink = declaredValue(expected, 'color');
+      expect(plate, variant).not.toBeNull();
+      expect(ink, variant).not.toBeNull();
+      const dot = renderDot({variant, label: variant});
+      expect(declaredValue(dot, 'background-color'), variant).toBe(plate);
+      expect(declaredValue(dot, 'color'), variant).toBe(ink);
+      expect(dot).toHaveAttribute('data-variant', variant);
+    }
+  });
+
+  it('pulses over 2 seconds, ease-in-out, without end', () => {
+    const dot = renderDot({variant: 'success', label: 'Live', isPulsing: true});
+    expect(declaredValue(dot, 'animation-name')).not.toBeNull();
+    expect(declaredValue(dot, 'animation-duration')).toBe('2s');
+    expect(declaredValue(dot, 'animation-timing-function')).toBe('ease-in-out');
+    expect(declaredValue(dot, 'animation-iteration-count')).toBe('infinite');
+  });
+
+  it('stops the pulse when reduced motion is requested', () => {
+    const dot = renderDot({variant: 'success', label: 'Live', isPulsing: true});
+    const rules = rulesDeclaredFor(dot, {
+      insideMedia: /prefers-reduced-motion: reduce/,
+    }).filter(rule => !rule.includes('::'));
+    expect(rules.some(rule => rule.includes('animation-name: none'))).toBe(
+      true,
+    );
+  });
+
+  it('does not animate a resting dot', () => {
+    const dot = renderDot({variant: 'success', label: 'Online'});
+    expect(declaredValue(dot, 'animation-name')).toBeNull();
+  });
+
+  it('shows the tooltip text when the pointer rests on the dot', async () => {
+    const dot = renderDot({
+      variant: 'warning',
+      label: 'Away',
+      tooltip: 'Back at 3 pm',
+    });
+    expect(await tooltipTextOnHover(dot)).toBe('Back at 3 pm');
+  });
+
+  it('renders no tooltip for an empty tooltip string', () => {
+    const dot = renderDot({variant: 'warning', label: 'Away', tooltip: ''});
+    expect(dot).not.toHaveAttribute('aria-describedby');
+    expect(getTooltipDescriptions()).toHaveLength(0);
+  });
+
+  it('lets a caller role and aria-label replace the image role and name', () => {
+    render(
+      <StatusDot
+        variant="success"
+        label="Online"
+        role="status"
+        aria-label="Server online"
+      />,
+    );
+    expect(screen.getByRole('status', {name: 'Server online'})).toHaveClass(
+      'astryx-status-dot',
+    );
+    expect(screen.queryByRole('img')).toBeNull();
+  });
+
+  it('lets xstyle win over component styles, and keeps className and style', () => {
+    render(
+      <StatusDot
+        variant="success"
+        label="Online"
+        xstyle={callerStyles.caller}
+        className="app-dot"
+        style={{marginInlineStart: 4}}
+      />,
+    );
+    const dot = screen.getByRole('img', {name: 'Online'});
+    expect(declaredValue(dot, 'width')).toBe('12px');
+    expect(declaredValue(dot, 'background-color')).toBe('transparent');
+    expect(dot).toHaveClass('app-dot', 'astryx-status-dot');
+    expect(dot).toHaveStyle({marginInlineStart: '4px'});
   });
 });

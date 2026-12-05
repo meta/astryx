@@ -898,15 +898,6 @@
     "spec:AST-085",
     "spec:AST-085"
   ],
-  "packages/core/src/Spinner/Spinner.tsx": ["#5410"],
-  "packages/core/src/StatusDot/StatusDot.tsx": [
-    "INV11",
-    "INV11",
-    "INV11",
-    "architecture:theme-tokens",
-    "architecture:theme-tokens",
-    "architecture:theme-tokens"
-  ],
   "packages/core/src/Stepper/Step.tsx": [
     "FR1",
     "FR4",
@@ -2453,12 +2444,7 @@
     "spec quote",
     "spec:AST-061/DEC-8"
   ],
-  "packages/richtext/src/RichTextView.tsx": [
-    "FR2",
-    "spec:AST-061",
-    "spec:AST-061",
-    "spec:AST-064"
-  ],
+  "packages/richtext/src/RichTextView.tsx": ["FR2", "spec:AST-061"],
   "packages/richtext/src/codeLanguages.ts": ["FR30", "component:Markdown"],
   "packages/richtext/src/editorNodes.ts": ["spec:AST-064"],
   "packages/richtext/src/editorTheme.ts": [

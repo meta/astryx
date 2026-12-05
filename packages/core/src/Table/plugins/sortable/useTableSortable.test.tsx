@@ -934,6 +934,26 @@ describe('useTableSortable — a header that holds its own control', () => {
     warn.mockRestore();
   });
 
+  it('warns for a header that holds a disclosure summary', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(
+      <SortableTable
+        header={
+          <details>
+            <summary>Recent runs</summary>
+            Last 30 days
+          </details>
+        }
+      />,
+    );
+    expect(
+      warn.mock.calls.some(call =>
+        String(call[0]).includes('holds its own control'),
+      ),
+    ).toBe(true);
+    warn.mockRestore();
+  });
+
   it('stays silent for a header of plain text', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     render(<SortableTable header="Recent runs" />);

@@ -4,7 +4,8 @@
 
 /**
  * @file useTruncation.ts
- * @input Uses React hooks, sharedResizeObserver, sharedMutationObserver
+ * @input Uses React hooks, sharedResizeObserver, sharedMutationObserver,
+ *   flatTree
  * @output Exports useTruncation hook for detecting text overflow, and
  *   useTruncationMeasure, its internal form with Core's measure-on-interest
  *   mode
@@ -17,12 +18,10 @@
 import {useCallback, useRef, useState, type RefCallback} from 'react';
 import {observeResizeAfterLayout} from '../utils/sharedResizeObserver';
 import {observeContent} from '../utils/sharedMutationObserver';
+import {parentAcrossShadow} from '../utils/flatTree';
 
 export interface UseTruncationOptions {
-  /**
-   * Maximum number of lines before truncation.
-   * 0 = no truncation, hook returns isTruncated: false
-   */
+  /** Maximum number of lines before truncation; 0 turns it off. */
   maxLines: number;
 
   /**
@@ -33,62 +32,113 @@ export interface UseTruncationOptions {
 }
 
 export interface UseTruncationReturn {
-  /**
-   * Ref callback to attach to the text element
-   */
+  /** Ref callback to attach to the text element */
   ref: RefCallback<HTMLElement>;
 
-  /**
-   * Whether the text is currently truncated (overflowing)
-   */
+  /** Whether the text is currently truncated (overflowing) */
   isTruncated: boolean;
 
-  /**
-   * Full text content for tooltip display
-   */
+  /** Full text content for tooltip display */
   fullText: string;
 }
 
 /**
- * Whether an element's text overflows its line clamp. Single-line text
- * overflows horizontally. Multi-line text compares the content's real
- * height: with -webkit-line-clamp, browsers may report the clamped size as
- * scrollHeight, so Range.getBoundingClientRect() measures the content.
+ * Whether the walk finds no box that turns, skews, flips or tilts the element
+ * through its `transform`, `rotate` or `scale`. A `rotate`, a `matrix3d()` or
+ * any unread value counts as a turn. The walk follows the flat tree. It does
+ * not read `translate` or `offset-path`, and it cannot see inside a closed
+ * shadow root.
+ */
+function hasAxisAlignedFrame(element: HTMLElement): boolean {
+  let node: Node | null = element;
+  for (; node?.nodeType === 1; node = parentAcrossShadow(node)) {
+    const {rotate, scale, transform} = getComputedStyle(node as Element);
+    // A computed 2D transform without a turn, skew or flip reads
+    // `matrix(a, 0, 0, d, …)` with a and d positive.
+    if (
+      (rotate && rotate !== 'none') ||
+      scale?.includes('-') ||
+      (transform &&
+        transform !== 'none' &&
+        !/^matrix\([^-,][^,]*, -?0, -?0, [^-]/.test(transform))
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Whether an element's text overflows its line clamp. Multi-line content
+ * taller than the box overflows; a Range gives its size, since a line clamp
+ * can clamp scrollHeight. In an axis-aligned frame a line counts by its
+ * vertical center, so padding that is even above and below an inline child,
+ * or differs by less than a line, is not overflow.
  */
 function measureTruncation(element: HTMLElement, maxLines: number): boolean {
   if (maxLines === 1) {
     return element.scrollWidth > element.offsetWidth;
   }
-  let contentHeight = element.scrollHeight;
   try {
     const range = document.createRange();
     range.selectNodeContents(element);
-    contentHeight = range.getBoundingClientRect().height;
-    range.detach();
+    const rects = range.getClientRects();
+    const contentBox = range.getBoundingClientRect();
+    if (rects.length > 0) {
+      const height = element.offsetHeight;
+      const width = element.offsetWidth;
+      if (contentBox.height <= height) {
+        return false;
+      }
+      // A box with no height clips every line.
+      if (height === 0) {
+        return true;
+      }
+      // The height ratio maps layout pixels to the rects' viewport pixels.
+      const box = element.getBoundingClientRect();
+      const scaleY = box.height / height;
+      const paddingBottom =
+        parseFloat(getComputedStyle(element).paddingBottom) || 0;
+      const contentBottom =
+        box.top +
+        (element.clientTop + element.clientHeight - paddingBottom) * scaleY;
+      for (const rect of rects) {
+        if (rect.height > 0 && rect.top + rect.height / 2 > contentBottom) {
+          return true;
+        }
+      }
+      // In a turned or flipped frame the line rects do not follow the lines,
+      // so the content height decides. Two signs show a turn the style walk
+      // cannot reach: lines that run upward, or axes that cannot share one
+      // scale. Offset sizes round to whole pixels, so each axis's scale is a
+      // range: its size over its offset plus or minus half a pixel.
+      return (
+        box.width * (height - 0.5) > box.height * (width + 0.5) ||
+        box.height * (width - 0.5) > box.width * (height + 0.5) ||
+        rects[0].top > rects[rects.length - 1].top ||
+        !hasAxisAlignedFrame(element)
+      );
+    }
   } catch {
     // Fallback to scrollHeight (e.g. jsdom in tests)
   }
-  return contentHeight > element.offsetHeight;
+  return element.scrollHeight > element.offsetHeight;
 }
 
 /**
  * Hook for detecting text overflow/truncation.
  *
- * Uses a shared ResizeObserver singleton (via observeResize) for size
- * changes and a shared MutationObserver singleton (via observeContent) for
- * content changes, so even hundreds of table cells create one observer of
- * each kind. Observing content matters because an element whose text changes
- * without resizing (a fixed-width status line) must still be re-measured for
- * the tooltip text and the truncated state to follow the current content.
+ * One shared ResizeObserver and one shared MutationObserver serve every
+ * instance. Content changes re-measure too, so a fixed-width line whose text
+ * changes keeps a current tooltip and truncated state.
  *
  * - Single-line: compares scrollWidth > offsetWidth
- * - Multi-line: uses Range.getBoundingClientRect() to measure actual content
- *   height, bypassing -webkit-line-clamp's clamped scrollHeight
+ * - Multi-line: a Range's height against the box, then the lines'
+ *   vertical centers (the Text record lists the limits)
  *
  * @example
  * ```
  * const truncation = useTruncation({ maxLines: 2 });
- *
  * <div ref={truncation.ref} style={{ WebkitLineClamp: 2 }}>
  *   {text}
  * </div>

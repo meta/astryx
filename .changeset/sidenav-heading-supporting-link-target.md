@@ -2,6 +2,6 @@
 '@astryxdesign/core': patch
 ---
 
-[fix] SideNavHeading: in the expanded rail, the suite link (`superheadingHref`) above a heading with a menu takes a 24 px target (WCAG 2.2 SC 2.5.8) that reaches the pointer across its whole box, in every shipped theme. The line does not move, and the link's focus ring is drawn inside its box.
+[fix] SideNavHeading: in the expanded rail, the suite link (`superheadingHref`) above a heading with a menu takes the pointer across a 24 px area (WCAG 2.2 SC 2.5.8) through a hit layer centred on the link. The link, its focus ring and the layout do not change.
 
 @JatinAggarwal04

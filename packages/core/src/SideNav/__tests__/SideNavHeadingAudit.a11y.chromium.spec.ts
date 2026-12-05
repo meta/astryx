@@ -310,38 +310,38 @@ async function checkFocusRing(
 }
 
 /**
- * A target's whole box takes the pointer: it is at least 24 px on each axis
- * (WCAG 2.2 SC 2.5.8), and a point sampled every 2 px across it lands on the
- * target. axe's target-size rule counts only focusable neighbours, so a
- * non-focusable row painted over the box would pass it.
+ * A target takes the pointer across a 24 px area centred on it (WCAG 2.2 SC
+ * 2.5.8), and a point sampled every 2 px across that area lands on the
+ * target. A hit layer drawn by a pseudo-element is outside the element's
+ * box, so axe's target-size rule cannot see it; this check can.
  */
 async function checkWholeTarget(check: Check, target: Locator, label: string) {
   const result = await target.evaluate(element => {
     const box = element.getBoundingClientRect();
+    const width = Math.max(box.width, 24);
+    const height = Math.max(box.height, 24);
+    const left = box.left + (box.width - width) / 2;
+    const top = box.top + (box.height - height) / 2;
     const misses: string[] = [];
-    for (let y = box.top + 0.5; y < box.bottom; y += 2) {
-      for (let x = box.left + 0.5; x < box.right; x += 2) {
+    for (let y = top + 0.5; y < top + height; y += 2) {
+      for (let x = left + 0.5; x < left + width; x += 2) {
         const hit = document.elementFromPoint(x, y);
         if (!hit || !element.contains(hit)) {
           misses.push(
-            `(${Math.round(x - box.left)}, ${Math.round(y - box.top)}) ${
+            `(${Math.round(x - left)}, ${Math.round(y - top)}) ${
               hit?.tagName.toLowerCase() ?? 'nothing'
             }`,
           );
         }
       }
     }
-    return {width: box.width, height: box.height, misses};
+    return {box: {width: box.width, height: box.height}, width, height, misses};
   });
   check(
-    result.width >= 24 && result.height >= 24,
-    `${label} box ${result.width} x ${result.height} px is under 24 px`,
-  );
-  check(
     result.misses.length === 0,
-    `${label} box loses ${result.misses.length} points: ${result.misses
-      .slice(0, 5)
-      .join('; ')}`,
+    `${label} ${result.width} x ${result.height} px area loses ${
+      result.misses.length
+    } points: ${result.misses.slice(0, 5).join('; ')}`,
   );
   return result;
 }

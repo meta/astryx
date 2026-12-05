@@ -24,11 +24,9 @@ import {useMemo, useRef, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {
   colorVars,
-  focusVars,
   spacingVars,
   fontWeightVars,
   radiusVars,
-  textSizeVars,
   typeScaleVars,
 } from '../theme/tokens.stylex';
 // TODO(#264): Lazy-load usePopover so the popover/layer bundle is not
@@ -79,14 +77,16 @@ registerEnglishFallback(english);
 // Styles
 // =============================================================================
 
+/** The smallest pointer target, WCAG 2.2 SC 2.5.8. */
+const MIN_TARGET_SIZE = '24px';
+
 /** The rows a press can act on in the heading's menu. */
 const HEADING_MENU_ITEM_SELECTOR =
   '[role="menuitem"]:not([aria-disabled="true"])';
 
-// The suite link's growth below its line. A theme with a short line (a 9 px
-// `xs` size) needs more than the default 2 px to reach 24 px. The line is the
-// `xs` size at body leading, and the quarter pixel covers layout rounding.
-const SUPERHEADING_LINK_BOTTOM_GROWTH = `max(${spacingVars['--spacing-0-5']}, calc(24.25px - ${spacingVars['--spacing-2']} - ${textSizeVars['--font-size-xs']} * ${typeScaleVars['--text-body-leading']}))`;
+// The popover content's padding plus the popover heading's margin, each
+// `--spacing-1` (see `popoverContent` and `popoverHeading`).
+const OVERLAP_HEADING_INSET = `(${spacingVars['--spacing-1']} + ${spacingVars['--spacing-1']})`;
 
 const styles = stylex.create({
   root: {
@@ -167,9 +167,6 @@ const styles = stylex.create({
     flexDirection: 'column',
     flex: 1,
     minWidth: 0,
-    // The suite link's z-index orders it above the heading row only. This
-    // keeps it from outranking page content around the heading.
-    isolation: 'isolate',
   },
   superheading: {
     fontSize: typeScaleVars['--text-supporting-size'],
@@ -203,24 +200,19 @@ const styles = stylex.create({
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
   },
-  // The suite link takes a 24 px target (WCAG 2.2 SC 2.5.8). The padding
-  // grows its box into the space around the line. The negative margin cancels
-  // the padding, so the line does not move. The box reaches the rail's
-  // clipping edge, so the ring sits inside it, clear of the text. The box
-  // widens by the inline padding, so the text keeps the column's width.
-  // The heading row paints after the link and covers the link's bottom
-  // padding. The link sits above the row, so the whole box takes the pointer.
+  // The suite link's line is shorter than a 24 px target. A hit layer,
+  // centred on the link, takes the pointer across 24 px, so the visible link
+  // and the layout stay as they are.
   superheadingLink: {
     position: 'relative',
-    zIndex: 1,
-    paddingBlockStart: spacingVars['--spacing-2'],
-    paddingBlockEnd: SUPERHEADING_LINK_BOTTOM_GROWTH,
-    marginBlockStart: `calc(-1 * ${spacingVars['--spacing-2']})`,
-    marginBlockEnd: `calc(-1 * ${SUPERHEADING_LINK_BOTTOM_GROWTH})`,
-    paddingInline: spacingVars['--spacing-1'],
-    marginInline: `calc(-1 * ${spacingVars['--spacing-1']})`,
-    maxWidth: `calc(100% + 2 * ${spacingVars['--spacing-1']})`,
-    outlineOffset: `calc(-1 * ${focusVars['--focus-outline-width']})`,
+    '::before': {
+      content: '""',
+      position: 'absolute',
+      insetBlockStart: `min(0px, calc(50% - ${MIN_TARGET_SIZE} / 2))`,
+      insetInlineStart: `min(0px, calc(50% - ${MIN_TARGET_SIZE} / 2))`,
+      blockSize: `max(100%, ${MIN_TARGET_SIZE})`,
+      inlineSize: `max(100%, ${MIN_TARGET_SIZE})`,
+    },
   },
   headingRow: {
     display: 'flex',
@@ -330,13 +322,14 @@ const styles = stylex.create({
     minWidth: 'anchor-size(width)',
     marginBlockStart: spacingVars['--spacing-1'],
   },
-  // Overlap variant: popover covers the trigger so heading appears "in place".
-  // Add 4px padding inside, then widen and shift to compensate so the
-  // heading text inside the popover still aligns with the inline heading.
+  // The overlap panel covers the trigger, so the heading appears in place.
+  // The panel's heading sits one content padding plus one heading margin in
+  // from the panel edge. The panel widens and shifts by that inset, so its
+  // heading lines up with the heading in the rail.
   popoverOverlap: {
-    minWidth: 'calc(anchor-size(width) + 16px)',
-    marginBlockStart: 'calc(-1 * anchor-size(height) - 8px)',
-    marginInlineStart: '-8px',
+    minWidth: `calc(anchor-size(width) + 2 * ${OVERLAP_HEADING_INSET})`,
+    marginBlockStart: `calc(-1 * anchor-size(height) - ${OVERLAP_HEADING_INSET})`,
+    marginInlineStart: `calc(-1 * ${OVERLAP_HEADING_INSET})`,
   },
 });
 
