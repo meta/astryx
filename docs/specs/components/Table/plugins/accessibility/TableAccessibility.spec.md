@@ -314,13 +314,13 @@ docs.
 ### DEC-1 — One accessibility slot, three modes, through the plugin pipeline
 
 **Reference:** `module:Table/TableAccessibility/DEC-1`
-**Decider:** cixzhang, 2026-12-03
+**Decider:** `cixzhang`, `2026-12-03 17:44 PT` (chat)
 
 > 17:44:37 "Hmm okay I think we should have a way to plugin accessibility modules"
 > 17:44:50 "Specifically, the options would be tree grid, grid, and default just normal table"
 > 17:45:15 "And we should enable that consistently, like useTableAccessibilityTreeGrid, useTableAccessibilityGrid, etc."
 > 17:45:32 "Then make a parallel API like accessibility={useTableACcessibilityGrid}"
-> 17:45:52 "Also maybe it doesn't need to be a hook? We could also make a create and that improves flexibility"
+> 17:45:52 "AAlso maybe it doesn't need to be a hook? We could also make a create and that improves flexibility"
 > 17:46:18 "Then I guess plugin system needs a way to pass through an accessibility prop to the main table"
 > 17:46:36 "Okay please spec this out properly"
 
@@ -333,10 +333,10 @@ Table; the caller's prop wins.
 ### DEC-2 — Tree tables are tree grids by default
 
 **Reference:** `module:Table/TableAccessibility/DEC-2`
-**Decider:** cixzhang, 2026-12-03
+**Decider:** `cixzhang`, `2026-12-03 17:44 PT` (chat)
 
-> 17:43 "I was thinking we can make a public plugin, but it should also be composed with the useTableTreeData"
-> 17:44 "So that should gain tree grid structure by default"
+> 17:44:05 "I was thinking we can make a public plugin, but it should also be composed with the useTableTreeData"
+> 17:44:12 "So that should gain tree grid structure by default"
 > 17:46:28 "and the tree data plugin can pass through tree grid"
 
 A tree table admitted by FR5 is a tree grid by default: its rows announce level,
@@ -349,9 +349,9 @@ level, expanded state and position.
 ### DEC-3 — One name family
 
 **Reference:** `module:Table/TableAccessibility/DEC-3`
-**Decider:** cixzhang, 2026-12-03
+**Decider:** `cixzhang`, `2026-12-03 17:43 PT` (chat)
 
-> 17:43 "useTableTreegrid -> useTableTreeGrid"
+> 17:43:25 "useTableTreegrid -> useTableTreeGrid"
 
 Every module name ends in `TableAccessibility<Mode>`, with `TreeGrid` cased as
 two words. The module values are the constants `tableAccessibilityGrid` and

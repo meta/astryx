@@ -129,10 +129,10 @@ The callback supplies identity only. Blank trimmed text uses generic expansion w
 ### DEC-2 — The tree plugin contributes the tree grid default
 
 **Reference:** `module:Table/useTableTreeData/DEC-2`
-**Decider:** cixzhang, 2026-12-03
+**Decider:** `cixzhang`, `2026-12-03 17:44 PT` (chat)
 
-> 17:43 "I was thinking we can make a public plugin, but it should also be composed with the useTableTreeData"
-> 17:44 "So that should gain tree grid structure by default"
+> 17:44:05 "I was thinking we can make a public plugin, but it should also be composed with the useTableTreeData"
+> 17:44:12 "So that should gain tree grid structure by default"
 > 17:46:28 "and the tree data plugin can pass through tree grid"
 
 The tree plugin already holds the tree facts the tree grid needs, so it passes
