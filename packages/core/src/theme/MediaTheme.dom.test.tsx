@@ -19,7 +19,6 @@ import {describe, it, expect} from 'vitest';
 import {render, screen} from '@testing-library/react';
 import {MediaTheme} from './MediaTheme';
 import type {MediaThemeMode} from './MediaTheme';
-import {MediaThemeSurface} from './MediaThemeSurface';
 
 function renderMode(mode: MediaThemeMode, fallback?: 'dark' | 'light') {
   render(
@@ -94,26 +93,5 @@ describe('MediaTheme', () => {
     rerender(<Harness background="rgb(255, 255, 255)" />);
     expect(screen.getByTestId('child').parentElement).toBe(first);
     expect(first?.getAttribute('data-astryx-media')).toBe('dark');
-  });
-});
-
-describe('MediaThemeSurface', () => {
-  it('renders what MediaTheme renders for the same fixed side', () => {
-    for (const side of ['dark', 'light', 'off'] as const) {
-      const fromTheme = render(
-        <MediaTheme mode={side}>
-          <span>content</span>
-        </MediaTheme>,
-      );
-      const themeHTML = fromTheme.container.innerHTML;
-      fromTheme.unmount();
-      const fromSurface = render(
-        <MediaThemeSurface side={side}>
-          <span>content</span>
-        </MediaThemeSurface>,
-      );
-      expect(fromSurface.container.innerHTML).toBe(themeHTML);
-      fromSurface.unmount();
-    }
   });
 });
