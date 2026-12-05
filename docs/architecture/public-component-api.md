@@ -568,6 +568,11 @@ composition with a separate surface needs wiring, Core supplies it, as
 `usePopover` does for its trigger. The direction becomes a current invariant of
 this record when no family below remains.
 
+This list names caller-written `aria-*` attributes, and caller-written roles that
+name or describe a part. A landmark role a caller chooses for a region
+(`family:layout-regions` FR8, LayoutPanel, ScrollableArea's `region`, the `useCollapsible` panel) is outside this list, and so is an `aria-*`
+pass-through in a styling example (`styling-basics`).
+
 Direction: these current clauses and documented examples have the caller
 author `aria-*`, and each family moves it into Core:
 
@@ -589,19 +594,21 @@ author `aria-*`, and each family moves it into Core:
   silences a Spinner with `aria-hidden`.
 - The `useInputStatusIcon` example writes the returned id into
   `aria-describedby` by hand, and sets `aria-invalid`.
-- The `useCombobox` example names the listbox through an `aria-label`
-  attribute, not a named option.
+- The `useCombobox` doc has a caller name the listbox through `aria-label`,
+  and a caller with a button control write `role`, `aria-expanded`,
+  `aria-controls` and `aria-activedescendant` on it.
 - The `useMultiCombobox`, `useTreeFocus`, `useGridFocus`, `useListFocus`,
   `useKeyboardHint`, `useFocusTrap`, `usePressFeedback`, `useOverflow` and
   `useCalendarConstraints` examples: the hook returns no ARIA props, so the
   example writes the role, name and state attributes itself.
-- The `useHoverCard` example wires `aria-haspopup`, `aria-expanded` and
-  `aria-controls` itself.
-- The `useCollapsible` example writes `aria-expanded` and `aria-controls`:
-  `useCollapsible` returns `{isEnabled, isOpen, toggle}`, and no disclosure hook
-  wires a panel that is not a popover; option A (`useCollapsible` returns
-  `triggerProps` and `regionProps`) is decided and not yet built.
-- Block examples that name or describe their own parts with `aria-*`:
+- The `useHoverCard` doc and example wire `aria-haspopup`, `aria-expanded`,
+  `aria-controls` and the returned `describedBy` id into `aria-describedby` on
+  the trigger.
+- The `useCollapsible` example writes `aria-expanded` and `aria-controls` on the
+  trigger and `aria-label` on the panel: `useCollapsible` returns
+  `{isEnabled, isOpen, toggle}`.
+- Block examples that name, describe, state or announce their own parts with
+  `aria-*`:
   AvatarGroup interactive, the `useCalendarNavigation`, `useInputContainer`,
   `useLongPress`, `useMergedRefs`, `useScrollLock`, `useScrollOverflow`,
   `useTypeahead`, `useSyntaxTheme` and `useTheme` examples, Item document tabs,
@@ -609,15 +616,35 @@ author `aria-*`, and each family moves it into Core:
   drag-to-snap-points and pan-gesture cards.
 - Docs that ask a caller for `aria-*`: AppShell renames SideNav through
   `aria-label`, Skeleton has the caller set `aria-busy` on the region and
-  `aria-hidden={false}` to expose a Skeleton, and a replacement Indicator must
-  set `aria-hidden`.
+  `aria-hidden={false}` to expose a Skeleton, a replacement Indicator must
+  set `aria-hidden`, and the Table leading-mark selection block's doc has a
+  caller add `aria-selected` to a checked item.
 - `useAppShellMobile`'s doc has a custom AppShell toggle point `aria-controls`
   at the drawer's id.
 - The data-colors-in-renderers doc's chart examples set `role="img"` and
   `aria-label` themselves.
 - The Calendar doc's custom month view names its `section` through
   `aria-label`.
-- Tab's doc examples name the TabList through `aria-label`.
+- Tab's doc examples name the TabList through `aria-label`, and write
+  `role="tablist"` on the TabList and `role="tabpanel"` on the caller's panels;
+  TabList's doc has a caller set `role="tablist"` when the strip switches panels.
+- The CheckboxListItem and RadioListItem docs and examples have a caller name
+  an item through `aria-label` when its label text is absent or rich.
+- Kbd's doc has a caller name a Kbd from visible text through
+  `aria-labelledby`.
+- Banner's doc has a caller pass `role="alert"` for an urgent message
+  (`component:Banner` FR8).
+- Popover's `role` prop and `usePopover`'s `role` option have a caller choose
+  `dialog` or `none`.
+- BaseTypeahead's, Typeahead's and Tokenizer's `menu` prop has a caller set its
+  `role` to `listbox` or `dialog`.
+- The `useMenuPress` doc has a picker that highlights an option wire
+  `aria-activedescendant` itself, and the hook's JSDoc example writes
+  `role="menu"` on the menu root, which `menuProps` does not carry.
+- FieldStatus's doc has a caller beside a custom control pass its `id` into
+  that control's `aria-describedby`.
+- The `useLayer` doc has a caller pass an `id` for `aria-describedby` on the
+  trigger, and the `usePopover` doc an `id` for `aria-describedby`.
 
 Exception: `component:Field` and `component:FieldLabel` are low-level; a caller
 composing them wires its own control (Decider `cixzhang`, 2026-12-04: "Field is
