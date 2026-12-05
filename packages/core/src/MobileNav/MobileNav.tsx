@@ -45,6 +45,7 @@
 
 import {usePresentationHold} from '../Layer/presentationHold';
 import {
+  use,
   useCallback,
   useEffect,
   useId,
@@ -69,6 +70,13 @@ import {
   MAX_CLOSE_DELAY_MS,
   useAppShellMobile,
 } from '../AppShell/AppShellMobileContext';
+import {
+  AppShellDrawerFocusContext,
+  type AppShellDrawerFocus,
+} from '../AppShell/appShellDrawerFocus';
+import {useCommittedRef} from '../hooks/useCommittedRef';
+import {focusForLastInputTemporarily, isFocusLost} from '../utils/focusReturn';
+import {deepActiveElement} from '../utils/flatTree';
 
 export {MAX_CLOSE_DELAY_MS};
 import {holdEntranceInput} from '../Layer/holdEntranceInput';
@@ -374,19 +382,52 @@ function resolveCloseDelay(dialog: HTMLDialogElement): number {
  *
  * Focus is left alone when there was no real opener (activeElement was <body>)
  * or the opener has since left the DOM: focusing <body> would blur whatever a
- * router moved focus to, and a detached node cannot take focus.
+ * router moved focus to, and a detached node cannot take focus. Inside
+ * AppShell, focus goes to main when hidden regions leave the drawer empty and
+ * no connected opener is left. Safari does not focus a pressed button, so the
+ * opener can be the page body.
  */
 function closeAndRestoreFocus(
   dialog: HTMLDialogElement,
   openerRef: RefObject<HTMLElement | null>,
+  shellFocus: AppShellDrawerFocus | null,
 ): void {
   dialog.close();
   const opener = openerRef.current;
   openerRef.current = null;
-  if (!opener || opener === document.body || !opener.isConnected) {
-    return;
+  const hasRealOpener = opener != null && opener !== document.body;
+  // Inside AppShell, a drawer that has nothing left to show also removes its
+  // menu button, so with no connected opener focus goes to main. A visible
+  // opener, such as an app's own button for its own drawer, gets focus back.
+  // An opener that is still connected but hidden, such as the menu button of
+  // a navigation region the app hid, cannot take focus either.
+  const isEmptiedByHiding =
+    (!hasRealOpener || !opener.isConnected) &&
+    shellFocus?.isDrawerEmpty() === true;
+  const isHidden =
+    hasRealOpener &&
+    opener.isConnected &&
+    (opener.closest('[inert]') != null ||
+      (typeof opener.checkVisibility === 'function' &&
+        !opener.checkVisibility({visibilityProperty: true})));
+  if (!isEmptiedByHiding && !isHidden) {
+    if (!hasRealOpener || !opener.isConnected) {
+      return;
+    }
+    opener.focus();
+    // A disabled opener refuses focus. So does one hidden in a way the checks
+    // above miss. An opener that hands focus on keeps that place.
+    if (!isFocusLost(dialog, opener.ownerDocument)) {
+      return;
+    }
   }
-  opener.focus();
+  const main =
+    shellFocus?.main() ??
+    dialog.ownerDocument.querySelector<HTMLElement>('[role="main"], main');
+  // A plain <main> has no tab stop. It gets one until focus leaves it.
+  if (main != null) {
+    focusForLastInputTemporarily(main);
+  }
 }
 
 // =============================================================================
@@ -502,6 +543,9 @@ export function MobileNav({
   const t = useComponentTranslator();
   // Read from AppShell context as fallback
   const appShellMobile = useAppShellMobile();
+  // Read when the drawer closes, from a timer or a teardown.
+  const shellFocus = use(AppShellDrawerFocusContext);
+  const shellFocusRef = useCommittedRef(shellFocus);
   const isOpen = isOpenProp ?? appShellMobile.isMobileNavOpen;
   // Share the id from AppShell context so the toggle's aria-controls resolves to
   // this drawer; fall back to a locally generated id when used standalone.
@@ -613,8 +657,9 @@ export function MobileNav({
         // layer. Only on the transition into open: a reopen while the delayed
         // close is still pending finds the dialog open, and must keep the
         // original opener rather than whatever is focused inside the drawer.
-        triggerElementRef.current =
-          document.activeElement as HTMLElement | null;
+        triggerElementRef.current = deepActiveElement(
+          document,
+        ) as HTMLElement | null;
         dialog.showModal();
       }
       // Under a coarse primary pointer, nothing takes a touch until the
@@ -628,7 +673,7 @@ export function MobileNav({
       releaseHoldRef.current?.();
       releaseHoldRef.current = null;
       closeTimeoutRef.current = setTimeout(() => {
-        closeAndRestoreFocus(dialog, triggerElementRef);
+        closeAndRestoreFocus(dialog, triggerElementRef, shellFocusRef.current);
         releasePresentation();
       }, resolveCloseDelay(dialog));
     } else {
@@ -647,7 +692,7 @@ export function MobileNav({
       releaseHoldRef.current?.();
       releaseHoldRef.current = null;
     };
-  }, [isOpen, releasePresentation]);
+  }, [isOpen, releasePresentation, shellFocusRef]);
 
   // Close the native dialog on unmount if it's still open. Inside AppShell the
   // drawer is mounted in an <Activity> that switches to mode="hidden" when the
@@ -668,10 +713,12 @@ export function MobileNav({
       releaseHoldRef.current?.();
       releaseHoldRef.current = null;
       if (dialog?.open) {
-        closeAndRestoreFocus(dialog, triggerElementRef);
+        // A committed value, not a DOM node: teardown reads the latest one.
+        // eslint-disable-next-line @eslint-react/exhaustive-deps
+        closeAndRestoreFocus(dialog, triggerElementRef, shellFocusRef.current);
       }
     };
-  }, []);
+  }, [shellFocusRef]);
 
   const {shouldDismissOnCloseRequest} = useLayerDismissal({
     isActive: isOpen,
