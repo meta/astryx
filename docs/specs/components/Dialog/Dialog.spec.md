@@ -32,7 +32,14 @@ architecture:
   ]
 contributing: []
 system_specs:
-  [spec:AST-013, spec:AST-020, spec:AST-021, spec:AST-094/FR35, spec:AST-116]
+  [
+    spec:AST-013,
+    spec:AST-013/FR12,
+    spec:AST-020,
+    spec:AST-021,
+    spec:AST-094/FR35,
+    spec:AST-116,
+  ]
 ---
 
 # Dialog component contract
@@ -60,7 +67,8 @@ current family and architecture owners.
 
 - initial focus after the native modal becomes visible;
 - the default DialogHeader title focus target;
-- focus return to the external invoking element when the modal closes; and
+- focus return to the external invoking element when the modal closes;
+- whether the first open of a Dialog that mounts open, after hydration or in a root with no server markup, skips its entrance (FR12, under `spec:AST-013` FR13); and
 - suppression of modal focus behavior for inline documentation rendering.
 
 **Does not own / non-goals**
@@ -81,6 +89,7 @@ current family and architecture owners.
 | presentation          | native modal, inline preview                        | native dialog behavior versus non-modal documentation rendering | native modal                    | `component:Dialog`                       | stable         |
 | initial-focus request | eligible descendant, default title, native fallback | where focus begins after modal presentation                     | DialogHeader title when present | `component:Dialog` plus descendant owner | stable outcome |
 | invoking focus        | focusable external trigger, unavailable trigger     | context restored after close when still reachable               | restore when possible           | `component:Dialog`                       | stable outcome |
+| continuation          | continues an on-screen overlay, new open            | whether the first open replaces an overlay already on screen    | new open                        | `component:Dialog`                       | proposed       |
 
 ## Behavioral and layout contract
 
@@ -97,6 +106,7 @@ current family and architecture owners.
 | FR9  | On every pointer, the modal backdrop is the theme's `--color-overlay` dim with no blur (no `backdrop-filter`); under forced colors the dialog keeps a visible edge (a system-colour border) so it stays apart from the page. A full-screen Dialog (`variant="fullscreen"`) covers the page and draws none.                                                                                                                                                                                                                                                         | Owner decision, 2026-10-25: the overlay stays theme-controlled and unblurred on every pointer. | settled            |
 | FR10 | The dialog surface sets its text color to `--color-text-primary`, so text in it that sets no color of its own draws in the surface's text color and not the browser's `CanvasText`.                                                                                                                                                                                                                                                                                                                                                                                | Current source                                                                                 | settled            |
 | FR11 | Dialog names itself `dialog` to a Layout inside it, in the same layer, so its LayoutHeader, LayoutContent, and LayoutFooter reflect `data-container="dialog"` (`component:LayoutHeader`, `component:LayoutContent`, `component:LayoutFooter`). A layer opened from the dialog starts with no container.                                                                                                                                                                                                                                                            | Current source and `componentPartTargets.test.tsx`                                             | settled            |
+| FR12 | A Dialog that mounts open, whose caller states that it continues an overlay already visible in its place, opens settled on that first open, though it mounts after hydration, or in a root with no server markup: it appears at rest, as a server-open Dialog does (`spec:AST-013` FR13; FR8). After the mount the statement is ignored: a Dialog that mounts closed and opens later plays its entrance. Reduced motion, an inline Dialog (FR5) and the hydrating render's markup are unchanged. This is the `spec:AST-013` FR12 exception below.                  | proposed DEC-3; the `spec:AST-013` FR12 exception below                                        | proposed           |
 
 ### Allowed variation
 
@@ -152,6 +162,36 @@ theming owners. FR9 sets the backdrop's appearance.
 - This component owns the destination and return outcome for Dialog's modal focus
   lifecycle.
 
+### `spec:AST-013` FR12 exception — a Dialog that continues an overlay already on screen
+
+- **Capability:** the mount animation `spec:AST-013` FR13 plays for an element
+  the client mounts after hydration, or in a root with no server markup.
+- **Reduction:** a Dialog that mounts open, whose caller states that it
+  continues an overlay already visible in its place, skips that animation on
+  that first open, though it mounts after hydration, or in a root with no
+  server markup (FR12). The statement is read at the mount and ignored after
+  it: a Dialog that mounts closed and opens later, on a press or otherwise,
+  plays its entrance with the statement set. Only that first open changes:
+  later opens and closes animate as usual, and a Dialog without the statement
+  plays its entrance as FR13 requires.
+- **Preserved obligations:** `spec:AST-013` FR7, FR8, and FR9: the hydrating
+  render produces the server's markup, and neither the statement nor the open
+  reads browser state during server render or while hydrating. Reduced-motion
+  behavior is unchanged, an inline Dialog is unaffected (FR5), and focus,
+  modality, and dismissal follow FR1–FR4 and FR8. `spec:AST-094` FR35 is met,
+  not reduced: a settled open has no entering phase, so the Dialog takes input
+  from its first frame.
+- **Evidence:** a unit case and a real-browser case in Chromium and WebKit: a
+  Dialog mounted open after hydration with the statement is at rest from its
+  first frame, as is one mounted open in a client-only root; the same Dialog
+  without it plays its entrance; one that mounts closed and opens on a press
+  with the statement set plays its entrance; and a later close and reopen
+  animate either way.
+- **Owner:** `cixzhang`, `imdreamrunner`.
+- **Review condition:** Core gains a shared continuation primitive for every
+  overlay, or another overlay needs the same exception; `spec:AST-013` FR13 then
+  takes the rule instead.
+
 ## Verification map
 
 | Contract     | Verification                                                                                                                                        | Representative states                                                                                                                            | Mutation or failure expectation                                                                                                                                                                                             | Audit section                |
@@ -165,6 +205,7 @@ theming owners. FR9 sets the backdrop's appearance.
 | FR7          | `Dialog.test.tsx`, `AlertDialog.test.tsx` and `CommandPalette.test.tsx` focus-region suites, and `useFocusTrap.test.tsx` "useFocusTrap chorded Tab" | last and first tabbable control, Dialog in Dialog, inline                                                                                        | Tab from the last control leaves the modal, or an outer Dialog answers an inner one's Tab                                                                                                                                   | audit:Dialog/accessibility   |
 | FR8          | `Dialog.ssr.test.tsx`                                                                                                                               | Open on the server; hydration; a closed Dialog's markup                                                                                          | An open server render with `aria-modal`, open styles, or markup unlike a closed one, a hydration error, no `showModal()` after hydration, an entry motion on the open right after hydration, or none on a later open fails. | audit:Dialog/accessibility   |
 | FR9          | `modalBackdrop.test.tsx`; `ModalBackdrop.a11y.browser.spec.ts` in Chromium and WebKit                                                               | A finger at phone width; a mouse at desktop width; forced colors under either pointer; a full-screen Dialog in forced colors                     | A `backdrop-filter` on the backdrop at either width, no visible edge in forced colors, or an edge on a full-screen Dialog, fails.                                                                                           | audit:Dialog/accessibility   |
+| FR12         | `Dialog.test.tsx` cases for a Dialog mounted open after hydration or in a client-only root, and a Chromium and WebKit entrance spec                 | the statement on and off; a mount-open and a press-open; a client-only root; a close and reopen; reduced motion                                  | Fails if a mount-open with the statement, after hydration or in a client-only root, plays its entrance, a press-open with it skips one, or a later open or one without it skips it. Evidence gap: no test covers FR12.      | `audit:Dialog/behavior`      |
 
 ## Decision log
 
@@ -195,9 +236,30 @@ containment under `component:BottomSheetSwitcher/DEC-1`.
 
 Rejected: leaving Tab to native `showModal()`, which sends focus to the browser's own interface from inside a modal.
 
+### DEC-3 (proposed) — A Dialog that continues an overlay already on screen opens settled
+
+**Reference:** `component:Dialog/DEC-3`
+**Decider:** proposed by `vjeux`, `2026-12-01`; pending owner review
+
+Two Dialogs that mount open after hydration, with the same props, need
+different first frames. One opens because a person pressed a control, and its
+entrance shows a new layer arriving. The other takes the place of a frame of the
+same overlay that the page drew in its server markup, and an entrance there
+replays an arrival the person already saw while its fade uncovers the page
+beneath. The caller knows which case it is in, because it drew that frame.
+Dialog cannot derive it: it does not see another component's markup, and a read
+of what has painted is the snapshot `spec:AST-013/DEC-3` rejects. So the caller
+states it, and Dialog skips its entrance on that first open only (FR12).
+
+Rejected: amending `spec:AST-013` FR13, which changes the mount rule of every overlay for one component's case.
+Rejected: drawing the Dialog itself in the first paint, which renders it closed until hydration (FR8) and leaves no overlay on screen in the meantime.
+
 ## Open questions
 
-None. DEC-2 settles focus containment.
+- **OQ1 — The input's name.** A boolean that states the continuation:
+  `isContinuation`, `isOpenSettled`, or `opensSettled`.
+
+DEC-2 settles focus containment.
 
 ## Content boundary
 
