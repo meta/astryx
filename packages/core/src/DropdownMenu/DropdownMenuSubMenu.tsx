@@ -36,8 +36,8 @@
  * (useMenuDrillIn) and this row pushes its view onto it; the root shows the
  * view — a Back row named "Back to <parent>", then these rows — in place of
  * its own, portalled into the root's host so the row stays mounted and its
- * rows stay live. Back, Escape and ArrowLeft pop the view and return focus to
- * the row. The list keeps this level's own roving focus, typeahead and press
+ * rows stay live. Back, Escape and the close arrow (ArrowLeft; ArrowRight in
+ * RTL) pop the view and return focus to the row. The list keeps this level's own roving focus, typeahead and press
  * model, so nothing beside the row needs to know.
  *
  * SYNC: When modified, update these files to stay in sync:
