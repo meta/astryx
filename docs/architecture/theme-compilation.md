@@ -193,7 +193,9 @@ Platform-specific details stay inside that compiler.
   inherits that token there, so a lowering bundler gives it the page's scheme
   under both queries. A token the surface re-declares does
   not take a value set for it on the theme root, or on an element between
-  the theme root and the surface. `substituteVarReferences` in `declarationBoundary.ts` writes those
+  the theme root and the surface, and a value that refers to a
+  scheme-dependent token the surface declares itself does not take a value
+  set for that token there. `substituteVarReferences` in `declarationBoundary.ts` writes those
   values with the declaration scanner, so a comment or a string never counts as
   a reference.
 
