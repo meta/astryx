@@ -153,7 +153,7 @@ export const docs = {
         category: 'Semantics',
         criterion: '4.1.2 Name, Role, Value',
         description:
-          'The required label is the button name and tooltip. isHighlighted is visual only. With a usePopover thread, its triggerProps tell assistive technology whether the thread is open and which element it is; for an inline thread or a side panel, the caller passes aria-expanded and aria-controls; participant Avatars, the overflow circle, the visible thread total, and the unread dot remain decorative, so repeat grouped and unread context in label.',
+          'The required label is the button name and tooltip. isHighlighted is visual only. With a usePopover thread or a useCollapsible inline thread, its triggerProps tell assistive technology whether the thread is open and which element it is; pins that share one side panel each pass aria-expanded for their own thread and aria-controls with the panel’s regionProps id; participant Avatars, the overflow circle, the visible thread total, and the unread dot remain decorative, so repeat grouped and unread context in label.',
       },
       {
         name: 'Focus when a pin goes away',
@@ -194,7 +194,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Open each pin’s area through onClick and pass its open state to isHighlighted. For a usePopover thread, also spread its triggerProps and triggerRef on the pin; a light-dismiss popover closes when another pin opens its own. For an inline thread or a side panel, pass aria-expanded and aria-controls, naming the area’s id, so a screen reader hears whether it is open.',
+          'Open each pin’s area through onClick and pass its open state to isHighlighted. For a usePopover thread, also spread its triggerProps and triggerRef on the pin; a light-dismiss popover closes when another pin opens its own. For an inline thread, spread useCollapsible’s triggerProps on the pin and its regionProps on the thread. Pins that share one side panel each pass aria-expanded for their own thread and aria-controls with the panel’s regionProps id, so a screen reader hears whether that pin’s thread is open.',
       },
       {
         guidance: true,
@@ -257,15 +257,14 @@ function ReviewNote() {
     },
     {
       label: 'Thread inline, below the passage',
-      code: `import {useId, useState} from 'react';
-import {Card} from '@astryxdesign/core/Card';
+      code: `import {Card} from '@astryxdesign/core/Card';
+import {useCollapsible} from '@astryxdesign/core/Collapsible';
 import {CommentPin} from '@astryxdesign/core/CommentPin';
 import {HStack, StackItem, VStack} from '@astryxdesign/core/Layout';
 import {Text} from '@astryxdesign/core/Text';
 
 function InlineNote() {
-  const [isOpen, setIsOpen] = useState(false);
-  const threadId = useId();
+  const thread = useCollapsible({isCollapsible: {defaultIsOpen: false}});
   return (
     <VStack gap={2}>
       <HStack gap={3} align="start">
@@ -275,13 +274,11 @@ function InlineNote() {
         <CommentPin
           label="Show comment from Lin Chen"
           participants={[{id: 'lin', name: 'Lin Chen'}]}
-          isHighlighted={isOpen}
-          onClick={() => setIsOpen(open => !open)}
-          aria-expanded={isOpen}
-          aria-controls={threadId}
+          isHighlighted={thread.isOpen}
+          {...thread.triggerProps}
         />
       </HStack>
-      <Card id={threadId} hidden={!isOpen} padding={3}>
+      <Card {...thread.regionProps} hidden={!thread.isOpen} padding={3}>
         <Text type="body">Lin: for one more renewal cycle.</Text>
       </Card>
     </VStack>
@@ -290,7 +287,8 @@ function InlineNote() {
     },
     {
       label: 'Threads in a side panel',
-      code: `import {useId, useState} from 'react';
+      code: `import {useState} from 'react';
+import {useCollapsible} from '@astryxdesign/core/Collapsible';
 import {CommentPin} from '@astryxdesign/core/CommentPin';
 import {Drawer, DrawerHeader} from '@astryxdesign/core/Drawer';
 import {Layout, LayoutContent} from '@astryxdesign/core/Layout';
@@ -298,11 +296,17 @@ import {Text} from '@astryxdesign/core/Text';
 
 function ReviewPanel({threads}) {
   const [openId, setOpenId] = useState(null);
-  const panelId = useId();
+  // One panel for every pin: the hook gives the panel its id and closes it.
+  // Each pin says whether its own thread is the one open.
+  const panel = useCollapsible({
+    isCollapsible: {
+      isOpen: openId != null,
+      onOpenChange: isOpen => {
+        if (!isOpen) setOpenId(null);
+      },
+    },
+  });
   const open = threads.find(thread => thread.id === openId);
-  const close = isOpen => {
-    if (!isOpen) setOpenId(null);
-  };
   return (
     <>
       {threads.map(thread => (
@@ -314,16 +318,18 @@ function ReviewPanel({threads}) {
           onClick={() => setOpenId(thread.id)}
           aria-haspopup="dialog"
           aria-expanded={openId === thread.id}
-          aria-controls={panelId}
+          aria-controls={panel.regionProps.id}
         />
       ))}
       <Drawer
-        id={panelId}
-        isOpen={open != null}
-        onOpenChange={close}
+        {...panel.regionProps}
+        isOpen={panel.isOpen}
+        onOpenChange={panel.setIsOpen}
         label="Comment thread">
         <Layout
-          header={<DrawerHeader title="Comment thread" onOpenChange={close} />}
+          header={
+            <DrawerHeader title="Comment thread" onOpenChange={panel.setIsOpen} />
+          }
           content={
             <LayoutContent>
               <Text type="body">{open?.body}</Text>
@@ -415,7 +421,7 @@ const large = usePopover({dialogLabel: 'Comment from Ada'});
       label: 'Resolved threads leave the content',
       code: `// Before a resolve removes the focused pin, move focus where the
 // reader continues ("Focus when a pin goes away" in Accessibility).
-// The open thread shows in the side panel named by panelId, as in
+// The open thread shows in the side panel whose id is panel.regionProps.id, as in
 // "Threads in a side panel".
 {threads
   .filter(thread => !thread.isResolved)
@@ -427,7 +433,7 @@ const large = usePopover({dialogLabel: 'Comment from Ada'});
       isHighlighted={openId === thread.id}
       onClick={() => setOpenId(thread.id)}
       aria-expanded={openId === thread.id}
-      aria-controls={panelId}
+      aria-controls={panel.regionProps.id}
     />
   ))}`,
     },

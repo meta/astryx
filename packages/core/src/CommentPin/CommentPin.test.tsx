@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event';
 import * as stylex from '@stylexjs/stylex';
 import {colorVars} from '../theme/tokens.stylex';
 import {usePopover} from '../Popover/usePopover';
+import {useCollapsible} from '../Collapsible/useCollapsible';
 import {CommentPin} from './CommentPin';
 
 const ADA = {id: 'ada', name: 'Ada Lovelace'};
@@ -270,6 +271,39 @@ describe('CommentPin', () => {
     expect(pin).not.toHaveAttribute('aria-pressed');
     expect(pin).not.toHaveAttribute('aria-expanded');
     expect(pin).not.toHaveAttribute('aria-selected');
+  });
+
+  it('opens an inline thread through useCollapsible and points aria-controls at it', async () => {
+    const user = userEvent.setup();
+    function Host() {
+      const thread = useCollapsible({isCollapsible: {defaultIsOpen: false}});
+      return (
+        <>
+          <CommentPin
+            label="Show comment from Ada"
+            participants={[ADA]}
+            isHighlighted={thread.isOpen}
+            {...thread.triggerProps}
+          />
+          <div {...thread.regionProps} hidden={!thread.isOpen}>
+            Ship the pricing page first.
+          </div>
+        </>
+      );
+    }
+    render(<Host />);
+
+    const pin = screen.getByRole('button', {name: 'Show comment from Ada'});
+    expect(pin).toHaveAttribute('aria-expanded', 'false');
+    const threadId = pin.getAttribute('aria-controls');
+    expect(document.getElementById(threadId ?? '')).toHaveAttribute('hidden');
+
+    await user.click(pin);
+    expect(pin).toHaveAttribute('aria-expanded', 'true');
+    expect(pin).toHaveAttribute('data-highlighted', 'highlighted');
+    expect(document.getElementById(threadId ?? '')).not.toHaveAttribute(
+      'hidden',
+    );
   });
 
   it('opens its thread through usePopover and points aria-controls at it', async () => {
