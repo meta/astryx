@@ -27,8 +27,10 @@ export function p95(values: ReadonlyArray<number>): number | undefined {
  * p95, where every series times the same steps. One series that a busy
  * runner slowed moves the median by at most one rank, so it cannot fail the
  * proof on its own; work that every series repeats moves the median with it.
- * Work only one series does, such as a column's first render, does not. The series count must be odd, so the median is one
- * measured series. A series with no samples counts as over any budget.
+ * Work only the first series does, such as a column's first render, decides
+ * the median only in a run where exactly three later series read above the
+ * first. The series count must be odd, so the median is one measured series.
+ * A series with no samples counts as over any budget.
  */
 export function medianSeriesP95(
   series: ReadonlyArray<ReadonlyArray<number>>,

@@ -29,6 +29,24 @@ describe('the column release proof timing', () => {
         1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
       ]),
     ).toBe(19);
+    expect(
+      p95([
+        20, 3, 17, 1, 19, 5, 11, 2, 14, 8, 16, 4, 13, 6, 18, 9, 12, 7, 15, 10,
+      ]),
+    ).toBe(19);
+  });
+
+  it('passes a run whose first series alone does first-render work', () => {
+    const measured = run([4.3, 3.4, 3.5, 3.5, 3.6, 3.5, 3.4]);
+    // The old gate read the first series alone, and it fails here.
+    expect(p95(measured[0])).toBeGreaterThan(BUDGET_MS);
+    expect(medianSeriesP95(measured)).toBeLessThanOrEqual(BUDGET_MS);
+  });
+
+  it('passes a run where three of seven series met a busy moment', () => {
+    expect(
+      medianSeriesP95(run([3.4, 4.2, 3.5, 4.3, 3.6, 4.4, 3.4])),
+    ).toBeLessThanOrEqual(BUDGET_MS);
   });
 
   it('passes a run where one series met a busy moment', () => {
