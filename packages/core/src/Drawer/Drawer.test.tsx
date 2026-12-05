@@ -826,6 +826,25 @@ describe('Drawer', () => {
         expect(trigger).toHaveFocus();
       });
 
+      it('leaves focus on nothing when focus never entered the drawer', () => {
+        render(<Inspector />);
+        const trigger = screen.getByRole('button', {name: 'Open inspector'});
+        trigger.focus();
+        fireEvent.click(trigger);
+        // Nothing focuses the drawer: the close button is pressed without
+        // taking focus, and focus then falls from the opener to the page.
+        fireEvent.click(
+          screen.getByRole('button', {name: 'Close inspector', hidden: true}),
+        );
+        act(() => {
+          trigger.blur();
+        });
+        expect(document.activeElement).toBe(document.body);
+        endSlideOut(screen.getByRole('dialog', {hidden: true}));
+        expect(trigger).not.toHaveFocus();
+        expect(document.activeElement).toBe(document.body);
+      });
+
       it('leaves focus on a page field that a person focuses while the drawer slides out', () => {
         const {dialog, field} = openThenPress('Close inspector');
         act(() => {

@@ -14,6 +14,8 @@
  *   useDrawerDialogPresence's focus at the exit's end.
  */
 
+import {createServer, request, type Server} from 'node:http';
+import type {AddressInfo} from 'node:net';
 import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
 import {withStorybook} from '@astryxdesign/interaction-harness';
 
@@ -189,3 +191,150 @@ test("a modal drawer's close in a frame with no move ends on its opener", async 
     isDialogOpen: false,
   });
 });
+
+/** Starts `server` on a free loopback port and gives its origin. */
+async function listen(server: Server): Promise<string> {
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+}
+
+async function close(server: Server): Promise<void> {
+  server.closeAllConnections();
+  await new Promise<void>(resolve => server.close(() => resolve()));
+}
+
+/**
+ * Serves a top page with a field and a middle page that frames a story, each
+ * from a loopback server of its own. Chromium blocks a request to a loopback
+ * address from a page of another origin that a route fulfilled, so a route
+ * cannot serve them. The top page's server passes every other path to the
+ * Storybook, so the story is of the top page's origin, and the middle page
+ * is of another origin.
+ */
+async function serveBelowOtherOrigin(story: 'scrim' | 'row-inspector') {
+  const storybookOrigin = storybook();
+  let topOrigin = '';
+  const middle = createServer((_incoming, outgoing) => {
+    outgoing.writeHead(200, {'content-type': 'text/html'});
+    outgoing.end(`<!doctype html><body style="margin:0">
+<iframe id="story" title="Story" style="width:900px;height:640px;border:0"
+  src="${topOrigin}/iframe.html?id=core-drawer--${story}&viewMode=story"></iframe>
+</body>`);
+  });
+  const middleOrigin = await listen(middle);
+  const top = createServer((incoming, outgoing) => {
+    if (incoming.url === '/top.html') {
+      outgoing.writeHead(200, {'content-type': 'text/html'});
+      outgoing.end(`<!doctype html><html><body style="margin:0">
+<input id="field" aria-label="Top field" style="display:block;margin:8px">
+<iframe id="middle" title="Middle" style="width:920px;height:660px;border:0"
+  src="${middleOrigin}/middle.html"></iframe>
+</body></html>`);
+      return;
+    }
+    const upstream = request(
+      `${storybookOrigin}${incoming.url ?? '/'}`,
+      {method: incoming.method},
+      response => {
+        outgoing.writeHead(response.statusCode ?? 502, response.headers);
+        response.pipe(outgoing);
+      },
+    );
+    upstream.on('error', () => {
+      outgoing.writeHead(502);
+      outgoing.end();
+    });
+    incoming.pipe(upstream);
+  });
+  topOrigin = await listen(top);
+  return {
+    topPage: `${topOrigin}/top.html`,
+    close: async () => {
+      await close(top);
+      await close(middle);
+    },
+  };
+}
+
+/**
+ * Opens a story's drawer in a frame of the top page's origin, held by a
+ * frame of another origin, on the top page with a field. The drawer's page
+ * cannot reach the middle page, but it can read the top one.
+ */
+async function openBelowOtherOrigin(
+  page: Page,
+  topPage: string,
+  opener: string,
+  dialogName: string,
+) {
+  await page.goto(topPage);
+  const frame = page.frameLocator('#middle').frameLocator('#story');
+  const button = frame.getByRole('button', {name: opener});
+  await expect(button).toBeVisible();
+  const storyFrame = page.frame({url: /iframe\.html/});
+  if (storyFrame == null) {
+    throw new Error('no story frame');
+  }
+  await storyFrame.addStyleTag({
+    content: 'dialog { transition-duration: 1.5s !important; }',
+  });
+  await button.click();
+  const dialog = frame.getByRole('dialog', {name: dialogName});
+  await expect(dialog).toBeVisible();
+  await expect
+    .poll(async () => dialog.evaluate(el => getComputedStyle(el).transform), {
+      timeout: 5_000,
+    })
+    .toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/);
+  return {dialog, storyFrame};
+}
+
+async function topFocus(page: Page) {
+  return page.evaluate(() => ({
+    page: document.hasFocus()
+      ? document.activeElement?.id || document.activeElement?.tagName
+      : 'none',
+  }));
+}
+
+for (const [story, opener, dialogName, kind, inside] of [
+  ['row-inspector', 'Open drawer', 'Details', 'non-modal', 'Close inspector'],
+  ['scrim', 'With scrim', 'Modal details', 'modal', null],
+] as const) {
+  test(`a field on a top page of the drawer's origin, above a frame of another origin, ends with focus a person moves to it during a ${kind} drawer's slide-out`, async ({
+    page,
+  }) => {
+    const pages = await serveBelowOtherOrigin(story);
+    try {
+      const {dialog, storyFrame} = await openBelowOtherOrigin(
+        page,
+        pages.topPage,
+        opener,
+        dialogName,
+      );
+      // Focus is inside the drawer when the person moves it: a modal drawer
+      // takes it as it opens, and a control in a non-modal one takes it here.
+      if (inside != null) {
+        await dialog.getByRole('button', {name: inside}).focus();
+      }
+      await page.keyboard.press('Escape');
+      await page.locator('#field').click();
+      expect(await topFocus(page)).toEqual({page: 'field'});
+      await expect
+        .poll(
+          async () =>
+            storyFrame.evaluate(
+              () =>
+                document.querySelector('dialog[open], dialog:popover-open') !=
+                null,
+            ),
+          {timeout: 5_000},
+        )
+        .toBe(false);
+      await page.waitForTimeout(300);
+      expect(await topFocus(page)).toEqual({page: 'field'});
+    } finally {
+      await pages.close();
+    }
+  });
+}

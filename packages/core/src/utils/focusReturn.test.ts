@@ -8,6 +8,9 @@ import {
   releaseTemporaryFocus,
   focusedOutsideFrames,
   framesHolding,
+  isLayerFocusStranded,
+  topAbove,
+  trackLayerFocus,
   isFocusLost,
   isFocusStrandedByHiding,
   isFocusUnclaimed,
@@ -646,10 +649,24 @@ describe('isFocusStrandedByHiding', () => {
     expect(isFocusStrandedByHiding(surface)).toBe(false);
   });
 
+  it('reads a top page of the surface\u2019s origin above a page the chain cannot reach', () => {
+    const {doc, surface, inside, field} = nestFramedSurface();
+    // The outer frame's page stands in for a page of another origin: the
+    // inner page gets no frame element, but its top page is readable.
+    vi.spyOn(doc.defaultView!, 'frameElement', 'get').mockReturnValue(null);
+    expect(framesHolding(doc)).toEqual([]);
+    inside.focus();
+    expect(isFocusStrandedByHiding(surface)).toBe(true);
+    field.focus();
+    expect(isFocusStrandedByHiding(surface)).toBe(false);
+  });
+
   it('keeps focus on the top page when a surface two frames down is removed', async () => {
     const {doc, opener, surface, inside, field} = nestFramedSurface();
     inside.focus();
-    const returnOnRemoval = prepareFocusReturnOnRemoval(surface);
+    const returnOnRemoval = prepareFocusReturnOnRemoval(surface, {
+      readsFrameChain: true,
+    });
     field.focus();
     returnOnRemoval(opener);
     surface.remove();
@@ -681,7 +698,7 @@ describe('focusedOutsideFrames', () => {
     middle.body.append(middleField);
     const field = document.createElement('input');
     document.body.append(field);
-    return {frames: framesHolding(doc), inside, middleField, field};
+    return {doc, frames: framesHolding(doc), inside, middleField, field};
   }
 
   it('gives nothing while focus is in the frame', () => {
@@ -739,6 +756,16 @@ describe('focusedOutsideFrames', () => {
     expect(focusedOutsideFrames(frames)).toBe(otherField);
   });
 
+  it('gives the field of a top page of the frame\u2019s origin above a page the chain cannot reach', () => {
+    const {doc, field} = nestFramedSurface();
+    vi.spyOn(doc.defaultView!, 'frameElement', 'get').mockReturnValue(null);
+    const frames = framesHolding(doc);
+    expect(frames).toEqual([]);
+    field.focus();
+    expect(focusedOutsideFrames(frames)).toBeNull();
+    expect(focusedOutsideFrames(frames, topAbove(doc, frames))).toBe(field);
+  });
+
   it('gives the host of a closed shadow root, which a page cannot read past', () => {
     const {frames} = nestFramedSurface();
     const host = document.createElement('div');
@@ -748,6 +775,51 @@ describe('focusedOutsideFrames', () => {
     closedField.focus();
     expect(document.activeElement).toBe(host);
     expect(focusedOutsideFrames(frames)).toBe(host);
+  });
+});
+
+describe('a standalone layer focus record', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('joins no chain of open layers: a layer opened inside it gets no parent', () => {
+    const drawer = document.createElement('div');
+    const opener = document.createElement('button');
+    drawer.append(opener);
+    document.body.append(drawer);
+    const record = trackLayerFocus({
+      getLayer: () => drawer,
+      isStandalone: true,
+    });
+    const nested = trackLayerFocus({getLayer: () => null, opener});
+    expect(nested.parent).toBeNull();
+    nested.stopListening();
+    record.stopListening();
+  });
+
+  it('reads focus that entered it inside the shadow root that holds it, and the frame chain', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const shadowRoot = host.attachShadow({mode: 'open'});
+    const drawer = document.createElement('div');
+    const inside = document.createElement('button');
+    drawer.append(inside);
+    shadowRoot.append(drawer);
+    const field = document.createElement('input');
+    document.body.append(field);
+    const record = trackLayerFocus({
+      getLayer: () => drawer,
+      isStandalone: true,
+    });
+    expect(record.hadFocusInside).toBe(false);
+    expect(isLayerFocusStranded(record, {readsFrameChain: true})).toBe(false);
+    inside.focus();
+    expect(record.hadFocusInside).toBe(true);
+    expect(isLayerFocusStranded(record, {readsFrameChain: true})).toBe(true);
+    field.focus();
+    expect(isLayerFocusStranded(record, {readsFrameChain: true})).toBe(false);
+    record.stopListening();
   });
 });
 
