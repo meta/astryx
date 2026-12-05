@@ -2467,6 +2467,8 @@ function overlappingRuleBlocks(
     >;
     /** The tokens whose root aliases the surfaces read, added to as written. */
     aliases: Set<string>;
+    /** The tooltip pair's side, which each surface block keeps. */
+    pairSide: InvertedPairSide;
     /** The dark-page copies of a query's restatements. */
     darkPageRestatements: (
       restatedBySide: ReadonlyMap<MediaSide, [string, string][]>,
@@ -2484,6 +2486,7 @@ function overlappingRuleBlocks(
     sink,
     ruleOwnBySide,
     aliases,
+    pairSide,
     darkPageRestatements,
   } = context;
   const later = ruleSurfaceReplays[laterIndex];
@@ -2569,7 +2572,9 @@ function overlappingRuleBlocks(
           `adaptations[${laterIndex}].on${surface}.tokens.`,
           sink,
         );
-        parts.push(`  ${mediaSelector(surface)} {\n${declarations}\n  }`);
+        parts.push(
+          `  ${mediaSelector(surface, pairSide)} {\n${declarations}\n  }`,
+        );
         overlapBySide.set(surface, overlapEntries);
       }
     }
@@ -2809,8 +2814,8 @@ export function generateOnMediaCSS(
         quiet,
       );
       copies.push(
-        `  ${mediaSelector(`${side}@dark-page`)} {\n${declarations}\n  }`,
-        `  @media (prefers-color-scheme: dark) {\n  ${mediaSelector(`${side}@dark-page-preference`)} {\n${declarations}\n  }\n  }`,
+        `  ${mediaSelector(`${side}@dark-page`, pairSide)} {\n${declarations}\n  }`,
+        `  @media (prefers-color-scheme: dark) {\n  ${mediaSelector(`${side}@dark-page-preference`, pairSide)} {\n${declarations}\n  }\n  }`,
       );
     }
     return copies;
@@ -2916,7 +2921,9 @@ export function generateOnMediaCSS(
           `adaptations[${index}].on${surface}.tokens.`,
           sink,
         );
-        roleParts.push(`  ${mediaSelector(surface)} {\n${declarations}\n  }`);
+        roleParts.push(
+          `  ${mediaSelector(surface, pairSide)} {\n${declarations}\n  }`,
+        );
       }
       if (restorationEntries.length === 0) {
         continue;
@@ -2963,6 +2970,7 @@ export function generateOnMediaCSS(
         sink,
         ruleOwnBySide,
         aliases,
+        pairSide,
         darkPageRestatements,
       }),
     );
