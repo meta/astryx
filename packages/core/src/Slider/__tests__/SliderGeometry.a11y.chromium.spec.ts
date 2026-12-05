@@ -562,8 +562,9 @@ test("in a row that sizes its items to their content, a slider's control takes a
       expected: 13.75 * rem,
     };
   });
-  // A text field's default box comes from its font, so the two agree only
-  // closely; the slider control's own default is a fixed 13.75rem.
+  // The slider control's default is a fixed 13.75rem. A text field's box
+  // comes from the theme's field metrics, so the two agree in the default
+  // theme only, and only closely.
   expect(Math.abs(widths.control - widths.expected)).toBeLessThanOrEqual(
     TOLERANCE,
   );
