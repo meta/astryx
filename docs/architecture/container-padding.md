@@ -74,7 +74,7 @@ deciding_specs: [spec:AST-002/DEC-1, spec:AST-002/DEC-2, spec:AST-025/DEC-2]
       "INV12",
       "INV13",
       "INV14",
-      "INV15"
+      "INV16"
     ],
     "public-api": ["INV3", "INV7", "INV9", "INV10", "INV11", "INV13", "INV14"]
   }
@@ -190,7 +190,7 @@ and DialogHeader and DrawerHeader align their end slot on the axes their release
 `endContentEdgeCompensation` names (`inline`, `block`, or `all`). Ghost Buttons
 and Tabs take part through their transparent padding. These containers share
 the content-alignment intent and give the children they hold no
-caller-controlled compensation API. INV15 states how such a container and an
+caller-controlled compensation API. INV16 states how such a container and an
 edge-treatment component it holds agree on one compensation, and INV14 sets the
 amount.
 
@@ -429,7 +429,7 @@ host cuts an edge tab's standard focus ring (`component:TabList` AR2 gap).
   PT: "The inner padding to clear is the button's". DialogHeader's and
   DrawerHeader's end slots are outside INV14; `module:Dialog/DialogHeader` FR6
   and `component:DrawerHeader` FR4 set their amounts.
-- **INV15 — A container that aligns its contents to its edge sets the default
+- **INV16 — A container that aligns its contents to its edge sets the default
   edge treatment of what it holds.** A container that aligns its contents to
   its edge tells each edge-treatment component it holds which default `edge`
   value to use, in the same `edge` values: a Toolbar's start slot signals
@@ -446,7 +446,7 @@ INV14 gap: Banner and Toolbar move their edge items by spacing tokens or by the
 container's padding rather than by each item's own inset, and TabList's edge
 treatment does not follow a theme's tab padding (`component:TabList` FR8 gap).
 
-INV15 gap: Toolbar and Banner still compensate the marked items in their slots
+INV16 gap: Toolbar and Banner still compensate the marked items in their slots
 themselves, and DialogHeader and DrawerHeader compensate their end slots on the
 axes their `endContentEdgeCompensation` names; none of them signals anything, and a
 container infers an item's position from its order in a slot. They move to the
@@ -513,7 +513,7 @@ unit rather than as individually compensated buttons; it uses
 - `packages/core/src/Layout/edgeCompensation.internal.stylex.ts` — every
   component's edge-compensation styles (slot compensation and the `edge`
   treatments) come from this one internal module, which the package does not
-  export (DEC-3).
+  export (DEC-5).
 - `packages/core/src/Layout/edgeCompensation.stylex.ts` — the public subpath;
   it keeps `edgeCompSlot` for compatibility and draws on the internal module.
 - Card, Section, Dialog, BottomSheet, Drawer, ScrollableArea, and Layout region
@@ -598,9 +598,30 @@ field is added.
 Rejected: a new theme-authoring member that names the per-side inset, because
 the ordinary padding override already carries it.
 
-### DEC-3 — Edge compensation moves an item into the padding by its own inset
+### DEC-4 — A container sets the default edge treatment of what it holds
 
-**Reference:** `architecture:container-padding/DEC-3`
+**Reference:** `architecture:container-padding/DEC-4`
+
+**Decider:** cixzhang, 2026-12-04 10:26:37 PT: "Okay thinking about this, it changes toolbar behavior. So what I would expect to avoid breaking is thte toolbar provides some context for the tablist's defauly edge compensation. I think we have this pattern which might be in the edge compensation spec"; 10:29:17 PT: "tablist default shoudln't change"; 10:31:27 PT: "hmm shouldn't it just be: * toolbar tells tablist it shoudl edge compensate via context * tablist adjusts it default based on context * callsites can change the edge compensation however on tablist"; 10:34:33 PT: "This is the pattern we should spec and apply in the right governing spec"; 10:35:16 PT: "normally edge compensation should provide a position as well. Not sure if that's already in the pattern"; 10:39:33 PT: "I'm thinking it shoudl be part of edge, like "outset-start" or "startOutset" depending on what convention looks like"; 10:40:15 PT: "I think that would solve Kenton's second issue probably if toolbar just sets start outset instead of outset"; 10:41:28 PT: "okay go with sugestion"; 10:44 PT: "Let's skip deprecating this for now"; 10:45:31 PT: "That one is harder because what it really should be is a single edge compensation container not individually compensated buttons"; 10:43:27 PT: "so my expectation is: tablist gains outset, outsetStart, outsetEnd options for the edge prop / toolbar -- does current compensation only affect tablist? I imagine we also have button offsets for ghost? In this cases, we may not be able to change the default unless we update all other components that need edge compensation within the toolbar. / Priciple is when we make these changes let's not have visual regressions for just adding new edge compensation features"
+
+A container that aligns its contents to its edge tells an edge-treatment
+component it holds which default treatment to use and which logical edge it
+sits against; the component's default follows, and a caller's explicit `edge`
+wins (INV16). Adding an edge-compensation feature causes no visual
+regression, except where a record states the change (TabList FR8's themed
+indicator inset), so a container adopts the signal only when every component it
+compensates moves together with no visual change; until then a default TabList
+in a Toolbar looks as it does today, and an opted-in `edge` is applied once. The signal is an `edge` value, so a
+side-specific value names the edge: `outsetStart` in a start slot, `outsetEnd`
+in an end slot. Only that edge reaches into the padding.
+
+Rejected: a host that publishes its alignment for children to read on their
+own, because the container knows the position and the child's default must not
+change outside it; a new `edge` prop on Button, which is new public API.
+
+### DEC-5 — Edge compensation moves an item into the padding by its own inset
+
+**Reference:** `architecture:container-padding/DEC-5`
 
 **Decider:** cixzhang, 2026-12-04 10:19:22 PT: "spec the bheavior not the implementation for this"; 10:20 PT: "so the spec should not describe implementation in detail only intended behavior and the spec for edge compensation is generic not specific to tablist. his main points are only valid if the spec wording blocks real fixes for tablist"; 10:24:06 PT: "edge compensation shoudl be straightforward, just megative margins defined by css vars, anything more complex needs a closer look"; 10:45:59 PT: "For our spec it might be that we need to create a single .stylex file to govern edge compensation mechanisms"
 
@@ -613,27 +634,6 @@ edge-compensation mechanism comes from one internal module (Owning code).
 
 Rejected: records that prescribe a component's internal mechanism, because a
 real fix may need another technique with the same result.
-
-### DEC-4 — A container sets the default edge treatment of what it holds
-
-**Reference:** `architecture:container-padding/DEC-4`
-
-**Decider:** cixzhang, 2026-12-04 10:26:37 PT: "Okay thinking about this, it changes toolbar behavior. So what I would expect to avoid breaking is thte toolbar provides some context for the tablist's defauly edge compensation. I think we have this pattern which might be in the edge compensation spec"; 10:29:17 PT: "tablist default shoudln't change"; 10:31:27 PT: "hmm shouldn't it just be: * toolbar tells tablist it shoudl edge compensate via context * tablist adjusts it default based on context * callsites can change the edge compensation however on tablist"; 10:34:33 PT: "This is the pattern we should spec and apply in the right governing spec"; 10:35:16 PT: "normally edge compensation should provide a position as well. Not sure if that's already in the pattern"; 10:39:33 PT: "I'm thinking it shoudl be part of edge, like "outset-start" or "startOutset" depending on what convention looks like"; 10:40:15 PT: "I think that would solve Kenton's second issue probably if toolbar just sets start outset instead of outset"; 10:41:28 PT: "okay go with sugestion"; 10:44 PT: "Let's skip deprecating this for now"; 10:45:31 PT: "That one is harder because what it really should be is a single edge compensation container not individually compensated buttons"; 10:43:27 PT: "so my expectation is: tablist gains outset, outsetStart, outsetEnd options for the edge prop / toolbar -- does current compensation only affect tablist? I imagine we also have button offsets for ghost? In this cases, we may not be able to change the default unless we update all other components that need edge compensation within the toolbar. / Priciple is when we make these changes let's not have visual regressions for just adding new edge compensation features"
-
-A container that aligns its contents to its edge tells an edge-treatment
-component it holds which default treatment to use and which logical edge it
-sits against; the component's default follows, and a caller's explicit `edge`
-wins (INV15). Adding an edge-compensation feature causes no visual
-regression, except where a record states the change (TabList FR8's themed
-indicator inset), so a container adopts the signal only when every component it
-compensates moves together with no visual change; until then a default TabList
-in a Toolbar looks as it does today, and an opted-in `edge` is applied once. The signal is an `edge` value, so a
-side-specific value names the edge: `outsetStart` in a start slot, `outsetEnd`
-in an end slot. Only that edge reaches into the padding.
-
-Rejected: a host that publishes its alignment for children to read on their
-own, because the container knows the position and the child's default must not
-change outside it; a new `edge` prop on Button, which is new public API.
 
 ## Verification
 
@@ -648,7 +648,7 @@ change outside it; a new `edge` prop on Button, which is new public API.
 | INV3, INV7                 | `Layout/__tests__/edgeCompensation.test.tsx` plus component tests                                                                                                                                                                     | An unmarked child is compensated, or marked edge content loses direct-child discoverability                                                                                                                                                                                              |
 | INV9, INV10                | `List.test.tsx` plus real-browser geometry evidence                                                                                                                                                                                   | The header moves; a row reads the wrong logical edge, diverges from themed/density padding, applies the wrong bounded movement, or loses paint inset                                                                                                                                     |
 | INV10, INV11               | `TabList.test.tsx` plus the `FullBleedGeometry` and `EdgeOutsetGeometry` story play functions in real Chromium                                                                                                                        | Host-inset consumption under `bleed`, the content-line box and rail and the unclipped edge-tab paint under `outset`, Toolbar start-slot parity, bounded content movement, divider span, interaction, focus, overflow, scroll controls, theme tab insets, or indicator geometry regresses |
-| INV15, DEC-4               | `TabList.test.tsx` and `Toolbar.test.tsx` plus real-browser evidence: a default TabList standalone and in a Toolbar's start and end slots, and a TabList with an explicit `edge` in a Toolbar                                         | A default TabList in a Toolbar that looks different from today, an explicit `edge` that loses to the container's default, or a TabList compensated by both the Toolbar and itself                                                                                                        |
+| INV16, DEC-4               | `TabList.test.tsx` and `Toolbar.test.tsx` plus real-browser evidence: a default TabList standalone and in a Toolbar's start and end slots, and a TabList with an explicit `edge` in a Toolbar                                         | A default TabList in a Toolbar that looks different from today, an explicit `edge` that loses to the container's default, or a TabList compensated by both the Toolbar and itself                                                                                                        |
 | INV13, INV14, DEC-1, DEC-2 | `List.test.tsx` and `TabList.test.tsx` plus real-browser geometry evidence with the host inset smaller than, equal to, and larger than the component's own inset, and a theme padding override on the component's target              | An `outset` or `bleed` row or edge tab paints past the host's padding edge, or an `outset` move ignores a theme padding override or reads a spacing token                                                                                                                                |
 | INV3, INV12                | `ContainerCorners.a11y.chromium.spec.ts`                                                                                                                                                                                              | A Table or bleeding List row that is a Card's or Dialog's first or last child stays square, or its ring is cut at the corner; or a reader between other content, inside a wrapper, past the container's padding, or below a BottomSheet's grab bar rounds                                |
 | INV3, INV8, INV12          | `ContainerBlockBleed.a11y.chromium.spec.ts`                                                                                                                                                                                           | A Table that is a Card's, Section's, or Dialog's only child stops short of a block edge; or a Table inside a Stack in a Section or Card cancels block padding, or the content after that Stack overlaps the Table                                                                        |

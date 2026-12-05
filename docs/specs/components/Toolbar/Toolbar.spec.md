@@ -194,7 +194,7 @@ become additional Toolbar-owned anatomy or targets.
   that aligns its contents to its edge: its start and end slots compensate the
   marked items they hold, ghost and icon Buttons, Tabs and TabLists, exactly
   as before, and an item with an explicit `edge` is compensated once. The
-  container signal of `architecture:container-padding/INV15` is the target it
+  container signal of `architecture:container-padding/INV16` is the target it
   adopts only when every marked component moves together with no visual
   change.
 - `architecture:component-theming-surface` owns anatomy qualification, local
