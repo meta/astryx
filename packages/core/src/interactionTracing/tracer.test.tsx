@@ -23,7 +23,8 @@ import {
 import {cleanup, render, screen} from '@testing-library/react';
 import {Dialog} from '../Dialog/Dialog';
 import {Spinner} from '../Spinner/Spinner';
-import {InteractionScope, setInteractionTracer_experimental} from './tracer';
+import {InteractionScope} from './surface';
+import {setInteractionTracer_experimental} from './tracer';
 import type {
   InteractionScopeHostProps_experimental,
   InteractionTracer_experimental,
@@ -40,6 +41,10 @@ function installRecordingTracer(
 ) {
   const started: RecordedInteraction[] = [];
   const surfaces: HTMLElement[] = [];
+  const tracked: {
+    interaction: TracedInteraction_experimental;
+    element: HTMLElement;
+  }[] = [];
   setInteractionTracer_experimental({
     startInteraction: name => {
       const interaction = {
@@ -52,13 +57,14 @@ function installRecordingTracer(
     getLoadingProps: interaction => ({
       'data-test-pending': (interaction as RecordedInteraction).id,
     }),
-    trackSurface: (_interaction, element) => {
+    trackSurface: (interaction, element) => {
       surfaces.push(element);
+      tracked.push({interaction, element});
       return undefined;
     },
     ...overrides,
   });
-  return {started, surfaces};
+  return {started, surfaces, tracked};
 }
 
 const spinner = <Spinner />;
@@ -126,11 +132,12 @@ describe('interaction tracing', () => {
   });
 
   it('starts nothing for a dialog that stays closed', () => {
-    const {started} = installRecordingTracer();
+    const {started, surfaces} = installRecordingTracer();
 
     render(<ReportDialog isOpen={false} />);
 
     expect(started).toEqual([]);
+    expect(surfaces).toEqual([]);
     expect(pendingMarks()).toEqual([null]);
   });
 
@@ -212,6 +219,31 @@ describe('interaction tracing', () => {
     }
   });
 
+  it('lets a dialog that opens later inside an open traced dialog join its interaction', () => {
+    const {started, tracked} = installRecordingTracer();
+    const {rerender} = render(
+      <ReportDialog isOpen>
+        <ReportDialog isOpen={false} />
+      </ReportDialog>,
+    );
+
+    rerender(
+      <ReportDialog isOpen>
+        <ReportDialog isOpen />
+      </ReportDialog>,
+    );
+
+    const [outerDialog, innerDialog] = screen.getAllByRole('dialog', {
+      hidden: true,
+    });
+    expect(started).toHaveLength(1);
+    expect(tracked).toEqual([
+      {interaction: started[0], element: outerDialog},
+      {interaction: started[0], element: innerDialog},
+    ]);
+    expect(pendingMarks()).toEqual([started[0].id]);
+  });
+
   it('starts nothing new for an open inner dialog when its outer dialog closes', () => {
     const {started} = installRecordingTracer();
     function Nested({isOuterOpen}: {isOuterOpen: boolean}) {
@@ -227,6 +259,7 @@ describe('interaction tracing', () => {
     rerender(<Nested isOuterOpen={false} />);
 
     expect(started).toHaveLength(startsBefore);
+    expect(started[0].cancel).toHaveBeenCalledTimes(1);
     expect(pendingMarks()).toEqual([null]);
   });
 
@@ -269,10 +302,13 @@ describe('interaction tracing', () => {
   });
 
   it('leaves the open untraced when the tracer declines to start', () => {
-    installRecordingTracer({startInteraction: () => null});
+    const startInteraction = vi.fn(() => null);
+    const {surfaces} = installRecordingTracer({startInteraction});
 
     render(<ReportDialog isOpen />);
 
+    expect(startInteraction).toHaveBeenCalledTimes(1);
+    expect(surfaces).toEqual([]);
     expect(pendingMarks()).toEqual([null]);
   });
 

@@ -22,14 +22,14 @@ export const docs = {
       name: 'tracer',
       type: 'InteractionTracer_experimental | null',
       description:
-        "The app's adapter to its tracing library, or null to remove it. `startInteraction('dialog.open')` runs when a modal Dialog opens with no interaction in scope, unless the Dialog is inside a closed or untraced modal Dialog; return null to leave the open untraced. The optional `getLoadingProps` returns the data attributes that mark a Spinner in the dialog as pending work, `trackSurface` observes the open `<dialog>` element, and `Scope` wraps the dialog content. Core calls `cancel` on an interaction that a Dialog started when the Dialog closes, unmounts or becomes inline, when an interaction comes into scope above it, or when it renders with another tracer.",
+        "The app's adapter to its tracing library, or null to remove it. `startInteraction('dialog.open')` runs when a modal Dialog opens with no interaction in scope, unless the Dialog is inside a closed or untraced modal Dialog; return null to leave the open untraced. The optional `getLoadingProps` returns the data attributes that mark a Spinner with an interaction in scope as pending work, `trackSurface` observes the open `<dialog>` element, and `Scope` wraps the dialog content. Core calls `cancel` on an interaction that a Dialog started when the Dialog closes, unmounts or becomes inline, when an interaction comes into scope above it, or when it renders with another tracer.",
       required: true,
     },
   ],
   returns: [],
   usage: {
     description:
-      'Experimental: this function and its types can change or be removed in a patch release. It connects Astryx components to your tracing library, so the library can measure when opened content is usable. Call it once, before the app renders. Without a tracer, Astryx starts no interaction and renders nothing more. A modal Dialog with no interaction in scope starts a `dialog.open` interaction when it opens. Inside an open traced Dialog it joins that interaction, and inside a closed or untraced modal Dialog it starts nothing. An inline Dialog starts nothing, and its content keeps the interaction in scope. A Spinner in a traced Dialog renders the attributes from `getLoadingProps`.',
+      'Experimental: this function and its types can change or be removed in a patch release. It connects Astryx components to your tracing library, so the library can measure when opened content is usable. Call it once, before the app renders. Without a tracer, Astryx starts no interaction and renders nothing more. A modal Dialog with no interaction in scope starts a `dialog.open` interaction when it opens, unless it is inside a closed or untraced modal Dialog; there it starts nothing. Inside an open traced Dialog it joins that interaction. An inline Dialog starts nothing, and its content keeps the interaction in scope. A Spinner with an interaction in scope renders the attributes from `getLoadingProps`.',
     bestPractices: [
       {
         guidance: true,
@@ -51,7 +51,7 @@ export const docs = {
 /** @type {import('@astryxdesign/cli/authoring').HookTranslationDoc} */
 export const docsDense = {
   description:
-    'Experimental (may change or go in a patch): sets the tracer Astryx calls; modal Dialog open starts dialog.open, Spinner inside marks it pending.',
+    'Experimental (may change or go in a patch): sets the tracer Astryx calls; modal Dialog open starts dialog.open unless inside a closed or untraced modal Dialog; a Spinner in scope marks it pending.',
   paramDescriptions: {
     tracer:
       'startInteraction, optional getLoadingProps, trackSurface, Scope; null removes it. cancel on close, unmount, inline, scope above, new tracer.',

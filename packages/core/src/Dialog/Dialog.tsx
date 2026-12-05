@@ -64,7 +64,7 @@ import {useModalOutlet} from '../Layer/modalOutlet';
 import {
   InteractionScope,
   useSurfaceInteraction,
-} from '../interactionTracing/tracer';
+} from '../interactionTracing/surface';
 import {
   colorVars,
   radiusVars,

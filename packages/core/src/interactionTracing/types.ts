@@ -58,8 +58,8 @@ export interface InteractionTracer_experimental {
    */
   startInteraction(name: 'dialog.open'): TracedInteraction_experimental | null;
   /**
-   * Returns the data attributes that mark a Spinner as pending work of
-   * `interaction`.
+   * Returns the data attributes that mark a Spinner in the scope of
+   * `interaction` as pending work.
    */
   getLoadingProps?(
     interaction: TracedInteraction_experimental,
