@@ -32,7 +32,7 @@ export const docs = {
     {
       name: 'sendIcon',
       type: 'ReactNode',
-      description: 'Custom icon for the send state. Only undefined uses the chat-send-button-send slot, then arrowUp. null hides the glyph, which is the button\'s only visible content; screen readers still announce Send. Use null only when a theme or caller paints the send affordance through the button\'s own styling (theme components styling or xstyle), never on a bare button. Paint it with a property other than background-image, which carries the hover and pressed overlay, and only while the send state shows (not while isStopShown).',
+      description: 'Custom icon for the send state. Defaults to the arrowUp icon when sendIcon is undefined and no theme maps the chat-send-button-send slot; a theme mapping replaces arrowUp, and an explicit sendIcon replaces both. null hides the glyph, which is the button\'s only visible content; screen readers still announce Send. Use null only when a theme or caller paints the send affordance through the button\'s own styling (theme components styling or xstyle), never on a bare button. Paint it with a property other than background-image, which carries the hover and pressed overlay, and only while the send state shows (not while isStopShown).',
       slotElements: [
         {
           __element: 'Icon',
@@ -141,7 +141,7 @@ export const docsDense = {
     isDisabled: 'disabled; defaults to !canSend from context',
     onSend: 'send click handler; defaults to context onSubmit',
     onStop: 'stop click handler; defaults to context onStop',
-    sendIcon: 'custom send icon > chat-send-button-send > arrowUp; only undefined falls through; null hides the only visible content (name kept): use only with theme/xstyle-painted affordance, not via background-image (hover/press overlay), send state only',
+    sendIcon: 'custom send icon > chat-send-button-send > arrowUp; default: arrowUp icon; only undefined falls through; null hides the only visible content (name kept): use only with theme/xstyle-painted affordance, not via background-image (hover/press overlay), send state only',
     stopIcon: 'custom stop icon; default: stop icon (theme icons, else a registered or built-in drawing)',
     size: 'btn size',
     xstyle: 'additional StyleX styles',
