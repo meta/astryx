@@ -428,12 +428,10 @@ test for a named new proof obligation. Implementation gap: `pnpm specs:for` does
 ### DEC-3 — Change evidence stays in the pull request
 
 **Reference:** `architecture:component-test-sufficiency/DEC-3`
-**Decider:** `cixzhang`, `2026-11-30`
+**Decider:** `cixzhang`, `2026-12-04 07:15 PT` (decision card, option A)
 
-The owner said that many tests are added because an agent checks its own work,
-and that those tests should not land in the repository. A committed test proves
-a standing promise; evidence that one change did what it set out to do stays
-with that change (INV13).
+The owner approved this rule: only lasting tests land, and evidence that one
+change did what it set out to do stays with that change (INV13).
 
 Rejected: keeping such tests with reduced credit, because they still cost review,
 CI time and maintenance.
