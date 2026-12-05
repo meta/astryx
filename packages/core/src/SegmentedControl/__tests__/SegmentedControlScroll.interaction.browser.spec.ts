@@ -292,6 +292,91 @@ test('a mouse press on a cut-off segment that a window blur cancels still brings
   await expect.poll(async () => focusedInView(page)).toBe(true);
 });
 
+test('a mouse drag that commits another segment of a scrolling track moves focus to it, in view', async ({
+  page,
+}) => {
+  const group = await openStory(page, 'ltr');
+  const monthly = group.getByRole('radio', {name: 'Monthly summary'});
+  // Daily shows a sliver at the start, Monthly a sliver at the end.
+  await group.evaluate(track => {
+    const segments = track.querySelectorAll<HTMLElement>('[role="radio"]');
+    track.scrollLeft = segments[0].offsetWidth - 12;
+  });
+  const trackBox = await group.boundingBox();
+  if (trackBox == null) {
+    throw new Error('The control has no box.');
+  }
+  const y = trackBox.y + trackBox.height / 2;
+  await page.mouse.move(trackBox.x + 6, y);
+  await page.mouse.down();
+  await page.mouse.move(trackBox.x + trackBox.width - 6, y, {steps: 8});
+  await page.mouse.up();
+  await expect(monthly).toHaveAttribute('aria-checked', 'true');
+  await expect(monthly).toBeFocused();
+  await expect.poll(async () => focusedInView(page)).toBe(true);
+});
+
+test('a lift on a disabled segment brings the pressed segment into view', async ({
+  page,
+}) => {
+  const group = await openStory(page, 'ltr', 'min-target-week-disabled-64');
+  const monthly = group.getByRole('radio', {name: 'Monthly summary'});
+  // Only a sliver of Monthly shows at the track's end, past disabled Weekly.
+  await group.evaluate(track => {
+    const segment = track.querySelectorAll<HTMLElement>('[role="radio"]')[2];
+    track.scrollLeft = segment.offsetLeft - track.clientWidth + 10;
+  });
+  const trackBox = await group.boundingBox();
+  const weekly = await group
+    .getByRole('radio', {name: 'Weekly summary'})
+    .boundingBox();
+  if (trackBox == null || weekly == null) {
+    throw new Error('The control has no box.');
+  }
+  const y = trackBox.y + trackBox.height / 2;
+  await page.mouse.move(trackBox.x + trackBox.width - 6, y);
+  await page.mouse.down();
+  await expect(monthly).toBeFocused();
+  await page.mouse.move(
+    Math.max(weekly.x + weekly.width / 2, trackBox.x + 8),
+    y,
+    {steps: 8},
+  );
+  await page.mouse.up();
+  await expect(monthly).toHaveAttribute('aria-checked', 'false');
+  await expect.poll(async () => focusedInView(page)).toBe(true);
+});
+
+test('in a disabled control, a held press scrolls nothing until its release', async ({
+  page,
+}) => {
+  const group = await openStory(page, 'ltr', 'min-target-disabled-64');
+  await group.evaluate(track => {
+    const segment = track.querySelectorAll<HTMLElement>('[role="radio"]')[2];
+    track.scrollLeft = segment.offsetLeft - track.clientWidth + 10;
+  });
+  const before = await scrollOffset(group);
+  const trackBox = await group.boundingBox();
+  if (trackBox == null) {
+    throw new Error('The control has no box.');
+  }
+  await page.mouse.move(
+    trackBox.x + trackBox.width - 6,
+    trackBox.y + trackBox.height / 2,
+  );
+  await page.mouse.down();
+  // Two frames: a reveal at the press would have scrolled by now.
+  await page.evaluate(
+    async () =>
+      new Promise(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      ),
+  );
+  expect(await scrollOffset(group)).toBe(before);
+  await page.mouse.up();
+  await expect.poll(async () => focusedInView(page)).toBe(true);
+});
+
 test('a mouse press dragged past a scrolling track’s edge selects the shown segment there, never the hidden one', async ({
   page,
 }) => {

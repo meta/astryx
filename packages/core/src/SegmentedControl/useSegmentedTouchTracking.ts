@@ -450,6 +450,17 @@ export function useSegmentedTouchTracking(
             !isDraggingRef.current &&
             lifted != null &&
             lifted === tracker.beganOn;
+          // A drag that commits another segment of a scrolling track takes
+          // focus with it, so focus never stays on a segment out of view.
+          // The press still holds here, so this focus selects nothing.
+          if (
+            isScrolling &&
+            !isTap &&
+            lifted != null &&
+            lifted.getAttribute('aria-disabled') !== 'true'
+          ) {
+            lifted.focus({preventScroll: true});
+          }
           const value = motion.release(lifted);
           if (value != null && isTap && lifted != null) {
             // A tap: the browser's own click commits it.
@@ -474,6 +485,11 @@ export function useSegmentedTouchTracking(
             tracker.end();
           } else {
             tracker.cancel();
+            // A lift on a disabled segment commits nothing: the segment the
+            // press focused comes into view, as after Escape.
+            if (isScrolling) {
+              revealFocusedIn(track, isDraggableRef.current);
+            }
           }
           break;
         }

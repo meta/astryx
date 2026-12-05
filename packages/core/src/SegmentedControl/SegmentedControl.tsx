@@ -475,6 +475,39 @@ export function SegmentedControl({
   // logic. Disabled radios are ignored (they should never become the value),
   // and the already-selected value is skipped so an initial Tab-in (or a click
   // on the current segment) is a no-op, matching click behavior.
+  // A pointer held on a scrolling track keeps the content under it. In a
+  // disabled control no press tracker runs, so the release reveals the
+  // focused segment here.
+  const isPointerHeldRef = useRef(false);
+  const handleContainerPointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (!isScrollingRef.current || isPointerHeldRef.current) {
+        return;
+      }
+      isPointerHeldRef.current = true;
+      const track = e.currentTarget;
+      const doc = track.ownerDocument;
+      const release = () => {
+        doc.removeEventListener('pointerup', release, true);
+        doc.removeEventListener('pointercancel', release, true);
+        isPointerHeldRef.current = false;
+        if (!isDisabled || !isScrollingRef.current) {
+          return;
+        }
+        const focused = doc.activeElement;
+        if (focused instanceof HTMLElement && track.contains(focused)) {
+          revealInScroller(
+            track,
+            focused.closest<HTMLElement>('[role="radio"]'),
+          );
+        }
+      };
+      doc.addEventListener('pointerup', release, true);
+      doc.addEventListener('pointercancel', release, true);
+    },
+    [isDisabled],
+  );
+
   const handleContainerFocus = useCallback(
     (e: React.FocusEvent<HTMLDivElement>) => {
       hint.onFocus(e);
@@ -482,7 +515,11 @@ export function SegmentedControl({
       // A focused segment in a scrolling track comes into view. A press's
       // focus moves nothing: the content must stay under the pointer, and
       // the lift reveals the segment it selects.
-      if (isScrollingRef.current && !selection.isPressing()) {
+      if (
+        isScrollingRef.current &&
+        !selection.isPressing() &&
+        !isPointerHeldRef.current
+      ) {
         revealInScroller(
           e.currentTarget,
           (e.target as HTMLElement | null)?.closest<HTMLElement>(
@@ -549,6 +586,8 @@ export function SegmentedControl({
     ],
   );
 
+  const callerProps = withholdCallerHandlers(rest, isDisabled);
+
   return (
     <SegmentedControlContext value={contextValue}>
       <div
@@ -560,7 +599,7 @@ export function SegmentedControl({
           attachTrack,
           disabledMessageTooltip.ref,
         )}
-        {...withholdCallerHandlers(rest, isDisabled)}
+        {...callerProps}
         role="radiogroup"
         aria-label={label}
         aria-disabled={isDisabled || undefined}
@@ -570,6 +609,10 @@ export function SegmentedControl({
           showsDisabledMessage ? disabledMessageTooltip.describedBy : undefined,
         )}
         onKeyDown={handleContainerKeyDown}
+        onPointerDown={chainEventHandlers(
+          callerProps.onPointerDown,
+          handleContainerPointerDown,
+        )}
         // The public API promises no cancellation of focus behavior, so a
         // caller's preventDefault() does not stop the hint, the Tab-stop
         // sync, or selection-follows-focus.

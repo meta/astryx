@@ -84,6 +84,8 @@ export const TruncatedLabels: Story = {
 function RangeControl(props: {
   size: 'sm' | 'md' | 'lg';
   layout?: 'hug' | 'fill';
+  isDisabled?: boolean;
+  isWeekDisabled?: boolean;
 }) {
   const [value, setValue] = useState('day');
   return (
@@ -92,9 +94,14 @@ function RangeControl(props: {
       onChange={setValue}
       label={`Range, ${props.size}`}
       size={props.size}
-      layout={props.layout}>
+      layout={props.layout}
+      isDisabled={props.isDisabled}>
       <SegmentedControlItem value="day" label="Daily summary" />
-      <SegmentedControlItem value="week" label="Weekly summary" />
+      <SegmentedControlItem
+        value="week"
+        label="Weekly summary"
+        isDisabled={props.isWeekDisabled}
+      />
       <SegmentedControlItem value="month" label="Monthly summary" />
     </SegmentedControl>
   );
@@ -136,6 +143,36 @@ export const MinimumTarget: Story = {
           data-testid="min-target-fill-64"
           style={{width: 64, outline: '1px dashed var(--color-border)'}}>
           <RangeControl size="md" layout="fill" />
+        </div>
+      </div>
+      <div>
+        <p
+          style={{
+            fontSize: 12,
+            color: 'var(--color-text-secondary)',
+            marginBottom: 8,
+          }}>
+          md, Weekly disabled, 64px container
+        </p>
+        <div
+          data-testid="min-target-week-disabled-64"
+          style={{width: 64, outline: '1px dashed var(--color-border)'}}>
+          <RangeControl size="md" isWeekDisabled />
+        </div>
+      </div>
+      <div>
+        <p
+          style={{
+            fontSize: 12,
+            color: 'var(--color-text-secondary)',
+            marginBottom: 8,
+          }}>
+          md, disabled, 64px container
+        </p>
+        <div
+          data-testid="min-target-disabled-64"
+          style={{width: 64, outline: '1px dashed var(--color-border)'}}>
+          <RangeControl size="md" isDisabled />
         </div>
       </div>
       <div>
