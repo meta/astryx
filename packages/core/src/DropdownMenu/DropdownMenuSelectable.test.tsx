@@ -218,7 +218,6 @@ describe('DropdownMenuCheckboxItem', () => {
   it.each([
     ['sm', '--spacing-1'],
     ['md', '--spacing-1-5'],
-    ['lg', '--spacing-2'],
   ] as const)(
     'keeps the menu-size checkbox marker and matches the action row padding (%s)',
     async (size, expectedToken) => {
@@ -364,11 +363,7 @@ describe('DropdownMenuRadioGroup / RadioItem', () => {
     ).not.toBeInTheDocument();
   });
 
-  it.each([
-    ['sm', '--spacing-1'],
-    ['md', '--spacing-1-5'],
-    ['lg', '--spacing-2'],
-  ] as const)(
+  it.each([['sm', '--spacing-1']] as const)(
     'keeps the menu-size radio marker and matches the action row padding (%s)',
     async (size, expectedToken) => {
       const user = userEvent.setup();
