@@ -36,6 +36,7 @@ import {
   renderReport,
   resolveStory,
   storyPath,
+  stillsKey,
 } from './chrome-macos-stills.mjs';
 import {publishStills, stillsToPublish} from './publish-stills.mjs';
 
@@ -1166,5 +1167,70 @@ describe('a held press, and focus checked per side', () => {
     } finally {
       await browser.close();
     }
+  });
+});
+
+describe('the stills dedupe', () => {
+  const base = {
+    pr: '14357',
+    headSha: 'a'.repeat(40),
+    baseSha: '',
+    cells: '[{"story":"core-button--primary","viewport":"1280x800"}]',
+    publish: 'true',
+    workflowBlob: 'b'.repeat(40),
+    scriptBlob: 'c'.repeat(40),
+  };
+
+  it('keys the same dispatch the same, so the second reuses the first run', () => {
+    expect(stillsKey(base)).toBe(stillsKey({...base}));
+    expect(
+      stillsKey({
+        ...base,
+        cells:
+          '[ { "story": "core-button--primary", "viewport": "1280x800" } ]',
+      }),
+    ).toBe(stillsKey(base));
+    expect(stillsKey(base)).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('keys any change to the inputs, the workflow or the capture script differently', () => {
+    for (const change of [
+      {cells: '[{"story":"core-button--secondary","viewport":"1280x800"}]'},
+      {headSha: 'd'.repeat(40)},
+      {baseSha: 'e'.repeat(40)},
+      {pr: '14359'},
+      {publish: 'false'},
+      {workflowBlob: 'f'.repeat(40)},
+      {scriptBlob: '0'.repeat(40)},
+    ]) {
+      expect(stillsKey({...base, ...change})).not.toBe(stillsKey(base));
+    }
+  });
+
+  it('runs the macOS job only when no earlier run has the key, and fails open', () => {
+    const {dedupe, stills, record} = workflow.jobs;
+    expect(dedupe['runs-on']).toBe('ubuntu-slim');
+    expect(dedupe.steps.every(step => step['continue-on-error'] === true)).toBe(
+      true,
+    );
+    expect(stills.needs).toBe('dedupe');
+    expect(stills.if).toContain("needs.dedupe.outputs.reuse == ''");
+    expect(stills.if).toContain('!cancelled()');
+    expect(record.needs).toEqual(['dedupe', 'stills', 'publish']);
+    expect(record.if).toContain("needs.stills.result == 'success'");
+    expect(record.if).toContain(
+      "needs.publish.result == 'success' || !inputs.publish",
+    );
+  });
+
+  it('expires the key before the stills, so a key never names an expired image set', () => {
+    const upload = (job, name) =>
+      workflow.jobs[job].steps.find(step => step.name === name).with;
+    const stillsDays = upload('stills', 'Upload the stills')['retention-days'];
+    const keyUpload = upload('record', 'Upload the key');
+    expect(keyUpload.name).toBe(
+      'chrome-macos-stills-key-${{ needs.dedupe.outputs.key }}',
+    );
+    expect(keyUpload['retention-days']).toBeLessThan(stillsDays);
   });
 });
