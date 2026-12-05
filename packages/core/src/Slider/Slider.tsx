@@ -1501,7 +1501,11 @@ export function Slider({ref, ...props}: SliderProps) {
       flushSync(() => {
         updateValue(thumbIndex, newVal, !toBound);
       });
-      fireChangeEnd();
+      // An owner that unmounts the slider in its onChange ends the interaction
+      // with no rendered value to report.
+      if (trackRef.current != null) {
+        fireChangeEnd();
+      }
     },
     [
       isDisabled,

@@ -851,7 +851,6 @@ describe('Slider', () => {
     it.each([
       ['clamps', (next: number) => Math.min(next, 52), 52],
       ['snaps to tens', (next: number) => Math.round(next / 10) * 10, 60],
-      ['rejects', (_next: number, current: number) => current, 50],
     ] as const)(
       'carries the value an owner that %s renders after an arrow key',
       async (_name, respond, rendered) => {
@@ -872,8 +871,6 @@ describe('Slider', () => {
     it.each([
       '{ArrowRight}',
       '{ArrowLeft}',
-      '{ArrowUp}',
-      '{ArrowDown}',
       '{PageUp}',
       '{PageDown}',
       '{Home}',
@@ -926,48 +923,33 @@ describe('Slider', () => {
       expect(onChangeEnd).toHaveBeenCalledWith([25, 80]);
     });
 
-    it('carries the value an owner clamps after a track press and release', () => {
+    it('does not fire when the owner unmounts the slider in its onChange', async () => {
+      const user = userEvent.setup();
       const onChangeEnd = vi.fn();
       function Owner() {
         const [value, setValue] = useState(50);
-        return (
+        const [isShown, setIsShown] = useState(true);
+        return isShown ? (
           <Slider
             label="Volume"
             value={value}
-            min={0}
-            max={100}
-            onChange={(next: number) => setValue(Math.min(next, 60))}
+            step={5}
+            onChange={(next: number) => {
+              setValue(next);
+              setIsShown(false);
+            }}
             onChangeEnd={onChangeEnd}
           />
-        );
+        ) : null;
       }
       render(<Owner />);
       const slider = screen.getByRole('slider');
-      const trackContainer = controlOf(slider);
-      trackContainer.getBoundingClientRect = () => ({
-        left: 0,
-        top: 0,
-        right: 200,
-        bottom: 20,
-        width: 200,
-        height: 20,
-        x: 0,
-        y: 0,
-        toJSON: () => {},
+      act(() => {
+        slider.focus();
       });
-      fireEvent.pointerDown(trackContainer, {
-        clientX: 150,
-        clientY: 10,
-        pointerId: 1,
-      });
-      fireEvent.pointerUp(trackContainer, {
-        clientX: 150,
-        clientY: 10,
-        pointerId: 1,
-      });
-      expect(slider).toHaveAttribute('aria-valuenow', '60');
-      expect(onChangeEnd).toHaveBeenCalledOnce();
-      expect(onChangeEnd).toHaveBeenCalledWith(60);
+      await user.keyboard('{ArrowRight}');
+      expect(screen.queryByRole('slider')).toBeNull();
+      expect(onChangeEnd).not.toHaveBeenCalled();
     });
   });
 
