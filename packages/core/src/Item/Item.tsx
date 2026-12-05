@@ -5,8 +5,7 @@
 /**
  * @file Item.tsx
  * @input Uses React, ReactNode, StyleXStyles, theme tokens, useClickableContainer,
- *   the shared press overlays and the compositor press layer, the row styles
- *   it shares with StaticLabelItem (itemRow.stylex), and a row's
+ *   the shared press overlays and the compositor press layer, and a row's
  *   control a row adds at one edge of the slots (ItemTrailingContext)
  * @output Exports Item component, ItemProps type; publishes the shared inline inset.
  *   Only numbered composing rows keep their start/label/end slots in one flex
@@ -27,7 +26,6 @@
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/Item/Item.doc.mjs
  * - /packages/core/src/Item/Item.test.tsx
- * - /packages/core/src/Item/StaticLabelItem.tsx (renders this row's DOM)
  * - /packages/core/src/Swipe/swipeHost.ts
  * - /packages/core/src/Item/index.ts
  * - /apps/storybook/stories/Item.stories.tsx
@@ -46,6 +44,7 @@ import {
 import * as stylex from '@stylexjs/stylex';
 import {
   colorVars,
+  radiusVars,
   spacingVars,
   durationVars,
   easeVars,
@@ -61,7 +60,6 @@ import {ItemLabelContext, ItemLabelNeededContext} from './ItemLabelContext';
 import {ItemListRowContext} from './ItemListRowContext';
 import {ItemMarkerColumnsContext} from './ItemMarkerColumnsContext';
 import {ItemTrailingContext} from './ItemTrailingContext';
-import {itemDensityStyles, itemRowStyles} from './itemRow.stylex';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {computeTargetAndRel} from '../Link/computeTargetAndRel';
@@ -409,6 +407,25 @@ export function servesSwipeActions({
 // =============================================================================
 
 const styles = stylex.create({
+  root: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: spacingVars['--spacing-2'],
+    // The inline inset is published as --_item-inset-inline and the padding
+    // derives from it, so consumers that need to compensate for the inset
+    // (List's edge treatments) read the var instead of mirroring the values.
+    // Themes that set paddingInline on `item` also feed this var via the
+    // derived var registry, keeping padding and compensation in sync.
+    '--_item-inset-inline': spacingVars['--spacing-2'],
+    paddingInline: 'var(--_item-inset-inline)',
+    // Room after a list marker for a control the row's neighbours put there.
+    // Every row resets it, so a nested row never takes its parent's room.
+    '--_item-marker-room': '0px',
+    position: 'relative',
+    boxSizing: 'border-box',
+    textAlign: 'start',
+    borderRadius: radiusVars['--radius-element'],
+  },
   // One content cell beside the marker. Its slots retain the row's flex
   // alignment and gap, including first-line alignment and tall start content.
   // A numbered List can then subgrid the row into marker/content columns.
@@ -425,6 +442,18 @@ const styles = stylex.create({
     // A tall start/end slot moves the first text baseline down. The marker
     // must follow that baseline, not the stretched group's top edge.
     alignSelf: 'baseline',
+  },
+  alignStart: {
+    alignItems: 'flex-start',
+  },
+  // `first-line`: the row aligns its children on their first baselines. The
+  // label's first baseline is its first line's; each slot gets the same
+  // baseline from its strut (below), which the slot centers against its
+  // content. So each slot's center lands on the first line's center for any
+  // slot height, and a taller slot pushes the text down instead of leaving
+  // the row. Pure CSS: no measurement.
+  alignFirstLine: {
+    alignItems: 'baseline',
   },
   // A zero-width line of label text inside the slot: same size and leading as
   // the label, so its line box is the label's first line box. The slot centers
@@ -495,6 +524,13 @@ const styles = stylex.create({
     textDecoration: 'none',
     outline: 'none',
   },
+  content: {
+    display: 'flex',
+    flexDirection: 'column',
+    flex: 1,
+    minWidth: 0,
+    textAlign: 'start',
+  },
   // `layout="inline"`: label and description share one line, so the row fits a
   // fixed-height host such as a Selector trigger inside an InputGroup.
   inlineContent: {
@@ -513,6 +549,18 @@ const styles = stylex.create({
   inlineDescription: {
     flexShrink: 1,
     minWidth: 0,
+  },
+  label: {
+    // Falls back to the primary text token; a parent (e.g. a destructive menu
+    // item) can recolor the label by setting --_item-label-color.
+    color: `var(--_item-label-color, ${colorVars['--color-text-primary']})`,
+    fontSize: typeScaleVars['--text-body-size'],
+    lineHeight: typeScaleVars['--text-body-leading'],
+  },
+  labelSingleTruncate: {
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
   },
   labelMultiTruncate: {
     overflow: 'hidden',
@@ -550,6 +598,19 @@ const dynamicStyles = stylex.create({
   lineClamp: (lines: number) => ({
     WebkitLineClamp: lines,
   }),
+});
+
+const densityStyles = stylex.create({
+  compact: {
+    paddingBlock: spacingVars['--spacing-1'],
+  },
+  balanced: {
+    paddingBlock: spacingVars['--spacing-2'],
+  },
+  spacious: {
+    paddingBlock: spacingVars['--spacing-3'],
+    '--_item-inset-inline': spacingVars['--spacing-3'],
+  },
 });
 
 // =============================================================================
@@ -797,10 +858,10 @@ export function Item({
   const labelTruncateStyle =
     labelLines != null
       ? labelLines === 1
-        ? itemRowStyles.labelSingleTruncate
+        ? styles.labelSingleTruncate
         : styles.labelMultiTruncate
       : isStringLabel
-        ? itemRowStyles.labelSingleTruncate
+        ? styles.labelSingleTruncate
         : null;
 
   // Inline rows are one line by definition, so the description always
@@ -821,7 +882,7 @@ export function Item({
       <span
         id={publishedLabelID ?? undefined}
         {...stylex.props(
-          itemRowStyles.label,
+          styles.label,
           isInline && styles.inlineLabel,
           labelTruncateStyle,
           labelLines != null &&
@@ -909,7 +970,7 @@ export function Item({
         // button/anchor is rendered and the row adds no second tab stop.
         <span
           {...stylex.props(
-            itemRowStyles.content,
+            styles.content,
             isInline && styles.inlineContent,
             isDisabled && styles.disabledContent,
           )}>
@@ -951,7 +1012,7 @@ export function Item({
       ) : (
         <span
           {...stylex.props(
-            itemRowStyles.content,
+            styles.content,
             isInline && styles.inlineContent,
             isDisabled && styles.disabledContent,
           )}>
@@ -1043,10 +1104,10 @@ export function Item({
         // rings for the nested control. Other controls ring themselves.
         stylex.props(
           isDelegate ? focusOutlineStyles.focusWithin : focusWithinOwner,
-          itemRowStyles.root,
-          itemDensityStyles[density],
-          align === 'start' && itemRowStyles.alignStart,
-          align === 'first-line' && itemRowStyles.alignFirstLine,
+          styles.root,
+          densityStyles[density],
+          align === 'start' && styles.alignStart,
+          align === 'first-line' && styles.alignFirstLine,
           isInteractive && styles.interactive,
           // A row with a state fill keeps the fill as its background colour.
           // Its overlay paints as an image layer over the fill.

@@ -4,7 +4,8 @@
 
 /**
  * @file SelectorOption.tsx
- * @input Uses Item, Icon, and the Selector row layout context
+ * @input Uses Item, Icon, the Selector row layout context, and the static
+ *   label row (SelectorStaticLabelRow) for a label-only option
  * @output Exports SelectorOption component for custom option rendering; its
  *   `ref` and DOM props reach the row
  * @position Sub-component; used by Selector and consumers for custom options
@@ -17,7 +18,7 @@ import * as stylex from '@stylexjs/stylex';
 import type {StyleXStyles} from '@stylexjs/stylex';
 import {renderIconSlot, type IconType} from '../Icon';
 import {Item} from '../Item';
-import {StaticLabelItem} from '../Item/StaticLabelItem';
+import {SelectorStaticLabelRow} from './SelectorStaticLabelRow';
 import {useSelectorRowLayout} from './SelectorRowLayoutContext';
 import type {BaseProps} from '../BaseProps';
 import {mergeProps} from '../utils';
@@ -213,8 +214,7 @@ export function SelectorOption({
   const enforcedLayout = useSelectorRowLayout();
   const domProps = rowDomProps(rest);
 
-  // Most options have only a string label. Such a row takes the static row,
-  // so a long list mounts its options in less time.
+  // A label-only row skips Item's hooks, so a long list mounts faster.
   if (
     typeof label === 'string' &&
     icon == null &&
@@ -227,7 +227,7 @@ export function SelectorOption({
       style,
     });
     return (
-      <StaticLabelItem
+      <SelectorStaticLabelRow
         ref={ref}
         label={label}
         xstyle={[embeddedStyles.root, xstyle]}

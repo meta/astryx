@@ -212,12 +212,16 @@ describe('SelectorOption', () => {
       style: {color: 'red'},
       xstyle: callerStyles.row,
     };
+    // Tests compile StyleX in dev mode, which adds one `File__styles.key`
+    // class per style; the package build does not. The atomic classes stay.
+    const withoutDevClassNames = (markup: string) =>
+      markup.replace(/ ?\b[A-Za-z][\w$]*__[\w$.]+/g, '');
     const fast = render(<SelectorOption {...props} />).container.innerHTML;
     cleanup();
     // `description={false}` renders nothing, but the row goes through Item.
     const throughItem = render(
       <SelectorOption {...props} description={false} />,
     ).container.innerHTML;
-    expect(fast).toBe(throughItem);
+    expect(withoutDevClassNames(fast)).toBe(withoutDevClassNames(throughItem));
   });
 });
