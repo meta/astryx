@@ -19,6 +19,7 @@
 
 import React, {useCallback, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {
   colorVars,
   spacingVars,
@@ -473,22 +474,26 @@ export function Tab({
         href={isDisabled ? undefined : href}
         onClick={handleSelect}
         {...sharedProps}>
-        {hoverBgElement}
-        {iconElement}
-        {labelElement}
-        {endContentElement}
-        {indicatorElement}
+        <InteractiveHostContext value={true}>
+          {hoverBgElement}
+          {iconElement}
+          {labelElement}
+          {endContentElement}
+          {indicatorElement}
+        </InteractiveHostContext>
       </LinkRoot>
     );
   }
 
   return (
     <button ref={ref} type="button" onClick={handleSelect} {...sharedProps}>
-      {hoverBgElement}
-      {iconElement}
-      {labelElement}
-      {endContentElement}
-      {indicatorElement}
+      <InteractiveHostContext value={true}>
+        {hoverBgElement}
+        {iconElement}
+        {labelElement}
+        {endContentElement}
+        {indicatorElement}
+      </InteractiveHostContext>
     </button>
   );
 }

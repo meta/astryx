@@ -22,6 +22,7 @@
 
 import {useMemo, useRef, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {
   colorVars,
   spacingVars,
@@ -619,7 +620,9 @@ export function SideNavHeading({
             className,
             style,
           )}>
-          {collapsedIcon}
+          <InteractiveHostContext value={true}>
+            {collapsedIcon}
+          </InteractiveHostContext>
         </LinkComponent>
       );
     } else if (menu) {
@@ -796,7 +799,9 @@ export function SideNavHeading({
                 styles.heading,
                 styles.headingLink,
               )}>
-              {heading}
+              <InteractiveHostContext value={true}>
+                {heading}
+              </InteractiveHostContext>
             </LinkComponent>
           ) : (
             <span
@@ -879,10 +884,12 @@ export function SideNavHeading({
             styles.menuTrigger,
           )}
           {...(props as React.AnchorHTMLAttributes<HTMLAnchorElement>)}>
-          {isRenderable(icon) && (
-            <span {...stylex.props(styles.icon)}>{icon}</span>
-          )}
-          {renderTextContent()}
+          <InteractiveHostContext value={true}>
+            {isRenderable(icon) && (
+              <span {...stylex.props(styles.icon)}>{icon}</span>
+            )}
+            {renderTextContent()}
+          </InteractiveHostContext>
         </LinkComponent>
         {headerEndContentElement}
       </div>
@@ -907,12 +914,14 @@ export function SideNavHeading({
           style,
         )}
         {...(props as React.AnchorHTMLAttributes<HTMLAnchorElement>)}>
-        {isRenderable(icon) && (
-          <span {...stylex.props(styles.icon)}>{icon}</span>
-        )}
-        {renderTextContent()}
-        {headerEndContentElement}
-        {chevronElement}
+        <InteractiveHostContext value={true}>
+          {isRenderable(icon) && (
+            <span {...stylex.props(styles.icon)}>{icon}</span>
+          )}
+          {renderTextContent()}
+          {headerEndContentElement}
+          {chevronElement}
+        </InteractiveHostContext>
       </LinkComponent>
     );
   }
@@ -1021,7 +1030,9 @@ export function SideNavHeading({
                 href={headingHref}
                 aria-label={heading}
                 {...focusOutlineProps.focusVisible(styles.icon)}>
-                {icon}
+                <InteractiveHostContext value={true}>
+                  {icon}
+                </InteractiveHostContext>
               </LinkComponent>
             ) : (
               <span {...stylex.props(styles.icon)}>{icon}</span>
@@ -1110,7 +1121,9 @@ export function SideNavHeading({
               href={headingHref}
               aria-label={heading}
               {...focusOutlineProps.focusVisible(styles.icon)}>
-              {icon}
+              <InteractiveHostContext value={true}>
+                {icon}
+              </InteractiveHostContext>
             </LinkComponent>
           ) : (
             <span {...stylex.props(styles.icon)}>{icon}</span>

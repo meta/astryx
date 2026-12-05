@@ -43,6 +43,7 @@ import {
   type ReactNode,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {
   colorVars,
   spacingVars,
@@ -379,7 +380,7 @@ function NavItemElement({
         href={href}
         onClick={onClick}
         {...rest}>
-        {children}
+        <InteractiveHostContext value={true}>{children}</InteractiveHostContext>
       </LinkComponent>
     );
   }
@@ -397,7 +398,7 @@ function NavItemElement({
             ...disabledInteractionProps<HTMLButtonElement>(),
           }
         : null)}>
-      {children}
+      <InteractiveHostContext value={true}>{children}</InteractiveHostContext>
     </button>
   );
 }
@@ -773,7 +774,9 @@ export function SideNavItem({
               rest.onBlur?.(event);
               setIsGroupLabelShown(false);
             }}>
-            {collapsedIcon}
+            <InteractiveHostContext value={true}>
+              {collapsedIcon}
+            </InteractiveHostContext>
           </button>
           {railTooltip.renderTooltip(label)}
           {popover.render(
