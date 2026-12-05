@@ -51,7 +51,7 @@ export const docs = {
 /** @type {import('@astryxdesign/cli/authoring').HookTranslationDoc} */
 export const docsDense = {
   description:
-    'Experimental (may change or go in a patch): sets the tracer Astryx calls; modal Dialog open starts dialog.open unless inside a closed or untraced modal Dialog; a Spinner in scope marks it pending.',
+    'Experimental (may change or go in a patch): sets the tracer Astryx calls; a modal Dialog that opens with no interaction in scope starts dialog.open, unless inside a closed or untraced modal Dialog; a Spinner in scope marks it pending.',
   paramDescriptions: {
     tracer:
       'startInteraction, optional getLoadingProps, trackSurface, Scope; null removes it. cancel on close, unmount, inline, scope above, new tracer.',
@@ -59,7 +59,7 @@ export const docsDense = {
   returnDescriptions: {},
   usage: {
     description:
-      'Call once before render. No tracer => nothing traced. Inline Dialog starts nothing; nested open Dialog joins the outer interaction, or starts none inside a closed or untraced modal one.',
+      'Call once before render. No tracer => nothing traced. Inline Dialog starts nothing; a Dialog opening inside an open traced modal Dialog joins its interaction; inside a closed or untraced modal Dialog it starts none.',
     bestPractices: [
       {guidance: true, description: 'Set it once at startup.'},
       {guidance: false, description: 'Style the loading attributes.'},
