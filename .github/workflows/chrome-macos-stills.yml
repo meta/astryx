@@ -56,7 +56,7 @@ jobs:
   # complete run that this workflow was dispatched from main for in the last six
   # days and that recorded its key, while that run's stills are still kept,
   # reuses those stills instead of capturing them again on macOS. A dispatch
-  # that publishes always captures. A key that cannot be read reuses nothing:
+  # that publishes never reuses. A key that cannot be read reuses nothing:
   # the stills run, and a run whose key was never computed records none.
   dedupe:
     runs-on: ubuntu-slim
@@ -365,11 +365,12 @@ jobs:
           HEAD_SHA: ${{ inputs.head_sha }}
         run: node .github/scripts/publish-stills.mjs --input stills --pr "$PR" --head-sha "$HEAD_SHA" --repository "$GITHUB_REPOSITORY"
 
-  # The dedupe key of a complete run: its stills succeeded, its base build and
-  # capture steps succeeded, and it published when asked. dedupe reuses a key
-  # only from a run dispatched in the last six days whose title names the same
-  # pull request, head, base and publish choice, and only while that run's
-  # stills artifact is unexpired.
+  # The dedupe key of a complete run that does not publish: its stills
+  # succeeded, and its base build and capture steps succeeded. A publishing run
+  # records none, since dedupe never looks one up. dedupe reuses a key only from
+  # a run dispatched in the last six days whose title names the same pull
+  # request, head, base and publish choice, and only while that run's stills
+  # artifact is unexpired.
   record:
     needs: [dedupe, stills, publish]
     if: >-
@@ -377,7 +378,7 @@ jobs:
       needs.dedupe.outputs.key != '' &&
       needs.stills.result == 'success' &&
       needs.stills.outputs.base_ok == 'true' &&
-      (needs.publish.result == 'success' || !inputs.publish) }}
+      !inputs.publish }}
     runs-on: ubuntu-slim
     permissions: {}
     timeout-minutes: 5

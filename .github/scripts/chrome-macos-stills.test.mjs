@@ -1181,7 +1181,7 @@ describe('the stills dedupe', () => {
     scriptBlob: 'c'.repeat(40),
   };
 
-  it('keys the same dispatch the same, so a repeat of a kept complete run dispatched from main in the last 6 days that recorded its key, at the current head, reuses it', () => {
+  it('keys the same dispatch the same, so a repeat that does not publish, of a kept complete run dispatched from main in the last 6 days that recorded its key, at the current head, reuses it', () => {
     expect(stillsKey(base)).toBe(stillsKey({...base}));
     expect(
       stillsKey({
@@ -1214,7 +1214,7 @@ describe('the stills dedupe', () => {
     }
   });
 
-  it('runs the macOS job unless a kept complete run of this workflow from main, dispatched in the last 6 days for this pull request, head, base and publish choice, at the current head, has the key (which only the code such a run executes, its head and its base, could also upload), and fails open', () => {
+  it('runs the macOS job for a dispatch that does not publish unless a kept complete run of this workflow from main, dispatched in the last 6 days for this pull request, head, base and publish choice, at the current head, has the key (which only the code such a run executes, its head and its base, could also upload), and fails open', () => {
     const {dedupe, stills, record} = workflow.jobs;
     expect(dedupe['runs-on']).toBe('ubuntu-slim');
     expect(dedupe.steps.every(step => step['continue-on-error'] === true)).toBe(
@@ -1234,9 +1234,9 @@ describe('the stills dedupe', () => {
     expect(find).toContain('mainArtifacts');
     expect(find).not.toContain('listArtifactsForRepo');
     expect(find).toContain('pull.head.sha !== process.env.HEAD_SHA');
-    expect(record.if).toContain(
-      "needs.publish.result == 'success' || !inputs.publish",
-    );
+    // A publishing run records no key: dedupe never looks one up.
+    expect(record.if).toContain('!inputs.publish }}');
+    expect(record.if).not.toContain('needs.publish.result');
   });
 
   it('reuses a run only within 6 days of its dispatch and while it keeps the stills, and gives the key a shorter retention than the stills', () => {
