@@ -7724,7 +7724,8 @@ jobs:
   # .github/a11y-shared-primitives.json lists also runs the `audit` specs of
   # the components that use it. Otherwise these run in their own
   # component-audit pull request, in the release check, and in the default
-  # contract check when this leg does not owe it. The plan job reads
+  # contract check when the pull request changes the spec file and this leg
+  # does not owe it. The plan job reads
   # the changed files and the import graph at the merge commit and splits the
   # audits into at most three legs of about ten minutes each by recorded time,
   # or four on a first run when a fourth runs every owed audit.

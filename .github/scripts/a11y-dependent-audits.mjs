@@ -14,7 +14,7 @@
  * @position The plan job writes the legs and the record; each leg runs its
  *   share. Otherwise an `audit` spec runs in its own component-audit pull
  *   request, in the release check, and in the default contract check when
- *   this leg does not owe it.
+ *   the pull request changes the spec file and this leg does not owe it.
  */
 
 import {execFileSync} from 'node:child_process';
