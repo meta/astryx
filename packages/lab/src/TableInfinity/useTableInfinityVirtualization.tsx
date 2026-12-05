@@ -350,6 +350,9 @@ export function useTableInfinityVirtualization<
     readInlineSign,
     isRowAtEnd,
     refreshRows,
+    startDrag,
+    dragAxis,
+    endDrag,
   } = useTableInfinityScroll(axes, direction, paint);
   const [, refreshScrollbars] = useReducer((count: number) => count + 1, 0);
   // Effect: gives measured rows the table, the row axis and the scroll
@@ -464,6 +467,9 @@ export function useTableInfinityVirtualization<
                 thumbRef={vertical ? rowThumb : columnThumb}
                 navigate={next => navigateAxis(axis, next)}
                 move={delta => moveAxis(axis, delta)}
+                onDragStart={() => startDrag(axis)}
+                onDrag={next => dragAxis(axis, next)}
+                onDragEnd={() => endDrag(axis)}
                 step={direction =>
                   navigateAxis(
                     axis,
@@ -494,6 +500,8 @@ export function useTableInfinityVirtualization<
     columnScrollbarLabel,
     columnThumbSize,
     direction,
+    dragAxis,
+    endDrag,
     headerHeight,
     id,
     measuredRows,
@@ -506,6 +514,7 @@ export function useTableInfinityVirtualization<
     readInlineSign,
     rowScrollbarLabel,
     rowThumbSize,
+    startDrag,
     viewportHeight,
     viewportLabel,
     viewportWidth,
