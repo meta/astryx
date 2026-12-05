@@ -259,7 +259,7 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
             ? import('node:url')
             : {
                 // A fork's run has no repository variables: it reads the
-                // checked-in rosters at the base commit.
+                // checked-in rosters on the base branch.
                 baseRoster: async ({ref, path: file}) => {
                   // The base branch, never the base sha, which can predate the file.
                   expect(ref).toBe('main');
@@ -338,8 +338,8 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
     await passes(['success']);
     expect(rosters).toEqual({engOwners: [''], reviewApp: ''});
     expect(rosterReads).toEqual([]);
-    // A fork's run (no repository variables) reads both rosters at the base
-    // commit and still passes a reviewed head, never deferring it for want of
+    // A fork's run (no repository variables) reads both rosters on the base
+    // branch and still passes a reviewed head, never deferring it for want of
     // the variables (#11837, #14355).
     headRepo = 'someone/astryx';
     expect(await passes(['success'])).toEqual(['true', 1]);
