@@ -149,28 +149,65 @@ export function isFocusStrandedByHiding(
   return isFocusInsideOrLost(surface) && frames.every(isFocusInsideOrLost);
 }
 
+/** An element that takes focus from script: an HTML or an SVG element. */
+type FocusTarget = HTMLElement | SVGElement;
+
 /**
  * The element that has focus on a page that holds a surface's frame (see
  * framesHolding), when that focus is outside the frame: on the nearest such
- * page, read through its shadow roots. Null when each of those pages has its
- * focus in the frame or on nothing. The close of a modal dialog in the frame
- * moves focus to the dialog's opener, so the close takes focus from this
- * element. Internal: not exported from the utils barrel.
+ * page, read down through open shadow roots and same-origin frames. A page
+ * cannot read past a closed shadow root or a frame of another origin, so
+ * there it gives the shadow host or the frame element. Null when each of
+ * those pages has its focus in the frame or on nothing. The close of a modal
+ * dialog in the frame moves focus to the dialog's opener, so the close takes
+ * focus from this element. Internal: not exported from the utils barrel.
  */
 export function focusedOutsideFrames(
   frames: ReadonlyArray<Element>,
-): HTMLElement | null {
+): FocusTarget | null {
   for (const frame of frames) {
     if (isFocusInsideOrLost(frame)) {
       continue;
     }
     let focused = frame.ownerDocument.activeElement;
-    while (focused?.shadowRoot?.activeElement != null) {
-      focused = focused.shadowRoot.activeElement;
+    let inner = focusedInside(focused);
+    while (inner != null) {
+      focused = inner;
+      inner = focusedInside(focused);
     }
-    return isHTMLElement(focused) ? focused : null;
+    return takesFocus(focused) ? focused : null;
   }
   return null;
+}
+
+/**
+ * The element that has focus inside `element`'s open shadow root, or inside
+ * the document of a same-origin frame that `element` is. Null when nothing
+ * there has focus, or the page cannot read it.
+ */
+function focusedInside(element: Element | null): Element | null {
+  if (element == null) {
+    return null;
+  }
+  if (element.shadowRoot != null) {
+    return element.shadowRoot.activeElement;
+  }
+  if (element.localName !== 'iframe' && element.localName !== 'frame') {
+    return null;
+  }
+  const doc = (element as HTMLIFrameElement).contentDocument;
+  const focused = doc?.activeElement ?? null;
+  return focused === doc?.body || focused === doc?.documentElement
+    ? null
+    : focused;
+}
+
+/** Whether `value` is an element that takes focus from script. */
+function takesFocus(value: Element | null): value is FocusTarget {
+  return (
+    isElement(value) &&
+    typeof (value as Partial<FocusTarget>).focus === 'function'
+  );
 }
 
 /** Where focus was, inside a container, before a change removed or hid content. */

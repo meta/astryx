@@ -661,6 +661,7 @@ describe('isFocusStrandedByHiding', () => {
 
 describe('focusedOutsideFrames', () => {
   afterEach(() => {
+    vi.restoreAllMocks();
     document.body.innerHTML = '';
   });
 
@@ -710,6 +711,43 @@ describe('focusedOutsideFrames', () => {
     shadowField.focus();
     expect(document.activeElement).toBe(host);
     expect(focusedOutsideFrames(frames)).toBe(shadowField);
+  });
+
+  it('gives an SVG control that has focus on the page that holds the frame', () => {
+    const {frames} = nestFramedSurface();
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('tabindex', '0');
+    document.body.append(svg);
+    svg.focus();
+    expect(document.activeElement).toBe(svg);
+    expect(focusedOutsideFrames(frames)).toBe(svg);
+  });
+
+  it('reads into other same-origin frames on the page that holds the frame', () => {
+    const {frames} = nestFramedSurface();
+    const other = document.createElement('iframe');
+    document.body.append(other);
+    const nested = other.contentDocument!.createElement('iframe');
+    other.contentDocument!.body.append(nested);
+    const otherField = nested.contentDocument!.createElement('input');
+    nested.contentDocument!.body.append(otherField);
+    otherField.focus();
+    // jsdom carries focus up one frame only; a browser gives the outer frame
+    // as the top page's focused element.
+    vi.spyOn(document, 'activeElement', 'get').mockReturnValue(other);
+    expect(other.contentDocument!.activeElement).toBe(nested);
+    expect(focusedOutsideFrames(frames)).toBe(otherField);
+  });
+
+  it('gives the host of a closed shadow root, which a page cannot read past', () => {
+    const {frames} = nestFramedSurface();
+    const host = document.createElement('div');
+    document.body.append(host);
+    const closedField = document.createElement('input');
+    host.attachShadow({mode: 'closed'}).append(closedField);
+    closedField.focus();
+    expect(document.activeElement).toBe(host);
+    expect(focusedOutsideFrames(frames)).toBe(host);
   });
 });
 
