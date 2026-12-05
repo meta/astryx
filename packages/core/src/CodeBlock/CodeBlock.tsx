@@ -228,19 +228,31 @@ const styles = stylex.create({
   codeWrapperCompact: {
     marginBlockStart: `calc(-1 * ${spacingVars['--spacing-2']})`,
   },
-  collapseGrid: {
-    display: 'grid',
-    gridTemplateRows: '1fr',
-    transitionProperty: 'grid-template-rows',
-    transitionDuration: durationVars['--duration-medium'],
+  // A collapse fades the code out where it is, keeping its space, then hides
+  // it, so the content after the block moves once, at the end. An expand
+  // shows the code at once and fades it in. Only opacity animates, so no frame
+  // lays out the page again. Applied after the first toggle, so a block does
+  // not fade in when the page loads.
+  collapseRegionMotion: {
+    opacity: {
+      default: 1,
+      '@starting-style': 0,
+    },
+    transitionProperty: 'opacity, display',
+    transitionBehavior: 'allow-discrete',
+    transitionDuration: {
+      default: durationVars['--duration-fast'],
+      // Under reduced motion a fine pointer gets no transition. A touch
+      // screen's fade keeps the exit tokens, within 200 ms.
+      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
+        '0s',
+      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': `min(${durationVars['--duration-exit']}, 200ms)`,
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
-  collapseGridCollapsed: {
-    gridTemplateRows: '0fr',
-  },
-  collapseInner: {
-    overflow: 'hidden',
-    minHeight: 0,
+  collapseRegionHidden: {
+    display: 'none',
+    opacity: 0,
   },
   collapseChevron: {
     display: 'inline-flex',
@@ -1168,15 +1180,17 @@ export function CodeBlock({
   const [collapsedControl, setCollapsedControl] = useState<object | null>(null);
   const isCollapsed =
     collapseControl != null && collapsedControl === collapseControl;
+  const [hasToggledCollapse, setHasToggledCollapse] = useState(false);
   const toggleCollapsed = useCallback(() => {
+    setHasToggledCollapse(true);
     setCollapsedControl(current =>
       current === collapseControl ? null : collapseControl,
     );
   }, [collapseControl]);
   // Links the collapsible header to the code region it shows/hides so assistive
   // tech can move from the button to its controlled content (disclosure
-  // pattern). The region stays mounted when collapsed (CSS grid animation), so
-  // this is always a resolvable reference — aria-controls can be unconditional.
+  // pattern). The region stays mounted when collapsed, so this is always a
+  // resolvable reference — aria-controls can be unconditional.
   const regionId = useId();
 
   // The code viewport enters the Tab order only while its content actually
@@ -1401,17 +1415,17 @@ export function CodeBlock({
       {canCollapse ? (
         <div
           id={regionId}
-          // While collapsed, the region is only hidden visually (0fr grid
-          // row); inert also removes it from the tab order and accessibility
-          // tree so keyboard users cannot Tab into the invisible scroll
-          // container (a tab stop while it overflows). aria-controls pointing at an inert
-          // element remains a valid, resolvable reference.
+          // While collapsed, the region stays mounted. Inert removes it from
+          // the tab order and the accessibility tree while it fades out, so
+          // keyboard users cannot Tab into the closing scroll container.
+          // aria-controls pointing at an inert element remains a valid,
+          // resolvable reference.
           inert={isCollapsed ? true : undefined}
           {...stylex.props(
-            styles.collapseGrid,
-            isCollapsed && styles.collapseGridCollapsed,
+            hasToggledCollapse && styles.collapseRegionMotion,
+            isCollapsed && styles.collapseRegionHidden,
           )}>
-          <div {...stylex.props(styles.collapseInner)}>{codeBody}</div>
+          {codeBody}
         </div>
       ) : (
         codeBody
