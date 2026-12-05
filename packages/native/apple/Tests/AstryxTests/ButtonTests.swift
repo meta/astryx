@@ -214,6 +214,15 @@ import Testing
   #expect(Astryx.Button(label: "Go", size: .sm).iconSize == .sm)
   #expect(Astryx.Button(label: "Go").iconSize == .sm)
   #expect(Astryx.Button(label: "Go", size: .lg).iconSize == .md)
+  // A ghost Button paints no fill, so the painted extent is the glyph: the
+  // icon in a large Button draws larger than the icon in a small one.
+  let small = Pixels(
+    Astryx.Button(label: "Settings", variant: .ghost, size: .sm, icon: .wrench, isIconOnly: true) {}.fixedSize()
+  ).paintedSize()
+  let large = Pixels(
+    Astryx.Button(label: "Settings", variant: .ghost, size: .lg, icon: .wrench, isIconOnly: true) {}.fixedSize()
+  ).paintedSize()
+  #expect(large.width > small.width)
 }
 
 @MainActor
