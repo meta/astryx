@@ -770,7 +770,9 @@ layers use Layer rendering without joining Escape/platform dismissal.
 - **INV22 — A layer never inherits its trigger's press transform.** Press
   feedback scales only the trigger's own visual; a layer renders outside that
   scaled subtree and anchors to its anchor's untransformed box, the trigger's
-  unless a separate anchor is named (`spec:AST-059` DEC-10).
+  unless a separate anchor is named (`spec:AST-059` DEC-10). A popover's
+  anchor hold uses press feedback's counted press-scale hold
+  (`architecture:press-feedback`).
 
 This record does not make future eligible-owner, branch-association, global-host,
 or browser-support requirements current. It does not own component focus entry or

@@ -61,7 +61,7 @@ import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {surfaceEdgeStyles} from './surfaceEdge.stylex';
 import {mergeProps} from '../utils/mergeProps';
 import {isFocusDetached} from '../utils/isFocusDetached';
-import {sharedWeakMap} from '../utils/sharedRealm';
+import {holdPressScaleAtRest} from '../utils/pressScaleHold';
 import {themeProps} from '../utils/themeProps';
 import {paddingStyles} from '../Layout/paddingStyles.stylex';
 import type {SpacingStep} from '../utils/types';
@@ -122,18 +122,6 @@ function surfaceEdgeProps(...styles: unknown[]) {
 }
 
 /**
- * The factor a control scales by on a press. Button and the selector
- * triggers fall back to their own scale. Each sets it to `initial` on
- * itself, so a value on a control around it does not reach it.
- */
-const PRESS_SCALE_PROPERTY = '--_astryx-press-scale';
-
-const anchorHolds = sharedWeakMap<HTMLElement, number>(
-  'popover/use-popover/anchor-holds',
-  1,
-);
-
-/**
  * Chromium and WebKit place an anchored layer from its anchor's box after
  * transforms. A press that scales the anchor then moves the layer. Until the
  * release runs, a press does not scale the control that is the anchor or
@@ -144,25 +132,7 @@ function holdAnchorAtRest(anchor: Element): () => void {
   if (control == null) {
     return () => {};
   }
-  const count = anchorHolds.get(control) ?? 0;
-  anchorHolds.set(control, count + 1);
-  if (count === 0) {
-    control.style.setProperty(PRESS_SCALE_PROPERTY, '1');
-  }
-  let isHeld = true;
-  return () => {
-    if (!isHeld) {
-      return;
-    }
-    isHeld = false;
-    const left = (anchorHolds.get(control) ?? 1) - 1;
-    if (left > 0) {
-      anchorHolds.set(control, left);
-      return;
-    }
-    anchorHolds.delete(control);
-    control.style.removeProperty(PRESS_SCALE_PROPERTY);
-  };
+  return holdPressScaleAtRest(control);
 }
 
 const styles = stylex.create({
