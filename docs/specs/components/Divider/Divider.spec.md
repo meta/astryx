@@ -41,7 +41,7 @@ system_specs: [spec:AST-009, spec:AST-020]
 | Behavior                | The separator renders one rule without a label and two rules around a renderable label; full bleed consumes inherited logical container inset.                                                                               |
 | End-user impact         | People perceive a named separator across horizontal, vertical, labelled, full-bleed, narrow, and RTL compositions.                                                                                                           |
 | Builder impact          | None; the record describes shipped behavior. Numeric zero is a valid label; booleans and empty strings leave one continuous unnamed rule.                                                                                    |
-| Compatibility/readiness | Released behavior recorded as current; no API, default, or output changes. Two implementation gaps are listed under Current-state impact.                                                                                    |
+| Compatibility/readiness | Released behavior recorded as current; no API or default changes. A theme-added value the theme does not paint renders its rule as `subtle` (DEC-1). Two limits are listed under Current-state impact.                       |
 | Review checks           | Reject missing numeric labels, physical-edge bleed, dropped root inputs, or a target or axis that disagrees with the rendered separator.                                                                                     |
 | Governing rules         | `architecture:public-component-api/INV1,INV5–INV9`; `architecture:component-theming-surface/INV3–INV7,INV14`; `architecture:container-padding/INV1,INV3,INV7–INV10`; WCAG 2.2 SC 1.3.1 and 4.1.2 through `spec:AST-020/FR1`. |
 
@@ -60,8 +60,9 @@ Consumer syntax and examples belong in `Divider.doc.mjs`.
 
 - Released default preserved: yes — horizontal, subtle, unlabelled, and not full
   bleed.
-- Compatibility class: records shipped behavior; no public prop, default, DOM,
-  or styling output changes. ReactNode values that React renders, including
+- Compatibility class: records shipped behavior; no public prop, default or DOM
+  changes. A theme-added value the active theme does not paint renders its rule
+  as `subtle` (DEC-1). ReactNode values that React renders, including
   numeric zero, stay inside the label wrapper; skipped scalar labels leave one
   continuous unnamed rule.
 - Controlled/uncontrolled behavior: not applicable.
@@ -110,7 +111,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 | ------------ | --------------------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------- | ------------ | ---------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------ |
 | Orientation  | `horizontal`; `vertical`                      | Selects the separator axis, rule geometry, and `aria-orientation`.                            | Every divider                             | `horizontal` | component                    | stable                                  | Closed union; rejected by types                                                            |
 | Label        | renderable ReactNode; omitted/skipped scalar  | Inserts one label between two rules and names the separator unless explicit ARIA naming wins. | Every orientation and variant             | omitted      | caller/component             | stable                                  | `null`, booleans, and empty strings render no label; numeric zero remains visible          |
-| Variant      | `subtle`; `strong`; theme-added visual values | Selects line paint and reflects the requested value on the target.                            | Every orientation and label state         | `subtle`     | component/theme              | stable built-ins; theme-extensible axis | An unmatched custom value leaves the rule unpainted (FR3)                                  |
+| Variant      | `subtle`; `strong`; theme-added visual values | Selects line paint and reflects the requested value on the target.                            | Every orientation and label state         | `subtle`     | component/theme              | stable built-ins; theme-extensible axis | An unpainted custom value renders as `subtle` (FR3, DEC-1)                                 |
 | Full bleed   | false; true                                   | Consumes inherited logical container inset on the divider axis.                               | Every orientation                         | false        | component/container protocol | stable                                  | Missing variables resolve to zero                                                          |
 | Root surface | ref; DOM/data/ARIA; class/style/xstyle/events | Extends the semantic separator root.                                                          | Every divider                             | omitted      | public component API         | stable                                  | Accepted inputs compose; a caller `role` or `aria-orientation` is replaced today (FR6 gap) |
 
@@ -136,15 +137,15 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ### Representative states
 
-| State                               | Required invariant                                                                      | Allowed variation                          |
-| ----------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------ |
-| Unlabelled horizontal               | One subtle or strong inline rule; horizontal separator semantics                        | Container width and theme paint            |
-| Labelled horizontal                 | Two rules around one visible, naming label                                              | Any renderable label content               |
-| Numeric zero label                  | One visible `0` inside the label wrapper; separator name `0`                            | Any orientation or variant                 |
-| Vertical labelled/unlabelled        | Block-axis rules and vertical separator semantics                                       | Container height and label content         |
-| Theme-added variant without a match | Requested variant reflected; inner rule has no component-owned paint (FR3 gap)          | Custom variant name                        |
-| Full bleed                          | Logical-axis inset consumed without physical-direction assumptions                      | Uniform, asymmetric, zero, or absent inset |
-| RTL                                 | Horizontal geometry remains logical; full bleed consumes inline start/end independently | Surrounding content and label language     |
+| State                               | Required invariant                                                                                               | Allowed variation                          |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Unlabelled horizontal               | One subtle or strong inline rule; horizontal separator semantics                                                 | Container width and theme paint            |
+| Labelled horizontal                 | Two rules around one visible, naming label                                                                       | Any renderable label content               |
+| Numeric zero label                  | One visible `0` inside the label wrapper; separator name `0`                                                     | Any orientation or variant                 |
+| Vertical labelled/unlabelled        | Block-axis rules and vertical separator semantics                                                                | Container height and label content         |
+| Theme-added variant without a match | Requested variant reflected; the rule draws as `subtle`, or the theme's background color when it gives one (FR3) | Custom variant name                        |
+| Full bleed                          | Logical-axis inset consumed without physical-direction assumptions                                               | Uniform, asymmetric, zero, or absent inset |
+| RTL                                 | Horizontal geometry remains logical; full bleed consumes inline start/end independently                          | Surrounding content and label language     |
 
 ### Transformation and precedence order
 
@@ -154,8 +155,8 @@ Consumer migration instructions belong in consumer docs and release notes.
   `aria-label`, then the rendered label wrapper; an unlabelled separator stays
   unnamed.
 - **ORD3 — Variant paint.** Reflect the requested value on the root target. Built-in
-  values select subtle or strong inner-rule paint; unmatched custom values select no
-  inner-rule paint (FR3).
+  values select subtle or strong inner-rule paint; unmatched custom values take the
+  subtle rule paint, or the theme's background color (FR3).
 
 ### Performance and resources
 
