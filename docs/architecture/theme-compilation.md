@@ -190,13 +190,7 @@ Platform-specific details stay inside that compiler.
   Where two adaptation queries match together and a surface's re-declared
   value differs from the value the root resolves under both, the surface
   inherits that token there, so a lowering bundler gives it the page's scheme
-  under both queries. With `light-dark()` kept, a media surface resolves each
-  value as the theme root does, with one exception: a token the surface
-  re-declares resolves from the theme's values, so a value set on the theme
-  root, or on an element between the theme root and the surface, for that
-  token or for a scheme-dependent theme token its value refers to, does not
-  reach it on the surface. A token the surface does not re-declare takes such
-  a value, and a token the surface sets itself takes none. `substituteVarReferences` in `declarationBoundary.ts` writes those
+  under both queries. With `light-dark()` kept, an app's value for a token, set on the theme root or on an element between it and a media surface, does not reach a color the surface declares or re-declares itself; every other color takes it. `substituteVarReferences` in `declarationBoundary.ts` writes those
   values with the declaration scanner, so a comment or a string never counts as
   a reference.
 
