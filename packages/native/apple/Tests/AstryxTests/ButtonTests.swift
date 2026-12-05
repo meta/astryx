@@ -284,7 +284,12 @@ private func settle(_ done: () -> Bool) async {
   button.activate()
   await settle { log.releases.count == 1 }
   #expect(!button.showsSpinner)
-  try await Task.sleep(for: .milliseconds(450))
+  // The view's own clock: wait for the reveal rather than a fixed time, so
+  // a slow runner does not fail it.
+  let deadline = ContinuousClock.now + .seconds(5)
+  while !button.showsSpinner && ContinuousClock.now < deadline {
+    try await Task.sleep(for: .milliseconds(20))
+  }
   #expect(button.showsSpinner)
   log.releaseAll()
   await settle { !button.isPending }
@@ -293,19 +298,46 @@ private func settle(_ done: () -> Bool) async {
   #expect(Astryx.Button(label: "Save", isLoading: true).showsSpinner)
 }
 
+/// A clock the test advances, so the reveal delay does not depend on the
+/// runner's speed. Each sleep waits until `advance()`.
 @MainActor
-@Test func aFastActionThenASecondPressStartsANewRevealDelay() async throws {
-  let busy = ButtonBusy()
+private final class ManualClock {
+  private(set) var started = 0
+  private var waiting: [CheckedContinuation<Void, Never>] = []
+  var pending: Int { waiting.count }
+
+  var sleep: @MainActor @Sendable (Duration) async -> Void {
+    { [self] _ in
+      started += 1
+      await withCheckedContinuation { waiting.append($0) }
+    }
+  }
+
+  func advance() {
+    let due = waiting
+    waiting = []
+    due.forEach { $0.resume() }
+  }
+}
+
+@MainActor
+@Test func aFastActionThenASecondPressStartsANewRevealDelay() async {
+  let clock = ManualClock()
+  let busy = ButtonBusy(sleep: clock.sleep)
   let log = ActionLog()
   // An Action that returns before the delay never reveals the spinner.
   busy.run({}, revealAfter: .milliseconds(200))
-  await settle { !busy.isBusy }
+  await settle { !busy.isBusy && clock.pending == 1 }
+  clock.advance()
+  await settle { clock.pending == 0 }
+  for _ in 0..<20 { await Task.yield() }
   #expect(!busy.isRevealed)
-  // A second press starts a new busy period with its own full delay.
+  // A second press starts a new busy period with its own delay.
   busy.run(log.action(), revealAfter: .milliseconds(200))
-  try await Task.sleep(for: .milliseconds(100))
+  await settle { clock.started == 2 && log.releases.count == 1 }
   #expect(!busy.isRevealed)
-  try await Task.sleep(for: .milliseconds(250))
+  clock.advance()
+  await settle { busy.isRevealed }
   #expect(busy.isRevealed)
   log.releaseAll()
   await settle { !busy.isBusy }
@@ -313,14 +345,19 @@ private func settle(_ done: () -> Bool) async {
 }
 
 @MainActor
-@Test func loadingStartsOneBusyPeriodThatAnActionJoins() async throws {
-  let busy = ButtonBusy()
+@Test func loadingStartsOneBusyPeriodThatAnActionJoins() async {
+  let clock = ManualClock()
+  let busy = ButtonBusy(sleep: clock.sleep)
   let log = ActionLog()
   busy.setLoading(true, revealAfter: .milliseconds(200))
-  try await Task.sleep(for: .milliseconds(100))
+  await settle { clock.started == 1 }
   // An Action that starts inside the period does not restart its delay.
   busy.run(log.action(), revealAfter: .milliseconds(200))
-  try await Task.sleep(for: .milliseconds(150))
+  await settle { log.releases.count == 1 }
+  for _ in 0..<20 { await Task.yield() }
+  #expect(clock.started == 1)
+  clock.advance()
+  await settle { busy.isRevealed }
   #expect(busy.isRevealed)
   // The Action ends while loading: the period and its spinner go on.
   log.releaseAll()

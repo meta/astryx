@@ -575,8 +575,14 @@ final class ButtonBusy {
   private(set) var isRevealed = false
   private var isLoading = false
   private var reveal: Task<Void, Never>?
+  /// Waits out the reveal delay. Tests pass a clock they advance.
+  @ObservationIgnored private let sleep: @MainActor @Sendable (Duration) async -> Void
 
-  nonisolated init() {}
+  nonisolated init(
+    sleep: @escaping @MainActor @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) }
+  ) {
+    self.sleep = sleep
+  }
 
   var isBusy: Bool { isLoading || pending > 0 }
 
@@ -608,8 +614,9 @@ final class ButtonBusy {
       reveal = nil
       return
     }
+    let sleep = self.sleep
     reveal = Task { [weak self] in
-      try? await Task.sleep(for: delay)
+      await sleep(delay)
       guard !Task.isCancelled, let self, self.isBusy else { return }
       self.isRevealed = true
     }
