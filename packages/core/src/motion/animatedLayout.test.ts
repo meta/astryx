@@ -19,6 +19,7 @@ import {
   glideOf,
   holdLayoutExit,
   landLayoutGlideSideways,
+  paintedSurface,
   playLayoutChange,
   releaseLayoutExit,
   reportLayoutChange,
@@ -579,7 +580,7 @@ describe('the changed element exits (spec:AST-105 FR4)', () => {
   it('in a kept-space area that paints a surface, the area\u2019s own end edge is clipped with the conceal, with its corners, until the release (spec:AST-105 Coverage)', () => {
     const {area, content, layout} = exitSetUp({
       keepsSpace: true,
-      paintsSurface: true,
+      surface: paintedSurface,
     });
     area.style.borderRadius = '12px';
     expect(holdLayoutExit(layout, content, vi.fn())).toBe(true);
@@ -604,7 +605,7 @@ describe('the changed element exits (spec:AST-105 FR4)', () => {
   it('opened again mid-exit, a kept-space exit ends at once: its conceal and its surface clip stop, and its space was never given up', () => {
     const {area, content, layout} = exitSetUp({
       keepsSpace: true,
-      paintsSurface: true,
+      surface: paintedSurface,
     });
     const done = vi.fn();
     holdLayoutExit(layout, content, done);
@@ -626,7 +627,7 @@ describe('the changed element exits (spec:AST-105 FR4)', () => {
     };
     const {area, content, layout} = exitSetUp({
       keepsSpace: true,
-      paintsSurface: true,
+      surface: paintedSurface,
     });
     expect(holdLayoutExit(layout, content, vi.fn())).toBe(true);
     const exit = played.find(p => p.element === content);
@@ -661,7 +662,7 @@ describe('the changed element exits (spec:AST-105 FR4)', () => {
   it('an exit whose element plays its own fade gives up its space even where the area keeps an exiting element\u2019s space, draws nothing on the area, and the content after it glides (spec:AST-105 Coverage)', async () => {
     const {area, content, after, layout} = exitSetUp({
       keepsSpace: true,
-      paintsSurface: true,
+      surface: paintedSurface,
     });
     const done = vi.fn();
     expect(holdLayoutExit(layout, content, done, {conceals: false})).toBe(true);

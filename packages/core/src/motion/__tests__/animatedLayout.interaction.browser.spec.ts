@@ -1450,7 +1450,12 @@ test.describe('spec:AST-105 Coverage', () => {
         const handle = window.AnimatedLayout.createAnimatedLayout(
           () => area,
           undefined,
-          {keepsSpace: true, paintsSurface: isPainted},
+          {
+            keepsSpace: true,
+            surface: isPainted
+              ? window.AnimatedLayout.paintedSurface
+              : undefined,
+          },
         );
         const report = window.AnimatedLayout.reportLayoutChange(
           handle,
@@ -1571,7 +1576,12 @@ test.describe('spec:AST-105 Coverage', () => {
           const handle = window.AnimatedLayout.createAnimatedLayout(
             () => area,
             undefined,
-            {keepsSpace: true, paintsSurface: isPainted},
+            {
+              keepsSpace: true,
+              surface: isPainted
+                ? window.AnimatedLayout.paintedSurface
+                : undefined,
+            },
           );
           const report = window.AnimatedLayout.reportLayoutChange(
             handle,
@@ -1610,7 +1620,7 @@ test.describe('spec:AST-105 Coverage', () => {
       const handle = window.AnimatedLayout.createAnimatedLayout(
         () => area,
         undefined,
-        {keepsSpace: true, paintsSurface: true},
+        {keepsSpace: true, surface: window.AnimatedLayout.paintedSurface},
       );
       const report = window.AnimatedLayout.reportLayoutChange(
         handle,

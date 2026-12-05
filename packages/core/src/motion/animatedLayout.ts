@@ -1262,12 +1262,27 @@ export interface AreaExit {
    */
   readonly keepsSpace: true;
   /**
-   * The area paints a surface, such as a background or a border: its own end
-   * edge is clipped with the conceal, so the surface ends where the element
-   * shows.
+   * For an area that paints a surface, such as a background or a border:
+   * `paintedSurface`. The area's own end edge is then clipped with the
+   * conceal, so the surface ends where the element shows.
    */
-  readonly paintsSurface?: boolean;
+  readonly surface?: SurfaceClip;
 }
+
+/**
+ * Reads, before an exit's first write, what clipping `area`'s own `edge`
+ * takes, and returns what plays that clip on the exit's motion.
+ */
+type SurfaceClip = (
+  element: Element,
+  area: Element,
+  edge: LayoutEdge,
+) => (
+  rtl: boolean,
+  from: number,
+  progress: GlideProgress,
+  change: ChangeStart | undefined,
+) => Animation | null;
 
 /** @internal The layout calls a List reaches through its handle. */
 export interface ListLayoutCalls {
@@ -3131,82 +3146,48 @@ const exits = sharedWeakMap<Element, Animation | null>(
   1,
 );
 
-/** What an exit replaced on its element, so a release puts back exactly it. */
+/**
+ * What an exit changed, so a release puts back exactly what was there: the
+ * element's `inert` and inline values, and a clip it put on its area.
+ */
 interface Replaced {
   readonly inert: boolean;
   readonly styles: ReadonlyArray<readonly [string, string, string]>;
+  clip?: Animation | null;
 }
 const replaced = sharedWeakMap<Element, Replaced>(
   'motion/animated-layout/replaced',
   1,
 );
 
-/** Each kept-space exit's clip of its area's painted surface, by element. */
-const surfaceClips = sharedWeakMap<Element, Animation>(
-  'motion/animated-layout/surface-clips',
-  1,
-);
-
-interface SurfaceEdge {
-  readonly radius: string;
-  readonly isSquare: boolean;
-  readonly extent: number;
-}
-
 /**
- * Reads the area's corner radius and the element's extent for
- * `clipSurfaceEdge`. A kept-space exit reads them before its first write, so
- * a painted close lays out no more often than an unpainted one.
+ * @internal A kept-space `exit`'s `surface` for an area that paints one. Only
+ * a component whose area paints a surface imports it, so other pages do not
+ * load the clip. It reads before the exit's first write, so a painted close
+ * lays out no more often than an unpainted one. The clip holds its last frame
+ * until `releaseLayoutExit`, so the layout that hides the element lands with
+ * the surface at its final size.
  */
-function readSurfaceEdge(
-  element: Element,
-  area: Element,
-  edge: LayoutEdge,
-): SurfaceEdge {
+export const paintedSurface: SurfaceClip = (element, area, edge) => {
   const radius =
     area.ownerDocument.defaultView?.getComputedStyle(area).borderRadius ?? '';
-  return {
-    radius,
-    isSquare: radius
-      .split(/[\s/]+/)
-      .every(corner => !(Number.parseFloat(corner) > 0)),
-    extent: extentOf(element, edge),
-  };
-}
-
-/**
- * Clips `area`'s own `edge` by what `element` has concealed so far, on the
- * exit's motion, so a painted surface ends where the element shows. The clip
- * keeps the area's corner radius, plays on the compositor, and holds its last
- * frame until `releaseLayoutExit`, so the layout that hides the element lands
- * with the surface already at its final size.
- */
-function clipSurfaceEdge(
-  element: Element,
-  area: Element,
-  {radius, isSquare, extent}: SurfaceEdge,
-  edge: LayoutEdge,
-  rtl: boolean,
-  from: number,
-  progress: GlideProgress,
-  change: ChangeStart | undefined,
-): void {
-  const clip = (hidden: number) => {
-    const inset = pxClip(edge, round(hidden), rtl);
-    return isSquare ? inset : `${inset.slice(0, -1)} round ${radius})`;
-  };
-  const animation = safeAnimate(
-    area,
-    sampleKeyframes(progress, remaining => ({
-      clipPath: clip((1 - from * remaining) * extent),
-    })),
-    {duration: progress.durationMs, easing: 'linear', fill: 'forwards'},
-    change,
-  );
-  if (animation != null) {
-    surfaceClips.set(element, animation);
-  }
-}
+  const isSquare = radius
+    .split(/[\s/]+/)
+    .every(corner => !(Number.parseFloat(corner) > 0));
+  const extent = extentOf(element, edge);
+  return (rtl, from, progress, change) =>
+    safeAnimate(
+      area,
+      sampleKeyframes(progress, remaining => {
+        const inset = pxClip(edge, round((1 - from * remaining) * extent), rtl);
+        return {
+          clipPath: isSquare ? inset : `${inset.slice(0, -1)} round ${radius})`,
+        };
+      }),
+      {duration: progress.durationMs, easing: 'linear', fill: 'forwards'},
+      change,
+    );
+};
 
 /**
  * The changed element's exit (`spec:AST-105` FR4): content that disappears
@@ -3228,8 +3209,8 @@ function clipSurfaceEdge(
  * In an area whose component gave `createAnimatedLayout` a kept-space `exit`,
  * the element keeps its space while it conceals, so nothing beside it moves,
  * and the component's hiding it when `done` runs is the one layout that frees
- * it; with `paintsSurface`, the area's own end edge is clipped with the
- * conceal until `releaseLayoutExit`. With `conceals: false` the element plays
+ * it; with a `surface` (`paintedSurface`), the area's own end edge is clipped
+ * with the conceal until `releaseLayoutExit`. With `conceals: false` the element plays
  * only its own exit: it gives up its space as above, in such an area too, and
  * nothing is drawn on it or the area; `done` runs when the change's motion
  * ends.
@@ -3277,9 +3258,7 @@ export function holdLayoutExit(
   const kept = conceals ? readAreaExit(handle) : null;
   // Read before the exit writes anything, so a painted close lays out once.
   const surface =
-    kept?.paintsSurface === true && motion.kind !== 'fade'
-      ? readSurfaceEdge(element, area, edge)
-      : null;
+    motion.kind === 'fade' ? undefined : kept?.surface?.(element, area, edge);
   releaseLayoutExit(element);
   const prior: Replaced = {
     inert: element.hasAttribute('inert'),
@@ -3376,19 +3355,10 @@ export function holdLayoutExit(
       );
       if (kept == null) {
         rideEdge(element, area, edge, rtl, tracked, true);
-      } else if (surface != null) {
+      } else {
         // Nothing beside it moves, so its edge conceals on the motion alone,
         // and the area's surface ends where it shows.
-        clipSurfaceEdge(
-          element,
-          area,
-          surface,
-          edge,
-          rtl,
-          from,
-          progress,
-          change,
-        );
+        prior.clip = surface?.(rtl, from, progress, change);
       }
     }
   }
@@ -3434,10 +3404,9 @@ export function releaseLayoutExit(element: HTMLElement): void {
   }
   exits.get(element)?.cancel();
   exits.delete(element);
-  surfaceClips.get(element)?.cancel();
-  surfaceClips.delete(element);
   const prior = replaced.get(element);
   replaced.delete(element);
+  prior?.clip?.cancel();
   if (prior?.inert !== true) {
     element.removeAttribute('inert');
   }
