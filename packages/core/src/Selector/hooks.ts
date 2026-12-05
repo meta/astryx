@@ -300,8 +300,7 @@ export function useSelectedItemOverlayMargin({
     let belowAnchor: string | undefined;
     let aboveAnchor: string | undefined;
     if (placement != null) {
-      const {offset, anchorTop, anchorBottom, listboxHeight, gutter} =
-        placement;
+      const {offset, anchorTop, anchorBottom, listboxHeight} = placement;
       const viewport = layoutViewportHeight(window);
       // The room below the anchor for the list, in the keyboard inset's
       // layout px. With no keyboard the inset falls back to the room itself.
@@ -310,11 +309,11 @@ export function useSelectedItemOverlayMargin({
       belowAnchor = `min(${-offset}px, max(${-anchorBottom}px, calc(${room}px - var(${LAYER_KEYBOARD_INSET_PROPERTY}, ${room}px))))`;
       // A flip swaps the block margins, so this margin sets the list's end
       // from the anchor's top. It puts the list's top at the clamped top, or
-      // lifts the list's end above a software keyboard. The list's top stays
-      // below the gutter.
+      // lifts the list's end above a software keyboard; the layer runtime
+      // caps the height above the keyboard.
       const flipped = anchorTop - placement.clampedTop - listboxHeight;
       const keyboardEnd = anchorTop - viewport;
-      aboveAnchor = `min(${anchorTop - listboxHeight - gutter}px, max(${flipped}px, calc(${keyboardEnd}px + var(${LAYER_KEYBOARD_INSET_PROPERTY}, 0px))))`;
+      aboveAnchor = `max(${flipped}px, calc(${keyboardEnd}px + var(${LAYER_KEYBOARD_INSET_PROPERTY}, 0px)))`;
     }
     // At the open, the browser picks the layer's side after this margin
     // applies. The margin below the anchor always fits there, so the layer

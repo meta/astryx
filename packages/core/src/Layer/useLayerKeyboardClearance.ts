@@ -36,7 +36,7 @@ import {
   LAYER_ANCHORED_ATTRIBUTE,
   LAYER_KEYBOARD_CLEARANCE_PX,
 } from './layerKeyboardClearance';
-import {LAYER_LIFT_PROPERTY} from './layerSlideRules';
+import {LAYER_FLIP_LIFT_PROPERTY, LAYER_LIFT_PROPERTY} from './layerSlideRules';
 import {settledBox} from './settledBox';
 import {awaitBrowserClick} from '../utils/browserClickWait';
 import {subscribeInput} from '../utils/inputStream';
@@ -104,13 +104,22 @@ function keepInView(layer: HTMLElement, target: Element) {
 
 /**
  * The style that moves a capped layer `lift` px toward the block-start, or
- * null without a lift. It holds the layer's block-start edge where it was
- * when the cap landed (`LayerKeyboardClearance.lift`).
+ * a flipped layer `flipLift` px toward the block-start, or null without
+ * either lift.
  */
 export function keyboardLiftStyle(
   lift: number | null,
+  flipLift: number | null = null,
 ): Record<string, string> | null {
-  return lift == null ? null : {[LAYER_LIFT_PROPERTY]: `${lift}px`};
+  if (lift == null && flipLift == null) {
+    return null;
+  }
+  return {
+    ...(lift == null ? null : {[LAYER_LIFT_PROPERTY]: `${lift}px`}),
+    ...(flipLift == null
+      ? null
+      : {[LAYER_FLIP_LIFT_PROPERTY]: `${flipLift}px`}),
+  };
 }
 
 /** What `useLayerKeyboardClearance` gives the layer runtime. */
@@ -123,6 +132,12 @@ export interface LayerKeyboardClearance {
    * runtime applies it with `keyboardLiftStyle`. Otherwise null.
    */
   readonly lift: number | null;
+  /**
+   * While the cap holds a layer placed or flipped above its anchor, how far
+   * its block-end edge lifts toward the block-start to clear the keyboard, in
+   * px. The runtime applies it with `keyboardLiftStyle`. Otherwise null.
+   */
+  readonly flipLift: number | null;
   /**
    * Once a software keyboard is up, the layout px between the layout
    * viewport's bottom and the line an anchored layer ends above. It keeps its
@@ -151,10 +166,12 @@ export function useLayerKeyboardClearance(
 ): LayerKeyboardClearance {
   const [cap, setCap] = useState<number | null>(null);
   const [lift, setLift] = useState<number | null>(null);
+  const [flipLift, setFlipLift] = useState<number | null>(null);
   const [keyboardInset, setKeyboardInset] = useState<number | null>(null);
   // The cap the layer renders with, read by the measurement between commits.
   const capRef = useRef<number | null>(null);
   const liftRef = useRef<number | null>(null);
+  const flipLiftRef = useRef<number | null>(null);
   const keyboardInsetRef = useRef<number | null>(null);
   // Set while the layer is open: follows the runtime when it replaces the
   // layer element without closing it.
@@ -209,23 +226,27 @@ export function useLayerKeyboardClearance(
       next: number | null,
       nextInset = keyboardInsetRef.current,
       nextLift: number | null = null,
+      nextFlipLift: number | null = null,
     ) => {
       if (
         isDisposed ||
         (capRef.current === next &&
           keyboardInsetRef.current === nextInset &&
-          liftRef.current === nextLift)
+          liftRef.current === nextLift &&
+          flipLiftRef.current === nextFlipLift)
       ) {
         return;
       }
       capRef.current = next;
       keyboardInsetRef.current = nextInset;
       liftRef.current = nextLift;
+      flipLiftRef.current = nextFlipLift;
       // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- the box is measured at its new size in the same task, before the frame paints
       flushSync(() => {
         setCap(next);
         setKeyboardInset(nextInset);
         setLift(nextLift);
+        setFlipLift(nextFlipLift);
       });
       sync();
     };
@@ -238,13 +259,123 @@ export function useLayerKeyboardClearance(
       // then leaves a layer placed by it where it is.
       const reported = inset > 0 ? inset + LAYER_KEYBOARD_CLEARANCE_PX : 0;
       const held = Math.max(reported, keyboardInsetRef.current ?? 0);
-      commitCap(null, held > 0 ? held : null);
-      if (inset <= 0) {
-        return false;
-      }
+      const layerStyle = win.getComputedStyle(layer);
+      const isAboveAnchor = layerStyle.alignSelf.endsWith('self-end');
       // In layout px, the box's and the keyboard's units: WebKit reports
       // `innerHeight` in the pinch-zoomed visual viewport's px.
       const viewport = layoutViewportHeight(win);
+
+      if (inset <= 0) {
+        const prevCap = capRef.current;
+        const prevFlipLift = flipLiftRef.current;
+        const prevTop =
+          isAboveAnchor && prevCap != null ? settledBox(layer).top : null;
+        commitCap(null, held > 0 ? held : null);
+        // When an above-anchor layer places itself by the held keyboard inset
+        // (no flipLift), releasing the cap while the inset still holds its
+        // bottom can overflow the top gutter and drop the flip. Keep the cap
+        // against the held inset if releasing it drops the layer.
+        if (
+          isAboveAnchor &&
+          prevCap != null &&
+          prevFlipLift == null &&
+          held > 0
+        ) {
+          const afterStyle = win.getComputedStyle(layer);
+          const afterBox = settledBox(layer);
+          const topGutter = Math.max(
+            0,
+            parseFloat(afterStyle.marginBlockStart) || 0,
+          );
+          if (
+            !afterStyle.alignSelf.endsWith('self-end') ||
+            afterBox.bottom > viewport - topGutter + 1 ||
+            (prevTop != null && afterBox.top > prevTop + 1)
+          ) {
+            commitCap(Math.max(0, viewport - held - topGutter), held);
+          }
+        }
+        return false;
+      }
+
+      const limit = viewport - inset - LAYER_KEYBOARD_CLEARANCE_PX;
+
+      if (isAboveAnchor) {
+        const topGutter = Math.max(
+          0,
+          parseFloat(layerStyle.marginBlockStart) || 0,
+        );
+        // If a self-placed overlay still has its bottom held higher than the
+        // current keyboard by the held inset, cap against that held line so
+        // its flip option stays fitting.
+        const effectiveLimit =
+          flipLiftRef.current == null &&
+          held > inset + LAYER_KEYBOARD_CLEARANCE_PX
+            ? Math.min(limit, viewport - held)
+            : limit;
+        const maxRoom = Math.max(0, effectiveLimit - topGutter);
+
+        if (capRef.current == null && flipLiftRef.current == null) {
+          const box = settledBox(layer);
+          if (box.bottom <= limit) {
+            commitCap(null, held > 0 ? held : null);
+            return false;
+          }
+          const naturalHeight = box.bottom - box.top;
+          const nextCap = naturalHeight > maxRoom ? maxRoom : null;
+          // Apply the cap and the inset in one commit so a self-placed
+          // flipped layer shrinks to `maxRoom` before the browser re-checks
+          // whether `flip-block` still fits.
+          commitCap(nextCap, held > 0 ? held : null);
+          const afterCap = settledBox(layer);
+          if (afterCap.bottom <= limit + 1) {
+            return nextCap != null;
+          }
+          const neededFlipLift = afterCap.bottom - limit;
+          commitCap(nextCap, held > 0 ? held : null, null, neededFlipLift);
+          if (settledBox(layer).bottom > limit + 1) {
+            // An engine without anchor positioning (or a mock) leaves the
+            // box at `afterCap.top`: cap it from where it sits there.
+            const fallback = keyboardClearanceCap(afterCap, viewport, inset);
+            if (fallback != null) {
+              commitCap(fallback, held > 0 ? held : null);
+            }
+            if (settledBox(layer).bottom > limit + 1) {
+              commitCap(null, held > 0 ? held : null);
+              return false;
+            }
+            return true;
+          }
+          return true;
+        }
+
+        commitCap(maxRoom, held > 0 ? held : null);
+        const afterCap = settledBox(layer);
+        const actualCap =
+          afterCap.bottom - afterCap.top < maxRoom - 1 ? null : maxRoom;
+        if (afterCap.bottom <= limit + 1) {
+          if (actualCap !== capRef.current) {
+            commitCap(actualCap, held > 0 ? held : null);
+          }
+          return actualCap != null;
+        }
+        const neededFlipLift = afterCap.bottom - limit;
+        commitCap(actualCap, held > 0 ? held : null, null, neededFlipLift);
+        if (settledBox(layer).bottom > limit + 1) {
+          const fallback = keyboardClearanceCap(afterCap, viewport, inset);
+          if (fallback != null) {
+            commitCap(fallback, held > 0 ? held : null);
+          }
+          if (settledBox(layer).bottom > limit + 1) {
+            commitCap(null, held > 0 ? held : null);
+            return false;
+          }
+          return true;
+        }
+        return true;
+      }
+
+      commitCap(null, held > 0 ? held : null);
       const box = settledBox(layer);
       const height = keyboardClearanceCap(box, viewport, inset);
       if (height == null) {
@@ -254,9 +385,7 @@ export function useLayerKeyboardClearance(
       // A layer too tall for the room on both sides of its trigger sits over
       // the trigger, where the viewport fit shifted it. Shorter, it fits below
       // the trigger, and the fallback order moves it down. Lift it back, so it
-      // keeps the block-start edge it had when the cap landed. A layer that
-      // holds its block-end edge (placed above its trigger) moves only its
-      // top, and is not lifted.
+      // keeps the block-start edge it had when the cap landed.
       const placed = settledBox(layer);
       if (
         placed.top > box.top + 1 &&
@@ -274,10 +403,6 @@ export function useLayerKeyboardClearance(
           }
         }
       }
-      // The cap holds the block-start edge: below its trigger the top stays
-      // and the bottom comes up. Placed above its trigger the layer holds its
-      // bottom instead, which a shorter box cannot lift: leave it as it is.
-      const limit = viewport - inset - LAYER_KEYBOARD_CLEARANCE_PX;
       if (settledBox(layer).bottom > limit + 1) {
         commitCap(null);
         return false;
@@ -471,6 +596,10 @@ export function useLayerKeyboardClearance(
         liftRef.current = null;
         setLift(null);
       }
+      if (flipLiftRef.current != null) {
+        flipLiftRef.current = null;
+        setFlipLift(null);
+      }
       if (keyboardInsetRef.current != null) {
         keyboardInsetRef.current = null;
         setKeyboardInset(null);
@@ -484,6 +613,7 @@ export function useLayerKeyboardClearance(
   return {
     cap: isOpen ? cap : null,
     lift: isOpen ? lift : null,
+    flipLift: isOpen ? flipLift : null,
     inset: isOpen ? keyboardInset : null,
     followLayerElement,
   };

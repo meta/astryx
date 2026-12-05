@@ -60,6 +60,7 @@ import {settledBox} from './settledBox';
 import {layerInsetProperties} from './layerInset';
 import {
   LAYER_CLEARANCE_PROPERTY,
+  LAYER_FLIP_LIFT_PROPERTY,
   LAYER_LIFT_PROPERTY,
   ensureSlideRules,
   anchorClearAlignment,
@@ -88,9 +89,11 @@ import {
 } from '../utils/nodeType';
 import {subscribeInput} from '../utils/inputStream';
 
-// The keyboard lift every block inset reads (`LAYER_LIFT_PROPERTY` in
-// layerSlideRules.ts). StyleX resolves only constants defined in this file.
+// The keyboard lift every block inset reads (`LAYER_LIFT_PROPERTY` and
+// `LAYER_FLIP_LIFT_PROPERTY` in layerSlideRules.ts). StyleX resolves only
+// constants defined in this file.
 const LIFT = 'var(--_astryx-layer-lift, 0px)';
+const FLIP_LIFT = 'var(--_astryx-layer-flip-lift, 0px)';
 
 const styles = stylex.create({
   // The software keyboard's block-size cap, on the layer's own element. Every
@@ -201,12 +204,12 @@ const styles = stylex.create({
   // and the other meets the viewport edge. The placement margins above hold
   // the clearance and the gutter.
   sideBelow: {
-    insetBlockStart: `calc(anchor(outside) - ${LIFT})`,
+    insetBlockStart: `calc(anchor(outside) - ${LIFT} + ${FLIP_LIFT})`,
     insetBlockEnd: `calc(${LIFT})`,
   },
   sideAbove: {
     insetBlockStart: `calc(0px - ${LIFT})`,
-    insetBlockEnd: `calc(anchor(outside) + ${LIFT})`,
+    insetBlockEnd: `calc(anchor(outside) + ${LIFT} + ${FLIP_LIFT})`,
   },
   sideEnd: {
     insetInlineStart: 'anchor(outside)',
@@ -2561,6 +2564,7 @@ function useLayerImplementation(
   const {
     cap: keyboardCap,
     lift: keyboardLift,
+    flipLift: keyboardFlipLift,
     inset: keyboardInset,
     followLayerElement,
   } = useLayerKeyboardClearance(isOpen && mode === 'context', popoverRef);
@@ -2864,12 +2868,14 @@ function useLayerImplementation(
           style={{
             ...stylexResult.style,
             ...anchorStyle,
-            // Each anchored layer writes its own lift, so a layer nested in a
+            // Each anchored layer writes its own lifts, so a layer nested in a
             // lifted layer does not inherit the host's lift.
             ...(positioning === 'anchor'
-              ? (keyboardLiftStyle(keyboardLift) ?? {
+              ? {
                   [LAYER_LIFT_PROPERTY]: '0px',
-                })
+                  [LAYER_FLIP_LIFT_PROPERTY]: '0px',
+                  ...keyboardLiftStyle(keyboardLift, keyboardFlipLift),
+                }
               : null),
             ...clearanceProperty,
             ...layerInsetProperties(declaredInset),
@@ -2901,6 +2907,7 @@ function useLayerImplementation(
       isAnchorInView,
       keepsAnchorClear,
       keyboardCap,
+      keyboardFlipLift,
       keyboardInset,
       keyboardLift,
       lightDismiss,
