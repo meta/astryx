@@ -4326,14 +4326,13 @@ jobs:
           # Lists the changed files, so the planner adds a changed spec.
           component-audit: 'true'
 
-      # The Firefox hover specs (pr-firefox-hover): a change to the five hover
-      # components' code or specs, or to the shared hover and dismiss code,
-      # the Firefox spec list, its known failures or its report.
+      # The Firefox leg covers hover and anchor placement. Run it for changes
+      # to the components, their test inputs, the spec list or the report.
       - name: Decide the Firefox hover specs' scope
         id: scope-firefox
         uses: ./.test-scope/.github/actions/test-scope
         with:
-          paths: '^(packages/core/src/(?:DropdownMenu|HoverCard|InfoTip|NavMenu|Tooltip)/(?!.*(?:\.test\.[^/]+|\.doc\.mjs|\.md|\.stories\.[^/]+|\.interaction\.browser\.spec\.ts)$)|packages/core/src/hooks/useMenuHover\.ts$|packages/core/src/Layer/(?:useLayer|useLayerDismissal|useTouchTrigger|layerSurfacePress|outsidePress)\.tsx?$|packages/core/src/utils/(?:interactionModality|triggerFocus|focusReturn)\.ts$|playwright\.config\.ts$|internal/a11y-spec/|\.github/firefox-known-failures\.json$|\.github/scripts/firefox-hover-report\.mjs$|\.github/scripts/lib/a11y-spec-files\.mjs$)'
+          paths: '^(packages/core/src/(?:DropdownMenu|HoverCard|InfoTip|NavMenu|Popover|Tooltip)/(?!.*(?:\.test\.[^/]+|\.doc\.mjs|\.md|\.stories\.[^/]+|\.interaction\.browser\.spec\.ts)$)|packages/core/src/hooks/(?:useMenuHover|useKeyboardHint|anchoredHint)\.tsx?$|packages/core/src/hooks/__tests__/useKeyboardHintPlacement\.a11y\.browser\.spec\.ts$|apps/storybook/stories/(?:Popover|useKeyboardHint)\.stories\.tsx$|packages/core/src/Layer/(?:useLayer|useLayerDismissal|useTouchTrigger|layerSurfacePress|outsidePress|layerSlideRules|layerViewport(?:Fallbacks|Inset)\.stylex)\.tsx?$|packages/core/src/utils/(?:interactionModality|triggerFocus|focusReturn)\.ts$|playwright\.config\.ts$|internal/a11y-spec/|\.github/firefox-known-failures\.json$|\.github/scripts/firefox-hover-report\.mjs$|\.github/scripts/lib/a11y-spec-files\.mjs$)'
           outside-pull-request: skip
           requires-head-file: playwright.config.ts
 
@@ -5400,8 +5399,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 90
 
-  # The weekly run's Firefox hover specs: playwright.config.ts's `firefox`
-  # project (FIREFOX_HOVER_SPECS). Firefox orders pointer and mouse events
+  # The weekly run's Firefox hover and anchor specs: playwright.config.ts's
+  # `firefox` project. Firefox orders pointer and mouse events
   # differently from Chromium and WebKit. Report-only, like the WebKit
   # accessibility contracts: the specs cannot fail this job, and
   # webkit-weekly-verdict does not read it. The report counts the failures
@@ -5496,7 +5495,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 90
 
-  # A pull request's Firefox hover specs, when it changes what they reach
+  # The Firefox hover and anchor specs run for changes in their scope
   # (interaction-legs decides it). Report-only: the specs cannot fail this job,
   # no join reads it, and no check requires it. The report counts the failures
   # .github/firefox-known-failures.json lists apart from new ones, and annotates
