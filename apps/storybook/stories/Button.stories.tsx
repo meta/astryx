@@ -521,7 +521,7 @@ export const TouchTargets: Story = {
     docs: {
       description: {
         story:
-          'A dense toolbar, 4 px apart, a pair offset 4 px on both axes, and a field with a clear button. Under a coarse pointer each button’s invisible hit area grows toward 44 px, but stops halfway to a neighbor, so a tap lands on the button nearest to it and no box changes size.',
+          'A dense toolbar, 4 px apart, a pair offset 4 px on both axes, and a field with a clear button. Under a coarse pointer each button’s invisible hit area grows toward 44 px. A tap on a neighbor’s own box stays the neighbor’s, a tap in the gap goes to the nearer button, and no box changes size.',
       },
     },
   },
