@@ -147,10 +147,13 @@ export type TransferListSelectorProps<T extends string = string> = Omit<
   Pick<TransferListProps<T>, TransferListContentProp> & {
     /** Ordered values applied outside the selector. */
     value: ReadonlyArray<T>;
-    /** Called whenever a value is committed. */
-    onChange: (value: ReadonlyArray<T>) => void;
+    /**
+     * Called whenever a value is committed, with a new array, so a `useState`
+     * setter can take it.
+     */
+    onChange: (value: T[]) => void;
     /** Optional async action after a changed value is applied. */
-    changeAction?: (value: ReadonlyArray<T>) => void | Promise<void>;
+    changeAction?: (value: T[]) => void | Promise<void>;
     /**
      * Controls when changes are committed. Immediate commits each list edit and
      * staged waits for Apply. @default 'immediate'
@@ -263,8 +266,12 @@ export function TransferListSelector<T extends string = string>({
       label={label}
       description={description}
       value={value}
-      onChange={onChange}
-      changeAction={changeAction}
+      onChange={nextValue => onChange([...nextValue])}
+      changeAction={
+        changeAction == null
+          ? undefined
+          : (nextValue): void | Promise<void> => changeAction([...nextValue])
+      }
       triggerLabel={
         triggerLabel ??
         t('@astryx.transferListSelector.triggerLabel', {count: value.length})

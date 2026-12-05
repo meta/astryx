@@ -208,8 +208,11 @@ export interface TransferListProps<T extends string = string> extends Omit<
   isDisabled?: boolean;
   /** Ordered selected values. This array is the single source of truth. */
   value: ReadonlyArray<T>;
-  /** Called with the next ordered selection after a committed change. */
-  onChange: (value: ReadonlyArray<T>) => void;
+  /**
+   * Called with the next ordered selection after a committed change. It is a
+   * new array, so a `useState` setter can take it.
+   */
+  onChange: (value: T[]) => void;
   /** Heading for the selected panel. @default 'Selected' */
   selectedLabel?: string;
   /** Heading for the available panel. @default 'Available' */
@@ -640,7 +643,7 @@ export function TransferList<T extends string = string>({
   );
 
   const commit = useCallback(
-    (nextValue: ReadonlyArray<T>) => {
+    (nextValue: T[]) => {
       currentValueRef.current = nextValue;
       onChange(nextValue);
     },
@@ -701,10 +704,7 @@ export function TransferList<T extends string = string>({
     },
   );
   const requestTransfer = useCallback(
-    (
-      nextValue: ReadonlyArray<T>,
-      announcement: Omit<PendingTransfer<T>, 'from'>,
-    ) => {
+    (nextValue: T[], announcement: Omit<PendingTransfer<T>, 'from'>) => {
       announcementRef.current = {...announcement, from: value};
       commit(nextValue);
     },
