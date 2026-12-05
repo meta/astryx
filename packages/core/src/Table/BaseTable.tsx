@@ -88,6 +88,7 @@ import {
 import {mergeProps} from '../utils';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {internByIdentity} from './internByIdentity';
+import {isTableFallbackPlugin, resolveTableFallbacks} from './tableFallbacks';
 import {
   readsRowCount,
   readsRowIndex,
@@ -654,7 +655,22 @@ function BaseTableInner<T extends Record<string, unknown>>({
 }: BaseTableProps<T> & {ref?: Ref<HTMLTableElement>}): ReactElement {
   const t = useComponentTranslator();
   // Use stable empty array when no plugins provided
-  const plugins = pluginsProp ?? (EMPTY_PLUGINS as TablePlugin<T>[]);
+  const allPlugins = pluginsProp ?? (EMPTY_PLUGINS as TablePlugin<T>[]);
+  const fallbacks = useMemo(
+    () => resolveTableFallbacks(allPlugins),
+    [allPlugins],
+  );
+  // A fallback plugin has no transforms. Without it the rows keep the same
+  // plugin array, so a fallback change does not re-render each row.
+  const plugins = useMemo(
+    () =>
+      fallbacks == null
+        ? allPlugins
+        : internByIdentity(
+            allPlugins.filter(plugin => !isTableFallbackPlugin(plugin)),
+          ),
+    [allPlugins, fallbacks],
+  );
 
   // Admission is resolved before any section renders.
   const runtime = useMemo(() => createTableRuntime(), []);
@@ -853,6 +869,9 @@ function BaseTableInner<T extends Record<string, unknown>>({
     ScrollWrapper != null &&
     isTableScrollWrapperOwned(ScrollWrapper);
   const isLoading = isLoadingAdmitted && (loadingSnapshot & 1) === 1;
+  const dataFallbacks = mode === 'data' ? fallbacks?.fallbacks : undefined;
+  const loadingFallback = dataFallbacks?.loading;
+  const isLoadingState = loadingFallback?.isLoading === true;
   // While any admitted source may load more rows, the total is unknown.
   const hasMoreRows = isLoadingAdmitted && (loadingSnapshot & 2) === 2;
 
@@ -1080,7 +1099,6 @@ function BaseTableInner<T extends Record<string, unknown>>({
     // mounted columns.
     const mountedCellCount = columnLayout?.cellCount ?? resolvedColumns.length;
     const hasColumns = resolvedColumns.length > 0;
-
     // The table is at least as wide as the column floors require and at least
     // as wide as any minWidth the consumer (or a plugin) set: whichever is
     // larger wins, so column floors never shrink a consumer's minimum.
@@ -1100,6 +1118,7 @@ function BaseTableInner<T extends Record<string, unknown>>({
     return (
       <table
         ref={tableRef}
+        aria-busy={isLoadingState || undefined}
         {...(windowPlan.isWindowed
           ? {
               'aria-rowcount': hasMoreRows
@@ -1235,22 +1254,31 @@ function BaseTableInner<T extends Record<string, unknown>>({
                     }
                     return rows;
                   })
-                : data != null &&
-                  emptyState !== false &&
-                  // While the first rows load, the default "no data" message
-                  // would be wrong. Caller-owned empty content still shows.
-                  !(isLoading && emptyState == null) && (
-                    <tr>
-                      <td colSpan={mountedCellCount}>
-                        {emptyState ?? (
-                          <EmptyState
-                            title={t('@astryx.table.noData')}
-                            isCompact
-                          />
-                        )}
-                      </td>
-                    </tr>
-                  )}
+                : isLoadingState
+                  ? loadingFallback.renderPlaceholderRows({
+                      columns: resolvedColumns as ReadonlyArray<
+                        TableColumn<Record<string, unknown>>
+                      >,
+                      columnLayout,
+                      RowComponent,
+                      CellComponent,
+                    })
+                  : data != null &&
+                    emptyState !== false &&
+                    // While the first rows load, the default "no data" message
+                    // would be wrong. Caller-owned empty content still shows.
+                    !(isLoading && emptyState == null) && (
+                      <tr>
+                        <td colSpan={mountedCellCount}>
+                          {emptyState ?? (
+                            <EmptyState
+                              title={t('@astryx.table.noData')}
+                              isCompact
+                            />
+                          )}
+                        </td>
+                      </tr>
+                    )}
             </TableBody>
           </>
         )}
@@ -1352,6 +1380,20 @@ function BaseTableInner<T extends Record<string, unknown>>({
         tableElement
       ) : (
         <TableContext value={effectiveAppearance}>{tableElement}</TableContext>
+      )}
+      {fallbacks != null && (
+        // Children mode ignores fallbacks, and only the first of each kind
+        // applies.
+        <fallbacks.Warning mode={mode} duplicates={fallbacks.duplicates} />
+      )}
+      {loadingFallback != null && (
+        // An incremental-loading command that turns busy before the
+        // announcement goes out owns it.
+        <loadingFallback.Announcer
+          isBusy={isLoadingState}
+          isOwnedElsewhere={isLoading}
+          elementRef={runtime.viewport}
+        />
       )}
     </TableRuntimeContext>
   );
