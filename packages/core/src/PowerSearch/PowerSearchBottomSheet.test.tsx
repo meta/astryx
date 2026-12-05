@@ -58,7 +58,6 @@ import {InternationalizationProvider} from '../i18n/InternationalizationProvider
 import type {Overrides} from '../i18n/types';
 import {useInternalConfig} from './useInternalConfig';
 import {usePowerSearchSource} from './usePowerSearchSource';
-import {loadValueOnlyMatches} from './valueOnlyMatchLoader';
 import {
   createSheetSuggestionSource,
   filterSignature,
@@ -4842,10 +4841,6 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
     });
     return {texts, stop: () => observer.disconnect()};
   }
-  // Most cases start after the module has loaded.
-  beforeAll(async () => {
-    await loadValueOnlyMatches();
-  });
   beforeEach(() => {
     ownerSearch.mockClear();
     reviewerSearch.mockClear();
@@ -5131,32 +5126,6 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
     expect(resultNames()).toEqual(settled);
     expect(search()).not.toHaveAttribute('aria-busy', 'true');
     expect(sourceSearch).toHaveBeenCalledTimes(1);
-  });
-
-  it('loads the value-only rows as the flow opens and lists them once they land', async () => {
-    // A fresh module registry gives a PowerSearch whose value-only module
-    // has not loaded yet.
-    vi.resetModules();
-    const fresh = await import('./PowerSearch');
-    const loader = await import('./valueOnlyMatchLoader');
-    render(
-      <fresh.PowerSearch
-        config={valueOnlyConfig}
-        filters={[]}
-        onChange={() => {}}
-        presentation="bottom-sheet"
-      />,
-    );
-    expect(loader.getLoadedValueOnlyMatches()).toBeNull();
-    // The fresh PowerSearch loads its sheet on the first press.
-    openSheet();
-    await waitFor(() => search());
-    fireEvent.change(search(), {target: {value: 'fic'}});
-    await waitFor(() =>
-      expect(resultNames()).toContain("More Genre matching 'fic'"),
-    );
-    expect(resultNames()[0]).toBe('"fic"');
-    expect(loader.getLoadedValueOnlyMatches()).not.toBeNull();
   });
 
   it('adds a value row to the draft and closes Add filter with its text', () => {

@@ -7,15 +7,7 @@
  * @position Testing; validates usePowerSearchSource.ts
  */
 
-import {
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {renderHook} from '@testing-library/react';
 import {usePowerSearchSource} from './usePowerSearchSource';
 import {useInternalConfig} from './useInternalConfig';
@@ -25,7 +17,6 @@ import type {
   PowerSearchItem,
 } from './types';
 import type {SearchSource, SearchableItem} from '../Typeahead/types';
-import {loadValueOnlyMatches} from './valueOnlyMatchLoader';
 
 // =============================================================================
 // Helpers
@@ -635,11 +626,6 @@ describe('typed-result cap', () => {
 // =============================================================================
 
 describe('value-only matches', () => {
-  // The module loads on first intent; most cases start after that.
-  beforeAll(async () => {
-    await loadValueOnlyMatches();
-  });
-
   function createValueOnlySource(
     config: PowerSearchConfig,
     maxTypedResults: number = Number.POSITIVE_INFINITY,
@@ -739,86 +725,17 @@ describe('value-only matches', () => {
     ],
   };
 
-  describe('before the module loads', () => {
-    // A fresh module registry gives each case a value-only module that has
-    // not loaded yet.
-    let fresh: {
-      usePowerSearchSource: typeof usePowerSearchSource;
-      getLoadedValueOnlyMatches: () => object | null;
-    };
-    beforeEach(async () => {
-      vi.resetModules();
-      const [hook, loader] = await Promise.all([
-        import('./usePowerSearchSource'),
-        import('./valueOnlyMatchLoader'),
-      ]);
-      fresh = {
-        usePowerSearchSource: hook.usePowerSearchSource,
-        getLoadedValueOnlyMatches: loader.getLoadedValueOnlyMatches,
-      };
+  it('lists the value-only matches with the first query, in the same answer', () => {
+    const source = createValueOnlySource({
+      ...booksConfig,
+      contentSearchFieldKey: 'title',
     });
-    function createValueOnlySource(config: PowerSearchConfig) {
-      const {result} = renderHook(() =>
-        fresh.usePowerSearchSource(
-          useInternalConfig(config),
-          Number.POSITIVE_INFINITY,
-          {maxSourceItems: 10},
-        ),
-      );
-      return result.current;
-    }
-    const getLoadedValueOnlyMatches = () => fresh.getLoadedValueOnlyMatches();
-
-    it('loads nothing for a config that opts no operator in', () => {
-      const source = createValueOnlySource(baseConfig);
-      void source.bootstrap();
-      expect(labels(syncSearch(source, 'title'))).toContain('Title');
-      expect(getLoadedValueOnlyMatches()).toBeNull();
-    });
-
-    it("starts no load from the sheet's bootstrap, which the sheet reads during render", () => {
-      const {result} = renderHook(() =>
-        fresh.usePowerSearchSource(
-          useInternalConfig(booksConfig),
-          Number.POSITIVE_INFINITY,
-          {maxSourceItems: 10, presentation: 'sheet'},
-        ),
-      );
-      void result.current.bootstrap();
-      expect(getLoadedValueOnlyMatches()).toBeNull();
-    });
-
-    it('starts the load on focus, the bootstrap', async () => {
-      const source = createValueOnlySource(booksConfig);
-      void source.bootstrap();
-      await vi.waitFor(() =>
-        expect(getLoadedValueOnlyMatches()).not.toBeNull(),
-      );
-    });
-
-    it('lists the other rows at once and the value-only matches once the module lands', async () => {
-      const source = createValueOnlySource({
-        ...booksConfig,
-        contentSearchFieldKey: 'title',
-      });
-      const update = vi.fn();
-      const pending = source.search('fiction', {update});
-      expect(pending).toBeInstanceOf(Promise);
-      expect(labels(update.mock.lastCall![0])).toEqual(['"fiction"']);
-      expect(labels(await pending)).toEqual([
-        '"fiction"',
-        'Genre is Fiction',
-        'Genre is Fictional Worlds',
-        'Genre is Science Fiction',
-      ]);
-    });
-
-    it('drops a query superseded while the module loads', async () => {
-      const source = createValueOnlySource(booksConfig);
-      const first = source.search('fic', {update: vi.fn()});
-      source.cancel?.();
-      await expect(first).rejects.toThrow();
-    });
+    expect(labels(syncSearch(source, 'fiction'))).toEqual([
+      '"fiction"',
+      'Genre is Fiction',
+      'Genre is Fictional Worlds',
+      'Genre is Science Fiction',
+    ]);
   });
 
   it('lists nothing more for an operator that does not opt in', () => {
