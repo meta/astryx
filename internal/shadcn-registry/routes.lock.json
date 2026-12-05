@@ -5566,6 +5566,11 @@
       "aliases": []
     },
     {
+      "name": "showcase-use-table-prefetch-warm-order-details",
+      "path": "showcases/use-table-prefetch/warm-order-details",
+      "aliases": []
+    },
+    {
       "name": "showcase-v-stack-default",
       "path": "showcases/v-stack/default",
       "aliases": []
