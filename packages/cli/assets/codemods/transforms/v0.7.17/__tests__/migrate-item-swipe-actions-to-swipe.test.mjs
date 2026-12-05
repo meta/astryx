@@ -413,6 +413,26 @@ export function BlockClass({flag}) {
   clear();
   return <Item swipe={fixed} {...extra} swipeActions={old} />;
 }
+export function CaughtPattern() {
+  try {
+    work();
+  } catch ({message}) {
+    const fixed = undefined;
+    use(message);
+    return <Item swipe={fixed} swipeActions={old} />;
+  }
+  return null;
+}
+export function MethodKey() {
+  const extra = {label: 'm'};
+  const host = {
+    [(extra.swipe = undefined, 'k')](extra) {
+      return extra;
+    },
+  };
+  use(host);
+  return <Item swipe={fixed} {...extra} swipeActions={old} />;
+}
 const legacy = {label: 'z'};
 function arm(flag) {
   if (flag) {
@@ -424,8 +444,23 @@ function arm(flag) {
 arm(true);
 export const commits = <Item {...legacy} swipe={undefined} swipeBehavior="commit" />;`;
     const output = await applyTransform(source);
-    expect(output.match(/swipeActions=\{old\}/g)).toHaveLength(6);
+    expect(output.match(/swipeActions=\{old\}/g)).toHaveLength(8);
     expect(output.match(/swipeBehavior="commit"/g)).toHaveLength(1);
+    await expectStable(output);
+  });
+
+  it('reads a spread name inside a catch clause with no parameter without failing the file, and keeps the props it cannot prove', async () => {
+    const source = `import {Item} from '@astryxdesign/core';
+const extra = {label: 'x'};
+try {
+  work();
+} catch {
+  log(extra.label);
+}
+export const Row = () => <Item {...extra} swipeActions={{trailing: []}} />;`;
+    const output = await applyTransform(source);
+    expect(output).toContain('swipeActions={{trailing: []}}');
+    expect(output).toMatch(/TODO/);
     await expectStable(output);
   });
 

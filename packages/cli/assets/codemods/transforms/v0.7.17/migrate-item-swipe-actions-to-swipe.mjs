@@ -43,8 +43,10 @@
 
 import {
   blockOf,
+  declaredBesides,
   importedComponents,
   isInside,
+  lookupScope,
   resolveImportedComponent,
 } from '../../transform-prop.mjs';
 
@@ -1377,7 +1379,7 @@ function reachedAbove(j, body, index, row) {
 function reassigned(j, scope, name, through, options, created) {
   if (
     (scope.getBindings()[name] ?? []).length > 1 ||
-    redeclaredInside(j, scope, name)
+    redeclaredInside(scope, name)
   ) {
     return true;
   }
@@ -1387,7 +1389,8 @@ function reassigned(j, scope, name, through, options, created) {
       .filter(
         (/** @type {any} */ p) =>
           !created.has(p.node) &&
-          p.scope?.lookup(name)?.path.node === scope.path.node &&
+          // A reference whose scope the lookup cannot tell may be a write.
+          (lookupScope(p, name) ?? scope).path.node === scope.path.node &&
           written(p, through, options),
       )
       .size() > 0
@@ -1805,8 +1808,11 @@ function isSetSwipe(path, proof, depth = 0) {
   }
   if (value.type === 'Identifier') {
     const bindings =
-      current.scope?.lookup(value.name)?.getBindings()[value.name] ?? [];
-    if (bindings.length !== 1) {
+      lookupScope(current, value.name)?.getBindings()[value.name] ?? [];
+    if (
+      bindings.length !== 1 ||
+      declaredBesides(current, value.name, new Set([bindings[0].node]))
+    ) {
       return false;
     }
     const declarator = bindings[0].parent;
@@ -1831,7 +1837,7 @@ function isSetSwipe(path, proof, depth = 0) {
  */
 function onlySpreadOrRead(j, binding, name, created) {
   const scope = binding.scope;
-  if (redeclaredInside(j, scope, name)) {
+  if (redeclaredInside(scope, name)) {
     return false;
   }
   return (
@@ -1841,7 +1847,9 @@ function onlySpreadOrRead(j, binding, name, created) {
         if (p.node === binding.node || created.has(p.node)) {
           return false;
         }
-        if (p.scope?.lookup(name)?.path.node !== scope.path.node) {
+        const owner = lookupScope(p, name);
+        // A reference whose scope the lookup cannot tell counts as a use.
+        if (owner != null && owner.path.node !== scope.path.node) {
           return false;
         }
         const parent = p.parent?.node;
@@ -1865,71 +1873,17 @@ function onlySpreadOrRead(j, binding, name, created) {
 }
 
 /**
- * Whether code inside `scope` declares `name` again: a variable, a function
- * or class name, a parameter, or a `catch` parameter, other than the scope's
- * own binding. A scope lookup can put such a declaration in an outer scope
- * (a nested function's block, a `catch` body), so a reference there looks
- * like the outer binding or the inner name. No proof can tell the two apart,
- * so it refuses.
- * @param {any} j @param {any} scope @param {string} name
+ * Whether `name` is declared again near `scope`'s binding: anywhere in the
+ * top-level statement that holds it, other than the binding itself. No proof
+ * can tell such a name's references apart, so it refuses.
+ * @param {any} scope @param {string} name
  * @returns {boolean}
  */
-function redeclaredInside(j, scope, name) {
+function redeclaredInside(scope, name) {
   const own = new Set(
     (scope.getBindings()[name] ?? []).map((/** @type {any} */ b) => b.node),
   );
-  return (
-    j(scope.path)
-      .find(j.Identifier, {name})
-      .filter((/** @type {any} */ p) => !own.has(p.node) && declaresName(p))
-      .size() > 0
-  );
-}
-
-/**
- * Whether the identifier at `path` declares a name: it is, directly or
- * inside a destructuring pattern, a variable's target, a function's or
- * class's name, a parameter, or a `catch` parameter.
- * @param {any} path
- * @returns {boolean}
- */
-function declaresName(path) {
-  let child = path;
-  let parent = path.parent;
-  while (parent != null) {
-    const node = parent.node;
-    const inPattern =
-      node.type === 'ObjectPattern' ||
-      node.type === 'ArrayPattern' ||
-      node.type === 'RestElement' ||
-      (node.type === 'AssignmentPattern' && node.left === child.node) ||
-      ((node.type === 'ObjectProperty' || node.type === 'Property') &&
-        node.value === child.node &&
-        parent.parent?.node?.type === 'ObjectPattern');
-    if (!inPattern) {
-      break;
-    }
-    child = parent;
-    parent = parent.parent;
-  }
-  const node = parent?.node;
-  switch (node?.type) {
-    case 'VariableDeclarator':
-      return node.id === child.node;
-    case 'FunctionDeclaration':
-    case 'FunctionExpression':
-    case 'ArrowFunctionExpression':
-      return node.id === child.node || node.params.includes(child.node);
-    case 'ClassDeclaration':
-    case 'ClassExpression':
-      return node.id === child.node;
-    case 'CatchClause':
-      return node.param === child.node;
-    case 'TSParameterProperty':
-      return true;
-    default:
-      return false;
-  }
+  return declaredBesides(scope.path, name, own);
 }
 
 /**

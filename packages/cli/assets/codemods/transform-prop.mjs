@@ -107,16 +107,134 @@ const IMPORT_SPECIFIERS = new Set([
  * @param {string} localName
  */
 export function isModuleBinding(path, localName) {
-  const scope = path.scope?.lookup(localName);
+  const scope = lookupScope(path, localName);
   if (scope?.path.node.type !== 'Program') {
     return false;
   }
   const bindings = scope.getBindings()[localName] ?? [];
-  return bindings.every(
-    (/** @type {any} */ binding) =>
-      IMPORT_SPECIFIERS.has(binding.parent?.node?.type) ||
-      !isInside(path.node, blockOf(binding)),
+  return (
+    bindings.every(
+      (/** @type {any} */ binding) =>
+        IMPORT_SPECIFIERS.has(binding.parent?.node?.type) ||
+        !isInside(path.node, blockOf(binding)),
+    ) &&
+    !declaredBesides(
+      path,
+      localName,
+      new Set(bindings.map((/** @type {any} */ b) => b.node)),
+    )
   );
+}
+
+/**
+ * The scope that binds `name` at `path`, or null when the scope lookup
+ * cannot tell. The lookup throws on some shapes, such as a `catch` clause
+ * with no parameter.
+ * @param {any} path @param {string} name
+ * @returns {any}
+ */
+export function lookupScope(path, name) {
+  try {
+    return path.scope?.lookup(name) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Whether the top-level statement that holds `path` declares `name` anywhere
+ * other than at the identifiers in `own`. The scope lookup misses some
+ * declarations, such as one in a `catch` body whose parameter is a pattern,
+ * so a proof that a name means one binding also needs this syntax check.
+ * @param {any} path @param {string} name @param {Set<any>} own
+ * @returns {boolean}
+ */
+export function declaredBesides(path, name, own) {
+  let top = path;
+  while (top.parent != null && top.parent.node?.type !== 'Program') {
+    top = top.parent;
+  }
+  return declarationsOf(top.node, name).some(node => !own.has(node));
+}
+
+/**
+ * The identifiers named `name` that `node` or anything inside it declares:
+ * a variable, a function or class name, a parameter of any function or
+ * method, a `catch` parameter, or an import.
+ * @param {any} node @param {string} name
+ * @returns {any[]}
+ */
+function declarationsOf(node, name) {
+  /** @type {any[]} */
+  const found = [];
+  /** @param {any} pattern */
+  const addPattern = pattern => {
+    if (pattern == null) {
+      return;
+    }
+    switch (pattern.type) {
+      case 'Identifier':
+        if (pattern.name === name) {
+          found.push(pattern);
+        }
+        return;
+      case 'ObjectPattern':
+        for (const property of pattern.properties) {
+          addPattern(
+            property.type === 'RestElement'
+              ? property.argument
+              : property.value,
+          );
+        }
+        return;
+      case 'ArrayPattern':
+        pattern.elements.forEach(addPattern);
+        return;
+      case 'AssignmentPattern':
+        addPattern(pattern.left);
+        return;
+      case 'RestElement':
+        addPattern(pattern.argument);
+        return;
+      case 'TSParameterProperty':
+        addPattern(pattern.parameter);
+        return;
+      default:
+        return;
+    }
+  };
+  /** @param {any} current */
+  const visit = current => {
+    if (current == null || typeof current.type !== 'string') {
+      return;
+    }
+    if (current.type === 'VariableDeclarator') {
+      addPattern(current.id);
+    } else if (current.type === 'CatchClause') {
+      addPattern(current.param);
+    } else if (IMPORT_SPECIFIERS.has(current.type)) {
+      addPattern(current.local);
+    }
+    if (Array.isArray(current.params)) {
+      current.params.forEach(addPattern);
+    }
+    if (/Function|Class/.test(current.type)) {
+      addPattern(current.id);
+    }
+    for (const key of Object.keys(current)) {
+      if (key === 'loc' || key === 'comments' || key === 'tokens') {
+        continue;
+      }
+      const value = current[key];
+      if (Array.isArray(value)) {
+        value.forEach(visit);
+      } else if (value != null && typeof value.type === 'string') {
+        visit(value);
+      }
+    }
+  };
+  visit(node);
+  return found;
 }
 
 /**
