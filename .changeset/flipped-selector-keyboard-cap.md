@@ -2,6 +2,6 @@
 '@astryxdesign/core': patch
 ---
 
-[fix] In Selector, a list that flips above its trigger while open shrinks to the room above the software keyboard when stopped at the top viewport gutter, keeping its options accessible and scrollable above the keyboard.
+[fix] Anchored layers flipped or placed above their trigger lift clear of the software keyboard and shrink to the room above it, and Selector's flipped overlay drops its hardcoded top-gutter clamp so tall flipped lists remain scrollable above the keyboard.
 
 @Geervan

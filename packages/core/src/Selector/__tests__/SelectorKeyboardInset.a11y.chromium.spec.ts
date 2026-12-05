@@ -571,29 +571,100 @@ test('a list flipped above its trigger by an option that grows shrinks to the ro
   }).toPass({timeout: 3_000});
 });
 
-test('a flipped list in a short viewport with no keyboard stays within both gutters', async ({
+test('a flipped list capped above the keyboard stays clear within both gutters when the keyboard lowers while open', async ({
   page,
 }) => {
-  const shortViewport = {width: 844, height: 280};
-  const trigger = await openTallStoryNearEnd(page, shortViewport);
+  await installKeyboard(page);
+  await page.setViewportSize(LANDSCAPE);
+  await page.goto(
+    `${storybook.origin}/iframe.html?id=core-selector--pre-selected&viewMode=story`,
+    {waitUntil: 'load'},
+  );
+  const trigger = page.getByRole('combobox');
+  await expect(trigger).toBeVisible();
+  await pinFieldNearEnd(page);
   await trigger.click();
   const listbox = page.getByRole('listbox');
   await expect(listbox).toBeVisible();
   await openEnded(page);
+
+  await growOption(page, 0, 96);
+  await raiseKeyboard(page, LANDSCAPE_COVER);
+
+  await expect(async () => {
+    const facts = await listbox.evaluate(list => {
+      const layer = list.closest<HTMLElement>('[popover]');
+      const box = list.getBoundingClientRect();
+      return {
+        top: box.top,
+        bottom: box.bottom,
+        scrolls: list.scrollHeight > list.clientHeight,
+        alignSelf: layer != null ? getComputedStyle(layer).alignSelf : '',
+      };
+    });
+    expect(facts.alignSelf.endsWith('self-end')).toBe(true);
+    expect(facts.top).toBeGreaterThanOrEqual(15.5);
+    expect(facts.bottom).toBeLessThanOrEqual(LANDSCAPE_LIMIT + 0.5);
+    expect(facts.scrolls).toBe(true);
+  }).toPass({timeout: 3_000});
+
+  await raiseKeyboard(page, 0);
+  await expect(async () => {
+    const facts = await listbox.evaluate(list => {
+      const layer = list.closest<HTMLElement>('[popover]');
+      const box = list.getBoundingClientRect();
+      return {
+        top: box.top,
+        bottom: box.bottom,
+        alignSelf: layer != null ? getComputedStyle(layer).alignSelf : '',
+        inlineMaxHeight: list.style.maxHeight,
+      };
+    });
+    expect(facts.alignSelf.endsWith('self-end')).toBe(true);
+    expect(facts.top).toBeGreaterThanOrEqual(15.5);
+    expect(facts.bottom).toBeLessThanOrEqual(LANDSCAPE.height - 15.5);
+    expect(facts.inlineMaxHeight).toBe('');
+  }).toPass({timeout: 3_000});
+});
+
+test('a flipped list in a short viewport with no keyboard stays within both gutters', async ({
+  page,
+}) => {
+  const shortViewport = {width: 844, height: 280};
+  await installKeyboard(page);
+  await page.setViewportSize(shortViewport);
+  await page.goto(
+    `${storybook.origin}/iframe.html?id=core-selector--pre-selected&viewMode=story`,
+    {waitUntil: 'load'},
+  );
+  const trigger = page.getByRole('combobox');
+  await expect(trigger).toBeVisible();
+  await pinFieldNearEnd(page);
+  await trigger.click();
+  const listbox = page.getByRole('listbox');
+  await expect(listbox).toBeVisible();
+  await openEnded(page);
+
+  // Grow an option past the room below so the browser flips the list above
+  // its trigger while open, and taller than the viewport gutters.
+  await growOption(page, 0, 180);
 
   await expect(async () => {
     const facts = await listbox.evaluate(list => {
       const box = list.getBoundingClientRect();
       const layer = list.closest<HTMLElement>('[popover]');
       const layerBox = layer?.getBoundingClientRect();
+      const alignSelf = layer != null ? getComputedStyle(layer).alignSelf : '';
       return {
         top: box.top,
         bottom: box.bottom,
         layerBottom: layerBox?.bottom ?? Number.NaN,
         scrolls: list.scrollHeight > list.clientHeight,
+        alignSelf,
       };
     });
     const detail = JSON.stringify({...facts, height: shortViewport.height});
+    expect(facts.alignSelf.endsWith('self-end'), detail).toBe(true);
     expect(facts.top, detail).toBeGreaterThanOrEqual(15.5);
     expect(facts.bottom, detail).toBeLessThanOrEqual(
       shortViewport.height - 15.5,
