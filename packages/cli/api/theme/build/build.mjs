@@ -86,6 +86,8 @@ import {
   findInstalledPackage,
   findProjectCoreDir,
   findPackageRoot,
+  realDir,
+  climbsOut,
 } from '../../../foundation/fs/paths.mjs';
 import {isGlobalCopy} from '../../../foundation/release/choose.mjs';
 import {isInReleaseCache} from '../../../foundation/release/cache.mjs';
@@ -4953,13 +4955,16 @@ async function themeBuildInternal(
     // folder, others from the file's own), never with Node's require stack.
     // Only an unresolved relative import is about the link; any other
     // failure (a package not installed) keeps its own remedy.
+    // Paths named from the real working folder, as the real file is: a
+    // folder given through a link still names the file from where it is.
+    const realCwd = realDir(cwd);
     let link = null;
     try {
       if (
         fs.lstatSync(filePath).isSymbolicLink() &&
         /Cannot find (?:module|package) '\.\.?\//.test(err.message)
       )
-        link = fs.realpathSync(filePath);
+        link = path.relative(realCwd, fs.realpathSync(filePath));
     } catch {
       link = null;
     }
@@ -4969,7 +4974,7 @@ async function themeBuildInternal(
       .join(shown);
     throw new AstryxError(
       link
-        ? `${shown} is a link to ${path.relative(cwd, link) || link}, and it could not be loaded (a relative import may be read from the link's folder or from the file's own, depending on the loader); build the file itself: ${message}`
+        ? `${shown} is a link to ${link}, and it could not be loaded (a relative import may be read from the link's folder or from the file's own, depending on the loader); build the file itself: ${message}`
         : message,
       link
         ? [
@@ -4977,20 +4982,19 @@ async function themeBuildInternal(
               // The file itself, with its outputs kept inside the working
               // folder (beside the link) when the file is outside it.
               name: buildSuggestion(
-                path.relative(cwd, link) || link,
+                link,
                 {
                   ...options,
                   // The caller's --out, else beside the link when the file
                   // is outside the working folder.
                   out:
                     options.out ??
-                    (path.relative(cwd, link).startsWith('..') ||
-                    path.isAbsolute(path.relative(cwd, link))
+                    (climbsOut(link) || path.isAbsolute(link)
                       ? path
                           .relative(
-                            cwd,
+                            realCwd,
                             path.join(
-                              path.dirname(filePath),
+                              realDir(path.dirname(filePath)),
                               `${path.basename(filePath).replace(/\.[^.]+$/, '')}.css`,
                             ),
                           )
