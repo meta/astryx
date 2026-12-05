@@ -602,15 +602,20 @@ test("in a popover that sizes to its content, a slider's control takes a text fi
     .getByTestId('slider-popover')
     .locator('.astryx-slider-control');
   await expect(control).toBeVisible();
-  const width = await control.evaluate(
-    // The layout width: the Popover scales in, which a transform reports.
-    element => (element as HTMLElement).offsetWidth,
-  );
-  const rem = await page.evaluate(() =>
-    parseFloat(getComputedStyle(document.documentElement).fontSize),
-  );
-  // The default theme's text field box: 13.75rem.
-  expect(Math.abs(width - 13.75 * rem)).toBeLessThanOrEqual(TOLERANCE);
+  await page.evaluate(async () => document.fonts.ready);
+  // The layout widths: the Popover scales in, which a transform reports.
+  await expect
+    .poll(async () => {
+      const slider = await control.evaluate(
+        element => (element as HTMLElement).offsetWidth,
+      );
+      const field = await page
+        .getByTestId('slider-popover-reference')
+        .locator('input')
+        .evaluate(input => (input.parentElement as HTMLElement).offsetWidth);
+      return Math.abs(slider - field);
+    })
+    .toBeLessThanOrEqual(TOLERANCE);
 });
 
 test('a container with its own size keeps it: the slider adds no minimum', async ({

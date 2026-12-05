@@ -309,6 +309,7 @@ const styles = stylex.create({
         '@supports (-webkit-touch-callout: none)': `max(1rem, ${typeScaleVars['--text-body-size']})`,
       },
     },
+    lineHeight: typeScaleVars['--text-body-leading'],
   },
   // Every part of the control sits in this box, which fills the control's
   // padding box. So padding on the control (a theme rule, `controlStyle`)

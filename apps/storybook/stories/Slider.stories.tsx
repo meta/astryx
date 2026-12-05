@@ -502,24 +502,30 @@ export const InAPopover: Story = {
     docs: {
       description: {
         story:
-          'A Slider in a Popover that sizes to its content. The track takes the default width of a text field.',
+          'A Slider in a Popover that sizes to its content, beside a TextInput. The track takes the default width of the text field.',
       },
     },
   },
   render: () => {
     const [isOpen, setIsOpen] = useState(true);
     const [value, setValue] = useState(40);
+    const [name, setName] = useState('');
     return (
-      <Popover
-        isOpen={isOpen}
-        onOpenChange={setIsOpen}
-        placement="below"
-        alignment="start"
-        label="Volume"
-        data-testid="slider-popover"
-        content={<Slider label="Volume" value={value} onChange={setValue} />}>
-        <Button label="Volume" />
-      </Popover>
+      <div style={{display: 'flex', gap: 16, alignItems: 'flex-start'}}>
+        <Popover
+          isOpen={isOpen}
+          onOpenChange={setIsOpen}
+          placement="below"
+          alignment="start"
+          label="Volume"
+          data-testid="slider-popover"
+          content={<Slider label="Volume" value={value} onChange={setValue} />}>
+          <Button label="Volume" />
+        </Popover>
+        <div data-testid="slider-popover-reference">
+          <TextInput label="Name" value={name} onChange={setName} />
+        </div>
+      </div>
     );
   },
 };
