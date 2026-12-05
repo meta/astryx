@@ -125,7 +125,7 @@ interface RangeEntry {
 /**
  * Apply highlight ranges for a single line's tokens.
  * The line div holds its text directly, or inside one content element, as a
- * single text node (a zero-width space placeholder for an empty line).
+ * single text node. An empty line holds a line break element and no text.
  */
 function applyLineRanges(
   lineDiv: Element,
