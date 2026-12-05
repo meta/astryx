@@ -114,6 +114,7 @@ import type {
 } from '../DropdownMenu/DropdownMenu';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
+import {contextMenuClaims} from './contextMenuClaims';
 import {
   useAdaptivePresentation,
   type AdaptivePresentation,
@@ -782,9 +783,24 @@ function ContextMenuRoot({
     [openAttached, closeMenu],
   );
 
+  // The trigger answers context requests, so an attached menu around it
+  // leaves the requests that start on the trigger to this menu. The trigger
+  // renders only while no element is attached.
+  useEffect(() => {
+    const trigger = triggerRef.current;
+    if (trigger != null) {
+      if (isDisabled) {
+        contextMenuClaims.delete(trigger);
+      } else {
+        contextMenuClaims.add(trigger);
+      }
+    }
+  }, [isDisabled]);
+
   const handleContextMenu = useCallback(
     (e: React.MouseEvent) => {
-      if (isDisabled) {
+      // An attached menu inside the trigger answered this request already.
+      if (isDisabled || contextMenuClaims.has(e.nativeEvent)) {
         return;
       }
       e.preventDefault();
@@ -863,7 +879,10 @@ function ContextMenuRoot({
   );
   const handleTriggerTouchStart = useCallback(
     (event: React.TouchEvent<HTMLElement>) => {
-      handleLongPressTouchStart(event);
+      // An attached menu inside the trigger owns a hold that starts on it.
+      if (!contextMenuClaims.has(event.nativeEvent)) {
+        handleLongPressTouchStart(event);
+      }
       onTouchStartProp?.(event);
     },
     [handleLongPressTouchStart, onTouchStartProp],

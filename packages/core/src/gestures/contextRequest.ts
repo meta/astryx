@@ -55,6 +55,12 @@ export interface ContextRequestOptions {
    * so no request around the element hears them either. @default () => false
    */
   ignores?: (target: unknown) => boolean;
+  /**
+   * Whether an input on `target` belongs to a menu inside the element that
+   * answers it after this request hears it. The request neither answers such
+   * an input nor takes its touch. @default () => false
+   */
+  yields?: (target: unknown) => boolean;
 }
 
 /**
@@ -66,10 +72,11 @@ const MENU_ECHO_MS = 500;
 /**
  * Menu events and keys a request already answered: one inside nested
  * requests reaches only the innermost, as a hold resolves to one winner.
- * Every copy of Core shares the set, so nested requests from two copies
- * still answer once.
+ * ContextMenu reads and writes the same set by name (sharedSlots in
+ * scripts/shared-identity.baseline.json). Every copy of Core shares the set,
+ * so nested requests from two copies still answer once.
  */
-const answered = sharedWeakSet<Event>('gestures/context-request/answered', 1);
+const answered = sharedWeakSet<object>('gestures/context-request/answered', 1);
 
 const POINTER_KINDS: ReadonlySet<string> = new Set(['touch', 'mouse', 'pen']);
 
@@ -89,6 +96,7 @@ export function attachContextRequest(
 ): () => void {
   const isEnabled = () => options.isEnabled?.() !== false;
   const isIgnored = (target: unknown) => options.ignores?.(target) === true;
+  const isYielded = (target: unknown) => options.yields?.(target) === true;
   // Inside an open shadow root, a listener outside it sees the shadow host as
   // the event's target. The composed path starts at the node the input
   // reached, as the gesture host reads it for touches.
@@ -112,6 +120,7 @@ export function attachContextRequest(
       if (
         !isEnabled() ||
         isIgnored(touch.target) ||
+        isYielded(touch.target) ||
         host.keepsPressBetween(touch.target, element)
       ) {
         return false;
@@ -152,7 +161,7 @@ export function attachContextRequest(
     const menu = event as MouseEvent;
     // A hold-repeat control inside owns only its hold: its right click
     // reaches this request. A request inside already answered this event.
-    if (!isEnabled() || answered.has(menu)) {
+    if (!isEnabled() || answered.has(menu) || isYielded(originOf(menu))) {
       return;
     }
     answered.add(menu);
@@ -194,7 +203,12 @@ export function attachContextRequest(
       (key.key === 'F10' && key.shiftKey) || key.key === 'ContextMenu';
     // A hold-repeat control inside owns only its hold: Shift+F10 on it
     // reaches this request.
-    if (!isRequestKey || !isEnabled() || answered.has(key)) {
+    if (
+      !isRequestKey ||
+      !isEnabled() ||
+      answered.has(key) ||
+      isYielded(originOf(key))
+    ) {
       return;
     }
     answered.add(key);

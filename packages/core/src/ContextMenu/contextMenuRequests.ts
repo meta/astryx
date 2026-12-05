@@ -14,6 +14,10 @@
 
 import {attachContextRequest} from '../gestures/contextRequest';
 import {sharedWeakSet} from '../utils/sharedRealm';
+import {
+  contextMenuClaims,
+  hasInnerContextMenuTrigger,
+} from './contextMenuClaims';
 import type {ContextMenuAttachedRequest} from './ContextMenu';
 
 /**
@@ -76,7 +80,7 @@ export function attachContextMenuRequests(
 
   const attach = () => {
     detach();
-    detach = attachContextRequest(element, {
+    const detachRequest = attachContextRequest(element, {
       onRequest: request => {
         if (isDestroyed) {
           return;
@@ -97,7 +101,28 @@ export function attachContextMenuRequests(
       },
       isEnabled: () => !isDestroyed && options.isDisabled !== true,
       ignores: target => isInMenuContainerBelow(element, target),
+      yields: target => hasInnerContextMenuTrigger(target, element),
     });
+    // A touch this request may hold belongs to it, so a ContextMenu around
+    // the element leaves its long press alone.
+    const onTouchStart = (event: Event): void => {
+      const origin = event.composedPath()[0] ?? event.target;
+      if (
+        !isDestroyed &&
+        options.isDisabled !== true &&
+        !isInMenuContainerBelow(element, origin) &&
+        !hasInnerContextMenuTrigger(origin, element)
+      ) {
+        contextMenuClaims.add(event);
+      }
+    };
+    if (options.isDisabled !== true) {
+      element.addEventListener('touchstart', onTouchStart, {passive: true});
+    }
+    detach = () => {
+      element.removeEventListener('touchstart', onTouchStart);
+      detachRequest();
+    };
   };
   menuContainers.add(menuContainer);
   attach();
