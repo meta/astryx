@@ -374,7 +374,7 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
         path.resolve(import.meta.dirname, 'lib/heavy-turn.mjs'),
         'utf8',
       ),
-    ).toContain('isForkPull(pull, owner, repo)');
+    ).toContain('!appCounts && isForkPull(pull, owner, repo)');
   });
 
   it('reads a checked-in roster without its comments, and an unreadable one as empty', async () => {
