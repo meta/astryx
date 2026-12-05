@@ -782,18 +782,20 @@ export function ContextMenu({
   );
 
   // The trigger answers context requests, so an attached menu around it
-  // leaves the requests that start on the trigger to this menu. The trigger
-  // renders only while no element is attached.
-  useEffect(() => {
-    const trigger = triggerRef.current;
-    if (trigger != null) {
-      if (isDisabled) {
-        contextMenuClaims.delete(trigger);
-      } else {
-        contextMenuClaims.add(trigger);
+  // leaves the requests that start on the trigger to this menu. A replaced
+  // trigger element claims them at once, and a disabled one never does.
+  const claimTrigger = useCallback(
+    (trigger: HTMLElement | null) => {
+      if (trigger == null || isDisabled) {
+        return undefined;
       }
-    }
-  }, [isDisabled]);
+      contextMenuClaims.add(trigger);
+      return () => {
+        contextMenuClaims.delete(trigger);
+      };
+    },
+    [isDisabled],
+  );
 
   const handleContextMenu = useCallback(
     (e: React.MouseEvent) => {
@@ -1057,7 +1059,7 @@ export function ContextMenu({
   const SheetForContent = usesSheetActionList
     ? MenuBottomSheet
     : MenuBottomSheetWithoutActionList;
-  const triggerElementRef = useMergedRefs(ref, triggerRef);
+  const triggerElementRef = useMergedRefs(ref, triggerRef, claimTrigger);
   const cursorAnchorElementRef = useMergedRefs(cursorAnchorRef, layer.ref);
 
   const cursorAnchor = (
