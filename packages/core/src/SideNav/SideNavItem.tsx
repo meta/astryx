@@ -638,8 +638,9 @@ export function SideNavItem({
     () =>
       createAnimatedLayout(
         () =>
-          groupRef.current?.parentElement?.closest('[role="dialog"], nav') ??
-          null,
+          groupRef.current?.parentElement?.closest(
+            'dialog, [role="dialog"], nav',
+          ) ?? null,
       ),
     [],
   );
