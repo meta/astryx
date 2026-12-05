@@ -36,16 +36,16 @@ import {flushSync} from 'react-dom';
 import {holdEntranceInput} from '../Layer/holdEntranceInput';
 import {notifyTopLayerEntry} from '../Layer/modalOutlet';
 import {runPopoverOperation} from '../Layer/popoverOperations';
+import {ownsFocus} from '../utils/focusReturn';
 import {
   ancestorsAbove,
   focusedOutsideFrames,
   framesHolding,
-  isLayerFocusStranded,
-  ownsFocus,
-  prepareFocusReturnOnRemoval,
-  trackLayerFocus,
-  type LayerFocusRecord,
-} from '../utils/focusReturn';
+  isDrawerFocusStranded,
+  prepareDrawerFocusReturnOnRemoval,
+  trackDrawerFocus,
+  type DrawerFocusRecord,
+} from './drawerFrameFocus';
 
 /** Slack past the computed transition before the backstop gives up waiting. */
 const EXIT_BACKSTOP_BUFFER_MS = 50;
@@ -146,7 +146,7 @@ export function useDrawerDialogPresence({
   // returns focus to it.
   const triggerElementRef = useRef<HTMLElement | null>(null);
   // Whether focus entered the drawer during this open cycle.
-  const focusRecordRef = useRef<LayerFocusRecord | null>(null);
+  const focusRecordRef = useRef<DrawerFocusRecord | null>(null);
 
   // Syncs the drawer's native host with `isOpen`. It shows or hides the
   // top-layer host, keeps the opener, waits for the exit, and returns focus.
@@ -161,13 +161,7 @@ export function useDrawerDialogPresence({
         triggerElementRef.current =
           document.activeElement as HTMLElement | null;
         focusRecordRef.current?.stopListening();
-        focusRecordRef.current = trackLayerFocus({
-          getLayer: () => dialog,
-          opener: triggerElementRef.current,
-          doc: dialog.ownerDocument,
-          isFocusMovedInOnOpen: isModal,
-          isStandalone: true,
-        });
+        focusRecordRef.current = trackDrawerFocus(dialog, isModal);
         showDrawerHost(dialog, isModal);
         // React's autoFocus calls .focus() during commit, before the native host
         // is visible, so it silently fails — honour data-autofocus instead (same
@@ -209,10 +203,7 @@ export function useDrawerDialogPresence({
       const record = focusRecordRef.current;
       focusRecordRef.current = null;
       record?.stopListening();
-      if (
-        record != null &&
-        isLayerFocusStranded(record, {readsFrameChain: true})
-      ) {
+      if (record != null && isDrawerFocusStranded(record, dialog)) {
         triggerElementRef.current?.focus();
       } else if (focusedOutside != null && !ownsFocus(focusedOutside)) {
         focusedOutside.focus({preventScroll: true});
@@ -236,9 +227,7 @@ export function useDrawerDialogPresence({
   useEffect(() => {
     const dialog = dialogRef.current;
     const returnFocusOnRemoval =
-      dialog == null
-        ? null
-        : prepareFocusReturnOnRemoval(dialog, {readsFrameChain: true});
+      dialog == null ? null : prepareDrawerFocusReturnOnRemoval(dialog);
     return () => {
       focusRecordRef.current?.stopListening();
       focusRecordRef.current = null;

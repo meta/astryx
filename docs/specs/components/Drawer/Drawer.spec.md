@@ -46,7 +46,7 @@ system_specs: [spec:AST-027/DEC-3, spec:AST-094]
 | Behavior                | Drawer-owned visibility is controlled by the caller for a viewport-relative, full-height logical-side overlay. `hasScrim` at native open selects `showModal()` or a manual Popover API host; changing it while open is unsupported. The shared layer dismissal stack gates Escape and platform close for the full rendered lifetime, and `purpose` decides, as in Dialog, whether Escape, platform close, and scrim click request close. Drawer renders no close control of its own. The browser top layer owns paint order in both presentations, exit renders current children, and completed close returns focus to the element focused at open when the close would strand focus (`spec:AST-116` FR17). |
 | End-user impact         | A drawer paints no close control of its own; a close button appears in a `DrawerHeader` title row where the caller composes one. `form` drawers ignore scrim clicks, and `required` drawers ignore Escape, platform close, and scrim clicks; a modal `required` drawer is announced as an alert dialog. Shared topmost/IME Escape routing, top-layer paint order, one dismissal per request, and focus return apply in both presentations.                                                                                                                                                                                                                                                                  |
 | Builder impact          | Import from `@astryxdesign/core/Drawer` or the Core root. For a visible close action, compose `<DrawerHeader title onOpenChange>` in a `Layout` header slot, as `DialogHeader` is composed in Dialog. The Content area is inset by `--spacing-4` by default; `padding={0}` gives a full-bleed Content area. Set `purpose` where Dialog would. State and content remain caller-owned; Drawer renders the caller's current children during exit. Sibling composition is current consumer guidance, and a consumer `onKeyDown` that prevents default cancels Escape dismissal.                                                                                                                                 |
-| Compatibility/readiness | Records shipped behavior; no public change. Drawer is a Core component imported from `@astryxdesign/core/Drawer` (DEC-3). Five implementation gaps and one platform limit, listed under Current-state impact.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Compatibility/readiness | Records shipped behavior; no public change. Drawer is a Core component imported from `@astryxdesign/core/Drawer` (DEC-3). Five implementation gaps, one platform limit, and the FR8 case on a page that hides the frame chain, listed under Current-state impact.                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | Review checks           | Reject regional, docked, or block-axis models; claims that modality and scrim are currently independent; reintroduction of a Drawer-local Escape registry, a page-level z-index band, or a Drawer-owned close button; a dismissal policy that diverges from Dialog's `purpose`; claims that mixed-presentation or nested stacking is guaranteed beyond the shared stack's contract; a surviving `@astryxdesign/lab` export; or claims of stable API/theming compatibility that `architecture:public-component-api` has not admitted.                                                                                                                                                                        |
 | Governing rules         | `family:overlay-dismissal`; `architecture:layer-runtime`; `architecture:container-padding`; `spec:AST-027/DEC-3`; `design:reduced-motion`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
@@ -116,12 +116,26 @@ Consumer migration instructions belong in consumer docs and release notes.
   the frame, focus returns to the shadow host if the host can take focus, and
   otherwise stays on the captured element. When it takes focus from a control
   in a frame of another origin, focus returns to that frame element, and the
-  frame's document has no focused control. Above a frame of another origin,
-  when a page holds the Drawer's frame chain inside a closed shadow root and
-  its focused element may host a closed shadow root (an element that
-  `attachShadow` accepts, with no open shadow root of its own), a completed
-  close returns focus to the captured element, and a modal close gives that
-  element no focus back.
+  frame's document has no focused control.
+- FR8 on a page that hides the frame chain: above a frame of another origin,
+  a page that holds the Drawer's frame chain inside a closed shadow root does
+  not show whether its focus is in that chain. A completed close leaves focus
+  on that page's focused element, read through open shadow roots, when the
+  element cannot host that shadow root: an element outside the HTML
+  namespace; an HTML element whose local name has no hyphen and is not
+  `article`, `aside`, `blockquote`, `body`, `div`, `footer`, `h1`–`h6`,
+  `header`, `main`, `nav`, `p`, `section` or `span`; an element that hosts an
+  open shadow root; an element named `annotation-xml`, `color-profile`,
+  `font-face`, `font-face-src`, `font-face-uri`, `font-face-format`,
+  `font-face-name` or `missing-glyph`; and a defined autonomous custom element
+  whose class's `disabledFeatures` is an array that holds `shadow`. For every
+  other focused element on that page, the close
+  returns focus to the captured element, and a modal close gives that element
+  no focus back: one of the named built-in elements, also when it hosts a
+  closed shadow root or is a customized built-in element whose class disables
+  shadow roots; and an element whose local name has a hyphen, also when it
+  hosts a closed shadow root or its local name is not a valid custom element
+  name.
 
 ## Ownership boundary
 
