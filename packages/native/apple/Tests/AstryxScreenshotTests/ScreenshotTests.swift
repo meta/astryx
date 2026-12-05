@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // Draws Button, TextInput, Text, Heading, Card and Banner, in light and dark
-// and in their key states, on the iOS Simulator. Each state must draw something over the body background. When
+// and in their key states (Button's icon and content forms among them), on the iOS Simulator. Each state must draw something over the body background. When
 // ASTRYX_SCREENSHOT_DIR is set (CI sets it), each image is also written there
 // as <Component>/<state>-<light|dark>.png, so a run's captures can sit beside
 // the web component screenshots.
@@ -71,6 +71,31 @@ func allCaptures() -> [Capture] { [
   Capture("Button", "loading") { Astryx.Button(label: "Saving", variant: .primary, isLoading: true) {} },
   Capture("Button", "disabled") { Astryx.Button(label: "Continue", variant: .primary, isDisabled: true) {} },
   Capture("Button", "fills-width") { Astryx.Button(label: "Sign in", variant: .primary, width: .fill) {} },
+  // Core's icon, icon-only form, visible-text override and trailing content.
+  Capture("Button", "icon-only-sizes") {
+    HStack(spacing: 8) {
+      Astryx.Button(label: "Settings", size: .sm, icon: .wrench, isIconOnly: true) {}
+      Astryx.Button(label: "Settings", size: .md, icon: .wrench, isIconOnly: true) {}
+      Astryx.Button(label: "Settings", size: .lg, icon: .wrench, isIconOnly: true) {}
+    }
+  },
+  Capture("Button", "icon-with-words") { Astryx.Button(label: "Filter", icon: .funnel) {} },
+  Capture("Button", "children") { Astryx.Button(label: "Save this draft", variant: .primary, children: "Save") {} },
+  Capture("Button", "end-content") {
+    Astryx.Button(label: "Filter", icon: .funnel, onClick: {}, endContent: { Icon(.chevronDown) })
+  },
+  // An interruptible loading Button before the spinner's reveal delay: its
+  // words stay painted. The spinner after the delay, and at once under Reduce
+  // Motion, are timing states the unit tests check.
+  Capture("Button", "busy-before-reveal") {
+    Astryx.Button(label: "Retry", variant: .primary, isLoading: true, isInterruptible: true) {}
+  },
+  Capture("Button", "content-largest-text", largestText: true) {
+    VStack(alignment: .leading, spacing: 8) {
+      Astryx.Button(label: "Settings", icon: .wrench, isIconOnly: true) {}
+      Astryx.Button(label: "Filter", icon: .funnel, onClick: {}, endContent: { Icon(.chevronDown) })
+    }
+  },
 
   // TextInput: empty with a placeholder, filled, a password, and disabled.
   Capture("TextInput", "placeholder") {
