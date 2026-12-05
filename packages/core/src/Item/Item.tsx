@@ -1184,3 +1184,74 @@ export function Item({
 }
 
 Item.displayName = 'Item';
+
+export interface StaticLabelItemProps {
+  label: string;
+  align?: ItemAlign;
+  density?: ItemDensity;
+  xstyle?: ItemProps['xstyle'];
+  className?: string;
+  style?: React.CSSProperties;
+  ref?: React.Ref<HTMLElement>;
+}
+
+/**
+ * A row with only a string label and no action. It renders the same DOM as
+ * Item, without Item's hooks and context providers, so a long list of these
+ * rows mounts in less time. Under an edge control or a label-needed context,
+ * it renders Item.
+ */
+export function StaticLabelItem({
+  label,
+  align = 'center',
+  density = 'balanced',
+  xstyle,
+  className,
+  style,
+  ref,
+}: StaticLabelItemProps) {
+  const edgeControl = use(ItemTrailingContext);
+  const isLabelNeeded = use(ItemLabelNeededContext);
+  if (edgeControl != null || isLabelNeeded) {
+    return (
+      <Item
+        ref={ref}
+        label={label}
+        align={align}
+        density={density}
+        xstyle={xstyle}
+        className={className}
+        style={style}
+      />
+    );
+  }
+  return (
+    <div
+      ref={ref as React.Ref<HTMLDivElement>}
+      {...mergeProps(
+        themeProps('item', {
+          density,
+          align,
+          highlighted: null,
+          selected: null,
+          disabled: null,
+        }),
+        stylex.props(
+          focusWithinOwner,
+          styles.root,
+          densityStyles[density],
+          align === 'start' && styles.alignStart,
+          align === 'first-line' && styles.alignFirstLine,
+          xstyle,
+        ),
+        className,
+        style,
+      )}>
+      <span {...stylex.props(styles.content)}>
+        <span {...stylex.props(styles.label, styles.labelSingleTruncate)}>
+          {label}
+        </span>
+      </span>
+    </div>
+  );
+}
