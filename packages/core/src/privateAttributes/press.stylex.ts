@@ -124,10 +124,13 @@ const TRAVELLING_SURFACE = 'var(--_travelling-surface, none)';
 const TRAVELLING_SURFACE_LAYER = 'var(--_travelling-surface, 0 0 transparent)';
 /**
  * A tint one divider tall, just above the row: over the row before's divider.
- * A travelling row keeps its surface under the tint.
+ * A travelling row keeps its surface under the tint. Each tint is a plain
+ * constant. An app's own Babel preset can turn an arrow helper into a function
+ * expression. StyleX cannot evaluate that expression.
  */
-const tintAbove = (tint: string) =>
-  `0 ${PAST_DIVIDER} 0 0 ${tint}, ${TRAVELLING_SURFACE_LAYER}`;
+const TINT_ABOVE_PRESSED = `0 ${PAST_DIVIDER} 0 0 ${mousePressed}, ${TRAVELLING_SURFACE_LAYER}`;
+const TINT_ABOVE_HOVER = `0 ${PAST_DIVIDER} 0 0 ${colorVars['--color-overlay-hover']}, ${TRAVELLING_SURFACE_LAYER}`;
+const TINT_ABOVE_PRESS_PAINT = `0 ${PAST_DIVIDER} 0 0 var(--_press-paint), ${TRAVELLING_SURFACE_LAYER}`;
 
 export const rowPressLayerStyles = stylex.create({
   /**
@@ -280,23 +283,23 @@ export const rowPressLayerStyles = stylex.create({
         ':not(:first-child)': {
           default: null,
           ':active': {
-            default: tintAbove(mousePressed),
+            default: TINT_ABOVE_PRESSED,
             [COARSE]: TRAVELLING_SURFACE,
           },
           [HOVER_HOVER]: {
             default: null,
-            ':hover': tintAbove(colorVars['--color-overlay-hover']),
-            ':active': tintAbove(mousePressed),
+            ':hover': TINT_ABOVE_HOVER,
+            ':active': TINT_ABOVE_PRESSED,
           },
           // A press the controller paints. Under a coarse pointer, the press
           // layer covers the divider above. Elsewhere the strip takes the
           // row's own press paint, which follows the release's strength.
           [PRESSED_ON]: {
-            default: tintAbove('var(--_press-paint)'),
+            default: TINT_ABOVE_PRESS_PAINT,
             [COARSE]: TRAVELLING_SURFACE,
           },
           [PRESSED_FADING]: {
-            default: tintAbove('var(--_press-paint)'),
+            default: TINT_ABOVE_PRESS_PAINT,
             [COARSE]: TRAVELLING_SURFACE,
           },
         },

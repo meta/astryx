@@ -29,9 +29,10 @@
 
 import {describe, it, expect} from 'vitest';
 import {
+  CONTAINER_RADIUS_CORNER_VARS,
+  CONTAINER_RADIUS_VAR,
   derivedVarRegistry,
   getDerivedVars,
-  radiusCornerVars,
 } from './derivedVarRegistry';
 import {readdirSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -52,7 +53,6 @@ type DerivedDocEntry = {
   property: string;
   vars?: string[];
   expand?: string;
-  corners?: boolean;
 };
 
 // ---------------------------------------------------------------------------
@@ -360,18 +360,11 @@ const PRIVATE_SYSTEM_VARS = new Set([
   '--_container-corner-start-end',
   '--_container-corner-end-start',
   '--_container-corner-end-end',
-  // A rounded host's radius, copied for the shared corner reading in
-  // Layout/containerCorners.stylex.ts. The host's own radius variables are
-  // the theme surface.
-  '--_container-host-radius',
-  '--_container-host-radius-top-left',
-  '--_container-host-radius-top-right',
-  '--_container-host-radius-bottom-right',
-  '--_container-host-radius-bottom-left',
-  '--_container-host-radius-start-start',
-  '--_container-host-radius-start-end',
-  '--_container-host-radius-end-start',
-  '--_container-host-radius-end-end',
+  // The container's radius: a rounded host sets the whole radius, and the
+  // theme pipeline writes each corner of a themed host radius
+  // (Layout/containerCorners.stylex.ts reads them).
+  CONTAINER_RADIUS_VAR,
+  ...CONTAINER_RADIUS_CORNER_VARS,
   // The container-padding record's block-edge bleed: a padding publisher
   // gives its block padding only to a direct first or last Table.
   '--_container-bleed-block-start',
@@ -394,11 +387,7 @@ const CROSS_COMPONENT_VARS: Record<string, string[]> = {
   // owns and documents it (and sets it itself when it is the group root).
   AvatarGroup: ['--_avatar-group-overlap'],
   // BreadcrumbItem tunes the DropdownMenu it opens.
-  Breadcrumbs: [
-    '--_dropdown-menu-radius',
-    '--_dropdown-menu-padding',
-    ...radiusCornerVars('--_dropdown-menu-radius'),
-  ],
+  Breadcrumbs: ['--_dropdown-menu-radius', '--_dropdown-menu-padding'],
   // SelectableCard draws its selection ring through the Card shadow slot.
   SelectableCard: ['--_card-ring'],
   // Toolbar offsets the TabList indicator it hosts.
@@ -547,20 +536,11 @@ describe('component CSS vars are documented and themeable', () => {
 
   for (const {dir, sourceVars, docVars, docDerived} of components) {
     const crossVars = new Set(CROSS_COMPONENT_VARS[dir] || []);
-    // The theme pipeline writes each corner variable of a `corners` entry, so
-    // the entry documents them.
-    const cornerVars = new Set(
-      docDerived
-        .filter(d => d.corners)
-        .flatMap(d => (d.vars || []).flatMap(radiusCornerVars)),
-    );
-
     it(`${dir}: all source vars are in doc file`, () => {
       const undocumented = sourceVars.filter(
         v =>
           !docVars.includes(v) &&
           !crossVars.has(v) &&
-          !cornerVars.has(v) &&
           !PRIVATE_SYSTEM_VARS.has(v),
       );
       expect(

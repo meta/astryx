@@ -185,6 +185,7 @@ describe('architecture:react-component-runtime INV12 source boundary', () => {
       'TopNav/useDrawerSectionReveal.ts',
       'TreeList/TreeList.tsx',
       'hooks/useAnimatedLayout.ts',
+      'motion/useLayoutReveal.ts',
     ]);
   });
 });
