@@ -572,10 +572,26 @@ describe('the default check of the touched components', () => {
     }
   });
 
-  it('leaves a changed audit spec to the dependent-audit leg when it owes it, as CI calls the runner', () => {
+  it('leaves a changed audit spec to the dependent-audit leg when it owes it, with the files CI copies', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'changed-audit-'));
     const DRAWER_AUDIT =
       'packages/core/src/Drawer/__tests__/DrawerAudit.a11y.chromium.spec.ts';
+    // The runner and its planner copied out of the tree, as CI's step copies them.
+    const runner = path.join(
+      dir,
+      'tools/.github/scripts/a11y-pr-contracts.mjs',
+    );
+    for (const file of [
+      '.github/scripts/a11y-pr-contracts.mjs',
+      '.github/scripts/a11y-dependent-audits.mjs',
+      '.github/scripts/lib/a11y-spec-files.mjs',
+      'scripts/lib/duration-split.mjs',
+    ]) {
+      fs.mkdirSync(path.dirname(path.join(dir, 'tools', file)), {
+        recursive: true,
+      });
+      fs.copyFileSync(path.join(root, file), path.join(dir, 'tools', file));
+    }
     const plan = (specsChanged, filesChanged) => {
       const specsFile = path.join(dir, 'specs.txt');
       const filesFile = path.join(dir, 'files.txt');
@@ -584,7 +600,7 @@ describe('the default check of the touched components', () => {
       return execFileSync(
         process.execPath,
         [
-          path.join(root, '.github/scripts/a11y-pr-contracts.mjs'),
+          runner,
           '--changed-only',
           specsFile,
           '--changed-files',
@@ -618,6 +634,21 @@ describe('the default check of the touched components', () => {
       expect(plan([owed[0]], [owed[0], PRIMITIVE])).not.toContain(owed[0]);
     } finally {
       fs.rmSync(dir, {recursive: true, force: true});
+    }
+  });
+
+  it('copies the dependent-audit planner beside the runner in CI', () => {
+    const step = fs.readFileSync(
+      path.join(root, '.github/workflows/ci.yml'),
+      'utf8',
+    );
+    for (const file of [
+      '.github/scripts/a11y-dependent-audits.mjs',
+      '.github/scripts/lib/a11y-spec-files.mjs',
+    ]) {
+      expect(step).toContain(
+        `git show "$WORKFLOW_SHA:${file}" > "$RUNNER_TEMP/a11y/${file}"`,
+      );
     }
   });
 

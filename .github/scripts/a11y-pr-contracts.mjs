@@ -1309,17 +1309,36 @@ function listSpecs(root) {
  * @param {string} root
  * @param {string[]} changed every changed path
  */
-async function dependentLegAudits(root, changed) {
-  const {listAuditSpecs, planDependentAudits, readPrimitives} =
-    await import('./a11y-dependent-audits.mjs');
-  const plan = planDependentAudits({
-    changed,
-    primitives: readPrimitives(root),
-    specs: listAuditSpecs(root),
-    importers: importerGraph(root),
-    seconds: {},
-  });
-  return new Set(plan.owed);
+async function dependentLegAudits(root, changed, policySha) {
+  // A planner that cannot load or plan owes nothing: the changed spec then runs
+  // here, perhaps twice, and never fails the job.
+  try {
+    const {listAuditSpecs, planDependentAudits, readPrimitives} =
+      await import('./a11y-dependent-audits.mjs');
+    // The leg reads the primitive list at the merge commit, as this does.
+    const primitives = policySha
+      ? JSON.parse(
+          readPolicySource(
+            root,
+            '.github/a11y-shared-primitives.json',
+            policySha,
+          ),
+        ).primitives
+      : readPrimitives(root);
+    const plan = planDependentAudits({
+      changed,
+      primitives,
+      specs: listAuditSpecs(root),
+      importers: importerGraph(root),
+      seconds: {},
+    });
+    return new Set(plan.owed);
+  } catch (error) {
+    console.log(
+      `::warning::The dependent-audit planner could not run (${error.message}); a changed audit spec runs here.`,
+    );
+    return new Set();
+  }
 }
 
 async function main() {
@@ -1422,7 +1441,7 @@ async function main() {
         routing.mode === 'audit' && changedPaths.includes(file),
     );
   const owedByDependentLeg = changedAuditSpec
-    ? await dependentLegAudits(root, allChangedPaths)
+    ? await dependentLegAudits(root, allChangedPaths, policySha)
     : new Set();
   const budgeted = (() => {
     if (changedOnlyFile == null) return {run: routed, notRun: []};
