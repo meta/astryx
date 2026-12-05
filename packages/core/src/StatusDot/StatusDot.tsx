@@ -136,6 +136,17 @@ const variants = stylex.create({
 });
 
 /**
+ * A theme-added variant that the theme does not paint draws as the neutral
+ * dot. The target still reflects the variant. A theme rule for it wins over
+ * this paint.
+ */
+function variantStyle(variant: StatusDotVariant) {
+  return Object.hasOwn(variants, variant)
+    ? variants[variant]
+    : variants.neutral;
+}
+
+/**
  * Status dot variant type derived from StatusDotVariantMap.
  * Extensible via module augmentation of StatusDotVariantMap.
  */
@@ -230,7 +241,7 @@ export function StatusDot({
         themeProps('status-dot', {variant}),
         stylex.props(
           styles.base,
-          variants[variant],
+          variantStyle(variant),
           isPulsing && styles.pulsing,
           isPulsing && styles.reducedMotion,
           xstyle,

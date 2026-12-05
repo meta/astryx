@@ -4,7 +4,7 @@ import {describe, it, expect} from 'vitest';
 import {render, screen} from '@testing-library/react';
 import * as stylex from '@stylexjs/stylex';
 import {colorVars} from '../theme/tokens.stylex';
-import {StatusDot} from './StatusDot';
+import {StatusDot, type StatusDotVariant} from './StatusDot';
 import {getForcedColorsRules} from '../__tests__/forcedColors';
 import {declaredValue} from '../__tests__/stylexDeclarations';
 import {rulesDeclaredFor} from '../__tests__/pressState';
@@ -269,6 +269,20 @@ describe('StatusDot contract', () => {
       expect(declaredValue(dot, 'color'), variant).toBe(ink);
       expect(dot).toHaveAttribute('data-variant', variant);
     }
+  });
+
+  it('draws a theme-added variant the theme does not paint as the neutral dot, still reflecting it', () => {
+    const neutral = renderDot({variant: 'neutral', label: 'Neutral'});
+    const dot = renderDot({
+      variant: 'paused' as StatusDotVariant,
+      label: 'Paused',
+    });
+    expect(declaredValue(dot, 'background-color')).toBe(
+      declaredValue(neutral, 'background-color'),
+    );
+    expect(declaredValue(dot, 'color')).toBe(declaredValue(neutral, 'color'));
+    expect(declaredValue(dot, 'background-color')).not.toBeNull();
+    expect(dot).toHaveAttribute('data-variant', 'paused');
   });
 
   it('pulses over 2 seconds, ease-in-out, without end', () => {

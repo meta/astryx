@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import type {Meta, StoryObj} from '@storybook/react';
-import {StatusDot} from '@astryxdesign/core/StatusDot';
+import {StatusDot, type StatusDotVariant} from '@astryxdesign/core/StatusDot';
 
 const meta: Meta<typeof StatusDot> = {
   title: 'Core/StatusDot',
@@ -133,6 +133,20 @@ export const WithIcon: Story = {
       <StatusDot variant="success" label="Verified" icon={<DiamondIcon />} />
       <StatusDot variant="accent" label="Featured" icon={<DiamondIcon />} />
       <span style={{fontSize: '11px'}}>icon carries the status as a shape</span>
+    </div>
+  ),
+};
+
+/**
+ * A variant a theme adds but does not paint draws as the neutral dot. It
+ * still reflects `data-variant="paused"`, so a theme rule for it wins.
+ */
+export const UnpaintedThemeVariant: Story = {
+  render: () => (
+    <div style={{display: 'flex', gap: '24px', alignItems: 'center'}}>
+      <StatusDot variant="neutral" label="Neutral" />
+      <StatusDot variant={'paused' as StatusDotVariant} label="Paused" />
+      <span style={{fontSize: '11px'}}>neutral, then an unpainted paused</span>
     </div>
   ),
 };
