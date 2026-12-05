@@ -889,9 +889,9 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
   Implementation gap: **Unseen controls under a band.** The press check sees
   only what the browser hit-tests, so a control styled `pointer-events: none`
   (such as a disabled Link, Item row or Token), a control in an `inert`
-  subtree, and a control inside another shadow root than the band's or an
-  iframe are not press-check targets, and a neighbor's band can take a tap that lands on
-  them.
+  subtree, and a control inside a shadow root that does not hold the band,
+  or inside an iframe, are not press-check targets, and a neighbor's band can
+  take a tap that lands on them.
 - **FR43 — Gestures work on the web.** Gestures attach for every pointer, a
   mouse, a pen, and a finger, not only a coarse primary pointer. A part that
   follows a pointer's drag, such as a switch's or a slider's thumb, a sheet, a

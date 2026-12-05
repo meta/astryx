@@ -27,7 +27,7 @@ export const docs = {
     {
       name: 'ButtonGroup',
       displayName: 'Button Group',
-      description: 'Groups multiple buttons together with connected styling: shared borders, proper border-radius handling (only on outer edges), and horizontal or vertical orientation. Under the touch presentation a press tracks like a menu: press a button and slide across the others, and the highlight follows. The button you lift on runs, and lifting outside the group runs nothing. A mouse press acts as a native button\'s. With a finger, each button\'s target grows toward 44 px, without the buttons growing: half the gap between buttons, and the end buttons keep their room outward. A visible box of another control under the finger, inside the same container as the group, wins, unless that control holds the group or the browser does not hit-test it (one styled `pointer-events: none`, one in an `inert` subtree, or one inside another shadow root than the group’s, or inside an iframe). A menu trigger in the group keeps its own opening.',
+      description: 'Groups multiple buttons together with connected styling: shared borders, proper border-radius handling (only on outer edges), and horizontal or vertical orientation. Under the touch presentation a press tracks like a menu: press a button and slide across the others, and the highlight follows. The button you lift on runs, and lifting outside the group runs nothing. A mouse press acts as a native button\'s. With a finger, each button\'s target grows toward 44 px, without the buttons growing: half the gap between buttons, and the end buttons keep their room outward. A visible box of another control under the finger, inside the same container as the group, wins, unless that control holds the group or the browser does not hit-test it (one styled `pointer-events: none`, one in an `inert` subtree, or one inside a shadow root that does not hold the group, or inside an iframe). A menu trigger in the group keeps its own opening.',
       props: [
         {name: 'children', type: 'ReactNode', description: 'Button or IconButton children.', required: true, slotElements: [{__element: 'Button', props: {label: 'Action'}}]},
         {name: 'label', type: 'string', description: 'Accessible label for the group (aria-label).', required: true},
@@ -115,7 +115,7 @@ export const docsZh = {
     {
       name: 'ButtonGroup',
       displayName: 'Button Group',
-      description: '将多个按钮组合在一起，带有连接样式：共享边框、正确的圆角处理（仅外边缘），以及水平或垂直方向。在触摸呈现下（主要指针为粗指针时），按下时按钮组像菜单一样跟踪按压：按下一个按钮并滑过其他按钮，高亮随之移动。松开时所在的按钮执行，在组外松开则什么都不执行。鼠标按下与原生按钮相同。使用手指时，每个按钮的触控目标向 44 px 扩展，按钮本身不变大：按钮之间各占间距的一半，两端的按钮保留向外的空间。手指下与本组同一容器内另一个控件的可见框优先，除非该控件包含本组，或浏览器不对其做命中测试（设置了 `pointer-events: none`、位于 `inert` 子树中，或位于与本组不同的 shadow root 内或 iframe 内）。组内的菜单触发器保留自己的打开方式。',
+      description: '将多个按钮组合在一起，带有连接样式：共享边框、正确的圆角处理（仅外边缘），以及水平或垂直方向。在触摸呈现下（主要指针为粗指针时），按下时按钮组像菜单一样跟踪按压：按下一个按钮并滑过其他按钮，高亮随之移动。松开时所在的按钮执行，在组外松开则什么都不执行。鼠标按下与原生按钮相同。使用手指时，每个按钮的触控目标向 44 px 扩展，按钮本身不变大：按钮之间各占间距的一半，两端的按钮保留向外的空间。手指下与本组同一容器内另一个控件的可见框优先，除非该控件包含本组，或浏览器不对其做命中测试（设置了 `pointer-events: none`、位于 `inert` 子树中，或位于不包含本组的 shadow root 内或 iframe 内）。组内的菜单触发器保留自己的打开方式。',
       propDescriptions: {
         children: 'Button 或 IconButton 子元素。',
         label: '按钮组的无障碍标签 (aria-label)。',
