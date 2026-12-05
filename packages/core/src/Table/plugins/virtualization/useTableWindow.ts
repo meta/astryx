@@ -474,12 +474,17 @@ export function useTableWindow<T>({
     isPositiveFinite(snapshot.viewportHeight) &&
     snapshot.viewportHeight + 1 >= snapshot.startOffset + plan.totalHeight;
   const [warnings] = useState(createDevWarnings);
-  // Reruns when the measured height changes: a sized parent can lose its
-  // height while every row still shows.
+  // This is an Effect because it reads layout after the shared scroll
+  // geometry commits a new height: no event or ref callback sees that commit,
+  // and render must not read layout. It writes only to the development
+  // console.
+  // It reruns when the measured height changes, since a sized parent can lose
+  // its height while every row still shows.
   useEffect(() => {
     // Development diagnostic: only a scroll area as tall as what its content
-    // box holds means the parent gives no height. A sized parent with room
-    // leaves space below, and one that clips the Load more row scrolls.
+    // box holds means the parent gives no height. A sized parent taller than
+    // its content, inside any horizontal scrollbar, leaves space below, and
+    // one that clips the Load more row scrolls.
     const area = viewport.current;
     // The content box useScrollableArea renders inside the scroll area.
     const content = area?.firstElementChild as HTMLElement | null | undefined;
@@ -500,9 +505,9 @@ export function useTableWindow<T>({
     // can stretch to a sized area as the loading plugin's grid does. Round
     // that one length once, as clientHeight is: rounding each box would add
     // up their halves. Rects include ancestor transforms and clientHeight
-    // does not. The content box's own two heights give the scale; the scroll
-    // area's would include a horizontal scrollbar, whose thickness can be a
-    // fraction of a pixel under display scaling.
+    // does not. The content box's own two heights give the scale. The scroll
+    // area's would include a horizontal scrollbar, which can be a fraction of
+    // a pixel thick under display scaling.
     const scale = content.getBoundingClientRect().height / content.offsetHeight;
     const held = Math.round(
       (last.getBoundingClientRect().bottom -
