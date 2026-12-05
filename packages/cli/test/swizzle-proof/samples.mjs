@@ -685,6 +685,24 @@ export const samples = {
     }
     return React.createElement(Sample);
   },
+  // The menu takes the state useTableColumnSettingsState returns, as an app
+  // passes it.
+  lab__TableColumnSettingsMenu: ({C, React, Core}) => {
+    function Sample() {
+      const [keys, setKeys] = React.useState(['name', 'status']);
+      const state = Core.useTableColumnSettingsState({
+        columns: [
+          {key: 'name', label: 'Name', isAlwaysVisible: true},
+          {key: 'status', label: 'Status'},
+          {key: 'owner', label: 'Owner'},
+        ],
+        activeColumnKeys: keys,
+        onChangeActiveColumnKeys: setKeys,
+      });
+      return React.createElement(C, {state});
+    }
+    return React.createElement(Sample);
+  },
   lab__MediaPlayer: ({C, React, mod, Pkg}) =>
     React.createElement(
       C,

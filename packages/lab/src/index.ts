@@ -336,6 +336,11 @@ export {
   type TableInfinityMeasuredRows,
 } from './TableInfinity/useTableInfinityMeasuredRows';
 
+export {
+  TableColumnSettingsMenu,
+  type TableColumnSettingsMenuProps,
+} from './TableColumnSettingsMenu/TableColumnSettingsMenu';
+
 // LogStream — experimental streaming log viewer
 export {
   LogStream,
