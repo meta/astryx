@@ -92,8 +92,8 @@ function themeScopeStart(name: string): string {
 
 /**
  * The attributes a surface on Core's default inverted surface writes before
- * it knows its painted side: the dark side, and the light side on a dark page
- * (Toast before it measures its card, and Tooltip).
+ * it knows its painted side. It names the dark side, and the light side for a
+ * dark page. Toast writes them before it measures its card; Tooltip always.
  */
 const INVERTED_PAIR = `[data-${dataAttrNamespace}-media="dark"]${mediaDarkPageIs('light')}`;
 

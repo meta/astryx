@@ -409,11 +409,11 @@
   }
 
   /*
-   * A surface on Core's inverted surface names the dark side and, for a dark
-   * page, the light side (Toast before it measures its card, Tooltip). With no
-   * theme, no rule knows the page's mode. So the surface keeps the page's
-   * color scheme, and its text takes the page surface's color, which is the
-   * inverted surface's opposite in either scheme.
+   * A surface on Core's inverted surface names the dark side. For a dark
+   * page, it names the light side. Toast does this before it measures its
+   * card, and Tooltip always. With no theme, no rule knows the page's mode.
+   * So the surface keeps the page's color scheme. Its text takes the page
+   * surface's color, the inverted surface's opposite in either scheme.
    */
   :where([data-astryx-media="dark"][data-astryx-media-dark-page="light"]:not([data-astryx-theme] *)) {
     color-scheme: inherit;

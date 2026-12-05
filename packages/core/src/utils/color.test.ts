@@ -131,6 +131,12 @@ describe('parseColor', () => {
     expect(parseColor('hsl(-120 100% 50%)')).toEqual(
       parseColor('hsl(240 100% 50%)'),
     );
+    expect(parseColor('rgb(none 246 248)')).toEqual({
+      r: 0,
+      g: 246,
+      b: 248,
+      a: 1,
+    });
     expect(parseColor('hsl(+200 40% 94%)')).toEqual(
       parseColor('hsl(200 40% 94%)'),
     );

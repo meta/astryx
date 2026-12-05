@@ -39,9 +39,9 @@ export function invertedSideIn(
   if (fill === null || fill.a < 1) {
     return null;
   }
-  // An on-color the compiler cannot read stands in as white text on the dark
-  // side and black text on the light side, so the surface's own lightness
-  // still picks the side.
+  // An on-color the compiler cannot read stands in as white or black text.
+  // White is the dark side's text, and black is the light side's text. So
+  // the surface's own lightness still picks the side.
   const side = pickInvertedSide(
     fill,
     null,

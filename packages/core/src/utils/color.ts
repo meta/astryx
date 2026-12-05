@@ -76,10 +76,12 @@ export function parseRgb(value: string): RGBA | null {
   const body = value
     .slice(open + 1, value.lastIndexOf(')'))
     .replace(/\//g, ' ');
+  // `none` reads as zero in any component, as in `parseHsl`.
   const parts = body
     .split(/[\s,]+/)
     .map(p => p.trim())
-    .filter(Boolean);
+    .filter(Boolean)
+    .map(p => (p.toLowerCase() === 'none' ? '0' : p));
   if (parts.length < 3) {
     return null;
   }

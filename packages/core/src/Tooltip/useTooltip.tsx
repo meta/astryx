@@ -1210,10 +1210,10 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
               // controls it.
               aria-hidden={describes || isHoldShown ? undefined : true}
               {...stylex.props(styles.content)}>
-              {/* The surface is Toast's inverted surface, so the content
-                  takes its media side as Toast's does: the dark side, with
-                  the light side named for a dark page. The theme's compiled
-                  rules choose the side. */}
+              {/* The surface is Toast's inverted surface. So the content
+                  takes its media side as Toast's does. It names the dark
+                  side, and the light side for a dark page. The theme's
+                  compiled rules choose the side. */}
               <MediaThemeSurface side="dark" darkPageSide="light">
                 <div {...stylex.props(styles.oneTextColor)}>{children}</div>
               </MediaThemeSurface>
