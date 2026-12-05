@@ -217,7 +217,10 @@ test('a swipe after a tap scrolls on from where the track is, every time', async
   }
   const y = box.y + box.height / 2;
   const cdp = await page.context().newCDPSession(page);
-  const touch = async (type: string, x?: number) =>
+  const touch = async (
+    type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel',
+    x?: number,
+  ) =>
     cdp.send('Input.dispatchTouchEvent', {
       type,
       touchPoints: x == null ? [] : [{x, y}],
