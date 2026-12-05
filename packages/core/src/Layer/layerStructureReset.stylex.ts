@@ -32,5 +32,10 @@ export const layerStructureReset = stylex.create({
     // a container keeps its own `break-word`: `initial` makes the variable
     // invalid, so Text falls back.
     '--_astryx-text-overflow-wrap': 'initial',
+    // A row's end slot takes the block room from the touch bands of its
+    // controls (internal/touchHitArea.stylex.ts). A control in a layer opened
+    // from that slot keeps its own room: `initial` gives the band its 22px
+    // fallback.
+    '--_hit-row-block': 'initial',
   },
 });

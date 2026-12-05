@@ -733,6 +733,20 @@ describe('AlertDialog action tracking', () => {
     }
   });
 
+  it("runs the action for a finger's or a pen's tap on its band just past its box (spec:AST-094 FR42)", async () => {
+    const {onAction, action} = renderOpen();
+    await completePresentation();
+    // 3 px above the action's box: inside its 44 px target, clear of Cancel.
+    const onBand = {x: 60, y: 97};
+    const id = touchId++;
+    touch('touchstart', action, onBand, id);
+    touch('touchend', action, onBand, id);
+    expect(onAction).toHaveBeenCalledTimes(1);
+    mouse('pointerdown', action, onBand, 'pen');
+    mouse('pointerup', action, onBand, 'pen');
+    expect(onAction).toHaveBeenCalledTimes(2);
+  });
+
   it('tracks only the actions: a press that lands on the title, the message or the backdrop and slides onto an action runs nothing', () => {
     const {onOpenChange, onAction, cancel} = renderOpen();
     const dialog = screen.getByRole('alertdialog');

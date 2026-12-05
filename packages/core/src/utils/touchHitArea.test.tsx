@@ -2,406 +2,946 @@
 
 /**
  * @file touchHitArea.test.tsx
- * @input Vitest, Testing Library, StyleX's injected rules, and a stubbed
- *   watchHitArea (utils/hitArea.ts)
- * @output Tests for the shared touch hit area hook and layer. They cover what
- *   the hook watches, an owner's growth and press check, a measurement while
- *   the parent moves, the stop, and the layer's CSS.
+ * @input Vitest, Testing Library, StyleX's injected rules, stubbed element
+ *   rects and a stubbed `document.elementsFromPoint`
+ * @output Tests for the touch hit area: no work before a press, the press
+ *   check at a tap's click (a visible box under the finger takes the tap),
+ *   and the band's per-side room in CSS
  * @position Unit test for utils/touchHitArea.ts and
- *   internal/touchHitArea.stylex.ts. List/ListItem.hitArea.test.tsx covers the
- *   row wiring.
+ *   internal/touchHitArea.stylex.ts. The real-browser geometry is in
+ *   __tests__/touchHitArea.interaction.browser.spec.ts
  */
 
-import {useCallback} from 'react';
+import type {ReactElement} from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {afterEach, describe, expect, it, vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {render, screen} from '@testing-library/react';
-import type * as HitAreaModule from './hitArea';
-import {HIT_INSET_PROPERTIES, type HitInsets, type HitRect} from './hitArea';
-import {useMergedRefs} from '../hooks/useMergedRefs';
-
-const watches = vi.hoisted(
-  () =>
-    [] as {
-      element: Element;
-      onInsets: (insets: HitInsets) => void;
-      minSize: number | undefined;
-      options: HitAreaModule.WatchHitAreaOptions | undefined;
-      stop: ReturnType<typeof vi.fn>;
-    }[],
-);
-
-vi.mock('./hitArea', async importOriginal => {
-  const actual = await importOriginal<typeof HitAreaModule>();
-  return {
-    ...actual,
-    watchHitArea: (
-      element: Element,
-      onInsets: (insets: HitInsets) => void,
-      options?: HitAreaModule.WatchHitAreaOptions,
-    ) => {
-      const stop = vi.fn();
-      watches.push({
-        element,
-        onInsets,
-        minSize: options?.minSize,
-        options,
-        stop,
-      });
-      return stop;
-    },
-  };
-});
-
 import {useTouchHitArea} from './touchHitArea';
+import {getLastPointerType} from './inputStream';
+import {holdInput} from '../Layer/inputHold';
+import {grownHitInputProps} from '../privateAttributes/grownHitInput.stylex';
+import {fieldFrameProps} from '../privateAttributes/fieldFrame.stylex';
 import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
+import {Selector} from '../Selector/Selector';
+import {Typeahead} from '../Typeahead/Typeahead';
 
-function Host({
-  enabled,
-  target,
-  swap = false,
-}: {
-  enabled: boolean;
-  target?: string;
-  swap?: boolean;
-}) {
-  const hitAreaRef = useTouchHitArea(enabled);
-  // The page's touch target, set before the hit area reads the element.
-  const setTarget = useCallback(
-    (node: HTMLSpanElement | null) => {
-      if (node != null && target != null) {
-        node.style.setProperty('--size-touch-target', target);
-      }
-    },
-    [target],
-  );
-  const ref = useMergedRefs(setTarget, hitAreaRef);
+function Host({id, onClick}: {id: string; onClick?: () => void}) {
+  const ref = useTouchHitArea(true);
   return (
-    <div>
-      <span
-        key={swap ? 'replaced' : 'first'}
-        data-testid="host"
-        ref={ref}
-        {...stylex.props(touchHitAreaStyles.layer)}
-      />
-    </div>
+    <button
+      ref={ref}
+      id={id}
+      type="button"
+      onClick={onClick}
+      {...stylex.props(touchHitAreaStyles.layer)}>
+      {id}
+    </button>
   );
 }
 
-/** The element's injected rules for `pseudo`, split by the touch gate. */
-function pseudoRules(
-  el: Element,
-  pseudo: '::after' | '::before' = '::after',
-): {touch: string[]; other: string[]} {
-  const classes = el.className
-    .split(/\s+/)
-    .filter(Boolean)
-    .map(name => `.${name}`);
-  const out = {touch: [] as string[], other: [] as string[]};
-  const visit = (rules: CSSRuleList, touch: boolean) => {
-    for (const rule of Array.from(rules)) {
-      if (rule instanceof CSSStyleRule) {
-        if (
-          rule.selectorText.includes(pseudo) &&
-          classes.some(cls => rule.selectorText.startsWith(cls))
-        ) {
-          (touch ? out.touch : out.other).push(
-            `${rule.selectorText} {${rule.style.cssText}}`,
-          );
-        }
-        continue;
-      }
-      const nested = (rule as CSSGroupingRule).cssRules;
-      if (nested == null) {
-        continue;
-      }
-      const condition = (rule as CSSConditionRule).conditionText ?? '';
-      visit(nested, touch || condition.includes('pointer: coarse'));
-    }
-  };
-  for (const sheet of Array.from(document.styleSheets)) {
-    visit(sheet.cssRules, false);
-  }
-  return out;
-}
-
-function stubCoarse(): void {
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: query === '(pointer: coarse)',
-    media: query,
+const coarse = (media: string) =>
+  ({
+    media,
+    matches: media.includes('pointer: coarse'),
+    onchange: null,
     addEventListener: () => {},
     removeEventListener: () => {},
-  }));
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  }) as unknown as MediaQueryList;
+
+function rect(left: number, top: number, width: number, height: number) {
+  const box = {left, top, right: left + width, bottom: top + height};
+  return {...box, x: left, y: top, width, height, toJSON: () => box} as DOMRect;
 }
 
-describe('useTouchHitArea', () => {
-  afterEach(() => {
-    watches.length = 0;
-    vi.unstubAllGlobals();
-  });
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
-  it('watches the element while enabled, toward 44 px, and stops when disabled or unmounted', async () => {
-    const {rerender, unmount} = render(<Host enabled={false} />);
-    expect(watches).toHaveLength(0);
-    rerender(<Host enabled />);
-    expect(watches.map(watch => watch.element)).toEqual([
-      screen.getByTestId('host'),
-    ]);
-    // No coarse pointer here: the 44 px minimum.
-    expect(watches[0].minSize).toBe(44);
-    rerender(<Host enabled={false} />);
-    await Promise.resolve();
-    expect(watches[0].stop).toHaveBeenCalledTimes(1);
-    unmount();
-
-    stubCoarse();
-    const host = render(<Host enabled />);
-    const element = screen.getByTestId('host');
-    expect(watches[1].element).toBe(element);
-    expect(watches[1].minSize).toBe(44);
-    host.unmount();
-    await Promise.resolve();
-    expect(watches[1].stop).toHaveBeenCalledTimes(1);
-  });
-
-  it("passes an owner's growth, with the element, its press check and its descendant-touch choice to the watch; a plain watch keeps the defaults", () => {
-    const grown = {top: 1, right: 2, bottom: 3, left: 4};
-    const growth = vi.fn(() => grown);
-    const options = {growth, checkAtPress: false, ownsDescendantTouches: false};
-    function Owner() {
-      const hitAreaRef = useTouchHitArea(true, options);
-      return <span data-testid="owner" ref={hitAreaRef} />;
+describe('before a press', () => {
+  it('reads no layout, starts no observer and adds no element or document listener, however many controls mount', () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(coarse);
+    const reads = vi.spyOn(Element.prototype, 'getBoundingClientRect');
+    let observers = 0;
+    for (const name of [
+      'MutationObserver',
+      'ResizeObserver',
+      'IntersectionObserver',
+    ]) {
+      vi.stubGlobal(
+        name,
+        class {
+          constructor() {
+            observers += 1;
+          }
+          observe() {}
+          unobserve() {}
+          disconnect() {}
+          takeRecords() {
+            return [];
+          }
+        },
+      );
     }
-    render(
-      <>
-        <Owner />
-        <Host enabled />
-      </>,
+    // React's root delegates events: count only the controls' own listeners.
+    const onControls: string[] = [];
+    vi.spyOn(HTMLElement.prototype, 'addEventListener').mockImplementation(
+      function (this: HTMLElement, type: string) {
+        if (this.id.startsWith('control-')) {
+          onControls.push(type);
+        }
+      },
     );
-    const owner = screen.getByTestId('owner');
-    const ownerWatch = watches.find(watch => watch.element === owner);
-    const plainWatch = watches.find(
-      watch => watch.element === screen.getByTestId('host'),
+    const onDocument = vi.spyOn(document, 'addEventListener');
+    const onWindow = vi.spyOn(window, 'addEventListener');
+    const frames = vi.fn();
+    vi.stubGlobal('requestAnimationFrame', frames);
+    const {unmount} = render(
+      <div>
+        {Array.from({length: 50}, (_, index) => (
+          <Host key={index} id={`control-${index}`} />
+        ))}
+      </div>,
     );
-    expect(ownerWatch?.options?.checkAtPress).toBe(false);
-    expect(ownerWatch?.options?.ownsDescendantTouches).toBe(false);
-    const box = {left: 0, top: 0, right: 32, bottom: 32};
-    const toLayout = (rect: HitRect) => rect;
-    expect(ownerWatch?.options?.growth?.(box, toLayout)).toBe(grown);
-    expect(growth).toHaveBeenCalledWith(box, toLayout, owner);
-    expect(plainWatch?.options?.growth).toBeUndefined();
-    expect(plainWatch?.options?.checkAtPress).toBeUndefined();
-    expect(plainWatch?.options?.ownsDescendantTouches).toBe(true);
-  });
-
-  it('follows a replaced element: the new element is watched and the old one’s watch stops', async () => {
-    const {rerender} = render(<Host enabled />);
-    const first = screen.getByTestId('host');
-    expect(watches.map(watch => watch.element)).toEqual([first]);
-    rerender(<Host enabled swap />);
-    await Promise.resolve();
-    const replaced = screen.getByTestId('host');
-    expect(replaced).not.toBe(first);
-    expect(watches[0].stop).toHaveBeenCalledTimes(1);
-    expect(watches.map(watch => watch.element)).toEqual([first, replaced]);
-  });
-
-  it('keeps the 44 px target under a finger whatever a page sets: no token admits `--size-touch-target` yet', () => {
-    stubCoarse();
-    render(<Host enabled target="60px" />);
-    expect(watches[0].minSize).toBe(44);
-  });
-
-  it('listens to no media query of its own: the shared hit area owns the pointer query', () => {
-    const listeners: string[] = [];
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: query === '(pointer: coarse)',
-      media: query,
-      addEventListener: () => listeners.push(query),
-      removeEventListener: () => {},
-    }));
-    render(<Host enabled target="60px" />);
-    // Present first: the hit area is on, watching the element.
-    expect(watches).toHaveLength(1);
-    expect(listeners).toEqual([]);
-  });
-
-  it('writes the insets it hears on the element', () => {
-    render(<Host enabled />);
-    watches[0].onInsets({top: 3, right: 2, bottom: 1, left: 0});
-    const element = screen.getByTestId('host');
-    expect(element.style.getPropertyValue(HIT_INSET_PROPERTIES.top)).toBe(
-      '3px',
-    );
-    expect(element.style.getPropertyValue(HIT_INSET_PROPERTIES.right)).toBe(
-      '2px',
-    );
-  });
-
-  it('clears the insets when a watch stops, so a fresh watch that measures zero leaves none behind', async () => {
-    const {rerender} = render(<Host enabled />);
-    watches[0].onInsets({top: 6, right: 0, bottom: 6, left: 0});
-    const element = screen.getByTestId('host');
-    expect(element.style.getPropertyValue(HIT_INSET_PROPERTIES.top)).toBe(
-      '6px',
-    );
-    // Watched afresh. The new watch hears no zero measurement, since it
-    // starts at zero, so the stop clears the old insets.
-    rerender(<Host enabled={false} />);
-    await Promise.resolve();
-    rerender(<Host enabled />);
-    expect(watches).toHaveLength(2);
-    expect(element.style.getPropertyValue(HIT_INSET_PROPERTIES.top)).toBe(
-      '0px',
-    );
-    expect(element.style.getPropertyValue(HIT_INSET_PROPERTIES.bottom)).toBe(
-      '0px',
-    );
-  });
-
-  it('drops a measurement taken while the element’s parent moves, and watches afresh once the motion ends', async () => {
-    render(<Host enabled />);
-    const element = screen.getByTestId('host');
-    const parent = element.parentElement!;
-    let finish = (): void => {};
-    const finished = new Promise<void>(resolve => {
-      finish = resolve;
-    });
-    const slide = {
-      playState: 'running',
-      effect: {getComputedTiming: () => ({endTime: 300})},
-      finished,
-    } as unknown as Animation;
-    parent.getAnimations = () => [slide];
-    watches[0].onInsets({top: 3, right: 0, bottom: 1, left: 0});
-    expect(element.style.getPropertyValue(HIT_INSET_PROPERTIES.top)).toBe('');
-    parent.getAnimations = () => [];
-    finish();
-    await vi.waitFor(() => expect(watches).toHaveLength(2));
-    expect(watches[0].stop).toHaveBeenCalledTimes(1);
-    watches[1].onInsets({top: 4, right: 0, bottom: 1, left: 0});
-    expect(element.style.getPropertyValue(HIT_INSET_PROPERTIES.top)).toBe(
-      '4px',
-    );
-  });
-
-  it('does not wait on an endless animation nearby (a spinner)', () => {
-    render(<Host enabled />);
-    const element = screen.getByTestId('host');
-    const spinner = {
-      playState: 'running',
-      effect: {getComputedTiming: () => ({endTime: Infinity})},
-      finished: new Promise<void>(() => {}),
-    } as unknown as Animation;
-    element.parentElement!.getAnimations = () => [spinner];
-    watches[0].onInsets({top: 2, right: 0, bottom: 2, left: 0});
-    expect(element.style.getPropertyValue(HIT_INSET_PROPERTIES.top)).toBe(
-      '2px',
-    );
-  });
-});
-
-describe('useTouchHitArea across re-renders', () => {
-  afterEach(() => {
-    watches.length = 0;
-  });
-
-  /** A host that merges whatever ref its caller passes. */
-  function RefHost({
-    nodeRef,
-  }: {
-    nodeRef: (node: HTMLSpanElement | null) => void;
-  }) {
-    const hitAreaRef = useTouchHitArea(true);
-    const ref = useMergedRefs(nodeRef, hitAreaRef);
-    return <span data-testid="host" ref={ref} />;
-  }
-
-  /** The caller, which passes a new inline ref on every render. */
-  function InlineRefHost({tick}: {tick: number}) {
-    return (
-      <RefHost
-        nodeRef={node => {
-          node?.setAttribute('data-tick', String(tick));
-        }}
-      />
-    );
-  }
-
-  it('keeps one watch, and its insets, when a re-render hands the element a new merged ref', async () => {
-    const {rerender} = render(<InlineRefHost tick={0} />);
-    const element = screen.getByTestId('host');
-    watches[0].onInsets({top: 6, right: 0, bottom: 6, left: 0});
-    rerender(<InlineRefHost tick={1} />);
-    await Promise.resolve();
-    expect(element.getAttribute('data-tick')).toBe('1');
-    expect(watches).toHaveLength(1);
-    expect(watches[0].stop).not.toHaveBeenCalled();
-    expect(element.style.getPropertyValue(HIT_INSET_PROPERTIES.top)).toBe(
-      '6px',
-    );
-  });
-
-  it('writes no insets on an element whose watch never measured, as under a mouse', async () => {
-    const {rerender} = render(<Host enabled />);
-    const element = screen.getByTestId('host');
-    rerender(<Host enabled={false} />);
-    await Promise.resolve();
-    expect(watches[0].stop).toHaveBeenCalledTimes(1);
-    expect(element.style.getPropertyValue(HIT_INSET_PROPERTIES.top)).toBe('');
-  });
-});
-
-describe('touchHitAreaStyles.layer', () => {
-  it('is a coarse-only ::after grown on all four sides by the inset properties past the host’s border, the element as its clip-path hole, with no z-index of its own, painting nothing, and the host starting no stacking context', () => {
-    render(<Host enabled={false} />);
-    const {touch, other} = pseudoRules(screen.getByTestId('host'));
-    const layer = touch.join('\n');
-    expect(layer).toContain('position: absolute');
-    // Offset from the host's padding box: the inset, plus the border the host
-    // declares on that side (the inset is measured from its border box). One
-    // per side, in physical order: top, right, bottom, left.
-    const offset = (side: keyof typeof HIT_INSET_PROPERTIES) =>
-      `calc\\(\\(var\\(${HIT_INSET_PROPERTIES[side]}, ?0px\\) \\+ var\\(--_hit-border-${side}, ?0px\\)\\) \\* -1\\)`;
-    expect(layer).toMatch(
-      new RegExp(
-        `inset: ${offset('top')} ${offset('right')} ${offset('bottom')} ${offset('left')}`,
+    expect(reads).not.toHaveBeenCalled();
+    expect(observers).toBe(0);
+    expect(frames).not.toHaveBeenCalled();
+    expect(onControls).toEqual([]);
+    // React's root adds its own document listeners, such as selectionchange.
+    expect(
+      onDocument.mock.calls.filter(([type]) =>
+        /^(pointer|touch|click|scroll|resize)/.test(type),
       ),
-    );
-    expect(layer).toMatch(/clip-path: polygon\(evenodd/);
-    // No z-index of its own: what bounds a raise is the host's container's
-    // call (a List raises its rows' layers and isolates them, ListItem).
-    expect(layer).not.toMatch(/z-index/);
-    // It paints nothing: no paint declaration of its own.
-    expect(layer).not.toMatch(
-      /[{;]\s*(?:background|border|box-shadow|outline|isolation)[\w-]*\s*:/,
-    );
-    // With a mouse: no pseudo-element.
-    expect(other).toEqual([]);
+    ).toEqual([]);
+    // At most the window's shared press listener, one for every control.
+    expect(
+      onWindow.mock.calls.filter(([type]) => type !== 'pointerdown'),
+    ).toEqual([]);
+    expect(
+      onWindow.mock.calls.filter(([type]) => type === 'pointerdown').length,
+    ).toBeLessThanOrEqual(1);
+    unmount();
   });
 });
 
-describe('touchHitAreaStyles.layerBelowChildren', () => {
-  it("is the same coarse-only band as the host's ::before, so the host's positioned children paint over its edge, and draws no ::after", () => {
+describe('at a tap', () => {
+  let elementsAtPoint: Element[];
+
+  beforeEach(() => {
+    // The band, and so the check, exists while the primary pointer is coarse.
+    vi.spyOn(window, 'matchMedia').mockImplementation(coarse);
+    elementsAtPoint = [];
+    Object.defineProperty(document, 'elementsFromPoint', {
+      configurable: true,
+      value: vi.fn(() => elementsAtPoint),
+    });
+  });
+
+  afterEach(() => {
+    delete (document as {elementsFromPoint?: unknown}).elementsFromPoint;
+  });
+
+  function setUp() {
+    const onA = vi.fn();
+    const onB = vi.fn();
     render(
-      <>
-        <span
-          data-testid="below"
-          {...stylex.props(touchHitAreaStyles.layerBelowChildren)}
+      <div data-testid="container">
+        <Host id="a" onClick={onA} />
+        <a href="#b" id="b" onClick={onB}>
+          Neighbour
+        </a>
+      </div>,
+    );
+    const a = document.getElementById('a') as HTMLElement;
+    const b = document.getElementById('b') as HTMLElement;
+    const container = screen.getByTestId('container');
+    // A 24 px control, and a link 4 px after it.
+    a.getBoundingClientRect = () => rect(100, 100, 24, 24);
+    b.getBoundingClientRect = () => rect(128, 100, 60, 24);
+    return {a, b, container, onA, onB};
+  }
+
+  /** A finger's tap on `target` at (x, 112): its press, then its click. */
+  function tap(target: Element, x: number, pointerType = 'touch'): boolean {
+    const press = new Event('pointerdown', {bubbles: true});
+    Object.assign(press, {pointerType, clientX: x, clientY: 112});
+    target.dispatchEvent(press);
+    const click = new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      detail: 1,
+    });
+    target.dispatchEvent(click);
+    return click.defaultPrevented;
+  }
+
+  it('keeps a finger’s tap a touch for the input stream when WebKit reports its click as a mouse, so a layer the tap opens holds its shield', () => {
+    const {a} = setUp();
+    const layer = document.createElement('div');
+    document.body.append(layer);
+    let release = () => {};
+    a.addEventListener('click', () => {
+      release = holdInput(layer, {
+        until: new Promise(() => {}),
+        scope: 'viewport',
+      });
+    });
+    const press = new Event('pointerdown', {bubbles: true});
+    Object.assign(press, {
+      pointerType: 'touch',
+      pointerId: 7,
+      clientX: 110,
+      clientY: 112,
+    });
+    a.dispatchEvent(press);
+    // WebKit gives the click that follows a finger's tap the pointer type
+    // "mouse".
+    const click = new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      detail: 1,
+    });
+    Object.defineProperty(click, 'pointerType', {value: 'mouse'});
+    a.dispatchEvent(click);
+    expect(getLastPointerType(window)).toBe('touch');
+    const shield = layer.lastElementChild as HTMLElement;
+    expect(shield).not.toBeNull();
+    expect(shield.style.pointerEvents).not.toBe('none');
+    const lift = new Event('pointerup', {bubbles: true});
+    Object.assign(lift, {pointerType: 'touch', pointerId: 7});
+    a.dispatchEvent(lift);
+    release();
+    layer.remove();
+  });
+
+  it('lets a tap inside the control act, and reads only the control', () => {
+    const {a, onA} = setUp();
+    const reads = vi.spyOn(a, 'getBoundingClientRect');
+    expect(tap(a, 110)).toBe(false);
+    expect(onA).toHaveBeenCalledTimes(1);
+    expect(reads).toHaveBeenCalledTimes(1);
+    expect(document.elementsFromPoint).not.toHaveBeenCalled();
+  });
+
+  it('lets a tap on the band act where no neighbour is under the finger', () => {
+    const {a, container, onA} = setUp();
+    // 6 px above the control: on its band only.
+    elementsAtPoint = [a, container, document.body];
+    const press = new Event('pointerdown', {bubbles: true});
+    Object.assign(press, {pointerType: 'touch', clientX: 110, clientY: 94});
+    a.dispatchEvent(press);
+    const click = new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      detail: 1,
+    });
+    a.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(false);
+    expect(onA).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives a tap on the band that lies on another target’s visible box to that target, as without the band', () => {
+    const {a, b, container, onA, onB} = setUp();
+    // 6 px past the control, 2 px inside the link: the link's box wins.
+    elementsAtPoint = [a, b, container, document.body];
+    expect(tap(a, 130)).toBe(true);
+    expect(onA).not.toHaveBeenCalled();
+    expect(onB).toHaveBeenCalledTimes(1);
+    // One tap only: the next tap inside the control acts.
+    expect(tap(a, 110)).toBe(false);
+    expect(onA).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives a tap on the band of a control inside a shadow root that lies on a neighbour’s visible box to that neighbour', () => {
+    const onA = vi.fn();
+    const onB = vi.fn();
+    render(
+      <div data-testid="container">
+        <div data-testid="shadow-host" />
+        <a href="#b" id="b" onClick={onB}>
+          Neighbour
+        </a>
+      </div>,
+    );
+    const shadowHost = screen.getByTestId('shadow-host');
+    const shadow = shadowHost.attachShadow({mode: 'open'});
+    const mount = document.createElement('div');
+    shadow.append(mount);
+    render(<Host id="a" onClick={onA} />, {container: mount});
+    const a = shadow.getElementById('a') as HTMLElement;
+    const b = document.getElementById('b') as HTMLElement;
+    a.getBoundingClientRect = () => rect(100, 100, 24, 24);
+    b.getBoundingClientRect = () => rect(128, 100, 60, 24);
+    Object.defineProperty(shadow, 'elementsFromPoint', {
+      configurable: true,
+      value: vi.fn(() => [
+        a,
+        b,
+        screen.getByTestId('container'),
+        document.body,
+      ]),
+    });
+    // A browser's pointer events and clicks leave a shadow root (composed).
+    const press = new Event('pointerdown', {bubbles: true, composed: true});
+    Object.assign(press, {pointerType: 'touch', clientX: 130, clientY: 112});
+    a.dispatchEvent(press);
+    const click = new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      detail: 1,
+    });
+    a.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(true);
+    expect(onA).not.toHaveBeenCalled();
+    expect(onB).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a tap on the band of a control inside a shadow root, over plain content in a focusable region, for that control', () => {
+    const onA = vi.fn();
+    const onMain = vi.fn();
+    render(
+      <main tabIndex={-1} data-testid="main" onClick={onMain}>
+        <div data-testid="shadow-host" />
+        <p data-testid="plain">Plain text</p>
+      </main>,
+    );
+    const shadow = screen
+      .getByTestId('shadow-host')
+      .attachShadow({mode: 'open'});
+    const mount = document.createElement('div');
+    shadow.append(mount);
+    render(<Host id="a" onClick={onA} />, {container: mount});
+    const a = shadow.getElementById('a') as HTMLElement;
+    const plain = screen.getByTestId('plain');
+    const main = screen.getByTestId('main');
+    a.getBoundingClientRect = () => rect(100, 100, 24, 24);
+    plain.getBoundingClientRect = () => rect(100, 130, 200, 20);
+    main.getBoundingClientRect = () => rect(0, 0, 800, 600);
+    Object.defineProperty(shadow, 'elementsFromPoint', {
+      configurable: true,
+      value: vi.fn(() => [a, plain, main, document.body]),
+    });
+    const press = new Event('pointerdown', {bubbles: true, composed: true});
+    Object.assign(press, {pointerType: 'touch', clientX: 110, clientY: 132});
+    a.dispatchEvent(press);
+    const click = new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      detail: 1,
+    });
+    a.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(false);
+    expect(onA).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).not.toBe(main);
+  });
+
+  it('gives a tap in the empty gap to the candidate whose box is nearest the finger', () => {
+    const {a, b, container, onA, onB} = setUp();
+    // The control ends at 124 and the link starts at 128. Both bands lie over
+    // the gap; the finger is on neither box.
+    elementsAtPoint = [a, b, container, document.body];
+    // 1 px before the link: the link's box is nearer.
+    expect(tap(a, 127)).toBe(true);
+    expect(onB).toHaveBeenCalledTimes(1);
+    expect(onA).not.toHaveBeenCalled();
+    // 1 px past the control: the control's box is nearer.
+    expect(tap(a, 125)).toBe(false);
+    expect(onA).toHaveBeenCalledTimes(1);
+    expect(onB).toHaveBeenCalledTimes(1);
+  });
+
+  it('measures a marked grown hit input, such as a switch’s, by its parent’s box', () => {
+    const onA = vi.fn();
+    const onSwitch = vi.fn();
+    render(
+      <div data-testid="container">
+        <Host id="a" onClick={onA} />
+        <span id="track">
+          <input
+            id="switch"
+            type="checkbox"
+            role="switch"
+            aria-label="Sync"
+            onClick={onSwitch}
+            {...grownHitInputProps}
+          />
+        </span>
+      </div>,
+    );
+    const a = document.getElementById('a') as HTMLElement;
+    const track = document.getElementById('track') as HTMLElement;
+    const input = document.getElementById('switch') as HTMLElement;
+    const container = screen.getByTestId('container');
+    // The control ends at 124; the switch's track starts at 128, and its
+    // grown input reaches back to 118.
+    a.getBoundingClientRect = () => rect(100, 100, 24, 24);
+    track.getBoundingClientRect = () => rect(128, 104, 32, 16);
+    input.getBoundingClientRect = () => rect(118, 90, 52, 44);
+    elementsAtPoint = [a, input, track, container, document.body];
+    // 1 px past the control, 3 px before the track: the control's tap.
+    expect(tap(a, 125)).toBe(false);
+    expect(onA).toHaveBeenCalledTimes(1);
+    expect(onSwitch).not.toHaveBeenCalled();
+  });
+
+  it('measures an unmarked target by its own box, even when it reaches past its parent', () => {
+    const onA = vi.fn();
+    const onPin = vi.fn();
+    render(
+      <div data-testid="container">
+        <Host id="a" onClick={onA} />
+        <span id="holder">
+          <button
+            id="pin"
+            type="button"
+            onClick={onPin}
+            style={{position: 'absolute'}}>
+            Pin
+          </button>
+        </span>
+      </div>,
+    );
+    const a = document.getElementById('a') as HTMLElement;
+    const holder = document.getElementById('holder') as HTMLElement;
+    const pin = document.getElementById('pin') as HTMLElement;
+    const container = screen.getByTestId('container');
+    // The control ends at 124. The pin's holder ends at 116, and the visible
+    // pin reaches past it to 126.
+    a.getBoundingClientRect = () => rect(100, 100, 24, 24);
+    holder.getBoundingClientRect = () => rect(92, 100, 24, 24);
+    pin.getBoundingClientRect = () => rect(102, 100, 24, 24);
+    elementsAtPoint = [a, pin, holder, container, document.body];
+    // The finger is on the pin's own box, under the control's band.
+    const press = new Event('pointerdown', {bubbles: true});
+    Object.assign(press, {pointerType: 'touch', clientX: 125, clientY: 112});
+    a.dispatchEvent(press);
+    const click = new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      detail: 1,
+    });
+    a.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(true);
+    expect(onPin).toHaveBeenCalledTimes(1);
+    expect(onA).not.toHaveBeenCalled();
+  });
+
+  it('gives a tap on a field’s frame to its text entry, which takes the focus', () => {
+    const onA = vi.fn();
+    render(
+      <div data-testid="container">
+        <Host id="a" onClick={onA} />
+        <div id="frame" {...fieldFrameProps}>
+          <input id="entry" aria-label="Search" />
+        </div>
+      </div>,
+    );
+    const a = document.getElementById('a') as HTMLElement;
+    const frame = document.getElementById('frame') as HTMLElement;
+    const entry = document.getElementById('entry') as HTMLElement;
+    const container = screen.getByTestId('container');
+    // The control ends at 124; the field's frame starts at 128, its entry
+    // at 136.
+    a.getBoundingClientRect = () => rect(100, 100, 24, 24);
+    frame.getBoundingClientRect = () => rect(128, 100, 120, 24);
+    entry.getBoundingClientRect = () => rect(136, 104, 100, 16);
+    elementsAtPoint = [a, frame, container, document.body];
+    expect(tap(a, 130)).toBe(true);
+    expect(onA).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(entry);
+  });
+
+  describe.each([
+    ['holds the band’s control too', true],
+    ['does not hold the band’s control', false],
+  ])('a field inside a focusable region that %s', (_name, holdsHost) => {
+    it('gives a tap on the field’s frame to its text entry', () => {
+      const onA = vi.fn();
+      const field = (
+        <div id="frame" {...fieldFrameProps}>
+          <input id="entry" aria-label="Search" />
+        </div>
+      );
+      render(
+        holdsHost ? (
+          <main data-testid="container" tabIndex={-1}>
+            <Host id="a" onClick={onA} />
+            {field}
+          </main>
+        ) : (
+          <div data-testid="container">
+            <Host id="a" onClick={onA} />
+            <main id="region" tabIndex={-1}>
+              {field}
+            </main>
+          </div>
+        ),
+      );
+      const a = document.getElementById('a') as HTMLElement;
+      const frame = document.getElementById('frame') as HTMLElement;
+      const entry = document.getElementById('entry') as HTMLElement;
+      const container = screen.getByTestId('container');
+      a.getBoundingClientRect = () => rect(100, 100, 24, 24);
+      frame.getBoundingClientRect = () => rect(128, 100, 120, 24);
+      entry.getBoundingClientRect = () => rect(136, 104, 100, 16);
+      const region = document.getElementById('region');
+      if (region != null) {
+        region.getBoundingClientRect = () => rect(126, 96, 200, 32);
+      }
+      elementsAtPoint = [
+        a,
+        frame,
+        ...(region == null ? [] : [region]),
+        container,
+        document.body,
+      ];
+      expect(tap(a, 130)).toBe(true);
+      expect(onA).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(entry);
+    });
+  });
+
+  it('never gives a tap on a container’s own text to a checkbox the container holds', () => {
+    const onA = vi.fn();
+    const onBox = vi.fn();
+    render(
+      <div data-testid="container">
+        <Host id="a" onClick={onA} />
+        <div id="holder">
+          <input id="box" type="checkbox" aria-label="Agree" onClick={onBox} />
+          Terms and conditions
+        </div>
+      </div>,
+    );
+    const a = document.getElementById('a') as HTMLElement;
+    const holder = document.getElementById('holder') as HTMLElement;
+    const box = document.getElementById('box') as HTMLElement;
+    const container = screen.getByTestId('container');
+    a.getBoundingClientRect = () => rect(100, 100, 24, 24);
+    holder.getBoundingClientRect = () => rect(128, 100, 160, 24);
+    box.getBoundingClientRect = () => rect(260, 104, 16, 16);
+    // On the holder's text, under the control's band: not a text entry.
+    elementsAtPoint = [a, holder, container, document.body];
+    expect(tap(a, 130)).toBe(false);
+    expect(onA).toHaveBeenCalledTimes(1);
+    expect(onBox).not.toHaveBeenCalled();
+  });
+
+  it('gives a tap on a date field’s frame, whose entry sits inset in a slot, to the date entry: focus and picker', () => {
+    const onA = vi.fn();
+    render(
+      <div data-testid="container">
+        <Host id="a" onClick={onA} />
+        <div id="frame" {...fieldFrameProps}>
+          <button type="button" tabIndex={-1} aria-label="Open calendar" />
+          <span id="slot">
+            <input id="day" type="date" aria-label="Pick" />
+          </span>
+        </div>
+      </div>,
+    );
+    const a = document.getElementById('a') as HTMLElement;
+    const frame = document.getElementById('frame') as HTMLElement;
+    const day = document.getElementById('day') as HTMLInputElement;
+    const showPicker = vi.fn();
+    day.showPicker = showPicker;
+    const container = screen.getByTestId('container');
+    // The control ends at 124; the field's frame starts at 128, and its
+    // entry sits 10 px inside it.
+    a.getBoundingClientRect = () => rect(100, 100, 24, 24);
+    frame.getBoundingClientRect = () => rect(128, 100, 140, 24);
+    day.getBoundingClientRect = () => rect(160, 104, 98, 16);
+    elementsAtPoint = [a, frame, container, document.body];
+    expect(tap(a, 130)).toBe(true);
+    expect(onA).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(day);
+    expect(showPicker).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives a tap on a select under the band to the select: focus and picker', () => {
+    const onA = vi.fn();
+    render(
+      <div data-testid="container">
+        <Host id="a" onClick={onA} />
+        <select id="size" aria-label="Size">
+          <option>S</option>
+          <option>M</option>
+        </select>
+      </div>,
+    );
+    const a = document.getElementById('a') as HTMLElement;
+    const size = document.getElementById('size') as HTMLSelectElement;
+    const showPicker = vi.fn();
+    size.showPicker = showPicker;
+    const container = screen.getByTestId('container');
+    a.getBoundingClientRect = () => rect(100, 100, 24, 24);
+    size.getBoundingClientRect = () => rect(128, 100, 80, 24);
+    elementsAtPoint = [a, size, container, document.body];
+    expect(tap(a, 130)).toBe(true);
+    expect(onA).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(size);
+    expect(showPicker).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives a tap on a field root’s status message or beside its frame to the band’s control, and a tap inside the frame to the field', () => {
+    const onA = vi.fn();
+    render(
+      <div data-testid="container">
+        <Host id="a" onClick={onA} />
+        <div id="root">
+          <label htmlFor="entry">Search</label>
+          <div id="frame" {...fieldFrameProps}>
+            <input id="entry" />
+          </div>
+          <span id="status">Required</span>
+        </div>
+      </div>,
+    );
+    const a = document.getElementById('a') as HTMLElement;
+    const root = document.getElementById('root') as HTMLElement;
+    const frame = document.getElementById('frame') as HTMLElement;
+    const entry = document.getElementById('entry') as HTMLElement;
+    const status = document.getElementById('status') as HTMLElement;
+    const container = screen.getByTestId('container');
+    a.getBoundingClientRect = () => rect(100, 100, 24, 24);
+    root.getBoundingClientRect = () => rect(128, 80, 200, 64);
+    frame.getBoundingClientRect = () => rect(140, 100, 160, 24);
+    entry.getBoundingClientRect = () => rect(148, 104, 144, 16);
+    status.getBoundingClientRect = () => rect(128, 126, 80, 16);
+    // On the status message, under the control's band: empty space.
+    elementsAtPoint = [a, status, root, container, document.body];
+    expect(tap(a, 130)).toBe(false);
+    // Beside the frame, on the root's own box: empty space.
+    elementsAtPoint = [a, root, container, document.body];
+    expect(tap(a, 132)).toBe(false);
+    expect(onA).toHaveBeenCalledTimes(2);
+    expect(document.activeElement).not.toBe(entry);
+    // Inside the marked frame, on its padding: the field's.
+    elementsAtPoint = [a, frame, root, container, document.body];
+    expect(tap(a, 142)).toBe(true);
+    expect(onA).toHaveBeenCalledTimes(2);
+    expect(document.activeElement).toBe(entry);
+  });
+
+  it('checks a pen tap and a mouse click on the band too, while the primary pointer is coarse', () => {
+    const {a, b, container, onA, onB} = setUp();
+    // 6 px past the control, 2 px inside the link: the link's box wins.
+    elementsAtPoint = [a, b, container, document.body];
+    expect(tap(a, 130, 'pen')).toBe(true);
+    expect(tap(a, 130, 'mouse')).toBe(true);
+    expect(onA).not.toHaveBeenCalled();
+    expect(onB).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives a tap on a Typeahead’s frame to its entry, which takes the focus', () => {
+    const onA = vi.fn();
+    render(
+      <div data-testid="container">
+        <Host id="a" onClick={onA} />
+        <Typeahead
+          label="Fruit"
+          isLabelHidden
+          searchSource={{search: () => [], bootstrap: () => []}}
+          value={null}
+          onChange={() => {}}
         />
-        <span data-testid="above" {...stylex.props(touchHitAreaStyles.layer)} />
-      </>,
+      </div>,
     );
-    const below = screen.getByTestId('below');
-    const declarations = (rules: string[]) =>
-      rules.map(rule => rule.slice(rule.indexOf('{'))).sort();
-    const band = pseudoRules(below, '::before');
-    expect(band.touch.length).toBeGreaterThan(0);
-    expect(declarations(band.touch)).toEqual(
-      declarations(pseudoRules(screen.getByTestId('above')).touch),
+    const a = document.getElementById('a') as HTMLElement;
+    const entry = screen.getByRole('combobox', {name: 'Fruit'});
+    const frame = entry.closest('[data-astryx-field-frame]') as HTMLElement;
+    expect(frame).not.toBeNull();
+    const container = screen.getByTestId('container');
+    a.getBoundingClientRect = () => rect(100, 100, 24, 24);
+    frame.getBoundingClientRect = () => rect(128, 100, 160, 32);
+    entry.getBoundingClientRect = () => rect(140, 104, 136, 24);
+    elementsAtPoint = [a, frame, container, document.body];
+    expect(tap(a, 130)).toBe(true);
+    expect(onA).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(entry);
+  });
+
+  it('gives a tap on a marked box that holds no entry, such as a field’s description, to that box’s own click', () => {
+    const onA = vi.fn();
+    const onDescription = vi.fn();
+    render(
+      <div data-testid="container">
+        <Host id="a" onClick={onA} />
+        <span id="description" onClick={onDescription} {...fieldFrameProps}>
+          As on your passport
+        </span>
+      </div>,
     );
-    // With a mouse: no pseudo-element, and never an `::after`.
-    expect(band.other).toEqual([]);
-    expect(pseudoRules(below)).toEqual({touch: [], other: []});
+    const a = document.getElementById('a') as HTMLElement;
+    const description = document.getElementById('description') as HTMLElement;
+    const container = screen.getByTestId('container');
+    a.getBoundingClientRect = () => rect(100, 100, 24, 24);
+    description.getBoundingClientRect = () => rect(128, 100, 140, 16);
+    elementsAtPoint = [a, description, container, document.body];
+    expect(tap(a, 130)).toBe(true);
+    expect(onA).not.toHaveBeenCalled();
+    expect(onDescription).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops at the control’s own container: what paints below it, such as the page under a layer, is not beside it', () => {
+    const {a, b, container, onA} = setUp();
+    elementsAtPoint = [a, container, b, document.body];
+    expect(tap(a, 130)).toBe(false);
+    expect(onA).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a finger, a pen and a mouse under a fine pointer, and a keyboard click after a touch, alone', () => {
+    const {a, b, container, onA} = setUp();
+    elementsAtPoint = [a, b, container, document.body];
+    vi.mocked(window.matchMedia).mockImplementation(media => ({
+      ...coarse(media),
+      matches: false,
+    }));
+    expect(tap(a, 130, 'touch')).toBe(false);
+    expect(tap(a, 130, 'pen')).toBe(false);
+    expect(tap(a, 130, 'mouse')).toBe(false);
+    expect(onA).toHaveBeenCalledTimes(3);
+    vi.mocked(window.matchMedia).mockImplementation(coarse);
+    const press = new Event('pointerdown', {bubbles: true});
+    Object.assign(press, {pointerType: 'touch', clientX: 130, clientY: 112});
+    a.dispatchEvent(press);
+    const key = new MouseEvent('click', {bubbles: true, cancelable: true});
+    a.dispatchEvent(key);
+    expect(key.defaultPrevented).toBe(false);
+    expect(onA).toHaveBeenCalledTimes(4);
+  });
+  it('gives a tap on a Selector’s frame outside its trigger button, under a neighbour’s band, to the Selector’s frame', () => {
+    const onA = vi.fn();
+    render(
+      <div data-testid="container">
+        <Host id="a" onClick={onA} />
+        <Selector
+          label="Fruit"
+          options={['Apple', 'Banana']}
+          onChange={() => {}}
+          presentation="popover"
+        />
+      </div>,
+    );
+    const a = document.getElementById('a') as HTMLElement;
+    const frame = screen.getByRole('combobox').parentElement as HTMLElement;
+    a.getBoundingClientRect = () => rect(100, 100, 24, 24);
+    frame.getBoundingClientRect = () => rect(128, 100, 200, 36);
+    const onFrame = vi.fn();
+    frame.addEventListener('click', onFrame);
+    // 6 px past the control, 2 px inside the frame's padding.
+    elementsAtPoint = [
+      a,
+      frame,
+      screen.getByTestId('container'),
+      document.body,
+    ];
+    expect(tap(a, 130)).toBe(true);
+    expect(onA).not.toHaveBeenCalled();
+    expect(onFrame).toHaveBeenCalledTimes(1);
+  });
+
+  describe.each([
+    ['a media player with controls', <video key="media" id="b" controls />],
+    [
+      'a plain-text editor',
+      <div key="plaintext" id="b" contentEditable="plaintext-only" />,
+    ],
+    ['a grid cell', <div key="gridcell" id="b" role="gridcell" />],
+    [
+      'a scrollbar',
+      <div key="scrollbar" id="b" role="scrollbar" aria-valuenow={0} />,
+    ],
+    [
+      'a treegrid row out of the tab order',
+      <div key="treegrid-row" id="b" role="row" tabIndex={-1} />,
+    ],
+    ['a column header', <div key="columnheader" id="b" role="columnheader" />],
+    ['a row header', <div key="rowheader" id="b" role="rowheader" />],
+    [
+      'a focusable separator',
+      <div key="separator" id="b" role="separator" tabIndex={-1} />,
+    ],
+    ['a listbox', <div key="listbox" id="b" role="listbox" />],
+    [
+      'an editor whose contenteditable is in capitals',
+      <div key="capitals-editor" id="b" contentEditable={'TRUE' as 'true'} />,
+    ],
+  ])('a tap on %s under the band', (_name, neighbour) => {
+    it("goes to that target, not to the band's control", () => {
+      const onA = vi.fn();
+      render(
+        <div data-testid="container">
+          <Host id="a" onClick={onA} />
+          {neighbour}
+        </div>,
+      );
+      const a = document.getElementById('a') as HTMLElement;
+      const b = document.getElementById('b') as HTMLElement;
+      a.getBoundingClientRect = () => rect(100, 100, 24, 24);
+      b.getBoundingClientRect = () => rect(128, 100, 60, 24);
+      const onB = vi.fn();
+      b.addEventListener('click', onB);
+      elementsAtPoint = [a, b, screen.getByTestId('container'), document.body];
+      expect(tap(a, 130)).toBe(true);
+      expect(onA).not.toHaveBeenCalled();
+      expect(onB).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('beside a neighbour that no tap can reach', () => {
+    /**
+     * Renders the control and `neighbour` (id `b`) 4 px after it, then taps
+     * 6 px past the control, 2 px inside the neighbour's box (or, with
+     * `neighbourLeft` 132, 2 px before it). `prepare` runs on the neighbour
+     * before the tap.
+     */
+    // React writes no `xlink:href` without `href`, so the test builds the
+    // link through the DOM.
+    function appendXlinkOnlyLink(svg: SVGSVGElement | null): void {
+      if (svg == null || svg.firstChild != null) {
+        return;
+      }
+      const svgNamespace = 'http://www.w3.org/2000/svg';
+      const link = document.createElementNS(svgNamespace, 'a');
+      link.id = 'b';
+      link.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', '#b');
+      const text = document.createElementNS(svgNamespace, 'text');
+      text.textContent = 'Details';
+      link.append(text);
+      svg.append(link);
+    }
+
+    function tapBeside(
+      neighbour: ReactElement,
+      prepare: (b: HTMLElement) => void = () => {},
+      neighbourLeft = 128,
+    ) {
+      const onA = vi.fn();
+      render(
+        <div data-testid="container">
+          <Host id="a" onClick={onA} />
+          {neighbour}
+        </div>,
+      );
+      const a = document.getElementById('a') as HTMLElement;
+      const b = document.getElementById('b') as HTMLElement;
+      a.getBoundingClientRect = () => rect(100, 100, 24, 24);
+      b.getBoundingClientRect = () => rect(neighbourLeft, 100, 60, 24);
+      prepare(b);
+      elementsAtPoint = [a, b, screen.getByTestId('container'), document.body];
+      const isGivenAway = tap(a, 130);
+      return {isGivenAway, onA};
+    }
+
+    const link = (
+      <a href="#b" id="b">
+        Details
+      </a>
+    );
+
+    it('lets the control act in empty space nearer a disabled neighbour', () => {
+      const {isGivenAway, onA} = tapBeside(
+        <button id="b" type="button" disabled>
+          Details
+        </button>,
+        () => {},
+        132,
+      );
+      expect(isGivenAway).toBe(false);
+      expect(onA).toHaveBeenCalledTimes(1);
+    });
+
+    it('gives the tap to an SVG link neighbour, which has no click()', () => {
+      const onB = vi.fn();
+      const {isGivenAway, onA} = tapBeside(
+        <svg>
+          <a href="#b" id="b" onClick={onB}>
+            <text>Details</text>
+          </a>
+        </svg>,
+      );
+      expect(isGivenAway).toBe(true);
+      expect(onA).not.toHaveBeenCalled();
+      expect(onB).toHaveBeenCalledTimes(1);
+    });
+
+    it('gives the tap to an SVG link that has only xlink:href', () => {
+      const onB = vi.fn();
+      const {isGivenAway, onA} = tapBeside(
+        <svg ref={appendXlinkOnlyLink} />,
+        b => b.addEventListener('click', onB),
+      );
+      expect(isGivenAway).toBe(true);
+      expect(onA).not.toHaveBeenCalled();
+      expect(onB).toHaveBeenCalledTimes(1);
+    });
+
+    it('focuses a target that is out of the tab order when it gives it the tap', () => {
+      tapBeside(<div id="b" role="tab" tabIndex={-1} />);
+      expect(document.activeElement?.id).toBe('b');
+    });
+
+    it('lets the control act beside a neighbour in an inert subtree', () => {
+      const {isGivenAway, onA} = tapBeside(<div inert>{link}</div>);
+      expect(isGivenAway).toBe(false);
+      expect(onA).toHaveBeenCalledTimes(1);
+    });
+
+    it('drops a tap on a disabled neighbour, as a tap there does without the band', () => {
+      const {isGivenAway, onA} = tapBeside(
+        <button id="b" type="button" disabled>
+          Details
+        </button>,
+      );
+      expect(isGivenAway).toBe(true);
+      expect(onA).not.toHaveBeenCalled();
+    });
+
+    it('lets the control act beside a neighbour that takes no pointer events', () => {
+      const {isGivenAway} = tapBeside(
+        <div style={{pointerEvents: 'none'}}>{link}</div>,
+      );
+      expect(isGivenAway).toBe(false);
+    });
+
+    it('lets the control act beside a neighbour that checkVisibility calls hidden', () => {
+      const checkVisibility = vi.fn(() => false);
+      const {isGivenAway} = tapBeside(link, b =>
+        Object.defineProperty(b, 'checkVisibility', {
+          configurable: true,
+          value: checkVisibility,
+        }),
+      );
+      expect(isGivenAway).toBe(false);
+      expect(checkVisibility).toHaveBeenCalledWith({checkVisibilityCSS: true});
+    });
+
+    describe('where checkVisibility is missing, as in jsdom', () => {
+      it('lets the control act beside a neighbour in a hidden subtree', () => {
+        const {isGivenAway} = tapBeside(
+          <div style={{visibility: 'hidden'}}>{link}</div>,
+          b => expect(typeof b.checkVisibility).toBe('undefined'),
+        );
+        expect(isGivenAway).toBe(false);
+      });
+
+      it('lets the control act beside a neighbour whose ancestor skips its contents', () => {
+        const {isGivenAway} = tapBeside(
+          <div style={{contentVisibility: 'hidden'}}>{link}</div>,
+        );
+        expect(isGivenAway).toBe(false);
+      });
+    });
+
+    it('still gives the tap to a neighbour drawn at opacity 0, which still takes taps', () => {
+      const {isGivenAway} = tapBeside(<div style={{opacity: 0}}>{link}</div>);
+      expect(isGivenAway).toBe(true);
+    });
   });
 });
