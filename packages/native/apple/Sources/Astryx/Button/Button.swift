@@ -46,8 +46,8 @@ public struct Button<EndContent: View>: View {
   ///   - icon: core's `icon`, a shared icon name drawn before the words; an
   ///     unsized icon is `sm` in a small or medium button and `md` in a large
   ///     one.
-  ///   - isIconOnly: core's `isIconOnly`: a square button that draws only
-  ///     `icon`; `label` stays its accessible name.
+  ///   - isIconOnly: core's `isIconOnly`: a button that draws only `icon`,
+  ///     square unless `width` is `fill`; `label` stays its accessible name.
   ///   - width: core's `width`: `content` (default) or `fill`, the whole width
   ///     offered.
   ///   - children: core's `children`: the words the button shows in place of
@@ -417,7 +417,8 @@ struct AstryxButtonStyle: ButtonStyle {
   /// What draws behind the label: the token look unless the Button sits in
   /// a bar or a floating container on iOS 26 (FR7–FR10).
   var surface: ButtonSurface = .token
-  /// Draws the icon-only form: as wide as it is tall, with no side padding.
+  /// Draws the icon-only form: no side padding, and as wide as it is tall
+  /// unless it fills the width.
   var isSquare = false
   @Environment(\.isEnabled) private var environmentEnabled
   private var isEnabled: Bool { environmentEnabled && !isDimmed }
