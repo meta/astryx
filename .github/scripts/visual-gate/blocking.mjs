@@ -2,8 +2,9 @@
 
 /**
  * @file Decides which of a pull request's changed visual shots block it.
- * @input `--verdict` and `--manifest` (this run), `--base-baseline` and
- *   `--head-baseline` (the two baseline manifests), `--main-report` (a folder
+ * @input `--verdict` and `--manifest` (this run), `--base-baseline`,
+ *   `--head-baseline` and `--main-baseline` (the merge base's, the head's and
+ *   `main`'s current baseline manifests), `--main-report` (a folder
  *   with `main`'s latest green release `verdict.json` and `manifest.json`;
  *   missing or unreadable reads as no report), `--base-config` (the base's
  *   `visual-gate.config.json`; `prBlocksOwnChanges: true` makes an own change
@@ -65,6 +66,7 @@ export function main(argv = process.argv.slice(2), env = process.env) {
       readJson(arg('head-baseline')),
     ),
     mainReport,
+    mainBaseline: readJson(arg('main-baseline')),
   });
   const enforced = readJson(arg('base-config'))?.prBlocksOwnChanges === true;
   if (env.GITHUB_OUTPUT)

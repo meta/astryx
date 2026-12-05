@@ -89,6 +89,48 @@ describe('decideBlocking (spec:AST-030 FR12)', () => {
     expect(different.own.map(entry => entry.key)).toEqual(['core-a--x__l']);
   });
 
+  it("reports a shot captured as main's current baseline image: main already updated it after the branch point, and a main merge picks it up", () => {
+    // The branch merged main after main's commit moved the shot, but before
+    // main's baseline refresh for it: main's latest report no longer lists the
+    // shot, and the head's baseline is the old image.
+    const mainBaseline = manifestOf(shot('core-a--x__l', 7));
+    const refreshed = decideBlocking({
+      verdict: verdictOf('core-a--x__l'),
+      manifest: manifestOf(shot('core-a--x__l', 7)),
+      updatedBaselines: new Set(),
+      mainReport: {verdict: {changes: []}, manifest: manifestOf()},
+      mainBaseline,
+    });
+    expect(refreshed.blocks).toBe(false);
+    expect(refreshed.mainBaselined.map(entry => entry.key)).toEqual([
+      'core-a--x__l',
+    ]);
+    expect(blockingSummary(refreshed, {enforced: true})).toContain(
+      '`main` has already updated these baselines to this image; merge `main` to pick them up (1):',
+    );
+    // A different image from main's baseline is the pull request's own.
+    const moved = decideBlocking({
+      verdict: verdictOf('core-a--x__l'),
+      manifest: manifestOf(shot('core-a--x__l', 8)),
+      updatedBaselines: new Set(),
+      mainReport: null,
+      mainBaseline,
+    });
+    expect(moved.own.map(entry => entry.key)).toEqual(['core-a--x__l']);
+    // Without main's baseline, or for a shot main's baseline lacks, nothing
+    // counts as main's.
+    for (const baseline of [null, manifestOf()])
+      expect(
+        decideBlocking({
+          verdict: verdictOf('core-a--x__l'),
+          manifest: manifestOf(shot('core-a--x__l', 7)),
+          updatedBaselines: new Set(),
+          mainReport: null,
+          mainBaseline: baseline,
+        }).own,
+      ).toHaveLength(1);
+  });
+
   it("counts a shot main did not change as the pull request's own, and every shot as own without a report", () => {
     const mainReport = {
       verdict: verdictOf('core-b--x__l'),
@@ -176,7 +218,7 @@ describe('capShots (spec:AST-030 FR12 wide pull requests)', () => {
 });
 
 describe('blocking.mjs', () => {
-  const run = (config, {mainDrift = false} = {}) => {
+  const run = (config, {mainDrift = false, mainBaseline = null} = {}) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'visual-blocking-'));
     try {
       const write = (name, value) =>
@@ -187,6 +229,7 @@ describe('blocking.mjs', () => {
       write('head.json', manifestOf(shot('core-a--x__l', 1)));
       fs.mkdirSync(path.join(dir, 'main'));
       if (config !== undefined) write('config.json', config);
+      if (mainBaseline) write('main-baseline.json', mainBaseline);
       if (mainDrift) {
         fs.writeFileSync(
           path.join(dir, 'main', 'verdict.json'),
@@ -210,6 +253,8 @@ describe('blocking.mjs', () => {
           path.join(dir, 'head.json'),
           '--main-report',
           path.join(dir, 'main'),
+          '--main-baseline',
+          path.join(dir, 'main-baseline.json'),
           '--base-config',
           path.join(dir, 'config.json'),
           '--out',
@@ -236,6 +281,17 @@ describe('blocking.mjs', () => {
     expect(run({prBlocksOwnChanges: false}).output).toBe('blocks=false\n');
     // An unreadable base config leaves blocking off.
     expect(run(undefined).output).toBe('blocks=false\n');
+  });
+
+  it("outputs blocks=false for a shot captured as main's current baseline image", () => {
+    const record = run(
+      {prBlocksOwnChanges: true},
+      {mainBaseline: manifestOf(shot('core-a--x__l', 2))},
+    );
+    expect(record.output).toBe('blocks=false\n');
+    expect(record.record.mainBaselined.map(entry => entry.key)).toEqual([
+      'core-a--x__l',
+    ]);
   });
 
   it("outputs blocks=false for drift main's report shows with the same image", () => {

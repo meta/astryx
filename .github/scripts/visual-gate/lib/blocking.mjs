@@ -84,6 +84,9 @@ export function baselineUpdates(baseManifest, headManifest) {
  
  * - `mainDrift`: `main`'s latest green release report lists the shot as
  *   changed with the same new image, so the change is already on `main`;
+ * - `mainBaselined`: the captured image equals `main`'s current baseline image,
+ *   so `main` already updated that baseline (after this branch's merge base)
+ *   and a main merge picks it up;
   * - `own`: every other changed shot, the pull request's own change, which fails.
  * The check compares against the baseline the pull request ships, so a shot whose
  * baseline the pull request updates and that matches it is not changed at all; one
@@ -97,16 +100,20 @@ export function baselineUpdates(baseManifest, headManifest) {
  * @param {any} options.manifest this run's raw manifest
  * @param {Set<string>} options.updatedBaselines keys from {@link baselineUpdates}
  * @param {{verdict: any, manifest: any} | null} options.mainReport
+ * @param {any} [options.mainBaseline] `main`'s current baseline manifest
  */
 export function decideBlocking({
   verdict,
   manifest,
   updatedBaselines,
   mainReport,
+  mainBaseline = null,
 }) {
   const drifted = mainReport ? changedImages(mainReport) : new Map();
+  const mainShots = mainBaseline?.shots ?? {};
   const own = [];
   const mainDrift = [];
+  const mainBaselined = [];
   const baselineUpdated = [];
   for (const change of verdict?.changes ?? []) {
     const key = change?.key;
@@ -116,8 +123,10 @@ export function decideBlocking({
       component: change.component ?? null,
       diffPixels: change.diffPixels ?? null,
     };
-    if (drifted.has(key) && drifted.get(key) === manifest?.shots?.[key]?.sha256)
-      mainDrift.push(entry);
+    const image = manifest?.shots?.[key]?.sha256;
+    if (drifted.has(key) && drifted.get(key) === image) mainDrift.push(entry);
+    else if (image && mainShots[key]?.sha256 === image)
+      mainBaselined.push(entry);
     else own.push(entry);
   }
   for (const key of [...updatedBaselines].sort())
@@ -126,6 +135,7 @@ export function decideBlocking({
     blocks: own.length > 0,
     own,
     mainDrift,
+    mainBaselined,
     baselineUpdated,
     beyondCap: [...(verdict?.context?.beyondCap ?? [])],
     mainReportRead: mainReport != null,
@@ -168,6 +178,14 @@ export function blockingSummary(decision, {enforced, baseUnreadable = false}) {
       `Reported only, already changed on \`main\` with the same image (${decision.mainDrift.length}):`,
       '',
       list(decision.mainDrift),
+      '',
+    );
+  }
+  if (decision.mainBaselined?.length) {
+    lines.push(
+      `Reported only, \`main\` has already updated these baselines to this image; merge \`main\` to pick them up (${decision.mainBaselined.length}):`,
+      '',
+      list(decision.mainBaselined),
       '',
     );
   }
