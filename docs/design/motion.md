@@ -35,8 +35,13 @@ when motion is reduced.
   deceleration rather than ornamental bounce or elasticity; a theme's
   expressive character may overshoot on entrances and moves only
   (`spec:AST-108`).
-- **DR4 — Stable content stays stable.** Motion SHOULD avoid unnecessary layout
-  disruption and preserve reading and interaction context.
+- **DR4 — Stable content stays stable.** An interaction's animation MUST move
+  only the element interacted with and what it directly reveals. It never makes
+  unrelated content lay out again on each frame: anything that moves animates
+  `transform`, `translate`, `scale` or `opacity`, and a layout change happens
+  once, not per frame. Motion preserves reading and interaction context.
+  `spec:AST-094` FR5 holds a touch presentation's motion to the compositor
+  (DEC-2).
 - **DR5 — Reduced motion preserves meaning.** Every animated transition MUST have
   an immediate or minimally moving form that communicates the same state change.
   `design:reduced-motion` owns the current reduced-motion rule.
@@ -145,11 +150,20 @@ promotion.
 - Each surface in the inventory above owns its delay and guard values;
   `architecture:interaction-modality` INV11 owns the hover-intent mechanism.
 
+### Verification
+
+| Contract | Verification                                                                                         | Representative states                                              | Failure signal                                                                                                                                                                                        |
+| -------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| DR4      | Real-browser rendering trace of the interaction (`traceRendering` in `internal/interaction-harness`) | A press; an expand and a collapse; an entrance and an exit; a drag | A Layout on an animation frame after the first; an animated property other than `transform`, `translate`, `scale` or `opacity`; content outside the interacted element and what it reveals that moves |
+
+Verification gap: no static check flags motion code that animates `height`,
+`width`, `top`, `margin` or `grid-template-rows` through the Web Animations API
+or a CSS transition; the browser trace is the check.
+
 ## Decision log
 
 This record distills motion intent from the public Design Conventions wiki
-without copying duration values, CSS properties, or audit mechanics. One point
-is decided:
+without copying duration values or audit mechanics. Two points are decided:
 
 ### DEC-1 — Every hover-to-display interaction is debounced
 
@@ -171,6 +185,22 @@ surface's default delay is rejected inside this decision: it trades a pointer
 guard for no benefit to keyboard or touch users, who already see the content at
 once.
 
+### DEC-2 — An interaction animates only the element interacted with
+
+**Reference:** `design:motion/DEC-2`
+**Decider:** `cixzhang`, `2026-12-04 16:32 PT`
+
+The owner said: "We should never be recomputing thousands of boxes every frame
+from an interaction that should impact the animation of only the element that
+was interacted with". An animation that makes unrelated content lay out again
+costs that work on every frame and every device, and it moves content the
+person did not touch. Animating the moving element's `transform`, `translate`,
+`scale` or `opacity` keeps the work on that element (DR4); `spec:AST-094` FR5
+holds touch presentations to the same rule.
+
+Rejected: animating a layout property, such as `height` or `top`, on each frame
+of an interaction.
+
 ## Open questions
 
 - **OQ1 — Reference transitions.** Which component interactions should be the
@@ -182,6 +212,6 @@ once.
 
 ## Content boundary
 
-This file defines motion intent and the hover-to-display rule. It does not
-define duration or easing tokens, CSS properties, animation APIs, other
-component behavior, or audit checks.
+This file defines motion intent, the hover-to-display rule, and the properties
+an interaction's animation may move (DR4). It does not define duration or easing
+tokens, animation APIs, other component behavior, or audit checks.
