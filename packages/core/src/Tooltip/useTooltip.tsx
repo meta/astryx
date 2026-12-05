@@ -21,6 +21,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
   type RefCallback,
@@ -132,7 +133,9 @@ export type TooltipClickTrigger = 'none' | 'toggle';
 
 /**
  * Props to spread on the trigger element. With `clickTrigger: 'toggle'` they
- * also carry `aria-expanded` and the click that toggles the tooltip.
+ * also carry `aria-expanded` and the click that toggles the tooltip, and on
+ * an element that is not a native button, the button role, one Tab stop, and
+ * Enter and Space as a click.
  */
 // A returned prop bag to spread on the caller's trigger, not a component's props.
 // eslint-disable-next-line @astryx/require-base-props
@@ -141,6 +144,40 @@ export interface TooltipTriggerProps {
   'aria-describedby': string | undefined;
   'aria-expanded'?: boolean;
   onClick?: (event: ReactMouseEvent<HTMLElement>) => void;
+  role?: 'button';
+  tabIndex?: number;
+  onKeyDown?: (event: ReactKeyboardEvent<HTMLElement>) => void;
+  onKeyUp?: (event: ReactKeyboardEvent<HTMLElement>) => void;
+}
+
+/** Whether `element` is a native button, which has the button behavior. */
+function isNativeButton(element: HTMLElement): boolean {
+  return (
+    element.tagName === 'BUTTON' ||
+    (element.tagName === 'INPUT' &&
+      /^(button|submit|reset|image)$/i.test((element as HTMLInputElement).type))
+  );
+}
+
+/**
+ * The WAI-ARIA button pattern's keys on an element that is not a button:
+ * Enter clicks on its press, and Space clicks on its release.
+ */
+function handleButtonKeyDown(event: ReactKeyboardEvent<HTMLElement>): void {
+  if (event.key === 'Enter' && !event.repeat) {
+    event.preventDefault();
+    event.currentTarget.click();
+  } else if (event.key === ' ') {
+    // Keeps the page from scrolling.
+    event.preventDefault();
+  }
+}
+
+function handleButtonKeyUp(event: ReactKeyboardEvent<HTMLElement>): void {
+  if (event.key === ' ') {
+    event.preventDefault();
+    event.currentTarget.click();
+  }
 }
 
 export interface TooltipOptions {
@@ -1335,16 +1372,37 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     [isHeldOpen, hide, show],
   );
 
+  // Under 'toggle', a trigger that is not a native button gets the button
+  // behavior from the hook, read from the element once it mounts.
+  const [needsButtonBehavior, setNeedsButtonBehavior] = useState(false);
+  const readTriggerKind = useCallback((element: HTMLElement | null) => {
+    if (element != null) {
+      setNeedsButtonBehavior(!isNativeButton(element));
+    }
+  }, []);
+  const toggleRef = useMergedRefs<HTMLElement>(ref, readTriggerKind);
+
   const describedBy = describes ? descriptionId : '';
   const triggerProps: TooltipTriggerProps =
-    clickTrigger === 'toggle'
-      ? {
-          ref,
-          'aria-describedby': describedBy || undefined,
-          'aria-expanded': isHoldShown,
-          onClick: handleToggleClick,
-        }
-      : {ref, 'aria-describedby': describedBy || undefined};
+    clickTrigger !== 'toggle'
+      ? {ref, 'aria-describedby': describedBy || undefined}
+      : needsButtonBehavior
+        ? {
+            ref: toggleRef,
+            'aria-describedby': describedBy || undefined,
+            'aria-expanded': isHoldShown,
+            onClick: handleToggleClick,
+            role: 'button',
+            tabIndex: 0,
+            onKeyDown: handleButtonKeyDown,
+            onKeyUp: handleButtonKeyUp,
+          }
+        : {
+            ref: toggleRef,
+            'aria-describedby': describedBy || undefined,
+            'aria-expanded': isHoldShown,
+            onClick: handleToggleClick,
+          };
 
   return {
     ref,
