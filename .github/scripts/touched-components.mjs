@@ -33,8 +33,9 @@ const SUITES = ['visual', 'a11y', 'rtl'];
  * The most components the default check audits. Over the merged pull requests
  * of the two weeks before this check, a pull request that touched components
  * touched one at the median, two at the 90th percentile and three at the
- * 95th; 2.1% touched more than five. A wider change is a wide change: the
- * full suites behind the ci:run-<suite> labels are the check for it.
+ * 95th; 2.1% touched more than five. A wider change is a wide change: its
+ * accessibility and RTL checks are the full suites behind the ci:run-<suite>
+ * labels, and its visual check runs within WIDE_SHOT_CAP shots.
  */
 export const MAX_TOUCHED_COMPONENTS = 5;
 
@@ -583,7 +584,7 @@ export function summaryMarkdown(report) {
       report.foundations?.length > 0
         ? `it changes shared styles (${report.foundations.join(', ')})`
         : `it touches ${report.componentCount} components (more than ${MAX_TOUCHED_COMPONENTS})`;
-    return `### Touched components\n\nWide change (${report.componentCount} components): the accessibility and RTL checks did not run because ${reason}. The visual check runs on the components the change reaches, in rank order, up to ${WIDE_SHOT_CAP} screenshots. Each label runs only its own full suite: \`ci:run-visual\` for Visual, \`ci:run-a11y\` for Accessibility, \`ci:run-rtl\` for RTL.\n`;
+    return `### Touched components\n\nWide change (${report.componentCount} components): the accessibility and RTL checks did not run because ${reason}. The visual check runs on the touched components it ranks, most affected first, up to ${WIDE_SHOT_CAP} screenshots. Each label runs only its own full suite: \`ci:run-visual\` for Visual, \`ci:run-a11y\` for Accessibility, \`ci:run-rtl\` for RTL.\n`;
   }
   if (report.components.length === 0) {
     return '### Touched components\n\nNo component changed.\n';

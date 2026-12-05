@@ -328,7 +328,7 @@ describe('wide changes', () => {
       'the accessibility and RTL checks did not run because',
     );
     expect(text).toContain(
-      'The visual check runs on the components the change reaches, in rank order, up to 120 screenshots.',
+      'The visual check runs on the touched components it ranks, most affected first, up to 120 screenshots.',
     );
     expect(text).not.toContain('the touched-components check did not run');
   });

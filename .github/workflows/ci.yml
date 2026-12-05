@@ -2593,7 +2593,7 @@ jobs:
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
-      # A screenshot the pull request's own change moves, without a baseline
+      # A screenshot the check captures that moves, without a baseline
       # update, fails the check (spec:AST-030 FR12); pr-visual's step summary
       # names each one. A failed or skipped pr-visual blocks nothing here.
       - name: Fail on the pull request's own screenshot changes
@@ -6113,8 +6113,8 @@ jobs:
       # the Core components it touches, never their reverse dependents and
       # never the release plan. A wide change is checked within the screenshot
       # cap, its most affected components first (spec:AST-030 FR12). It first
-      # writes a skipped verdict naming ci:run-visual, so the pull-request
-      # comment still names the full suite if the capped check does not run.
+      # writes a skipped verdict naming ci:run-visual; the capped check replaces
+      # it, and a capped check that captures nothing removes it.
       - name: Decide the default touched visual check
         id: touched
         if: github.event_name == 'pull_request' && needs.run-labels.outputs.visual != 'true' && steps.visual-scope.outputs.has_stable_visual == 'true'

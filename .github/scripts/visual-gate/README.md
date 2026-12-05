@@ -6,8 +6,7 @@ in `release-check`, which `main-heavy-lanes.yml` dispatches after merges to
 `main` (a burst is checked once, at its newest commit) and the release gate dispatches before a cut. A pull request runs its full
 check only with the `ci:run-visual` label; without it, `pr-visual` runs its
 default touched check, which compares the touched Core components that have an
-accepted baseline shot, never their reverse dependents (AST-030 FR12, DEC-7). A
-screenshot the pull request's own change moves fails it unless the pull request
+accepted baseline shot, never their reverse dependents (AST-030 FR12, DEC-7). A screenshot the check captures that moves fails it unless the pull request
 updates that screenshot's baseline; one that `main`'s latest green release
 report lists as changed with the same new image is reported only
 (`blocking.mjs`, `lib/blocking.mjs`). A pull request that touches more than five
