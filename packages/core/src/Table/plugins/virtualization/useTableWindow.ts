@@ -482,9 +482,9 @@ export function useTableWindow<T>({
   // its height while every row still shows.
   useEffect(() => {
     // Development diagnostic: only a scroll area as tall as what its content
-    // box holds means the parent gives no height. A sized parent taller than
-    // its content, inside any horizontal scrollbar, leaves space below, and
-    // one that clips the Load more row scrolls.
+    // box holds means the parent gives no height. A sized parent at least a
+    // pixel taller than its content, inside any horizontal scrollbar, leaves
+    // space below, and one that clips the Load more row scrolls.
     const area = viewport.current;
     // The content box useScrollableArea renders inside the scroll area.
     const content = area?.firstElementChild as HTMLElement | null | undefined;
@@ -501,8 +501,8 @@ export function useTableWindow<T>({
     ) {
       return;
     }
-    // Measure from the first held box to the last, not the content box, which
-    // can stretch to a sized area as the loading plugin's grid does. Round
+    // Measure from the first held box to the last. The content box can
+    // stretch to a sized area, as the loading plugin's grid does. Round
     // that one length once, as clientHeight is: rounding each box would add
     // up their halves. Rects include ancestor transforms and clientHeight
     // does not. The content box's own two heights give the scale. The scroll
