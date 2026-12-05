@@ -335,4 +335,14 @@ describe('useTooltip triggerProps and clickTrigger (component:Tooltip FR14, FR15
     click(trigger());
     expect(onShow).toHaveBeenCalledTimes(1);
   });
+  it('opens nothing at a press with no preview showing; the click pins it', () => {
+    render(<ClickTip clickTrigger="toggle" />);
+    fireEvent.pointerDown(trigger(), {pointerType: 'mouse'});
+    expect(shows()).toBe(false);
+    expect(trigger()).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.pointerUp(trigger(), {pointerType: 'mouse'});
+    fireEvent.click(trigger(), {detail: 1});
+    expect(shows()).toBe(true);
+    expect(trigger()).toHaveAttribute('aria-expanded', 'true');
+  });
 });

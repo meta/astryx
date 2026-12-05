@@ -666,7 +666,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
   // Under `clickTrigger: 'toggle'`, a mouse or pen press holds a showing
   // preview until its click pins it. The trigger reports the pin only.
   const [isPressHolding, setIsPressHolding] = useState(false);
-  if (isPressHolding && !isHoldShown) {
+  if (isPressHolding && !isHeldState) {
     setIsPressHolding(false);
   }
   const isPinShown = isHoldShown && !isPressHolding;
@@ -931,10 +931,11 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
         // A mouse or pen press holds the preview, so the click pins it with
         // no flicker. A press that ends off the trigger with no click lets
         // it go (the show() hold rule).
-        // Only an uncontrolled tooltip has a preview to hold.
+        // Only a showing preview of an uncontrolled tooltip is held.
         if (
           !wasHeld &&
           isOpen === undefined &&
+          latestRef.current.isLayerOpen &&
           event.pointerType !== 'touch' &&
           event.button === 0
         ) {
@@ -976,6 +977,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       isOpen,
       clearTimeouts,
       hideLayer,
+      latestRef,
     ],
   );
 
