@@ -24,6 +24,14 @@ test.skip(
   'Chromium frame evidence; not yet verified in WebKit',
 );
 
+// A desktop mouse: the project's phone emulation would give a coarse pointer.
+test.use({
+  viewport: {width: 1280, height: 800},
+  deviceScaleFactor: 1,
+  isMobile: false,
+  hasTouch: false,
+});
+
 let storybook: StaticServer | undefined;
 test.beforeAll(async () => {
   storybook = await serveStorybook(
@@ -37,7 +45,6 @@ test.afterAll(async () => {
 const STORY = 'core-sidenav--collapsible-items';
 
 async function openStory(page: Page): Promise<void> {
-  await page.setViewportSize({width: 1280, height: 800});
   await page.goto(
     `${storybook?.origin ?? ''}/iframe.html?id=${STORY}&viewMode=story`,
   );
