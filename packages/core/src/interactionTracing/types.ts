@@ -52,8 +52,9 @@ export interface InteractionScopeHostProps_experimental {
  */
 export interface InteractionTracer_experimental {
   /**
-   * Starts an interaction when a modal Dialog opens and no interaction is in
-   * scope. Return null to leave the open untraced.
+   * Starts an interaction when a modal Dialog opens with no interaction in
+   * scope, unless the Dialog is inside a closed or untraced modal Dialog.
+   * Return null to leave the open untraced.
    */
   startInteraction(name: 'dialog.open'): TracedInteraction_experimental | null;
   /**

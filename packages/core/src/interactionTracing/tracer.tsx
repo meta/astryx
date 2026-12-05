@@ -35,8 +35,8 @@ const tracerSlot = sharedState(
   (): {tracer: InteractionTracer_experimental | null} => ({tracer: null}),
 );
 
-// Inside a surface, `false` means that the surface has no interaction, so
-// its content starts none.
+// Inside a closed or untraced modal surface, `false` means that the content
+// has no interaction and starts none.
 const TracedInteractionContext = createSharedContext<
   TracedInteraction_experimental | false | null
 >('InteractionContext', 1, null);
@@ -90,8 +90,8 @@ export function InteractionScope({
  * An inline surface is not an operation: its content keeps the interaction in
  * scope. A closed surface shows nothing, so its content belongs to none. An
  * open surface joins the interaction in scope. With none in scope, it starts
- * its own through the tracer. An open surface inside a closed or untraced
- * surface starts none.
+ * its own through the tracer, unless it is inside a closed or untraced modal
+ * surface: there it starts none.
  */
 export function useSurfaceInteraction(
   name: 'dialog.open',

@@ -230,6 +230,20 @@ describe('interaction tracing', () => {
     expect(pendingMarks()).toEqual([null]);
   });
 
+  it('starts nothing for a dialog inside an open dialog the tracer declined', () => {
+    const startInteraction = vi.fn(() => null);
+    installRecordingTracer({startInteraction});
+
+    render(
+      <ReportDialog isOpen>
+        <ReportDialog isOpen />
+      </ReportDialog>,
+    );
+
+    expect(startInteraction).toHaveBeenCalledTimes(1);
+    expect(pendingMarks()).toEqual([null]);
+  });
+
   it('cancels the interaction when an open modal dialog becomes inline', () => {
     const {started} = installRecordingTracer();
     const {rerender} = render(<ReportDialog isOpen />);
