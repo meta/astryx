@@ -9,8 +9,8 @@
  * @output Exports useLayoutReveal: the callback that measures an open-state
  *   change before it commits, a ref callback to merge into the region's ref,
  *   and whether the region is still playing its exit
- * @position Internal to core. A disclosure reveals and conceals its one region
- *   through it, on the shared motion (motion/animatedLayout.ts)
+ * @position Private to Collapsible, which reveals and conceals its content
+ *   region through it, on the shared motion (motion/animatedLayout.ts)
  */
 
 import {
@@ -27,7 +27,7 @@ import {
   releaseLayoutExit,
   reportLayoutChange,
   type AnimatedLayout,
-} from './animatedLayout';
+} from '../motion/animatedLayout';
 
 export interface LayoutReveal {
   /**

@@ -49,7 +49,7 @@ import {
 
 import {useCollapsible} from './useCollapsible';
 import {LayoutChangeSnapshot} from '../motion/LayoutChangeSnapshot';
-import {useLayoutReveal} from '../motion/useLayoutReveal';
+import {useLayoutReveal} from './useLayoutReveal';
 import {
   moveFocusLeftBehind,
   noteFocusWithin,

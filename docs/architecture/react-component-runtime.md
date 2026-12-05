@@ -281,11 +281,10 @@ those contracts, and one user-facing rule that no component owns: how a
   caller-supplied frames on elements the page already renders, on the one
   shared motion, with no copy, releasing them when the motion ends; AppShell's
   content surface uses this to cover an expand's gap when its old wrap is not
-  copied. A disclosure that opens and closes one region reports through one
-  internal hook over the module: it measures each open-state change before it
-  commits, plays the region's reveal on open, holds its exit on close, and
-  hides the region when the exit ends, or at once when the region is not
-  rendered. Collapsible uses it. The module also produces `spec:AST-105` FR9's edge reveal, the one
+  copied. Collapsible reports its content's open and close through a private
+  hook over the module: it measures each open-state change before it commits,
+  plays the region's reveal on open, holds its exit on close, and hides the
+  region when the exit ends, or at once when the region is not rendered. The module also produces `spec:AST-105` FR9's edge reveal, the one
   edge reveal in Core: Collapsible, TreeList and Table's row expansion
   (`component:Table` FR15) use its block-end form, the SideNav rail
   uses its inline-edge two-state form and keeps only its labels' and icons'
@@ -635,15 +634,16 @@ contracts.
   the handoff, an element that `getFallbackTarget()` returns takes focus when
   focus fell to the page. Without the option, such a swap moves no focus.
   Internal: Lab imports it from `@astryxdesign/core/internal/touch`.
-- `packages/core/src/motion/useLayoutReveal.ts` — the internal hook a
-  disclosure reports its one region's open and close through (INV12).
+- `packages/core/src/Collapsible/useLayoutReveal.ts` — the hook, private to
+  Collapsible, that it reports its content region's open and close through
+  (INV12).
   `useLayoutReveal(isOpen, animatedLayout, regionRef)` returns `measureBefore`,
   which `LayoutChangeSnapshot` calls before each open-state change commits;
   `trackRegion`, a ref callback the owner merges into the region's ref, which
   ends a pending exit when the region is removed; and `isExiting`, true while
   a close plays its exit. The owner hides the region once it is false.
   Without a handle, the change lands at once.
-  Internal: not exported from the package.
+  Internal: not exported from the package, and imported only by Collapsible.
 - `packages/core/src/hooks/useClipboard.ts` `useClipboardCopy` — the body of
   the public `useClipboard` plus the failed-write state a copy control shows:
   `isFailed` for the copied state's reset time, an optional assertive failure
