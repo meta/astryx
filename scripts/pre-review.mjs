@@ -483,7 +483,11 @@ function valueFor(argv, flag) {
   return value;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (
+  process.argv[1] &&
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   const argv = process.argv.slice(2);
   const report = buildReport({
     base: valueFor(argv, '--base') ?? 'origin/main',

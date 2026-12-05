@@ -2343,7 +2343,11 @@ async function main() {
   console.log(JSON.stringify(receipt));
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (
+  process.argv[1] &&
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   main().catch(error => {
     console.error(`release authority validation failed: ${error.message}`);
     process.exit(1);

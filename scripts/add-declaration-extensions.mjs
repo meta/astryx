@@ -102,7 +102,11 @@ export function addDeclarationExtensions(distDir) {
 }
 
 // Run as a script, but stay importable for unit tests.
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (
+  process.argv[1] &&
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   const distDir = path.resolve(process.cwd(), 'dist');
   const changed = addDeclarationExtensions(distDir);
   console.log(

@@ -238,6 +238,7 @@ export async function reportIssue({github, context, verdict, version, runUrl}) {
 
 if (
   process.argv[1] &&
+  fs.existsSync(process.argv[1]) &&
   fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   const [, , command, flag, file, recordFlag, recordFile] = process.argv;

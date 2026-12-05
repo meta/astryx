@@ -873,7 +873,11 @@ export async function checkCommandLayout(cliRoot) {
 }
 
 // Run as a script; stay importable for the tests.
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (
+  process.argv[1] &&
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   const layout = await checkCommandLayout(CLI);
   errors.push(...layout.errors);
   if (layout.commands === 0) {

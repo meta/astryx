@@ -18,7 +18,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
 import {changedFolderMembers} from './a11y-pr-scope.mjs';
 import {sharedModules} from './a11y-pr-contracts.mjs';
@@ -670,6 +670,10 @@ export function main(argv = process.argv.slice(2)) {
   return 2;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (
+  process.argv[1] &&
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   process.exitCode = main();
 }

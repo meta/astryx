@@ -22,7 +22,7 @@
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import {fileURLToPath, pathToFileURL} from 'node:url';
+import {fileURLToPath} from 'node:url';
 import {
   costOf,
   fitLegsToBudget,
@@ -462,7 +462,8 @@ export function stepOutputs(plan, otherWidths) {
 
 if (
   process.argv[1] &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   const argv = process.argv.slice(2);
   const at = argv.indexOf('--other-widths');
