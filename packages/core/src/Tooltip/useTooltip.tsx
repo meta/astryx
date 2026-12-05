@@ -5,8 +5,9 @@
 /**
  * @file useTooltip.tsx
  * @input Uses useLayer, useTouchTriggerInternal, React hooks
- * @output Exports useTooltip hook with stable trigger refs for hover/focus/tap tooltips
- *   and imperative show() and hide() for an app-built toggle trigger
+ * @output Exports useTooltip hook with stable trigger refs for hover/focus/tap
+ *   tooltips, imperative show() and hide(), and triggerProps, which with
+ *   clickTrigger 'toggle' make the trigger a click toggle
  * @position Layer hook; builds on useLayer for tooltip behavior
  *
  * SYNC: When modified, update:
@@ -150,7 +151,7 @@ export interface TooltipTriggerProps {
   onKeyUp?: (event: ReactKeyboardEvent<HTMLElement>) => void;
 }
 
-/** Whether `element` is a native button, which has the button behavior. */
+/** A native button already has the button role and keys. */
 function isNativeButton(element: HTMLElement): boolean {
   return (
     element.tagName === 'BUTTON' ||
@@ -359,9 +360,12 @@ export interface TooltipReturn {
 
   /**
    * Props to spread on the trigger: `ref` and `aria-describedby`. With
-   * `clickTrigger: 'toggle'`, also `aria-expanded` (true while the tooltip is
-   * pinned open) and an `onClick` that pins the tooltip or closes it. Compose
-   * a caller `onClick` or `aria-describedby` yourself.
+   * `clickTrigger: 'toggle'` while the tooltip is enabled, also
+   * `aria-expanded` (true while the tooltip is pinned open) and an `onClick`
+   * that pins the tooltip or closes it; on an element that is not a native
+   * button, also `role="button"`, `tabIndex` 0, and `onKeyDown` and `onKeyUp`
+   * that make Enter and Space a click. Compose a caller `onClick`,
+   * `onKeyDown` or `aria-describedby` yourself.
    */
   triggerProps: TooltipTriggerProps;
 }
@@ -919,7 +923,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
         // A mouse or pen press holds the preview, so the click pins it with
         // no flicker. A press that ends off the trigger with no click lets
         // it go (the show() hold rule).
-        if (!wasHeld && event.pointerType !== 'touch') {
+        if (!wasHeld && event.pointerType !== 'touch' && event.button === 0) {
           show();
           return;
         }
@@ -1384,7 +1388,8 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
 
   const describedBy = describes ? descriptionId : '';
   const triggerProps: TooltipTriggerProps =
-    clickTrigger !== 'toggle'
+    // A disabled tooltip leaves no dead button behind.
+    clickTrigger !== 'toggle' || !isEnabled
       ? {ref, 'aria-describedby': describedBy || undefined}
       : needsButtonBehavior
         ? {

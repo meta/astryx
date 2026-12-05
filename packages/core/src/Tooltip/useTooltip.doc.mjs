@@ -134,9 +134,9 @@ export const docs = {
     },
     {
       name: 'triggerProps',
-      type: "{ref, 'aria-describedby', 'aria-expanded'?, onClick?}",
+      type: "{ref, 'aria-describedby', 'aria-expanded'?, onClick?, role?, tabIndex?, onKeyDown?, onKeyUp?}",
       description:
-        "Props to spread on the trigger: ref and aria-describedby, present in server markup. With clickTrigger: 'toggle', also aria-expanded (true while the tooltip is pinned) and the onClick that pins or closes it. On an element that is not a native button it also gives the button role, one Tab stop, and Enter and Space as a click. Compose your own onClick, onKeyDown or aria-describedby with these yourself.",
+        "Props to spread on the trigger: ref and aria-describedby, present in server markup. With clickTrigger: 'toggle' while the tooltip is enabled, also aria-expanded (true while the tooltip is pinned) and the onClick that pins or closes it. On an element that is not a native button it also gives the button role, one Tab stop, and Enter and Space as a click. Compose your own onClick, onKeyDown or aria-describedby with these yourself.",
     },
   ],
   usage: {

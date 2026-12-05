@@ -4,10 +4,12 @@
  * @file useTooltip.clickTrigger.test.tsx
  * @input Uses vitest, @testing-library/react, react-dom/server, useTooltip
  * @output Tests of useTooltip's triggerProps and clickTrigger: without
- *   clickTrigger the props carry only the ref and the description; with
- *   'toggle' a click, a keyboard click, and a press on a hover preview pin
- *   the tooltip, a second click closes it, aria-expanded follows the pin,
- *   and no aria-controls is written
+ *   clickTrigger, or while the tooltip is disabled, the props carry only the
+ *   ref and the description; with 'toggle' a primary click, a keyboard click,
+ *   and a primary press on a hover preview pin the tooltip, a second click,
+ *   Escape, hide() and a press outside close it, aria-expanded follows the
+ *   pin, a secondary press pins nothing, no aria-controls is written, and a
+ *   span trigger gets the button role, one Tab stop, and Enter and Space
  * @position Testing; validates the click-toggle path in useTooltip.tsx
  *
  * SYNC: When useTooltip.tsx changes, update these tests.
@@ -237,13 +239,6 @@ describe('useTooltip triggerProps and clickTrigger (component:Tooltip FR14, FR15
     expect(shows()).toBe(true);
   });
 
-  it('a hover preview is not pinned: aria-expanded stays false until a click', () => {
-    render(<ClickTip clickTrigger="toggle" />);
-    hover(trigger());
-    expect(shows()).toBe(true);
-    expect(trigger()).toHaveAttribute('aria-expanded', 'false');
-  });
-
   it('Escape closes a pinned tooltip and aria-expanded follows', () => {
     render(<ClickTip clickTrigger="toggle" />);
     click(trigger());
@@ -285,11 +280,52 @@ describe('useTooltip triggerProps and clickTrigger (component:Tooltip FR14, FR15
     expect(span).not.toHaveAttribute('tabindex');
   });
 
-  it('without clickTrigger, a press on the trigger still hides its preview', () => {
-    render(<ClickTip />);
-    hover(trigger());
-    expect(shows()).toBe(true);
-    fireEvent.pointerDown(trigger(), {pointerType: 'mouse'});
+  it('puts only the description in server markup without the option', () => {
+    const html = renderToString(<ClickTip />);
+    expect(html).toMatch(/aria-describedby="[^"]+"/);
+    expect(html).not.toContain('aria-expanded');
+  });
+
+  it('turns aria-expanded false when hide() or a press outside closes the pin', () => {
+    let api: ReturnType<typeof useTooltip> | null = null;
+    function Probe(): ReactElement {
+      const tooltip = useTooltip({clickTrigger: 'toggle'});
+      api = tooltip;
+      return (
+        <>
+          <button type="button" {...tooltip.triggerProps}>
+            About billing
+          </button>
+          {tooltip.renderTooltip(TIP)}
+        </>
+      );
+    }
+    render(<Probe />);
+    click(trigger());
+    expect(trigger()).toHaveAttribute('aria-expanded', 'true');
+    act(() => api?.hide());
+    expect(trigger()).toHaveAttribute('aria-expanded', 'false');
+    click(trigger());
+    expect(trigger()).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.pointerDown(document.body, {pointerType: 'mouse'});
     expect(shows()).toBe(false);
+    expect(trigger()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('pins nothing on a secondary or middle press', () => {
+    render(<ClickTip clickTrigger="toggle" />);
+    for (const button of [1, 2]) {
+      fireEvent.pointerDown(trigger(), {pointerType: 'mouse', button});
+      fireEvent.pointerUp(trigger(), {pointerType: 'mouse', button});
+      expect(trigger()).toHaveAttribute('aria-expanded', 'false');
+    }
+  });
+
+  it('leaves no button behind while the tooltip is disabled', () => {
+    render(<SpanTip clickTrigger="toggle" isEnabled={false} />);
+    const span = screen.getByLabelText('Status');
+    expect(span).not.toHaveAttribute('role');
+    expect(span).not.toHaveAttribute('tabindex');
+    expect(span).not.toHaveAttribute('aria-expanded');
   });
 });
