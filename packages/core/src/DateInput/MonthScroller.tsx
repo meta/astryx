@@ -93,6 +93,8 @@ import {
   scrollOffsetForRow,
 } from './monthGeometry';
 
+/** The month dip's share of the Reduced Motion fade (see scrollToMonth). */
+const DIP_SHARE = 0.75;
 /**
  * Panes mounted on each side of the visible one. Sized against a fast fling:
  * the window widens once per animation frame, so it only fails if a single
@@ -503,8 +505,12 @@ export function MonthScroller({
           centerRowRef.current = row;
           setCenterRow(row);
         };
-        // A newer step replaces this one: only its scroll lands.
-        dipRef.current = playReducedMotionDip(scroller, fade, () => {
+        // A newer step replaces this one: only its scroll lands. Landing
+        // mounts the month's panes, and the dip's fade-in can start up to a
+        // quarter of the dip late after it. So the dip runs at three quarters
+        // of the fade's length, and the whole change stays within the fade.
+        const dip = {...fade, duration: fade.duration * DIP_SHARE};
+        dipRef.current = playReducedMotionDip(scroller, dip, () => {
           dipRef.current = null;
           // The fade-in starts as soon as this returns. So render now: the
           // scroll lands in the layout effect, before the fade-in.
