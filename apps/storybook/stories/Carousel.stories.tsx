@@ -64,7 +64,10 @@ const styles = stylex.create({
     justifyContent: 'center',
     height: 120,
     borderRadius: radiusVars['--radius-element'],
-    backgroundColor: colorVars['--color-background-muted'],
+    // The story frame paints the body color. The card fill and a 1 px ring
+    // show where the carousel starts and ends, so a person swipes on it.
+    backgroundColor: colorVars['--color-background-card'],
+    boxShadow: `inset 0 0 0 1px ${colorVars['--color-border']}`,
     color: colorVars['--color-text-primary'],
     fontFamily: typographyVars['--font-family-body'],
     fontSize: 24,

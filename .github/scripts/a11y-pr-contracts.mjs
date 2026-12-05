@@ -43,12 +43,14 @@
  *
  * `--changed-only <specs> --changed-files <files> --owned-by <components>
  * [--dependents-of <folders>]` (the default check of the components a pull
- * request touches, a wide change included): run the browser specs the pull
+ * request touches, a wide change included; `--shared-modules <files>` adds the
+ * touched shared hooks and utils, `SHARED_MODULE`): run the browser specs the pull
  * request adds or modifies, listed one per line in <specs>, then the `scoped`
  * and `release-only` specs that the comma-separated touched components own
  * (`ownedSpecs`; <files> lists every changed path, one per line, for the
  * folder-change rule), then the `scoped` and `release-only` specs of the
- * component folders that render a touched folder (`dependentSpecs`, nearest
+ * component folders that render a touched folder or import a touched shared
+ * module (`dependentSpecs`, nearest
  * first), in the time left. It reads no title and runs no component audit; a
  * changed `audit` spec still waits for its audit pull request. To stay inside the job's 15-minute budget
  * it takes at most CHANGED_SPEC_LIMIT changed files, starts each file only
@@ -70,7 +72,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-import {costOf, splitByDuration} from '../../scripts/lib/duration-split.mjs';
+import {costOf, fitLegsToBudget} from '../../scripts/lib/duration-split.mjs';
 
 export const EVIDENCE_DIR = 'pr-a11y-evidence';
 
@@ -406,7 +408,7 @@ export function ownedSpecs({specs, components, changedPaths}) {
 
 const SOURCE = /\.(?:[cm]?[jt]sx?)$/;
 const NOT_RENDERED =
-  /(?:^|\/)__tests__\/|\.(?:test|stories|doc)\.[^/]+$|\.spec\.[^/]+$|\.d\.ts$/;
+  /(?:^|\/)__tests__\/|\.(?:test|stories|doc)\.[^/]+$|\.spec\.[^/]+$|\.d\.(?:[^/.]+\.)?[cm]?ts$/;
 const STATEMENT =
   /(?:^|[\n;])\s*(import|export)\s+(type\s+)?([^'";]*?)\s*from\s*['"]([^'"]+)['"]|(?:^|[\n;])\s*import\s*['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]\s*\)/g;
 /** The suffixes an import specifier resolves through, in order. */
@@ -604,26 +606,74 @@ export function importerGraph(root) {
 }
 
 /**
- * The component folders that render a touched folder, nearest first, then in
- * path order. A step from one component folder into another counts one;
- * steps inside a folder or through shared files count none.
+ * The component folders that render a touched folder, or that import a
+ * touched shared module (a hook or util, `SHARED_MODULE`), nearest first, then
+ * in path order. A step from one component folder into another, or from a
+ * shared module into a component folder, counts one; steps inside a folder or
+ * through shared files count none. `via` says which seed reached the folder at
+ * its depth: `component` before `shared` when both do.
  * @param {Map<string, Set<string>>} importers
  * @param {string[]} touched `<pkg>/<Folder>`
- * @returns {{folder: string, depth: number}[]}
+ * @param {string[]} [shared] touched shared module files
+ * @returns {{folder: string, depth: number, via: 'component' | 'shared'}[]}
  */
-export function renderingFolders(importers, touched) {
+export function renderingFolders(importers, touched, shared = []) {
+  const byComponent = seededFolders(importers, touched, null);
+  const byShared =
+    shared.length > 0
+      ? seededFolders(importers, touched, new Set(shared))
+      : new Map();
+  const folders = new Map();
+  for (const [folder, d] of byComponent)
+    folders.set(folder, {folder, depth: d, via: 'component'});
+  for (const [folder, d] of byShared)
+    if (!folders.has(folder) || folders.get(folder).depth > d)
+      folders.set(folder, {folder, depth: d, via: 'shared'});
+  return [...folders.values()].sort(
+    (a, b) => a.depth - b.depth || a.folder.localeCompare(b.folder),
+  );
+}
+
+/** A changed file under Core's `hooks/` or `utils/` folder, which Core's components import. */
+export const SHARED_MODULE = /^packages\/core\/src\/(?:hooks|utils)\//;
+
+/**
+ * The changed shared hooks and utils (`SHARED_MODULE`) that can put code on a
+ * page: never a test, story, doc, spec or type declaration. The touched step
+ * reads it for its `contract_shared` output, and `--shared-modules` keeps only
+ * these.
+ * @param {string[]} files
+ */
+export function sharedModules(files) {
+  return files.filter(
+    file => SHARED_MODULE.test(file) && isRenderedSource(file),
+  );
+}
+
+/**
+ * Each component folder outside `touched` that the seeds reach, at its least
+ * depth. The seeds are the files of the touched folders, or, with `seeds`,
+ * those files only.
+ * @param {Map<string, Set<string>>} importers
+ * @param {string[]} touched
+ * @param {Set<string> | null} seeds
+ * @returns {Map<string, number>}
+ */
+function seededFolders(importers, touched, seeds) {
   const touchedSet = new Set(touched);
+  const isSeed = file =>
+    seeds ? seeds.has(file) : touchedSet.has(componentFolderOf(file));
   const depth = new Map();
   const deque = [];
   for (const file of importers.keys()) {
-    if (touchedSet.has(componentFolderOf(file))) {
+    if (isSeed(file)) {
       depth.set(file, 0);
       deque.push(file);
     }
   }
   for (const [, set] of importers) {
     for (const file of set) {
-      if (touchedSet.has(componentFolderOf(file)) && !depth.has(file)) {
+      if (isSeed(file) && !depth.has(file)) {
         depth.set(file, 0);
         deque.push(file);
       }
@@ -650,9 +700,7 @@ export function renderingFolders(importers, touched) {
     if (!folder || touchedSet.has(folder)) continue;
     if (!folders.has(folder) || folders.get(folder) > d) folders.set(folder, d);
   }
-  return [...folders]
-    .map(([folder, d]) => ({folder, depth: d}))
-    .sort((a, b) => a.depth - b.depth || a.folder.localeCompare(b.folder));
+  return folders;
 }
 
 /**
@@ -747,13 +795,16 @@ export function proofImporters({
 
 /**
  * The `scoped` and `release-only` specs of the component folders that render a
- * touched folder, nearest first, then in path order, leaving out `planned`.
+ * touched folder or import a changed module under `packages/core/src/hooks/`
+ * or `packages/core/src/utils/` (`via: 'shared'`), nearest first, then in path
+ * order, leaving out `planned`.
  * @param {{file: string, routing: {mode: string}}[]} specs
- * @param {{folder: string, depth: number}[]} rendering
+ * @param {{folder: string, depth: number, via: 'component' | 'shared'}[]} rendering
  * @param {Set<string>} planned
  */
 export function dependentSpecs(specs, rendering, planned) {
   const depthOf = new Map(rendering.map(({folder, depth}) => [folder, depth]));
+  const viaOf = new Map(rendering.map(({folder, via}) => [folder, via]));
   const folderOf = file => {
     const match = /^packages\/([^/]+)\/src\/([^/]+)\//.exec(file);
     return match ? `${match[1]}/${match[2]}` : null;
@@ -765,11 +816,15 @@ export function dependentSpecs(specs, rendering, planned) {
         !planned.has(file) &&
         depthOf.has(folderOf(file)),
     )
-    .map(({file}) => ({file, depth: depthOf.get(folderOf(file))}))
-    .sort((a, b) => a.depth - b.depth || a.file.localeCompare(b.file))
-    .map(({file, depth}) => ({
+    .map(({file}) => ({
       file,
-      reason: `renders a touched component${depth > 1 ? ` (${depth} folders away)` : ''}`,
+      depth: depthOf.get(folderOf(file)),
+      via: viaOf.get(folderOf(file)),
+    }))
+    .sort((a, b) => a.depth - b.depth || a.file.localeCompare(b.file))
+    .map(({file, depth, via}) => ({
+      file,
+      reason: `${via === 'shared' ? 'imports a touched shared hook or util' : 'renders a touched component'}${depth > 1 ? ` (${depth} folders away)` : ''}`,
     }));
 }
 
@@ -838,33 +893,39 @@ export function planOverLimit(legs, isPullRequest) {
   const limit = isPullRequest ? LEG_LIMIT_MS : RELEASE_LEG_LIMIT_MS;
   if (legs.longestMs <= limit) return '';
   const minutes = (legs.longestMs / 60000).toFixed(1);
-  const job = isPullRequest ? "a leg's 15-minute job" : "the release check's 360-minute job";
+  const job = isPullRequest
+    ? "a leg's 15-minute job"
+    : "the release check's 360-minute job";
   return `::error title=Accessibility specs over their leg's time::${legs.count} legs still leave ${minutes} min of recorded time in one leg, more than the ${limit / 60000} minutes ${job} leaves for its specs. Split the change, or its longest spec files.`;
 }
 
 /**
  * The legs an opt-in run needs: enough that each leg's recorded time fits
- * LEG_BUDGET_MS, at most `maxLegs`, split slowest first onto the leg with the
- * least time (`splitByDuration`, as the other leg planners). The recorded
- * times come from release legs that run four files at once on four cores; one
- * file alone on a pull-request runner runs faster, so a leg sums them without
- * the default check's margin.
+ * LEG_BUDGET_MS, at most `maxLegs` (`fitLegsToBudget`, as the dependent-audit
+ * planner). It starts at the total over the budget and adds a leg while one
+ * is still over it. A file longer than the budget runs in a leg of its own,
+ * unless, at `maxLegs`, an even split is shorter (`fitLegsToBudget`).
+ * An empty selection plans one leg with no files. The recorded times come from
+ * release legs that run four files at once on four cores; one file alone on a
+ * pull-request runner runs faster, so a leg sums them without the default
+ * check's margin.
  * @param {string[]} files
  * @param {Record<string, number>} seconds
  * @param {number} maxLegs
  */
 export function planLegs(files, seconds, maxLegs) {
+  if (files.length === 0) return {count: 1, shares: [[]], longestMs: 0};
   const cost = costOf(files, seconds);
-  const sum = list => list.reduce((total, file) => total + cost(file), 0);
-  const count = Math.min(
-    Math.max(1, maxLegs),
-    Math.max(1, Math.ceil((sum(files) * 1000) / LEG_BUDGET_MS)),
-  );
-  const shares = splitByDuration(files, count, cost);
+  const totalMs = files.reduce((sum, file) => sum + cost(file), 0) * 1000;
+  const plan = fitLegsToBudget(files, cost, {
+    budget: LEG_BUDGET_MS / 1000,
+    maxLegs: Math.max(1, maxLegs),
+    start: Math.ceil(totalMs / LEG_BUDGET_MS),
+  });
   return {
-    count,
-    shares,
-    longestMs: Math.max(...shares.map(share => sum(share) * 1000)),
+    count: plan.count,
+    shares: plan.shares,
+    longestMs: plan.longest * 1000,
   };
 }
 
@@ -933,7 +994,7 @@ export function planDefaultCheck({
       withFile =>
         projectedMs(withFile, msOf, workers) - beforeDependents <=
         dependentShareMs,
-      `${dependentShareMs / 60000}-minute share for folders that render a touched component`,
+      `${dependentShareMs / 60000}-minute share for folders that render a touched component or import a touched shared hook or util`,
     );
   }
   return {run, notRun};
@@ -959,7 +1020,7 @@ export function summaryMarkdown({
   if (rendering.length) {
     lines.push(
       '',
-      `Folders that render a touched component: ${rendering.length}; their specs run, nearest first, within ${DEPENDENT_SHARE_MS === 60 * 1000 ? 'one minute' : `${DEPENDENT_SHARE_MS / 60000} minutes`} of the time left.`,
+      `Folders that render a touched component or import a touched shared hook or util: ${rendering.length}; their specs run, nearest first, within ${DEPENDENT_SHARE_MS === 60 * 1000 ? 'one minute' : `${DEPENDENT_SHARE_MS / 60000} minutes`} of the time left.`,
     );
   }
   lines.push('');
@@ -1214,6 +1275,10 @@ function main() {
   const ownedBy = (ownedByValue ?? '').split(',').filter(Boolean);
   const dependentsOfValue = flagValue(argv, '--dependents-of');
   const dependentsOf = (dependentsOfValue ?? '').split(',').filter(Boolean);
+  const sharedModulesValue = flagValue(argv, '--shared-modules');
+  const sharedModuleFiles = sharedModules(
+    (sharedModulesValue ?? '').split(',').filter(Boolean),
+  );
   const countLegsValue = flagValue(argv, '--count-legs');
   const legValue = flagValue(argv, '--leg');
   const ofValue = flagValue(argv, '--of');
@@ -1228,11 +1293,12 @@ function main() {
   if (
     (ownedByValue != null ||
       changedFilesFile != null ||
-      dependentsOfValue != null) &&
+      dependentsOfValue != null ||
+      sharedModulesValue != null) &&
     changedOnlyFile == null
   ) {
     throw new Error(
-      '--owned-by, --changed-files and --dependents-of need --changed-only',
+      '--owned-by, --changed-files, --dependents-of and --shared-modules need --changed-only',
     );
   }
   // Without every changed path the folder rule selects nothing, and the
@@ -1247,6 +1313,7 @@ function main() {
     changedFilesFile,
     ownedByValue,
     dependentsOfValue,
+    sharedModulesValue,
     countLegsValue,
     legValue,
     ofValue,
@@ -1284,8 +1351,9 @@ function main() {
     title,
   });
   const rendering =
-    changedOnlyFile != null && dependentsOf.length > 0
-      ? renderingFolders(importerGraph(root), dependentsOf)
+    changedOnlyFile != null &&
+    (dependentsOf.length > 0 || sharedModuleFiles.length > 0)
+      ? renderingFolders(importerGraph(root), dependentsOf, sharedModuleFiles)
       : [];
   const budgeted = (() => {
     if (changedOnlyFile == null) return {run: routed, notRun: []};

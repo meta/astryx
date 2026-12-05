@@ -40,16 +40,16 @@
  * @property {string} export - The named export that draws the default variant.
  * @property {string} import - The import line for the default variant.
  * @property {string[]} words - Terms a person might search for.
- * @property {string[]} definitions - The icon definitions the set's `map` names this icon for.
+ * @property {string[]} definitions - The icon meanings the set's `map` names this icon for.
  * @property {IconVariantEntry[]} variants - Other variants.
  */
 
 /**
- * A definition in the same group as another (its family of related
+ * A meaning in the same group as another (its family of related
  * meanings), so a reader picks the one that fits.
  * @experimental May change or be removed in a patch release.
  * @typedef {object} IconDefinitionRelative
- * @property {string} definition - The related definition's name.
+ * @property {string} definition - The related meaning's name.
  * @property {string} description - What it means.
  */
 
@@ -57,9 +57,9 @@
  * One ranked icon match. When the project picks a look and the match's set
  * is in its list, `module`, `export`, and `import` draw that look; `look`
  * is present when the icon does not have it. `relatives` is present when the
- * groups of the definitions it draws have other members: those definitions,
+ * groups of the meanings it draws have other members: those meanings,
  * Astryx's and its set's own. In the `icon.search` answer, `meaningImport` is
- * present when the set's `map` names the icon for a definition: the import
+ * present when the set's `map` names the icon for a meaning: the import
  * line that names the icon by that meaning
  * (`import {TrashIcon as DeleteIcon} from '…'`).
  * @experimental May change or be removed in a patch release.
@@ -67,15 +67,15 @@
  */
 
 /**
- * One Astryx icon definition that matches a query when no icon set is
+ * One Astryx icon meaning that matches a query when no icon set is
  * installed.
  * @experimental May change or be removed in a patch release.
  * @typedef {object} IconSearchDefinition
- * @property {string} name - The definition's name.
+ * @property {string} name - The meaning's name.
  * @property {boolean} builtIn - Core draws it by name with no icon set.
- * @property {string} description - What the definition means.
- * @property {string} [group] - Present when the definition names one: the family of related definitions it belongs to.
- * @property {IconDefinitionRelative[]} [relatives] - Present when its group has other members: those definitions, so a reader picks the one that fits.
+ * @property {string} description - What it means.
+ * @property {string} [group] - Present when the meaning names one: the family of related meanings it belongs to.
+ * @property {IconDefinitionRelative[]} [relatives] - Present when its group has other members: those meanings, so a reader picks the one that fits.
  */
 
 /**
@@ -88,7 +88,7 @@
  * @property {number} data.matchCount - Every match, before `limit`.
  * @property {IconMatchEntry[]} data.matches - The ranked matches, at most `limit`.
  * @property {string} [data.reason] - Present when no icon set is installed: why nothing matches.
- * @property {IconSearchDefinition[]} [data.definitions] - Present when no icon set is installed: the Astryx icon definitions that match, built-in ones first, with the built-in that draws in place of a matching definition Core does not draw (`help` brings `info`) unless a match ranked above it has none, at most `limit`.
+ * @property {IconSearchDefinition[]} [data.definitions] - Present when no icon set is installed: the Astryx icon meanings that match, built-in ones first, with the built-in that draws in place of a matching meaning Core does not draw (`help` brings `info`) unless a match ranked above it has none, at most `limit`.
  * @property {string} [data.next] - Present when no icon set is installed: how to get one.
  */
 
@@ -113,7 +113,7 @@
  * @property {number} iconCount
  * @property {IconSetDefaultVariant | null} default
  * @property {string[] | null} variants - The variants the set declares: named looks such as outline or solid; size comes from CSS.
- * @property {IconSetCoverage} coverage - Which icon definitions the set's `map` covers.
+ * @property {IconSetCoverage} coverage - Which icon meanings the set's `map` covers.
  * @property {boolean} project - Whether this is the project's icon set.
  * @property {'main' | 'backup' | null} role - The set's place in the project's list: its main set, a backup, or not listed.
  * @property {number | null} rank - The set's position in the list, the main set at 1; null when it is not listed.
@@ -121,12 +121,12 @@
  */
 
 /**
- * Which icon definitions one set's `map` covers.
+ * Which icon meanings one set's `map` covers.
  * @experimental May change or be removed in a patch release.
  * @typedef {object} IconSetCoverage
- * @property {{mapped: number, total: number, missing: string[]}} builtIn - Built-in definitions: every set maps them all.
- * @property {{mapped: number, total: number}} astryx - Every Astryx definition, built in or not.
- * @property {string[]} own - The definitions the set declares itself, in its `definitions` folder.
+ * @property {{mapped: number, total: number, missing: string[]}} builtIn - Built-in meanings: every set maps them all.
+ * @property {{mapped: number, total: number}} astryx - Every Astryx meaning, built in or not.
+ * @property {string[]} own - The meanings the set declares itself, in its `definitions` folder.
  */
 
 /**
@@ -187,8 +187,8 @@
  * @typedef {object} IconMapOptions
  * @property {string} [cwd]
  * @property {string} [set] - The set to edit, when the package ships several.
- * @property {boolean} [remove] - Remove the definition's entry instead.
- * @property {string | string[]} [pairs] - Many entries at once, as `<definition>=<icon>` pairs separated by commas or spaces; then no definition or icon is passed. All are checked before any is written.
+ * @property {boolean} [remove] - Remove the meaning's entry instead.
+ * @property {string | string[]} [pairs] - Many entries at once, as `<definition>=<icon>` pairs separated by commas or spaces; then no meaning or icon is passed. All are checked before any is written.
  */
 
 /**
@@ -203,9 +203,9 @@
  * @property {Array<{definition: string, icon: string, previous: string | null, changed: boolean}>} data.entries - Each pair, in order, and what it replaced.
  * @property {boolean} data.changed - Whether the file was written.
  * @property {{previous: string, module: string}} [data.moduleUpdate] - The data file's `module` before and after this command, when the package was renamed and the command wrote its new name.
- * @property {Array<{key: string, definition: string}>} [data.replacedKeys] - Each `map` key that named a replaced icon definition; the command wrote it under the definition that replaced it.
+ * @property {Array<{key: string, definition: string}>} [data.replacedKeys] - Each `map` key that named a replaced icon meaning; the command wrote it under the meaning that replaced it.
  * @property {string[]} [data.files] - The generated module and its types, when its theme map was rewritten.
- * @property {IconTemplateMeanings} [data.templateMeanings] - After a write: the icon definitions the bundled templates use that the set's `map` does not name. A copied template renders a placeholder for each in a project that uses this set.
+ * @property {IconTemplateMeanings} [data.templateMeanings] - After a write: the icon meanings the bundled templates use that the set's `map` does not name. A copied template renders a placeholder for each in a project that uses this set.
  */
 
 /**
@@ -222,9 +222,9 @@
  * @property {string | null} data.previous - The icon id it replaced.
  * @property {boolean} data.changed - Whether the file was written.
  * @property {{previous: string, module: string}} [data.moduleUpdate] - The data file's `module` before and after this command, when the package was renamed and the command wrote its new name.
- * @property {Array<{key: string, definition: string}>} [data.replacedKeys] - Each `map` key that named a replaced icon definition; the command wrote it under the definition that replaced it.
+ * @property {Array<{key: string, definition: string}>} [data.replacedKeys] - Each `map` key that named a replaced icon meaning; the command wrote it under the meaning that replaced it.
  * @property {string[]} [data.files] - The generated module and its types, when its theme map was rewritten.
- * @property {IconTemplateMeanings} [data.templateMeanings] - After a write: the icon definitions the bundled templates use that the set's `map` does not name. A copied template renders a placeholder for each in a project that uses this set.
+ * @property {IconTemplateMeanings} [data.templateMeanings] - After a write: the icon meanings the bundled templates use that the set's `map` does not name. A copied template renders a placeholder for each in a project that uses this set.
  */
 
 /**
@@ -234,8 +234,8 @@
  * @property {string} [cwd]
  * @property {string} from - The module the icon is exported from: a package, a package subpath, or a relative path in this package.
  * @property {string} [set] - The set to edit, when the package ships several.
- * @property {string} [definition] - The icon definition to map the icon to.
- * @property {string} [newDefinition] - Add the set's own definition with this name (camelCase, or kebab-case written as camelCase) and map the icon to it.
+ * @property {string} [definition] - The icon meaning to map the icon to.
+ * @property {string} [newDefinition] - Add the set's own meaning with this name (camelCase, or kebab-case written as camelCase) and map the icon to it.
  * @property {string} [description] - With `newDefinition`: what the icon is for.
  * @property {string[]} [words] - With `newDefinition`: words people search for.
  * @property {boolean} [useDefault] - The module's default export is the icon.
@@ -272,30 +272,30 @@
  * @property {string} data.package
  * @property {{id: string, export: string, module: string}} data.icon
  * @property {string} [data.variant] - The variant, when the export was added as one.
- * @property {string | null} data.definition - The definition mapped to the icon.
- * @property {string} [data.newDefinition] - The set's own definition the command wrote.
+ * @property {string | null} data.definition - The meaning mapped to the icon.
+ * @property {string} [data.newDefinition] - The set's own meaning the command wrote.
  * @property {string[]} data.files - Files written, relative to the package.
  * @property {boolean} data.changed - Whether anything was written.
- * @property {boolean} data.added - Whether the icon, its variant, its `map` entry, or a new definition was added. False when the set already had them, even when `changed` is true because the command wrote a renamed package's new name.
+ * @property {boolean} data.added - Whether the icon, its variant, its `map` entry, or a new meaning was added. False when the set already had them, even when `changed` is true because the command wrote a renamed package's new name.
  * @property {{previous: string, module: string}} [data.moduleUpdate] - The data file's `module` before and after this command, when the package was renamed and the command wrote its new name.
  * @property {string} [data.note] - What the package still needs, as text to copy: the entry line that exports the icon from the set's module, and the package.json `files` that publishes a `./` source.
- * @property {IconTemplateMeanings} [data.templateMeanings] - After a write: the icon definitions the bundled templates use that the set's `map` does not name. A copied template renders a placeholder for each in a project that uses this set.
+ * @property {IconTemplateMeanings} [data.templateMeanings] - After a write: the icon meanings the bundled templates use that the set's `map` does not name. A copied template renders a placeholder for each in a project that uses this set.
  */
 
 /**
- * One icon definition that fits an export.
+ * One icon meaning that fits an export.
  * @experimental May change or be removed in a patch release.
  * @typedef {object} IconDefinitionMatch
  * @property {string} name
  * @property {string} description
- * @property {'astryx' | 'set'} source - Astryx's definition, or the set's own.
+ * @property {'astryx' | 'set'} source - Astryx's meaning, or the set's own.
  * @property {number} score
  * @property {string} reason
  * @property {string} command - The `experimental icon add` command that maps the icon to it.
  */
 
 /**
- * `astryx --json experimental icon add <Export> --from <module>` with no definition.
+ * `astryx --json experimental icon add <Export> --from <module>` with no meaning.
  * @experimental May change or be removed in a patch release.
  * @typedef {object} IconDefinitionMatchesResponse
  * @property {'icon.definitionMatches'} type
@@ -304,7 +304,7 @@
  * @property {string} data.from
  * @property {string} data.id - The id the icon would get.
  * @property {IconDefinitionMatch[]} data.matches - At most 10, best first.
- * @property {string | null} data.newDefinition - The command that adds the set's own definition, when no match fits.
+ * @property {string | null} data.newDefinition - The command that adds the set's own meaning, when no match fits.
  * @property {string} [data.variant] - When the set already has an icon for the export's glyph from another export of the library: the command that adds this export as that icon's variant.
  */
 
@@ -317,7 +317,7 @@
  * @property {string} [set] - Keep one set, by name or `<package>/<set>`; with `definitions`, the set whose `map` they are checked against.
  * @property {number} [limit] - Max matches (default 10).
  * @property {boolean} [allIcons] - With `set` and no query: every icon of that set.
- * @property {boolean} [definitions] - Every Astryx icon definition, and nothing else.
+ * @property {boolean} [definitions] - Every Astryx icon meaning, and nothing else.
  */
 
 /**
@@ -327,15 +327,15 @@
  * @property {'icon.definitions'} type
  * @property {object} data
  * @property {string | null} data.set - The set `mapped` describes, as `<package>/<set>`: the one `set` names, else the project's main set, else the only set of the icon-set package the command runs in; null when there is none.
- * @property {Array<{name: string, builtIn: boolean, description: string, words: string[], group?: string, replaces?: string, templates: number, mapped?: boolean, fallback?: string}>} data.definitions - Every Astryx icon definition, by name; `builtIn` ones every set maps. `group`: the family of related definitions it belongs to, present when it names one. `replaces`: the older definition it took the place of, whose name answers with it. `templates`: how many bundled templates use it. `mapped`: whether the set's `map` names it, present when `set` is not null. `fallback`: when it is not mapped, the definition's fallback the set maps, which a template icon with it draws by.
+ * @property {Array<{name: string, builtIn: boolean, description: string, words: string[], group?: string, replaces?: string, templates: number, mapped?: boolean, fallback?: string}>} data.definitions - Every Astryx icon meaning, by name; `builtIn` ones every set maps. `group`: the family of related meanings it belongs to, present when it names one. `replaces`: the older meaning it took the place of, whose name answers with it. `templates`: how many bundled templates use it. `mapped`: whether the set's `map` names it, present when `set` is not null. `fallback`: when it is not mapped, the meaning's fallback the set maps, which a template icon with it draws by.
  */
 
 /**
- * The icon definitions the bundled templates use that a set's `map` does not
+ * The icon meanings the bundled templates use that a set's `map` does not
  * name.
  * @experimental May change or be removed in a patch release.
  * @typedef {object} IconTemplateMeanings
- * @property {Array<{definition: string, templates: number}>} unmapped - Each such definition and how many bundled templates use it, most used first, then by name, leaving out a definition whose fallback the set maps; empty when the set maps them all.
+ * @property {Array<{definition: string, templates: number}>} unmapped - Each such meaning and how many bundled templates use it, most used first, then by name, leaving out a meaning whose fallback the set maps; empty when the set maps them all.
  */
 
 /**
@@ -347,7 +347,7 @@
  * @property {string} data.set
  * @property {string} data.package
  * @property {number} data.iconCount
- * @property {Array<{id: string, export: string, words: string[], definitions: string[]}>} data.icons - Every icon, by id, with the definitions `map` names it for.
+ * @property {Array<{id: string, export: string, words: string[], definitions: string[]}>} data.icons - Every icon, by id, with the meanings `map` names it for.
  */
 
 /**
@@ -372,9 +372,9 @@
  * @property {string} [cwd] - A directory inside the icon-set package.
  * @property {boolean} [dryRun] - Return the receipt without writing.
  * @property {string} [set] - The set, when the package ships several.
- * @property {string} [description] - What an icon with this definition is for.
+ * @property {string} [description] - What an icon with this meaning is for.
  * @property {string[] | string} [words] - Words people search for; a string is split on commas.
- * @property {string} [icon] - An icon id to map the definition to.
+ * @property {string} [icon] - An icon id to map the meaning to.
  */
 
 /**
@@ -395,11 +395,11 @@
  * @property {Array<{id: string, from: string, to: string}>} [moved] - On a refresh from a package root: the icons that read one file of that package (`from`) and now import from the root (`to`); each keeps its id, export, `map` entries, variants, and words.
  * @property {{library: string, path: string}} [licenseNoticeMissing] - With `from`: the wrapped library (`name@version`) ships no license file to copy and the set has none. `path` is where to add a NOTICE file that names the library and its license; the CLI never writes it.
  * @property {Array<{from: string, to: string}>} [renamed] - On a refresh: the icons whose id this release's id rule changes, matched by the export the library still has; each keeps its `map` entries, variants, and words.
- * @property {Array<{definition: string, icon: string}>} [mapped] - With `from`: the `map` entries an icon with the definition's exact name gives (on a refresh, every such entry, kept or new); check each.
- * @property {Array<{definition: string, icon: string, word: string}>} [suggestions] - With `from`: for each unmapped Astryx definition, up to three icons it might map to, best first: the definition's name in another spelling or as another name of an icon, ids that start with it, an id or another name that is one of its words, then two-word ids that are a one-word word sized, shaped, or numbered (`grid-2x2`); never a negated form, the opposite direction, or an icon already mapped. `word` is the name or word that matched. Never written.
+ * @property {Array<{definition: string, icon: string}>} [mapped] - With `from`: the `map` entries an icon with the meaning's exact name gives (on a refresh, every such entry, kept or new); check each.
+ * @property {Array<{definition: string, icon: string, word: string}>} [suggestions] - With `from`: for each unmapped Astryx meaning, up to three icons it might map to, best first: the meaning's name in another spelling or as another name of an icon, ids that start with it, an id or another name that is one of its words, then two-word ids that are a one-word word sized, shaped, or numbered (`grid-2x2`); never a negated form, the opposite direction, or an icon already mapped. `word` is the name or word that matched. Never written.
  * @property {string[]} [notes] - What the author does next, including each change the package needs that the CLI never makes itself (its entry, peers, scripts), as text to copy.
- * @property {{previous: string, module: string}} [moduleUpdate] - On a refresh, an update, or a new definition with `icon`: the data file's `module` before and after this command, when the package was renamed and the command writes its new name.
- * @property {IconTemplateMeanings} [templateMeanings] - From `iconNewSet()`, except in a dry run: the icon definitions the bundled templates use that the set's `map` does not name. A copied template renders a placeholder for each in a project that uses this set.
+ * @property {{previous: string, module: string}} [moduleUpdate] - On a refresh, an update, or a new meaning with `icon`: the data file's `module` before and after this command, when the package was renamed and the command writes its new name.
+ * @property {IconTemplateMeanings} [templateMeanings] - From `iconNewSet()`, except in a dry run: the icon meanings the bundled templates use that the set's `map` does not name. A copied template renders a placeholder for each in a project that uses this set.
  */
 
 /**
@@ -431,8 +431,8 @@
  * @property {string} name - The set's name.
  * @property {string} package - The integration package that ships the set.
  * @property {import('../../authoring/doctypes/icon-set/type').IconSetData} data - The set's data file.
- * @property {Array<{doc: Record<string, unknown>}>} definitions - The set's own icon definitions.
- * @property {Array<{name: string, definition: string}>} [replacedDefinitions] - The old names of the set's own definitions, each with the current definition it answers with.
+ * @property {Array<{doc: Record<string, unknown>}>} definitions - The set's own icon meanings.
+ * @property {Array<{name: string, definition: string}>} [replacedDefinitions] - The old names of the set's own meanings, each with the current meaning it answers with.
  * @property {string} [look] - The look the folder's project draws the set in (`experimental.iconVariant`), when the set is in its list.
  */
 

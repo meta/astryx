@@ -23,6 +23,7 @@ import {
   type InputHoldScope,
 } from './inputHold';
 import {subscribeModalOutlets, type ModalOutletChange} from './modalOutlet';
+import {hasPanBegun} from './outsidePress';
 
 function deferred() {
   let resolve: () => void = () => {};
@@ -885,12 +886,19 @@ describe("holdInput decides by each event's pointer (spec:AST-094 FR35)", () => 
     expect(holdsTouch(child)).toBe(false);
   });
 
-  it('adds its window listeners only while a layer is held, once per document however many layers are held, and removes every one after the last hold ends (spec:AST-094 FR24)', () => {
+  it(`adds its window listeners only while a layer is held, once per document however many layers are held, and removes every one after the last hold ends and its wait of ${LATE_RELEASE_FRAMES} frame intervals for a late press (spec:AST-094 FR24)`, () => {
+    vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const clock = clockAt(1000);
+    framesOn(clock);
     const added = vi.spyOn(window, 'addEventListener');
     const removed = vi.spyOn(window, 'removeEventListener');
     const listening = () => added.mock.calls.length - removed.mock.calls.length;
     const first = mountLayer().layer;
     const second = mountLayer().layer;
+    expect(listening()).toBe(0);
     const releaseFirst = hold(first);
     const once = listening();
     expect(once).toBeGreaterThan(0);
@@ -899,7 +907,17 @@ describe("holdInput decides by each event's pointer (spec:AST-094 FR35)", () => 
     releaseFirst();
     expect(listening()).toBe(once);
     releaseSecond();
+    // A press stamped before the release can still arrive: the listeners
+    // stay for the wait, and go with it.
+    const wait = LATE_RELEASE_FRAMES * (1000 / 60);
+    expect(listening()).toBe(once);
+    clock.time += wait - 1;
+    vi.advanceTimersByTime(wait - 1);
+    expect(listening()).toBe(once);
+    clock.time += 1;
+    vi.advanceTimersByTime(1);
     expect(listening()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("answers the gesture host's question only while a layer is held, and false after the last hold ends, registering nothing (spec:AST-094 FR24)", () => {
@@ -1072,7 +1090,170 @@ describe("holdInput decides by each event's pointer (spec:AST-094 FR35)", () => 
     expect(reached).toEqual([]);
   });
 
-  it("waits for no late press after a release in time, within the hold's frames: no listener, no timer and no frame request stay, and a press stamped during the hold is the page's (spec:AST-094 FR24)", () => {
+  it("judges a finger's press once: a touchstart that gives a held pointerdown's time is held, though the engine dispatches it after the wait for a late press, and so are its end and click (spec:AST-094 FR35)", () => {
+    const clock = clockAt(1000);
+    const frames = framesOn(clock);
+    const {layer} = mountLayer();
+    const {button, reached} = recorder();
+    const release = hold(layer);
+    frames.draw(...at60Hz(1000, 4));
+    // A phone's timing: the release comes in time, and the finger went down
+    // 1 ms before it. The engine dispatches the pointerdown 23 ms after the
+    // finger landed, inside the wait, and the touchstart 36 ms after, past
+    // it.
+    clock.time = 1056.6;
+    release();
+    clock.time = 1078.6;
+    pointer(button, 'pointerdown', 'touch', 1, 0, 1055.6);
+    clock.time = 1091.6;
+    touch(button, 'touchstart', [0], 1, 1055.6);
+    clock.time = 1140;
+    pointer(button, 'pointerup', 'touch', 1, 0, 1140);
+    const end = touch(button, 'touchend', [0], 0, 1140);
+    click(button, 'touch');
+    expect(end.defaultPrevented).toBe(true);
+    expect(reached).toEqual([]);
+    // A finger that lands later is its own press, and the page's.
+    clock.time = 1200;
+    pointer(button, 'pointerdown', 'touch', 2, 0, 1200);
+    touch(button, 'touchstart', [1], 1, 1200);
+    expect(reached).toEqual(['pointerdown', 'touchstart']);
+  });
+
+  it("gives a held start's verdict only to its own finger: two fingers that start together in one touch event under a 'surface' hold, one on the layer and one on the page, keep their own verdicts (spec:AST-094 FR35)", () => {
+    const clock = clockAt(1000);
+    const {layer} = mountLayer();
+    const onLayer = recorder(layer);
+    const onPage = recorder();
+    hold(layer, 'surface');
+    clock.time = 1010;
+    pointer(onLayer.button, 'pointerdown', 'touch', 1, 0, 1005);
+    pointer(onPage.button, 'pointerdown', 'touch', 2, 0, 1005);
+    // One touch event for both fingers, with each touch's own target.
+    const start = new Event('touchstart', INIT);
+    stamp(start, 1005);
+    Object.defineProperty(start, 'changedTouches', {
+      value: [
+        {identifier: 0, target: onLayer.button},
+        {identifier: 1, target: onPage.button},
+      ],
+    });
+    Object.defineProperty(start, 'touches', {
+      value: [{identifier: 0}, {identifier: 1}],
+    });
+    document.body.dispatchEvent(start);
+    clock.time = 1080;
+    pointer(onPage.button, 'pointerup', 'touch', 2, 0, 1080);
+    const pageEnd = touch(onPage.button, 'touchend', [1], 1, 1080);
+    // The page stays live around the layer: the page finger's end is not
+    // canceled, so the browser sends its click.
+    expect(pageEnd.defaultPrevented).toBe(false);
+    expect(onPage.reached).toEqual(['pointerdown', 'pointerup', 'touchend']);
+    pointer(onLayer.button, 'pointerup', 'touch', 1, 0, 1081);
+    const layerEnd = touch(onLayer.button, 'touchend', [0], 0, 1081);
+    expect(layerEnd.defaultPrevented).toBe(true);
+    expect(onLayer.reached).toEqual([]);
+  });
+
+  it("gives a held start's verdict only to its own finger when each finger's touchstart comes alone, the page finger's first (spec:AST-094 FR35)", () => {
+    const clock = clockAt(1000);
+    const {layer} = mountLayer();
+    const onLayer = recorder(layer);
+    const onPage = recorder();
+    hold(layer, 'surface');
+    clock.time = 1010;
+    pointer(onLayer.button, 'pointerdown', 'touch', 1, 0, 1005);
+    pointer(onPage.button, 'pointerdown', 'touch', 2, 0, 1005);
+    touch(onPage.button, 'touchstart', [1], 2, 1005);
+    touch(onLayer.button, 'touchstart', [0], 2, 1005);
+    clock.time = 1080;
+    pointer(onPage.button, 'pointerup', 'touch', 2, 0, 1080);
+    const pageEnd = touch(onPage.button, 'touchend', [1], 1, 1080);
+    expect(pageEnd.defaultPrevented).toBe(false);
+    expect(onPage.reached).toEqual([
+      'pointerdown',
+      'touchstart',
+      'pointerup',
+      'touchend',
+    ]);
+    pointer(onLayer.button, 'pointerup', 'touch', 1, 0, 1081);
+    const layerEnd = touch(onLayer.button, 'touchend', [0], 0, 1081);
+    expect(layerEnd.defaultPrevented).toBe(true);
+    expect(onLayer.reached).toEqual([]);
+  });
+
+  it("judges a pen's press once too: a pen that also sends touch events has its touchstart held after the wait when its pointerdown was held inside it (spec:AST-094 FR35)", () => {
+    const clock = clockAt(1000);
+    const frames = framesOn(clock);
+    const {layer} = mountLayer();
+    const {button, reached} = recorder();
+    const release = hold(layer);
+    frames.draw(...at60Hz(1000, 4));
+    clock.time = 1056.6;
+    release();
+    clock.time = 1078.6;
+    pointer(button, 'pointerdown', 'pen', 1, 0, 1055.6);
+    clock.time = 1091.6;
+    touch(button, 'touchstart', [0], 1, 1055.6);
+    clock.time = 1140;
+    pointer(button, 'pointerup', 'pen', 1, 0, 1140);
+    const end = touch(button, 'touchend', [0], 0, 1140);
+    click(button, 'pen');
+    expect(end.defaultPrevented).toBe(true);
+    expect(reached).toEqual([]);
+  });
+
+  it("judges a finger's press once in either order: a pointerdown that gives a held touchstart's time is held after the wait for a late press, and so are its release, end and click (spec:AST-094 FR35)", () => {
+    const clock = clockAt(1000);
+    const frames = framesOn(clock);
+    const {layer} = mountLayer();
+    const {button, reached} = recorder();
+    const release = hold(layer);
+    frames.draw(...at60Hz(1000, 4));
+    clock.time = 1056.6;
+    release();
+    clock.time = 1078.6;
+    touch(button, 'touchstart', [0], 1, 1055.6);
+    clock.time = 1091.6;
+    pointer(button, 'pointerdown', 'touch', 1, 0, 1055.6);
+    clock.time = 1140;
+    pointer(button, 'pointerup', 'touch', 1, 0, 1140);
+    const end = touch(button, 'touchend', [0], 0, 1140);
+    click(button, 'touch');
+    expect(end.defaultPrevented).toBe(true);
+    expect(reached).toEqual([]);
+  });
+
+  it("holds a finger's press that went down just before a release in time and arrives just after it, as an engine dispatches a press some milliseconds after it lands: its release, end and click never reach the page (spec:AST-094 FR35)", () => {
+    const clock = clockAt(1000);
+    const frames = framesOn(clock);
+    const {layer} = mountLayer();
+    const {button, reached} = recorder();
+    const release = hold(layer);
+    frames.draw(...at60Hz(1000, 4));
+    // A device's timing: the release comes 6.6 ms after the last frame, the
+    // finger went down 1 ms before it, and the engine dispatches it 5.5 ms
+    // after it.
+    clock.time = 1056.6;
+    release();
+    clock.time = 1062.1;
+    pointer(button, 'pointerdown', 'touch', 1, 0, 1055.6);
+    touch(button, 'touchstart', [0], 1, 1055.6);
+    clock.time = 1140;
+    pointer(button, 'pointerup', 'touch', 1, 0, 1140);
+    const end = touch(button, 'touchend', [0], 0, 1140);
+    mouse(button, 'mousedown');
+    mouse(button, 'mouseup');
+    click(button, 'touch');
+    expect(end.defaultPrevented).toBe(true);
+    expect(reached).toEqual([]);
+    // A press that went down after the release is the page's.
+    clock.time = 1200;
+    pointer(button, 'pointerdown', 'touch', 2, 0, 1200);
+    expect(reached).toEqual(['pointerdown']);
+  });
+
+  it(`waits ${LATE_RELEASE_FRAMES} of the hold's frame intervals for a late press after a release in time, at most: its listeners and timer stay only that long, it asks for no frame, and then a press that went down during the hold is the page's (spec:AST-094 FR24)`, () => {
     vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
     onTestFinished(() => {
       vi.useRealTimers();
@@ -1090,41 +1271,84 @@ describe("holdInput decides by each event's pointer (spec:AST-094 FR35)", () => 
     // The release comes 10 ms after the last frame.
     clock.time = 1060;
     release();
+    const wait = LATE_RELEASE_FRAMES * (1000 / 60);
+    expect(frames.waiting).toBe(0);
+    expect(listening()).toBeGreaterThan(0);
+    expect(vi.getTimerCount()).toBe(1);
+    clock.time = 1060 + wait - 1;
+    vi.advanceTimersByTime(wait - 1);
+    expect(listening()).toBeGreaterThan(0);
+    clock.time += 1;
+    vi.advanceTimersByTime(1);
     expect(listening()).toBe(0);
     expect(vi.getTimerCount()).toBe(0);
     expect(frames.waiting).toBe(0);
-    clock.time = 1070;
+    clock.time += 5;
     pointer(button, 'pointerdown', 'touch', 1, 0, 1055);
-    pointer(button, 'pointerup', 'touch', 1, 0, 1070);
+    pointer(button, 'pointerup', 'touch', 1, 0, clock.time);
     expect(reached).toEqual(['pointerdown', 'pointerup']);
   });
 
-  it(`reads a long task by the hold's own frames: at 30 Hz, a release 50 ms after a frame waits for no late press, and one 80 ms after it, more than ${LATE_RELEASE_FRAMES} frames, does (spec:AST-094 FR35)`, () => {
+  it('ends the wait after a release in time at the first input stamped at or after the release: input comes in order, so no press from the hold is left, and its subscriptions end (spec:AST-094 FR24)', () => {
+    vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const clock = clockAt(1000);
+    const frames = framesOn(clock);
+    const added = vi.spyOn(window, 'addEventListener');
+    const removed = vi.spyOn(window, 'removeEventListener');
+    const listening = () => added.mock.calls.length - removed.mock.calls.length;
+    const {layer} = mountLayer();
+    const release = hold(layer);
+    frames.draw(...at60Hz(1000, 4));
+    clock.time = 1060;
+    release();
+    expect(listening()).toBeGreaterThan(0);
+    // A mouse's move, stamped after the release, comes after any press from
+    // the hold.
+    clock.time = 1065;
+    pointer(document.body, 'pointermove', 'mouse', 9, 0, 1064);
+    expect(listening()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it(`reads a release by the hold's own frames: at 30 Hz, a release 50 ms after a frame is in time and waits ${LATE_RELEASE_FRAMES} of its intervals, 67 ms, and one 80 ms after it is in a long task and waits ${LATE_PRESS_MS} ms (spec:AST-094 FR35)`, () => {
     const clock = clockAt(1000);
     const frames = framesOn(clock);
     const {layer} = mountLayer();
     const {button, reached} = recorder();
-    const at30Hz = Array.from(
-      {length: 4},
-      (_, index) => 1000 + (index * 1000) / 30,
-    );
-    // 50 ms after the last frame: within two 30 Hz frames.
+    const at30Hz = (from: number) =>
+      Array.from({length: 4}, (_, index) => from + (index * 1000) / 30);
+    // 50 ms after the last frame: in time. A press from the hold that comes
+    // 60 ms after the release is held; at 60 Hz it would be past the wait.
     const release = hold(layer);
-    frames.draw(...at30Hz);
+    frames.draw(...at30Hz(1000));
     clock.time = 1150;
     release();
-    clock.time = 1160;
+    clock.time = 1210;
     pointer(button, 'pointerdown', 'touch', 1, 0, 1110);
-    pointer(button, 'pointerup', 'touch', 1, 0, 1160);
-    expect(reached).toEqual(['pointerdown', 'pointerup']);
-    // 80 ms after the last frame: a long task.
+    pointer(button, 'pointerup', 'touch', 1, 0, 1210);
+    expect(reached).toEqual([]);
+    // In time again: a press from the hold that comes 70 ms after the
+    // release is past the wait, and the page's.
+    const next = hold(layer);
+    frames.draw(...at30Hz(1300));
+    clock.time = 1450;
+    next();
+    clock.time = 1520;
+    pointer(button, 'pointerdown', 'touch', 2, 0, 1410);
+    expect(reached).toEqual(['pointerdown']);
+    pointer(button, 'pointerup', 'touch', 2, 0, 1520);
+    // 80 ms after the last frame: a long task. A press from the hold that
+    // comes 220 ms after the release is held.
     const again = hold(layer);
-    frames.draw(...at30Hz.map(time => time + 200));
-    clock.time = 1380;
+    frames.draw(...at30Hz(1700));
+    clock.time = 1880;
     again();
-    clock.time = 1390;
-    pointer(button, 'pointerdown', 'touch', 2, 0, 1310);
-    pointer(button, 'pointerup', 'touch', 2, 0, 1390);
+    clock.time = 2100;
+    pointer(button, 'pointerdown', 'touch', 3, 0, 1810);
+    pointer(button, 'pointerup', 'touch', 3, 0, 2100);
     expect(reached).toEqual(['pointerdown', 'pointerup']);
   });
 
@@ -1175,7 +1399,10 @@ describe("holdInput decides by each event's pointer (spec:AST-094 FR35)", () => 
     mouse(button, 'mousedown');
     mouse(button, 'mouseup');
     click(button, 'touch');
-    expect(up.defaultPrevented).toBe(true);
+    // Every hold hears a pointerup passively: it has no default action to
+    // cancel, and the canceled pointerdown already stops the compatibility
+    // mouse events. Nothing beneath hears it.
+    expect(up.defaultPrevented).toBe(false);
     expect(end.defaultPrevented).toBe(true);
     expect(reached).toEqual([]);
     // Its click window ends, and so do the subscriptions.
@@ -1284,6 +1511,29 @@ describe("holdInput decides by each event's pointer (spec:AST-094 FR35)", () => 
     expect(reached).toEqual(['pointerdown', 'pointerup']);
   });
 
+  it("ends the wait after a release in time as the ended hold's layer leaves the page: no listener and no timer stay after the last instance unmounts (spec:AST-094 FR24)", async () => {
+    vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const clock = clockAt(1000);
+    const frames = framesOn(clock);
+    const added = vi.spyOn(window, 'addEventListener');
+    const removed = vi.spyOn(window, 'removeEventListener');
+    const listening = () => added.mock.calls.length - removed.mock.calls.length;
+    const {layer} = mountLayer();
+    const release = hold(layer);
+    frames.draw(...at60Hz(1000, 4));
+    clock.time = 1060;
+    release();
+    expect(listening()).toBeGreaterThan(0);
+    layer.remove();
+    await flush();
+    expect(listening()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(frames.waiting).toBe(0);
+  });
+
   it("ends the wait for a late press as the ended hold's layer leaves the page: no listener and no timer stay after the last instance unmounts (spec:AST-094 FR24)", async () => {
     vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
     onTestFinished(() => {
@@ -1378,6 +1628,209 @@ describe("holdInput decides by each event's pointer (spec:AST-094 FR35)", () => 
     const {button, reached} = recorder();
     tap(button, 'touch');
     expect(reached).toEqual(['pointerdown', 'pointerup', 'click']);
+  });
+
+  /** An `'outside'` hold on `layer`, released after the case. */
+  const holdOutside = (layer: Element, owner: Element | null = null) => {
+    const onOutside = vi.fn();
+    const release = holdInput(layer, {
+      scope: 'outside',
+      owner,
+      onOutside,
+      hasPanBegun,
+    });
+    releases.push(release);
+    return {onOutside, release};
+  };
+
+  /** A finger's pointer event at a height on the page. */
+  function fingerAt(
+    element: Element,
+    type: string,
+    pointerId: number,
+    y: number,
+  ) {
+    const event = new PointerEvent(type, {
+      ...INIT,
+      pointerId,
+      pointerType: 'touch',
+      clientX: 10,
+      clientY: y,
+    });
+    element.dispatchEvent(event);
+    return event;
+  }
+
+  it("under an 'outside' scope, holds a finger's tap outside the layer to its end and closes the layer at its lift (spec:AST-094 FR32)", () => {
+    const {layer} = mountLayer();
+    const {button, reached} = recorder();
+    const {onOutside} = holdOutside(layer);
+    const down = pointer(button, 'pointerdown', 'touch', 3);
+    const start = touch(button, 'touchstart', [3]);
+    expect(onOutside).not.toHaveBeenCalled();
+    pointer(button, 'pointerup', 'touch', 3);
+    expect(onOutside).toHaveBeenCalledTimes(1);
+    const end = touch(button, 'touchend', [3], 0);
+    // In a Home Screen web app, WebKit's late click after a tap names the
+    // mouse.
+    click(button, 'mouse');
+    expect(down.defaultPrevented).toBe(true);
+    expect(start.defaultPrevented).toBe(false);
+    expect(end.defaultPrevented).toBe(true);
+    expect(reached).toEqual([]);
+  });
+
+  it("under an 'outside' scope, leaves a press on the layer or on its owner alone", () => {
+    const {layer} = mountLayer();
+    const onLayer = recorder(layer);
+    const owner = recorder();
+    const {onOutside} = holdOutside(layer, owner.button);
+    tap(onLayer.button, 'touch', 4);
+    tap(owner.button, 'touch', 5);
+    expect(onLayer.reached).toEqual(['pointerdown', 'pointerup', 'click']);
+    expect(owner.reached).toEqual(['pointerdown', 'pointerup', 'click']);
+    expect(onOutside).not.toHaveBeenCalled();
+  });
+
+  it.each(['open', 'closed'] as const)(
+    "under an 'outside' scope, leaves a press on the layer alone when it sits in a shadow root, %s, inside a closed one: the window sees that press on the outer root's host",
+    innerMode => {
+      const outerHost = document.createElement('div');
+      document.body.append(outerHost);
+      const outer = outerHost.attachShadow({mode: 'closed'});
+      const innerHost = document.createElement('div');
+      outer.append(innerHost);
+      const inner = innerHost.attachShadow({mode: innerMode});
+      const layer = document.createElement('div');
+      inner.append(layer);
+      const onLayer = recorder(layer);
+      const outside = recorder();
+      const {onOutside} = holdOutside(layer);
+      tap(onLayer.button, 'touch', 6);
+      expect(onLayer.reached).toEqual(['pointerdown', 'pointerup', 'click']);
+      expect(onOutside).not.toHaveBeenCalled();
+      tap(outside.button, 'touch', 7);
+      expect(outside.reached).toEqual([]);
+      expect(onOutside).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("under an 'outside' scope, closes the layer as an outside press begins to pan and cancels none of its moves, so the page still scrolls", () => {
+    const {layer} = mountLayer();
+    const {button, reached} = recorder();
+    const {onOutside} = holdOutside(layer);
+    fingerAt(button, 'pointerdown', 6, 100);
+    const start = touch(button, 'touchstart', [6]);
+    fingerAt(button, 'pointermove', 6, 95);
+    expect(onOutside).not.toHaveBeenCalled();
+    fingerAt(button, 'pointermove', 6, 85);
+    expect(onOutside).toHaveBeenCalledTimes(1);
+    const move = touch(button, 'touchmove', [6]);
+    // The browser takes the pan.
+    fingerAt(button, 'pointercancel', 6, 85);
+    touch(button, 'touchend', [6], 0);
+    expect(start.defaultPrevented).toBe(false);
+    expect(move.defaultPrevented).toBe(false);
+    expect(onOutside).toHaveBeenCalledTimes(1);
+    expect(reached).toEqual([]);
+  });
+
+  it("the newest 'outside' scope decides, and after it ends the one below it holds again", () => {
+    const outer = mountLayer();
+    const inner = mountLayer();
+    const {button, reached} = recorder();
+    const outerHold = holdOutside(outer.layer);
+    const innerHold = holdOutside(inner.layer);
+    tap(button, 'touch', 7);
+    expect(innerHold.onOutside).toHaveBeenCalledTimes(1);
+    expect(outerHold.onOutside).not.toHaveBeenCalled();
+    innerHold.release();
+    tap(button, 'touch', 8);
+    expect(outerHold.onOutside).toHaveBeenCalledTimes(1);
+    expect(reached).toEqual([]);
+  });
+
+  it("an 'outside' press ends with its gesture: after its layer's release, the next tap reaches the page", () => {
+    const {layer} = mountLayer();
+    const {button, reached} = recorder();
+    const {release} = holdOutside(layer);
+    tap(button, 'touch', 9);
+    release();
+    tap(button, 'touch', 10);
+    expect(reached).toEqual(['pointerdown', 'pointerup', 'click']);
+  });
+
+  it("an 'outside' scope never holds a mouse's press", () => {
+    const {layer} = mountLayer();
+    const {button, reached} = recorder();
+    const {onOutside} = holdOutside(layer);
+    pointer(button, 'pointerdown', 'mouse');
+    pointer(button, 'pointerup', 'mouse');
+    click(button, 'mouse');
+    expect(reached).toEqual(['pointerdown', 'pointerup', 'click']);
+    expect(onOutside).not.toHaveBeenCalled();
+  });
+
+  it("schedules no frame for an open menu with no entering presentation: its 'outside' scope alone requests none over the menu's open life, an outside tap included (spec:AST-094 FR24)", () => {
+    const clock = clockAt(1000);
+    const frames = framesOn(clock);
+    const requested = () =>
+      vi.mocked(window.requestAnimationFrame).mock.calls.length;
+    const {layer} = mountLayer();
+    const {button} = recorder();
+    const {onOutside} = holdOutside(layer);
+    expect(requested()).toBe(0);
+    // A second of the open menu's life, with an outside tap at its end.
+    frames.draw(...at60Hz(1000, 60));
+    clock.time = 2000;
+    pointer(button, 'pointerdown', 'touch', 1, 0, 2000);
+    touch(button, 'touchstart', [0], 1, 2000);
+    clock.time = 2010;
+    pointer(button, 'pointerup', 'touch', 1, 0, 2010);
+    touch(button, 'touchend', [0], 0, 2010);
+    expect(onOutside).toHaveBeenCalledTimes(1);
+    expect(requested()).toBe(0);
+    expect(frames.waiting).toBe(0);
+  });
+
+  it("watches frames only while a presentation holds: an 'outside' scope alone requests none, and a presentation under it stops its frame request at its release (spec:AST-094 FR24)", () => {
+    const clock = clockAt(1000);
+    const frames = framesOn(clock);
+    const {layer} = mountLayer();
+    holdOutside(layer);
+    expect(frames.waiting).toBe(0);
+    const release = hold(layer);
+    expect(frames.waiting).toBe(1);
+    frames.draw(...at60Hz(1000, 3));
+    expect(frames.waiting).toBe(1);
+    clock.time = 1060;
+    release();
+    expect(frames.waiting).toBe(0);
+  });
+
+  it("holds a late press under an 'outside' scope as the ended presentation's: it reaches nothing and closes nothing, and a press stamped after the release closes the layer (spec:AST-094 FR35, FR32)", () => {
+    const clock = clockAt(1000);
+    const frames = framesOn(clock);
+    const {layer} = mountLayer();
+    const {button, reached} = recorder();
+    const {onOutside} = holdOutside(layer);
+    const release = hold(layer);
+    frames.draw(...at60Hz(1000, 4));
+    // A long task ends the hold: its release comes 100 ms after a frame.
+    clock.time = 1150;
+    release();
+    clock.time = 1160;
+    pointer(button, 'pointerdown', 'touch', 1, 0, 1140);
+    clock.time = 1200;
+    pointer(button, 'pointerup', 'touch', 1, 0, 1200);
+    click(button, 'touch');
+    expect(reached).toEqual([]);
+    expect(onOutside).not.toHaveBeenCalled();
+    clock.time = 1300;
+    pointer(button, 'pointerdown', 'touch', 2, 0, 1300);
+    pointer(button, 'pointerup', 'touch', 2, 0, 1310);
+    expect(reached).toEqual([]);
+    expect(onOutside).toHaveBeenCalledTimes(1);
   });
 });
 

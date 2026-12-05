@@ -112,6 +112,12 @@ export const categories: SandboxCategory[] = [
           'A DropdownMenu in a fixed top bar that opens as a finger presses it, and one in the content, on a page that scrolls with the document',
       },
       {
+        name: 'Refresh Control',
+        href: '/pages/refresh-control/',
+        description:
+          'A RefreshControl list in a card on a page that scrolls with the document, to check a pull to refresh on a phone, also under Reduce Motion',
+      },
+      {
         name: 'BottomSheet Pull',
         href: '/pages/bottom-sheet-pull/',
         description:
@@ -122,6 +128,12 @@ export const categories: SandboxCategory[] = [
         href: '/pages/scroll-edge-taps/',
         description:
           'A pushed NavigationStack screen with a Done row or a strip at its edge, and a RefreshControl list, on a page that scrolls with the document, to check taps and pulls on a phone',
+      },
+      {
+        name: 'Menu Grow Cases',
+        href: '/pages/menu-grow-cases/',
+        description:
+          'Large DropdownMenus and a Popover that grow out of their trigger: tall, wide, many rows, nested, at the edges and flipped, on a page that scrolls with the document',
       },
       {
         name: 'List Reorder Cases',

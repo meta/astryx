@@ -75,8 +75,12 @@ import {TouchDateField} from './TouchDateField';
 import {useTooltip} from '../Tooltip';
 import {getInputARIA, isImeKeyEvent} from '../utils';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
+import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import type {CalendarSystem} from '../utils/calendarSystem';
 import {isRenderable} from '../utils/isRenderable';
+import {getLocaleDirection} from '../i18n/getLocaleDirection';
+import {useLocale} from '../i18n/useLocale';
+import {localeTextStyles} from '../utils/textDirection';
 import {type DateInputEntryError, useTypedDateField} from './useTypedDate';
 import type {TimestampFormat} from '../Timestamp';
 import {
@@ -646,7 +650,7 @@ function PointerDateField({
     onFocus: onFocusProp,
     onKeyDown: onKeyDownProp,
     ...controlProps
-  } = rest;
+  } = withholdCallerHandlers(rest, isDisabled);
   // Form attributes pass through untyped, as other input attributes do.
   const formControl = controlProps as typeof controlProps & {
     name?: string;
@@ -759,6 +763,8 @@ function PointerDateField({
     hasPlaceholder: placeholderFromProps != null,
     entryErrorBehavior: resolvedEntryErrorBehavior,
   });
+  // A date the locale formats reads in the locale's direction.
+  const textDirection = getLocaleDirection(useLocale());
 
   const {statusIcon, describedBy: statusTooltipDescribedBy} =
     useInputStatusIcon({
@@ -985,7 +991,8 @@ function PointerDateField({
         aria-disabled={isEffectivelyDisabled || undefined}
         // A tab stop while disabled too, so it carries the reason (FR5).
         aria-describedby={
-          showsDisabledMessage ? disabledMessageTooltip.describedBy : undefined
+          (showsDisabledMessage && disabledMessageTooltip.describedBy) ||
+          undefined
         }
         aria-label={
           popover.isOpen
@@ -1048,8 +1055,10 @@ function PointerDateField({
         aria-controls={popover.isOpen ? popover.id : undefined}
         aria-autocomplete="none"
         autoComplete="off"
+        dir={controlProps.dir ?? textDirection}
         {...stylex.props(
           styles.input,
+          localeTextStyles.pageAlign,
           isEffectivelyDisabled && styles.inputDisabled,
           isInvalid && styles.inputInvalid,
         )}
