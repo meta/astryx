@@ -955,10 +955,6 @@
     "spec:AST-105",
     "spec:AST-105"
   ],
-  "packages/core/src/Table/plugins/sortable/useTableSortable.tsx": [
-    "FR15",
-    "spec:AST-020"
-  ],
   "packages/core/src/Text/text.stylex.ts": ["FR3", "spec quote"],
   "packages/core/src/TextArea/TextArea.tsx": [
     "FR2",
