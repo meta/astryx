@@ -561,9 +561,12 @@ describe('generateOnMediaCSS scheme-dependent replays', () => {
     });
     const adaptedCss = generateOnMediaCSS(adapted);
     const query = adaptedCss.slice(adaptedCss.indexOf('\n@media '));
-    // Without lowering, the root resolves the reference to the adapted accent
-    // under the query, and the surface inherits that value.
-    expect(query).toContain('--color-border-emphasized: #ff0000;');
+    // Under the query the adapted accent ignores the scheme, so the surface
+    // reads it through the root alias, which the root resolves to the
+    // adapted accent, as an inherited value would.
+    expect(query).toContain(
+      '--color-border-emphasized: var(--_theme-root-color-accent);',
+    );
   });
 
   it('does not re-declare a reference to a surface token the theme leaves unset', () => {
@@ -976,7 +979,10 @@ describe('generateOnMediaCSS restatements on a surface a dark page flips', () =>
     const darkRestated = rules.findIndex(
       match =>
         match[1].trim() === '[data-astryx-media="dark"]' &&
-        match[2].includes('--color-border-emphasized: #ff0000;'),
+        // The adapted accent ignores the scheme, so the root alias reads it.
+        match[2].includes(
+          '--color-border-emphasized: var(--_theme-root-color-accent);',
+        ),
     );
     const lightKept = rules.findIndex(
       match =>
@@ -988,9 +994,10 @@ describe('generateOnMediaCSS restatements on a surface a dark page flips', () =>
   });
 
   it('restates a value both sides re-declare on the card a dark page flips', () => {
+    // The adapted value ignores the scheme, so the root alias reads it.
     expect(
-      rulesWith('--color-border: #ff0000;').some(selector =>
-        selector.includes('[data-astryx-media-dark-page="light"]'),
+      rulesWith('--color-border: var(--_theme-root-color-accent);').some(
+        selector => selector.includes('[data-astryx-media-dark-page="light"]'),
       ),
     ).toBe(true);
   });
