@@ -36,6 +36,7 @@ import {
   colorVars,
   durationVars,
   easeVars,
+  focusVars,
   radiusVars,
   shadowVars,
   sizeVars,
@@ -174,13 +175,28 @@ export interface TabListProps extends Omit<BaseProps<HTMLElement>, 'onChange'> {
 }
 
 /**
- * A scroll container clips at its padding box. A tab's focus ring draws inside
- * the tab (`tabFocusRing.stylex.ts`), but the selected indicator sits below
- * the tab's box, further down when `--_tab-indicator-bottom` reserves a
- * divider rail. The strip pads its block end by that much and takes the
- * padding straight back off with a negative margin, so the indicator is not
- * clipped and the tabs stay exactly where they were.
+ * A scroll container clips at its padding box. Two things can paint outside a
+ * stop's box. One is the focus ring (offset + width) of a control in the strip
+ * that is not a tab, such as an action Button. The other is the selected
+ * indicator; `--_tab-indicator-bottom` moves it down when a divider rail is
+ * reserved. A tab's own ring draws inside the tab (`tabFocusRing.stylex.ts`). The strip pads by that much and takes the padding
+ * straight back off with a negative margin, so nothing is clipped and the tabs
+ * stay exactly where they were.
+ *
+ * A bleed is not free, though. The padding is real geometry: the strip's
+ * border box sticks out of the TabList's, and any ancestor that scrolls counts
+ * that as something to scroll to. So the ring's share of the bleed is taken
+ * only while such a ring is drawn inside the strip, and at rest the strip is
+ * exactly as wide and as tall as the TabList, as it was before the strip could
+ * scroll. The indicator's share is always taken, because the indicator is
+ * always drawn.
+ *
+ * Turning the bleed on moves nothing: padding and negative margin cancel, so
+ * the border box grows outwards and the content stays put.
  */
+const RING_BLEED = `calc(${focusVars['--focus-outline-width']} + ${focusVars['--focus-outline-offset']})`;
+const BLEED_VAR = '--_tab-strip-bleed';
+const BLEED = `var(${BLEED_VAR})`;
 
 /**
  * A stop's own inline padding, restated here because a full-bleed strip has to
@@ -193,6 +209,7 @@ const STOP_INLINE_PADDING = spacingVars['--spacing-3'];
 const EDGE_PAD_START = `max(var(--container-padding-inline-start, 0px) - ${STOP_INLINE_PADDING}, 0px)`;
 const EDGE_PAD_END = `max(var(--container-padding-inline-end, 0px) - ${STOP_INLINE_PADDING}, 0px)`;
 const INDICATOR_BLEED = 'calc(-1 * var(--_tab-indicator-bottom, -1px))';
+const BLOCK_END_BLEED = `max(${BLEED}, ${INDICATOR_BLEED})`;
 
 /** How far the edge fade runs; wide enough to sit under an arrow. */
 const FADE_WIDTH = spacingVars['--spacing-8'];
@@ -204,15 +221,17 @@ const FADE_WIDTH = spacingVars['--spacing-8'];
  * back from the computed style so the arithmetic below has one source of
  * truth with the CSS.
  */
-const SCROLL_EDGE_INSET = FADE_WIDTH;
+const SCROLL_EDGE_INSET = `calc(${BLEED} + ${FADE_WIDTH})`;
 
 /**
- * The fade reaches transparent at the strip's own edge, so the scroll
- * container paints no tab past the TabList's box, a divider rail, or the
- * scroll arrow that caps that edge.
+ * The fade reaches transparent at the strip's *own* edge, not at the bleed
+ * edge — otherwise the scroll container paints tabs past the TabList's box,
+ * past a divider rail, and past the scroll arrow that caps that edge. Masking
+ * the bleed costs nothing: only a faded edge is masked, and a stop at a faded
+ * edge never holds focus, so the bleed is still there when the ring needs it.
  */
-const FADE_FROM_START = `linear-gradient(to right, transparent, black ${SCROLL_EDGE_INSET})`;
-const FADE_FROM_END = `linear-gradient(to left, transparent, black ${SCROLL_EDGE_INSET})`;
+const FADE_FROM_START = `linear-gradient(to right, transparent ${BLEED}, black ${SCROLL_EDGE_INSET})`;
+const FADE_FROM_END = `linear-gradient(to left, transparent ${BLEED}, black ${SCROLL_EDGE_INSET})`;
 
 const styles = stylex.create({
   nav: {
@@ -263,8 +282,16 @@ const styles = stylex.create({
       default: 'smooth',
       '@media (prefers-reduced-motion: reduce)': 'auto',
     },
-    paddingBlockEnd: INDICATOR_BLEED,
-    marginBlockEnd: `calc(-1 * (${INDICATOR_BLEED}))`,
+    [BLEED_VAR]: {
+      default: '0px',
+      ':has(:focus-visible:not([data-tab-value], [data-tab-menu]))': RING_BLEED,
+    },
+    paddingBlockStart: BLEED,
+    marginBlockStart: `calc(-1 * (${BLEED}))`,
+    paddingBlockEnd: BLOCK_END_BLEED,
+    marginBlockEnd: `calc(-1 * (${BLOCK_END_BLEED}))`,
+    paddingInline: BLEED,
+    marginInline: `calc(-1 * (${BLEED}))`,
     maskImage: 'none',
     transitionProperty: 'mask-image',
     transitionDuration: {
@@ -273,12 +300,14 @@ const styles = stylex.create({
     },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
-  // Put back the part of the container's padding a stop's own inline padding
-  // does not already supply, so the first and last label land on the
-  // container's content inset while their boxes still hang out over it.
+  // Put back the part of the bleed a stop's own inline padding does not
+  // already supply, so the first and last label land on the container's
+  // content inset while their boxes still hang out over it. Applied after
+  // `stripScroll` because both write the strip's inline padding; the ring
+  // bleed is carried through so the negative margin there still cancels it.
   fullBleedStrip: {
-    paddingInlineStart: EDGE_PAD_START,
-    paddingInlineEnd: EDGE_PAD_END,
+    paddingInlineStart: `calc(var(${BLEED_VAR}, 0px) + ${EDGE_PAD_START})`,
+    paddingInlineEnd: `calc(var(${BLEED_VAR}, 0px) + ${EDGE_PAD_END})`,
   },
   fadeStart: {
     maskImage: {
@@ -293,7 +322,7 @@ const styles = stylex.create({
     },
   },
   fadeBoth: {
-    maskImage: `linear-gradient(to right, transparent, black ${SCROLL_EDGE_INSET}, black calc(100% - ${SCROLL_EDGE_INSET}), transparent)`,
+    maskImage: `linear-gradient(to right, transparent ${BLEED}, black ${SCROLL_EDGE_INSET}, black calc(100% - ${SCROLL_EDGE_INSET}), transparent calc(100% - ${BLEED}))`,
   },
   arrow: {
     position: 'absolute',

@@ -1599,31 +1599,39 @@ describe('TabList overflow (scroll)', () => {
     expect(scrollBy.mock.calls[0][0].left).toBeCloseTo(40);
   });
 
-  it('fades out at the strip’s own edge', () => {
-    // A fade that ran past the strip's edge would paint tabs outside the
-    // component and past the arrow that caps that edge.
+  it('fades out at the strip’s own edge, not at the bleed edge', () => {
+    // The scroll box is a ring-bleed wider than the TabList on each side while
+    // it holds focus, so a fade that ran to the box edge would paint tabs
+    // outside the component and past the arrow that caps that edge.
+    const bleed = 'var(--_tab-strip-bleed)';
     const {strip} = renderStrip();
     strip.scrollBy = vi.fn();
 
     fakeScrollBox(strip, {scrollWidth: 600, clientWidth: 300});
     fireEvent.scroll(strip);
-    expect(getComputedStyle(strip).maskImage).toMatch(
-      /^linear-gradient\(to left,\s*transparent,\s*black/,
-    );
+    expect(getComputedStyle(strip).maskImage).toContain(`transparent ${bleed}`);
 
     fakeScrollBox(strip, {scrollWidth: 600, clientWidth: 300, scrollLeft: 150});
     fireEvent.scroll(strip);
-    expect(getComputedStyle(strip).maskImage).toMatch(/,\s*transparent\)$/);
+    expect(getComputedStyle(strip).maskImage).toContain(
+      `transparent calc(100% - ${bleed})`,
+    );
   });
 
-  it('is never wider than the TabList, focused or not', () => {
-    // A tab's focus ring draws inside the tab, so the strip needs no room for
-    // it: it carries no inline padding and no cancelling margin.
+  it('is no wider than the TabList until the strip holds focus', () => {
+    // The bleed is real geometry: while the strip carries it, its border box
+    // sticks out of the TabList's and every ancestor that scrolls counts it.
+    // jsdom has no layout, so the box is read off the declarations: padding
+    // and its cancelling margin are both the bleed, and the bleed is zero
+    // until a ring needs keeping whole. `:has(:focus-visible)` flips it --
+    // covered in a browser, since jsdom does not recompute style on a focus
+    // change.
     const {strip} = renderStrip();
     const cs = getComputedStyle(strip);
 
-    expect(cs.paddingInline).toBe('');
-    expect(cs.marginInline).toBe('');
+    expect(cs.getPropertyValue('--_tab-strip-bleed')).toBe('0px');
+    expect(cs.paddingInline).toBe('var(--_tab-strip-bleed)');
+    expect(cs.marginInline).toBe('calc(-1 * (var(--_tab-strip-bleed)))');
   });
 
   it('draws every tab’s focus ring inside the tab, and the TabMenu trigger’s', async () => {
