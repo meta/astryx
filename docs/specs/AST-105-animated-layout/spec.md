@@ -151,7 +151,7 @@ const animatedLayout = useAnimatedLayout({containerRef: scrollRef});
   paints, keeps a clip that moves with the edge. An optional
   two-state form holds the element's old state as FR8's swap holds it, while
   the element rides the glide of the content beside its moving edge; a reversal
-  from the shown state starts from where it is. Under Reduce Motion it cross-fades under every pointer (`design:reduced-motion` DR2; gap: under a coarse pointer a conceal lands at once, so a collapsing pane disappears).
+  from the shown state starts from where it is. Under Reduce Motion it cross-fades under every pointer (`design:reduced-motion` DR2; gap: a conceal lands at once under every pointer, so a collapsing pane disappears).
   Every edge reveal in Core is this one:
   - Collapsible, TreeList and Table's row expansion keep its block-end form
     (`component:Collapsible`, `component:TreeList`, `component:Table` FR15).

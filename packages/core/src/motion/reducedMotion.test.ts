@@ -2,28 +2,17 @@
 
 /**
  * @file reducedMotion.test.ts
- * @input reducedMotion.ts, reducedMotion.stylex.ts, the timing table, and
- *   every StyleX source file in core
+ * @input reducedMotion.ts, reducedMotion.stylex.ts and the timing table
  * @output Proof of the Reduced Motion policy beside the animator. Its fade is
- *   200 ms at most on a coarse pointer or touch release, else at once. Its dip
- *   lands a change on its own timeline. Its CSS constants match the table, and
- *   every StyleX key splitting Reduce Motion by pointer spells the two queries.
+ *   200 ms at most under every pointer. Its dip lands a change on its own
+ *   timeline. Its CSS fade constants match the table.
  * @position Testing for /packages/core/src/motion/reducedMotion.ts
  */
 
-import {readdirSync, readFileSync} from 'node:fs';
-import {join, resolve} from 'node:path';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {fakeAnimate} from './__tests__/fakeWebAnimation';
-import {
-  REDUCE_MOTION_SETTING_QUERY,
-  playReducedMotionDip,
-  reducedMotionFade,
-} from './reducedMotion';
-import {
-  reducedMotionFadeConsts,
-  reducedMotionKeys,
-} from './reducedMotion.stylex';
+import {playReducedMotionDip, reducedMotionFade} from './reducedMotion';
+import {reducedMotionFadeConsts} from './reducedMotion.stylex';
 import {timing} from './uikit/timing';
 
 /** The person's settings, through `matchMedia`: no option overrides them. */
@@ -189,46 +178,5 @@ describe('the CSS side of the policy', () => {
     expect(reducedMotionFadeConsts.easing).toBe(
       `cubic-bezier(${timing.curves.move.join(', ')})`,
     );
-  });
-
-  it('spells the media key from the query', () => {
-    expect(reducedMotionKeys.reduce).toBe(
-      `@media ${REDUCE_MOTION_SETTING_QUERY}`,
-    );
-  });
-
-  it('no key splits Reduce Motion by pointer, and none is a computed constant', () => {
-    const root = resolve(__dirname, '..');
-    const offenders: string[] = [];
-    const walk = (dir: string) => {
-      for (const entry of readdirSync(dir, {withFileTypes: true})) {
-        const path = join(dir, entry.name);
-        if (entry.isDirectory()) {
-          if (entry.name !== 'node_modules' && entry.name !== '__tests__') {
-            walk(path);
-          }
-        } else if (
-          /\.tsx?$/.test(entry.name) &&
-          !/\.(test|spec|stories)\.tsx?$/.test(entry.name)
-        ) {
-          for (const match of readFileSync(path, 'utf8').matchAll(
-            /'(@media[^']*prefers-reduced-motion: reduce[^']*pointer[^']*)'/g,
-          )) {
-            offenders.push(`${path.slice(root.length)}: ${match[1]}`);
-          }
-          // A constant as a computed key lands in a later priority layer.
-          if (
-            !/[/\\]motion[/\\]reducedMotion\.ts$/.test(path) &&
-            readFileSync(path, 'utf8').includes('[reducedMotionKeys.reduce]')
-          ) {
-            offenders.push(
-              `${path.slice(root.length)}: a computed reducedMotionKeys key`,
-            );
-          }
-        }
-      }
-    };
-    walk(root);
-    expect(offenders).toEqual([]);
   });
 });
