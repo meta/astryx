@@ -11,7 +11,7 @@
 import * as fs from 'node:fs';
 import {createRequire} from 'node:module';
 import * as path from 'node:path';
-import {safeRegExp} from './regex-safety.mjs';
+import * as vm from 'node:vm';
 import {compareText} from '../text/compare-text.mjs';
 
 /**
@@ -71,6 +71,68 @@ function relativeWithin(candidate, root) {
     return slash(relative);
   }
   return null;
+}
+
+/**
+ * The longest one `.hgignore` match may run, in milliseconds. A real path
+ * matches in microseconds, so the limit is far above any real match. A pattern
+ * with catastrophic backtracking runs for seconds or more on some paths and
+ * stops here.
+ */
+const HG_MATCH_LIMIT_MS = 100;
+
+/** @type {{context: vm.Context, script: vm.Script} | undefined} */
+let boundedMatch;
+
+/**
+ * Test each `[matcher, candidate]` pair in one call under HG_MATCH_LIMIT_MS.
+ * The limit interrupts a match that runs too long, which a plain
+ * `RegExp.test` cannot. One call for all of a path's rules keeps the cost of
+ * the limit to one per path.
+ * @param {Array<[RegExp, string]>} tests
+ * @returns {boolean[] | 'timeout'}
+ */
+function testWithinLimit(tests) {
+  boundedMatch ??= {
+    context: vm.createContext({tests: []}),
+    script: new vm.Script(
+      'tests.map(([matcher, candidate]) => matcher.test(candidate) === true)',
+    ),
+  };
+  const {context, script} = boundedMatch;
+  context.tests = tests;
+  try {
+    return script.runInContext(context, {timeout: HG_MATCH_LIMIT_MS});
+  } catch (error) {
+    if (
+      error != null &&
+      typeof error === 'object' &&
+      'code' in error &&
+      error.code === 'ERR_SCRIPT_EXECUTION_TIMEOUT'
+    ) {
+      return 'timeout';
+    }
+    throw error;
+  } finally {
+    context.tests = [];
+  }
+}
+
+/**
+ * Whether each `.hgignore` rule matches its candidate: `true`, `false`, or
+ * `'timeout'` for a rule whose match ran past the limit. Only after a timeout
+ * does each rule run alone, to find the one that ran long.
+ * @param {Array<[RegExp, string]>} tests
+ * @returns {Array<boolean | 'timeout'>}
+ */
+function matchEachWithinLimit(tests) {
+  if (tests.length === 0) return [];
+  const together = testWithinLimit(tests);
+  if (together !== 'timeout') return together;
+  return tests.map(test => {
+    const alone = testWithinLimit([test]);
+    return alone === 'timeout' ? 'timeout' : alone[0];
+  });
 }
 
 /**
@@ -459,7 +521,7 @@ export function createFileProtectionResolver(
   const attributeMacros = new Map();
   /** @type {Array<{file: string, dir: string, matcher: ReturnType<typeof ignore>}>} */
   const gitIgnoreSources = [];
-  /** @type {Array<{file: string, dir: string, matcher: RegExp, line: number}>} */
+  /** @type {Array<{file: string, dir: string, matcher: RegExp, pattern: string, line: number}>} */
   const hgIgnoreRules = [];
   const parsedHgFiles = new Set();
   const seenProtectionFiles = new Set();
@@ -573,11 +635,12 @@ export function createFileProtectionResolver(
             ? globRegex(pattern.replace(/^\//, ''), {
                 basename: !pattern.includes('/'),
               })
-            : safeRegExp(pattern);
+            : new RegExp(pattern);
         hgIgnoreRules.push({
           file: relative,
           dir: baseDir,
           matcher,
+          pattern: raw,
           line: index + 1,
         });
       } catch (error) {
@@ -814,17 +877,28 @@ export function createFileProtectionResolver(
         source: ignored.source.file,
       });
     }
-    for (const rule of hgIgnoreRules) {
+    const hgCandidates = hgIgnoreRules.flatMap(rule => {
       const candidate = relativeWithin(absolute, rule.dir);
-      if (candidate != null && rule.matcher.test(candidate)) {
-        protections.push({
-          file: relative,
-          reason: 'ignored',
-          declaration: `excluded by ${rule.file}:${rule.line}`,
-          source: rule.file,
-          line: rule.line,
-        });
-      }
+      return candidate == null ? [] : [{rule, candidate}];
+    });
+    const hgMatches = matchEachWithinLimit(
+      hgCandidates.map(({rule, candidate}) => [rule.matcher, candidate]),
+    );
+    for (const [index, {rule}] of hgCandidates.entries()) {
+      const matched = hgMatches[index];
+      if (matched === false) continue;
+      // A match that runs past the limit gives no answer. The file is then
+      // protected: an unanswered rule must not let a write through.
+      protections.push({
+        file: relative,
+        reason: 'ignored',
+        declaration:
+          matched === 'timeout'
+            ? `excluded by ${rule.file}:${rule.line}: the pattern ${rule.pattern} ran longer than ${HG_MATCH_LIMIT_MS} ms on this path, so the file is treated as protected`
+            : `excluded by ${rule.file}:${rule.line}`,
+        source: rule.file,
+        line: rule.line,
+      });
     }
 
     /** @type {Map<string, {value: boolean|null, source: string, line: number}>} */
