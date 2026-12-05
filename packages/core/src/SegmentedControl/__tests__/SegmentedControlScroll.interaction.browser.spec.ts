@@ -9,7 +9,8 @@
  *   its track at full width, in the hug and the fill layout; that icon-only
  *   segments keep their size and scroll too; that the keys bring the
  *   focused segment into view; that a finger swipe and a trackpad scroll the
- *   track and select nothing; and that a mouse press dragged off a scrolling
+ *   track and select nothing, and a swipe after a tap scrolls on from where
+ *   the track is; and that a mouse press dragged off a scrolling
  *   track's edge selects the segment shown there, never a hidden one
  * @position Interaction proof for component:SegmentedControl FR15
  */
@@ -201,6 +202,47 @@ test('a finger swipe scrolls the track and selects nothing', async ({
   await expect(
     group.getByRole('radio', {name: 'Daily summary'}),
   ).toHaveAttribute('aria-checked', 'true');
+});
+
+test('a swipe after a tap scrolls on from where the track is, every time', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'touch input needs CDP');
+  const group = await openStory(page, 'ltr');
+  const box = await group.boundingBox();
+  if (box == null) {
+    throw new Error('The control has no box.');
+  }
+  const y = box.y + box.height / 2;
+  const cdp = await page.context().newCDPSession(page);
+  const touch = async (type: string, x?: number) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: x == null ? [] : [{x, y}],
+    });
+  const swipe = async () => {
+    const from = box.x + box.width - 8;
+    await touch('touchStart', from);
+    for (let i = 1; i <= 8; i++) {
+      await touch('touchMove', from - 5 * i);
+      await page.waitForTimeout(16);
+    }
+    await touch('touchEnd');
+    await page.waitForTimeout(300);
+    return scrollOffset(group);
+  };
+  // A tap focuses and selects the segment under it.
+  await touch('touchStart', box.x + 12);
+  await touch('touchEnd');
+  await page.waitForTimeout(300);
+  const tapped = await scrollOffset(group);
+  const first = await swipe();
+  expect(first).toBeGreaterThan(tapped + 10);
+  // The next swipe starts where the first left the track: no jump back to
+  // the focused segment.
+  const second = await swipe();
+  expect(second).toBeGreaterThan(first + 10);
 });
 
 test('a trackpad scroll moves the track and selects nothing', async ({

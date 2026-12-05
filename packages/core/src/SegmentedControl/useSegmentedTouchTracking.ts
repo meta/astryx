@@ -469,7 +469,6 @@ export function useSegmentedTouchTracking(
           clickWait.end();
           tracker.cancel();
           motion.cancel();
-          revealFocusedIn(track, isDraggableRef.current);
           break;
         case 'touchDragInside':
         case 'touchDragOutside':
