@@ -296,8 +296,8 @@ test('a mouse drag that commits another segment of a scrolling track moves focus
   page,
 }) => {
   const group = await openStory(page, 'ltr');
-  const monthly = group.getByRole('radio', {name: 'Monthly summary'});
-  // Daily shows a sliver at the start, Monthly a sliver at the end.
+  const weekly = group.getByRole('radio', {name: 'Weekly summary'});
+  // Daily shows a sliver at the start; Weekly fills the rest of the track.
   await group.evaluate(track => {
     const segments = track.querySelectorAll<HTMLElement>('[role="radio"]');
     track.scrollLeft = segments[0].offsetWidth - 12;
@@ -309,10 +309,12 @@ test('a mouse drag that commits another segment of a scrolling track moves focus
   const y = trackBox.y + trackBox.height / 2;
   await page.mouse.move(trackBox.x + 6, y);
   await page.mouse.down();
+  await expect(group.getByRole('radio', {name: 'Daily summary'})).toBeFocused();
   await page.mouse.move(trackBox.x + trackBox.width - 6, y, {steps: 8});
   await page.mouse.up();
-  await expect(monthly).toHaveAttribute('aria-checked', 'true');
-  await expect(monthly).toBeFocused();
+  await expect(weekly).toHaveAttribute('aria-checked', 'true');
+  // Weekly's reveal scrolls Daily out of view, so focus goes with the commit.
+  await expect(weekly).toBeFocused();
   await expect.poll(async () => focusedInView(page)).toBe(true);
 });
 
@@ -351,19 +353,19 @@ test('in a disabled control, a held press scrolls nothing until its release', as
   page,
 }) => {
   const group = await openStory(page, 'ltr', 'min-target-disabled-64');
+  const daily = group.getByRole('radio', {name: 'Daily summary'});
+  // Focus Daily, then leave only a sliver of it at the track's start.
+  await daily.focus();
   await group.evaluate(track => {
-    const segment = track.querySelectorAll<HTMLElement>('[role="radio"]')[2];
-    track.scrollLeft = segment.offsetLeft - track.clientWidth + 10;
+    const segment = track.querySelectorAll<HTMLElement>('[role="radio"]')[0];
+    track.scrollLeft = segment.offsetWidth - 12;
   });
   const before = await scrollOffset(group);
   const trackBox = await group.boundingBox();
   if (trackBox == null) {
     throw new Error('The control has no box.');
   }
-  await page.mouse.move(
-    trackBox.x + trackBox.width - 6,
-    trackBox.y + trackBox.height / 2,
-  );
+  await page.mouse.move(trackBox.x + 6, trackBox.y + trackBox.height / 2);
   await page.mouse.down();
   // Two frames: a reveal at the press would have scrolled by now.
   await page.evaluate(
@@ -374,6 +376,7 @@ test('in a disabled control, a held press scrolls nothing until its release', as
   );
   expect(await scrollOffset(group)).toBe(before);
   await page.mouse.up();
+  await expect(daily).toBeFocused();
   await expect.poll(async () => focusedInView(page)).toBe(true);
 });
 
