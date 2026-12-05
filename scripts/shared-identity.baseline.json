@@ -1,6 +1,14 @@
 {
   "$comment": "Module-scope cross-module identity the FR3 check knows about (spec:AST-110 FR3, FR7). \"open\" names the fix group that removes the entry; \"allowed\" gives the approved reason. A new hit or a stale entry fails scripts/shared-identity.test.mjs. \"sharedSlots\" lists each shared slot a record shares by name across modules on purpose, by its name, with the exact files that declare it and a reason naming the record; each listed declaration uses the same helper, type arguments and version.",
-  "sharedSlots": {},
+  "sharedSlots": {
+    "@astryxdesign/core/motion/curve-ends/curve-ends": {
+      "files": [
+        "packages/core/src/motion/animator.ts",
+        "packages/core/src/Layer/inputHold.ts"
+      ],
+      "reason": "INV16: the animator and the input hold share one curve-end map by name, with no module of its own"
+    }
+  },
   "entries": {
     "packages/core/src/BottomSheet/BottomSheetPanel.tsx:stopViewportResize": {
       "status": "allowed",
@@ -625,10 +633,6 @@
     "packages/richtext/src/markdownExtensionNode.ts:decorators": {
       "status": "allowed",
       "reason": "Set and read inside one copy's editor; no copy reads another's. shared-identity.pins.test.mjs pins it."
-    },
-    "packages/richtext/src/markdownExtensions.ts:extensionPlugin": {
-      "status": "open",
-      "group": "F12 RichText extensions"
     },
     "packages/richtext/src/markdownExtensions.ts:withExport": {
       "status": "allowed",
