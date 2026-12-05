@@ -603,7 +603,8 @@ test("in a popover that sizes to its content, a slider's control takes a text fi
     .locator('.astryx-slider-control');
   await expect(control).toBeVisible();
   const width = await control.evaluate(
-    element => element.getBoundingClientRect().width,
+    // The layout width: the Popover scales in, which a transform reports.
+    element => (element as HTMLElement).offsetWidth,
   );
   const rem = await page.evaluate(() =>
     parseFloat(getComputedStyle(document.documentElement).fontSize),

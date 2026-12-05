@@ -278,11 +278,10 @@ const styles = stylex.create({
     userSelect: 'none',
     isolation: 'isolate',
   },
-  // The horizontal track's width where its container sizes to its content:
-  // a text field's default box, from the same tokens. The grid column is
-  // `minmax(0, 1fr)`. So the sizer adds to the max-content width only. No
-  // container gets a new minimum. A container with its own width still sets
-  // the track's width.
+  // The horizontal track's preferred width where its container sizes to its
+  // content: a text field's default box, from the same tokens. The sizer adds
+  // to the max-content width only. So no container gets a new minimum, and a
+  // container with its own width still sets the track's width.
   rowSizer: {
     display: 'grid',
     gridTemplateColumns: 'minmax(0, 1fr)',
