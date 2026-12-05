@@ -13,6 +13,7 @@ import {act} from '@testing-library/react';
 import {GestureHost} from '../gestures/GestureHost';
 import {layerRootProps} from '../privateAttributes/layerRoot.stylex';
 import {subscribeInput} from '../utils/inputStream';
+import {realmValue, sharedKey} from '../utils/sharedRealm';
 import {
   holdInput,
   holdsTouch,
@@ -23,6 +24,7 @@ import {
   type InputHoldScope,
 } from './inputHold';
 import {subscribeModalOutlets, type ModalOutletChange} from './modalOutlet';
+import {hasPanBegun} from './outsidePress';
 
 function deferred() {
   let resolve: () => void = () => {};
@@ -380,6 +382,508 @@ describe("holdInput decides by each event's pointer (spec:AST-094 FR35)", () => 
     // case rather than lingering into it.
     pointer(document.body, 'pointerdown', 'mouse');
     pointer(document.body, 'pointerup', 'mouse');
+  });
+
+  /**
+   * The animator's shared curve ends, read by their registered name as
+   * another copy of Core would.
+   */
+  const curveEndsByKey = () =>
+    realmValue(
+      sharedKey('motion/curve-ends/curve-ends', 1),
+      () => new WeakMap<object, number>(),
+    );
+
+  /** An animation that `entering` gives an element. */
+  interface FakeAnimation {
+    startTime: number | null | {value: number; unit: string};
+    endTime: number;
+    playState?: AnimationPlayState;
+    playbackRate?: number;
+    /** A timeline other than the page's, as a scroll-driven animation has. */
+    timeline?: object;
+    /** When the browser starts it; resolved at once by default. */
+    ready?: Promise<unknown>;
+  }
+
+  /**
+   * Gives `layer` the running animations `entrances` lists, on the element
+   * itself. `content` lists animations on its content: only a read of the
+   * whole subtree finds them. A case moves an entrance's end by setting its
+   * `endTime`. An entry can name another play state, playback rate or
+   * timeline.
+   */
+  function entering(
+    layer: Element,
+    entrances: FakeAnimation[],
+    content: FakeAnimation[] = [],
+  ) {
+    const fake = ({
+      startTime,
+      endTime,
+      playState = 'running',
+      playbackRate = 1,
+      timeline,
+      ready = Promise.resolve(),
+    }: FakeAnimation) => {
+      const animation = {
+        startTime,
+        endTime,
+        playState,
+        playbackRate,
+        ready,
+        effect: {getComputedTiming: () => ({endTime: animation.endTime})},
+        get timeline() {
+          return timeline ?? document.timeline;
+        },
+      };
+      return animation;
+    };
+    const animations = entrances.map(fake);
+    const inContent = content.map(fake);
+    Object.defineProperty(layer, 'getAnimations', {
+      configurable: true,
+      value: (options?: GetAnimationsOptions) =>
+        options?.subtree === true ? [...animations, ...inContent] : animations,
+    });
+    return animations;
+  }
+
+  /**
+   * The Web Animations API that the entrance's end marker uses, faked on
+   * `clock`. `finishMarkers` runs each marker whose end the clock has reached,
+   * as the frame at that time would.
+   */
+  function fakeMarkers(clock: {time: number}) {
+    interface Marker {
+      effect: {timing: {delay: number}};
+      startTime: number | null;
+      onfinish: (() => void) | null;
+    }
+    const markers: Marker[] = [];
+    vi.stubGlobal(
+      'KeyframeEffect',
+      class {
+        constructor(
+          readonly target: null,
+          readonly frames: null,
+          readonly timing: {delay: number},
+        ) {}
+      },
+    );
+    vi.stubGlobal(
+      'Animation',
+      class {
+        startTime: number | null = null;
+        onfinish: (() => void) | null = null;
+        constructor(readonly effect: {timing: {delay: number}}) {}
+        play() {
+          markers.push(this);
+        }
+      },
+    );
+    const timeline = {
+      get currentTime() {
+        return clock.time;
+      },
+    };
+    Object.defineProperty(document, 'timeline', {
+      configurable: true,
+      value: timeline,
+    });
+    const finishMarkers = () => {
+      for (const marker of [...markers]) {
+        const end = (marker.startTime ?? Infinity) + marker.effect.timing.delay;
+        if (clock.time >= end) {
+          markers.splice(markers.indexOf(marker), 1);
+          marker.onfinish?.();
+        }
+      }
+    };
+    const restore = () => {
+      vi.unstubAllGlobals();
+      delete (document as {timeline?: unknown}).timeline;
+    };
+    return {finishMarkers, restore};
+  }
+
+  /** Lets the hold's readiness promises settle. */
+  const settle = async () => {
+    for (let index = 0; index < 4; index += 1) {
+      await Promise.resolve();
+    }
+  };
+
+  it("keeps a presenting hold past its entrance's first end when the entrance moves its end later, and ends it in the frame that reaches the new end (spec:AST-094 FR35)", async () => {
+    const clock = clockAt(0);
+    const {finishMarkers, restore} = fakeMarkers(clock);
+    try {
+      const {layer} = mountLayer();
+      const [entrance] = entering(layer, [{startTime: 0, endTime: 300}]);
+      hold(layer);
+      await settle();
+      // A retarget moves the entrance's end later, before its first end.
+      entrance.endTime = 500;
+      clock.time = 300;
+      finishMarkers();
+      const below = recorder();
+      const during = pointer(below.button, 'pointerdown', 'touch', 1, 1, 350);
+      expect(during.defaultPrevented).toBe(true);
+      expect(below.reached).toEqual([]);
+      pointer(below.button, 'pointerup', 'touch', 1, 0, 360);
+      clock.time = 500;
+      finishMarkers();
+      expect(layer.querySelector('[aria-hidden="true"]')).toBeNull();
+    } finally {
+      restore();
+    }
+  });
+
+  it('ends a presenting hold in the frame past its entrance’s end, with no press, though an animation in its content never starts (spec:AST-094 FR35)', async () => {
+    const clock = clockAt(0);
+    const {finishMarkers, restore} = fakeMarkers(clock);
+    try {
+      const {layer} = mountLayer();
+      // A scroll timeline whose source cannot scroll leaves its animation
+      // waiting to start for good.
+      entering(
+        layer,
+        [{startTime: 0, endTime: 300}],
+        [{startTime: null, endTime: 900, ready: new Promise(() => {})}],
+      );
+      hold(layer);
+      await settle();
+      clock.time = 300;
+      finishMarkers();
+      expect(layer.querySelector('[aria-hidden="true"]')).toBeNull();
+    } finally {
+      restore();
+    }
+  });
+
+  it('ends a presenting hold in the frame past its entrance’s end, with no press, though an animation in its content was cancelled before it started (spec:AST-094 FR35)', async () => {
+    const clock = clockAt(0);
+    const {finishMarkers, restore} = fakeMarkers(clock);
+    try {
+      const {layer} = mountLayer();
+      const cancelled = Promise.reject(
+        new DOMException('cancel', 'AbortError'),
+      );
+      cancelled.catch(() => {});
+      entering(
+        layer,
+        [{startTime: 0, endTime: 300}],
+        [{startTime: null, endTime: 900, ready: cancelled}],
+      );
+      hold(layer);
+      await settle();
+      clock.time = 300;
+      finishMarkers();
+      expect(layer.querySelector('[aria-hidden="true"]')).toBeNull();
+    } finally {
+      restore();
+    }
+  });
+
+  it('ends a presenting hold in the frame past its entrance’s end, with no press, though one of its own animations was cancelled before it started (spec:AST-094 FR35)', async () => {
+    const clock = clockAt(0);
+    const {finishMarkers, restore} = fakeMarkers(clock);
+    try {
+      const {layer} = mountLayer();
+      let cancel = () => {};
+      const cancelled = new Promise<never>((_resolve, reject) => {
+        cancel = () => {
+          reject(new DOMException('cancel', 'AbortError'));
+        };
+      });
+      cancelled.catch(() => {});
+      const [, second] = entering(layer, [
+        {startTime: 0, endTime: 300},
+        {startTime: null, endTime: 300, ready: cancelled},
+      ]);
+      hold(layer);
+      // The browser cancels the second animation before it starts.
+      second.playState = 'idle';
+      cancel();
+      await settle();
+      clock.time = 300;
+      finishMarkers();
+      expect(layer.querySelector('[aria-hidden="true"]')).toBeNull();
+    } finally {
+      restore();
+    }
+  });
+
+  it('ends a presenting hold in the frame past its entrance’s end, with no press, though a scroll-driven animation on the layer never starts (spec:AST-094 FR35)', async () => {
+    const clock = clockAt(0);
+    const {finishMarkers, restore} = fakeMarkers(clock);
+    try {
+      const {layer} = mountLayer();
+      entering(layer, [
+        {startTime: 0, endTime: 300},
+        {
+          startTime: null,
+          endTime: 100,
+          timeline: {},
+          ready: new Promise(() => {}),
+        },
+      ]);
+      hold(layer);
+      await settle();
+      clock.time = 300;
+      finishMarkers();
+      expect(layer.querySelector('[aria-hidden="true"]')).toBeNull();
+    } finally {
+      restore();
+    }
+  });
+
+  it('ends no later hold on the layer with the end marker of an entrance that a close cancelled: a marker ends only the hold it was armed for (spec:AST-094 FR35)', async () => {
+    const clock = clockAt(0);
+    const {finishMarkers, restore} = fakeMarkers(clock);
+    try {
+      const {layer} = mountLayer();
+      entering(layer, [{startTime: 0, endTime: 300}]);
+      let cancel = () => {};
+      releases.push(
+        holdInput(layer, {
+          until: new Promise<void>(resolve => {
+            cancel = resolve;
+          }),
+          scope: 'viewport',
+        }),
+      );
+      await settle();
+      // A close during the entrance cancels it. Its hold ends, and the shield
+      // goes with it.
+      clock.time = 100;
+      cancel();
+      await settle();
+      expect(layer.querySelector('[aria-hidden="true"]')).toBeNull();
+      // The menu opens again, with an entrance from 150 to 450.
+      clock.time = 150;
+      entering(layer, [{startTime: 150, endTime: 450}]);
+      hold(layer);
+      await settle();
+      // The first entrance's marker comes due while the new one runs.
+      clock.time = 300;
+      finishMarkers();
+      const below = recorder();
+      const during = pointer(below.button, 'pointerdown', 'touch', 1, 1, 320);
+      expect(during.defaultPrevented).toBe(true);
+      expect(below.reached).toEqual([]);
+    } finally {
+      restore();
+    }
+  });
+
+  it("ends a presenting hold at a press stamped after the layer's entrance ended on screen, though the hold's own release has not run: the press reaches the page (spec:AST-094 FR35)", () => {
+    clockAt(1000);
+    const {layer} = mountLayer();
+    // An entrance from 0 to 300 on the page's clock; the hold's release waits
+    // on a promise a busy main thread has not settled.
+    entering(layer, [{startTime: 0, endTime: 300}]);
+    hold(layer);
+    const below = recorder();
+    // While it enters, a press is held.
+    const during = pointer(below.button, 'pointerdown', 'touch', 1, 1, 200);
+    expect(during.defaultPrevented).toBe(true);
+    expect(below.reached).toEqual([]);
+    pointer(below.button, 'pointerup', 'touch', 1, 0, 210);
+    // After it, a press is the page's, and the shield is gone.
+    const after = pointer(below.button, 'pointerdown', 'touch', 2, 1, 400);
+    expect(after.defaultPrevented).toBe(false);
+    expect(below.reached).toContain('pointerdown');
+    expect(layer.querySelector('[aria-hidden="true"]')).toBeNull();
+  });
+
+  it("reads an animator run's entrance end from the animator's curve end, not from the end-value tail its effect plays on past it (spec:AST-094 FR35)", () => {
+    clockAt(1000);
+    const {layer} = mountLayer();
+    // An animator run: its effect ends a minute after its curve.
+    const [run] = entering(layer, [{startTime: 0, endTime: 60_300}]);
+    curveEndsByKey().set(run, 300);
+    hold(layer);
+    const below = recorder();
+    const after = pointer(below.button, 'pointerdown', 'touch', 1, 1, 400);
+    expect(after.defaultPrevented).toBe(false);
+    expect(below.reached).toContain('pointerdown');
+  });
+
+  it("ends a presenting hold on an animator handle at a press stamped after the handle's curves end, with no animation left on the layer (spec:AST-094 FR35)", () => {
+    clockAt(1000);
+    const {layer} = mountLayer();
+    const handle = {finished: new Promise<boolean>(() => {})};
+    curveEndsByKey().set(handle, 300);
+    releases.push(holdInput(layer, {until: handle, scope: 'viewport'}));
+    const below = recorder();
+    const after = pointer(below.button, 'pointerdown', 'touch', 1, 1, 400);
+    expect(after.defaultPrevented).toBe(false);
+    expect(below.reached).toContain('pointerdown');
+  });
+
+  it('keeps a presenting hold at a press while the entrance on the layer has not started: the browser has not given its start (spec:AST-094 FR35)', () => {
+    clockAt(1000);
+    const {layer} = mountLayer();
+    entering(layer, [{startTime: null, endTime: 300}]);
+    hold(layer);
+    const below = recorder();
+    const after = pointer(below.button, 'pointerdown', 'touch', 1, 1, 400);
+    expect(after.defaultPrevented).toBe(true);
+    expect(below.reached).toEqual([]);
+  });
+
+  it('keeps a presenting hold at a press while the only animation on the layer never ends: with no entrance to time, its release decides (spec:AST-094 FR35)', () => {
+    clockAt(1000);
+    const {layer} = mountLayer();
+    entering(layer, [{startTime: 0, endTime: Infinity}]);
+    hold(layer);
+    const below = recorder();
+    const after = pointer(below.button, 'pointerdown', 'touch', 1, 1, 400);
+    expect(after.defaultPrevented).toBe(true);
+    expect(below.reached).toEqual([]);
+  });
+
+  it('ends a presenting hold at a press after its entrance ends, though another animation in the layer never ends, as a spinner does (spec:AST-094 FR35)', () => {
+    clockAt(1000);
+    const {layer} = mountLayer();
+    entering(layer, [
+      {startTime: 0, endTime: 300},
+      {startTime: 0, endTime: Infinity},
+    ]);
+    hold(layer);
+    const below = recorder();
+    const during = pointer(below.button, 'pointerdown', 'touch', 1, 1, 200);
+    expect(during.defaultPrevented).toBe(true);
+    pointer(below.button, 'pointerup', 'touch', 1, 0, 210);
+    const after = pointer(below.button, 'pointerdown', 'touch', 2, 1, 400);
+    expect(after.defaultPrevented).toBe(false);
+    expect(below.reached).toContain('pointerdown');
+  });
+
+  it('ends a presenting hold at a press after its entrance ends, though a paused animation is in the layer (spec:AST-094 FR35)', () => {
+    clockAt(1000);
+    const {layer} = mountLayer();
+    entering(layer, [
+      {startTime: 0, endTime: 300},
+      {startTime: null, endTime: 900, playState: 'paused'},
+    ]);
+    hold(layer);
+    const below = recorder();
+    const after = pointer(below.button, 'pointerdown', 'touch', 1, 1, 400);
+    expect(after.defaultPrevented).toBe(false);
+    expect(below.reached).toContain('pointerdown');
+  });
+
+  it('ends a presenting hold at a press after its entrance ends, though an idle animation is in the layer (spec:AST-094 FR35)', () => {
+    clockAt(1000);
+    const {layer} = mountLayer();
+    entering(layer, [
+      {startTime: 0, endTime: 300},
+      {startTime: null, endTime: 900, playState: 'idle'},
+    ]);
+    hold(layer);
+    const below = recorder();
+    const after = pointer(below.button, 'pointerdown', 'touch', 1, 1, 400);
+    expect(after.defaultPrevented).toBe(false);
+    expect(below.reached).toContain('pointerdown');
+  });
+
+  it('ends a presenting hold at a press after its entrance ends, though an animation at rate 0 is in the layer: it does not move (spec:AST-094 FR35)', () => {
+    clockAt(1000);
+    const {layer} = mountLayer();
+    entering(layer, [
+      {startTime: 0, endTime: 300},
+      {startTime: 0, endTime: 900, playbackRate: 0},
+    ]);
+    hold(layer);
+    const below = recorder();
+    const after = pointer(below.button, 'pointerdown', 'touch', 1, 1, 400);
+    expect(after.defaultPrevented).toBe(false);
+    expect(below.reached).toContain('pointerdown');
+  });
+
+  it('reads the end of an entrance that plays at another rate from that rate: a press before it is held, and a press after it ends the hold (spec:AST-094 FR35)', () => {
+    clockAt(1000);
+    const {layer} = mountLayer();
+    // Its effect lasts 600 ms and plays at twice the speed, so it ends at 300.
+    entering(layer, [{startTime: 0, endTime: 600, playbackRate: 2}]);
+    hold(layer);
+    const below = recorder();
+    const during = pointer(below.button, 'pointerdown', 'touch', 1, 1, 250);
+    expect(during.defaultPrevented).toBe(true);
+    pointer(below.button, 'pointerup', 'touch', 1, 0, 260);
+    const after = pointer(below.button, 'pointerdown', 'touch', 2, 1, 400);
+    expect(after.defaultPrevented).toBe(false);
+    expect(below.reached).toContain('pointerdown');
+  });
+
+  it('reads the end of an entrance that plays backward where it reaches its start: a press before it is held, and a press after it ends the hold (spec:AST-094 FR35)', () => {
+    clockAt(1000);
+    const {layer} = mountLayer();
+    // Played backward from its end, it reaches its start at its start time,
+    // 300.
+    entering(layer, [{startTime: 300, endTime: 300, playbackRate: -1}]);
+    hold(layer);
+    const below = recorder();
+    const during = pointer(below.button, 'pointerdown', 'touch', 1, 1, 250);
+    expect(during.defaultPrevented).toBe(true);
+    pointer(below.button, 'pointerup', 'touch', 1, 0, 260);
+    const after = pointer(below.button, 'pointerdown', 'touch', 2, 1, 400);
+    expect(after.defaultPrevented).toBe(false);
+    expect(below.reached).toContain('pointerdown');
+  });
+
+  it('ends a presenting hold at a press after its entrance ends, though a scroll-driven animation is on the layer: it ends only where a scroll ends (spec:AST-094 FR35)', () => {
+    clockAt(1000);
+    const {layer} = mountLayer();
+    entering(layer, [
+      {startTime: 0, endTime: 300},
+      // A scroll timeline gives the start as a part of its range.
+      {startTime: {value: 0, unit: 'percent'}, endTime: 100, timeline: {}},
+    ]);
+    hold(layer);
+    const below = recorder();
+    const after = pointer(below.button, 'pointerdown', 'touch', 1, 1, 400);
+    expect(after.defaultPrevented).toBe(false);
+    expect(below.reached).toContain('pointerdown');
+  });
+
+  it('ends a presenting hold at a press after its entrance ends, though an animation in its content runs longer: only the animations of the entering element count (spec:AST-094 FR35)', () => {
+    clockAt(1000);
+    const {layer} = mountLayer();
+    entering(
+      layer,
+      [{startTime: 0, endTime: 300}],
+      [{startTime: 0, endTime: 2000}],
+    );
+    hold(layer);
+    const below = recorder();
+    const after = pointer(below.button, 'pointerdown', 'touch', 1, 1, 400);
+    expect(after.defaultPrevented).toBe(false);
+    expect(below.reached).toContain('pointerdown');
+  });
+
+  it('reads the end from the element that a presenting hold names as its entrance, not from the rest of the layer: a press before it is held, and a press after it ends the hold (spec:AST-094 FR35)', () => {
+    clockAt(1000);
+    const {layer, child} = mountLayer();
+    entering(child, [{startTime: 0, endTime: 300}]);
+    // The layer itself animates for longer, but it is not the entrance.
+    entering(layer, [{startTime: 0, endTime: 2000}]);
+    releases.push(
+      holdInput(layer, {
+        until: new Promise(() => {}),
+        scope: 'viewport',
+        entrance: child,
+      }),
+    );
+    const below = recorder();
+    const during = pointer(below.button, 'pointerdown', 'touch', 1, 1, 250);
+    expect(during.defaultPrevented).toBe(true);
+    pointer(below.button, 'pointerup', 'touch', 1, 0, 260);
+    const after = pointer(below.button, 'pointerdown', 'touch', 2, 1, 400);
+    expect(after.defaultPrevented).toBe(false);
+    expect(below.reached).toContain('pointerdown');
   });
 
   /** A button that records every event that reaches it. */
@@ -1398,7 +1902,10 @@ describe("holdInput decides by each event's pointer (spec:AST-094 FR35)", () => 
     mouse(button, 'mousedown');
     mouse(button, 'mouseup');
     click(button, 'touch');
-    expect(up.defaultPrevented).toBe(true);
+    // Every hold hears a pointerup passively: it has no default action to
+    // cancel, and the canceled pointerdown already stops the compatibility
+    // mouse events. Nothing beneath hears it.
+    expect(up.defaultPrevented).toBe(false);
     expect(end.defaultPrevented).toBe(true);
     expect(reached).toEqual([]);
     // Its click window ends, and so do the subscriptions.
@@ -1624,6 +2131,209 @@ describe("holdInput decides by each event's pointer (spec:AST-094 FR35)", () => 
     const {button, reached} = recorder();
     tap(button, 'touch');
     expect(reached).toEqual(['pointerdown', 'pointerup', 'click']);
+  });
+
+  /** An `'outside'` hold on `layer`, released after the case. */
+  const holdOutside = (layer: Element, owner: Element | null = null) => {
+    const onOutside = vi.fn();
+    const release = holdInput(layer, {
+      scope: 'outside',
+      owner,
+      onOutside,
+      hasPanBegun,
+    });
+    releases.push(release);
+    return {onOutside, release};
+  };
+
+  /** A finger's pointer event at a height on the page. */
+  function fingerAt(
+    element: Element,
+    type: string,
+    pointerId: number,
+    y: number,
+  ) {
+    const event = new PointerEvent(type, {
+      ...INIT,
+      pointerId,
+      pointerType: 'touch',
+      clientX: 10,
+      clientY: y,
+    });
+    element.dispatchEvent(event);
+    return event;
+  }
+
+  it("under an 'outside' scope, holds a finger's tap outside the layer to its end and closes the layer at its lift (spec:AST-094 FR32)", () => {
+    const {layer} = mountLayer();
+    const {button, reached} = recorder();
+    const {onOutside} = holdOutside(layer);
+    const down = pointer(button, 'pointerdown', 'touch', 3);
+    const start = touch(button, 'touchstart', [3]);
+    expect(onOutside).not.toHaveBeenCalled();
+    pointer(button, 'pointerup', 'touch', 3);
+    expect(onOutside).toHaveBeenCalledTimes(1);
+    const end = touch(button, 'touchend', [3], 0);
+    // In a Home Screen web app, WebKit's late click after a tap names the
+    // mouse.
+    click(button, 'mouse');
+    expect(down.defaultPrevented).toBe(true);
+    expect(start.defaultPrevented).toBe(false);
+    expect(end.defaultPrevented).toBe(true);
+    expect(reached).toEqual([]);
+  });
+
+  it("under an 'outside' scope, leaves a press on the layer or on its owner alone", () => {
+    const {layer} = mountLayer();
+    const onLayer = recorder(layer);
+    const owner = recorder();
+    const {onOutside} = holdOutside(layer, owner.button);
+    tap(onLayer.button, 'touch', 4);
+    tap(owner.button, 'touch', 5);
+    expect(onLayer.reached).toEqual(['pointerdown', 'pointerup', 'click']);
+    expect(owner.reached).toEqual(['pointerdown', 'pointerup', 'click']);
+    expect(onOutside).not.toHaveBeenCalled();
+  });
+
+  it.each(['open', 'closed'] as const)(
+    "under an 'outside' scope, leaves a press on the layer alone when it sits in a shadow root, %s, inside a closed one: the window sees that press on the outer root's host",
+    innerMode => {
+      const outerHost = document.createElement('div');
+      document.body.append(outerHost);
+      const outer = outerHost.attachShadow({mode: 'closed'});
+      const innerHost = document.createElement('div');
+      outer.append(innerHost);
+      const inner = innerHost.attachShadow({mode: innerMode});
+      const layer = document.createElement('div');
+      inner.append(layer);
+      const onLayer = recorder(layer);
+      const outside = recorder();
+      const {onOutside} = holdOutside(layer);
+      tap(onLayer.button, 'touch', 6);
+      expect(onLayer.reached).toEqual(['pointerdown', 'pointerup', 'click']);
+      expect(onOutside).not.toHaveBeenCalled();
+      tap(outside.button, 'touch', 7);
+      expect(outside.reached).toEqual([]);
+      expect(onOutside).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("under an 'outside' scope, closes the layer as an outside press begins to pan and cancels none of its moves, so the page still scrolls", () => {
+    const {layer} = mountLayer();
+    const {button, reached} = recorder();
+    const {onOutside} = holdOutside(layer);
+    fingerAt(button, 'pointerdown', 6, 100);
+    const start = touch(button, 'touchstart', [6]);
+    fingerAt(button, 'pointermove', 6, 95);
+    expect(onOutside).not.toHaveBeenCalled();
+    fingerAt(button, 'pointermove', 6, 85);
+    expect(onOutside).toHaveBeenCalledTimes(1);
+    const move = touch(button, 'touchmove', [6]);
+    // The browser takes the pan.
+    fingerAt(button, 'pointercancel', 6, 85);
+    touch(button, 'touchend', [6], 0);
+    expect(start.defaultPrevented).toBe(false);
+    expect(move.defaultPrevented).toBe(false);
+    expect(onOutside).toHaveBeenCalledTimes(1);
+    expect(reached).toEqual([]);
+  });
+
+  it("the newest 'outside' scope decides, and after it ends the one below it holds again", () => {
+    const outer = mountLayer();
+    const inner = mountLayer();
+    const {button, reached} = recorder();
+    const outerHold = holdOutside(outer.layer);
+    const innerHold = holdOutside(inner.layer);
+    tap(button, 'touch', 7);
+    expect(innerHold.onOutside).toHaveBeenCalledTimes(1);
+    expect(outerHold.onOutside).not.toHaveBeenCalled();
+    innerHold.release();
+    tap(button, 'touch', 8);
+    expect(outerHold.onOutside).toHaveBeenCalledTimes(1);
+    expect(reached).toEqual([]);
+  });
+
+  it("an 'outside' press ends with its gesture: after its layer's release, the next tap reaches the page", () => {
+    const {layer} = mountLayer();
+    const {button, reached} = recorder();
+    const {release} = holdOutside(layer);
+    tap(button, 'touch', 9);
+    release();
+    tap(button, 'touch', 10);
+    expect(reached).toEqual(['pointerdown', 'pointerup', 'click']);
+  });
+
+  it("an 'outside' scope never holds a mouse's press", () => {
+    const {layer} = mountLayer();
+    const {button, reached} = recorder();
+    const {onOutside} = holdOutside(layer);
+    pointer(button, 'pointerdown', 'mouse');
+    pointer(button, 'pointerup', 'mouse');
+    click(button, 'mouse');
+    expect(reached).toEqual(['pointerdown', 'pointerup', 'click']);
+    expect(onOutside).not.toHaveBeenCalled();
+  });
+
+  it("schedules no frame for an open menu with no entering presentation: its 'outside' scope alone requests none over the menu's open life, an outside tap included (spec:AST-094 FR24)", () => {
+    const clock = clockAt(1000);
+    const frames = framesOn(clock);
+    const requested = () =>
+      vi.mocked(window.requestAnimationFrame).mock.calls.length;
+    const {layer} = mountLayer();
+    const {button} = recorder();
+    const {onOutside} = holdOutside(layer);
+    expect(requested()).toBe(0);
+    // A second of the open menu's life, with an outside tap at its end.
+    frames.draw(...at60Hz(1000, 60));
+    clock.time = 2000;
+    pointer(button, 'pointerdown', 'touch', 1, 0, 2000);
+    touch(button, 'touchstart', [0], 1, 2000);
+    clock.time = 2010;
+    pointer(button, 'pointerup', 'touch', 1, 0, 2010);
+    touch(button, 'touchend', [0], 0, 2010);
+    expect(onOutside).toHaveBeenCalledTimes(1);
+    expect(requested()).toBe(0);
+    expect(frames.waiting).toBe(0);
+  });
+
+  it("watches frames only while a presentation holds: an 'outside' scope alone requests none, and a presentation under it stops its frame request at its release (spec:AST-094 FR24)", () => {
+    const clock = clockAt(1000);
+    const frames = framesOn(clock);
+    const {layer} = mountLayer();
+    holdOutside(layer);
+    expect(frames.waiting).toBe(0);
+    const release = hold(layer);
+    expect(frames.waiting).toBe(1);
+    frames.draw(...at60Hz(1000, 3));
+    expect(frames.waiting).toBe(1);
+    clock.time = 1060;
+    release();
+    expect(frames.waiting).toBe(0);
+  });
+
+  it("holds a late press under an 'outside' scope as the ended presentation's: it reaches nothing and closes nothing, and a press stamped after the release closes the layer (spec:AST-094 FR35, FR32)", () => {
+    const clock = clockAt(1000);
+    const frames = framesOn(clock);
+    const {layer} = mountLayer();
+    const {button, reached} = recorder();
+    const {onOutside} = holdOutside(layer);
+    const release = hold(layer);
+    frames.draw(...at60Hz(1000, 4));
+    // A long task ends the hold: its release comes 100 ms after a frame.
+    clock.time = 1150;
+    release();
+    clock.time = 1160;
+    pointer(button, 'pointerdown', 'touch', 1, 0, 1140);
+    clock.time = 1200;
+    pointer(button, 'pointerup', 'touch', 1, 0, 1200);
+    click(button, 'touch');
+    expect(reached).toEqual([]);
+    expect(onOutside).not.toHaveBeenCalled();
+    clock.time = 1300;
+    pointer(button, 'pointerdown', 'touch', 2, 0, 1300);
+    pointer(button, 'pointerup', 'touch', 2, 0, 1310);
+    expect(reached).toEqual([]);
+    expect(onOutside).toHaveBeenCalledTimes(1);
   });
 });
 

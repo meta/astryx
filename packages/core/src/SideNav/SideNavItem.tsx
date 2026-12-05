@@ -59,6 +59,7 @@ import type {LinkComponentType} from '../Link/types';
 import {usePopover} from '../Popover/usePopover';
 import {useMenuHover} from '../hooks/useMenuHover';
 import {mergeProps} from '../utils';
+import {composeEventHandlers} from '../utils/composeEventHandlers';
 import type {BaseProps} from '../BaseProps';
 import {useTooltip} from '../Tooltip';
 import {navItemStyles, type NavItemSize} from '../NavItem/navItemStyles.stylex';
@@ -66,6 +67,7 @@ import {SizeProvider} from '../SizeContext/SizeContext';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
+import {cancelNestedPress} from '../hooks/useClickableContainer';
 import {
   useSideNavCollapse,
   SideNavCollapseContext,
@@ -450,9 +452,10 @@ export interface SideNavItemProps extends BaseProps<HTMLElement> {
    */
   onClick?: (e: React.MouseEvent) => void;
   /**
-   * Passive right-side content only (badges, counts). Interactive
-   * controls (icon buttons, menus) go in `actions`. `endContent`
-   * renders inside the primary link or button.
+   * Passive content only (badges, counts), after the label and before any
+   * chevron, expand toggle or actions: on the right of the label in a
+   * left-to-right layout, on the left in a right-to-left one. Interactive controls (icon buttons, menus) go in
+   * `actions`. `endContent` renders inside the primary link or button.
    */
   endContent?: ReactNode;
   /**
@@ -476,12 +479,15 @@ export interface SideNavItemProps extends BaseProps<HTMLElement> {
   children?: ReactNode;
   /**
    * Enables collapse behavior for items with children.
-   * When true, clicking the item toggles visibility of sub-items.
    *
-   * - `true` — collapsible with defaults (starts expanded)
-   * - Object — controlled/configured:
+   * - `true` — collapsible, starts expanded
+   * - Object — configured:
    *   - `defaultIsCollapsed` — start collapsed (default: false)
    *   - `isCollapsed` + `onCollapsedChange` — controlled mode
+   *
+   * In an expanded rail, with `href` or `onClick`, the label navigates or
+   * runs `onClick`, and a separate chevron button expands and collapses the
+   * children. Without either, clicking the row toggles them.
    *
    * @default false
    */
@@ -747,6 +753,14 @@ export function SideNavItem({
             type="button"
             {...rest}
             {...hoverTriggerProps}
+            onMouseEnter={composeEventHandlers(
+              hoverTriggerProps.onMouseEnter,
+              rest.onMouseEnter,
+            )}
+            onMouseLeave={composeEventHandlers(
+              hoverTriggerProps.onMouseLeave,
+              rest.onMouseLeave,
+            )}
             aria-label={collapsedAccessibleLabel}
             aria-describedby={joinIds(
               rest['aria-describedby'],
@@ -912,6 +926,17 @@ export function SideNavItem({
   // no interactive element nests inside another, and every row-level
   // control precedes the nested children group in DOM and focus order.
   const hasRowWrapper = hasIndependentToggle || hasActions;
+  // The primary element is the row's own action. A press on the expand
+  // toggle or on an `actions` control does not run the row, so the row
+  // paints no press for it. A disabled row keeps its `actions` operable, so
+  // the rule runs there too: it only turns the row's paint off.
+  const pressOnRow = (event: React.PointerEvent<HTMLElement>) => {
+    cancelNestedPress(
+      event,
+      event.currentTarget,
+      event.currentTarget.firstElementChild,
+    );
+  };
 
   let itemElement;
 
@@ -928,7 +953,10 @@ export function SideNavItem({
         };
 
     itemElement = (
-      <div data-testid={testId} {...(hasActions ? actionsRowProps : rowProps)}>
+      <div
+        data-testid={testId}
+        {...(hasActions ? actionsRowProps : rowProps)}
+        onPointerDown={pressOnRow}>
         <NavItemElement
           ref={ref}
           href={href}

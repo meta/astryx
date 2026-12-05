@@ -271,6 +271,11 @@ export const docs = {
       {
         guidance: true,
         description:
+          "These Markdown helpers parse no HTML and create no DOM. If your own code parses untrusted HTML with withDOM from @lexical/headless/dom, which creates a happy-dom window when it runs outside the browser with no global window, override happy-dom to 21.0.4 or later in your app's dependencies, because earlier versions have security advisories for untrusted HTML.",
+      },
+      {
+        guidance: true,
+        description:
           "To recognize a Markdown plugin made with createMarkdownPlugin, adopt it with createRichTextExtension(plugin) and pass the result in the extensions option of markdownToEditorStateJSON. Core's parser finds the plugin's syntax, and each node keeps its exact source, which is what it exports; base Markdown inside plugin source stays part of the node. A plugin that declares a transform is refused with a RichTextExtensionError, and so is a configuration that adopts one plugin twice. Without the extension, plugin syntax stays text. createRichTextExtension and the serializers are also exported from @astryxdesign/richtext/markdown for server code. Pass the same extensions to the markdownExtensions prop of RichTextEditor and RichTextView to draw the nodes: each renders as core Markdown renders it, edits as one unit (the caret steps over it; Backspace, cut, copy, and paste take it whole), and exports its exact source.",
       },
       {
@@ -286,7 +291,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Auto-linking: render RichTextEditorAutoLinkPlugin in the plugins slot to turn typed/pasted URLs and emails into links automatically. Created links open in a new tab by default (target=_blank, rel=noopener noreferrer, baked into the node). Pass matchers to recognize additional patterns (build them with createLinkMatcherWithRegExp).',
+          'Auto-linking: render RichTextEditorAutoLinkPlugin in the plugins slot to turn typed/pasted URLs and emails into links automatically. Created links open in a new tab by default (target=_blank, rel=noopener noreferrer, baked into the node). Pass matchers to recognize other patterns (build them with createLinkMatcherWithRegExp); the array replaces the URL and email defaults, so spread DEFAULT_LINK_MATCHERS into it to keep them. Links from a custom matcher open in the same tab unless the matcher returns its own target, for example NEW_TAB_LINK_ATTRIBUTES.',
       },
       {
         guidance: true,

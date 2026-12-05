@@ -13,6 +13,7 @@ import {createRequire} from 'node:module';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {expandGlob} from './glob.mjs';
 import {
   findEntry,
   listDir,
@@ -282,7 +283,7 @@ function installedIn(dir, name) {
  * @param {string} dir
  * @returns {Record<string, any>|null}
  */
-function readPackageJson(dir) {
+export function readPackageJson(dir) {
   try {
     const pkg = JSON.parse(
       fs.readFileSync(path.join(dir, 'package.json'), 'utf-8'),
@@ -465,6 +466,29 @@ export function findWorkspaceRoot(startDir) {
 }
 
 /**
+ * Dependency names declared from `startDir` through its workspace root.
+ * @param {string} startDir
+ * @returns {Set<string>}
+ */
+export function declaredProjectPackages(startDir) {
+  const names = new Set();
+  const workspaceRoot = findWorkspaceRoot(startDir);
+  for (const dir of foldersUpFrom(startDir)) {
+    const pkg = readPackageJson(dir);
+    for (const name of Object.keys({
+      ...pkg?.dependencies,
+      ...pkg?.devDependencies,
+      ...pkg?.peerDependencies,
+      ...pkg?.optionalDependencies,
+    })) {
+      names.add(name);
+    }
+    if (dir === workspaceRoot) break;
+  }
+  return names;
+}
+
+/**
  * The nearest directory at or above `startDir` that declares a workspace,
  * by a `pnpm-workspace.yaml` or a package.json `workspaces` field; null
  * outside a workspace.
@@ -554,7 +578,9 @@ function globSource(glob) {
   for (let i = 0; i < glob.length; i++) {
     const char = glob[i];
     const list = char === '{' ? braceList(glob, i) : null;
-    if (char === '*' && glob[i + 1] === '*') {
+    if (char === '/' && glob.slice(i) === '/**') {
+      return `${source}(?:/.*)?`;
+    } else if (char === '*' && glob[i + 1] === '*') {
       // `**/` also matches no folder at all.
       source += glob[i + 2] === '/' ? '(?:.*/)?' : '.*';
       i += glob[i + 2] === '/' ? 2 : 1;
@@ -636,16 +662,26 @@ function pnpmWorkspacePatterns(dir) {
  *
  * @param {string} dir
  * @param {string} root
+ * @param {{includePnpm?: boolean}} [options]
  * @returns {boolean}
  */
-function isWorkspaceMember(dir, root) {
-  const rel = path.relative(root, dir).split(path.sep).join('/');
-  if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) return false;
+export function isWorkspaceMember(dir, root, {includePnpm = true} = {}) {
   const workspaces = readPackageJson(root)?.workspaces;
   const patterns = [
     ...(Array.isArray(workspaces) ? workspaces : (workspaces?.packages ?? [])),
-    ...pnpmWorkspacePatterns(root),
+    ...(includePnpm ? pnpmWorkspacePatterns(root) : []),
   ].filter(pattern => typeof pattern === 'string');
+  return matchesWorkspacePatterns(dir, root, patterns);
+}
+
+/**
+ * @param {string} dir
+ * @param {string} root
+ * @param {string[]} patterns
+ */
+function matchesWorkspacePatterns(dir, root, patterns) {
+  const rel = path.relative(root, dir).split(path.sep).join('/');
+  if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) return false;
   const matches = (/** @type {string} */ pattern) =>
     workspacePatternRegExp(pattern).test(rel);
   return (
@@ -654,6 +690,60 @@ function isWorkspaceMember(dir, root) {
       pattern => pattern.startsWith('!') && matches(pattern.slice(1)),
     )
   );
+}
+
+/** Expand brace alternatives before a file glob splits them into path segments. @param {string} glob @returns {string[]} */
+function globAlternatives(glob) {
+  const start = glob.indexOf('{');
+  const list = start === -1 ? null : braceList(glob, start);
+  if (!list) return [glob];
+  return list.alternatives.flatMap(alternative =>
+    globAlternatives(
+      glob.slice(0, start) + alternative + glob.slice(list.end + 1),
+    ),
+  );
+}
+
+/**
+ * pnpm applies a name filter to every package with that name.
+ * @param {string} dir
+ * @param {string} root
+ * @param {string} name
+ */
+export function isUniquePnpmWorkspaceName(dir, root, name) {
+  const patterns = pnpmWorkspacePatterns(root);
+  if (!matchesWorkspacePatterns(dir, root, patterns)) return false;
+  const manifestPatterns = patterns
+    .filter(pattern => !pattern.startsWith('!'))
+    .flatMap(globAlternatives)
+    .map(pattern => path.posix.join(pattern, 'package.json'));
+  // The glob checks the inclusion patterns. Apply exclusions to its results.
+  const included = [
+    '**',
+    ...patterns.filter(pattern => pattern.startsWith('!')),
+  ];
+  try {
+    const manifests = new Set(['package.json']);
+    for (const pattern of manifestPatterns) {
+      for (const file of expandGlob(pattern, root, {
+        limit: Infinity,
+        ignore: ['node_modules', 'bower_components', '.git'],
+      })) {
+        manifests.add(file);
+      }
+    }
+    const matches = [...manifests]
+      .map(file => path.dirname(path.resolve(root, file)))
+      .filter(
+        folder =>
+          (path.relative(root, folder) === '' ||
+            matchesWorkspacePatterns(folder, root, included)) &&
+          readPackageJson(folder)?.name === name,
+      );
+    return matches.length === 1 && path.relative(dir, matches[0]) === '';
+  } catch {
+    return false;
+  }
 }
 
 /**

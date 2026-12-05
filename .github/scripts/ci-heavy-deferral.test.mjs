@@ -223,7 +223,8 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
      * Runs the step with the gate's states, one per look, and whether a
      * review of the head cleared it; returns its answer and looks.
      */
-    const passes = async (states, reviewed = true) => {
+    let lastOutputs = {};
+    const passes = async (states, reviewed = true, pending = null) => {
       const outputs = {};
       let looks = 0;
       const done = new AsyncFunction(
@@ -238,11 +239,19 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
           repo: {owner: 'o', repo: 'r'},
           payload: {pull_request: {number: 7, head: {sha: 'h1'}}},
         },
-        {warning: () => {}, setOutput: (key, value) => (outputs[key] = value)},
+        {
+          warning: () => {},
+          info: () => {},
+          setOutput: (key, value) => (outputs[key] = value),
+        },
         async specifier =>
           specifier === 'node:url'
             ? import('node:url')
             : {
+                pushPending: async ({sha}) => {
+                  expect(sha).toBe('h1');
+                  return pending;
+                },
                 reviewStatus: async ({sha}) => {
                   expect(sha).toBe('h1');
                   const state = states[Math.min(looks, states.length - 1)];
@@ -265,6 +274,7 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
       );
       await vi.advanceTimersByTimeAsync(4 * 60_000);
       await done;
+      lastOutputs = outputs;
       return [outputs.passes, looks];
     };
     // Review signal writes the gate a moment after the push; a review of the
@@ -279,6 +289,16 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
     expect(await passes(['failure'], false)).toEqual(['false', 1]);
     expect(await passes(['pending'])).toEqual(['true', 12]);
     expect(await passes([null])).toEqual(['false', 12]);
+    // A reviewed head that a queued push will replace defers to the new head.
+    expect(
+      await passes(['success'], true, {
+        description: 'ci-slot: a push is queued',
+      }),
+    ).toEqual(['false', 1]);
+    // It says why, so the deferral notice can name the replacing push.
+    expect(lastOutputs.push_pending).toBe('true');
+    await passes(['success']);
+    expect(lastOutputs.push_pending).toBe('false');
     vi.useRealTimers();
   });
 
@@ -430,13 +450,15 @@ describe('a deferred push', () => {
         "Check the pull request's head",
         'Stop for a superseded head',
       ]);
+      // A docs-only change's notice comes first where the join reads it
+      // from another job; it never fails.
       expect(before.slice(5), id).toEqual(
         id === 'test'
           ? [
               'Record the deferral for the PR report',
               'Upload the deferral for the PR report',
             ]
-          : [],
+          : ['Not affected: no package or docsite changes'],
       );
       expect(step.if).toBe(HEAVY_DEFERRED);
       expect(
@@ -508,6 +530,46 @@ describe('a deferred push', () => {
       }
     },
   );
+
+  it('names the replacing push when a queued push defers the heavy suites (DEC-32)', () => {
+    const step = ci.jobs['heavy-ci'].steps.find(item => item.id === 'decide');
+    expect(step.env.PUSH_PENDING).toBe(
+      '${{ steps.gate.outputs.push_pending }}',
+    );
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'heavy-ci-'));
+    try {
+      const output = path.join(dir, 'output');
+      const stepSummary = path.join(dir, 'summary');
+      const result = spawnSync(
+        'bash',
+        ['-e', '-c', step.run.replaceAll(/\$\{\{[^}]*\}\}/g, 'abc')],
+        {
+          cwd: dir,
+          encoding: 'utf8',
+          env: {
+            ...process.env,
+            SPEC_ONLY: 'false',
+            LAB_ONLY: 'false',
+            RELEASE_CRITICAL: '',
+            REVIEW_PASSES: 'false',
+            PUSH_PENDING: 'true',
+            GITHUB_OUTPUT: output,
+            GITHUB_STEP_SUMMARY: stepSummary,
+            GITHUB_RUN_ID: '7',
+            GITHUB_RUN_ATTEMPT: '1',
+          },
+        },
+      );
+      expect(result.status, result.stderr).toBe(0);
+      expect(fs.readFileSync(output, 'utf8')).toBe('deferred=true\n');
+      expect(result.stdout).toContain('astryx/push-pending');
+      expect(fs.readFileSync(stepSummary, 'utf8')).toBe(
+        'Heavy CI deferred: a push will replace this head; the replacing head runs the heavy suites.\n',
+      );
+    } finally {
+      fs.rmSync(dir, {recursive: true, force: true});
+    }
+  });
 });
 
 describe("heavy-ci's skip on every other run", () => {
@@ -730,9 +792,11 @@ describe('the PR report on a deferred push', () => {
 
   it('tells the author when the review-pass run starts on its own, and what to do once the run is more than six hours old', () => {
     const decide = ci.jobs['heavy-ci'].steps.find(step => step.id === 'decide');
-    const notice = /::notice title=Heavy CI deferred::([^"]*)"/.exec(
-      decide.run,
-    )[1];
+    // The review wait's notice (the queued-push notice is tested above).
+    const notice =
+      /::notice title=Heavy CI deferred::(Heavy CI deferred: runs when review passes[^"]*)"/.exec(
+        decide.run,
+      )[1];
     expect(notice).toContain(
       'It starts on its own once the review app or an engineering owner approves this exact head and the spec gate passes, while this run is at most six hours old.',
     );

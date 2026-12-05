@@ -172,7 +172,8 @@ function exportsOf(entry) {
  * helpers that follow the last input. Lab components that watch a finger's
  * scroll read the finger-scroll watch. PageControl reads an element's shared
  * animator, the Reduce Motion cross-fade, and the touch hit area's hook and
- * layer. SearchField reads UIKit's timing table.
+ * layer. RefreshControl also plays the Reduce Motion cross-fade through a
+ * copy. SearchField reads UIKit's timing table.
  */
 const LAB_ONLY_NAMES = [
   'PanGestureRecognizer',
@@ -208,6 +209,8 @@ const LAB_ONLY_NAMES = [
   'useTouchHitArea',
   'touchHitAreaStyles',
   'measureLogicalScrollAxis',
+  'playReducedMotionCrossFade',
+  'useFocusAcrossSwap',
   'timing',
   'useGroupPressTracking',
   'GROUP_PRESS_POINTERS',
@@ -556,6 +559,19 @@ export const Holder = holdInput;
     for (const bytes of outputsOf([holder])) {
       expect(bytesOf(bytes)).toEqual([]);
     }
+  });
+
+  it('leaves the selection lock out of what DropdownMenu loads at once: the keyboard height reads only the caret query', () => {
+    const menu = entryWith(
+      'Menu.ts',
+      `export {DropdownMenu} from ${JSON.stringify(
+        path.join(CORE_SRC, 'DropdownMenu/DropdownMenu.tsx'),
+      )};
+`,
+    );
+    expect(bytesOf(eagerBytesOf(menu), /utils\/selectionLock\.ts$/)).toEqual(
+      [],
+    );
   });
 
   it('is one copy that two components importing it share', () => {
