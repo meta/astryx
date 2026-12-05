@@ -123,7 +123,8 @@ notes.
 
 **Owns**
 
-- The TabList-wide `padded`, `outset`, and `bleed` edge treatments and the
+- The TabList-wide `padded`, `outset`, `outsetStart`, `outsetEnd`, and `bleed`
+  edge treatments and the
   compatibility alias.
 - The relationship between the outer TabList box, inner strip padding, edge tabs,
   focus-ring room, overflow controls, and selection indicator.
