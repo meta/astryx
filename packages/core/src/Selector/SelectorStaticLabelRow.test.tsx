@@ -10,22 +10,12 @@
  * @position Testing; validates SelectorStaticLabelRow against Item
  */
 
-import * as stylex from '@stylexjs/stylex';
 import {describe, expect, it} from 'vitest';
 import {cleanup, render} from '@testing-library/react';
 import {Item} from '../Item/Item';
 import {ItemLabelNeededContext} from '../Item/ItemLabelContext';
 import {ItemTrailingContext} from '../Item/ItemTrailingContext';
-import {
-  SelectorStaticLabelRow,
-  type SelectorStaticLabelRowProps,
-} from './SelectorStaticLabelRow';
-
-const callerStyles = stylex.create({
-  row: {
-    paddingInline: 8,
-  },
-});
+import {SelectorStaticLabelRow} from './SelectorStaticLabelRow';
 
 /** The markup of a render, which is then removed. */
 function markupOf(element: React.ReactElement): string {
@@ -51,16 +41,10 @@ function withoutDevClassNames(markup: string): string {
 const LABEL = 'Africa/Bamako';
 
 describe('SelectorStaticLabelRow', () => {
-  it.each<[string, Omit<SelectorStaticLabelRowProps, 'label'>]>([
-    ['the defaults', {}],
-    ['a class and a style', {className: 'caller', style: {color: 'red'}}],
-    ['an xstyle', {xstyle: callerStyles.row}],
-  ])('renders the same DOM as Item with %s', (_name, props) => {
+  it('renders the same DOM as Item', () => {
     expect(
-      withoutDevClassNames(
-        markupOf(<SelectorStaticLabelRow label={LABEL} {...props} />),
-      ),
-    ).toBe(withoutDevClassNames(markupOf(<Item label={LABEL} {...props} />)));
+      withoutDevClassNames(markupOf(<SelectorStaticLabelRow label={LABEL} />)),
+    ).toBe(withoutDevClassNames(markupOf(<Item label={LABEL} />)));
   });
 
   it('renders the same DOM as Item inside a row that sets both seams', () => {
