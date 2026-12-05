@@ -4524,11 +4524,11 @@ describe('input busy: isLoading and changeAction', () => {
       screen.queryByRole('button', {name: 'Clear selection'}),
     ).not.toBeInTheDocument();
     // The Spinner is never a description: description, status, reason only.
-    const tooltip = screen.getByRole('tooltip', {hidden: true});
+    // The reason is a hidden description; its tooltip mounts only to show.
     expect(input.getAttribute('aria-describedby')?.split(' ')).toEqual([
       screen.getByText('Pick a fruit').closest('[id]')?.id,
       screen.getByText('Selection required').closest('[id]')?.id,
-      tooltip.id,
+      screen.getByText('You need the Editor role').closest('[id]')?.id,
     ]);
 
     // A disabled token lets the pointer fall through to the field (Token

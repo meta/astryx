@@ -306,7 +306,8 @@ export const docs = {
     {
       name: 'startIcon',
       type: 'ReactNode | IconType',
-      description: 'Icon displayed at the start of the input; pass a built-in meaning such as \'search\' (see `astryx docs icons`), an icon component, or an icon element.',
+      description:
+        "Icon displayed at the start of the input; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element.",
     },
     {
       name: 'containerXstyle',
