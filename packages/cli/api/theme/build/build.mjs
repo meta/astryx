@@ -4955,8 +4955,9 @@ async function themeBuildInternal(
     // folder, others from the file's own), never with Node's require stack.
     // Only an unresolved relative import is about the link; any other
     // failure (a package not installed) keeps its own remedy.
-    // Paths named from the real working folder, as the real file is: a
-    // folder given through a link still names the file from where it is.
+    // Paths named from the folder a shell reads them from: on macOS and
+    // Linux the real working folder, as the real file is, so a folder given
+    // through a link still names the file from where it is.
     const namedFromCwd = shownDir(cwd);
     let link = null;
     try {
