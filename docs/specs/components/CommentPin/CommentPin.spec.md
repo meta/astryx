@@ -330,7 +330,7 @@ durable constraints and their verification target.
 ### DEC-1 — A same-name promotion keeps no Lab alias
 
 **Reference:** `component:CommentPin/DEC-1`
-**Decider:** `cixzhang`, `2026-12-03`
+**Decider:** `cixzhang`, `2026-12-03 17:54 PT`
 
 A component promoted from Lab to Core under the same name keeps no Lab alias:
 `@astryxdesign/lab` has no copy and no export of it, and Core is the one import
@@ -341,7 +341,7 @@ for one component.
 ### DEC-2 — The pin is highlighted by its caller and composes with an open area
 
 **Reference:** `component:CommentPin/DEC-2`
-**Decider:** `cixzhang`, `2026-12-04`
+**Decider:** `cixzhang`, `2026-12-04 05:11 PT`
 
 The pin keeps no selected, pressed, or open state of its own. `isHighlighted`
 draws it as the current target and sets no ARIA; `onClick` opens the area it
