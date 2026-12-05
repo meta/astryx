@@ -48,6 +48,26 @@ async function mount(page: Page, story: string, args = '', timeout = 5000) {
   });
 }
 
+/** The ContextMenu touch layer's own chunk, which loads after first paint. */
+const TOUCH_LAYER_CHUNK = /\/ContextMenuTouchLayer-[\w-]+\.js(?:\?.*)?$/;
+
+/**
+ * Waits for the touch layer: its chunk's response, the module itself, then two
+ * frames for the layer to mount.
+ */
+async function waitForTouchLayer(
+  page: Page,
+  chunk: ReturnType<Page['waitForResponse']>,
+): Promise<void> {
+  const url = (await chunk).url();
+  await page.evaluate(async layerUrl => {
+    await import(layerUrl);
+    await new Promise<void>(resolve => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    });
+  }, url);
+}
+
 /** A body cell's text, away from its expansion toggle. */
 const nameCell = (page: Page) =>
   page.locator('.astryx-table-scroll-wrapper tbody td').nth(1);
@@ -195,7 +215,14 @@ test.describe('on a touch screen', () => {
   test('a long press held through a busy main thread still opens the menu at the finger (spec:AST-094 FR16)', async ({
     page,
   }) => {
+    const touchLayer = page.waitForResponse(response =>
+      TOUCH_LAYER_CHUNK.test(response.url()),
+    );
     await mount(page, 'gliding-rows');
+    // A finger that lands before the touch layer loads starts its hold only
+    // at the layer's mount. The busy task below would hold that mount past
+    // the lift, so the finger lands once the layer has loaded.
+    await waitForTouchLayer(page, touchLayer);
     const cell = nameCell(page);
     const box = await cell.boundingBox();
     if (box == null) {

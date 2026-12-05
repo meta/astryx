@@ -6,7 +6,9 @@
  *   (a native link inside each trigger) and CDP touch input.
  * @output Real-engine proof that the lift of the long press that opens a
  *   context menu sends no click to a native link under the finger: no new
- *   page opens and the menu stays open.
+ *   page opens and the menu stays open. Touch emulation is on from the first
+ *   paint, so the primary pointer is coarse, and the finger lands once the
+ *   touch layer has loaded.
  * @position Run with `pnpm test:a11y-contract`; jsdom cannot produce the
  *   compatibility mouse events and the click a real browser sends after a
  *   touch.
@@ -37,6 +39,9 @@ test.afterAll(async () => {
 });
 
 const STORY = 'core-contextmenu--inline-trigger';
+
+/** The touch layer's own chunk, which loads after the page's first paint. */
+const TOUCH_LAYER_CHUNK = /\/ContextMenuTouchLayer-[\w-]+\.js(?:\?.*)?$/;
 
 async function touchCdp(page: Page): Promise<CDPSession> {
   const cdp = await page.context().newCDPSession(page);
@@ -84,6 +89,24 @@ async function armLift(page: Page): Promise<void> {
   });
 }
 
+/**
+ * Waits for the touch layer: its chunk's response, the module itself, then two
+ * frames for the layer to mount. A finger that lands sooner starts its hold
+ * only at that mount, so the menu opens a full hold after the load.
+ */
+async function waitForTouchLayer(
+  page: Page,
+  chunk: ReturnType<Page['waitForResponse']>,
+): Promise<void> {
+  const url = (await chunk).url();
+  await page.evaluate(async layerUrl => {
+    await import(layerUrl);
+    await new Promise<void>(resolve => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    });
+  }, url);
+}
+
 async function liftHandled(page: Page): Promise<string[]> {
   return page.evaluate(async () => {
     const w = window as unknown as {
@@ -98,7 +121,13 @@ async function liftHandled(page: Page): Promise<string[]> {
 test('the lift of the long press that opens the menu does not follow a native link under the finger', async ({
   page,
 }) => {
+  // Touch emulation makes the primary pointer coarse from the first paint.
+  const cdp = await touchCdp(page);
+  const touchLayer = page.waitForResponse(response =>
+    TOUCH_LAYER_CHUNK.test(response.url()),
+  );
   await page.goto(`${storybook.origin}/iframe.html?id=${STORY}&viewMode=story`);
+  await waitForTouchLayer(page, touchLayer);
   const link = page.getByRole('link', {name: 'T123'});
   // A link that opens a new page: a click from the lift would open one.
   await link.evaluate(a => a.setAttribute('target', '_blank'));
@@ -106,7 +135,6 @@ test('the lift of the long press that opens the menu does not follow a native li
   if (box == null) {
     throw new Error('the link has no rendered bounds');
   }
-  const cdp = await touchCdp(page);
   await cdp.send('Input.dispatchTouchEvent', {
     type: 'touchStart',
     touchPoints: [{x: box.x + box.width / 2, y: box.y + box.height / 2, id: 1}],
