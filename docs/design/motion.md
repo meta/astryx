@@ -46,7 +46,9 @@ when motion is reduced.
   below a branch, `component:LayoutPanel` FR7's pane slide and `component:Toast` FR5's collapse
   glide by default, without the caller opting into layout motion; and
   `component:TopNavMenu` FR7's, `component:TopNavMegaMenu` FR9's and
-  `component:SideNavItem` FR12's group height animates per frame.
+  `component:SideNavItem` FR12's group height animates per frame, as do
+  `component:ChatComposerDrawer` FR4's collapse (its grid rows) and
+  `component:Outline` FR6's active indicator (its `top` and `height`).
 - **DR5 — Reduced motion preserves meaning.** Every animated transition MUST have
   an immediate or minimally moving form that communicates the same state change.
   `design:reduced-motion` owns the current reduced-motion rule.
