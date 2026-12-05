@@ -69,7 +69,9 @@ Consumer migration instructions belong in consumer docs and release notes.
 - **Clipped label tail is pointer-only (AR4).** Keyboard and touch users cannot
   reveal the clipped tail of a long label; only a pointer hover on the native
   `title` shows it. Assistive technology still receives the full text from the
-  DOM.
+  DOM. `component:Tooltip` FR16 asks a host with no action of its own, such as
+  a badge, to be one focus stop whose focus shows its tooltip; Badge's native
+  `title` has no focus stop.
 
 ## Ownership boundary
 
