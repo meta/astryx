@@ -105,12 +105,11 @@ describe('Divider', () => {
     ).component;
     const hairline =
       /\.astryx-divider\[data-variant="hairline"\] \{([^}]*)\}/.exec(css)?.[1];
-    // The color moves to the line, so it paints once.
-    expect(hairline).not.toMatch(/background-color:/);
+    expect(hairline).toMatch(/background-color:\s*#c80000/);
     expect(hairline).toMatch(/--_divider-rule-paint:\s*#c80000/);
   });
 
-  it("leaves a theme's background or background image fill on a theme-added variant's root (FR3 limit)", () => {
+  it("leaves a theme's background image fill on a theme-added variant's root, under the line (FR3 limit)", () => {
     const css = generateThemeCSS(
       defineTheme({
         name: 'divider-hairline-image',

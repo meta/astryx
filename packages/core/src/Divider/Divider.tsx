@@ -96,9 +96,8 @@ const lineStyles = stylex.create({
     backgroundColor: colorVars['--color-border'],
   },
   // A theme-added variant's line draws the background color a theme gives
-  // the root. The theme compiler moves that color to `--_divider-rule-paint`,
-  // so it paints once, on the line. A theme that paints nothing for it leaves
-  // the subtle line.
+  // the root, which the theme compiler copies to `--_divider-rule-paint`. A
+  // theme that paints nothing for it leaves the subtle line.
   themeAdded: {
     backgroundColor: `var(--_divider-rule-paint, ${colorVars['--color-border']})`,
   },

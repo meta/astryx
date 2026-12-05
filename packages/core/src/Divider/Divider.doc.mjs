@@ -78,12 +78,10 @@ export const docs = {
       {
         property: 'backgroundColor',
         vars: ['--_divider-rule-paint'],
-        replaces: true,
       },
       {
         property: 'background-color',
         vars: ['--_divider-rule-paint'],
-        replaces: true,
       },
     ],
   },

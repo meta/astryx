@@ -102,12 +102,10 @@ export const derivedVarRegistry: Record<string, DerivedVarEntry[]> = {
     {
       property: 'backgroundColor',
       vars: ['--_divider-rule-paint'],
-      replaces: true,
     },
     {
       property: 'background-color',
       vars: ['--_divider-rule-paint'],
-      replaces: true,
     },
   ],
   drawer: [{property: 'padding', expand: 'container'}],
@@ -162,7 +160,6 @@ export const derivedVarRegistry: Record<string, DerivedVarEntry[]> = {
     {
       property: 'paddingInline',
       vars: ['--_textarea-inline-padding'],
-      replaces: true,
     },
   ],
 };
