@@ -18,7 +18,8 @@ affects_architecture:
   ]
 affects_families: [family:overlay-dismissal]
 affects_contributing: [contributing:api-conventions]
-affects_consumer_docs: [DropdownMenu, ComplexSelector, MultiSelector, Selector]
+affects_consumer_docs:
+  [DropdownMenu, ComplexSelector, MultiSelector, Selector, HoverCard]
 review_triggers: [public-api, accessibility, behavior, styling]
 verified_by:
   [
@@ -26,6 +27,7 @@ verified_by:
     packages/core/src/ComplexSelector/ComplexSelector.test.tsx,
     packages/core/src/MultiSelector/MultiSelector.test.tsx,
     packages/core/src/Selector/Selector.test.tsx,
+    packages/core/src/HoverCard/HoverCard.test.tsx,
   ]
 ---
 
@@ -216,7 +218,7 @@ INV2), so the decision lives here and those records cite it.
   `render<X>` prefix rule (DEC-6) lands in `spec:AST-002` and the API
   Conventions page, not here.
 - `component:DropdownMenu`, `component:ComplexSelector`,
-  `component:MultiSelector`, and `component:Selector` cite this record instead
+  `component:MultiSelector`, `component:Selector`, and `component:HoverCard` cite this record instead
   of each recording a private copy of the same decision.
 - `family:overlay-dismissal`, `architecture:layer-runtime`, and
   `architecture:interaction-modality` are read, not changed: dismissal order,
@@ -232,7 +234,7 @@ INV2), so the decision lives here and those records cite it.
 <!-- prettier-ignore -->
 | Contract      | Verification                                                                                                                  | Representative states                                                                                 | Mutation or failure expectation                                                                                                      |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| FR1, FR3, AR2 | Per-component caller-rendered-trigger suites in `DropdownMenu.test.tsx`, `ComplexSelector.test.tsx`, `MultiSelector.test.tsx`, `Selector.test.tsx` | The caller returns an interactive component; the caller returns a non-button element | A component-owned interactive ancestor, or a second element with a role for opening, fails: the rendered tree must hold exactly one. |
+| FR1, FR3, AR2 | Per-component caller-rendered-trigger suites in `DropdownMenu.test.tsx`, `ComplexSelector.test.tsx`, `MultiSelector.test.tsx`, `Selector.test.tsx`, `HoverCard.test.tsx` | The caller returns an interactive component; the caller returns a non-button element | A component-owned interactive ancestor, or a second element with a role for opening, fails: the rendered tree must hold exactly one. |
 | FR2           | The same suites, spreading the object and adding nothing else                                                                 | Open by pointer, open by keyboard, toggle closed, anchor resolved                                     | A prop the caller must supply by hand, or a missing exported props type, fails.                                                      |
 | FR4, AR2      | Real-Chromium evidence beside the owning component's suites                                                                   | Keyboard focus on the caller's control; the overlay positioned against it                             | A focus ring with no box to paint on, or an overlay that loses its anchor rect, fails. Not provable in jsdom.                        |
 | FR5, FR6      | The same suites plus the component's consumer-doc checks                                                                      | Open and closed; a caller styling the open state from `aria-expanded`                                 | Component-written hover or pressed paint on the caller's element, or a prop documented without the `aria-expanded` route, fails.     |
