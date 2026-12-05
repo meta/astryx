@@ -34,15 +34,15 @@ system_specs: [spec:AST-038, spec:AST-085, spec:AST-144]
 
 ## Contract at a glance
 
-| Area                    | Contract                                                                                                                                                                                                                                                                                                                                  |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public contract         | `SelectableCardGroup` and `SelectableCardGroupProps` from `@astryxdesign/core`. Props: `label`, `type` (`single`, `singleClearable` or `multiple`), a controlled `value` and `onChange`, `isLabelHidden`, `description`, `htmlName`, `isDisabled`, `orientation`, `children`, a `ref`, and the `container*` and `control*` styling props. |
-| Behavior                | Its children are SelectableCards, each with a `value`. One choice is a Field-labelled `role="radiogroup"` of native radios: one tab stop, arrow keys that move and select, and a choice that clears only with `type="singleClearable"`. Several choices are a labelled `role="group"` of checkboxes that toggle.                          |
-| End-user impact         | Keyboard and screen-reader users get the radio-group model for one choice, with its position spoken, and a named group of checkboxes for several. A disabled group's cards stay reachable by Tab and announce as unavailable.                                                                                                             |
-| Builder impact          | Render SelectableCards with a `value` inside the group, and keep `value` in state. Import it from Core; Lab has no SelectableCardGroup (FR9).                                                                                                                                                                                             |
-| Compatibility/readiness | Additive Core export. `@astryxdesign/lab` exports no `SelectableCardGroup` or `SelectableCardGroupProps` (FR9). INV6 gap: the `selectable-card-group` target does not reflect the disabled state (FR1).                                                                                                                                   |
-| Review checks           | Reject a single choice that is not one tab stop, a single choice that reports `null` or deselects its card outside `type="singleClearable"`, root styling props, a group without a name, or a card in a layer that joins the group.                                                                                                       |
-| Governing rules         | `component:SelectableCard` DEC-1, FR1, FR2; `family:input-fields` FR10; `spec:AST-038` FR7, FR8; `spec:AST-085` FR1; `architecture:public-component-api` INV2, DEC-1 (`type`, the word ToggleButtonGroup uses); WAI-ARIA radio group pattern.                                                                                             |
+| Area                    | Contract                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Public contract         | `SelectableCardGroup` and `SelectableCardGroupProps` from `@astryxdesign/core`. Props: `label`, `type` (`single`, `singleClearable` or `multiple`), a controlled `value` and `onChange`, `isLabelHidden`, `description`, `htmlName`, `isDisabled`, `orientation`, `children`, a `ref`, and the `container*` and `control*` styling props.                                                                          |
+| Behavior                | Its children are SelectableCards, each with a `value`. One choice is a Field-labelled `role="radiogroup"` of native radios: one tab stop for the radios, plus a picked member's `labelField` input and any controls in a card's `children`, arrow keys that move and select, and a choice that clears only with `type="singleClearable"`. Several choices are a labelled `role="group"` of checkboxes that toggle. |
+| End-user impact         | Keyboard and screen-reader users get the radio-group model for one choice, with its position spoken, and a named group of checkboxes for several. A disabled group's cards stay reachable by Tab and announce as unavailable.                                                                                                                                                                                      |
+| Builder impact          | Render SelectableCards with a `value` inside the group, and keep `value` in state. Import it from Core; Lab has no SelectableCardGroup (FR9).                                                                                                                                                                                                                                                                      |
+| Compatibility/readiness | Additive Core export. `@astryxdesign/lab` exports no `SelectableCardGroup` or `SelectableCardGroupProps` (FR9). INV6 gap: the `selectable-card-group` target does not reflect the disabled state (FR1).                                                                                                                                                                                                            |
+| Review checks           | Reject a single choice whose radios are not one tab stop, a single choice that reports `null` or deselects its card outside `type="singleClearable"`, root styling props, a group without a name, or a card in a layer that joins the group.                                                                                                                                                                       |
+| Governing rules         | `component:SelectableCard` DEC-1, FR1, FR2; `family:input-fields` FR10; `spec:AST-038` FR7, FR8; `spec:AST-085` FR1; `architecture:public-component-api` INV2, DEC-1 (`type`, the word ToggleButtonGroup uses); WAI-ARIA radio group pattern.                                                                                                                                                                      |
 
 This table is a review projection; the body below is authoritative.
 
@@ -120,14 +120,14 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ### Representative states
 
-| State                      | Required invariant                                                            | Allowed variation |
-| -------------------------- | ----------------------------------------------------------------------------- | ----------------- |
-| Single, none chosen        | Every radio unchecked; Tab lands on the first card.                           | Orientation.      |
-| Single, one chosen         | That radio checked and the one tab stop; activating it again changes nothing. | —                 |
-| Multiple, some chosen      | Each chosen checkbox checked; activation adds or removes one value.           | —                 |
-| Member disabled            | That card focusable and inert; it submits nothing; others selectable.         | —                 |
-| Group disabled             | Every card focusable and inert; the group element has `aria-disabled="true"`. | —                 |
-| Two groups, one `htmlName` | Each form submits its own choice; the arrow keys stay inside each group.      | —                 |
+| State                      | Required invariant                                                                                                              | Allowed variation |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| Single, none chosen        | Every radio unchecked; Tab lands on the first card.                                                                             | Orientation.      |
+| Single, one chosen         | That radio checked and the one tab stop; activating it again changes nothing, or clears it with `type="singleClearable"` (FR3). | —                 |
+| Multiple, some chosen      | Each chosen checkbox checked; activation adds or removes one value.                                                             | —                 |
+| Member disabled            | That card focusable and inert; it submits nothing; others selectable.                                                           | —                 |
+| Group disabled             | Every card focusable and inert; the group element has `aria-disabled="true"`.                                                   | —                 |
+| Two groups, one `htmlName` | Each form submits its own choice; the arrow keys stay inside each group.                                                        | —                 |
 
 ### Transformation and precedence order
 
@@ -147,8 +147,9 @@ durable constraints and their verification target.
 ## Accessibility contract
 
 - **AR1 — One choice is a native radio group.** The members' radios share one
-  name, so the set is one tab stop on the checked radio, or on the first when
-  none is checked; the arrow keys move and select with wrapping, and screen
+  name, so the radios are one tab stop on the checked radio, or on the first
+  when none is checked, and a picked member's `labelField` input and controls
+  in a card's `children` keep their own (`spec:AST-144` FR3); the arrow keys move and select with wrapping, and screen
   readers speak each card's position (WAI-ARIA radio group pattern).
 - **AR2 — The group is named and described.** The Field label names the group
   element and the description describes it, also when the label is visually
