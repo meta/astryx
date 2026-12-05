@@ -161,6 +161,30 @@ export function coversViewport(
   return index >= range.start && end <= range.end;
 }
 
+/** The items that intersect the viewport, without overscan. */
+export function visibleWindow(
+  geometry: ScrollGeometry,
+  position: ScrollPosition,
+) {
+  const {itemCount, itemHeight, viewportHeight} = geometry;
+  const {index, offset} = position;
+  if (itemCount === 0) {
+    return {start: 0, end: 0};
+  }
+  const end = geometry.itemSizes
+    ? lastVisible(geometry, position) + 1
+    : index + Math.ceil((offset + viewportHeight) / itemHeight);
+  return {start: index, end: Math.min(itemCount, end)};
+}
+
+/** Whether two half-open ranges share an item. */
+export function overlaps(
+  a: {start: number; end: number},
+  b: {start: number; end: number},
+): boolean {
+  return a.start < b.end && b.start < a.end;
+}
+
 const OVERSCAN = 4;
 const MAX_MOUNTED_CELLS = 16_384;
 
@@ -347,12 +371,41 @@ function variableScrollWindow(
   };
 }
 
+/** Whether `position` is the end of an axis that scrolls. */
+export function isAtEnd(
+  geometry: ScrollGeometry,
+  position: ScrollPosition,
+): boolean {
+  const end = endPosition(geometry);
+  return (
+    (end.index > 0 || end.offset > 0) &&
+    position.index === end.index &&
+    position.offset === end.offset
+  );
+}
+
 /**
- * The position after the sizes change: the same first item and pixel offset,
- * clamped to its new size, so items before it do not move. A position at the
- * end of a scrollable axis stays at the end while the count is unchanged.
+ * The position on `geometry` after its sizes change: the same first item and
+ * pixel offset, clamped to the item's new size, so items before it do not
+ * move. A position that was at the end stays at the end.
  * When the axis now ends before that position, it moves to the new end.
  */
+export function anchorPosition(
+  geometry: ScrollGeometry,
+  position: ScrollPosition,
+  wasAtEnd: boolean,
+): ScrollPosition {
+  if (wasAtEnd || position.index >= geometry.itemCount) {
+    return endPosition(geometry);
+  }
+  return clampPosition(
+    geometry,
+    position.index,
+    Math.min(position.offset, itemSize(geometry, position.index)),
+  );
+}
+
+/** The position on `next` for a position on `previous`, as `anchorPosition` keeps it. */
 export function resizePosition(
   previous: ScrollGeometry,
   next: ScrollGeometry,
@@ -360,23 +413,10 @@ export function resizePosition(
 ): ScrollPosition {
   // The previous end is read only for the same count: a smaller count can
   // leave a size function without the items past it.
-  if (previous.itemCount === next.itemCount) {
-    const previousEnd = endPosition(previous);
-    if (
-      (previousEnd.index > 0 || previousEnd.offset > 0) &&
-      position.index === previousEnd.index &&
-      position.offset === previousEnd.offset
-    ) {
-      return endPosition(next);
-    }
-  }
-  if (position.index >= next.itemCount) {
-    return endPosition(next);
-  }
-  return clampPosition(
+  return anchorPosition(
     next,
-    position.index,
-    Math.min(position.offset, itemSize(next, position.index)),
+    position,
+    previous.itemCount === next.itemCount && isAtEnd(previous, position),
   );
 }
 
