@@ -1,6 +1,6 @@
 {
   "name": "@astryxdesign/core",
-  "version": "0.7.18",
+  "version": "0.7.20",
   "displayName": "Astryx Core",
   "description": "The Astryx component library: accessible, themeable React components with built-in spacing, dark mode, and StyleX styling.",
   "author": "Meta Open Source",
@@ -554,6 +554,11 @@
       "types": "./dist/SelectableCard/index.d.ts",
       "default": "./dist/SelectableCard/index.js"
     },
+    "./SelectableCardGroup": {
+      "source": "./src/SelectableCardGroup/index.ts",
+      "types": "./dist/SelectableCardGroup/index.d.ts",
+      "default": "./dist/SelectableCardGroup/index.js"
+    },
     "./Selector": {
       "source": "./src/Selector/index.ts",
       "types": "./dist/Selector/index.d.ts",
@@ -989,6 +994,7 @@
     "@testing-library/react": "catalog:",
     "@types/babel__core": "^7.20.5",
     "intl-messageformat": "^11.2.9",
+    "next": "16.4.5",
     "tailwindcss": "^4.3.2",
     "temporal-polyfill": "^1.0.6"
   }

@@ -8,12 +8,18 @@
 # this workflow runs the deferred run again in full, and a later attempt runs
 # every suite. This clears no gate: merging still needs review-required. An
 # author's own review never counts (architecture:knowledge-contracts DEC-11). It
-# looks when a review is submitted or an /approve-spec comment lands (the
+# looks when someone approves a same-repository pull request that is not a
+# draft, or when an /approve-spec comment lands (the
 # gate settles a moment later, so it waits for it), when a CI run ends (a
 # deferred run that finished after its review passed), when Review signal
 # ends after a review, and every quarter hour for a start it missed. A fork's
 # review event gets a read-only token that cannot start a run; Review signal's
-# end gives this workflow a write token for that review. Its helper comes from main, never from the pull
+# end gives this workflow a write token for that review, so a fork's review
+# event does not run the job. A comment, a change request or a review of a draft
+# does not run the job either; this workflow looks again when Review signal ends
+# after that review, when the next CI run ends (a draft's first run after it is
+# marked ready), and on the quarter-hour sweep. Its helper comes from main, never
+# from the pull
 # request; on a review event GitHub takes this script from the pull request's
 # own copy of this file.
 name: CI review pass
@@ -39,10 +45,14 @@ concurrency:
 
 jobs:
   start:
-    # A review, an /approve-spec comment on a pull request, a pull-request
-    # run's end, Review signal's end after a review, or the schedule.
+    # An approval of a same-repository pull request that is not a draft, an
+    # /approve-spec comment on a pull request, a pull-request run's end, Review signal's end after a review, or
+    # the schedule.
     if: >-
-      github.event_name == 'pull_request_review' ||
+      (github.event_name == 'pull_request_review' &&
+        github.event.review.state == 'approved' &&
+        !github.event.pull_request.draft &&
+        github.event.pull_request.head.repo.full_name == github.repository) ||
       (github.event_name == 'issue_comment' && github.event.issue.pull_request != null && startsWith(github.event.comment.body, '/approve-spec')) ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.name == 'CI' && github.event.workflow_run.event == 'pull_request') ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Review signal' && github.event.workflow_run.event == 'pull_request_review') ||

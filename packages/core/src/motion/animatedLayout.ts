@@ -98,6 +98,7 @@ import {
   sharedWeakSet,
 } from '../utils/sharedRealm';
 import {paintedBackground} from './inertClone';
+import {LIST_LAYOUT} from './listLayoutKey';
 import {
   inertCopy,
   isCopyable,
@@ -1246,8 +1247,50 @@ export function glideOf(element: Element): Animation | null {
 // Handles
 // ---------------------------------------------------------------------------
 
-// A registered key, so a swizzled copy of this module reads a package handle.
+// Registered keys, so a swizzled copy of this module reads a package handle.
 const AREA = sharedKey('animated-layout/area', 1);
+const AREA_EXIT = sharedKey('animated-layout/area-exit', 1);
+
+/**
+ * @internal How an exit behaves in an area that a component owns.
+ */
+export interface AreaExit {
+  /**
+   * The exiting element keeps its space while it conceals and gives it up in
+   * one layout when the exit ends, for an area that the content after it lies
+   * outside: that content then takes its final place at once.
+   */
+  readonly keepsSpace: true;
+  /**
+   * For an area that paints a surface, such as a background or a border:
+   * `paintedSurface`. The area's own end edge is then clipped with the
+   * conceal, so the surface ends where the element shows.
+   */
+  readonly surface?: SurfaceClip;
+}
+
+/**
+ * Reads, before an exit's first write, what clipping `area`'s own `edge`
+ * takes, and returns what plays that clip on the exit's motion.
+ */
+type SurfaceClip = (
+  element: Element,
+  area: Element,
+  edge: LayoutEdge,
+) => (
+  rtl: boolean,
+  from: number,
+  progress: GlideProgress,
+  change: ChangeStart | undefined,
+) => Animation | null;
+
+/** @internal The layout calls a List reaches through its handle. */
+export interface ListLayoutCalls {
+  reportLayoutChange: typeof reportLayoutChange;
+  playLayoutChange: typeof playLayoutChange;
+  holdLayoutExit: typeof holdLayoutExit;
+  landLayoutGlideSideways: typeof landLayoutGlideSideways;
+}
 
 /**
  * The opaque handle `useAnimatedLayout` returns. A component that receives it
@@ -1268,12 +1311,32 @@ function readArea(handle: AnimatedLayout): Element | null {
   return typeof read === 'function' ? (read as () => Element | null)() : null;
 }
 
-/** A handle over `area` (the container element, read when a change runs). */
+function readAreaExit(handle: AnimatedLayout): AreaExit | null {
+  const read = (handle as {readonly [AREA_EXIT]?: unknown})[AREA_EXIT];
+  return typeof read === 'object' && read != null ? (read as AreaExit) : null;
+}
+
+/**
+ * A handle over `area` (the container element, read when a change runs). A
+ * handle that a List may receive carries `listLayout`. A component that owns
+ * the area can give `exit`; an app's handle never has one.
+ */
 export function createAnimatedLayout(
   area: () => Element | null,
+  listLayout?: ListLayoutCalls,
+  exit?: AreaExit,
 ): AnimatedLayout {
   // Not enumerable and frozen: the handle shows no fields to a caller.
-  return Object.freeze(Object.defineProperty({}, AREA, {value: area}));
+  return Object.freeze(
+    Object.defineProperties(
+      {},
+      {
+        [AREA]: {value: area},
+        [LIST_LAYOUT]: {value: listLayout},
+        [AREA_EXIT]: {value: exit},
+      },
+    ),
+  );
 }
 
 function areaOf(handle: AnimatedLayout, element: Element): Element | null {
@@ -3083,15 +3146,48 @@ const exits = sharedWeakMap<Element, Animation | null>(
   1,
 );
 
-/** What an exit replaced on its element, so a release puts back exactly it. */
+/**
+ * What an exit changed, so a release puts back exactly what was there: the
+ * element's `inert` and inline values, and a clip it put on its area.
+ */
 interface Replaced {
   readonly inert: boolean;
   readonly styles: ReadonlyArray<readonly [string, string, string]>;
+  clip?: Animation | null;
 }
 const replaced = sharedWeakMap<Element, Replaced>(
   'motion/animated-layout/replaced',
   1,
 );
+
+/**
+ * @internal A kept-space `exit`'s `surface` for an area that paints one. Only
+ * a component whose area paints a surface imports it, so other pages do not
+ * load the clip. It reads before the exit's first write, so a painted close
+ * lays out no more often than an unpainted one. The clip holds its last frame
+ * until `releaseLayoutExit`, so the layout that hides the element lands with
+ * the surface at its final size.
+ */
+export const paintedSurface: SurfaceClip = (element, area, edge) => {
+  const radius =
+    area.ownerDocument.defaultView?.getComputedStyle(area).borderRadius ?? '';
+  const isSquare = radius
+    .split(/[\s/]+/)
+    .every(corner => !(Number.parseFloat(corner) > 0));
+  const extent = extentOf(element, edge);
+  return (rtl, from, progress, change) =>
+    safeAnimate(
+      area,
+      sampleKeyframes(progress, remaining => {
+        const inset = pxClip(edge, round((1 - from * remaining) * extent), rtl);
+        return {
+          clipPath: isSquare ? inset : `${inset.slice(0, -1)} round ${radius})`,
+        };
+      }),
+      {duration: progress.durationMs, easing: 'linear', fill: 'forwards'},
+      change,
+    );
+};
 
 /**
  * The changed element's exit (`spec:AST-105` FR4): content that disappears
@@ -3110,6 +3206,15 @@ const replaced = sharedWeakMap<Element, Replaced>(
  * side once it starts; a conceal that reverses a running reveal (a close
  * while it opens) starts from what the element shows.
  *
+ * In an area whose component gave `createAnimatedLayout` a kept-space `exit`,
+ * the element keeps its space while it conceals, so nothing beside it moves,
+ * and the component's hiding it when `done` runs is the one layout that frees
+ * it; with a `surface` (`paintedSurface`), the area's own end edge is clipped
+ * with the conceal until `releaseLayoutExit`. With `conceals: false` the element plays
+ * only its own exit: it gives up its space as above, in such an area too, and
+ * nothing is drawn on it or the area; `done` runs when the change's motion
+ * ends.
+ *
  * Returns false, holding nothing, when the exit lands at once: no handle, a
  * close no change in the area measured, outside the area or its visible part,
  * Reduce Motion with a fine pointer, or a layout no end margin can free (a
@@ -3121,7 +3226,10 @@ export function holdLayoutExit(
   handle: AnimatedLayout | null | undefined,
   element: HTMLElement,
   done: () => void,
-  {edge = 'block-end'}: {edge?: LayoutEdge} = {},
+  {
+    edge = 'block-end',
+    conceals = true,
+  }: {edge?: LayoutEdge; conceals?: boolean} = {},
 ): boolean {
   if (handle == null) {
     return false;
@@ -3147,6 +3255,10 @@ export function holdLayoutExit(
   if (motion.kind === 'instant') {
     return false;
   }
+  const kept = conceals ? readAreaExit(handle) : null;
+  // Read before the exit writes anything, so a painted close lays out once.
+  const surface =
+    motion.kind === 'fade' ? undefined : kept?.surface?.(element, area, edge);
   releaseLayoutExit(element);
   const prior: Replaced = {
     inert: element.hasAttribute('inert'),
@@ -3159,7 +3271,7 @@ export function holdLayoutExit(
         ] as const,
     ),
   };
-  if (!giveUpSpace(element, area, edge)) {
+  if (kept == null && !giveUpSpace(element, area, edge)) {
     // A layout no end margin can free (a grid track and its gap, a flex-row
     // item that sets its row's height): it hides at once, and the content
     // after it takes its final place at once (`spec:AST-105` out of
@@ -3182,7 +3294,21 @@ export function holdLayoutExit(
   // The start of the change it exits with, which its glides then share.
   const change = changeStartOf(batch);
   let animation: Animation | null;
-  if (motion.kind === 'fade') {
+  if (!conceals) {
+    // Its own exit is the only one drawn: this keeps time for `done`.
+    animation = safeAnimate(
+      element,
+      [{}, {}],
+      {
+        duration:
+          motion.kind === 'fade'
+            ? motion.durationMs
+            : motion.progress.durationMs,
+        fill: 'forwards',
+      },
+      change,
+    );
+  } else if (motion.kind === 'fade') {
     animation = safeAnimate(
       element,
       [{opacity: from}, {opacity: 0}],
@@ -3227,7 +3353,13 @@ export function holdLayoutExit(
           : undefined,
         true,
       );
-      rideEdge(element, area, edge, rtl, tracked, true);
+      if (kept == null) {
+        rideEdge(element, area, edge, rtl, tracked, true);
+      } else {
+        // Nothing beside it moves, so its edge conceals on the motion alone,
+        // and the area's surface ends where it shows.
+        prior.clip = surface?.(rtl, from, progress, change);
+      }
     }
   }
   exits.set(element, animation);
@@ -3274,6 +3406,7 @@ export function releaseLayoutExit(element: HTMLElement): void {
   exits.delete(element);
   const prior = replaced.get(element);
   replaced.delete(element);
+  prior?.clip?.cancel();
   if (prior?.inert !== true) {
     element.removeAttribute('inert');
   }

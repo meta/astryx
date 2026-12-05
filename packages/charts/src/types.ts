@@ -227,6 +227,7 @@ export const UTILITY_MARK_TYPES: ReadonlySet<string> = new Set([
   'referenceLine',
   'errorBar',
   'band',
+  'trendLine',
 ]);
 
 /** True if the series type is a utility / annotation mark. */

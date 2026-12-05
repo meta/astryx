@@ -94,6 +94,12 @@ inputs:
     description: JSON map of a pull-request label to the jobs it adds to `peak`.
     required: false
     default: '{}'
+  auto-legs:
+    description: >-
+      Jobs this run adds to `peak` without a label: the swizzle-proof legs a
+      pull request without `ci:run-swizzle` starts for its own change.
+    required: false
+    default: '0'
   leg-widths:
     description: >-
       JSON map of a matrix job to `{"tight": n, "full": m}`: how many of its
@@ -165,6 +171,7 @@ runs:
         PEAK: ${{ inputs.peak }}
         MAIN: ${{ inputs.main }}
         LABEL_LEGS: ${{ inputs.label-legs }}
+        AUTO_LEGS: ${{ inputs.auto-legs }}
         LEG_WIDTHS: ${{ inputs.leg-widths }}
         WIDE: ${{ inputs.wide }}
         MAX_WAIT_MINUTES: ${{ inputs.max-wait-minutes }}
@@ -177,7 +184,7 @@ runs:
           // The count itself is shared with the tools that grant CI capacity,
           // so both read CI the same way (count.mjs).
           const {pathToFileURL} = await import('node:url');
-          const {CI_CEILING, STEP, AT_LIMIT_SPACING_MS, waitSpan, countLook} = await import(
+          const {CI_CEILING, STEP, AT_LIMIT_SPACING_MS, waitSpan, countLook, readAllJobs, readJobsPage} = await import(
             pathToFileURL(process.env.COUNT_MODULE).href
           );
           const JITTER_MS = 20_000;
@@ -234,6 +241,8 @@ runs:
             }
             const extra = JSON.parse(process.env.LABEL_LEGS || '{}');
             for (const label of labels) peak += extra[label] ?? 0;
+            // The swizzle-proof legs this pull request starts without the label.
+            peak += Math.max(0, Number(process.env.AUTO_LEGS) || 0);
             // Only a label someone with write access applied counts. The
             // shared check's own notices name a suite, so they stay quiet here.
             if (labels.includes(RELEASE_CRITICAL)) {
@@ -284,9 +293,12 @@ runs:
               if (ownStart !== undefined) return ownStart;
               ownStart = Math.floor(started / 1000) * 1000;
               try {
-                calls += 1;
-                const {data: {jobs: own}} = await github.rest.actions.listJobsForWorkflowRun({
-                  ...context.repo, run_id: context.runId, filter: 'latest', per_page: 100,
+                // Every page read counts, a failed one too.
+                const {jobs: own} = await readAllJobs((per_page, page) => {
+                  calls += 1;
+                  return readJobsPage(github.rest.actions.listJobsForWorkflowRun, {
+                    ...context.repo, run_id: context.runId, filter: 'latest', per_page, page,
+                  });
                 });
                 const began = waitSpan(own.flatMap(job => job.steps ?? []).filter(step => step.name === STEP)).began;
                 if (Number.isFinite(began)) ownStart = began;
@@ -310,12 +322,12 @@ runs:
                   });
                   return {runs: data.workflow_runs, remaining: Number(headers?.['x-ratelimit-remaining'])};
                 },
-                listJobs: async run_id => {
-                  const {data: {jobs}} = await github.rest.actions.listJobsForWorkflowRun({
-                    ...context.repo, run_id, filter: 'latest', per_page: 100,
-                  });
-                  return jobs;
-                },
+                // Pages of 100, read again in smaller pages after a 502 or 504
+                // (count.mjs readAllJobs and readJobsPage).
+                listJobs: run_id => readAllJobs((per_page, page) =>
+                  readJobsPage(github.rest.actions.listJobsForWorkflowRun, {
+                    ...context.repo, run_id, filter: 'latest', per_page, page,
+                  })),
                 selfId: context.runId,
                 main,
                 maxWaitMs: MAX_WAIT_MS,
@@ -373,9 +385,12 @@ runs:
                 // floored to the second; a tie goes to the lower run id.
                 let mine = Math.floor(started / 1000) * 1000;
                 try {
-                  calls += 1;
-                  const {data: {jobs: own}} = await github.rest.actions.listJobsForWorkflowRun({
-                    ...context.repo, run_id: context.runId, filter: 'latest', per_page: 100,
+                  // Every page read counts, a failed one too.
+                  const {jobs: own} = await readAllJobs((per_page, page) => {
+                    calls += 1;
+                    return readJobsPage(github.rest.actions.listJobsForWorkflowRun, {
+                      ...context.repo, run_id: context.runId, filter: 'latest', per_page, page,
+                    });
                   });
                   const began = waitSpan(own.flatMap(job => job.steps ?? []).filter(step => step.name === STEP)).began;
                   if (Number.isFinite(began)) mine = began;
