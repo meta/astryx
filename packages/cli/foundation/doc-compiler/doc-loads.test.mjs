@@ -341,8 +341,13 @@ const RUNNERS = {
     sites: ['module.registerHooks'],
   },
   'foundation/fs/file-protection.mjs': {
-    runs: 'the ignore matcher (CommonJS), loaded when a resolver first reads an ignore file',
-    sites: ['require(ignore)'],
+    runs: "the ignore matcher (CommonJS), loaded when a resolver first reads an ignore file; and a fixed one-line script, in its own vm context, that tests a path against the .hgignore file's compiled regexps under a time limit",
+    sites: [
+      '.runInContext()',
+      'require(ignore)',
+      'vm.Script',
+      'vm.createContext',
+    ],
   },
   'foundation/discovery/official-list.mjs': {
     runs: "the CLI's own official-list generator, in a checkout with no packed list, to derive the list from the repository",
@@ -443,7 +448,12 @@ const RUNNERS = {
   },
   'foundation/render/render-page.mjs': {
     runs: "the render host process, so a page that never finishes can be stopped and a crash of Node ends only that process, a one-line Intl.Segmenter check after a crash, the naming module of the page's own Core, to keep the theme rules for the class names Core builds while the page runs, and a parse check of the page's script once it reads its images from the first paint",
-    sites: ['child_process.fork', 'child_process.spawnSync', 'importUrl', 'vm.Script'],
+    sites: [
+      'child_process.fork',
+      'child_process.spawnSync',
+      'importUrl',
+      'vm.Script',
+    ],
   },
   'foundation/render/page-host.mjs': {
     runs: 'the render worker, in a thread of the host process, so the host can exit with the CLI or at its own time limit while a page loops',
