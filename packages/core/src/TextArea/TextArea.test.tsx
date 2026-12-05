@@ -210,7 +210,7 @@ describe('TextArea', () => {
     expect(screen.getByRole('textbox', {name: 'Second'})).toHaveFocus();
   });
 
-  it('runs no caller handler from a disabled textarea and rings it under focus (spec:AST-085 FR2, FR6)', async () => {
+  it('runs no caller handler from a disabled textarea, and rings it only for keyboard focus (spec:AST-085 FR2, FR6)', async () => {
     const user = userEvent.setup();
     const handlers = {onPaste: vi.fn(), onKeyDown: vi.fn()};
     render(
@@ -229,6 +229,13 @@ describe('TextArea', () => {
     for (const handler of Object.values(handlers)) {
       expect(handler).not.toHaveBeenCalled();
     }
+    // Browsers match `:focus-visible` on a clicked text field; the ring stays
+    // off for that focus.
+    expect(textarea.parentElement).not.toHaveClass(RING);
+
+    await user.tab({shift: true});
+    await user.tab();
+    expect(textarea).toHaveFocus();
     expect(textarea.parentElement).toHaveClass(RING);
   });
 
