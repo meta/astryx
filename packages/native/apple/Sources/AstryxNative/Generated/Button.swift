@@ -38,8 +38,9 @@ public struct ButtonProps {
   public var children: String?
   public var tooltip: String?
   public var onClick: (() -> Void)?
+  public var clickAction: (@MainActor () async -> Void)?
   public var href: String?
-  public init(label: String, variant: ButtonVariant? = nil, size: ButtonSize? = nil, elevation: ButtonElevation? = nil, isLoading: Bool? = nil, isInterruptible: Bool? = nil, isDisabled: Bool? = nil, icon: IconName? = nil, isIconOnly: Bool? = nil, width: ButtonWidth? = nil, children: String? = nil, tooltip: String? = nil, onClick: (() -> Void)? = nil, href: String? = nil, base: AstryxBaseProps = AstryxBaseProps()) {
+  public init(label: String, variant: ButtonVariant? = nil, size: ButtonSize? = nil, elevation: ButtonElevation? = nil, isLoading: Bool? = nil, isInterruptible: Bool? = nil, isDisabled: Bool? = nil, icon: IconName? = nil, isIconOnly: Bool? = nil, width: ButtonWidth? = nil, children: String? = nil, tooltip: String? = nil, onClick: (() -> Void)? = nil, clickAction: (@MainActor () async -> Void)? = nil, href: String? = nil, base: AstryxBaseProps = AstryxBaseProps()) {
     self.label = label
     self.variant = variant
     self.size = size
@@ -53,6 +54,7 @@ public struct ButtonProps {
     self.children = children
     self.tooltip = tooltip
     self.onClick = onClick
+    self.clickAction = clickAction
     self.href = href
     self.base = base
   }
@@ -99,6 +101,7 @@ public struct ButtonNode: Decodable, Equatable, Sendable {
       children: props.children,
       tooltip: props.tooltip,
       onClick: listens("onClick") ? { send(AstryxAction(key: key, component: "Button", event: "onClick", args: [])) } : nil,
+      clickAction: listens("clickAction") ? { send(AstryxAction(key: key, component: "Button", event: "clickAction", args: [])) } : nil,
       href: props.href,
       base: base ?? AstryxBaseProps()
     )
@@ -123,8 +126,9 @@ public struct ButtonProps {
   public var children: String?
   public var tooltip: String?
   public var onClick: (() -> Void)?
+  public var clickAction: (@MainActor () async -> Void)?
   public var href: String?
-  public init(label: String, variant: ButtonVariant? = nil, size: ButtonSize? = nil, elevation: ButtonElevation? = nil, isLoading: Bool? = nil, isInterruptible: Bool? = nil, isDisabled: Bool? = nil, icon: IconName? = nil, isIconOnly: Bool? = nil, width: ButtonWidth? = nil, children: String? = nil, tooltip: String? = nil, onClick: (() -> Void)? = nil, href: String? = nil, base: AstryxBaseProps = AstryxBaseProps()) {
+  public init(label: String, variant: ButtonVariant? = nil, size: ButtonSize? = nil, elevation: ButtonElevation? = nil, isLoading: Bool? = nil, isInterruptible: Bool? = nil, isDisabled: Bool? = nil, icon: IconName? = nil, isIconOnly: Bool? = nil, width: ButtonWidth? = nil, children: String? = nil, tooltip: String? = nil, onClick: (() -> Void)? = nil, clickAction: (@MainActor () async -> Void)? = nil, href: String? = nil, base: AstryxBaseProps = AstryxBaseProps()) {
     self.label = label
     self.variant = variant
     self.size = size
@@ -138,6 +142,7 @@ public struct ButtonProps {
     self.children = children
     self.tooltip = tooltip
     self.onClick = onClick
+    self.clickAction = clickAction
     self.href = href
     self.base = base
   }
@@ -184,6 +189,7 @@ public struct ButtonNode: Decodable, Equatable, Sendable {
       children: props.children,
       tooltip: props.tooltip,
       onClick: listens("onClick") ? { send(AstryxAction(key: key, component: "Button", event: "onClick", args: [])) } : nil,
+      clickAction: listens("clickAction") ? { send(AstryxAction(key: key, component: "Button", event: "clickAction", args: [])) } : nil,
       href: props.href,
       base: base ?? AstryxBaseProps()
     )
