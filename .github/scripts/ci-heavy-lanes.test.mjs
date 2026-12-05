@@ -206,6 +206,68 @@ describe('visual, accessibility and RTL owners', () => {
         fs.rmSync(dir, {recursive: true, force: true});
       }
     };
+    // main's newest kept report is the only one read: when it fails to
+    // download, the run reads no report, never an older run's.
+    {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'visual-report-'));
+      try {
+        const bin = path.join(dir, 'bin');
+        fs.mkdirSync(bin);
+        const calls = path.join(dir, 'calls.txt');
+        fs.writeFileSync(
+          path.join(bin, 'curl'),
+          [
+            '#!/bin/sh',
+            'for url; do :; done',
+            `echo "$url" >> '${calls}'`,
+            'case "$url" in',
+            `  *actions/workflows/ci.yml/runs*) printf '%s' '{"workflow_runs":[{"id":1},{"id":2}]}' ;;`,
+            `  *actions/runs/*/artifacts*) printf '%s' '{"artifacts":[{"id":11,"expired":false}]}' ;;`,
+            '  *) exit 22 ;;',
+            'esac',
+          ].join('\n'),
+          {mode: 0o755},
+        );
+        const script = path.join(dir, '.github/scripts/visual-gate');
+        fs.mkdirSync(script, {recursive: true});
+        // The decision itself is stubbed: it records whether a report arrived.
+        fs.writeFileSync(
+          path.join(script, 'blocking.mjs'),
+          `import fs from 'node:fs';\nfs.writeFileSync('report.txt', String(fs.existsSync('.main-visual-report/verdict.json')));\n`,
+        );
+        fs.writeFileSync(path.join(dir, 'out.txt'), '');
+        spawnSync('bash', ['-c', blocking.run], {
+          cwd: dir,
+          env: {
+            PATH: `${bin}:${process.env.PATH}`,
+            GITHUB_OUTPUT: path.join(dir, 'out.txt'),
+            GITHUB_STEP_SUMMARY: path.join(dir, 'summary.md'),
+            GH_TOKEN: 't',
+            REPO: 'o/r',
+            BASE_SHA: 'b',
+            BASE_REF: 'main',
+            HEAD_SHA: 'h',
+            SCOPE_OUTCOME: 'success',
+            HAS_STABLE_VISUAL: 'true',
+            FULL_CHECK: 'false',
+            TOUCHED_OUTCOME: 'success',
+            TOUCHED_COMPONENTS: 'Button',
+            CAPTURE_OUTCOME: 'success',
+          },
+          encoding: 'utf8',
+          timeout: 20_000,
+        });
+        const urls = fs.readFileSync(calls, 'utf8');
+        expect(urls).toContain('actions/runs/1/artifacts');
+        expect(urls).toContain('actions/artifacts/11/zip');
+        expect(urls).not.toContain('actions/runs/2/artifacts');
+        expect(fs.readFileSync(path.join(dir, 'report.txt'), 'utf8')).toBe(
+          'false',
+        );
+      } finally {
+        fs.rmSync(dir, {recursive: true, force: true});
+      }
+    }
     const on = '{"prBlocksOwnChanges":true}';
     // Scope steps that found nothing to capture decide nothing.
     expect(decide({HAS_STABLE_VISUAL: 'false'}, on)).toBe(

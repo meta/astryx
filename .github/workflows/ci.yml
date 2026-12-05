@@ -6414,12 +6414,16 @@ jobs:
           for run in $(api 'actions/workflows/ci.yml/runs?branch=main&event=workflow_dispatch&status=success&per_page=20' | jq -r '.workflow_runs[].id' 2>/dev/null); do
             artifact=$(api "actions/runs/$run/artifacts?name=visual-release-report" | jq -r '[.artifacts[] | select(.expired | not)][0].id // empty' 2>/dev/null)
             [ -n "$artifact" ] || continue
-                        # A report that fails to download or unpack moves on to the next run.
+            # The newest run that kept a report holds main's latest one. If it
+            # fails to download or unpack, the report is unreadable and the run
+            # reports only; an older report never stands in (spec:AST-030 FR12).
             if api "actions/artifacts/$artifact/zip" > .main-visual-report.zip 2>/dev/null && unzip -qo .main-visual-report.zip verdict.json manifest.json -d .main-visual-report; then
               echo "main's release report: run $run"
-              break
+            else
+              rm -f .main-visual-report/verdict.json .main-visual-report/manifest.json
+              echo "main's release report from run $run could not be read."
             fi
-            rm -f .main-visual-report/verdict.json .main-visual-report/manifest.json
+            break
           done
           node .github/scripts/visual-gate/blocking.mjs \
             --verdict .visual-run/verdict.json \
