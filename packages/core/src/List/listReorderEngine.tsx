@@ -165,6 +165,10 @@ import {
   type ReorderGeometry,
 } from './reorderModel';
 
+// Bundlers replace this value at build time. The declaration lets a product
+// without Node's types type-check this file.
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
+
 registerEnglishFallback(english);
 
 /**
@@ -267,7 +271,7 @@ const LABEL_WATCH: MutationObserverInit = {
 
 /**
  * What names a handle besides its own text, as the list last showed it. Its
- * row's 1-based place among the list's rows, null until the session reads
+ * row's 1-based place in the collection's order, null until the session reads
  * it. And whether Item's label element shows no name: an unread label counts
  * as one that shows a name, so a first read that finds a name changes nothing.
  */
@@ -298,26 +302,6 @@ const CHILD_ROWS: ReorderRows = {
   read: rowsOf,
   holds: (element, container) => element.parentElement === container,
 };
-
-/**
- * Which rows bound the drop range: the rows that cannot move at either end
- * of the list, each run of them. One in the middle is passed like any other
- * row; it only has no handle.
- */
-function boundsOf(movable: ReadonlyArray<boolean>): boolean[] {
-  const bounds = movable.map(() => false);
-  for (let index = 0; index < movable.length && !movable[index]; index += 1) {
-    bounds[index] = true;
-  }
-  for (
-    let index = movable.length - 1;
-    index >= 0 && !movable[index];
-    index -= 1
-  ) {
-    bounds[index] = true;
-  }
-  return bounds;
-}
 
 /**
  * The temporary reduced emphasis the dragged row and its preview share:
@@ -632,6 +616,7 @@ interface PendingMove {
  */
 interface PendingAnnouncement {
   readonly row: HTMLElement;
+  /** The row's 0-based place in the full order after the move. */
   readonly to: number;
   /** Read as the move lands, so it names the rows as they are named then. */
   readonly landed: () => string;
@@ -987,8 +972,9 @@ export class ListReorderController implements ListReorderSession {
     if (list == null) {
       return;
     }
+    const order = this.readRows(list);
     const places = new Map(
-      this.rows.read(list).map((row, index) => [row, index + 1]),
+      order.map((row, index) => [row, this.placeOf(order, index)]),
     );
     const watch = this.namesWatch;
     // The List renders a new element when its numbering turns on or off (an
@@ -1036,18 +1022,33 @@ export class ListReorderController implements ListReorderSession {
         this.handleNames.set(handle, {position, labelShowsNoName});
         changed = true;
       }
-      if (byPlace && position != null && !this.warnedNameless.has(handle)) {
+      if (
+        process.env.NODE_ENV !== 'production' &&
+        byPlace &&
+        position != null &&
+        !this.warnedNameless.has(handle)
+      ) {
         // Named after its place only: a person hears "Reorder item 3" with
         // nothing to tell the rows apart.
         this.warnedNameless.add(handle);
         this.namelessCount += 1;
-        this.warn(
-          'ListItem',
-          'A reorderable row has no accessible name, so its reorder handle is ' +
-            'named after its place ("Reorder item N"). Give the row a text ' +
-            'label or an aria-label.',
-          `nameless-row-${this.namelessCount}`,
-        );
+        if (this.rows === CHILD_ROWS) {
+          this.warn(
+            'ListItem',
+            'A reorderable row has no accessible name, so its reorder handle ' +
+              'is named after its place ("Reorder item N"). Give the row a ' +
+              'text label or an aria-label.',
+            `nameless-row-${this.namelessCount}`,
+          );
+        } else {
+          this.warn(
+            'Reorder',
+            'A reorderable row has no accessible name, so its reorder handle ' +
+              'is named after its place ("Reorder item N"). Give the row a ' +
+              'name.',
+            `nameless-row-${this.namelessCount}`,
+          );
+        }
       }
     }
     for (const handle of this.handleNames.keys()) {
@@ -1069,14 +1070,203 @@ export class ListReorderController implements ListReorderSession {
     }
   }
 
-  /** What the announcements call the row at `index`. */
-  private nameOf(row: HTMLElement, index: number): string {
+  /** What the announcements call the row at `index` in `order`. */
+  private nameOf(order: ReadonlyArray<HTMLElement>, index: number): string {
+    const row = order[index];
     const handle = this.handleIn(row);
     const name =
       (handle == null ? null : this.names.get(handle)) ??
       this.names.get(row) ??
       '';
-    return name !== '' ? name : (this.messages?.itemAt(index + 1) ?? '');
+    return name !== ''
+      ? name
+      : (this.messages?.itemAt(this.placeOf(order, index)) ?? '');
+  }
+
+  /**
+   * The collection's rows in its container, in order. A drag's own copies,
+   * such as its preview, are never rows, whatever `rows.read` matches.
+   */
+  private readRows(list: HTMLElement): HTMLElement[] {
+    return this.rows.read(list).filter(row => !isLeaving(row));
+  }
+
+  /**
+   * Whether the collection has rows. A List counts its children, as it
+   * always has; a collection with its own rows, such as a table, whose head
+   * and body are no rows, counts the rows it reads.
+   */
+  private hasRows(list: HTMLElement): boolean {
+    return this.rows === CHILD_ROWS
+      ? list.children.length > 0
+      : this.readRows(list).length > 0;
+  }
+
+  /**
+   * The space between two rows. A collection whose mounted rows are its
+   * whole order, such as a List, takes the space after its first row. One
+   * that places its rows in a full order takes the smallest space between
+   * the bands of rows whose places are next to each other, since a row a
+   * window keeps mounted apart sits across a spacer from the rest.
+   */
+  private gapOf(
+    rows: ReadonlyArray<HTMLElement>,
+    tops: ReadonlyArray<number>,
+    bottoms: ReadonlyArray<number>,
+  ): number {
+    if (this.rows.indexOf == null) {
+      return rows.length > 1 ? Math.max(0, tops[1] - bottoms[0]) : 0;
+    }
+    let gap = Infinity;
+    for (let index = 1; index < rows.length; index++) {
+      if (this.placeOf(rows, index) === this.placeOf(rows, index - 1) + 1) {
+        gap = Math.min(gap, Math.max(0, tops[index] - bottoms[index - 1]));
+      }
+    }
+    return Number.isFinite(gap) ? gap : 0;
+  }
+
+  /**
+   * The bottom of `row`'s band inside `list`. The elements after it up to
+   * the next row, such as an expanded table row's details, belong to its
+   * band: a row placed after it lands after them too. An element marked
+   * `aria-hidden="true"`, such as a window's spacer, ends the band. An
+   * element with `hidden` takes no space, so the band passes it.
+   */
+  private bandBottom(
+    rows: ReadonlySet<Element>,
+    row: HTMLElement,
+    list: HTMLElement,
+  ): number {
+    let bottom = layoutTop(row, list) + row.offsetHeight;
+    for (
+      let element = row.nextElementSibling;
+      element instanceof HTMLElement && !rows.has(element);
+      element = element.nextElementSibling
+    ) {
+      if (isLeaving(element) || element.hidden) {
+        continue;
+      }
+      if (element.getAttribute('aria-hidden') === 'true') {
+        break;
+      }
+      bottom = Math.max(
+        bottom,
+        layoutTop(element, list) + element.offsetHeight,
+      );
+    }
+    return bottom;
+  }
+
+  /**
+   * Which of the mounted rows `order` bound the moves: those in a run of
+   * kept items that reaches an end of the collection's full order.
+   */
+  private boundsIn(order: ReadonlyArray<HTMLElement>): boolean[] {
+    const isBoundAt = this.boundsOf(order);
+    return order.map((_, index) => isBoundAt(this.placeOf(order, index) - 1));
+  }
+
+  /**
+   * Whether a 0-based place of the full order bounds the moves, over the
+   * mounted rows `order`: its item stays where it is, in a run of such items
+   * that reaches an end of the order. A run in the middle is passed, as is
+   * one whose end the rows cannot tell. Each place is read once per call, so
+   * a long kept run costs its length, not its square.
+   */
+  private boundsOf(
+    order: ReadonlyArray<HTMLElement>,
+  ): (place: number) => boolean {
+    const indexByPlace = new Map<number, number>();
+    order.forEach((_, index) => {
+      indexByPlace.set(this.placeOf(order, index) - 1, index);
+    });
+    const total = this.countOf(order);
+    const kept = new Map<number, boolean | undefined>();
+    // Whether the item at `place` stays where it is: a mounted row without a
+    // handle, or an unmounted item the reorderable keeps. Undefined for an
+    // unmounted item the rows cannot name.
+    const isKeptAt = (place: number): boolean | undefined => {
+      if (!kept.has(place)) {
+        const index = indexByPlace.get(place);
+        const key = index == null ? this.rows.keyAt?.(place) : undefined;
+        kept.set(
+          place,
+          index != null
+            ? this.handleIn(order[index]) == null
+            : key === undefined
+              ? undefined
+              : this.options?.isReorderable?.(key) === false,
+        );
+      }
+      return kept.get(place);
+    };
+    const reaches = {start: new Map<number, boolean>(), end: new Map()};
+    // Whether the kept run from `place` reaches the order's end that way.
+    const reachesEnd = (place: number, direction: -1 | 1): boolean => {
+      const known: Map<number, boolean> =
+        direction < 0 ? reaches.start : reaches.end;
+      const walked: number[] = [];
+      let at = place;
+      let result: boolean;
+      for (;;) {
+        if (at < 0 || at >= total) {
+          result = true;
+          break;
+        }
+        const seen = known.get(at);
+        if (seen != null) {
+          result = seen;
+          break;
+        }
+        if (isKeptAt(at) !== true) {
+          result = false;
+          break;
+        }
+        walked.push(at);
+        at += direction;
+      }
+      for (const step of walked) {
+        known.set(step, result);
+      }
+      return result;
+    };
+    return place =>
+      isKeptAt(place) === true &&
+      (reachesEnd(place, -1) || reachesEnd(place, 1));
+  }
+
+  /**
+   * The index in `order` of the mounted row at the 0-based `place` of the
+   * full order, or -1 when that row is not mounted.
+   */
+  private indexAt(order: ReadonlyArray<HTMLElement>, place: number): number {
+    return order.findIndex(
+      (_, index) => this.placeOf(order, index) === place + 1,
+    );
+  }
+
+  /**
+   * The 1-based place of the row at `index` in `order`, counted in the
+   * collection's full order. A collection that mounts only some of its items
+   * places its rows through `rows.indexOf`.
+   */
+  private placeOf(order: ReadonlyArray<HTMLElement>, index: number): number {
+    return (this.rows.indexOf?.(order[index]) ?? index) + 1;
+  }
+
+  /** How many items the collection holds, mounted or not. */
+  private countOf(order: ReadonlyArray<HTMLElement>): number {
+    return this.rows.count?.() ?? order.length;
+  }
+
+  /**
+   * The full-order index a row moved from `order` to `to` lands at. It takes
+   * the place of the row that is at `to` before the move, whichever way it
+   * moves.
+   */
+  private reportedTo(order: ReadonlyArray<HTMLElement>, to: number): number {
+    return this.rows.indexOf?.(order[to]) ?? to;
   }
 
   // --- Reorder mode ----------------------------------------------------
@@ -1192,13 +1382,13 @@ export class ListReorderController implements ListReorderSession {
     if (list == null || row == null) {
       return;
     }
-    const rows = this.rows.read(list);
+    const rows = this.readRows(list);
     const index = rows.indexOf(row);
     this.announce(
       this.messages?.modeDone(
-        this.nameOf(row, index),
-        index + 1,
-        rows.length,
+        this.nameOf(rows, index),
+        this.placeOf(rows, index),
+        this.countOf(rows),
       ) ?? '',
     );
   }
@@ -1496,7 +1686,7 @@ export class ListReorderController implements ListReorderSession {
     }
     // A drop still waiting for its commit is settled where it is.
     this.flushPending();
-    const rows = this.rows.read(list);
+    const rows = this.readRows(list);
     const dragged = rows.indexOf(row);
     const movable = rows.map(element => this.handleIn(element) != null);
     if (dragged < 0 || !movable[dragged]) {
@@ -1509,14 +1699,20 @@ export class ListReorderController implements ListReorderSession {
     const lineSpan = lineSpanOf(row, list);
     const previewSpan = previewSpanOf(row, list);
     const isStatic = getComputedStyle(list).position === 'static';
-    const bounds = boundsOf(movable);
+    const bounds = this.boundsIn(rows);
+    const rowSet = new Set<Element>(rows);
+    const bottoms = rows.map(element => this.bandBottom(rowSet, element, list));
     const geometry: ReorderGeometry = {
       rows: rows.map((element, index) => ({
         top: tops[index],
-        height: heights[index],
+        // A row's band holds what follows it before the next row, such as
+        // an expanded table row's details. The dragged row is its own size,
+        // as its preview is.
+        height:
+          index === dragged ? heights[index] : bottoms[index] - tops[index],
         isFixed: bounds[index],
       })),
-      gap: rows.length > 1 ? Math.max(0, tops[1] - tops[0] - heights[0]) : 0,
+      gap: this.gapOf(rows, tops, bottoms),
     };
     // The list's layout origin in the viewport, from the dragged row's box
     // without the offset it may still be moving by.
@@ -1546,8 +1742,10 @@ export class ListReorderController implements ListReorderSession {
     const background = isTransparent(getComputedStyle(row).backgroundColor)
       ? paintedBackground(list)
       : null;
-    // The copy reads the row's styles, so it is made before the first write.
+    // The copy reads the row's styles, so it is made, and fitted to the row's
+    // layout, before the first write.
     const copy = previewCopyOf(row);
+    this.rows.fitPreview?.(copy, row);
     for (const element of rows) {
       if (element.style.translate === '') {
         element.style.translate = '0px 0px';
@@ -1609,7 +1807,10 @@ export class ListReorderController implements ListReorderSession {
     this.moveTo(dragged);
     this.track(y);
     this.announce(
-      this.messages?.pickedUp(dragged + 1, rows.length) ?? '',
+      this.messages?.pickedUp(
+        this.placeOf(rows, dragged),
+        this.countOf(rows),
+      ) ?? '',
       'polite',
     );
     return true;
@@ -1870,7 +2071,11 @@ export class ListReorderController implements ListReorderSession {
     const droppedTop =
       geometry.rows[dragged].top + shownY(session.preview, motionNow());
     this.clearOverlays(session);
-    const dropped = this.messages?.dropped(position + 1, rows.length) ?? '';
+    const dropped =
+      this.messages?.dropped(
+        this.reportedTo(rows, position) + 1,
+        this.countOf(rows),
+      ) ?? '';
     const key = this.keyOf(element);
     const options = this.options;
     if (position === dragged || options == null || key == null) {
@@ -1885,9 +2090,13 @@ export class ListReorderController implements ListReorderSession {
     }
     this.announceWhenCommitted({
       row: element,
-      to: position,
+      to: this.reportedTo(rows, position),
       landed: () => dropped,
-      kept: this.messages?.cancelled(dragged + 1, rows.length) ?? '',
+      kept:
+        this.messages?.cancelled(
+          this.placeOf(rows, dragged),
+          this.countOf(rows),
+        ) ?? '',
       politeness: 'polite',
     });
     this.pending = {
@@ -1902,7 +2111,7 @@ export class ListReorderController implements ListReorderSession {
       releasedAt,
       background: session.background,
     };
-    options.onReorder({key, to: position});
+    options.onReorder({key, to: this.reportedTo(rows, position)});
     // A consumer that does not apply the move by the end of the task gets
     // its rows back where they were.
     this.fallback = setTimeout(() => {
@@ -1934,7 +2143,10 @@ export class ListReorderController implements ListReorderSession {
       session.restore,
     );
     this.announce(
-      this.messages?.cancelled(session.dragged + 1, session.rows.length) ?? '',
+      this.messages?.cancelled(
+        this.placeOf(session.rows, session.dragged),
+        this.countOf(session.rows),
+      ) ?? '',
     );
   }
 
@@ -1983,7 +2195,7 @@ export class ListReorderController implements ListReorderSession {
     if (pending == null) {
       return;
     }
-    const current = this.rows.read(pending.list);
+    const current = this.readRows(pending.list);
     if (!sameOrder(current, pending.rows)) {
       // The commit came but its layout effect has not run yet.
       return;
@@ -2062,25 +2274,35 @@ export class ListReorderController implements ListReorderSession {
     if (list == null) {
       return;
     }
+    // Development only, so production bundles carry none of the text.
     if (
+      process.env.NODE_ENV !== 'production' &&
       this.keys.size === 0 &&
       this.options != null &&
       this.options.isReorderable == null &&
-      list.children.length > 0
+      this.hasRows(list)
     ) {
-      this.warn(
-        'List',
-        '`reorderable` is set, but no ListItem has an `itemKey`: give each ' +
-          'row the key its moves report.',
-      );
+      if (this.rows === CHILD_ROWS) {
+        this.warn(
+          'List',
+          '`reorderable` is set, but no ListItem has an `itemKey`: give ' +
+            'each row the key its moves report.',
+        );
+      } else {
+        this.warn(
+          'Reorder',
+          '`reorderable` is set, but no row has an `itemKey`: give each ' +
+            'row the key its moves report.',
+        );
+      }
     }
     const session = this.session;
-    if (session != null && !sameOrder(this.rows.read(list), session.rows)) {
+    if (session != null && !sameOrder(this.readRows(list), session.rows)) {
       // The rows changed under the drag.
       this.cancel();
     }
     const pending = this.pending;
-    if (pending != null && !sameOrder(this.rows.read(list), pending.rows)) {
+    if (pending != null && !sameOrder(this.readRows(list), pending.rows)) {
       this.pending = null;
       if (this.fallback != null) {
         clearTimeout(this.fallback);
@@ -2089,10 +2311,7 @@ export class ListReorderController implements ListReorderSession {
       this.rebase(pending);
     }
     const announcement = this.announcement;
-    if (
-      announcement != null &&
-      this.rows.read(list).indexOf(announcement.row) === announcement.to
-    ) {
+    if (announcement != null && this.hasLanded(list, announcement)) {
       this.announcement = null;
       if (this.announcementFallback != null) {
         clearTimeout(this.announcementFallback);
@@ -2102,7 +2321,7 @@ export class ListReorderController implements ListReorderSession {
     }
     const move = this.committedMove;
     let slide: (() => void) | null = null;
-    if (move != null && !sameOrder(this.rows.read(list), move.rows)) {
+    if (move != null && !sameOrder(this.readRows(list), move.rows)) {
       this.committedMove = null;
       if (this.moveFallback != null) {
         clearTimeout(this.moveFallback);
@@ -2259,19 +2478,29 @@ export class ListReorderController implements ListReorderSession {
       return () => this.clearModeLine();
     }
     const step = this.lastStep ?? -1;
-    const rows = this.rows.read(list);
+    const rows = this.readRows(list);
+    const rowSet = new Set<Element>(rows);
     const index = rows.indexOf(row);
     const top = layoutTop(row, list);
-    const bottom = top + row.offsetHeight;
-    const neighbour = rows[index + step];
+    // The line stands between the bands of the row and the row next to it in
+    // the full order, so it never crosses an element in a band, such as an
+    // expanded row's details. A neighbour across a window's spacer is not
+    // next to it: the line then stands at the row's own edge.
+    const other = index + step;
+    const neighbour =
+      other >= 0 &&
+      other < rows.length &&
+      Math.abs(this.placeOf(rows, other) - this.placeOf(rows, index)) === 1
+        ? rows[other]
+        : null;
+    // Rows that overlap, as with a negative margin, have no space between
+    // them: the line then stands at the row's own edge.
+    const bottom = this.bandBottom(rowSet, row, list);
     const gap =
       neighbour == null
         ? 0
         : step < 0
-          ? Math.max(
-              0,
-              top - (layoutTop(neighbour, list) + neighbour.offsetHeight),
-            )
+          ? Math.max(0, top - this.bandBottom(rowSet, neighbour, list))
           : Math.max(0, layoutTop(neighbour, list) - bottom);
     const center = step < 0 ? top - gap / 2 : bottom + gap / 2;
     const span = lineSpanOf(row, list);
@@ -2373,22 +2602,37 @@ export class ListReorderController implements ListReorderSession {
     ) {
       return;
     }
-    const rows = this.rows.read(list);
+    const rows = this.readRows(list);
     const index = rows.indexOf(row);
-    const to = index + delta;
-    if (to < 0 || to >= rows.length) {
+    if (index < 0) {
       return;
     }
-    if (boundsOf(rows.map(element => this.handleIn(element) != null))[to]) {
-      this.announce(this.messages?.refused(this.nameOf(rows[to], to)) ?? '');
+    // The move counts in the full order, so a row mounted apart from the
+    // others, such as a focused row a window keeps, moves one place.
+    const target = this.placeOf(rows, index) - 1 + delta;
+    if (target < 0 || target >= this.countOf(rows)) {
+      return;
+    }
+    const to = this.indexAt(rows, target);
+    if (this.boundsOf(rows)(target)) {
+      this.announce(
+        this.messages?.refused(
+          to >= 0
+            ? this.nameOf(rows, to)
+            : (this.messages?.itemAt(target + 1) ?? ''),
+        ) ?? '',
+      );
       return;
     }
     this.focusRow = row;
     this.lastStep = delta;
     this.announceWhenCommitted({
       row,
-      to,
-      landed: () => this.placeIn(this.rows.read(list), to),
+      to: target,
+      landed: () => {
+        const current = this.readRows(list);
+        return this.placeIn(current, current.indexOf(row));
+      },
       kept: this.placeIn(rows, index),
       politeness: undefined,
     });
@@ -2414,19 +2658,39 @@ export class ListReorderController implements ListReorderSession {
         }
       }, 0);
     }
-    options.onReorder({key, to});
+    options.onReorder({key, to: target});
   }
 
-  /** What reorder mode announces for the row at `at` in `order`. */
+  /** Whether a move's row is at the place in the full order it moved to. */
+  private hasLanded(
+    list: HTMLElement,
+    announcement: PendingAnnouncement,
+  ): boolean {
+    const current = this.readRows(list);
+    const at = current.indexOf(announcement.row);
+    return at >= 0 && this.placeOf(current, at) - 1 === announcement.to;
+  }
+
+  /**
+   * What reorder mode announces for the row at `at` in `order`. A neighbour
+   * that is not mounted is named after its place.
+   */
   private placeIn(order: ReadonlyArray<HTMLElement>, at: number): string {
-    const name = (index: number) => this.nameOf(order[index], index);
+    const position = this.placeOf(order, at);
+    const total = this.countOf(order);
+    const neighbour = (place: number) => {
+      const index = this.indexAt(order, place - 1);
+      return index >= 0
+        ? this.nameOf(order, index)
+        : (this.messages?.itemAt(place) ?? '');
+    };
     return (
       this.messages?.place(
-        name(at),
-        at + 1,
-        order.length,
-        at > 0 ? name(at - 1) : null,
-        at < order.length - 1 ? name(at + 1) : null,
+        this.nameOf(order, at),
+        position,
+        total,
+        position > 1 ? neighbour(position - 1) : null,
+        position < total ? neighbour(position + 1) : null,
       ) ?? ''
     );
   }

@@ -201,8 +201,22 @@ export interface ListReorderSession {
   listLayout(list: ReorderListFacts): StyleXStyles;
 }
 
-/** How a reorder session finds a collection's rows in its container. */
-export interface ReorderRows {
+/**
+ * How a reorder session finds a collection's rows in its container. A
+ * collection that mounts only some of its items gives `indexOf` and `count`
+ * together.
+ */
+export type ReorderRows = ReorderRowsInContainer &
+  (
+    | {
+        readonly indexOf?: undefined;
+        readonly count?: undefined;
+        readonly keyAt?: undefined;
+      }
+    | ReorderRowsInFullOrder
+  );
+
+interface ReorderRowsInContainer {
   /** The rows that hold a place in the order, in order. */
   read(container: HTMLElement): HTMLElement[];
   /**
@@ -210,6 +224,35 @@ export interface ReorderRows {
    * exit is a row, but holds no place in the order.
    */
   holds(element: Element, container: HTMLElement): boolean;
+  /**
+   * Fits the drag preview, a copy of `row`, to the row's layout before it
+   * shows. The drag draws the copy outside the collection's layout. So the
+   * copy loses a layout that comes from the container, such as a table
+   * row's cell widths. It reads `row` before the drag's first write.
+   */
+  fitPreview?(preview: HTMLElement, row: HTMLElement): void;
+}
+
+/** The places of a collection's mounted rows in its full order. */
+interface ReorderRowsInFullOrder {
+  /**
+   * The row's 0-based index in the collection's full order. Moves report it,
+   * and announcements count from it. Without it, a row's index is its place
+   * among the rows `read` returns.
+   */
+  indexOf(row: HTMLElement): number;
+  /**
+   * How many items the collection's full order holds, mounted or not.
+   * Without it, the count is the number of rows `read` returns.
+   */
+  count(): number;
+  /**
+   * The key of the item at a 0-based place of the full order that is not
+   * mounted. With it, a run of items the reorderable keeps at an end of the
+   * order bounds the moves even where it is not mounted. Without it, a run
+   * bounds them only where its mounted rows reach an end of the full order.
+   */
+  keyAt?(place: number): Key | undefined;
 }
 
 /** The machinery a reorderable object carries. */
@@ -257,19 +300,22 @@ export interface ReorderSessionOf {
  * run by `reorderable`'s engine. Both fields are null without an object.
  * `hintId` names the handles' instructions. The object may be made on every
  * render: the session lasts as long as its engine and reads the object's
- * latest callbacks.
+ * latest callbacks. `rows`, when given, finds the rows instead; keep it
+ * stable, as a new one starts a new session.
  */
 export function useReorderSession(
   reorderable: Reorderable | undefined,
   getList: () => HTMLElement | null,
   hintId: string,
+  rows?: ReorderRows,
 ): ReorderSessionOf {
   const reorder = reorderable as ReorderableInternals | undefined;
   const engine = reorder?.[REORDER_ENGINE];
   const getListRef = useCommittedRef(getList);
   const session = useMemo(
-    () => engine?.createSession(() => getListRef.current(), hintId) ?? null,
-    [engine, hintId, getListRef],
+    () =>
+      engine?.createSession(() => getListRef.current(), hintId, rows) ?? null,
+    [engine, hintId, getListRef, rows],
   );
   return {session, options: reorder?.options ?? null};
 }
