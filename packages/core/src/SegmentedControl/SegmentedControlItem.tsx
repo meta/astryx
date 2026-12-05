@@ -31,6 +31,7 @@ import {
   fontWeightVars,
   shadowVars,
   typeScaleVars,
+  focusVars,
 } from '../theme/tokens.stylex';
 import {useSegmentedControlContext} from './SegmentedControlContext';
 import type {SegmentedControlSize} from './SegmentedControlContext';
@@ -139,6 +140,26 @@ const styles = stylex.create({
     flex: 1,
     minWidth: 0,
     justifyContent: 'center',
+  },
+  // A labelled segment shrinks to truncate its label, but not below the
+  // 24 CSS px minimum target (WCAG 2.5.8). Where the segments cannot fit at
+  // that width, the track scrolls them.
+  minimumTarget: {
+    minWidth: 24,
+  },
+  // In a scrolling track, a labelled segment takes its full width.
+  scrollTarget: {
+    flexGrow: 0,
+    flexShrink: 0,
+    flexBasis: 'auto',
+  },
+  // In a scrolling track, every segment's focus ring sits inside it, where
+  // the track does not clip it.
+  scrollRing: {
+    outlineOffset: {
+      default: null,
+      ':focus-visible': `calc(-1 * ${focusVars['--focus-outline-width']})`,
+    },
   },
   // An icon-only segment has no label to truncate, so it keeps its size.
   iconOnly: {
@@ -277,7 +298,9 @@ export function SegmentedControlItem({
           styles.base,
           sizeStyles[size],
           isFill && styles.fill,
-          isLabelHidden && styles.iconOnly,
+          isLabelHidden ? styles.iconOnly : styles.minimumTarget,
+          ctx.isScrolling === true && !isLabelHidden && styles.scrollTarget,
+          ctx.isScrolling === true && styles.scrollRing,
           isSelected && styles.selected,
           // The shared hover and pressed overlay, on the segments a press can
           // change: the selected segment keeps its raised surface as it is.

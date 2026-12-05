@@ -9,7 +9,7 @@
  * @output useSegmentedTouchTracking (a press of any pointer, landing to
  *   lift, and its ClickWait), and segmentTargetAt, measureSegments,
  *   measureLiftArea, liftTargetAt and createSegmentLiftTarget, the segment a
- *   pointer counts for
+ *   pointer counts for, and cancelRevealsFocus
  * @position Internal to SegmentedControl; drives useSegmentedSelectionMotion.ts
  *
  * SYNC: When modified, update:
@@ -28,6 +28,8 @@ import {
 } from '../hooks/actionGroupTracker';
 import {lockSelection} from '../gestures/selectionLock';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
+import {useCommittedRef} from '../hooks/useCommittedRef';
+import {revealInScroller} from '../hooks/useScrollOverflow';
 import {awaitBrowserClick, clickForLift} from '../utils/browserClickWait';
 import {HIT_INSET_PROPERTIES, type HitInsets} from '../utils/hitArea';
 import {armClickGuard} from '../utils/clickGuard';
@@ -171,6 +173,53 @@ export function liftTargetAt(
   return segmentTargetAt(x, segments);
 }
 
+/**
+ * Whether a cancelled press reveals the segment it focused. The browser can
+ * take a finger or a pen to scroll, and a scroll reveals nothing. A press a
+ * window blur ends, from any pointer, reveals it. So does a mouse press.
+ */
+export function cancelRevealsFocus(
+  pointerType: string,
+  document: Document,
+): boolean {
+  return pointerType === 'mouse' || !document.hasFocus();
+}
+
+/**
+ * After a press that commits nothing, the segment the press focused comes
+ * into view on a scrolling track: the press itself scrolls nothing.
+ */
+function revealFocusedIn(track: HTMLElement, isDraggable: boolean): void {
+  if (isDraggable) {
+    return;
+  }
+  const focused = track.ownerDocument.activeElement;
+  if (focused instanceof HTMLElement && track.contains(focused)) {
+    revealInScroller(track, focused.closest<HTMLElement>('[role="radio"]'));
+  }
+}
+
+/** The track's visible span and `segment`'s span, in viewport x. */
+function shownSpanOf(
+  track: HTMLElement,
+  segment: HTMLElement | null,
+): {left: number; right: number; beganLeft: number; beganRight: number} {
+  const view = track.getBoundingClientRect();
+  const box = segment?.getBoundingClientRect() ?? view;
+  return {
+    left: view.left,
+    right: view.right,
+    beganLeft: box.left,
+    beganRight: box.right,
+  };
+}
+
+/** `x` moved inside `track`'s visible box, so it lands on a shown segment. */
+function clampToShown(track: HTMLElement, x: number): number {
+  const view = track.getBoundingClientRect();
+  return Math.min(Math.max(x, view.left + 1), view.right - 1);
+}
+
 const NO_AREA: ReadonlyArray<ControlBounds> = [];
 
 /**
@@ -249,15 +298,28 @@ export function useSegmentedTouchTracking(
   trackRef: RefObject<HTMLElement | null>,
   motion: SegmentedSelectionMotion,
   isEnabled: boolean,
+  isDraggable: boolean = true,
 ): ClickWait {
   /** The horizontal pan began for this touch: it is a drag, not a tap. */
   const isDraggingRef = useRef(false);
+  /** A scrolling track counts a lift only on its visible part. */
+  const isDraggableRef = useCommittedRef(isDraggable);
   /** The press began on the selected segment, so the lens shows it. */
   const isLensPressRef = useRef(false);
   /** Escape cancelled this press: the rest of it changes nothing. */
   const isCancelledRef = useRef(false);
   /** The segments as the finger found them (disabled ones too). */
   const segmentsRef = useRef<SegmentSpan[]>([]);
+  /**
+   * A scrolling track's visible span and the pressed segment's span, read at
+   * the press: no drag scrolls the track, so they hold until the lift.
+   */
+  const shownSpanRef = useRef<{
+    left: number;
+    right: number;
+    beganLeft: number;
+    beganRight: number;
+  } | null>(null);
   /** The lift area as the finger found it. */
   const areaRef = useRef<ReadonlyArray<ControlBounds>>(NO_AREA);
   const trackerRef = useRef<ActionGroupTracker | null>(null);
@@ -274,10 +336,11 @@ export function useSegmentedTouchTracking(
     tracksAlong: 'x',
     // The press controller paints the touched segment, as everywhere under a
     // finger. Once a press from another segment drags, the tracker paints the
-    // segment it would commit. A held lens shows the selected face instead.
+    // segment it would commit. A held lens shows the selected face instead,
+    // except on a scrolling track, where the lens does not move.
     paintsHighlight: item =>
       isDraggingRef.current &&
-      !isLensPressRef.current &&
+      (!isLensPressRef.current || !isDraggableRef.current) &&
       item.getAttribute('aria-checked') !== 'true',
     onCancel: () => {
       isCancelledRef.current = true;
@@ -328,7 +391,8 @@ export function useSegmentedTouchTracking(
   usePressTracker(attachRef, {
     isEnabled: () => isEnabled,
     onHighlightChange: isHighlighted => {
-      if (isHighlighted) {
+      // A scrolling track clips a lifted lens, so nothing lifts there.
+      if (isHighlighted && isDraggableRef.current) {
         motion.highlighted();
       }
     },
@@ -348,6 +412,9 @@ export function useSegmentedTouchTracking(
           isLensPressRef.current =
             tracker.beganOn?.getAttribute('aria-checked') === 'true';
           motion.begin(track, tracker.beganOn, touch.pointerType === 'touch');
+          shownSpanRef.current = isDraggableRef.current
+            ? null
+            : shownSpanOf(track, tracker.beganOn);
           break;
         }
         case 'touchUpInside':
@@ -356,6 +423,7 @@ export function useSegmentedTouchTracking(
             // The browser's own click for this lift still comes when it ends
             // on the segment the press began on. The guard takes it.
             armClickGuard(track.ownerDocument);
+            revealFocusedIn(track, isDraggableRef.current);
             break;
           }
           if (hasNoLayout(segmentsRef.current)) {
@@ -365,9 +433,18 @@ export function useSegmentedTouchTracking(
             motion.cancel();
             break;
           }
-          // The lift decides, wherever the press began.
-          tracker.move(touch.x, touch.y);
+          // The lift decides, wherever the press began. A scrolling track
+          // counts it only on its visible part, so a hidden segment is never
+          // chosen; the chosen one comes into view.
+          const isScrolling = !isDraggableRef.current;
+          tracker.move(
+            isScrolling ? clampToShown(track, touch.x) : touch.x,
+            touch.y,
+          );
           const lifted = tracker.highlighted;
+          if (isScrolling) {
+            revealInScroller(track, lifted);
+          }
           const isTap =
             event === 'touchUpInside' &&
             !isDraggingRef.current &&
@@ -404,13 +481,28 @@ export function useSegmentedTouchTracking(
           clickWait.end();
           tracker.cancel();
           motion.cancel();
+          if (cancelRevealsFocus(touch.pointerType, track.ownerDocument)) {
+            revealFocusedIn(track, isDraggableRef.current);
+          }
           break;
         case 'touchDragInside':
         case 'touchDragOutside':
         case 'touchDragEnter':
-        case 'touchDragExit':
-          // The horizontal pan carries the lens.
+        case 'touchDragExit': {
+          // The horizontal pan carries the lens. A scrolling track pans
+          // nothing, so the drag moves the highlight, the pointer counted on
+          // the track's visible part.
+          const span = shownSpanRef.current;
+          if (span == null || isCancelledRef.current) {
+            break;
+          }
+          const x = Math.min(Math.max(touch.x, span.left + 1), span.right - 1);
+          if (x < span.beganLeft || x > span.beganRight) {
+            isDraggingRef.current = true;
+          }
+          tracker.move(x, touch.y);
           break;
+        }
       }
     },
   });
@@ -441,7 +533,8 @@ export function useSegmentedTouchTracking(
         tracker.move(x, y);
       }
     },
-    {isEnabled},
+    // While the track scrolls, a swipe scrolls it, so nothing drags.
+    {isEnabled: isEnabled && isDraggable},
   );
   return clickWait;
 }

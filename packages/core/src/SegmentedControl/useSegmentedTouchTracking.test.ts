@@ -4,15 +4,17 @@
  * @file useSegmentedTouchTracking.test.ts
  * @input useSegmentedTouchTracking.ts's segment resolution
  * @output Proof of which segment a finger counts for, the rule the
- *   action-group tracker resolves the highlight and the commit with
+ *   action-group tracker resolves the highlight and the commit with, and when
+ *   a cancelled press reveals its segment
  * @position Testing for /packages/core/src/SegmentedControl/useSegmentedTouchTracking.ts
  */
 
-import {describe, expect, it} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 import {createActionGroupTracker} from '../hooks/actionGroupTracker';
 import {HIT_INSET_PROPERTIES} from '../utils/hitArea';
 import {SEGMENT_SELECTOR} from './useSegmentedSelectionMotion';
 import {
+  cancelRevealsFocus,
   createSegmentLiftTarget,
   liftTargetAt,
   measureLiftArea,
@@ -224,5 +226,23 @@ describe('a lift through the tracker, when a caller wraps the segments', () => {
     expect(liftAt(wrappedTrack(rows), 160, 40)).toBe('b');
     expect(liftAt(wrappedTrack(rows), 160, 80)).toBe('e');
     expect(liftAt(wrappedTrack(rows), 60, 120)).toBe('g');
+  });
+});
+
+describe('a cancelled press on a scrolling track', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('reveals its focused segment for a mouse, or for any pointer once the window has lost focus', () => {
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    expect(cancelRevealsFocus('mouse', document)).toBe(true);
+    // The browser took the touch or the pen to scroll: the track stays.
+    expect(cancelRevealsFocus('touch', document)).toBe(false);
+    expect(cancelRevealsFocus('pen', document)).toBe(false);
+    // A window blur ended the press.
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    expect(cancelRevealsFocus('pen', document)).toBe(true);
+    expect(cancelRevealsFocus('touch', document)).toBe(true);
   });
 });
