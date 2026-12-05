@@ -19,7 +19,7 @@ import type {ContextMenuAttachedRequest} from './ContextMenu';
 /**
  * The containers of the attached menus on the page, from every copy of Core.
  * An element's request ignores an input inside one that sits inside the
- * element.
+ * element, in the document or an open shadow root.
  */
 const menuContainers = sharedWeakSet<Node>('context-menu/containers', 1);
 
@@ -61,7 +61,8 @@ export interface ContextMenuRequests {
  * `forward`. A disabled menu's request registers nothing, so enabling
  * attaches it again, and disabling an open menu closes it. `menuContainer`
  * is the menu's container: until `destroy`, an input inside it, or inside any
- * other attached menu's container below the element, makes no request.
+ * other attached menu's container below the element, makes no request in
+ * the document or an open shadow root.
  */
 export function attachContextMenuRequests(
   element: HTMLElement,
