@@ -238,8 +238,8 @@ describe('Table column header groups', () => {
     const handle = screen.getAllByRole('separator')[0];
     handle.focus();
     fireEvent.keyDown(handle, {key: 'ArrowRight'});
-    // The committed width replaces the col, so no inline width from the
-    // resize outlives it.
+    // Region's committed width replaces its col, so no inline width from the
+    // resize stays on it.
     cols = columnElements();
     expect(cols[0].style.width).toBe('');
     expect(styledWidth(cols[0])).toBe('210px');
