@@ -12,7 +12,9 @@
 # runs.
 name: Chrome macOS stills
 # GitHub sets this title from the dispatch inputs before any job runs, so no code a run executes can change it;
-# dedupe trusts an earlier run's key only when that run's title names the same inputs.
+# dedupe trusts an earlier run's key only when that run's title names the same pull request, head, base and publish
+# choice. The title does not name the cells: the key does, and only that pull request's own code can upload a key in
+# a run with its title.
 run-name: "Chrome macOS stills #${{ inputs.pr }} at ${{ inputs.head_sha }} base ${{ inputs.base_sha || '-' }} publish ${{ inputs.publish }}"
 
 on:
@@ -107,9 +109,10 @@ jobs:
             // A moved head reuses nothing, so the stills job reports the move.
             const {data: pull} = await github.rest.pulls.get({...context.repo, pull_number: Number(process.env.PR)});
             if (pull.head.sha !== process.env.HEAD_SHA) return;
-            // Only runs on main in this repository count, and only a dispatch of this workflow whose title names
-            // these inputs: a run executes the pull request's build code, which can upload any artifact name, but
-            // GitHub sets the title from the dispatch inputs, so another pull request's run can never match.
+            // Only runs on main in this repository count, and only a dispatch of this workflow, made in the last
+            // six days, whose title names this pull request, head, base and publish choice: a run executes the pull
+            // request's build code, which can upload any artifact name, but GitHub sets the title from the dispatch
+            // inputs, so another pull request's run can never match.
             const {mainArtifacts} = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/lib/main-artifact.cjs`);
             const keys = await mainArtifacts({github, ...context.repo, name: `chrome-macos-stills-key-${key}`});
             const title = `Chrome macOS stills #${process.env.PR} at ${process.env.HEAD_SHA} base ${process.env.BASE_SHA || '-'} publish ${process.env.PUBLISH}`;
@@ -120,6 +123,7 @@ jobs:
               if (
                 run.display_title !== title ||
                 run.event !== 'workflow_dispatch' ||
+                Date.now() - Date.parse(run.created_at) > 6 * 24 * 60 * 60_000 ||
                 run.path.split('@')[0] !== '.github/workflows/chrome-macos-stills.yml'
               )
                 continue;
@@ -144,8 +148,9 @@ jobs:
   stills:
     needs: dedupe
     # Runs unless dedupe found a kept complete run of this workflow from main,
-    # dispatched with these inputs in the last six days and at the current head;
-    # a failed dedupe still runs it.
+    # dispatched in the last six days for this pull request, head, base and
+    # publish choice, with a key for these cells (a key only this pull request's
+    # own code could also have uploaded); a failed dedupe still runs it.
     if: ${{ !cancelled() && needs.dedupe.outputs.reuse == '' }}
     # The macOS image the native Swift job uses.
     runs-on: macos-15
@@ -356,8 +361,9 @@ jobs:
 
   # The dedupe key of a complete run: its stills succeeded, its base build and
   # capture steps succeeded, and it published when asked. dedupe reuses a key
-  # only from a run whose title names the same inputs, and only while that
-  # run's stills artifact is unexpired.
+  # only from a run dispatched in the last six days whose title names the same
+  # pull request, head, base and publish choice, and only while that run's
+  # stills artifact is unexpired.
   record:
     needs: [dedupe, stills, publish]
     if: >-

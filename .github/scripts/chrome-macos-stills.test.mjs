@@ -1214,7 +1214,7 @@ describe('the stills dedupe', () => {
     }
   });
 
-  it('runs the macOS job unless a kept complete run of this workflow from main, dispatched with these inputs at the current head, has the key, and fails open', () => {
+  it('runs the macOS job unless a kept complete run of this workflow from main, dispatched in the last 6 days for this pull request, head, base and publish choice, has the key (which only that pull request could also upload), and fails open', () => {
     const {dedupe, stills, record} = workflow.jobs;
     expect(dedupe['runs-on']).toBe('ubuntu-slim');
     expect(dedupe.steps.every(step => step['continue-on-error'] === true)).toBe(
@@ -1239,7 +1239,7 @@ describe('the stills dedupe', () => {
     );
   });
 
-  it('reuses a key only while its run keeps the stills, and expires the key before them', () => {
+  it('reuses a run only within 6 days of its dispatch and while it keeps the stills, and keeps the key no longer than the stills', () => {
     const upload = (job, name) =>
       workflow.jobs[job].steps.find(step => step.name === name).with;
     const stillsDays = upload('stills', 'Upload the stills')['retention-days'];
@@ -1258,6 +1258,10 @@ describe('the stills dedupe', () => {
     );
     expect(find).toContain('getWorkflowRun');
     expect(find).toContain('run.display_title !== title');
+    // A run dispatched more than six days ago is not reused, even if a late re-run uploaded its key.
+    expect(find).toContain(
+      'Date.now() - Date.parse(run.created_at) > 6 * 24 * 60 * 60_000',
+    );
     expect(find).toContain(
       "const title = `Chrome macOS stills #${process.env.PR} at ${process.env.HEAD_SHA} base ${process.env.BASE_SHA || '-'} publish ${process.env.PUBLISH}`;",
     );
