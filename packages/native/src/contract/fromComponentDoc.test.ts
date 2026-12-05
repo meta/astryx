@@ -80,8 +80,16 @@ describe('fromComponentDoc', () => {
       async: true,
     });
     expect(saver.webOnly.map(prop => prop.name)).toContain('otherAction');
-    expect(generateSwift([saver])['Saver.swift']).toContain(
+    const saverSwift = generateSwift([saver])['Saver.swift'];
+    expect(saverSwift).toContain(
       'public var saveAction: (@MainActor () async -> Void)?',
+    );
+    // Swift 6 needs the wire's Action closure to be Sendable.
+    expect(saverSwift).toContain(
+      'saveAction: listens("saveAction") ? { @Sendable @MainActor in send(',
+    );
+    expect(saverSwift).toContain(
+      'changeAction: listens("changeAction") ? { @Sendable @MainActor arg0 in send(',
     );
   });
 

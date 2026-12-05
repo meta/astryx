@@ -214,6 +214,28 @@ import Testing
 // Core Button's clickAction: it runs after onClick, once per press in flight
 // unless interruptible, and the Button is busy until it returns.
 
+/// What a test's Actions record, held on the main actor so a main-actor
+/// Action can change it under Swift 6 concurrency checking.
+@MainActor
+private final class ActionLog {
+  var order: [String] = []
+  var releases: [CheckedContinuation<Void, Never>] = []
+
+  /// An Action that records itself and waits until the test releases it.
+  func action(_ name: String = "action") -> @MainActor () async -> Void {
+    { [self] in
+      order.append(name)
+      await withCheckedContinuation { releases.append($0) }
+    }
+  }
+
+  func releaseAll() {
+    let pending = releases
+    releases = []
+    pending.forEach { $0.resume() }
+  }
+}
+
 @MainActor
 private func settle(_ done: () -> Bool) async {
   for _ in 0..<1000 where !done() {
@@ -223,19 +245,15 @@ private func settle(_ done: () -> Bool) async {
 
 @MainActor
 @Test func aClickActionRunsAfterOnClickOncePerActionInFlight() async {
-  var order: [String] = []
-  var release: CheckedContinuation<Void, Never>?
-  let button = Astryx.Button(label: "Save", onClick: { order.append("click") }, clickAction: {
-    order.append("action")
-    await withCheckedContinuation { release = $0 }
-  })
+  let log = ActionLog()
+  let button = Astryx.Button(label: "Save", onClick: { log.order.append("click") }, clickAction: log.action())
   button.activate()
   button.activate()
-  await settle { release != nil }
-  #expect(order == ["click", "action"])
+  await settle { log.releases.count == 1 }
+  #expect(log.order == ["click", "action"])
   #expect(button.isPending)
   #expect(button.loadingValue == "Loading")
-  release?.resume()
+  log.releaseAll()
   await settle { !button.isPending }
   #expect(!button.isPending)
   #expect(button.loadingValue == nil)
@@ -243,33 +261,27 @@ private func settle(_ done: () -> Bool) async {
 
 @MainActor
 @Test func anInterruptibleButtonStartsAnActionOnEachPress() async {
-  var runs = 0
-  var releases: [CheckedContinuation<Void, Never>] = []
-  let button = Astryx.Button(label: "Retry", isInterruptible: true, clickAction: {
-    runs += 1
-    await withCheckedContinuation { releases.append($0) }
-  })
+  let log = ActionLog()
+  let button = Astryx.Button(label: "Retry", isInterruptible: true, clickAction: log.action())
   button.activate()
   button.activate()
-  await settle { releases.count == 2 }
-  #expect(runs == 2)
-  releases.forEach { $0.resume() }
+  await settle { log.releases.count == 2 }
+  #expect(log.order.count == 2)
+  log.releaseAll()
   await settle { !button.isPending }
   #expect(!button.isPending)
 }
 
 @MainActor
 @Test func aPendingActionRevealsItsSpinnerOnlyAfterTheDelay() async throws {
-  var release: CheckedContinuation<Void, Never>?
-  let button = Astryx.Button(label: "Save", clickAction: {
-    await withCheckedContinuation { release = $0 }
-  })
+  let log = ActionLog()
+  let button = Astryx.Button(label: "Save", clickAction: log.action())
   button.activate()
-  await settle { release != nil }
+  await settle { log.releases.count == 1 }
   #expect(!button.showsSpinner)
   try await Task.sleep(for: .milliseconds(450))
   #expect(button.showsSpinner)
-  release?.resume()
+  log.releaseAll()
   await settle { !button.isPending }
   #expect(!button.showsSpinner)
   // Explicit loading on a Button that is not interruptible shows it at once.

@@ -101,7 +101,7 @@ public struct ButtonNode: Decodable, Equatable, Sendable {
       children: props.children,
       tooltip: props.tooltip,
       onClick: listens("onClick") ? { send(AstryxAction(key: key, component: "Button", event: "onClick", args: [])) } : nil,
-      clickAction: listens("clickAction") ? { send(AstryxAction(key: key, component: "Button", event: "clickAction", args: [])) } : nil,
+      clickAction: listens("clickAction") ? { @Sendable @MainActor in send(AstryxAction(key: key, component: "Button", event: "clickAction", args: [])) } : nil,
       href: props.href,
       base: base ?? AstryxBaseProps()
     )
@@ -189,7 +189,7 @@ public struct ButtonNode: Decodable, Equatable, Sendable {
       children: props.children,
       tooltip: props.tooltip,
       onClick: listens("onClick") ? { send(AstryxAction(key: key, component: "Button", event: "onClick", args: [])) } : nil,
-      clickAction: listens("clickAction") ? { send(AstryxAction(key: key, component: "Button", event: "clickAction", args: [])) } : nil,
+      clickAction: listens("clickAction") ? { @Sendable @MainActor in send(AstryxAction(key: key, component: "Button", event: "clickAction", args: [])) } : nil,
       href: props.href,
       base: base ?? AstryxBaseProps()
     )

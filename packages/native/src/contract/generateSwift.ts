@@ -199,7 +199,14 @@ function nodeStruct(
     }
     const params = spec.type.args.map((_, i) => `arg${i}`);
     const values = params.map(param => `AstryxValue(${param})`).join(', ');
-    const closure = `{ ${params.length > 0 ? `${params.join(', ')} in ` : ''}send(AstryxAction(key: key, component: "${name}", event: "${prop}", args: [${values}])) }`;
+    // An Action's type is main-actor isolated, so Swift 6 requires a Sendable
+    // closure; the attributes keep the conditional from inferring a plain one.
+    const attributes = spec.type.async ? '@Sendable @MainActor ' : '';
+    const head =
+      attributes || params.length > 0
+        ? `${attributes}${params.join(', ')}${params.length > 0 ? ' ' : ''}in `
+        : '';
+    const closure = `{ ${head}send(AstryxAction(key: key, component: "${name}", event: "${prop}", args: [${values}])) }`;
     return spec.optional
       ? `      ${prop}: listens("${prop}") ? ${closure} : nil`
       : `      ${prop}: ${closure}`;
