@@ -85,7 +85,8 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Icon           | caller node             | The visible glyph; required.          | Every state; hidden behind the Spinner while pending, unless it paints its own colors (`component:Button` FR8 gap). | required | `component:IconButton` | Stable    | TypeScript rejects a missing `icon`.                           |
 
 Every other concept (variant, size, elevation, pending, availability, link
-mode, width, tooltip) is Button's, with Button's defaults.
+mode, width, tooltip, and the pressed theme state a caller's `aria-pressed`
+sets) is Button's, with Button's defaults (`component:Button` FR14, DEC-2).
 
 ## Behavioral and layout contract
 
@@ -103,12 +104,13 @@ mode, width, tooltip) is Button's, with Button's defaults.
 
 ### Representative states
 
-| State                | Required invariant                                             | Allowed variation           |
-| -------------------- | -------------------------------------------------------------- | --------------------------- |
-| At rest              | Square by default, named by `label`; icon only.                | Variant, size, theme paint. |
-| Floating (elevation) | Shadow for the chosen tier on the surface.                     | Tier.                       |
-| Loading              | Button's pending state: Spinner, `aria-busy`, still focusable. | Spinner delay.              |
-| Disabled             | Button's disabled state (`component:Button` FR10).             | Tooltip present or not.     |
+| State                | Required invariant                                               | Allowed variation            |
+| -------------------- | ---------------------------------------------------------------- | ---------------------------- |
+| At rest              | Square by default, named by `label`; icon only.                  | Variant, size, theme paint.  |
+| Floating (elevation) | Shadow for the chosen tier on the surface.                       | Tier.                        |
+| Loading              | Button's pending state: Spinner, `aria-busy`, still focusable.   | Spinner delay.               |
+| Disabled             | Button's disabled state (`component:Button` FR10).               | Tooltip present or not.      |
+| Pressed toggle       | `aria-pressed` set; `data-is-pressed` reflects it (Button FR14). | Theme paint for `isPressed`. |
 
 ### Transformation and precedence order
 
@@ -160,7 +162,7 @@ it renders Button's `button` target.
 | FR3                  | `IconButton.test.tsx` icon size cases                                                                                                                                                                                                                                                | `sm`, `md`, `lg`; explicit Icon size                                                      | A wrong default Icon size or an overridden explicit size fails.                                                                                                          | `audit:IconButton/layout`        |
 | FR3 (square)         | `IconButtonAudit.a11y.chromium.spec.ts` sensor receipts                                                                                                                                                                                                                              | `sm`, `md`, `lg` in Neutral and Butter, light and dark                                    | A box that is not square, padding at the Neutral theme, an icon off center, or an icon other than 16px (`sm`, `md`) or 20px (`lg`) at the Neutral theme fails a receipt. | `audit:IconButton/layout`        |
 | FR4                  | `IconButton.test.tsx` click, disabled, loading, and elevation cases                                                                                                                                                                                                                  | Click; disabled; loading; `none` and `med` elevation                                      | A click that does not reach `onClick`, a disabled click that does, a busy IconButton without `aria-disabled`, or identical classes for two elevations fails.             | `audit:IconButton/behavior`      |
-| FR4 (variant, size)  | `IconButton.test.tsx` variant and size reflection cases                                                                                                                                                                                                                              | every variant; every size                                                                 | A dropped or wrong `data-variant` or `data-size` fails.                                                                                                                  | `audit:IconButton/behavior`      |
+| FR4 (variant, size)  | `IconButton.test.tsx` variant, size, and pressed-toggle reflection cases                                                                                                                                                                                                             | every variant; every size                                                                 | A dropped or wrong `data-variant` or `data-size` fails.                                                                                                                  | `audit:IconButton/behavior`      |
 | FR4 (reduced motion) | Evidence gap: no test asserts the press or loading result under `prefers-reduced-motion: reduce`. The pressed `IconButtonAudit.a11y.chromium.spec.ts` receipt records the shipped 0.98 press scale with reduced motion on, which fails this clause, as the shipped Spinner fade does | Mouse and touch press; pending `clickAction` or interruptible loading with a fine pointer | A computed transform other than `none` or `scale(1)` during the press, or a Spinner opacity below 1 after loading starts.                                                | `audit:IconButton/behavior`      |
 | AR1, AR4             | `Button.a11y.test.tsx` and `Button.a11y.chromium.spec.ts` IconButton states                                                                                                                                                                                                          | IconButton at rest, disabled, loading                                                     | A missing name or a wrong focusable, operable, or unavailable state fails.                                                                                               | `audit:IconButton/accessibility` |
 | AR2, AR3             | `IconButton.test.tsx` tooltip-description case and `IconButtonAudit.a11y.chromium.spec.ts` sensor receipts                                                                                                                                                                           | tooltip on keyboard focus; `sm` at the Neutral theme                                      | A tooltip that does not show on focus or describe the button, or an `sm` target under 28 by 28 CSS pixels at the default aspect, fails.                                  | `audit:IconButton/accessibility` |
