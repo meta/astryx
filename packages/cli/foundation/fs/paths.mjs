@@ -13,6 +13,7 @@ import {createRequire} from 'node:module';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {expandGlob} from './glob.mjs';
 import {
   findEntry,
   listDir,
@@ -577,7 +578,9 @@ function globSource(glob) {
   for (let i = 0; i < glob.length; i++) {
     const char = glob[i];
     const list = char === '{' ? braceList(glob, i) : null;
-    if (char === '*' && glob[i + 1] === '*') {
+    if (char === '/' && glob.slice(i) === '/**') {
+      return `${source}(?:/.*)?`;
+    } else if (char === '*' && glob[i + 1] === '*') {
       // `**/` also matches no folder at all.
       source += glob[i + 2] === '/' ? '(?:.*/)?' : '.*';
       i += glob[i + 2] === '/' ? 2 : 1;
@@ -689,6 +692,18 @@ function matchesWorkspacePatterns(dir, root, patterns) {
   );
 }
 
+/** Expand brace alternatives before a file glob splits them into path segments. @param {string} glob @returns {string[]} */
+function globAlternatives(glob) {
+  const start = glob.indexOf('{');
+  const list = start === -1 ? null : braceList(glob, start);
+  if (!list) return [glob];
+  return list.alternatives.flatMap(alternative =>
+    globAlternatives(
+      glob.slice(0, start) + alternative + glob.slice(list.end + 1),
+    ),
+  );
+}
+
 /**
  * pnpm applies a name filter to every package with that name.
  * @param {string} dir
@@ -700,6 +715,7 @@ export function isUniquePnpmWorkspaceName(dir, root, name) {
   if (!matchesWorkspacePatterns(dir, root, patterns)) return false;
   const manifestPatterns = patterns
     .filter(pattern => !pattern.startsWith('!'))
+    .flatMap(globAlternatives)
     .map(pattern => path.posix.join(pattern, 'package.json'));
   // The glob checks the inclusion patterns. Apply exclusions to its results.
   const included = [
@@ -707,14 +723,16 @@ export function isUniquePnpmWorkspaceName(dir, root, name) {
     ...patterns.filter(pattern => pattern.startsWith('!')),
   ];
   try {
-    const manifests = fs.globSync(['package.json', ...manifestPatterns], {
-      cwd: root,
-      exclude: entry =>
-        ['node_modules', 'bower_components', '.git'].includes(
-          path.basename(entry),
-        ),
-    });
-    const matches = manifests
+    const manifests = new Set(['package.json']);
+    for (const pattern of manifestPatterns) {
+      for (const file of expandGlob(pattern, root, {
+        limit: Infinity,
+        ignore: ['node_modules', 'bower_components', '.git'],
+      })) {
+        manifests.add(file);
+      }
+    }
+    const matches = [...manifests]
       .map(file => path.dirname(path.resolve(root, file)))
       .filter(
         folder =>

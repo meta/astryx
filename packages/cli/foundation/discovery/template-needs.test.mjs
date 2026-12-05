@@ -423,7 +423,7 @@ describe('analyzeTemplateNeeds', () => {
     ])(
       'makes npm workspace selection relative when run in %j',
       (run, prefix, member) => {
-        write('workspace/package.json', '{"workspaces":["apps/*"]}');
+        write('workspace/package.json', '{"workspaces":["apps/web/**"]}');
         write('workspace/apps/web/package.json', '{}');
         write('workspace/staging/.keep');
         const {installCommand} = analyzeTemplateNeeds(
@@ -461,16 +461,16 @@ describe('analyzeTemplateNeeds', () => {
     ])(
       'uses a %s workspace name for a Windows path that needs shell quoting',
       (pm, command) => {
+        const folder = 'apps/web $` app';
         write(
           'package.json',
           JSON.stringify({
             packageManager: `${pm}@1.2.3`,
-            workspaces: ['apps/*'],
+            workspaces: [`${folder}/**`],
           }),
         );
         if (pm === 'pnpm')
-          write('pnpm-workspace.yaml', "packages: ['apps/*']\n");
-        const folder = 'apps/web $` app';
+          write('pnpm-workspace.yaml', `packages: ['${folder}/**']\n`);
         write(`${folder}/package.json`, '{"name":"@example/web"}');
         const {installCommand} = analyzeTemplateNeeds(
           source,
@@ -485,10 +485,10 @@ describe('analyzeTemplateNeeds', () => {
       'keeps a pnpm directory selector when workspace names are duplicated',
       () => {
         write('package.json', '{"packageManager":"pnpm@11.10.0"}');
-        write('pnpm-workspace.yaml', "packages: ['apps/*']\n");
+        write('pnpm-workspace.yaml', "packages:\n  - '{apps/*,tools/*}'\n");
         const folder = 'apps/web $` app';
         write(`${folder}/package.json`, '{"name":"@example/web"}');
-        write('apps/other/package.json', '{"name":"@example/web"}');
+        write('tools/other/package.json', '{"name":"@example/web"}');
         const {installCommand} = analyzeTemplateNeeds(
           source,
           dir,
@@ -498,11 +498,13 @@ describe('analyzeTemplateNeeds', () => {
       },
     );
 
-    it.runIf(process.platform === 'win32')(
-      'uses a pnpm name selector when the duplicate name is excluded',
-      () => {
+    it
+      .runIf(process.platform === 'win32')
+      .each(['!apps/legacy', '!apps/legacy/**', '!**/legacy/**'])(
+      'uses a pnpm name selector when %s excludes the duplicate name',
+      exclusion => {
         write('package.json', '{"packageManager":"pnpm@11.10.0"}');
-        write('pnpm-workspace.yaml', "packages: ['apps/*', '!apps/legacy']\n");
+        write('pnpm-workspace.yaml', `packages: ['apps/*', '${exclusion}']\n`);
         const folder = 'apps/web $` app';
         write(`${folder}/package.json`, '{"name":"@example/web"}');
         write('apps/legacy/package.json', '{"name":"@example/web"}');
