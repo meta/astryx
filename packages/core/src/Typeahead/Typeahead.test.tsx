@@ -4366,6 +4366,99 @@ describe('input busy: isLoading and changeAction', () => {
     expect(input).not.toHaveAttribute('aria-busy');
   });
 
+  it.each(['Backspace', 'Delete'])(
+    '%s on a pending token clears the proposed item and names it',
+    async key => {
+      const onChange = vi.fn();
+      const {changeAction} = deferredAction();
+      const {container} = render(
+        <Typeahead
+          label="Fruit"
+          searchSource={fruitSource}
+          value={null}
+          onChange={onChange}
+          changeAction={changeAction}
+          hasClear
+          debounceMs={0}
+        />,
+      );
+      await selectApple(screen.getByRole('combobox'));
+      await waitFor(() => {
+        expect(token(container)).toHaveTextContent('Apple');
+      });
+      const button = screen.getByRole('button', {name: /Apple$/});
+      button.focus();
+      fireEvent.keyDown(button, {key});
+      expect(onChange).toHaveBeenLastCalledWith(null);
+      await waitFor(() => {
+        expect(
+          document.querySelector('[data-astryx-live-region="polite"]')
+            ?.textContent,
+        ).toBe('Cleared Apple');
+      });
+    },
+  );
+
+  it('enters edit mode on Backspace on a pending token without a clear button', async () => {
+    const {changeAction} = deferredAction();
+    const {container} = render(
+      <Typeahead
+        label="Fruit"
+        searchSource={fruitSource}
+        value={null}
+        onChange={() => {}}
+        changeAction={changeAction}
+        debounceMs={0}
+      />,
+    );
+    const input = screen.getByRole('combobox');
+    await selectApple(input);
+    await waitFor(() => {
+      expect(token(container)).toHaveTextContent('Apple');
+    });
+    fireEvent.keyDown(screen.getByRole('button', {name: /Apple$/}), {
+      key: 'Backspace',
+    });
+    await waitFor(() => {
+      expect(input).toHaveValue('Apple');
+    });
+  });
+
+  it('keeps its value busy state out of a field in its menu', async () => {
+    render(
+      <Typeahead
+        label="Fruit"
+        searchSource={fruitSource}
+        value={null}
+        onChange={() => {}}
+        isLoading
+        debounceMs={0}
+        menu={{
+          role: 'listbox',
+          render: ({listbox}) => (
+            <>
+              <BaseTypeahead
+                searchSource={fruitSource}
+                value={null}
+                onChange={() => {}}
+                aria-label="Inner"
+              />
+              {listbox}
+            </>
+          ),
+        }}
+      />,
+    );
+    const input = screen.getByRole('combobox', {name: 'Fruit'});
+    expect(input).toHaveAttribute('aria-busy', 'true');
+    fireEvent.change(input, {target: {value: 'App'}});
+    const inner = await screen.findByRole('combobox', {
+      name: 'Inner',
+      hidden: true,
+    });
+    expect(inner).not.toHaveAttribute('aria-busy');
+  });
+
   it('returns focus to the input when an unaccepted selection Action withdraws the focused token', async () => {
     const {changeAction, resolvers} = deferredAction();
     const {container} = render(

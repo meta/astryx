@@ -36,7 +36,7 @@ const anatomy = [
     name: 'Spinner',
     required: false,
     description:
-      'Busy indicator at the end of the input surface while a search is in flight, or while the field value is loading or a changeAction is pending.',
+      'Busy indicator at the end of the input surface while a search is in flight, while the field value is loading, or while a changeAction proposal waits for value.',
   },
   {
     name: 'Clear button',

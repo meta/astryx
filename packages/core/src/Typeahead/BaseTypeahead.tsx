@@ -36,7 +36,11 @@ import React, {
 import * as stylex from '@stylexjs/stylex';
 import {BaseTypeaheadFocusContext} from './BaseTypeaheadFocusContext';
 import {OpeningQueryContext} from './OpeningQueryContext';
-import {useBusyIndicatorLane, useIsInputBusy} from './busyIndicatorLane';
+import {
+  InputBusyProvider,
+  useBusyIndicatorLane,
+  useIsInputBusy,
+} from './busyIndicatorLane';
 import {useTrailingKeyDown} from './trailingKeyDown';
 import {
   CommittedChoicesKeyContext,
@@ -2528,10 +2532,13 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         </span>
       )}
       {popover.render(
-        // The committed values and the opening query belong to this field. A
-        // field rendered in its menu has its own, so it does not read them.
+        // The committed values, the opening query and the value busy state
+        // belong to this field. A field rendered in its menu has its own, so
+        // it does not read them.
         <CommittedChoicesKeyContext value={undefined}>
-          <OpeningQueryContext value={null}>{menuContent}</OpeningQueryContext>
+          <OpeningQueryContext value={null}>
+            <InputBusyProvider value={false}>{menuContent}</InputBusyProvider>
+          </OpeningQueryContext>
         </CommittedChoicesKeyContext>,
         {
           placement: 'below',

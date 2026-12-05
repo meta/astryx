@@ -554,11 +554,7 @@ export function Typeahead<T extends SearchableItem>({
   const [isEditing, setIsEditing] = useState(false);
   const [editingValue, setEditingValue] = useState<T | null>(null);
 
-  // The proposal is optimistic state. React reverts it to null when its
-  // Action settles, and a later proposal replaces an earlier one. It shows
-  // only while `value` is still the value it was proposed against, so a
-  // replacement that arrives during the Action shows at once. Without
-  // `changeAction`, nothing is proposed and the token shows `value`.
+  // React reverts the proposal when its Action settles.
   const [, startTransition] = useTransition();
   const [proposal, proposeValue] = useOptimistic<ValueProposal<T> | null>(null);
   const optimisticValue =
@@ -583,8 +579,7 @@ export function Typeahead<T extends SearchableItem>({
     [onChange, changeAction, proposeValue, value],
   );
 
-  // Show token when value is selected and not in edit mode. The optimistic
-  // value, so a pending Action's proposed item is what the token shows.
+  // Show token when value is selected and not in edit mode
   const showToken = optimisticValue != null && !isEditing;
 
   // A pending Action can withdraw the focused token when the parent does not
@@ -718,12 +713,12 @@ export function Typeahead<T extends SearchableItem>({
       if (e.key !== 'Backspace' && e.key !== 'Delete') {
         return;
       }
-      if (isDisabled || !value) {
+      if (isDisabled || !optimisticValue) {
         return;
       }
       e.preventDefault();
       if (hasClear) {
-        const label = value.label;
+        const label = optimisticValue.label;
         handleClear();
         announce(t('@astryx.typeahead.selectionCleared', {label}));
       } else {
@@ -736,8 +731,8 @@ export function Typeahead<T extends SearchableItem>({
       handleEnterEditMode,
       hasClear,
       isDisabled,
+      optimisticValue,
       t,
-      value,
     ],
   );
 
