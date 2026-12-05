@@ -121,10 +121,11 @@ export interface CustomOperatorValue {
     isDisabled?: boolean;
     onChange: (value: string | null) => void;
     /**
-     * In the popover, sets the value and saves the filter in one step. A
-     * null value saves nothing. Call it from a keydown handler on your
-     * editor's own elements. The popover then skips its own Enter save for
-     * that key, so the filter saves once. Skip an Enter that confirms an IME
+     * In a top-level filter in the popover, a call with a value sets the
+     * value and saves the filter in one step. A null value saves nothing.
+     * Call it from a keydown handler on your editor's own elements. A call
+     * with a value there makes the popover skip its own Enter save for that
+     * key, so the filter saves once. Skip an Enter that confirms an IME
      * composition. To commit later, on keyup or after an async step, prevent
      * the Enter keydown's default in a keydown handler on your own elements.
      * In a nested filter's row in the popover it sets the row's value, and
