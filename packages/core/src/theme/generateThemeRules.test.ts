@@ -2855,7 +2855,7 @@ describe('a media surface that flips with the page', () => {
           rules: [
             {
               when: {motion: 'reduce'},
-              value: {tokens: {'--color-text-primary': ['#222222', '#eeeeee']}},
+              value: {tokens: {'--color-on-dark': ['#fafafa', '#fafafa']}},
             },
           ],
         },
