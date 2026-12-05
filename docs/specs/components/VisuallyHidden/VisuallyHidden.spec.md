@@ -15,7 +15,6 @@ verified_by:
     packages/core/src/serverSafeComponents.test.ts,
     .github/visual-baseline/manifest.json,
     packages/core/src/VisuallyHidden/VisuallyHidden.test.tsx,
-    packages/core/src/VisuallyHidden/VisuallyHidden.doc.test.mjs,
     apps/storybook/stories/VisuallyHidden.stories.tsx,
   ]
 modules: []
