@@ -360,7 +360,7 @@ two words. The module values are the constants `tableAccessibilityGrid` and
 ### DEC-4 — Modules are plain values matched by shape
 
 **Reference:** `module:Table/TableAccessibility/DEC-4`
-**Decider:** cixzhang, 2026-12-04
+**Decider:** `cixzhang`, `2026-12-04 13:17 PT` (decision card, option B)
 
 > 13:17 "is a factory necessary vs a config?What inputs might it have?"
 

@@ -52,7 +52,10 @@ export function holdEntranceInput(
   // getAnimations() flushes styles, so it lists an entrance the open has just
   // started. A theme's duration, a shorter reduced-motion entrance and a
   // canceled entrance all end the hold when they end.
-  const entrance = animated.getAnimations().filter(isEntrance);
+  const timeline = animated.ownerDocument.timeline;
+  const entrance = animated
+    .getAnimations()
+    .filter(animation => isEntrance(animation, timeline));
   if (entrance.length === 0) {
     return null;
   }
@@ -64,9 +67,12 @@ export function holdEntranceInput(
   const ended = Promise.all(
     entrance.map(async animation => animation.finished),
   );
+  // The hold reads the entrance's end from these animations: a CSS entrance
+  // with a backwards fill leaves the element's list once it finishes.
   return holdInput(layer, {
     until: capMs == null ? ended : Promise.race([ended, after(capMs)]),
     scope: isModal ? 'viewport' : 'surface',
+    entrance,
   });
 }
 
@@ -76,9 +82,16 @@ async function after(ms: number): Promise<void> {
   });
 }
 
-/** A running animation that ends on its own: an entrance, not a spin. */
-function isEntrance(animation: Animation): boolean {
-  if (animation.playState !== 'running') {
+/**
+ * A running animation on the page's timeline that ends on its own: an
+ * entrance, not a spin. A scroll-driven animation is no entrance either: it
+ * ends only where a scroll ends.
+ */
+function isEntrance(
+  animation: Animation,
+  timeline: AnimationTimeline | null,
+): boolean {
+  if (animation.playState !== 'running' || animation.timeline !== timeline) {
     return false;
   }
   const end = animation.effect?.getComputedTiming().endTime;
