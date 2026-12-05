@@ -242,7 +242,7 @@ durable constraints and their verification target.
 ### DEC-1 — A promotion to Core leaves Lab
 
 **Reference:** `component:TransferList/DEC-1`
-**Decider:** `cixzhang`, `2026-12-03`
+**Decider:** `cixzhang`, `2026-12-03 17:54 PT`
 
 A component that moves from Lab to Core leaves Lab entirely: `@astryxdesign/lab`
 keeps no alias and no re-export of it, so it has one import path,
