@@ -433,6 +433,7 @@
     "/templates/ListMessageList/",
     "/templates/ListOrderedSteps/",
     "/templates/ListShowcase/",
+    "/templates/LoadingStateHookUsage/",
     "/templates/MarkdownCitedContent/",
     "/templates/MarkdownCompactAIResponse/",
     "/templates/MarkdownDataTable/",
