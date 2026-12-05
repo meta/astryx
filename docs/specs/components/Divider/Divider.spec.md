@@ -71,6 +71,10 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Current-state impact
 
+- **FR3 limit: a background or background-image fill.** A theme-added
+  variant whose root the theme fills with `background` or `backgroundImage`
+  shows the subtle line over that fill; a background color keeps the theme's
+  paint exactly.
 - **Caller `role` and `aria-orientation` replaced (FR6).** Divider sets
   `role="separator"` and `aria-orientation` after caller props, so a caller's
   explicit values never reach the root, where

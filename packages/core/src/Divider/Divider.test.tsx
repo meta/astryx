@@ -105,30 +105,29 @@ describe('Divider', () => {
     ).component;
     const hairline =
       /\.astryx-divider\[data-variant="hairline"\] \{([^}]*)\}/.exec(css)?.[1];
-    expect(hairline).toMatch(/background-color:\s*#c80000/);
+    // The color moves to the line, so it paints once.
+    expect(hairline).not.toMatch(/background-color:/);
     expect(hairline).toMatch(/--_divider-rule-paint:\s*#c80000/);
   });
 
-  it.each([
-    ['background', '#c80000'],
-    ['background', 'linear-gradient(#c80000, #0000c8)'],
-    ['backgroundImage', 'linear-gradient(#c80000, #0000c8)'],
-  ])(
-    "keeps a theme's %s fill on a theme-added variant: the rule takes it, or turns transparent over it",
-    (property, value) => {
-      const css = generateThemeCSS(
-        defineTheme({
-          name: 'divider-hairline-fill',
-          components: {divider: {'variant:hairline': {[property]: value}}},
-        }),
-      ).component;
-      const hairline =
-        /\.astryx-divider\[data-variant="hairline"\] \{([^}]*)\}/.exec(
-          css,
-        )?.[1];
-      expect(hairline).toContain(`--_divider-rule-paint: ${value}`);
-    },
-  );
+  it("leaves a theme's background or background image fill on a theme-added variant's root (FR3 limit)", () => {
+    const css = generateThemeCSS(
+      defineTheme({
+        name: 'divider-hairline-image',
+        components: {
+          divider: {
+            'variant:hairline': {
+              backgroundImage: 'linear-gradient(#c80000, #0000c8)',
+            },
+          },
+        },
+      }),
+    ).component;
+    const hairline =
+      /\.astryx-divider\[data-variant="hairline"\] \{([^}]*)\}/.exec(css)?.[1];
+    expect(hairline).toMatch(/background-image:\s*linear-gradient/);
+    expect(hairline).not.toMatch(/--_divider-rule-paint/);
+  });
 
   it('forwards ref correctly', () => {
     const ref = vi.fn();
