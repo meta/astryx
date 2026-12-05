@@ -30,9 +30,18 @@ import {
   paddingBlockStartStyles,
   paddingBlockEndStyles,
 } from '../Layout/padding.stylex';
-import {inheritedPaddingEndStyles} from '../Layout/inheritedPaddingEnd.stylex';
 import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
+
+// A padded edge ends the container padding its descendants inherit. Stack
+// and Center publish none of their own, so nothing below them may pull by an
+// outer host's padding.
+const inheritedPaddingEndStyles = stylex.create({
+  inlineStart: {'--container-padding-inline-start': '0px'},
+  inlineEnd: {'--container-padding-inline-end': '0px'},
+  blockStart: {'--container-padding-block-start': '0px'},
+  blockEnd: {'--container-padding-block-end': '0px'},
+});
 
 const overflowStyles = stylex.create({
   scrollable: {
@@ -300,8 +309,6 @@ export function Stack({
       paddingBlockStartStyles[resolvedPaddingBlockStart],
     resolvedPaddingBlockEnd != null &&
       paddingBlockEndStyles[resolvedPaddingBlockEnd],
-    // A padded edge ends the container padding its descendants inherit: it
-    // publishes none of its own, so nothing below may pull by an outer host's.
     (resolvedPaddingInlineStart ?? 0) !== 0 &&
       inheritedPaddingEndStyles.inlineStart,
     (resolvedPaddingInlineEnd ?? 0) !== 0 &&
