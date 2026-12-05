@@ -638,8 +638,12 @@ export function SideNavItem({
       ),
     [],
   );
-  const {measureBefore: measureGroupChange, isExiting: isGroupExiting} =
-    useLayoutReveal(!isItemCollapsed, groupLayout, groupRef);
+  const {
+    measureBefore: measureGroupChange,
+    trackRegion: trackGroup,
+    isExiting: isGroupExiting,
+  } = useLayoutReveal(!isItemCollapsed, groupLayout, groupRef);
+  const groupRefs = useMergedRefs(groupRef, trackGroup);
 
   const displayIcon = isSelected && selectedIcon ? selectedIcon : icon;
 
@@ -1039,7 +1043,7 @@ export function SideNavItem({
       )}
       {hasChildren && !isCollapsed && (
         <div
-          ref={groupRef}
+          ref={groupRefs}
           id={`${id}-children`}
           role="group"
           aria-labelledby={`${id}-label`}
