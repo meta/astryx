@@ -391,6 +391,9 @@ function declaredPathMatches(index, filePath) {
   return matches;
 }
 
+/** A test file: `*.test.*` or a browser `*.spec.*`, in JavaScript or TypeScript. */
+const TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
+
 const MENTION_SIZE_LIMIT = 1024 * 1024;
 
 /**
@@ -617,8 +620,8 @@ function closeOverReferences(index, direct, visible) {
  * the branch's proposed records, so the result is not review authority.
  * `globalClaims` lists the trigger-routed global baseline claims, exactly as
  * `scripts/review-global-baselines.mjs` selects them, for `triggers` (default:
- * the review triggers of the matched component and module records, or every
- * supported trigger when none matched). `concernClaims` lists the claims whose
+ * the review triggers of the matched component and module records, plus
+ * `testing` for a test file, or every supported trigger when none matched). `concernClaims` lists the claims whose
  * owning record's `concerns` match one of `options.addedLines` (the file's
  * added lines from a diff), each with the lines that matched.
  */
@@ -677,6 +680,12 @@ export function resolveSpecsForFile(index, file, options = {}) {
     if (local.size > 0) {
       triggers = [...local];
       triggerSource = 'component and module review_triggers';
+      // A test file is reviewed for test sufficiency too, whatever its
+      // component's triggers are.
+      if (TEST_FILE.test(filePath) && !local.has('testing')) {
+        triggers.push('testing');
+        triggerSource += ', plus testing for a test file';
+      }
     } else {
       triggers = [...GLOBAL_REVIEW_TRIGGERS];
       triggerSource = 'every supported trigger (no local record declares any)';

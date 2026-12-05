@@ -295,6 +295,49 @@ describe('createRichTextExtension (spec:AST-064 FR1, FR4)', () => {
   });
 });
 
+describe('an extension written by hand (spec:AST-064 FR1, FR4)', () => {
+  it('imports its nodes and exports them back, as a made extension does', () => {
+    const markdown = 'Hi @{ada}, see @{grace}.\n';
+    const handWritten = PLUGINS.map(plugin => ({name: plugin.name, plugin}));
+    for (const extensions of [handWritten, EXTENSIONS]) {
+      const json = markdownToEditorStateJSON(markdown, {extensions});
+      expect(json.match(/"type":"astryx-markdown-extension"/g)).toHaveLength(2);
+      expect(editorStateJSONToMarkdown(json, {extensions})).toBe(markdown);
+    }
+  });
+
+  it('refuses, when a serializer uses it, a plugin that declares a transform', () => {
+    const transforming = createMarkdownPlugin({
+      name: 'transforming',
+      apiVersion: 1,
+      transform: root => root,
+    });
+    expect(() =>
+      markdownToEditorStateJSON('x', {
+        extensions: [{name: 'transforming', plugin: transforming}],
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        name: 'RichTextExtensionError',
+        plugin: 'transforming',
+        capability: 'transform',
+      }),
+    );
+  });
+
+  it('refuses, when a serializer uses it, a plugin that did not come from createMarkdownPlugin', () => {
+    const forged = {
+      name: 'forged',
+      apiVersion: 1,
+    } as unknown as MarkdownPluginEntry;
+    expect(() =>
+      markdownToEditorStateJSON('x', {
+        extensions: [{name: 'forged', plugin: forged}],
+      }),
+    ).toThrow('createMarkdownPlugin()');
+  });
+});
+
 describe('configuration conflicts (spec:AST-064 FR6)', () => {
   it('refuses two extensions for one plugin, and a transformer that owns plugin nodes', () => {
     expect(() =>
