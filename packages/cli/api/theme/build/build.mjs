@@ -86,7 +86,7 @@ import {
   findInstalledPackage,
   findProjectCoreDir,
   findPackageRoot,
-  realDir,
+  shownDir,
   climbsOut,
 } from '../../../foundation/fs/paths.mjs';
 import {isGlobalCopy} from '../../../foundation/release/choose.mjs';
@@ -4957,10 +4957,7 @@ async function themeBuildInternal(
     // failure (a package not installed) keeps its own remedy.
     // Paths named from the real working folder, as the real file is: a
     // folder given through a link still names the file from where it is.
-    // On Windows the working folder keeps a junction's linked spelling and
-    // `..` resolves from it, so paths stay named from `cwd` there.
-    const isWindows = process.platform === 'win32';
-    const namedFromCwd = isWindows ? cwd : realDir(cwd);
+    const namedFromCwd = shownDir(cwd);
     let link = null;
     try {
       if (
@@ -4999,9 +4996,7 @@ async function themeBuildInternal(
                           .relative(
                             namedFromCwd,
                             path.join(
-                              isWindows
-                                ? path.dirname(filePath)
-                                : realDir(path.dirname(filePath)),
+                              shownDir(path.dirname(filePath)),
                               `${path.basename(filePath).replace(/\.[^.]+$/, '')}.css`,
                             ),
                           )
