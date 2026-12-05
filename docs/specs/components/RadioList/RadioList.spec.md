@@ -71,8 +71,8 @@ Each option is `component:RadioListItem`. Consumer usage lives in
 
 - Released default preserved: `yes`; `orientation="vertical"`, `size="md"`,
   not disabled
-- Compatibility class: records shipped behavior; no public prop, default,
-  export, or DOM change
+- Compatibility class: additive (`[feat]`): the `isClearable` prop
+  (`spec:AST-144`); no default, export, or DOM change without it
 - Controlled/uncontrolled behavior: controlled only; `value` is required and
   `''` means nothing is selected
 - Migration decision: none

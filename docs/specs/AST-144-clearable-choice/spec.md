@@ -20,6 +20,7 @@ affects_consumer_docs:
     SelectableCard,
     SelectableCardGroup,
     SegmentedControl,
+    SegmentedControlItem,
     ToggleButtonGroup,
   ]
 ---
@@ -206,6 +207,8 @@ clicks.
   never clear a single choice. RadioList and SegmentedControl gain
   `isClearable`, and SelectableCardGroup's `type` gains `'singleClearable'`
   (FR1–FR6; `component:SelectableCardGroup` FR3 records it).
+  `component:SegmentedControlItem` FR2 records that a segment's click from a
+  pointer or Space clears in a clearable control and Enter does not.
 - FR3 gap: in Chromium, a re-render while focus is in a group with nothing
   picked makes the next Tab stop on the next member (a radio `name` rewrite
   breaks the browser's same-group skip); the group should manage `tabIndex`

@@ -75,8 +75,9 @@ Consumer usage lives in `RadioListItem.doc.mjs`.
 ## Compatibility and migration
 
 - Released default preserved: `yes`
-- Compatibility class: records shipped behavior; no public prop, default,
-  export, or DOM change
+- Compatibility class: additive (`[feat]`): the `labelField` prop
+  (`spec:AST-144`), whose input takes the visible label element's place in the
+  DOM; no default, export, or DOM change without it
 - Controlled/uncontrolled behavior: controlled by the parent RadioList's
   `value`
 - Migration decision: none
