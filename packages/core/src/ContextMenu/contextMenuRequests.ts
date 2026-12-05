@@ -18,16 +18,15 @@ import type {ContextMenuAttachedRequest} from './ContextMenu';
 
 /**
  * The containers of the attached menus on the page, from every copy of Core.
- * An input inside one is that menu's. No element's request takes it, also
- * where the container sits inside another element that has a menu.
+ * An element's request ignores an input inside one that sits inside the
+ * element.
  */
 const menuContainers = sharedWeakSet<Node>('context-menu/containers', 1);
 
 /**
- * Whether `target` is in a menu container between it and `element`. The
- * walk stops at `element`: a container around the element itself holds the
- * element, as for an element inside another menu's content, and the element
- * still takes its own input.
+ * Whether `target` is in a menu container between it and `element`. The walk
+ * stops at `element`. A container around the element holds the element
+ * itself, so the element still takes its own input.
  */
 function isInMenuContainerBelow(element: Node, target: unknown): boolean {
   for (
