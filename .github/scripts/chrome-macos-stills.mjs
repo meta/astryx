@@ -280,7 +280,7 @@ export function parseCells(text) {
       throw new Error(
         `${where}: state must be a string of 1-24 lowercase letters or digits`,
       );
-    // A state named like a theme, mode or direction would share that variant's key.
+    // A state named like a theme, mode, direction, `coarse` or `full` would share that variant's key.
     if (
       scripted.length &&
       (THEMES.has(cell.state) ||
