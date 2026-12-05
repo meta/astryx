@@ -1122,6 +1122,78 @@ describe('createContextMenu: a finger\u2019s press outside (spec:AST-107 FR8)', 
       vi.unstubAllGlobals();
     }
   });
+
+  /** An element inside a closed shadow root, and the browser's menu event for a held finger on it. */
+  function closedRootRow() {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const shadow = host.attachShadow({mode: 'closed'});
+    const row = document.createElement('div');
+    row.textContent = 'Row';
+    shadow.append(row);
+    const menuEvent = () => {
+      const event = new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        clientX: 20,
+        clientY: 20,
+      });
+      Object.defineProperty(event, 'pointerType', {value: 'touch'});
+      act(() => {
+        row.dispatchEvent(event);
+      });
+    };
+    return {host, shadow, row, menuEvent};
+  }
+
+  it("in a browser that reports Android, opens for a held finger on an element inside a closed shadow root, at the browser's menu event", () => {
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      userAgentData: {platform: 'Android'},
+    });
+    const {host, shadow, row, menuEvent} = closedRootRow();
+    try {
+      attach({label: 'Row actions', items: [{label: 'Archive'}]}, row);
+      act(() => {
+        fingerDown(row, 1);
+      });
+      act(() => {
+        vi.advanceTimersByTime(1_000);
+      });
+      expect(isOpenIn(shadow)).toBe(false);
+      menuEvent();
+      expect(isOpenIn(shadow)).toBe(true);
+      fingerUp(row);
+      act(() => {
+        vi.advanceTimersByTime(1_000);
+      });
+    } finally {
+      vi.unstubAllGlobals();
+      host.remove();
+    }
+  });
+
+  it('outside Android, opens no menu for a held finger on an element inside a closed shadow root', () => {
+    const {host, shadow, row, menuEvent} = closedRootRow();
+    try {
+      attach({label: 'Row actions', items: [{label: 'Archive'}]}, row);
+      act(() => {
+        fingerDown(row, 1);
+      });
+      act(() => {
+        vi.advanceTimersByTime(1_000);
+      });
+      menuEvent();
+      expect(isOpenIn(shadow)).toBe(false);
+      fingerUp(row);
+      act(() => {
+        vi.advanceTimersByTime(1_000);
+      });
+    } finally {
+      host.remove();
+    }
+  });
 });
 
 /**

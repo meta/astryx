@@ -232,7 +232,7 @@ onOpenChange?, presentation?}) → {open(at?), close(), destroy()}`
   `render` that portals it into the container, its only work, and `component:ContextMenu`
   is built on it (FR7): one API at two layers
   (`architecture:public-component-api` INV21).
-  FR8 limit: within the document or an open shadow root only; a closed shadow root is not reached (`component:ContextMenu` FR10).
+  FR8 limit: outside Android, a long press inside a closed shadow root is not reached (`component:ContextMenu` FR10).
 - **FR5 — Each hook ships with docs and a playing-cards example.** Each public
   API here, factory and hook alike, and `createReorderable`'s `positions` (`spec:AST-103`), ships with
   docsite documentation: its usage, its options, its keyboard and
