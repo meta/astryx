@@ -1,5 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
+'use client';
+
 /**
  * @file useDrawerSectionReveal.ts
  * @input Whether a TopNav drawer section is expanded
