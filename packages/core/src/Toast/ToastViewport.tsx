@@ -40,6 +40,7 @@ import {
   type FocusWithin,
 } from '../utils/focusReturn';
 import {INTERACTIVE_SELECTORS} from '../hooks/useClickableContainer';
+import {FOCUSABLE_SELECTOR} from '../hooks/focusableSelector';
 import {
   announceInModal,
   enclosingModalDialog,
@@ -554,6 +555,8 @@ export function ToastViewport({
       );
       for (const candidate of candidates) {
         if (
+          // A control role on an element with no tabindex takes no focus.
+          !candidate.matches(FOCUSABLE_SELECTOR) ||
           candidate.getAttribute('tabindex') === '-1' ||
           candidate.hasAttribute('disabled') ||
           candidate.getAttribute('aria-disabled') === 'true'

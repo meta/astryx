@@ -898,14 +898,6 @@
     "spec:AST-085",
     "spec:AST-085"
   ],
-  "packages/core/src/StatusDot/StatusDot.tsx": [
-    "INV11",
-    "INV11",
-    "INV11",
-    "architecture:theme-tokens",
-    "architecture:theme-tokens",
-    "architecture:theme-tokens"
-  ],
   "packages/core/src/Stepper/Step.tsx": [
     "FR1",
     "FR4",
