@@ -29,8 +29,16 @@ export const docs = {
     {
       name: 'options.onChange',
       type: '(value: string, event: ChangeEvent<HTMLInputElement>) => void',
-      description: 'Called with the raw value after a change.',
+      description:
+        'Called with the raw value and the change event after a change, in the order TextInput’s own onChange uses.',
       required: true,
+    },
+    {
+      name: 'options.name',
+      type: 'string',
+      description:
+        'Form name for the raw value. With it, the hook returns hiddenInputProps.',
+      required: false,
     },
   ],
   returns: [
@@ -38,17 +46,18 @@ export const docs = {
       name: 'inputProps',
       type: 'InputMaskInputProps',
       description:
-        'Formatted value, change handler, numeric inputMode and input ref for TextInput.',
+        'Exactly the formatted value, a change handler with TextInput’s onChange(value, event) signature, and inputMode "numeric". A caller’s inputMode after the spread wins.',
     },
     {
-      name: 'rawValue',
-      type: 'string',
-      description: 'The raw value passed in.',
+      name: 'hiddenInputProps',
+      type: "{type: 'hidden'; name: string; value: string} | undefined",
+      description:
+        'With the name option only: type "hidden", that name and the raw value. Render an input with them inside the form so the form posts the raw value; the field itself carries no name.',
     },
   ],
   usage: {
     description:
-      'Formats numeric digit patterns while a person types. Keep the value controlled: the hook turns the caller’s raw digits into display text and reports raw digits back. A literal digit in the pattern is never read as a typed digit, and a complete value pasted with its country code is read once. Formatting and caret placement happen in the change event, so no layout effect is needed.',
+      'Formats numeric digit patterns while a person types. Keep the value controlled: the hook turns the caller’s raw value into display text and reports raw digits back. A literal digit in the pattern is never read as a typed digit, and a complete value pasted with its country code is read once. Formatting and caret placement happen in the change event, so no layout effect is needed. For an input that no React tree renders, createInputMask takes the same options and returns the same props.',
     bestPractices: [
       {
         guidance: true,
@@ -58,7 +67,12 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Describe the expected shape to assistive technology with a hint.',
+          'To post raw digits with a form, pass name and render <input {...mask.hiddenInputProps} /> inside the form.',
+      },
+      {
+        guidance: true,
+        description:
+          'Describe the expected shape in the field’s description, such as "Format: (555) 555-5555".',
       },
       {
         guidance: false,
@@ -81,16 +95,16 @@ export const docsDense = {
     options: 'config for the mask.',
     'options.mask': "pattern: '#' = digit slot, others literals.",
     'options.value': 'raw value in caller shape, typically digits.',
-    'options.onChange': 'called with raw value after change.',
+    'options.onChange': 'called with raw value and change event.',
+    'options.name': 'form name for raw value; adds hiddenInputProps.',
   },
   returnDescriptions: {
-    inputProps:
-      'formatted value, change handler, numeric inputMode, input ref.',
-    rawValue: 'raw value passed in.',
+    inputProps: 'formatted value, onChange(value, event), numeric inputMode.',
+    hiddenInputProps: 'with name only: hidden input posting raw value.',
   },
   usage: {
     description:
-      'Spread inputProps onto a controlled TextInput. Keep value controlled; seeding defaultValue renders unformatted server text.',
+      'Spread inputProps onto a controlled TextInput; render hiddenInputProps in the form to post raw digits. Keep value controlled; seeding defaultValue renders unformatted server text. createInputMask is the non-React form.',
     bestPractices: [
       {guidance: true, description: 'Keep raw digits in controlled state.'},
       {guidance: false, description: 'Do not use defaultValue with a mask.'},

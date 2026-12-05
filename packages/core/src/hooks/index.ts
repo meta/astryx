@@ -125,6 +125,7 @@ export type {
   UseInputMaskOptions,
   UseInputMaskReturn,
 } from './useInputMask';
+export {createInputMask} from './inputMask';
 
 export {useInputStatusIcon} from './useInputStatusIcon';
 export type {

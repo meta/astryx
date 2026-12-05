@@ -3,15 +3,24 @@
 /**
  * @file useInputMask.test.tsx
  * @input Uses Vitest and React Testing Library
- * @output Tests for masked formatting, raw values and caret placement
+ * @output Tests for masked formatting, raw values, caret placement, form posts,
+ *   server rendering, the returned shape and createInputMask parity
  */
 
-import {act, renderHook} from '@testing-library/react';
-import type {ChangeEvent} from 'react';
+import {act, render, renderHook, screen} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import {useState, type ChangeEvent} from 'react';
+import {hydrateRoot} from 'react-dom/client';
+import {renderToString} from 'react-dom/server';
 import {describe, expect, it, vi} from 'vitest';
-import {formatMaskedValue, useInputMask} from './useInputMask';
+import {TextInput} from '../TextInput/TextInput';
+import {createInputMask, formatMaskedValue} from './inputMask';
+import {useInputMask, type UseInputMaskOptions} from './useInputMask';
 
-/** Input whose value and selection a TextInput change event carries. */
+const PHONE = '(###) ###-####';
+const COUNTRY = '(+1) ### ### ####';
+
+/** Input whose value and selection a change event carries. */
 function changeEvent(
   display: string,
   caret?: number,
@@ -21,25 +30,54 @@ function changeEvent(
   if (caret != null) {
     input.setSelectionRange(caret, caret);
   }
-  return {
-    target: input,
-    currentTarget: input,
-  } as unknown as ChangeEvent<HTMLInputElement>;
+  return {target: input} as unknown as ChangeEvent<HTMLInputElement>;
+}
+
+/** A masked TextInput whose parent keeps the reported raw value. */
+function MaskedPhone({
+  initial = '',
+  keepsValue = true,
+  name,
+  onReport,
+}: {
+  initial?: string;
+  keepsValue?: boolean;
+  name?: string;
+  onReport?: UseInputMaskOptions['onChange'];
+}) {
+  const [phone, setPhone] = useState(initial);
+  const mask = useInputMask({
+    mask: PHONE,
+    value: phone,
+    onChange: (raw, event) => {
+      onReport?.(raw, event);
+      if (keepsValue) {
+        setPhone(raw);
+      }
+    },
+    name,
+  });
+  return (
+    <form aria-label="Contact">
+      <TextInput
+        label="Phone"
+        description="Format: (555) 555-5555"
+        {...mask.inputProps}
+      />
+      {mask.hiddenInputProps != null && <input {...mask.hiddenInputProps} />}
+    </form>
+  );
 }
 
 describe('formatMaskedValue', () => {
   it('inserts literals and stops at the last filled slot', () => {
-    expect(formatMaskedValue('5551234567', '(###) ###-####')).toBe(
-      '(555) 123-4567',
-    );
-    expect(formatMaskedValue('555', '(###) ###-####')).toBe('(555');
-    expect(formatMaskedValue('', '(###) ###-####')).toBe('');
+    expect(formatMaskedValue('5551234567', PHONE)).toBe('(555) 123-4567');
+    expect(formatMaskedValue('555', PHONE)).toBe('(555');
+    expect(formatMaskedValue('', PHONE)).toBe('');
   });
 
   it('clamps a value longer than the pattern', () => {
-    expect(formatMaskedValue('555123456789', '(###) ###-####')).toBe(
-      '(555) 123-4567',
-    );
+    expect(formatMaskedValue('555123456789', PHONE)).toBe('(555) 123-4567');
   });
 });
 
@@ -47,89 +85,281 @@ describe('useInputMask', () => {
   it('spreads a formatted controlled value and reports raw digits', () => {
     const onChange = vi.fn();
     const {result} = renderHook(() =>
-      useInputMask({
-        mask: '(###) ###-####',
-        value: '5551234567',
-        onChange,
-      }),
+      useInputMask({mask: PHONE, value: '5551234567', onChange}),
     );
 
     expect(result.current.inputProps.value).toBe('(555) 123-4567');
     expect(result.current.inputProps.inputMode).toBe('numeric');
-    expect(result.current.rawValue).toBe('5551234567');
 
     const event = changeEvent('(555) 123-45678');
-    act(() => result.current.inputProps.onChange('(555) 123-45678', event));
+    act(() => result.current.inputProps.onChange(event.target.value, event));
 
     expect(onChange).toHaveBeenCalledWith('5551234567', event);
-    expect(event.currentTarget.value).toBe('(555) 123-4567');
+    expect(event.target.value).toBe('(555) 123-4567');
   });
 
-  it('does not count a literal digit when it is deleted', () => {
+  it('does not read a literal digit as a typed digit', () => {
     const onChange = vi.fn();
     const {result} = renderHook(() =>
-      useInputMask({
-        mask: '(+1) ### ### ####',
-        value: '5551234567',
-        onChange,
-      }),
+      useInputMask({mask: COUNTRY, value: '', onChange}),
     );
 
-    // Backspace after the literal '1' removes it from the display only.
-    const event = changeEvent('(+ ) 555 123 4567', 2);
-    act(() => result.current.inputProps.onChange('(+ ) 555 123 4567', event));
+    const event = changeEvent('(+1) 555 123 4567');
+    act(() => result.current.inputProps.onChange(event.target.value, event));
 
     expect(onChange).toHaveBeenCalledWith('5551234567', event);
-    expect(event.currentTarget.value).toBe('(+1) 555 123 4567');
+    expect(event.target.value).toBe('(+1) 555 123 4567');
   });
 
   it('reads a pasted value that carries the country code', () => {
     const onChange = vi.fn();
     const {result} = renderHook(() =>
-      useInputMask({mask: '(+1) ### ### ####', value: '', onChange}),
+      useInputMask({mask: COUNTRY, value: '', onChange}),
     );
 
     const event = changeEvent('+1 555 123 4567');
-    act(() => result.current.inputProps.onChange('+1 555 123 4567', event));
+    act(() => result.current.inputProps.onChange(event.target.value, event));
 
     expect(onChange).toHaveBeenCalledWith('5551234567', event);
+  });
+
+  it('does not count a literal digit when it is deleted', () => {
+    const onChange = vi.fn();
+    const {result} = renderHook(() =>
+      useInputMask({mask: COUNTRY, value: '5551234567', onChange}),
+    );
+
+    // Backspace after the literal '1' removes it from the display only.
+    const event = changeEvent('(+ ) 555 123 4567', 2);
+    act(() => result.current.inputProps.onChange(event.target.value, event));
+
+    expect(onChange).toHaveBeenCalledWith('5551234567', event);
+    expect(event.target.value).toBe('(+1) 555 123 4567');
+  });
+
+  it('keeps the digits and moves the caret before a separator that Backspace removes', () => {
+    const onChange = vi.fn();
+    const {result} = renderHook(() =>
+      useInputMask({mask: PHONE, value: '5551234567', onChange}),
+    );
+
+    // The caret sat just after '-'; Backspace removed only the separator.
+    const event = changeEvent('(555) 1234567', 9);
+    act(() => result.current.inputProps.onChange(event.target.value, event));
+
+    expect(onChange).toHaveBeenCalledWith('5551234567', event);
+    expect(event.target.value).toBe('(555) 123-4567');
+    expect(event.target.selectionStart).toBe(9);
   });
 
   it('keeps the caret at the edited digit after a mid-value deletion', () => {
     const onChange = vi.fn();
     const {result} = renderHook(() =>
-      useInputMask({
-        mask: '(###) ###-####',
-        value: '5551234567',
-        onChange,
-      }),
+      useInputMask({mask: PHONE, value: '5551234567', onChange}),
     );
 
     // The first '1' of the exchange is deleted; the caret sits where it was.
     const event = changeEvent('(555) 23-4567', 6);
-    act(() => result.current.inputProps.onChange('(555) 23-4567', event));
+    act(() => result.current.inputProps.onChange(event.target.value, event));
 
     expect(onChange).toHaveBeenCalledWith('555234567', event);
-    expect(event.currentTarget.value).toBe('(555) 234-567');
-    expect(event.currentTarget.selectionStart).toBe(6);
+    expect(event.target.value).toBe('(555) 234-567');
+    expect(event.target.selectionStart).toBe(6);
+  });
+});
+
+describe('useInputMask on a TextInput', () => {
+  it('formats typed digits and reports raw digits with the change event', async () => {
+    const user = userEvent.setup();
+    const onReport = vi.fn();
+    render(<MaskedPhone onReport={onReport} />);
+    const field = screen.getByRole('textbox', {name: 'Phone'});
+
+    await user.type(field, '5551234567');
+
+    expect(field).toHaveValue('(555) 123-4567');
+    expect(onReport).toHaveBeenLastCalledWith(
+      '5551234567',
+      expect.objectContaining({target: field}),
+    );
   });
 
-  it('deletes the digit before a separator on Backspace', () => {
+  it('shows the old display with the caret at the end when the parent keeps its old value', async () => {
+    const user = userEvent.setup();
+    render(<MaskedPhone initial="555" keepsValue={false} />);
+    const field = screen.getByRole<HTMLInputElement>('textbox', {
+      name: 'Phone',
+    });
+
+    await user.type(field, '1');
+
+    expect(field).toHaveValue('(555');
+    expect(field.selectionStart).toBe('(555'.length);
+  });
+
+  it('posts the raw value under the name and nothing under the field', async () => {
+    const user = userEvent.setup();
+    render(<MaskedPhone name="phone" />);
+    const field = screen.getByRole('textbox', {name: 'Phone'});
+
+    await user.type(field, '5551234567');
+
+    const form = screen.getByRole<HTMLFormElement>('form', {name: 'Contact'});
+    const data = new FormData(form);
+    expect(field).not.toHaveAttribute('name');
+    expect(data.getAll('phone')).toEqual(['5551234567']);
+    expect([...data.keys()]).toEqual(['phone']);
+  });
+
+  it('lets a caller inputMode after the spread win', () => {
+    function TelPhone() {
+      const mask = useInputMask({mask: PHONE, value: '', onChange: () => {}});
+      return <TextInput label="Phone" {...mask.inputProps} inputMode="tel" />;
+    }
+    render(<TelPhone />);
+
+    expect(screen.getByRole('textbox', {name: 'Phone'})).toHaveAttribute(
+      'inputmode',
+      'tel',
+    );
+  });
+
+  it('hydrates the server markup of a filled field with no mismatch', () => {
+    const errors: unknown[] = [];
+    const markup = renderToString(<MaskedPhone initial="5551234567" />);
+    expect(markup).toContain('value="(555) 123-4567"');
+
+    const host = document.createElement('div');
+    host.innerHTML = markup;
+    document.body.appendChild(host);
+    act(() => {
+      hydrateRoot(host, <MaskedPhone initial="5551234567" />, {
+        onRecoverableError: error => errors.push(error),
+      });
+    });
+
+    expect(errors).toEqual([]);
+    expect(host.querySelector('input')).toHaveValue('(555) 123-4567');
+    host.remove();
+  });
+});
+
+describe('useInputMask returned shape', () => {
+  it('returns exactly the input props, and hidden input props only with a name', () => {
     const onChange = vi.fn();
-    const {result} = renderHook(() =>
-      useInputMask({
-        mask: '(###) ###-####',
-        value: '5551234567',
-        onChange,
-      }),
+    const {result: unnamed} = renderHook(() =>
+      useInputMask({mask: PHONE, value: '555', onChange}),
+    );
+    const {result: named} = renderHook(() =>
+      useInputMask({mask: PHONE, value: '555', onChange, name: 'phone'}),
     );
 
-    // The caret sits just after '-'; Backspace removed only the separator.
-    const event = changeEvent('(555) 1234567', 9);
-    act(() => result.current.inputProps.onChange('(555) 1234567', event));
+    expect(Object.keys(unnamed.current).sort()).toEqual(['inputProps']);
+    expect(Object.keys(unnamed.current.inputProps).sort()).toEqual([
+      'inputMode',
+      'onChange',
+      'value',
+    ]);
+    expect(Object.keys(named.current).sort()).toEqual([
+      'hiddenInputProps',
+      'inputProps',
+    ]);
+    expect(named.current.hiddenInputProps).toEqual({
+      type: 'hidden',
+      name: 'phone',
+      value: '555',
+    });
+    expect(Object.keys(named.current.inputProps).sort()).toEqual([
+      'inputMode',
+      'onChange',
+      'value',
+    ]);
+  });
+});
 
-    expect(onChange).toHaveBeenCalledWith('555124567', event);
-    expect(event.currentTarget.value).toBe('(555) 124-567');
-    expect(event.currentTarget.selectionStart).toBe(8);
+describe('createInputMask parity with useInputMask', () => {
+  const cases: ReadonlyArray<{
+    name: string;
+    mask: string;
+    value: string;
+    edit: string;
+    caret?: number;
+  }> = [
+    {
+      name: 'a digit typed past the end',
+      mask: PHONE,
+      value: '5551234567',
+      edit: '(555) 123-45678',
+    },
+    {name: 'typing into an empty field', mask: PHONE, value: '', edit: '5'},
+    {
+      name: 'a literal digit in the pattern',
+      mask: COUNTRY,
+      value: '',
+      edit: '(+1) 555 123 4567',
+    },
+    {
+      name: 'a paste with the country code',
+      mask: COUNTRY,
+      value: '',
+      edit: '+1 555 123 4567',
+    },
+    {
+      name: 'a mid-value deletion',
+      mask: PHONE,
+      value: '5551234567',
+      edit: '(555) 23-4567',
+      caret: 6,
+    },
+    {
+      name: 'a deleted literal',
+      mask: PHONE,
+      value: '555123',
+      edit: '(555 123',
+      caret: 4,
+    },
+  ];
+
+  it.each(cases)(
+    '$name gives the same display, caret and report',
+    ({mask, value, edit, caret}) => {
+      const hookReport = vi.fn();
+      const {result} = renderHook(() =>
+        useInputMask({mask, value, onChange: hookReport, name: 'field'}),
+      );
+      const hookEvent = changeEvent(edit, caret);
+      act(() => result.current.inputProps.onChange(edit, hookEvent));
+
+      const plainReport = vi.fn();
+      const plain = createInputMask({
+        mask,
+        value,
+        onChange: plainReport,
+        name: 'field',
+      });
+      const input = document.createElement('input');
+      input.value = edit;
+      if (caret != null) {
+        input.setSelectionRange(caret, caret);
+      }
+      const plainEvent = new Event('input');
+      Object.defineProperty(plainEvent, 'target', {value: input});
+      plain.inputProps.onChange(plainEvent);
+
+      expect(plain.inputProps.value).toBe(result.current.inputProps.value);
+      expect(plain.inputProps.inputMode).toBe(
+        result.current.inputProps.inputMode,
+      );
+      expect(plain.hiddenInputProps).toEqual(result.current.hiddenInputProps);
+      expect(input.value).toBe(hookEvent.target.value);
+      expect(input.selectionStart).toBe(hookEvent.target.selectionStart);
+      expect(plainReport.mock.calls[0][0]).toBe(hookReport.mock.calls[0][0]);
+      expect(plainReport.mock.calls[0][1]).toBe(plainEvent);
+    },
+  );
+
+  it('returns no hidden input props without a name', () => {
+    const plain = createInputMask({mask: PHONE, value: '', onChange: () => {}});
+    expect(Object.keys(plain).sort()).toEqual(['inputProps']);
   });
 });
