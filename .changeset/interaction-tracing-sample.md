@@ -2,6 +2,6 @@
 '@astryxdesign/core': patch
 ---
 
-[experimental] InteractionTracing: a sample for discussion, not for release. `InteractionTracingProvider` connects Core components to an app's tracing library. An open Dialog starts an interaction, and a Spinner in the dialog marks that interaction as pending. Without a provider, Core starts nothing and renders nothing more.
+[experimental] `setInteractionTracer_experimental`: a sample for discussion, not for release. It sets the tracer that Core components call, so an app's tracing library can measure when opened content is usable. A modal Dialog with no interaction in scope starts a `dialog.open` interaction when it opens, and a Spinner in the dialog renders the tracer's loading attributes. Types: `InteractionTracer_experimental`, `TracedInteraction_experimental` and `InteractionScopeHostProps_experimental`. Without a tracer, Core starts nothing and renders nothing more.
 
 @imdreamrunner

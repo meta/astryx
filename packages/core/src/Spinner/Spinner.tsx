@@ -5,7 +5,7 @@
 /**
  * @file Spinner.tsx
  * @input Uses React, i18n (useComponentTranslator), StyleX, SVG rendering,
- *   useInteractionLoadingProps (the app's tracer, when one is installed)
+ *   useInteractionLoadingProps (the app's tracer, when one is set)
  * @output Exports Spinner component, SpinnerProps, SpinnerSize, SpinnerShade types
  * @position Core implementation of spinner loading indicator
  *
@@ -34,7 +34,7 @@ import {
 import english from '../i18n/generated-english/Spinner/Spinner.generated';
 import {spinnerRotorStyles, syncRotationPhase} from './spinnerRotor';
 import {useThemeIndicator} from '../Indicator/useThemeIndicator';
-import {useInteractionLoadingProps} from '../InteractionTracing/useInteractionLoadingProps';
+import {useInteractionLoadingProps} from '../interactionTracing/interactionTracing';
 
 registerEnglishFallback(english);
 

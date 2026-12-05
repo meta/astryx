@@ -4244,6 +4244,11 @@
       "aliases": []
     },
     {
+      "name": "hook-set-interaction-tracer-experimental",
+      "path": "hooks/set-interaction-tracer-experimental",
+      "aliases": []
+    },
+    {
       "name": "hook-use-animated-layout",
       "path": "hooks/use-animated-layout",
       "aliases": []

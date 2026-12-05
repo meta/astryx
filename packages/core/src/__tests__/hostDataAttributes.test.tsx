@@ -37,11 +37,6 @@ const BOX_LESS_COMPONENTS: ReadonlyMap<string, string> = new Map([
   ['InternationalizationProvider', 'provider; renders only its children'],
   ['LayerProvider', 'provider; renders only its children'],
   ['LinkProvider', 'provider; renders only its children'],
-  ['InteractionTracingProvider', 'provider; renders only its children'],
-  [
-    'InteractionScope',
-    "scope; renders its children, or the tracer's own Scope",
-  ],
   ['MediaTheme', 'provider; renders only its children'],
   ['SyntaxTheme', 'provider; renders only its children'],
   ['Theme', 'provider; renders only its children'],

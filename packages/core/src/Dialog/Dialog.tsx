@@ -6,7 +6,7 @@
  * @file Dialog.tsx
  * @input Uses React, DialogHTMLAttributes, ReactNode, container (Layout), DialogContext, layerTextReset,
  *   layerStructureReset, modalOutlet, interactionModality, chainEventHandlers, holdEntranceInput,
- *   useSurfaceInteraction and InteractionScope (the app's tracer, when one is installed)
+ *   useSurfaceInteraction and InteractionScope (the app's tracer, when one is set)
  * @output Exports Dialog component, DialogProps, DialogVariant, DialogPurpose types
  * @position Core implementation; consumed by index.ts, tested by Dialog.test.tsx
  *
@@ -61,8 +61,10 @@ import {useLayerDismissal} from '../Layer/useLayerDismissal';
 import {useBackdropPress} from '../Layer/useBackdropPress';
 import {useFocusRegionContainment} from '../hooks/useFocusTrap';
 import {useModalOutlet} from '../Layer/modalOutlet';
-import {useSurfaceInteraction} from '../InteractionTracing/useSurfaceInteraction';
-import {InteractionScope} from '../InteractionTracing/InteractionScope';
+import {
+  InteractionScope,
+  useSurfaceInteraction,
+} from '../interactionTracing/interactionTracing';
 import {
   colorVars,
   radiusVars,
@@ -622,11 +624,12 @@ export function Dialog({
   // module wraps it. An inline preview is not modal and contains nothing.
   useFocusRegionContainment(dialogRef, isOpen && !isInline);
 
-  // An open modal joins the interaction in scope, or starts one through the
-  // app's tracer. An inline preview is not an operation and traces nothing.
+  // The content renders in the interaction of this open: the one in scope, or
+  // one the app's tracer starts.
   const interaction = useSurfaceInteraction(
     'dialog.open',
-    isOpen && !isInline,
+    isOpen,
+    isInline,
     dialogRef,
   );
 

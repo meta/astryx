@@ -48,7 +48,6 @@ export * from './VisuallyHidden';
 export * from './EmptyState';
 export * from './Lightbox';
 export * from './Link';
-export * from './InteractionTracing';
 export * from './List';
 export * from './MetadataList';
 export * from './NavIcon';
@@ -208,6 +207,14 @@ export {
 export * from './hooks';
 
 export {createPanGesture} from './gestures/createPanGesture';
+
+// Interaction tracing (experimental)
+export {setInteractionTracer_experimental} from './interactionTracing/interactionTracing';
+export type {
+  InteractionScopeHostProps_experimental,
+  InteractionTracer_experimental,
+  TracedInteraction_experimental,
+} from './interactionTracing/types';
 
 // Utilities
 export * from './utils';
