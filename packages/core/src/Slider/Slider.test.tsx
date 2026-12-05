@@ -1006,6 +1006,35 @@ describe('Slider', () => {
       expect(onChangeEnd).toHaveBeenCalledWith(55);
     });
 
+    it('does not fire when the owner remounts the slider in its onChange', async () => {
+      const user = userEvent.setup();
+      const onChangeEnd = vi.fn();
+      function Owner() {
+        const [value, setValue] = useState(50);
+        const [generation, setGeneration] = useState(0);
+        return (
+          <Slider
+            key={generation}
+            label="Volume"
+            value={value}
+            step={5}
+            onChange={(next: number) => {
+              setValue(next);
+              setGeneration(current => current + 1);
+            }}
+            onChangeEnd={onChangeEnd}
+          />
+        );
+      }
+      render(<Owner />);
+      act(() => {
+        screen.getByRole('slider').focus();
+      });
+      await user.keyboard('{ArrowRight}');
+      expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '55');
+      expect(onChangeEnd).not.toHaveBeenCalled();
+    });
+
     it('does not fire when the owner unmounts the slider in its onChange', async () => {
       const user = userEvent.setup();
       const onChangeEnd = vi.fn();
