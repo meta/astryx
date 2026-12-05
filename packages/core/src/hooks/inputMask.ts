@@ -113,6 +113,35 @@ function typedDigitsBefore(display: string, mask: string): number {
   return count;
 }
 
+/**
+ * The digits of a pasted text that follows the pattern from `at`: a digit at
+ * each slot and the pattern's own character at each literal. Null when the
+ * text does not follow the pattern there.
+ */
+function slotDigitsOfShapedText(
+  text: string,
+  mask: string,
+  at: number,
+): string | null {
+  let digits = '';
+  for (let index = 0; index < text.length; index += 1) {
+    const expected = mask[at + index];
+    const char = text[index];
+    if (expected === undefined) {
+      return null;
+    }
+    if (expected === '#') {
+      if (!/\d/.test(char)) {
+        return null;
+      }
+      digits += char;
+    } else if (char !== expected) {
+      return null;
+    }
+  }
+  return digits;
+}
+
 /** Keeps the characters that tell a country code from other digits. */
 function codeCharacters(text: string): string {
   return text.replace(/[^\d+]/g, '');
@@ -125,9 +154,11 @@ function codeCharacters(text: string): string {
  * typed digits leave the raw value, so a deleted literal cannot shift the
  * digits around it. A literal digit stays a literal.
  *
- * A pasted value can carry the pattern's leading literals, such as a country
- * code. They are dropped from a paste at the start that begins with them, and
- * from any value with more digits than the pattern has slots.
+ * A paste that follows the pattern's shape from where it lands reads its
+ * literal positions as literals. Another paste can carry the pattern's leading
+ * literals, such as a country code: they are dropped from a paste at the start
+ * that begins with them, and from an insertion with more digits than the
+ * pattern has slots.
  */
 function readChangeValue(
   nextDisplay: string,
@@ -179,12 +210,20 @@ function readChangeValue(
     firstSlot < 0 ? mask : mask.slice(0, firstSlot),
   );
   const isPaste = inputType === 'insertFromPaste' || insertedText.length > 1;
+  const shapedDigits = isPaste
+    ? slotDigitsOfShapedText(insertedText, mask, prefixLength)
+    : null;
+  if (shapedDigits != null) {
+    inserted = shapedDigits;
+  }
   const pasteStartsWithPrefix =
+    shapedDigits == null &&
     isPaste &&
     start === 0 &&
     prefixCode.length > 0 &&
     codeCharacters(insertedText).startsWith(prefixCode);
   if (
+    shapedDigits == null &&
     prefix.length > 0 &&
     inserted.startsWith(prefix) &&
     (pasteStartsWithPrefix || inserted.length > capacity)

@@ -57,7 +57,7 @@ export const docs = {
   ],
   usage: {
     description:
-      'Formats numeric digit patterns while a person types. Keep the value controlled: the hook turns the caller’s raw value into display text and reports raw digits back. A literal digit in the pattern is never read as a typed digit, and a value pasted at the start that begins with the pattern’s leading literals, such as a country code, is read without them. Formatting and caret placement happen in the change event, so no layout effect is needed. For an input that no React tree renders, createInputMask takes the same options and returns the same concepts; its change handler is the input event listener.',
+      'Formats numeric digit patterns while a person types. Keep the value controlled: the hook turns the caller’s raw value into display text and reports raw digits back. A literal digit in the pattern is never read as a typed digit; a pasted value that follows the pattern reads its literals as literals, and a value pasted at the start that begins with the pattern’s leading literals, such as a country code, is read without them. Formatting and caret placement happen in the change event, so no layout effect is needed. For an input that no React tree renders, createInputMask takes the same options and returns the same concepts; its change handler is the input event listener.',
     bestPractices: [
       {
         guidance: true,
@@ -90,7 +90,7 @@ export const docs = {
 /** @type {import('@astryxdesign/cli/authoring').HookTranslationDoc} */
 export const docsDense = {
   description:
-    'Formats numeric digit patterns while typing; caller stores raw digits. Literal digits in pattern stay literals; a paste at the start that begins with the leading literals drops them; caret set in change event.',
+    'Formats numeric digit patterns while typing; caller stores raw digits. Literal digits in pattern stay literals, typed or in a paste that follows the pattern; a paste at the start that begins with the leading literals drops them; caret set in change event.',
   paramDescriptions: {
     options: 'config for the mask.',
     'options.mask': "pattern: '#' = digit slot, others literals.",

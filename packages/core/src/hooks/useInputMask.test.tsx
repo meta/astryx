@@ -143,6 +143,31 @@ describe('useInputMask', () => {
     expect(field).toHaveValue('(555) 191-23');
   });
 
+  it("reads a pasted formatted value's literal digits as literals", () => {
+    const onChange = vi.fn();
+    const {result} = renderHook(() =>
+      useInputMask({mask: '##-0-##', value: '', onChange}),
+    );
+
+    const event = changeEvent('12-0-34', 7, 'insertFromPaste');
+    act(() => result.current.inputProps.onChange(event.target.value, event));
+
+    expect(onChange).toHaveBeenCalledWith('1234', event);
+    expect(event.target.value).toBe('12-0-34');
+  });
+
+  it('reads a paste that does not follow the pattern digit by digit', () => {
+    const onChange = vi.fn();
+    const {result} = renderHook(() =>
+      useInputMask({mask: '##-0-##', value: '', onChange}),
+    );
+
+    const event = changeEvent('12034', 5, 'insertFromPaste');
+    act(() => result.current.inputProps.onChange(event.target.value, event));
+
+    expect(onChange).toHaveBeenCalledWith('1203', event);
+  });
+
   it('inserts the literal digit itself at the start of a full field', () => {
     const onChange = vi.fn();
     const {result} = renderHook(() =>
