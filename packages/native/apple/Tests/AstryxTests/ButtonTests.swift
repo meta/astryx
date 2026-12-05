@@ -241,3 +241,24 @@ import Testing
   ).paintedSize()
   #expect(filled.width >= 236)
 }
+
+@MainActor
+@Test func aButtonNodeDrawsItsNewPropsAndEndContent() {
+  let json = """
+    {"component":"Button","key":"b","props":{"label":"Filter","icon":"funnel",
+      "endContent":[{"component":"Icon","key":"i","props":{"icon":"chevronDown"}}]}}
+    """
+  guard let node = try? JSONDecoder().decode(AstryxNode.self, from: Data(json.utf8)) else {
+    Issue.record("the button did not decode")
+    return
+  }
+  let wired = Pixels(AstryxNodeView(node) { _ in }.fixedSize()).paintedSize()
+  let direct = Pixels(
+    Astryx.Button(label: "Filter", icon: .funnel, onClick: {}, endContent: { Icon(.chevronDown) }).fixedSize()
+  ).paintedSize()
+  let bare = Pixels(Astryx.Button(label: "Filter") {}.fixedSize()).paintedSize()
+  // The wire maps icon and endContent: the node draws as the direct Button
+  // does, wider than a Button with neither.
+  #expect(wired.width == direct.width && wired.height == direct.height)
+  #expect(wired.width > bare.width)
+}
