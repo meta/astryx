@@ -250,8 +250,9 @@ another implementation helper.
   3. `containerXstyle`, `containerClassName`, and `containerStyle` MUST reach the
      Field box when one renders. Where none renders (inside InputGroup, and in
      horizontal-label FormLayout, where Field lays out its children directly in
-     the form's columns), they have no effect and a development build warns;
-     inside InputGroup the caller styles the group.
+     the form's columns), they have no effect and a development build warns.
+     FR10 limit: Astryx renders no Field box there, so `container*` styles
+     nothing.
   4. `controlXstyle`, `controlClassName`, and `controlStyle` MUST reach the
      visual control box: the element that paints the field border and
      background and contains its icons and end controls. They never target the
