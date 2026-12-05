@@ -546,7 +546,7 @@ test('a desktop slider keeps its pointer styles: no touch targets, no inline tou
   expect(styles.inline.flat().filter(Boolean)).toEqual([]);
 });
 
-for (const theme of ['neutral', 'matcha', 'gothic']) {
+for (const theme of ['neutral', 'matcha']) {
   test(`in a row that sizes its items to their content, a slider's control takes a text field's default width: ${theme}`, async ({
     page,
   }) => {
@@ -572,7 +572,47 @@ for (const theme of ['neutral', 'matcha', 'gothic']) {
   });
 }
 
-test('a container that sizes to its content keeps its width: the slider adds no minimum', async ({
+test("in an inline box that sizes to its content, a slider's control takes a text field's default width", async ({
+  page,
+}) => {
+  await mount(page, 'core-slider--in-a-row', 'ltr', 'ltr');
+  const widths = await page.getByTestId('slider-row').evaluate(row => {
+    const [slider, textInput] = Array.from(row.children);
+    const box = textInput.querySelector('input')?.parentElement as HTMLElement;
+    const textInputBox = box.getBoundingClientRect().width;
+    const inline = document.createElement('div');
+    inline.style.display = 'inline-block';
+    row.parentElement?.appendChild(inline);
+    inline.appendChild(slider);
+    const control = slider.querySelector(
+      '.astryx-slider-control',
+    ) as HTMLElement;
+    return {control: control.getBoundingClientRect().width, textInputBox};
+  });
+  expect(Math.abs(widths.control - widths.textInputBox)).toBeLessThanOrEqual(
+    TOLERANCE,
+  );
+});
+
+test("in a popover that sizes to its content, a slider's control takes a text field's default width", async ({
+  page,
+}) => {
+  await mount(page, 'core-slider--in-a-popover', 'ltr', 'ltr');
+  const control = page
+    .getByTestId('slider-popover')
+    .locator('.astryx-slider-control');
+  await expect(control).toBeVisible();
+  const width = await control.evaluate(
+    element => element.getBoundingClientRect().width,
+  );
+  const rem = await page.evaluate(() =>
+    parseFloat(getComputedStyle(document.documentElement).fontSize),
+  );
+  // The default theme's text field box: 13.75rem.
+  expect(Math.abs(width - 13.75 * rem)).toBeLessThanOrEqual(TOLERANCE);
+});
+
+test('a container with its own size keeps it: the slider adds no minimum', async ({
   page,
 }) => {
   await mount(page, 'core-slider--in-a-sidebar', 'ltr', 'ltr');

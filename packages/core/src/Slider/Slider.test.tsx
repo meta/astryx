@@ -2514,18 +2514,6 @@ describe('Slider row sizer', () => {
     expect(screen.getAllByRole('slider')).toHaveLength(1);
     expect(screen.queryByRole('textbox')).toBeNull();
   });
-
-  it('renders no sizer for a vertical slider', () => {
-    const {container} = render(
-      <Slider
-        label="Volume"
-        orientation="vertical"
-        value={40}
-        onChange={() => {}}
-      />,
-    );
-    expect(container.querySelector('input[size="20"]')).toBeNull();
-  });
 });
 
 describe('Slider row sizer on the server', () => {

@@ -6,6 +6,7 @@ import type {Meta, StoryObj} from '@storybook/react';
 import {Slider} from '@astryxdesign/core/Slider';
 import {Button} from '@astryxdesign/core/Button';
 import {TextInput} from '@astryxdesign/core/TextInput';
+import {Popover} from '@astryxdesign/core/Popover';
 
 const meta: Meta<typeof Slider> = {
   title: 'Core/Slider',
@@ -491,6 +492,34 @@ export const InASidebar: Story = {
         </aside>
         <main style={{flex: '1 1 auto', padding: 12}}>Main column</main>
       </div>
+    );
+  },
+};
+
+export const InAPopover: Story = {
+  name: 'In a popover',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A Slider in a Popover that sizes to its content. The track takes the default width of a text field.',
+      },
+    },
+  },
+  render: () => {
+    const [isOpen, setIsOpen] = useState(true);
+    const [value, setValue] = useState(40);
+    return (
+      <Popover
+        isOpen={isOpen}
+        onOpenChange={setIsOpen}
+        placement="below"
+        alignment="start"
+        label="Volume"
+        data-testid="slider-popover"
+        content={<Slider label="Volume" value={value} onChange={setValue} />}>
+        <Button label="Volume" />
+      </Popover>
     );
   },
 };
