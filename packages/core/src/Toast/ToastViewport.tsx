@@ -78,10 +78,11 @@ const SAFE_AREA_BLOCK_START = `max(${spacingVars['--spacing-4']}, env(safe-area-
 // On an iPhone, a downward swipe that starts in the bottom inset can pull the
 // whole screen down. Keep the toast clear of that inset.
 const SAFE_AREA_BLOCK_END = `calc(${spacingVars['--spacing-4']} + env(safe-area-inset-bottom, 0px))`;
-// Safari reports the inset only to a page with `viewport-fit=cover`. Under a
-// coarse pointer the gutter clears 34 px anyway: a Face ID iPhone's bottom
-// inset in portrait.
-const SAFE_AREA_BLOCK_END_TOUCH = `calc(${spacingVars['--spacing-4']} + max(env(safe-area-inset-bottom, 0px), 34px))`;
+// iOS Safari reports the inset only to a page with `viewport-fit=cover`, so on
+// iOS and iPadOS the gutter clears 34 px anyway: a Face ID iPhone's bottom
+// inset in portrait. Only iOS and iPadOS WebKit support
+// `-webkit-touch-callout`, so the query names that platform.
+const SAFE_AREA_BLOCK_END_IOS = `calc(${spacingVars['--spacing-4']} + max(env(safe-area-inset-bottom, 0px), 34px))`;
 const TOAST_EDGE_DRIFT = spacingVars['--spacing-2'];
 const TOAST_EDGE_DRIFT_NEGATIVE = `calc(-1 * ${TOAST_EDGE_DRIFT})`;
 
@@ -98,7 +99,7 @@ const styles = stylex.create({
     paddingBlockStart: SAFE_AREA_BLOCK_START,
     paddingBlockEnd: {
       default: SAFE_AREA_BLOCK_END,
-      '@media (pointer: coarse)': SAFE_AREA_BLOCK_END_TOUCH,
+      '@supports (-webkit-touch-callout: none)': SAFE_AREA_BLOCK_END_IOS,
     },
     paddingInlineStart: {
       default: SAFE_AREA_INLINE_START,
