@@ -128,6 +128,25 @@ describe('SelectableCardGroup', () => {
     }
   });
 
+  it("passes a card's Enter to a caller's onKeyDown on a single-choice group", () => {
+    const onKeyDown = vi.fn();
+    render(
+      <SelectableCardGroup
+        label="Plan"
+        value={null}
+        onChange={() => {}}
+        onKeyDown={onKeyDown}>
+        {PLANS.map(plan => (
+          <SelectableCard key={plan} value={plan} label={plan}>
+            {plan}
+          </SelectableCard>
+        ))}
+      </SelectableCardGroup>,
+    );
+    fireEvent.keyDown(screen.getAllByRole('radio')[0], {key: 'Enter'});
+    expect(onKeyDown).toHaveBeenCalledTimes(1);
+  });
+
   it('leaves a several-choice group Tab order alone', () => {
     render(<Multiple />);
     const [basic, pro] = screen.getAllByRole('checkbox');

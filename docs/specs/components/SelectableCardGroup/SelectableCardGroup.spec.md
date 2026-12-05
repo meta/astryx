@@ -138,8 +138,14 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ### Performance and resources
 
-- **PR1 — No resource of its own.** The group adds no listener, observer, or
-  timer; the native radio group provides the keyboard model.
+- **PR1 — No global resource.** The group adds no global listener, observer,
+  or timer; the native radio group provides the keyboard model. A single-choice
+  group's Tab-press exit handling (`useRadioGroupTabStop` in
+  `packages/core/src/utils/radioGroupTabStop.ts`, shared with
+  `component:RadioList`) runs only on a Tab key press from one of its own
+  radios. It takes the group's other radios out of the Tab order for that
+  press and puts them back one task later, or when focus leaves the group
+  (DEC-1).
 
 Current measurements belong in the audit record; this subsection owns only
 durable constraints and their verification target.
@@ -188,7 +194,18 @@ durable constraints and their verification target.
 
 ## Decision log
 
-None recorded.
+### DEC-1 — The single-choice group shares RadioList's Tab-press handler
+
+**Reference:** `component:SelectableCardGroup/DEC-1`
+
+A single-choice group stays one Tab stop (AR1) with the handler RadioList
+already used, moved to `packages/core/src/utils/radioGroupTabStop.ts` as
+`useRadioGroupTabStop(name)`. The group element takes the returned
+`onKeyDown` and `onBlur`, chained with a caller's own handlers so both always
+run. It is needed because React writes each radio's `name` on every commit,
+and with no radio checked Chromium then stops Tab on the next radio. No other
+`utils/` or `hooks/` module manages a radio group's Tab order, and RadioList's
+handler was private to it.
 
 ## Open questions
 
