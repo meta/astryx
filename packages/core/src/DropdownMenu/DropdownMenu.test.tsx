@@ -735,6 +735,74 @@ describe('DropdownMenu', () => {
     );
   });
 
+  it('opens a bottom sheet on ArrowDown and ArrowUp at the matching edge', async () => {
+    const user = userEvent.setup();
+    render(
+      <DropdownMenu
+        button={{label: 'Actions'}}
+        presentation="bottom-sheet"
+        items={[{label: 'Edit'}, {label: 'Delete'}]}
+      />,
+    );
+
+    const trigger = screen.getByRole('button', {name: /Actions/});
+    trigger.focus();
+    await user.keyboard('{ArrowDown}');
+    await waitFor(() =>
+      expect(screen.getByRole('button', {name: 'Edit'})).toHaveFocus(),
+    );
+
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(trigger).toHaveAttribute('aria-expanded', 'false'),
+    );
+
+    trigger.focus();
+    await user.keyboard('{ArrowUp}');
+    await waitFor(() =>
+      expect(screen.getByRole('button', {name: 'Delete'})).toHaveFocus(),
+    );
+  });
+
+  it('opens a bottom sheet on ArrowUp at the last action row, not a footer control', async () => {
+    const user = userEvent.setup();
+    render(
+      <DropdownMenu
+        button={{label: 'Actions'}}
+        presentation="bottom-sheet"
+        items={[{label: 'Edit'}, {label: 'Delete'}]}
+        footer={<button type="button">Manage</button>}
+      />,
+    );
+
+    screen.getByRole('button', {name: /Actions/}).focus();
+    await user.keyboard('{ArrowUp}');
+    await waitFor(() =>
+      expect(screen.getByRole('button', {name: 'Delete'})).toHaveFocus(),
+    );
+  });
+
+  it('opens a bottom sheet on ArrowUp at the last enabled row, past a disabled one', async () => {
+    const user = userEvent.setup();
+    render(
+      <DropdownMenu
+        button={{label: 'Actions'}}
+        presentation="bottom-sheet"
+        items={[
+          {label: 'Edit'},
+          {label: 'Share'},
+          {label: 'Delete', isDisabled: true},
+        ]}
+      />,
+    );
+
+    screen.getByRole('button', {name: /Actions/}).focus();
+    await user.keyboard('{ArrowUp}');
+    await waitFor(() =>
+      expect(screen.getByRole('button', {name: 'Share'})).toHaveFocus(),
+    );
+  });
+
   it('keeps focus on the row a keyboard user activated when the open sheet re-renders with new items', async () => {
     const user = userEvent.setup();
     function Counter() {
@@ -4582,6 +4650,9 @@ describe('DropdownMenu custom trigger', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     trigger.focus();
     await user.keyboard('{Enter}');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await user.keyboard('{ArrowDown}');
+    await user.keyboard('{ArrowUp}');
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     expect(
       screen.queryByRole('dialog', {name: 'Project actions'}),

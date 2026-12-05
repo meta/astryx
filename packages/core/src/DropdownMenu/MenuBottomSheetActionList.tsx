@@ -125,16 +125,19 @@ export function MenuBottomSheetActionList({
   items,
   onSelect,
   onOpenSubmenu,
+  listRef: externalListRef,
 }: {
   items: DropdownMenuOption[];
   onSelect: (item: DropdownMenuItemData, event: React.MouseEvent) => void;
   /** `title` is the label's text, also for a label that is not a string. */
   onOpenSubmenu: (item: DropdownMenuItemData, title?: string) => void;
+  /** The list of action rows, without the sheet's header and footer. */
+  listRef?: React.Ref<HTMLUListElement>;
 }) {
   const labelIdPrefix = useId();
   const listRef = useRef<HTMLUListElement>(null);
   const {ref: modalityRef, readModality} = useInteractionModalityTracking();
-  const listComposedRef = useMergedRefs(listRef, modalityRef);
+  const listComposedRef = useMergedRefs(listRef, modalityRef, externalListRef);
   // The press model: the row under a finger's RELEASE acts, and the
   // highlight (focus) follows the finger across the rows. The sheet is modal,
   // so a release outside it is the scrim's, not a dismissal of ours.
