@@ -4094,6 +4094,11 @@
       "aliases": []
     },
     {
+      "name": "example-use-table-error-boundary-shipments-with-a-bad-row",
+      "path": "examples/use-table-error-boundary/shipments-with-a-bad-row",
+      "aliases": []
+    },
+    {
       "name": "example-use-table-grouped-rows-collapsible-groups",
       "path": "examples/use-table-grouped-rows/collapsible-groups",
       "aliases": []
@@ -4571,6 +4576,11 @@
     {
       "name": "hook-use-table-columns-virtualization",
       "path": "hooks/use-table-columns-virtualization",
+      "aliases": []
+    },
+    {
+      "name": "hook-use-table-error-boundary",
+      "path": "hooks/use-table-error-boundary",
       "aliases": []
     },
     {
