@@ -469,10 +469,13 @@ export function useSegmentedTouchTracking(
           clickWait.end();
           tracker.cancel();
           motion.cancel();
-          // The browser can take a finger or a pen to scroll. A mouse press
-          // that ends this way, as on a window blur, can still click its
-          // segment.
-          if (touch.pointerType === 'mouse') {
+          // The browser can take a finger or a pen to scroll, and a scroll
+          // reveals nothing. A press a window blur ends, from any pointer,
+          // reveals the segment it focused. So does a mouse press.
+          if (
+            touch.pointerType === 'mouse' ||
+            !track.ownerDocument.hasFocus()
+          ) {
             revealFocusedIn(track, isDraggableRef.current);
           }
           break;
