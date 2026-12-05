@@ -1,10 +1,10 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// The PR Comment workflow runs only where its source CI run gives it something
-// to do. A cancelled run was replaced by a newer run, which comments on its
-// own. A skipped run (a draft, or an outside contributor's pull request before
-// its label) still moves the report to the current head, but it has no visual
-// artifacts, so the frames job does not start.
+// A skipped CI run (a draft) has no visual artifacts, so the PR Comment
+// workflow does not start its frames job for it. Its report still moves to the
+// current head. Every other source conclusion runs the workflow as before: a
+// cancelled run at the current head (CI full, or a hand cancel) still updates
+// the report, and resolve already stands down for a head that has moved.
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -17,22 +17,22 @@ const workflow = yaml.parse(
 );
 
 describe('PR Comment and its source CI run', () => {
-  it('starts nothing for a cancelled CI run', () => {
-    expect(workflow.jobs.resolve.if).toContain(
-      "github.event.workflow_run.conclusion != 'cancelled'",
-    );
-    // Every other job needs resolve, so none starts either.
-    for (const [name, job] of Object.entries(workflow.jobs)) {
-      if (name === 'resolve') continue;
-      expect([job.needs].flat()).toContain('resolve');
-    }
-  });
-
-  it('still comments for a skipped CI run, without the frames job', () => {
-    expect(workflow.jobs.resolve.if).not.toContain("!= 'skipped'");
+  it('starts no frames job for a skipped CI run', () => {
     expect(workflow.jobs.frames.if).toContain(
       "github.event.workflow_run.conclusion != 'skipped'",
     );
-    expect(workflow.jobs.comment.if).not.toContain("!= 'skipped'");
+  });
+
+  it('still reports for a skipped or cancelled CI run', () => {
+    for (const name of [
+      'resolve',
+      'comment',
+      'report',
+      'spec-only-reconcile',
+    ]) {
+      const condition = String(workflow.jobs[name].if);
+      expect(condition, name).not.toContain("conclusion != 'skipped'");
+      expect(condition, name).not.toContain("conclusion != 'cancelled'");
+    }
   });
 });

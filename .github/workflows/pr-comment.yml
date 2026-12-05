@@ -24,10 +24,7 @@ permissions: {}
 
 jobs:
   resolve:
-    # A cancelled CI run was replaced by a newer run, which comments on its own.
-    # A skipped run (a draft, or an outside contributor's pull request before
-    # its label) still moves the report to the current head, with its previews.
-    if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion != 'cancelled'
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-slim
     permissions:
       contents: read
@@ -204,7 +201,8 @@ jobs:
     concurrency:
       group: pr-frames-${{ needs.resolve.outputs.pr_number }}
       cancel-in-progress: false
-    # A skipped CI run has no visual artifacts, so nothing to publish.
+    # A skipped CI run (a draft) has no visual artifacts, so nothing to publish;
+    # its report still moves to the current head.
     if: >-
       always() &&
       github.event.action == 'completed' &&
