@@ -366,9 +366,9 @@ export function returnFocusForLastInput(
  * Once the commit has finished, the repair runs only when the surface really
  * left the document (StrictMode's simulated unmount keeps it) and the removal
  * lost focus, both in the surface's document and in the document that hosts
- * its frame. A control the user pressed outside the surface, or outside its
- * frame, keeps its focus, and so does a surface that took focus in the same
- * commit.
+ * its frame, or as `isStranded` reads it when the caller gives one. A control
+ * the user pressed outside the surface, or outside its frame, keeps its
+ * focus, and so does a surface that took focus in the same commit.
  */
 export function prepareFocusRepairOnRemoval(
   surface: Element,
@@ -378,6 +378,8 @@ export function prepareFocusRepairOnRemoval(
      * commit's first removal: the removal did not lose that focus.
      */
     keepRestingFocus?: boolean;
+    /** Whether the removal stranded focus, for a caller that reads more pages. */
+    isStranded?: () => boolean;
   },
 ): (repair: () => void) => void {
   const host = surface.ownerDocument.defaultView?.frameElement ?? null;
@@ -392,7 +394,11 @@ export function prepareFocusRepairOnRemoval(
       if (surface.isConnected) {
         return;
       }
-      if (isFocusLost(surface) && (host == null || isFocusLost(host))) {
+      if (
+        options?.isStranded != null
+          ? options.isStranded()
+          : isFocusLost(surface) && (host == null || isFocusLost(host))
+      ) {
         repair();
       }
     });
@@ -423,8 +429,9 @@ function wasFocusDetachedBeforeRemoval(doc: Document): boolean {
  */
 export function prepareFocusReturnOnRemoval(
   surface: Element,
+  options?: {isStranded?: () => boolean},
 ): (opener: Element | null) => void {
-  const repairOnRemoval = prepareFocusRepairOnRemoval(surface);
+  const repairOnRemoval = prepareFocusRepairOnRemoval(surface, options);
   return opener => {
     repairOnRemoval(() => {
       if (opener != null && opener.isConnected) {
@@ -498,6 +505,15 @@ export interface TrackLayerFocusOptions {
    * `<dialog>`'s `showModal()` always does.
    */
   isFocusMovedInOnOpen?: boolean;
+  /**
+   * The record only tracks whether focus entered the layer, for
+   * `isLayerFocusStranded`. It reads the composed path, also from a listener
+   * on the layer's own root, so focus inside an open or closed shadow root
+   * that holds the layer counts. It joins no chain of open layers, so a
+   * layer opened inside it keeps the parent it has without it. Drawer, which
+   * runs its own focus return, opts in.
+   */
+  isStandalone?: boolean;
 }
 
 const openLayerRecords = sharedState(
@@ -586,7 +602,7 @@ export function trackLayerFocus(
     layerId: options.layerId ?? null,
     ancestors,
     places,
-    parent: recordHolding(opener),
+    parent: options.isStandalone === true ? null : recordHolding(opener),
     focus: options.focus ?? focusReturnTarget,
     doc,
     layerDoc: layer?.ownerDocument ?? doc,
@@ -602,10 +618,22 @@ export function trackLayerFocus(
     isDone: false,
     stopListening: () => {},
   };
+  // A standalone record reads the composed path, also from a listener on the
+  // layer's own root. A document's listener sees only the host of the shadow
+  // root that holds the layer, and `contains` stops at the shadow root of a
+  // web component inside the layer.
+  const isInLayer = (event: FocusEvent, layer: Element | null) => {
+    if (layer == null) {
+      return false;
+    }
+    if (options.isStandalone === true) {
+      return event.composedPath().includes(layer);
+    }
+    return isElement(event.target) && layer.contains(event.target);
+  };
   const markFocusInside = (event: FocusEvent) => {
     record.focusMovingTo = null;
-    const target = event.target;
-    if (isElement(target) && record.getLayer()?.contains(target)) {
+    if (isInLayer(event, record.getLayer())) {
       record.hadFocusInside = true;
       record.awaitsFocus = false;
     }
@@ -619,9 +647,8 @@ export function trackLayerFocus(
     const layer = record.getLayer();
     if (
       isElement(next) &&
-      isElement(event.target) &&
       layer != null &&
-      layer.contains(event.target) &&
+      isInLayer(event, layer) &&
       !layer.contains(next)
     ) {
       record.focusMovingTo = next;
@@ -636,21 +663,33 @@ export function trackLayerFocus(
   };
   // The layer may render in another document than its opener (a same-origin
   // iframe, a Picture-in-Picture window): focus inside it is reported there.
-  const docs = new Set<Document>([doc]);
+  const docs = new Set<Document | ShadowRoot>([doc]);
   if (layer != null) {
     docs.add(layer.ownerDocument);
+    // A document's listener sees focus inside a closed shadow root only as
+    // the root's host; a listener on the root sees the path inside it.
+    const root = layer.getRootNode();
+    if (options.isStandalone === true && isShadowRoot(root)) {
+      docs.add(root);
+    }
   }
   for (const each of docs) {
-    each.addEventListener('focusin', markFocusInside, true);
-    each.addEventListener('blur', markFocusMoving, true);
+    each.addEventListener('focusin', markFocusInside as EventListener, true);
+    each.addEventListener('blur', markFocusMoving as EventListener, true);
   }
   record.stopListening = () => {
     for (const each of docs) {
-      each.removeEventListener('focusin', markFocusInside, true);
-      each.removeEventListener('blur', markFocusMoving, true);
+      each.removeEventListener(
+        'focusin',
+        markFocusInside as EventListener,
+        true,
+      );
+      each.removeEventListener('blur', markFocusMoving as EventListener, true);
     }
   };
-  openLayerRecords.add(record);
+  if (options.isStandalone !== true) {
+    openLayerRecords.add(record);
+  }
   return record;
 }
 
@@ -750,13 +789,8 @@ function isInertUnderModalDialog(element: Element): boolean {
   return hasModal;
 }
 
-/**
- * Whether returned focus may land on `element`. Internal: not exported from
- * the utils barrel.
- */
-export function canTakeReturnedFocus(
-  element: Element | null,
-): element is HTMLElement {
+/** Whether returned focus may land on `element`. */
+function canTakeReturnedFocus(element: Element | null): element is HTMLElement {
   return (
     isHTMLElement(element) &&
     element.isConnected &&
@@ -856,9 +890,14 @@ function holdsFocus(record: LayerFocusRecord): boolean {
 /**
  * Whether closing the layer now would strand focus: focus entered the layer
  * and is now inside it, inside another closing layer, or on nothing. Focus
- * that already left stays where it is.
+ * that already left stays where it is. With `isStranded`, focus that entered
+ * the layer is stranded as that check reads it; Drawer gives one that reads
+ * the pages that hold its frame.
  */
-export function isLayerFocusStranded(record: LayerFocusRecord): boolean {
+export function isLayerFocusStranded(
+  record: LayerFocusRecord,
+  options?: {isStranded?: (layer: Element) => boolean},
+): boolean {
   const {doc} = record;
   const layer = record.getLayer();
   const active = doc.activeElement;
@@ -876,6 +915,9 @@ export function isLayerFocusStranded(record: LayerFocusRecord): boolean {
     canTakeReturnedFocus(movingTo)
   ) {
     return false;
+  }
+  if (options?.isStranded != null) {
+    return layer != null && options.isStranded(layer);
   }
   // A layer in a frame holds the page's focus as the frame element's.
   const frameHost =

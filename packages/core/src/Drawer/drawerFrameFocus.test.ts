@@ -1,14 +1,13 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {describe, it, expect, afterEach, vi} from 'vitest';
+import {prepareFocusReturnOnRemoval} from '../utils/focusReturn';
 import {
   ancestorsAbove,
   focusedOutsideFrames,
   framesHolding,
-  isDrawerFocusStranded,
   isFocusStrandedByHiding,
-  prepareDrawerFocusReturnOnRemoval,
-  trackDrawerFocus,
+  strandsFocusOnRemoval,
 } from './drawerFrameFocus';
 
 describe('isFocusStrandedByHiding', () => {
@@ -216,7 +215,9 @@ describe('isFocusStrandedByHiding', () => {
   it('keeps focus on the top page when a surface two frames down is removed', async () => {
     const {doc, opener, surface, inside, field} = nestFramedSurface();
     inside.focus();
-    const returnOnRemoval = prepareDrawerFocusReturnOnRemoval(surface);
+    const returnOnRemoval = prepareFocusReturnOnRemoval(surface, {
+      isStranded: strandsFocusOnRemoval(surface),
+    });
     field.focus();
     returnOnRemoval(opener);
     surface.remove();
@@ -351,32 +352,5 @@ describe('focusedOutsideFrames', () => {
     closedField.focus();
     expect(document.activeElement).toBe(host);
     expect(focusedOutsideFrames(frames)).toBe(host);
-  });
-});
-
-describe('trackDrawerFocus', () => {
-  afterEach(() => {
-    document.body.innerHTML = '';
-  });
-
-  it('reads focus that entered it inside the shadow root that holds it, and the frame chain', () => {
-    const host = document.createElement('div');
-    document.body.append(host);
-    const shadowRoot = host.attachShadow({mode: 'open'});
-    const drawer = document.createElement('div');
-    const inside = document.createElement('button');
-    drawer.append(inside);
-    shadowRoot.append(drawer);
-    const field = document.createElement('input');
-    document.body.append(field);
-    const record = trackDrawerFocus(drawer, false);
-    expect(record.hadFocusInside).toBe(false);
-    expect(isDrawerFocusStranded(record, drawer)).toBe(false);
-    inside.focus();
-    expect(record.hadFocusInside).toBe(true);
-    expect(isDrawerFocusStranded(record, drawer)).toBe(true);
-    field.focus();
-    expect(isDrawerFocusStranded(record, drawer)).toBe(false);
-    record.stopListening();
   });
 });

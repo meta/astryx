@@ -120,22 +120,22 @@ Consumer migration instructions belong in consumer docs and release notes.
 - FR8 on a page that hides the frame chain: above a frame of another origin,
   a page that holds the Drawer's frame chain inside a closed shadow root does
   not show whether its focus is in that chain. A completed close leaves focus
-  on that page's focused element, read through open shadow roots, when the
-  element cannot host that shadow root: an element outside the HTML
-  namespace; an HTML element whose local name has no hyphen and is not
-  `article`, `aside`, `blockquote`, `body`, `div`, `footer`, `h1`–`h6`,
-  `header`, `main`, `nav`, `p`, `section` or `span`; an element that hosts an
-  open shadow root; an element named `annotation-xml`, `color-profile`,
-  `font-face`, `font-face-src`, `font-face-uri`, `font-face-format`,
-  `font-face-name` or `missing-glyph`; and a defined autonomous custom element
-  whose class's `disabledFeatures` is an array that holds `shadow`. For every
-  other focused element on that page, the close
-  returns focus to the captured element, and a modal close gives that element
-  no focus back: one of the named built-in elements, also when it hosts a
-  closed shadow root or is a customized built-in element whose class disables
-  shadow roots; and an element whose local name has a hyphen, also when it
-  hosts a closed shadow root or its local name is not a valid custom element
-  name.
+  on that page's focused element, read through open shadow roots, only when
+  that element is one of these: an element outside the HTML namespace; an
+  HTML element whose local name has no hyphen and is not `article`, `aside`,
+  `blockquote`, `body`, `div`, `footer`, `h1`–`h6`, `header`, `main`, `nav`,
+  `p`, `section` or `span`; an element that hosts an open shadow root; an
+  element named `annotation-xml`, `color-profile`, `font-face`,
+  `font-face-src`, `font-face-uri`, `font-face-format`, `font-face-name` or
+  `missing-glyph`; and an element whose local name its window's
+  `customElements` registry defines with a class whose `disabledFeatures` is
+  an array that holds `shadow`. For every other focused element on that page,
+  the close returns focus to the captured element, and a modal close gives
+  that element no focus back: one of the named built-in elements, also when
+  it hosts a closed shadow root or is a customized built-in element whose
+  class disables shadow roots; and any other element whose local name has a
+  hyphen, also when it hosts a closed shadow root or its local name is not a
+  valid custom element name.
 
 ## Ownership boundary
 

@@ -4,20 +4,16 @@
  * @file drawerFrameFocus.ts
  * @input A drawer's dialog, its document, and the pages that hold that
  *   document's frame.
- * @output Whether a drawer's close strands focus, read through the shadow
+ * @output Whether hiding a drawer strands focus, read through the shadow
  *   root that holds the drawer and on each page above it that its page can
- *   read; the element that has focus outside the drawer's frames; and the
- *   focus return after an open drawer leaves the document.
+ *   read, which Drawer gives the shared focus return as its `isStranded`
+ *   check; and the element that has focus outside the drawer's frames.
  * @position Drawer-internal; consumed only by useDrawerDialogPresence. It
  *   stays out of utils/focusReturn, so the other callers of that module do
  *   not ship it.
  */
 
-import {
-  canTakeReturnedFocus,
-  isFocusLost,
-  returnFocusForLastInput,
-} from '../utils/focusReturn';
+import {isFocusLost} from '../utils/focusReturn';
 import {isFocusDetached} from '../utils/isFocusDetached';
 import {isElement, isShadowRoot} from '../utils/nodeType';
 
@@ -128,8 +124,11 @@ const RESERVED_CUSTOM_NAMES = new Set([
 ]);
 
 /**
- * True when `element` may host a closed shadow root. An element hosts one
- * shadow root at most, so a host of an open one cannot.
+ * False when the page can rule out that `element` hosts a closed shadow
+ * root: it is outside the HTML namespace, its local name has no hyphen and is
+ * not one that `attachShadow` accepts, it has a reserved name, its name is
+ * registered with shadow roots disabled, or it hosts an open shadow root (an
+ * element hosts one at most). True for any other element.
  */
 function canHoldShadowRoot(element: Element | null): boolean {
   if (
@@ -295,128 +294,14 @@ function takesFocus(value: Element | null): value is FocusTarget {
   );
 }
 
-/** Whether focus entered a drawer, and where a focus move out of it goes. */
-export interface DrawerFocusRecord {
-  hadFocusInside: boolean;
-  /**
-   * The element outside the drawer that focus is moving to, while the move
-   * is in progress: from the drawer's `blur` to the next `focusin`.
-   */
-  focusMovingTo: Element | null;
-  stopListening: () => void;
-}
-
 /**
- * Records whether focus enters `drawer` from now on. It reads the composed
- * path, also from a listener on the drawer's own root: a document's listener
- * sees focus inside a closed shadow root only as the root's host, and
- * `contains` stops at the shadow root of a web component inside the drawer.
- * `isFocusMovedInOnOpen`: the opening moves focus in, as `showModal()` does.
+ * The removal check for `drawer`, as `isStranded` for
+ * prepareFocusReturnOnRemoval. Call it while the drawer is mounted: it reads
+ * the pages that hold the drawer's frame now, because a removed frame's
+ * document has no window.
  */
-export function trackDrawerFocus(
-  drawer: Element,
-  isFocusMovedInOnOpen: boolean,
-): DrawerFocusRecord {
-  const doc = drawer.ownerDocument;
-  const record: DrawerFocusRecord = {
-    hadFocusInside: isFocusMovedInOnOpen || drawer.contains(doc.activeElement),
-    focusMovingTo: null,
-    stopListening: () => {},
-  };
-  const markFocusInside = (event: Event) => {
-    record.focusMovingTo = null;
-    if (event.composedPath().includes(drawer)) {
-      record.hadFocusInside = true;
-    }
-  };
-  // A close during a focus move sees nothing focused. The control outside the
-  // drawer takes focus when the move ends, so focus is not stranded. The
-  // capture-phase `blur` reaches the root before the element's own `blur`
-  // and `focusout` listeners, so a close from either sees the note.
-  const markFocusMoving = (event: Event) => {
-    const next = (event as FocusEvent).relatedTarget;
-    if (
-      isElement(next) &&
-      event.composedPath().includes(drawer) &&
-      !drawer.contains(next)
-    ) {
-      record.focusMovingTo = next;
-      // A target that cannot take focus when the move ends gets no focusin.
-      // Clear the note after one task.
-      setTimeout(() => {
-        if (record.focusMovingTo === next) {
-          record.focusMovingTo = null;
-        }
-      }, 0);
-    }
-  };
-  const roots = new Set<Document | ShadowRoot>([doc]);
-  const root = drawer.getRootNode();
-  if (isShadowRoot(root)) {
-    roots.add(root);
-  }
-  for (const each of roots) {
-    each.addEventListener('focusin', markFocusInside, true);
-    each.addEventListener('blur', markFocusMoving, true);
-  }
-  record.stopListening = () => {
-    for (const each of roots) {
-      each.removeEventListener('focusin', markFocusInside, true);
-      each.removeEventListener('blur', markFocusMoving, true);
-    }
-  };
-  return record;
-}
-
-/**
- * Whether closing `drawer` now strands focus: focus entered the drawer, and
- * hiding it now strands focus (see isFocusStrandedByHiding). Focus that is
- * moving to a control outside the drawer that can take it is not stranded.
- */
-export function isDrawerFocusStranded(
-  record: DrawerFocusRecord,
-  drawer: Element,
-): boolean {
-  if (!(
-    record.hadFocusInside || drawer.contains(drawer.ownerDocument.activeElement)
-  )) {
-    return false;
-  }
-  const movingTo = record.focusMovingTo;
-  if (
-    movingTo != null &&
-    movingTo.isConnected &&
-    canTakeReturnedFocus(movingTo)
-  ) {
-    return false;
-  }
-  return isFocusStrandedByHiding(drawer);
-}
-
-/**
- * The focus return for an open drawer that leaves the document. Call this
- * while the drawer is mounted: it reads the pages that hold its frame now,
- * because a removed frame's document has no window. Call the returned
- * function from the effect cleanup with the opener. Once the commit has
- * finished, focus returns to the opener only when the drawer really left the
- * document (StrictMode's simulated unmount keeps it), the removal stranded
- * focus (see isFocusStrandedByHiding), and the opener is still on the page.
- */
-export function prepareDrawerFocusReturnOnRemoval(
-  drawer: Element,
-): (opener: Element | null) => void {
+export function strandsFocusOnRemoval(drawer: Element): () => boolean {
   const frames = framesHolding(drawer.ownerDocument);
   const ancestors = ancestorsAbove(drawer.ownerDocument, frames);
-  return opener => {
-    queueMicrotask(() => {
-      if (
-        !drawer.isConnected &&
-        isFocusStrandedByHiding(drawer, frames, ancestors) &&
-        opener != null &&
-        opener.isConnected
-      ) {
-        returnFocusForLastInput(opener as HTMLElement);
-      }
-    });
-  };
+  return () => isFocusStrandedByHiding(drawer, frames, ancestors);
 }
