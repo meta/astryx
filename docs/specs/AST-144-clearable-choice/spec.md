@@ -218,19 +218,8 @@ clicks.
   their own `label`, so their types ask for it inside `labelField` too, where
   the card already supplies it from its own `label`.
 - SelectableCard's guard for nested content covers keys as well as clicks and
-  uses the shared `INTERACTIVE_SELECTORS` list (FR13). That list, a public
-  `@astryxdesign/core` export, gains `[contenteditable]`. These readers change
-  with it: every clickable container built on `useClickableContainer`, such as
-  ClickableCard and Item rows, leaves editable content's clicks to it, and its
-  nested-press check paints no card press for a press that starts there;
-  RadioList's and CheckboxList's row press rule, a stylesheet copy of the list,
-  gains the same selector; Tokenizer's and PowerSearch's field clicks and the
-  menu bottom sheet's row press treat editable content as a control;
-  ToastViewport counts it among its focus candidates; a sortable Table header
-  treats it as a header control; SideNavHeading's trigger area and the layer
-  touch trigger skip it; and a caller that reads the constant gets the longer
-  list. Table's expandable and tree rows and Toast's swipe target already
-  exclude editable content, so they do not change.
+  reads the shared `INTERACTIVE_SELECTORS` list (FR13), which includes editable
+  content. This record does not change that list or any other reader of it.
 - `component:ToggleButtonGroup` single mode already clears (FR4 there) and
   takes no `isClearable`; it is the toggle form of this rule.
 - `family:action-groups` and `family:buttons` link this record for
