@@ -172,6 +172,16 @@ export function liftTargetAt(
   return segmentTargetAt(x, segments);
 }
 
+/** Whether all of `segment` shows inside `track`'s box. */
+function isShownIn(track: HTMLElement, segment: HTMLElement | null): boolean {
+  if (segment == null) {
+    return false;
+  }
+  const view = track.getBoundingClientRect();
+  const box = segment.getBoundingClientRect();
+  return box.left >= view.left - 0.5 && box.right <= view.right + 0.5;
+}
+
 const NO_AREA: ReadonlyArray<ControlBounds> = [];
 
 /**
@@ -377,8 +387,8 @@ export function useSegmentedTouchTracking(
             !isDraggingRef.current &&
             lifted != null &&
             lifted === tracker.beganOn;
-          if (!isDraggableRef.current && !isTap) {
-            // A hidden segment can lie under a lift off a scrolling track.
+          if (!isDraggableRef.current && !isTap && !isShownIn(track, lifted)) {
+            // A lift on a segment hidden past a scrolling track's edge.
             tracker.cancel();
             motion.cancel();
             armClickGuard(track.ownerDocument);

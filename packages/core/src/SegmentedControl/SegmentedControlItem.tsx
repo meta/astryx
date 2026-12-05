@@ -147,12 +147,15 @@ const styles = stylex.create({
   minimumTarget: {
     minWidth: 24,
   },
-  // In a scrolling track, a segment takes its full width, and its focus ring
-  // sits inside it, where the track does not clip it.
+  // In a scrolling track, a labelled segment takes its full width.
   scrollTarget: {
     flexGrow: 0,
     flexShrink: 0,
     flexBasis: 'auto',
+  },
+  // In a scrolling track, every segment's focus ring sits inside it, where
+  // the track does not clip it.
+  scrollRing: {
     outlineOffset: {
       default: null,
       ':focus-visible': `calc(-1 * ${focusVars['--focus-outline-width']})`,
@@ -297,6 +300,7 @@ export function SegmentedControlItem({
           isFill && styles.fill,
           isLabelHidden ? styles.iconOnly : styles.minimumTarget,
           ctx.isScrolling === true && !isLabelHidden && styles.scrollTarget,
+          ctx.isScrolling === true && styles.scrollRing,
           isSelected && styles.selected,
           // The shared hover and pressed overlay, on the segments a press can
           // change: the selected segment keeps its raised surface as it is.

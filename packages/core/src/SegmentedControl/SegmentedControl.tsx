@@ -47,7 +47,7 @@ import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useTouchPresentation} from '../utils/touchPresentation';
 import {useSegmentedSelectionMotion} from './useSegmentedSelectionMotion';
 import {observeResizeAfterLayout} from '../utils/sharedResizeObserver';
-import {revealInScroller} from '../utils/revealInScroller';
+import {revealInScroller} from '../hooks/useScrollOverflow';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 
 export interface SegmentedControlProps extends Omit<
@@ -355,12 +355,16 @@ export function SegmentedControl({
   // Selection changes segment widths (the selected label is bolder), so a
   // segment that focus selects comes into view again once the new value
   // has laid out.
-  const revealAfterSelectRef = useRef<HTMLElement | null>(null);
+  const revealAfterSelectRef = useRef<{
+    segment: HTMLElement;
+    value: string;
+  } | null>(null);
   useIsomorphicLayoutEffect(() => {
-    const segment = revealAfterSelectRef.current;
+    const pending = revealAfterSelectRef.current;
     revealAfterSelectRef.current = null;
-    if (segment != null && isScrollingRef.current) {
-      revealInScroller(trackRef.current, segment);
+    // A parent that kept its value leaves nothing to reveal.
+    if (pending != null && pending.value === value && isScrollingRef.current) {
+      revealInScroller(trackRef.current, pending.segment);
     }
   }, [value]);
   const observeTrack = useCallback(
@@ -369,14 +373,25 @@ export function SegmentedControl({
         return undefined;
       }
       const stop = observeResizeAfterLayout(track, measureScrolling);
-      return () => stop?.();
+      // Segments added or removed change the room they need, though the
+      // track may keep its size.
+      const view = track.ownerDocument.defaultView;
+      const segments =
+        view?.MutationObserver == null
+          ? null
+          : new view.MutationObserver(measureScrolling);
+      segments?.observe(track, {childList: true});
+      return () => {
+        stop?.();
+        segments?.disconnect();
+      };
     },
     [measureScrolling],
   );
   // Every pointer's press is tracked. A drag from the selected segment
   // carries the lens, and the lift commits the segment nearest the pointer.
-  // A lift outside the control commits nothing. While the track scrolls, a
-  // swipe scrolls it and nothing drags.
+  // While the track scrolls, a swipe scrolls it, nothing drags, and a lift on
+  // a segment hidden past the track's edge commits nothing.
   const {selection, attachTrack} = useSegmentedSelectionMotion(
     trackRef,
     value,
@@ -481,7 +496,7 @@ export function SegmentedControl({
       }
       const nextValue = focused.dataset.value;
       if (nextValue != null && nextValue !== value) {
-        revealAfterSelectRef.current = focused;
+        revealAfterSelectRef.current = {segment: focused, value: nextValue};
         onChange(nextValue);
       }
     },

@@ -330,8 +330,8 @@ function boxesIn(track: HTMLElement): (element: HTMLElement) => Box {
 function trackXIn(track: HTMLElement): (clientX: number) => number {
   const rect = track.getBoundingClientRect();
   const scale = scaleOf(track, rect);
-  return clientX =>
-    (clientX - rect.left) / scale - track.clientLeft + track.scrollLeft;
+  const scrolled = track.scrollLeft;
+  return clientX => (clientX - rect.left) / scale - track.clientLeft + scrolled;
 }
 
 function segmentsOf(track: HTMLElement): HTMLElement[] {
