@@ -14,6 +14,7 @@
  * - /packages/core/src/Table/useTableHeaderGroups.doc.mjs
  */
 import {useMemo} from 'react';
+import * as stylex from '@stylexjs/stylex';
 import {sharedWeakMap} from '../../../utils/sharedRealm';
 import {
   pinHeaderSpan,
@@ -57,6 +58,10 @@ function planRows(columns: Columns, plugins: ReadonlyArray<object>) {
   return rows;
 }
 
+const styles = stylex.create({
+  column: (width: string | number) => ({width}),
+});
+
 const renderer: TableHeaderGroupRenderer = {
   levels: countHeaderGroupLevels,
   renderRows: ({
@@ -67,7 +72,6 @@ const renderer: TableHeaderGroupRenderer = {
     Row,
     HeaderCell,
   }) => {
-    // One part of a group cell: the mounted columns from `start` to `end`.
     const renderCell = (cell: HeaderGroupCell, start: number, end: number) => {
       const cellProps = pinHeaderSpan(
         plugins,
@@ -112,12 +116,17 @@ const renderer: TableHeaderGroupRenderer = {
     ));
   },
   renderColumns: (columns, widths, columnLayout) => {
-    const renderColumn = (columnIndex: number) => (
-      <col
-        key={columns[columnIndex]?.key}
-        style={{width: widths[columnIndex]}}
-      />
-    );
+    // A resize drag writes a col's width inline. A new width gives the col a
+    // new key, so the committed width replaces the col and its inline width.
+    const renderColumn = (columnIndex: number) => {
+      const width = widths[columnIndex];
+      return (
+        <col
+          key={`${columns[columnIndex]?.key}:${width}`}
+          {...stylex.props(width != null && styles.column(width))}
+        />
+      );
+    };
     return columnLayout == null
       ? columns.map((_, columnIndex) => renderColumn(columnIndex))
       : columnLayout.mapColumnElements(renderColumn);

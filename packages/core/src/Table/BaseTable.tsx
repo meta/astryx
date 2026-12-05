@@ -715,7 +715,6 @@ function BaseTableInner<T extends Record<string, unknown>>({
   // Every render with the same columns gets one array, so a render React
   // discards cannot leave another. No state or ref is written during render.
   const resolvedColumns = internByIdentity(transformedColumns);
-  // Group header rows render only when a plugin turns them on.
   const headerGroups = resolveTableHeaderGroups(plugins);
   const headerGroupLevels = headerGroups?.levels(resolvedColumns) ?? 0;
   const headerRowCount =
@@ -969,7 +968,9 @@ function BaseTableInner<T extends Record<string, unknown>>({
         ...cellRenderProps.htmlProps,
         style: existingStyle ? {...widthStyle, ...existingStyle} : widthStyle,
       };
-      columnWidths[columnIndex] = mergedHtmlProps.style.width;
+      if (headerGroupLevels > 0) {
+        columnWidths[columnIndex] = mergedHtmlProps.style.width;
+      }
 
       // Resolve header content from slots — plugins write to named slots
       // to avoid conflicts (e.g. sort writes `after`, resize writes `overlay`)

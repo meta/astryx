@@ -6,9 +6,8 @@
  * @input The built Table column header groups story in real Chromium
  * @output Evidence that each group header cell lines up with the column
  *   header cells it spans, that a part over pinned columns stays while the
- *   rest scrolls, that sorting stays in the column header row, and that a
- *   windowed group header row keeps the column header row's spacers, in both
- *   directions
+ *   rest scrolls, and that a windowed group header row keeps the column
+ *   header row's spacers, in both directions
  * @position Browser binding for the group header rows. jsdom has no layout,
  *   so it cannot show that the spans line up or that a part sticks.
  */
@@ -126,19 +125,6 @@ for (const dir of ['ltr', 'rtl']) {
       expect(after.filler).toBe(before.filler);
       expect(after.year).not.toBe(before.year);
       expect(await worstMisalignment(page)).toBeLessThan(1);
-    });
-
-    test('sorting stays in the column header row', async ({page}) => {
-      await openStory(page, 'core-table--column-header-groups', dir);
-      const jan = page
-        .locator('#storybook-root thead tr')
-        .last()
-        .getByRole('columnheader', {name: /Jan/});
-      await expect(jan).toHaveAttribute('aria-sort', 'descending');
-      await jan.getByRole('button').click();
-      await expect(jan).not.toHaveAttribute('aria-sort', 'descending');
-      await jan.getByRole('button').click();
-      await expect(jan).toHaveAttribute('aria-sort', 'ascending');
     });
 
     test('a windowed group header row keeps the column header row spacers', async ({

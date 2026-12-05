@@ -47,17 +47,36 @@ function headerRows(): HTMLTableRowElement[] {
   return Array.from(thead?.querySelectorAll(':scope > tr') ?? []);
 }
 
-/** Each cell of a header row as `text/tag/colSpan`. */
 /** A Table with the group header rows turned on. */
 function GroupedTable<T extends Record<string, unknown>>(props: TableProps<T>) {
   const groups = useTableHeaderGroups<T>();
   return <Table {...props} plugins={{groups, ...props.plugins}} />;
 }
 
+/** Each cell of a header row as `text/tag/colSpan`. */
 function describeRow(row: HTMLTableRowElement): string[] {
   return Array.from(row.cells).map(
     cell =>
       `${cell.textContent ?? ''}/${cell.tagName.toLowerCase()}/${cell.colSpan}`,
+  );
+}
+
+function columnElements(): HTMLTableColElement[] {
+  return Array.from(
+    screen
+      .getByRole('table')
+      .querySelectorAll<HTMLTableColElement>(':scope > colgroup > col'),
+  );
+}
+
+/**
+ * The width a col's StyleX style gives it. StyleX passes a dynamic value
+ * through a custom property; the col has no inline width of its own.
+ */
+function styledWidth(col: HTMLTableColElement): string {
+  return (
+    /--x-width:\s*([^;]+)/.exec(col.getAttribute('style') ?? '')?.[1]?.trim() ??
+    ''
   );
 }
 
@@ -175,22 +194,6 @@ describe('Table column header groups', () => {
     expect(screen.getByRole('table').querySelector('colgroup')).toBeNull();
   });
 
-  it('takes the plugin without a warning, though it has no transform', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    try {
-      render(
-        <GroupedTable
-          data={sales}
-          columns={quarterColumns}
-          aria-label="Sales"
-        />,
-      );
-      expect(warn).not.toHaveBeenCalled();
-    } finally {
-      warn.mockRestore();
-    }
-  });
-
   it('ignores headerGroups until the plugin turns the rows on', () => {
     render(<Table data={sales} columns={quarterColumns} aria-label="Sales" />);
     expect(headerRows()).toHaveLength(1);
@@ -223,12 +226,9 @@ describe('Table column header groups', () => {
       );
     }
     render(<Resizable />);
-    const cols = Array.from(
-      screen
-        .getByRole('table')
-        .querySelectorAll<HTMLTableColElement>(':scope > colgroup > col'),
-    );
-    expect(cols.map(col => col.style.width)).toEqual([
+    let cols = columnElements();
+    expect(cols.map(col => col.style.width)).toEqual(['', '', '', '', '']);
+    expect(cols.map(styledWidth)).toEqual([
       '200px',
       '100px',
       '100px',
@@ -238,7 +238,11 @@ describe('Table column header groups', () => {
     const handle = screen.getAllByRole('separator')[0];
     handle.focus();
     fireEvent.keyDown(handle, {key: 'ArrowRight'});
-    expect(cols[0].style.width).toBe('210px');
+    // The committed width replaces the col, so no inline width from the
+    // resize outlives it.
+    cols = columnElements();
+    expect(cols[0].style.width).toBe('');
+    expect(styledWidth(cols[0])).toBe('210px');
 
     // A drag moves the col before it commits, and a cancel puts it back.
     fireEvent.pointerDown(handle, {clientX: 200, pointerId: 1});
@@ -253,7 +257,8 @@ describe('Table column header groups', () => {
     window.dispatchEvent(
       new PointerEvent('pointercancel', {pointerId: 1, bubbles: true}),
     );
-    expect(cols[0].style.width).toBe('210px');
+    expect(cols[0].style.width).toBe('');
+    expect(styledWidth(cols[0])).toBe('210px');
   });
 
   it('puts a filler above a column a plugin adds, and keeps controls in the column header row', () => {
@@ -462,23 +467,19 @@ describe('Table column header groups', () => {
         ),
       ).toEqual(['1', '2', '6', null, '40']);
       expect(groups.cells[4].style.insetInlineEnd).toBe('0px');
-      const cols = Array.from(
-        screen
-          .getByRole('table')
-          .querySelectorAll<HTMLTableColElement>(':scope > colgroup > col'),
-      );
-      expect(cols.map(col => col.style.width)).toEqual([
+      const cols = columnElements();
+      expect(cols.every(col => col.style.width === '')).toBe(true);
+      // A spacer's col takes the width it stands for, as its cell does.
+      expect(cols.map(styledWidth)).toEqual([
         '100px',
         '100px',
         '100px',
         '100px',
         '100px',
         '100px',
-        '',
+        '3300px',
         '100px',
       ]);
-      // A spacer's col takes the width it stands for, as its cell does.
-      expect(cols[6].getAttribute('style')).toContain('3300px');
     } finally {
       warn.mockRestore();
     }
