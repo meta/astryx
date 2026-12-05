@@ -102,10 +102,10 @@ non-operable control. No component renders the native `disabled` attribute.
   (`architecture:interaction-modality` INV1, INV5).
 - **FR7 — Group disablement follows the same rule.** Members disabled by a group
   or form-level default follow FR1–FR6.
-- **FR8 — A disabled parent's expand control stays enabled.** A parent whose
+- **FR9 — A disabled parent's expand control stays enabled.** A parent whose
   own link or action is disabled keeps its expand control enabled: that control
   is not a disabled control under FR1–FR6, and the component's record names it
-  (`component:SideNavItem` FR3; DEC-2).
+  (`component:SideNavItem` FR3; DEC-3).
 
 ### Platform support
 
@@ -167,7 +167,7 @@ non-operable control. No component renders the native `disabled` attribute.
 | FR4      | Real-browser focus-transition checks                                                 | Last Pagination page, Calendar max month, last Lightbox item, group off                                            | Focus on the document body fails                                                          |
 | FR5      | Accessibility-tree checks                                                            | Focused disabled control with and without a disabled reason                                                        | Missing disabled state, name, or reason fails                                             |
 | FR6      | Real-browser computed-style checks                                                   | Disabled at rest, hover, pressed, keyboard focus                                                                   | Hover or pressed paint, or a missing focus indicator, fails                               |
-| FR8      | `component:SideNavItem` FR3 checks: unit and real-browser tests of a disabled parent | A disabled split row's toggle and a whole-row parent (click, Enter, Space); a collapsed-rail parent (a real click) | An expand control that refuses a click, Enter or Space, or exposes `aria-disabled`, fails |
+| FR9      | `component:SideNavItem` FR3 checks: unit and real-browser tests of a disabled parent | A disabled split row's toggle and a whole-row parent (click, Enter, Space); a collapsed-rail parent (a real click) | An expand control that refuses a click, Enter or Space, or exposes `aria-disabled`, fails |
 
 ## Decision log
 
@@ -184,9 +184,9 @@ removes all three failures, and components keep the same `isDisabled` API.
 Rejected: moving focus to a component-chosen fallback when a control becomes
 disabled — every component needs its own destination, and focus still jumps.
 
-### DEC-2 — A disabled parent's children stay reachable
+### DEC-3 — A disabled parent's children stay reachable
 
-**Reference:** `spec:AST-085/DEC-2`
+**Reference:** `spec:AST-085/DEC-3`
 **Decider:** `cixzhang`, `2026-12-04 07:18 PT`, chose "Yes, children stay
 reachable"
 
