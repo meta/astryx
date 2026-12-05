@@ -121,15 +121,15 @@ export interface CustomOperatorValue {
     isDisabled?: boolean;
     onChange: (value: string | null) => void;
     /**
-     * Sets the value and saves the filter in one step. A null value saves
-     * nothing. Call it from your editor's own Enter keydown handler. The
-     * popover then skips its own Enter save for that key, so the filter
-     * saves once. Skip an Enter that confirms an IME composition. To commit
-     * later, on keyup or after an async step, prevent the Enter keydown's
-     * default in a keydown handler on your own elements. In a nested
-     * filter's row it sets the row's value, and the nested editor's Apply
-     * saves it. In the sheet presentation it stages the value for the
-     * sheet's confirm action.
+     * In the popover, sets the value and saves the filter in one step. A
+     * null value saves nothing. Call it from a keydown handler on your
+     * editor's own elements. The popover then skips its own Enter save for
+     * that key, so the filter saves once. Skip an Enter that confirms an IME
+     * composition. To commit later, on keyup or after an async step, prevent
+     * the Enter keydown's default in a keydown handler on your own elements.
+     * In a nested filter's row in the popover it sets the row's value, and
+     * the nested editor's Apply saves it. In the sheet presentation it
+     * stages the value for the sheet's confirm action.
      */
     onSave?: (value: string | null) => void;
     placeholder: string;
