@@ -3118,76 +3118,64 @@ test.describe('spec:AST-105 FR9 (the edge reveal)', () => {
     });
   }
 
+  // The reversal cases above cover a panel at the row's start. These cover a
+  // panel at its end, which rides its inline-start edge.
   for (const direction of ['ltr', 'rtl'] as const) {
-    for (const side of ['start', 'end'] as const) {
-      test(`mid-motion, the two-state form reports the extent its boxes show (${direction}, the panel at the row\u2019s ${side})`, async ({
+    test(`mid-motion, the two-state form reports the extent its boxes show (${direction}, the panel at the row\u2019s end)`, async ({
+      page,
+    }) => {
+      await open(
         page,
-      }) => {
-        const panelHtml =
-          '<nav id="panel" style="width: 260px; flex: none; background: #ccf"><span>Projects</span></nav>';
-        const columnHtml =
-          '<div id="column" style="flex: 1; background: #efe">The page</div>';
-        await open(
-          page,
-          `<div id="area" class="area" dir="${direction}"><div id="row" style="display: flex; height: 300px">${side === 'start' ? panelHtml + columnHtml : columnHtml + panelHtml}</div></div>`,
-          '#panel.narrow { width: 48px !important; }',
-        );
-        const reads = await page.evaluate(
-          async ({rtl, isStart}) => {
-            const area = document.querySelector('#area');
-            const panel = document.querySelector('#panel') as HTMLElement;
-            const column = document.querySelector('#column') as HTMLElement;
-            const AL = window.AnimatedLayout;
-            const layout = AL.createAnimatedLayout(() => area);
-            // The panel's edge that faces the column.
-            const edge = isStart ? 'inline-end' : 'inline-start';
-            await new Promise<void>(resolve => {
-              requestAnimationFrame(() => resolve());
-            });
-            const hold = AL.holdLayoutEdge(layout, panel, {edge});
-            const report = AL.reportLayoutChange(layout, () => panel);
-            report.measureBefore();
-            panel.classList.add('narrow');
-            report.animate();
-            const motion = AL.playLayoutEdge(hold!, panel, layout, {
-              edge,
-              rideWith: column,
-            });
-            await new Promise<void>(resolve => {
-              queueMicrotask(resolve);
-            });
-            // The panel on the left shows from its left edge to the column's
-            // left edge, wherever the column's glide has it; on the right,
-            // from the column's right edge to its own.
-            const isLeft = isStart !== rtl;
-            const out: {ms: number; shown: number | null; boxes: number}[] = [];
-            for (const ms of [0, 20, 40, 60, 80, 100, 120, 160]) {
-              window.holdAt(ms);
-              const own = panel.getBoundingClientRect();
-              const beside = column.getBoundingClientRect();
-              out.push({
-                ms,
-                shown: motion.shown()?.extent ?? null,
-                boxes: isLeft
-                  ? beside.left - own.left
-                  : own.right - beside.right,
-              });
-            }
-            window.resumeAll();
-            return out;
-          },
-          {rtl: direction === 'rtl', isStart: side === 'start'},
-        );
-        expect(reads).toHaveLength(8);
-        for (const read of reads) {
-          expect(read.shown, JSON.stringify(read)).not.toBeNull();
-          expect(
-            Math.abs((read.shown ?? 0) - read.boxes),
-            JSON.stringify(read),
-          ).toBeLessThan(0.5);
+        `<div id="area" class="area" dir="${direction}"><div id="row" style="display: flex; height: 300px"><div id="column" style="flex: 1; background: #efe">The page</div><nav id="panel" style="width: 260px; flex: none; background: #ccf"><span>Projects</span></nav></div></div>`,
+        '#panel.narrow { width: 48px !important; }',
+      );
+      const reads = await page.evaluate(async rtl => {
+        const area = document.querySelector('#area');
+        const panel = document.querySelector('#panel') as HTMLElement;
+        const column = document.querySelector('#column') as HTMLElement;
+        const AL = window.AnimatedLayout;
+        const layout = AL.createAnimatedLayout(() => area);
+        await new Promise<void>(resolve => {
+          requestAnimationFrame(() => resolve());
+        });
+        const hold = AL.holdLayoutEdge(layout, panel, {edge: 'inline-start'});
+        const report = AL.reportLayoutChange(layout, () => panel);
+        report.measureBefore();
+        panel.classList.add('narrow');
+        report.animate();
+        const motion = AL.playLayoutEdge(hold!, panel, layout, {
+          edge: 'inline-start',
+          rideWith: column,
+        });
+        await new Promise<void>(resolve => {
+          queueMicrotask(resolve);
+        });
+        // At the row's end the panel is on the right in LTR and on the left
+        // in RTL. It shows from its outer edge to the column's edge, wherever
+        // the column's glide has it.
+        const out: {ms: number; shown: number | null; boxes: number}[] = [];
+        for (const ms of [0, 20, 40, 60, 80, 100, 120, 160]) {
+          window.holdAt(ms);
+          const own = panel.getBoundingClientRect();
+          const beside = column.getBoundingClientRect();
+          out.push({
+            ms,
+            shown: motion.shown()?.extent ?? null,
+            boxes: rtl ? beside.left - own.left : own.right - beside.right,
+          });
         }
-      });
-    }
+        window.resumeAll();
+        return out;
+      }, direction === 'rtl');
+      expect(reads).toHaveLength(8);
+      for (const read of reads) {
+        expect(read.shown, JSON.stringify(read)).not.toBeNull();
+        expect(
+          Math.abs((read.shown ?? 0) - read.boxes),
+          JSON.stringify(read),
+        ).toBeLessThan(0.5);
+      }
+    });
   }
 
   test('the two-state form reversed after a block keeps the edge on the column it rides: the edge starts where the column shows, not where it showed before the block', async ({
