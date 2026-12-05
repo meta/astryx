@@ -257,7 +257,8 @@ they are separately named.
   browser accessibility contracts of the components the change touches. It
   needs only the pull request's Storybook build. First it runs the browser
   accessibility spec files the change adds or modifies, at most four, in path
-  order, routed by their own `@pr-a11y` lines read from the merge commit; a changed `audit` spec runs too, only that file, unless the dependent-audit run below owes it, as computed from this head (its
+  order, routed by their own `@pr-a11y` lines read from the merge commit; a changed `audit` spec runs too, only that file, unless the dependent-audit run below owes it, as computed from this head's
+  import graph and audit specs and the merge commit's shared-primitive list (its
   component, or a primitive it renders, changed). Then, a wide change included, it runs the `scoped` and `release-only` spec files that
   each touched component owns, in path order, found by the same `@pr-a11y`
   scope and spec-location mapping the labelled run uses. Then, in the time
@@ -1382,8 +1383,8 @@ own `scoped` and `release-only` contracts for a wide change too, and then, in
 the time left, those of the component folders that render a touched component
 through their source value imports, nearest first, for at most one minute.
 The job keeps its eight-minute budget, so a wide change cannot make it slower
-or the critical path; each file that does not fit is reported as not run with
-the label that runs it. The one-minute share holds the added runner time to about 360 minutes a day: the owned contracts are the proven catch, and the
+or the critical path; each file that does not fit is reported as not run with the label or run that
+runs it. The one-minute share holds the added runner time to about 360 minutes a day: the owned contracts are the proven catch, and the
 rendering folders' share widens only if it catches failures the owned
 contracts miss. The default touched-components check keeps its wide-change skip, and
 unchanged `audit` and `always` specs still do not run on a pull request, except

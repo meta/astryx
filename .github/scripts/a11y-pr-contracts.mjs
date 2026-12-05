@@ -352,7 +352,7 @@ const TITLE_DELIMITER = ' \u203A ';
 
 /**
  * Split a changed-only selection at the limit: the first files, in path order,
- * run; the rest are not run, with the label that runs them.
+ * run; the rest are not run, with the label or run that runs them.
  * @param {{file: string, reason: string}[]} selected
  * @param {number} [limit]
  */
@@ -936,7 +936,7 @@ export function planLegs(files, seconds, maxLegs) {
  * the order given (nearest first), within their own share of the time. A file
  * starts only when the run still fits the budget with that file at its
  * recorded time (with the margin). The other files are not run, with the
- * label that runs them.
+ * label or run that runs them.
  * @param {object} options
  * @param {{file: string, reason: string}[]} options.changed
  * @param {{file: string, reason: string}[]} options.owned
