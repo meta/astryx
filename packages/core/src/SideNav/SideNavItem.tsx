@@ -15,8 +15,6 @@
  * keyboard focus, and `aria-describedby` follow the control from the first
  * collapsed render. A disabled control takes no pointer, so its row listens
  * for the tooltip instead, while the control keeps focus and the description.
- * `isDisabled` disables only the item's own link or action: a parent's expand
- * control stays operable.
  *
  * Collapsed items with children open their submenu flyout through
  * `useMenuHover`, the shared hover-intent hook (same one `SideNavHeading` and
