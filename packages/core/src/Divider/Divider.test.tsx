@@ -94,7 +94,7 @@ describe('Divider', () => {
     );
   });
 
-  it("gives a theme-added variant the theme paints the theme's line: its root fill also writes the rule's paint", () => {
+  it("gives a theme-added variant the theme paints the theme's line: its background color also writes the rule's paint", () => {
     const css = generateThemeCSS(
       defineTheme({
         name: 'divider-hairline',

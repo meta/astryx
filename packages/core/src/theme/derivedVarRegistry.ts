@@ -160,6 +160,7 @@ export const derivedVarRegistry: Record<string, DerivedVarEntry[]> = {
     {
       property: 'paddingInline',
       vars: ['--_textarea-inline-padding'],
+      replaces: true,
     },
   ],
 };
