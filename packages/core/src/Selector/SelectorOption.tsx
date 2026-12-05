@@ -17,6 +17,7 @@ import * as stylex from '@stylexjs/stylex';
 import type {StyleXStyles} from '@stylexjs/stylex';
 import {renderIconSlot, type IconType} from '../Icon';
 import {Item} from '../Item';
+import {StaticLabelItem} from '../Item/Item';
 import {useSelectorRowLayout} from './SelectorRowLayoutContext';
 import type {BaseProps} from '../BaseProps';
 import {mergeProps} from '../utils';
@@ -210,10 +211,35 @@ export function SelectorOption({
   // A height-pinned host (the trigger inside an InputGroup) overrides the
   // caller's choice: the row physically cannot be two lines there.
   const enforcedLayout = useSelectorRowLayout();
+  const domProps = rowDomProps(rest);
+
+  // Most options have only a string label. Such a row takes the static row,
+  // so a long list mounts its options in less time.
+  if (
+    typeof label === 'string' &&
+    icon == null &&
+    description == null &&
+    endContent == null &&
+    Object.keys(domProps).length === 0
+  ) {
+    const merged = mergeProps(themeProps('selector-option'), {
+      className,
+      style,
+    });
+    return (
+      <StaticLabelItem
+        ref={ref}
+        label={label}
+        xstyle={[embeddedStyles.root, xstyle]}
+        className={merged.className}
+        style={merged.style}
+      />
+    );
+  }
 
   return (
     <Item
-      {...rowDomProps(rest)}
+      {...domProps}
       ref={ref}
       startContent={
         icon
