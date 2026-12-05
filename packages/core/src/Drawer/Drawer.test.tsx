@@ -849,9 +849,11 @@ describe('Drawer', () => {
         function PortaledInspector({
           container,
           hasOpenerInside = false,
+          hasScrim = false,
         }: {
           container: Element | DocumentFragment;
           hasOpenerInside?: boolean;
+          hasScrim?: boolean;
         }) {
           const [isOpen, setIsOpen] = useState(false);
           const opener = (
@@ -870,7 +872,7 @@ describe('Drawer', () => {
                     isOpen={isOpen}
                     onOpenChange={setIsOpen}
                     label="Inspector"
-                    hasScrim={false}>
+                    hasScrim={hasScrim}>
                     <button type="button" onClick={() => setIsOpen(false)}>
                       Close inspector
                     </button>
@@ -968,6 +970,58 @@ describe('Drawer', () => {
           try {
             const frameBody = frame.contentDocument!.body;
             render(<PortaledInspector container={frameBody} hasOpenerInside />);
+            const trigger = buttonIn(frameBody, 'Open inspector');
+            trigger.focus();
+            fireEvent.click(trigger);
+            const close = buttonIn(frameBody, 'Close inspector');
+            close.focus();
+            fireEvent.click(close);
+            const field = screen.getByRole('textbox', {name: 'Search'});
+            act(() => {
+              field.focus();
+            });
+            endSlideOut(dialogIn(frameBody));
+            expect(field).toHaveFocus();
+          } finally {
+            // Unmount before the frame goes.
+            cleanup();
+            frame.remove();
+          }
+        });
+
+        it('gives focus back to a field of the page that holds a framed modal drawer after the close moves focus to the opener', () => {
+          const frame = appendFrame();
+          // A browser's close of a modal dialog focuses the element that had
+          // focus when showModal() ran. In a frame, that takes focus from the
+          // page that holds the frame. jsdom does not move a page's focus into
+          // a frame, so the stand-in focuses the frame first.
+          const dialogPrototype =
+            frame.contentDocument!.defaultView!.HTMLDialogElement.prototype;
+          const focusedAtShow = new WeakMap<HTMLDialogElement, Element>();
+          dialogPrototype.showModal = vi.fn(function (this: HTMLDialogElement) {
+            const focused = this.ownerDocument.activeElement;
+            if (focused != null) {
+              focusedAtShow.set(this, focused);
+            }
+            this.setAttribute('open', '');
+          });
+          dialogPrototype.close = vi.fn(function (this: HTMLDialogElement) {
+            this.removeAttribute('open');
+            const opener = focusedAtShow.get(this) as HTMLElement | undefined;
+            if (opener != null) {
+              frame.focus();
+              opener.focus();
+            }
+          });
+          try {
+            const frameBody = frame.contentDocument!.body;
+            render(
+              <PortaledInspector
+                container={frameBody}
+                hasOpenerInside
+                hasScrim
+              />,
+            );
             const trigger = buttonIn(frameBody, 'Open inspector');
             trigger.focus();
             fireEvent.click(trigger);

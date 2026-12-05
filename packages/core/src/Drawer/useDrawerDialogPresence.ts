@@ -37,7 +37,10 @@ import {holdEntranceInput} from '../Layer/holdEntranceInput';
 import {notifyTopLayerEntry} from '../Layer/modalOutlet';
 import {runPopoverOperation} from '../Layer/popoverOperations';
 import {
+  focusedOutsideFrames,
+  framesHolding,
   isFocusStrandedByHiding,
+  ownsFocus,
   prepareFocusReturnOnRemoval,
 } from '../utils/focusReturn';
 
@@ -125,9 +128,10 @@ function hideDrawerHost(dialog: HTMLDialogElement, isModal: boolean): boolean {
  * actual transform transition (with a computed-duration backstop), then leaves
  * the native host and synchronously hides the panel before the browser can paint
  * it outside the top layer, returns focus to the captured trigger when the
- * close strands focus, and only then dispatches the popover host's synthetic
- * `close`. Unmount cleanup closes a host left open by React Activity or a
- * removed subtree.
+ * close strands focus, gives focus back to a control on a page that holds the
+ * drawer's frame when a modal close took it, and only then dispatches the
+ * popover host's synthetic `close`. Unmount cleanup closes a host left open
+ * by React Activity or a removed subtree.
  */
 export function useDrawerDialogPresence({
   dialogRef,
@@ -170,6 +174,11 @@ export function useDrawerDialogPresence({
     }
 
     return waitForDrawerExit(dialog, () => {
+      // A modal close moves focus to the opener, also from a control on a
+      // page that holds the drawer's frame. That control gets focus back
+      // after the close.
+      const frames = framesHolding(dialog.ownerDocument);
+      const focusedOutside = isModal ? focusedOutsideFrames(frames) : null;
       const owesCloseEvent = hideDrawerHost(dialog, isModal);
       // flushSync, not a plain setState: React's default scheduling can land
       // the commit after the next paint, and that one frame is exactly the
@@ -181,8 +190,10 @@ export function useDrawerDialogPresence({
       });
       // Return focus after leaving the native host: a modal dialog makes the
       // rest of the document inert, so focusing earlier silently fails.
-      if (isFocusStrandedByHiding(dialog)) {
+      if (isFocusStrandedByHiding(dialog, frames)) {
         triggerElementRef.current?.focus();
+      } else if (focusedOutside != null && !ownsFocus(focusedOutside)) {
+        focusedOutside.focus({preventScroll: true});
       }
       triggerElementRef.current = null;
       // The synthetic popover close fires after the focus restore above,

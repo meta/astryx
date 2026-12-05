@@ -6,7 +6,8 @@
  *   modality.
  * @output Focus ownership and availability through shadow hosts and frames
  *   (`ownsFocus`, `isFocusUnclaimed`); whether focus would be lost if a
- *   surface hid now; a focus move whose ring follows the last input; an
+ *   surface hid now, and the element that has focus outside a surface's
+ *   frames; a focus move whose ring follows the last input; an
  *   overlay's focus return that scrolls only a hidden Tab-stop opener just
  *   into view (`revealReturnTarget`); the path that moves
  *   focus out of removed or hidden content; and the focus return that
@@ -146,6 +147,30 @@ export function isFocusStrandedByHiding(
   frames: ReadonlyArray<Element> = framesHolding(surface.ownerDocument),
 ): boolean {
   return isFocusInsideOrLost(surface) && frames.every(isFocusInsideOrLost);
+}
+
+/**
+ * The element that has focus on a page that holds a surface's frame (see
+ * framesHolding), when that focus is outside the frame: on the nearest such
+ * page, read through its shadow roots. Null when each of those pages has its
+ * focus in the frame or on nothing. The close of a modal dialog in the frame
+ * moves focus to the dialog's opener, so the close takes focus from this
+ * element. Internal: not exported from the utils barrel.
+ */
+export function focusedOutsideFrames(
+  frames: ReadonlyArray<Element>,
+): HTMLElement | null {
+  for (const frame of frames) {
+    if (isFocusInsideOrLost(frame)) {
+      continue;
+    }
+    let focused = frame.ownerDocument.activeElement;
+    while (focused?.shadowRoot?.activeElement != null) {
+      focused = focused.shadowRoot.activeElement;
+    }
+    return isHTMLElement(focused) ? focused : null;
+  }
+  return null;
 }
 
 /** Where focus was, inside a container, before a change removed or hid content. */

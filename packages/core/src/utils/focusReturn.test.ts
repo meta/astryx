@@ -6,6 +6,8 @@ import {
   focusForLastInput,
   focusForLastInputTemporarily,
   releaseTemporaryFocus,
+  focusedOutsideFrames,
+  framesHolding,
   isFocusLost,
   isFocusStrandedByHiding,
   isFocusUnclaimed,
@@ -654,6 +656,60 @@ describe('isFocusStrandedByHiding', () => {
     await Promise.resolve();
     expect(doc.activeElement).not.toBe(opener);
     expect(document.activeElement).toBe(field);
+  });
+});
+
+describe('focusedOutsideFrames', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  /** A surface with a button two frames down, and a field on each page. */
+  function nestFramedSurface() {
+    const outer = document.createElement('iframe');
+    document.body.append(outer);
+    const middle = outer.contentDocument!;
+    const inner = middle.createElement('iframe');
+    middle.body.append(inner);
+    const doc = inner.contentDocument!;
+    const surface = doc.createElement('div');
+    const inside = doc.createElement('button');
+    surface.append(inside);
+    doc.body.append(surface);
+    const middleField = middle.createElement('input');
+    middle.body.append(middleField);
+    const field = document.createElement('input');
+    document.body.append(field);
+    return {frames: framesHolding(doc), inside, middleField, field};
+  }
+
+  it('gives nothing while focus is in the frame', () => {
+    const {frames, inside} = nestFramedSurface();
+    inside.focus();
+    expect(focusedOutsideFrames(frames)).toBeNull();
+  });
+
+  it('gives the top page’s field when a person focuses it', () => {
+    const {frames, field} = nestFramedSurface();
+    field.focus();
+    expect(focusedOutsideFrames(frames)).toBe(field);
+  });
+
+  it('gives the field on the nearest page whose focus is outside the frame', () => {
+    const {frames, middleField} = nestFramedSurface();
+    middleField.focus();
+    expect(focusedOutsideFrames(frames)).toBe(middleField);
+  });
+
+  it('reads through a shadow root on the page that holds the frame', () => {
+    const {frames} = nestFramedSurface();
+    const host = document.createElement('div');
+    document.body.append(host);
+    const shadowField = document.createElement('input');
+    host.attachShadow({mode: 'open'}).append(shadowField);
+    shadowField.focus();
+    expect(document.activeElement).toBe(host);
+    expect(focusedOutsideFrames(frames)).toBe(shadowField);
   });
 });
 
