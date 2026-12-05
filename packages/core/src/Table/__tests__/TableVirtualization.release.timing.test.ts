@@ -32,9 +32,11 @@ describe('the column release proof timing', () => {
   });
 
   it('passes a run where one series met a busy moment', () => {
-    const measured = run([3.4, 3.5, 4.2, 3.4, 3.6, 3.5, 3.4]);
+    // The busy series sits in the middle, so a median read without sorting
+    // would read it and fail.
+    const measured = run([3.4, 3.5, 3.5, 4.2, 3.6, 3.5, 3.4]);
     // A single series' p95 is what the proof gated before, and it fails here.
-    expect(p95(measured[2])).toBe(4.2);
+    expect(p95(measured[3])).toBe(4.2);
     expect(medianSeriesP95(measured)).toBeLessThanOrEqual(BUDGET_MS);
   });
 
