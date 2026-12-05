@@ -1994,19 +1994,10 @@ function schemeDependentEntries(
   return entries;
 }
 
-const schemeDependenceByValues = new WeakMap<
-  Record<string, string>,
-  (name: string) => boolean
->();
-
 /** Whether a token in `values` depends on the color scheme. */
 function schemeDependence(
   values: Record<string, string>,
 ): (name: string) => boolean {
-  const cached = schemeDependenceByValues.get(values);
-  if (cached !== undefined) {
-    return cached;
-  }
   const known = new Map<string, boolean>();
   const dependsOnScheme = (name: string, visiting: Set<string>): boolean => {
     const result = known.get(name);
@@ -2028,9 +2019,7 @@ function schemeDependence(
     known.set(name, isDependent);
     return isDependent;
   };
-  const check = (name: string) => dependsOnScheme(name, new Set());
-  schemeDependenceByValues.set(values, check);
-  return check;
+  return (name: string) => dependsOnScheme(name, new Set());
 }
 
 const ROOT_ALIAS_PREFIX = '--_theme-root-';
