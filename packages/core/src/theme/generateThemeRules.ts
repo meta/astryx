@@ -2637,8 +2637,8 @@ export function generateOnMediaCSS(
 
   const adaptationMediaRoleBlocks: string[] = [];
   const adaptationAliases = adaptationStatusRoleDefaults(context);
-  // Per rule: the values it writes on the theme root, and per surface the
-  // tokens its block restates and the names the surface keeps as its own.
+  // Per rule: the values it writes on the theme root. Per surface: the tokens
+  // its block restates and the names it keeps as its own.
   const ruleRootValues: Record<string, string>[] = [];
   const ruleSurfaceReplays: RuleSurfaceReplays[] = [];
   const ruleOwnBySide: Map<MediaSide, Map<string, string>>[] = [];
