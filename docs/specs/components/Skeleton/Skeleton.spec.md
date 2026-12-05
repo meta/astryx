@@ -35,8 +35,8 @@ system_specs: [spec:AST-009]
 | Public contract         | A placeholder block with `width`, `height`, `radius`, and a stagger `index`.                                                                           |
 | Behavior                | The block is hidden from assistive technology, waits one second, then pulses its opacity in ten steps; reduced motion keeps it static.                 |
 | End-user impact         | Sighted users see the shape of content that is loading; screen-reader users are not given empty placeholders; high-contrast users still see the block. |
-| Builder impact          | None; the record describes shipped behavior.                                                                                                           |
-| Compatibility/readiness | Released behavior recorded as current; no API, default, or output changes. No implementation gap is recorded.                                          |
+| Builder impact          | Skeleton renders a `span` that lays out as a block, so it is valid inside a line of text (DEC-1). CSS aimed at a `div` element no longer matches it.   |
+| Compatibility/readiness | The root element changes from `div` to a block `span`, with the same size and paint (DEC-1); the `ref` element type follows. No implementation gap.    |
 | Review checks           | Reject an exposed-by-default placeholder, a `steps()` timing function, a pulse under reduced motion, or a block that disappears under forced colors.   |
 | Governing rules         | `architecture:component-theming-surface/INV2,INV6`; `architecture:public-component-api/INV5,INV6,INV8`.                                                |
 
@@ -50,9 +50,12 @@ and its exclusion from the accessibility tree.
 
 ## Compatibility and migration
 
-- Released default preserved: `yes`
-- Compatibility class: records shipped behavior; no public prop, default, DOM,
-  styling, or target output changes
+- Released default preserved: `yes` for every prop default and for the
+  rendered size and paint
+- Compatibility class: the root element changes from `div` to `span` with
+  `display: block` (FR1, DEC-1). The `skeleton` target, its class, and its
+  data attributes stay. A `ref` is typed `HTMLSpanElement`. CSS written against
+  the `div` element itself, rather than the target, no longer matches
 - Controlled/uncontrolled behavior: not applicable; Skeleton holds no state
 - Migration decision: none
 
@@ -86,7 +89,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                   | Basis                    |
 | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| FR1 | Skeleton renders one childless `div` carrying the `skeleton` target, sized by `width` and `height` (numbers in pixels, strings as CSS), default `100%` each.                                                                                                                                                                                                                                                | Current source and tests |
+| FR1 | Skeleton renders one childless `span` with `display: block` carrying the `skeleton` target, so it is valid inside phrasing content such as a paragraph, sized by `width` and `height` (numbers in pixels, strings as CSS), default `100%` each.                                                                                                                                                             | Current source and tests |
 | FR2 | `radius` maps `none` to no radius, `0` to `--radius-none`, `1` to `--radius-inner`, `2` to `--radius-element`, `3` and `4` to `--radius-container`, and `rounded` to `--radius-full`; the default is `3`. `radius` is callsite geometry (AV2), like `width` and `height`, and is not reflected through themeProps (`architecture:component-theming-surface` INV6).                                          | Current source           |
 | FR3 | The block paints `--color-skeleton` at opacity 0.25. Under `prefers-contrast: more` it paints that color mixed 30% toward primary text. Under `forced-colors: active` it paints `GrayText`, which wins over the contrast rule, at full opacity while no pulse runs; with motion allowed the FR4 pulse still varies its opacity.                                                                             | Current source and tests |
 | FR4 | The block pulses its opacity from 0.25 to 0.925 in ten equal held steps and back, alternating indefinitely, each climb and each fall taking `--duration-medium-max` as the theme sets it before `tempo` scales it (`spec:AST-108` FR4), with a linear timing function and no `steps()`. The pulse starts after 1000 ms plus 100 ms times `index`. Under `prefers-reduced-motion: reduce` there is no pulse. | Current source and tests |
@@ -163,7 +166,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 | Contract            | Verification                                                          | Representative states                             | Mutation or failure expectation                                                                                                                                                                                                                                               | Audit section            |
 | ------------------- | --------------------------------------------------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| FR1, FR5, AR1       | `Skeleton.test.tsx` render and a11y tests                             | Default; caller `aria-hidden={false}`             | Removing the block, the default `aria-hidden`, or the caller override fails. Gap: no test covers the ref, the default `100%` size, or the styling-input order.                                                                                                                | `audit:Skeleton/a11y`    |
+| FR1, FR5, AR1       | `Skeleton.test.tsx` render, element, and a11y tests                   | Default; caller `aria-hidden={false}`             | Removing the block, the default `aria-hidden`, or the caller override fails. Gap: no test covers the ref, the default `100%` size, or the styling-input order.                                                                                                                | `audit:Skeleton/a11y`    |
 | FR4, PR1, AR3       | `Skeleton.test.tsx` pulse suite                                       | Compiled keyframes and timing                     | A `steps()` timing function or changed opacity steps fails. Gap: the duration, opacity-only keyframes, the start delay, the per-index stagger, and the reduced-motion removal have no automated check.                                                                        | `audit:Skeleton/motion`  |
 | FR3, AR2            | `Skeleton.test.tsx` forced-colors suite                               | Forced colors                                     | Dropping the `GrayText` or full-opacity override from the compiled CSS fails. Gap: the increased-contrast mix, and which rule wins when both media features apply, have no automated check, forced-colors rendering, including the pulse there, is not verified in a browser. | `audit:Skeleton/a11y`    |
 | FR1–FR3             | `Skeleton.stories.tsx` Shapes and StaggeredList fixtures in a browser | Radii `rounded`, `3`, `2`, `none`; staggered list | Gap: no unit test asserts size, radius, or the increased-contrast paint, and no fixed story renders radius `0`, `1`, or `4` or increased-contrast mode; other values are visible only in the rendered fixtures.                                                               | `audit:Skeleton/layout`  |
@@ -172,7 +175,25 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Decision log
 
-None recorded. The record describes shipped behavior.
+### DEC-1 — Skeleton is a block `span`
+
+**Reference:** `component:Skeleton/DEC-1`
+**Decider:** `cixzhang`, `2026-12-04`, choosing "Always a span, same look" (16:49:08 PT)
+
+Skeleton renders a `span` that lays out as a block (FR1). A `div` is not
+allowed inside a paragraph, so a server-rendered page closed the paragraph
+early around an inline placeholder. A block `span` is valid there and keeps a
+block's size and line breaks everywhere else. The owner chose it with the
+condition "can we make sure this doesn't create a visual regression? Likely
+check all our templates that have skeletons".
+
+```tsx
+<p>
+  Diff status <Skeleton width={12} height={12} radius="rounded" /> loading
+</p>
+```
+
+Rejected: an option prop that renders a span, and no change.
 
 ## Open questions
 
