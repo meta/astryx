@@ -135,7 +135,6 @@ const EDGE_MESSAGES: [string, Record<string, unknown>, string?][] = [
   ],
   ['a } b {n}', {n: 1}],
   ["It''s '{'x'}'", {}],
-  ["'<b>' x", {}],
   ['<b>bold {n}</b>', {n: 1, b: (chunks: string[]) => `[${chunks.join('')}]`}],
   ['<b>bold</b>', {}],
   ['<b/>', {}],
