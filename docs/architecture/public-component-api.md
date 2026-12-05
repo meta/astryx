@@ -549,8 +549,9 @@ author `aria-*`, and each family moves it into Core:
   drag-to-snap-points and pan-gesture cards.
 - Docs that ask a caller for `aria-*`: AppShell renames SideNav through
   `aria-label`, Skeleton has the caller set `aria-busy` on the region and
-  `aria-hidden={false}` to expose a Skeleton, and a replacement Indicator must
-  set `aria-hidden`.
+  `aria-hidden={false}` to expose a Skeleton, a replacement Indicator must
+  set `aria-hidden`, and the Table leading-mark selection block's doc has a
+  caller add `aria-selected` to a checked item.
 - `useAppShellMobile`'s doc has a custom AppShell toggle point `aria-controls`
   at the drawer's id.
 - The data-colors-in-renderers doc's chart examples set `role="img"` and
