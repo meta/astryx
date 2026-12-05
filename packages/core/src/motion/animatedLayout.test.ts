@@ -658,6 +658,23 @@ describe('the changed element exits (spec:AST-105 FR4)', () => {
     expect(done).toHaveBeenCalledTimes(1);
   });
 
+  it('an exit whose element plays its own fade gives up its space even where the area keeps an exiting element\u2019s space, draws nothing on the area, and the content after it glides (spec:AST-105 Coverage)', async () => {
+    const {area, content, after, layout} = exitSetUp({
+      keepsSpace: true,
+      paintsSurface: true,
+    });
+    const done = vi.fn();
+    expect(holdLayoutExit(layout, content, done, {conceals: false})).toBe(true);
+    expect(content.style.getPropertyValue('margin-block-end')).toBe('-88px');
+    const exit = played.find(p => p.element === content);
+    expect(
+      exit?.keyframes.every(frame => Object.keys(frame).length === 0),
+    ).toBe(true);
+    expect(played.find(p => p.element === area)).toBeUndefined();
+    await flushMicrotasks();
+    expect(played.find(p => p.element === after)).toBeDefined();
+  });
+
   it('holds nothing for a close no change measured', () => {
     const {area, content} = exitSetUp();
     const unmeasured = createAnimatedLayout(() => area);

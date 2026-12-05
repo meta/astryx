@@ -66,12 +66,6 @@
  *   a reversal (a close while it opens) starts from what the element shows.
  *   A disclosure's indicator turns on the same motion
  *   (`applyLayoutChangeTransition`).
- * - A component's own area that the content after it lies outside can keep
- *   an exiting element's space until the exit ends, then give it up in one
- *   layout; an area that paints a surface clips its own end edge with the
- *   conceal (`createAnimatedLayout`'s `exit`). An exit whose element plays its
- *   own fade gives up its space and adds no conceal (`holdLayoutExit`'s
- *   `conceals`).
  * - A swap holds old content as one transient copy, inert and hidden from
  *   assistive technology, while new content enters in its place, on the same
  *   motion, and removes it when the swap ends (`holdLayoutSwap`,
@@ -1253,9 +1247,8 @@ export function glideOf(element: Element): Animation | null {
 // Handles
 // ---------------------------------------------------------------------------
 
-// A registered key, so a swizzled copy of this module reads a package handle.
+// Registered keys, so a swizzled copy of this module reads a package handle.
 const AREA = sharedKey('animated-layout/area', 1);
-// How exits behave in the handle's area, when its component chose it.
 const AREA_EXIT = sharedKey('animated-layout/area-exit', 1);
 
 /**
@@ -1303,7 +1296,6 @@ function readArea(handle: AnimatedLayout): Element | null {
   return typeof read === 'function' ? (read as () => Element | null)() : null;
 }
 
-/** How exits behave in the handle's area, if its component chose it. */
 function readAreaExit(handle: AnimatedLayout): AreaExit | null {
   const read = (handle as {readonly [AREA_EXIT]?: unknown})[AREA_EXIT];
   return typeof read === 'object' && read != null ? (read as AreaExit) : null;
@@ -3155,6 +3147,33 @@ const surfaceClips = sharedWeakMap<Element, Animation>(
   1,
 );
 
+interface SurfaceEdge {
+  readonly radius: string;
+  readonly isSquare: boolean;
+  readonly extent: number;
+}
+
+/**
+ * Reads the area's corner radius and the element's extent for
+ * `clipSurfaceEdge`. A kept-space exit reads them before its first write, so
+ * a painted close lays out no more often than an unpainted one.
+ */
+function readSurfaceEdge(
+  element: Element,
+  area: Element,
+  edge: LayoutEdge,
+): SurfaceEdge {
+  const radius =
+    area.ownerDocument.defaultView?.getComputedStyle(area).borderRadius ?? '';
+  return {
+    radius,
+    isSquare: radius
+      .split(/[\s/]+/)
+      .every(corner => !(Number.parseFloat(corner) > 0)),
+    extent: extentOf(element, edge),
+  };
+}
+
 /**
  * Clips `area`'s own `edge` by what `element` has concealed so far, on the
  * exit's motion, so a painted surface ends where the element shows. The clip
@@ -3165,18 +3184,13 @@ const surfaceClips = sharedWeakMap<Element, Animation>(
 function clipSurfaceEdge(
   element: Element,
   area: Element,
+  {radius, isSquare, extent}: SurfaceEdge,
   edge: LayoutEdge,
   rtl: boolean,
   from: number,
   progress: GlideProgress,
   change: ChangeStart | undefined,
 ): void {
-  const radius =
-    area.ownerDocument.defaultView?.getComputedStyle(area).borderRadius ?? '';
-  const isSquare = radius
-    .split(/[\s/]+/)
-    .every(corner => !(Number.parseFloat(corner) > 0));
-  const extent = extentOf(element, edge);
   const clip = (hidden: number) => {
     const inset = pxClip(edge, round(hidden), rtl);
     return isSquare ? inset : `${inset.slice(0, -1)} round ${radius})`;
@@ -3216,8 +3230,9 @@ function clipSurfaceEdge(
  * and the component's hiding it when `done` runs is the one layout that frees
  * it; with `paintsSurface`, the area's own end edge is clipped with the
  * conceal until `releaseLayoutExit`. With `conceals: false` the element plays
- * only its own exit: it gives up its space as above and nothing is drawn on
- * it, and `done` runs when the change's motion ends.
+ * only its own exit: it gives up its space as above, in such an area too, and
+ * nothing is drawn on it or the area; `done` runs when the change's motion
+ * ends.
  *
  * Returns false, holding nothing, when the exit lands at once: no handle, a
  * close no change in the area measured, outside the area or its visible part,
@@ -3259,7 +3274,12 @@ export function holdLayoutExit(
   if (motion.kind === 'instant') {
     return false;
   }
-  const kept = readAreaExit(handle);
+  const kept = conceals ? readAreaExit(handle) : null;
+  // Read before the exit writes anything, so a painted close lays out once.
+  const surface =
+    kept?.paintsSurface === true && motion.kind !== 'fade'
+      ? readSurfaceEdge(element, area, edge)
+      : null;
   releaseLayoutExit(element);
   const prior: Replaced = {
     inert: element.hasAttribute('inert'),
@@ -3356,10 +3376,19 @@ export function holdLayoutExit(
       );
       if (kept == null) {
         rideEdge(element, area, edge, rtl, tracked, true);
-      } else if (kept.paintsSurface === true) {
+      } else if (surface != null) {
         // Nothing beside it moves, so its edge conceals on the motion alone,
         // and the area's surface ends where it shows.
-        clipSurfaceEdge(element, area, edge, rtl, from, progress, change);
+        clipSurfaceEdge(
+          element,
+          area,
+          surface,
+          edge,
+          rtl,
+          from,
+          progress,
+          change,
+        );
       }
     }
   }

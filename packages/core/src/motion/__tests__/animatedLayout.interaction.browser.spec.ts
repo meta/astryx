@@ -1538,6 +1538,62 @@ test.describe('spec:AST-105 Coverage', () => {
     });
   }
 
+  test('a painted area that keeps an exiting element\u2019s space lays the close out no more often than an unpainted one', async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(
+      browserName !== 'chromium',
+      'Layouts are counted through the Chrome DevTools Protocol.',
+    );
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Performance.enable');
+    const layouts = async () =>
+      (await cdp.send('Performance.getMetrics')).metrics.find(
+        metric => metric.name === 'LayoutCount',
+      )?.value ?? 0;
+    const counts: {painted: number[]; unpainted: number[]} = {
+      painted: [],
+      unpainted: [],
+    };
+    for (let run = 0; run < 3; run += 1) {
+      for (const painted of [false, true]) {
+        await open(
+          page,
+          `<div id="area" style="border-radius: 12px; background: #eef; overflow: hidden; padding: 8px">
+            <div id="content" style="height: 120px; background: #fd9">Details</div></div>
+          <div id="outside" class="row"></div>`,
+        );
+        const before = await layouts();
+        const held = await page.evaluate(isPainted => {
+          const area = document.querySelector('#area') as HTMLElement;
+          const content = document.querySelector('#content') as HTMLElement;
+          const handle = window.AnimatedLayout.createAnimatedLayout(
+            () => area,
+            undefined,
+            {keepsSpace: true, paintsSurface: isPainted},
+          );
+          const report = window.AnimatedLayout.reportLayoutChange(
+            handle,
+            () => content,
+          );
+          report.measureBefore();
+          report.animate();
+          return window.AnimatedLayout.holdLayoutExit(
+            handle,
+            content,
+            () => {},
+          );
+        }, painted);
+        expect(held).toBe(true);
+        counts[painted ? 'painted' : 'unpainted'].push(
+          (await layouts()) - before,
+        );
+      }
+    }
+    expect(Math.min(...counts.painted)).toBe(Math.min(...counts.unpainted));
+  });
+
   test('an exit in an area that keeps its space, opened again mid-exit, ends at once: its conceal and its surface clip stop, and nothing after the area moved', async ({
     page,
   }) => {
