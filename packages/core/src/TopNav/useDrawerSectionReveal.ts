@@ -12,13 +12,14 @@
  *   mode. The reveal itself is the shared motion/useLayoutReveal.
  */
 
-import {useMemo, useRef, type RefObject} from 'react';
+import {useMemo, useRef, type Ref} from 'react';
+import {useMergedRefs} from '../hooks/useMergedRefs';
 import {createAnimatedLayout} from '../motion/animatedLayout';
 import {useLayoutReveal} from '../motion/useLayoutReveal';
 
 export interface DrawerSectionReveal {
-  /** The section's items region. */
-  regionRef: RefObject<HTMLDivElement | null>;
+  /** The `ref` for the section's items region. */
+  regionRef: Ref<HTMLDivElement>;
   /** Pass to `LayoutChangeSnapshot` with `isExpanded` as its value. */
   measureBefore: () => void;
   /** True once a collapse has played its exit. */
@@ -45,10 +46,15 @@ export function useDrawerSectionReveal(
       ),
     [],
   );
-  const {measureBefore, isExiting} = useLayoutReveal(
+  const {measureBefore, trackRegion, isExiting} = useLayoutReveal(
     isExpanded,
     layout,
     regionRef,
   );
-  return {regionRef, measureBefore, isHidden: !isExpanded && !isExiting};
+  const regionRefs = useMergedRefs(regionRef, trackRegion);
+  return {
+    regionRef: regionRefs,
+    measureBefore,
+    isHidden: !isExpanded && !isExiting,
+  };
 }
