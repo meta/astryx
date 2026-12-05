@@ -969,7 +969,7 @@ export const LabSelectableSizes: Story = {
     docs: {
       description: {
         story:
-          'Checkbox and radio rows share the per-size row padding with action rows while keeping the `sm` (20px) indicator across all menu sizes so mixed menus keep one row height. On coarse-pointer (touch) devices the control swaps to the inline-end of the row.',
+          "Checkbox and radio rows share the action rows' per-size padding. The indicator is the small (20px) control in a `sm` menu and the standard (24px) control in `md` and `lg` menus; it fits within the label line, so mixed menus keep one row height. On coarse-pointer (touch) devices the control swaps to the inline-end of the row.",
       },
     },
   },
