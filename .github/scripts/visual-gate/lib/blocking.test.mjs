@@ -358,7 +358,20 @@ describe('blocking.mjs', () => {
     expect(skipped.record.reason).toBe('incomplete');
     expect(skipped.record.failures.own[0]).toContain('never started');
     expect(run({prBlocksOwnChanges: true}).record.reason).toBe('own-change');
-    // Its own failure blocks even when main's side cannot be read either.
+    // Its own failure blocks even when main's side cannot be read either, and
+    // the summary then never says the run reports only.
+    const both = run(
+      {prBlocksOwnChanges: true},
+      {capture: 'failure', verdict: null, drop: ['report']},
+    ).record;
+    const bothSummary = blockingSummary(both, {
+      enforced: true,
+      failures: both.failures,
+    });
+    expect(bothSummary).not.toContain('reports only');
+    expect(bothSummary).toContain(
+      "this pull request's own visual run is incomplete",
+    );
     expect(
       run(
         {prBlocksOwnChanges: true},

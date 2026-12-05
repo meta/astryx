@@ -88,7 +88,8 @@ export function baselineUpdates(baseManifest, headManifest) {
  * - `mainBaselined`: the pull request leaves the shot's baseline alone, `main`
  *   updated that baseline after the branch point, and the captured image equals
  *   `main`'s new image, so a main merge picks it up;
-  * - `own`: every other changed shot, the pull request's own change, which fails.
+  * - `own`: every other changed shot, the pull request's own change, which fails
+ *   unless the run reports only (`readFailures`, `blocksWith`).
  * The check compares against the baseline the pull request ships, so a shot whose
  * baseline the pull request updates and that matches it is not changed at all; one
  * that still differs is `own`. `baselineUpdated` lists, for the report only, the
@@ -303,7 +304,9 @@ export function blockingSummary(
   }
   if (!decision.mainReportRead) {
     lines.push(
-      "**main report unreadable:** `main`'s latest green release report could not be read, so this run reports only and fails no screenshot (spec:AST-030 FR12).",
+      failures?.own.length
+        ? "**main report unreadable:** `main`'s latest green release report could not be read; the run still fails, because this pull request's own run is incomplete."
+        : "**main report unreadable:** `main`'s latest green release report could not be read, so this run reports only and fails no screenshot (spec:AST-030 FR12).",
       '',
     );
   }

@@ -6341,12 +6341,19 @@ jobs:
       # prBlocksOwnChanges; the pull request cannot flip that switch.
       - name: Decide which visual changes block
         id: blocking
-        # It runs whenever this run should have captured, even after the capture
-        # failed: the pull request's own failed capture fails the check, while
-        # an unreadable main-side input only reports (spec:AST-030 FR12).
-        if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.visual-scope.outputs.has_stable_visual == 'true' && (needs.run-labels.outputs.visual == 'true' || steps.touched.outputs.visual_components != '') }}
+        # It runs on every pull request, after any earlier failure: a run whose
+        # scope or capture never completed is the pull request's own incomplete
+        # run and fails the check, while an unreadable main-side input only
+        # reports (spec:AST-030 FR12). It decides nothing only when the scope
+        # steps succeeded and found nothing to capture.
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         env:
           GH_TOKEN: ${{ github.token }}
+          SCOPE_OUTCOME: ${{ steps.visual-scope.outcome }}
+          HAS_STABLE_VISUAL: ${{ steps.visual-scope.outputs.has_stable_visual }}
+          FULL_CHECK: ${{ needs.run-labels.outputs.visual }}
+          TOUCHED_OUTCOME: ${{ steps.touched.outcome }}
+          TOUCHED_COMPONENTS: ${{ steps.touched.outputs.visual_components }}
           CAPTURE_OUTCOME: ${{ needs.run-labels.outputs.visual == 'true' && steps.visual.outcome || steps.touched-check.outcome }}
           REPO: ${{ github.repository }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -6356,12 +6363,31 @@ jobs:
         run: |
           set -u
           api() { curl -fsSL --retry 2 -H "Authorization: Bearer $GH_TOKEN" -H "${2:-Accept: application/vnd.github+json}" "https://api.github.com/repos/$REPO/$1"; }
+          # What this run should have captured. A scope step that did not succeed
+          # leaves the capture never started; scope steps that found nothing to
+          # capture decide nothing.
+          capture=$CAPTURE_OUTCOME
+          if [ "$SCOPE_OUTCOME" != success ]; then
+            capture=skipped
+          elif [ "$HAS_STABLE_VISUAL" != true ]; then
+            echo 'No stable visual scope: nothing to decide.'; printf 'blocks=false\nreason=none\n' >> "$GITHUB_OUTPUT"; exit 0
+          elif [ "$FULL_CHECK" != true ] && [ "$TOUCHED_OUTCOME" != success ]; then
+            capture=skipped
+          elif [ "$FULL_CHECK" != true ] && [ -z "$TOUCHED_COMPONENTS" ]; then
+            echo 'No touched component to capture: nothing to decide.'; printf 'blocks=false\nreason=none\n' >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          api "contents/.github/scripts/visual-gate/visual-gate.config.json?ref=$BASE_REF" 'Accept: application/vnd.github.raw' > .base-visual-config.json 2>/dev/null || rm -f .base-visual-config.json
+          # Without the checkout the decision script is missing: the run is still the pull request's own incomplete run.
+          if [ ! -f .github/scripts/visual-gate/blocking.mjs ]; then
+            enforced=$(jq -r '.prBlocksOwnChanges == true' .base-visual-config.json 2>/dev/null || echo false)
+            echo "::error title=Visual run incomplete::pr-visual stopped before its visual check could run."
+            printf 'blocks=%s\nreason=incomplete\n' "$enforced" >> "$GITHUB_OUTPUT"; exit 0
+          fi
           # The baseline the branch started from: a refresh on main after the branch point is not this pull request's.
           # Without the merge base the base baseline is unknown, and no baseline update is credited.
           MERGE_BASE=$(api "compare/$BASE_SHA...$HEAD_SHA" | jq -r '.merge_base_commit.sha // empty' 2>/dev/null)
           rm -f .base-visual-baseline.json
           [ -z "$MERGE_BASE" ] || api "contents/.github/visual-baseline/manifest.json?ref=$MERGE_BASE" 'Accept: application/vnd.github.raw' > .base-visual-baseline.json 2>/dev/null || rm -f .base-visual-baseline.json
-          api "contents/.github/scripts/visual-gate/visual-gate.config.json?ref=$BASE_REF" 'Accept: application/vnd.github.raw' > .base-visual-config.json 2>/dev/null || rm -f .base-visual-config.json
           # The base branch's current baseline (its tip, not the event's base sha, which can predate a refresh): a shot
           # this pull request leaves alone and captures as the image main re-baselined it to is main's.
           api "contents/.github/visual-baseline/manifest.json?ref=$BASE_REF" 'Accept: application/vnd.github.raw' > .main-visual-baseline.json 2>/dev/null || rm -f .main-visual-baseline.json
@@ -6385,7 +6411,7 @@ jobs:
             --main-baseline .main-visual-baseline.json \
             --main-report .main-visual-report \
             --base-config .base-visual-config.json \
-            --capture-outcome "$CAPTURE_OUTCOME" \
+            --capture-outcome "$capture" \
             --out .visual-run/blocking.json \
             --summary-output "$GITHUB_STEP_SUMMARY"
 

@@ -9,7 +9,10 @@
  * @position Node contracts for AST-030 FR12 and DEC-7
  */
 
+import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {describe, expect, it, vi} from 'vitest';
 import yaml from 'yaml';
 import {ungated} from './ci-pr-gate.mjs';
@@ -101,7 +104,7 @@ describe('visual, accessibility and RTL owners', () => {
     expect(blocking.env.CAPTURE_OUTCOME).toBe(
       "${{ needs.run-labels.outputs.visual == 'true' && steps.visual.outcome || steps.touched-check.outcome }}",
     );
-    expect(blocking.run).toContain('--capture-outcome "$CAPTURE_OUTCOME"');
+    expect(blocking.run).toContain('--capture-outcome "$capture"');
     expect(step('Visual check for the default touched components').id).toBe(
       'touched-check',
     );
@@ -121,6 +124,74 @@ describe('visual, accessibility and RTL owners', () => {
     );
     expect(fail.run).toContain("This pull request's visual run is incomplete");
     expect(fail.run).toContain('This pull request moves screenshots');
+    // The decide step runs on every pull request and reads an incomplete
+    // scope or capture as the pull request's own incomplete run.
+    expect(blocking.if).toBe(
+      "${{ !cancelled() && github.event_name == 'pull_request' }}",
+    );
+    const decide = (env, curlBody = null) => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'visual-decide-'));
+      try {
+        const bin = path.join(dir, 'bin');
+        fs.mkdirSync(bin);
+        fs.writeFileSync(
+          path.join(bin, 'curl'),
+          curlBody == null
+            ? '#!/bin/sh\nexit 22\n'
+            : `#!/bin/sh\nprintf '%s' '${curlBody}'\n`,
+          {mode: 0o755},
+        );
+        const out = path.join(dir, 'out.txt');
+        fs.writeFileSync(out, '');
+        const r = spawnSync('bash', ['-c', blocking.run], {
+          cwd: dir,
+          env: {
+            PATH: `${bin}:${process.env.PATH}`,
+            GITHUB_OUTPUT: out,
+            GH_TOKEN: 't',
+            REPO: 'o/r',
+            BASE_SHA: 'b',
+            BASE_REF: 'main',
+            HEAD_SHA: 'h',
+            SCOPE_OUTCOME: 'success',
+            HAS_STABLE_VISUAL: 'true',
+            FULL_CHECK: 'false',
+            TOUCHED_OUTCOME: 'success',
+            TOUCHED_COMPONENTS: 'Button',
+            CAPTURE_OUTCOME: 'success',
+            ...env,
+          },
+          encoding: 'utf8',
+          timeout: 20_000,
+        });
+        return fs.readFileSync(out, 'utf8');
+      } finally {
+        fs.rmSync(dir, {recursive: true, force: true});
+      }
+    };
+    const on = '{"prBlocksOwnChanges":true}';
+    // Scope steps that found nothing to capture decide nothing.
+    expect(decide({HAS_STABLE_VISUAL: 'false'}, on)).toBe(
+      'blocks=false\nreason=none\n',
+    );
+    expect(decide({TOUCHED_COMPONENTS: ''}, on)).toBe(
+      'blocks=false\nreason=none\n',
+    );
+    // A failed scope step, or a failed touched-scope step, leaves the capture
+    // never started: the pull request's own incomplete run, which blocks
+    // while the base turns blocking on (here with the decision script absent).
+    expect(decide({SCOPE_OUTCOME: 'failure'}, on)).toBe(
+      'blocks=true\nreason=incomplete\n',
+    );
+    expect(decide({SCOPE_OUTCOME: 'skipped'}, on)).toBe(
+      'blocks=true\nreason=incomplete\n',
+    );
+    expect(decide({TOUCHED_OUTCOME: 'failure'}, on)).toBe(
+      'blocks=true\nreason=incomplete\n',
+    );
+    expect(decide({SCOPE_OUTCOME: 'failure'})).toBe(
+      'blocks=false\nreason=incomplete\n',
+    );
     // The switch is read from the base, never from the pull request's tree.
     expect(blocking.env.VISUAL_GATE_BLOCKS).toBeUndefined();
     expect(blocking.run).toContain(

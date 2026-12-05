@@ -19,8 +19,10 @@ reported only. The `test` join fails on an own change while the pull request's b
 A run that cannot read `main`'s side (the merge-base baseline, the base branch
 tip's baseline, or `main`'s latest green release report, found among the newest
 20 green release dispatches) reports only. The pull request's own incomplete
-run fails it: a capture that failed or never started, or a verdict, manifest or
-baseline that cannot be read.
+run fails it: a scope or capture step that failed or never ran, or a verdict,
+manifest or baseline that cannot be read. The decision runs on every pull
+request and decides nothing only when the scope steps succeeded and found
+nothing to capture.
 [AST-030 FR12](../../../docs/specs/AST-030/spec.md) owns this requirement.
 Add coverage to that owner, not to a new component, package, theme, scheduled,
 post-CI, or post-merge workflow.
