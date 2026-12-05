@@ -33,6 +33,7 @@ import {
   COMPACT_QUERY,
   COMPACT_TOUCH_QUERY,
   IOS_SUPPORTS_QUERY,
+  IOS_PLATFORM_STYLE_KEY,
   IOS_TOUCH_STYLE_KEYS,
   TOUCH_QUERY,
   readTouchPresentation,
@@ -229,6 +230,7 @@ describe('touch presentation', () => {
       '(width < 768px) and (pointer: coarse), (height < 500px) and (pointer: coarse)',
     );
     expect(touchKeys.iosSupports).toBe(`@supports ${IOS_SUPPORTS_QUERY}`);
+    expect(touchKeys.iosPlatform).toBe(IOS_PLATFORM_STYLE_KEY);
     expect(IOS_TOUCH_STYLE_KEYS).toEqual([
       touchKeys.touch,
       touchKeys.iosSupports,
@@ -351,9 +353,11 @@ describe('touch presentation', () => {
       '@media (pointer: coarse)',
       '@supports (-webkit-touch-callout: none)',
     ]);
+    expect(IOS_PLATFORM_STYLE_KEY).toBe(IOS_TOUCH_STYLE_KEYS[1]);
     const root = path.resolve(__dirname, '..');
     const problems: string[] = [];
     let gates = 0;
+    let platformGates = 0;
     const walk = (dir: string): void => {
       for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
         const full = path.join(dir, entry.name);
@@ -381,6 +385,11 @@ describe('touch presentation', () => {
               if (`@supports ${match[1]}` !== IOS_TOUCH_STYLE_KEYS[1]) {
                 problems.push(`${where}: @supports ${match[1]}`);
               }
+              // A platform-only gate stands alone, marked on the line above.
+              if (/@ios-platform-gate: \S/.test(lines[index - 1] ?? '')) {
+                platformGates++;
+                continue;
+              }
               const outer = lines
                 .slice(0, index)
                 .reverse()
@@ -401,7 +410,9 @@ describe('touch presentation', () => {
     walk(root);
     expect(problems).toEqual([]);
     // Core already gates its 16px input floor this way.
-    expect(gates).toBeGreaterThan(0);
+    expect(gates).toBeGreaterThan(platformGates);
+    // ToastViewport's gutter floor is a platform-only gate.
+    expect(platformGates).toBeGreaterThan(0);
   });
 
   it('keeps every compact-touch media key in core spelled as the resolver', () => {
