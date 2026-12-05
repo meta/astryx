@@ -354,9 +354,28 @@ test('under Reduce Motion: a finger and a mouse cross-fade with no travel', asyn
     await mouse.emulateMedia({reducedMotion: 'reduce'});
     await open(mouse);
     await expect(row(mouse, 'Sent')).toBeVisible();
+    const madeByMouse = await recordMadeAnimations(mouse);
     await press(mouse, 'Remove the second row');
     await expect(row(mouse, 'Sent')).toHaveCount(0);
     await expect(leaving(mouse)).toHaveCount(0);
+    // The same fade as the finger's: at least one opacity animation, and
+    // none that travels.
+    const mouseAnimations = await madeByMouse();
+    const mouseSummary = JSON.stringify(mouseAnimations);
+    expect(
+      mouseAnimations.some(frames =>
+        frames.some(frame => frame.opacity != null),
+      ),
+      mouseSummary,
+    ).toBe(true);
+    expect(
+      mouseAnimations.every(frames =>
+        frames.every(
+          frame => frame.translate == null && frame.clipPath == null,
+        ),
+      ),
+      mouseSummary,
+    ).toBe(true);
     expect(await mouse.evaluate(() => document.getAnimations().length)).toBe(0);
   });
 });
