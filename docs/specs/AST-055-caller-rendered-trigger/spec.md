@@ -18,13 +18,14 @@ affects_architecture:
   ]
 affects_families: [family:overlay-dismissal]
 affects_contributing: [contributing:api-conventions]
-affects_consumer_docs: [DropdownMenu, ComplexSelector, MultiSelector]
+affects_consumer_docs: [DropdownMenu, ComplexSelector, MultiSelector, Selector]
 review_triggers: [public-api, accessibility, behavior, styling]
 verified_by:
   [
     packages/core/src/DropdownMenu/DropdownMenu.test.tsx,
     packages/core/src/ComplexSelector/ComplexSelector.test.tsx,
     packages/core/src/MultiSelector/MultiSelector.test.tsx,
+    packages/core/src/Selector/Selector.test.tsx,
   ]
 ---
 
@@ -121,7 +122,7 @@ INV2), so the decision lives here and those records cite it.
   to confirm that boundary.
 - Non-interactive trigger **content** rendered inside a control the component
   owns, such as `Collapsible`'s `trigger: ReactNode` inside its own `<button>`.
-  That shape stays valid for content and is unchanged; FR3 only forbids using it
+  That shape stays valid for content; FR3 only forbids using it
   for a caller-supplied control.
 - The system-wide `render<X>` prefix rule itself (DEC-6): this record follows it; `spec:AST-002` and the API Conventions page own it.
 - Hook-shaped trigger APIs (FR8).
@@ -150,16 +151,17 @@ INV2), so the decision lives here and those records cite it.
 
 ### Behavioral contract
 
+<!-- prettier-ignore -->
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                  | Basis                                                                                                | Verification state                       |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------- |
 | FR1 | A component that lets a caller supply the control which opens its overlay MUST take that control as a render prop named `renderTrigger` (DEC-5): a function the component calls with one props object, whose returned element the component renders as given. The component MUST NOT wrap the returned element in an element of its own, and MUST NOT require a particular tag or a particular Astryx component.           | DEC-1; `spec:AST-002` FR4                                                                            | Accepted; jsdom evidence pending         |
 | FR2 | Spreading the handed-back props onto one element MUST be the whole integration. The object MUST carry the ref or anchor the overlay positions against, the `id` AR1 needs, every handler that opens, toggles, and closes the overlay from that control on the component's supported input paths, and the disclosure attributes of AR1. The object's type MUST be exported from the component's public entry point.         | DEC-1; `architecture:public-component-api` INV1, INV5                                                | Accepted; jsdom evidence pending         |
-| FR3 | A caller-supplied control MUST NOT be taken as a `ReactNode` slot that the component renders inside an interactive element of its own. Callers routinely pass an interactive component, and that shape nests one interactive element inside another (AR2). A content slot rendered inside a component-owned control remains valid for non-interactive content and is unchanged.                                            | DEC-1; AR2                                                                                           | Accepted; jsdom evidence pending         |
-| FR4 | The caller's control MUST own a box. A component MUST NOT render it inside a wrapper with no box of its own (`display: contents`), and MUST NOT depend on such a wrapper where it paints or offsets a focus indicator on the trigger, or positions the overlay against the trigger's rect: there is no rect to anchor to and no box on which to paint. FR1 removes the need for any wrapper.                               | DEC-2; `architecture:layer-runtime` anchor contract                                                  | Accepted; real-browser evidence required |
+| FR3 | A caller-supplied control MUST NOT be taken as a `ReactNode` slot that the component renders inside an interactive element of its own. Callers routinely pass an interactive component, and that shape nests one interactive element inside another (AR2). A content slot rendered inside a component-owned control remains valid for non-interactive content. | DEC-1; AR2 | Accepted; jsdom evidence pending |
+| FR4 | FR4 limit: a component cannot anchor its overlay to a caller control with no box of its own, and that control's own focus ring has nothing to paint on. A component MUST NOT render the caller's control inside a wrapper with no box of its own (`display: contents`), and MUST NOT depend on such a wrapper where it paints or offsets a focus indicator on the trigger, or positions the overlay against the trigger's rect: there is no rect to anchor to and no box on which to paint. FR1 removes the need for any wrapper. | DEC-2; `architecture:layer-runtime` anchor contract | Accepted; real-browser evidence required |
 | FR5 | Hover, pressed, and every other pointer paint on the caller's control MUST remain the caller's own CSS. The component MUST NOT write paint onto an element it does not render. The component MUST publish the overlay's open state on the handed-back props as `aria-expanded`, so a caller styles the open state from the rendered attribute and no additional public API is added for it.                                | DEC-3; `spec:AST-002` FR1, FR2                                                                       | Accepted; jsdom evidence pending         |
-| FR6 | The prop's consumer documentation MUST show styling the open state from `aria-expanded` on the caller's control, and MUST state that a pressed look keyed to `:active` is not a substitute, because `:active` does not behave the same under a finger, and press paint follows `spec:AST-094` FR11's profiles instead.                                                                                                     | DEC-3; no current core component styles off `aria-expanded`, so callers have no example to copy      | Accepted; documentation evidence pending |
+| FR6 | The prop's consumer documentation MUST show styling the open state from `aria-expanded` on the caller's control, and MUST state that a pressed look keyed to `:active` is not a substitute, because `:active` does not behave the same under a finger, and press paint follows `spec:AST-094` FR11's profiles instead. | DEC-3 | Accepted; documentation evidence pending |
 | FR7 | Where a component offers both a built-in control and this prop, exactly one control MUST render. The caller's control MUST win, identically in every presentation the component supports, and a development warning MUST fire; the component's own chrome for the replaced control MUST NOT render. Silently ignoring a supplied prop, or rendering both, is rejected.                                                     | `spec:AST-002` FR15 (never silently render a broken state); `architecture:public-component-api` INV3 | Accepted; jsdom evidence pending         |
-| FR8 | A hook that returns props for a trigger — `triggerProps` and `getTriggerProps` on `useLightbox`, `usePopover`, `useMenuHover`, and `useHoverCard` — follows hook conventions and is unchanged by this record. Those return-value names are NOT precedent for a component prop's name or shape. This record does not require a hook to grow a render prop, nor a component to republish its trigger props as a hook return. | DEC-4                                                                                                | Settled by DEC-4; no code change         |
+| FR8 | A hook that returns props for a trigger — `triggerProps` and `getTriggerProps` on `useLightbox`, `usePopover`, `useMenuHover`, and `useHoverCard` — follows hook conventions, and this record does not govern it. Those return-value names are NOT precedent for a component prop's name or shape. This record does not require a hook to grow a render prop, nor a component to republish its trigger props as a hook return. | DEC-4 | Settled by DEC-4; no code change |
 
 ### Accessibility contract
 
@@ -170,12 +172,14 @@ INV2), so the decision lives here and those records cite it.
   props MUST also carry the `id` the overlay's `aria-labelledby` points at; a
   component that names its overlay another way, such as its own `label`, states
   that in its own record instead.
-- **AR2 — One interactive element, one focus ring.** The caller's control MUST
-  be the only interactive element for opening the overlay. The component MUST
-  NOT add a `<button>`, a link, or a `tabindex` host around it: a control inside
-  a control is invalid HTML, and it breaks keyboard operation and screen-reader
-  announcement. The control's own focus ring MUST be the visible focus
-  indicator, which requires the box FR4 preserves.
+- **AR2 — One interactive element, one focus ring.** The component MUST NOT
+  render an interactive element of its own for opening the overlay, so the
+  caller's control is the only one. The component MUST NOT add a `<button>`, a
+  link, or a `tabindex` host around it: a control inside a control is invalid
+  HTML, and it breaks keyboard operation and screen-reader announcement. The
+  component MUST NOT draw a focus indicator of its own on or around the
+  control, so the control's own focus ring, on the box FR4 preserves, is the
+  visible one.
 - **AR3 — Focus returns to the control.** Closing the overlay by any supported
   route — a selection, Escape, a light dismiss, or an imperative handle — MUST
   return focus to the caller's control while that control is still in the
@@ -208,10 +212,9 @@ INV2), so the decision lives here and those records cite it.
   caller-supplied control, spelled `renderTrigger` (DEC-5). The system-wide
   `render<X>` prefix rule (DEC-6) lands in `spec:AST-002` and the API
   Conventions page, not here.
-- `component:DropdownMenu`, `component:ComplexSelector`, and
-  `component:MultiSelector` cite this record instead of each recording a private
-  copy of the same decision. Their consumer docs gain the `aria-expanded`
-  styling guidance FR6 requires.
+- `component:DropdownMenu`, `component:ComplexSelector`,
+  `component:MultiSelector`, and `component:Selector` cite this record instead
+  of each recording a private copy of the same decision.
 - `family:overlay-dismissal`, `architecture:layer-runtime`, and
   `architecture:interaction-modality` are read, not changed: dismissal order,
   anchoring, and modality keep their owners.
@@ -223,9 +226,10 @@ INV2), so the decision lives here and those records cite it.
 
 ## Verification
 
+<!-- prettier-ignore -->
 | Contract      | Verification                                                                                                                  | Representative states                                                                                 | Mutation or failure expectation                                                                                                      |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| FR1, FR3, AR2 | Per-component caller-rendered-trigger suites in `DropdownMenu.test.tsx`, `ComplexSelector.test.tsx`, `MultiSelector.test.tsx` | The caller returns an interactive component; the caller returns a non-button element                  | A component-owned interactive ancestor, or a second element with a role for opening, fails: the rendered tree must hold exactly one. |
+| FR1, FR3, AR2 | Per-component caller-rendered-trigger suites in `DropdownMenu.test.tsx`, `ComplexSelector.test.tsx`, `MultiSelector.test.tsx`, `Selector.test.tsx` | The caller returns an interactive component; the caller returns a non-button element | A component-owned interactive ancestor, or a second element with a role for opening, fails: the rendered tree must hold exactly one. |
 | FR2           | The same suites, spreading the object and adding nothing else                                                                 | Open by pointer, open by keyboard, toggle closed, anchor resolved                                     | A prop the caller must supply by hand, or a missing exported props type, fails.                                                      |
 | FR4, AR2      | Real-Chromium evidence beside the owning component's suites                                                                   | Keyboard focus on the caller's control; the overlay positioned against it                             | A focus ring with no box to paint on, or an overlay that loses its anchor rect, fails. Not provable in jsdom.                        |
 | FR5, FR6      | The same suites plus the component's consumer-doc checks                                                                      | Open and closed; a caller styling the open state from `aria-expanded`                                 | Component-written hover or pressed paint on the caller's element, or a prop documented without the `aria-expanded` route, fails.     |
@@ -263,8 +267,9 @@ content.
 **Reference:** `spec:AST-055/DEC-2`
 **Decider:** `cixzhang`, `2026-10-02`
 
-A caller's control keeps a box of its own, and the component renders no wrapper
-around it.
+The component renders no wrapper around a caller's control, so the overlay
+anchors to, and the focus ring paints on, the control's own box; FR4 states the
+limit when the control has none.
 
 Rejected: `display: contents` on a trigger wrapper. A box-less element gives the
 focus indicator nothing to paint on and the overlay no rect to anchor against,
