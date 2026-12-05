@@ -214,8 +214,8 @@ function mediaSelector(
 ): string {
   const [side, page] = surface.split('@') as [MediaSide, string | undefined];
   const plain = `[data-${dataAttrNamespace}-media="${side}"]`;
-  // A pair whose surface the theme puts on the light side on a light page
-  // takes the light side's rules there, and leaves the dark side's.
+  // A pair with a light surface on a light page takes the light side's rules
+  // there. It leaves the dark side's rules.
   const sels = (rules: ReadonlyArray<PairRule>): string =>
     rules.map(rule => rule.selector).join(', ');
   const joins = pairSide.filter(
@@ -241,8 +241,8 @@ function mediaSelector(
       ...darkPageConditions(false),
       ...(page === 'unflipped-preference' ? darkPageConditions(true) : []),
     ];
-    // A pair that keeps this side on a dark page is not one the dark page
-    // flips; a pair that turns to the other side is.
+    // The dark page flips a pair that turns to the other side. It does not
+    // flip a pair that keeps this side.
     const stays = pairSide.filter(
       rule => rule.light === side && rule.dark === side,
     );
