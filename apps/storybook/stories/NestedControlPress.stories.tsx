@@ -166,9 +166,9 @@ export const ControlKinds: Story = {
       <KindRow
         id="menuitemcheckbox"
         control={
-          // A group is the item's required parent, and it is not itself a
+          // A menu is the item's required parent, and it is not itself a
           // nested-control kind.
-          <span role="group" aria-label="Nested options">
+          <span role="menu" aria-label="Nested options">
             <span role="menuitemcheckbox" aria-checked="false" tabIndex={0}>
               Nested
             </span>
@@ -178,7 +178,7 @@ export const ControlKinds: Story = {
       <KindRow
         id="menuitemradio"
         control={
-          <span role="group" aria-label="Nested choices">
+          <span role="menu" aria-label="Nested choices">
             <span role="menuitemradio" aria-checked="false" tabIndex={0}>
               Nested
             </span>
