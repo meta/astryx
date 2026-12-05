@@ -376,10 +376,8 @@ export function ScrollWheel({
   }, []);
 
   // What last started a scroll of the wheel: a pointer's type, or 'wheel'
-  // for a mouse wheel or trackpad. Under Reduce Motion the release of a touch
-  // drag cross-fades on any primary pointer. A key step, a row tap or a
-  // trackpad's scroll cross-fades on a coarse primary pointer and lands at
-  // once on a fine one.
+  // for a mouse wheel or trackpad. Under Reduce Motion every landing
+  // cross-fades, on every pointer.
   const lastPointerRef = useRef<string | null>(null);
 
   // The row the wheel's own scroll heads for. A step commits its row at once.

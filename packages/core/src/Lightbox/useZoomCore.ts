@@ -125,8 +125,7 @@ export interface ZoomCore {
    * is a gesture, so every zoom settles on that one spring. A pinch's release
    * starts it at `scaleVelocity`, the photo's scale per second at the lift;
    * anything else starts at rest. Under Reduce Motion the animator's default
-   * applies. That is a fade in place on a touch screen or for a finger's
-   * release (`touchRelease`), and at once otherwise.
+   * applies: a fade in place, on every pointer.
    */
   settleTo(
     geometry: ZoomGeometry,

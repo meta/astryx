@@ -1364,8 +1364,7 @@ export class SegmentedSelectionMotion {
 
   /**
    * The lens settles on `segment`, at its resting size. Under Reduced Motion
-   * a finger's release (`touchRelease`) cross-fades on any primary pointer. A
-   * mouse's or a pen's lands at once under a fine one.
+   * every release cross-fades, on every pointer.
    */
   private moveLensTo(
     segment: HTMLElement,

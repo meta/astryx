@@ -420,9 +420,8 @@ export interface PagerEnvironment {
  */
 class PagerPanGestureRecognizer extends PanGestureRecognizer {
   /**
-   * The kind of pointer the pan follows. Under Reduce Motion a touch's
-   * release cross-fades; a mouse's or a pen's lands at once on a fine
-   * pointer.
+   * The kind of pointer the pan follows. Under Reduce Motion every release
+   * cross-fades.
    */
   pointerType: PointerKind | null = null;
 
@@ -547,9 +546,8 @@ function isScrollContact(recognizer: PanGestureRecognizer): boolean {
  *   drag in progress. It reads that duration and curve through
  *   `resolveMotion`.
  * - Under Reduce Motion, the drag still follows the finger, but nothing
- *   travels after the lift. A touch's release cross-fades in 200 ms on any
- *   pointer. `goTo` and a mouse's or a pen's release cross-fade on a coarse
- *   pointer, and land at once on any other.
+ *   travels after the lift. A release and `goTo` cross-fade in 200 ms on
+ *   every pointer.
  * - `onIndexChange` reports a release's page once its settle runs on the
  *   compositor, two frames after the frame it started in. It reports a
  *   `goTo` at once, and never a controlled change. A report still waiting at

@@ -512,8 +512,7 @@ export function createSnapDrag(
       }
       const {startIndex, start} = drag;
       drag = null;
-      // Only a touch drag's release cross-fades under Reduce Motion. Any other
-      // release lands at once on a fine primary pointer.
+      // Under Reduce Motion every release cross-fades, on every pointer.
       const touchRelease = reading.input === 'touch';
       if (state === 'cancelled') {
         if (model?.cancel != null) {
@@ -670,8 +669,7 @@ export interface DragToSnapPoints {
  * `flickThreshold` carries to the next one in its direction. A release that
  * moves back toward the drag's start returns to the snap point it started
  * from. The settle springs from the release velocity. Under Reduce Motion,
- * the release cross-fades after a touch drag or on a coarse primary pointer,
- * and lands at once elsewhere. `settleTo(index)` settles without a drag, for
+ * the release cross-fades on every pointer. `settleTo(index)` settles without a drag, for
  * the keyboard.
  *
  * @example

@@ -5,8 +5,8 @@
  * @input Uses Babel, the core StyleX build config, and the TopNavMegaMenu
  *   source
  * @output Verifies the shipped panel follows design:reduced-motion: under
- *   reduced motion it never rises (DR1), cross-fades in 200 ms on a touch
- *   screen (DR2) and opens and closes at once with a mouse (DR3)
+ *   reduced motion it never rises (DR1) and cross-fades in 200 ms on every
+ *   pointer (DR2)
  * @position Regression test for the compiled CSS of the mega-menu panel;
  *   jsdom evaluates no media queries or transitions
  */

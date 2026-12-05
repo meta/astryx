@@ -2459,7 +2459,9 @@ test.describe('with Reduce Motion', () => {
     expect(Math.max(...samples), JSON.stringify(samples)).toBeLessThan(0.01);
   });
 
-  test('under a mouse a push completes at once', async ({browser}) => {
+  test('under a mouse a push cross-fades in place, as under a finger', async ({
+    browser,
+  }) => {
     const {context, page} = await newFinePage(browser);
     try {
       await page.emulateMedia({reducedMotion: 'reduce'});
@@ -2467,7 +2469,7 @@ test.describe('with Reduce Motion', () => {
       await page.getByRole('button', {name: 'General'}).first().click();
       const top = card(page, 'screen-General');
       await expect(top).toHaveCount(1);
-      // A fine pointer changes at once.
+      // A fine pointer gets the same fade: no slide, and opacity settles at 1.
       const first = await top.evaluate(
         element =>
           new Promise<{x: string; opacity: number}>(resolve =>
@@ -2480,7 +2482,11 @@ test.describe('with Reduce Motion', () => {
           ),
       );
       expect(first.x === 'none' || parseFloat(first.x) === 0).toBe(true);
-      expect(first.opacity).toBe(1);
+      await expect
+        .poll(() =>
+          top.evaluate(element => Number(getComputedStyle(element).opacity)),
+        )
+        .toBe(1);
     } finally {
       await context.close();
     }

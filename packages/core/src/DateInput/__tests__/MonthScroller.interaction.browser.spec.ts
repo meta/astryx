@@ -5,8 +5,8 @@
  * @input The built "Default" DateInput story, shown in a bottom sheet, real
  *   mouse input and the interaction harness
  * @output Interaction proofs for the month scroller's arrows under Reduced
- *   Motion (`design:reduced-motion`): with a mouse the month changes at once,
- *   with no animated property. Under a finger the calendar is MonthPager,
+ *   Motion (`design:reduced-motion`): with a mouse the month changes under an
+ *   opacity dip, with no travel. Under a finger the calendar is MonthPager,
  *   whose Reduced Motion dip MonthPager.interaction.browser.spec.ts proves.
  * @position Interaction tests of MonthScroller.tsx
  *   (`*.interaction.browser.spec.ts`, run by `pnpm test:interaction`)
