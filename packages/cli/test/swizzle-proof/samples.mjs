@@ -228,6 +228,12 @@ export const samples = {
       },
     });
   },
+  core__CommentPin: ({C, React}) =>
+    React.createElement(C, {
+      label: 'Open annotation from Ada',
+      participants: [{id: 'ada', name: 'Ada Lovelace'}],
+      onClick: noop,
+    }),
   core__Heading: ({C, React}) =>
     React.createElement(C, {level: 2}, 'Section title'),
   core__Kbd: ({C, React}) => React.createElement(C, {keys: 'mod+k'}),
@@ -259,6 +265,17 @@ export const samples = {
         React.createElement(Core.Tab, {label: 'Details', value: 'details'}),
       ),
       endContent: React.createElement(Core.Button, {label: 'Export'}),
+    }),
+  core__TransferList: ({C, React}) =>
+    React.createElement(C, {
+      label: 'Columns',
+      options: [
+        {value: 'name', label: 'Name'},
+        {value: 'status', label: 'Status'},
+        {value: 'owner', label: 'Owner'},
+      ],
+      value: ['name'],
+      onChange: noop,
     }),
   charts__Chart: ({React, mod, Pkg}) => chartsSample(React, mod, Pkg, {}),
   charts__ChartAxis: ({C, React, mod, Pkg}) =>
@@ -402,12 +419,6 @@ export const samples = {
     }),
   lab__CommentComposer: ({C, React}) =>
     React.createElement(C, {value: '', onChange: noop, onSubmit: noop}),
-  lab__CommentPin: ({C, React}) =>
-    React.createElement(C, {
-      label: 'Open annotation from Ada',
-      participants: [{id: 'ada', name: 'Ada Lovelace'}],
-      onClick: noop,
-    }),
   lab__CommentThread: ({C, React}) =>
     React.createElement(
       'div',
@@ -533,17 +544,6 @@ export const samples = {
       activeId: 'first',
       onActiveIdChange: noop,
       onEnd: noop,
-    }),
-  lab__TransferList: ({C, React}) =>
-    React.createElement(C, {
-      label: 'Columns',
-      options: [
-        {value: 'name', label: 'Name'},
-        {value: 'status', label: 'Status'},
-        {value: 'owner', label: 'Owner'},
-      ],
-      value: ['name'],
-      onChange: noop,
     }),
   lab__NavigationStack: ({C, React, mod, Pkg}) =>
     navigation(React, C, mod.NavigationScreen ?? Pkg.NavigationScreen),
