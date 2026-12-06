@@ -688,25 +688,27 @@ export function TabList({
     [onBlurProp, onHintBlur],
   );
 
-  // Development-only checks. `role="tablist"` owns only tabs, so anything
-  // else in the strip is invalid markup; only this check reads the rendered
-  // DOM. The edge check reads the props after the production return, so a
-  // production build keeps no part of it.
+  // `role="tablist"` owns only tabs, so anything else in the strip is invalid
+  // markup. Dev-only, and only under the asserted role — nothing else in the
+  // component reads the rendered DOM.
   const [warn] = useState(createDevWarnings);
+  // The both-props conflict depends only on props, so it is checked during
+  // render. A production build drops the check.
+  if (
+    process.env.NODE_ENV !== 'production' &&
+    edgeProp != null &&
+    isFullBleed != null
+  ) {
+    warn(
+      'TabList',
+      '`edge` and the deprecated `isFullBleed` are both set; `edge` wins. ' +
+        'Remove `isFullBleed`. `astryx upgrade` rewrites existing usage.',
+      'edge',
+    );
+  }
   useEffect(() => {
-    if (process.env.NODE_ENV === 'production') {
-      return;
-    }
-    if (edgeProp != null && isFullBleed != null) {
-      warn(
-        'TabList',
-        '`edge` and the deprecated `isFullBleed` are both set; `edge` wins. ' +
-          'Remove `isFullBleed`. `astryx upgrade` rewrites existing usage.',
-        'edge',
-      );
-    }
     const strip = stripRef.current;
-    if (!isTabList || !strip) {
+    if (process.env.NODE_ENV === 'production' || !isTabList || !strip) {
       return;
     }
     const stranger = Array.from(strip.children).find(
