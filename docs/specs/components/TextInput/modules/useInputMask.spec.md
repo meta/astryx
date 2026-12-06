@@ -171,12 +171,12 @@ No visual representation is owned by this hook. The field's look is
 ### DEC-1 — A mask is a hook that returns props to spread, with a `#` pattern and raw values
 
 **Reference:** `module:TextInput/useInputMask/DEC-1`
-**Decider:** `cixzhang`, `2026-08-15 13:43 PT` (public comment on the input-mask
-request)
+**Decider:** `cixzhang`, `2026-08-15 13:43 PT` (public comment,
+https://github.com/meta/astryx/issues/4946#issuecomment-5304151052)
 
-The owner said: "Not a component.", "Not a TextInput prop either. Masking is
-rare and opinionated, and TextInput should stay light. So: a `useInputMask` hook
-that returns props to spread, following
+The owner said: "Not a component.", "Not a TextInput prop either.", "Masking is
+rare and opinionated, and TextInput should stay light.", "So: a `useInputMask`
+hook that returns props to spread, following
 `useInputContainer`/`useClickableContainer`.", and "Raw digits in and out — the
 parens never reach the form. Going straight to `{pattern}` rather than named
 masks, per your note above."
@@ -187,8 +187,8 @@ words above.
 ### DEC-2 — Formatting is pure and the hook is controlled only
 
 **Reference:** `module:TextInput/useInputMask/DEC-2`
-**Decider:** `cixzhang`, `2026-08-15 13:43 PT` (public comment on the input-mask
-request)
+**Decider:** `cixzhang`, `2026-08-15 13:43 PT` (public comment,
+https://github.com/meta/astryx/issues/4946#issuecomment-5304151052)
 
 The owner said: "Keep formatting pure and render-time — `format(value, mask)`
 with no DOM access — so server HTML matches first client render; all imperative
@@ -201,10 +201,10 @@ Rejected: separators from `Intl` or the locale, and uncontrolled or
 ### DEC-3 — The change event corrects the DOM, with no layout effect
 
 **Reference:** `module:TextInput/useInputMask/DEC-3`
-**Decider:** `cixzhang`, `2026-08-15 13:43 PT` (public comment on the input-mask
-request)
+**Decider:** `cixzhang`, `2026-08-15 13:43 PT` (public comment,
+https://github.com/meta/astryx/issues/4946#issuecomment-5304151052)
 
-The owner said: "No layout effect. Correct the DOM inside the change event,
+The owner said: "No layout effect.", "Correct the DOM inside the change event,
 while the caret is still the browser's own edit", "No ref, no pending-caret
 state.", "Share the pending-input cycle.", and "Worth a test either way: a
 parent that ignores `onChange`."
