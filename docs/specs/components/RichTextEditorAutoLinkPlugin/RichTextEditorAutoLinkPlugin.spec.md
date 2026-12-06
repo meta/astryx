@@ -13,48 +13,59 @@ review_triggers: [public-api, behavior, accessibility]
 verified_by:
   [
     packages/richtext/src/RichTextEditorAutoLinkPlugin.test.tsx,
-    packages/richtext/src/RichTextEditor.test.tsx,
-    packages/richtext/src/publicSurface.test.ts,
+    packages/richtext/src/__tests__/RichTextEditorAutoLinkPluginAudit.a11y.chromium.spec.ts,
   ]
 modules: []
 families: []
 design_specs: []
-architecture: [architecture:react-component-runtime]
+architecture: []
 contributing: []
-system_specs: [spec:AST-061/DEC-8, spec:AST-062]
+system_specs: [spec:AST-062]
 ---
 
 # RichTextEditorAutoLinkPlugin component contract
 
+<!-- Describe the system, not the project: present tense, what it does. No proposals, history, pull requests, research, or project status (what is built so far, what goes first) in the record. A requirement gap reads `<FR or INV id> gap: <observable mismatch>`; one line such as `Status: in progress` may say the record is still in progress. See docs/contributing/spec-writing.md and report its rubric results in the pull request. -->
+
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": [
+    "packages/richtext/src/RichTextEditorAutoLinkPlugin.tsx",
+    "packages/richtext/src/linkUtils.ts"
+  ]
+}
+```
+
 ## Contract at a glance
 
-| Area                    | Contract                                                                                                                                                                                               |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Public contract         | `matchers` and `onChange`, plus the exported `DEFAULT_LINK_MATCHERS` and `NEW_TAB_LINK_ATTRIBUTES`. No `BaseProps` and no `ref`: it renders no element (`spec:AST-061` DEC-8).                         |
-| Behavior                | Text that a matcher recognizes becomes a link as a person types or pastes it, except in a code block, and becomes plain text again when an edit stops the match. A passed array replaces the defaults. |
-| End-user impact         | People who type or paste a URL, a `www.` host or an email address get a working link without the link control. Text in a code block stays code.                                                        |
-| Builder impact          | None. A caller who wants another pattern as well spreads `DEFAULT_LINK_MATCHERS` into `matchers`.                                                                                                      |
-| Compatibility/readiness | Released in `@astryxdesign/richtext`. Draft observational record.                                                                                                                                      |
-| Review checks           | Reject a link inside a code block, a default link without `target="_blank"` and `rel="noopener noreferrer"`, a default URL with an unsafe scheme, or a caller array merged into the defaults.          |
-| Governing rules         | `spec:AST-061` DEC-8; `spec:AST-062` FR1, FR3, FR6.                                                                                                                                                    |
+| Area                    | Contract                                                                                                                                                                                                   |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public contract         | `RichTextEditorAutoLinkPlugin` (`RichTextEditorAutoLinkPluginProps`: `matchers`, `onChange`), `DEFAULT_LINK_MATCHERS`, and `NEW_TAB_LINK_ATTRIBUTES` from `@astryxdesign/richtext`. It renders no element. |
+| Behavior                | In RichTextEditor's `plugins` slot, typed and pasted URLs and email addresses become auto links that open in a new tab, outside code blocks; `matchers` replaces the defaults.                             |
+| End-user impact         | People who type or paste a web address or an email get a working link without opening the link form; code they type or paste stays code.                                                                   |
+| Builder impact          | The caller renders it in the `plugins` slot, and spreads `DEFAULT_LINK_MATCHERS` into `matchers` to keep URL and email links beside its own.                                                               |
+| Compatibility/readiness | Records shipped behavior; no API, default, or DOM change. Authority: `draft`. Evidence gaps are listed in the Verification map.                                                                            |
+| Review checks           | Reject a default link without `target="_blank"` and `rel="noopener noreferrer"`, a link with an unsafe scheme from a default matcher, or a link made inside a code block.                                  |
+| Governing rules         | `spec:AST-062` FR6; `component:RichTextEditor` FR3.                                                                                                                                                        |
 
 This table is a review projection; the body below is authoritative.
 
 ## Intent
 
 RichTextEditorAutoLinkPlugin turns typed and pasted URLs and email addresses
-into links in a RichTextEditor. It is a thin layer over Lexical's
-`AutoLinkPlugin`: it supplies safe default matchers, new-tab attributes and the
-code-block exclusion, and a caller with other link conventions passes its own
-matchers in the same slot.
+into links in RichTextEditor. It is a thin layer over Lexical's
+`AutoLinkPlugin`, with Astryx's matchers and the code block exclusion.
 
 Consumer syntax and examples belong in `RichTextEditorAutoLinkPlugin.doc.mjs`.
 
 ## Compatibility and migration
 
-- Released default preserved: `yes`
-- Compatibility class: observational record; no API, default or behavior change.
-- Controlled/uncontrolled behavior: not applicable; the plugin holds no value.
+- Released default preserved: `yes`. The record describes current `main`.
+- Compatibility class: records shipped behavior; no public prop, default,
+  export, or DOM change.
+- Controlled/uncontrolled behavior: not applicable.
 - Migration decision: none.
 
 Consumer migration instructions belong in consumer docs and release notes.
@@ -63,88 +74,60 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 **Owns**
 
-- The default matchers, their URL and email recognition, the new-tab
-  attributes on default links, and the code-block exclusion.
-- Passing `matchers` and `onChange` to Lexical's `AutoLinkPlugin`.
+- Which text becomes an auto link, the link's URL and attributes, and the
+  code block exclusion.
+- The `onChange` report of created, updated and removed links.
 
 **Does not own / non-goals**
 
-- When a match becomes or stops being a link (separators around the match) —
-  owned by Lexical's `AutoLinkPlugin`.
-- URL scheme validation — owned by `sanitizeUrl` in `@astryxdesign/richtext`.
-- How a link paints in the editor — owned by RichTextEditor's editor theme.
-- Registering `AutoLinkNode` — owned by RichTextEditor, which registers it by
-  default.
+- The link node and its rendering — owned by Lexical's `AutoLinkNode`, which
+  `component:RichTextEditor` registers by default (FR3 there).
+- Links added through the toolbar — owned by `component:RichTextEditorToolbar`.
+- How an auto link exports to Markdown — owned by `spec:AST-062` FR6.
 
 ## Public concepts
 
-| Concept        | Closed values or states             | Meaning                                                                 | Availability by variant/orientation/state | Default                 | Owner                                    | Stability | Invalid-value behavior        |
-| -------------- | ----------------------------------- | ----------------------------------------------------------------------- | ----------------------------------------- | ----------------------- | ---------------------------------------- | --------- | ----------------------------- |
-| Matcher set    | the defaults, or the caller's array | Which text becomes a link, its destination, and its link attributes.    | Inside RichTextEditor's `plugins` slot    | `DEFAULT_LINK_MATCHERS` | `component:RichTextEditorAutoLinkPlugin` | stable    | An empty array links nothing. |
-| Link lifecycle | created, updated, removed           | A link appears when text matches and goes when an edit stops the match. | Editable text outside a code block        | —                       | Lexical `AutoLinkPlugin`                 | stable    | —                             |
+| Concept  | Closed values or states                   | Meaning                                                               | Availability by variant/orientation/state | Default                 | Owner                                    | Stability | Invalid-value behavior |
+| -------- | ----------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------- | ----------------------- | ---------------------------------------- | --------- | ---------------------- |
+| Matchers | `DEFAULT_LINK_MATCHERS`, a caller's array | The patterns that make links; a caller's array replaces the defaults. | Inside RichTextEditor's composer          | `DEFAULT_LINK_MATCHERS` | `component:RichTextEditorAutoLinkPlugin` | stable    | —                      |
 
 ## Behavioral and layout contract
 
-Draft requirements identify their basis so observed code is not mistaken for an
-intentional decision. A `current` contract contains no unresolved rows.
-
-| ID  | Candidate invariant                                                                                                                                                                                           | Basis                                               | Draft review state |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ------------------ |
-| FR1 | It renders no element of its own and takes no `BaseProps` or `ref`. It works only inside RichTextEditor's `plugins` slot, where it reaches the editor through Lexical's composer.                             | `spec:AST-061` DEC-8; current behavior              | settled            |
-| FR2 | The default URL matcher links a URL that starts with `http://`, `https://` or `www.`. It gives a `www.` host the `https://` scheme, and its destination passes through `sanitizeUrl`.                         | Current behavior                                    | verify             |
-| FR3 | The default email matcher links an email address to its `mailto:` destination.                                                                                                                                | Current behavior                                    | verify             |
-| FR4 | Every link a default matcher creates carries `target="_blank"` and `rel="noopener noreferrer"` (`NEW_TAB_LINK_ATTRIBUTES`).                                                                                   | Current behavior; `rel` prevents reverse tabnabbing | verify             |
-| FR5 | A `matchers` array replaces the defaults. A caller keeps URL and email links by spreading `DEFAULT_LINK_MATCHERS` into it. A caller matcher's link carries only the attributes that matcher returns.          | Current behavior                                    | verify             |
-| FR6 | Text in a code block never becomes a link: on import, on paste and as a person types.                                                                                                                         | `spec:AST-062` FR3, FR6                             | settled            |
-| FR7 | An edit that stops the match turns the link back into plain text. `onChange` receives the new URL and the previous one when a link is created or updated, and `null` and the previous URL when it is removed. | Current behavior (Lexical `AutoLinkPlugin`)         | verify             |
-
-### Allowed variation
-
-- **AV1 — Trailing punctuation.** Where a typed link ends at punctuation that
-  follows it may vary with Lexical's separator rules.
-
-### Representative states
-
-| State                     | Required invariant                                                 | Allowed variation                   |
-| ------------------------- | ------------------------------------------------------------------ | ----------------------------------- |
-| Typed URL, host and email | Each becomes one link with its destination and new-tab attributes. | Where the link ends at punctuation. |
-| Pasted text with a URL    | The URL becomes a link.                                            | —                                   |
-| Code block                | No link.                                                           | —                                   |
-| Edit that breaks a match  | The link becomes plain text.                                       | —                                   |
-| Caller matchers           | Only the caller's matchers link.                                   | —                                   |
-
-### Performance and resources
-
-- **PR1 — Stable exclusion list.** The code-block exclusion list keeps one
-  identity across renders, so a render does not register the plugin again.
+| ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                       | Basis                    |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| FR1 | By default, text that starts with `http://`, `https://` or `www.` becomes a link to the URL, sanitized so only `http`, `https`, `mailto` and `tel` are written and a `www.` host takes `https://`; an email address becomes a `mailto:` link. Each default link carries `target="_blank"` and `rel="noopener noreferrer"` (`NEW_TAB_LINK_ATTRIBUTES`). The link forms as text is typed or pasted, and an edit that breaks the match removes it. | Current source and tests |
+| FR2 | Text inside a code block is never linked: typed, pasted, or imported with the document.                                                                                                                                                                                                                                                                                                                                                         | Current source and tests |
+| FR3 | `matchers` replaces the default matchers; an array that spreads `DEFAULT_LINK_MATCHERS` keeps URL and email links beside its own. A link from a caller's matcher opens in the same tab unless the matcher returns its own attributes. The plugin writes a caller matcher's URL as the matcher returns it; `sanitizeUrl` applies to the default URL matcher only.                                                                                | Current source and tests |
+| FR4 | `onChange(url, prevUrl)` runs when auto-linking creates, updates or removes a link, with the new URL, `null` on removal, and the previous URL.                                                                                                                                                                                                                                                                                                  | Current source and tests |
+| FR5 | The plugin runs only inside RichTextEditor's Lexical composer, which it reaches through the `plugins` slot.                                                                                                                                                                                                                                                                                                                                     | Current source           |
 
 ## Accessibility contract
 
-- **AR1 — A link is a native link.** A created link is a native anchor named
-  by its text. Keyboard focus inside the editable text belongs to the editor.
+- **AR1 — An auto link is a link.** An auto link renders as a native link with
+  its URL, in the editor's tab order and reading order like any link in the
+  text.
 
 ## Design relationships
 
-No visual output. A link paints with RichTextEditor's editor theme.
+No visual representation is owned by this plugin. Links draw in the editor's
+link style.
 
 ## Family and system relationships
 
-- `spec:AST-061` DEC-8 owns the package's Lexical-based surface and says this
-  plugin renders no element, so it takes no `BaseProps`.
-- `spec:AST-062` owns lossless Markdown with the shipped plugins, including a
-  bare URL under this plugin.
+- `component:RichTextEditor` registers `AutoLinkNode` and hosts the plugin in
+  its `plugins` slot.
+- `spec:AST-062` FR6 includes autolinks in the round-trip conformance corpus.
 
 ## Verification map
 
-| Contract          | Verification                                                                                                                      | Representative states                   | Mutation or failure expectation                                    | Audit section |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------ | ------------- |
-| FR1               | `RichTextEditor.test.tsx` renders-inside-the-editor case; `publicSurface.test.ts`                                                 | default                                 | A new export or a thrown render fails.                             | —             |
-| FR2, FR3          | `RichTextEditor.test.tsx` default-matcher and email cases                                                                         | URL, email, quoted and bracketed emails | A wrong destination fails.                                         | —             |
-| FR2 (`www.`), FR4 | `RichTextEditorAutoLinkPlugin.test.tsx` `www.` and new-tab cases                                                                  | typed URL                               | A default link without `target` or `rel` fails.                    | —             |
-| FR5               | `RichTextEditorAutoLinkPlugin.test.tsx` caller-matchers and spread cases                                                          | caller array, spread defaults           | Ignoring the caller array, or merging it into the defaults, fails. | —             |
-| FR6               | `RichTextEditorAutoLinkPlugin.test.tsx` code-block cases                                                                          | import, rich paste, typed               | A link inside the code block fails.                                | —             |
-| FR7               | `RichTextEditorAutoLinkPlugin.test.tsx` `onChange` case                                                                           | create, remove                          | Dropping `onChange`, or a link that stays after the edit, fails.   | —             |
-| AR1               | Evidence gap: no ongoing test checks the link's role and name in a browser; the audit's browser receipts and axe pass support it. | typed link                              | —                                                                  | —             |
+| Contract | Verification                                                                                                                                                                                   | Representative states                                                              | Mutation or failure expectation                                              | Audit section |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------- |
+| FR1      | `RichTextEditorAutoLinkPlugin.test.tsx` www-scheme and new-tab cases; `RichTextEditor.test.tsx` default-matcher and typed-URL cases; `RichTextEditorAutoLinkPluginAudit.a11y.chromium.spec.ts` | URL, scheme-less `www.` host, email, an edit that breaks it                        | A link without the new-tab attributes, or with an unsafe scheme, fails.      | —             |
+| FR2      | `RichTextEditorAutoLinkPlugin.test.tsx` code block cases                                                                                                                                       | imported fence, rich paste into a code block, typed in a code block, ordinary text | A link inside a code block, or none in ordinary text, fails.                 | —             |
+| FR3      | `RichTextEditorAutoLinkPlugin.test.tsx` matchers cases                                                                                                                                         | a replacing array, a spreading array                                               | Defaults kept under a replacing array, or lost under a spreading one, fails. | —             |
+| FR4      | `RichTextEditorAutoLinkPlugin.test.tsx` onChange case                                                                                                                                          | created, removed                                                                   | A missing report, or a wrong previous URL, fails.                            | —             |
+| AR1      | `RichTextEditorAutoLinkPluginAudit.a11y.chromium.spec.ts`                                                                                                                                      | light and dark, both directions, narrow viewport, Tab                              | —                                                                            | —             |
+| FR5      | Evidence gap: no test covers the plugin outside a composer                                                                                                                                     | —                                                                                  | —                                                                            | —             |
 
 ## Decision log
 
@@ -152,10 +135,7 @@ None.
 
 ## Open questions
 
-- **OQ1 — Does a caller-supplied `onChange` or `matchers` need a stable identity?**
-  (`human-api`) Lexical registers the plugin again when either changes identity, so an
-  inline handler or array registers it on each render. Nothing is lost, but each
-  registration runs the link transforms again.
+None.
 
 ## Content boundary
 
