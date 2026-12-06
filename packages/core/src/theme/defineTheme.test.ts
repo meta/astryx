@@ -909,6 +909,15 @@ describe('radius', () => {
     expect(theme.__onLight?.tokens['--size-element-sm']).toBe('1.5rem');
   });
 
+  it('keeps a px value CSS rejects or cannot convert as written', () => {
+    const theme = defineTheme({
+      name: 'px-invalid',
+      tokens: {'--radius-inner': '5.px', '--radius-element': '1e400px'},
+    });
+    expect(theme.tokens['--radius-inner']).toBe('5.px');
+    expect(theme.tokens['--radius-element']).toBe('1e400px');
+  });
+
   it('generates radius tokens from radius', () => {
     const theme = defineTheme({
       name: 'rounded',

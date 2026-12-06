@@ -244,7 +244,7 @@ then have contradictory winners.
   16px root (`--size-element-md` is `2rem`, 32px at the default root), and
   `--radius-chat` follows `--radius-container`, so control sizes scale with the
   browser's default font size. A theme's `px` values for them compile to `rem`
-  (`architecture:theme-authoring-contract` INV17, DEC-6). These tokens stay
+  (`architecture:theme-authoring-contract` INV17; DEC-6). These tokens stay
   `px`:
   `--border-width`, `--focus-outline-width`, `--focus-outline-offset`,
   `--radius-none`, `--radius-full` and the `--shadow-*` tokens.

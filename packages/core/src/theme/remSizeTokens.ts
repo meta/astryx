@@ -22,16 +22,18 @@ const REM_SIZE_TOKENS: ReadonlySet<string> = new Set([
   '--radius-chat',
 ]);
 
-const PX_LENGTH = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)px$/i;
+const PX_LENGTH = /^([+-]?(?:\d*\.\d+|\d+)(?:e[+-]?\d+)?)px$/i;
 
 /**
  * A size or radius step's px value as its exact rem at a 16px root, so it
- * grows with the root font size like spacing does. Other values stay as given.
+ * grows with the root font size like spacing does. Other values, and a value
+ * too large to convert, stay as given.
  */
 export function toRemSizeToken(name: string, value: string): string {
   if (!REM_SIZE_TOKENS.has(name)) {
     return value;
   }
   const px = PX_LENGTH.exec(value.trim());
-  return px == null ? value : `${Number(px[1]) / 16}rem`;
+  const rem = px == null ? Number.NaN : Number(px[1]) / 16;
+  return Number.isFinite(rem) ? `${rem}rem` : value;
 }

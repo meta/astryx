@@ -105,7 +105,12 @@ export function resolveOnMedia(
   const defaults =
     surface === 'dark' ? defaultOnDarkTokens : defaultOnLightTokens;
 
-  const tokens = {...defaults, ...base?.tokens};
+  const tokens: Record<string, string> = {...defaults};
+  // An inherited surface converts too: a base compiled by an earlier Core can
+  // still hold px size steps.
+  for (const [key, value] of Object.entries(base?.tokens ?? {})) {
+    tokens[key] = toRemSizeToken(key, value);
+  }
 
   if (input?.tokens) {
     for (const [key, value] of Object.entries(input.tokens)) {
