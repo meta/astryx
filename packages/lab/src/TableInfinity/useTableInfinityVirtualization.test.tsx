@@ -107,6 +107,72 @@ describe('Table Infinity window', () => {
     }
   });
 
+  it.each(['ltr', 'rtl'] as const)(
+    'in %s, a touch drag on the viewport moves the table as far as the same wheel delta',
+    direction => {
+      vi.useFakeTimers();
+      try {
+        const readTranslates = () => {
+          const table = screen.getByRole('table', {name: 'Archive'});
+          return [
+            table.style.translate,
+            table.querySelector('tbody')?.style.translate,
+          ];
+        };
+        const wheeled = render(<Fixture direction={direction} />);
+        // Forward along the inline axis: physical right in LTR, left in RTL.
+        const forward = direction === 'rtl' ? -1 : 1;
+        fireEvent.wheel(screen.getByRole('group', {name: 'Table viewport'}), {
+          deltaX: 50 * forward,
+          deltaY: 100,
+        });
+        frame();
+        const expected = readTranslates();
+        wheeled.unmount();
+
+        render(<Fixture direction={direction} />);
+        const viewport = screen.getByRole('group', {name: 'Table viewport'});
+        const before = readTranslates();
+        const touch = {pointerId: 7, pointerType: 'touch', isPrimary: true};
+        // The finger moves against the content, as on a native scroller.
+        const inline = -50 * forward;
+        fireEvent.pointerDown(viewport, {...touch, clientX: 300, clientY: 300});
+        fireEvent.pointerMove(viewport, {
+          ...touch,
+          clientX: 300 + inline,
+          clientY: 200,
+        });
+        frame();
+        expect(readTranslates()).not.toEqual(before);
+        expect(readTranslates()).toEqual(expected);
+
+        fireEvent.pointerUp(viewport, {...touch, clientX: 300, clientY: 200});
+        fireEvent.pointerMove(viewport, {...touch, clientX: 0, clientY: 0});
+        frame();
+        expect(readTranslates()).toEqual(expected);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it('does not pan for a mouse drag on the viewport', () => {
+    vi.useFakeTimers();
+    try {
+      render(<Fixture />);
+      const table = screen.getByRole('table', {name: 'Archive'});
+      const viewport = screen.getByRole('group', {name: 'Table viewport'});
+      const before = table.querySelector('tbody')?.style.translate;
+      const mouse = {pointerId: 1, pointerType: 'mouse', button: 0};
+      fireEvent.pointerDown(viewport, {...mouse, clientX: 300, clientY: 300});
+      fireEvent.pointerMove(viewport, {...mouse, clientX: 300, clientY: 100});
+      frame();
+      expect(table.querySelector('tbody')?.style.translate).toBe(before);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('inherits the document direction unless an explicit direction is supplied', () => {
     const {rerender} = render(
       <div dir="rtl" aria-label="RTL host">

@@ -26,7 +26,7 @@ import {
   type TableProps,
 } from '@astryxdesign/core/Table';
 import {colorVars, spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
-import {mergeProps} from '@astryxdesign/core/utils';
+import {composeEventHandlers, mergeProps} from '@astryxdesign/core/utils';
 import {InfinityScrollbar} from './InfinityScrollbar';
 import {
   endPosition,
@@ -50,7 +50,8 @@ const styles = stylex.create({
     gridTemplateRows: 'minmax(0, 1fr) auto',
     justifySelf: 'start',
   },
-  viewport: {overflow: 'clip'},
+  // The table pans a touch drag itself; the browser keeps only pinch zoom.
+  viewport: {overflow: 'clip', touchAction: 'pinch-zoom'},
   height: (height: number) => ({blockSize: height}),
   frameWidth: (width: number) => ({
     inlineSize: `calc(${width}px + ${spacingVars['--spacing-3']})`,
@@ -348,6 +349,9 @@ export function useTableInfinityVirtualization<
     moveAxis,
     readPosition,
     readInlineSign,
+    startPan,
+    movePan,
+    endPan,
     isRowAtEnd,
     refreshRows,
     startDrag,
@@ -437,6 +441,22 @@ export function useTableInfinityVirtualization<
           id,
           role: 'group',
           'aria-label': viewportLabel,
+          onPointerDown: composeEventHandlers(
+            render.htmlProps?.onPointerDown,
+            startPan,
+          ),
+          onPointerMove: composeEventHandlers(
+            render.htmlProps?.onPointerMove,
+            movePan,
+          ),
+          onPointerUp: composeEventHandlers(
+            render.htmlProps?.onPointerUp,
+            endPan,
+          ),
+          onPointerCancel: composeEventHandlers(
+            render.htmlProps?.onPointerCancel,
+            endPan,
+          ),
         },
         xstyle: [
           ...render.xstyle,
