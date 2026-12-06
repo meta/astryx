@@ -5,8 +5,8 @@
 /**
  * @file ChatLayout.tsx
  * @input Uses React, StyleX, theme tokens, useChatStreamScroll, useChatNewMessages,
- *   useChatKeyboard, the pooled resize observer, the drag watcher and the
- *   keyboard dismissal's followers
+ *   useChatKeyboard, the pooled resize observer, useAttachmentPair, the drag
+ *   watcher and the keyboard dismissal's followers
  * @output Exports ChatLayout component and ChatLayoutProps
  * @position Layout shell for full chat interfaces — messages in page flow, composer fixed to bottom
  *
@@ -60,6 +60,7 @@ import {
   keyboardDismissFollower,
 } from './transcriptDismiss';
 import {useCommittedRef} from '../hooks/useCommittedRef';
+import {useAttachmentPair} from '../hooks/useAttachment';
 import {themeProps} from '../utils/themeProps';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
@@ -408,44 +409,33 @@ export function ChatLayout({
   );
 
   const bounceDockRef = useCommittedRef(bounceDock);
-  // Ref callbacks attach the drag watcher to the root and the page hold to the
-  // composer region while each is in the document, and release them with it.
-  const watchRootDrags = useCallback(
-    (root: HTMLDivElement | null) =>
-      root == null
-        ? undefined
-        : watchDrags(root, [
-            keyboardDismissFollower(
-              // Where the page draws the composer. A browser's own pan to the
-              // focused field moves it with the page.
-              () =>
-                composerRef.current?.getBoundingClientRect().top ??
-                Number.POSITIVE_INFINITY,
-              fingerSpeed => {
-                const composer = composerRef.current;
-                if (composer != null) {
-                  // No deeper than the composer's bottom padding.
-                  const depth =
-                    Number.parseFloat(
-                      getComputedStyle(composer).paddingBottom,
-                    ) || 0;
-                  bounceDockRef.current(fingerSpeed, depth);
-                }
-              },
-            ),
-            composerDismissFollower(() => composerRef.current),
-          ]),
-    [bounceDockRef, composerRef],
-  );
-  const holdComposerPage = useCallback(
-    (composer: HTMLDivElement | null) =>
-      composer == null ? undefined : holdPageUnderComposer(composer),
-    [],
-  );
-  const mergedRootRef = useMergedRefs(ref, rootRef, watchRootDrags);
-  const mergedComposerRef = useMergedRefs(
-    keyboard.composerRef,
-    holdComposerPage,
+  // The drag watcher on the root and the page hold under the composer region,
+  // attached while both are in the document.
+  useAttachmentPair(
+    rootRef,
+    composerRef,
+    (root, composer) => {
+      const stopWatching = watchDrags(root, [
+        keyboardDismissFollower(
+          // Where the page draws the composer. A browser's own pan to the
+          // focused field moves it with the page.
+          () => composer.getBoundingClientRect().top,
+          fingerSpeed => {
+            // No deeper than the composer's bottom padding.
+            const depth =
+              Number.parseFloat(getComputedStyle(composer).paddingBottom) || 0;
+            bounceDockRef.current(fingerSpeed, depth);
+          },
+        ),
+        composerDismissFollower(() => composer),
+      ]);
+      const releaseHold = holdPageUnderComposer(composer);
+      return () => {
+        stopWatching();
+        releaseHold();
+      };
+    },
+    null,
   );
 
   // --- Layout context ---
@@ -484,7 +474,7 @@ export function ChatLayout({
     <ChatLayoutContext value={layoutContext}>
       <div
         {...rest}
-        ref={mergedRootRef}
+        ref={useMergedRefs(ref, rootRef)}
         data-testid={testId}
         {...mergeProps(
           themeProps('chat-layout', {density}),
@@ -535,7 +525,7 @@ export function ChatLayout({
               on it, dismisses the software keyboard. */}
           <KeyboardSurfaceContext value={true}>
             <div
-              ref={mergedComposerRef}
+              ref={keyboard.composerRef}
               {...stylex.props(
                 focusOutlineStyles.focusVisible,
                 styles.dock,

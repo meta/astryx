@@ -9,7 +9,8 @@
  *   composer's top, and the dock container bounces once. A drag down that
  *   starts on the composer blurs it too, and a drag there never scrolls the
  *   page under the keyboard. A mouse drag changes nothing. It covers a
- *   replaced row and the listeners the dismissal adds.
+ *   replaced row, a caller's inline ref across a re-render and the listeners
+ *   the dismissal adds.
  * @position Unit tests for ChatLayout's use of Chat/transcriptDismiss.ts
  */
 
@@ -353,6 +354,35 @@ describe('ChatLayout dismisses the keyboard from a transcript drag (FR10)', () =
     }
     finger(row, 'touchend', line + 8, time + 100);
     expect(document.activeElement).toBe(composer);
+  });
+
+  it('keeps following a drag while its caller re-renders the layout with an inline callback ref', () => {
+    primaryPointer('coarse');
+    const roots: (HTMLDivElement | null)[] = [];
+    const layout = (row: string) => (
+      <ChatLayout
+        ref={element => {
+          roots.push(element);
+        }}
+        composer={<textarea aria-label="Message" />}>
+        <p>Hello</p>
+        <p>{row}</p>
+      </ChatLayout>
+    );
+    const {rerender} = render(layout('first'));
+    const field = screen.getByRole('textbox', {name: 'Message'});
+    const composer = field.parentElement?.parentElement as HTMLElement;
+    const line = window.innerHeight - COVER - 60;
+    composer.getBoundingClientRect = () => new DOMRect(0, line, 400, 60);
+    const transcript = screen.getByText('Hello');
+    showKeyboard(field);
+    let last = fingerDrag(transcript, 100, line - 40);
+    // A new callback ref each render, as an inline arrow function is.
+    rerender(layout('second'));
+    expect(roots.length).toBeGreaterThan(1);
+    last = moveFinger(transcript, line - 40, line, last);
+    expect(document.activeElement).toBe(composer);
+    finger(transcript, 'touchend', line, last + 100);
   });
 
   it('dismisses from a finger’s drag where the primary pointer is fine, as on a touch-screen laptop (spec:AST-094 FR43)', () => {
