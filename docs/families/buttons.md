@@ -256,7 +256,7 @@ The owner said: "I expect button sizes to eork this way: Min height one of size
 tokens which should be in ems Vertical Padding equsl to size token minus
 lineheight of text divided by 2 Screen test that buttons withoit wrap will
 equal the size token at all zoom levels snd custom themes", then "You can ise
-rem". The size tokens are `rem` (`architecture:theme-tokens` INV15), so the
+rem". The size tokens are `rem` (`architecture:theme-tokens` INV16), so the
 token grows with the text size and an unwrapped member stays exactly the token.
 On a caller's own sizing she chose "Yes: an app's minHeight in xstyle replaces
 the floor"; a caller's `height` alone does not.
