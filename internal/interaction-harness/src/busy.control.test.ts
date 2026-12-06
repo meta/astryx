@@ -1235,4 +1235,28 @@ describe('a hold that starts before the block', () => {
     expect(byStart.summary).toBe(named.summary);
     expect(plain.verdict.pass, plain.summary).toBe(false);
   });
+
+  it('leaves out a pooled run whose window was cut shorter than twice marginMs and judges the remaining runs', () => {
+    const control = asControl(moving());
+    const pooled = pooledBusyProof([
+      {tracked: moving(), control, window: {from: 1000, to: 1030}},
+      {tracked: moving(), control, window: short(1300)},
+      {tracked: moving(), control, window: short(1600)},
+    ]);
+    expect(pooled.verdict.failures, pooled.summary).toEqual([]);
+    expect(pooled.judged).toEqual([false, true, true]);
+    expect(pooled.runs[0]).toBeNull();
+    expect(pooled.late[0]).toBeInstanceOf(BusyWindowTooLateError);
+    expect(pooled.late.slice(1)).toEqual([null, null]);
+    expect(pooled.control).toEqual({moved: 6, movedWith: 6});
+    expect(pooled.summary).toMatch(
+      /^3 runs pooled, 2 judged: .*; run 1: too late to judge: busyWindowProof: window span 30\.0 ms is shorter than twice marginMs \(40 ms\)/,
+    );
+    expect(() =>
+      pooledBusyProof([
+        {tracked: moving(), control, window: {from: 1000, to: Number.NaN}},
+        {tracked: moving(), control, window: short(1300)},
+      ]),
+    ).toThrow(RangeError);
+  });
 });

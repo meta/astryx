@@ -158,4 +158,17 @@ describe('controlClock', () => {
       6,
     );
   });
+
+  it('sorts out-of-order frames before filtering repeated adjacent positions', () => {
+    // Frame 1 repeats frame 0 (stamped a frame later), then frame 2 advances.
+    // Reversing input order must still filter the duplicate and read frame 0 and frame 2.
+    const frames = control([100, 100, 150], i => (i === 1 ? FRAME : 0));
+    const reversed = [...frames].reverse();
+    const clock = controlClock(reversed);
+    expect(clock.has(frames[1].t)).toBe(false);
+    expect(clock.get(frames[2].t)! - clock.get(frames[0].t)!).toBeCloseTo(
+      50,
+      6,
+    );
+  });
 });
