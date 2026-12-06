@@ -15,7 +15,10 @@ public struct AstryxNodeView: View {
 
   public var body: some View {
     switch node {
-    case .button(let button): Button(button.viewProps(send: send))
+    case .button(let button):
+      Button(button.viewProps(send: send)) {
+        AstryxNodeList(nodes: button.props.endContent ?? [], send: send)
+      }
     case .text(let text): Text(text.viewProps(send: send))
     case .heading(let heading): Heading(heading.viewProps(send: send))
     case .textInput(let input): TextInput(input.viewProps(send: send))

@@ -56,7 +56,7 @@ import Testing
 @Test func aButtonIsNamedByItsLabelAndIsAButton() {
   #expect(Astryx.Button(label: "Save") {}.accessibilityText == "Save")
   #expect(Astryx.Button(label: "Save", isLoading: true) {}.accessibilityText == "Save")
-  #expect(Astryx.Button.accessibilityTraits.contains(.isButton))
+  #expect(Astryx.Button<EmptyView>.accessibilityTraits.contains(.isButton))
 }
 
 @MainActor
@@ -148,11 +148,11 @@ import Testing
 
 @Test func aSafeDestinationIsNormalizedAsCoresRule() {
   // Accepted destinations come back trimmed and without control characters.
-  #expect(Astryx.Button.safeDestination("  https://example.com/a \n") == "https://example.com/a")
-  #expect(Astryx.Button.safeDestination("https://exa\u{0}mple.com") == "https://example.com")
-  #expect(Astryx.Button.safeDestination("/settings") == "/settings")
-  #expect(Astryx.Button.safeDestination("data:image/png;base64,AAAA") != nil)
-  #expect(Astryx.Button.safeDestination(" data: text/html,x") == nil)
+  #expect(Astryx.Button<EmptyView>.safeDestination("  https://example.com/a \n") == "https://example.com/a")
+  #expect(Astryx.Button<EmptyView>.safeDestination("https://exa\u{0}mple.com") == "https://example.com")
+  #expect(Astryx.Button<EmptyView>.safeDestination("/settings") == "/settings")
+  #expect(Astryx.Button<EmptyView>.safeDestination("data:image/png;base64,AAAA") != nil)
+  #expect(Astryx.Button<EmptyView>.safeDestination(" data: text/html,x") == nil)
 }
 
 @MainActor
@@ -165,4 +165,100 @@ import Testing
   #expect(!disabled.acceptsPress)
   let enabled = Astryx.Button(label: "Docs", href: "https://example.com")
   #expect(enabled.link == enabled.destination)
+}
+
+// Core Button's icon, icon-only form, visible-text override and trailing
+// content.
+
+@MainActor
+@Test func anIconOnlyButtonIsSquareAndNamedByItsLabel() {
+  for size in [ButtonSize.sm, .md, .lg] {
+    let iconOnly = Astryx.Button(label: "Settings", size: size, icon: .wrench, isIconOnly: true) {}
+    // The tap area is at least 44 by 44 points, so the painted fill, not the
+    // layout frame, shows the shape.
+    let painted = Pixels(iconOnly.fixedSize()).paintedSize()
+    #expect(abs(painted.width - painted.height) <= 1)
+    #expect(iconOnly.accessibilityText == "Settings")
+  }
+}
+
+@MainActor
+@Test func childrenReplaceTheWordsAndTheLabelStaysTheName() {
+  let short = Astryx.Button(label: "Save this draft", children: "Save") {}
+  #expect(short.accessibilityText == "Save this draft")
+  #expect(short.namesWithLabel)
+  let long = Astryx.Button(label: "Save this draft") {}
+  #expect(Pixels(short.fixedSize()).width < Pixels(long.fixedSize()).width)
+}
+
+@MainActor
+@Test func anIconAndEndContentAddToTheWordsButNotToTheIconOnlyForm() {
+  let plain = Pixels(Astryx.Button(label: "Filter") {}.fixedSize())
+  let withIcon = Pixels(Astryx.Button(label: "Filter", icon: .funnel) {}.fixedSize())
+  let withEnd = Pixels(
+    Astryx.Button(label: "Filter", onClick: {}, endContent: { Icon(.chevronDown) }).fixedSize())
+  #expect(withIcon.width > plain.width)
+  #expect(withEnd.width > plain.width)
+  let iconOnly = Pixels(
+    Astryx.Button(label: "Filter", icon: .funnel, isIconOnly: true, onClick: {}, endContent: {
+      Icon(.chevronDown)
+    }).fixedSize()).paintedSize()
+  let bare = Pixels(Astryx.Button(label: "Filter", icon: .funnel, isIconOnly: true) {}.fixedSize()).paintedSize()
+  // The icon-only form draws no endContent, so it paints the same square.
+  #expect(iconOnly.width == bare.width)
+  #expect(abs(iconOnly.width - iconOnly.height) <= 1)
+}
+
+@MainActor
+@Test func anUnsizedIconFollowsTheButtonSize() {
+  #expect(Astryx.Button(label: "Go", size: .sm).iconSize == .sm)
+  #expect(Astryx.Button(label: "Go").iconSize == .sm)
+  #expect(Astryx.Button(label: "Go", size: .lg).iconSize == .md)
+  // A ghost Button paints no fill, so the painted extent is the glyph: the
+  // icon in a large Button draws larger than the icon in a small one.
+  let small = Pixels(
+    Astryx.Button(label: "Settings", variant: .ghost, size: .sm, icon: .wrench, isIconOnly: true) {}.fixedSize()
+  ).paintedSize()
+  let large = Pixels(
+    Astryx.Button(label: "Settings", variant: .ghost, size: .lg, icon: .wrench, isIconOnly: true) {}.fixedSize()
+  ).paintedSize()
+  #expect(large.width > small.width)
+}
+
+@MainActor
+@Test func theWordsAndEndContentNameAPlainButton() {
+  // Core Button ORD4: `label` names the icon-only form and differing
+  // `children`; otherwise the content names the Button.
+  #expect(!Astryx.Button(label: "Inbox") {}.namesWithLabel)
+  #expect(!Astryx.Button(label: "Inbox", children: "Inbox") {}.namesWithLabel)
+  #expect(Astryx.Button(label: "Inbox", icon: .menu, isIconOnly: true) {}.namesWithLabel)
+}
+
+@MainActor
+@Test func anIconOnlyButtonFillsTheWidthWhenAsked() {
+  let filled = Pixels(
+    Astryx.Button(label: "Settings", icon: .wrench, isIconOnly: true, width: .fill) {}.frame(width: 240)
+  ).paintedSize()
+  #expect(filled.width >= 236)
+}
+
+@MainActor
+@Test func aButtonNodeDrawsItsNewPropsAndEndContent() {
+  let json = """
+    {"component":"Button","key":"b","props":{"label":"Filter","icon":"funnel",
+      "endContent":[{"component":"Icon","key":"i","props":{"icon":"chevronDown"}}]}}
+    """
+  guard let node = try? JSONDecoder().decode(AstryxNode.self, from: Data(json.utf8)) else {
+    Issue.record("the button did not decode")
+    return
+  }
+  let wired = Pixels(AstryxNodeView(node) { _ in }.fixedSize()).paintedSize()
+  let direct = Pixels(
+    Astryx.Button(label: "Filter", icon: .funnel, onClick: {}, endContent: { Icon(.chevronDown) }).fixedSize()
+  ).paintedSize()
+  let bare = Pixels(Astryx.Button(label: "Filter") {}.fixedSize()).paintedSize()
+  // The wire maps icon and endContent: the node draws as the direct Button
+  // does, wider than a Button with neither.
+  #expect(wired.width == direct.width && wired.height == direct.height)
+  #expect(wired.width > bare.width)
 }

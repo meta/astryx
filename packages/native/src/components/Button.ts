@@ -13,8 +13,14 @@ import type {NativeAdditions} from '../contract/fromComponentDoc.js';
 export const button: NativeAdditions = {
   name: 'Button',
   baseTarget: 'root',
+  // When `children` sets other visible words, `label` stays the accessible
+  // name.
+  slots: {icon: 'icon', children: 'text', endContent: 'content'},
   callbacks: ['onClick'],
-  sameMeaning: {onClick: 'a press, as in Compose'},
+  sameMeaning: {
+    onClick: 'a press, as in Compose',
+    children: "the button's visible words, as on the web",
+  },
   projections: {width: {content: 'auto', fill: '100%'}},
   webOnly: {
     type: 'HTML form submission type',
@@ -22,6 +28,5 @@ export const button: NativeAdditions = {
     form: 'HTML form owner',
     target: 'HTML link target',
     rel: 'HTML link relationship',
-    isIconOnly: 'needs an icon, which has no core slot yet',
   },
 };
