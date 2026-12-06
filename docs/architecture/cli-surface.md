@@ -1014,6 +1014,11 @@ non-interactive guarantee.
   part under its JSON key (`scriptBytes`, `cssBytes`, `markupBytes`,
   `sourceBytes`); `markupBytes` (the markup with its inlined images) and
   `sourceBytes` (the embedded source) are experimental fields.
+- `foundation/render/esbuild-dependency.mjs` — which esbuild builds the script
+  of a file `astryx experimental export` writes, and why (DEC-22).
+  `foundation/render/render-page.mjs` carries that choice as `data.esbuild`,
+  and `clients/cli/commands/experimental/render-output.mjs` prints it on the
+  `build:` line.
 - `authoring/example/preview.mjs` — `previewableExample`, the rule for whether
   a component example runs on its own, which Doctor and preview tools share
   (DEC-14).
@@ -1445,6 +1450,28 @@ browser, the export says why in one line and writes the file as usual.
 
 Rejected: pictures beside the file (an agent could share them with it); the
 theme editor's `--png` (there it writes a PNG of each preview beside the theme).
+
+### DEC-22 — An export builds with a matching native esbuild it can resolve, else esbuild-wasm
+
+**Decider:** `cixzhang`, `2026-12-06 05:31 PT`
+
+`astryx experimental export` builds the page's script with esbuild. The CLI
+depends on esbuild-wasm, not on esbuild, so installing the CLI runs no
+esbuild install script. The export uses a native esbuild whose version
+satisfies the CLI's esbuild-wasm range: the one the project resolves, else the
+one the CLI's folder resolves. A copy nested under another package is not
+found. Otherwise esbuild-wasm builds the same output, about twice as slowly.
+The `render.page` envelope's `data.esbuild` gives which esbuild built the
+script, its version and why (`build`, `version`, `reason`), and the text
+answer prints them on its `build:` line. A markup-only render builds no script
+and has no esbuild choice. When the CLI's esbuild-wasm is missing and no
+native esbuild in the range resolves, the render fails with
+`ERR_RENDER_MISSING_DEPENDENCY`; its message names each native esbuild it
+passed over and the fixes.
+
+Rejected: always esbuild-wasm (about twice as slow as a native esbuild), and a
+native esbuild dependency (pnpm 11 fails the CLI's install on esbuild's
+install script).
 
 ## Verification
 
