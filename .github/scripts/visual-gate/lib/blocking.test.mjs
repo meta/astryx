@@ -470,6 +470,31 @@ describe('an unreadable blocking switch (spec:AST-030 FR12)', () => {
     });
   });
 
+  it('says "if blocking is on" for an incomplete own run whose main report is unreadable, under an unreadable switch', () => {
+    const summary = blockingSummary(
+      {
+        ...decideBlocking({
+          verdict: {changes: []},
+          manifest: manifestOf(),
+          updatedBaselines: new Set(),
+          mainReport: null,
+        }),
+        mainReportRead: false,
+      },
+      {
+        enforced: false,
+        failures: {
+          own: ['the capture failed'],
+          main: ["main's latest green release report"],
+        },
+        switchUnreadable:
+          "curl failed: the base's visual-gate.config.json could not be downloaded",
+      },
+    );
+    expect(summary).toContain('which fails the check if blocking is on.');
+    expect(summary).not.toContain('once it blocks');
+  });
+
   it('blocks nothing, warns, and never says "blocking is off" when the switch cannot be read', () => {
     for (const contents of [null, '{"prBlocksOwnChanges": tru']) {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'visual-switch-run-'));

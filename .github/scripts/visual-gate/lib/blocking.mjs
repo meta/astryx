@@ -314,7 +314,7 @@ export function blockingSummary(
       failures?.own.length
         ? enforced
           ? "**main report unreadable:** `main`'s latest green release report could not be read; the run still fails, because this pull request's own run is incomplete."
-          : "**main report unreadable:** `main`'s latest green release report could not be read; this pull request's own run is incomplete, which fails the check once it blocks."
+          : `**main report unreadable:** \`main\`'s latest green release report could not be read; this pull request's own run is incomplete, which fails the check ${later}.`
         : "**main report unreadable:** `main`'s latest green release report could not be read, so this run reports only and fails no screenshot (spec:AST-030 FR12).",
       '',
     );
