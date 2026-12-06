@@ -80,12 +80,10 @@ An earlier draft proposed collecting these props into one object-valued
 deprecations across seven components, four of them a required prop, to solve
 a tidiness problem rather than one a person using an Astryx product meets.
 
-The trigger is [#6829](https://github.com/meta/astryx/pull/6829), which
-proposes `hasCreate` + `onCreate` on `MultiSelector` — a sixth and seventh
+A `hasCreate` + `onCreate` pair on `MultiSelector` is a sixth and seventh
 search-adjacent prop on a component that already carries three, under a name
-`Tokenizer` already ships with a different contract. That pull request is
-blocked on this ruling, and the shape it adopts is the shape every later
-component copies.
+`Tokenizer` already ships with a different contract, and the shape one
+component adopts is the shape every later component copies.
 
 ## Ownership boundary
 
@@ -320,13 +318,11 @@ coexist indefinitely, not replace.
   deprecation costs little here and no user problem justifies breaking
   callsites that a cycle would carry.
 
-**`Tokenizer.hasCreate` needs no migration.** An earlier reading treated it as
-a collision, because `Tokenizer`'s `hasCreate` is a boolean with no callback
-while #6829 proposed a handler for `MultiSelector`. OQ5 settles it the other
-way: `Tokenizer` mints the token itself and reports it through
+**`Tokenizer.hasCreate` needs no migration.** `Tokenizer`'s `hasCreate` is a
+boolean with no callback: `Tokenizer` mints the token itself and reports it through
 `onChange(items, {item, type: 'create'})`, which is exactly the shape DEC-3
 describes, so `Tokenizer` already conforms and changes nothing.
-`MultiSelector` converges on it when #6829 returns.
+A `MultiSelector` create capability takes the same shape (FR5).
 
 ## Current-state impact
 
@@ -344,8 +340,7 @@ describes, so `Tokenizer` already conforms and changes nothing.
   `component:CommandPalette` cite this record instead of each recording a
   private copy. `component:MultiSelector` is `authority: draft` and is drafting
   exactly such a copy; that claim is withdrawn in favour of FR5 and FR6 here.
-- [#6829](https://github.com/meta/astryx/pull/6829) is blocked on this
-  ruling. Its `hasCreate` + `onCreate` pair is rejected by FR5, which admits
+- A `hasCreate` + `onCreate` pair on `MultiSelector` is rejected by FR5, which admits
   the same user need as `hasCreate` alone, reported through the component's
   existing `onChange` with a descriptor naming the creation — the shape
   `Tokenizer` already ships — so the capability cannot be half-configured and
