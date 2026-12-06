@@ -132,7 +132,11 @@ describe('BottomSheet hidden by Suspense while it closes', () => {
     const pending = new Promise<void>(done => {
       resolve = done;
     });
-    rerender(<Shell wait={pending} />);
+    // The page suspends, so React's work for it ends only when the scope is
+    // awaited.
+    await act(async () => {
+      rerender(<Shell wait={pending} />);
+    });
     expect(screen.getByText('Loading')).toBeInTheDocument();
 
     await act(async () => {
