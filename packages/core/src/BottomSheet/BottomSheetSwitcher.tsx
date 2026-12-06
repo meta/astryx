@@ -608,7 +608,9 @@ export function BottomSheetSwitcher({
     const wasOpen = previousActiveSheetRef.current != null;
     previousActiveSheetRef.current = activeSheet;
     if (wasOpen && activeSheet == null) {
-      hadFocusAtCloseRef.current = holdsFocus(document.activeElement);
+      // The flow's own document: in a frame, the page reports only the frame.
+      const flowDocument = flowRef.current?.ownerDocument ?? document;
+      hadFocusAtCloseRef.current = holdsFocus(flowDocument.activeElement);
     }
   }, [activeSheet, holdsFocus]);
   const onBeforeSheetShow = captureOpener;
@@ -655,9 +657,10 @@ export function BottomSheetSwitcher({
       // A flow without the scrim keeps the native dialog's return rule: focus
       // goes back to the opener only while it is still inside the flow.
       const trigger = triggerRef.current;
-      const active = document.activeElement;
+      const flowDocument = flowRef.current?.ownerDocument ?? document;
+      const active = flowDocument.activeElement;
       const isFocusLeftInFlow =
-        active == null || active === document.body || holdsFocus(active);
+        active == null || active === flowDocument.body || holdsFocus(active);
       if (
         hadFocusAtCloseRef.current &&
         isFocusLeftInFlow &&

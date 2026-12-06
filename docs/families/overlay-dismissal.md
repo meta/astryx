@@ -157,13 +157,13 @@ this record's current membership snapshot must be updated with it.
 - `useFocusTrap` joins the same stack when it is active and receives an
   `onEscape` callback. A focus trap without `onEscape` is not a dismissible
   surface and does not register.
-- `utils/focusReturn` records each member's return target and returns focus
-  there (FR9). `utils/focusReturnOpener` reads the element that opened Dialog,
-  Drawer, BottomSheet and BottomSheetSwitcher (`layerOpener`), also after
-  focus moved into the layer or its frame as it opened; a member reads no
-  opener of its own (`architecture:react-component-runtime` INV16).
-  Implementation gap: Drawer, BottomSheet and BottomSheetSwitcher return focus
-  to that opener through their own code.
+- `utils/focusReturnOpener` reads the element that opened Dialog, Drawer,
+  BottomSheet and BottomSheetSwitcher (`layerOpener`), also after focus moved
+  into the layer or its frame as it opened; these four read no opener of
+  their own (`architecture:react-component-runtime` INV16). Dialog returns
+  focus through `utils/focusReturn`; Drawer, BottomSheet and
+  BottomSheetSwitcher return focus to that opener themselves. Lightbox and
+  MobileNav read and return their own opener.
 
 ## Canonical concepts
 
@@ -248,10 +248,7 @@ this record's current membership snapshot must be updated with it.
   that ancestor would scroll the page to its top edge (DEC-3). A return target
   that holds a temporary tab stop (`tabindex="-1"`, as `spec:AST-116` FR20
   gives a fallback target) is not a Tab stop under FR9 and is not scrolled into
-  view. A Dialog in a same-origin iframe placed directly in the page returns
-  focus to the element that had focus in the page when it opened, not to the
-  iframe element, also when an `autoFocus` field inside it takes focus first
-  or it mounts already open.
+  view.
 
 - **FR10 — A backdrop press starts and ends on the backdrop.** Dialog with
   `purpose="info"`, Drawer's scrim, CommandPalette through its Dialog,
