@@ -21,24 +21,15 @@ import type {InternalConfig} from './useInternalConfig';
 import type {PowerSearchItem, PowerSearchOperator, FilterValue} from './types';
 import {useComponentTranslator} from '../i18n/useComponentTranslator';
 import {
-  getLoadedValueOnlyMatches,
   hasValueOnlyOptIn,
-  loadValueOnlyMatches,
-  startValueOnlyMatchesLoad,
-  type ValueOnlyMatchModule,
+  withValueOnlyMatches,
   type ValueOnlyPending,
-} from './valueOnlyMatchLoader';
+} from './valueOnlyMatches';
 
 /** How the source answers a value-only query. */
 export interface ValueOnlyOptions {
   /** The rows a source adds per operator, as its value editor bounds them. */
   readonly maxSourceItems: number;
-  /**
-   * `popover` (the default) starts loading the value-only module from
-   * `bootstrap`, the typeahead's focus. In the `sheet`, `bootstrap` is read
-   * during render, so the sheet's opening handler starts the load instead.
-   */
-  readonly presentation?: 'popover' | 'sheet';
 }
 
 /**
@@ -56,11 +47,10 @@ export function usePowerSearchSource(
 ): SearchSource<PowerSearchItem> {
   const t = useComponentTranslator();
   const maxSourceItems = valueOnly?.maxSourceItems;
-  const loadsOnBootstrap = valueOnly?.presentation !== 'sheet';
   return useMemo(() => {
-    // The query still waiting on the module or on its sources, if any. A
-    // newer query, a pick, or the list closing cancels it.
-    const pending: ValueOnlyPending = {query: null, loading: null};
+    // The query still waiting on its sources, if any. A newer query, a pick,
+    // or the list closing cancels it.
+    const pending: ValueOnlyPending = {query: null};
     const hasOptIn = hasValueOnlyOptIn(config);
     const allItems = buildFieldItems(config);
     // Resolver stays inline — `t()` internally memoizes both catalog
@@ -245,56 +235,29 @@ export function usePowerSearchSource(
         if (maxSourceItems == null || !hasOptIn) {
           return typedRows;
         }
-        const answer = (
-          module: ValueOnlyMatchModule,
-        ): PowerSearchItem[] | Promise<PowerSearchItem[]> =>
-          module.withValueOnlyMatches({
-            config,
-            query,
-            t,
-            typedRows,
-            hasContentSearchRow,
-            maxSourceItems,
-            context,
-            pending,
-          });
-        const loaded = getLoadedValueOnlyMatches();
-        if (loaded != null) {
-          return answer(loaded);
-        }
-        // The module loads on first intent; a query typed while it loads
-        // lists its other rows now and its value-only matches once it lands.
-        const token = {};
-        pending.loading = token;
-        context?.update(typedRows);
-        return loadValueOnlyMatches().then(
-          async module => {
-            if (pending.loading !== token) {
-              throw new Error('The value-only query was superseded.');
-            }
-            pending.loading = null;
-            return answer(module);
-          },
-          () => typedRows,
-        );
+        return withValueOnlyMatches({
+          config,
+          query,
+          t,
+          typedRows,
+          hasContentSearchRow,
+          maxSourceItems,
+          context,
+          pending,
+        });
       },
 
       bootstrap(): PowerSearchItem[] {
-        // Focus is the first intent: the value-only module starts loading.
-        if (maxSourceItems != null && hasOptIn && loadsOnBootstrap) {
-          startValueOnlyMatchesLoad();
-        }
         return allItems;
       },
 
       cancel() {
         const request = pending.query;
         pending.query = null;
-        pending.loading = null;
         request?.cancel();
       },
     };
-  }, [config, t, maxTypedResults, maxSourceItems, loadsOnBootstrap]);
+  }, [config, t, maxTypedResults, maxSourceItems]);
 }
 
 interface ValueMatch {

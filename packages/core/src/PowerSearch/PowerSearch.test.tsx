@@ -25,7 +25,6 @@ import {__resetLiveRegionsForTest} from '../hooks/useAnnounce';
 import type {PowerSearchConfig, PowerSearchFilter} from './types';
 import type {SearchSource, SearchableItem} from '../Typeahead/types';
 import {InternationalizationProvider} from '../i18n/InternationalizationProvider';
-import {loadValueOnlyMatches} from './valueOnlyMatchLoader';
 import {TestIcon} from '../__tests__/TestIcon';
 import {getTooltip} from '../__tests__/tooltipDescription';
 
@@ -1263,10 +1262,6 @@ describe('field menu after the search source changes', () => {
 // =============================================================================
 
 describe('value-only matches', () => {
-  // The module loads on first intent; these cases start after that.
-  beforeAll(async () => {
-    await loadValueOnlyMatches();
-  });
   const genres = ['Fiction', 'Fictional Worlds', 'Science Fiction', 'Fichte'];
   /** A people source whose answers the test releases. */
   function deferredPeople() {
