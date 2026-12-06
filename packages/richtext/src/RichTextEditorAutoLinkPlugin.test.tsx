@@ -248,8 +248,8 @@ describe('RichTextEditorAutoLinkPlugin props', () => {
   });
 
   it('stores a caller matcher URL with a blocked scheme as about:blank', async () => {
-    // A caller matcher that returns its text as the URL. A javascript:,
-    // vbscript: or data: URL is stored and reported as about:blank.
+    // A caller matcher that returns its text as the URL. A URL with a
+    // blocked scheme is stored and reported as about:blank.
     const rawSchemeMatcher = createLinkMatcherWithRegExp(
       /(?:javascript|vbscript|data):\S+/,
       url => url,
@@ -262,10 +262,7 @@ describe('RichTextEditorAutoLinkPlugin props', () => {
         onChange={onChange}
       />,
     );
-    typeAtEnd(
-      editor,
-      ' see javascript:alert(document.domain) and vbscript:msgbox and data:text/html and T7 now',
-    );
+    typeAtEnd(editor, ' see javascript:x and vbscript:x and data:x and T7 now');
     expect(editor.read(() => $linkUrls($getRoot()))).toEqual([
       'about:blank',
       'about:blank',
@@ -306,8 +303,8 @@ describe('RichTextEditorAutoLinkPlugin props', () => {
   });
 
   it('reports a saved link with a blocked scheme as about:blank when it changes', async () => {
-    // Content saved before this fix can hold an auto link whose url is a
-    // javascript: URL; breaking that link reports it as the previous URL.
+    // Saved content can hold an auto link whose url has a blocked scheme;
+    // breaking that link reports it as the previous URL.
     const saved = {
       root: {
         type: 'root',
@@ -331,7 +328,7 @@ describe('RichTextEditorAutoLinkPlugin props', () => {
                 format: '',
                 indent: 0,
                 direction: null,
-                url: 'javascript:alert(1)',
+                url: 'javascript:x',
                 rel: null,
                 target: null,
                 title: null,
@@ -344,7 +341,7 @@ describe('RichTextEditorAutoLinkPlugin props', () => {
                     format: 0,
                     mode: 'normal',
                     style: '',
-                    text: 'javascript:alert(1)',
+                    text: 'javascript:x',
                   },
                 ],
               },

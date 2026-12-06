@@ -98,15 +98,16 @@ export interface RichTextEditorAutoLinkPluginProps {
    * `createLinkMatcherWithRegExp` from `@lexical/react/LexicalAutoLinkPlugin`.
    * Its links open in the same tab unless the matcher returns its own
    * target, for example {@link NEW_TAB_LINK_ATTRIBUTES} as `attributes`.
-   * A matcher URL with a `javascript:`, `vbscript:` or `data:` scheme is
-   * stored as `about:blank`. Any other URL stays as the matcher returns it,
-   * a path or a fragment included.
+   * A matcher URL follows the editor's link-safety rule: a URL whose scheme
+   * the rule blocks is stored as `about:blank`. Any other URL stays as the
+   * matcher returns it, a path or a fragment included.
    */
   matchers?: LinkMatcher[];
   /**
    * Called when a link is created, updated, or removed by auto-linking.
-   * Receives the new URL (or `null` when removed) and the previous URL. A
-   * blocked scheme in either is reported as `about:blank`.
+   * Receives the new URL (or `null` when removed) and the previous URL.
+   * Either one, when the link-safety rule blocks it, is reported as
+   * `about:blank`.
    */
   onChange?: (url: string | null, prevUrl: string | null) => void;
 }
