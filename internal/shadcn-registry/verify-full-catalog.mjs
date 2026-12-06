@@ -10,8 +10,9 @@
  *   ShadCN's own scratch directories stay inside each consumer, which is
  *   removed afterwards.
  * @input A generated preview or hidden production registry under
- *   apps/docsite/public/shadcn, and `--mode typescript|javascript` to verify
- *   one consumer mode (both by default; CI runs each in its own leg).
+ *   apps/docsite/public/shadcn, and `--mode typescript|javascript` or
+ *   `--mode=typescript|javascript` to verify one consumer mode (both by
+ *   default; CI runs each in its own leg).
  * @output A clean-consumer proof for every canonical item and alias route.
  * @position Required CI contract for the public ShadCN compatibility surface.
  */
@@ -60,10 +61,19 @@ const MAX_COMMAND_OUTPUT = 16 * 1024 * 1024;
 const COPIED_KINDS = new Set(['showcase', 'example', 'block', 'page']);
 const MODES = {typescript: [true], javascript: [false], all: [true, false]};
 
-/** The consumer modes to verify, as `tsx` flags: `--mode <name>`, or both. */
+/** The consumer modes to verify, as `tsx` flags: `--mode <name>` or `--mode=<name>`, or both. */
 export function selectedModes(argv) {
-  const index = argv.indexOf('--mode');
-  const name = index === -1 ? 'all' : argv[index + 1];
+  const given = argv.flatMap((arg, i) =>
+    arg === '--mode'
+      ? [argv[i + 1]]
+      : arg.startsWith('--mode=')
+        ? [arg.slice('--mode='.length)]
+        : [],
+  );
+  if (given.length > 1) {
+    fail('give --mode once');
+  }
+  const name = given.length === 0 ? 'all' : given[0];
   if (!Object.hasOwn(MODES, name ?? '')) {
     fail(`unknown --mode ${String(name)}; use typescript, javascript or all`);
   }
@@ -297,7 +307,14 @@ function loadCatalog() {
     // Search results and `@namespace/<name>` resolve `<name>.json` in the
     // registry root, and an alias keeps the old name it stood for; each must
     // serve the canonical item's exact bytes.
-    const organized = [registryPath, ...(item.astryx?.aliases ?? [])];
+    const rawAliases = item.astryx?.aliases ?? [];
+    if (
+      !Array.isArray(rawAliases) ||
+      rawAliases.some(a => typeof a !== 'string')
+    ) {
+      fail(`${name} has invalid astryx.aliases`);
+    }
+    const organized = [registryPath, ...rawAliases];
     for (const nameRoute of organized.map(registryNameForPath)) {
       const nameFile = resolveInside(
         REGISTRY_DIR,
@@ -462,7 +479,7 @@ function writeConsumer(project, items, packageDirs, {tsx}) {
       `${item.name} temporary item`,
     );
     fs.writeFileSync(itemPath, JSON.stringify(installItem));
-    itemPaths.push(itemPath);
+    itemPaths.push(path.relative(project, itemPath));
   }
 
   return {dependencyNames, itemPaths};
@@ -477,12 +494,18 @@ function runShadcn(project, itemPaths) {
   const scratch = path.join(project, '.tmp');
   fs.mkdirSync(scratch, {recursive: true});
   const result = spawnSync(
-    SHADCN_BIN,
-    ['add', ...itemPaths, '--yes', '--overwrite', '--silent'],
+    process.execPath,
+    [SHADCN_BIN, 'add', ...itemPaths, '--yes', '--overwrite', '--silent'],
     {
       cwd: project,
       encoding: 'utf8',
-      env: {...process.env, CI: 'true', TMPDIR: scratch},
+      env: {
+        ...process.env,
+        CI: 'true',
+        TMPDIR: scratch,
+        TMP: scratch,
+        TEMP: scratch,
+      },
       maxBuffer: MAX_COMMAND_OUTPUT,
       timeout: 10 * 60_000,
     },
