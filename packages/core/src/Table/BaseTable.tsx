@@ -80,6 +80,7 @@ import {TableRow} from './TableRow';
 import {TableCell} from './TableCell';
 import {TableHeaderCell} from './TableHeaderCell';
 import {TableHeader} from './TableHeader';
+import {resolveTableHeaderGroups} from './tableHeaderGroupRows';
 import {TableBody} from './TableBody';
 import {
   bodyRowPlacement,
@@ -714,7 +715,10 @@ function BaseTableInner<T extends Record<string, unknown>>({
   // Every render with the same columns gets one array, so a render React
   // discards cannot leave another. No state or ref is written during render.
   const resolvedColumns = internByIdentity(transformedColumns);
-  const headerRowCount = mode === 'data' && resolvedColumns.length > 0 ? 1 : 0;
+  const headerGroups = resolveTableHeaderGroups(plugins);
+  const headerGroupLevels = headerGroups?.levels(resolvedColumns) ?? 0;
+  const headerRowCount =
+    mode === 'data' && resolvedColumns.length > 0 ? headerGroupLevels + 1 : 0;
   const {
     rows: rowsCapability,
     columns: columnsConfig,
@@ -910,6 +914,11 @@ function BaseTableInner<T extends Record<string, unknown>>({
     columnLayout: TableColumnLayout | undefined,
     columnFocusProps?: TableColumnFocusProps,
   ): ReactNode => {
+    // With group header rows above it, the column header row is not the first
+    // row, and fixed layout sizes columns from the first row. Each `col` then
+    // carries its column header's width.
+    const columnWidths: (string | number | undefined)[] = [];
+
     // --- Plugin pipeline: header cells ---
     const renderHeaderCell = (col: TableColumn<T>, columnIndex: number) => {
       const headerContent = col.header ?? col.key;
@@ -959,6 +968,9 @@ function BaseTableInner<T extends Record<string, unknown>>({
         ...cellRenderProps.htmlProps,
         style: existingStyle ? {...widthStyle, ...existingStyle} : widthStyle,
       };
+      if (headerGroupLevels > 0) {
+        columnWidths[columnIndex] = mergedHtmlProps.style.width;
+      }
 
       // Resolve header content from slots — plugins write to named slots
       // to avoid conflicts (e.g. sort writes `after`, resize writes `overlay`)
@@ -1064,6 +1076,18 @@ function BaseTableInner<T extends Record<string, unknown>>({
         ? resolvedColumns.map(renderHeaderCell)
         : columnLayout.mapColumns(resolvedColumns, renderHeaderCell);
 
+    const hasGroupRows = headerGroups != null && headerGroupLevels > 0;
+    const groupHeaderRows = hasGroupRows
+      ? headerGroups.renderRows({
+          columns: resolvedColumns,
+          plugins,
+          columnLayout,
+          isWindowed: windowPlan.isWindowed,
+          Row: RowComponent,
+          HeaderCell: HeaderCellComponent,
+        })
+      : [];
+
     // --- Plugin pipeline: header row ---
     const headerRowRenderProps = applyPlugins(
       plugins,
@@ -1148,13 +1172,23 @@ function BaseTableInner<T extends Record<string, unknown>>({
           children
         ) : (
           <>
+            {hasColumns && hasGroupRows && (
+              <colgroup>
+                {headerGroups.renderColumns(
+                  resolvedColumns,
+                  columnWidths,
+                  columnLayout,
+                )}
+              </colgroup>
+            )}
             {hasColumns && (
               <TableHeader>
+                {groupHeaderRows}
                 <RowComponent
                   {...headerRowRenderProps.htmlProps}
                   aria-rowindex={
                     windowPlan.isWindowed
-                      ? 1
+                      ? headerRowCount
                       : headerRowRenderProps.htmlProps['aria-rowindex']
                   }
                   isHeaderRow
