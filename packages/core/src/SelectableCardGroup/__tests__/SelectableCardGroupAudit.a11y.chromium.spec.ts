@@ -362,14 +362,16 @@ function checkSemantics(
       `radio names ${JSON.stringify([...names])}`,
     );
   }
-  if (group.label != null) {
+  if (group.label == null) {
+    check(false, 'no group label element');
+  } else if (!expected.disabled) {
+    // A disabled group's label is text of an inactive control, which
+    // WCAG 2.2 1.4.3 exempts; the receipt records its ratio only.
     const ratio = contrast(group.label.color, group.label.background);
     check(
       ratio >= TEXT_CONTRAST,
       `label ${ratio.toFixed(2)}:1 (${group.label.color} on ${group.label.background})`,
     );
-  } else {
-    check(false, 'no group label element');
   }
 }
 
