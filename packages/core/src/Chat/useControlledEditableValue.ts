@@ -4,8 +4,9 @@
 
 /**
  * @file useControlledEditableValue.ts
- * @input Uses React useEffect, the composer's contentEditable ref, its queue
- *   of pending echoes, its restore function, and its serializer
+ * @input Uses React useEffect, the composer's contentEditable ref, the
+ *   callbacks of its queue of pending echoes, its restore function, and its
+ *   serializer
  * @output Exports useControlledEditableValue, which writes a controlled value
  *   into the contentEditable DOM
  * @position Private hook of ChatComposerInput; not exported from the package
@@ -18,8 +19,13 @@ export interface ControlledEditableValueOptions {
   /** The controlled `value`; `undefined` for an uncontrolled input. */
   controlledValue: string | undefined;
   editableRef: RefObject<HTMLDivElement | null>;
-  /** Emitted values the parent has not committed yet, oldest first. */
-  pendingEchoesRef: RefObject<string[]>;
+  /**
+   * Takes `value` off the queue of pending echoes when it is the oldest one,
+   * and tells whether it did.
+   */
+  takeEcho: (value: string) => boolean;
+  /** Empties the queue of pending echoes. */
+  clearEchoes: () => void;
   /** Writes a value into the editable, tokens included. */
   restoreValueRef: {current: (value: string) => void};
   /** Reads the editable's value as the composer serializes it. */
@@ -35,26 +41,23 @@ export interface ControlledEditableValueOptions {
 export function useControlledEditableValue({
   controlledValue,
   editableRef,
-  pendingEchoesRef,
+  takeEcho,
+  clearEchoes,
   restoreValueRef,
   serialize,
   setIsEmpty,
 }: ControlledEditableValueOptions): void {
-  // Effect: synchronizes the contentEditable DOM with the controlled `value`. Not a callback, ref callback or CSS because the value arrives as a prop after a commit, and the DOM write must run after the commit that holds it.
+  // Effect: synchronizes the contentEditable DOM with the controlled `value`. Not a callback, ref callback or CSS because the value arrives as a prop, and a ref callback writes before paint, which changes when the placeholder hides; this keeps the current timing.
   useEffect(() => {
     if (controlledValue === undefined || !editableRef.current) {
       return;
     }
-    // The queue is replaced, not edited in place: it comes in as an argument,
-    // and every reader takes it from the ref.
-    const pendingEchoes = pendingEchoesRef.current;
-    if (pendingEchoes[0] === controlledValue) {
-      pendingEchoesRef.current = pendingEchoes.slice(1);
+    if (takeEcho(controlledValue)) {
       return;
     }
     const editable = editableRef.current;
     if (serialize(editable) !== controlledValue) {
-      pendingEchoesRef.current = [];
+      clearEchoes();
       const wasFocused = document.activeElement === editable;
       restoreValueRef.current(controlledValue);
       // Replacing the children moves any caret in the editable to offset 0.
@@ -65,12 +68,13 @@ export function useControlledEditableValue({
       }
       setIsEmpty(controlledValue.length === 0);
     } else {
-      pendingEchoesRef.current = [];
+      clearEchoes();
     }
   }, [
     controlledValue,
     editableRef,
-    pendingEchoesRef,
+    takeEcho,
+    clearEchoes,
     restoreValueRef,
     serialize,
     setIsEmpty,

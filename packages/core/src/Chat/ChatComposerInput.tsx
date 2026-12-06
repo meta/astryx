@@ -558,10 +558,22 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
     };
   }, [inputControlRef, focusEditableAtEnd]);
 
+  const takeEcho = useCallback((value: string) => {
+    const pendingEchoes = pendingEchoesRef.current;
+    if (pendingEchoes[0] !== value) {
+      return false;
+    }
+    pendingEchoes.shift();
+    return true;
+  }, []);
+  const clearEchoes = useCallback(() => {
+    pendingEchoesRef.current.length = 0;
+  }, []);
   useControlledEditableValue({
     controlledValue,
     editableRef,
-    pendingEchoesRef,
+    takeEcho,
+    clearEchoes,
     restoreValueRef,
     serialize,
     setIsEmpty,
