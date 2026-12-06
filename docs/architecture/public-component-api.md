@@ -392,7 +392,7 @@ guidance owns the process used to propose and test APIs.
   pattern does not gain a prop that passes one product's piece through: no
   replacement slot, no render override, and no layout number such as a column
   width. A pattern keeps a prop only for behavior it owns. A single larger
-  component is acceptable in two cases (DEC-15): its behavior must be owned in
+  component is acceptable in two cases (DEC-16): its behavior must be owned in
   one place, as one state machine, one keyboard and focus model, or one
   accessibility tree across what it shows, as in PowerSearch and Markdown's
   tables; or it extends through a plugin system instead of per-need props, as
