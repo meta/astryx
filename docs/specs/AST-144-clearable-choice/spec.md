@@ -118,13 +118,6 @@ clicks.
 - **FR4 — `null` means none.** `null` is the cleared value in every group that
   clears, including ToggleButtonGroup's single mode
   (`component:ToggleButtonGroup` FR4). RadioList also reads `''` as none.
-- **FR5 — Announcing a clear.** FR5 gap: a group adds no announcement of its
-  own when a clear unchecks the focused radio, so a person hears only what
-  their screen reader reads from the radio's change, and some screen readers
-  read nothing.
-- **FR6 — Saying that a second press clears.** FR6 gap: a clearable group adds
-  nothing to its accessible description about clearing, so a person learns
-  that a second press clears only by trying it.
 
 ### "Something else": a member whose input is its label
 
@@ -346,7 +339,7 @@ picks the card.
 Rejected: a guard list of SelectableCard's own, which would drift from the one
 every clickable container shares.
 
-### DEC-6 — SelectableCardGroup's new features are recorded after its Core graduation
+### DEC-6 — SelectableCardGroup's new features live on the Core group and its cards
 
 **Reference:** `spec:AST-144/DEC-6`
 **Decider:** `cixzhang`, `2026-12-04` (17:54:05), approved after trying the
@@ -359,22 +352,23 @@ record, `component:SelectableCardGroup` FR3, and its members' `labelField`, the
 guard for content inside a card and `renderIndicator` on
 `component:SelectableCard`; this record points to both.
 
-Rejected: recording the features on the Lab group before graduation, which
-the owner's order put after it.
+Rejected: recording the features on the Lab group.
 
 ### DEC-7 — The indicator belongs to the card
 
 **Reference:** `spec:AST-144/DEC-7`
 **Decider:** `cixzhang`, `2026-12-05 22:39 PT` (option A, with a note)
 
-The owner chose to record and build, after SelectableCardGroup's Core
-graduation, `type="singleClearable"`, `labelField`, the guard for content
-inside a card, one Tab stop for a single choice with nothing picked, and
-`renderIndicator`, and wrote: "Render indicator nelongs on the selectable card
-not the group but i dose it could be both". `renderIndicator` is a
-SelectableCard prop (`component:SelectableCard` FR10), so each card draws its
-own indicator.
+The owner chose option A, SelectableCardGroup's `type="singleClearable"`,
+`labelField`, the guard for content inside a card, one Tab stop for a single
+choice with nothing picked, and `renderIndicator`, and wrote: "Render
+indicator nelongs on the selectable card not the group but i dose it could be
+both". The indicator belongs to the card; a group sets none
+(`component:SelectableCard` FR10).
 
 ## Open questions
 
-None.
+- **OQ1:** whether a group announces a clear where the screen reader does not
+  announce it (formerly FR5), and whether a clearable group's description says
+  that pressing the chosen option again clears it (formerly FR6), awaits the
+  owner.
