@@ -258,9 +258,9 @@ export const focusVars = stylex.defineVars(focusDefaults);
 // Radius Tokens
 // =============================================================================
 
-// The steps are rem, so corners keep their proportion as controls grow with
-// the root font size; at a 16px root they are 4, 8, 12 and 28px. None and
-// full stay px: zero and a full pill are the same in any unit.
+// The steps are rem, so corners scale with controls. At a 16px root they
+// are 4, 8, 12 and 28px. None and full stay px: zero and a full pill are
+// the same in any unit.
 export const radiusDefaults = {
   '--radius-none': '0px',
   '--radius-inner': '0.25rem',
