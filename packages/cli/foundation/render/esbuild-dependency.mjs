@@ -135,6 +135,11 @@ function judge(from, project) {
   const places = project
     ? [{dir: project, label: "the project's esbuild"}, beside]
     : [beside];
+  // Only what these folders resolve counts: a copy nested under another
+  // package is never found, so the fallback says where the lookup looked.
+  const looked = project
+    ? "the project or the CLI's folder"
+    : "the CLI's folder";
   // The project's esbuild can also be the one beside the CLI (a hoisted
   // install); each folder is judged, and named, once.
   /** @type {Set<string>} */
@@ -172,7 +177,7 @@ function judge(from, project) {
           reason:
             passed.length > 0
               ? passed.join('; ')
-              : `no native esbuild satisfying ${range} is installed`,
+              : `no native esbuild satisfying ${range} resolves from ${looked}`,
         }
       : null,
     passed,

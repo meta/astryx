@@ -170,15 +170,38 @@ describe('chooseEsbuild', () => {
     });
   });
 
-  it("falls back to the CLI's esbuild-wasm when no native esbuild is installed", () => {
+  it("falls back to the CLI's esbuild-wasm when no native esbuild is installed, and says where it looked", () => {
     const wasm = install(cli, 'esbuild-wasm');
     expect(chooseEsbuild(cli, project)).toEqual({
       entry: wasm,
       build: 'esbuild-wasm',
       version: '0.28.2',
-      reason: 'no native esbuild satisfying ^0.28.2 is installed',
+      reason:
+        "no native esbuild satisfying ^0.28.2 resolves from the project or the CLI's folder",
     });
+    expect(chooseEsbuild(cli)?.reason).toBe(
+      "no native esbuild satisfying ^0.28.2 resolves from the CLI's folder",
+    );
     expect(findEsbuild(cli)).toBe(wasm);
+  });
+
+  it('passes over a matching esbuild that only another package resolves', () => {
+    // npm nests a package's own esbuild under that package when the root
+    // holds another version, or none. The lookup reads only the esbuild that
+    // the project and the CLI's folder resolve.
+    const wasm = install(cli, 'esbuild-wasm');
+    install(path.join(project, 'node_modules', 'bundler'), 'esbuild');
+    expect(chooseEsbuild(cli, project)).toEqual({
+      entry: wasm,
+      build: 'esbuild-wasm',
+      version: '0.28.2',
+      reason:
+        "no native esbuild satisfying ^0.28.2 resolves from the project or the CLI's folder",
+    });
+    install(project, 'esbuild', '0.25.12');
+    expect(chooseEsbuild(cli, project)?.reason).toBe(
+      "the project's esbuild 0.25.12 is outside ^0.28.2",
+    );
   });
 
   it("uses a project esbuild on the same minor version when the CLI's esbuild-wasm is missing", () => {

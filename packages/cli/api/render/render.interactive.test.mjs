@@ -2100,7 +2100,8 @@ describe('esbuild, which builds the script', () => {
       expect(page.esbuild).toMatchObject({
         build: 'esbuild-wasm',
         version: expect.stringMatching(/^0\.28\.\d+$/),
-        reason: 'no native esbuild satisfying ^0.28.2 is installed',
+        reason:
+          "no native esbuild satisfying ^0.28.2 resolves from the project or the CLI's folder",
       });
       expect(page.scriptBytes).toBeGreaterThan(10_000);
       expect(page.scriptModules).toBeGreaterThan(3);
