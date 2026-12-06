@@ -87,8 +87,9 @@ prop only for behavior it owns (`architecture:public-component-api/INV33`).
   - a body it draws itself as the child of `Comment`.
 
   No part takes a prop that hands a product's piece through (a replacement
-  slot, a render override, a flag for a piece, or a layout number such as a
-  column width) (`architecture:public-component-api/INV33`).
+  slot, a render override, or a layout number such as a column width)
+  (`architecture:public-component-api/INV33`), and no part takes a flag that
+  switches a built-in piece on, such as `hasEmojiPicker` (DEC-7).
 
 - **FR6 — Placement lines up by composition.** A child placed in a thread's
   content column lines up with the comment text, and a child placed in its
@@ -136,7 +137,7 @@ data field, `typingUsers`, that draws a built-in piece. Each moves as follows:
 | `renderAdditionalActions`             | the product's action as a child of `CommentActions`                            |
 | `renderComposer`                      | the product's input with `useCommentComposer`                                  |
 | `composerControls`, `controls`        | the product's control as a child of `CommentComposerFooter`                    |
-| `composerPosition`                    | the product places `CommentComposer` before or after the list part             |
+| `composerPosition`                    | the product places `CommentComposer` as the list part's first or last child    |
 | `emptyState`                          | the product's empty content as the list part's child when there are no threads |
 | `renderEvent`                         | the product's row, or `CommentEvent`, as the list part's child                 |
 | `container` (`section`/`card`)        | derived from the surrounding surface: inside a Card, threads are Sections      |
@@ -144,7 +145,9 @@ data field, `typingUsers`, that draws a built-in piece. Each moves as follows:
 
 Props for owned behavior and data stay: the viewer, the mode, the actions,
 drafts, selection, loading, errors, pagination, density, the list part's
-`layout` (`pane` scrolls and docks the composer, `embedded` does not), the
+`layout` (with `pane` the list scrolls its threads and docks a
+`CommentComposer` the product places as its first or last child; with
+`embedded` the composer stays where it is placed), the
 highlight color,
 reaction options, typeahead sources, uploads and `loadVersions`. So do
 `markdownPlugins` and `markdownInlinePlugins`: the comment body extends through
@@ -206,7 +209,9 @@ FR6.
 **Reference:** `spec:AST-145/DEC-5`
 **Decider:** proposed; Cindy Zhang's card decides
 
-FR9, with DEC-2: no current record names a standalone item's role.
+FR9, with DEC-2. It follows `component:ChatMessage` FR6 and AR1, where one
+message is an `article` named by its sender. A comment's name adds its time,
+because one thread often holds several comments by the same author.
 
 ### DEC-6 — A composed typing line is announced once
 
@@ -216,6 +221,15 @@ FR9, with DEC-2: no current record names a standalone item's role.
 FR10, with DEC-2. The single announcement and its owner follow `spec:AST-086`
 FR1, FR4 and FR6; which owner a composed typing line has, inside the list part
 and in a standalone thread, is this record's.
+
+### DEC-7 — A flag that switches a built-in piece on is also a pass-through
+
+**Reference:** `spec:AST-145/DEC-7`
+**Decider:** proposed; Cindy Zhang's card decides
+
+FR5's flag clause. `architecture:public-component-api/INV33` names slots, render
+overrides and layout numbers; a flag such as `hasEmojiPicker` is this record's
+addition, so the product composes the piece instead of turning it on.
 
 ## Open questions
 
