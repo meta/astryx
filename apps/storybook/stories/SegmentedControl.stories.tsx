@@ -86,9 +86,10 @@ function RangeControl(props: {
   layout?: 'hug' | 'fill';
   isDisabled?: boolean;
   isWeekDisabled?: boolean;
+  hasAppPick?: boolean;
 }) {
   const [value, setValue] = useState('day');
-  return (
+  const control = (
     <SegmentedControl
       value={value}
       onChange={setValue}
@@ -104,6 +105,17 @@ function RangeControl(props: {
       />
       <SegmentedControlItem value="month" label="Monthly summary" />
     </SegmentedControl>
+  );
+  if (!props.hasAppPick) {
+    return control;
+  }
+  return (
+    <>
+      {control}
+      <button type="button" onClick={() => setValue('month')}>
+        Show monthly
+      </button>
+    </>
   );
 }
 
@@ -207,6 +219,21 @@ export const MinimumTarget: Story = {
               isLabelHidden
             />
           </SegmentedControl>
+        </div>
+      </div>
+      <div>
+        <p
+          style={{
+            fontSize: 12,
+            color: 'var(--color-text-secondary)',
+            marginBottom: 8,
+          }}>
+          md, set by the app, 64px container
+        </p>
+        <div
+          data-testid="min-target-app-64"
+          style={{width: 64, outline: '1px dashed var(--color-border)'}}>
+          <RangeControl size="md" hasAppPick />
         </div>
       </div>
     </div>

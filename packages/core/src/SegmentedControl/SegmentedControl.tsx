@@ -52,7 +52,6 @@ import {revealInScroller} from '../hooks/useScrollOverflow';
 import {subscribeInput} from '../utils/inputStream';
 import {isPrimaryClick} from '../utils/primaryClick';
 import {cancelRevealsFocus} from './useSegmentedTouchTracking';
-import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 
 export interface SegmentedControlProps extends Omit<
   BaseProps<HTMLDivElement>,
@@ -133,10 +132,10 @@ const styles = stylex.create({
     display: 'inline-flex',
     alignItems: 'center',
     width: 'fit-content',
-    // Hug sizes to its segments but never past its container: in a narrow
-    // card or a phone row labelled segments shrink and their labels truncate,
-    // and segments that still do not fit scroll inside the track instead of
-    // running off the edge. Icon-only segments keep their size and scroll.
+    // Hug sizes to its segments and never grows past its container. In a
+    // narrow container, labelled segments shrink and truncate. Segments that
+    // still do not fit scroll inside the track. Icon-only segments keep their
+    // size and scroll.
     maxWidth: '100%',
     minWidth: 0,
     gap: spacingVars['--spacing-0-5'],
@@ -359,36 +358,33 @@ export function SegmentedControl({
       setIsScrolling(next);
     }
   }, []);
-  // Selection changes segment widths (the selected label is bolder), so a
-  // segment that focus selects comes into view again once the new value
-  // has laid out.
-  const revealAfterSelectRef = useRef<{
-    segment: HTMLElement;
-    value: string;
-  } | null>(null);
-  useIsomorphicLayoutEffect(() => {
-    const pending = revealAfterSelectRef.current;
-    revealAfterSelectRef.current = null;
-    const track = trackRef.current;
-    if (!isScrollingRef.current || track == null) {
-      return;
-    }
-    // A parent that kept its value leaves nothing to reveal.
-    if (pending != null && pending.value === value) {
-      revealInScroller(track, pending.segment);
-      return;
-    }
-    // A press or click selected the focused segment: its new width can push
-    // its edge out of view again.
-    const focused = track.ownerDocument.activeElement;
-    if (
-      focused instanceof HTMLElement &&
-      track.contains(focused) &&
-      focused.dataset.value === value
-    ) {
-      revealInScroller(track, focused);
-    }
-  }, [value]);
+  // Selection changes segment widths (the selected label is bolder). A
+  // selected segment that holds focus comes into view again in the next
+  // frame, once the new value has laid out. A parent that keeps its value
+  // leaves the segment unselected, so nothing moves.
+  const selectAndReveal = useCallback(
+    (nextValue: string) => {
+      onChange(nextValue);
+      const track = trackRef.current;
+      const view = track?.ownerDocument.defaultView;
+      if (track == null || view == null) {
+        return;
+      }
+      view.requestAnimationFrame(() => {
+        const focused = track.ownerDocument.activeElement;
+        if (
+          isScrollingRef.current &&
+          focused instanceof HTMLElement &&
+          track.contains(focused) &&
+          focused.dataset.value === nextValue &&
+          focused.getAttribute('aria-checked') === 'true'
+        ) {
+          revealInScroller(track, focused);
+        }
+      });
+    },
+    [onChange],
+  );
   const observeTrack = useCallback(
     (track: HTMLDivElement | null) => {
       if (track == null) {
@@ -567,17 +563,16 @@ export function SegmentedControl({
       }
       const nextValue = focused.dataset.value;
       if (nextValue != null && nextValue !== value) {
-        revealAfterSelectRef.current = {segment: focused, value: nextValue};
-        onChange(nextValue);
+        selectAndReveal(nextValue);
       }
     },
-    [hint, handleFocus, isDisabled, onChange, selection, value],
+    [hint, handleFocus, isDisabled, selectAndReveal, selection, value],
   );
 
   const contextValue = useMemo(
     () => ({
       value,
-      onChange,
+      onChange: selectAndReveal,
       size,
       layout,
       isDisabled,
@@ -589,7 +584,7 @@ export function SegmentedControl({
     }),
     [
       value,
-      onChange,
+      selectAndReveal,
       size,
       layout,
       isDisabled,

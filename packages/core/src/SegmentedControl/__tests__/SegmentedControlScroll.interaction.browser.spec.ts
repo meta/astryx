@@ -38,6 +38,9 @@ async function openStory(
   );
   const group = page.getByTestId(testId).getByRole('radiogroup');
   await expect(group).toBeVisible();
+  // Presses aim at the boxes the page shows, wherever the story lays the
+  // control out.
+  await group.scrollIntoViewIfNeeded();
   return group;
 }
 
@@ -126,6 +129,21 @@ for (const direction of ['ltr', 'rtl'] as const) {
     await expect.poll(async () => focusedInView(page)).toBe(true);
   });
 }
+
+// FR16 reveals a segment that takes focus or a press. A value the app sets
+// is neither, so the track stays where it is.
+test('a value the app sets scrolls the track nowhere', async ({page}) => {
+  const group = await openStory(page, 'ltr', 'min-target-app-64');
+  const before = await scrollOffset(group);
+  await page
+    .getByTestId('min-target-app-64')
+    .getByRole('button', {name: 'Show monthly'})
+    .click();
+  await expect(
+    group.getByRole('radio', {name: 'Monthly summary'}),
+  ).toBeChecked();
+  expect(await scrollOffset(group)).toBe(before);
+});
 
 test('a fill control wider than its box scrolls with every label whole', async ({
   page,
