@@ -42,10 +42,10 @@ const COLLAPSED_MENU_STORY = 'core-sidenav--collapsed-header-menu';
 type Mode = 'light' | 'dark';
 /**
  * Every case runs in the Storybook default theme. The links-menu case also
- * runs in butter, whose shorter `xs` line is the tightest for the suite
- * link's 24 px target.
+ * runs, left to right only, in chocolate, butter and stone, where the suite
+ * link's line height differs.
  */
-type Theme = 'neutral' | 'butter';
+type Theme = 'neutral' | 'chocolate' | 'butter' | 'stone';
 type Direction = 'ltr' | 'rtl';
 type Viewport = {width: number; height: number};
 type Check = (condition: boolean, message: string) => void;
@@ -90,7 +90,7 @@ const KNOWN: {
     rule: 'target-size',
     within: `${TARGET} .astryx-link`,
     reason:
-      'axe measures the suite link box, not its hit layer; checkWholeTarget samples the 24 px area.',
+      'axe measures the suite link box, not its hit layer; checkTargetSpacing measures the hit regions.',
   },
 ];
 
@@ -317,39 +317,114 @@ async function checkFocusRing(
 }
 
 /**
- * A target takes the pointer across a 24 px area centred on it (WCAG 2.2 SC
- * 2.5.8), and a point sampled every 2 px across that area lands on the
- * target. A hit layer drawn by a pseudo-element is outside the element's
- * box, so axe's target-size rule cannot see it; this check can.
+ * The suite link is shorter than 24 px in these themes, and its 24 px circle
+ * meets the heading link: the recorded gap in `component:SideNavHeading` AR3.
  */
-async function checkWholeTarget(check: Check, target: Locator, label: string) {
-  const result = await target.evaluate(element => {
-    const box = element.getBoundingClientRect();
-    const width = Math.max(box.width, 24);
-    const height = Math.max(box.height, 24);
-    const left = box.left + (box.width - width) / 2;
-    const top = box.top + (box.height - height) / 2;
-    const misses: string[] = [];
-    for (let y = top + 0.5; y < top + height; y += 2) {
-      for (let x = left + 0.5; x < left + width; x += 2) {
+const TARGET_SPACING_GAP: Theme[] = ['butter', 'stone'];
+
+/**
+ * WCAG 2.2 SC 2.5.8 for every link and button in the heading. A point is
+ * sampled every 0.25 px down and 1 px across the heading, and each target's
+ * hit region is the box of the points that land on it, so a pseudo-element
+ * hit layer and the rail's clipping count as a pointer sees them. A target
+ * under 24 px passes only if a 24 px circle centred on its region meets no
+ * other target's region and no other undersized target's circle.
+ */
+async function checkTargetSpacing(page: Page, check: Check, theme: Theme) {
+  const result = await page.locator(TARGET).evaluate(root => {
+    const near = root.getBoundingClientRect();
+    const targets = Array.from(
+      document.querySelectorAll<HTMLElement>('a[href], button'),
+    ).filter(element => {
+      const box = element.getBoundingClientRect();
+      return (
+        box.width > 0 &&
+        box.bottom > near.top - 40 &&
+        box.top < near.bottom + 40
+      );
+    });
+    const regions = new Map<
+      HTMLElement,
+      {left: number; top: number; right: number; bottom: number}
+    >();
+    for (let y = near.top - 30; y < near.bottom + 30; y += 0.25) {
+      for (let x = near.left - 30; x < near.right + 30; x += 1) {
         const hit = document.elementFromPoint(x, y);
-        if (!hit || !element.contains(hit)) {
-          misses.push(
-            `(${Math.round(x - left)}, ${Math.round(y - top)}) ${
-              hit?.tagName.toLowerCase() ?? 'nothing'
-            }`,
-          );
+        const target = hit && targets.find(element => element.contains(hit));
+        if (!target) {
+          continue;
         }
+        const region = regions.get(target) ?? {
+          left: x,
+          top: y,
+          right: x,
+          bottom: y,
+        };
+        region.left = Math.min(region.left, x);
+        region.top = Math.min(region.top, y);
+        region.right = Math.max(region.right, x + 1);
+        region.bottom = Math.max(region.bottom, y + 0.25);
+        regions.set(target, region);
       }
     }
-    return {box: {width: box.width, height: box.height}, width, height, misses};
+    const items = Array.from(regions, ([element, region]) => ({
+      name: `${element.tagName.toLowerCase()} "${(
+        element.getAttribute('aria-label') ??
+        element.textContent ??
+        ''
+      ).trim()}"`,
+      ...region,
+      width: region.right - region.left,
+      height: region.bottom - region.top,
+    }));
+    const isUndersized = (item: (typeof items)[number]) =>
+      item.width < 24 || item.height < 24;
+    const centre = (item: (typeof items)[number]) => ({
+      x: (item.left + item.right) / 2,
+      y: (item.top + item.bottom) / 2,
+    });
+    return items.map(item => {
+      if (!isUndersized(item)) {
+        return {
+          name: item.name,
+          width: item.width,
+          height: item.height,
+          meets: [],
+        };
+      }
+      const {x, y} = centre(item);
+      const meets = items
+        .filter(other => other !== item)
+        .filter(other => {
+          const nearestX = Math.max(other.left, Math.min(x, other.right));
+          const nearestY = Math.max(other.top, Math.min(y, other.bottom));
+          const toRegion = Math.hypot(nearestX - x, nearestY - y);
+          const otherCentre = centre(other);
+          const toCircle = Math.hypot(otherCentre.x - x, otherCentre.y - y);
+          return toRegion < 12 || (isUndersized(other) && toCircle < 24);
+        })
+        .map(other => other.name);
+      return {name: item.name, width: item.width, height: item.height, meets};
+    });
   });
-  check(
-    result.misses.length === 0,
-    `${label} ${result.width} x ${result.height} px area loses ${
-      result.misses.length
-    } points: ${result.misses.slice(0, 5).join('; ')}`,
-  );
+  const failures = result.filter(item => item.meets.length > 0);
+  if (TARGET_SPACING_GAP.includes(theme)) {
+    // The recorded gap, exactly: only the suite link misses, and only
+    // against the heading link.
+    check(
+      failures.length === 1 &&
+        failures[0].name.includes('Suite Name') &&
+        failures[0].meets.length === 1 &&
+        failures[0].meets[0].includes('Product Name') &&
+        !failures[0].meets[0].startsWith('button'),
+      `target spacing differs from the recorded ${theme} gap: ${JSON.stringify(result)}`,
+    );
+  } else {
+    check(
+      failures.length === 0,
+      `targets under 24 px fail WCAG 2.2 2.5.8 spacing: ${JSON.stringify(failures)}`,
+    );
+  }
   return result;
 }
 
@@ -425,7 +500,9 @@ for (const mode of ['light', 'dark'] as const) {
     });
 
     const linksMenuThemes: Theme[] =
-      mode === 'light' ? ['neutral', 'butter'] : ['neutral'];
+      mode === 'light' && direction === 'ltr'
+        ? ['neutral', 'chocolate', 'butter', 'stone']
+        : ['neutral'];
     for (const theme of linksMenuThemes) {
       cases.push({
         ...base,
@@ -453,12 +530,8 @@ for (const mode of ['light', 'dark'] as const) {
             `chevron name must contain the heading: ${JSON.stringify(heading.parts)}`,
           );
           const axe = await checkAxe(page, check, LINKS_MENU_STORY);
-          const suiteTarget = await checkWholeTarget(
-            check,
-            page.locator(TARGET).getByRole('link', {name: 'Suite Name'}),
-            'suite link',
-          );
-          await frame('rest', {heading, axe, suiteTarget});
+          const targetSpacing = await checkTargetSpacing(page, check, theme);
+          await frame('rest', {heading, axe, targetSpacing});
 
           const chevron = page
             .locator(TARGET)

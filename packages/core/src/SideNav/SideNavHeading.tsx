@@ -200,15 +200,16 @@ const styles = stylex.create({
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
   },
-  // The suite link's line is shorter than a 24 px target. A hit layer,
-  // centred on the link, takes the pointer across 24 px, so the visible link
-  // and the layout stay as they are.
+  // The suite link's line is shorter than a 24 px target. A hit layer takes
+  // the pointer across up to 24 px, so the visible link and the layout stay
+  // as they are. The heading row starts where the link's line ends, so the
+  // layer grows upward only and never reaches into the heading row's targets.
   superheadingLink: {
     position: 'relative',
     '::before': {
       content: '""',
       position: 'absolute',
-      insetBlockStart: `min(0px, calc(50% - ${MIN_TARGET_SIZE} / 2))`,
+      insetBlockEnd: 0,
       insetInlineStart: `min(0px, calc(50% - ${MIN_TARGET_SIZE} / 2))`,
       blockSize: `max(100%, ${MIN_TARGET_SIZE})`,
       inlineSize: `max(100%, ${MIN_TARGET_SIZE})`,
