@@ -13,8 +13,9 @@
  *   flagged sites); `--typescript <dir>` (where to resolve the parser from).
  * @output Exit 1 when a flagged site does not pass; `::error::` annotations and
  *   a summary list each flagged site.
- * @position ci.yml `no-new-effects`, run from the base's checkout, so a pull
- *   request cannot change the check or the approved list that judge it.
+ * @position ci.yml `no-new-effects`, run from the base's checkout. A pull
+ *   request that leaves the workflow unchanged cannot change the check or the
+ *   approved list that judge it.
  */
 
 import {execFileSync} from 'node:child_process';
@@ -29,13 +30,17 @@ import {pathToFileURL} from 'node:url';
  *   `useIsomorphicLayoutEffect` wrapper included, called by name, through an
  *   import alias, or as a property (`React.useEffect`).
  * - `packages`: the packages the record applies to (its `applies_to`).
- * - `componentName`: a component file is one whose top level defines a
- *   component: a function with this kind of name, or a `forwardRef`/`memo`
- *   call assigned to one, that returns JSX. Its Effect count cannot grow.
+ * - `componentName` / `hookFile`: a component file is a source file that is
+ *   not a hook file (its name does not start with `use`) and whose top level
+ *   defines a component: a function with a `componentName` name, or a
+ *   `forwardRef`/`memo` call assigned to one, that returns JSX. Its Effect
+ *   count cannot grow. A hook file stays a hook file even when it defines
+ *   private helper components.
  * - `hookName`: an Effect belongs to the nearest enclosing function with this
- *   kind of name. A hook that held no Effect at the merge base (a new hook, or
- *   a hook renamed to a new name, included) must be on the record's
- *   approved-hook list before it gains one.
+ *   kind of name, its hook. A hook whose Effect count grows needs a reason
+ *   comment on each new Effect, and a hook that held no Effect at the merge
+ *   base (a new hook, or a hook renamed to a new name, included) must be on
+ *   the record's approved-hook list first.
  * - `reason` / `reasonFormat`: the comment directly above an added Effect
  *   outside a component file (INV3a), wrapped over several lines or not.
  * - `approvedHooks`: the record sentence that lists the approved hooks.
@@ -49,6 +54,7 @@ export const RULES = {
   ],
   packages: ['core', 'lab'],
   componentName: /^[A-Z][A-Za-z0-9]*$/,
+  hookFile: /^use[A-Z0-9]/,
   hookName: /^use[A-Z0-9][A-Za-z0-9]*$/,
   reason:
     /Effect: synchronizes\s+\S[^]*?\.\s+Not a callback, ref callback or CSS because\s+\S/,
@@ -170,17 +176,77 @@ export function analyze(ts, file, text) {
     }
   }
 
+  // Local names bound to an Effect hook: an import alias, a destructured
+  // property (`const {useEffect: sync} = React`), or a variable whose value is
+  // one (`const sync = React.useEffect`, `const useIso = cond ? useLayoutEffect
+  // : useEffect`). Resolved until nothing changes, so a chain resolves too.
   const aliases = new Map();
-  for (const statement of source.statements) {
-    const bindings = ts.isImportDeclaration(statement)
-      ? statement.importClause?.namedBindings
-      : undefined;
-    if (bindings && ts.isNamedImports(bindings))
-      for (const element of bindings.elements) {
-        const imported = (element.propertyName ?? element.name).text;
-        if (RULES.effectHooks.includes(imported))
-          aliases.set(element.name.text, imported);
+  const effectNameOf = node => {
+    const value =
+      node &&
+      (ts.isParenthesizedExpression(node) || ts.isAsExpression(node)
+        ? node.expression
+        : node);
+    if (!value) return null;
+    if (ts.isIdentifier(value))
+      return RULES.effectHooks.includes(value.text)
+        ? value.text
+        : (aliases.get(value.text) ?? null);
+    if (ts.isPropertyAccessExpression(value))
+      return RULES.effectHooks.includes(value.name.text)
+        ? value.name.text
+        : null;
+    if (
+      ts.isElementAccessExpression(value) &&
+      ts.isStringLiteralLike(value.argumentExpression)
+    )
+      return RULES.effectHooks.includes(value.argumentExpression.text)
+        ? value.argumentExpression.text
+        : null;
+    if (ts.isConditionalExpression(value))
+      return effectNameOf(value.whenTrue) ?? effectNameOf(value.whenFalse);
+    if (ts.isBinaryExpression(value))
+      return effectNameOf(value.left) ?? effectNameOf(value.right);
+    return null;
+  };
+  for (let changed = true; changed;) {
+    changed = false;
+    const bind = (local, name) => {
+      if (
+        name &&
+        !RULES.effectHooks.includes(local) &&
+        aliases.get(local) !== name
+      ) {
+        aliases.set(local, name);
+        changed = true;
       }
+    };
+    const scan = node => {
+      if (ts.isImportDeclaration(node)) {
+        const bindings = node.importClause?.namedBindings;
+        if (bindings && ts.isNamedImports(bindings))
+          for (const element of bindings.elements) {
+            const imported = (element.propertyName ?? element.name).text;
+            if (RULES.effectHooks.includes(imported))
+              bind(element.name.text, imported);
+          }
+      } else if (ts.isVariableDeclaration(node) && node.initializer) {
+        if (ts.isIdentifier(node.name))
+          bind(node.name.text, effectNameOf(node.initializer));
+        else if (ts.isObjectBindingPattern(node.name))
+          for (const element of node.name.elements) {
+            const key = element.propertyName ?? element.name;
+            if (
+              ts.isIdentifier(key) &&
+              ts.isIdentifier(element.name) &&
+              RULES.effectHooks.includes(key.text)
+            )
+              bind(element.name.text, key.text);
+          }
+      }
+      ts.forEachChild(node, scan);
+    };
+    scan(source);
   }
 
   const reasonAbove = node => {
@@ -247,9 +313,7 @@ export function analyze(ts, file, text) {
       const callee = node.expression;
       const name = ts.isIdentifier(callee)
         ? (aliases.get(callee.text) ?? callee.text)
-        : ts.isPropertyAccessExpression(callee)
-          ? callee.name.text
-          : null;
+        : effectNameOf(callee);
       if (name && RULES.effectHooks.includes(name))
         calls.push({
           hook: name,
@@ -272,7 +336,10 @@ export function analyze(ts, file, text) {
     );
   };
   visit(source, undefined, undefined);
-  return {component, calls};
+  return {
+    component: component && !RULES.hookFile.test(path.basename(file)),
+    calls,
+  };
 }
 
 /** The Effect calls in one source text (see {@link analyze}). */
@@ -298,59 +365,68 @@ const show = (cwd, rev, file) => {
   }
 };
 
-/** The head's added line numbers in one file, from a zero-context diff. */
-function addedLines(cwd, base, head, oldFile, file) {
-  const diff = git(cwd, [
-    'diff',
-    '-U0',
-    '-M',
-    base,
-    head,
-    '--',
-    ...new Set([oldFile, file]),
-  ]);
-  const added = new Set();
-  for (const match of diff.matchAll(
-    /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/gm,
-  )) {
-    const start = Number(match[1]);
-    const count = match[2] == null ? 1 : Number(match[2]);
-    for (let line = start; line < start + count; line += 1) added.add(line);
-  }
-  return added;
+/** How alike two calls' texts are: the share of their word tokens they hold in common. */
+function likeness(a, b) {
+  const tokens = text => new Set(text.match(/[A-Za-z0-9_$]+/g) ?? []);
+  const left = tokens(a);
+  const right = tokens(b);
+  let common = 0;
+  for (const token of left) if (right.has(token)) common += 1;
+  return common / Math.max(1, left.size + right.size - common);
 }
 
 /**
- * The head's Effect calls that are new: those whose text no base call has
- * (counted, so a copy of an existing call is new once per extra copy). A call
- * that only moved or was reindented keeps its text and is not new. When none
- * is new by text, the calls on added lines, then every call.
+ * The `count` head calls that are new among `headCalls`, against
+ * `baseCalls` (both one hook's, or one file's). A call with the same text as
+ * a base call is that call; a call at least half like a remaining base call
+ * is that call edited. Of the calls left, the least like any base call are
+ * new. So an Effect a pull request only moved, reindented or edited is not
+ * blamed in place of the one it added.
  */
-function newCalls(headCalls, baseCalls, added) {
-  const left = new Map();
-  for (const call of baseCalls)
-    left.set(call.text, (left.get(call.text) ?? 0) + 1);
-  const byText = headCalls.filter(call => {
-    const count = left.get(call.text) ?? 0;
-    if (count > 0) {
-      left.set(call.text, count - 1);
-      return false;
+function newCalls(headCalls, baseCalls, count) {
+  if (count <= 0) return [];
+  let heads = [...headCalls];
+  let bases = [...baseCalls];
+  for (const base of [...bases]) {
+    const same = heads.findIndex(head => head.text === base.text);
+    if (same !== -1) {
+      heads.splice(same, 1);
+      bases.splice(bases.indexOf(base), 1);
     }
-    return true;
-  });
-  if (byText.length) return byText;
-  const onAdded = headCalls.filter(call => added.has(call.line));
-  return onAdded.length ? onAdded : headCalls;
+  }
+  const pairs = [];
+  for (const head of heads)
+    for (const base of bases)
+      pairs.push({head, base, score: likeness(head.text, base.text)});
+  pairs.sort((a, b) => b.score - a.score);
+  const edited = new Set();
+  const used = new Set();
+  for (const {head, base, score} of pairs) {
+    if (score < 0.5) break;
+    if (edited.has(head) || used.has(base)) continue;
+    edited.add(head);
+    used.add(base);
+  }
+  const best = head =>
+    Math.max(0, ...baseCalls.map(base => likeness(head.text, base.text)));
+  return heads
+    .filter(head => !edited.has(head))
+    .sort((a, b) => best(a) - best(b) || a.line - b.line)
+    .slice(0, count)
+    .sort((a, b) => a.line - b.line);
 }
 
 /**
- * Each checked file whose Effect count rises from base to head, with its new
- * calls and why each fails, if it does:
- * - `component`: the file defines a component, so its count cannot grow;
- * - `new-hook`: the call's hook held no Effect at the base and the record
- *   does not approve it;
- * - `no-reason`: no reason comment sits directly above the call.
- * A renamed file is compared with its old path.
+ * The Effects a pull request adds, and why each fails, if it does:
+ * - `component`: a component file's Effect count grows;
+ * - `new-hook`: a hook that held no Effect at the base gains one, and the
+ *   record does not approve it;
+ * - `no-reason`: a hook's Effect count grows and a new Effect has no reason
+ *   comment directly above it.
+ * A component file is compared as a whole, any other file hook by hook, so an
+ * Effect that moves into another hook counts there. A renamed file is compared
+ * with its old path. An Effect that is only edited, or one swapped for
+ * another in the same hook, adds none.
  * @param {any} ts
  * @param {{cwd: string, base: string, head: string, approved?: Set<string>}} options
  */
@@ -378,31 +454,47 @@ export function newEffects(ts, {cwd, base, head, approved = new Set()}) {
       oldFile,
       show(cwd, base, oldFile) ?? '',
     ).calls;
-    if (headFile.calls.length <= baseCalls.length) continue;
-    const added = addedLines(cwd, base, head, oldFile, file);
-    const heldEffects = new Set(baseCalls.map(call => call.owner));
-    for (const call of newCalls(headFile.calls, baseCalls, added)) {
-      const fails = headFile.component
-        ? 'component'
-        : !heldEffects.has(call.owner) &&
-            !(call.owner && approved.has(call.owner))
-          ? 'new-hook'
-          : call.reason
-            ? null
-            : 'no-reason';
-      flagged.push({
-        file,
-        hook: call.hook,
-        line: call.line,
-        owner: call.owner,
-        kind: headFile.component ? 'component' : 'hook',
-        fails,
-        baseCount: baseCalls.length,
-        headCount: headFile.calls.length,
-      });
+    const site = (call, fails) => ({
+      file,
+      hook: call.hook,
+      line: call.line,
+      owner: call.owner,
+      kind: headFile.component ? 'component' : 'hook',
+      fails,
+      baseCount: baseCalls.length,
+      headCount: headFile.calls.length,
+    });
+    if (headFile.component) {
+      for (const call of newCalls(
+        headFile.calls,
+        baseCalls,
+        headFile.calls.length - baseCalls.length,
+      ))
+        flagged.push(site(call, 'component'));
+      continue;
+    }
+    const byOwner = calls => {
+      const groups = new Map();
+      for (const call of calls) {
+        if (!groups.has(call.owner)) groups.set(call.owner, []);
+        groups.get(call.owner).push(call);
+      }
+      return groups;
+    };
+    const baseByOwner = byOwner(baseCalls);
+    for (const [owner, calls] of byOwner(headFile.calls)) {
+      const before = baseByOwner.get(owner) ?? [];
+      const newHook =
+        owner != null && before.length === 0 && !approved.has(owner);
+      for (const call of newCalls(calls, before, calls.length - before.length))
+        flagged.push(
+          site(call, newHook ? 'new-hook' : call.reason ? null : 'no-reason'),
+        );
     }
   }
-  return flagged;
+  return flagged.sort(
+    (a, b) => a.file.localeCompare(b.file) || a.line - b.line,
+  );
 }
 
 const WHY = {
@@ -422,7 +514,7 @@ export function effectsSummary(flagged, {bootstrap = false} = {}) {
       '',
     );
   if (!flagged.length) {
-    lines.push('No checked file gains an Effect call.', '');
+    lines.push('This pull request adds no Effect call to a checked file.', '');
     return `${lines.join('\n')}\n`;
   }
   const failing = flagged.filter(site => site.fails);

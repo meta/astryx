@@ -194,6 +194,14 @@ describe('isComponentSource', () => {
         'export function Slot() {\n  return null;\n}\n',
       ),
     ).toBe(false);
+    // A hook file stays a hook file when it defines a private helper component.
+    expect(
+      isComponentSource(
+        ts,
+        'packages/core/src/Layer/useLayer.tsx',
+        'function ContextLayerSlot() {\n  return <div />;\n}\nexport function useLayer() {\n  return ContextLayerSlot;\n}\n',
+      ),
+    ).toBe(false);
   });
 });
 
@@ -312,7 +320,10 @@ describe('newEffects (spec:architecture:react-component-runtime INV3, INV3a)', (
           ),
         },
       ).failing.map(site => [site.hook, site.fails]),
-    ).toEqual([['useLayoutEffect', 'new-hook']]);
+    ).toEqual([
+      ['useEffect', 'new-hook'],
+      ['useLayoutEffect', 'new-hook'],
+    ]);
     // A new hook beside one that holds an Effect in the same file.
     const twoHooks = `${hookSource(effect('useEffect', REASON))}export function useOther() {\n${effect('useLayoutEffect', REASON)}\n}\n`;
     expect(
@@ -321,6 +332,78 @@ describe('newEffects (spec:architecture:react-component-runtime INV3, INV3a)', (
         {[HOOK_FILE]: twoHooks},
       ).failing.map(site => [site.owner, site.fails]),
     ).toEqual([['useOther', 'new-hook']]);
+  });
+
+  it('judges hook by hook: an Effect moved into a hook that held none counts there', () => {
+    const file = calls =>
+      `export function useA() {\n${calls.a}\n}\nexport function useB() {\n${calls.b}\n}\n`;
+    expect(
+      check(
+        {[HOOK_FILE]: file({a: effect('useEffect', REASON), b: ''})},
+        {[HOOK_FILE]: file({a: '', b: effect('useEffect', REASON)})},
+      ).failing.map(site => [site.owner, site.fails]),
+    ).toEqual([['useB', 'new-hook']]);
+  });
+
+  it('does not blame an edited Effect for the one a pull request adds', () => {
+    const base = {[HOOK_FILE]: hookSource(effect('useEffect'))};
+    const edited = effect('useEffect').replace(
+      'document.title = title;',
+      'document.title = `${title}!`;',
+    );
+    expect(
+      check(base, {
+        [HOOK_FILE]: hookSource(
+          `${edited}\n${effect('useLayoutEffect', REASON)}`,
+        ),
+      }).flagged.map(site => [site.hook, site.fails]),
+    ).toEqual([['useLayoutEffect', null]]);
+  });
+
+  it("judges an Effect in a hook file's helper component by the hook rules", () => {
+    const file = 'packages/core/src/Layer/useLayer.tsx';
+    const source = calls =>
+      `function ContextLayerSlot() {\n  return <div />;\n}\nexport function useLayer() {\n${calls}\n  return ContextLayerSlot;\n}\n`;
+    expect(
+      check(
+        {[file]: source(effect('useEffect', REASON))},
+        {
+          [file]: source(
+            `${effect('useEffect', REASON)}\n${effect('useLayoutEffect')}`,
+          ),
+        },
+      ).failing.map(site => [site.owner, site.fails]),
+    ).toEqual([['useLayer', 'no-reason']]);
+  });
+
+  it('counts an Effect called through a local forwarder', () => {
+    for (const forwarder of [
+      "const useIso = typeof window !== 'undefined' ? useLayoutEffect : useEffect;\n",
+      'const sync = React.useEffect;\n',
+      'const {useEffect: sync} = React;\n',
+    ]) {
+      const call = forwarder.includes('useIso') ? 'useIso' : 'sync';
+      expect(
+        check(
+          {[COMPONENT_FILE]: componentSource('')},
+          {
+            [COMPONENT_FILE]:
+              forwarder + componentSource(`    ${call}(() => {}, []);`),
+          },
+        ).failing.map(site => site.fails),
+        forwarder,
+      ).toEqual(['component']);
+    }
+    expect(
+      check(
+        {[COMPONENT_FILE]: componentSource('')},
+        {
+          [COMPONENT_FILE]: componentSource(
+            "    React['useEffect'](() => {}, []);",
+          ),
+        },
+      ).failing.map(site => site.fails),
+    ).toEqual(['component']);
   });
 
   it('passes a hook file renamed with its hook name unchanged', () => {

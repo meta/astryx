@@ -2484,20 +2484,20 @@ jobs:
         run: node internal/shadcn-registry/verify-full-catalog.mjs --mode ${{ matrix.mode }}
 
   # No new Effects (architecture:react-component-runtime INV3, INV3a): a
-  # component file's Effect count cannot grow; an Effect added elsewhere needs
-  # its reason comment directly above it; a hook that held no Effect at the
-  # merge base must be on the record's approved-hook list. It runs the base's copy of the script and
-  # reads the base's record, so a pull request cannot change the check or the
-  # list that judge it; only the pull request that adds the script runs its
-  # own copy. The test join fails when it fails.
+  # component file's Effect count cannot grow; a hook's new Effect needs its
+  # reason comment directly above it; a hook that held no Effect at the merge
+  # base must be on the record's approved-hook list. It runs the base's copy of
+  # the script and reads the base's record, so a pull request that leaves this
+  # workflow unchanged cannot change the check or the list that judge it; only
+  # the pull request that adds the script runs its own copy. The test join
+  # fails when it fails.
   no-new-effects:
-    needs: [admission]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.admission.result == 'success' && github.event_name == 'pull_request') }}
+    needs: [admission, heavy-ci]
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && needs.admission.result == 'success' && github.event_name == 'pull_request') }}
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
       contents: read
-      pull-requests: read
     steps:
       - name: Check out the base
         uses: actions/checkout@v7
