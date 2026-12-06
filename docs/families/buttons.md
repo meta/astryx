@@ -141,12 +141,13 @@ Membership follows public responsibility, not an import of Button or a rendered
   derive from the effective in-flight value rather than a stale committed value.
 - **FR7 — Shared size preserves family geometry.** Every member's minimum
   height is its size's element-size token (`--size-element-sm|md|lg`), unless
-  a caller's `xstyle` sets `minHeight`, which replaces that floor; a caller
-  that sets `minHeight` with `height` sizes the member, and `minHeight` alone
-  leaves it at the token. Its block padding is
+  a caller's `xstyle` sets `minHeight`, which replaces that floor. A caller's
+  `height` or `minHeight` above the token makes the member that tall; below
+  the token, `height` alone or `minHeight` alone leaves it at the token, and
+  the two together size it. Its block padding is
   `(element size − the label's line height) / 2`, derived from the token and
   the label's line height either way. A member whose label does not wrap and
-  whose caller sets no height is exactly its size token, at every zoom level
+  whose caller sets no `height` or `minHeight` is exactly its size token, at every zoom level
   and text size and under any theme. An icon-only member is square at that size. Implementation gap: in
   the Butter theme an `sm` icon-only member is 34 by 32, because the theme's
   inline padding is wider than the token leaves. Button and IconButton
@@ -267,7 +268,7 @@ leaves the root and the token unchanged: the member holds the token and its
 label is cut, as her answer "Always hold the size token" (2026-12-05 22:06 PT,
 option B) says.
 On a caller's own sizing she chose "Yes: an app's minHeight in xstyle replaces
-the floor"; a caller's `height` alone does not.
+the floor"; a caller's `height` alone below the token does not.
 
 Rejected: a member that grows past its token with its label line; the token as
 a floor no caller can lower.

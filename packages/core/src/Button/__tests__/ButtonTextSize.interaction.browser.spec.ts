@@ -8,7 +8,8 @@
  *   past the element size
  * @output Real-browser evidence that a member whose label does not wrap is
  *   exactly its size token at every text size, zoom level and theme, that a
- *   caller's minHeight replaces the token and its height alone does not, and
+ *   caller's minHeight with height sets a smaller size while either alone
+ *   stops at the token and a minHeight above the token makes it taller, and
  *   that a label line taller than the token is cut at its button's edges
  * @position Browser proof of the Button family's control height
  */
@@ -244,7 +245,7 @@ test('a theme that changes the element-size tokens moves every family member', a
   }
 });
 
-test("a caller's minHeight replaces the size token, and its height alone does not", async ({
+test("a caller's minHeight with height sets a smaller size; either alone stops at the token, and a minHeight above the token makes it taller", async ({
   page,
 }) => {
   await openFamily(page);
@@ -262,4 +263,6 @@ test("a caller's minHeight replaces the size token, and its height alone does no
   );
   expect(caller['Tiny']).toBeCloseTo(20, 1);
   expect(caller['Height only']).toBeCloseTo(28, 1);
+  expect(caller['Min height only']).toBeCloseTo(28, 1);
+  expect(caller['Taller']).toBeCloseTo(40, 1);
 });

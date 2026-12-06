@@ -124,6 +124,8 @@ export const SizeVariants: Story = {
 const callerSizeStyles = stylex.create({
   tiny: {minHeight: 20, height: 20, paddingBlock: 0},
   heightOnly: {height: 20},
+  minHeightOnly: {minHeight: 20},
+  taller: {minHeight: 40},
 });
 
 /**
@@ -177,6 +179,12 @@ export const FamilyHeights: Story = {
             size="sm"
             xstyle={callerSizeStyles.heightOnly}
           />
+          <Button
+            label="Min height only"
+            size="sm"
+            xstyle={callerSizeStyles.minHeightOnly}
+          />
+          <Button label="Taller" size="sm" xstyle={callerSizeStyles.taller} />
         </div>
       </VStack>
     );

@@ -131,9 +131,11 @@ mode, width, tooltip) is Button's, with Button's defaults.
   unless `component:Button` FR12 leaves it out: it repeats the `label`, or a
   Core part's name contains it.
 - **AR3 — Target size.** With the default square aspect, the smallest
-  IconButton with no `width` is 28 by 28 CSS pixels, above the WCAG 2.5.8 24 by
-  24 minimum. A caller `width` or theme icon-only aspect that narrows it below
-  24 CSS pixels leaves target size to that caller or theme.
+  IconButton with no `width` and no caller `minHeight` with `height` is 28 by
+  28 CSS pixels, above the WCAG 2.5.8 24 by 24 minimum. A caller `width` or
+  theme icon-only aspect that narrows it below 24 CSS pixels, or a caller
+  `minHeight` with `height` that makes it smaller than its token
+  (`family:buttons` FR7), leaves target size to that caller or theme.
 - **AR4 — Everything else.** Keyboard, focus indicator, loading announcement,
   and busy or disabled exposure follow `component:Button` AR2–AR5.
 
