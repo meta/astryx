@@ -140,9 +140,8 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 - **PR1 — No global resource.** The group adds no global listener, observer,
   or timer; the native radio group provides the keyboard model. A single-choice
-  group's Tab-press exit handling (`useRadioGroupTabStop` in
-  `packages/core/src/utils/radioGroupTabStop.ts`, shared with
-  `component:RadioList`) runs only on a Tab key press from one of its own
+  group's Tab-press exit handling (`module:RadioList/useRadioGroupTabStop`,
+  shared with `component:RadioList`) runs only on a Tab key press from one of its own
   radios. It takes the group's other radios out of the Tab order for that
   press and puts them back one task later, or when focus leaves the group.
 
