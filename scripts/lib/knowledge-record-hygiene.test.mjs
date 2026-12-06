@@ -19,7 +19,13 @@ describe('findPullRequestReferences', () => {
       'See #14246.',
       'See #1234.',
       'See issue #42.',
-      'See issues 42 and 43.',
+      'See issues #42 and #43.',
+      'See issue 1234.',
+      'See PR: 5555.',
+      'See PR (5555).',
+      'See issue: #12.',
+      'See pull request: 14246.',
+      'See PR \u2013 5555.',
       'See PR123.',
       'See \`https://github.com/meta/astryx/pull/14246\`.',
       'See "https://github.com/meta/astryx/pull/14246".',
@@ -44,7 +50,7 @@ describe('findPullRequestReferences', () => {
 
   it('skips front matter, fenced code, code spans, colors and heading anchors', () => {
     const hits = findPullRequestReferences(
-      `---\nnote: '#12345'\n---\nNeutral \`#777777\`, short \`#0000\`, \`#812\`, color #fff, #333 and #000, rubric item PR1, link [INV3](#inv3).\n\`\`\`\n#14246\n\`\`\`\n`,
+      `---\nnote: '#12345'\n---\nNeutral \`#777777\`, short \`#0000\`, \`#812\`, color #fff, #333, #000 and #0008, rubric item PR1, the hook issues 2 requests per frame, link [INV3](#inv3).\n\`\`\`\n#14246\n\`\`\`\n`,
     );
     expect(hits).toEqual([]);
   });
@@ -86,6 +92,7 @@ describe('findUnnamedDeciders', () => {
       '**Decider:** release owner (`AST-030`)',
       'The rule holds. **Decider:** Specs consistency ruling, 2026-12-07.',
       '| DEC-9 | **Decider:** maintainers | 2026-12-07 |',
+      '**Co-decider:** the release owner, 2026-12-07',
     ];
     const hits = findUnnamedDeciders(`${FRONT}${lines.join('\n')}\n`, owners);
     expect(hits.map(hit => hit.text)).toEqual(lines);
@@ -93,7 +100,7 @@ describe('findUnnamedDeciders', () => {
 
   it('leaves pending and proposed lines and prose that mentions a decider alone', () => {
     const hits = findUnnamedDeciders(
-      `${FRONT}**Decider:** pending owner review\n**Decider:** proposed by \`vjeux\`\nThe original decider: the account the line names.\n- **the original decider** is the account the line names.\n`,
+      `${FRONT}**Decider:** pending owner review\n**Decider:** proposed by \`vjeux\`\nThe original decider: the account the line names.\n- **the original decider** is the account the line names.\nEvery DEC ends with a \`**Decider:**\` line that names its account.\n`,
       owners,
     );
     expect(hits).toEqual([]);
@@ -172,6 +179,11 @@ describe('recordHygieneProblems', () => {
 
   it('reads theme and package records too, and never a plan', () => {
     const root = tree(`${FRONT}Clean.\n`);
+    fs.mkdirSync(path.join(root, 'packages/charts/specs'), {recursive: true});
+    fs.writeFileSync(
+      path.join(root, 'packages/charts/specs/axis.md'),
+      `${FRONT}See #14246.\n`,
+    );
     fs.mkdirSync(path.join(root, 'packages/themes/stone'), {recursive: true});
     fs.writeFileSync(
       path.join(root, 'packages/themes/stone/stone.spec.md'),

@@ -27,26 +27,28 @@ export const BASELINE_PATH = 'scripts/knowledge-record-hygiene.baseline.json';
 
 // Pull request and issue references, in these forms only: a pull or issue
 // URL or path of any repository (`github.com/o/r/pull/1`, `o/r/pull/1`),
-// `owner/astryx#12`, `astryx#12`, a keyword followed by a number ("pull
-// request 12", "pull requests 12 and 13", "PR 12", "PRs 12", "PR#12",
-// "PR-12", "issue #12", "issues 12"; a run-on "PR1" is a rubric id, not a
-// reference, unless it has three or more digits; the keyword and its number
-// are on one line), and a bare `#1234` or `#12345` outside a
-// code span. A bare three-digit `#123` is not one, because colors such as
+// `owner/astryx#12`, `astryx#12`, "pull request", "PR" or a plural, then a
+// number after spaces, `#`, `:`, `(` or a dash ("PR 12", "PR: 12", "PR (12)",
+// "PR#12", "PR-12"; a run-on "PR1" is a rubric id unless it has three or more
+// digits), "issue" or "issues" with `#` or a number of three or more digits
+// ("issue #12", "issue 1234"; "issues 2 requests" is a verb), the keyword and
+// its number on one line, and a bare `#1234` or `#12345` that does not start
+// with 0 (a color such as `#0008` does) outside a code span. A bare three-digit `#123` is not one, because colors such as
 // `#333` share that form; a heading anchor (`#inv3`) is not one either.
 const PR_PATH =
   /(?<![\w.-])(?:https?:\/\/)?(?:www\.)?(?:github\.com\/)?[\w.-]+\/[\w.-]+\/(?:pull|issues)\/\d+/i;
 const PR_NAMED =
-  /(?<![\w-])(?:[\w.-]+\/)?astryx#\d+\b|\b(?:pull requests?|PRs?|issues?)(?:[\s#-]+\d{1,6}|\d{3,6})\b/i;
-const PR_BARE = /(?<![\w/&#-])#\d{4,5}(?![\w-])/;
+  /(?<![\w-])(?:[\w.-]+\/)?astryx#\d+\b|\b(?:pull requests?|PRs?)(?:[\s#:(\-\u2013\u2014]+\d{1,6}|\d{3,6})\b|\bissues?(?:[\s:(\-\u2013\u2014]*#\s*\d{1,6}|[\s:(\-\u2013\u2014]+\d{3,6}|\d{3,6})\b/i;
+const PR_BARE = /(?<![\w/&#-])#[1-9]\d{3,4}(?![\w-])/;
 
 // A Decider label: bold with any words before "decider", anywhere on the line
-// (`**Decider:**`, `**Second amendment decider:**`, after other text or in a
-// table cell), or a plain `Decider:` as the first word of a line or list item.
+// outside a code span (`**Decider:**`, `**Co-decider:**`, `**Second
+// amendment decider:**`, after other text or in a table cell), or a plain `Decider:` as the first word of a line or list item.
 // Prose that says "The decider: …" is not a label. The value runs to the end of
 // the line or of its table cell; the check reads one line at a time.
-const DECIDER_BOLD = /\*\*(?:[\w-]+\s)*?[Dd]eciders?(?::\*\*|\*\*:)\s*([^|]*)/;
-const DECIDER_PLAIN = /^\s*(?:[-*+]\s+|\d+[.)]\s+)?Deciders?:\s*([^|]*)/;
+const DECIDER_BOLD =
+  /\*\*(?:[\w-]+\s)*?(?:\w+-)?[Dd]eciders?(?::\*\*|\*\*:)([^|]*)/;
+const DECIDER_PLAIN = /^\s*(?:[-*+]\s+|\d+[.)]\s+)?Deciders?:([^|]*)/;
 const PROPOSED = /^proposed\b/i;
 const PLACEHOLDER = /^(?:pending|tbd)\b|<[^>]*>/i;
 const DATE = /^\d{4}(?:-\d{2}){0,2}$/;
@@ -94,8 +96,16 @@ function namesAccount(value, knownAccounts) {
 }
 
 function deciderValue(text) {
-  const match = text.match(DECIDER_BOLD) ?? text.match(DECIDER_PLAIN);
-  return match ? match[1].trim() : null;
+  // A label quoted in a code span is text about labels, not a label: find the
+  // label with code spans blanked to the same length, then read the value from
+  // the line as written.
+  const blanked = text.replace(/(`+)[^`]*?\1/g, span =>
+    ' '.repeat(span.length),
+  );
+  const match = blanked.match(DECIDER_BOLD) ?? blanked.match(DECIDER_PLAIN);
+  if (!match) return null;
+  const valueStart = match.index + match[0].length - match[1].length;
+  return text.slice(valueStart).split('|')[0].trim();
 }
 
 /** Decider lines that name no account, such as an agent's ruling. */
