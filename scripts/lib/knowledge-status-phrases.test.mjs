@@ -296,7 +296,7 @@ describe('gap sections', () => {
 });
 
 describe('paths', () => {
-  it('reads spec, architecture, family and design records, never plans', () => {
+  it('reads every record, never a plan', () => {
     expect(isStatusCheckedPath('docs/specs/AST-001/spec.md')).toBe(true);
     expect(
       isStatusCheckedPath('docs/specs/components/Table/Table.spec.md'),
@@ -304,8 +304,11 @@ describe('paths', () => {
     expect(
       isStatusCheckedPath('docs/architecture/knowledge-contracts.md'),
     ).toBe(true);
-    expect(isStatusCheckedPath('docs/specs/AST-001/plan.md')).toBe(false);
     expect(isStatusCheckedPath('docs/families/action-groups.md')).toBe(true);
-    expect(isStatusCheckedPath('docs/design/bidirectionality.md')).toBe(true);
+    expect(isStatusCheckedPath('packages/themes/stone/stone.spec.md')).toBe(
+      true,
+    );
+    expect(isStatusCheckedPath('docs/specs/AST-001/plan.md')).toBe(false);
+    expect(isStatusCheckedPath('scripts/check-knowledge.mjs')).toBe(false);
   });
 });

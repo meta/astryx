@@ -7,20 +7,22 @@
  *   baseline (and the base revision's baseline in a pull request)
  * @output Findings per record line; `pnpm check:knowledge` fails on a finding
  *   the baseline does not hold, on a baseline entry that no longer occurs,
- *   and on a baseline entry the base revision's baseline lacks
+ *   and on a baseline entry the base revision's baseline lacks, and warns on
+ *   a status phrase that can also describe behavior
  * @position Record-writing check beside scripts/check-knowledge.mjs
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
 
-import {findStatusPhrases} from './knowledge-status-phrases.mjs';
+import {
+  FAILING_STATUS_PHRASES,
+  findStatusPhrases,
+  isStatusCheckedPath,
+} from './knowledge-status-phrases.mjs';
 
 /** The shrink-only list of findings that existed when the check arrived. */
 export const BASELINE_PATH = 'scripts/knowledge-record-hygiene.baseline.json';
-
-/** Paths the check never reads: a plan orders work by design. */
-const EXCLUDED_PATHS = [/^docs\/specs\/[^/]+\/plan\.md$/];
 
 // A pull or issue URL of any repository, `owner/astryx#1234`, `astryx#1234`,
 // "PR 1234" or "PR#1234", or a bare `#1234` outside a code span. A heading
@@ -32,7 +34,7 @@ const PR_BARE = /(?<![\w/&#-])#\d{4,5}(?![\w-])/;
 // A Decider label, bold or plain, at the start of a list item or after a
 // Reference on the same line.
 const DECIDER_LABEL =
-  /(?:^|\s|\*\*)(?:[A-Z][\w-]*\s)?[Dd]eciders?(?::\*\*|\*\*:|:)\s*(.*)$/;
+  /(?:^\s*(?:[-*]\s+)?|\*\*Reference:\*\*[^*]*?)\*{0,2}(?:[A-Z][\w-]*\s)?[Dd]eciders?(?::\*\*|\*\*:|:)\s*(.*)$/;
 const PROPOSED = /^proposed\b/i;
 const PLACEHOLDER = /^(?:pending|tbd)\b|<[^>]*>/i;
 const LOGIN = /^@?[A-Za-z0-9][A-Za-z0-9-]{0,38}$/;
@@ -76,7 +78,7 @@ export function findPullRequestReferences(content) {
 /**
  * Whether the first field of a Decider line names accounts only: logins that
  * are backtick-quoted, `@`-prefixed, or listed in the repository's owner
- * files, joined by "and" or "&", each with an optional parenthetical role.
+ * files (CODEOWNERS, ENGOWNERS, DESIGNOWNERS), joined by "and" or "&", each with an optional parenthetical role.
  */
 function namesAccounts(value, knownAccounts) {
   const first = value.split(/[;,]/)[0].trim();
@@ -95,11 +97,6 @@ function deciderValue(text) {
   return match ? match[1].trim() : null;
 }
 
-function isPlaceholderDecider(text) {
-  const value = deciderValue(text);
-  return value != null && (PROPOSED.test(value) || PLACEHOLDER.test(value));
-}
-
 /** Decider lines that name no account, such as an agent's ruling. */
 export function findUnnamedDeciders(content, knownAccounts = new Set()) {
   const hits = [];
@@ -114,18 +111,23 @@ export function findUnnamedDeciders(content, knownAccounts = new Set()) {
   return hits;
 }
 
-/** Every finding in one record. */
+/**
+ * Every finding in one record. A status phrase from FAILING_STATUS_PHRASES
+ * fails; the other status phrases are warnings (`warning: true`). Status is
+ * not read on a Decider line, which the Decider rule judges.
+ */
 export function findRecordHygiene(content, knownAccounts = new Set()) {
   const lines = String(content ?? '').split(/\r?\n/);
+  const failing = new Set(FAILING_STATUS_PHRASES);
   return [
     ...findStatusPhrases(content)
-      // A pending Decider line is an allowed placeholder, not a status line.
-      .filter(hit => !isPlaceholderDecider(lines[hit.line - 1] ?? ''))
+      .filter(hit => deciderValue(lines[hit.line - 1] ?? '') == null)
       .map(hit => ({
         kind: 'status',
         line: hit.line,
         text: hit.text,
         detail: hit.phrase,
+        warning: !failing.has(hit.phrase),
       })),
     ...findPullRequestReferences(content).map(hit => ({
       kind: 'pr-reference',
@@ -138,10 +140,14 @@ export function findRecordHygiene(content, knownAccounts = new Set()) {
   ];
 }
 
-/** The logins the repository's CODEOWNERS and ENGOWNERS files name. */
+/** The logins the repository's owner files name. */
 export function knownAccountsIn(root) {
   const accounts = new Set();
-  for (const file of ['.github/CODEOWNERS', '.github/ENGOWNERS']) {
+  for (const file of [
+    '.github/CODEOWNERS',
+    '.github/ENGOWNERS',
+    '.github/DESIGNOWNERS',
+  ]) {
     const full = path.join(root, file);
     if (!fs.existsSync(full)) continue;
     for (const match of fs.readFileSync(full, 'utf8').matchAll(/@([\w-]+)/g)) {
@@ -175,16 +181,16 @@ export function recordHygieneProblems(root, recordPaths, baseBaseline = null) {
   const knownAccounts = knownAccountsIn(root);
   const findings = [];
   for (const filePath of recordPaths) {
-    if (!filePath.endsWith('.md')) continue;
-    if (EXCLUDED_PATHS.some(pattern => pattern.test(filePath))) continue;
+    if (!isStatusCheckedPath(filePath)) continue;
     const content = fs.readFileSync(path.join(root, filePath), 'utf8');
     for (const hit of findRecordHygiene(content, knownAccounts)) {
       findings.push({path: filePath, ...hit});
     }
   }
   const problems = [];
+  const warnings = findings.filter(finding => finding.warning);
   const remaining = countByKey(baseline);
-  for (const finding of findings) {
+  for (const finding of findings.filter(finding => !finding.warning)) {
     const k = key(finding);
     if ((remaining.get(k) ?? 0) > 0) {
       remaining.set(k, remaining.get(k) - 1);
@@ -217,5 +223,5 @@ export function recordHygieneProblems(root, recordPaths, baseBaseline = null) {
       );
     }
   }
-  return {problems, findings};
+  return {problems, findings, warnings};
 }

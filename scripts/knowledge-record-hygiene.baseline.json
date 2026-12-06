@@ -255,91 +255,6 @@
     "text": "**Decider:** Specs consistency ruling, `2026-12-05`, applying `spec:AST-055`"
   },
   {
-    "path": "docs/specs/components/MediaPlayer/MediaPlayer.spec.md",
-    "kind": "unnamed-decider",
-    "text": "**Decider:** ernestt, 2026-11-03"
-  },
-  {
-    "path": "docs/specs/components/MediaPlayer/MediaPlayer.spec.md",
-    "kind": "unnamed-decider",
-    "text": "**Decider:** ernestt, 2026-11-03"
-  },
-  {
-    "path": "docs/specs/components/MediaPlayer/MediaPlayer.spec.md",
-    "kind": "unnamed-decider",
-    "text": "**Decider:** ernestt, 2026-11-03"
-  },
-  {
-    "path": "docs/specs/components/MediaPlayer/MediaPlayer.spec.md",
-    "kind": "unnamed-decider",
-    "text": "**Decider:** ernestt, 2026-11-03"
-  },
-  {
-    "path": "docs/specs/components/MediaPlayer/MediaPlayer.spec.md",
-    "kind": "unnamed-decider",
-    "text": "**Decider:** ernestt, 2026-11-03"
-  },
-  {
-    "path": "docs/specs/components/MediaPlayer/MediaPlayer.spec.md",
-    "kind": "unnamed-decider",
-    "text": "**Decider:** ernestt, 2026-11-03"
-  },
-  {
-    "path": "docs/specs/components/MediaPlayer/MediaPlayer.spec.md",
-    "kind": "unnamed-decider",
-    "text": "**Decider:** ernestt, 2026-11-03"
-  },
-  {
-    "path": "docs/specs/components/MediaPlayer/MediaPlayer.spec.md",
-    "kind": "unnamed-decider",
-    "text": "**Decider:** ernestt, 2026-11-04"
-  },
-  {
-    "path": "docs/specs/components/MediaPlayer/MediaPlayer.spec.md",
-    "kind": "unnamed-decider",
-    "text": "**Decider:** ernestt, 2026-11-04"
-  },
-  {
-    "path": "docs/specs/components/MediaPlayer/MediaPlayer.spec.md",
-    "kind": "unnamed-decider",
-    "text": "**Decider:** ernestt, 2026-11-05"
-  },
-  {
-    "path": "docs/specs/components/MediaPlayer/MediaPlayer.spec.md",
-    "kind": "unnamed-decider",
-    "text": "**Decider:** ernestt, 2026-11-04"
-  },
-  {
-    "path": "docs/specs/components/MediaPlayer/MediaPlayer.spec.md",
-    "kind": "unnamed-decider",
-    "text": "**Decider:** ernestt, 2026-11-04"
-  },
-  {
-    "path": "docs/specs/components/MediaPlayer/MediaPlayer.spec.md",
-    "kind": "unnamed-decider",
-    "text": "**Decider:** ernestt, 2026-11-04"
-  },
-  {
-    "path": "docs/specs/components/MediaPlayer/MediaPlayer.spec.md",
-    "kind": "unnamed-decider",
-    "text": "**Decider:** ernestt, 2026-11-04"
-  },
-  {
-    "path": "docs/specs/components/MediaPlayer/MediaPlayer.spec.md",
-    "kind": "unnamed-decider",
-    "text": "**Decider:** ernestt, 2026-11-04"
-  },
-  {
-    "path": "docs/specs/components/MediaPlayer/MediaPlayer.spec.md",
-    "kind": "unnamed-decider",
-    "text": "**Decider:** ernestt, 2026-11-05"
-  },
-  {
-    "path": "docs/specs/components/MobileNav/MobileNav.spec.md",
-    "kind": "status",
-    "text": "**Decider:** `cixzhang`, pending owner review"
-  },
-  {
     "path": "docs/specs/components/Popover/Popover.spec.md",
     "kind": "status",
     "text": "DEC-4 below (pending owner review) adds one public concept: the surface padding"
@@ -468,21 +383,6 @@
     "path": "docs/specs/components/Stepper/Stepper.spec.md",
     "kind": "pr-reference",
     "text": "| FR7  | The horizontal clip mirrors under `dir=\"rtl\"`, so the hole stays at the indicator rather than moving to the join between steps.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Reviewed defect (PR #5495)                                                                                                                                            | Settled                   |"
-  },
-  {
-    "path": "docs/specs/components/TabList/TabList.spec.md",
-    "kind": "status",
-    "text": "| FR3 | `edge?: 'padded' \\| 'bleed'` MUST become the canonical API, with `bleed` selecting FR1–FR2 geometry and `padded` the omitted default, without changing either.                                                                                                                                                                                                                                                                                     | `architecture:container-padding/INV10`; `component:TabList/DEC-1` | Accepted contract; implementation pending                |"
-  },
-  {
-    "path": "docs/specs/components/TabList/TabList.spec.md",
-    "kind": "status",
-    "text": "| FR4 | During the deprecation window, omitted `edge` plus `isFullBleed={true}` MUST produce the canonical `bleed` behavior. Explicit `edge` MUST remain authoritative when both props are supplied.                                                                                                                                                                                                                                                       | Compatibility decision                                            | Accepted contract; implementation pending                |"
-  },
-  {
-    "path": "docs/specs/components/TabList/TabList.spec.md",
-    "kind": "status",
-    "text": "| FR5 | `isFullBleed` MUST be removed in the next minor release only after maintained docs/examples use `edge`, both paths have compatibility evidence, and the removal includes a `[breaking]` Changeset plus an `astryx upgrade` codemod for mechanical consumer migration.                                                                                                                                                                              | `component:TabList/DEC-1`; `spec:AST-017/DEC-1`                   | Accepted contract; implementation pending                |"
   },
   {
     "path": "docs/specs/components/Table/plugins/rowStatus/useTableRowStatus.spec.md",

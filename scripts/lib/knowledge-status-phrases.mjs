@@ -40,6 +40,27 @@ export const STATUS_PHRASES = [
 ];
 
 /**
+ * The phrases that state only status, with no behavior reading. The record
+ * hygiene check fails on these; the rest of STATUS_PHRASES stay warnings,
+ * because the same words can describe behavior ("lands before focus moves").
+ */
+export const FAILING_STATUS_PHRASES = [
+  'has not started',
+  'have not started',
+  'no code yet',
+  'no code exists',
+  'no module exists',
+  'not yet built',
+  'not implemented yet',
+  'not yet implemented',
+  'follow-up work',
+  'pending owner review',
+  'pending engineering-owner review',
+  'implementation pending',
+  'follow-up pull request',
+];
+
+/**
  * A record may carry one status line: a `Status:` line, or a line that is only
  * an in-progress statement. An in-progress phrase inside a longer sentence,
  * such as "a drag in progress", is not a status line.
@@ -61,14 +82,6 @@ export const BEHAVIOR_CONTEXTS = [
   /\bfix\s+lands\s+before\b/gi,
 ];
 
-/** Record roots the check reads. */
-export const CHECKED_ROOTS = [
-  'docs/specs/',
-  'docs/architecture/',
-  'docs/families/',
-  'docs/design/',
-];
-
 /** Paths the check never reads: a plan orders work by design. */
 export const EXCLUDED_PATHS = [/^docs\/specs\/[^/]+\/plan\.md$/];
 
@@ -84,7 +97,6 @@ const IN_PROGRESS = wordPattern('in progress');
 
 export function isStatusCheckedPath(filePath) {
   return (
-    CHECKED_ROOTS.some(root => filePath.startsWith(root)) &&
     filePath.endsWith('.md') &&
     !EXCLUDED_PATHS.some(pattern => pattern.test(filePath))
   );

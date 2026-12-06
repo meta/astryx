@@ -30,11 +30,11 @@ describe('findPullRequestReferences', () => {
 });
 
 describe('findUnnamedDeciders', () => {
-  const owners = new Set(['cixzhang', 'vjeux']);
+  const owners = new Set(['cixzhang', 'vjeux', 'ernestt']);
 
   it('accepts a quoted, @-prefixed or owner-file login, joined deciders and a role in parentheses', () => {
     const hits = findUnnamedDeciders(
-      `${FRONT}**Decider:** cixzhang, 2026-10-22\n**Decider:** \`ernestt\`, \`2026-12-06 05:17 PT\`\n**Decider:** @ernestt, 2026-11-03\n**Deciders:** cixzhang and vjeux, 2026-11-01\n**Decider:** \`cixzhang\` (owner), 2026-11-02\n`,
+      `${FRONT}**Decider:** cixzhang, 2026-10-22\n**Decider:** ernestt, 2026-11-03\n**Decider:** \`josephfarina\`, \`2026-12-06 05:17 PT\`\n**Decider:** @ernestt, 2026-11-03\n**Deciders:** cixzhang and vjeux, 2026-11-01\n**Decider:** \`cixzhang\` (owner), 2026-11-02\n`,
       owners,
     );
     expect(hits).toEqual([]);
@@ -58,11 +58,30 @@ describe('findUnnamedDeciders', () => {
 });
 
 describe('findRecordHygiene', () => {
-  it('reads no status phrase on a pending Decider line', () => {
+  it('reads no status on a Decider line, pending or not', () => {
     const kinds = findRecordHygiene(
-      `${FRONT}**Decider:** pending owner review\nImplementation pending for FR2.\n`,
+      `${FRONT}**Decider:** pending owner review\n**Decider:** \`cixzhang\`, pending owner review\nImplementation pending for FR2.\n`,
     ).map(hit => [hit.kind, hit.line]);
-    expect(kinds).toEqual([['status', 6]]);
+    expect(kinds).toEqual([['status', 7]]);
+  });
+
+  it('warns, and does not fail, on a status phrase that can describe behavior', () => {
+    const hits = findRecordHygiene(
+      `${FRONT}The exit animation lands before focus moves to the opener.\nDuring phase 1 of the gesture, the sheet follows the finger.\nThe module is not yet implemented.\n`,
+    ).map(hit => [hit.detail, hit.warning]);
+    expect(hits).toEqual([
+      ['lands before', true],
+      ['phase 1', true],
+      ['not yet implemented', false],
+    ]);
+  });
+
+  it('reads prose that mentions a decider as prose', () => {
+    expect(
+      findUnnamedDeciders(
+        `${FRONT}The original decider: the account the line names.\n`,
+      ),
+    ).toEqual([]);
   });
 });
 
@@ -94,6 +113,13 @@ describe('recordHygieneProblems', () => {
     const root = tree(`${FRONT}\nIntro.\nSee #14246.\n`, [
       {path: file, kind: 'pr-reference', text: 'See #14246.'},
     ]);
+    expect(recordHygieneProblems(root, [file]).problems).toEqual([]);
+  });
+
+  it('reads design owners from DESIGNOWNERS', () => {
+    const root = tree(`${FRONT}**Decider:** ernestt, 2026-11-03\n`);
+    fs.mkdirSync(path.join(root, '.github'), {recursive: true});
+    fs.writeFileSync(path.join(root, '.github/DESIGNOWNERS'), '* @ernestt\n');
     expect(recordHygieneProblems(root, [file]).problems).toEqual([]);
   });
 

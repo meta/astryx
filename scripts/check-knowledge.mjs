@@ -2592,15 +2592,25 @@ async function main() {
       baseBaseline = null;
     }
   }
-  problems.push(
-    ...recordHygieneProblems(
-      root,
-      discoverKnowledgeRecords(root).map(absolutePath =>
-        path.relative(root, absolutePath).split(path.sep).join('/'),
-      ),
-      baseBaseline,
-    ).problems,
+  const hygiene = recordHygieneProblems(
+    root,
+    discoverKnowledgeRecords(root).map(absolutePath =>
+      path.relative(root, absolutePath).split(path.sep).join('/'),
+    ),
+    baseBaseline,
   );
+  problems.push(...hygiene.problems);
+  if (hygiene.warnings.length) {
+    console.warn(
+      `Records may state temporary project status (${hygiene.warnings.length}; warning only). Describe the system, or keep one Status line:`,
+    );
+    for (const {path: filePath, line, detail} of hygiene.warnings)
+      console.warn(
+        process.env.GITHUB_ACTIONS === 'true'
+          ? `::warning file=${filePath},line=${line},title=Project status in a record::"${detail}"`
+          : `- ${filePath}:${line}: "${detail}"`,
+      );
+  }
   if (baseIndex !== -1) {
     const baseRevision = process.argv[baseIndex + 1];
     if (!baseRevision) throw new Error('--base requires a revision.');
