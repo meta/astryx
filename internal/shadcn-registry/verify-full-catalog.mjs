@@ -306,7 +306,10 @@ function loadCatalog() {
     // registry root, and an alias keeps the old name it stood for; each must
     // serve the canonical item's exact bytes.
     const rawAliases = item.astryx?.aliases ?? [];
-    if (!Array.isArray(rawAliases) || rawAliases.some(a => typeof a !== 'string')) {
+    if (
+      !Array.isArray(rawAliases) ||
+      rawAliases.some(a => typeof a !== 'string')
+    ) {
       fail(`${name} has invalid astryx.aliases`);
     }
     const organized = [registryPath, ...rawAliases];
