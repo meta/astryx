@@ -1057,7 +1057,7 @@ export function formatReport(
   }
   if (deferred?.unlisted.length) {
     lines.push(
-      'On-demand loads outside the closed list (INV1, INV11: a Core module loads statically unless the record lists its surface):',
+      'import() calls outside the closed DEFERRED_LOADS list (INV1, INV11: make the load static, or add its row to DEFERRED_LOADS, which the base comparison reports for review):',
       ...deferred.unlisted.map(load => `  ${load}`),
       '',
     );
@@ -1071,7 +1071,7 @@ export function formatReport(
   }
   if (deferred?.added.length) {
     lines.push(
-      "DEFERRED_LOADS rows the base branch does not hold (reported for the record owner's review: a moved or renamed load, or a new on-demand surface):",
+      'DEFERRED_LOADS rows the base branch does not hold (reported for review: a moved or renamed load, a new on-demand surface, or a new import() added with its own row):',
       ...deferred.added.map(load => `  ${load}`),
       '',
     );
@@ -1079,7 +1079,9 @@ export function formatReport(
   lines.push(
     comparison.ok && (mustNotReach?.ok ?? true) && (deferred?.ok ?? true)
       ? 'Component import boundaries hold.'
-      : `Component import boundaries fail. Fix the import, or ask the owner of ${RECORD} to change its allowlist or its "Must not reach" table.`,
+      : comparison.ok && (mustNotReach?.ok ?? true)
+        ? 'Component import boundaries fail on the closed list of on-demand loads. Make the load static, delete a gone row, or add the import() to DEFERRED_LOADS for review.'
+        : `Component import boundaries fail. Fix the import, or ask the owner of ${RECORD} to change its allowlist or its "Must not reach" table.`,
   );
   return lines.join('\n');
 }
