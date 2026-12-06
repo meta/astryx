@@ -57,7 +57,9 @@ const styles = stylex.create({
   }),
   tableWidth: (width: number) => ({inlineSize: width}),
   cell: {boxSizing: 'border-box', paddingBlock: 0},
-  header: {
+  // The body rows scroll under the header, so each header cell paints over
+  // them. WebKit does not position a table row, so the cells carry it.
+  headerCell: {
     position: 'relative',
     zIndex: 1,
     backgroundColor: colorVars['--color-background-surface'],
@@ -410,7 +412,7 @@ export function useTableInfinityVirtualization<
       transformHeaderRow: render => ({
         ...render,
         htmlProps: {...render.htmlProps, 'aria-rowindex': 1},
-        xstyle: [...render.xstyle, styles.header, styles.height(headerHeight)],
+        xstyle: [...render.xstyle, styles.height(headerHeight)],
       }),
       transformHeaderCell: (render, _column, index) => ({
         ...render,
@@ -418,7 +420,7 @@ export function useTableInfinityVirtualization<
           ...render.htmlProps,
           'aria-colindex': range.column.start + index + 1,
         },
-        xstyle: [...render.xstyle, styles.cell],
+        xstyle: [...render.xstyle, styles.cell, styles.headerCell],
       }),
       transformBodyCell: (render, _column, _row, index) => ({
         ...render,
