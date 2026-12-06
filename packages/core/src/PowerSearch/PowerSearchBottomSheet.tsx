@@ -1026,6 +1026,10 @@ export function PowerSearchBottomSheet({
     announceRef.current?.(message);
   }, []);
 
+  const resultCountMessage = useCallback(
+    (count: number) => t('@astryx.typeahead.resultCount', {count}),
+    [t],
+  );
   const {
     contentQuery,
     contentAnswer,
@@ -1038,7 +1042,7 @@ export function PowerSearchBottomSheet({
     isOpen,
     announce,
     stepRef,
-    t,
+    resultCountMessage,
   });
 
   // The controlled `isOpen` opens and closes the flow; the step follows it in

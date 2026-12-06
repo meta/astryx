@@ -6,7 +6,7 @@
  * @file usePowerSearchContentQuery.ts
  * @input Uses React state, refs and Effects; the sheet's search source and
  *   config, the open state, the active sheet's announce, the step ref and the
- *   translator
+ *   spoken result-count message
  * @output Exports usePowerSearchContentQuery, which owns the Add filter
  *   content search: its typed text, its answer, and the search source's
  *   waiting query; plus listedContentRows and MAX_BROWSE_MENU_ITEMS
@@ -15,7 +15,6 @@
  */
 
 import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
-import type {TranslatorFn} from '../i18n/useTranslator';
 import {
   isSameConfigContent,
   type SheetSuggestionSource,
@@ -58,7 +57,8 @@ export interface PowerSearchContentQueryOptions {
   announce: (message: string) => void;
   /** The flow's current step; the result count is spoken only on Add filter. */
   stepRef: {readonly current: string | null};
-  t: TranslatorFn;
+  /** The spoken count of the rows a settled query lists. */
+  resultCountMessage: (count: number) => string;
 }
 
 export interface PowerSearchContentQuery {
@@ -76,7 +76,7 @@ export function usePowerSearchContentQuery({
   isOpen,
   announce,
   stepRef,
-  t,
+  resultCountMessage,
 }: PowerSearchContentQueryOptions): PowerSearchContentQuery {
   const [contentQuery, setContentQuery] = useState('');
   // The content search's answer for the typed query: the rows the flow holds
@@ -132,12 +132,19 @@ export function usePowerSearchContentQuery({
         // nothing shows the empty state, which speaks for itself.
         const count = listedContentRows(items, config).length;
         if (count > 0 && stepRef.current === 'fields') {
-          announce(t('@astryx.typeahead.resultCount', {count}));
+          announce(resultCountMessage(count));
         }
       };
       void results.then(settle, () => settle(shown));
     },
-    [announce, config, endContentQuery, suggestionSource, t],
+    [
+      announce,
+      config,
+      endContentQuery,
+      resultCountMessage,
+      stepRef,
+      suggestionSource,
+    ],
   );
   // Synchronizes the content search with a replaced search source. A config
   // whose content changed lists other rows, so the query on hand ends before
