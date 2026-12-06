@@ -518,9 +518,10 @@ function readControlClock(control: readonly TrackedFrame[]): {
   readonly origin: number | null;
 } {
   const cycle = 2 * CONTROL_LEG_MS;
-  const usable = control.flatMap((frame, i) => {
+  const ordered = [...control].sort((a, b) => a.t - b.t);
+  const usable = ordered.flatMap((frame, i) => {
     const x = frame.box?.x;
-    const before = i > 0 ? control[i - 1].box?.x : undefined;
+    const before = i > 0 ? ordered[i - 1].box?.x : undefined;
     if (
       x == null ||
       x < CONTROL_EDGE ||
@@ -1190,6 +1191,11 @@ export async function blockMainThread(
     timeout?: number;
   } = {},
 ): Promise<BlockedWindow> {
+  if (!Number.isFinite(ms) || ms < 0) {
+    throw new RangeError(
+      `blockMainThread: ms must be a non-negative finite number, got ${ms}`,
+    );
+  }
   const minProgress = Math.max(minProgressMs, ONE_FRAME_MS);
   if (pseudoElement != null && during == null) {
     throw new TypeError(
@@ -2217,6 +2223,7 @@ function predictionOf(
         points.reduce((sum, [p, v]) => sum + (p - meanP) * (v - meanV), 0) /
         spread;
       const worst = Math.max(
+        0,
         ...shown
           .filter(f => f.t >= judged.from && f.t <= judged.to)
           .map(f =>
@@ -2880,6 +2887,16 @@ function judgeBusyWindow(
   /** Why the replay could not predict the frames: the caller judges again. */
   fallback?: string;
 } {
+  if (!Number.isFinite(marginMs) || marginMs < 0) {
+    throw new RangeError(
+      `busyWindowProof: marginMs must be a non-negative finite number, got ${marginMs}`,
+    );
+  }
+  if (window.to - marginMs < window.from + marginMs) {
+    throw new RangeError(
+      `busyWindowProof: window span ${(window.to - window.from).toFixed(1)} ms is shorter than twice marginMs (${2 * marginMs} ms)`,
+    );
+  }
   let end = window.to - marginMs;
   if (settledWithin != null && settledWithinSteps != null) {
     throw new Error(
