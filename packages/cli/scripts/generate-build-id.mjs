@@ -15,8 +15,9 @@ import {fileURLToPath} from 'node:url';
 import {CLI_ROOT} from '../foundation/fs/paths.mjs';
 import {BUILD_ID_FILE} from '../foundation/fs/gather-cache.mjs';
 
-/** A published file the hash leaves out: tests, and the id itself. */
-const SKIP = /(?:\.test\.|\.spec\.|\/__tests__\/|\/__mocks__\/|\.bench\.)/;
+/** Files the package does not publish, which the hash leaves out: tests and fixtures. */
+const SKIP =
+  /(?:\.test\.|\.spec\.|\/__tests__\/|\/__mocks__\/|\/__fixtures__\/|\.bench\.)/;
 
 /**
  * Every published file under `dir`, as paths relative to the package.

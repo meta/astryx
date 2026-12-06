@@ -115,7 +115,7 @@ describe('the packed package', () => {
     const pkg = JSON.parse(
       fs.readFileSync(path.join(CLI_ROOT, 'package.json'), 'utf8'),
     );
-    expect(pkg.scripts.prepack).toContain(
+    expect(pkg.scripts['prepack:stores']).toContain(
       'scripts/generate-template-components.mjs',
     );
   });
