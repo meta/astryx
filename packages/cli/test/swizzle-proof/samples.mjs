@@ -685,6 +685,29 @@ export const samples = {
     }
     return React.createElement(Sample);
   },
+  // The hook fills columns from the Table's data, so the sample gives both.
+  lab__useTableHeatmapColumns: ({React, mod, Core}) => {
+    const data = [
+      {id: 'north', region: 'North', sales: 12},
+      {id: 'south', region: 'South', sales: 41},
+      {id: 'west', region: 'West', sales: 80},
+    ];
+    const columns = {sales: {}};
+    function Sample() {
+      const heat = mod.useTableHeatmapColumns({data, columns});
+      return React.createElement(Core.Table, {
+        data,
+        columns: [
+          {key: 'region', header: 'Region'},
+          {key: 'sales', header: 'Sales'},
+        ],
+        idKey: 'id',
+        'aria-label': 'Sales',
+        plugins: {heat},
+      });
+    }
+    return React.createElement(Sample);
+  },
   lab__MediaPlayer: ({C, React, mod, Pkg}) =>
     React.createElement(
       C,
