@@ -205,7 +205,8 @@ a participating component's paint and content sit relative to the host's content
 edges, and each states its bounded geometry:
 
 - `padded`: the component keeps its own inset and reads no host padding. It is
-  a self-compensating component's default, and omission means it.
+  a self-compensating component's default, and omission means it unless a
+  holding container signals another default (INV16).
 - `flush`: the component removes its own inset, so content and paint share the
   component's edges. It reads no host padding.
 - `outset`: paint reaches past the host content line by the smaller of the
@@ -395,8 +396,9 @@ without dropping the active theme's Section default.
   edge treatment with the values `padded`, `flush`, `outset`, `bleed`, and the
   side-specific `outsetStart` and `outsetEnd` defined above. Each component contract states the edges a value applies to,
   its bounded geometry, and when content reaches the host line, and exposes only
-  the values it admits. Omission means `padded`, except that an anatomy
-  container keeps its documented omission behavior. `isFullBleed` remains for a
+  the values it admits. Omission means `padded`, or the default a holding
+  container signals (INV16), except that an anatomy container keeps its
+  documented omission behavior. `isFullBleed` remains for a
   surface whose public promise is to consume the full host inset without a
   content line of its own. `edgeCompensation` survives as List's deprecated
   alias of `edge="outset"` and in the released `endContentEdgeCompensation` of

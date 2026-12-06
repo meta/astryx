@@ -210,7 +210,8 @@ does, because the Toolbar's slot aligns it.
 
 - **ORD1 — Public input.** Resolve explicit `edge`; otherwise map
   `isFullBleed={true}` to `bleed` during the compatibility window; otherwise use
-  `padded`.
+  the default a holding container signals (FR9,
+  `architecture:container-padding` INV16); otherwise use `padded`.
   `outset` with `layout="fill"` resolves to `padded`.
 - **ORD2 — Host geometry.** Use the host's padding at each logical edge, with a
   missing value meaning zero.
