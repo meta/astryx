@@ -387,7 +387,7 @@ export function applyWrites(plans) {
       staged.push({...plan, temporary, original, mode});
     }
 
-    // Under a folder lock (the theme editor's), a run that lost the lock
+    // Under a folder lock, a run that lost the lock
     // while it was stopped publishes nothing. Outside a lock this does
     // nothing.
     stillHolds();

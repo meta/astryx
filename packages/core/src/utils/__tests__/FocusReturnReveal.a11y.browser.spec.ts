@@ -130,6 +130,14 @@ async function openFromKeyboard(page: Page, member: Member): Promise<void> {
   await page.keyboard.press('Enter');
   const surface = member.surface(page);
   await expect(surface).toBeVisible();
+  // A keyboard open moves focus into the surface. A close returns focus, and
+  // reveals the opener, only from inside: a close that comes before focus
+  // moves in leaves focus on the opener where it was.
+  await expect
+    .poll(async () =>
+      surface.evaluate(node => node.contains(document.activeElement)),
+    )
+    .toBe(true);
   await expect
     .poll(async () =>
       surface.evaluate(node => node.getAnimations({subtree: true}).length),

@@ -77,7 +77,10 @@ import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
 import {useLinkComponent} from '../Link/useLinkComponent';
 import type {LinkComponentType} from '../Link/types';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
-import {useFocusAcrossSwap} from '../utils/useFocusAcrossSwap';
+import {
+  focusTargetWithin,
+  useFocusAcrossSwap,
+} from '../utils/useFocusAcrossSwap';
 import {themeProps} from '../utils/themeProps';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
@@ -94,6 +97,7 @@ import {
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/Button/Button.generated';
 import {isRenderable} from '../utils/isRenderable';
+import {isApplePlatform} from '../utils/isApplePlatform';
 import {cutTextDirection, truncatedTextStyles} from '../utils/textDirection';
 
 registerEnglishFallback(english);
@@ -717,13 +721,7 @@ function addsNoName(node: ReactNode): boolean {
   return typeof label !== 'string' || label.trim() === '';
 }
 
-function getButtonFocusTarget(node: HTMLSpanElement): HTMLElement | null {
-  const root = node.closest('.astryx-button');
-  const control = node.closest<HTMLElement>(
-    'a,button,[role="link"],[role="button"],[tabindex]',
-  );
-  return control && root?.contains(control) ? control : null;
-}
+const getButtonFocusTarget = focusTargetWithin('.astryx-button');
 
 /**
  * A versatile button component with multiple variants.
@@ -893,6 +891,13 @@ export function Button({
     // The ref guard dedupes fire-once actions. Interruptible callers skip it so
     // a re-click while pending starts a fresh action that interrupts the prior.
     if (buttonDisabled || (actionInFlightRef.current && !isInterruptible)) {
+      // A busy link blocks only activation. The platform's new-tab click keeps
+      // its browser default. The caller and the ancestors do not get the click.
+      const opensNewTab = isApplePlatform() ? e.metaKey : e.ctrlKey;
+      if (renderAsLink && opensNewTab) {
+        e.stopPropagation();
+        return;
+      }
       e.preventDefault();
       // An aria-disabled button still receives clicks. preventDefault cancels
       // only its own default action, such as a form submit. Stop propagation
@@ -915,15 +920,18 @@ export function Button({
 
   // A disabled button cancels Enter and Space, its activation keys. Other
   // keys, such as Escape and the arrows, still reach the caller's handler.
-  const handleKeyDown = buttonDisabled
-    ? (e: React.KeyboardEvent<HTMLButtonElement>) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-        } else {
-          props.onKeyDown?.(e);
-        }
-      }
-    : undefined;
+  // A native button clicks on each auto-repeated Enter keydown. Cancel each
+  // repeat after the caller's handler, so a held Enter is one press.
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (buttonDisabled && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      return;
+    }
+    props.onKeyDown?.(e);
+    if (e.key === 'Enter' && e.repeat) {
+      e.preventDefault();
+    }
+  };
 
   // Ghost buttons are edge-compensatable — containers detect this attribute
   // via :has() and pull their own slot margins to align flush at edges.
@@ -1153,7 +1161,7 @@ export function Button({
         onFocus={composeEventHandlers(props.onFocus, cutLabel.onFocus)}
         onBlur={composeEventHandlers(props.onBlur, cutLabel.onBlur)}
         onClick={handleClick}
-        {...(handleKeyDown ? {onKeyDown: handleKeyDown} : null)}>
+        onKeyDown={handleKeyDown}>
         {buttonContent}
       </LinkComponent>
     );
@@ -1185,7 +1193,7 @@ export function Button({
         onFocus={composeEventHandlers(props.onFocus, cutLabel.onFocus)}
         onBlur={composeEventHandlers(props.onBlur, cutLabel.onBlur)}
         onClick={handleClick}
-        {...(handleKeyDown ? {onKeyDown: handleKeyDown} : null)}>
+        onKeyDown={handleKeyDown}>
         {buttonContent}
       </button>
     );

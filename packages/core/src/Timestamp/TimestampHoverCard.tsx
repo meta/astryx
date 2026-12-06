@@ -4,7 +4,7 @@
 
 /**
  * @file TimestampHoverCard.tsx
- * @input Uses React, useHoverCard, a stable time ref, IconButton, the theme's
+ * @input Uses React, useHoverCard, a stable trigger ref, IconButton, the theme's
  *   `timestamp-copy` icon slot, formatted lines
  * @output Default-exports the lazily-loaded copyable hover card for Timestamp
  * @position Split out of Timestamp so the overlay (HoverCard) and the copy
@@ -244,11 +244,14 @@ export interface TimestampHoverCardProps {
   getLines: () => ReadonlyArray<TimestampTooltipLine>;
   /** Accessible name for the card. */
   label: string;
-  /** Persistent anchor, rendered outside the lazy boundary. */
-  triggerRef: RefObject<HTMLTimeElement | null>;
+  /**
+   * Persistent anchor, rendered outside the lazy boundary: the time, or the
+   * link around it.
+   */
+  triggerRef: RefObject<HTMLElement | null>;
   /**
    * Reports the open card's id when it shows, and null when it hides, so the
-   * time can name it through `aria-controls`.
+   * trigger can name it through `aria-controls`.
    */
   onCardOpenChange: (cardId: string | null) => void;
 }
@@ -339,8 +342,8 @@ export default function TimestampHoverCard({
   );
 
   const didAttachRef = useRef(false);
-  // Syncs the hover card's anchor and listeners with the <time> that
-  // Timestamp renders outside this lazy module.
+  // Syncs the hover card's anchor and listeners with the time, or the link
+  // around it, that Timestamp renders outside this lazy module.
   useIsomorphicLayoutEffect(() => {
     const trigger = triggerRef.current;
     if (!trigger) {
@@ -349,8 +352,8 @@ export default function TimestampHoverCard({
     cardIdRef.current = id;
     positionRef(trigger);
     interactionRef(trigger);
-    // Focus can reach the time before this module loads. Open the card only
-    // if the time still has focus.
+    // Focus can reach the trigger before this module loads. Open the card
+    // only if the trigger still has focus.
     if (!didAttachRef.current) {
       didAttachRef.current = true;
       if (trigger.ownerDocument.activeElement === trigger) {

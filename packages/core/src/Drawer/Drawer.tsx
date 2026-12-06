@@ -85,6 +85,10 @@ import {layerClickBoundary} from '../Layer/layerClickBoundary';
 import {ModalAnnounceProvider} from '../hooks/ModalAnnounceProvider';
 import {composeEventHandlers, mergeProps, themeProps} from '../utils';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
+import {
+  keepFocusHistory,
+  noteFocusEnteringLayer,
+} from '../utils/focusReturnOpener';
 import {container, overlayPaddingReset} from '../Layout';
 import {
   containerPaddingBlockEndVarStyles,
@@ -95,12 +99,11 @@ import {
 } from '../Layout/padding.stylex';
 import type {SpacingStep, SpacingToken} from '../Layout';
 import {useDrawerDialogPresence} from './useDrawerDialogPresence';
-import {devMissingCallback} from '../utils/devWarning';
 import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 
-// Bundlers replace this value at build time. The declaration lets a product
-// without Node's types type-check this file.
-declare const process: {readonly env: {readonly NODE_ENV?: string}};
+// A drawer in a frame, also one that mounts already open with a field that
+// takes focus, finds the page's control that handed focus into the frame.
+keepFocusHistory();
 
 type PointerHandler = (event: React.PointerEvent<HTMLDialogElement>) => void;
 
@@ -472,16 +475,6 @@ export function Drawer({
   ref,
   ...props
 }: DrawerProps) {
-  if (
-    process.env.NODE_ENV !== 'production' &&
-    typeof onOpenChange !== 'function'
-  ) {
-    onOpenChange = devMissingCallback(
-      'Drawer',
-      'onOpenChange',
-      'is required to close the drawer, for example onOpenChange={setIsOpen}. Drawer has no onClose prop.',
-    );
-  }
   // A drawer open on the server renders closed until hydration, and opens in
   // the render after it, the first one that can enter its native host: a
   // <dialog> painted open with aria-modal before it is modal claims a state it
@@ -641,6 +634,12 @@ export function Drawer({
         ...safeProps,
         onClick: composeEventHandlers(onClickProp, scrimPress.onClick),
       })}
+      // Focus return notes where focus came from as it enters the drawer.
+      onFocusCapture={chainEventHandlers(
+        noteFocusEnteringLayer,
+        safeProps.onFocusCapture as
+          ((event: React.FocusEvent<HTMLDialogElement>) => void) | undefined,
+      )}
       // The hook records where the press started first. The caller's capture
       // handler then runs, also when a child prevented default.
       onPointerDownCapture={chainEventHandlers(

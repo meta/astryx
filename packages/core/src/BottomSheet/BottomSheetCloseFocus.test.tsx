@@ -66,21 +66,23 @@ function Filters() {
   );
 }
 
-/** The filters sheet portaled into `doc`, a same-origin frame's document. */
-function FrameFilters({doc}: {doc: Document}) {
+function PageOpensFrameSheet({doc}: {doc: Document}) {
   const [isOpen, setIsOpen] = useState(false);
-  return createPortal(
+  return (
     <>
       <button type="button" onClick={() => setIsOpen(true)}>
-        Filters
+        Open from the page
       </button>
-      <BottomSheet isOpen={isOpen} onOpenChange={setIsOpen} label="Filters">
-        <button type="button" onClick={() => setIsOpen(false)}>
-          Done
-        </button>
-      </BottomSheet>
-    </>,
-    doc.body,
+      {createPortal(
+        <BottomSheet isOpen={isOpen} onOpenChange={setIsOpen} label="Filters">
+          {isOpen ? <input aria-label="Search" autoFocus /> : null}
+          <button type="button" onClick={() => setIsOpen(false)}>
+            Done
+          </button>
+        </BottomSheet>,
+        doc.body,
+      )}
+    </>
   );
 }
 
@@ -303,9 +305,44 @@ describe('BottomSheet close order for focus', () => {
     expect(sheet()).not.toHaveAttribute('open');
   });
 
-  it('returns focus to the control in a frame that opened a sheet there', () => {
+  it('returns focus to the opener when an autoFocus field mounts as the sheet opens', () => {
+    function SearchSheet() {
+      const [isOpen, setIsOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setIsOpen(true)}>
+            Filters
+          </button>
+          <BottomSheet isOpen={isOpen} onOpenChange={setIsOpen} label="Filters">
+            {isOpen && (
+              <>
+                <input aria-label="Search" autoFocus />
+                <button type="button" onClick={() => setIsOpen(false)}>
+                  Done
+                </button>
+              </>
+            )}
+          </BottomSheet>
+        </>
+      );
+    }
+    render(<SearchSheet />);
+    const opener = screen.getByRole('button', {name: 'Filters'});
+    act(() => opener.focus());
+    fireEvent.click(opener);
+    expect(screen.getByRole('textbox', {name: 'Search'})).toHaveFocus();
+
+    const done = screen.getByRole('button', {name: 'Done'});
+    act(() => done.focus());
+    fireEvent.click(done);
+    finishExit();
+
+    expect(opener).toHaveFocus();
+  });
+
+  it('returns focus to the control in the page that opened a sheet in a frame whose autoFocus field took focus', () => {
     // An app can render a sheet into a same-origin iframe through a portal.
-    // The page's document then reports only the frame as focused.
+    // While focus is inside the frame, the page reports only the frame.
     const frame = document.createElement('iframe');
     document.body.appendChild(frame);
     const second = frame.contentDocument!;
@@ -316,10 +353,11 @@ describe('BottomSheet close order for focus', () => {
     view.scrollTo = vi.fn();
     view.matchMedia = window.matchMedia;
     try {
-      const {unmount} = render(<FrameFilters doc={second} />);
-      const opener = within(second.body).getByRole('button', {name: 'Filters'});
+      const {unmount} = render(<PageOpensFrameSheet doc={second} />);
+      const opener = screen.getByRole('button', {name: 'Open from the page'});
       act(() => opener.focus());
       fireEvent.click(opener);
+      expect(second.activeElement).toBe(second.querySelector('input'));
 
       fireEvent.click(within(second.body).getByRole('button', {name: 'Done'}));
       const panel = second.querySelector<HTMLElement>('.astryx-bottom-sheet');
@@ -327,7 +365,7 @@ describe('BottomSheet close order for focus', () => {
         fireEvent.transitionEnd(panel, {propertyName: 'transform'});
       }
 
-      expect(second.activeElement).toBe(opener);
+      expect(opener).toHaveFocus();
       unmount();
     } finally {
       frame.remove();
