@@ -600,8 +600,8 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
       // A close the app makes ends the waiting searches too, as handleClose
       // does for the palette's own closes.
       endPendingSearches();
-      // A search can start while closed, from slot content that sets the
-      // query; it ends at the next source or at unmount.
+      // Slot content can start a search while the palette is closed. This
+      // cleanup ends it at the next source, at open or at unmount.
       return endPendingSearches;
     }
     const isNewSourceWhileOpen =
