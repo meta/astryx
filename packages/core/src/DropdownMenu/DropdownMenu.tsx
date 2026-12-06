@@ -2112,8 +2112,10 @@ function DropdownMenuPopover({
   );
 }
 
-const emptyPath = (): SubmenuKey[] => [];
-const emptyTitles = (): (string | undefined)[] => [];
+const EMPTY_PATH: SubmenuKey[] = [];
+const EMPTY_TITLES: (string | undefined)[] = [];
+const emptyPath = (): SubmenuKey[] => EMPTY_PATH;
+const emptyTitles = (): (string | undefined)[] => EMPTY_TITLES;
 
 export function DropdownMenu(props: DropdownMenuProps) {
   const {onOpenChange} = props;

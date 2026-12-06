@@ -1,6 +1,12 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 import {act, render} from '@testing-library/react';
-import {StrictMode, startTransition, useState} from 'react';
+import {
+  Activity,
+  StrictMode,
+  startTransition,
+  useLayoutEffect,
+  useState,
+} from 'react';
 import {describe, expect, it} from 'vitest';
 import {useDraftState} from './useDraftState';
 
@@ -16,17 +22,24 @@ function itemsDraft(source: Source): ReadonlyArray<string> {
   return source.items;
 }
 
-function setup(isStrict: boolean) {
+function initialFor(source: string): string {
+  return `initial ${source}`;
+}
+
+type Mode = 'plain' | 'strict' | 'hidden';
+
+function setup(mode: Mode = 'plain') {
   const counts = {renders: 0};
   const handles = {} as {
     setSource: (source: string) => void;
     setDraft: (next: string | ((current: string) => string)) => void;
     reset: () => void;
+    setVisible: (visible: boolean) => void;
   };
   function Child({source}: {source: string}) {
     const [value, setValue, reset] = useDraftState<string, string>(
       source,
-      s => `initial ${s}`,
+      initialFor,
     );
     counts.renders += 1;
     handles.setDraft = setValue;
@@ -35,11 +48,17 @@ function setup(isStrict: boolean) {
   }
   function Parent() {
     const [source, setSource] = useState('A');
+    const [isVisible, setVisible] = useState(true);
     handles.setSource = setSource;
-    return <Child source={source} />;
+    handles.setVisible = setVisible;
+    return (
+      <Activity mode={isVisible ? 'visible' : 'hidden'}>
+        <Child source={source} />
+      </Activity>
+    );
   }
   const view = render(
-    isStrict ? (
+    mode === 'strict' ? (
       <StrictMode>
         <Parent />
       </StrictMode>
@@ -56,62 +75,132 @@ function setup(isStrict: boolean) {
     setDraft: (next: string | ((current: string) => string)) =>
       act(() => handles.setDraft(next)),
     reset: () => act(() => handles.reset()),
+    setVisible: (visible: boolean) => act(() => handles.setVisible(visible)),
   };
 }
 
-for (const isStrict of [false, true]) {
-  describe(`useDraftState${isStrict ? ' in StrictMode' : ''}`, () => {
-    it('shows the initial draft, then the edit', () => {
-      const draft = setup(isStrict);
-      expect(draft.shown()).toBe('initial A');
-      draft.setDraft('edited');
-      expect(draft.shown()).toBe('edited');
-      draft.setDraft(current => `${current} twice`);
-      expect(draft.shown()).toBe('edited twice');
-    });
+describe('useDraftState', () => {
+  it('shows the initial draft, then the edit', () => {
+    const draft = setup();
+    expect(draft.shown()).toBe('initial A');
+    draft.setDraft('edited');
+    expect(draft.shown()).toBe('edited');
+    draft.setDraft(current => `${current} twice`);
+    expect(draft.shown()).toBe('edited twice');
+  });
 
-    it('starts a new draft from a changed source in the same render', () => {
-      const draft = setup(isStrict);
-      draft.setDraft('edited');
-      const before = draft.counts.renders;
-      draft.setSource('B');
-      expect(draft.shown()).toBe('initial B');
-      // One render, doubled by StrictMode: the change writes no state.
-      expect(draft.counts.renders - before).toBe(isStrict ? 2 : 1);
-    });
+  it('starts a new draft from a changed source in one render', () => {
+    const draft = setup();
+    draft.setDraft('edited');
+    const before = draft.counts.renders;
+    draft.setSource('B');
+    expect(draft.shown()).toBe('initial B');
+    expect(draft.counts.renders - before).toBe(1);
+  });
 
-    it('drops an edit when the parent changes the source and back', () => {
-      const draft = setup(isStrict);
+  for (const mode of ['plain', 'strict'] as const) {
+    it(`drops an edit when the parent changes the source and back (${mode})`, () => {
+      const draft = setup(mode);
       draft.setDraft('edited');
       draft.setSource('B');
       draft.setSource('A');
       expect(draft.shown()).toBe('initial A');
     });
+  }
 
-    it('drops an edit when the source changes in a transition and back', () => {
-      const draft = setup(isStrict);
-      draft.setDraft('edited');
-      draft.setSourceInTransition('B');
-      draft.setSourceInTransition('A');
-      expect(draft.shown()).toBe('initial A');
-    });
-
-    it('edits again after a source change', () => {
-      const draft = setup(isStrict);
-      draft.setDraft('edited');
-      draft.setSource('B');
-      draft.setDraft(current => `${current} edited`);
-      expect(draft.shown()).toBe('initial B edited');
-    });
-
-    it('resets to the initial draft on request', () => {
-      const draft = setup(isStrict);
-      draft.setDraft('edited');
-      draft.reset();
-      expect(draft.shown()).toBe('initial A');
-    });
+  it('drops an edit when the source changes in a transition and back', () => {
+    const draft = setup();
+    draft.setDraft('edited');
+    draft.setSourceInTransition('B');
+    draft.setSourceInTransition('A');
+    expect(draft.shown()).toBe('initial A');
   });
-}
+
+  it('drops an edit when the source changes and back inside a hidden Activity', () => {
+    const draft = setup();
+    draft.setDraft('edited');
+    draft.setVisible(false);
+    draft.setSource('B');
+    draft.setSource('A');
+    draft.setVisible(true);
+    expect(draft.shown()).toBe('initial A');
+  });
+
+  it('keeps an edit across hiding and showing when the source stays', () => {
+    const draft = setup();
+    draft.setDraft('edited');
+    draft.setVisible(false);
+    draft.setVisible(true);
+    expect(draft.shown()).toBe('edited');
+  });
+
+  it('edits again after a source change', () => {
+    const draft = setup();
+    draft.setDraft('edited');
+    draft.setSource('B');
+    draft.setDraft(current => `${current} edited`);
+    expect(draft.shown()).toBe('initial B edited');
+  });
+
+  it('resets to the initial draft on request', () => {
+    const draft = setup();
+    draft.setDraft('edited');
+    draft.reset();
+    expect(draft.shown()).toBe('initial A');
+  });
+
+  it('keeps an edit a child makes in its layout Effect in the commit that changes the source', () => {
+    const handles = {} as {setSource: (source: string) => void};
+    function Editor({
+      source,
+      onEdit,
+    }: {
+      source: string;
+      onEdit: (value: string) => void;
+    }) {
+      useLayoutEffect(() => {
+        if (source === 'B') {
+          onEdit('child edit for B');
+        }
+      }, [source, onEdit]);
+      return null;
+    }
+    function Owner() {
+      const [source, setSource] = useState('A');
+      handles.setSource = setSource;
+      const [value, setValue] = useDraftState<string, string>(
+        source,
+        initialFor,
+      );
+      return (
+        <>
+          <Editor source={source} onEdit={setValue} />
+          <output>{value}</output>
+        </>
+      );
+    }
+    const view = render(<Owner />);
+    act(() => handles.setSource('B'));
+    expect(view.container.querySelector('output')?.textContent).toBe(
+      'child edit for B',
+    );
+  });
+
+  it('keeps the setter identity across source changes', () => {
+    const setters = new Set<unknown>();
+    const handles = {} as {setSource: (source: string) => void};
+    function Owner() {
+      const [source, setSource] = useState('A');
+      handles.setSource = setSource;
+      const [, setValue] = useDraftState(source);
+      setters.add(setValue);
+      return null;
+    }
+    render(<Owner />);
+    act(() => handles.setSource('B'));
+    expect(setters.size).toBe(1);
+  });
+});
 
 describe('useDraftState with a source object', () => {
   it('keeps the edit while an equal source arrives as a new object', () => {

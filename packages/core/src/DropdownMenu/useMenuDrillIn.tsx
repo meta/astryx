@@ -65,14 +65,15 @@ export interface UseMenuDrillInReturn {
   wrapContent: (content: ReactNode) => ReactNode;
 }
 
+const EMPTY_STACK: ReadonlyArray<string> = [];
+const emptyStack = (): ReadonlyArray<string> => EMPTY_STACK;
+
 /**
  * The drill-in view stack for a menu root.
  *
  * @param isOpen - whether the menu is open; the pointer kind is sampled when it
  *   opens and the stack empties when it closes.
  */
-const emptyStack = (): ReadonlyArray<string> => [];
-
 export function useMenuDrillIn(isOpen: boolean): UseMenuDrillInReturn {
   const compactTouchQuery = useCompactDefinition().coarsePointerQuery;
   const [isCompactTouch, setIsCompactTouch] = useState(false);

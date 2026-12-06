@@ -175,6 +175,22 @@ export type TransferListSelectorProps<T extends string = string> = Omit<
     reorderable?: Reorderable<T>;
   };
 
+interface DraftSource<T> {
+  readonly value: ReadonlyArray<T>;
+  readonly commitBehavior: unknown;
+}
+
+function draftFromSource<T>(source: DraftSource<T>): ReadonlyArray<T> {
+  return [...source.value];
+}
+
+function isSameDraftSource<T>(a: DraftSource<T>, b: DraftSource<T>): boolean {
+  return (
+    areOrderedValuesEqual(a.value, b.value) &&
+    Object.is(a.commitBehavior, b.commitBehavior)
+  );
+}
+
 /**
  * A transfer-list field that opens in a selector popover.
  *
@@ -192,22 +208,6 @@ export type TransferListSelectorProps<T extends string = string> = Omit<
  * />
  * ```
  */
-interface DraftSource<T> {
-  readonly value: ReadonlyArray<T>;
-  readonly commitBehavior: unknown;
-}
-
-function draftFromSource<T>(source: DraftSource<T>): ReadonlyArray<T> {
-  return [...source.value];
-}
-
-function isSameDraftSource<T>(a: DraftSource<T>, b: DraftSource<T>): boolean {
-  return (
-    areOrderedValuesEqual(a.value, b.value) &&
-    Object.is(a.commitBehavior, b.commitBehavior)
-  );
-}
-
 export function TransferListSelector<T extends string = string>({
   label,
   description,
