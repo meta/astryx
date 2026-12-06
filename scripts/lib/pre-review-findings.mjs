@@ -8,15 +8,26 @@
  *   the rule, and the fix. Size advice for item h, which is never a finding.
  * @position Called by `scripts/pre-review.mjs`. SYNC: keep each rule in step
  *   with its item in `docs/contributing/pull-requests.md#pre-review-checklist`.
+ *   Item j's Core and Lab Effect rule is CI's own, imported from
+ *   `.github/scripts/no-new-effects.mjs`, so the two never disagree.
  */
 import path from 'node:path';
 import {createRequire} from 'node:module';
 import {parseFrontmatter} from '../check-changesets.mjs';
+import {
+  RULES as EFFECT_RULES,
+  analyze as analyzeEffects,
+  isCheckedFile as isEffectRecordFile,
+} from '../../.github/scripts/no-new-effects.mjs';
 
 const require = createRequire(import.meta.url);
 const {parseEntry} = require('../changeset-entry-format.cjs');
 
 export const SIZE_GUIDELINE = 2000;
+
+let typescriptModule;
+/** The TypeScript parser, loaded on first use. */
+const typescript = () => (typescriptModule ??= require('typescript'));
 
 const LOCKFILE =
   /(?:^|\/)(?:pnpm-lock\.yaml|package-lock\.json|npm-shrinkwrap\.json|yarn\.lock)$/;
@@ -583,6 +594,27 @@ export function effectFindings(addedLines, readHead) {
     }
     return renderUsesByFile.get(file);
   };
+  const analyses = new Map();
+  // The CI check's verdict for the Effect call on this line: 'component',
+  // 'helper', 'no-reason' or 'ok'; null outside Core and Lab, or when no call
+  // starts on the line.
+  const effectRuleOf = (file, line) => {
+    if (!isEffectRecordFile(file)) return null;
+    if (!analyses.has(file)) {
+      const source = sources.get(file) ?? readHead(file);
+      sources.set(file, source);
+      analyses.set(
+        file,
+        source == null ? null : analyzeEffects(typescript(), file, source),
+      );
+    }
+    const analysis = analyses.get(file);
+    const call = analysis?.calls.find(item => item.line === line);
+    if (call == null) return null;
+    if (analysis.component) return 'component';
+    if (call.inComponent) return 'helper';
+    return call.reason ? 'ok' : 'no-reason';
+  };
   for (const {file, line, text} of addedLines) {
     if (!file.startsWith('packages/') || COMMENT.test(text)) continue;
     if (DOM_STATE.test(text)) {
@@ -618,7 +650,19 @@ export function effectFindings(addedLines, readHead) {
     if (lines == null) continue;
     const body = effectBody(lines, line - 1);
     const hasNote = hasEffectNote(lines, line - 1, body);
-    if (body != null && copiesIntoRef(body)) {
+    // In Core and Lab source, the CI check's own rule decides (INV3a): no
+    // Effect in a component, and INV3a's reason sentence above a hook's.
+    const ruled = effectRuleOf(file, line);
+    if (ruled === 'component' || ruled === 'helper') {
+      add(
+        file,
+        line,
+        ruled === 'component'
+          ? 'The Effect is in a component file'
+          : "The Effect is in a hook file's helper component",
+        `A component holds no Effects: use an event callback, a ref callback or CSS, or move the work into the hook that governs the behavior (${RUNTIME} INV3a). CI's no-new-effects check fails it when the count grows.`,
+      );
+    } else if (body != null && copiesIntoRef(body)) {
       if (file !== COMMITTED_REF_MODULE) {
         add(
           file,
@@ -634,7 +678,14 @@ export function effectFindings(addedLines, readHead) {
         'The Effect only copies a value into state',
         `Derive the value during render, or set the state in the handler that changes it (${RUNTIME} INV1 and INV2).`,
       );
-    } else if (!hasNote) {
+    } else if (ruled === 'no-reason') {
+      add(
+        file,
+        line,
+        'The new Effect has no reason comment directly above it',
+        `Write ${EFFECT_RULES.reasonFormat} directly above it, or remove the Effect when no external system is involved (${RUNTIME} INV3a). CI's no-new-effects check fails a hook's new Effect without it.`,
+      );
+    } else if (ruled == null && !hasNote) {
       add(
         file,
         line,

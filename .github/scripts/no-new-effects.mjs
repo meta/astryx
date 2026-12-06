@@ -119,14 +119,33 @@ export function analyze(ts, file, text) {
     kind,
   );
 
+  // A component renders: JSX, React.createElement or createPortal. A
+  // component-named function that a JSX tag in this file renders counts too
+  // (a helper that returns null, such as a watcher).
+  const jsxTags = new Set();
+  const collectTags = node => {
+    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node))
+      if (ts.isIdentifier(node.tagName)) jsxTags.add(node.tagName.text);
+    ts.forEachChild(node, collectTags);
+  };
+  collectTags(source);
   const hasJsx = root => {
     let found = false;
     const walk = node => {
       if (found) return;
+      const callee = ts.isCallExpression(node) ? node.expression : null;
+      const calleeName =
+        callee && ts.isIdentifier(callee)
+          ? callee.text
+          : callee && ts.isPropertyAccessExpression(callee)
+            ? callee.name.text
+            : null;
       if (
         ts.isJsxElement(node) ||
         ts.isJsxSelfClosingElement(node) ||
-        ts.isJsxFragment(node)
+        ts.isJsxFragment(node) ||
+        calleeName === 'createElement' ||
+        calleeName === 'createPortal'
       ) {
         found = true;
         return;
@@ -161,6 +180,7 @@ export function analyze(ts, file, text) {
     if (ts.isFunctionDeclaration(statement)) {
       const named =
         statement.name && RULES.componentName.test(statement.name.text);
+      if (named && jsxTags.has(statement.name.text)) component = true;
       if ((named || !statement.name) && hasJsx(statement)) component = true;
     } else if (ts.isVariableStatement(statement)) {
       for (const declaration of statement.declarationList.declarations) {
@@ -302,7 +322,9 @@ export function analyze(ts, file, text) {
         node.name && ts.isIdentifier(node.name) ? node.name.text : declared;
       const isHook = Boolean(name && RULES.hookName.test(name));
       const isComponent = Boolean(
-        name && RULES.componentName.test(name) && hasJsx(node),
+        name &&
+        RULES.componentName.test(name) &&
+        (hasJsx(node) || jsxTags.has(name)),
       );
       ts.forEachChild(node, child =>
         visit(
@@ -390,12 +412,13 @@ function likeness(a, b) {
 }
 
 /**
- * The `count` head calls that are new among `headCalls`, against
+ * The `count` head calls taken as new among `headCalls`, against
  * `baseCalls` (both one hook's, or one file's). A call with the same text as
  * a base call is that call; a call at least half like a remaining base call
  * is that call edited. Of the calls left, the least like any base call are
- * new. So an Effect a pull request only moved, reindented or edited is not
- * blamed in place of the one it added.
+ * taken as new. So an Effect a pull request only moved or reindented is not
+ * blamed in place of the one it added. This is a likeness heuristic, not
+ * provenance: for an edit plus a copy of the same Effect it may name either.
  */
 function newCalls(headCalls, baseCalls, count) {
   if (count <= 0) return [];
@@ -505,7 +528,7 @@ export function newEffects(ts, {cwd, base, head, approved = new Set()}) {
       baseComponent,
       headComponent.length - baseComponent.length,
     ))
-      flagged.push(site(call, 'component'));
+      flagged.push(site(call, 'helper'));
     const baseByOwner = byOwner(baseCalls.filter(call => !call.inComponent));
     for (const [owner, calls] of byOwner(
       headFile.calls.filter(call => !call.inComponent),
@@ -525,6 +548,8 @@ export function newEffects(ts, {cwd, base, head, approved = new Set()}) {
 }
 
 const WHY = {
+  helper:
+    "a helper component's Effect count cannot grow: use an event callback, a ref callback or CSS, or move the work into the hook that governs the behavior",
   component:
     "a component file's Effect count cannot grow: use an event callback, a ref callback or CSS, or move the work into the hook that governs the behavior",
   'new-hook':
@@ -545,6 +570,10 @@ export function effectsSummary(flagged, {bootstrap = false} = {}) {
     return `${lines.join('\n')}\n`;
   }
   const failing = flagged.filter(site => site.fails);
+  lines.push(
+    "When a hook's or a component file's Effect count grows, the check judges the calls least like any Effect already there. It does not trace each call: for an edit plus a copy of the same Effect it may name either one, and a reason comment on both passes. An equal count adds no Effect.",
+    '',
+  );
   lines.push(
     failing.length
       ? `**${failing.length} new Effect call(s) do not pass, so the check fails** (architecture:react-component-runtime INV3, INV3a).`

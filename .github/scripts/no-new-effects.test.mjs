@@ -376,7 +376,7 @@ describe('newEffects (spec:architecture:react-component-runtime INV3, INV3a)', (
     ).toEqual([['useLayer', 'no-reason']]);
   });
 
-  it("counts an Effect in a hook file's private helper component as a component Effect", () => {
+  it("counts an Effect in a hook file's private helper component as a helper component Effect", () => {
     const file = 'packages/core/src/Table/useTableRowExpansion.tsx';
     const source = calls =>
       `function PanelDividerModeWatch() {\n${calls}\n  return <div />;\n}\nexport function useTableRowExpansion() {\n  return PanelDividerModeWatch;\n}\n`;
@@ -385,7 +385,20 @@ describe('newEffects (spec:architecture:react-component-runtime INV3, INV3a)', (
         {[file]: source('')},
         {[file]: source(effect('useEffect', REASON))},
       ).failing.map(site => site.fails),
-    ).toEqual(['component']);
+    ).toEqual(['helper']);
+    // A helper that renders nothing but is rendered as a JSX tag is a
+    // component too, and so is one that renders through createElement.
+    const watcher = calls =>
+      `function Watch() {\n${calls}\n  return null;\n}\nexport function useThing() {\n  return <Watch />;\n}\n`;
+    const created = calls =>
+      `function Slot() {\n${calls}\n  return React.createElement('div');\n}\nexport function useThing() {\n  return Slot;\n}\n`;
+    for (const source of [watcher, created])
+      expect(
+        check(
+          {[file]: source('')},
+          {[file]: source(effect('useEffect', REASON))},
+        ).failing.map(site => site.fails),
+      ).toEqual(['helper']);
   });
 
   it('counts an Effect called through a local forwarder', () => {
