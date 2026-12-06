@@ -195,9 +195,9 @@ export function useKeyboardHint(
 
   // Effect: synchronizes the hint's native popover with `isEnabled`, so the
   // hint closes when the widget becomes disabled. Not a callback, ref callback
-  // or CSS because the widget becomes disabled through a prop with no event
-  // the hook receives, focus stays on the widget so no blur closes the hint,
-  // and CSS cannot close a native popover.
+  // or CSS because the widget becomes disabled through a prop, with no event
+  // the hook receives. Focus stays on the widget, so no blur closes the hint.
+  // CSS cannot close a native popover.
   useIsomorphicLayoutEffect(() => {
     if (!isEnabled && layer.isOpen) {
       dismiss();
