@@ -360,9 +360,9 @@ export function useHoverCardInternal(
   // empty area). A move to another element clears it.
   const isFocusFromCardRef = useRef(false);
 
-  // Sends focus back to the trigger after a close. The re-show guard stays
-  // armed only if the focus lands: a trigger that cannot take focus (removed,
-  // natively disabled, or hidden) fires no focus event to clear it.
+  // The re-show guard stays armed only if the focus lands: a trigger that
+  // cannot take focus (removed, natively disabled, or hidden) fires no focus
+  // event to clear it.
   const returnFocusToTrigger = useCallback(() => {
     const trigger = triggerRef.current;
     if (trigger == null || !trigger.isConnected) {
@@ -378,9 +378,9 @@ export function useHoverCardInternal(
     }
   }, []);
 
-  // Hides the card. For a caller-rendered trigger, a close that takes focus
-  // from the card, or finds it on the page body after it left the card,
-  // returns focus to the trigger.
+  // For a caller-rendered trigger, a close that takes focus from the card, or
+  // finds it on the page body after it left the card, returns focus to the
+  // trigger.
   const closeLayer = useCallback(() => {
     if (!returnsFocusToControl) {
       hideLayer();
