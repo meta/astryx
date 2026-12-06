@@ -95,8 +95,8 @@ export function coalescedHistory(
 
 /**
  * The listeners a finger's target carries for its fingers. A finger's events
- * go to the element it landed on even after that element leaves the
- * document, and then never reach the document, so the target's own listeners
+ * go to the element it landed on, even after that element leaves the
+ * document. Then they never reach the document, so the target's own listeners
  * hear them. Each is one stable function, so it can be removed again.
  */
 export interface TargetTouchListeners {
@@ -125,9 +125,9 @@ export interface ContactRecordsOptions {
 
 /**
  * Which contact each finger and pointer is, by contact id, and how each
- * finger is followed: the channel its samples come from, and the listeners
- * on the element it landed on. The steps below decide nothing about a
- * contact. Their user (the gesture host) says which contacts to track and in
+ * finger is followed. A finger is followed through the channel its samples
+ * come from and the listeners on the element it landed on. The steps below
+ * decide nothing about a contact. Their user (the gesture host) says which contacts to track and in
  * which listener mode. The records are its user's to read; a leak check
  * counts them.
  */
@@ -165,9 +165,9 @@ export interface ContactRecords extends ContactRecordsOptions {
   readonly blockingFingers: Set<number>;
   /**
    * Fingers whose target's `touchend` listener is non-passive: their user
-   * may cancel a lift's click (a participant that could claim: a recognizer
-   * that claims touches, or a press consumer). A touch only watchers follow
-   * gets a passive one.
+   * may cancel a lift's click. That user is a participant that could claim,
+   * a recognizer that claims touches or a press consumer. A touch only
+   * watchers follow gets a passive one.
    */
   readonly claimingFingers: Set<number>;
   /** Touch events already handled (the document's and the target's listeners both see one). */
