@@ -501,8 +501,10 @@ export interface SideNavItemProps extends BaseProps<HTMLElement> {
    * Collapse behavior for items with children, on unless `false`.
    *
    * - `false` — no expand and collapse toggle; in an expanded rail and the
-   *   mobile drawer, the children show. Known issue: an item collapsed before
-   *   `collapsible` becomes `false` stays collapsed
+   *   mobile drawer, the children show. Known issue: when `collapsible`
+   *   changes to `false` after the first render, the item keeps its own
+   *   collapsed state and ignores `isCollapsed`, so its children stay hidden
+   *   if that state is collapsed
    * - `true` — collapsible, starts expanded
    * - Object — configured:
    *   - `defaultIsCollapsed` — start collapsed (default: false)
