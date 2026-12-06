@@ -30,21 +30,23 @@ export const BASELINE_PATH = 'scripts/knowledge-record-hygiene.baseline.json';
 // `owner/astryx#12`, `astryx#12`, a keyword followed by a number ("pull
 // request 12", "pull requests 12 and 13", "PR 12", "PRs 12", "PR#12",
 // "PR-12", "issue #12", "issues 12"; a run-on "PR1" is a rubric id, not a
-// reference, unless it has three or more digits), and a bare `#1234` or `#12345` outside a
+// reference, unless it has three or more digits; the keyword and its number
+// are on one line), and a bare `#1234` or `#12345` outside a
 // code span. A bare three-digit `#123` is not one, because colors such as
 // `#333` share that form; a heading anchor (`#inv3`) is not one either.
 const PR_PATH =
-  /(?:^|[\s(<])(?:https?:\/\/)?(?:github\.com\/)?[\w.-]+\/[\w.-]+\/(?:pull|issues)\/\d+/i;
+  /(?<![\w.-])(?:https?:\/\/)?(?:www\.)?(?:github\.com\/)?[\w.-]+\/[\w.-]+\/(?:pull|issues)\/\d+/i;
 const PR_NAMED =
   /(?<![\w-])(?:[\w.-]+\/)?astryx#\d+\b|\b(?:pull requests?|PRs?|issues?)(?:[\s#-]+\d{1,6}|\d{3,6})\b/i;
 const PR_BARE = /(?<![\w/&#-])#\d{4,5}(?![\w-])/;
 
-// A Decider label: bold with any words before "decider" (`**Decider:**`,
-// `**Second amendment decider:**`), or a plain `Decider:` as the first word
-// of a line or list item. Prose that says "The decider: …" is not a label.
-const DECIDER_BOLD =
-  /^\s*(?:[-*+]\s+|\d+[.)]\s+)?(?:\*\*Reference:\*\*[^*]*?)?\*\*(?:[\w-]+\s)*?[Dd]eciders?(?::\*\*|\*\*:)\s*(.*)$/;
-const DECIDER_PLAIN = /^\s*(?:[-*+]\s+|\d+[.)]\s+)?Deciders?:\s*(.*)$/;
+// A Decider label: bold with any words before "decider", anywhere on the line
+// (`**Decider:**`, `**Second amendment decider:**`, after other text or in a
+// table cell), or a plain `Decider:` as the first word of a line or list item.
+// Prose that says "The decider: …" is not a label. The value runs to the end of
+// the line or of its table cell; the check reads one line at a time.
+const DECIDER_BOLD = /\*\*(?:[\w-]+\s)*?[Dd]eciders?(?::\*\*|\*\*:)\s*([^|]*)/;
+const DECIDER_PLAIN = /^\s*(?:[-*+]\s+|\d+[.)]\s+)?Deciders?:\s*([^|]*)/;
 const PROPOSED = /^proposed\b/i;
 const PLACEHOLDER = /^(?:pending|tbd)\b|<[^>]*>/i;
 const DATE = /^\d{4}(?:-\d{2}){0,2}$/;

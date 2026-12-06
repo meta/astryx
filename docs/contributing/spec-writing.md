@@ -245,9 +245,13 @@ It also fails on three things a file shows on its own
 list, which records use only for status (R7); a pull request or issue
 reference (R3, R5) in one of these forms: a pull or issue URL or path, an
 `astryx#` number, "pull request", "PR" or "issue" (or a plural) followed by a
-number, or a bare `#` with four or five digits; and a Decider line that names
-no account (a quoted or `@`-prefixed login that is not a date or a record id,
-or a login an owners file names). The other status phrases
+number on the same line, or a bare `#` with four or five digits; and a Decider
+line that names no account (a quoted or `@`-prefixed login that is not a date or
+a record id, or a login an owners file names). A Decider label is a bold label
+ending in "decider" anywhere on a line or in a table cell, or a plain
+`Decider:` that starts a line or list item. The check reads one line at a
+time, so a reference or a Decider value split across lines is the reviewer's
+to catch. The other status phrases
 are warnings. Lines that held a failing finding when the check arrived are in
 `scripts/knowledge-record-hygiene.baseline.json`; delete a line from it when you
 fix the record, and never add one. It fails on no other rubric item, by design:

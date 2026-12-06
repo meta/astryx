@@ -17,7 +17,14 @@ describe('findPullRequestReferences', () => {
   it('finds every reference form the check names', () => {
     const forms = [
       'See #14246.',
+      'See #1234.',
       'See issue #42.',
+      'See issues 42 and 43.',
+      'See PR123.',
+      'See \`https://github.com/meta/astryx/pull/14246\`.',
+      'See "https://github.com/meta/astryx/pull/14246".',
+      'See **https://github.com/meta/astryx/pull/14246**.',
+      'See [the change](https://www.github.com/meta/astryx/pull/14246).',
       'See PRs 5555 and 5682.',
       'See pull requests 5555 and 5682.',
       'See https://github.com/meta/astryx/pull/14246.',
@@ -77,6 +84,8 @@ describe('findUnnamedDeciders', () => {
       '**Decider:** handle, 2026-10-08',
       '**Decider:** Specs consistency ruling, `2026-11-09`, applying `DEC-18`',
       '**Decider:** release owner (`AST-030`)',
+      'The rule holds. **Decider:** Specs consistency ruling, 2026-12-07.',
+      '| DEC-9 | **Decider:** maintainers | 2026-12-07 |',
     ];
     const hits = findUnnamedDeciders(`${FRONT}${lines.join('\n')}\n`, owners);
     expect(hits.map(hit => hit.text)).toEqual(lines);
