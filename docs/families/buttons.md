@@ -145,7 +145,9 @@ Membership follows public responsibility, not an import of Button or a rendered
   `(element size − the label's line height) / 2`, derived from the token and
   the label's line height either way. A member whose label does not wrap is
   exactly its size token, at every zoom level and text size and under any
-  theme. An icon-only member is square at that size. Button and IconButton
+  theme. An icon-only member is square at that size. Implementation gap: in
+  the Butter theme an `sm` icon-only member is 34 by 32, because the theme's
+  inline padding is wider than the token leaves. Button and IconButton
   MUST default an Astryx Icon in their owned icon slot to `sm` for `sm` and
   `md` controls and to `md` for `lg` controls; an explicit Icon size MUST win.
   Label weight, pressed state, loading, or icon replacement MUST NOT change the

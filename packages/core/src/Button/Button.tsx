@@ -301,8 +301,8 @@ const dynamicStyles = stylex.create({
   width: (width: SizeValue | null) => ({width}),
 });
 
-// The token is the height and the floor. Only a caller's `minHeight` lowers
-// it. A theme's border or padding stays inside it.
+// The token is the height and the floor. A caller lowers both with `minHeight`
+// and `height`. A theme's border or padding stays inside it.
 const sizeStyles = stylex.create({
   sm: {
     height: sizeVars['--size-element-sm'],
