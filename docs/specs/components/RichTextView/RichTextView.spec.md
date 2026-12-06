@@ -12,65 +12,64 @@ owners: [cixzhang]
 review_triggers: [public-api, behavior, layout, accessibility]
 verified_by:
   [
-    packages/richtext/src/RichTextEditor.test.tsx,
-    packages/richtext/src/__tests__/RichTextView.a11y.chromium.spec.ts,
+    packages/richtext/src/RichTextView.ref.test.tsx,
     packages/richtext/src/internal/TableScrollRegionPlugin.test.tsx,
-    packages/richtext/src/internal/CodeBlockHeaderPlugin.test.tsx,
-    packages/richtext/src/internal/BlockDirectionPlugin.test.tsx,
-    packages/richtext/src/internal/MarkdownExtensionsPlugin.test.tsx,
-    packages/richtext/src/markdownTaskList.test.tsx,
-    packages/richtext/src/publicSurface.test.ts,
+    packages/richtext/src/__tests__/RichTextView.a11y.chromium.spec.ts,
+    packages/richtext/src/__tests__/RichTextViewAudit.a11y.chromium.spec.ts,
   ]
 modules: []
 families: []
-design_specs: [design:bidirectionality]
-architecture: [architecture:react-component-runtime]
+design_specs: []
+architecture: []
 contributing: []
-system_specs:
-  [
-    spec:AST-061/FR2,
-    spec:AST-061/FR6,
-    spec:AST-061/FR8,
-    spec:AST-061/DEC-4,
-    spec:AST-061/DEC-6,
-    spec:AST-061/DEC-7,
-    spec:AST-061/DEC-8,
-    spec:AST-064/FR2,
-    spec:AST-064/FR8,
-    spec:AST-106/FR5,
-  ]
+system_specs: [spec:AST-061, spec:AST-064, spec:AST-106]
 ---
 
 # RichTextView component contract
 
+<!-- Describe the system, not the project: present tense, what it does. No proposals, history, pull requests, research, or project status (what is built so far, what goes first) in the record. A requirement gap reads `<FR or INV id> gap: <observable mismatch>`; one line such as `Status: in progress` may say the record is still in progress. See docs/contributing/spec-writing.md and report its rubric results in the pull request. -->
+
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": [
+    "packages/richtext/src/RichTextView.tsx",
+    "packages/richtext/src/internal/TableScrollRegionPlugin.tsx"
+  ]
+}
+```
+
 ## Contract at a glance
 
-| Area                    | Contract                                                                                                                                                                                                                |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public contract         | `value`, `nodes`, `markdownExtensions`, `codeLanguages`, `plugins`, `namespace`, `onParseError` and `errorFallback`, plus `BaseProps` on the root element. No `ref`.                                                    |
-| Behavior                | Renders serialized Lexical editor state read-only, as the editor draws it, and follows later `value` changes. A value that cannot be parsed renders `errorFallback` instead of throwing, and `onParseError` reports it. |
-| End-user impact         | Readers see stored rich text with the editor's typography, code frames, task states and tables. Assistive technology reads it as document content, not as a form field.                                                 |
-| Builder impact          | None.                                                                                                                                                                                                                   |
-| Compatibility/readiness | Released in `@astryxdesign/richtext`. Draft observational record.                                                                                                                                                       |
-| Review checks           | Reject a `textbox` role or widget-only ARIA on the content, a parse failure that throws into the host, a view that keeps its first `value`, or a wide table that widens the page.                                       |
-| Governing rules         | `spec:AST-061` FR2, FR6, FR8, DEC-4, DEC-6, DEC-7, DEC-8; `spec:AST-064` FR2, FR8.                                                                                                                                      |
+| Area                    | Contract                                                                                                                                                                                                                                                           |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Public contract         | `RichTextView` (`RichTextViewProps`) from `@astryxdesign/richtext`, with `value`, `nodes`, `markdownExtensions`, `codeLanguages`, `plugins`, `namespace`, `onParseError`, `errorFallback`, `ref`, and base props. No theme target of its own.                      |
+| Behavior                | Renders serialized RichTextEditor state read-only as document content, with the editor's nodes, tables, code blocks, task lists and Markdown plugin nodes; follows `value` as it changes; renders `errorFallback` instead of throwing when `value` cannot be read. |
+| End-user impact         | Readers see stored content drawn as it was edited; screen-reader users meet headings, lists and links in their own roles, not a form field; a wide table scrolls inside its own region, reachable by keyboard.                                                     |
+| Builder impact          | The caller passes the stringified `editorState.toJSON()` as `value`, with the same `nodes` and `markdownExtensions` the content was written with.                                                                                                                  |
+| Compatibility/readiness | Records shipped behavior; no API, default, or DOM change. Authority: `draft`. Evidence gaps are listed in the Verification map.                                                                                                                                    |
+| Review checks           | Reject a view that exposes a `textbox` or other widget role, that throws on unreadable `value`, that reports one parse failure twice or during render, or that freezes at its first `value`.                                                                       |
+| Governing rules         | `spec:AST-061` FR2, FR5, FR6, FR8, FR12; `spec:AST-064` FR8; `spec:AST-106` FR5.                                                                                                                                                                                   |
 
 This table is a review projection; the body below is authoritative.
 
 ## Intent
 
-RichTextView renders the value that `RichTextEditor` produces, serialized
-Lexical editor state, as read-only document content. It mounts the editor's
-node set, theme and document plugins without editing affordances, so a stored
-document reads as it looked while someone wrote it.
+RichTextView renders content written in RichTextEditor, read-only. It is
+document content, not a field: it takes no label, and a labelled read-only
+field is `RichTextEditor` with `isReadOnly`. Parity with `Markdown` and with
+the editor follows `spec:AST-061`; Markdown plugin nodes render under
+`spec:AST-064`; document affordances render under `spec:AST-106` FR5.
 
 Consumer syntax and examples belong in `RichTextView.doc.mjs`.
 
 ## Compatibility and migration
 
-- Released default preserved: `yes`
-- Compatibility class: observational record; no API, default or behavior change.
-- Controlled/uncontrolled behavior: `value` is controlled; the view holds no value of its own.
+- Released default preserved: `yes`. The record describes current `main`.
+- Compatibility class: records shipped behavior; no public prop, default,
+  export, or DOM change.
+- Controlled/uncontrolled behavior: controlled by `value`.
 - Migration decision: none.
 
 Consumer migration instructions belong in consumer docs and release notes.
@@ -79,102 +78,70 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 **Owns**
 
-- Mounting the editor's node set, theme, table, code block, task-list,
-  direction and Markdown extension plugins read-only around one value.
-- Applying a changed `value` to the mounted view.
-- Parse-failure handling: `errorFallback` in place of the content and one
-  `onParseError` report per distinct failure.
-- Removing the content editable's `textbox` role and widget-only ARIA.
+- Rendering serialized state read-only, and following `value`.
+- What renders when `value` cannot be read, and the failure report.
+- The view's document semantics, and the scroll region around a wide table.
 
 **Does not own / non-goals**
 
-- The value format and Markdown conversion — owned by `spec:AST-061` DEC-7 and
-  `spec:AST-062`.
-- Block typography, spacing, measure, direction and the code block frame —
-  owned by `spec:AST-061` and the shared editor theme.
-- How a Markdown plugin node renders — owned by `spec:AST-064` FR8.
-- A labelled, read-only field — `RichTextEditor` with `isReadOnly`;
-  `spec:AST-061` DEC-7 makes the editor the labelled form field.
+- Typography, spacing, structure, direction and code block frame parity —
+  owned by `spec:AST-061`.
+- Markdown plugin node rendering — owned by `spec:AST-064`.
+- Rendering Markdown source — owned by core `Markdown`.
 
 ## Public concepts
 
-| Concept        | Closed values or states       | Meaning                                                                     | Availability by variant/orientation/state | Default | Owner                    | Stability | Invalid-value behavior                               |
-| -------------- | ----------------------------- | --------------------------------------------------------------------------- | ----------------------------------------- | ------- | ------------------------ | --------- | ---------------------------------------------------- |
-| Rendered value | content, fallback             | The document the view shows, or the caller's fallback when the value fails. | Always                                    | content | `component:RichTextView` | stable    | A value that fails to parse renders `errorFallback`. |
-| Node set       | the default set, plus `nodes` | The node types the view can deserialize.                                    | Read when the view first builds           | default | `component:RichTextView` | stable    | An unregistered node type is a parse failure.        |
+| Concept        | Closed values or states | Meaning                                                                            | Availability by variant/orientation/state | Default | Owner                    | Stability | Invalid-value behavior                                             |
+| -------------- | ----------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------- | ------- | ------------------------ | --------- | ------------------------------------------------------------------ |
+| Rendered value | content, fallback       | Whether the view shows `value`, or `errorFallback` because `value` cannot be read. | Every view                                | content | `component:RichTextView` | stable    | Unreadable `value` renders `errorFallback` and reports once (FR2). |
 
 ## Behavioral and layout contract
 
-Draft requirements identify their basis so observed code is not mistaken for an
-intentional decision. A `current` contract contains no unresolved rows.
-
-| ID  | Candidate invariant                                                                                                                                                                                                                                                       | Basis                                                                                           | Draft review state |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------ |
-| FR1 | The view renders the serialized editor state in `value` with the editor's default nodes plus `nodes`, and it is not editable.                                                                                                                                             | `spec:AST-061` DEC-7; current behavior                                                          | settled            |
-| FR2 | Body text — paragraphs, list items, quotes and table cells — takes the theme's body size, leading and family, as the editor and core `Markdown` set them, not the host page's font. Headings keep the heading type.                                                       | `spec:AST-061` FR2; current behavior (family)                                                   | settled            |
-| FR3 | A prose block (paragraph, heading, quote or list item) lays out in the direction of its own text; a prose block whose text has no strongly directional character takes the provider's direction. A task checkbox sits at the inline start of its item in that direction.  | `spec:AST-061` FR6, DEC-6 (a checkbox in place of the marker); current behavior (checkbox side) | settled            |
-| FR4 | A fenced code block shows the editor's code frame: a copy action, and the language label when the fence names one. The copy action follows the content in tab order.                                                                                                      | `spec:AST-061` FR8, DEC-4; current behavior (tab order)                                         | settled            |
-| FR5 | A Markdown plugin node renders through `markdownExtensions` exactly as core `Markdown` renders it, and a node whose plugin is not passed shows its source.                                                                                                                | `spec:AST-064` FR2, FR8                                                                         | settled            |
-| FR6 | A later `value` replaces the rendered content.                                                                                                                                                                                                                            | Current behavior; consumer docs                                                                 | verify             |
-| FR7 | A value that is not JSON, or that names a node type the view does not register, renders `errorFallback` (default nothing) inside the root element instead of throwing. `onParseError` receives each distinct failure once, after commit. A corrected value renders again. | Current behavior; consumer docs                                                                 | verify             |
-| FR8 | A table wider than the view scrolls inside a group named by the translated table label ("Table" in English) that takes a tab stop only while it overflows, as core `Table` does, so the page does not scroll sideways.                                                    | Current behavior; consumer docs                                                                 | verify             |
-| FR9 | `className`, `style` and `xstyle` merge with the view's own styles on the root element, and other base props land on it, in both the content and the fallback state.                                                                                                      | `architecture:public-component-api`; current behavior                                           | verify             |
-
-FR7 gap: a first value that names an unregistered node renders the fallback,
-but the view updates its state while Lexical's composer renders, which React
-reports as an error.
-
-### Allowed variation
-
-- **AV1 — Fallback content.** What `errorFallback` renders is the caller's.
+| ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Basis                                             |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| FR1 | The view renders `value`, the JSON string of serialized editor state, non-editable, with the editor's default nodes plus `nodes`, the same table configuration (a wide table scrolls inside its own wrapper), code block headers and syntax painting from `codeLanguages`, block direction from each block's text, task checkboxes that are read-only, the `markdownExtensions` nodes, and `plugins` inside its composer. When `value` changes after mount, the view renders the new value. | Current source and tests; `spec:AST-061` FR5, FR6 |
+| FR2 | When `value` is not valid JSON, or names a node type the view does not register, the view renders `errorFallback` (default `null`) in its root instead of throwing, and calls `onParseError` once per distinct failure, after the render commits, also under StrictMode. A later readable `value` renders again.                                                                                                                                                                            | Current source and tests                          |
+| FR3 | The root takes `ref` (`spec:AST-061` FR12), `xstyle`, `className`, `style` and the other base props, in both the content and the fallback state. It sets the body font, size, leading and text color (`spec:AST-061` FR2).                                                                                                                                                                                                                                                                  | Current source and tests                          |
+| FR4 | A table wider than the view scrolls inside a `group` named by core `Table`'s translated label ("Table" in English), as core `Table`'s scroll region is; the group takes a tab stop only while the table overflows and follows a table whose content grows. The editor's table wrapper takes none.                                                                                                                                                                                           | Current source and tests                          |
+| FR5 | The code block headers' controls follow the content in tab order.                                                                                                                                                                                                                                                                                                                                                                                                                           | Current source                                    |
 
 ### Representative states
 
-| State                      | Required invariant                                       | Allowed variation |
-| -------------------------- | -------------------------------------------------------- | ----------------- |
-| Document with every block  | Same blocks, typography and frames as the editor.        | —                 |
-| Mixed-direction task list  | Each checkbox at its own item's inline start.            | —                 |
-| Wide table at phone width  | The table scrolls in its named group; the page does not. | —                 |
-| Changed value              | The new document replaces the old one.                   | —                 |
-| Malformed or foreign value | The fallback renders, and the failure is reported once.  | Fallback content. |
+- A document with every block type; a wide table; a fenced code block with a
+  language; task items in left-to-right and right-to-left text and digits only.
+- A changed `value`; malformed JSON; a value naming an unregistered node; a
+  corrected value after a failure.
 
 ## Accessibility contract
 
-- **AR1 — Document content, not a field.** The content carries no `textbox`
-  role, `aria-readonly` or `aria-autocomplete`; headings, lists, links and
-  tables keep their own roles, and the view takes no label.
-- **AR2 — Read-only task states.** Task checkboxes are read-only, named by
-  their item's text, and take no tab stop.
+- **AR1 — Document content, not a field.** The content element carries no
+  `role="textbox"`, `aria-readonly` or `aria-autocomplete`, so headings, lists
+  and links keep their own roles and the view needs no accessible name. A
+  task checkbox is read-only and owned by its list item.
 
 ## Design relationships
 
-| Anatomy or state            | Design requirement        | Representation authority | Hierarchy role | Component contract |
-| --------------------------- | ------------------------- | ------------------------ | -------------- | ------------------ |
-| Block direction, checkboxes | `design:bidirectionality` | prescribed               | supporting     | FR3                |
+No component-local design decision is recorded. Reading parity follows
+`spec:AST-061`.
 
 ## Family and system relationships
 
-- `spec:AST-061` owns the document's visual contract, which the view shares
-  with `RichTextEditor` and core `Markdown`, and DEC-7 names the view as the
-  renderer of the editor's value.
-- `spec:AST-064` owns Markdown plugin nodes on the view.
-- `spec:AST-106` FR5 says the view draws an affordance's content as the
-  read-only editor draws it.
+- `component:RichTextEditor` writes the state this view reads; both register
+  the same default nodes and take the same `nodes`, `markdownExtensions` and
+  `codeLanguages`.
+- `spec:AST-061`, `spec:AST-064` and `spec:AST-106` own the shared document
+  rules.
 
 ## Verification map
 
-| Contract | Verification                                                                                                                                     | Representative states              | Mutation or failure expectation                                         | Audit section |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------- | ----------------------------------------------------------------------- | ------------- |
-| FR1, AR1 | `RichTextEditor.test.tsx` read-only and document-content cases                                                                                   | default                            | An editable or `textbox` content fails.                                 | —             |
-| FR2      | `RichTextView.a11y.chromium.spec.ts`                                                                                                             | light, dark                        | A block in the host page's font fails.                                  | —             |
-| FR3      | `BlockDirectionPlugin.test.tsx` (block direction); RTL audit overlay-side check on the digit-only task story                                     | both directions                    | A block in the wrong direction, or a checkbox on the wrong side, fails. | —             |
-| FR4      | `CodeBlockHeaderPlugin.test.tsx` (frame, label, copy action). Evidence gap: no ongoing test checks the tab order.                                | named and unnamed language         | A missing copy action fails.                                            | —             |
-| FR5      | `MarkdownExtensionsPlugin.test.tsx`                                                                                                              | passed and missing plugin          | A node that does not match core fails.                                  | —             |
-| FR6      | `RichTextEditor.test.tsx` value-change case                                                                                                      | changed value                      | A view that keeps its first value fails.                                | —             |
-| FR7      | `RichTextEditor.test.tsx` malformed-JSON, StrictMode, recovery and unregistered-node cases                                                       | malformed, unregistered, recovered | A throw, a missing fallback or a repeated report fails.                 | —             |
-| FR8      | `TableScrollRegionPlugin.test.tsx` (name and conditional tab stop). Evidence gap: no ongoing test checks that the page does not scroll sideways. | fits, overflows                    | A missing name or a tab stop on a table that fits fails.                | —             |
-| FR9      | `RichTextEditor.test.tsx` className, xstyle and fallback styling cases. Evidence gap: no test covers `style` or other base props.                | content, fallback                  | A dropped class fails.                                                  | —             |
-| AR2      | `markdownTaskList.test.tsx`                                                                                                                      | checked, unchecked                 | An editable checkbox in the view fails.                                 | —             |
+| Contract | Verification                                                                                                                                                                       | Representative states                                   | Mutation or failure expectation                                                          | Audit section |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------- |
+| FR1      | `RichTextEditor.test.tsx` RichTextView render, list marker, plugins, nodes and value-change cases; `RichTextView.a11y.chromium.spec.ts`; `RichTextViewAudit.a11y.chromium.spec.ts` | every block type, value change                          | A view frozen at its first `value`, or a block in other type than the editor's, fails.   | —             |
+| FR2      | `RichTextEditor.test.tsx` RichTextView parse-error, StrictMode, distinct-failure, malformed-JSON, recovery and unregistered-node cases                                             | malformed, unregistered node first and later, recovered | A throw, a report during render, or a repeated report fails.                             | —             |
+| FR3      | `RichTextView.ref.test.tsx`; `RichTextEditor.test.tsx` className and xstyle cases, on content and fallback                                                                         | content, fallback                                       | A ref or class missing from the root in either state fails.                              | —             |
+| FR4      | `internal/TableScrollRegionPlugin.test.tsx`                                                                                                                                        | fitting table, overflowing table, growing table         | An unnamed region, a tab stop on a fitting table, or one on the editor's wrapper, fails. | —             |
+| FR5      | Evidence gap: no test asserts the code block headers' tab order after the content                                                                                                  | —                                                       | —                                                                                        | —             |
+| AR1      | `RichTextEditor.test.tsx` document-content case; `RichTextViewAudit.a11y.chromium.spec.ts`                                                                                         | content, keyboard, phone width                          | A widget role or widget ARIA on the content fails.                                       | —             |
 
 ## Decision log
 
@@ -182,9 +149,7 @@ None.
 
 ## Open questions
 
-- **OQ1 — Does the view take a `ref`?** (`human-api`) The view's props have
-  no `ref`. `spec:AST-061` DEC-8 names a `ref` for the editor and the toolbar,
-  and none for the view.
+None.
 
 ## Content boundary
 
