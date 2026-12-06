@@ -182,7 +182,7 @@ interface DraftSource<T> {
 }
 
 function draftFromSource<T>(source: DraftSource<T>): ReadonlyArray<T> {
-  return [...source.value];
+  return source.value;
 }
 
 function isSameDraftSource<T>(a: DraftSource<T>, b: DraftSource<T>): boolean {
