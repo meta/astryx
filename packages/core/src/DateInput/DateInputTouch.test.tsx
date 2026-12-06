@@ -30,6 +30,7 @@ import {
 } from 'vitest';
 import {
   act,
+  cleanup,
   render,
   screen,
   fireEvent,
@@ -39,7 +40,7 @@ import {
 import {readFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {useState} from 'react';
+import {Profiler, useState} from 'react';
 import type {ISODateString} from '../utils';
 import {InputGroup} from '../InputGroup';
 import {InternationalizationProvider} from '../i18n';
@@ -58,17 +59,38 @@ import {
   DEFAULT_MONTH_REACH,
 } from './monthGeometry';
 import {WHEEL_ROW_HEIGHT} from './wheelOptions';
+import {datePicker} from '../motion/uikit/datePicker';
+import {expandMotionScale} from '../theme/expandMotionScale';
 import {SWIPE_DISTANCE} from './useOwnScrollGesture';
 import {DRAG_SLOP} from './usePointerDragScroll';
 import {SCROLL_QUIET_MS} from './useScrollSettle';
 import {useCalendarDays} from '../Calendar/hooks/useCalendarDays';
 import type * as CalendarDaysModule from '../Calendar/hooks/useCalendarDays';
+import {IconButton} from '../IconButton';
+import type * as IconButtonModule from '../IconButton';
+import {MonthPager} from './datePickerTouch';
+import type * as DatePickerTouchModule from './datePickerTouch';
 
 // A pass-through spy: each call is one month pane rendering, which the
 // month/year toggle test counts. It wraps the module `MonthPane` imports.
 vi.mock('../Calendar/hooks/useCalendarDays', async importOriginal => {
   const actual = await importOriginal<typeof CalendarDaysModule>();
   return {...actual, useCalendarDays: vi.fn(actual.useCalendarDays)};
+});
+
+// A pass-through render spy: each call is one render, which the range-end
+// arrow test reads (the toggle must not re-render the arrows).
+vi.mock('../IconButton', async importOriginal => {
+  const actual = await importOriginal<typeof IconButtonModule>();
+  return {...actual, IconButton: vi.fn(actual.IconButton)};
+});
+// A pass-through render spy inside MonthPager's memo: each call is one pager
+// render, which the month/year toggle test reads (the toggle must not
+// re-render it).
+vi.mock('./datePickerTouch', async importOriginal => {
+  const actual = await importOriginal<typeof DatePickerTouchModule>();
+  const {memo} = await import('react');
+  return {...actual, MonthPager: memo(vi.fn(actual.MonthPager.type))};
 });
 
 // ---------------------------------------------------------------------------
@@ -2364,6 +2386,172 @@ describe('DateInput — month/year wheels', () => {
     expect(button('Done')).toBeInTheDocument();
   });
 
+  it('keeps the header actions and both footer actions out of reach while the toggle fades', async () => {
+    renderAndOpen();
+    // A running exit on both panels, so their own `inert` waits for the
+    // fade's end (useMonthYearToggle).
+    for (const which of ['calendar', 'wheels'] as const) {
+      (panel(which) as HTMLElement).getAnimations = () =>
+        [
+          {transitionProperty: 'opacity', playState: 'running'},
+        ] as unknown as Animation[];
+    }
+    const button = (label: string) =>
+      [...document.querySelectorAll('dialog[open] button')].find(
+        el => el.textContent?.trim() === label,
+      );
+    const isBlocked = (element: Element | null | undefined) =>
+      element?.closest('[inert]') != null;
+    const actions = () =>
+      [
+        document.querySelector('[data-arrows="months"]'),
+        document.querySelector('[data-action="reset"]'),
+        button('Save'),
+        button('Done'),
+      ].map(isBlocked);
+    const fadeEnd = async (which: 'calendar' | 'wheels') => {
+      // The toggle's own fade: it runs, then ends.
+      for (const type of ['transitionrun', 'transitionend']) {
+        const event = new Event(type, {bubbles: true});
+        Object.assign(event, {propertyName: 'opacity'});
+        act(() => {
+          panel(which).dispatchEvent(event);
+        });
+      }
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 50));
+      });
+    };
+
+    // Opening: the arrows, Reset and Save leave with the toggle. Done waits
+    // for the fade, so a tap on Done cannot reach Save beneath it.
+    openWheels();
+    expect(actions()).toEqual([true, true, true, true]);
+    await fadeEnd('calendar');
+    expect(actions()).toEqual([true, true, true, false]);
+
+    // Closing: Done leaves with the toggle, and the calendar's actions wait.
+    fireEvent.click(title());
+    expect(actions()).toEqual([true, true, true, true]);
+    await fadeEnd('wheels');
+    expect(actions()).toEqual([false, false, false, true]);
+  });
+
+  it('a title press hands focus from the calendar to the wheels in the toggle\u2019s commit', () => {
+    // One title press with focus on `target`: its commits, and where focus ends.
+    const press = (target: () => HTMLElement) => {
+      let commits = 0;
+      withLayout(() => {
+        render(
+          <Profiler
+            id="sheet"
+            onRender={() => {
+              commits += 1;
+            }}>
+            <Controlled initial="2026-03-21" />
+          </Profiler>,
+        );
+        fireEvent.click(field());
+      });
+      // A running exit on both panels, so neither settles inside the press.
+      for (const which of ['calendar', 'wheels'] as const) {
+        (panel(which) as HTMLElement).getAnimations = () =>
+          [
+            {transitionProperty: 'opacity', playState: 'running'},
+          ] as unknown as Animation[];
+      }
+      target().focus();
+      commits = 0;
+      openWheels();
+      const result = {
+        commits,
+        isInWheels: panel('wheels').contains(document.activeElement),
+      };
+      cleanup();
+      return result;
+    };
+    // An assistive technology can press the title while focus stays on a day.
+    const fromDay = press(() =>
+      panel('calendar').querySelector<HTMLElement>('[data-date]')!,
+    );
+    const fromTitle = press(title);
+    expect(fromDay.isInWheels).toBe(true);
+    expect(fromTitle.isInWheels).toBe(false);
+    // The hand-off rides the toggle's own commit and costs none of its own.
+    expect(fromDay.commits).toBe(fromTitle.commits);
+  });
+
+  it('Done hands focus from the wheels to the calendar in the toggle\u2019s commit', () => {
+    // One Done press with focus on `target`: its commits, and where focus ends.
+    const pressDone = (target: () => HTMLElement) => {
+      let commits = 0;
+      withLayout(() => {
+        render(
+          <Profiler
+            id="sheet"
+            onRender={() => {
+              commits += 1;
+            }}>
+            <Controlled initial="2026-03-21" />
+          </Profiler>,
+        );
+        fireEvent.click(field());
+      });
+      openWheels();
+      // A running exit on both panels, so neither settles inside the press.
+      for (const which of ['calendar', 'wheels'] as const) {
+        (panel(which) as HTMLElement).getAnimations = () =>
+          [
+            {transitionProperty: 'opacity', playState: 'running'},
+          ] as unknown as Animation[];
+      }
+      target().focus();
+      commits = 0;
+      fireEvent.click(screen.getByRole('button', {name: 'Done'}));
+      const result = {
+        commits,
+        isInCalendar: panel('calendar').contains(document.activeElement),
+        focusedDate: (document.activeElement as HTMLElement | null)?.dataset
+          .date,
+      };
+      cleanup();
+      return result;
+    };
+    // A keyboard user can leave focus on a wheel while a pointer presses Done.
+    const fromWheel = pressDone(() =>
+      screen.getByRole('listbox', {name: 'Month'}),
+    );
+    const fromTitle = pressDone(title);
+    expect(fromWheel.isInCalendar).toBe(true);
+    expect(fromWheel.focusedDate).toBe('2026-03-21');
+    expect(fromTitle.isInCalendar).toBe(false);
+    // The hand-off rides the toggle's own commit and costs none of its own.
+    expect(fromWheel.commits).toBe(fromTitle.commits);
+  });
+
+  it('Done pressed from the keyboard hands its own focus to the calendar', () => {
+    // Done sits outside both panels, and its footer cell goes inert with the
+    // toggle. A keyboard press leaves focus on Done, so the hand-off takes it.
+    withLayout(() => {
+      render(<Controlled initial="2026-03-21" />);
+      fireEvent.click(field());
+    });
+    openWheels();
+    for (const which of ['calendar', 'wheels'] as const) {
+      (panel(which) as HTMLElement).getAnimations = () =>
+        [
+          {transitionProperty: 'opacity', playState: 'running'},
+        ] as unknown as Animation[];
+    }
+    const done = screen.getByRole('button', {name: 'Done'});
+    done.focus();
+    fireEvent.click(done);
+    expect(panel('calendar').contains(document.activeElement)).toBe(true);
+    expect((document.activeElement as HTMLElement | null)?.dataset.date).toBe(
+      '2026-03-21',
+    );
+  });
+
   it('the year wheel keeps the month', () => {
     renderAndOpen(<Controlled initial="2026-03-21" {...FIVE_YEARS} />);
     openWheels();
@@ -3249,6 +3437,51 @@ describe('DateInput — scroll CSS (definition-level)', () => {
     expect(vi.mocked(useCalendarDays)).not.toHaveBeenCalled();
   });
 
+  it('under a finger: the arrows the toggle keeps still move focus on at the range end', () => {
+    // The toggle re-renders neither month arrow, so a press after the toggle
+    // runs the arrows' earlier callbacks. They must still move focus off an
+    // arrow that hides.
+    renderAndOpen(
+      <Controlled initial="2026-03-10" min="2026-01-01" max="2026-04-30" />,
+    );
+    const title = () =>
+      document.querySelector<HTMLElement>('[data-title="month-year"]')!;
+    vi.mocked(IconButton).mockClear();
+    fireEvent.click(title());
+    fireEvent.click(title());
+    expect(vi.mocked(IconButton)).not.toHaveBeenCalled();
+    const previous = screen.getByRole('button', {name: 'Previous month'});
+    act(() => previous.focus());
+    fireEvent.click(previous);
+    fireEvent.click(screen.getByRole('button', {name: 'Previous month'}));
+    // January is the first month: Previous month hides, and focus moves to
+    // the other arrow.
+    expect(screen.getByRole('button', {name: 'Next month'})).toHaveFocus();
+  });
+
+  it('under a finger: the month grid\u2019s callback the toggle keeps still moves focus on when a settled month reaches the range end', () => {
+    // The toggle leaves the callback unchanged, so the memoized pager does not
+    // re-render. A month the pager settles on after the toggle reaches the
+    // callback from before it, which must still move focus off the arrow
+    // that hides.
+    renderAndOpen(
+      <Controlled initial="2026-03-10" min="2026-01-01" max="2026-04-30" />,
+    );
+    const title = () =>
+      document.querySelector<HTMLElement>('[data-title="month-year"]')!;
+    const pagerRenders = vi.mocked(MonthPager.type);
+    const settle = pagerRenders.mock.lastCall![0].onVisibleMonthChange;
+    pagerRenders.mockClear();
+    fireEvent.click(title());
+    fireEvent.click(title());
+    expect(pagerRenders).not.toHaveBeenCalled();
+    const previous = screen.getByRole('button', {name: 'Previous month'});
+    act(() => previous.focus());
+    // The pager settles on January, the first month: Previous month hides.
+    act(() => settle(toMonthIndex(2026, 1)));
+    expect(screen.getByRole('button', {name: 'Next month'})).toHaveFocus();
+  });
+
   it('under a finger: MonthPager pages the months with the shared pager, each pane on its own layer', () => {
     const source = read('MonthPager.tsx');
     // UIKit's paging scroll view, not native scroll snapping: iOS gives a
@@ -3542,7 +3775,7 @@ describe('DateInput — scroll CSS (definition-level)', () => {
     // The layer fades, both directions — the transition is on the shown
     // state, so entering and leaving it both animate.
     expect(overlay).toContain("transitionProperty: 'opacity, visibility'");
-    expect(overlay).toContain('transitionDuration: SWAP_DURATION');
+    expect(overlay).toContain('default: SWAP_DURATION');
     expect(declarations(source, 'panelOverlayHidden')).toContain('opacity: 0');
 
     // And it is opaque while it does, in the token the sheet paints itself
@@ -3597,10 +3830,8 @@ describe('DateInput — scroll CSS (definition-level)', () => {
    */
   it('fades the uncovered chrome on the same timing as the layer', () => {
     const source = read('TouchDateField.tsx');
-    for (const name of ['weekdays', 'monthArrows']) {
-      expect(declarations(source, name)).toContain(
-        'transitionDuration: SWAP_DURATION',
-      );
+    for (const name of ['weekdays', 'monthArrows', 'headerReset']) {
+      expect(declarations(source, name)).toContain('default: SWAP_DURATION');
       expect(declarations(source, `${name}Hidden`)).toContain('opacity: 0');
     }
   });
@@ -3655,25 +3886,109 @@ describe('DateInput — scroll CSS (definition-level)', () => {
       styles.indexOf('  titleChevronOpen: {'),
     );
     expect(chevron).toContain("transitionProperty: 'transform'");
-    expect(chevron).toContain(
-      "transitionTimingFunction: easeVars['--ease-standard']",
-    );
-    // The chevron is the only eased transition; every fade is linear.
+    expect(chevron).toContain("default: easeVars['--ease-standard']");
+    // The chevron is the only eased transition; every fade is linear, in its
+    // shown and its hidden style.
     expect(
-      styles.match(/transitionTimingFunction: easeVars\['--ease-standard'\]/g),
+      styles.match(/default: easeVars\['--ease-standard'\]/g),
     ).toHaveLength(1);
-    expect(styles.match(/transitionTimingFunction: 'linear'/g)).toHaveLength(4);
+    expect(styles.match(/default: 'linear'/g)).toHaveLength(8);
   });
 
   /**
-   * Everything in the swap runs for the same time, so it reads as one change
-   * rather than several. The chevron included — it used to run
-   * `--duration-medium` against a 220ms swap and was still turning well after
-   * the wheels had settled.
-   *
-   * A token rather than a literal, so a consumer's motion scale carries: the
-   * Storybook theme resolves `--duration-fast` to 125ms, not the default
-   * 175ms, and the swap follows it without knowing.
+   * Under a finger the swap plays the theme duration token nearest
+   * UIDatePicker's measured toggle (motion/uikit/datePicker.ts
+   * `calendar.monthYearToggle`) in the Storybook theme, neutral. A part that
+   * arrives eases on the entrance curve, a part that leaves on the exit curve,
+   * and the chevron's turn on the move curve. Only the turn's angle comes from
+   * the table; StyleX inlines only literals, so the constant repeats it.
+   */
+  it('under a finger: fades and turns on the theme\u2019s tokens nearest UIDatePicker\u2019s toggle', () => {
+    const source = read('TouchDateField.tsx');
+    const styles = source.slice(
+      source.indexOf('const styles = stylex.create('),
+    );
+    // The arrows, Reset, the weekday row and the layer above fade in on the
+    // entrance curve. Their hidden styles carry the exit curve: one touch key
+    // each.
+    expect(
+      styles.match(/'@media \(pointer: coarse\)': TOGGLE_ENTRANCE/g),
+    ).toHaveLength(4);
+    expect(
+      styles.match(/'@media \(pointer: coarse\)': TOGGLE_EXIT/g),
+    ).toHaveLength(4);
+    for (const hidden of [
+      'monthArrowsHidden',
+      'headerResetHidden',
+      'weekdaysHidden',
+      'panelOverlayHidden',
+    ]) {
+      expect(declarations(source, hidden)).toContain(
+        "'@media (pointer: coarse)': TOGGLE_EXIT",
+      );
+    }
+    expect(styles).not.toContain("-webkit-touch-callout: none)': TOGGLE");
+    const chevron = declarations(source, 'titleChevron');
+    expect(chevron).toContain("'@media (pointer: coarse)': TOGGLE_TURN");
+    // At rest it points along the reading direction (mirrored under RTL,
+    // with the same function list in both states so the turn stays a turn).
+    const turn = datePicker.calendar.monthYearToggle.chevronTurnDegrees;
+    expect(chevron).toContain(`default: 'rotate(-${turn}deg)'`);
+    expect(chevron).toContain(
+      `':is([dir="rtl"] *)': 'scaleX(-1) rotate(-${turn}deg)'`,
+    );
+    const open = declarations(source, 'titleChevronOpen');
+    expect(open).toContain("default: 'rotate(0deg)'");
+    expect(open).toContain("':is([dir=\"rtl\"] *)': 'scaleX(-1) rotate(0deg)'");
+    expect(source).toContain(
+      "const TOGGLE_DURATION = durationVars['--duration-medium-min']",
+    );
+    expect(source).toContain(
+      "const TOGGLE_ENTRANCE = easeVars['--ease-entrance']",
+    );
+    expect(source).toContain("const TOGGLE_EXIT = easeVars['--ease-exit']");
+    expect(source).toContain("const TOGGLE_TURN = easeVars['--ease-move']");
+    // In the Storybook theme, neutral, the duration token nearest the
+    // measured 250 ms is --duration-medium-min, at 225 ms. The scale is read
+    // from neutral's source, so a change to it is a change here.
+    const toggle = datePicker.calendar.monthYearToggle;
+    const neutralSource = readFileSync(
+      'packages/themes/neutral/src/neutralTheme.ts',
+      'utf8',
+    );
+    const motion = /motion:\s*\{([^}]*)\}/.exec(neutralSource)?.[1] ?? '';
+    const scale = Object.fromEntries(
+      motion.split(',').map(entry => {
+        const [name, value] = entry.split(':').map(part => part.trim());
+        return [name, Number(value)];
+      }),
+    ) as {fast: number; medium: number; slow: number; ratio: number};
+    const steps = Object.entries(expandMotionScale(scale))
+      .filter(([name]) => name.startsWith('--duration-'))
+      .map(([name, value]) => ({name, ms: Number.parseFloat(value)}));
+    const nearest = steps.reduce((best, step) =>
+      Math.abs(step.ms - toggle.fadeMs) < Math.abs(best.ms - toggle.fadeMs)
+        ? step
+        : best,
+    );
+    expect([toggle.fadeMs, nearest.name, nearest.ms]).toEqual([
+      250,
+      '--duration-medium-min',
+      225,
+    ]);
+    // Both fields write the table's quarter turn as a literal.
+    for (const field of [
+      'TouchDateField.tsx',
+      '../DateTimeInput/TouchDateTimeField.tsx',
+    ]) {
+      expect(read(field)).toContain(`rotate(-${toggle.chevronTurnDegrees}deg)`);
+    }
+  });
+
+  /**
+   * Everything in the swap runs for the same time, the chevron included, so it
+   * reads as one change. That time is today's token with a mouse, and the
+   * toggle's token under a finger.
    */
   it('runs the whole swap on one duration', () => {
     const source = read('TouchDateField.tsx');
@@ -3684,8 +3999,11 @@ describe('DateInput — scroll CSS (definition-level)', () => {
     // above, and the chevron (whose turn also reads the reduced-motion
     // factor).
     expect(
+      styles.match(/default: (?:SWAP_DURATION|`calc\(\$\{SWAP_DURATION\})/g),
+    ).toHaveLength(6);
+    expect(
       styles.match(
-        /transitionDuration: (?:SWAP_DURATION|`calc\(\$\{SWAP_DURATION\})/g,
+        /'@media \(pointer: coarse\)': (?:TOGGLE_DURATION|`calc\(\$\{TOGGLE_DURATION\})/g,
       ),
     ).toHaveLength(6);
     // And no leftover hand-rolled timing beside them.
@@ -3693,6 +4011,126 @@ describe('DateInput — scroll CSS (definition-level)', () => {
     expect(source).toContain(
       "const SWAP_DURATION = durationVars['--duration-fast']",
     );
+    expect(source).toContain(
+      "const TOGGLE_DURATION = durationVars['--duration-medium-min']",
+    );
+  });
+
+  it('under the touch presentation, a mouse or pen pick keeps the fade', () => {
+    renderAndOpen();
+    const day = pane('March 2026').querySelector<HTMLElement>(
+      '[data-date="2026-03-12"]',
+    );
+    const puck = day?.firstElementChild as HTMLElement | null;
+    if (day == null || puck == null) {
+      throw new Error('no day');
+    }
+    const resting = puck.className;
+    const press = (pointerType: string) => {
+      const event = new Event('pointerdown', {bubbles: true});
+      Object.assign(event, {pointerType});
+      act(() => {
+        day.dispatchEvent(event);
+      });
+      return puck.className;
+    };
+    // A finger's press leaves the puck as it rests; a mouse's or a pen's
+    // gives it the fade before the selection lands.
+    expect(press('touch')).toBe(resting);
+    expect(press('pen')).not.toBe(resting);
+    expect(press('mouse')).not.toBe(resting);
+    expect(press('touch')).toBe(resting);
+  });
+
+  it('in the scroller presentation, a finger\u2019s tap selects at once and a mouse pick fades', () => {
+    stubTouchscreenLaptop();
+    renderAndOpen(
+      <Controlled initial="2026-03-21" presentation="bottom-sheet" />,
+    );
+    const day = pane('March 2026').querySelector<HTMLElement>(
+      '[data-date="2026-03-12"]',
+    );
+    const puck = day?.firstElementChild as HTMLElement | null;
+    if (day == null || puck == null) {
+      throw new Error('no day');
+    }
+    // The scroller fades a pick before any press: a keyboard pick fades.
+    const resting = puck.className;
+    const press = (pointerType: string) => {
+      const event = new Event('pointerdown', {bubbles: true});
+      Object.assign(event, {pointerType});
+      act(() => {
+        day.dispatchEvent(event);
+      });
+      return puck.className;
+    };
+    expect(press('touch')).not.toBe(resting);
+    expect(press('mouse')).toBe(resting);
+    expect(press('pen')).toBe(resting);
+  });
+
+  it('under a finger: cross-fades the DateTimeInput sheet\u2019s month/year toggle on the same clock', () => {
+    const source = read('../DateTimeInput/TouchDateTimeField.tsx');
+    // The calendar and the wheels cross-fade, and the header's actions fade,
+    // on the toggle's clock under a finger; with a mouse the swap stays
+    // instant.
+    for (const object of ['touchDateSurface', 'touchHeaderActions']) {
+      const lines = declarations(source, object);
+      expect(lines).toContain("default: 'none'");
+      expect(lines).toContain(
+        "'@media (pointer: coarse)': 'opacity, visibility'",
+      );
+      expect(lines).toContain("'@media (pointer: coarse)': TOGGLE_DURATION");
+      expect(lines).toContain("'@media (pointer: coarse)': TOGGLE_ENTRANCE");
+      expect(declarations(source, `${object}Hidden`)).toContain(
+        "'@media (pointer: coarse)': TOGGLE_EXIT",
+      );
+    }
+    const chevron = declarations(source, 'touchTitleChevron');
+    expect(chevron).toContain("'@media (pointer: coarse)': TOGGLE_TURN");
+    // The turn reads the theme's reduced-motion factor and settle, as
+    // DateInput's chevron does: under a theme's reduced motion it lands at
+    // once, and its transition still ends.
+    expect(chevron).toContainEqual(
+      expect.stringMatching(
+        /^'@media \(pointer: coarse\)': `calc\(\$\{TOGGLE_DURATION\} \* \$\{reducedMotionTransform\.factor\} \+ \$\{reducedMotionTransform\.settle\}\)`$/,
+      ),
+    );
+    expect(declarations(source, 'touchTitleChevronOpen')).toContain(
+      "default: 'rotate(0deg)'",
+    );
+    expect(source).toContain('ref={titleRef}');
+  });
+
+  it('follows design:reduced-motion: a mouse at once, a touch screen the policy\u2019s cross-fade, no turn', () => {
+    const source = read('TouchDateField.tsx');
+    const styles = source.slice(
+      source.indexOf('const styles = stylex.create('),
+    );
+    // The policy's two keys (motion/reducedMotion.ts) come last in each
+    // property, so they win over the finger's value. A touch screen
+    // cross-fades; otherwise the change is at once.
+    expect(styles).not.toContain("'@media (prefers-reduced-motion: reduce)': ");
+    const fadeKey =
+      "'@media (prefers-reduced-motion: reduce) and (pointer: coarse)':";
+    const instantKey =
+      "'@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':";
+    // Five fades plus the layer beneath take the policy's duration; the
+    // chevron does not turn.
+    expect(
+      styles.match(
+        /'@media \(prefers-reduced-motion: reduce\) and \(pointer: coarse\)':\s*reducedMotionFadeConsts\.duration/g,
+      ),
+    ).toHaveLength(5);
+    expect(styles.split(instantKey).length - 1).toBe(6);
+    expect(styles.split(fadeKey).length - 1).toBeGreaterThanOrEqual(6);
+    const chevron = declarations(source, 'titleChevron').join('\n');
+    expect(chevron).toContain(
+      "'@media (prefers-reduced-motion: reduce) and (pointer: coarse)': '0s'",
+    );
+    // The turn lands at the dip's middle (useMonthYearToggle), not on a delay.
+    expect(chevron.includes('transitionDelay')).toBe(false);
+    expect(source).toContain('useMergedRefs(monthYearButtonRef, titleRef)');
   });
 
   it('keeps the virtual keyboard down on the touch field', () => {
