@@ -414,13 +414,13 @@ function numberStyle(style: string | undefined): NumberStyle {
       options.style = 'percent';
       scale = 100;
     } else if (token.startsWith('scale/')) {
-      scale = Number(token.slice('scale/'.length)) || null;
+      scale = parseFloat(firstOption(token)) || null;
     } else if (token.startsWith('currency/')) {
       options.style = 'currency';
-      options.currency = token.slice('currency/'.length);
+      options.currency = firstOption(token);
     } else if (token.startsWith('measure-unit/') || token.startsWith('unit/')) {
       // `measure-unit/length-meter`: the unit follows its category.
-      const stem = token.slice(token.indexOf('/') + 1);
+      const stem = firstOption(token);
       options.style = 'unit';
       options.unit = stem.includes('-')
         ? stem.slice(stem.indexOf('-') + 1)
@@ -457,6 +457,11 @@ function numberStyle(style: string | undefined): NumberStyle {
     }
   }
   return {options, scale};
+}
+
+// The ICU skeleton reader reads only a token's first `/` option.
+function firstOption(token: string): string {
+  return token.split('/')[1] ?? '';
 }
 
 const DATE_STYLES: Record<string, Intl.DateTimeFormatOptions> = {
