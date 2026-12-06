@@ -48,6 +48,7 @@ import {
 import {flushSync} from 'react-dom';
 import * as stylex from '@stylexjs/stylex';
 import {useCalendarDays} from '../Calendar/hooks/useCalendarDays';
+import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useDirection} from '../i18n/useDirection';
 import {useLocale} from '../i18n/useLocale';
 import {
@@ -448,8 +449,12 @@ export function MonthScroller({
     dipRef.current?.cancel();
     dipRef.current = null;
   }, []);
-  // Synchronizes with the dip's animations: they do not outlive the scroller.
-  useEffect(() => stopDip, [stopDip]);
+  // The dip's animations do not outlive the scroller: its ref's cleanup stops
+  // them when the scroller leaves the page.
+  const scrollerRefWithDip = useMergedRefs(
+    scrollerRef,
+    useCallback(() => stopDip, [stopDip]),
+  );
 
   const scrollToMonth = useCallback(
     (monthIndex: number, behavior: ScrollBehavior = 'smooth') => {
@@ -759,7 +764,7 @@ export function MonthScroller({
 
   return (
     <div
-      ref={scrollerRef}
+      ref={scrollerRefWithDip}
       data-scroller="months"
       {...stylex.props(styles.scroller)}>
       <div
