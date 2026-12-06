@@ -13,7 +13,8 @@ review_triggers: [behavior, theming, accessibility]
 verified_by:
   [
     packages/core/src/ScrollableArea/ScrollableArea.test.tsx,
-    scripts/check-drawn-scrollbar-thumb-contrast.test.mjs,
+    packages/core/src/internal/scrollbarPresentation.stylex.test.tsx,
+    packages/core/src/theme/contrast.test.ts,
     packages/lab/src/TableInfinity/__tests__/TableInfinityTouch.a11y.chromium.spec.ts,
   ]
 parent_component: component:ScrollableArea
@@ -28,7 +29,7 @@ references: [architecture:theme-tokens, spec:AST-025]
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Public contract         | None. `@astryxdesign/core/internal/scrollbarPresentation.stylex` is internal, like the other `internal/*.stylex` entries.                                                                                             |
 | Behavior                | `native` colors a native scrollbar (`component:ScrollableArea` FR3). `drawnTrack` and `drawnThumb` present a scrollbar that a component draws for a viewport that clips its overflow and moves its content by script. |
-| End-user impact         | A drawn thumb is visible at 3:1 against the page and surface in every theme. On a touch screen a drawn bar takes no touches, so a finger moves the content.                                                           |
+| End-user impact         | A drawn thumb is visible at 3:1 against the page and surface in every theme. Under a coarse primary pointer a drawn bar takes no touches and shows its thumb only with keyboard focus, so a finger moves the content. |
 | Builder impact          | None.                                                                                                                                                                                                                 |
 | Compatibility/readiness | Internal; no public API, default, or DOM change. `native` is ScrollableArea's existing presentation.                                                                                                                  |
 | Review checks           | Reject a second copy of the scrollbar presentation, a drawn thumb color under 3:1 in any theme, a drawn bar that takes touches under a coarse primary pointer, or a drawn bar removed from the accessibility tree.    |
@@ -107,11 +108,11 @@ TableInfinity, draws its own track and thumb and takes `drawnTrack` and
 
 ## Verification map
 
-| Contract | Verification                                                     | Representative states                   | Mutation or failure expectation                                                  |
-| -------- | ---------------------------------------------------------------- | --------------------------------------- | -------------------------------------------------------------------------------- |
-| FR1      | `ScrollableArea.test.tsx` coarse-pointer and forced-colors cases | fine pointer, coarse pointer, forced    | A custom color under a coarse pointer fails the case.                            |
-| FR2      | `scripts/check-drawn-scrollbar-thumb-contrast.test.mjs`          | every first-party theme, light and dark | A thumb color under 3:1 against the page or a surface fails the guard.           |
-| FR3, AR1 | `TableInfinityTouch.a11y.chromium.spec.ts` coarse-pointer case   | coarse pointer, thumb focused           | A track that takes touches, or a thumb that shows without focus, fails the case. |
+| Contract | Verification                                                                                                                         | Representative states                   | Mutation or failure expectation                                                          |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------- | ---------------------------------------------------------------------------------------- |
+| FR1      | `ScrollableArea.test.tsx` coarse-pointer and forced-colors cases                                                                     | fine pointer, coarse pointer, forced    | A custom color under a coarse pointer fails the case.                                    |
+| FR2      | `scrollbarPresentation.stylex.test.tsx` (the thumb paints `--color-border-control`); `theme/contrast.test.ts` (that token holds 3:1) | every first-party theme, light and dark | A thumb in another token fails the unit case; a token under 3:1 fails the contrast test. |
+| FR3, AR1 | `scrollbarPresentation.stylex.test.tsx` coarse-pointer cases; `TableInfinityTouch.a11y.chromium.spec.ts` coarse-pointer case         | coarse pointer, thumb focused           | A track that takes touches, or a thumb that shows without focus, fails both.             |
 
 ## Decision log
 
