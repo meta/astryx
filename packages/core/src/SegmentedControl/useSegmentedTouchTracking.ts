@@ -9,7 +9,8 @@
  * @output useSegmentedTouchTracking (a press of any pointer, landing to
  *   lift, and its ClickWait), and segmentTargetAt, measureSegments,
  *   measureLiftArea, liftTargetAt and createSegmentLiftTarget, the segment a
- *   pointer counts for, and cancelRevealsFocus
+ *   pointer counts for, and cancelRevealsFocus and revealFocusedIn, the
+ *   reveal after a press that commits nothing
  * @position Internal to SegmentedControl; drives useSegmentedSelectionMotion.ts
  *
  * SYNC: When modified, update:
