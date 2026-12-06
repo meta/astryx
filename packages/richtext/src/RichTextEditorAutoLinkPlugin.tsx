@@ -23,6 +23,7 @@ import {
   createLinkMatcherWithRegExp,
   type LinkMatcher,
 } from '@lexical/react/LexicalAutoLinkPlugin';
+import {useCallback, useMemo} from 'react';
 import {$isCodeNode} from '@lexical/code';
 import type {ElementNode} from 'lexical';
 import {URL_MATCHER, EMAIL_MATCHER, sanitizeUrl} from './linkUtils';
@@ -59,6 +60,31 @@ export const DEFAULT_LINK_MATCHERS: LinkMatcher[] = [
   },
 ];
 
+// Schemes that run script or render a document when a link opens. The
+// browser ignores control characters and whitespace when it reads a scheme,
+// so the check does too.
+const BLOCKED_SCHEMES = new Set(['javascript', 'vbscript', 'data']);
+
+/**
+ * `url` as given, or `about:blank` when its scheme is blocked. A URL with no
+ * scheme, such as a path or a fragment, stays as given.
+ */
+function blankBlockedScheme(url: string): string {
+  // eslint-disable-next-line no-control-regex
+  const normalized = url.replace(/[\u0000-\u001F\u007F\s]/g, '');
+  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(normalized)?.[1];
+  return scheme != null && BLOCKED_SCHEMES.has(scheme.toLowerCase())
+    ? 'about:blank'
+    : url;
+}
+
+function withBlockedSchemesBlanked(matcher: LinkMatcher): LinkMatcher {
+  return text => {
+    const match = matcher(text);
+    return match ? {...match, url: blankBlockedScheme(match.url)} : null;
+  };
+}
+
 // Text in a code block is never linked. The upstream plugin registers again
 // when this array changes. Keep it a module constant.
 const EXCLUDE_PARENTS: ((parent: ElementNode) => boolean)[] = [$isCodeNode];
@@ -72,11 +98,16 @@ export interface RichTextEditorAutoLinkPluginProps {
    * `createLinkMatcherWithRegExp` from `@lexical/react/LexicalAutoLinkPlugin`.
    * Its links open in the same tab unless the matcher returns its own
    * target, for example {@link NEW_TAB_LINK_ATTRIBUTES} as `attributes`.
+   * A matcher URL follows the editor's link-safety rule: a URL whose scheme
+   * the rule blocks is stored as `about:blank`. Any other URL stays as the
+   * matcher returns it, a path or a fragment included.
    */
   matchers?: LinkMatcher[];
   /**
    * Called when a link is created, updated, or removed by auto-linking.
    * Receives the new URL (or `null` when removed) and the previous URL.
+   * Either one, when the link-safety rule blocks it, is reported as
+   * `about:blank`.
    */
   onChange?: (url: string | null, prevUrl: string | null) => void;
 }
@@ -109,10 +140,26 @@ export function RichTextEditorAutoLinkPlugin({
   matchers = DEFAULT_LINK_MATCHERS,
   onChange,
 }: RichTextEditorAutoLinkPluginProps) {
+  // The upstream plugin registers again when this array or callback changes,
+  // so each follows only its own prop.
+  const safeMatchers = useMemo(
+    () => matchers.map(withBlockedSchemesBlanked),
+    [matchers],
+  );
+  // A link loaded from saved content can still hold a blocked URL, which
+  // reaches `onChange` as the previous URL when the link changes.
+  const reportChange = useCallback(
+    (url: string | null, prevUrl: string | null) =>
+      onChange?.(
+        url == null ? null : blankBlockedScheme(url),
+        prevUrl == null ? null : blankBlockedScheme(prevUrl),
+      ),
+    [onChange],
+  );
   return (
     <AutoLinkPlugin
-      matchers={matchers}
-      onChange={onChange}
+      matchers={safeMatchers}
+      onChange={onChange == null ? undefined : reportChange}
       excludeParents={EXCLUDE_PARENTS}
     />
   );
