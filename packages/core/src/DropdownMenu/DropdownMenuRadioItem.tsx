@@ -30,6 +30,7 @@ import {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {menuRowCornerStyles} from './menuRowCorners.stylex';
+import {menuRowIndicatorFit, menuRowSizeStyles} from './menuRowSize.stylex';
 import {renderIconSlot, type IconType} from '../Icon';
 import {useIndicator} from '../Indicator';
 import {Item} from '../Item';
@@ -205,7 +206,7 @@ export function DropdownMenuRadioItem({
           state={isChecked ? 'checked' : 'unchecked'}
           size={controlSize}
           isDisabled={isDisabled}
-          xstyle={styles.marker}
+          xstyle={[styles.marker, menuRowIndicatorFit[controlSize]]}
           {...themeProps('dropdown-menu-radio', {
             size: controlSize,
             checked: isChecked ? 'checked' : null,
@@ -226,6 +227,7 @@ export function DropdownMenuRadioItem({
       xstyle={[
         focusOutlineStyles.focusVisible,
         styles.root,
+        menuRowSizeStyles[menuSize],
         menuRowCornerStyles.root,
         menuPressLitRowStyle,
         isDisabled && styles.disabled,
