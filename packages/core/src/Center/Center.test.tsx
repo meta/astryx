@@ -13,6 +13,7 @@ import {describe, it, expect, vi} from 'vitest';
 import {render, screen} from '@testing-library/react';
 import {renderToString} from 'react-dom/server';
 import {Center} from './Center';
+import {declaredValue} from '../__tests__/stylexDeclarations';
 
 /**
  * The functional class output, as an order-insensitive set. StyleX's dev
@@ -402,5 +403,24 @@ describe('Center', () => {
       </Center>,
     );
     expect(explicit).toEqual(classSet(screen.getByTestId('center')));
+  });
+});
+
+describe('Center inherited container padding', () => {
+  it('ends the inherited container padding on each edge it pads, and only there', () => {
+    render(
+      <Center paddingBlock={3} data-testid="center">
+        <div>Content</div>
+      </Center>,
+    );
+    const center = screen.getByTestId('center');
+    expect(declaredValue(center, '--container-padding-block-start')).toBe(
+      '0px',
+    );
+    expect(declaredValue(center, '--container-padding-block-end')).toBe('0px');
+    expect(
+      declaredValue(center, '--container-padding-inline-start'),
+    ).toBeNull();
+    expect(declaredValue(center, '--container-padding-inline-end')).toBeNull();
   });
 });
