@@ -626,8 +626,8 @@ export function deferredLoadsAtBase(scriptText) {
 /**
  * `import()` calls outside the closed list and listed calls that no longer
  * occur, which fail, and rows the base revision's list lacks, which are
- * reported for the record owner's review (a moved or renamed listed load is
- * one, as is a new surface).
+ * reported for review (a moved or renamed listed load, a new surface, or a
+ * new `import()` added with its own row).
  */
 export function compareDeferredLoads(
   found,
