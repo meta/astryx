@@ -147,8 +147,11 @@ export function applicableChecks(files, diff) {
       EFFECT_RECORD_SOURCE.test(file) &&
       isPackageSource(file) &&
       lines.some(line => {
-        // A leading inline block comment hides no call after it.
-        const code = line.replace(/^\s*(?:\/\*.*?\*\/\s*)+/, '');
+        // A comment that ends on this line, or a leading inline block
+        // comment, hides no call after it.
+        const code = line
+          .replace(/^\s*(?:\*.*?)?\*\/\s*/, '')
+          .replace(/^\s*(?:\/\*.*?\*\/\s*)+/, '');
         return !COMMENT.test(code) && EFFECT_CALL.test(code);
       })
     )

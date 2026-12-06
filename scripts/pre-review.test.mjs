@@ -49,6 +49,12 @@ describe('applicableChecks', () => {
     expect(idsFor([[file, ['  /* sync */ useEffect(() => {});']]])).toContain(
       'j',
     );
+    // So is a call on the line that closes a block comment.
+    expect(idsFor([[file, ['   */ useEffect(() => {']]])).toContain('j');
+    // A line inside a block comment that names an Effect is not.
+    expect(
+      idsFor([[file, ['   * useEffect(() => {}) is not used here.']]]),
+    ).not.toContain('j');
     // A changed comment that only names an Effect is no added Effect.
     expect(
       idsFor([[file, ['  // useLayoutEffect(() => {}) is not needed here.']]]),
