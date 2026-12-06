@@ -27,9 +27,8 @@ export const scrollbarPresentationStyles = stylex.create({
     },
   },
   // A drawn scrollbar has no platform indicator to give way to. Under a
-  // coarse pointer, a finger pans the content instead. The bar then takes no
-  // touches and shows only while it has keyboard focus. It stays in the
-  // accessibility tree, so a screen reader can still adjust it.
+  // coarse pointer the bar takes no touches and shows only while it has
+  // keyboard focus. It is not hidden from the accessibility tree.
   drawnTrack: {
     backgroundColor: 'transparent',
     pointerEvents: {default: null, '@media (pointer: coarse)': 'none'},
