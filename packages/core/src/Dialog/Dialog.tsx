@@ -672,6 +672,9 @@ export function Dialog({
   // animate. The other entrances travel in from the opener's side, under full
   // motion only.
   const variantTravels = !isFullscreen && !opensSettled;
+  // The opener read as the dialog opens. A replayed entrance aims at it, not
+  // at the control that holds focus inside the open dialog.
+  const entranceOpenerRef = useRef<HTMLElement | SVGElement | null>(null);
 
   // Syncs the entrance offset in the dialog's style with the opener's
   // position, before the frame paints. It runs before the Effect below opens
@@ -686,11 +689,12 @@ export function Dialog({
     if (!dialog.open) {
       dialog.style.setProperty('--dialog-dir-x', '0px');
       dialog.style.setProperty('--dialog-dir-y', '16px');
+      entranceOpenerRef.current = layerOpener(dialog);
     }
     if (!variantTravels) {
       return;
     }
-    const trigger = layerOpener(dialog);
+    const trigger = entranceOpenerRef.current;
     const aimAtOpener = () => {
       if (trigger && trigger !== trigger.ownerDocument.body) {
         const dir = getDialogDirection(trigger);
