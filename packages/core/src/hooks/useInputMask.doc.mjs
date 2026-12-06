@@ -103,11 +103,13 @@ export const docsDense = {
     'options.mask': "pattern: '#' = digit slot, others literals.",
     'options.value': 'raw value in caller shape, typically digits.',
     'options.onChange': 'called with raw value and change event.',
-    'options.name': 'form name for raw value; adds hiddenInputProps.',
+    'options.htmlName': 'form name for raw value; adds hiddenInputProps.',
+    'options.isDisabled':
+      'disabled field; hiddenInputProps gets disabled, posts nothing.',
   },
   returnDescriptions: {
     inputProps: 'formatted value, onChange(value, event), numeric inputMode.',
-    hiddenInputProps: 'with name only: hidden input posting raw value.',
+    hiddenInputProps: 'with htmlName only: hidden input posting raw value.',
   },
   usage: {
     description:
