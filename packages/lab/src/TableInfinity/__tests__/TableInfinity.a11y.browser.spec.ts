@@ -224,3 +224,29 @@ test('sizes rows and columns by index or by a measured column, keeping the heade
   }
   expect(errors).toEqual([]);
 });
+
+test('paints the header over the rows that scroll under it', async ({page}) => {
+  await openStory(page, storybook(), 'lab-infinitytable--archive');
+  const viewport = page.getByRole('group', {name: 'Table viewport'});
+  await viewport.hover();
+  await page.mouse.wheel(0, 150);
+  await expect(page.getByText('R1 C1', {exact: true})).not.toBeInViewport();
+  // A point inside each visible header cell hits that cell, not a body row
+  // drawn under it.
+  const hits = await viewport.evaluate(node => {
+    const head = node.querySelector('thead tr');
+    const box = node.getBoundingClientRect();
+    return Array.from(head?.children ?? [])
+      .map(cell => cell.getBoundingClientRect())
+      .filter(rect => rect.left >= box.left && rect.right <= box.right)
+      .map(rect => {
+        const hit = document.elementFromPoint(
+          rect.left + 8,
+          rect.top + rect.height / 2,
+        );
+        return hit?.closest('th, td')?.tagName ?? null;
+      });
+  });
+  expect(hits.length).toBeGreaterThan(0);
+  expect(hits.every(tag => tag === 'TH')).toBe(true);
+});
