@@ -481,7 +481,7 @@ describe('HoverCard renderTrigger focus return', () => {
     expect(card()).toBeNull();
   });
 
-  it('sends no focus to a removed control', () => {
+  it('leaves focus on the page and the card shut when the control is gone', () => {
     function RemovedOnClose() {
       const [isShown, setIsShown] = useState(true);
       return (
@@ -515,6 +515,10 @@ describe('HoverCard renderTrigger focus return', () => {
     fireEvent.keyDown(remove, {key: 'Escape'});
     advance(0);
     expect(screen.queryByRole('button', {name: 'Ruby'})).toBeNull();
+    expect(card()).toBeNull();
+    expect(document.activeElement).toBe(document.body);
+    advance(500);
+    expect(card()).toBeNull();
   });
 
   describe('with a disabled Button as the control', () => {
