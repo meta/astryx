@@ -102,7 +102,8 @@ prop only for behavior it owns (`architecture:public-component-api/INV33`).
 - **FR10 — A composed typing line is announced once.** Inside a
   `CommentThread`, a typing line the product composes is announced through the
   thread's live region, once per change in who is typing; the composed child
-  itself announces nothing.
+  itself announces nothing (`spec:AST-086` FR6: the owner announces once
+  per occasion).
 
 ### Platform support
 
@@ -197,14 +198,15 @@ FR6.
 **Reference:** `spec:AST-145/DEC-5`
 **Decider:** proposed; Cindy Zhang's card decides
 
-FR9, with DEC-2.
+FR9, with DEC-2: no current record names a standalone item's role.
 
 ### DEC-6 — A composed typing line is announced once
 
 **Reference:** `spec:AST-145/DEC-6`
 **Decider:** proposed; Cindy Zhang's card decides
 
-FR10.
+FR10, with DEC-2. The single announcement follows `spec:AST-086` FR6; the routing
+through the thread's live region is this record's.
 
 ## Open questions
 
