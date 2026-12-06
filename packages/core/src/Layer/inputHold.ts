@@ -5,7 +5,8 @@
 /**
  * @file inputHold.ts
  * @input A layer root, what ends its hold (a promise or an animator handle),
- *   and the hold's scope
+ *   the hold's scope, and when the entrance ends on screen (its own
+ *   animations, with the curve ends the motion animator shares)
  * @output holdInput, holdsTouch, isInHeldLayer, isInputShield, LATE_PRESS_MS
  *   and LATE_RELEASE_FRAMES: input held away from a layer while it presents
  *   or dismisses, or while it dismisses with focus kept inside, and a press
@@ -33,13 +34,24 @@ import {
 import {timeOn} from '../utils/inputAge';
 import {isDocument, isElement, isHTMLElement, isNode} from '../utils/nodeType';
 import {observeMutations} from '../utils/sharedMutationObserver';
-import {realmValue, sharedKey} from '../utils/sharedRealm';
+import {realmValue, sharedKey, sharedWeakMap} from '../utils/sharedRealm';
 import {FOCUSABLE_SELECTOR} from '../hooks/focusableSelector';
 import {
   hasLayerRootWithin,
   isLayerRoot,
 } from '../privateAttributes/layerRoot.stylex';
 import {notifyTopLayerEntry} from './modalOutlet';
+
+/**
+ * When each animator animation's curves end, and each handle's once its start
+ * is known, on the motion clock. The motion animator (motion/animator.ts)
+ * writes this map by the same name. A read by name keeps the animator out of
+ * a page that only holds input.
+ */
+const curveEnds = sharedWeakMap<object, number>(
+  'motion/curve-ends/curve-ends',
+  1,
+);
 
 /**
  * What a hold does. `'viewport'` and `'layer'` add one shield over the whole
@@ -63,6 +75,14 @@ export interface InputHoldOptions {
    * while a non-modal layer presents.
    */
   scope: InputHoldScope;
+  /**
+   * While presenting: the entrance, when it is not the layer's own animations.
+   * Name its animations or the element that runs them (a menu's surface in its
+   * layer). Named animations still give their end after they finish and leave
+   * the element's list. The animations of its content are not the entrance.
+   * @default the layer
+   */
+  entrance?: Element | ReadonlyArray<Animation> | null;
   /**
    * What a `'layer'` hold does with focus inside the layer. `'blur'` (the
    * default) makes the content inert at once and moves focus out.
@@ -127,6 +147,12 @@ interface HeldLayer {
    * last heard it, until its press ends.
    */
   pressOpenings: Set<number>;
+  /**
+   * The layer's presenting holds (`'viewport'` and `'surface'`): each
+   * one's end, which takes the time its presentation ended, and what it
+   * waits on. A copy of Core without them leaves this unset.
+   */
+  presentations?: Map<(endedAt?: number) => void, InputHoldEnd>;
 }
 
 /** A document while any of its layers is held. */
@@ -520,6 +546,18 @@ function openToEarlierPresses(state: HeldLayer, doc: Document): void {
 }
 
 /**
+ * What each presenting hold's entrance is: its animations, or the element
+ * whose own animations it is. Every copy of Core shares this map by its
+ * name. A press that one copy judges finds the entrance of a hold that
+ * another copy made. A hold from a copy of Core without the map has no entry
+ * here, and its layer stands in.
+ */
+const presentationEntrances = sharedWeakMap<
+  (endedAt?: number) => void,
+  Element | ReadonlyArray<Animation>
+>('layer/input-hold/presentation-entrances', 1);
+
+/**
  * Holds input away from `layer` until `until` settles. Returns the release
  * (idempotent), for a hold that ends early. Holds on one layer stack, and
  * the layer comes back when the last one ends. Each event is judged by its
@@ -533,7 +571,7 @@ export function holdInput(
   if (options.scope === 'outside') {
     return holdOutside(layer, options);
   }
-  const {until, scope, focus = 'blur'} = options;
+  const {until, scope, focus = 'blur', entrance} = options;
   if (scope === 'layer' && focus === 'kept-inside') {
     return holdKeptInside(layer, until);
   }
@@ -592,7 +630,7 @@ export function holdInput(
   const clock = layer.ownerDocument.defaultView?.performance;
   const from = clock?.now() ?? 0;
   let isReleased = false;
-  const release = () => {
+  const endHold = (endedAt?: number) => {
     if (isReleased) {
       return;
     }
@@ -601,9 +639,10 @@ export function holdInput(
     if (current == null) {
       return;
     }
+    current.presentations?.delete(endHold);
     pressHolds
       .get(layer.ownerDocument)
-      ?.ended({layer, scope, from, to: clock?.now() ?? from});
+      ?.ended({layer, scope, from, to: endedAt ?? clock?.now() ?? from});
     if (scope === 'viewport') {
       current.viewport -= 1;
     } else if (scope === 'surface') {
@@ -631,9 +670,196 @@ export function holdInput(
     }
     pressHolds.get(layer.ownerDocument)?.sync();
   };
+  if (scope !== 'layer') {
+    const entering = entrance ?? layer;
+    presentationEntrances.set(endHold, entering);
+    (state.presentations ??= new Map()).set(endHold, until);
+    armEntranceEnd(layer, endHold, until, entering);
+  }
+  const release = () => {
+    endHold();
+  };
   const end = 'finished' in until ? until.finished : until;
   void Promise.resolve(end).then(release, release);
   return release;
+}
+
+/**
+ * When the entrance ends on screen: the latest end of its own animations
+ * that end on their own, on the page's timeline. They are the animations a
+ * hold names, or those on the entering element itself. A named animation
+ * still gives its end after it finishes. A CSS entrance with a backwards
+ * fill leaves its element's list when it finishes. The animations of the
+ * content, such as a spinner or a longer animation in an alert, are not the
+ * entrance. Nor is a paused animation, or a scroll-driven one, which ends
+ * only where a scroll ends. An animator run ends where its curve ends, not
+ * at the end of the held tail after it. Null while no such animation runs.
+ * Null also while one has not started: then the hold waits for its own
+ * release.
+ */
+function entranceEndOf(
+  entrance: Element | ReadonlyArray<Animation>,
+  doc: Document,
+): number | null {
+  let latest: number | null = null;
+  for (const animation of entranceAnimationsOf(entrance, doc)) {
+    // An animation the browser has not started yet has not begun to enter.
+    const end =
+      animation.startTime == null
+        ? null
+        : (curveEnds.get(animation) ?? scheduledEndOf(animation));
+    if (end == null) {
+      return null;
+    }
+    latest = latest == null ? end : Math.max(latest, end);
+  }
+  return latest;
+}
+
+/**
+ * The entrance's own animations that end on their own on the page's
+ * timeline: the animations a hold names, or those on the entering element
+ * itself.
+ */
+function entranceAnimationsOf(
+  entrance: Element | ReadonlyArray<Animation>,
+  doc: Document,
+): Animation[] {
+  const animations = isAnimationList(entrance)
+    ? entrance
+    : typeof entrance.getAnimations === 'function'
+      ? entrance.getAnimations()
+      : [];
+  return animations.filter(
+    animation => animation.timeline === doc.timeline && endsOnItsOwn(animation),
+  );
+}
+
+/** Whether a hold names its entrance's animations, not an element. */
+function isAnimationList(
+  entrance: Element | ReadonlyArray<Animation>,
+): entrance is ReadonlyArray<Animation> {
+  return Array.isArray(entrance);
+}
+
+/**
+ * Whether an animation ends on its own. A paused or idle animation does not
+ * move, and neither does one at rate 0. One with an infinite end time repeats
+ * for good. A finished one counts: the hold reads its end in the frame where
+ * it ends.
+ */
+function endsOnItsOwn(animation: Animation): boolean {
+  if (
+    animation.playState === 'paused' ||
+    animation.playState === 'idle' ||
+    animation.playbackRate === 0
+  ) {
+    return false;
+  }
+  return animation.effect?.getComputedTiming().endTime !== Infinity;
+}
+
+/**
+ * Where an animation's effect ends on its timeline, at its playback rate:
+ * forward at the effect's end, backward at its start.
+ */
+function scheduledEndOf(animation: Animation): number | null {
+  const start = animation.startTime;
+  const end = animation.effect?.getComputedTiming().endTime;
+  const rate = animation.playbackRate;
+  if (start == null || end == null || rate === 0) {
+    return null;
+  }
+  const at = Number(start) + (rate > 0 ? Number(end) : 0) / rate;
+  return Number.isFinite(at) ? at : null;
+}
+
+/**
+ * Ends each presenting hold in `doc` whose entrance ended on screen before
+ * `time`. A press then is not the entrance's, though the hold's own release
+ * has not run: a busy main thread runs a release late.
+ */
+function endEnteredPresentations(doc: Document, time: number): void {
+  for (const layer of liveLayers(doc)) {
+    const presentations = held.get(layer)?.presentations;
+    if (presentations == null || presentations.size === 0) {
+      continue;
+    }
+    for (const [endHold, until] of [...presentations]) {
+      // A hold on an animator handle ends with its curves, whether or not an
+      // animation is still on the layer.
+      const end =
+        (typeof until === 'object' ? curveEnds.get(until) : undefined) ??
+        entranceEndOf(presentationEntrances.get(endHold) ?? layer, doc);
+      if (end != null && time >= end) {
+        endHold(end);
+      }
+    }
+  }
+}
+
+/**
+ * Ends a presenting hold in the first frame past its entrance's end, though
+ * the page's timers run late and the hold's release with them. A marker
+ * animation with no target waits out the entrance in its delay, so it asks
+ * for no frame before that end. Each look reads the end again: a retargeted
+ * entrance moves it. A marker ends only the hold it was armed for.
+ */
+function armEntranceEnd(
+  layer: Element,
+  endHold: (endedAt?: number) => void,
+  until: InputHoldEnd,
+  entrance: Element | ReadonlyArray<Animation>,
+): void {
+  const timeline = layer.ownerDocument.timeline;
+  if (
+    timeline == null ||
+    typeof layer.getAnimations !== 'function' ||
+    typeof Animation !== 'function' ||
+    typeof KeyframeEffect !== 'function'
+  ) {
+    return;
+  }
+  const look = () => {
+    if (held.get(layer)?.presentations?.has(endHold) !== true) {
+      return;
+    }
+    const end =
+      (typeof until === 'object' ? curveEnds.get(until) : undefined) ??
+      entranceEndOf(entrance, layer.ownerDocument);
+    const now = timeline.currentTime;
+    if (end == null || typeof now !== 'number') {
+      return;
+    }
+    if (now >= end) {
+      endHold(end);
+      return;
+    }
+    try {
+      const marker = new Animation(
+        new KeyframeEffect(null, null, {delay: end - now, duration: 0}),
+        timeline,
+      );
+      marker.onfinish = look;
+      marker.play();
+      // Started now, not at the next commit, so it ends on the entrance's
+      // clock.
+      marker.startTime = now;
+    } catch {
+      // An engine without a full Web Animations API: a press ends the hold.
+    }
+  };
+  // The end is known once what decides it has started: an animator handle's
+  // start, or the entrance's own animations. Only these are awaited, so a
+  // content animation that never starts does not block the marker. A cancel
+  // settles too. Then the hold's own release ends the hold.
+  const decides =
+    typeof until === 'object' && 'started' in until
+      ? [until.started]
+      : entranceAnimationsOf(entrance, layer.ownerDocument).map(
+          async animation => animation.ready,
+        );
+  void Promise.allSettled(decides).then(look);
 }
 
 /** The `'outside'` scope (see {@link OutsideInputHoldOptions}). */
@@ -1287,6 +1513,9 @@ function createPressHold(doc: Document): PressHold | null {
   const onPointer = (event: Event): boolean => {
     const {pointerId, pointerType, type} = event as PointerEvent;
     const time = timeOfInput(event);
+    if (type === 'pointerdown') {
+      endEnteredPresentations(doc, time);
+    }
     noteInputAt(time);
     if (
       HELD_POINTERS.has(pointerType) &&
@@ -1400,6 +1629,9 @@ function createPressHold(doc: Document): PressHold | null {
     // A script's touch event may leave out its touch lists.
     const {changedTouches, touches: down, type} = event as Partial<TouchEvent>;
     const time = timeOfInput(event);
+    if (type === 'touchstart') {
+      endEnteredPresentations(doc, time);
+    }
     noteInputAt(time);
     const changed = Array.from(changedTouches ?? []);
     if (type === 'touchstart') {

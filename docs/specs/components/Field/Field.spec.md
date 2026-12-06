@@ -219,7 +219,20 @@ The ordinary description remains stable consumer anatomy without a Field-owned t
 
 ## Decision log
 
-No component-local decision. Field applies `family:input-fields` and `spec:AST-027`.
+Field applies `family:input-fields` and `spec:AST-027`.
+
+### DEC-1 — Field stays a low-level primitive
+
+**Reference:** `component:Field/DEC-1`
+**Decider:** `cixzhang`, `2026-12-04`
+
+The owner said: "Field is low level and callers composing it are on the hook.
+Do nothing". Field stays a low-level primitive; a caller composing a custom
+control inside Field wires its own label, description and invalid state
+(`architecture:public-component-api` DEC-14's exception).
+
+Rejected: moving a composed control's label, description and invalid-state
+wiring into Field.
 
 ## Open questions
 

@@ -228,6 +228,12 @@ export const samples = {
       },
     });
   },
+  core__CommentPin: ({C, React}) =>
+    React.createElement(C, {
+      label: 'Open annotation from Ada',
+      participants: [{id: 'ada', name: 'Ada Lovelace'}],
+      onClick: noop,
+    }),
   core__Heading: ({C, React}) =>
     React.createElement(C, {level: 2}, 'Section title'),
   core__Kbd: ({C, React}) => React.createElement(C, {keys: 'mod+k'}),
@@ -237,6 +243,15 @@ export const samples = {
       isSelected: false,
       onChange: noop,
     }),
+  core__SelectableCardGroup: ({C, React, mod, Pkg}) => {
+    const Card = mod.SelectableCard ?? Pkg.SelectableCard;
+    return React.createElement(
+      C,
+      {label: 'Plan', value: 'pro', onChange: noop},
+      React.createElement(Card, {value: 'basic', label: 'Basic'}),
+      React.createElement(Card, {value: 'pro', label: 'Pro'}),
+    );
+  },
   core__Toast: ({C, React}) =>
     React.createElement(C, {body: 'Changes saved', onDismiss: noop}),
   core__Toolbar: ({C, React, Core}) =>
@@ -250,6 +265,17 @@ export const samples = {
         React.createElement(Core.Tab, {label: 'Details', value: 'details'}),
       ),
       endContent: React.createElement(Core.Button, {label: 'Export'}),
+    }),
+  core__TransferList: ({C, React}) =>
+    React.createElement(C, {
+      label: 'Columns',
+      options: [
+        {value: 'name', label: 'Name'},
+        {value: 'status', label: 'Status'},
+        {value: 'owner', label: 'Owner'},
+      ],
+      value: ['name'],
+      onChange: noop,
     }),
   charts__Chart: ({React, mod, Pkg}) => chartsSample(React, mod, Pkg, {}),
   charts__ChartAxis: ({C, React, mod, Pkg}) =>
@@ -393,12 +419,6 @@ export const samples = {
     }),
   lab__CommentComposer: ({C, React}) =>
     React.createElement(C, {value: '', onChange: noop, onSubmit: noop}),
-  lab__CommentPin: ({C, React}) =>
-    React.createElement(C, {
-      label: 'Open annotation from Ada',
-      participants: [{id: 'ada', name: 'Ada Lovelace'}],
-      onClick: noop,
-    }),
   lab__CommentThread: ({C, React}) =>
     React.createElement(
       'div',
@@ -524,17 +544,6 @@ export const samples = {
       activeId: 'first',
       onActiveIdChange: noop,
       onEnd: noop,
-    }),
-  lab__TransferList: ({C, React}) =>
-    React.createElement(C, {
-      label: 'Columns',
-      options: [
-        {value: 'name', label: 'Name'},
-        {value: 'status', label: 'Status'},
-        {value: 'owner', label: 'Owner'},
-      ],
-      value: ['name'],
-      onChange: noop,
     }),
   lab__NavigationStack: ({C, React, mod, Pkg}) =>
     navigation(React, C, mod.NavigationScreen ?? Pkg.NavigationScreen),
@@ -818,15 +827,6 @@ export const samples = {
       {maxLines: 2},
       'A long paragraph that runs past two lines, so the clamp cuts it short and shows the rest only when it is expanded by the reader.',
     ),
-  lab__SelectableCardGroup: ({C, React, mod, Pkg}) => {
-    const Item = mod.SelectableCardGroupItem ?? Pkg.SelectableCardGroupItem;
-    return React.createElement(
-      C,
-      {label: 'Plan', value: 'pro', onChange: noop},
-      React.createElement(Item, {value: 'basic', label: 'Basic'}),
-      React.createElement(Item, {value: 'pro', label: 'Pro'}),
-    );
-  },
   lab__Stat: ({C, React}) =>
     React.createElement(C, {label: 'Revenue', value: '$12.4k'}),
   lab__TabBar: ({C, React, mod, Pkg}) => {
