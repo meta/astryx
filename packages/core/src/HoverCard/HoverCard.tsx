@@ -18,7 +18,6 @@
 
 import {
   useCallback,
-  useEffect,
   useRef,
   useState,
   type FocusEvent,
@@ -302,23 +301,6 @@ export function HoverCard({
   const hasRenderTrigger = renderTrigger != null;
   const hasIgnoredChildren = hasRenderTrigger && isRenderable(children);
   const isMissingLabel = hasRenderTrigger && !label;
-  // Development-only: production builds drop the whole check.
-  useEffect(() => {
-    if (process.env.NODE_ENV !== 'production') {
-      if (hasIgnoredChildren) {
-        console.warn(
-          'HoverCard: `children` are not rendered beside `renderTrigger`: ' +
-            'the control `renderTrigger` renders is the only trigger.',
-        );
-      }
-      if (isMissingLabel) {
-        console.warn(
-          'HoverCard: `renderTrigger` needs `label`: without it no card ' +
-            'renders, and the control gets only `ref`.',
-        );
-      }
-    }
-  }, [hasIgnoredChildren, isMissingLabel]);
 
   // Determine if hover indication should be shown
   const showHoverIndication =
@@ -349,6 +331,30 @@ export function HoverCard({
       onHide: handleHide,
     },
     hasRenderTrigger,
+  );
+
+  // The caller's control takes this ref. The development checks run when the
+  // control attaches; production builds drop them.
+  const controlRef = hoverCard.control.ref;
+  const handleControlRef = useCallback(
+    (element: HTMLElement | null) => {
+      if (process.env.NODE_ENV !== 'production' && element != null) {
+        if (hasIgnoredChildren) {
+          console.warn(
+            'HoverCard: `children` are not rendered beside `renderTrigger`: ' +
+              'the control `renderTrigger` renders is the only trigger.',
+          );
+        }
+        if (isMissingLabel) {
+          console.warn(
+            'HoverCard: `renderTrigger` needs `label`: without it no card ' +
+              'renders, and the control gets only `ref`.',
+          );
+        }
+      }
+      controlRef(element);
+    },
+    [controlRef, hasIgnoredChildren, isMissingLabel],
   );
 
   // The wrapper's first element is the trigger, and it can be replaced after
@@ -467,14 +473,24 @@ export function HoverCard({
     // control gets only the ref, and no card renders.
     if (!label) {
       const refOnly: Pick<HoverCardRenderTriggerProps, 'ref'> = {
-        ref: hoverCard.control.ref,
+        ref: handleControlRef,
       };
       return <>{renderTrigger(refOnly as HoverCardRenderTriggerProps)}</>;
     }
     return (
       <>
         {renderTrigger({
-          ...hoverCard.control,
+          // React's events carry every field these listeners read.
+          ...(hoverCard.control as unknown as Pick<
+            HoverCardRenderTriggerProps,
+            | 'onPointerEnter'
+            | 'onMouseEnter'
+            | 'onMouseLeave'
+            | 'onFocus'
+            | 'onBlur'
+            | 'onPointerDown'
+          >),
+          ref: handleControlRef,
           'aria-haspopup': 'dialog',
           'aria-expanded': hoverCard.isOpen,
           'aria-controls': hoverCard.id,

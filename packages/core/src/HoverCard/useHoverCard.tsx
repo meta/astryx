@@ -17,8 +17,6 @@ import {
   useEffect,
   useRef,
   useState,
-  type FocusEvent as ReactFocusEvent,
-  type PointerEvent as ReactPointerEvent,
   type ReactNode,
   type RefCallback,
 } from 'react';
@@ -256,20 +254,22 @@ export interface HoverCardReturn {
 }
 
 /**
- * The ref and the six listeners a caller-rendered trigger receives, as React
- * props, instead of the listeners `ref` binds on a wired element.
+ * The ref and the six listeners a caller-rendered trigger receives as React
+ * props, instead of the listeners `ref` binds on a wired element. React's
+ * events carry the fields these listeners read: `target`, `currentTarget`,
+ * `relatedTarget`, `pointerType` and `type`.
  *
  * @internal
  */
 export interface HoverCardControlWiring {
   /** Anchors the card and is the element focus returns to. Binds nothing. */
   ref: RefCallback<HTMLElement>;
-  onPointerEnter: (event: ReactPointerEvent<HTMLElement>) => void;
+  onPointerEnter: (event: PointerEvent) => void;
   onMouseEnter: () => void;
   onMouseLeave: () => void;
-  onFocus: (event: ReactFocusEvent<HTMLElement>) => void;
-  onBlur: (event: ReactFocusEvent<HTMLElement>) => void;
-  onPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
+  onFocus: (event: Event) => void;
+  onBlur: (event: FocusEvent) => void;
+  onPointerDown: (event: PointerEvent) => void;
 }
 
 /**
@@ -873,13 +873,12 @@ export function useHoverCardInternal(
   // of `never` makes the focus listeners ignore every event.
   const control: HoverCardControlWiring = {
     ref: controlRef,
-    onPointerEnter: event =>
-      handlePointerEnter(event as unknown as PointerEvent),
+    onPointerEnter: handlePointerEnter,
     onMouseEnter: handleMouseEnter,
     onMouseLeave: handleMouseLeave,
-    onFocus: event => handleFocusIn(event as unknown as Event),
-    onBlur: event => handleFocusOut(event as unknown as FocusEvent),
-    onPointerDown: event => handlePointerDown(event as unknown as PointerEvent),
+    onFocus: handleFocusIn,
+    onBlur: handleFocusOut,
+    onPointerDown: handlePointerDown,
   };
 
   return {
