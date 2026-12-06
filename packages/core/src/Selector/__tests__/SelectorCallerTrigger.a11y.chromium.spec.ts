@@ -2,7 +2,7 @@
 // @pr-a11y scope ^(packages/core/src/Selector/|apps/storybook/stories/Selector\.stories)
 
 /**
- * @file SelectorCallerTrigger.interaction.browser.spec.ts
+ * @file SelectorCallerTrigger.a11y.chromium.spec.ts
  * @input The Selector "Caller Rendered Trigger" story in a built Storybook: a
  *   Notes field, then a filter-bar pill rendered through `renderTrigger`
  * @output Real-browser evidence for `component:Selector` FR11 and AR7: the
@@ -23,11 +23,6 @@ import {
   type StaticServer,
 } from '@astryxdesign/a11y-spec/storybook';
 
-test.skip(
-  ({browserName}) => browserName !== 'chromium',
-  'Chromium evidence; the jsdom cases cover the wiring in every engine',
-);
-
 let storybook: StaticServer | undefined;
 test.beforeAll(async () => {
   storybook = await serveStorybook(
@@ -39,7 +34,6 @@ test.afterAll(async () => {
 });
 
 async function openStory(page: Page) {
-  await page.setViewportSize({width: 800, height: 600});
   await page.goto(
     `${storybook?.origin ?? ''}/iframe.html?id=core-selector--caller-rendered-trigger&viewMode=story`,
   );
