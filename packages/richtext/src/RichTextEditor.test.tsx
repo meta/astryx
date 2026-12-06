@@ -2492,7 +2492,7 @@ describe('read-only keyboard traversal (WCAG 2.1.2)', () => {
     );
   });
 
-  it('skips a disabled editor entirely', async () => {
+  it('keeps a disabled editor in the tab order, announced disabled', async () => {
     const user = userEvent.setup();
     render(
       <>
@@ -2502,6 +2502,13 @@ describe('read-only keyboard traversal (WCAG 2.1.2)', () => {
       </>,
     );
     screen.getByRole('button', {name: 'before'}).focus();
+    await user.tab();
+    const editor = screen.getByRole('textbox', {name: 'Notes'});
+    expect(document.activeElement).toBe(editor);
+    expect(editor).toHaveAttribute('aria-disabled', 'true');
+    expect(editor).toHaveAttribute('contenteditable', 'false');
+    await user.keyboard('typed');
+    expect(editor).not.toHaveTextContent('typed');
     await user.tab();
     expect(document.activeElement).toBe(
       screen.getByRole('button', {name: 'after'}),
