@@ -313,7 +313,7 @@ export const BelowAButton: Story = {
     docs: {
       description: {
         story:
-          'A large segmented control 8 px below a button. Under a coarse pointer each segment’s invisible hit area grows toward 44 px tall, but stops halfway to the button, so a tap on the button stays the button’s and nothing changes size.',
+          'A large segmented control 8 px below a button. Under a coarse pointer each segment’s invisible hit area grows toward 44 px tall. A tap on the button’s own box stays the button’s, a tap in the gap goes to the nearer control, and nothing changes size.',
       },
     },
   },

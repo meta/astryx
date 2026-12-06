@@ -112,7 +112,7 @@ export const docs = {
       name: 'size',
       type: "'sm' | 'md'",
       description:
-        'The size of the checkbox. sm for compact layouts, md for default. Under a coarse pointer a labelled checkbox’s target grows toward 44 px through an invisible hit area. It never shrinks below the row and stops at half the gap to a closer neighbour; nothing changes size.',
+        'The size of the checkbox. sm for compact layouts, md for default. Under a coarse pointer a labelled checkbox’s target grows toward 44 px through an invisible hit area. It never shrinks below the row, and nothing changes size. A tap on another control’s visible box inside the same container as this one goes to that control, unless that control holds this one or the browser does not hit-test it (one styled `pointer-events: none`, such as a disabled Link, one in an `inert` subtree, or one inside a shadow root that does not hold this control, or inside an iframe), and a tap in empty space where hit areas overlap goes to the nearest control inside the same container as this one.',
       default: "'md'",
     },
     {
@@ -382,7 +382,7 @@ export const docsZh = {
       name: 'size',
       type: "'sm' | 'md'",
       description:
-        '复选框尺寸。sm 用于紧凑布局，md 为默认。在粗指针（触摸）下，带可见标签的复选框的目标通过不可见的点击区域向 44 px 扩展。它不小于所在行，与相邻控件较近时止于间距的一半；尺寸不变。',
+        '复选框尺寸。sm 用于紧凑布局，md 为默认。在粗指针（触摸）下，带可见标签的复选框的目标通过不可见的点击区域向 44 px 扩展。它不小于所在行，尺寸不变。点击与本控件同一容器内另一个控件的可见框时由该控件响应，除非该控件包含本控件，或浏览器不对其做命中测试（设置了 `pointer-events: none`、位于 `inert` 子树中，或位于不包含本控件的 shadow root 内或 iframe 内）。在点击区域重叠的空白处，点击由与本控件同一容器内最近的控件响应。',
       default: "'md'",
     },
     {

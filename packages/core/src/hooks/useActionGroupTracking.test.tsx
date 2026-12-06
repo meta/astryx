@@ -475,7 +475,7 @@ describe('useActionGroupTracking', () => {
     f.up(cancel, centerOf(CANCEL));
   });
 
-  it("lets a mouse hit-test the exact rects even with a resolveTarget, which is a finger's (family:action-groups FR5)", () => {
+  it('lets a mouse hit-test the exact rects even with a resolveTarget, which serves a finger and a pen (family:action-groups FR5)', () => {
     const resolveTarget = pickSecond();
     const {cancel, del, message, onCancel, onDelete} = mount({
       options: {resolveTarget},
