@@ -14,7 +14,9 @@
  *   entry's eager gzip size, base against head. Also fails when an entry's
  *   eager graph reaches a module the record's "Must not reach" table lists
  *   for it (INV10), naming the chain and the gzip cost, and reports a row
- *   that a pull request removes or loosens against the base record
+ *   that a pull request removes or loosens against the base record; fails
+ *   on an on-demand load outside the closed DEFERRED_LOADS list, and on a
+ *   listed load that is gone
  * @position CI check run by the Lint workflow, and locally with
  *   `pnpm check:component-import-boundaries`
  */
@@ -516,6 +518,68 @@ export async function measureEntry(
       boundaries,
     }),
     eagerGzipBytes: gzipBytes(eagerText(outputs, textByPath, entryOutput)),
+  };
+}
+
+/**
+ * The closed list of on-demand loads in Core source: a module and the module
+ * it loads with `import()`, `lazy()` or the shared module loader. It holds
+ * the layer surfaces that load on demand and the loads the record lists as
+ * gaps. A load outside it fails, and a listed load that is gone fails, so
+ * the list only shrinks.
+ */
+export const DEFERRED_LOADS = [
+  ['DateRangeInput/DateRangeCalendar.tsx', '../Calendar/Calendar'],
+  ['DropdownMenu/lazyMenuBottomSheet.ts', './MenuBottomSheetActionList'],
+  ['DropdownMenu/lazyMenuBottomSheet.ts', './MenuBottomSheet'],
+  ['Item/Item.tsx', '../Swipe/SwipeActionsLayer'],
+  ['MobileNav/MobileNavToggle.tsx', './MobileNav'],
+  ['Popover/lazyPopoverBottomSheet.ts', '../BottomSheet/BottomSheet'],
+  ['PowerSearch/PowerSearch.tsx', './PowerSearchBottomSheet'],
+  ['PowerSearch/valueOnlyMatchLoader.ts', './valueOnlyMatches'],
+  ['ProgressBar/ProgressBar.tsx', './ProgressBarMarkTooltip'],
+  ['Selector/SelectorBottomSheet.tsx', './SelectorBottomSheetFrame'],
+  ['Text/TruncationTooltip.tsx', '../Tooltip/Tooltip'],
+  ['Text/cutTextOnKeyboardFocus.tsx', './cutText'],
+  ['Timestamp/Timestamp.tsx', './TimestampHoverCard'],
+  ['Tokenizer/Tokenizer.tsx', './TokenizerBottomSheet'],
+];
+
+const DYNAMIC_IMPORT = /\bimport\(\s*(['"])([^'"]+)\1\s*\)/g;
+const NOT_SOURCE =
+  /\.(?:test|stories|perf\.test)\.[jt]sx?$|\.doc\.mjs$|\/__tests__\//;
+
+/** Every `import('<specifier>')` in Core source outside tests, stories and docs. */
+export function findDeferredLoads(srcDir = path.join(REPO, CORE_SRC)) {
+  const loads = [];
+  const walk = dir => {
+    for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name !== 'node_modules') walk(full);
+        continue;
+      }
+      if (!/\.[jt]sx?$/.test(entry.name)) continue;
+      const file = path.relative(srcDir, full).split(path.sep).join('/');
+      if (NOT_SOURCE.test(`/${file}`)) continue;
+      const text = fs.readFileSync(full, 'utf8');
+      for (const match of text.matchAll(DYNAMIC_IMPORT)) {
+        loads.push([file, match[2]]);
+      }
+    }
+  };
+  walk(srcDir);
+  return loads.sort((a, b) => `${a}`.localeCompare(`${b}`));
+}
+
+/** Loads outside the closed list, and listed loads that no longer occur. */
+export function compareDeferredLoads(found, listed = DEFERRED_LOADS) {
+  const key = ([file, specifier]) => `${file} → ${specifier}`;
+  const listedKeys = new Set(listed.map(key));
+  const foundKeys = new Set(found.map(key));
+  return {
+    unlisted: [...foundKeys].filter(k => !listedKeys.has(k)),
+    gone: [...listedKeys].filter(k => !foundKeys.has(k)),
   };
 }
 
@@ -1083,10 +1147,24 @@ async function main(argv) {
       loosened,
     }),
   );
+  const deferred = compareDeferredLoads(findDeferredLoads());
+  if (deferred.unlisted.length) {
+    console.log(
+      'On-demand loads outside the closed list (a Core module loads statically unless the record lists its surface):',
+    );
+    for (const load of deferred.unlisted) console.log(`  ${load}`);
+  }
+  if (deferred.gone.length) {
+    console.log(
+      'Listed on-demand loads that no longer occur (delete them from DEFERRED_LOADS; the list only shrinks):',
+    );
+    for (const load of deferred.gone) console.log(`  ${load}`);
+  }
   console.log(
     `Checked ${ENTRIES.length} entries in ${((performance.now() - started) / 1000).toFixed(1)} s.`,
   );
-  return comparison.ok && mustNotReach.ok ? 0 : 1;
+  const deferredOk = !deferred.unlisted.length && !deferred.gone.length;
+  return comparison.ok && mustNotReach.ok && deferredOk ? 0 : 1;
 }
 
 if (
