@@ -14,7 +14,7 @@ export const docs = {
       name: 'matchers',
       type: 'LinkMatcher[]',
       description:
-        'Link matchers to use. The default recognizes URLs and email addresses and opens the links in a new tab. Default: `DEFAULT_LINK_MATCHERS`. An array you pass is used instead; spread `DEFAULT_LINK_MATCHERS`, exported by @astryxdesign/richtext, into it to keep URL and email links. Build extra matchers with createLinkMatcherWithRegExp from @lexical/react/LexicalAutoLinkPlugin; their links open in the same tab unless the matcher sets a target, for example NEW_TAB_LINK_ATTRIBUTES as attributes.',
+        'Link matchers to use. The default recognizes URLs and email addresses and opens the links in a new tab. Default: `DEFAULT_LINK_MATCHERS`. An array you pass is used instead; spread `DEFAULT_LINK_MATCHERS`, exported by @astryxdesign/richtext, into it to keep URL and email links. Build extra matchers with createLinkMatcherWithRegExp from @lexical/react/LexicalAutoLinkPlugin; their links open in the same tab unless the matcher sets a target, for example NEW_TAB_LINK_ATTRIBUTES as attributes. Every matcher’s URL goes through the same sanitizer as the default: a URL whose scheme is not http, https, mailto or tel is written as about:blank.',
       default: 'DEFAULT_LINK_MATCHERS',
     },
     {

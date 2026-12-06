@@ -23,6 +23,7 @@ import {
   createLinkMatcherWithRegExp,
   type LinkMatcher,
 } from '@lexical/react/LexicalAutoLinkPlugin';
+import {useMemo} from 'react';
 import {$isCodeNode} from '@lexical/code';
 import type {ElementNode} from 'lexical';
 import {URL_MATCHER, EMAIL_MATCHER, sanitizeUrl} from './linkUtils';
@@ -59,6 +60,14 @@ export const DEFAULT_LINK_MATCHERS: LinkMatcher[] = [
   },
 ];
 
+/** `matcher` with its URL passed through {@link sanitizeUrl}. */
+function sanitizingMatcher(matcher: LinkMatcher): LinkMatcher {
+  return text => {
+    const match = matcher(text);
+    return match ? {...match, url: sanitizeUrl(match.url)} : null;
+  };
+}
+
 // Text in a code block is never linked. The upstream plugin registers again
 // when this array changes. Keep it a module constant.
 const EXCLUDE_PARENTS: ((parent: ElementNode) => boolean)[] = [$isCodeNode];
@@ -72,6 +81,9 @@ export interface RichTextEditorAutoLinkPluginProps {
    * `createLinkMatcherWithRegExp` from `@lexical/react/LexicalAutoLinkPlugin`.
    * Its links open in the same tab unless the matcher returns its own
    * target, for example {@link NEW_TAB_LINK_ATTRIBUTES} as `attributes`.
+   * Every matcher's URL goes through {@link sanitizeUrl}, as the defaults'
+   * do, so a link never stores a scheme other than http, https, mailto or
+   * tel: any other URL is written as `about:blank`.
    */
   matchers?: LinkMatcher[];
   /**
@@ -109,9 +121,15 @@ export function RichTextEditorAutoLinkPlugin({
   matchers = DEFAULT_LINK_MATCHERS,
   onChange,
 }: RichTextEditorAutoLinkPluginProps) {
+  // The upstream plugin registers again when this array changes, so keep
+  // one array for each `matchers` array.
+  const sanitizedMatchers = useMemo(
+    () => matchers.map(sanitizingMatcher),
+    [matchers],
+  );
   return (
     <AutoLinkPlugin
-      matchers={matchers}
+      matchers={sanitizedMatchers}
       onChange={onChange}
       excludeParents={EXCLUDE_PARENTS}
     />
