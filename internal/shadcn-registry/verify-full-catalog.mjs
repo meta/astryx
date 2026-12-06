@@ -10,8 +10,9 @@
  *   ShadCN's own scratch directories stay inside each consumer, which is
  *   removed afterwards.
  * @input A generated preview or hidden production registry under
- *   apps/docsite/public/shadcn, and `--mode typescript|javascript` to verify
- *   one consumer mode (both by default; CI runs each in its own leg).
+ *   apps/docsite/public/shadcn, and `--mode typescript|javascript` or
+ *   `--mode=typescript|javascript` to verify one consumer mode (both by
+ *   default; CI runs each in its own leg).
  * @output A clean-consumer proof for every canonical item and alias route.
  * @position Required CI contract for the public ShadCN compatibility surface.
  */
@@ -60,18 +61,19 @@ const MAX_COMMAND_OUTPUT = 16 * 1024 * 1024;
 const COPIED_KINDS = new Set(['showcase', 'example', 'block', 'page']);
 const MODES = {typescript: [true], javascript: [false], all: [true, false]};
 
-/** The consumer modes to verify, as `tsx` flags: `--mode <name>`, or both. */
+/** The consumer modes to verify, as `tsx` flags: `--mode <name>` or `--mode=<name>`, or both. */
 export function selectedModes(argv) {
-  const eqArg = argv.find(arg => arg.startsWith('--mode='));
-  if (eqArg != null) {
-    const name = eqArg.slice('--mode='.length);
-    if (!Object.hasOwn(MODES, name)) {
-      fail(`unknown --mode ${String(name)}; use typescript, javascript or all`);
-    }
-    return MODES[name];
+  const given = argv.flatMap((arg, i) =>
+    arg === '--mode'
+      ? [argv[i + 1]]
+      : arg.startsWith('--mode=')
+        ? [arg.slice('--mode='.length)]
+        : [],
+  );
+  if (given.length > 1) {
+    fail('give --mode once');
   }
-  const index = argv.indexOf('--mode');
-  const name = index === -1 ? 'all' : argv[index + 1];
+  const name = given.length === 0 ? 'all' : given[0];
   if (!Object.hasOwn(MODES, name ?? '')) {
     fail(`unknown --mode ${String(name)}; use typescript, javascript or all`);
   }

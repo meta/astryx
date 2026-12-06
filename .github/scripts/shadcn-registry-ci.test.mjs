@@ -234,5 +234,14 @@ describe('verify-full-catalog --mode', () => {
         'unknown --mode',
       );
     }
+    for (const argv of [
+      ['--mode=all', '--mode='],
+      ['--mode', 'tsx', '--mode=typescript'],
+      ['--mode', 'typescript', '--mode', 'javascript'],
+    ]) {
+      expect(() => selectedModes(argv), argv.join(' ')).toThrow(
+        'give --mode once',
+      );
+    }
   });
 });
