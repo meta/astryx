@@ -10,9 +10,10 @@
  * @output Exports CommentComposer and CommentComposerProps, and the internal
  *   CommentComposerBase the Comments family's threads use
  * @position A comment's two-row composer: the input (growing to five lines,
- *   with typeahead triggers and pasted or dropped images) above small attach
- *   and emoji buttons and Post. Used standalone, by Comments for new
- *   comments, and by CommentThread for replies and edits.
+ *   with typeahead triggers and pasted or dropped images) above Post and,
+ *   when the caller provides them, small attach and emoji buttons. Used
+ *   standalone, by Comments for new comments, and by CommentThread for
+ *   replies and edits.
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/lab/src/Comments/index.ts (exports)
@@ -661,7 +662,7 @@ export interface CommentComposerProps extends Omit<
   placeholder?: string;
   /** Accessible name of the input. Defaults to the placeholder. */
   label?: string;
-  /** Holds Post and the attach and emoji buttons while a post is in flight. */
+  /** Holds Post and any attach or emoji button while a post is in flight. */
   isSubmitting?: boolean;
   /** Shows an error Banner above the composer. */
   error?: string;
@@ -692,7 +693,7 @@ export interface CommentComposerProps extends Omit<
    */
   renderEmojiPicker?: (props: CommentEmojiPickerRenderProps) => ReactNode;
   /**
-   * Product-owned controls after the attach and emoji buttons, such as a
+   * Product-owned controls after any attach and emoji buttons, such as a
    * choice the host reads when the comment posts. Keep it to one short
    * control: the footer does not wrap.
    */
@@ -701,8 +702,9 @@ export interface CommentComposerProps extends Omit<
 
 /**
  * A comment composer: a growing input with typeahead triggers and image
- * paste, above attach and emoji buttons and Post. Controlled: the host owns
- * the draft and clears it once the comment posts.
+ * paste, above Post and, when the caller provides them, attach and emoji
+ * buttons. Controlled: the host owns the draft and clears it once the
+ * comment posts.
  *
  * @example
  * ```
