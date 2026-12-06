@@ -77,9 +77,12 @@ link mode, and resting elevation. Consumer usage lives in `Button.doc.mjs`.
   browser default font size a labelled or icon-only Button is its element
   size, which grows with the root font size; at a set text size it holds its
   element size and its label is cut. No
-  public prop, default, export, or DOM change, and no change at the default
-  text size for a Button whose caller sets no `height`, `minHeight`,
-  `blockSize` or `minBlockSize`
+  public prop, default, export, or DOM change. At the default text size a
+  Button renders as before, except where its caller sized it below its
+  element size or set a label line taller than it: a caller's `height`,
+  `blockSize`, `maxHeight` or `maxBlockSize` below the element size alone now
+  stops at the element size, and a label line taller than the element size is
+  cut instead of growing the Button
 - Builder choice: a caller `tooltip` or a wrapping `Tooltip` wins; there is no
   opt-out otherwise
 - Decider: josephfarina, 2026-11-16: keyboard focus opens the cut-label
