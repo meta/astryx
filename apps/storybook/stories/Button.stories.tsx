@@ -126,6 +126,8 @@ const callerSizeStyles = stylex.create({
   heightOnly: {height: 20},
   minHeightOnly: {minHeight: 20},
   taller: {minHeight: 40},
+  blockSizeOnly: {blockSize: 20},
+  blockSizePair: {blockSize: 20, minBlockSize: 20, paddingBlock: 0},
 });
 
 /**
@@ -185,6 +187,16 @@ export const FamilyHeights: Story = {
             xstyle={callerSizeStyles.minHeightOnly}
           />
           <Button label="Taller" size="sm" xstyle={callerSizeStyles.taller} />
+          <Button
+            label="Block size only"
+            size="sm"
+            xstyle={callerSizeStyles.blockSizeOnly}
+          />
+          <Button
+            label="Block size pair"
+            size="sm"
+            xstyle={callerSizeStyles.blockSizePair}
+          />
         </div>
       </VStack>
     );

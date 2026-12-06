@@ -265,4 +265,6 @@ test("a caller's minHeight with height sets a smaller size; either alone stops a
   expect(caller['Height only']).toBeCloseTo(28, 1);
   expect(caller['Min height only']).toBeCloseTo(28, 1);
   expect(caller['Taller']).toBeCloseTo(40, 1);
+  expect(caller['Block size only']).toBeCloseTo(28, 1);
+  expect(caller['Block size pair']).toBeCloseTo(20, 1);
 });

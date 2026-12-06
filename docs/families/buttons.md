@@ -144,7 +144,8 @@ Membership follows public responsibility, not an import of Button or a rendered
   a caller's `xstyle` sets `minHeight`, which replaces that floor. A caller's
   `height` or `minHeight` above the token makes the member that tall; below
   the token, `height` alone or `minHeight` alone leaves it at the token, and
-  the two together size it. Its block padding is
+  the two together size it. A caller's `blockSize` and `minBlockSize` count as
+  `height` and `minHeight` in this rule. Its block padding is
   `(element size − the label's line height) / 2`, derived from the token and
   the label's line height either way. A member whose label does not wrap and
   whose caller sets no `height` or `minHeight` is exactly its size token, at every zoom level
