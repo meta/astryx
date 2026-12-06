@@ -155,6 +155,7 @@ describe('isCheckedFile and isHookFile', () => {
       // The record applies to Core and Lab only.
       'packages/richtext/src/internal/x.tsx',
       'packages/charts/src/marks/x.tsx',
+      'packages/vega/src/x.tsx',
     ])
       expect(isCheckedFile(file), file).toBe(false);
   });
@@ -170,17 +171,20 @@ describe('isCheckedFile and isHookFile', () => {
 });
 
 describe('approvedHooks', () => {
-  it("reads the hook names INV3a's clause lists, and nothing outside it", () => {
-    const record = `- **INV3 — Effects synchronize external systems.** \`useCommittedRef\` …
-- **INV3a — Effects live in governing hooks.** The approved hooks are
-  \`useDocumentTitle\` and \`useResizeObserver\`.
-- **INV4 — Other.** \`useNotApproved\`
-`;
-    expect([...approvedHooks(record)].sort()).toEqual([
-      'useDocumentTitle',
-      'useResizeObserver',
-    ]);
-    expect(approvedHooks('no clause here').size).toBe(0);
+  it('reads only the names in the "Approved governing hooks:" sentence', () => {
+    const record = `- **INV3a — Components hold no Effects.** A component file calls no \`useEffect\`,
+  \`useLayoutEffect\`, \`useInsertionEffect\` or \`useIsomorphicLayoutEffect\`. Approved
+  governing hooks: none. The owner's approval of a hook adds it here.`;
+    expect(approvedHooks(record).size).toBe(0);
+    expect([
+      ...approvedHooks(
+        record.replace(
+          'hooks: none.',
+          'hooks: `useDocumentTitle` and `useResizeObserver`.',
+        ),
+      ),
+    ]).toEqual(['useDocumentTitle', 'useResizeObserver']);
+    expect(approvedHooks('no sentence here').size).toBe(0);
   });
 });
 
@@ -196,16 +200,25 @@ describe('newEffects (spec:architecture:react-component-runtime INV3, INV3a)', (
     expect(failing.map(site => site.fails)).toEqual(['component']);
   });
 
-  it('fails an added Effect in an existing hook file without a reason comment, and passes it with one', () => {
-    const base = {[HOOK_FILE]: hookSource('')};
+  it('fails an added Effect in a hook that already holds one without a reason comment, and passes it with one', () => {
+    const base = {[HOOK_FILE]: hookSource(effect('useEffect', REASON))};
     expect(
       check(base, {
-        [HOOK_FILE]: hookSource(effect('useLayoutEffect')),
+        [HOOK_FILE]: hookSource(
+          `${effect('useEffect', REASON)}\n${effect('useLayoutEffect')}`,
+        ),
       }).failing.map(site => site.fails),
     ).toEqual(['no-reason']);
+    // A swap keeps the count, so it is not an added Effect.
     expect(
-      check(base, {[HOOK_FILE]: hookSource(effect('useLayoutEffect', REASON))})
-        .failing,
+      check(base, {[HOOK_FILE]: hookSource(effect('useLayoutEffect'))}).flagged,
+    ).toEqual([]);
+    expect(
+      check(base, {
+        [HOOK_FILE]: hookSource(
+          `${effect('useEffect', REASON)}\n${effect('useLayoutEffect', REASON)}`,
+        ),
+      }).failing,
     ).toEqual([]);
   });
 
@@ -215,6 +228,78 @@ describe('newEffects (spec:architecture:react-component-runtime INV3, INV3a)', (
       'new-hook',
     ]);
     expect(check({}, head, new Set(['useDocumentTitle'])).failing).toEqual([]);
+    // A hook that exists but held no Effect at the base is new to Effects too.
+    expect(
+      check({[HOOK_FILE]: hookSource('')}, head).failing.map(
+        site => site.fails,
+      ),
+    ).toEqual(['new-hook']);
+    // So is a hook renamed to a new name.
+    expect(
+      check(
+        {
+          'packages/core/src/hooks/useTitle.ts': hookSource(
+            effect('useEffect', REASON),
+          ),
+        },
+        {
+          'packages/core/src/hooks/useTitle.ts': null,
+          [HOOK_FILE]: hookSource(
+            `${effect('useEffect', REASON)}\n${effect('useLayoutEffect', REASON)}`,
+          ),
+        },
+      ).failing.map(site => [site.hook, site.fails]),
+    ).toEqual([['useLayoutEffect', 'new-hook']]);
+  });
+
+  it('counts a call through an import alias', () => {
+    const aliased = `import {useEffect as useMountEffect} from 'react';
+export function Button() {
+  useMountEffect(() => {}, []);
+  return null;
+}
+`;
+    expect(
+      check(
+        {[COMPONENT_FILE]: 'export function Button() {\n  return null;\n}\n'},
+        {[COMPONENT_FILE]: aliased},
+      ).failing.map(site => [site.hook, site.fails]),
+    ).toEqual([['useEffect', 'component']]);
+  });
+
+  it('reads a reason comment wrapped over several lines or in a block, but only directly above the Effect', () => {
+    const reasonOf = comment =>
+      effectCalls(
+        ts,
+        HOOK_FILE,
+        hookSource(`  ${comment}\n  useEffect(() => {}, []);`),
+      )[0].reason;
+    expect(
+      reasonOf(
+        '// Effect: synchronizes the document title. Not a callback, ref\n  // callback or CSS because the title lives outside React.',
+      ),
+    ).toBe(true);
+    expect(
+      reasonOf(
+        '/* Effect: synchronizes the document title. Not a callback, ref callback\n     or CSS because the title lives outside React. */',
+      ),
+    ).toBe(true);
+    // A blank line, or a block comment between the reason and the Effect,
+    // leaves the Effect without its reason.
+    expect(reasonOf(`${REASON}\n`)).toBe(false);
+    expect(reasonOf(`${REASON}\n  /* a later note */`)).toBe(false);
+  });
+
+  it('flags the new call, not one that only moved or was reindented', () => {
+    const base = {[HOOK_FILE]: hookSource(effect('useEffect', REASON))};
+    const head = {
+      [HOOK_FILE]: hookSource(
+        `  if (true) {\n  ${effect('useEffect', REASON).replace(/\n/g, '\n  ')}\n  }\n${effect('useLayoutEffect')}`,
+      ),
+    };
+    expect(
+      check(base, head).flagged.map(site => [site.hook, site.fails]),
+    ).toEqual([['useLayoutEffect', 'no-reason']]);
   });
 
   it('fails a file whose count rises while another file loses the same Effect (a move)', () => {
@@ -264,10 +349,15 @@ describe('newEffects (spec:architecture:react-component-runtime INV3, INV3a)', (
 describe('the summary and the command', () => {
   it('annotates each failing site, lists every flagged one, and writes the record', () => {
     const r = repo(
-      {[COMPONENT_FILE]: componentSource(''), [HOOK_FILE]: hookSource('')},
+      {
+        [COMPONENT_FILE]: componentSource(''),
+        [HOOK_FILE]: hookSource(effect('useLayoutEffect', REASON)),
+      },
       {
         [COMPONENT_FILE]: componentSource(effect()),
-        [HOOK_FILE]: hookSource(effect('useEffect', REASON)),
+        [HOOK_FILE]: hookSource(
+          `${effect('useLayoutEffect', REASON)}\n${effect('useEffect', REASON)}`,
+        ),
       },
     );
     const logged = [];
@@ -296,12 +386,12 @@ describe('the summary and the command', () => {
       expect(code).toBe(1);
       const text = logged.join('\n');
       expect(text).toContain(
-        `::error file=${COMPONENT_FILE},line=4,title=New Effect::useEffect in ${COMPONENT_FILE}:4: an Effect in a component file always fails`,
+        `::error file=${COMPONENT_FILE},line=4,title=New Effect::useEffect in ${COMPONENT_FILE}:4: a component file's Effect count cannot grow`,
       );
       expect(text).not.toContain(`::error file=${HOOK_FILE}`);
       const summary = fs.readFileSync(path.join(r.dir, 'summary.md'), 'utf8');
       expect(summary).toContain(
-        `\`${HOOK_FILE}:4\` \`useEffect\` (file: 0 → 1): passes (reason comment present)`,
+        `\`${HOOK_FILE}:8\` \`useEffect\` (file: 1 → 2): passes (reason comment present)`,
       );
       const record = JSON.parse(
         fs.readFileSync(path.join(r.dir, 'effects.json'), 'utf8'),

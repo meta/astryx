@@ -2483,14 +2483,10 @@ jobs:
           ASTRYX_SHADCN_USE_PUBLISHED_PACKAGES: '1'
         run: node internal/shadcn-registry/verify-full-catalog.mjs --mode ${{ matrix.mode }}
 
-  # Historical required check name. The Vitest lanes, the Build test owner,
-  # native Swift and the interaction proofs (Chromium and WebKit) always
-  # report (each skips its own work outside its scope), so this join projects
-  # their combined result without creating another surface lane.
-  # No new Effects (architecture:react-component-runtime INV3, INV3a): an
-  # added Effect in a component file fails; one in a hook file needs a reason
-  # comment directly above it; a new hook file that holds one must be on the
-  # record's approved-hook list. It runs the base's copy of the script and
+  # No new Effects (architecture:react-component-runtime INV3, INV3a): a
+  # component file's Effect count cannot grow; a hook file's added Effect needs
+  # its reason comment directly above it; a hook that held no Effect at the
+  # merge base must be on the record's approved-hook list. It runs the base's copy of the script and
   # reads the base's record, so a pull request cannot change the check or the
   # list that judge it; only the pull request that adds the script runs its
   # own copy. The test join fails when it fails.
@@ -2521,7 +2517,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          MERGE_BASE=$(curl -fsSL --retry 2 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' "https://api.github.com/repos/$REPO/compare/$BASE_SHA...$HEAD_SHA" | jq -re '.merge_base_commit.sha')
+          MERGE_BASE=$(curl -fsSL --retry 2 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' "https://api.github.com/repos/$REPO/compare/$BASE_SHA...$HEAD_SHA" | node -e "process.stdout.write(JSON.parse(require('fs').readFileSync(0, 'utf8')).merge_base_commit.sha)")
           git fetch --no-tags --depth=1 origin "$MERGE_BASE" "$HEAD_SHA"
           script=.github/scripts/no-new-effects.mjs
           bootstrap=
@@ -2546,6 +2542,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
+  # Historical required check name. The Vitest lanes, the Build test owner,
+  # native Swift and the interaction proofs (Chromium and WebKit) always
+  # report (each skips its own work outside its scope), so this join projects
+  # their combined result without creating another surface lane.
   test:
     needs:
       [

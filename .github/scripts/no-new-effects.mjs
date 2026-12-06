@@ -2,10 +2,11 @@
 
 /**
  * @file No new Effects (architecture:react-component-runtime INV3, INV3a): a
- *   pull request may not add `useEffect`, `useLayoutEffect` or
- *   `useInsertionEffect` call sites to a component file; one it adds to a hook
- *   file needs a reason comment next to it; and a new hook file that holds an
- *   Effect must be on the record's approved-hook list.
+ *   pull request may not grow a component file's count of `useEffect`,
+ *   `useLayoutEffect`, `useInsertionEffect` and `useIsomorphicLayoutEffect`
+ *   calls; an Effect it adds to a hook file needs its reason comment directly
+ *   above it; and a hook file that held no Effect at the merge base must be
+ *   on the record's approved-hook list before it gains one.
  * @input `--base <sha>` (the merge base) and `--head <sha>` in a Git checkout
  *   that has both; `--record <file>` (the base's react-component-runtime
  *   record, for the approved hooks); `--summary`; `--out` (a JSON record of the
@@ -25,16 +26,18 @@ import {pathToFileURL} from 'node:url';
 /**
  * The rules, in one place, so a decision can change them without a rewrite.
  * - `effectHooks`: the calls that count as Effects, Core's
- *   `useIsomorphicLayoutEffect` wrapper included.
+ *   `useIsomorphicLayoutEffect` wrapper included, called by name, through an
+ *   import alias, or as a property (`React.useEffect`).
  * - `packages`: the packages the record applies to (its `applies_to`).
  * - `hookFile`: a file whose name matches is a hook file; every other checked
- *   file is a component file, where an added Effect always fails.
- * - `reasonComment`: the comment directly above an added Effect in a hook
- *   file (INV3a): the external system it synchronizes, and why a callback, a
- *   ref callback or CSS cannot do the work. `reasonFormat` is what the summary
- *   prints.
- * - `approvedHooks`: where the record lists the hooks that may hold Effects; a
- *   new hook file that holds one must be on it.
+ *   file is a component file, whose Effect count cannot grow.
+ * - `reason` / `reasonFormat`: the comment directly above an added Effect in a
+ *   hook file (INV3a), wrapped over several lines or not: the external system
+ *   it synchronizes, and why a callback, a ref callback or CSS cannot do the
+ *   work.
+ * - `approvedHooks`: the record sentence that lists the hooks the owner
+ *   approved to hold Effects. A hook file that held no Effect at the merge base
+ *   (a new or renamed one included) must be on it before it gains one.
  */
 export const RULES = {
   effectHooks: [
@@ -45,11 +48,11 @@ export const RULES = {
   ],
   packages: ['core', 'lab'],
   hookFile: /^use[A-Z0-9][A-Za-z0-9]*\.(?:[cm]?[jt]sx?)$/,
-  reasonComment:
-    /^\s*(?:\/\/|\/\*+|\*)\s*Effect: synchronizes\s+\S.*?\.\s+Not a callback, ref callback or CSS because\s+\S/m,
+  reason:
+    /Effect: synchronizes\s+\S[^]*?\.\s+Not a callback, ref callback or CSS because\s+\S/,
   reasonFormat:
     '`// Effect: synchronizes <external system>. Not a callback, ref callback or CSS because <reason>.`',
-  approvedHooks: {clause: 'INV3a', name: /`(use[A-Z0-9][A-Za-z0-9]*)`/g},
+  approvedHooks: /Approved\s+governing\s+hooks:\s*([^]*?)\.(?:\s|$)/,
 };
 
 const SOURCE_FILE = new RegExp(
@@ -69,31 +72,33 @@ export function isHookFile(file) {
   return RULES.hookFile.test(path.basename(file));
 }
 
+/** @param {string} file */
+const hookNameOf = file => path.basename(file).replace(/\.[^.]+$/, '');
+
 /**
- * The hooks the record approves to hold Effects: every `useX` name its
- * approved-hook clause (INV3a) lists.
+ * The hooks the record approves to hold Effects: the `useX` names its
+ * "Approved governing hooks:" sentence lists ("none" lists none).
  * @param {string} record the record's text
  * @returns {Set<string>}
  */
 export function approvedHooks(record) {
-  const {clause, name} = RULES.approvedHooks;
-  const start = (record ?? '').search(new RegExp(`\\*\\*${clause}\\b`));
-  if (start === -1) return new Set();
-  const rest = record.slice(start);
-  const end = rest.slice(2).search(/\n- \*\*INV|\n#/);
-  const text = end === -1 ? rest : rest.slice(0, end + 2);
-  return new Set([...text.matchAll(name)].map(match => match[1]));
+  const sentence = RULES.approvedHooks.exec(record ?? '')?.[1] ?? '';
+  return new Set(
+    [...sentence.matchAll(/`(use[A-Z0-9][A-Za-z0-9]*)`/g)].map(
+      match => match[1],
+    ),
+  );
 }
 
 /**
- * The Effect calls in one source text: a call whose callee is an Effect hook's
- * name, bare or as a property (`React.useEffect`). Comments, strings and type
- * names are not calls, so they do not count. Each call says whether a reason
- * comment sits next to it: in the comments before its statement.
+ * The Effect calls in one source text. A call counts when its callee is an
+ * Effect hook's name, a local name an import binds to one, or a property of
+ * that name (`React.useEffect`). Comments, strings and type names are not
+ * calls. Each call says whether its reason comment sits directly above it.
  * @param {any} ts the TypeScript module
  * @param {string} file
  * @param {string} text
- * @returns {Array<{hook: string, line: number, reason: boolean}>}
+ * @returns {Array<{hook: string, line: number, reason: boolean, text: string}>}
  */
 export function effectCalls(ts, file, text) {
   const ext = path.extname(file).toLowerCase();
@@ -112,8 +117,19 @@ export function effectCalls(ts, file, text) {
     true,
     kind,
   );
-  const calls = [];
-  const reasonBefore = node => {
+  const aliases = new Map();
+  for (const statement of source.statements) {
+    const bindings = ts.isImportDeclaration(statement)
+      ? statement.importClause?.namedBindings
+      : undefined;
+    if (bindings && ts.isNamedImports(bindings))
+      for (const element of bindings.elements) {
+        const imported = (element.propertyName ?? element.name).text;
+        if (RULES.effectHooks.includes(imported))
+          aliases.set(element.name.text, imported);
+      }
+  }
+  const reasonAbove = node => {
     let statement = node;
     while (
       statement.parent &&
@@ -121,15 +137,39 @@ export function effectCalls(ts, file, text) {
       !ts.isSourceFile(statement.parent)
     )
       statement = statement.parent;
-    return (ts.getLeadingCommentRanges(text, statement.pos) ?? []).some(range =>
-      RULES.reasonComment.test(text.slice(range.pos, range.end)),
-    );
+    const ranges = ts.getLeadingCommentRanges(text, statement.pos) ?? [];
+    // The comment directly above: no blank line before the statement, and a
+    // run of line comments with no blank line between them reads as one.
+    const blank = gap => /\n[ \t]*\r?\n/.test(gap);
+    let end = statement.getStart(source);
+    const run = [];
+    for (let i = ranges.length - 1; i >= 0; i -= 1) {
+      const range = ranges[i];
+      if (blank(text.slice(range.end, end))) break;
+      const block = text.slice(range.pos, range.pos + 2) === '/*';
+      if (block && run.length) break;
+      run.unshift(text.slice(range.pos, range.end));
+      end = range.pos;
+      if (block) break;
+    }
+    const joined = run
+      .map(comment =>
+        comment
+          .replace(/^\/\*+|\*+\/$/g, '')
+          .replace(/^\s*(?:\/\/|\*)\s?/gm, '')
+          .trim(),
+      )
+      .join(' ')
+      .replace(/\s+/g, ' ');
+    const at = joined.lastIndexOf('Effect:');
+    return at !== -1 && RULES.reason.test(joined.slice(at));
   };
+  const calls = [];
   const visit = node => {
     if (ts.isCallExpression(node)) {
       const callee = node.expression;
       const name = ts.isIdentifier(callee)
-        ? callee.text
+        ? (aliases.get(callee.text) ?? callee.text)
         : ts.isPropertyAccessExpression(callee)
           ? callee.name.text
           : null;
@@ -139,7 +179,8 @@ export function effectCalls(ts, file, text) {
           line:
             source.getLineAndCharacterOfPosition(callee.getStart(source)).line +
             1,
-          reason: reasonBefore(node),
+          reason: reasonAbove(node),
+          text: node.getText(source).replace(/\s+/g, ' '),
         });
     }
     ts.forEachChild(node, visit);
@@ -153,6 +194,7 @@ const git = (cwd, args) =>
     cwd,
     encoding: 'utf8',
     maxBuffer: 256 * 1024 * 1024,
+    stdio: ['ignore', 'pipe', 'ignore'],
   });
 
 const show = (cwd, rev, file) => {
@@ -186,13 +228,35 @@ function addedLines(cwd, base, head, oldFile, file) {
 }
 
 /**
- * Each checked file whose Effect count rises from base to head, with the sites
- * that count as new (the head's Effect calls on added lines, or every call in
- * the file when none is on an added line) and why each one fails, if it does:
- * - `component`: the file is not a hook file;
- * - `new-hook`: the hook file is new and the record does not approve it;
- * - `no-reason`: no reason comment sits next to the call.
- * A renamed file is compared with its old path, and is not new.
+ * The head's Effect calls that are new: those whose text no base call has
+ * (counted, so a copy of an existing call is new once per extra copy). A call
+ * that only moved or was reindented keeps its text and is not new. When none
+ * is new by text, the calls on added lines, then every call.
+ */
+function newCalls(headCalls, baseCalls, added) {
+  const left = new Map();
+  for (const call of baseCalls)
+    left.set(call.text, (left.get(call.text) ?? 0) + 1);
+  const byText = headCalls.filter(call => {
+    const count = left.get(call.text) ?? 0;
+    if (count > 0) {
+      left.set(call.text, count - 1);
+      return false;
+    }
+    return true;
+  });
+  if (byText.length) return byText;
+  const onAdded = headCalls.filter(call => added.has(call.line));
+  return onAdded.length ? onAdded : headCalls;
+}
+
+/**
+ * Each checked file whose Effect count rises from base to head, with its new
+ * calls and why each fails, if it does:
+ * - `component`: the file is not a hook file, so its count cannot grow;
+ * - `new-hook`: the hook held no Effect at the base (or is new, or renamed to
+ *   a new name) and the record does not approve it;
+ * - `no-reason`: no reason comment sits directly above the call.
  * @param {any} ts
  * @param {{cwd: string, base: string, head: string, approved?: Set<string>}} options
  */
@@ -209,28 +273,24 @@ export function newEffects(ts, {cwd, base, head, approved = new Set()}) {
     .filter(Boolean)
     .map(line => line.split('\t'))
     .map(([status, a, b]) =>
-      status.startsWith('R')
-        ? {oldFile: a, file: b, added: false}
-        : {oldFile: a, file: a, added: status === 'A'},
+      status.startsWith('R') ? {oldFile: a, file: b} : {oldFile: a, file: a},
     )
     .filter(({file}) => isCheckedFile(file));
   const flagged = [];
-  for (const {oldFile, file, added: newFile} of changes) {
+  for (const {oldFile, file} of changes) {
     const headCalls = effectCalls(ts, file, show(cwd, head, file) ?? '');
-    const baseCount = effectCalls(
-      ts,
-      oldFile,
-      show(cwd, base, oldFile) ?? '',
-    ).length;
-    if (headCalls.length <= baseCount) continue;
+    const baseCalls = effectCalls(ts, oldFile, show(cwd, base, oldFile) ?? '');
+    if (headCalls.length <= baseCalls.length) continue;
     const added = addedLines(cwd, base, head, oldFile, file);
-    const onAdded = headCalls.filter(call => added.has(call.line));
     const hook = isHookFile(file);
-    const hookName = path.basename(file).replace(/\.[^.]+$/, '');
-    for (const call of onAdded.length ? onAdded : headCalls) {
+    const newHook =
+      hook &&
+      (baseCalls.length === 0 || hookNameOf(oldFile) !== hookNameOf(file)) &&
+      !approved.has(hookNameOf(file));
+    for (const call of newCalls(headCalls, baseCalls, added)) {
       const fails = !hook
         ? 'component'
-        : newFile && !approved.has(hookName)
+        : newHook
           ? 'new-hook'
           : call.reason
             ? null
@@ -240,9 +300,8 @@ export function newEffects(ts, {cwd, base, head, approved = new Set()}) {
         hook: call.hook,
         line: call.line,
         kind: hook ? 'hook' : 'component',
-        newFile,
         fails,
-        baseCount,
+        baseCount: baseCalls.length,
         headCount: headCalls.length,
       });
     }
@@ -252,10 +311,10 @@ export function newEffects(ts, {cwd, base, head, approved = new Set()}) {
 
 const WHY = {
   component:
-    'an Effect in a component file always fails: use an event callback, a ref callback or CSS, or move it into the hook that governs the behavior',
+    "a component file's Effect count cannot grow: use an event callback, a ref callback or CSS, or move the work into the hook that governs the behavior",
   'new-hook':
-    'new governing hook: needs owner review (the record must approve the hook first)',
-  'no-reason': `needs a reason comment next to it: ${RULES.reasonFormat}`,
+    "new governing hook: needs owner review (a hook that held no Effect at the merge base must be on the record's approved-hook list first)",
+  'no-reason': `needs its reason comment directly above it: ${RULES.reasonFormat}`,
 };
 
 /** The step summary: each flagged site, and what to do. */
@@ -267,14 +326,14 @@ export function effectsSummary(flagged, {bootstrap = false} = {}) {
       '',
     );
   if (!flagged.length) {
-    lines.push('This pull request adds no Effect call to package source.', '');
+    lines.push('No checked file gains an Effect call.', '');
     return `${lines.join('\n')}\n`;
   }
   const failing = flagged.filter(site => site.fails);
   lines.push(
     failing.length
       ? `**${failing.length} new Effect call(s) do not pass, so the check fails** (architecture:react-component-runtime INV3, INV3a).`
-      : 'Every new Effect call is in an approved hook file with a reason comment next to it.',
+      : 'Every new Effect call is in a hook that held Effects at the merge base or that the record approves, with its reason comment directly above it.',
     '',
   );
   for (const site of flagged)
