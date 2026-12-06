@@ -11,6 +11,7 @@
  */
 
 import {warnOnce} from '../utils/devWarning';
+import {sharedMap} from '../utils/sharedRealm';
 
 type Part = string | Argument | Tag;
 
@@ -36,7 +37,7 @@ const SIMPLE_TYPES = new Set(['number', 'date', 'time']);
 // The ICU parser's lexical rules: Pattern_White_Space between tokens, and a
 // name that stops at White_Space or Pattern_Syntax.
 const PATTERN_SPACE = /[\t-\r \u0085\u200E\u200F\u2028\u2029]/;
-const IDENTIFIER = /[^\p{White_Space}\p{Pattern_Syntax}]*/uy;
+const IDENTIFIER = new RegExp('[^\\p{White_Space}\\p{Pattern_Syntax}]*', 'uy');
 const DECIMAL = /[+-]?\d+/y;
 const ASCII_LETTER = /[A-Za-z]/;
 
@@ -345,10 +346,22 @@ function parse(message: string): Part[] {
   return readParts(false, 0, null);
 }
 
-const parsedMessages = new Map<string, Part[]>();
-const numberFormats = new Map<string, Intl.NumberFormat>();
-const dateFormats = new Map<string, Intl.DateTimeFormat>();
-const pluralRules = new Map<string, Intl.PluralRules>();
+const parsedMessages = sharedMap<string, Part[]>(
+  'i18n/message-format/parsed',
+  1,
+);
+const numberFormats = sharedMap<string, Intl.NumberFormat>(
+  'i18n/message-format/number-formats',
+  1,
+);
+const dateFormats = sharedMap<string, Intl.DateTimeFormat>(
+  'i18n/message-format/date-formats',
+  1,
+);
+const pluralRules = sharedMap<string, Intl.PluralRules>(
+  'i18n/message-format/plural-rules',
+  1,
+);
 
 function cached<T>(cache: Map<string, T>, key: string, make: () => T): T {
   let value = cache.get(key);
