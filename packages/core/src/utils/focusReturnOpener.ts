@@ -4,8 +4,8 @@
  * @file focusReturnOpener.ts
  * @input Focus events on a layer's root and in the page that holds its frame.
  * @output The element that opens a layer (`layerOpener`), also after focus
- *   moved into the layer or its frame as it opened (`noteFocusEnteringLayer`,
- *   and the page's `focusout` stream it reads from load), and a root's repair of the focus its removal loses
+ *   moved into the layer or its frame as it opened (`noteFocusEnteringLayer`
+ *   and the page note), and a root's repair of the focus its removal loses
  *   while the layer is open (`attachLayerFocus`).
  * @position Part of focus return, beside focusReturn.ts; Dialog, Drawer,
  *   BottomSheet and BottomSheetSwitcher import it. It is a module of its own
@@ -22,12 +22,10 @@ import {subscribeInput} from './inputStream';
 import {sharedWeakMap} from './sharedRealm';
 import {isElement} from './nodeType';
 
-// Per page, the element that just lost the page's focus to nothing, as focus
-// that moves into a frame does. It holds until the focus move ends. So it
-// names only the control that handed focus into the frame. Per layer, the
-// element focus came from as it last entered the layer from outside: an
-// `autoFocus` field takes focus while React commits it, before the layer
-// opens.
+// Where focus came from, per page and per layer. The page note names the
+// control that just lost focus to nothing, as a move into a frame does. It
+// holds until that focus move ends. The layer note names the element focus
+// left as it entered the layer.
 function sources() {
   return sharedWeakMap<Document | Element, {element: Element | null}>(
     'utils/focus-return-opener/sources',
@@ -35,9 +33,8 @@ function sources() {
   );
 }
 
-// The page's shared `focusout` input stream keeps that element, from the
-// moment a layer module loads, so a layer that mounts already open in a frame
-// with a field that takes focus also finds its opener.
+// A layer can mount open in a frame with a field that takes focus. The page
+// note must exist before that, so it starts as the module loads.
 if (typeof window !== 'undefined') {
   const state: {element: Element | null} = {element: null};
   sources().set(document, state);
