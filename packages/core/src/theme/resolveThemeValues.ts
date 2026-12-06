@@ -31,18 +31,8 @@ import {
   generateTypeScaleComponents,
   type TypeScaleConfig,
 } from './expandTypeScale';
+import {toRemSizeToken} from './remSizeTokens';
 
-/** Size tokens a theme writes in px and the build compiles to rem. */
-const REM_SIZE_TOKENS = [
-  '--size-element-sm',
-  '--size-element-md',
-  '--size-element-lg',
-  '--radius-inner',
-  '--radius-element',
-  '--radius-container',
-  '--radius-page',
-  '--radius-chat',
-] as const;
 import {
   expandThemeMotion,
   MOTION_TEMPO_PROPERTY,
@@ -384,15 +374,8 @@ export function resolveThemeValues(
     }
   }
 
-  // A theme writes size and radius steps in px; they compile to the exact rem
-  // at a 16px root, so they grow with the root font size like spacing does.
-  for (const name of REM_SIZE_TOKENS) {
-    const px = /^(-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)px$/i.exec(
-      (tokens[name] ?? '').trim(),
-    );
-    if (px != null) {
-      tokens[name] = `${Number(px[1]) / 16}rem`;
-    }
+  for (const [name, value] of Object.entries(tokens)) {
+    tokens[name] = toRemSizeToken(name, value);
   }
 
   // At 'standard', --ease-entrance and --ease-move equal the resolved
