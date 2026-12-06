@@ -13,6 +13,7 @@
  *   not ship it.
  */
 
+import {deepActiveElement} from '../utils/flatTree';
 import {isFocusLost} from '../utils/focusReturn';
 import {isFocusDetached} from '../utils/isFocusDetached';
 import {isElement, isShadowRoot} from '../utils/nodeType';
@@ -79,10 +80,7 @@ function isFocusInChainOrLost({doc, via}: AncestorAbove): boolean {
   if (isFocusDetached(doc)) {
     return true;
   }
-  let active = doc.activeElement;
-  while (active?.shadowRoot?.activeElement != null) {
-    active = active.shadowRoot.activeElement;
-  }
+  const active = deepActiveElement(doc);
   return (
     isFrameOf(active, via) ||
     (canHoldShadowRoot(active) && !holdsFrameReadably(doc, via))
