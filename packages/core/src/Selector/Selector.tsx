@@ -661,7 +661,6 @@ export interface SelectorRenderTriggerProps extends Omit<
   | 'onKeyDown'
   | 'onFocus'
   | 'onPointerDownCapture'
-  | 'onPointerEnter'
   | 'role'
   | 'aria-label'
   | 'aria-labelledby'
@@ -691,7 +690,6 @@ export interface SelectorRenderTriggerProps extends Omit<
    * handler of the same name.
    */
   onPointerDownCapture?: (event: React.PointerEvent<HTMLElement>) => void;
-  onPointerEnter?: (event: React.PointerEvent<HTMLElement>) => void;
   /**
    * `combobox`, as on the built-in trigger. With `hasSearch` and an editable
    * selector it is absent: the search input in the popup is the combobox.
@@ -2469,6 +2467,17 @@ export function Selector<T extends SelectorOptionType>(
     popover.triggerRef(el);
     disabledMessageTooltip.ref(el);
   };
+  // A disabled selector submits no value.
+  const submittedValue = htmlName != null && !isDisabled && (
+    <input type="hidden" name={htmlName} value={value ?? ''} />
+  );
+  const disabledReasonTooltip =
+    showsDisabledMessage &&
+    disabledMessageTooltip.renderTooltip(disabledMessage);
+  // Inside an InputGroup, the group names the trigger together with this part.
+  const inputLabelPart = inputGroup && (
+    <VisuallyHidden id={inputLabelId}>{label}</VisuallyHidden>
+  );
   // The read-only and required texts the trigger's aria-describedby names.
   const descriptionParts = (
     <>
@@ -2524,20 +2533,13 @@ export function Selector<T extends SelectorOptionType>(
           ? sheetDialogId
           : triggerStateProps['aria-controls'],
       ref: mergeRefs<HTMLElement>(attachAnchor, triggerButtonRef),
-      // The list's sheet starts loading on a press or a pointer entering the
-      // control, as on the built-in trigger's box, whose capture listener runs
-      // before the button's own handler. A caller handler of the same name
-      // runs after it.
+      // The sheet is the touch presentation, and a touch press starts loading
+      // its code, as on the built-in trigger's box, whose capture listener
+      // runs before the button's own handler. A caller handler of the same
+      // name runs after it.
       onPointerDownCapture: composeEventHandlers<
         React.PointerEvent<HTMLElement>
-      >(
-        canOpenSurface ? surface.preloadSheet : undefined,
-        callerProps.onPointerDownCapture,
-      ),
-      onPointerEnter: composeEventHandlers<React.PointerEvent<HTMLElement>>(
-        canOpenSurface ? surface.preloadSheetOnPointerEnter : undefined,
-        callerProps.onPointerEnter,
-      ),
+      >(surface.preloadSheet, callerProps.onPointerDownCapture),
       // A caller `onClick` runs first, as on the built-in trigger, where the
       // press reaches the toggle only by bubbling: stopping propagation keeps
       // the list closed.
@@ -2555,14 +2557,8 @@ export function Selector<T extends SelectorOptionType>(
         {renderTrigger(triggerProps as SelectorRenderTriggerProps)}
         {/* The parts the props name and describe the control with. Hidden:
             a reference still reads them, and the page does not. The label
-            holds the marker the Field label would show. Inside an
-            InputGroup, the group names the control together with the
-            input-label part, as on the built-in trigger. */}
-        {inputGroup && (
-          <span hidden id={inputLabelId}>
-            {label}
-          </span>
-        )}
+            holds the marker the Field label would show. */}
+        {inputLabelPart}
         <span hidden id={fieldLabelId}>
           {label}
           {isLabelOptionalMarkerShown
@@ -2573,13 +2569,9 @@ export function Selector<T extends SelectorOptionType>(
         </span>
         {isValueInTriggerName && <span hidden>{valueContent}</span>}
         {descriptionParts}
-        {/* A disabled selector submits no value. */}
-        {htmlName != null && !isDisabled && (
-          <input type="hidden" name={htmlName} value={value ?? ''} />
-        )}
+        {submittedValue}
         {selectionSurface}
-        {showsDisabledMessage &&
-          disabledMessageTooltip.renderTooltip(disabledMessage)}
+        {disabledReasonTooltip}
       </>
     );
   }
@@ -2650,9 +2642,7 @@ export function Selector<T extends SelectorOptionType>(
         )}>
         {startIcon &&
           renderIconSlot(startIcon, {size: 'sm', color: 'secondary'})}
-        {inputGroup && (
-          <VisuallyHidden id={inputLabelId}>{label}</VisuallyHidden>
-        )}
+        {inputLabelPart}
         {descriptionParts}
         <button
           {...triggerSharedProps}
@@ -2668,10 +2658,7 @@ export function Selector<T extends SelectorOptionType>(
           {...triggerStateProps}>
           {valueContent}
         </button>
-        {/* A disabled selector submits no value (`spec:AST-085` FR3). */}
-        {htmlName != null && !isDisabled && (
-          <input type="hidden" name={htmlName} value={value ?? ''} />
-        )}
+        {submittedValue}
         {isBusy && <Spinner size="sm" aria-hidden="true" />}
         {hasClear && value != null && !isDisabled && !isEffectivelyReadOnly && (
           <InternalInputClearButton
@@ -2744,8 +2731,7 @@ export function Selector<T extends SelectorOptionType>(
       {showStatusTooltip &&
         statusTooltip.renderTooltip(withTextDirection(status?.message ?? ''))}
 
-      {showsDisabledMessage &&
-        disabledMessageTooltip.renderTooltip(disabledMessage)}
+      {disabledReasonTooltip}
     </>
   );
 

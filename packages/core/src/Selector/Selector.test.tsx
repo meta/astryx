@@ -6690,11 +6690,7 @@ describe('Selector renderTrigger', () => {
   it('inside an InputGroup, is named as the built-in trigger is', () => {
     const {unmount} = render(
       <InputGroup label="Filters">
-        <Selector
-          label="Status"
-          options={OPTIONS}
-          onChange={() => {}}
-        />
+        <Selector label="Status" options={OPTIONS} onChange={() => {}} />
       </InputGroup>,
     );
     const builtIn = document.querySelector<HTMLElement>(
