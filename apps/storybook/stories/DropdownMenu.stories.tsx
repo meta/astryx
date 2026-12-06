@@ -1075,6 +1075,124 @@ export const LabSelectableSizes: Story = {
   },
 };
 
+export const MixedLeadingColumns: Story = {
+  render: function MixedLeadingColumnsStory({
+    presentation: _,
+    ...args
+  }: StoryArgs) {
+    const [showArchived, setShowArchived] = useState(true);
+    const [sort, setSort] = useState('number');
+    return (
+      <div style={{display: 'flex', flexWrap: 'wrap', gap: 24}}>
+        <DropdownMenu
+          button={{label: 'Mixed md', size: 'md'}}
+          presentation="popover"
+          {...args}>
+          <DropdownMenuItem
+            icon={ArrowDownTrayIcon}
+            label="Export CSV"
+            onClick={() => {}}
+          />
+          <DropdownMenuItem label="Print" onClick={() => {}} />
+          <DropdownMenuCheckboxItem
+            label="Show archived"
+            value={showArchived}
+            onChange={setShowArchived}
+          />
+          <DropdownMenuRadioGroup
+            label="Sort by"
+            value={sort}
+            onChange={setSort}>
+            <DropdownMenuRadioItem value="number" label="Number" />
+          </DropdownMenuRadioGroup>
+          <DropdownMenuSubMenu icon={FolderPlusIcon} label="More">
+            <DropdownMenuItem
+              icon={PencilIcon}
+              label="Rename"
+              onClick={() => {}}
+            />
+          </DropdownMenuSubMenu>
+        </DropdownMenu>
+
+        <DropdownMenu
+          button={{label: 'Mixed sm', size: 'sm'}}
+          presentation="popover"
+          {...args}>
+          <DropdownMenuItem
+            icon={ArrowDownTrayIcon}
+            label="Export CSV"
+            onClick={() => {}}
+          />
+          <DropdownMenuItem label="Print" onClick={() => {}} />
+          <DropdownMenuCheckboxItem
+            label="Show archived"
+            value={showArchived}
+            onChange={setShowArchived}
+          />
+          <DropdownMenuRadioGroup
+            label="Sort by"
+            value={sort}
+            onChange={setSort}>
+            <DropdownMenuRadioItem value="number" label="Number" />
+          </DropdownMenuRadioGroup>
+        </DropdownMenu>
+
+        <DropdownMenu
+          button={{label: 'Icons only', size: 'md'}}
+          presentation="popover"
+          {...args}>
+          <DropdownMenuItem
+            icon={ArrowDownTrayIcon}
+            label="Export CSV"
+            onClick={() => {}}
+          />
+          <DropdownMenuItem label="Print" onClick={() => {}} />
+          <DropdownMenuSubMenu icon={FolderPlusIcon} label="Filter">
+            <DropdownMenuCheckboxItem
+              label="Only open"
+              value={showArchived}
+              onChange={setShowArchived}
+            />
+          </DropdownMenuSubMenu>
+        </DropdownMenu>
+
+        <div dir="rtl">
+          <DropdownMenu
+            button={{label: 'Mixed RTL', size: 'md'}}
+            presentation="popover"
+            {...args}>
+            <DropdownMenuItem
+              icon={ArrowDownTrayIcon}
+              label="Export CSV"
+              onClick={() => {}}
+            />
+            <DropdownMenuItem label="Print" onClick={() => {}} />
+            <DropdownMenuCheckboxItem
+              label="Show archived"
+              value={showArchived}
+              onChange={setShowArchived}
+            />
+            <DropdownMenuRadioGroup
+              label="Sort by"
+              value={sort}
+              onChange={setSort}>
+              <DropdownMenuRadioItem value="number" label="Number" />
+            </DropdownMenuRadioGroup>
+          </DropdownMenu>
+        </div>
+      </div>
+    );
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Menus that mix icon rows with checkbox or radio rows share one leading column edge on fine pointers, keep plain rows at row padding, keep icon-only menus and nested submenus independent, and leave icon slots at their own width under a coarse pointer.',
+      },
+    },
+  },
+};
+
 export const Submenu: Story = {
   render: ({presentation: _, ...args}: StoryArgs) => (
     <DropdownMenu button={{label: 'Actions'}} {...args}>

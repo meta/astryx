@@ -421,6 +421,10 @@ const styles = stylex.create({
     // Room after a list marker for a control the row's neighbours put there.
     // Every row resets it, so a nested row never takes its parent's room.
     '--_item-marker-room': '0px',
+    // Start-slot column width and alignment a parent surface supplies.
+    // Every row resets them so a nested row never takes its parent's column.
+    '--_item-start-min-inline-size': 'auto',
+    '--_item-start-justify': 'normal',
     position: 'relative',
     boxSizing: 'border-box',
     textAlign: 'start',
@@ -586,6 +590,8 @@ const styles = stylex.create({
   startContent: {
     flex: '0 0 auto',
     display: 'flex',
+    minInlineSize: 'var(--_item-start-min-inline-size, auto)',
+    justifyContent: 'var(--_item-start-justify, normal)',
   },
   endContent: {
     flex: '0 0 auto',
