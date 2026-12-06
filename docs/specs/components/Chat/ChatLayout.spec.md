@@ -279,10 +279,9 @@ scroll-to-bottom button always move together.
 
 A drag that starts on the composer and moves down closes the keyboard too, as
 a swipe down on Messages' input bar does. On a phone or a tablet, no drag that
-starts on the composer scrolls content under a keyboard that stays up (Specs
-decision, `2026-11-05`).
+starts on the composer scrolls content under a keyboard that stays up.
 
-Drag-to-dismiss has no caller control (`cixzhang`, `2026-10-25`).
+Drag-to-dismiss has no caller control.
 
 Rejected: a dismissal at the lift with an armed follow, which moves the
 composer apart from the scroll-to-bottom button.
