@@ -61,8 +61,11 @@ names `bleed`.
 ## Compatibility and migration
 
 - Released default preserved: `yes`; omission keeps current TabList geometry,
-  except that a theme `paddingInline` on `tab` or `tab-menu` also insets the selected indicator (FR8).
-- Visual default: a theme that sets `paddingInline` on `tab` or `tab-menu` also
+  except that a theme `paddingInline`, `paddingInlineStart` or
+  `paddingInlineEnd` on `tab` or `tab-menu` also insets the selected indicator
+  (FR8).
+- Visual default: a theme that sets `paddingInline`, `paddingInlineStart` or
+  `paddingInlineEnd` on `tab` or `tab-menu` also
   insets each selected indicator by that padding (FR8), and under `bleed` and
   `isFullBleed` each edge label follows its own stop's padding rather than the
   default tab inset, so it reaches the content line when the host's padding is
@@ -170,12 +173,14 @@ TabList place their first tab differently.
 FR7 gap: an edge tab whose state, size or TabMenu padding is wider than the base
 inset lands short of the content line.
 
-FR8 gap: a theme's `padding` shorthand on `tab` or `tab-menu` does not reach
-TabList's edge treatment, which then follows the default tab inset;
-`paddingInline`, `paddingInlineStart` and `paddingInlineEnd` do.
+FR8 gap: a theme's `padding` shorthand, `paddingLeft` or `paddingRight` on
+`tab` or `tab-menu`, and a `paddingInline` in a color-mode block of the base
+`tab` target, reach neither TabList's edge treatment nor the selected
+indicator, which then follow the default tab inset. `paddingInline`,
+`paddingInlineStart` and `paddingInlineEnd` on the base block do.
 
-FR9 gap: an explicit `outset` on a TabList in a Toolbar looks as `padded`
-does, because the Toolbar's slot aligns it.
+FR9 gap: an explicit `outset` on a TabList in a Toolbar or Banner slot looks
+as `padded` does, because the slot aligns it.
 
 ### Allowed variation
 
@@ -201,7 +206,7 @@ does, because the Toolbar's slot aligns it.
 | Default in a Toolbar                             | A default TabList looks exactly as it does in a Toolbar today; an opted-in `edge` is applied once (FR9).                                                          | Start or end slot; LTR/RTL.                                                                             |
 | `outset` beside other content                    | Nothing outside the TabList takes presses in the host's padding; content next to the TabList stays fully clickable (FR7).                                         | A TabList that shares a row with other content.                                                         |
 | `outset` and a Toolbar's start slot              | The first and last tab's label position, indicator position and width, and paint reach equal those of the same TabList in a Toolbar's start slot (FR7).           | Card and Section hosts; LTR/RTL.                                                                        |
-| Theme tab inset                                  | Edge content and each selected indicator follow the tab's own inset.                                                                                              | Any theme `paddingInline` on `tab` or `tab-menu`.                                                       |
+| Theme tab inset                                  | Edge content and each selected indicator follow the tab's own inset.                                                                                              | A theme `paddingInline` or its logical longhands on `tab` or `tab-menu`.                                |
 | Divider                                          | Under `bleed`, the `hasDivider` rail spans the expanded outer inline width; under `outset`, it stays on the content line (FR1, FR7).                              | Fitting or overflowing strips.                                                                          |
 | Legacy alias                                     | `isFullBleed={true}` matches canonical `bleed` geometry during the compatibility window.                                                                          | The canonical prop may also be present.                                                                 |
 | Overflowing strip                                | Scroll access, edge fades, controls, and selected-tab reveal remain correct.                                                                                      | Start/end overflow independently.                                                                       |

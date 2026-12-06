@@ -90,7 +90,7 @@ export interface InlineSideVars {
  * `paddingInlineEnd` sets its own side. A padding on the base block, with no
  * prop, state or pseudo-class, also reaches the `root` target, so TabList's
  * edge math follows the theme's tab padding. The `paddingInline` entries
- * above name the same variables, as the docs do.
+ * below name the same variables, as the docs do.
  */
 export const inlineSideVars: Record<string, InlineSideVars> = {
   tab: {
