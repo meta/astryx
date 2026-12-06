@@ -8,7 +8,9 @@
  * @output Screenshots and fail-closed sensor receipts for the
  *   SelectableCardGroup whole-component audit
  * @position Component-owned browser evidence for the SelectableCardGroup
- *   audit; CI runs it only for a SelectableCardGroup audit pull request
+ *   audit; CI runs it for a SelectableCardGroup audit pull request and, in
+ *   the dependent-audit leg, when SelectableCardGroup's rendered source
+ *   changes
  */
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
