@@ -318,7 +318,8 @@ export const ERROR_CODES = Object.freeze({
   /**
    * The page imports a package that is not installed where the page is, or
    * the CLI's install is missing the esbuild-wasm it builds the page's script
-   * with and no native esbuild satisfies the CLI's esbuild-wasm range.
+   * with and no native esbuild that the project or the CLI's folder resolves
+   * satisfies the CLI's esbuild-wasm range.
    * Nothing was written.
    */
   ERR_RENDER_MISSING_DEPENDENCY: 'ERR_RENDER_MISSING_DEPENDENCY',
