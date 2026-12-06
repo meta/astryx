@@ -13,6 +13,7 @@
  */
 
 import {attachContextRequest} from '../gestures/contextRequest';
+import {parentAcrossShadow} from '../utils/flatTree';
 import {sharedWeakSet} from '../utils/sharedRealm';
 import {
   contextMenuClaims,
@@ -36,7 +37,7 @@ function isInMenuContainerBelow(element: Node, target: unknown): boolean {
   for (
     let node: Node | null = target instanceof Node ? target : null;
     node != null && node !== element;
-    node = node instanceof ShadowRoot ? node.host : node.parentNode
+    node = parentAcrossShadow(node)
   ) {
     if (menuContainers.has(node)) {
       return true;

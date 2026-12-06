@@ -12,6 +12,7 @@
  *   innermost.
  */
 
+import {parentAcrossShadow} from '../utils/flatTree';
 import {sharedWeakSet} from '../utils/sharedRealm';
 
 /**
@@ -37,7 +38,7 @@ export function hasInnerContextMenuTrigger(
   for (
     let node: Node | null = origin instanceof Node ? origin : null;
     node != null && node !== element;
-    node = node instanceof ShadowRoot ? node.host : node.parentNode
+    node = parentAcrossShadow(node)
   ) {
     if (contextMenuClaims.has(node)) {
       return true;
