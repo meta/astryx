@@ -688,10 +688,10 @@ semantics.
 **Reference:** `architecture:public-component-api/DEC-15`
 **Decider:** `cixzhang`, `2026-12-04 09:21 PT`
 
-The owner, on a fade that showed only on phones: "This is a visual that should
-not be different between phobe and desktop. No reason it should deviate per
-surface". On a parity-only change: "Only change these small things if it’s
-solving a problem". On the rule itself: "We ended up deciding a lot of gestures and pointer events be included in desktop too and the thing about fades at scroll edges being mobile only seemed like it should have been broaldy applied of we wanted it". INV32 states the
+The owner, answering the phone scroll-edge fade card (2026-12-04 06:58 PT):
+"This is a visual that should not be different between phobe and desktop. No
+reason it should deviate per surface". A change made only for parity is made
+where it solves a problem. On the rule itself: "We ended up deciding a lot of gestures and pointer events be included in desktop too and the thing about fades at scroll edges being mobile only seemed like it should have been broaldy applied of we wanted it". INV32 states the
 rule.
 
 Rejected: per-component judgment with no shared rule (the same question
