@@ -576,6 +576,9 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
         pendingEchoes.length = 0;
         const wasFocused = document.activeElement === editable;
         restoreValueRef.current(controlledValue);
+        // Replacing the children moves any caret in the editable to offset 0.
+        // If the editable had focus, put the caret at the end.
+        // The next keystroke then appends.
         if (wasFocused) {
           placeCaretAtEnd(editable);
         }
