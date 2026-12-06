@@ -142,6 +142,84 @@ test.describe('SelectableCardGroup, single choice', () => {
   });
 });
 
+test.describe('type="singleClearable" (spec:AST-144 FR1–FR3)', () => {
+  async function openClearable(page: Page): Promise<void> {
+    await page.goto(
+      `${storybook.origin}/iframe.html?id=core-selectablecardgroup--single-clearable&viewMode=story`,
+      {waitUntil: 'load'},
+    );
+    await page.getByRole('radiogroup', {name: 'Plan'}).waitFor();
+  }
+  const checked = (page: Page) =>
+    page.locator('#storybook-root input[type="radio"]:checked');
+
+  test('a click on the chosen card clears it; a click on another picks it', async ({
+    page,
+  }) => {
+    await openClearable(page);
+    expect(await checkedName(page)).toBe('Basic');
+    await page.getByText('Basic', {exact: true}).click();
+    await expect(checked(page)).toHaveCount(0);
+    await page.getByText('Pro', {exact: true}).click();
+    expect(await checkedName(page)).toBe('Pro');
+  });
+
+  test('Space on the chosen radio clears it and keeps focus there; Enter and the arrows never clear', async ({
+    page,
+  }) => {
+    await openClearable(page);
+    const basic = page.getByRole('radio', {name: 'Basic'});
+    await basic.focus();
+    await page.keyboard.press('Enter');
+    expect(await checkedName(page)).toBe('Basic');
+    await page.keyboard.press('Space');
+    await expect(checked(page)).toHaveCount(0);
+    expect(await focusedName(page)).toBe('Basic');
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(async () => checkedName(page)).toBe('Pro');
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(async () => checkedName(page)).toBe('Team');
+  });
+
+  test('after a clear the radios are one Tab stop, and Shift+Tab leaves them in one press', async ({
+    page,
+  }) => {
+    await openClearable(page);
+    await page.evaluate(() => {
+      const before = document.createElement('button');
+      before.textContent = 'before';
+      const after = document.createElement('button');
+      after.textContent = 'after';
+      const root = document.getElementById('storybook-root');
+      root?.before(before);
+      root?.after(after);
+    });
+    await page.getByRole('radio', {name: 'Pro'}).focus();
+    await page.keyboard.press('Space');
+    await expect.poll(async () => checkedName(page)).toBe('Pro');
+    await page.keyboard.press('Space');
+    await expect(checked(page)).toHaveCount(0);
+    const active = async () =>
+      page.evaluate(
+        () =>
+          document.activeElement?.getAttribute('aria-label') ??
+          document.activeElement?.textContent ??
+          null,
+      );
+    await page.keyboard.press('Tab');
+    expect(await active()).toBe('after');
+    await page.keyboard.press('Shift+Tab');
+    expect(await active()).not.toBe('after');
+    await page.keyboard.press('Shift+Tab');
+    expect(await active()).toBe('before');
+    await page.keyboard.press('Tab');
+    expect(await active()).toBe('Basic');
+    await page.getByRole('radio', {name: 'Team'}).focus();
+    await page.keyboard.press('Shift+Tab');
+    expect(await active()).toBe('before');
+  });
+});
+
 test('two groups that share an htmlName in separate forms stay separate', async ({
   page,
 }) => {

@@ -55,14 +55,27 @@ const styles = stylex.create({
 /** One chosen value, or none yet. */
 interface SingleSelection {
   /**
-   * `single` (the default): a radio group, one value. `multiple`: a group of
-   * checkboxes, any number of values.
+   * `single` (the default): a radio group, one value. `singleClearable`: the
+   * same, and a second press on the chosen card clears it. `multiple`: a group
+   * of checkboxes, any number of values.
    */
   type?: 'single';
   /** The chosen card's value, or `null` while none is chosen. */
   value: string | null;
   /** Called with the value of the card the user chose. */
   onChange: (value: string) => void;
+}
+
+/** One chosen value, or none; a second press on the chosen card clears it. */
+interface ClearableSelection {
+  type: 'singleClearable';
+  /** The chosen card's value, or `null` while none is chosen. */
+  value: string | null;
+  /**
+   * Called with the value of the card the user chose, or `null` when a click,
+   * a tap, or Space on the chosen card clears it. Enter never clears.
+   */
+  onChange: (value: string | null) => void;
 }
 
 /** Any number of chosen values. */
@@ -81,7 +94,7 @@ export type SelectableCardGroupProps = Omit<
   'onChange' | 'xstyle' | 'className' | 'style'
 > &
   FieldPartStyleProps &
-  (SingleSelection | MultipleSelection) & {
+  (SingleSelection | ClearableSelection | MultipleSelection) & {
     /** Ref forwarded to the group element (role radiogroup or group). */
     ref?: Ref<HTMLDivElement>;
     /** The group's visible label and accessible name. */
@@ -177,6 +190,7 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
         inputName: submitName,
         submitName,
         isDisabled,
+        isClearable: false,
         isSelected: v => value.includes(v),
         onMemberChange: (v, isSelected) =>
           onChange(
@@ -193,10 +207,13 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
       inputName: generatedName,
       submitName,
       isDisabled,
+      isClearable: type === 'singleClearable',
       isSelected: v => value === v,
       onMemberChange: (v, isSelected) => {
         if (isSelected) {
           onChange(v);
+        } else if (type === 'singleClearable' && value === v) {
+          onChange(null);
         }
       },
     };
@@ -236,7 +253,7 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
         {...mergeProps(
           themeProps('selectable-card-group', {
             orientation,
-            type: isMultiple ? 'multiple' : 'single',
+            type: type ?? 'single',
           }),
           stylex.props(
             styles.group,

@@ -321,3 +321,87 @@ describe('SelectableCardGroup', () => {
     expect((box as HTMLElement).style.marginTop).toBe('7px');
   });
 });
+
+function Clearable({
+  initial = null,
+  onChange,
+}: {
+  initial?: string | null;
+  onChange?: (value: string | null) => void;
+}) {
+  const [value, setValue] = useState<string | null>(initial);
+  return (
+    <SelectableCardGroup
+      label="Plan"
+      type="singleClearable"
+      value={value}
+      onChange={v => {
+        setValue(v);
+        onChange?.(v);
+      }}>
+      {PLANS.map(plan => (
+        <SelectableCard key={plan} value={plan} label={plan}>
+          {plan}
+        </SelectableCard>
+      ))}
+    </SelectableCardGroup>
+  );
+}
+
+describe('SelectableCardGroup type="singleClearable" (spec:AST-144 FR1–FR4)', () => {
+  it('is a radiogroup of radios, and reflects its type', () => {
+    render(<Clearable initial="Pro" />);
+    const group = screen.getByRole('radiogroup', {name: 'Plan'});
+    expect(screen.getAllByRole('radio')).toHaveLength(3);
+    expect(group.closest('[data-type]')?.getAttribute('data-type')).toBe(
+      'singleClearable',
+    );
+  });
+
+  it("a click on the chosen card's surface clears it once", () => {
+    const onChange = vi.fn();
+    render(<Clearable initial="Pro" onChange={onChange} />);
+    fireEvent.click(screen.getByText('Pro'));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenLastCalledWith(null);
+    expect(screen.getByRole('radio', {name: 'Pro'})).not.toBeChecked();
+  });
+
+  it("a click on the chosen card's radio clears it once", () => {
+    const onChange = vi.fn();
+    render(<Clearable initial="Pro" onChange={onChange} />);
+    fireEvent.click(screen.getByRole('radio', {name: 'Pro'}));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenLastCalledWith(null);
+  });
+
+  it('Space on the chosen radio clears it once; Enter never clears', () => {
+    const onChange = vi.fn();
+    render(<Clearable initial="Pro" onChange={onChange} />);
+    const pro = screen.getByRole('radio', {name: 'Pro'});
+    fireEvent.keyDown(pro, {key: 'Enter'});
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(pro, {key: ' '});
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenLastCalledWith(null);
+  });
+
+  it('choosing another card still reports its value, and a cleared group picks again', () => {
+    const onChange = vi.fn();
+    render(<Clearable initial="Pro" onChange={onChange} />);
+    fireEvent.click(screen.getByText('Team'));
+    expect(onChange).toHaveBeenLastCalledWith('Team');
+    fireEvent.click(screen.getByText('Team'));
+    expect(onChange).toHaveBeenLastCalledWith(null);
+    fireEvent.click(screen.getByText('Basic'));
+    expect(onChange).toHaveBeenLastCalledWith('Basic');
+  });
+
+  it('a type="single" group never reports null for its chosen card', () => {
+    const onChange = vi.fn();
+    render(<Single initial="Pro" onChange={onChange} />);
+    fireEvent.click(screen.getByRole('radio', {name: 'Pro'}));
+    fireEvent.keyDown(screen.getByRole('radio', {name: 'Pro'}), {key: ' '});
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});

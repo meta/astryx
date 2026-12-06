@@ -30,9 +30,9 @@ export const docs = {
     },
     {
       name: 'type',
-      type: "'single' | 'multiple'",
+      type: "'single' | 'singleClearable' | 'multiple'",
       description:
-        '`single`: a radio group with one value. `multiple`: a group of checkboxes with any number of values.',
+        '`single`: a radio group with one value. `singleClearable`: the same, and a click, a tap or Space on the chosen card clears it, so `onChange` receives `null`; Enter, the arrow keys and focus never clear. `multiple`: a group of checkboxes with any number of values.',
       default: "'single'",
     },
     {
@@ -44,9 +44,9 @@ export const docs = {
     },
     {
       name: 'onChange',
-      type: '(value: string) => void | (value: string[]) => void',
+      type: '(value: string) => void | (value: string | null) => void | (value: string[]) => void',
       description:
-        'Called with the chosen value (`single`) or the new list of values (`multiple`).',
+        'Called with the chosen value (`single`), the chosen value or `null` when the chosen card is cleared (`singleClearable`), or the new list of values (`multiple`).',
       required: true,
     },
     {
@@ -174,9 +174,9 @@ export const docsZh = {
     },
     {
       name: 'type',
-      type: "'single' | 'multiple'",
+      type: "'single' | 'singleClearable' | 'multiple'",
       description:
-        '`single`：单选按钮组，一个值。`multiple`：复选框组，任意多个值。',
+        '`single`：单选按钮组，一个值。`singleClearable`：同上，并且在已选卡片上点击、点按或按 Space 会清除选择，`onChange` 收到 `null`；Enter、方向键和焦点移动不会清除。`multiple`：复选框组，任意多个值。',
       default: "'single'",
     },
     {
@@ -188,8 +188,9 @@ export const docsZh = {
     },
     {
       name: 'onChange',
-      type: '(value: string) => void | (value: string[]) => void',
-      description: '以选中的值（`single`）或新的值列表（`multiple`）调用。',
+      type: '(value: string) => void | (value: string | null) => void | (value: string[]) => void',
+      description:
+        '以选中的值（`single`），选中的值或清除时的 `null`（`singleClearable`），或新的值列表（`multiple`）调用。',
       required: true,
     },
     {
