@@ -91,6 +91,20 @@ describe('TypeaheadItem', () => {
     expect(declaredValue(root, 'opacity')).toBe('0.5');
   });
 
+  it('marks no option outside a Typeahead result list', () => {
+    // A host such as the chat composer's trigger menu renders TypeaheadItem
+    // in its own option and does not refuse a marked pick, so the option is
+    // not announced as disabled.
+    render(
+      <div role="listbox" aria-label="Mentions">
+        <div role="option" aria-selected={false}>
+          <TypeaheadItem item={item} isDisabled />
+        </div>
+      </div>,
+    );
+    expect(screen.getByRole('option')).not.toHaveAttribute('aria-disabled');
+  });
+
   it('does not dim the row by default', () => {
     const root = renderItem(<TypeaheadItem item={item} />);
     expect(declaredValue(root, 'opacity')).toBeNull();
