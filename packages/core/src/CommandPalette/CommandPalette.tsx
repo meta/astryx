@@ -589,13 +589,11 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
   const runSearchRef = useRef(runSearch);
   runSearchRef.current = runSearch;
 
-  // Ends the searches still waiting when the palette unmounts, so no
-  // transition it started stays pending.
-  useEffect(() => endPendingSearches, [endPendingSearches]);
-
   // Syncs the caller's search source with the open palette. Opening runs the
   // bootstrap; a new source while open runs the shown query again. Cleanup
-  // cancels the source's pending request when it is replaced or closed.
+  // cancels the source's pending request and ends the searches still waiting
+  // when the source is replaced, the palette closes, or it unmounts, so no
+  // transition it started stays pending.
   const openSourceRef = useRef<SearchSource<T> | null>(null);
   useEffect(() => {
     if (!isOpen) {
@@ -609,7 +607,10 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
       openSourceRef.current !== null && openSourceRef.current !== searchSource;
     openSourceRef.current = searchSource;
     runSearchRef.current(isNewSourceWhileOpen ? currentQueryRef.current : '');
-    return () => searchSource.cancel?.();
+    return () => {
+      searchSource.cancel?.();
+      endPendingSearches();
+    };
   }, [isOpen, searchSource, endPendingSearches]);
 
   // Wrap combobox's onKeyDown to preserve inline-preview Escape handling and
