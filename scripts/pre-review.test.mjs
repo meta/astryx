@@ -45,6 +45,10 @@ describe('applicableChecks', () => {
       'j',
     );
     expect(idsFor([[file, ['const y = 2;']]])).not.toContain('j');
+    // A call after a leading inline block comment is still an added Effect.
+    expect(idsFor([[file, ['  /* sync */ useEffect(() => {});']]])).toContain(
+      'j',
+    );
     // A changed comment that only names an Effect is no added Effect.
     expect(
       idsFor([[file, ['  // useLayoutEffect(() => {}) is not needed here.']]]),
