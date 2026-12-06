@@ -4,6 +4,7 @@ import type {Meta, StoryObj} from '@storybook/react';
 import {useState} from 'react';
 import {Badge} from '@astryxdesign/core/Badge';
 import {Text} from '@astryxdesign/core/Text';
+import {TextInput} from '@astryxdesign/core/TextInput';
 import {VStack} from '@astryxdesign/core/Layout';
 import {
   SelectableCard,
@@ -105,6 +106,41 @@ export const NumberedIndicator: Story = {
             <PlanContent name={p.name} price={p.price} />
           </SelectableCard>
         ))}
+      </SelectableCardGroup>
+    );
+  },
+};
+
+export const SomethingElse: Story = {
+  name: 'Something else (labelField)',
+  render: () => {
+    const [queue, setQueue] = useState<string | null>(null);
+    const [other, setOther] = useState('');
+    return (
+      <SelectableCardGroup
+        label="Which queue should the ingest service use?"
+        orientation="vertical"
+        value={queue}
+        onChange={setQueue}>
+        <SelectableCard value="kafka" label="Kafka" maxWidth={360}>
+          <Text type="body">Kafka</Text>
+        </SelectableCard>
+        <SelectableCard value="sqs" label="SQS" maxWidth={360}>
+          <Text type="body">SQS</Text>
+        </SelectableCard>
+        <SelectableCard
+          value="other"
+          label="Something else"
+          maxWidth={360}
+          labelField={
+            <TextInput
+              label="Something else"
+              htmlName="queueOther"
+              value={other}
+              onChange={setOther}
+            />
+          }
+        />
       </SelectableCardGroup>
     );
   },

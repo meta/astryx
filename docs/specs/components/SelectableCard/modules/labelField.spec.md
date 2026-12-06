@@ -1,0 +1,133 @@
+---
+schema_version: 3
+template_version: 4
+kind: module
+id: module:SelectableCard/labelField
+authority: draft
+archive_reason: null
+superseded_by: null
+approved_by: null
+approved_at: null
+owners: [cixzhang]
+review_triggers: [behavior, interaction, accessibility]
+verified_by:
+  [
+    packages/core/src/SelectableCard/SelectableCardLabelField.test.tsx,
+    packages/core/src/SelectableCardGroup/__tests__/SelectableCardGroupRadio.a11y.chromium.spec.ts,
+  ]
+parent_component: component:SelectableCard
+references:
+  [
+    spec:AST-144,
+    component:TextInput,
+    component:TextArea,
+    architecture:knowledge-contracts,
+  ]
+---
+
+# labelField host module contract
+
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": ["packages/core/src/SelectableCard/labelFieldHost.ts"]
+}
+```
+
+## Contract at a glance
+
+| Area                    | Contract                                                                                                                                                                                                                                                                   |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public contract         | None. `LabelFieldHostContext` in `packages/core/src/SelectableCard/labelFieldHost.ts` is an internal context: a member provides it around its `labelField`, and TextInput and TextArea read it. It is not exported.                                                        |
+| Behavior                | It carries the member's `label`, the input's id, whether the member is disabled and picked, a function that picks the member, and the member's control, so the input takes the shape `component:TextInput` FR1 and `component:TextArea` FR1 give it inside a `labelField`. |
+| End-user impact         | A "Something else" member's input is named by the member, picks it when focused or typed in, and is a Tab stop only while the member is picked.                                                                                                                            |
+| Builder impact          | None.                                                                                                                                                                                                                                                                      |
+| Compatibility/readiness | Internal; no API, default, or DOM change for a caller.                                                                                                                                                                                                                     |
+| Review checks           | Reject a second way for an input to learn it is in a `labelField`, an input that reads the member's state from anywhere else, and a provider other than a member that takes `labelField`.                                                                                  |
+| Governing rules         | `architecture:knowledge-contracts` DEC-22; `spec:AST-144` FR7–FR12; `component:SelectableCard` FR7; `component:TextInput` FR1, AR1; `component:TextArea` FR1.                                                                                                              |
+
+This table is a review projection; the body below is authoritative.
+
+## Intent
+
+TextInput and TextArea drop their Field, label and status inside a member's
+`labelField` and take the member's label instead. They need to know they sit
+in one, and which member it is. InputGroup's contexts tell a field it is
+grouped, which every field and Button read and which gives grouped styling and
+naming; a `labelField` admits only TextInput and TextArea and names them by
+the member, so it has its own context.
+
+## Compatibility and migration
+
+- Released default preserved: `yes`
+- Compatibility class: internal; no API, default, or observable delta for a
+  caller
+- Migration decision: none required
+
+Consumer migration instructions belong in consumer docs and release notes.
+
+## Ownership boundary
+
+**Owns**
+
+- What a member tells the input in its `labelField`: its label, the input's
+  id, its disabled and picked state, how to pick it, and its control.
+
+**Does not own / non-goals**
+
+- The input's shape inside a `labelField` — owned by `component:TextInput` and
+  `component:TextArea`.
+- The member's selection and keyboard model — owned by `component:SelectableCard`
+  and `component:SelectableCardGroup`.
+
+## Public API and concepts
+
+| Concept | Closed values or states | Meaning                                                  | Default | Owner                              | Stability |
+| ------- | ----------------------- | -------------------------------------------------------- | ------- | ---------------------------------- | --------- |
+| host    | a member, or none       | the member around the input; none outside a `labelField` | none    | `module:SelectableCard/labelField` | stable    |
+
+## Behavioral contract
+
+| ID  | Candidate invariant                                                                                                                                                                 | Basis              | Draft review state |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | ------------------ |
+| FR1 | A member that takes `labelField` provides the host around it, and only there: its `label`, the input's id, `isDisabled`, `isPicked` (its selection), `pick`, and its control's ref. | `spec:AST-144` FR7 | human decision     |
+| FR2 | `pick` selects a radio member or checks a checkbox member and never unpicks; on a disabled member it does nothing.                                                                  | `spec:AST-144` FR9 | settled            |
+| FR3 | Without a host, TextInput and TextArea render as they do everywhere else.                                                                                                           | current behavior   | settled            |
+
+## Accessibility contract
+
+- **AR1 — Named and described.** The input is named by the member's label, and
+  the member's control is described by the input's text (`spec:AST-144` FR11).
+
+## Design relationships
+
+| Anatomy or state | Design requirement                                                           | Representation authority | Module contract |
+| ---------------- | ---------------------------------------------------------------------------- | ------------------------ | --------------- |
+| Label field      | No visual representation is introduced; the input draws as a borderless line | prescribed               | FR1             |
+
+## Parent and system relationships
+
+- `component:SelectableCard` provides the host for its `labelField` (FR7).
+- `component:TextInput` FR1 and `component:TextArea` FR1 read it.
+
+## Verification map
+
+| Contract | Verification                                                      | Representative states                              | Mutation or failure expectation                                                 |
+| -------- | ----------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------- |
+| FR1–FR3  | `SelectableCardLabelField.test.tsx`                               | TextInput and TextArea; picked, unpicked, disabled | An input outside a `labelField` that changes, or one that does not pick, fails. |
+| AR1      | `SelectableCardGroupRadio.a11y.chromium.spec.ts` labelField cases | Typed text; Chromium accessibility tree            | A control not described by the typed text fails.                                |
+
+## Decision log
+
+None yet: FR1 awaits the owner's decision (`architecture:knowledge-contracts`
+DEC-22).
+
+## Open questions
+
+- None.
+
+## Content boundary
+
+This record does not duplicate the inputs' shape or the member's keyboard
+model. It links to their owners.

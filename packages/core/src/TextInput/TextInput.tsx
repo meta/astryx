@@ -105,6 +105,10 @@ import {useInputStatusIcon} from '../hooks/useInputStatusIcon';
 import {useResolvedRequired} from '../hooks/useResolvedRequired';
 import {useInputGroup} from '../InputGroup/InputGroupContext';
 import {InputGroupInternalContext} from '../InputGroup/InputGroupInternalContext';
+import {
+  LabelFieldHostContext,
+  labelFieldControlProps,
+} from '../SelectableCard/labelFieldHost';
 import type {BaseProps} from '../BaseProps';
 import {
   type FieldInputBaseProps,
@@ -323,8 +327,8 @@ export function TextInput({
   isReadOnly = false,
   disabledMessage,
   startIcon,
-  status,
-  statusVariant = 'attached',
+  status: statusProp,
+  statusVariant: statusVariantProp,
   size: sizeProp,
   onChange,
   changeAction,
@@ -357,7 +361,21 @@ export function TextInput({
 }: TextInputProps) {
   const inputGroup = useInputGroup();
   const inputGroupState = use(InputGroupInternalContext);
-  const isDisabled = isDisabledProp || inputGroupState.isDisabled;
+  const labelFieldHost = use(LabelFieldHostContext);
+  useDevWarning(
+    'TextInput',
+    process.env.NODE_ENV !== 'production'
+      ? `${statusProp != null ? 'status' : 'statusVariant'} is ignored inside a labelField; show the choice's status on its group.`
+      : '',
+    labelFieldHost != null && (statusProp ?? statusVariantProp) != null,
+  );
+  // Inside a labelField the field shows no status; the group shows it.
+  const status = labelFieldHost == null ? statusProp : undefined;
+  const statusVariant = statusVariantProp ?? 'attached';
+  const isDisabled =
+    isDisabledProp ||
+    inputGroupState.isDisabled ||
+    (labelFieldHost?.isDisabled ?? false);
   const {rest, container} = useFieldInputStyling('TextInput', restProps, {
     containerXstyle,
     containerClassName,
@@ -483,6 +501,28 @@ export function TextInput({
       disabled: isDisabled,
     });
 
+  const handleKeyDown =
+    isDisabled || onEnter || onKeyDown
+      ? (e: KeyboardEvent<HTMLInputElement>) => {
+          if (isDisabled) {
+            // A read-only field still submits its form on Enter.
+            if (e.key === 'Enter') {
+              e.preventDefault();
+            }
+            return;
+          }
+          // The composing keydown fires before compositionend, so without
+          // this guard pressing Enter to commit a Japanese/Chinese/Korean
+          // IME conversion would trigger onEnter (submit/save actions)
+          // before the user intends to submit. onKeyDown still receives
+          // the raw event. See utils/ime.ts (#6082).
+          if (e.key === 'Enter' && !isImeKeyEvent(e.nativeEvent)) {
+            onEnter?.();
+          }
+          onKeyDown?.(e);
+        }
+      : undefined;
+
   const inputWrapper = (
     <div
       ref={el => {
@@ -512,6 +552,7 @@ export function TextInput({
           status && !isDisabled && inputStatusHoverShadowStyles[status.type],
           status && inputStatusFocusWithinStyles[status.type],
           inputGroup && groupStyles.inGroup,
+          labelFieldHost != null && inputWrapperStyles.labelField,
           controlXstyle,
         ),
         controlClassName,
@@ -539,28 +580,7 @@ export function TextInput({
         {...(hasSpellCheck != null ? {spellCheck: hasSpellCheck} : {})}
         value={optimisticValue}
         onChange={handleChange}
-        onKeyDown={
-          isDisabled || onEnter || onKeyDown
-            ? e => {
-                if (isDisabled) {
-                  // A read-only field still submits its form on Enter.
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                  }
-                  return;
-                }
-                // The composing keydown fires before compositionend, so without
-                // this guard pressing Enter to commit a Japanese/Chinese/Korean
-                // IME conversion would trigger onEnter (submit/save actions)
-                // before the user intends to submit. onKeyDown still receives
-                // the raw event. See utils/ime.ts (#6082).
-                if (e.key === 'Enter' && !isImeKeyEvent(e.nativeEvent)) {
-                  onEnter?.();
-                }
-                onKeyDown?.(e);
-              }
-            : undefined
-        }
+        onKeyDown={handleKeyDown}
         placeholder={placeholder}
         // A disabled input keeps its place in the tab order (spec:AST-085):
         // aria-disabled instead of the native attribute, with readOnly + the
@@ -578,6 +598,12 @@ export function TextInput({
         aria-busy={isBusy || undefined}
         aria-labelledby={inputLabelledBy}
         {...stylex.props(styles.input, isDisabled && styles.inputDisabled)}
+        {...(labelFieldHost &&
+          labelFieldControlProps(
+            labelFieldHost,
+            fieldProps.onFocus,
+            handleKeyDown,
+          ))}
       />
       {/* The Spinner comes first so it appears inward of the clear button
           and the button keeps its place when the field turns busy. */}
@@ -592,7 +618,7 @@ export function TextInput({
     </div>
   );
 
-  if (inputGroup) {
+  if (inputGroup || labelFieldHost) {
     return (
       <>
         {inputWrapper}
