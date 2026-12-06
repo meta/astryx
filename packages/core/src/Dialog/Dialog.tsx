@@ -672,9 +672,9 @@ export function Dialog({
   // animate. The other entrances travel in from the opener's side, under full
   // motion only.
   const variantTravels = !isFullscreen && !opensSettled;
-  // The opener read as the dialog opens. A replayed entrance aims at it, not
-  // at the control that holds focus inside the open dialog.
-  const entranceOpenerRef = useRef<HTMLElement | SVGElement | null>(null);
+  // The opener, read once as the dialog opens, before the frame paints. The
+  // entrance aims at it, also when it replays, and focus returns to it.
+  const openerRef = useRef<HTMLElement | SVGElement | null>(null);
 
   // Syncs the entrance offset in the dialog's style with the opener's
   // position, before the frame paints. It runs before the Effect below opens
@@ -689,12 +689,12 @@ export function Dialog({
     if (!dialog.open) {
       dialog.style.setProperty('--dialog-dir-x', '0px');
       dialog.style.setProperty('--dialog-dir-y', '16px');
-      entranceOpenerRef.current = layerOpener(dialog);
+      openerRef.current = layerOpener(dialog);
     }
     if (!variantTravels) {
       return;
     }
-    const trigger = entranceOpenerRef.current;
+    const trigger = openerRef.current;
     const aimAtOpener = () => {
       if (trigger && trigger !== trigger.ownerDocument.body) {
         const dir = getDialogDirection(trigger);
@@ -735,7 +735,7 @@ export function Dialog({
         if (focusRecordRef.current != null) {
           cancelLayerFocus(focusRecordRef.current);
         }
-        const found = layerOpener(dialog);
+        const found = openerRef.current;
         const opener = isHTMLElement(found) ? found : null;
         focusRecordRef.current = trackLayerFocus({
           getLayer: () => dialogRef.current,
