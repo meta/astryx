@@ -69,7 +69,8 @@ const styles = stylex.create({
 
 /**
  * Props `renderTrigger` hands to the control the caller renders. Spread them
- * onto that one element: it anchors the card, focus returns to it, it opens
+ * onto that one element: it anchors the card, focus returns to it while it can
+ * take focus, it opens
  * and closes the card from a mouse, a pen, a keyboard and a tap, and it
  * announces the card's open state.
  */
@@ -365,7 +366,7 @@ export function HoverCard({
   const observedTriggerRef = useRef<Element | null>(null);
   useIsomorphicLayoutEffect(() => {
     const wrapper = wrapperRef.current;
-    if (hasRenderTrigger || textOnly || wrapper == null) {
+    if (textOnly || wrapper == null) {
       return;
     }
     observedTriggerRef.current = wrapper.firstElementChild;
@@ -377,15 +378,13 @@ export function HoverCard({
       observedTriggerRef.current = trigger;
       setTriggerReplacements(count => count + 1);
     });
-  }, [hasRenderTrigger, textOnly]);
+  }, [textOnly]);
 
   // For element children with display:contents, attach ref to first child
   useIsomorphicLayoutEffect(() => {
-    // Text-only children carry the ref on their span; a caller-rendered
-    // trigger takes it from the handed props.
-    if (hasRenderTrigger || textOnly) {
+    if (textOnly) {
       return;
-    }
+    } // Skip for text-only (ref is on wrapper)
 
     const wrapper = wrapperRef.current;
     if (!wrapper) {
@@ -448,7 +447,6 @@ export function HoverCard({
       }
     };
   }, [
-    hasRenderTrigger,
     textOnly,
     label,
     hoverCard.ref,

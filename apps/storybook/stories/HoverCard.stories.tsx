@@ -242,7 +242,7 @@ export const LabelledTextTrigger: Story = {
 /**
  * `renderTrigger` hands its props to a control you render, such as a Link or
  * a Button, and HoverCard renders nothing around it: a byline spaced by a
- * sibling rule keeps its spacing, and the link announces the card with
+ * `* + *` rule keeps its spacing, and the link announces the card with
  * `aria-expanded`. A disabled Button opens its card on focus only.
  */
 export const RenderTrigger: Story = {
