@@ -69,6 +69,12 @@ ruleTester.run('no-component-effects', rule, {
         {messageId: 'component', data: {hook: 'useEffect'}},
       ],
     },
+    // An Effect in a hook file's private helper component is a component Effect.
+    {
+      filename: 'packages/core/src/Table/useTableRowExpansion.tsx',
+      code: `function PanelDividerModeWatch() {\n  ${REASON}\n  useEffect(() => {});\n  return <div />;\n}\nexport function useTableRowExpansion() {\n  return PanelDividerModeWatch;\n}`,
+      errors: [{messageId: 'component', data: {hook: 'useEffect'}}],
+    },
     // A local forwarder counts.
     {
       filename: COMPONENT,

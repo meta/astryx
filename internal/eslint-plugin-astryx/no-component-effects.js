@@ -52,6 +52,7 @@ export const EFFECT_HOOKS = new Set([
 const COMPONENT_NAME = /^[A-Z][A-Za-z0-9]*$/;
 // A hook file stays a hook file even when it defines private helper components.
 const HOOK_FILE = /^use[A-Z0-9]/;
+const HOOK_NAME = /^use[A-Z0-9][A-Za-z0-9]*$/;
 const REASON =
   /^Effect: synchronizes\s+\S.*?\.\s+Not a callback, ref callback or CSS because\s+\S/;
 
@@ -259,13 +260,45 @@ export default {
       const at = joined.lastIndexOf('Effect:');
       return at !== -1 && REASON.test(joined.slice(at));
     };
+    const functionName = fn => {
+      if (fn.id && fn.id.type === 'Identifier') return fn.id.name;
+      let parent = fn.parent;
+      while (
+        parent &&
+        (parent.type === 'CallExpression' || parent.type === 'TSAsExpression')
+      )
+        parent = parent.parent;
+      return parent &&
+        parent.type === 'VariableDeclarator' &&
+        parent.id.type === 'Identifier'
+        ? parent.id.name
+        : null;
+    };
+    const nearestIsComponent = node => {
+      for (let current = node.parent; current; current = current.parent) {
+        if (
+          current.type !== 'FunctionDeclaration' &&
+          current.type !== 'FunctionExpression' &&
+          current.type !== 'ArrowFunctionExpression'
+        )
+          continue;
+        const name = functionName(current);
+        if (!name) continue;
+        if (HOOK_NAME.test(name)) return false;
+        if (COMPONENT_NAME.test(name) && hasJsx(current.body)) return true;
+      }
+      return false;
+    };
     return {
       CallExpression(node) {
         const callee = node.callee;
         const name = effectNameOf(callee);
         if (!name || !EFFECT_HOOKS.has(name)) return;
-        if (!componentFile && hasReason(node)) return;
-        const kind = componentFile ? 'component' : 'unreasoned';
+        // In a hook file, an Effect in a private helper component is a
+        // component Effect: its nearest enclosing hook or component decides.
+        const inComponent = componentFile || nearestIsComponent(node);
+        if (!inComponent && hasReason(node)) return;
+        const kind = inComponent ? 'component' : 'unreasoned';
         if (isAllowed(`${kind}:${name}`)) return;
         context.report({node: callee, messageId: kind, data: {hook: name}});
       },

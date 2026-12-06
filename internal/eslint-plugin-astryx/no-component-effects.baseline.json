@@ -513,16 +513,16 @@
     "unreasoned:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/Table/plugins/infiniteScroll/useTableInfiniteScroll.tsx": [
-    "unreasoned:useEffect",
-    "unreasoned:useLayoutEffect",
+    "component:useEffect",
+    "component:useLayoutEffect",
     "unreasoned:useLayoutEffect",
     "unreasoned:useLayoutEffect"
   ],
   "packages/core/src/Table/plugins/rowExpansion/useTableRowExpansion.tsx": [
-    "unreasoned:useLayoutEffect",
-    "unreasoned:useLayoutEffect",
-    "unreasoned:useLayoutEffect",
-    "unreasoned:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
     "unreasoned:useLayoutEffect",
     "unreasoned:useLayoutEffect",
     "unreasoned:useLayoutEffect"
@@ -946,7 +946,7 @@
     "unreasoned:useLayoutEffect"
   ],
   "packages/lab/src/TableRowExpansionDataSource/useTableRowExpansionDataSource.tsx": [
-    "unreasoned:useEffect"
+    "component:useEffect"
   ],
   "packages/lab/src/TableServerPagination/useLoadingTablePlugin.tsx": [
     "unreasoned:useLayoutEffect"
