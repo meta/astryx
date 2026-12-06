@@ -278,6 +278,12 @@ export const docs = {
         'The HTML name attribute for form submissions. Renders a hidden input carrying the selected value, like a native select.',
     },
     {
+      name: 'renderTrigger',
+      type: '(props: SelectorRenderTriggerProps) => ReactNode',
+      description:
+        "Render your own control, such as a filter-bar pill, as the only opener, instead of the selector's field and trigger. Spread the given props (ref, id, onClick, onKeyDown, onFocus, the combobox role and its aria-* state and name) onto one element: it opens the list, the list anchors to it, `label` names it, and focus returns to it on every close. `description`, the status message, the clear action, the spinner and the chevron do not render, and `container*` and `control*` have no effect; `htmlName` still submits the value. Hover and pressed paint are yours: style the open state from `[aria-expanded='true']` on your control. A pressed look keyed to `:active` is not a substitute, because `:active` does not behave the same under a finger.",
+    },
+    {
       name: 'disabledMessage',
       type: 'string',
       description:
@@ -373,7 +379,8 @@ export const docs = {
     {
       name: 'startIcon',
       type: 'ReactNode | IconType',
-      description: 'Icon displayed at the start of the selector trigger; pass a built-in meaning such as \'search\' (see `astryx docs icons`), an icon component, or an icon element.',
+      description:
+        "Icon displayed at the start of the selector trigger; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element.",
     },
     {
       name: 'isLoading',
