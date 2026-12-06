@@ -247,12 +247,11 @@ describe('RichTextEditorAutoLinkPlugin props', () => {
     expect(editor.read(() => $linkUrls($getRoot()))).toEqual([]);
   });
 
-  it('writes a caller matcher result only through the link sanitizer', async () => {
-    // A caller matcher that returns its text as the URL. The plugin passes
-    // each result through the sanitizer, so the stored URL, onChange and
-    // the editor state's link urls never carry a script or data scheme.
+  it('stores a caller matcher URL with a blocked scheme as about:blank', async () => {
+    // A caller matcher that returns its text as the URL. A javascript:,
+    // vbscript: or data: URL is stored and reported as about:blank.
     const rawSchemeMatcher = createLinkMatcherWithRegExp(
-      /(?:javascript|data):\S+/,
+      /(?:javascript|vbscript|data):\S+/,
       url => url,
     );
     const onChange = vi.fn();
@@ -265,9 +264,10 @@ describe('RichTextEditorAutoLinkPlugin props', () => {
     );
     typeAtEnd(
       editor,
-      ' see javascript:alert(document.domain) and data:text/html and T7 now',
+      ' see javascript:alert(document.domain) and vbscript:msgbox and data:text/html and T7 now',
     );
     expect(editor.read(() => $linkUrls($getRoot()))).toEqual([
+      'about:blank',
       'about:blank',
       'about:blank',
       'https://tasks.example.com/T7',
@@ -277,11 +277,113 @@ describe('RichTextEditorAutoLinkPlugin props', () => {
     expect([...json.matchAll(/"url":"([^"]*)"/g)].map(m => m[1])).toEqual([
       'about:blank',
       'about:blank',
+      'about:blank',
       'https://tasks.example.com/T7',
     ]);
     for (const [url] of onChange.mock.calls) {
-      expect(url).not.toMatch(/^(?:javascript|data):/);
+      expect(url).not.toMatch(/^(?:javascript|vbscript|data):/);
     }
+  });
+
+  it('keeps a caller matcher URL without a blocked scheme as returned', async () => {
+    // Paths, fragments and other schemes, sms: included, are the caller's
+    // own links and stay as the matcher returns them.
+    const keptMatchers = [
+      createLinkMatcherWithRegExp(/@alice\b/, () => '/users/alice'),
+      createLinkMatcherWithRegExp(/§2\b/, () => '#section-2'),
+      createLinkMatcherWithRegExp(/\bSMS\b/, () => 'sms:+15550100'),
+    ];
+    const editor = await renderEditor(
+      'Start\n',
+      <RichTextEditorAutoLinkPlugin matchers={keptMatchers} />,
+    );
+    typeAtEnd(editor, ' ask @alice about §2 by SMS today');
+    expect(editor.read(() => $linkUrls($getRoot()))).toEqual([
+      '/users/alice',
+      '#section-2',
+      'sms:+15550100',
+    ]);
+  });
+
+  it('reports a saved link with a blocked scheme as about:blank when it changes', async () => {
+    // Content saved before this fix can hold an auto link whose url is a
+    // javascript: URL; breaking that link reports it as the previous URL.
+    const saved = {
+      root: {
+        type: 'root',
+        version: 1,
+        format: '',
+        indent: 0,
+        direction: null,
+        children: [
+          {
+            type: 'paragraph',
+            version: 1,
+            format: '',
+            indent: 0,
+            direction: null,
+            textFormat: 0,
+            textStyle: '',
+            children: [
+              {
+                type: 'autolink',
+                version: 1,
+                format: '',
+                indent: 0,
+                direction: null,
+                url: 'javascript:alert(1)',
+                rel: null,
+                target: null,
+                title: null,
+                isUnlinked: false,
+                children: [
+                  {
+                    type: 'text',
+                    version: 1,
+                    detail: 0,
+                    format: 0,
+                    mode: 'normal',
+                    style: '',
+                    text: 'javascript:alert(1)',
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    };
+    const onChange = vi.fn();
+    let captured: LexicalEditor | undefined;
+    function CaptureEditor() {
+      const [editor] = useLexicalComposerContext();
+      useEffect(() => {
+        captured = editor;
+      }, [editor]);
+      return null;
+    }
+    render(
+      <RichTextEditor
+        label="Notes"
+        defaultValue={JSON.stringify(saved)}
+        plugins={
+          <>
+            <RichTextEditorAutoLinkPlugin onChange={onChange} />
+            <CaptureEditor />
+          </>
+        }
+      />,
+    );
+    await waitFor(() => expect(captured).toBeDefined());
+    act(() => {
+      captured!.update(() => undefined, {discrete: true});
+    });
+    for (const call of onChange.mock.calls) {
+      for (const url of call) {
+        expect(url ?? '').not.toMatch(/^javascript:/);
+      }
+    }
+    expect(onChange).toHaveBeenCalledWith(null, 'about:blank');
   });
 
   it('gives a www. host the https scheme', () => {
