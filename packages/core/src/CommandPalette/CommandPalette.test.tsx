@@ -809,7 +809,11 @@ describe('CommandPalette', () => {
     function SearchWhileClosed() {
       const {setSearch} = useCommandPaletteContext();
       return (
-        <button type="button" onClick={() => setSearch('a')}>
+        <button
+          type="button"
+          onClick={() => {
+            void setSearch('a');
+          }}>
           Search while closed
         </button>
       );
