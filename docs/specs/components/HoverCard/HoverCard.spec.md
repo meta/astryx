@@ -95,16 +95,17 @@ Consumer migration instructions belong in consumer docs and release notes.
   pointer is on the trigger or the card. A card opened by keyboard focus closes
   once the pointer crosses the trigger and leaves, while the trigger keeps
   focus, and a hover-opened card the user has tabbed into closes when the
-  pointer leaves the trigger, dropping focus to the page. WCAG 1.4.13 requires
-  content shown on focus to persist until focus moves or the user dismisses it,
-  and `spec:AST-055` AR3 requires a close while focus is inside the card to
-  return focus to a caller's `renderTrigger` control while it is in the
-  document; FR2 also bounds that return to a control that can take focus.
+  pointer leaves the trigger. For `children` and `useHoverCard` triggers, that
+  close drops focus to the page; a `renderTrigger` control gets focus back
+  (FR2). WCAG 1.4.13 requires content shown on focus to persist until focus
+  moves or the user dismisses it.
 - **A controlled close reads the page's document.** When `isOpen` becomes
   `false`, the hook finds the card and the focused element in the trigger's
   document, not in its shadow root, so a `renderTrigger` control inside a
   shadow root gets no focus back from that close (FR2, `spec:AST-055` AR3).
-  Escape, the pointer leaving and a press outside read the control's root.
+  Escape's check that the card is present also reads the document, so inside
+  a shadow root Escape does not close the card. The pointer leaving and a
+  press outside read the control's root.
 - **A controlled close arms the re-show guard without checking focus.** When
   `isOpen` becomes `false` with focus in the card, the hook arms the guard and
   focuses the trigger whether or not focus lands. After it, a natively

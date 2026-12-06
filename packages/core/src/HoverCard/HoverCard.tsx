@@ -72,8 +72,9 @@ const styles = stylex.create({
  * onto that one element: it anchors the card, focus returns to it when the card
  * closes with focus inside it and the control can take focus, it opens
  * and closes the card from a mouse, a pen, a keyboard and a tap, and it
- * announces the card's open state. Known issue: inside a shadow root, a close
- * by setting `isOpen` to `false` does not return focus.
+ * announces the card's open state. Known issue: inside a shadow root, Escape
+ * does not close the card, and a close by setting `isOpen` to `false` does not
+ * return focus.
  */
 // eslint-disable-next-line @astryx/require-base-props -- the argument of the render callback, spread onto the caller's control, which keeps its own props
 export interface HoverCardRenderTriggerProps {
