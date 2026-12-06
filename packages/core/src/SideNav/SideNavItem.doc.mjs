@@ -104,8 +104,8 @@ export const docs = {
       name: 'collapsible',
       type: 'boolean | { defaultIsCollapsed?: boolean, isCollapsed?: boolean, onCollapsedChange?: (isCollapsed: boolean) => void }',
       description:
-        'Enables collapse behavior for items with children. Pass true for uncontrolled (starts expanded), or an object to start collapsed (defaultIsCollapsed) or to control the state (isCollapsed with onCollapsedChange). In an expanded rail, with href or onClick, the label navigates or runs onClick, and a separate chevron button expands and collapses the children; without either, clicking the row toggles them.',
-      default: 'false',
+        'Collapse behavior for items with children, on unless false: false keeps the children always shown; true is uncontrolled (starts expanded); an object starts collapsed (defaultIsCollapsed) or controls the state (isCollapsed with onCollapsedChange). In an expanded rail, with href or onClick, the label navigates or runs onClick, and a separate chevron button expands and collapses the children; without either, clicking the row toggles them.',
+      default: 'true',
     },
     {
       name: 'size',
@@ -185,8 +185,8 @@ export const docsZh = {
       name: 'collapsible',
       type: 'boolean | { defaultIsCollapsed?: boolean, isCollapsed?: boolean, onCollapsedChange?: (isCollapsed: boolean) => void }',
       description:
-        '启用带子项的折叠行为。传 true 为非受控模式（默认展开），或传对象设置初始折叠（defaultIsCollapsed）或受控状态（isCollapsed 配合 onCollapsedChange）。导航栏展开时，若设置了 href 或 onClick，标签负责导航或调用 onClick，由单独的箭头按钮展开和折叠子项；两者都没有时，点击整行即可切换。',
-      default: 'false',
+        '带子项时的折叠行为，默认开启：传 false 始终显示子项；传 true 为非受控模式（默认展开）；传对象设置初始折叠（defaultIsCollapsed）或受控状态（isCollapsed 配合 onCollapsedChange）。导航栏展开时，若设置了 href 或 onClick，标签负责导航或调用 onClick，由单独的箭头按钮展开和折叠子项；两者都没有时，点击整行即可切换。',
+      default: 'true',
     },
     {
       name: 'size',
@@ -217,7 +217,7 @@ export const docsDense = {
       'Row-level secondary controls (icon buttons, menus) rendered as siblings of the primary element, after the expand/collapse toggle and before nested children in DOM/focus order. Inherit the row control size via SizeContext (explicit size wins). Hidden when rail collapsed. Passive content goes in endContent; interactive content goes here.',
     children: 'Sub-items for nesting. Nested rows stay full width; content indents one step per level.',
     collapsible:
-      'Enables collapse for items w/ children. true=uncontrolled (starts expanded); object: defaultIsCollapsed, or isCollapsed+onCollapsedChange (controlled). Expanded rail w/ href/onClick: a separate chevron toggles; label navigates (href) or runs onClick.',
+      'Collapse for items w/ children, on unless false. false=children always shown; true=uncontrolled (starts expanded); object: defaultIsCollapsed, or isCollapsed+onCollapsedChange (controlled). Expanded rail w/ href/onClick: a separate chevron toggles; label navigates (href) or runs onClick.',
     size: "Row size variant: 'sm' | 'md' | 'lg'.",
   },
 };

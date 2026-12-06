@@ -141,7 +141,7 @@ export const docs = {
     anatomy: [
       {name: 'Product icon and name', required: true, description: 'Identifies the product in the navigation bar.'},
       {name: 'Navigation items', required: true, description: 'Primary links for product-level destinations.'},
-      {name: 'More menu', required: false, description: 'Overflow menu for additional navigation items.'},
+      {name: 'More menu', required: false, description: 'A menu the caller places for more navigation items; TopNav renders none itself.'},
       {name: 'Flex area', required: false, description: 'Flexible region for search, primary action buttons, or other controls.'},
     ],
   },
@@ -161,7 +161,7 @@ export const docsZh = {
     anatomy: [
       {name: 'Product icon and name', required: true, description: 'Identifies the product in the navigation bar.'},
       {name: 'Navigation items', required: true, description: 'Primary links for product-level destinations.'},
-      {name: 'More menu', required: false, description: 'Overflow menu for additional navigation items.'},
+      {name: 'More menu', required: false, description: 'A menu the caller places for more navigation items; TopNav renders none itself.'},
       {name: 'Flex area', required: false, description: 'Flexible region for search, primary action buttons, or other controls.'},
     ],
   },
@@ -182,7 +182,7 @@ export const docsDense = {
     anatomy: [
       {name: 'Product icon and name', required: true, description: 'Identifies the product in the navigation bar.'},
       {name: 'Navigation items', required: true, description: 'Primary links for product-level destinations.'},
-      {name: 'More menu', required: false, description: 'Overflow menu for additional navigation items.'},
+      {name: 'More menu', required: false, description: 'A menu the caller places for more navigation items; TopNav renders none itself.'},
       {name: 'Flex area', required: false, description: 'Flexible region for search, primary action buttons, or other controls.'},
     ],
   },
