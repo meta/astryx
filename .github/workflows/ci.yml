@@ -7068,7 +7068,7 @@ jobs:
   # FR12). It never widens to reverse dependents or a full suite: those run
   # behind the ci:run-<suite> labels and in the release check. It writes
   # touched-components.json, one row per component with each suite's
-  # pass/fail/changed/reverify/not-run result, or the wide flag and count, for the
+  # pass/fail/changed/not-run result, or the wide flag and count, for the
   # pull-request comment. No required context depends on it.
   pr-touched-components:
     name: Touched components (visual, accessibility, RTL)
