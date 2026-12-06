@@ -1,4 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
+
+'use client';
+
 /**
  * @file useDraftState.ts
  * @input A source value (a controlled value, an open state), how to make a
@@ -36,7 +39,8 @@ function sourceAsDraft<S, T>(source: S): T {
  * edits it. When the committed source changes, every earlier edit is
  * dropped, also when a later change brings the old source back. An edit
  * belongs to the source and source change count of the call that made it, so
- * an edit queued before a source change never survives it. `reset` keeps one
+ * an edit queued before a source change never survives it, and a setter kept
+ * from an earlier source changes nothing. `reset` keeps one
  * identity; `setValue` changes identity only with `source`, `initial` and
  * `isEqual`, so callers pass stable `initial` and `isEqual` functions.
  */
@@ -67,6 +71,9 @@ export function useDraftState<S, T = S>(
 
   const setValue = useCallback(
     (next: T | ((current: T) => T)) => {
+      if (!isEqual(source, committedSourceRef.current)) {
+        return;
+      }
       const sourceChange = sourceChangeRef.current;
       setStored(previous => {
         const isPreviousCurrent =

@@ -653,7 +653,7 @@ contracts.
   (INV3a, DEC-6). `useDraftState(source, initial?, isEqual?)` returns
   `[draft, setDraft, reset]`; `reset` keeps one identity, and `setDraft`
   changes identity only with its arguments. A
-  component that keeps a draft of its props calls it once. Internal: never in
+  component calls it once for each draft it keeps of its props. Internal: never in
   `hooks/index.ts` or the package entry.
 - `packages/core/src/utils/useFocusAcrossSwap.ts` — the internal hook that
   carries focus to the node replacing a focused one (`spec:AST-085` FR4).

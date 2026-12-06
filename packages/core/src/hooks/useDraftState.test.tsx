@@ -186,6 +186,36 @@ describe('useDraftState', () => {
     );
   });
 
+  it('ignores a setter kept from an earlier source', () => {
+    const handles = {} as {
+      setSource: (source: string) => void;
+      setDraft: (next: string) => void;
+    };
+    let setterFromA: ((next: string) => void) | null = null;
+    function Owner() {
+      const [source, setSource] = useState('A');
+      handles.setSource = setSource;
+      const [value, setValue] = useDraftState<string, string>(
+        source,
+        initialFor,
+      );
+      if (source === 'A' && setterFromA == null) {
+        setterFromA = setValue;
+      }
+      return <output>{value}</output>;
+    }
+    const view = render(<Owner />);
+    act(() => handles.setSource('B'));
+    act(() => setterFromA?.('stale edit'));
+    expect(view.container.querySelector('output')?.textContent).toBe(
+      'initial B',
+    );
+    act(() => handles.setSource('A'));
+    expect(view.container.querySelector('output')?.textContent).toBe(
+      'initial A',
+    );
+  });
+
   it('keeps the setter identity while the source stays', () => {
     const setters = new Set<unknown>();
     const handles = {} as {rerender: () => void};

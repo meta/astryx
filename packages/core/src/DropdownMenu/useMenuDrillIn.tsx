@@ -82,9 +82,8 @@ export function useMenuDrillIn(isOpen: boolean): UseMenuDrillInReturn {
     ReadonlyArray<string>
   >(isOpen, emptyStack);
   const [host, setHost] = useState<HTMLElement | null>(null);
-  // Derived from the open transition during render (the documented pattern
-  // for state that follows a prop): the pointer kind is sampled as the menu
-  // opens. A menu that mounts open counts as opening, so it samples too. The
+  // Derived from the open transition during render: the pointer kind is
+  // sampled as the menu opens. A menu that mounts open counts as opening, so it samples too. The
   // drilled view is a draft of the open state, so each open starts at the
   // root.
   const [wasOpen, setWasOpen] = useState(false);
