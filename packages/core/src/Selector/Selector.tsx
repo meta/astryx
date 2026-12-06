@@ -695,9 +695,12 @@ export interface SelectorRenderTriggerProps extends Omit<
    * selector it is absent: the search input in the popup is the combobox.
    */
   role?: 'combobox';
-  /** The field's label, when the control is named by `aria-label`. */
+  /** Your own `aria-label`, passed through: it names the control instead of the label. */
   'aria-label'?: string;
-  /** The field's label and, with `hasSearch`, the value text after it. */
+  /**
+   * The field's label and, with `hasSearch` on an editable selector, the value
+   * text after it.
+   */
   'aria-labelledby'?: string;
   /**
    * The disabled reason, the read-only text, the required text and a caller
@@ -2458,10 +2461,7 @@ export function Selector<T extends SelectorOptionType>(
       }
     },
   };
-  // The popup anchors to this element: the control box, or a caller's
-  // control. It also takes the hover and focus listeners of the
-  // disabled-message tooltip, which are gated internally by isEnabled; anchor
-  // names compose, so attaching unconditionally is safe.
+  // The tooltip's listeners check isEnabled, so attaching them always is safe.
   const attachAnchor = (el: HTMLElement | null) => {
     anchorRef.current = el as HTMLDivElement | null;
     popover.triggerRef(el);
@@ -2474,7 +2474,6 @@ export function Selector<T extends SelectorOptionType>(
   const disabledReasonTooltip =
     showsDisabledMessage &&
     disabledMessageTooltip.renderTooltip(disabledMessage);
-  // Inside an InputGroup, the group names the trigger together with this part.
   const inputLabelPart = inputGroup && (
     <VisuallyHidden id={inputLabelId}>{label}</VisuallyHidden>
   );
@@ -2533,10 +2532,8 @@ export function Selector<T extends SelectorOptionType>(
           ? sheetDialogId
           : triggerStateProps['aria-controls'],
       ref: mergeRefs<HTMLElement>(attachAnchor, triggerButtonRef),
-      // The sheet is the touch presentation, and a touch press starts loading
-      // its code, as on the built-in trigger's box, whose capture listener
-      // runs before the button's own handler. A caller handler of the same
-      // name runs after it.
+      // A press starts loading the touch sheet's code before the caller's own
+      // handler runs, as on the built-in trigger's box.
       onPointerDownCapture: composeEventHandlers<
         React.PointerEvent<HTMLElement>
       >(surface.preloadSheet, callerProps.onPointerDownCapture),
