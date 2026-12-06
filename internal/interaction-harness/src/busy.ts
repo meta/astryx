@@ -3905,6 +3905,26 @@ export function pooledBusyProof(
       runCasts.push(cast);
       return proof;
     } catch (error) {
+      const marginMs = windowOptions.marginMs ?? 20;
+      const isShortFiniteSpan =
+        error instanceof RangeError &&
+        Number.isFinite(marginMs) &&
+        marginMs >= 0 &&
+        Number.isFinite(run.window.from) &&
+        Number.isFinite(run.window.to) &&
+        run.window.to - marginMs < run.window.from + marginMs;
+      if (isShortFiniteSpan) {
+        late.push(
+          new BusyWindowTooLateError(error.message, {
+            from: run.window.from,
+            to: run.window.to,
+            marginMs,
+          }),
+        );
+        failedRuns.push(false);
+        runCasts.push(null);
+        return null;
+      }
       if (!(error instanceof BusyWindowTooLateError)) {
         throw error;
       }
