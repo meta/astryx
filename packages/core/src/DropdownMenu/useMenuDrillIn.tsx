@@ -20,6 +20,7 @@
  * when it opens, so a menu never changes shape under a pointer.
  */
 
+import {useDraftState} from '../hooks/useDraftState';
 import {useCallback, useMemo, useState, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {DropdownMenuDrillIn} from './DropdownMenuContext';
@@ -70,10 +71,15 @@ export interface UseMenuDrillInReturn {
  * @param isOpen - whether the menu is open; the pointer kind is sampled when it
  *   opens and the stack empties when it closes.
  */
+const emptyStack = (): ReadonlyArray<string> => [];
+
 export function useMenuDrillIn(isOpen: boolean): UseMenuDrillInReturn {
   const compactTouchQuery = useCompactDefinition().coarsePointerQuery;
   const [isCompactTouch, setIsCompactTouch] = useState(false);
-  const [viewStack, setViewStack] = useState<ReadonlyArray<string>>([]);
+  const [viewStack, setViewStack] = useDraftState<
+    boolean,
+    ReadonlyArray<string>
+  >(isOpen, emptyStack);
   const [host, setHost] = useState<HTMLElement | null>(null);
   // Derived from the open transition during render (the documented pattern
   // for state that follows a prop): the pointer kind is sampled as the menu
@@ -84,19 +90,20 @@ export function useMenuDrillIn(isOpen: boolean): UseMenuDrillInReturn {
     setWasOpen(isOpen);
     if (isOpen) {
       setIsCompactTouch(matchesCompactTouch(compactTouchQuery));
-    } else if (viewStack.length > 0) {
-      setViewStack([]);
     }
   }
 
-  const push = useCallback((viewId: string) => {
-    setViewStack(stack =>
-      stack.includes(viewId) ? stack : [...stack, viewId],
-    );
-  }, []);
+  const push = useCallback(
+    (viewId: string) => {
+      setViewStack(stack =>
+        stack.includes(viewId) ? stack : [...stack, viewId],
+      );
+    },
+    [setViewStack],
+  );
   const pop = useCallback(() => {
     setViewStack(stack => (stack.length === 0 ? stack : stack.slice(0, -1)));
-  }, []);
+  }, [setViewStack]);
 
   const drillIn = useMemo<DropdownMenuDrillIn>(
     () => ({isCompactTouch, viewStack, host, push, pop}),
