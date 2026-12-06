@@ -1,9 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
-// @pr-a11y scope ^(packages/lab/src/TransferList/|packages/core/src/(ListInput/|List/|internal/reorder|reorderable/|gestures/(GestureHost|LongPressGestureRecognizer)\.ts|motion/uikit/reorder\.ts)|apps/storybook/stories/(ListInput|TransferList[A-Za-z0-9]*)\.stories)
+// @pr-a11y scope ^(packages/core/src/(ListInput/|TransferList/|List/|internal/reorder|reorderable/|gestures/(GestureHost|LongPressGestureRecognizer)\.ts|motion/uikit/reorder\.ts)|apps/storybook/stories/(ListInput|TransferList[A-Za-z0-9]*)\.stories)
 
 /**
  * @file ReorderGripPinchZoom.a11y.chromium.spec.ts
- * @input The checked-in Core/ListInput › Tag Options and Lab/TransferList ›
+ * @input The checked-in Core/ListInput › Tag Options and Core/TransferList ›
  *   Default stories, a built Storybook and real Chromium touch input (CDP) on
  *   a phone viewport
  * @output Browser evidence that a pinch which starts on, or reaches, a reorder
@@ -11,7 +11,7 @@
  *   grip whose first finger slid on it first. A one-finger drag on the grip
  *   still reorders (WCAG 1.4.4)
  * @position Chromium proof for the `touch-action` of core List's reorder
- *   handle as ListInput and Lab's TransferList render it. ListInput renders
+ *   handle as Core's ListInput and TransferList render it. ListInput renders
  *   it through List's reorder session, TransferList through `List`
  */
 
@@ -74,9 +74,9 @@ const SURFACES: Surface[] = [
   },
   {
     name: 'TransferList',
-    story: 'lab-transferlist--default',
-    grip: '[data-transfer-list-row] button[data-astryx-list-reorder]',
-    rowAttribute: 'data-transfer-list-row',
+    story: 'core-transferlist--default',
+    grip: '[data-astryx-transfer-row] button[data-astryx-list-reorder]',
+    rowAttribute: 'data-astryx-transfer-row',
     // Core List's handle claims a still finger after 150 ms, as UIKit's
     // reorder control does.
     holdMs: 250,

@@ -10,6 +10,11 @@ import os from 'node:os';
 import path from 'node:path';
 
 import {
+  listAuditSpecs,
+  planDependentAudits,
+  readPrimitives,
+} from './a11y-dependent-audits.mjs';
+import {
   afterAll,
   afterEach,
   beforeAll,
@@ -107,6 +112,7 @@ describe('changedOnly (the default check runs changed specs)', () => {
         title: '',
       }),
       changed,
+      specs,
     );
 
   it('selects a spec the pull request adds, which no label-free run reached before', () => {
@@ -135,8 +141,25 @@ describe('changedOnly (the default check runs changed specs)', () => {
     );
   });
 
-  it('leaves a changed audit spec to its own component-audit pull request', () => {
-    expect(run([AUDIT])).toEqual([]);
+  it('runs a changed audit spec, only that file, unless the dependent-audit leg owes it', () => {
+    expect(run([AUDIT])).toEqual([{file: AUDIT, reason: 'audit spec changed'}]);
+    // An audit spec the dependent-audit leg owes is not run twice.
+    expect(
+      changedOnly(
+        selectSpecs({
+          specs,
+          isPullRequest: true,
+          changedPaths: [AUDIT],
+          components: [],
+          title: '',
+        }),
+        [AUDIT],
+        specs,
+        new Set([AUDIT]),
+      ),
+    ).toEqual([]);
+    // An unchanged audit spec still waits for its component-audit pull request.
+    expect(run([NEW_SPEC]).map(({file}) => file)).not.toContain(AUDIT);
   });
 
   it('runs at most the budget of files, in path order, and reports the rest as not run', () => {
@@ -152,6 +175,28 @@ describe('changedOnly (the default check runs changed specs)', () => {
     );
     expect(notRun).toHaveLength(2);
     expect(notRun[0].reason).toContain('ci:run-a11y');
+  });
+
+  it('names a changed audit spec past the file limit as not run, never drops it silently', () => {
+    const plain = Array.from(
+      {length: CHANGED_SPEC_LIMIT},
+      (_, i) => `packages/core/src/A${i}/__tests__/A${i}.a11y.chromium.spec.ts`,
+    );
+    const changed = [...plain, AUDIT];
+    const {run: ran, notRun} = withinBudget(
+      changedOnly(
+        plain.map(file => ({file, reason: 'spec changed'})),
+        changed,
+        specs,
+      ),
+    );
+    expect(ran.map(({file}) => file)).toEqual(plain);
+    expect(notRun.map(({file}) => file)).toEqual([AUDIT]);
+    // The label never selects an audit spec, so the reason names what does.
+    expect(notRun[0].reason).toContain(
+      'its "[Component Audit] <Name>:" pull request and main\'s accessibility contract shard run it',
+    );
+    expect(notRun[0].reason).not.toContain('ci:run-a11y');
   });
 
   it('widens to nothing else: a changed component folder selects no spec', () => {
@@ -527,6 +572,91 @@ describe('the default check of the touched components', () => {
     }
   });
 
+  // Three runner starts, each listing every spec: longer than the project's 30 s default.
+  it('leaves a changed audit spec to the dependent-audit leg when it owes it, with the files CI copies', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'changed-audit-'));
+    const DRAWER_AUDIT =
+      'packages/core/src/Drawer/__tests__/DrawerAudit.a11y.chromium.spec.ts';
+    // The runner and its planner copied out of the tree, as CI's step copies them.
+    const runner = path.join(
+      dir,
+      'tools/.github/scripts/a11y-pr-contracts.mjs',
+    );
+    for (const file of [
+      '.github/scripts/a11y-pr-contracts.mjs',
+      '.github/scripts/a11y-dependent-audits.mjs',
+      '.github/scripts/lib/a11y-spec-files.mjs',
+      'scripts/lib/duration-split.mjs',
+    ]) {
+      fs.mkdirSync(path.dirname(path.join(dir, 'tools', file)), {
+        recursive: true,
+      });
+      fs.copyFileSync(path.join(root, file), path.join(dir, 'tools', file));
+    }
+    const plan = (specsChanged, filesChanged) => {
+      const specsFile = path.join(dir, 'specs.txt');
+      const filesFile = path.join(dir, 'files.txt');
+      fs.writeFileSync(specsFile, `${specsChanged.join('\n')}\n`);
+      fs.writeFileSync(filesFile, `${filesChanged.join('\n')}\n`);
+      return execFileSync(
+        process.execPath,
+        [
+          runner,
+          '--changed-only',
+          specsFile,
+          '--changed-files',
+          filesFile,
+          '--dry-run',
+        ],
+        {
+          cwd: root,
+          encoding: 'utf8',
+          env: {...process.env, BASE_SHA: 'HEAD', GITHUB_STEP_SUMMARY: ''},
+        },
+      );
+    };
+    try {
+      // The spec alone: no other run owes it, so the contract job runs it.
+      expect(plan([DRAWER_AUDIT], [DRAWER_AUDIT])).toContain(DRAWER_AUDIT);
+      // Its component changed too: the dependent-audit leg runs it.
+      expect(
+        plan(
+          [DRAWER_AUDIT],
+          [DRAWER_AUDIT, 'packages/core/src/Drawer/Drawer.tsx'],
+        ),
+      ).not.toContain(DRAWER_AUDIT);
+      // A primitive it renders changed: that leg runs it too. The folder that
+      // renders IconButton comes from the leg's own planner, not this test.
+      const PRIMITIVE = 'packages/core/src/IconButton/IconButton.tsx';
+      const owed = planDependentAudits({
+        changed: [PRIMITIVE],
+        primitives: readPrimitives(root),
+        specs: listAuditSpecs(root),
+        importers: importerGraph(root),
+        seconds: {},
+      }).owed.filter(file => !file.includes('/IconButton/'));
+      expect(owed.length).toBeGreaterThan(0);
+      expect(plan([owed[0]], [owed[0], PRIMITIVE])).not.toContain(owed[0]);
+    } finally {
+      fs.rmSync(dir, {recursive: true, force: true});
+    }
+  }, 90_000);
+
+  it('copies the dependent-audit planner beside the runner in CI', () => {
+    const step = fs.readFileSync(
+      path.join(root, '.github/workflows/ci.yml'),
+      'utf8',
+    );
+    for (const file of [
+      '.github/scripts/a11y-dependent-audits.mjs',
+      '.github/scripts/lib/a11y-spec-files.mjs',
+    ]) {
+      expect(step).toContain(
+        `git show "$WORKFLOW_SHA:${file}" > "$RUNNER_TEMP/a11y/${file}"`,
+      );
+    }
+  });
+
   it('is wired into the runner: owners, durations and workers reach the plan', () => {
     const runner = fs.readFileSync(
       path.join(root, '.github/scripts/a11y-pr-contracts.mjs'),
@@ -600,6 +730,15 @@ describe('the folders that render a touched component (spec:AST-030 FR12)', () =
         "import {useAnnounce} from '../hooks';\n",
       'packages/core/src/Meter/Meter.tsx':
         "import {useSpin} from '../hooks';\n",
+      // Shared modules: a util one component imports, a hook nothing imports,
+      // and a test that imports both.
+      'packages/core/src/utils/clamp.ts': 'export function clamp() {}\n',
+      'packages/core/src/Slider/Slider.tsx':
+        "import {clamp} from '../utils/clamp';\n",
+      'packages/core/src/hooks/useLonely.ts':
+        'export function useLonely() {}\n',
+      'packages/core/src/Chip/__tests__/Chip.test.tsx':
+        "import {clamp} from '../../utils/clamp';\nimport {useAnnounce} from '../../hooks/useAnnounce';\n",
     };
     for (const [file, text] of Object.entries(files)) write(root, file, text);
     return root;
@@ -609,12 +748,12 @@ describe('the folders that render a touched component (spec:AST-030 FR12)', () =
     const root = repo();
     try {
       expect(renderingFolders(importerGraph(root), ['core/Spinner'])).toEqual([
-        {folder: 'core/Banner', depth: 1},
-        {folder: 'core/Meter', depth: 1},
-        {folder: 'core/TextInput', depth: 1},
-        {folder: 'core/Tooltip', depth: 1},
-        {folder: 'lab/Schedule', depth: 1},
-        {folder: 'core/CommandPalette', depth: 2},
+        {folder: 'core/Banner', depth: 1, via: 'component'},
+        {folder: 'core/Meter', depth: 1, via: 'component'},
+        {folder: 'core/TextInput', depth: 1, via: 'component'},
+        {folder: 'core/Tooltip', depth: 1, via: 'component'},
+        {folder: 'lab/Schedule', depth: 1, via: 'component'},
+        {folder: 'core/CommandPalette', depth: 2, via: 'component'},
       ]);
       // Nothing renders an untouched leaf.
       expect(
@@ -623,6 +762,93 @@ describe('the folders that render a touched component (spec:AST-030 FR12)', () =
     } finally {
       fs.rmSync(root, {recursive: true, force: true});
     }
+  });
+
+  it('lists the folders that import a touched shared hook, nearest first', () => {
+    const root = repo();
+    try {
+      // A hook-only change: Kbd imports useAnnounce through the hooks barrel.
+      expect(
+        renderingFolders(
+          importerGraph(root),
+          [],
+          ['packages/core/src/hooks/useAnnounce.ts'],
+        ),
+      ).toEqual([{folder: 'core/Kbd', depth: 1, via: 'shared'}]);
+    } finally {
+      fs.rmSync(root, {recursive: true, force: true});
+    }
+  });
+
+  it('lists the folders that import a touched shared util, and a test that imports it is not a component', () => {
+    const root = repo();
+    try {
+      expect(
+        renderingFolders(
+          importerGraph(root),
+          [],
+          ['packages/core/src/utils/clamp.ts'],
+        ),
+      ).toEqual([{folder: 'core/Slider', depth: 1, via: 'shared'}]);
+    } finally {
+      fs.rmSync(root, {recursive: true, force: true});
+    }
+  });
+
+  it('plans nothing for a shared hook no component imports', () => {
+    const root = repo();
+    try {
+      expect(
+        renderingFolders(
+          importerGraph(root),
+          [],
+          ['packages/core/src/hooks/useLonely.ts'],
+        ),
+      ).toEqual([]);
+    } finally {
+      fs.rmSync(root, {recursive: true, force: true});
+    }
+  });
+
+  it('counts a folder reached both ways once, at its nearest depth, as rendering', () => {
+    const root = repo();
+    try {
+      const both = renderingFolders(
+        importerGraph(root),
+        ['core/Spinner'],
+        ['packages/core/src/hooks/useSpin.ts'],
+      );
+      expect(both.filter(({folder}) => folder === 'core/Meter')).toEqual([
+        {folder: 'core/Meter', depth: 1, via: 'component'},
+      ]);
+    } finally {
+      fs.rmSync(root, {recursive: true, force: true});
+    }
+  });
+
+  it("names a shared importer's spec by why it runs, within the same one-minute share", () => {
+    const own =
+      'packages/core/src/Slider/__tests__/Slider.a11y.chromium.spec.ts';
+    const specs = [spec(own)];
+    const dependents = dependentSpecs(
+      specs,
+      [{folder: 'core/Slider', depth: 1, via: 'shared'}],
+      new Set(),
+    );
+    expect(dependents).toEqual([
+      {file: own, reason: 'imports a touched shared hook or util'},
+    ]);
+    const {notRun} = planDefaultCheck({
+      changed: [],
+      owned: [],
+      dependents,
+      seconds: {[own]: 50},
+      workers: 1,
+    });
+    expect(notRun[0].reason).toContain(
+      'imports a touched shared hook or util; its expected 50 s does not fit the 1-minute share for folders that render a touched component or import a touched shared hook or util',
+    );
+    expect(DEPENDENT_SHARE_MS).toBe(60 * 1000);
   });
 
   it('reads value imports and re-exports, never type-only ones', () => {
@@ -652,8 +878,8 @@ describe('the folders that render a touched component (spec:AST-030 FR12)', () =
       at('core/src/Spinner', 'SpinnerMotion'),
     ];
     const rendering = [
-      {folder: 'core/TextInput', depth: 1},
-      {folder: 'core/CommandPalette', depth: 2},
+      {folder: 'core/TextInput', depth: 1, via: 'component'},
+      {folder: 'core/CommandPalette', depth: 2, via: 'component'},
     ];
     expect(dependentSpecs(specs, rendering, new Set())).toEqual([
       {
@@ -722,7 +948,7 @@ describe('the folders that render a touched component (spec:AST-030 FR12)', () =
     expect(run.map(({file}) => file)).toEqual([own, deps[0].file]);
     expect(notRun.map(({file}) => file)).toEqual([deps[1].file, deps[2].file]);
     expect(notRun[0].reason).toContain(
-      '1-minute share for folders that render a touched component',
+      '1-minute share for folders that render a touched component or import a touched shared hook or util',
     );
     expect(DEPENDENT_SHARE_MS).toBe(60 * 1000);
   });
@@ -733,9 +959,11 @@ describe('the folders that render a touched component (spec:AST-030 FR12)', () =
         components: ['core/Spinner'],
         selected: [],
         notRun: [],
-        rendering: [{folder: 'core/TextInput', depth: 1}],
+        rendering: [{folder: 'core/TextInput', depth: 1, via: 'component'}],
       }),
-    ).toContain('Folders that render a touched component: 1');
+    ).toContain(
+      'Folders that render a touched component or import a touched shared hook or util: 1',
+    );
   });
 });
 
@@ -1275,7 +1503,7 @@ describe('repository specs', () => {
       }).length > 0;
     for (const changed of [
       'packages/core/src/ListInput/ListInput.tsx',
-      'packages/lab/src/TransferList/TransferList.tsx',
+      'packages/core/src/TransferList/TransferList.tsx',
       'packages/core/src/List/listReorderEngine.tsx',
       'packages/core/src/internal/reorder.ts',
       'packages/core/src/reorderable/createReorderable.ts',

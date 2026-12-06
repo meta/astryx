@@ -26,7 +26,7 @@ deciding_specs: [spec:AST-103]
 {
   "paths": [
     "packages/core/src/ListInput/**",
-    "packages/lab/src/TransferList/**"
+    "packages/core/src/TransferList/**"
   ]
 }
 ```

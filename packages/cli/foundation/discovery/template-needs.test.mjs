@@ -258,6 +258,43 @@ describe('analyzeTemplateNeeds', () => {
     expect(result.notes).toEqual([]);
   });
 
+  it('reads all dependency fields from the target up to its workspace root', () => {
+    const workspace = path.join(dir, 'workspace');
+    const app = path.join(workspace, 'apps', 'web');
+    fs.mkdirSync(app, {recursive: true});
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({dependencies: {'above-workspace': '*'}}),
+    );
+    fs.writeFileSync(
+      path.join(workspace, 'package.json'),
+      JSON.stringify({
+        workspaces: ['apps/*'],
+        dependencies: {'shared-runtime': '*'},
+        peerDependencies: {'shared-peer': '*'},
+      }),
+    );
+    fs.writeFileSync(
+      path.join(app, 'package.json'),
+      JSON.stringify({
+        devDependencies: {'app-build': '*'},
+        optionalDependencies: {'app-optional': '*'},
+      }),
+    );
+    const source = `
+      import 'shared-runtime';
+      import 'shared-peer';
+      import 'app-build';
+      import 'app-optional';
+      import 'above-workspace';
+    `;
+    const {missingPackages} = analyzeTemplateNeeds(
+      source,
+      path.join(app, 'src'),
+    );
+    expect(missingPackages).toEqual(['above-workspace']);
+  });
+
   it('warns about StyleX compiler when template uses it and project lacks one', () => {
     fs.writeFileSync(
       path.join(dir, 'package.json'),
@@ -311,6 +348,176 @@ describe('analyzeTemplateNeeds', () => {
       fs.mkdirSync(path.dirname(path.join(dir, rel)), {recursive: true});
       fs.writeFileSync(path.join(dir, rel), body);
     };
+
+    it.each([
+      ['npm', 'npm --prefix "web app" install'],
+      ['pnpm', 'pnpm --dir "web app" add'],
+      ['yarn', 'yarn --cwd "web app" add'],
+      ['bun', 'bun add --cwd "web app"'],
+    ])('uses %s to select a nested destination package', (pm, verb) => {
+      write('package.json', '{}');
+      write(
+        'web app/package.json',
+        JSON.stringify({packageManager: `${pm}@1.2.3`}),
+      );
+      const receipt = analyzeTemplateNeeds(
+        source,
+        dir,
+        path.join(dir, 'web app', 'src'),
+      );
+      expect(receipt.installCommand).toContain(`${verb} recharts`);
+    });
+
+    it
+      .runIf(process.platform === 'win32')
+      .each(['web! app', 'web% app', 'web 50% off%'])(
+      'double quotes the Windows destination %s',
+      folder => {
+        write('package.json', '{}');
+        write(`${folder}/package.json`, '{}');
+        const receipt = analyzeTemplateNeeds(
+          source,
+          dir,
+          path.join(dir, folder),
+        );
+        expect(receipt.installCommand).toContain(
+          `npm --prefix "${folder}" install recharts`,
+        );
+      },
+    );
+
+    it.runIf(process.platform === 'win32')(
+      'double quotes an npm workspace prefix with paired percent signs',
+      () => {
+        const workspace = 'root 50% off%';
+        write(`${workspace}/package.json`, '{"workspaces":["apps/*"]}');
+        write(`${workspace}/apps/web/package.json`, '{}');
+        const target = path.join(dir, workspace, 'apps', 'web');
+        const {installCommand} = analyzeTemplateNeeds(source, dir, target);
+        expect(installCommand).toContain(
+          `npm --prefix "${workspace}" --workspace ./apps/web install recharts`,
+        );
+      },
+    );
+
+    it.runIf(process.platform === 'win32')(
+      'uses the workspace name when both Windows paths contain a percent sign',
+      () => {
+        write('package.json', '{}');
+        write('root% folder/package.json', '{"workspaces":["apps/*"]}');
+        write(
+          'root% folder/apps/web% app/package.json',
+          '{"name":"@example/web"}',
+        );
+        const target = path.join(dir, 'root% folder', 'apps', 'web% app');
+        const {installCommand} = analyzeTemplateNeeds(source, dir, target);
+        expect(installCommand).toContain(
+          'npm --prefix "root% folder" --workspace @example/web install recharts',
+        );
+      },
+    );
+
+    it.each([
+      ['', 'workspace', './apps/web'],
+      ['workspace/staging', '..', './../apps/web'],
+    ])(
+      'makes npm workspace selection relative when run in %j',
+      (run, prefix, member) => {
+        write('workspace/package.json', '{"workspaces":["apps/web/**"]}');
+        write('workspace/apps/web/package.json', '{}');
+        write('workspace/staging/.keep');
+        const {installCommand} = analyzeTemplateNeeds(
+          source,
+          path.join(dir, run),
+          path.join(dir, 'workspace', 'apps', 'web'),
+        );
+        expect(installCommand).toContain(
+          `npm --prefix ${prefix} --workspace ${member} install recharts`,
+        );
+      },
+    );
+
+    it
+      .runIf(process.platform === 'win32')
+      .each(['web $` app', 'web “app”', 'web %team% app'])(
+      'uses an npm workspace name for the Windows member %s',
+      folder => {
+        write('package.json', '{"workspaces":["apps/*"]}');
+        write(`apps/${folder}/package.json`, '{"name":"@example/web"}');
+        const {installCommand} = analyzeTemplateNeeds(
+          source,
+          dir,
+          path.join(dir, 'apps', folder),
+        );
+        expect(installCommand).toContain(
+          'npm --prefix . --workspace @example/web install recharts',
+        );
+      },
+    );
+
+    it.runIf(process.platform === 'win32').each([
+      ['pnpm', 'pnpm --dir . --filter @example/web add'],
+      ['yarn', 'yarn --cwd . workspace @example/web add'],
+    ])(
+      'uses a %s workspace name for a Windows path that needs shell quoting',
+      (pm, command) => {
+        const folder = 'apps/web $` app';
+        write(
+          'package.json',
+          JSON.stringify({
+            packageManager: `${pm}@1.2.3`,
+            workspaces: [`${folder}/**`],
+          }),
+        );
+        if (pm === 'pnpm')
+          write('pnpm-workspace.yaml', `packages: ['${folder}/**']\n`);
+        write(`${folder}/package.json`, '{"name":"@example/web"}');
+        const {installCommand} = analyzeTemplateNeeds(
+          source,
+          dir,
+          path.join(dir, folder),
+        );
+        expect(installCommand).toContain(`${command} recharts`);
+      },
+    );
+
+    it.runIf(process.platform === 'win32')(
+      'keeps a pnpm directory selector when workspace names are duplicated',
+      () => {
+        write('package.json', '{"packageManager":"pnpm@11.10.0"}');
+        write('pnpm-workspace.yaml', "packages:\n  - '{apps/*,tools/*}'\n");
+        const folder = 'apps/web $` app';
+        write(`${folder}/package.json`, '{"name":"@example/web"}');
+        write('tools/other/package.json', '{"name":"@example/web"}');
+        const {installCommand} = analyzeTemplateNeeds(
+          source,
+          dir,
+          path.join(dir, folder),
+        );
+        expect(installCommand).toContain(`pnpm --dir '${folder}' add recharts`);
+      },
+    );
+
+    it
+      .runIf(process.platform === 'win32')
+      .each(['!apps/legacy', '!apps/legacy/**', '!**/legacy/**'])(
+      'uses a pnpm name selector when %s excludes the duplicate name',
+      exclusion => {
+        write('package.json', '{"packageManager":"pnpm@11.10.0"}');
+        write('pnpm-workspace.yaml', `packages: ['apps/*', '${exclusion}']\n`);
+        const folder = 'apps/web $` app';
+        write(`${folder}/package.json`, '{"name":"@example/web"}');
+        write('apps/legacy/package.json', '{"name":"@example/web"}');
+        const {installCommand} = analyzeTemplateNeeds(
+          source,
+          dir,
+          path.join(dir, folder),
+        );
+        expect(installCommand).toContain(
+          'pnpm --dir . --filter @example/web add recharts',
+        );
+      },
+    );
 
     it('uses npm when no directory up to the workspace root has a field or lockfile, whatever runs the CLI', () => {
       write('package.json', '{}');

@@ -391,6 +391,7 @@ test.describe('a record that stays put', () => {
 });
 
 const REVEAL_BEHAVIORS = ['always', 'adaptive'] as const;
+const LABEL_LAYOUTS = ['vertical', 'horizontal-labels'] as const;
 
 test.describe('a finger on the reorder handle', () => {
   /** The span across the first handle's centre that lands on it, each axis. */
@@ -399,31 +400,37 @@ test.describe('a finger on the reorder handle', () => {
     placement: 'start' | 'end',
     revealBehavior: (typeof REVEAL_BEHAVIORS)[number],
     isClipped = false,
+    labelLayout: (typeof LABEL_LAYOUTS)[number] = 'vertical',
   ) {
     await page.goto(
-      `${storybook.origin}/iframe.html?id=core-listinput--reorder-handle-options&viewMode=story&args=placement:${placement};revealBehavior:${revealBehavior}`,
+      `${storybook.origin}/iframe.html?id=core-listinput--reorder-handle-options&viewMode=story&args=placement:${placement};revealBehavior:${revealBehavior};labelLayout:${labelLayout}`,
     );
     const handle = page.locator(HANDLE).first();
     await handle.waitFor();
     if (isClipped) {
-      // ListInput's own field root becomes a host that clips at the list's
-      // edges and publishes no padding.
+      // ListInput's nearest boxing host (Field's root under vertical labels,
+      // Field's input-status wrapper under horizontal labels) becomes a host
+      // that clips at the list's edges and publishes no padding.
       await page.evaluate(() => {
-        const fieldRoot = document
+        const group = document
           .querySelector('li[data-astryx-item-key]')
-          ?.closest<HTMLElement>('.astryx-field');
-        if (fieldRoot == null) {
-          throw new Error('no ListInput field root');
+          ?.closest<HTMLElement>('[role="group"]');
+        const host = group?.parentElement;
+        if (group == null || host == null) {
+          throw new Error('no ListInput clipping host');
         }
-        fieldRoot.style.setProperty('padding', '0');
-        fieldRoot.style.setProperty('overflow', 'clip');
-        // Under horizontal labels the field root is `display: contents`.
-        // Clipping a root without a box clips nothing, so the case must stop
-        // here instead of passing without a clip.
-        const clip = getComputedStyle(fieldRoot);
-        if (clip.display === 'contents' || clip.overflowX !== 'clip') {
+        host.style.setProperty('padding', '0');
+        host.style.setProperty('overflow', 'clip');
+        const clip = getComputedStyle(host);
+        const box = host.getBoundingClientRect();
+        if (
+          clip.display === 'contents' ||
+          clip.overflowX !== 'clip' ||
+          box.width <= 0 ||
+          box.height <= 0
+        ) {
           throw new Error(
-            `the ListInput field root does not clip (display ${clip.display}, overflow-x ${clip.overflowX})`,
+            `the ListInput clipping host does not clip (display ${clip.display}, overflow-x ${clip.overflowX}, box ${box.width}x${box.height})`,
           );
         }
       });
@@ -474,19 +481,35 @@ test.describe('a finger on the reorder handle', () => {
         expect(start.height, detail).toBeGreaterThanOrEqual(end.height - 0.5);
       });
 
-      test("in a host that clips at the list's edges, a start handle's target is still at least as large as an end handle's", async ({
-        page,
-      }) => {
-        test.skip(
-          !(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)),
-          'the finger target applies under (pointer: coarse)',
-        );
-        const end = await handleTarget(page, 'end', revealBehavior, true);
-        const start = await handleTarget(page, 'start', revealBehavior, true);
-        const detail = JSON.stringify({start, end});
-        expect(start.width, detail).toBeGreaterThanOrEqual(end.width - 0.5);
-        expect(start.height, detail).toBeGreaterThanOrEqual(end.height - 0.5);
-      });
+      for (const labelLayout of LABEL_LAYOUTS) {
+        test(`in a host that clips at the list's edges (${labelLayout} labels), a start handle's target is still at least as large as an end handle's`, async ({
+          page,
+        }) => {
+          test.skip(
+            !(await page.evaluate(
+              () => matchMedia('(pointer: coarse)').matches,
+            )),
+            'the finger target applies under (pointer: coarse)',
+          );
+          const end = await handleTarget(
+            page,
+            'end',
+            revealBehavior,
+            true,
+            labelLayout,
+          );
+          const start = await handleTarget(
+            page,
+            'start',
+            revealBehavior,
+            true,
+            labelLayout,
+          );
+          const detail = JSON.stringify({start, end});
+          expect(start.width, detail).toBeGreaterThanOrEqual(end.width - 0.5);
+          expect(start.height, detail).toBeGreaterThanOrEqual(end.height - 0.5);
+        });
+      }
     });
   }
 });

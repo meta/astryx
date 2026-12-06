@@ -4,7 +4,7 @@ import type {Meta, StoryObj} from '@storybook/react';
 import * as stylex from '@stylexjs/stylex';
 import {Badge} from '@astryxdesign/core/Badge';
 import {IconButton} from '@astryxdesign/core/IconButton';
-import {useState} from 'react';
+import {useMemo, useState} from 'react';
 import {
   DropdownMenu,
   DropdownMenuItem,
@@ -21,6 +21,9 @@ import {CheckboxInput} from '@astryxdesign/core/CheckboxInput';
 import {Switch} from '@astryxdesign/core/Switch';
 import {RadioList, RadioListItem} from '@astryxdesign/core/RadioList';
 import {TextInput} from '@astryxdesign/core/TextInput';
+import {List, ListItem} from '@astryxdesign/core/List';
+import {Slider} from '@astryxdesign/core/Slider';
+import {createSwipe} from '@astryxdesign/core/Swipe';
 import {spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
 import {
   PencilIcon,
@@ -86,6 +89,30 @@ export default meta;
 type Story = StoryObj<typeof DropdownMenu>;
 // Story args the tooltip regression spec drives through the URL.
 type StoryArgs = Omit<DropdownMenuProps, 'items' | 'children'>;
+
+const outsideTouchStyles = stylex.create({
+  page: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    gap: spacingVars['--spacing-4'],
+  },
+  // Below where the open menu reaches, so a touch can land beside it.
+  controls: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: spacingVars['--spacing-4'],
+    marginTop: 240,
+    width: 320,
+  },
+  scroller: {
+    height: 160,
+    overflowY: 'auto',
+  },
+  scrollerRow: {
+    paddingBlock: spacingVars['--spacing-2'],
+  },
+});
 
 const readinessStyles = stylex.create({
   viewportStoryCanvas: {
@@ -367,6 +394,106 @@ export const MountedOpen: Story = {
       description: {
         story:
           'A controlled menu mounted with `isMenuOpen` true renders open without taking focus; `document.activeElement` stays on the page until the user opens the menu themselves. Tab to the trigger, then ArrowDown enters the already-open menu at the first item.',
+      },
+    },
+  },
+};
+
+// A controlled menu whose parent opens it a moment after its trigger asks,
+// while the press is still down. A release over a row picks that row, as a
+// press on the trigger does when the menu opens at once.
+export const OpenedLateDuringPress: Story = {
+  render: function OpenedLateDuringPressStory({
+    presentation: _,
+    ...args
+  }: StoryArgs) {
+    const [picks, setPicks] = useState<string[]>([]);
+    const [isOpen, setIsOpen] = useState(false);
+    return (
+      <div style={{display: 'flex', gap: 96, alignItems: 'flex-start'}}>
+        <DropdownMenu
+          button={{label: 'Opens late'}}
+          {...args}
+          isMenuOpen={isOpen}
+          onOpenChange={next => {
+            if (next) {
+              setTimeout(() => setIsOpen(true), 120);
+            } else {
+              setIsOpen(false);
+            }
+          }}>
+          {['Inbox', 'Archive'].map(name => (
+            <DropdownMenuItem
+              key={name}
+              label={name}
+              onClick={() => setPicks(current => [...current, name])}
+            />
+          ))}
+        </DropdownMenu>
+        <output data-testid="picks">{picks.join(',')}</output>
+      </div>
+    );
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Press and hold the trigger, then let go over a row. The parent opens this controlled menu 120 ms after the trigger asks, and the row under the release acts.',
+      },
+    },
+  },
+};
+
+// A menu that mounts open under a press made on a stand-in drawn before it,
+// as when the menu's code loads during the press. The page already shows
+// another menu, as a toolbar does, so Core has seen the press begin.
+export const MountedOpenDuringPress: Story = {
+  render: function MountedOpenDuringPressStory({
+    presentation: _,
+    ...args
+  }: StoryArgs) {
+    const [picks, setPicks] = useState<string[]>([]);
+    const [isOpen, setIsOpen] = useState(false);
+    const [isLoaded, setIsLoaded] = useState(false);
+    return (
+      <div style={{display: 'flex', gap: 96, alignItems: 'flex-start'}}>
+        <DropdownMenu button={{label: 'Sort'}}>
+          <DropdownMenuItem label="Newest" />
+          <DropdownMenuItem label="Oldest" />
+        </DropdownMenu>
+        {isLoaded ? (
+          <DropdownMenu
+            button={{label: 'Views'}}
+            {...args}
+            isMenuOpen={isOpen}
+            onOpenChange={setIsOpen}>
+            {['Inbox', 'Archive'].map(name => (
+              <DropdownMenuItem
+                key={name}
+                label={name}
+                onClick={() => setPicks(current => [...current, name])}
+              />
+            ))}
+          </DropdownMenu>
+        ) : (
+          <button
+            type="button"
+            onPointerDown={() => {
+              setIsOpen(true);
+              setTimeout(() => setIsLoaded(true), 120);
+            }}>
+            Views
+          </button>
+        )}
+        <output data-testid="picks">{picks.join(',')}</output>
+      </div>
+    );
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Press and hold "Views", then let go over a row. It starts as a plain button, and the menu mounts open 120 ms into the press. The row under the release acts. The Sort menu beside it is there because Core reads a press only once a component that reads input is on the page.',
       },
     },
   },
@@ -1835,6 +1962,94 @@ export const InClosedInFlowDialog: Story = {
         </DropdownMenu>
         <output data-testid="clicks">{clicks}</output>
       </dialog>
+    );
+  },
+};
+
+/**
+ * A menu above controls that act on a touch: a Switch, a Slider, a list that
+ * scrolls and a row with a swipe action. Each control shows what reached it.
+ * A touch outside the open menu reaches none of them, and a pan outside it
+ * still scrolls the list.
+ */
+export const OutsideTapReachesNothing: Story = {
+  render: ({presentation: _, ...args}: StoryArgs) => {
+    const [isOn, setIsOn] = useState(false);
+    const [switchActs, setSwitchActs] = useState(0);
+    const [level, setLevel] = useState(50);
+    const [sliderActs, setSliderActs] = useState(0);
+    const [scrollOffset, setScrollOffset] = useState(0);
+    const [swipes, setSwipes] = useState(0);
+    const swipe = useMemo(
+      () =>
+        createSwipe({
+          trailing: [
+            {
+              id: 'archive',
+              label: 'Archive',
+              onActivate: () => setSwipes(count => count + 1),
+            },
+          ],
+          swipeBehavior: 'commit',
+        }),
+      [],
+    );
+    return (
+      <div {...stylex.props(outsideTouchStyles.page)}>
+        <DropdownMenu button={{label: 'Actions'}} {...args}>
+          <DropdownMenuItem label="Rename" onClick={() => {}} />
+          <DropdownMenuItem label="Duplicate" onClick={() => {}} />
+          <DropdownMenuItem label="Delete" onClick={() => {}} />
+        </DropdownMenu>
+        <div {...stylex.props(outsideTouchStyles.controls)}>
+          <Switch
+            label="Notifications"
+            value={isOn}
+            onChange={checked => {
+              setIsOn(checked);
+              setSwitchActs(count => count + 1);
+            }}
+          />
+          <output data-testid="switch-acts">Switch acts: {switchActs}</output>
+          <Slider
+            label="Volume"
+            value={level}
+            onChange={(value: number) => {
+              setLevel(value);
+              setSliderActs(count => count + 1);
+            }}
+          />
+          <output data-testid="slider-acts">Slider acts: {sliderActs}</output>
+          <div
+            {...stylex.props(outsideTouchStyles.scroller)}
+            role="region"
+            aria-label="Scrolling list"
+            tabIndex={0}
+            onScroll={event =>
+              setScrollOffset(Math.round(event.currentTarget.scrollTop))
+            }>
+            {Array.from({length: 30}, (_, index) => (
+              <div
+                key={index}
+                {...stylex.props(outsideTouchStyles.scrollerRow)}>
+                Row {index + 1}
+              </div>
+            ))}
+          </div>
+          <output data-testid="scroll-offset">
+            Scroll offset: {scrollOffset}px
+          </output>
+          <List>
+            <ListItem
+              itemKey="swipe-row"
+              label="Swipe this row"
+              swipe={swipe}
+              onClick={() => {}}
+            />
+          </List>
+          <output data-testid="swipes">Swipes: {swipes}</output>
+        </div>
+      </div>
     );
   },
 };

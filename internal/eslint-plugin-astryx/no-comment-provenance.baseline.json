@@ -898,15 +898,6 @@
     "spec:AST-085",
     "spec:AST-085"
   ],
-  "packages/core/src/Spinner/Spinner.tsx": ["#5410"],
-  "packages/core/src/StatusDot/StatusDot.tsx": [
-    "INV11",
-    "INV11",
-    "INV11",
-    "architecture:theme-tokens",
-    "architecture:theme-tokens",
-    "architecture:theme-tokens"
-  ],
   "packages/core/src/Stepper/Step.tsx": [
     "FR1",
     "FR4",
@@ -963,10 +954,6 @@
     "component:Table",
     "spec:AST-105",
     "spec:AST-105"
-  ],
-  "packages/core/src/Table/plugins/sortable/useTableSortable.tsx": [
-    "FR15",
-    "spec:AST-020"
   ],
   "packages/core/src/Text/text.stylex.ts": ["FR3", "spec quote"],
   "packages/core/src/TextArea/TextArea.tsx": [
@@ -1388,7 +1375,6 @@
     "FR15",
     "FR15",
     "FR15",
-    "FR16",
     "FR19",
     "FR21",
     "FR24",
@@ -2266,16 +2252,6 @@
   "packages/lab/src/CodeEditor/CodeEditor.tsx": [
     "DR2",
     "design:bidirectionality"
-  ],
-  "packages/lab/src/CommentPin/CommentPin.tsx": [
-    "FR1",
-    "FR2",
-    "FR2",
-    "FR2",
-    "FR4",
-    "FR6",
-    "ORD4",
-    "spec:AST-085"
   ],
   "packages/lab/src/Comments/CommentActions.tsx": [
     "architecture:react-component-runtime/INV2"

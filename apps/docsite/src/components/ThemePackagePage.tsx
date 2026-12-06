@@ -711,7 +711,7 @@ export function ThemePackagePage({
               gap={3}
               hasButtons={false}
               hasSnap
-              aria-label="Themes"
+              label="Themes"
               xstyle={mobileCarouselStyle}>
               {themePackages.map(pkg => {
                 const cardTheme = themeObjects[pkg.name];

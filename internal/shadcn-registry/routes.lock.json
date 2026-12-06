@@ -302,6 +302,13 @@
       "aliases": []
     },
     {
+      "name": "component-comment-pin",
+      "path": "components/comment-pin",
+      "aliases": [
+        "components/lab/comment-pin"
+      ]
+    },
+    {
       "name": "component-complex-selector",
       "path": "components/complex-selector",
       "aliases": []
@@ -598,11 +605,6 @@
       "aliases": []
     },
     {
-      "name": "component-lab-comment-pin",
-      "path": "components/lab/comment-pin",
-      "aliases": []
-    },
-    {
       "name": "component-lab-comment-thread",
       "path": "components/lab/comment-thread",
       "aliases": []
@@ -718,11 +720,6 @@
       "aliases": []
     },
     {
-      "name": "component-lab-selectable-card-group",
-      "path": "components/lab/selectable-card-group",
-      "aliases": []
-    },
-    {
       "name": "component-lab-stat",
       "path": "components/lab/stat",
       "aliases": []
@@ -778,16 +775,6 @@
       "aliases": [
         "components/lab/tour-step"
       ]
-    },
-    {
-      "name": "component-lab-transfer-list",
-      "path": "components/lab/transfer-list",
-      "aliases": []
-    },
-    {
-      "name": "component-lab-transfer-list-selector",
-      "path": "components/lab/transfer-list-selector",
-      "aliases": []
     },
     {
       "name": "component-lab-video-player",
@@ -1018,6 +1005,13 @@
       "name": "component-selectable-card",
       "path": "components/selectable-card",
       "aliases": []
+    },
+    {
+      "name": "component-selectable-card-group",
+      "path": "components/selectable-card-group",
+      "aliases": [
+        "components/lab/selectable-card-group"
+      ]
     },
     {
       "name": "component-selector",
@@ -1267,6 +1261,16 @@
     {
       "name": "component-top-nav-menu",
       "path": "components/top-nav-menu",
+      "aliases": []
+    },
+    {
+      "name": "component-transfer-list",
+      "path": "components/transfer-list",
+      "aliases": []
+    },
+    {
+      "name": "component-transfer-list-selector",
+      "path": "components/transfer-list-selector",
       "aliases": []
     },
     {
@@ -3866,6 +3870,11 @@
     {
       "name": "example-use-collapsible-custom-disclosure",
       "path": "examples/use-collapsible/custom-disclosure",
+      "aliases": []
+    },
+    {
+      "name": "example-use-collapsible-side-panel-trigger",
+      "path": "examples/use-collapsible/side-panel-trigger",
       "aliases": []
     },
     {
