@@ -271,8 +271,12 @@ each finding at its file and line.
   ([`architecture:react-component-runtime`](../architecture/react-component-runtime.md#boundaries-and-invariants)
   INV16).
 - **j. Effects (automatic).** Interaction logic lives in callbacks, and no
-  Effect reacts to interaction state. These are findings: an added Effect with
-  no comment that names the system it syncs; an Effect that only copies props
+  Effect reacts to interaction state. These are findings: in Core and Lab source, an
+  added Effect in a component (a component file, a hook file's helper
+  component, or code outside every hook) and an added hook Effect without its
+  reason comment, as the `no-new-effects` CI check
+  (`.github/scripts/no-new-effects.mjs`) judges them; elsewhere, an added
+  Effect with no comment that names the system it syncs; an Effect that only copies props
   or state into other state; an Effect that only copies a value into a ref
   (keep a latest prop or callback with `useCommittedRef` or
   `useCommittedRefInto` from `packages/core/src/hooks/useCommittedRef.ts`); a

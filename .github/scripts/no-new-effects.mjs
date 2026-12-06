@@ -34,7 +34,8 @@ import {pathToFileURL} from 'node:url';
  * - `componentName` / `hookFile`: a component file is a source file that is
  *   not a hook file (its name does not start with `use`) and whose top level
  *   defines a component: a function with a `componentName` name, or a
- *   `forwardRef`/`memo` call assigned to one, that returns JSX. It takes no
+ *   `forwardRef`/`memo` call assigned to one, that renders JSX, `createElement`
+ *   or `createPortal`, or that a JSX tag in the file renders. It takes no
  *   new Effect. A hook file stays a hook file even when it defines private
  *   helper components.
  * - `hookName`: an Effect belongs to the nearest enclosing function with this

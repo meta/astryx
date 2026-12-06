@@ -10,8 +10,8 @@
  *   with its item in `docs/contributing/pull-requests.md#pre-review-checklist`.
  *   Item j's Core and Lab Effect rule is CI's own, imported from
  *   `.github/scripts/no-new-effects.mjs`: the same calls, component test and
- *   reason sentence. Item j reads one changed line at a time; only CI compares
- *   counts with the merge base, so only CI judges a new governing hook, and an
+ *   reason sentence. Item j reads one changed line at a time; only CI pairs
+ *   calls with the merge base, so only CI judges a new governing hook, and an
  *   Effect a change only edits can get an item j line that CI passes.
  */
 import path from 'node:path';

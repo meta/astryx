@@ -271,7 +271,8 @@ describe('newEffects (spec:architecture:react-component-runtime INV3, INV3a)', (
         ),
       }).failing,
     ).toEqual([]);
-    // A swap keeps the count, so it is not an added Effect.
+    // An Effect whose hook changes keeps its body, so it pairs as an edit and
+    // is not an added Effect.
     expect(
       check(base, {[HOOK_FILE]: hookSource(effect('useLayoutEffect'))}).flagged,
     ).toEqual([]);
