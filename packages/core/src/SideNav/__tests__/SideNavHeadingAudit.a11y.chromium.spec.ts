@@ -4,7 +4,8 @@
 /**
  * @file SideNavHeadingAudit.a11y.chromium.spec.ts
  * @input Exact-head SideNav stories with a heading: a whole-heading link, a
- *   link with end content beside it, links plus a menu trigger, a whole menu
+ *   link with end content beside it, links plus a menu trigger (also in
+ *   AppShell's phone top bar), a whole menu
  *   trigger with its open menu, and a collapsed rail with a heading link and
  *   with a heading menu, in light and dark and both directions
  * @output Screenshots and fail-closed sensor receipts for the SideNavHeading
@@ -35,6 +36,7 @@ const EVIDENCE = path.resolve('test-results/side-nav-heading-audit-evidence');
 const LINK_STORY = 'core-sidenav--default';
 const END_CONTENT_STORY = 'core-sidenav--header-end-content-action';
 const LINKS_MENU_STORY = 'core-sidenav--suite-header';
+const APP_SHELL_STORY = 'core-sidenav--suite-header-in-app-shell';
 const MENU_STORY = 'core-sidenav--with-header-menu-items';
 const COLLAPSIBLE_STORY = 'core-sidenav--collapsible-sidebar';
 const COLLAPSED_MENU_STORY = 'core-sidenav--collapsed-header-menu';
@@ -43,9 +45,11 @@ type Mode = 'light' | 'dark';
 /**
  * Every case runs in the Storybook default theme. The links-menu case also
  * runs, left to right only, in butter and gothic: butter's suite line is the
- * shortest (stone's matches it), and gothic's misses by the least.
+ * shortest (stone's matches it), and gothic's misses by the least. The
+ * phone top-bar case runs in matcha, whose suite link has the spacing there
+ * (y2k's matches it).
  */
-type Theme = 'neutral' | 'butter' | 'gothic';
+type Theme = 'neutral' | 'butter' | 'gothic' | 'matcha';
 type Direction = 'ltr' | 'rtl';
 type Viewport = {width: number; height: number};
 type Check = (condition: boolean, message: string) => void;
@@ -63,6 +67,7 @@ type AuditCase = {
 };
 
 const DESKTOP = {width: 900, height: 700};
+const PHONE = {width: 390, height: 800};
 const TARGET = '.astryx-side-nav-heading';
 
 /**
@@ -503,6 +508,22 @@ for (const mode of ['light', 'dark'] as const) {
       mode === 'light' && direction === 'ltr'
         ? ['neutral', 'butter', 'gothic']
         : ['neutral'];
+    if (mode === 'light' && direction === 'ltr') {
+      cases.push({
+        ...base,
+        theme: 'matcha',
+        viewport: PHONE,
+        key: `links-menu-app-shell__matcha__${mode}__${direction}`,
+        group: 'links-menu',
+        story: APP_SHELL_STORY,
+        run: async (page, check, frame) => {
+          // In the top bar the suite link's hit layer cannot grow upward, so
+          // its region must not grow into the heading row either.
+          const targetSpacing = await checkTargetSpacing(page, check, 'matcha');
+          await frame('rest', {targetSpacing});
+        },
+      });
+    }
     for (const theme of linksMenuThemes) {
       cases.push({
         ...base,

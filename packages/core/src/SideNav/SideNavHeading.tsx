@@ -215,7 +215,10 @@ const styles = stylex.create({
       inlineSize: `max(100%, ${MIN_TARGET_SIZE})`,
     },
   },
+  // Positioned, so it paints and takes the pointer above the suite link's
+  // layer where the two boxes meet.
   headingRow: {
+    position: 'relative',
     display: 'flex',
     alignItems: 'center',
     gap: spacingVars['--spacing-1'],

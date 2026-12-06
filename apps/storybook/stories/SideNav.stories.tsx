@@ -193,9 +193,8 @@ export const WithHeaderMenu: Story = {
 // Suite Header
 // =============================================================================
 
-export const SuiteHeader: Story = {
-  name: 'Suite with Independent Links',
-  render: () => (
+function SuiteHeaderNav() {
+  return (
     <SideNav
       header={
         <SideNavHeading
@@ -223,6 +222,25 @@ export const SuiteHeader: Story = {
         <SideNavItem label="Projects" icon={FolderIcon} />
       </SideNavSection>
     </SideNav>
+  );
+}
+
+export const SuiteHeader: Story = {
+  name: 'Suite with Independent Links',
+  render: () => <SuiteHeaderNav />,
+};
+
+/**
+ * The same heading as AppShell's side navigation. On a phone, AppShell shows
+ * it in the top bar and in the navigation drawer.
+ */
+export const SuiteHeaderInAppShell: Story = {
+  name: 'Suite with Independent Links in AppShell',
+  parameters: {layout: 'fullscreen'},
+  render: () => (
+    <AppShell sideNav={<SuiteHeaderNav />}>
+      <Text>Content</Text>
+    </AppShell>
   ),
 };
 
