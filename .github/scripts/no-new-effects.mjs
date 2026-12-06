@@ -24,7 +24,9 @@ import {pathToFileURL} from 'node:url';
 
 /**
  * The rules, in one place, so a decision can change them without a rewrite.
- * - `effectHooks`: the calls that count as Effects.
+ * - `effectHooks`: the calls that count as Effects, Core's
+ *   `useIsomorphicLayoutEffect` wrapper included.
+ * - `packages`: the packages the record applies to (its `applies_to`).
  * - `hookFile`: a file whose name matches is a hook file; every other checked
  *   file is a component file, where an added Effect always fails.
  * - `reasonComment`: the comment directly above an added Effect in a hook
@@ -35,7 +37,13 @@ import {pathToFileURL} from 'node:url';
  *   new hook file that holds one must be on it.
  */
 export const RULES = {
-  effectHooks: ['useEffect', 'useLayoutEffect', 'useInsertionEffect'],
+  effectHooks: [
+    'useEffect',
+    'useLayoutEffect',
+    'useInsertionEffect',
+    'useIsomorphicLayoutEffect',
+  ],
+  packages: ['core', 'lab'],
   hookFile: /^use[A-Z0-9][A-Za-z0-9]*\.(?:[cm]?[jt]sx?)$/,
   reasonComment:
     /^\s*(?:\/\/|\/\*+|\*)\s*Effect: synchronizes\s+\S.*?\.\s+Not a callback, ref callback or CSS because\s+\S/m,
@@ -44,7 +52,9 @@ export const RULES = {
   approvedHooks: {clause: 'INV3a', name: /`(use[A-Z0-9][A-Za-z0-9]*)`/g},
 };
 
-const SOURCE_FILE = /^packages\/[^/]+\/src\/.+\.(?:[cm]?[jt]sx?)$/;
+const SOURCE_FILE = new RegExp(
+  `^packages/(?:${RULES.packages.join('|')})/src/.+\\.(?:[cm]?[jt]sx?)$`,
+);
 const EXCLUDED = [/\.test\./, /(^|\/)__tests__\//, /\.stories\./, /\.spec\./];
 
 /** @param {string} file */

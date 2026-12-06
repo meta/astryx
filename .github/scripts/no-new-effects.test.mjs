@@ -105,6 +105,16 @@ describe('effectCalls', () => {
     ]);
   });
 
+  it("counts Core's useIsomorphicLayoutEffect wrapper as an Effect", () => {
+    expect(
+      effectCalls(
+        ts,
+        COMPONENT_FILE,
+        componentSource('    useIsomorphicLayoutEffect(() => {}, []);'),
+      ).map(call => call.hook),
+    ).toEqual(['useIsomorphicLayoutEffect']);
+  });
+
   it('does not count a comment, a string, a type name or an import', () => {
     const text = `import {useEffect, type EffectCallback} from 'react';
 // useEffect(() => {}) is not used here
@@ -142,6 +152,9 @@ describe('isCheckedFile and isHookFile', () => {
       'packages/core/src/Button/Button.spec.ts',
       'apps/docsite/src/x.tsx',
       'packages/core/README.md',
+      // The record applies to Core and Lab only.
+      'packages/richtext/src/internal/x.tsx',
+      'packages/charts/src/marks/x.tsx',
     ])
       expect(isCheckedFile(file), file).toBe(false);
   });
