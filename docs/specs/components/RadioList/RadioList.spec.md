@@ -30,7 +30,7 @@ verified_by:
     packages/core/src/RadioList/__tests__/RadioGroup.a11y.test.tsx,
     packages/core/src/RadioList/__tests__/RadioGroup.a11y.chromium.spec.ts,
   ]
-modules: []
+modules: [module:RadioList/useRadioGroupTabStop]
 families: [family:input-fields]
 design_specs: [design:user-states]
 architecture:
@@ -155,9 +155,9 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 - **PR1 — Entry and exit handling.** FR4's entry handling runs only on focus
   events with an empty `value`. Its exit handling runs only on a Tab key press
-  from one of the group's own radios, through `useRadioGroupTabStop`
-  (`packages/core/src/utils/radioGroupTabStop.ts`, shared with
-  `component:SelectableCardGroup`). Neither adds a global listener.
+  from one of the group's own radios, through
+  `module:RadioList/useRadioGroupTabStop`, shared with
+  `component:SelectableCardGroup`. Neither adds a global listener.
 
 ## Accessibility contract
 
