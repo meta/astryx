@@ -95,7 +95,7 @@
   },
   {
     "component": "core/IconButton",
-    "reason": "IconButton is a thin wrapper that renders Button with `isIconOnly`, adding no layout, no positioning, and no directional affordance of its own, so it inherits `core/Button`'s verification above exactly. Its single icon is centred in a square control, which has no reading direction to mirror."
+    "reason": "IconButton is a thin wrapper that renders Button with `isIconOnly`, adding no layout, no positioning, and no directional affordance of its own. Its single icon is centred in a square control, which has no reading direction to mirror."
   },
   {
     "component": "core/InfoTip",
