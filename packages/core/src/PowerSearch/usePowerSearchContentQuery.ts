@@ -29,6 +29,7 @@ export interface ContentAnswer {
   readonly isPending: boolean;
 }
 
+// Empty-query browsing keeps the popover presentation's safety ceiling.
 export const MAX_BROWSE_MENU_ITEMS = 1000;
 
 /**

@@ -602,7 +602,6 @@ const NO_ITEMS: SearchableItem[] = [];
 
 // Below this many fields a search box is noise: the whole list is on screen.
 const SEARCHABLE_FIELD_COUNT = 8;
-// Empty-query browsing keeps the popover presentation's safety ceiling.
 
 // =============================================================================
 // Choice rows (enum, enum_list, date_relative)
