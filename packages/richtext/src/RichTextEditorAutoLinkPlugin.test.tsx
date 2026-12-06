@@ -250,7 +250,7 @@ describe('RichTextEditorAutoLinkPlugin props', () => {
   it('writes a caller matcher result only through the link sanitizer', async () => {
     // A caller matcher that returns its text as the URL. The plugin passes
     // each result through the sanitizer, so the stored URL, onChange and
-    // the exported state never carry a script or data scheme.
+    // the editor state's link urls never carry a script or data scheme.
     const rawSchemeMatcher = createLinkMatcherWithRegExp(
       /(?:javascript|data):\S+/,
       url => url,
@@ -272,9 +272,13 @@ describe('RichTextEditorAutoLinkPlugin props', () => {
       'about:blank',
       'https://tasks.example.com/T7',
     ]);
-    expect(JSON.stringify(editor.getEditorState().toJSON())).not.toMatch(
-      /javascript:|data:text/,
-    );
+    // The typed words stay as text; only each link's stored url matters.
+    const json = JSON.stringify(editor.getEditorState().toJSON());
+    expect([...json.matchAll(/"url":"([^"]*)"/g)].map(m => m[1])).toEqual([
+      'about:blank',
+      'about:blank',
+      'https://tasks.example.com/T7',
+    ]);
     for (const [url] of onChange.mock.calls) {
       expect(url).not.toMatch(/^(?:javascript|data):/);
     }
