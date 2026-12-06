@@ -495,3 +495,56 @@ describe('text width in every language', () => {
     expect(widest(stdout)).toBeLessThanOrEqual(120);
   }, SLOW);
 });
+
+// A doc's description names commands as bare `astryx ...`, as its body does.
+// Text prints both with the project's command; JSON keeps them bare.
+describe("a doc's description in text", () => {
+  const SLOW = 60_000;
+  /** @param {string} out */
+  const bare = out => out.match(/`astryx [^`]*`/g) ?? [];
+
+  it('names its commands with the project command in a topic read', async () => {
+    const {status, stdout} = await runCli(['docs', 'cli/skill-places'], {
+      cwd: tmpDir,
+    });
+    expect(status).toBe(0);
+    expect(stdout).toMatch(/`[^`]*@astryxdesign\/cli@\S+ init --to` picks the place/);
+    expect(bare(stdout)).toEqual([]);
+  }, SLOW);
+
+  it("names its commands with the project command in a topic's index", async () => {
+    const {status, stdout} = await runCli(
+      ['docs', 'cli/skill-places', '--index'],
+      {cwd: tmpDir},
+    );
+    expect(status).toBe(0);
+    expect(stdout).toMatch(/`[^`]*@astryxdesign\/cli@\S+ init --to`/);
+    expect(bare(stdout)).toEqual([]);
+  }, SLOW);
+
+  it('names its commands with the project command in the docs list', async () => {
+    for (const args of [['docs'], ['docs', '--depth', 'all']]) {
+      const {status, stdout} = await runCli(args, {cwd: tmpDir});
+      expect(status).toBe(0);
+      expect(bare(stdout.replace(/\s*\n\s*/g, ' '))).toEqual([]);
+    }
+  }, SLOW);
+
+  it('names its commands with the project command in an unknown-topic suggestion', async () => {
+    const {status, stderr} = await runCli(['docs', 'skill-place'], {
+      cwd: tmpDir,
+    });
+    expect(status).not.toBe(0);
+    expect(stderr).toMatch(/cli\/skill-places .*`[^`]*@astryxdesign\/cli@\S+ init --to`/);
+    expect(bare(stderr)).toEqual([]);
+  }, SLOW);
+
+  it('keeps the bare command in JSON', async () => {
+    const {status, stdout} = await runCli(
+      ['docs', 'cli/skill-places', '--json'],
+      {cwd: tmpDir},
+    );
+    expect(status).toBe(0);
+    expect(JSON.parse(stdout).data.description).toContain('`astryx init --to`');
+  }, SLOW);
+});
