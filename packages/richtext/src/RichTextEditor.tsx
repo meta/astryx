@@ -92,6 +92,7 @@ import {ListItemShortcutsPlugin} from './internal/ListItemShortcutsPlugin';
 import {DisabledLinkGuardPlugin} from './internal/DisabledLinkGuardPlugin';
 import {SelectAllScopePlugin} from './internal/SelectAllScopePlugin';
 import {ImageSourceCaretPlugin} from './internal/ImageSourceCaretPlugin';
+import {MoveBlockPlugin} from './MoveBlockPlugin';
 import {type Transformer} from '@lexical/markdown';
 import {$generateHtmlFromNodes} from '@lexical/html';
 import {DEFAULT_NODES} from './editorNodes';
@@ -761,6 +762,7 @@ export const RichTextEditor = function RichTextEditor({
               <TabFocusEscapePlugin />
               <SelectAllScopePlugin />
               <ImageSourceCaretPlugin />
+              <MoveBlockPlugin />
               {hasMarkdownShortcuts && (
                 <MarkdownShortcutPlugin transformers={markdownTransformers} />
               )}
