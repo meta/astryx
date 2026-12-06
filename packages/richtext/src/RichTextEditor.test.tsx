@@ -464,8 +464,8 @@ describe('RichTextEditor', () => {
     const textbox = screen.getByRole('textbox');
     expect(textbox).toHaveAttribute('aria-disabled', 'true');
     expect(textbox).not.toHaveAttribute('aria-readonly');
-    // Disabled controls leave the tab order.
-    expect(textbox).not.toHaveAttribute('tabindex', '0');
+    // A disabled control stays in the tab order, so people can find it.
+    expect(textbox).toHaveAttribute('tabindex', '0');
   });
 
   it('keeps a link in a disabled editor out of the tab order and inert', () => {
@@ -2401,10 +2401,10 @@ describe('isReadOnly + isDisabled combined', () => {
     const textbox = screen.getByRole('textbox');
     expect(textbox).toHaveAttribute('contenteditable', 'false');
     // Disabled semantics take precedence: announced disabled, never
-    // read-only, and out of the tab order.
+    // read-only, and still in the tab order.
     expect(textbox).toHaveAttribute('aria-disabled', 'true');
     expect(textbox).not.toHaveAttribute('aria-readonly');
-    expect(textbox).not.toHaveAttribute('tabindex', '0');
+    expect(textbox).toHaveAttribute('tabindex', '0');
     const wrapper = container.querySelector('.astryx-rich-text-editor');
     expect(wrapper).not.toBeNull();
     expect(getComputedStyle(wrapper as Element).opacity).toBe('0.5');
