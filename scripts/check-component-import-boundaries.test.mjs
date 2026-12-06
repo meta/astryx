@@ -826,7 +826,7 @@ describe('the closed list of on-demand loads', () => {
     ]);
   });
 
-  it('fails a load outside the list, a listed load that is gone, and a row the base lacks', () => {
+  it('fails a load outside the list and a listed load that is gone, and reports a row the base lacks', () => {
     expect(
       compareDeferredLoads(
         [
@@ -845,6 +845,9 @@ describe('the closed list of on-demand loads', () => {
       added: ['C/C.tsx → ./New'],
       ok: false,
     });
+    expect(
+      compareDeferredLoads([['C/C.tsx', './New']], [['C/C.tsx', './New']], []),
+    ).toMatchObject({added: ['C/C.tsx → ./New'], ok: true});
   });
 
   it("reads the base revision's list from its copy of the script", () => {

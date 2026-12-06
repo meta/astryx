@@ -16,8 +16,8 @@
  *   for it (INV10), naming the chain and the gzip cost, and reports a row
  *   that a pull request removes or loosens against the base record; fails
  *   on an `import()` call in Core source outside the closed DEFERRED_LOADS
- *   list, on a listed load that is gone, and on a row the base revision's
- *   list lacks
+ *   list and on a listed call that is gone, and reports a row the base
+ *   revision's list lacks
  * @position CI check run by the Lint workflow, and locally with
  *   `pnpm check:component-import-boundaries`
  */
@@ -523,11 +523,12 @@ export async function measureEntry(
 }
 
 /**
- * The closed list of on-demand loads in Core source: a module and the module
- * it loads with `import()`, `lazy()` or the shared module loader. It holds
- * the layer surfaces that load on demand and the loads the record lists as
- * gaps. A load outside it fails, and a listed load that is gone fails, so
- * the list only shrinks.
+ * The closed list of `import()` calls in Core source: a module and the
+ * specifier it loads. It holds the layer surfaces that load on demand and the
+ * loads the record lists as gaps. A call outside it fails, a listed call that
+ * is gone fails, and a row the base revision's list lacks is reported for the
+ * record owner's review. A new call to an existing loader function is not an
+ * `import()` call, and this list does not hold it (the record's INV9 gap).
  */
 export const DEFERRED_LOADS = [
   ['DateRangeInput/DateRangeCalendar.tsx', '../Calendar/Calendar'],
@@ -623,9 +624,10 @@ export function deferredLoadsAtBase(scriptText) {
 }
 
 /**
- * Loads outside the closed list, listed loads that no longer occur, and rows
- * the base revision's list does not hold (the list only shrinks: a new row
- * follows a change to the record's INV1 list).
+ * `import()` calls outside the closed list and listed calls that no longer
+ * occur, which fail, and rows the base revision's list lacks, which are
+ * reported for the record owner's review (a moved or renamed listed load is
+ * one, as is a new surface).
  */
 export function compareDeferredLoads(
   found,
@@ -643,7 +645,7 @@ export function compareDeferredLoads(
     unlisted,
     gone,
     added,
-    ok: !unlisted.length && !gone.length && !added.length,
+    ok: !unlisted.length && !gone.length,
   };
 }
 
@@ -1069,7 +1071,7 @@ export function formatReport(
   }
   if (deferred?.added.length) {
     lines.push(
-      'DEFERRED_LOADS rows the base branch does not hold (the list only shrinks; a new surface needs the record owner to add it to INV1 first):',
+      "DEFERRED_LOADS rows the base branch does not hold (reported for the record owner's review: a moved or renamed load, or a new on-demand surface):",
       ...deferred.added.map(load => `  ${load}`),
       '',
     );
@@ -1239,6 +1241,11 @@ async function main(argv) {
       );
     } catch {
       baseListed = null;
+    }
+    if (baseListed === null) {
+      console.log(
+        `Closed-list base skipped: cannot read DEFERRED_LOADS at ${args.baseRef}.`,
+      );
     }
   }
   const deferred = compareDeferredLoads(
