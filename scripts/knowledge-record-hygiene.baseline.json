@@ -235,11 +235,6 @@
     "text": "| FR6                 | `DateInput.test.tsx` format cases, including \"updates when the InternationalizationProvider locale changes (#5074)\" and \"does not apply format to in-progress typed input\" and \"typing a day-first date in en-GB never reports a month-first date\"; `dateParser.test.ts` \"in a day-first locale, never reads numeric text month-first outside the locale-ordered forms\"; `NativeDateField.test.tsx` format and locale cases; `DateInputTouch.test.tsx` \"updates the field and open picker when the provider locale changes\"; `calendarDateParser.test.ts` \"reads month and era names of the locale and English, in every width\", \"reads any Unicode decimal digits, in mixed scripts\"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Named and function formats; locale change; localized month names and digits                                                                                                                                                       | A format that ignores the locale or rewrites typed text, or a localized committed value that cannot be retyped, fails.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `audit:DateInput/i18n`          |"
   },
   {
-    "path": "docs/specs/components/Dialog/Dialog.spec.md",
-    "kind": "status",
-    "text": "**Decider:** pending owner review"
-  },
-  {
     "path": "docs/specs/components/DropdownMenu/modules/useMenuPress.spec.md",
     "kind": "status",
     "text": "`module:DropdownMenu/useMenuPress/DEC-4` (pending owner review);"
@@ -255,14 +250,89 @@
     "text": "and a picker there stays its own root. Pending owner review."
   },
   {
-    "path": "docs/specs/components/DropdownMenu/modules/useMenuPress.spec.md",
-    "kind": "status",
-    "text": "**Decider:** proposed by `vjeux`, `2026-09-27`; pending owner review"
-  },
-  {
     "path": "docs/specs/components/HoverCard/HoverCard.spec.md",
     "kind": "unnamed-decider",
     "text": "**Decider:** Specs consistency ruling, `2026-12-05`, applying `spec:AST-055`"
+  },
+  {
+    "path": "docs/specs/components/MediaPlayer/MediaPlayer.spec.md",
+    "kind": "unnamed-decider",
+    "text": "**Decider:** ernestt, 2026-11-03"
+  },
+  {
+    "path": "docs/specs/components/MediaPlayer/MediaPlayer.spec.md",
+    "kind": "unnamed-decider",
+    "text": "**Decider:** ernestt, 2026-11-03"
+  },
+  {
+    "path": "docs/specs/components/MediaPlayer/MediaPlayer.spec.md",
+    "kind": "unnamed-decider",
+    "text": "**Decider:** ernestt, 2026-11-03"
+  },
+  {
+    "path": "docs/specs/components/MediaPlayer/MediaPlayer.spec.md",
+    "kind": "unnamed-decider",
+    "text": "**Decider:** ernestt, 2026-11-03"
+  },
+  {
+    "path": "docs/specs/components/MediaPlayer/MediaPlayer.spec.md",
+    "kind": "unnamed-decider",
+    "text": "**Decider:** ernestt, 2026-11-03"
+  },
+  {
+    "path": "docs/specs/components/MediaPlayer/MediaPlayer.spec.md",
+    "kind": "unnamed-decider",
+    "text": "**Decider:** ernestt, 2026-11-03"
+  },
+  {
+    "path": "docs/specs/components/MediaPlayer/MediaPlayer.spec.md",
+    "kind": "unnamed-decider",
+    "text": "**Decider:** ernestt, 2026-11-03"
+  },
+  {
+    "path": "docs/specs/components/MediaPlayer/MediaPlayer.spec.md",
+    "kind": "unnamed-decider",
+    "text": "**Decider:** ernestt, 2026-11-04"
+  },
+  {
+    "path": "docs/specs/components/MediaPlayer/MediaPlayer.spec.md",
+    "kind": "unnamed-decider",
+    "text": "**Decider:** ernestt, 2026-11-04"
+  },
+  {
+    "path": "docs/specs/components/MediaPlayer/MediaPlayer.spec.md",
+    "kind": "unnamed-decider",
+    "text": "**Decider:** ernestt, 2026-11-05"
+  },
+  {
+    "path": "docs/specs/components/MediaPlayer/MediaPlayer.spec.md",
+    "kind": "unnamed-decider",
+    "text": "**Decider:** ernestt, 2026-11-04"
+  },
+  {
+    "path": "docs/specs/components/MediaPlayer/MediaPlayer.spec.md",
+    "kind": "unnamed-decider",
+    "text": "**Decider:** ernestt, 2026-11-04"
+  },
+  {
+    "path": "docs/specs/components/MediaPlayer/MediaPlayer.spec.md",
+    "kind": "unnamed-decider",
+    "text": "**Decider:** ernestt, 2026-11-04"
+  },
+  {
+    "path": "docs/specs/components/MediaPlayer/MediaPlayer.spec.md",
+    "kind": "unnamed-decider",
+    "text": "**Decider:** ernestt, 2026-11-04"
+  },
+  {
+    "path": "docs/specs/components/MediaPlayer/MediaPlayer.spec.md",
+    "kind": "unnamed-decider",
+    "text": "**Decider:** ernestt, 2026-11-04"
+  },
+  {
+    "path": "docs/specs/components/MediaPlayer/MediaPlayer.spec.md",
+    "kind": "unnamed-decider",
+    "text": "**Decider:** ernestt, 2026-11-05"
   },
   {
     "path": "docs/specs/components/MobileNav/MobileNav.spec.md",
@@ -283,11 +353,6 @@
     "path": "docs/specs/components/Popover/Popover.spec.md",
     "kind": "status",
     "text": "| FR8  | The surface padding is one spacing-scale rung applied on the painted surface. Popover defaults to step 3 (the released inset); `0` paints a flush surface; a direct `usePopover` composition paints none unless it asks for a rung. The rung sits where a theme's `padding` on the `popover` target replaces it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | PR #6683 and its Popover tests; `architecture:container-padding/INV8` (padding alone does not enroll) | Pending owner review (DEC-4); implemented and covered by the Popover surface-padding suite  |"
-  },
-  {
-    "path": "docs/specs/components/Popover/Popover.spec.md",
-    "kind": "status",
-    "text": "**Decider:** pending owner review (proposed in PR #6683)"
   },
   {
     "path": "docs/specs/components/Popover/Popover.spec.md",

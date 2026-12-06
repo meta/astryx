@@ -17,12 +17,11 @@ import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 import {collectThemingTargets} from '../packages/cli/foundation/discovery/theming-targets.mjs';
 import {readObjects} from './lib/git-objects.mjs';
-import {recordHygieneProblems} from './lib/knowledge-record-hygiene.mjs';
-import {parseKnowledgeFrontmatter} from './lib/knowledge-frontmatter.mjs';
 import {
-  findStatusPhrases,
-  isStatusCheckedPath,
-} from './lib/knowledge-status-phrases.mjs';
+  BASELINE_PATH as HYGIENE_BASELINE,
+  recordHygieneProblems,
+} from './lib/knowledge-record-hygiene.mjs';
+import {parseKnowledgeFrontmatter} from './lib/knowledge-frontmatter.mjs';
 
 const require = createRequire(import.meta.url);
 const {
@@ -2559,24 +2558,6 @@ export async function validateKnowledgeRoot(root = DEFAULT_ROOT) {
   return problems;
 }
 
-/**
- * Warn on temporary project status in spec and architecture records. A
- * warning never fails the check.
- */
-export function statusPhraseWarnings(root = DEFAULT_ROOT) {
-  const warnings = [];
-  for (const absolutePath of discoverKnowledgeRecords(root)) {
-    const filePath = path
-      .relative(root, absolutePath)
-      .split(path.sep)
-      .join('/');
-    if (!isStatusCheckedPath(filePath)) continue;
-    for (const hit of findStatusPhrases(fs.readFileSync(absolutePath, 'utf8')))
-      warnings.push({filePath, ...hit});
-  }
-  return warnings;
-}
-
 /** The checkout `--root` names, or this repository. */
 function rootArgument() {
   const rootIndex = process.argv.indexOf('--root');
@@ -2594,15 +2575,32 @@ async function main() {
     );
   }
   const problems = await validateKnowledgeRoot(root);
+  const baseIndex = process.argv.indexOf('--base');
+  const baseRevision = baseIndex === -1 ? null : process.argv[baseIndex + 1];
+  let baseBaseline = null;
+  if (baseRevision) {
+    try {
+      baseBaseline = JSON.parse(
+        execFileSync('git', ['show', `${baseRevision}:${HYGIENE_BASELINE}`], {
+          cwd: root,
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'ignore'],
+          maxBuffer: 64 * 1024 * 1024,
+        }),
+      );
+    } catch {
+      baseBaseline = null;
+    }
+  }
   problems.push(
     ...recordHygieneProblems(
       root,
       discoverKnowledgeRecords(root).map(absolutePath =>
         path.relative(root, absolutePath).split(path.sep).join('/'),
       ),
+      baseBaseline,
     ).problems,
   );
-  const baseIndex = process.argv.indexOf('--base');
   if (baseIndex !== -1) {
     const baseRevision = process.argv[baseIndex + 1];
     if (!baseRevision) throw new Error('--base requires a revision.');

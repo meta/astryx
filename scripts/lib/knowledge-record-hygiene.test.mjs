@@ -6,6 +6,7 @@ import {describe, expect, it} from 'vitest';
 import {
   BASELINE_PATH,
   findPullRequestReferences,
+  findRecordHygiene,
   findUnnamedDeciders,
   recordHygieneProblems,
 } from './knowledge-record-hygiene.mjs';
@@ -13,41 +14,55 @@ import {
 const FRONT = '---\nid: spec:AST-900\nauthority: current\n---\n';
 
 describe('findPullRequestReferences', () => {
-  it('finds a number, a pull request URL and "PR 1234"', () => {
+  it('finds a number, pull and issue URLs of any repository, owner/astryx#N, astryx#N and PR#N', () => {
     const hits = findPullRequestReferences(
-      `${FRONT}See #14246.\nSee https://github.com/meta/astryx/pull/14246.\nAs PR 5800 showed.\n`,
+      `${FRONT}See #14246.\nSee https://github.com/meta/astryx/pull/14246.\nAs PR 5800 showed.\nSee meta/astryx#14246.\nSee astryx#14246.\nSee PR#14246.\nSee https://github.com/other/repo/issues/12.\n`,
     );
-    expect(hits.map(hit => hit.line)).toEqual([5, 6, 7]);
+    expect(hits.map(hit => hit.line)).toEqual([5, 6, 7, 8, 9, 10, 11]);
   });
 
   it('skips colors, anchors, fenced code and the front matter', () => {
     const hits = findPullRequestReferences(
-      `---\nnote: '#12345'\n---\nNeutral \`#777777\`, link [INV3](#inv3).\n\`\`\`\n#14246\n\`\`\`\n`,
+      `---\nnote: '#12345'\n---\nNeutral \`#777777\`, short \`#0000\`, link [INV3](#inv3).\n\`\`\`\n#14246\n\`\`\`\n`,
     );
     expect(hits).toEqual([]);
   });
 });
 
 describe('findUnnamedDeciders', () => {
-  it('accepts a login, bare, quoted or @-prefixed, and joined deciders', () => {
+  const owners = new Set(['cixzhang', 'vjeux']);
+
+  it('accepts a quoted, @-prefixed or owner-file login, joined deciders and a role in parentheses', () => {
     const hits = findUnnamedDeciders(
-      `${FRONT}**Decider:** cixzhang, 2026-10-22\n**Decider:** \`cixzhang\`, \`2026-12-06 05:17 PT\`\n**Decider:** @ernestt, 2026-11-03\n**Deciders:** cixzhang and vjeux, 2026-11-01\n`,
+      `${FRONT}**Decider:** cixzhang, 2026-10-22\n**Decider:** \`ernestt\`, \`2026-12-06 05:17 PT\`\n**Decider:** @ernestt, 2026-11-03\n**Deciders:** cixzhang and vjeux, 2026-11-01\n**Decider:** \`cixzhang\` (owner), 2026-11-02\n`,
+      owners,
     );
     expect(hits).toEqual([]);
   });
 
-  it('refuses a role, a name or an agent ruling', () => {
+  it('refuses a role, a bare name, an agent ruling, a plain list item and one after a Reference', () => {
     const hits = findUnnamedDeciders(
-      `${FRONT}**Decider:** Specs consistency ruling, \`2026-12-05\`\n**Decider:** the Chief with the release owner, \`2026-11-05\`\n**Decider:** Cindy Zhang, 2026-10-03\n`,
+      `${FRONT}**Decider:** Specs consistency ruling, \`2026-12-05\`\n**Decider:** the Chief with the release owner, \`2026-11-05\`\n**Decider:** Cindy, 2026-10-03\n- Decider: owner, 2026-10-04\n**Reference:** \`x/DEC-1\` **Decider:** maintainers, 2026-10-05\n`,
+      owners,
     );
-    expect(hits.map(hit => hit.line)).toEqual([5, 6, 7]);
+    expect(hits.map(hit => hit.line)).toEqual([5, 6, 7, 8, 9]);
   });
 
   it('leaves pending and proposed Decider lines and prose alone', () => {
     const hits = findUnnamedDeciders(
       `${FRONT}**Decider:** pending owner review\n**Decider:** proposed by \`vjeux\`\n- **the original decider** is the account the line names.\n`,
+      owners,
     );
     expect(hits).toEqual([]);
+  });
+});
+
+describe('findRecordHygiene', () => {
+  it('reads no status phrase on a pending Decider line', () => {
+    const kinds = findRecordHygiene(
+      `${FRONT}**Decider:** pending owner review\nImplementation pending for FR2.\n`,
+    ).map(hit => [hit.kind, hit.line]);
+    expect(kinds).toEqual([['status', 6]]);
   });
 });
 
@@ -80,6 +95,37 @@ describe('recordHygieneProblems', () => {
       {path: file, kind: 'pr-reference', text: 'See #14246.'},
     ]);
     expect(recordHygieneProblems(root, [file]).problems).toEqual([]);
+  });
+
+  it('fails a baseline entry the base revision lacks, so the baseline cannot grow', () => {
+    const root = tree(`${FRONT}See #14246.\n`, [
+      {path: file, kind: 'pr-reference', text: 'See #14246.'},
+    ]);
+    expect(recordHygieneProblems(root, [file], []).problems).toEqual([
+      expect.stringContaining('is new against the base revision'),
+    ]);
+  });
+
+  it('reads theme and package records too, and never a plan', () => {
+    const root = tree(`${FRONT}Clean.\n`);
+    fs.mkdirSync(path.join(root, 'packages/themes/stone'), {recursive: true});
+    fs.writeFileSync(
+      path.join(root, 'packages/themes/stone/stone.spec.md'),
+      `${FRONT}See #14246.\n`,
+    );
+    fs.writeFileSync(
+      path.join(root, 'docs/specs/AST-900/plan.md'),
+      `${FRONT}See #14246.\n`,
+    );
+    expect(
+      recordHygieneProblems(root, [
+        file,
+        'packages/themes/stone/stone.spec.md',
+        'docs/specs/AST-900/plan.md',
+      ]).problems,
+    ).toEqual([
+      expect.stringContaining('packages/themes/stone/stone.spec.md:5'),
+    ]);
   });
 
   it('fails a baseline entry that no longer occurs, so the baseline shrinks', () => {

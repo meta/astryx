@@ -240,21 +240,16 @@ results section reaches the reviewer. Neither replaces the other.
 
 `pnpm check:knowledge` validates record structure: frontmatter, required
 sections, schema and template versions, relationship links, and metadata blocks.
-It fails on no rubric item, by design:
-
-- Whether a sentence is narration (R1), research (R2), or a ruled question (R6)
-  is a judgement about meaning, and a check that guesses at it would be argued
-  with and then ignored.
-- For project status (R7), `pnpm check:knowledge` prints an advisory warning
-  for each build-status or sequencing phrase in a spec or architecture record
-  (`architecture:knowledge-contracts` INV32). It never fails, because the same
-  words can also describe behavior (DEC-20). The reviewer still decides R7.
-- A pull request reference (R3, R5) is detectable, but records approved before
-  this rule carry references that were permitted when they were written, and
-  the file cannot tell which of those a future edit is responsible for. A hard
-  check would fail every one of them; a grandfather list would drift, which is
-  the failure this guide exists to stop. The reviewer's text search is the
-  honest check, and the rubric applies to the records a pull request touches.
+It also fails on three things a file shows on its own
+(`architecture:knowledge-contracts` DEC-20): a build-status or sequencing
+phrase from its status list (R7), a pull request or issue reference (R3, R5),
+and a Decider line that names no account. Lines that held one when the check
+arrived are in `scripts/knowledge-record-hygiene.baseline.json`; delete a line
+from it when you fix the record, and never add one. It fails on no other rubric
+item, by design: whether a sentence is narration (R1), research (R2), or a
+ruled question (R6) is a judgement about meaning, and a check that guesses at it
+would be argued with and then ignored. The reviewer still decides every line the
+check does not catch.
 
 Rubric results in the pull request description are a convention backed by
 review, not a status check.
