@@ -87,7 +87,8 @@ import {
   disabledInteractionProps,
   withholdCallerHandlers,
 } from '../utils/disabledInteraction';
-import {devPropError, devWarn, warnOnce} from '../utils/devWarning';
+import {devPropError, warnOnce} from '../utils/devWarning';
+import {useDevWarning} from '../hooks/useDevWarning';
 import {useInteractionModalityTracking} from '../utils/interactionModality';
 import {useKeyboardHighlight} from '../hooks/useKeyboardHighlight';
 import {useAnnounce} from '../hooks/useAnnounce';
@@ -1130,6 +1131,31 @@ function filterOptionsByQuery(
   return items.filter(item => optionMatchesQuery(item, query));
 }
 
+// The caller's control in an option's action cell must carry its own
+// name. Checked once, when the cell mounts in development.
+function warnIfActionUnnamed(cell: HTMLDivElement | null): void {
+  const control = cell?.querySelector<HTMLElement>(
+    'button, a, input, [role="button"], [tabindex]',
+  );
+  if (control == null) {
+    return;
+  }
+  const isNamed =
+    (control.getAttribute('aria-label') ?? '').trim() !== '' ||
+    control.hasAttribute('aria-labelledby') ||
+    (control.textContent ?? '').trim() !== '' ||
+    (control.getAttribute('title') ?? '').trim() !== '';
+  if (!isNamed) {
+    warnOnce(
+      'multi-selector:unnamed-action',
+      'MultiSelector',
+      'An option `action` renders a control with no accessible name. Give ' +
+        'it a label: a screen reader reaches it through the action cell ' +
+        'and has nothing to read.',
+    );
+  }
+}
+
 /**
  * A multi-select dropdown component with checkboxes for choosing
  * multiple items from a list of options.
@@ -1355,15 +1381,12 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
 
   // The one half-configuration a single switch cannot rule out: creation
   // needs a query to create from. Say so rather than offer nothing in silence.
-  useEffect(() => {
-    if (hasCreate && !hasSearch && process.env.NODE_ENV !== 'production') {
-      devWarn(
-        'MultiSelector',
-        '`hasCreate` needs `hasSearch`: the create row is minted from the ' +
-          'typed query, so without a search input nothing is offered.',
-      );
-    }
-  }, [hasCreate, hasSearch]);
+  useDevWarning(
+    'MultiSelector',
+    '`hasCreate` needs `hasSearch`: the create row is minted from the ' +
+      'typed query, so without a search input nothing is offered.',
+    hasCreate && !hasSearch,
+  );
 
   // Announce selection-count changes politely (comboboxes-7 announce path).
   // Toggling options / select-all previously produced no audible feedback.
@@ -1555,42 +1578,6 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
   const hideSurface = surface.hide;
   const isSurfaceOpen = surface.isOpen;
 
-  // AR2: the caller's control must carry its own name. Checked against the
-  // rendered DOM in development, never by reading the node.
-  useEffect(() => {
-    if (!isGrid || !isSurfaceOpen) {
-      return;
-    }
-    const panel = listboxRef.current;
-    if (panel == null) {
-      return;
-    }
-    for (const cell of Array.from(
-      panel.querySelectorAll<HTMLElement>('[data-multi-selector-action-cell]'),
-    )) {
-      const control = cell.querySelector<HTMLElement>(
-        'button, a, input, [role="button"], [tabindex]',
-      );
-      if (control == null) {
-        continue;
-      }
-      const named =
-        (control.getAttribute('aria-label') ?? '').trim() !== '' ||
-        control.hasAttribute('aria-labelledby') ||
-        (control.textContent ?? '').trim() !== '' ||
-        (control.getAttribute('title') ?? '').trim() !== '';
-      if (!named) {
-        warnOnce(
-          'multi-selector:unnamed-action',
-          'MultiSelector',
-          'An option `action` renders a control with no accessible name. Give ' +
-            'it a label: a screen reader reaches it through the action cell ' +
-            'and has nothing to read.',
-        );
-        break;
-      }
-    }
-  });
   const keepOpenProps = useKeepLayerOpenProps(popover.id, popover.isOpen);
 
   // Open dropdown on mount when isDefaultOpen is true and interaction is allowed.
@@ -2354,6 +2341,11 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
                 role="gridcell"
                 id={getActionCellId(flatIndex)}
                 data-multi-selector-action-cell=""
+                ref={
+                  item.action != null && process.env.NODE_ENV !== 'production'
+                    ? warnIfActionUnnamed
+                    : undefined
+                }
                 onMouseEnter={
                   item.action != null
                     ? () => onItemMouseEnter(item, flatIndex, 'action')
