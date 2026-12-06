@@ -14,7 +14,7 @@
 import {reducedMotionFade} from '../motion/reducedMotion';
 import {resolveMotion} from '../motion/resolveMotion';
 import {solveSpring, toSpring, type SpringDescription} from '../motion/spring';
-import {springs} from '../motion/uikit/springs';
+import {KEYBOARD_SPRING} from '../motion/uikit/springs';
 
 /** One bounce: a spring back to where it starts, from a start speed. */
 export interface ComposerBounce {
@@ -40,7 +40,7 @@ export function composerBounce(
   if (reducedMotionFade(dock, {touchRelease: true}) != null) {
     return null;
   }
-  const spring = resolveMotion(dock, springs.keyboard);
+  const spring = resolveMotion(dock, KEYBOARD_SPRING);
   // The depth a start at 1 px/s reaches, where the curve first turns back: a
   // faster start scales the whole curve.
   const unit = solveSpring(toSpring(spring), {from: 0, to: 0, velocity: 1});
