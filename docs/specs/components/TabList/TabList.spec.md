@@ -117,7 +117,7 @@ notes.
 | replacement | `edge="bleed"` (FR3)                                                                                      |
 | codemod     | 0.8.0's `astryx upgrade` runs DEP-0019's rewrite over any remaining site and reports what it cannot prove |
 | rollback    | Restore the prop from the final-patch baseline                                                            |
-| state       | `pending` — lands in 0.8.0, a declared minor, with its `[breaking]` Changeset                             |
+| state       | `pending`                                                                                                 |
 
 ## Ownership boundary
 

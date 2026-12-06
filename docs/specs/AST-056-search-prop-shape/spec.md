@@ -75,17 +75,10 @@ query matched nothing", keeps that state distinct from "there is nothing here
 at all", and says how a capability that cannot work without a query declares
 that dependency.
 
-An earlier draft proposed collecting these props into one object-valued
-`search` prop. That is rejected in DEC-2: it would have cost nine
-deprecations across seven components, four of them a required prop, to solve
-a tidiness problem rather than one a person using an Astryx product meets.
-
-The trigger is [#6829](https://github.com/meta/astryx/pull/6829), which
-proposes `hasCreate` + `onCreate` on `MultiSelector` — a sixth and seventh
-search-adjacent prop on a component that already carries three, under a name
-`Tokenizer` already ships with a different contract. That pull request is
-blocked on this ruling, and the shape it adopts is the shape every later
-component copies.
+One object-valued `search` prop collecting these props is rejected in DEC-2: it
+would have cost nine deprecations across seven components, four of them a
+required prop, to solve a tidiness problem rather than one a person using an
+Astryx product meets.
 
 ## Ownership boundary
 
@@ -163,16 +156,16 @@ component copies.
 Read from `packages/core/src` at this record's base commit. This table is the
 evidence for FR1–FR5; it is not a migration plan.
 
-| Component           | Query input exists because                        | Who resolves the query                                 | Placeholder                                       | "Nothing matched"                                        | Query observable by the caller                       | Create affordance                                         | Other search-shaped props                                      |
-| ------------------- | ------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------- |
-| `Selector`          | `hasSearch?: boolean` — default `false`           | the component, over its own `options`                  | `searchPlaceholder?: string` — `'Search…'`        | `emptySearchText?: ReactNode` — `'No results found'`     | **no** — `searchQuery` is internal `useState`        | —                                                         | `emptyText?: ReactNode` (`'No options'`, a different state)    |
-| `MultiSelector`     | `hasSearch?: boolean` — default `false`           | the component, over its own `options`                  | `searchPlaceholder?: string` — `'Search…'`        | `emptySearchText?: ReactNode` — `'No results found'`     | **no** — `searchQuery` is internal `useState`        | `hasCreate` + `onCreate` **proposed** in #6829            | `emptyText?: ReactNode` (`'No options'`)                       |
-| `Tokenizer`         | `searchSource: SearchSource<T>` — **required**    | the caller's source                                    | `placeholder?: string` — the input is the control | `emptySearchResultsText?: string` — `'No results found'` | `onChangeQuery?: (query: string) => void`            | `hasCreate?: boolean` — **the component mints the token** | `minQueryLength?: number` (`1`), `debounceMs?: number` (`150`) |
-| `Typeahead`         | `searchSource: SearchSource<T>` — **required**    | the caller's source                                    | `placeholder?: string`                            | `emptySearchResultsText?: string`                        | `onChangeQuery?: (query: string) => void`            | —                                                         | `minQueryLength?: number`, `debounceMs?: number`               |
-| `BaseTypeahead`     | `searchSource: SearchSource<T>` — **required**    | the caller's source                                    | `placeholder?: string`                            | `emptySearchResultsText?: string`                        | `onChangeQuery?: (query: string) => void`            | `__queryEntries` — underscored, `@internal`               | `minQueryLength?: number`, `debounceMs?: number`               |
-| `CommandPalette`    | `searchSource: SearchSource<T>` — **required**    | the caller's source                                    | `CommandPaletteInput.placeholder` — `'Search…'`   | `emptySearchText?: ReactNode` — `'No results'`           | through the `input` slot's `value` / `onValueChange` | —                                                         | `emptyBootstrapText?: ReactNode` (`'Type to search'`)          |
-| `ChatComposerInput` | one `searchSource` per entry in `triggers[]`      | the caller's source, per trigger                       | — (the composer's own `placeholder`)              | `triggers[].emptySearchResultsText?: string`             | —                                                    | —                                                         | `triggers[].loadingText`, `triggers[].menuLabel`, `debounceMs` |
-| `PowerSearch`       | a structured filter expression, not a typed query | the caller's per-field `searchSource?` (value pickers) | internal (`@astryx.powersearch.placeholder`)      | —                                                        | —                                                    | —                                                         | `maxSearchResults?: number`                                    |
+| Component           | Query input exists because                        | Who resolves the query                                 | Placeholder                                       | "Nothing matched"                                        | Query observable by the caller                       | Create affordance                                                                  | Other search-shaped props                                      |
+| ------------------- | ------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `Selector`          | `hasSearch?: boolean` — default `false`           | the component, over its own `options`                  | `searchPlaceholder?: string` — `'Search…'`        | `emptySearchText?: ReactNode` — `'No results found'`     | **no** — `searchQuery` is internal `useState`        | —                                                                                  | `emptyText?: ReactNode` (`'No options'`, a different state)    |
+| `MultiSelector`     | `hasSearch?: boolean` — default `false`           | the component, over its own `options`                  | `searchPlaceholder?: string` — `'Search…'`        | `emptySearchText?: ReactNode` — `'No results found'`     | **no** — `searchQuery` is internal `useState`        | `hasCreate?: boolean` — reported through `onChange` with `{type: 'create', query}` | `emptyText?: ReactNode` (`'No options'`)                       |
+| `Tokenizer`         | `searchSource: SearchSource<T>` — **required**    | the caller's source                                    | `placeholder?: string` — the input is the control | `emptySearchResultsText?: string` — `'No results found'` | `onChangeQuery?: (query: string) => void`            | `hasCreate?: boolean` — **the component mints the token**                          | `minQueryLength?: number` (`1`), `debounceMs?: number` (`150`) |
+| `Typeahead`         | `searchSource: SearchSource<T>` — **required**    | the caller's source                                    | `placeholder?: string`                            | `emptySearchResultsText?: string`                        | `onChangeQuery?: (query: string) => void`            | —                                                                                  | `minQueryLength?: number`, `debounceMs?: number`               |
+| `BaseTypeahead`     | `searchSource: SearchSource<T>` — **required**    | the caller's source                                    | `placeholder?: string`                            | `emptySearchResultsText?: string`                        | `onChangeQuery?: (query: string) => void`            | `__queryEntries` — underscored, `@internal`                                        | `minQueryLength?: number`, `debounceMs?: number`               |
+| `CommandPalette`    | `searchSource: SearchSource<T>` — **required**    | the caller's source                                    | `CommandPaletteInput.placeholder` — `'Search…'`   | `emptySearchText?: ReactNode` — `'No results'`           | through the `input` slot's `value` / `onValueChange` | —                                                                                  | `emptyBootstrapText?: ReactNode` (`'Type to search'`)          |
+| `ChatComposerInput` | one `searchSource` per entry in `triggers[]`      | the caller's source, per trigger                       | — (the composer's own `placeholder`)              | `triggers[].emptySearchResultsText?: string`             | —                                                    | —                                                                                  | `triggers[].loadingText`, `triggers[].menuLabel`, `debounceMs` |
+| `PowerSearch`       | a structured filter expression, not a typed query | the caller's per-field `searchSource?` (value pickers) | internal (`@astryx.powersearch.placeholder`)      | —                                                        | —                                                    | —                                                                                  | `maxSearchResults?: number`                                    |
 
 Four drift axes are visible in that table, and each one is a separate decision
 somebody made alone:
@@ -320,13 +313,11 @@ coexist indefinitely, not replace.
   deprecation costs little here and no user problem justifies breaking
   callsites that a cycle would carry.
 
-**`Tokenizer.hasCreate` needs no migration.** An earlier reading treated it as
-a collision, because `Tokenizer`'s `hasCreate` is a boolean with no callback
-while #6829 proposed a handler for `MultiSelector`. OQ5 settles it the other
-way: `Tokenizer` mints the token itself and reports it through
+**`Tokenizer.hasCreate` needs no migration.** `Tokenizer`'s `hasCreate` is a
+boolean with no callback: `Tokenizer` mints the token itself and reports it through
 `onChange(items, {item, type: 'create'})`, which is exactly the shape DEC-3
 describes, so `Tokenizer` already conforms and changes nothing.
-`MultiSelector` converges on it when #6829 returns.
+A `MultiSelector` create capability takes the same shape (FR5).
 
 ## Current-state impact
 
@@ -344,8 +335,7 @@ describes, so `Tokenizer` already conforms and changes nothing.
   `component:CommandPalette` cite this record instead of each recording a
   private copy. `component:MultiSelector` is `authority: draft` and is drafting
   exactly such a copy; that claim is withdrawn in favour of FR5 and FR6 here.
-- [#6829](https://github.com/meta/astryx/pull/6829) is blocked on this
-  ruling. Its `hasCreate` + `onCreate` pair is rejected by FR5, which admits
+- A `hasCreate` + `onCreate` pair on `MultiSelector` is rejected by FR5, which admits
   the same user need as `hasCreate` alone, reported through the component's
   existing `onChange` with a descriptor naming the creation — the shape
   `Tokenizer` already ships — so the capability cannot be half-configured and

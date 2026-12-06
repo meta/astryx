@@ -406,17 +406,13 @@ DEC-6 does not require unrelated components to add a new floor.
   collapse the field onto the value. Its clear control is separately positioned,
   and current source-busy feedback is an in-flow static clock without
   `aria-busy`; selected, source-busy, and grouped combinations do not have the
-  focused geometry coverage required by FR1–FR3 and FR7. PRs
-  [#5555](https://github.com/meta/astryx/pull/5555) and
-  [#5682](https://github.com/meta/astryx/pull/5682) document attempted
-  implementations and are non-authoritative evidence. Any implementation keeps its
+  focused geometry coverage required by FR1–FR3 and FR7. Any implementation keeps its
   DOM/CSS mechanism component-owned and must be reviewed against this contract at
   its exact head.
 - **Tokenizer state geometry and grouped admission:** current main positions
   `endContent` and clear controls out of flow without reserving their rendered
   width, so narrow input content can pass underneath them. Token count can also
-  change intrinsic inline size. PR #5555 is non-authoritative evidence of an
-  attempted component-local reserve. Tokenizer is InputGroup-compatible:
+  change intrinsic inline size. Tokenizer is InputGroup-compatible:
   `component:Tokenizer` FR30 records its grouped mode under FR3, with a
   single-line overflow treatment and ungrouped behavior unchanged.
 - **Selector source-state semantics:** Selector and MultiSelector keep provided
@@ -440,10 +436,8 @@ DEC-6 does not require unrelated components to add a new floor.
   members whose direct control and owning root reliably expose resolved size.
   Eligible members preserve attached placement; unsupported wrapped, custom, tall,
   and translucent surfaces retain component-owned placement, normally detached.
-  [PR #5769](https://github.com/meta/astryx/pull/5769) is non-authoritative
-  evidence of an attempted implementation that derives overlap from a descendant
-  `data-size`; that mechanism does not by itself establish eligibility or root-size
-  ownership.
+  Overlap derived from a descendant `data-size` does not by itself establish
+  eligibility or root-size ownership.
 - **On-screen keyboard (FR13):** TextInput, TextArea, and NumberInput meet FR13
   through `spec:AST-099` FR9, apart from the missing scroll range (its Gap 11),
   a modal BottomSheet shorter than `tall` (its Gap 19), and Back in Firefox for

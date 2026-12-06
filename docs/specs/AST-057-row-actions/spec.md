@@ -442,7 +442,7 @@ destructive verb fires, which is why it is the default. Commit is kept because b
 gesture was modelled on uses for its one-verb rows.
 
 Rejected: commit-only as the sole model — it cannot grow into resting
-without a default change. Rejected: a boolean `hasFullSwipe` — under `reveal` the full swipe is already on and under `commit` it is the whole behavior, so a boolean gates the wrong axis. Rejected: a `hasCommitAnimation` flag — the slide-out is how a commit confirms and `commit` already decides it; a second switch for one thing is the boolean-plus-handler duplication rejected on `hasCreate`. Rejected: requiring the row to stay out after every commit (#6821) — a committed "Mark read" row is still there.
+without a default change. Rejected: a boolean `hasFullSwipe` — under `reveal` the full swipe is already on and under `commit` it is the whole behavior, so a boolean gates the wrong axis. Rejected: a `hasCommitAnimation` flag — the slide-out is how a commit confirms and `commit` already decides it; a second switch for one thing is the boolean-plus-handler duplication rejected on `hasCreate`. Rejected: requiring the row to stay out after every commit — a committed "Mark read" row is still there.
 
 ### DEC-3 — The capability is `Item`'s; where it is available follows the row's role
 
@@ -637,7 +637,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 | replacement | `swipe={createSwipe(…)}` (FR1)                                                                                                                                                                                                                                                                                                                     |
 | codemod     | 0.8.0's `astryx upgrade` runs DEP-0017's rewrite, the same codemod callers could already run early, over any remaining site and reports what it cannot prove                                                                                                                                                                                       |
 | rollback    | Restore the props, the types, and the loader from the final-patch baseline                                                                                                                                                                                                                                                                         |
-| state       | `pending` — lands in 0.8.0, a declared minor, with its `[breaking]` Changeset                                                                                                                                                                                                                                                                      |
+| state       | `pending`                                                                                                                                                                                                                                                                                                                                          |
 
 ### DEC-9 — A flick reveals; only a deliberate drag fires
 
