@@ -24,6 +24,8 @@ import {FormLayoutContext} from '../FormLayout/FormLayoutContext';
 import {useInputGroup} from '../InputGroup/InputGroupContext';
 import {useDevWarning} from '../hooks/useDevWarning';
 
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
+
 /** Root styling props a Field-composed input does not accept. */
 export type FieldInputForbiddenStyleProp = 'xstyle' | 'className' | 'style';
 
