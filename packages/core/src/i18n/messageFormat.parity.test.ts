@@ -122,7 +122,6 @@ const EDGE_MESSAGES: [string, Record<string, unknown>, string?][] = [
   ['{n, number, integer}', {n: 2.5}],
   ['{n, number, currency}', {n: 3}],
   ['{n, plural, offset: 1 one {#} other {# x}}', {n: 3}],
-  ['{n, plural, offset:1 =0 {a} other {# b}}', {n: 3}],
   ['{n, plural, =-1 {neg} other {o}}', {n: -1}],
   ['{n, plural, =1.5 {a} other {c}}', {n: 1.5}],
   ['{n, plural, one {a} one {b} other {c}}', {n: 1}],

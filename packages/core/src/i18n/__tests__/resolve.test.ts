@@ -294,7 +294,7 @@ describe('resolve — ICU MessageFormat', () => {
       undefined,
     );
     // We don't have a de catalog so falls back to en's PATTERN, but the
-    // number formatting uses the locale passed to IntlMessageFormat.
+    // number formatting uses the provider locale.
     expect(out).toContain('1.000');
   });
 
