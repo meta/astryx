@@ -30,7 +30,7 @@ one comment, one thread, or a list of threads with a composer, and adds what its
 own surface needs: its emoji picker, its typing line, its own actions. The
 family is a set of parts a product arranges, named for what each part renders,
 so that a product meets its own need by composing the parts and Comments keeps a
-prop only for behavior it owns (`architecture:public-component-api/<composed-patterns>`).
+prop only for behavior it owns (`architecture:public-component-api/INV33`).
 
 ## Non-goals
 
@@ -49,14 +49,14 @@ prop only for behavior it owns (`architecture:public-component-api/<composed-pat
   and `CommentComposer` (a draft input that posts). Each part's props type is
   `<Part>Props`, and each hook is `use<Name>`, as in Core's `Chat*` family
   (`ChatMessage`, `ChatMessageList`, `ChatComposer`)
-  (`architecture:public-component-api` INV2; `architecture:public-component-api/<name-by-what-it-renders>`).
+  (`architecture:public-component-api` INV2; DEC-1).
 - **FR2 — One comment stands on its own.** `Comment` renders one comment
   (author, avatar, time, edited, unread and resolved state, body, reactions and
   actions) outside any list or thread. With no surrounding `CommentList` or
   `CommentThread`, it shows the comment and offers only the actions whose
-  callbacks it receives (`architecture:public-component-api/<one-item-is-a-part>`).
+  callbacks it receives (DEC-2).
 - **FR3 — Larger parts compose smaller ones.** Comments is a pattern built from
-  parts (`architecture:public-component-api/<composed-patterns>`): its owned
+  parts (`architecture:public-component-api/INV33`): its owned
   behavior lives in one place, the provider (FR4), and its body extends through
   Markdown plugins; everything else a product adds is composed. `CommentThread` renders its
   comments as `Comment` parts, and `CommentList` renders `CommentThread` parts.
@@ -83,7 +83,7 @@ prop only for behavior it owns (`architecture:public-component-api/<composed-pat
 
   No part takes a prop that hands a product's piece through (a replacement
   slot, a render override, a flag for a piece, or a layout number such as a
-  column width) (`architecture:public-component-api/<composed-patterns>`).
+  column width) (`architecture:public-component-api/INV33`).
 
 - **FR6 — Placement lines up by composition.** A child placed in a thread's
   content column lines up with the comment text, and a child placed in its
@@ -139,7 +139,7 @@ Props for owned behavior and data stay: the viewer, the mode, the actions,
 drafts, selection, loading, errors, pagination, density, the highlight color,
 reaction options, typeahead sources, uploads and `loadVersions`. So do
 `markdownPlugins` and `markdownInlinePlugins`: the comment body extends through
-Markdown plugins, which `architecture:public-component-api/<composed-patterns>`
+Markdown plugins, which `architecture:public-component-api/INV33`
 keeps as a prop.
 
 ## Verification
@@ -159,14 +159,51 @@ keeps as a prop.
 
 ## Decision log
 
-The pattern's shape (parts, not one component with slot props) follows
-`architecture:public-component-api/<composed-patterns>`; this record decides
-nothing beyond it.
+### DEC-1 — The parts are named Comment, CommentThread, CommentList and CommentComposer
+
+**Reference:** `spec:AST-145/DEC-1`
+**Decider:** proposed; Cindy Zhang's card decides
+
+FR1. Raised by Cindy Zhang's question, 2026-12-06 07:51 PT: "Whys it is
+comments and not like comment list?" The list part's name stays OQ1.
+
+### DEC-2 — One comment stands on its own
+
+**Reference:** `spec:AST-145/DEC-2`
+**Decider:** proposed; Cindy Zhang's card decides
+
+FR2. Raised by Cindy Zhang's question, 2026-12-06 07:52 PT: "ehat about a
+single individual comment? This component feels monolihic snd perhaps we
+should write specs on our api principles".
+
+### DEC-3 — Comments is built from parts, and a product piece is a child of its part
+
+**Reference:** `spec:AST-145/DEC-3`
+**Decider:** Cindy Zhang, 2026-12-06 07:57 PT, through
+`architecture:public-component-api/INV33`
+
+FR3, FR4 and FR5: the pattern is built from parts, its owned behavior lives in
+one provider, and its body keeps its Markdown plugin extension, as INV33 rules.
+
+### DEC-4 — A child lines up without a width
+
+**Reference:** `spec:AST-145/DEC-4`
+**Decider:** proposed; Cindy Zhang's card decides
+
+FR6.
+
+### DEC-5 — A standalone comment is an article, and a composed typing line is announced once
+
+**Reference:** `spec:AST-145/DEC-5`
+**Decider:** proposed; Cindy Zhang's card decides
+
+FR9 and FR10.
 
 ## Open questions
 
 - **OQ1 — The list part's name: `CommentList` or `Comments`.** (`human-api`)
   `CommentList` names what it renders and matches `ChatMessageList`; `Comments`
   keeps today's import for Lab callers.
-- **OQ2 — Whether a named element prop counts as a pass-through.**
-  (`human-api`) Settled by the API-principles work.
+- **OQ2 — Whether a named element prop counts as a pass-through under
+  `architecture:public-component-api/INV33`.** (`human-api`)
+  `architecture:public-component-api` owns the answer.
