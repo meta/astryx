@@ -6461,6 +6461,13 @@ describe('Selector renderTrigger', () => {
       />,
     );
     expect(getPill()).toHaveAccessibleName('Favorite fruit Banana');
+    expect(getPill()).toHaveAccessibleName(
+      builtInName({
+        value: 'Banana',
+        hasSearch: true,
+        'aria-label': 'Favorite fruit',
+      }),
+    );
   });
 
   it('names the combobox with the label then a caller aria-labelledby', () => {
@@ -6669,6 +6676,24 @@ describe('Selector renderTrigger', () => {
   });
 
   it('inside an InputGroup, the group names the control even with a caller aria-label', () => {
+    const {container, unmount} = render(
+      <InputGroup label="Filters">
+        <Selector
+          label="Status"
+          options={OPTIONS}
+          aria-label="Favorite"
+          onChange={() => {}}
+        />
+      </InputGroup>,
+    );
+    const builtIn = container.querySelector<HTMLElement>(
+      'button[aria-haspopup]',
+    );
+    if (builtIn == null) {
+      throw new Error('The built-in trigger did not render');
+    }
+    const expected = computeAccessibleName(builtIn);
+    unmount();
     render(
       <InputGroup label="Filters">
         <Selector
@@ -6680,7 +6705,8 @@ describe('Selector renderTrigger', () => {
         />
       </InputGroup>,
     );
-    expect(getPill()).toHaveAccessibleName('Filters Status');
+    expect(expected).toBe('Filters Status');
+    expect(getPill()).toHaveAccessibleName(expected);
   });
 
   it('passes a caller onPointerDownCapture and onPointerEnter to the control', () => {

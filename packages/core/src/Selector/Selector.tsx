@@ -1021,12 +1021,12 @@ interface SelectorPropsBase<
    * it gets the role, popup state and name the built-in trigger has in the
    * same state, opens the list, anchors it, and gets focus back whenever the
    * list closes while it is in the document. It is named as the built-in
-   * trigger is: by the label with its Required or Optional marker, or by your
-   * `aria-label`, and with `hasSearch` on an editable selector then by the
-   * value. `description`, the
-   * status message, the clear action, the
-   * spinner and the chevron do not render, and `container*` and `control*`
-   * have no effect. `htmlName` still submits the selected value.
+   * trigger is. Outside an InputGroup that is the label with its Required or
+   * Optional marker, or your `aria-label`; inside one, the group and input
+   * labels. With `hasSearch` on an editable selector the value follows.
+   * `description`, the status message, the clear action, the spinner and the
+   * chevron do not render, and `container*` and `control*` have no effect.
+   * `htmlName` still submits the selected value.
    *
    * Hover and pressed paint stay yours. The open state reaches your control
    * as `aria-expanded` on the given props, so style it from the rendered
@@ -2483,7 +2483,6 @@ export function Selector<T extends SelectorOptionType>(
   const inputLabelPart = inputGroup && (
     <VisuallyHidden id={inputLabelId}>{label}</VisuallyHidden>
   );
-  // The read-only and required texts the trigger's aria-describedby names.
   const descriptionParts = (
     <>
       {isEffectivelyReadOnly && (
@@ -2558,9 +2557,9 @@ export function Selector<T extends SelectorOptionType>(
         {/* The shared trigger props are typed as plain HTML attributes; their
             values are the narrower ones SelectorRenderTriggerProps states. */}
         {renderTrigger(triggerProps as SelectorRenderTriggerProps)}
-        {/* The parts the props name and describe the control with. Hidden:
-            a reference still reads them, and the page does not. The label
-            holds the marker the Field label would show. */}
+        {/* The parts the props name and describe the control with. The page
+            does not show them; a screen reader reads them through the
+            references. The label holds the marker the Field label shows. */}
         {inputLabelPart}
         <span hidden id={fieldLabelId}>
           {label}
