@@ -47,7 +47,7 @@ system_specs: [spec:AST-003, spec:AST-017]
 | Behavior                | A floating card of rich, possibly interactive content anchored to a trigger. It opens on hover after `delay`, on focus, and on a tap that `touchTrigger` allows, stays open while the pointer is on the trigger or card, and closes on leave, Escape, or a tap outside. With `label` it is a named dialog the trigger names while open (and advertises, when the trigger's role supports it); without, a group that describes the trigger. With `touchTrigger="none"`, touch never opens it. |
 | End-user impact         | Mouse, keyboard, and touch users can open the preview, move into it to use its actions, and dismiss it; screen-reader users hear it as a named dialog, announced as a popup on a button or link trigger, or as the trigger's description. Under the default `touchTrigger="auto"`, a tap on a trigger that performs an action performs only that action.                                                                                                                                     |
 | Builder impact          | `touchTrigger` answers whether it is safe to consume a tap to show the card (DEC-1): keep the default `auto` on a trigger that performs an action, pass `tap` where a tap only reveals the card, and pass `none` where a tap must never show it.                                                                                                                                                                                                                                             |
-| Compatibility/readiness | One additive public prop, `renderTrigger` (`[feat]`); `touchTrigger` keeps its released values and its default `auto`. Three implementation gaps (see Current-state impact).                                                                                                                                                                                                                                                                                                                 |
+| Compatibility/readiness | One additive public prop, `renderTrigger` (`[feat]`); `touchTrigger` keeps its released values and its default `auto`. Five implementation gaps (see Current-state impact).                                                                                                                                                                                                                                                                                                                  |
 | Review checks           | Reject an unnamed `dialog`, a card that cannot be hovered or dismissed (WCAG 1.4.13), Escape in the page that also closes a layer underneath, `aria-expanded` set on a trigger whose role does not support it, a `renderTrigger` type that accepts no `label`, paint or a role written onto a caller's control, or a tap under `touchTrigger="auto"` that both performs the trigger's action and shows the card.                                                                             |
 | Governing rules         | WCAG 1.4.13, 2.1.1; `family:overlay-dismissal`; `spec:AST-003` FR4; `spec:AST-017` (lifecycle); `architecture:public-component-api` INV9, INV21; `architecture:layer-runtime`; `architecture:interaction-modality`; `architecture:component-theming-surface`.                                                                                                                                                                                                                                |
 
@@ -100,6 +100,15 @@ Consumer migration instructions belong in consumer docs and release notes.
   and `spec:AST-055` AR3 requires a close while focus is inside the card to
   return focus to a caller's `renderTrigger` control while it is in the
   document; FR2 also bounds that return to a control that can take focus.
+- **A controlled close reads the page's document.** When `isOpen` becomes
+  `false`, the hook finds the card and the focused element in the trigger's
+  document, not in its shadow root, so a `renderTrigger` control inside a
+  shadow root gets no focus back from that close (FR2, `spec:AST-055` AR3).
+  Escape, the pointer leaving and a press outside read the control's root.
+- **A controlled close arms the re-show guard without checking focus.** When
+  `isOpen` becomes `false` with focus in the card, the hook arms the guard and
+  focuses the trigger whether or not focus lands. After it, a natively
+  `disabled`, hidden or removed trigger's next real focus opens no card (FR4).
 
 ## Ownership boundary
 
