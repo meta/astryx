@@ -1,0 +1,843 @@
+{
+  "packages/charts/src/Chart.tsx": [
+    "component:useLayoutEffect"
+  ],
+  "packages/charts/src/ChartTooltip.tsx": [
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/charts/src/marks/dotGL.tsx": [
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/charts/src/marks/dotGLInteractive.tsx": [
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/charts/src/marks/heatmapGL.tsx": [
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/charts/src/marks/streamGL.tsx": [
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/AlertDialog/useAlertMotion.ts": [
+    "unreasoned:useEffect",
+    "unreasoned:useEffect",
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/AppShell/AppShell.tsx": [
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/BottomSheet/BottomSheet.tsx": [
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect",
+    "component:useInsertionEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect"
+  ],
+  "packages/core/src/BottomSheet/BottomSheetPanel.tsx": [
+    "component:useEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect"
+  ],
+  "packages/core/src/BottomSheet/BottomSheetSwitcher.tsx": [
+    "component:useEffect",
+    "component:useEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect"
+  ],
+  "packages/core/src/BottomSheet/useSheetGestures.ts": [
+    "unreasoned:useEffect",
+    "unreasoned:useEffect",
+    "unreasoned:useEffect",
+    "unreasoned:useEffect",
+    "unreasoned:useEffect",
+    "unreasoned:useEffect",
+    "unreasoned:useLayoutEffect",
+    "unreasoned:useLayoutEffect",
+    "unreasoned:useLayoutEffect"
+  ],
+  "packages/core/src/Breadcrumbs/BreadcrumbItem.tsx": [
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/Button/Button.tsx": [
+    "component:useEffect"
+  ],
+  "packages/core/src/Calendar/Calendar.tsx": [
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/Carousel/Carousel.tsx": [
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/Chat/ChatComposerInput.tsx": [
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/Chat/ChatMessageList.tsx": [
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/Chat/useChatDictation.ts": [
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/Chat/useChatNewMessages.ts": [
+    "unreasoned:useEffect",
+    "unreasoned:useInsertionEffect"
+  ],
+  "packages/core/src/Chat/useChatStreamScroll.ts": [
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/Chat/useSpeechRecognition.ts": [
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/Chat/useTriggerMenu.tsx": [
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/CodeBlock/CodeBlock.tsx": [
+    "component:useEffect",
+    "component:useEffect",
+    "component:useInsertionEffect",
+    "component:useInsertionEffect"
+  ],
+  "packages/core/src/Collapsible/Collapsible.tsx": [
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect"
+  ],
+  "packages/core/src/CommandPalette/CommandPalette.tsx": [
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/CommandPalette/CommandPaletteInput.tsx": [
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/CommandPalette/CommandPaletteItem.tsx": [
+    "component:useEffect"
+  ],
+  "packages/core/src/ComplexSelector/ComplexSelector.tsx": [
+    "component:useInsertionEffect"
+  ],
+  "packages/core/src/ContextMenu/ContextMenu.tsx": [
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/DateInput/MonthPager.tsx": [
+    "component:useEffect",
+    "component:useEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect"
+  ],
+  "packages/core/src/DateInput/MonthScroller.tsx": [
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect"
+  ],
+  "packages/core/src/DateInput/NativeDateField.tsx": [
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/DateInput/PickerWheel.tsx": [
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/DateInput/TouchDateField.tsx": [
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/DateInput/Wheel.tsx": [
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/DateInput/useCalendarPresentation.ts": [
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/DateInput/useOwnScrollGesture.ts": [
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/DateInput/usePointerDragScroll.ts": [
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/DateInput/useScrollSettle.ts": [
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/DateTimeInput/DateTimeInput.tsx": [
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/DateTimeInput/NativeDateSegment.tsx": [
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/DateTimeInput/NativeTimeSegment.tsx": [
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/DateTimeInput/TouchDateTimeField.tsx": [
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/Dialog/Dialog.tsx": [
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect"
+  ],
+  "packages/core/src/Dialog/DialogHeader.tsx": [
+    "component:useEffect"
+  ],
+  "packages/core/src/Drawer/useDrawerDialogPresence.ts": [
+    "unreasoned:useEffect",
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/DropdownMenu/DropdownMenu.tsx": [
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/DropdownMenu/DropdownMenuSubMenu.tsx": [
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/DropdownMenu/MenuBottomSheet.tsx": [
+    "component:useEffect"
+  ],
+  "packages/core/src/Field/useEntryErrorReport.ts": [
+    "unreasoned:useEffect",
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/FieldStatus/useFieldStatusAnnouncement.ts": [
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/HoverCard/useHoverCard.tsx": [
+    "unreasoned:useEffect",
+    "unreasoned:useEffect",
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/Layer/gestureCounter.ts": [
+    "component:useEffect"
+  ],
+  "packages/core/src/Layer/modalOutlet.ts": [
+    "component:useEffect",
+    "component:useEffect",
+    "component:useLayoutEffect"
+  ],
+  "packages/core/src/Layer/outsidePress.ts": [
+    "component:useEffect"
+  ],
+  "packages/core/src/Layer/toastHost.tsx": [
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/Layer/useLayer.tsx": [
+    "unreasoned:useEffect",
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/Layer/useLayerDismissal.ts": [
+    "unreasoned:useEffect",
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/Layer/useTouchTrigger.ts": [
+    "unreasoned:useEffect",
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/Lightbox/Lightbox.tsx": [
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/MobileNav/MobileNav.tsx": [
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/MobileNav/MobileNavToggle.tsx": [
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/MultiSelector/MultiSelector.tsx": [
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/NumberInput/NumberInput.tsx": [
+    "component:useEffect"
+  ],
+  "packages/core/src/Outline/useOutlineFromDOM.ts": [
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/Outline/useScrollSpy.ts": [
+    "unreasoned:useEffect",
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/Pagination/Pagination.tsx": [
+    "component:useEffect"
+  ],
+  "packages/core/src/Popover/Popover.tsx": [
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/Popover/usePopover.tsx": [
+    "unreasoned:useEffect",
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/Popover/usePopoverSurfaceMotion.ts": [
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/PowerSearch/PowerSearch.tsx": [
+    "component:useEffect"
+  ],
+  "packages/core/src/PowerSearch/PowerSearchBottomSheet.tsx": [
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect"
+  ],
+  "packages/core/src/PowerSearch/PowerSearchEditPopover.tsx": [
+    "component:useEffect"
+  ],
+  "packages/core/src/Resizable/ResizeHandle.tsx": [
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/SegmentedControl/useSegmentedSelectionMotion.ts": [
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/Selector/Selector.tsx": [
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/Selector/SelectorBottomSheetFrame.tsx": [
+    "component:useEffect"
+  ],
+  "packages/core/src/SideNav/SideNav.tsx": [
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect"
+  ],
+  "packages/core/src/SideNav/SideNavCollapseButton.tsx": [
+    "component:useLayoutEffect"
+  ],
+  "packages/core/src/Slider/Slider.tsx": [
+    "component:useEffect"
+  ],
+  "packages/core/src/Slider/useSliderTouch.ts": [
+    "unreasoned:useEffect",
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/Stepper/Step.tsx": [
+    "component:useLayoutEffect"
+  ],
+  "packages/core/src/Swipe/SwipeActionsLayer.tsx": [
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/Switch/Switch.tsx": [
+    "component:useEffect"
+  ],
+  "packages/core/src/TabList/TabList.tsx": [
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/Table/plugins/columnResize/useTableColumnResize.tsx": [
+    "unreasoned:useEffect",
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/Table/plugins/infiniteScroll/useTableInfiniteScroll.tsx": [
+    "unreasoned:useEffect",
+    "unreasoned:useLayoutEffect",
+    "unreasoned:useLayoutEffect",
+    "unreasoned:useLayoutEffect"
+  ],
+  "packages/core/src/Table/plugins/rowExpansion/useTableRowExpansion.tsx": [
+    "unreasoned:useLayoutEffect",
+    "unreasoned:useLayoutEffect",
+    "unreasoned:useLayoutEffect",
+    "unreasoned:useLayoutEffect",
+    "unreasoned:useLayoutEffect",
+    "unreasoned:useLayoutEffect",
+    "unreasoned:useLayoutEffect"
+  ],
+  "packages/core/src/Table/plugins/selection/useTableSelection.tsx": [
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/Table/plugins/stickyColumns/useTableStickyColumns.tsx": [
+    "unreasoned:useLayoutEffect",
+    "unreasoned:useLayoutEffect"
+  ],
+  "packages/core/src/Table/plugins/tree/useTableTreeData.tsx": [
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/Table/useBaseTablePlugins.ts": [
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/Text/TruncationTooltip.tsx": [
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/Text/cutTextOnKeyboardFocus.tsx": [
+    "component:useEffect"
+  ],
+  "packages/core/src/TimeInput/TimeInput.tsx": [
+    "component:useEffect"
+  ],
+  "packages/core/src/Timer/Timer.tsx": [
+    "component:useEffect"
+  ],
+  "packages/core/src/Timestamp/Timestamp.tsx": [
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/Toast/Toast.tsx": [
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/Toast/ToastViewport.tsx": [
+    "component:useEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect"
+  ],
+  "packages/core/src/Toast/useToastGesture.ts": [
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/Tokenizer/Tokenizer.tsx": [
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/Tokenizer/TokenizerBottomSheet.tsx": [
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/Tooltip/useTooltip.tsx": [
+    "unreasoned:useEffect",
+    "unreasoned:useEffect",
+    "unreasoned:useEffect",
+    "unreasoned:useEffect",
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/TopNav/TopNavMegaMenu.tsx": [
+    "component:useEffect"
+  ],
+  "packages/core/src/TreeList/TreeList.tsx": [
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect"
+  ],
+  "packages/core/src/Typeahead/BaseTypeahead.tsx": [
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect",
+    "component:useInsertionEffect"
+  ],
+  "packages/core/src/gestures/useGestureRecognizer.ts": [
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/hooks/ModalAnnounceProvider.tsx": [
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/hooks/useActionGroupTracking.ts": [
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/hooks/useAnnounceRenderedText.ts": [
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/hooks/useBusyAnnouncement.ts": [
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/hooks/useClickableContainer.ts": [
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/hooks/useClipboard.ts": [
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/hooks/useCommittedRef.ts": [
+    "unreasoned:useInsertionEffect"
+  ],
+  "packages/core/src/hooks/useDevWarning.ts": [
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/hooks/useFocusTrap.ts": [
+    "unreasoned:useEffect",
+    "unreasoned:useEffect",
+    "unreasoned:useEffect",
+    "unreasoned:useEffect",
+    "unreasoned:useEffect",
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/hooks/useHighlightedOptionScroll.ts": [
+    "unreasoned:useEffect",
+    "unreasoned:useEffect",
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/hooks/useHotkeys.ts": [
+    "unreasoned:useEffect",
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/hooks/useImageMode.ts": [
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/hooks/useInputStatusIcon.tsx": [
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/hooks/useKeyboardHint.tsx": [
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/hooks/useLongPress.ts": [
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/hooks/useMenuHover.ts": [
+    "unreasoned:useEffect",
+    "unreasoned:useEffect",
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/hooks/useMenuPress.ts": [
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/hooks/usePager.ts": [
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/hooks/usePressFeedback.ts": [
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/hooks/useScrollLock.ts": [
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/hooks/useScrollOverflow.ts": [
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/hooks/useStreamingText.ts": [
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/hooks/useTypeahead.ts": [
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/keyboard/useMobileKeyboard.ts": [
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/theme/Theme.tsx": [
+    "component:useEffect",
+    "component:useInsertionEffect"
+  ],
+  "packages/core/src/utils/interactionModality.ts": [
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/core/src/utils/useFocusAcrossSwap.ts": [
+    "unreasoned:useEffect"
+  ],
+  "packages/core/src/utils/useFocusLeavingChange.ts": [
+    "unreasoned:useLayoutEffect",
+    "unreasoned:useLayoutEffect"
+  ],
+  "packages/lab/src/Chart/Chart.tsx": [
+    "component:useLayoutEffect"
+  ],
+  "packages/lab/src/Chart/ChartDotGL.tsx": [
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/lab/src/Chart/ChartDotGLInteractive.tsx": [
+    "component:useEffect"
+  ],
+  "packages/lab/src/Chart/ChartHeatmapGL.tsx": [
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/lab/src/Chart/ChartStreamGL.tsx": [
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/lab/src/Chat/ChatTypingIndicator.tsx": [
+    "component:useEffect"
+  ],
+  "packages/lab/src/Chat/ChatVirtualizer.tsx": [
+    "component:useEffect",
+    "component:useEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect"
+  ],
+  "packages/lab/src/CircularProgress/CircularProgress.tsx": [
+    "component:useLayoutEffect"
+  ],
+  "packages/lab/src/CodeEditor/CodeEditor.tsx": [
+    "component:useEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect"
+  ],
+  "packages/lab/src/Comments/CommentComposer.tsx": [
+    "component:useEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect"
+  ],
+  "packages/lab/src/Comments/CommentsContext.tsx": [
+    "component:useEffect"
+  ],
+  "packages/lab/src/Comments/useCommentThreadDismissal.ts": [
+    "unreasoned:useEffect",
+    "unreasoned:useLayoutEffect"
+  ],
+  "packages/lab/src/DialogHeroHeader/DialogHeroHeader.tsx": [
+    "component:useLayoutEffect"
+  ],
+  "packages/lab/src/DiffViewer/DiffViewer.tsx": [
+    "component:useInsertionEffect"
+  ],
+  "packages/lab/src/EmojiPicker/EmojiPicker.tsx": [
+    "component:useEffect"
+  ],
+  "packages/lab/src/LineClamp/LineClamp.tsx": [
+    "component:useLayoutEffect"
+  ],
+  "packages/lab/src/ListInput/ListInput.tsx": [
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect"
+  ],
+  "packages/lab/src/LogStream/LogStream.tsx": [
+    "component:useEffect"
+  ],
+  "packages/lab/src/MediaPlayer/AudioPlayer.tsx": [
+    "component:useEffect"
+  ],
+  "packages/lab/src/MediaPlayer/MediaPlayer.tsx": [
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/lab/src/MediaPlayer/MediaPlayerContext.ts": [
+    "component:useEffect"
+  ],
+  "packages/lab/src/NavigationStack/NavigationStack.tsx": [
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect"
+  ],
+  "packages/lab/src/PageControl/PageControl.tsx": [
+    "component:useLayoutEffect",
+    "component:useLayoutEffect"
+  ],
+  "packages/lab/src/PageControl/PageControlTouch.ts": [
+    "component:useEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect"
+  ],
+  "packages/lab/src/Radial/RadialChart.tsx": [
+    "component:useLayoutEffect"
+  ],
+  "packages/lab/src/Radial/RadialTooltip.tsx": [
+    "component:useLayoutEffect"
+  ],
+  "packages/lab/src/RefreshControl/refreshTouchController.ts": [
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect",
+    "component:useLayoutEffect"
+  ],
+  "packages/lab/src/RefreshControl/useRefreshControl.ts": [
+    "unreasoned:useEffect",
+    "unreasoned:useEffect",
+    "unreasoned:useEffect",
+    "unreasoned:useLayoutEffect",
+    "unreasoned:useLayoutEffect"
+  ],
+  "packages/lab/src/Schedule/TimeGridView.tsx": [
+    "component:useEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect"
+  ],
+  "packages/lab/src/Schedule/useScheduleViewPopover.ts": [
+    "unreasoned:useEffect",
+    "unreasoned:useEffect"
+  ],
+  "packages/lab/src/TabBar/useTabBarLens.ts": [
+    "unreasoned:useLayoutEffect",
+    "unreasoned:useLayoutEffect"
+  ],
+  "packages/lab/src/TableInfinity/InfinityScrollbar.tsx": [
+    "component:useEffect"
+  ],
+  "packages/lab/src/TableInfinity/useTableInfinityScroll.ts": [
+    "unreasoned:useLayoutEffect"
+  ],
+  "packages/lab/src/TableInfinity/useTableInfinityVirtualization.tsx": [
+    "unreasoned:useLayoutEffect",
+    "unreasoned:useLayoutEffect"
+  ],
+  "packages/lab/src/TableRowExpansionDataSource/useTableRowExpansionDataSource.tsx": [
+    "unreasoned:useEffect"
+  ],
+  "packages/lab/src/TableServerPagination/useLoadingTablePlugin.tsx": [
+    "unreasoned:useLayoutEffect"
+  ],
+  "packages/lab/src/TableServerPagination/useTableServerPagination.tsx": [
+    "unreasoned:useEffect"
+  ],
+  "packages/lab/src/TableTreeDataSource/useTableTreeDataSource.tsx": [
+    "unreasoned:useEffect",
+    "unreasoned:useLayoutEffect"
+  ],
+  "packages/lab/src/ThreeD/ThreeDChart.tsx": [
+    "component:useEffect",
+    "component:useLayoutEffect"
+  ],
+  "packages/lab/src/ThreeD/ThreeDScatterGL.tsx": [
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/lab/src/Tour/Tour.tsx": [
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/lab/src/internal/useScrollEdgeEffect.ts": [
+    "unreasoned:useEffect"
+  ],
+  "packages/lab/src/useStatusAnnouncement.ts": [
+    "unreasoned:useEffect"
+  ],
+  "packages/richtext/src/RichTextEditor.tsx": [
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/richtext/src/RichTextEditorToolbar.tsx": [
+    "component:useEffect"
+  ],
+  "packages/richtext/src/RichTextView.tsx": [
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/richtext/src/internal/BlockDirectionPlugin.tsx": [
+    "component:useLayoutEffect"
+  ],
+  "packages/richtext/src/internal/CodeBackspacePlugin.tsx": [
+    "component:useEffect"
+  ],
+  "packages/richtext/src/internal/CodeBlockHeaderPlugin.tsx": [
+    "component:useEffect"
+  ],
+  "packages/richtext/src/internal/CodePastePlugin.tsx": [
+    "component:useEffect"
+  ],
+  "packages/richtext/src/internal/CodeSyntaxPlugin.tsx": [
+    "component:useEffect"
+  ],
+  "packages/richtext/src/internal/CodeTabPlugin.tsx": [
+    "component:useEffect"
+  ],
+  "packages/richtext/src/internal/DisabledLinkGuardPlugin.tsx": [
+    "component:useEffect"
+  ],
+  "packages/richtext/src/internal/ImageSourceCaretPlugin.tsx": [
+    "component:useEffect"
+  ],
+  "packages/richtext/src/internal/ListItemShortcutsPlugin.tsx": [
+    "component:useEffect"
+  ],
+  "packages/richtext/src/internal/MarkdownExtensionsPlugin.tsx": [
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/richtext/src/internal/SelectAllScopePlugin.tsx": [
+    "component:useEffect"
+  ],
+  "packages/richtext/src/internal/TableColumnFloorPlugin.tsx": [
+    "component:useEffect"
+  ],
+  "packages/richtext/src/internal/TablePastePlugin.tsx": [
+    "component:useEffect"
+  ],
+  "packages/richtext/src/internal/TableScrollRegionPlugin.tsx": [
+    "component:useEffect"
+  ],
+  "packages/richtext/src/internal/TaskCheckboxPlugin.tsx": [
+    "component:useEffect",
+    "component:useEffect"
+  ],
+  "packages/richtext/src/internal/ToolbarLinkPopover.tsx": [
+    "component:useEffect"
+  ],
+  "packages/vega/src/VegaChart.tsx": [
+    "component:useEffect"
+  ]
+}

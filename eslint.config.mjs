@@ -10,6 +10,7 @@ import eslintReact from '@eslint-react/eslint-plugin';
 import reactCompiler from 'eslint-plugin-react-compiler';
 import astryxPlugin from './internal/eslint-plugin-astryx/index.js';
 import {scope as internalBarrelScope} from './internal/eslint-plugin-astryx/no-internal-barrel-import.js';
+import {scope as componentEffectsScope} from './internal/eslint-plugin-astryx/no-component-effects.js';
 import {scope as nullishGuardScope} from './internal/eslint-plugin-astryx/no-nullish-jsx-guard.js';
 import {scope as truthyGuardScope} from './internal/eslint-plugin-astryx/no-truthy-jsx-guard.js';
 import {scope as privateAttributeScope} from './internal/eslint-plugin-astryx/no-raw-private-attribute.js';
@@ -42,6 +43,18 @@ const astryxConfig = isStrictMode
   ? astryxPlugin.configs.strict
   : astryxPlugin.configs.recommended;
 const reactSeverity = isStrictMode ? 'error' : 'warn';
+
+// Effects that existed when `@astryx/no-component-effects` arrived, by
+// repo-relative file, one entry per Effect. The list only shrinks.
+const componentEffectsBaseline = JSON.parse(
+  readFileSync(
+    path.join(
+      import.meta.dirname,
+      'internal/eslint-plugin-astryx/no-component-effects.baseline.json',
+    ),
+    'utf8',
+  ),
+);
 
 // Barrel imports that existed when `@astryx/no-internal-barrel-import` arrived,
 // by repo-relative file. The list only shrinks.
@@ -991,6 +1004,22 @@ export default defineConfig(
       '@astryx/no-internal-barrel-import': [
         reactSeverity,
         {baseline: internalBarrelBaseline, root: import.meta.dirname},
+      ],
+    },
+  },
+  // No Effect in a component file; an Effect in a hook file names its
+  // reason (architecture:react-component-runtime INV3a). Today's Effects are
+  // baselined.
+  {
+    files: componentEffectsScope.files,
+    ignores: componentEffectsScope.ignores,
+    plugins: {
+      '@astryx': astryxEslintPlugin,
+    },
+    rules: {
+      '@astryx/no-component-effects': [
+        'error',
+        {baseline: componentEffectsBaseline, root: import.meta.dirname},
       ],
     },
   },
