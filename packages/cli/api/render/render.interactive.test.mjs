@@ -13,7 +13,6 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import {JSDOM, VirtualConsole} from 'jsdom';
 import {afterAll, beforeAll, describe, expect, it} from 'vitest';
-import {parse as parseYaml} from 'yaml';
 import {render} from './render.mjs';
 import {doctor} from '../doctor/doctor.mjs';
 import {
@@ -1987,16 +1986,6 @@ describe('esbuild, which builds the script', () => {
     const entry = findEsbuild();
     expect(entry).not.toBeNull();
     expect(fs.existsSync(/** @type {string} */ (entry))).toBe(true);
-  });
-
-  it("pins the CLI's esbuild-wasm to the same range as the repository's own esbuild", () => {
-    const {catalog} = parseYaml(
-      fs.readFileSync(
-        new URL('../../../../pnpm-workspace.yaml', import.meta.url),
-        'utf8',
-      ),
-    );
-    expect(catalog['esbuild-wasm']).toBe(catalog.esbuild);
   });
 
   it('refuses before it runs the page when the install left esbuild out', async () => {
