@@ -297,7 +297,8 @@ for all 30 shipped locales plus `pseudo`.
   - apostrophe quoting.
 
   The message syntax (names, keys, white space, `=N` and `offset:` values, tags,
-  and quoting) reads as the reference implementation reads it. Outside the
+  and quoting) reads as the reference implementation reads it. `date` and `time` arguments use the Gregorian calendar whatever the
+  locale's calendar (INV10). Outside the
   subset, other number skeleton tokens and date and time skeletons may format
   differently; an unread number or date skeleton token is left out and warns
   once in development.
