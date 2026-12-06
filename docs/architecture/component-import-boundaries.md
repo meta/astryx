@@ -25,6 +25,21 @@ deciding_specs: [spec:AST-116/DEC-12, component:Timestamp/DEC-1]
 
 <!-- Describe the system, not the project: present tense, what it does. No proposals, history, pull requests, or research in the record; see docs/contributing/spec-writing.md and report its rubric results in the pull request. -->
 
+<!-- review-applicability:v1 -->
+
+```json
+{
+  "scope": "global",
+  "concerns": {
+    "deferred-load": {
+      "names": ["createModuleLoader"],
+      "patterns": ["\\bimport\\(\\s*['\"`]", "(?<![\\w.])(?:React\\.)?lazy\\("],
+      "claims": ["INV1", "INV11", "DEC-6"]
+    }
+  }
+}
+```
+
 ## Contract at a glance
 
 | Area                    | Contract                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |

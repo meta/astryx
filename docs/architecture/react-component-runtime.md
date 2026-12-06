@@ -76,6 +76,14 @@ deciding_specs:
       ],
       "patterns": ["addEventListener\\(\\s*['\"](?:pointerdown|keydown)['\"]"],
       "claims": ["INV16"]
+    },
+    "focus-return-opener": {
+      "names": ["trackLayerFocus"],
+      "patterns": [
+        "\\bdocument\\.activeElement\\b",
+        "\\b\\w*[oO]pener\\w*Ref\\b"
+      ],
+      "claims": ["INV16"]
     }
   }
 }
