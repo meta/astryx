@@ -257,9 +257,9 @@ action. DEC-1 limit: HoverCard cannot see an action that an element performs
 only through a role-less `onClick`, so it reads that element as having none. HoverCard has no public toggle prop; toggle-style triggers follow
 `component:Tooltip` DEC-1.
 
-### DEC-2 — HoverCard takes the system's `renderTrigger`
+### DEC-3 — HoverCard takes the system's `renderTrigger`
 
-**Reference:** `component:HoverCard/DEC-2`
+**Reference:** `component:HoverCard/DEC-3`
 **Decider:** `cixzhang`, `2026-12-04` (records-decided: `spec:AST-055` FR1 and
 DEC-1, approved 2026-10-02)
 
