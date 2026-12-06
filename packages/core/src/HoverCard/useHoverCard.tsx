@@ -366,10 +366,8 @@ export function useHoverCardInternal(
   // event to clear it.
   const returnFocusToTrigger = useCallback(() => {
     const trigger = triggerRef.current;
-    if (trigger == null || !trigger.isConnected) {
-      return;
-    }
-    if (trigger.ownerDocument.activeElement === trigger) {
+    // A removed trigger takes no focus, so the check below clears the guard.
+    if (trigger == null || trigger.ownerDocument.activeElement === trigger) {
       return;
     }
     isEscapeDismissingRef.current = true;

@@ -300,8 +300,9 @@ export function HoverCard({
   const wrapperRef = useRef<HTMLSpanElement>(null);
   const textOnly = isTextOnly(children);
   const hasRenderTrigger = renderTrigger != null;
-  const hasIgnoredChildren = hasRenderTrigger && isRenderable(children);
-  const isMissingLabel = hasRenderTrigger && !label;
+  // Read only for a development warning; production builds drop it.
+  const hasIgnoredChildren =
+    process.env.NODE_ENV !== 'production' && isRenderable(children);
 
   // Determine if hover indication should be shown
   const showHoverIndication =
@@ -346,7 +347,7 @@ export function HoverCard({
               'the control `renderTrigger` renders is the only trigger.',
           );
         }
-        if (isMissingLabel) {
+        if (!label) {
           console.warn(
             'HoverCard: `renderTrigger` needs `label`: without it no card ' +
               'renders, and the control gets only `ref`.',
@@ -355,7 +356,7 @@ export function HoverCard({
       }
       controlRef(element);
     },
-    [controlRef, hasIgnoredChildren, isMissingLabel],
+    [controlRef, hasIgnoredChildren, label],
   );
 
   // The wrapper's first element is the trigger, and it can be replaced after
