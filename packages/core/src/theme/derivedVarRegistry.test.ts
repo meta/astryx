@@ -416,6 +416,12 @@ const CROSS_COMPONENT_VARS: Record<string, string[]> = {
  * name. The list should shrink over time, not grow.
  */
 const VARS_WITHOUT_DERIVED_MAPPING = new Set([
+  // The scroll bounds of each TransferList panel's body. The panel target is
+  // the panel, not the body that scrolls inside it, so no property a theme
+  // sets on a target maps onto them. A theme sets them through
+  // transferListVars.
+  '--transfer-list-panel-min-block-size',
+  '--transfer-list-panel-max-block-size',
   // No standard CSS property maps onto these — they are component behaviors.
   '--button-focus-offset',
   '--button-icon-only-aspect',
