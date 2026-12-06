@@ -232,7 +232,7 @@ Read from source, with no focused test (evidence gap):
   one open since mount, a pen's tap after its hover included.
 - FR7: `isOpen={true}` keeping the card open when focus leaves the trigger.
 - FR8: `hasHoverIndication={true}`.
-- FR2 (`renderTrigger`): a Button in a `* + *` row; a row spaced by `a + a` or one that sets every item's `display`; a hovering pen after a tap; a hidden or removed control after a close.
+- FR2 (`renderTrigger`): a Button in a `* + *` row; a row spaced by `a + a` or one that sets every item's `display`; a hovering pen after a tap; a hidden control after a close.
 
 Checked only in a browser, with no unit test:
 
