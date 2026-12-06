@@ -212,7 +212,13 @@ Consumer migration instructions belong in consumer docs and release notes.
   under `LIST_LAYOUT`, a registered key in the internal leaf module
   `motion/listLayoutKey.ts`: `motion/animatedLayout.ts` writes it on the
   handle and `List/listLayoutUpdates.ts` reads it. No other module imports
-  it, and no package entry exports it.
+  it, and no package entry exports it. The row tracker that measures FR12's
+  rows before a commit and plays their changes after it comes with the
+  handle too: `useAnimatedLayout` puts the internal module
+  `List/listLayoutTracker.ts` among the layout calls, so a List given no
+  handle loads none of it. What a leaving row showed on screen is kept in the
+  internal leaf module `List/listKeptStyles.ts`, which ListItem's
+  `keepPresentation` writes and the tracker reads, so neither loads the other.
 
 ## Accessibility contract
 
