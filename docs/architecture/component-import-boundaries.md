@@ -33,7 +33,10 @@ deciding_specs: [spec:AST-116/DEC-12, component:Timestamp/DEC-1]
   "concerns": {
     "deferred-load": {
       "names": ["createModuleLoader"],
-      "patterns": ["\\bimport\\(\\s*['\"`]", "(?<![\\w.])(?:React\\.)?lazy\\("],
+      "patterns": [
+        "(?<!typeof\\s)\\bimport\\((?!\\s*['\"`][^'\"`]*['\"`]\\s*\\)\\.[A-Z])",
+        "(?<![\\w.])(?:React\\.)?lazy\\("
+      ],
       "claims": ["INV1", "INV11", "DEC-6"]
     }
   }

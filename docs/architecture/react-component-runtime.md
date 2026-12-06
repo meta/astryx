@@ -80,7 +80,7 @@ deciding_specs:
     "focus-return-opener": {
       "names": ["trackLayerFocus"],
       "patterns": [
-        "\\bdocument\\.activeElement\\b",
+        "\\.activeElement\\b",
         "\\b\\w*[oO]pener\\w*Ref\\b"
       ],
       "claims": ["INV16"]
