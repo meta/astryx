@@ -151,7 +151,12 @@ const styles = stylex.create({
     backgroundColor: colorVars['--color-background-popover'],
     backgroundImage: 'none',
     boxShadow: shadowVars['--shadow-med'],
-    color: colorVars['--color-text-secondary'],
+    // Named for forced colors too: the unread dot opts out of forced colors
+    // and inherits this value, which the browser has not yet forced.
+    color: {
+      default: colorVars['--color-text-secondary'],
+      '@media (forced-colors: active)': 'ButtonText',
+    },
     cursor: {
       default: 'pointer',
       ':is(:disabled,[aria-disabled="true"])': 'default',

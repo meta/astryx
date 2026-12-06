@@ -96,6 +96,24 @@ describe('CommentPin', () => {
     },
   );
 
+  it('resolves an unknown runtime size to sm', () => {
+    const {container} = render(
+      <CommentPin
+        label="Open annotation from Ada"
+        participants={[ADA]}
+        // An untyped caller can pass any string.
+        size={'xl' as 'sm'}
+      />,
+    );
+
+    expect(
+      screen.getByRole('button', {name: 'Open annotation from Ada'}),
+    ).toHaveAttribute('data-size', 'sm');
+    expect(
+      container.querySelector('.astryx-avatar')?.getAttribute('style') ?? '',
+    ).toContain('20px');
+  });
+
   it("passes each participant's src to its Avatar", () => {
     const {container} = render(
       <CommentPin
@@ -571,6 +589,40 @@ describe('CommentPin', () => {
     );
     for (const name of forcedAtoms) {
       expect(pin).not.toHaveClass(name);
+    }
+  });
+
+  it('gives an unread pin ButtonText in forced colors, which its dot inherits (FR10)', () => {
+    // The dot opts out of forced colors and paints `currentColor`, so it
+    // inherits the pin's color before the browser forces it. The pin names
+    // the forced button text color itself, so the dot matches the forced
+    // text whatever palette the system uses.
+    const atoms = (style: stylex.StyleXStyles) =>
+      stylex
+        .props(style)
+        .className!.split(' ')
+        .filter(name => name.includes('x') && !name.includes('__'));
+    const forced = stylex.create({
+      text: {
+        color: {default: null, '@media (forced-colors: active)': 'ButtonText'},
+      },
+    });
+    const forcedAtoms = atoms(forced.text);
+    expect(forcedAtoms.length).toBeGreaterThan(0);
+
+    render(
+      <CommentPin
+        label="Open unread annotation from Ada"
+        participants={[ADA]}
+        unreadCount={1}
+      />,
+    );
+
+    const pin = screen.getByRole('button', {
+      name: 'Open unread annotation from Ada',
+    });
+    for (const name of forcedAtoms) {
+      expect(pin).toHaveClass(name);
     }
   });
 
