@@ -179,9 +179,10 @@ export interface TabListProps extends Omit<BaseProps<HTMLElement>, 'onChange'> {
  * stop's box. One is the focus ring (offset + width) of a control in the strip
  * that is not a tab, such as an action Button. The other is the selected
  * indicator; `--_tab-indicator-bottom` moves it down when a divider rail is
- * reserved. A tab's own ring draws inside the tab (`tabFocusRing.stylex.ts`). The strip pads by that much and takes the padding
- * straight back off with a negative margin, so nothing is clipped and the tabs
- * stay exactly where they were.
+ * reserved. The strip pads by that much and takes the padding straight back
+ * off with a negative margin, so nothing is clipped and the tabs stay exactly
+ * where they were. A tab's own ring draws inside the tab
+ * (`tabFocusRing.stylex.ts`), so it needs no room.
  *
  * A bleed is not free, though. The padding is real geometry: the strip's
  * border box sticks out of the TabList's, and any ancestor that scrolls counts
