@@ -9,7 +9,7 @@ import {
   compactNumber,
   currency,
 } from '@astryxdesign/charts';
-import {useLocale} from '@astryxdesign/core';
+import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
 import {
   customersByQuarterData,
   departmentSpendData,
@@ -18,6 +18,11 @@ import {
   ordersByChannelData,
 } from './_data';
 
+/**
+ * `bar()` draws one bar for each drawable value on a categorical axis. This
+ * page shows single, stacked, grouped, grouped and stacked, and negative bars.
+ * Use bars to compare values across categories or periods.
+ */
 const meta: Meta<typeof Chart> = {
   title: 'Charts/Marks/Bar',
   component: Chart,
@@ -26,32 +31,32 @@ const meta: Meta<typeof Chart> = {
 export default meta;
 
 function CurrencyAxes() {
-  const locale = useLocale();
   return (
     <>
       <ChartAxis position="bottom" />
-      <ChartAxis position="left" formatTick={currency('$', locale)} />
+      <ChartAxis position="left" formatTick={currency('$')} />
     </>
   );
 }
 
 function CompactAxes() {
-  const locale = useLocale();
   return (
     <>
       <ChartAxis position="bottom" />
-      <ChartAxis
-        position="left"
-        formatTick={value => compactNumber(value, locale)}
-      />
+      <ChartAxis position="left" formatTick={compactNumber} />
     </>
   );
 }
 
 /**
  * Compare one value across periods. Revenue rises through the year and peaks
- * in December. Check: bars start at $0, and the tooltip shows each month's
- * revenue.
+ * in December. This story also shows an explicit color: `color` takes any CSS
+ * color, here the data token `--color-data-categorical-teal`. An explicit
+ * color wins over the theme palette; most other chart stories omit `color`
+ * and get palette colors in series order. `formatValue: currency('$')` makes
+ * the tooltip and the hidden data table read in dollars, like the axis.
+ * Check: bars start at $0, every bar is teal, and the tooltip shows each
+ * month's revenue, such as "$152.3K" for December.
  */
 export const Default: StoryObj = {
   render: () => (
@@ -60,7 +65,13 @@ export const Default: StoryObj = {
       xKey="month"
       title="Monthly revenue"
       subtitle="US dollars, January to December"
-      series={[bar('revenue', {color: '#3b82f6', label: 'Revenue'})]}
+      series={[
+        bar('revenue', {
+          color: dataVars['--color-data-categorical-teal'],
+          label: 'Revenue',
+          formatValue: currency('$'),
+        }),
+      ]}
       tooltip
       grid={<ChartGrid />}
       axes={<CurrencyAxes />}
@@ -82,8 +93,8 @@ export const Stacked: StoryObj = {
       title="Orders by channel"
       subtitle="Orders per month, January to December"
       series={[
-        bar('online', {color: '#3b82f6', stack: 'totals', label: 'Online'}),
-        bar('inStore', {color: '#f59e0b', stack: 'totals', label: 'In-store'}),
+        bar('online', {stack: 'totals', label: 'Online'}),
+        bar('inStore', {stack: 'totals', label: 'In-store'}),
       ]}
       legend={{position: 'bottom', alignment: 'center'}}
       grid={<ChartGrid />}
@@ -106,8 +117,16 @@ export const Grouped: StoryObj = {
       title="Budget and actual spend"
       subtitle="US dollars by department, Q3"
       series={[
-        bar('budget', {color: '#93c5fd', group: 'compare', label: 'Budget'}),
-        bar('actual', {color: '#3b82f6', group: 'compare', label: 'Actual'}),
+        bar('budget', {
+          group: 'compare',
+          label: 'Budget',
+          formatValue: currency('$'),
+        }),
+        bar('actual', {
+          group: 'compare',
+          label: 'Actual',
+          formatValue: currency('$'),
+        }),
       ]}
       legend={{position: 'top', alignment: 'end'}}
       grid={<ChartGrid />}
@@ -176,7 +195,12 @@ export const NegativeValues: StoryObj = {
       xKey="month"
       title="Net cash flow"
       subtitle="US dollars per month, January to December"
-      series={[bar('netCashFlow', {color: '#3b82f6', label: 'Net cash flow'})]}
+      series={[
+        bar('netCashFlow', {
+          label: 'Net cash flow',
+          formatValue: currency('$'),
+        }),
+      ]}
       grid={<ChartGrid />}
       axes={<CurrencyAxes />}
       height={300}

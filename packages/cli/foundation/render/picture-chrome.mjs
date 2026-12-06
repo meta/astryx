@@ -52,6 +52,11 @@ const browser = spawn(
     '--no-sandbox',
     '--hide-scrollbars',
     '--remote-debugging-pipe',
+    // The throwaway profile stores no secret. Without these flags, each
+    // browser start asks the system keychain (macOS) or password store
+    // (Linux) for access, and the person sees a dialog.
+    '--use-mock-keychain',
+    '--password-store=basic',
     // The browser's own network off: a picture asks the network for nothing.
     ...QUIET_BROWSER_ARGS,
     `--user-data-dir=${path.join(os.tmpdir(), 'profile')}`,

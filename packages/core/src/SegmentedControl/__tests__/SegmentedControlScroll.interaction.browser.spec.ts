@@ -13,7 +13,7 @@
  *   the track is, and a blur-cancelled mouse press still reveals its segment;
  *   and that a mouse press dragged off a scrolling
  *   track's edge selects the segment shown there, never a hidden one
- * @position Interaction proof for component:SegmentedControl FR15
+ * @position Interaction proof for component:SegmentedControl FR16
  */
 
 import {

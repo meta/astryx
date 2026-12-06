@@ -4,19 +4,21 @@
  * @file marks/referenceLine.tsx
  * @output Horizontal or vertical reference line/band annotation. Labels are
  *   clamped to stay fully inside the plot (which is clipped) for both
- *   orientations, and non-finite y/x values render nothing.
+ *   orientations, and a value with no position renders nothing. A number
+ *   places on a numeric x axis; a string names a category on a categorical
+ *   one, and an x range covers its categories whole.
  */
 
-import type {SeriesDef} from '../types';
+import {warnOnce} from '@astryxdesign/core/utils';
+import type {ChartScale, SeriesDef} from '../types';
 import {isBandScale} from '../utils';
+import {AnnotationLabel, BADGE_H, clamp, labelWidth} from './annotationLabel';
 
-export interface ReferenceLineOptions {
-  /** Horizontal reference at this y value */
-  y?: number;
-  /** Second y value — draws a shaded band between y and y2 */
-  y2?: number;
-  /** Vertical reference at this x value */
-  x?: number;
+// Bundlers replace this value at build time, so production drops the warning
+// text. The declaration lets a product without Node's types type-check it.
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
+
+interface ReferenceLineStyle {
   /** Line/band color */
   color?: string;
   /** Stroke width (for lines) */
@@ -25,70 +27,66 @@ export interface ReferenceLineOptions {
   strokeDasharray?: string;
   /** Text label */
   label?: string;
-  /** Label position */
+  /**
+   * Label position: along the line for a horizontal reference; the bottom
+   * (`start`) or the top (`end`) of the plot for a vertical one
+   */
   labelPosition?: 'start' | 'end';
-  /** Band fill opacity (when y2 is set) */
+  /** Band fill opacity (when y2 or x2 is set) */
   bandOpacity?: number;
 }
 
-// Badge dimensions — matches crosshair label style.
-const BADGE_H = 14;
-const BADGE_RX = 3;
-const LABEL_FONT_SIZE = 10;
-// Rough per-glyph advance + horizontal padding for width estimation.
-const LABEL_CHAR_W = 6.5;
-const LABEL_PAD = 12;
-
-const clamp = (v: number, lo: number, hi: number): number =>
-  Math.max(lo, Math.min(v, hi));
-
-/** Estimated badge width for a label (0 when there's no label). */
-function labelWidth(label: string | undefined): number {
-  return label ? label.length * LABEL_CHAR_W + LABEL_PAD : 0;
+interface HorizontalReferenceLineOptions extends ReferenceLineStyle {
+  /** Horizontal reference at this y value */
+  y?: number;
+  /** Second y value — draws a shaded band between y and y2 */
+  y2?: number;
+  x?: never;
+  x2?: never;
 }
 
+interface VerticalReferenceLineOptions extends ReferenceLineStyle {
+  /**
+   * Vertical reference at this x: a number on a numeric x axis, or a category
+   * name on a categorical x axis
+   */
+  x: number | string;
+  /**
+   * Second x value — draws a shaded band between x and x2. On a categorical
+   * x axis the band covers both categories whole.
+   */
+  x2?: number | string;
+  y?: never;
+  y2?: never;
+}
+
+/** A horizontal reference (`y`, `y2`) or a vertical one (`x`, `x2`). */
+export type ReferenceLineOptions =
+  HorizontalReferenceLineOptions | VerticalReferenceLineOptions;
+
 /**
- * The label badge, positioned by its top-left corner so callers can clamp it
- * into the plot uniformly regardless of orientation.
+ * The pixel span a value owns on the x axis, or null when it has no position.
+ * A number on a numeric axis owns one point. A category owns its step: its
+ * band plus half the gap on each side, so ranges on adjacent categories meet.
  */
-function ReferenceLabel({
-  x,
-  topY,
-  width,
-  color,
-  text,
-}: {
-  x: number;
-  topY: number;
-  width: number;
-  color: string;
-  text: string;
-}) {
-  return (
-    <g transform={`translate(${x},${topY})`} pointerEvents="none">
-      <rect
-        x={0}
-        y={0}
-        width={width}
-        height={BADGE_H}
-        rx={BADGE_RX}
-        fill="var(--color-background-popover)"
-        fillOpacity={0.85}
-        stroke={color}
-        strokeWidth={0.5}
-      />
-      <text
-        x={width / 2}
-        y={BADGE_H / 2}
-        dy="0.35em"
-        textAnchor="middle"
-        fontSize={LABEL_FONT_SIZE}
-        fontWeight={500}
-        fill={color}>
-        {text}
-      </text>
-    </g>
-  );
+function xExtent(
+  value: number | string,
+  xScale: ChartScale,
+): [number, number] | null {
+  if (isBandScale(xScale)) {
+    const bandStart = typeof value === 'string' ? xScale(value) : undefined;
+    if (bandStart == null) {
+      return null;
+    }
+    const center = bandStart + xScale.bandwidth() / 2;
+    const halfStep = xScale.step() / 2;
+    return [center - halfStep, center + halfStep];
+  }
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return null;
+  }
+  const px = xScale(value);
+  return Number.isFinite(px) ? [px, px] : null;
 }
 
 /**
@@ -97,6 +95,7 @@ function ReferenceLabel({
  * @example
  * ```
  * series={[line('revenue'), referenceLine({y: 100, label: 'Target'})]}
+ * series={[line('visitors'), referenceLine({x: 'Jun 10', x2: 'Jun 11', label: 'Outage'})]}
  * ```
  */
 export function referenceLine(options: ReferenceLineOptions): SeriesDef {
@@ -172,7 +171,7 @@ export function referenceLine(options: ReferenceLineOptions): SeriesDef {
                 strokeDasharray={strokeDasharray}
               />
               {label && (
-                <ReferenceLabel
+                <AnnotationLabel
                   x={bx}
                   topY={labelTopY}
                   width={textW}
@@ -197,7 +196,7 @@ export function referenceLine(options: ReferenceLineOptions): SeriesDef {
               strokeDasharray={strokeDasharray}
             />
             {label && (
-              <ReferenceLabel
+              <AnnotationLabel
                 x={bx}
                 topY={labelTopY}
                 width={textW}
@@ -209,18 +208,88 @@ export function referenceLine(options: ReferenceLineOptions): SeriesDef {
         );
       }
 
-      // Vertical reference line (linear x only — a band scale has no pixel
-      // position for an arbitrary numeric x).
-      if (options.x != null && !isBandScale(xScale)) {
-        if (!Number.isFinite(options.x)) {
+      if (options.x != null) {
+        const from = xExtent(options.x, xScale);
+        if (from == null) {
           return null;
         }
-        const px = xScale(options.x);
-        if (!Number.isFinite(px)) {
-          return null;
+        const to = options.x2 != null ? xExtent(options.x2, xScale) : null;
+        if (
+          process.env.NODE_ENV !== 'production' &&
+          options.x2 != null &&
+          to == null
+        ) {
+          warnOnce(
+            'charts/referenceLine/x2-without-position',
+            'referenceLine',
+            'x2 has no position on this x axis, so only the line at x draws. ' +
+              'A number places on a numeric x axis; a string names a category ' +
+              'of a categorical x axis.',
+            options.x2,
+          );
         }
-        const desiredTopY = labelPosition === 'end' ? 4 : height - BADGE_H - 4;
-        const labelTopY = clamp(desiredTopY, 0, height - BADGE_H);
+        const labelTopY = clamp(
+          labelPosition === 'end' ? 4 : height - BADGE_H - 4,
+          0,
+          height - BADGE_H,
+        );
+        const center = (from[0] + from[1]) / 2;
+        const start = to != null ? Math.min(from[0], to[0]) : center;
+        const end = to != null ? Math.max(from[1], to[1]) : center;
+
+        // Equal numeric ends fall through to the single line.
+        if (end > start) {
+          const visibleStart = Math.max(start, 0);
+          const visibleEnd = Math.min(end, width);
+          // A range that only touches the plot edge has no fill to show.
+          if (visibleEnd <= visibleStart) {
+            return null;
+          }
+          const edges = [start, end].filter(e => e >= 0 && e <= width);
+          // The badge needs its width plus a 2px inset on each side, and its
+          // full height; when the plot is smaller, the range draws no badge.
+          const badgeFits = bxMax >= 2 && height >= BADGE_H;
+          const bx = clamp(
+            (visibleStart + visibleEnd) / 2 - textW / 2,
+            2,
+            bxMax,
+          );
+          return (
+            <g>
+              <rect
+                x={visibleStart}
+                y={0}
+                width={visibleEnd - visibleStart}
+                height={height}
+                fill={color}
+                opacity={bandOpacity}
+              />
+              {edges.map((edge, i) => (
+                <line
+                  key={i}
+                  x1={edge}
+                  x2={edge}
+                  y1={0}
+                  y2={height}
+                  stroke={color}
+                  strokeWidth={strokeWidth}
+                  strokeDasharray={strokeDasharray}
+                />
+              ))}
+              {label && badgeFits && (
+                <AnnotationLabel
+                  x={bx}
+                  topY={labelTopY}
+                  width={textW}
+                  color={color}
+                  text={label}
+                />
+              )}
+            </g>
+          );
+        }
+
+        const px = (start + end) / 2;
         const bx = clamp(px - textW / 2, 2, bxMax);
         return (
           <g>
@@ -234,7 +303,7 @@ export function referenceLine(options: ReferenceLineOptions): SeriesDef {
               strokeDasharray={strokeDasharray}
             />
             {label && (
-              <ReferenceLabel
+              <AnnotationLabel
                 x={bx}
                 topY={labelTopY}
                 width={textW}

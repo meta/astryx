@@ -73,12 +73,9 @@ vi.mock('@astryxdesign/core/Layout', async importOriginal => ({
   true;
 
 function panelPosition(menu: HTMLElement | null): {
-  left?: string | null;
+  left?: string;
   top?: string;
   transform?: string;
-  insetInlineStart?: string;
-  overflowY?: string;
-  maxHeight?: string;
 } {
   return JSON.parse(menu?.getAttribute('data-style') ?? '{}');
 }
@@ -307,175 +304,16 @@ describe('useLongPressHookUsage example', () => {
     expect(container.textContent).toContain('Pinned via right-click (88, 36).');
   });
 
-  it('opens the Actions panel beside the button, never over it', () => {
+  it('reaches every action from the Actions menu without a hold', () => {
     renderExample();
-    const surface = getSurface();
-    vi.spyOn(surface, 'getBoundingClientRect').mockReturnValue(
-      DOMRect.fromRect({x: 0, y: 0, width: 340, height: 216}),
-    );
-    const actionsButton = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('button'),
-    ).find(button => button.textContent === 'Actions');
-    if (!actionsButton) {
-      throw new Error('Expected the Actions button');
-    }
-    // The surface's style while the panel is open.
-    let openSurfaceStyle: ReturnType<typeof panelPosition> = {};
-    const openFrom = (rect: DOMRect) => {
-      vi.spyOn(actionsButton, 'getBoundingClientRect').mockReturnValue(rect);
-      act(() => {
-        actionsButton.click();
-      });
-      const menu = container.querySelector<HTMLElement>('[role="group"]');
-      openSurfaceStyle = panelPosition(surface);
-      act(() => {
-        surface.dispatchEvent(
-          new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}),
-        );
-      });
-      return menu;
-    };
-
-    // The button at the end of its row: the panel opens before it.
-    const before = openFrom(
-      DOMRect.fromRect({x: 236, y: 16, width: 88, height: 40}),
-    );
-    expect(before?.textContent).toContain('Opened by button at (48, 16)');
-    expect(panelPosition(before).left).toBe(
-      'clamp(0px, 48px, calc(100% - 180px))',
-    );
-
-    // The button wrapped to the start of its own row: the panel opens after it.
-    const after = openFrom(
-      DOMRect.fromRect({x: 16, y: 64, width: 88, height: 40}),
-    );
-    expect(after?.textContent).toContain('Opened by button at (112, 64)');
-    expect(openSurfaceStyle).not.toHaveProperty('overflowY');
-
-    // A narrow card has no room on either side of the button, so the panel
-    // opens below it in both left-to-right and right-to-left layouts. It does
-    // not move up over the button. It keeps to the room below the button and
-    // scrolls its own actions, so the surface neither grows nor scrolls, and a
-    // centered preview around the example does not shift.
-    vi.spyOn(surface, 'getBoundingClientRect').mockReturnValue(
-      DOMRect.fromRect({x: 0, y: 0, width: 260, height: 216}),
-    );
-
-    const belowLtr = openFrom(
-      DOMRect.fromRect({x: 16, y: 64, width: 88, height: 40}),
-    );
-    expect(belowLtr?.textContent).toContain('Opened by button at (16, 112)');
-    expect(panelPosition(belowLtr)).toMatchObject({
-      left: null,
-      insetInlineStart: '16px',
-      top: '112px',
-      transform: 'none',
-      overflowY: 'auto',
-      maxHeight: '104px',
-    });
-    expect(openSurfaceStyle).not.toHaveProperty('overflowY');
-
-    // A button too near the end edge: the panel's end edge meets the button's.
-    const belowEnd = openFrom(
-      DOMRect.fromRect({x: 156, y: 64, width: 88, height: 40}),
-    );
-    expect(belowEnd?.textContent).toContain('Opened by button at (64, 112)');
-    expect(panelPosition(belowEnd)).toMatchObject({
-      left: null,
-      insetInlineStart: '64px',
-      top: '112px',
-      transform: 'none',
-      overflowY: 'auto',
-      maxHeight: '104px',
-    });
-    expect(openSurfaceStyle).not.toHaveProperty('overflowY');
-
-    // Right to left: the button starts the row at the right edge, and the
-    // panel's start edge meets the button's start edge, measured from the
-    // right, so a scrollbar on the left cannot move it.
-    surface.style.direction = 'rtl';
-    const belowRtl = openFrom(
-      DOMRect.fromRect({x: 156, y: 64, width: 88, height: 40}),
-    );
-    expect(belowRtl?.textContent).toContain('Opened by button at (64, 112)');
-    expect(panelPosition(belowRtl)).toMatchObject({
-      left: null,
-      insetInlineStart: '16px',
-      top: '112px',
-      transform: 'none',
-      overflowY: 'auto',
-      maxHeight: '104px',
-    });
-    expect(openSurfaceStyle).not.toHaveProperty('overflowY');
-  });
-
-  it('cuts the last visible action of a below-button panel through its middle', () => {
-    // Rows of the panel, from its top: three 40px actions after a 38px note.
-    const rowTops: Record<string, number> = {
-      'Copy link': 38,
-      'Pin draft': 78,
-      Dismiss: 118,
-    };
-    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(
-      function (this: HTMLElement) {
-        return this.getAttribute('role') === 'group' ? 166 : 0;
-      },
-    );
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
-      function (this: HTMLElement) {
-        const label = this.textContent ?? '';
-        if (this.tagName === 'BUTTON' && label in rowTops) {
-          return DOMRect.fromRect({
-            x: 16,
-            y: 112 + rowTops[label],
-            width: 160,
-            height: 40,
-          });
-        }
-        // One spy answers for every element: a spy on one element would
-        // replace this prototype spy for all of them.
-        if (this.dataset.testid === 'long-press-surface') {
-          return DOMRect.fromRect({x: 0, y: 0, width: 260, height: 216});
-        }
-        if (this.hasAttribute('aria-expanded')) {
-          return DOMRect.fromRect({x: 16, y: 64, width: 88, height: 40});
-        }
-        return DOMRect.fromRect({
-          x: 0,
-          y: this.getAttribute('role') === 'group' ? 112 : 0,
-          width: 0,
-          height: 0,
-        });
-      },
-    );
-    renderExample();
-    const actionsButton = container.querySelector<HTMLButtonElement>(
-      'button[aria-expanded]',
-    );
-    if (!actionsButton) {
-      throw new Error('Expected the Actions button');
-    }
-    act(() => {
-      actionsButton.click();
-    });
-    const menu = container.querySelector<HTMLElement>('[role="group"]');
-    // The room below the button is 104px. "Pin draft" shows 60% at 102px;
-    // "Dismiss" would need 142px. So the panel stops at 102px, through the
-    // middle of "Pin draft", and the cut row shows that the list scrolls.
-    expect(panelPosition(menu)).toMatchObject({
-      top: '112px',
-      overflowY: 'auto',
-      maxHeight: '102px',
-    });
-  });
-
-  it('provides an explicit Actions button fallback and returns focus when closed', () => {
-    renderExample();
-
     const findButton = (label: string) =>
-      Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find(
-        button => button.textContent === label,
+      Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find(
+        button => button.textContent?.trim() === label,
       );
+    const findItem = (label: string) =>
+      Array.from(
+        document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+      ).find(item => item.textContent?.includes(label));
 
     const actionsButton = findButton('Actions');
     expect(actionsButton).toBeDefined();
@@ -484,28 +322,109 @@ describe('useLongPressHookUsage example', () => {
     act(() => {
       actionsButton?.click();
     });
-
     expect(actionsButton?.getAttribute('aria-expanded')).toBe('true');
-    const menu = container.querySelector<HTMLElement>('[role="group"]');
-    expect(menu).not.toBeNull();
-    expect(menu?.textContent).toContain('Opened by button');
+    // The Actions path opens Core's menu, not the at-point panel.
+    expect(container.querySelector('[role="group"]')).toBeNull();
 
+    act(() => {
+      findItem('Copy link')?.click();
+    });
+    expect(container.textContent).toContain(
+      'Copied link via the Actions menu.',
+    );
+
+    act(() => {
+      actionsButton?.click();
+    });
+    act(() => {
+      findItem('Pin draft')?.click();
+    });
+    expect(container.textContent).toContain('Pinned via the Actions menu.');
+  });
+
+  it('closes the at-point panel when the Actions menu opens', () => {
+    renderExample();
+    const surface = getSurface();
+    act(() => {
+      surface.dispatchEvent(
+        new MouseEvent('contextmenu', {
+          bubbles: true,
+          cancelable: true,
+          clientX: 40,
+          clientY: 40,
+        }),
+      );
+    });
+    expect(container.querySelector('[role="group"]')).not.toBeNull();
+
+    const actionsButton = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button'),
+    ).find(button => button.textContent?.trim() === 'Actions');
+    act(() => {
+      actionsButton?.click();
+    });
+    expect(actionsButton?.getAttribute('aria-expanded')).toBe('true');
+    expect(container.querySelector('[role="group"]')).toBeNull();
+  });
+
+  it('closes the Actions menu when the at-point panel opens', () => {
+    renderExample();
+    const surface = getSurface();
+    const actionsButton = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button'),
+    ).find(button => button.textContent?.trim() === 'Actions');
+    act(() => {
+      actionsButton?.click();
+    });
+    expect(actionsButton?.getAttribute('aria-expanded')).toBe('true');
+
+    act(() => {
+      surface.dispatchEvent(
+        new MouseEvent('contextmenu', {
+          bubbles: true,
+          cancelable: true,
+          clientX: 40,
+          clientY: 40,
+        }),
+      );
+    });
+    expect(container.querySelector('[role="group"]')).not.toBeNull();
+    // The popover stays mounted while closed; the trigger reports its state.
+    expect(actionsButton?.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('returns focus to Actions when the at-point panel closes', () => {
+    renderExample();
+    const surface = getSurface();
+    const findButton = (label: string) =>
+      Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find(
+        button => button.textContent?.trim() === label,
+      );
+    const actionsButton = findButton('Actions');
+    const openAtPointer = () => {
+      act(() => {
+        surface.dispatchEvent(
+          new MouseEvent('contextmenu', {
+            bubbles: true,
+            cancelable: true,
+            clientX: 40,
+            clientY: 40,
+          }),
+        );
+      });
+    };
+
+    openAtPointer();
     const copyButton = findButton('Copy link');
     copyButton?.focus();
     act(() => {
       copyButton?.click();
     });
-
     expect(container.querySelector('[role="group"]')).toBeNull();
-    expect(container.textContent).toContain('Copied link via button');
     expect(document.activeElement).toBe(actionsButton);
 
-    // Reopen and close with Escape; focus should return to Actions button.
-    act(() => {
-      actionsButton?.click();
-    });
+    openAtPointer();
     const dismissButton = findButton('Dismiss');
-    expect(dismissButton).toBeDefined();
     dismissButton?.focus();
     act(() => {
       dismissButton?.dispatchEvent(
@@ -515,14 +434,9 @@ describe('useLongPressHookUsage example', () => {
     expect(container.querySelector('[role="group"]')).toBeNull();
     expect(document.activeElement).toBe(actionsButton);
 
-    // Reopen and close with Dismiss button; focus should return to Actions button.
+    openAtPointer();
     act(() => {
-      actionsButton?.click();
-    });
-    const secondDismissButton = findButton('Dismiss');
-    secondDismissButton?.focus();
-    act(() => {
-      secondDismissButton?.click();
+      findButton('Dismiss')?.click();
     });
     expect(container.querySelector('[role="group"]')).toBeNull();
     expect(document.activeElement).toBe(actionsButton);

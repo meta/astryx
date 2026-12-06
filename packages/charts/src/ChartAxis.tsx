@@ -12,9 +12,10 @@
  * `<ChartGrid>`). To stay consistent with most charts, the bottom axis
  * draws its edge line by default and other positions don't.
  *
- * Continuous-scale labels use d3's tick format by default. It also applies
- * when `formatTick` returns `null` or `undefined`. Labels are auto-thinned to
- * the available width (horizontal) or height (vertical) to avoid overlap.
+ * Without `formatTick`, a continuous tick shows `String(value)`, the shared
+ * default value text, and a band tick shows its category. The default also
+ * applies when `formatTick` returns `null` or `undefined`. Labels are
+ * auto-thinned to the available width or height to avoid overlap.
  *
  * Ticks use CSS transitions for smooth sliding during streaming updates.
  */
@@ -28,6 +29,7 @@ import {colorVars} from '@astryxdesign/core/theme/tokens.stylex';
 import {useChart} from './ChartContext';
 import type {ChartValueFormat} from './types';
 import {isBandScale} from './utils';
+import {defaultValueText} from './valueText';
 import type {ScaleLinear, ScaleTime} from 'd3-scale';
 
 export interface ChartAxisProps {
@@ -134,38 +136,23 @@ export function ChartAxis({
   // and allocates an array that large, so a huge N throws `RangeError: Invalid
   // array length` and crashes the render; a non-finite or negative N would
   // otherwise blank the axis. Clamp to a sane integer (0 still means "no
-  // ticks") and fall back to the default for invalid input. Shared by tick
-  // generation and the auto formatter so the two stay in sync.
+  // ticks") and fall back to the default for invalid input.
   const safeTickCount =
     Number.isFinite(tickCount) && tickCount >= 0
       ? Math.min(Math.floor(tickCount), 1000)
       : 5;
 
-  // Default label formatter. For continuous (linear/time) scales, use d3's own
-  // tick formatter so numbers get sensible precision (no floating-point dust
-  // like "0.30000000000000004") and dates render as calendar labels instead of
-  // `String(Date)`. Band scales keep their category strings.
-  const autoFormat = useMemo<((v: unknown) => string) | null>(() => {
-    if (isBandScale(scale)) {
-      return null;
-    }
-    const continuous = scale as
-      ScaleLinear<number, number> | ScaleTime<number, number>;
-    const fmt = continuous.tickFormat(safeTickCount);
-    return (v: unknown) => fmt(v as number & Date);
-  }, [scale, safeTickCount]);
-
   const format = useCallback(
     (value: unknown): string => {
       const str =
-        formatTick?.(value, locale, calendar) ?? (autoFormat ?? String)(value);
+        formatTick?.(value, locale, calendar) ?? defaultValueText(value);
       if (!truncate) {
         return str;
       }
       const shortened = truncateCharacters(str, truncate, '');
       return shortened === str ? str : shortened + '\u2026';
     },
-    [formatTick, locale, calendar, autoFormat, truncate],
+    [formatTick, locale, calendar, truncate],
   );
 
   const ticks = useMemo(() => {

@@ -64,7 +64,7 @@ surface.
   as UISegmentedControl's does (`component:SegmentedControl` FR14); under a fine
   primary pointer it stays unchanged. While a SegmentedControl's track scrolls,
   nothing lifts and the held selected surface shows no response
-  (`component:SegmentedControl` FR15). Its press timing follows `spec:AST-094`
+  (`component:SegmentedControl` FR16). Its press timing follows `spec:AST-094`
   FR11.
 
 ## Anatomy and hierarchy
