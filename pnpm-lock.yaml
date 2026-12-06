@@ -915,9 +915,6 @@ importers:
       '@stylexjs/stylex':
         specifier: ^0.19.0
         version: 0.19.1
-      intl-messageformat:
-        specifier: ^11.2.9
-        version: 11.2.9
       react:
         specifier: '>=19.0.0'
         version: 19.3.1
@@ -964,6 +961,9 @@ importers:
       '@types/babel__core':
         specifier: ^7.20.5
         version: 7.20.5
+      intl-messageformat:
+        specifier: ^11.2.9
+        version: 11.2.9
       next:
         specifier: 16.4.5
         version: 16.4.5(@babel/core@7.29.7)(@playwright/test@1.61.1)(@types/node@25.9.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

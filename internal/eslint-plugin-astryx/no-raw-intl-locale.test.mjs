@@ -35,6 +35,7 @@ const INFRA_FILE = 'packages/core/src/utils/plainDate.ts';
 const DATE_PARSER_INFRA_FILE = 'packages/core/src/utils/dateParser.ts';
 const COLLATOR_INFRA_FILE = 'packages/core/src/i18n/useCollator.ts';
 const LIST_FORMATTER_INFRA_FILE = 'packages/core/src/i18n/listFormat.ts';
+const MESSAGE_FORMAT_INFRA_FILE = 'packages/core/src/i18n/messageFormat.ts';
 const RELATIVE_TIME_INFRA_FILE =
   'packages/core/src/Timestamp/formatRelativeTime.ts';
 const NUMBER_PARSER_INFRA_FILE =
@@ -144,6 +145,10 @@ tester.run('no-raw-intl-locale', rule, {
     {
       code: `new Intl.ListFormat(locale, {type: 'unit', style: 'short'});`,
       filename: LIST_FORMATTER_INFRA_FILE,
+    },
+    {
+      code: `new Intl.PluralRules(locale, {type: 'ordinal'}).select(2);`,
+      filename: MESSAGE_FORMAT_INFRA_FILE,
     },
     {
       code: `new Intl.RelativeTimeFormat(locale, {style: 'narrow'});`,
