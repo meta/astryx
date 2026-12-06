@@ -21,6 +21,7 @@ import {
   type RefCallback,
 } from 'react';
 import {createTriggerFocusGate} from '../utils/triggerFocus';
+import {isShadowRoot} from '../utils/nodeType';
 import * as stylex from '@stylexjs/stylex';
 import {
   useLayer,
@@ -386,10 +387,13 @@ export function useHoverCardInternal(
       hideLayer();
       return;
     }
+    // A control in a shadow root has its card and its focus there.
     const doc = ownerDocumentOf(triggerRef.current);
+    const root = triggerRef.current?.getRootNode();
+    const scope = isShadowRoot(root) ? root : doc;
     const active = doc?.activeElement ?? null;
-    const isFocusInCard =
-      doc?.getElementById(layerId)?.contains(active) ?? false;
+    const card = scope?.getElementById(layerId) ?? doc?.getElementById(layerId);
+    const isFocusInCard = card?.contains(scope?.activeElement ?? null) ?? false;
     const isFocusStranded =
       isFocusInCard ||
       (isFocusFromCardRef.current && (active == null || active === doc?.body));

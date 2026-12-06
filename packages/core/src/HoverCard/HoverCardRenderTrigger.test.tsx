@@ -354,6 +354,44 @@ describe('HoverCard renderTrigger focus return', () => {
     expect(control).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it('returns focus to a control in a shadow root when the pointer leaves the card', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const shadow = host.attachShadow({mode: 'open'});
+    const container = document.createElement('div');
+    shadow.append(container);
+    render(
+      <HoverCard
+        label="Ruby Cheung"
+        delay={0}
+        hideDelay={0}
+        content={<button type="button">Follow</button>}
+        renderTrigger={props => (
+          <a href="/ruby" {...props}>
+            Ruby
+          </a>
+        )}
+      />,
+      {container},
+    );
+    const control = shadow.querySelector('a') as HTMLElement;
+    fireEvent.mouseEnter(control);
+    advance(0);
+    const follow = shadow.querySelector(
+      '[role="dialog"] button',
+    ) as HTMLElement;
+    act(() => {
+      follow.focus();
+    });
+    const surface = follow.parentElement as HTMLElement;
+    fireEvent.mouseLeave(control);
+    fireEvent.mouseEnter(surface);
+    fireEvent.mouseLeave(surface);
+    advance(0);
+    expect(shadow.activeElement).toBe(control);
+    host.remove();
+  });
+
   it('returns focus to the control after a press outside sends it to the page body', () => {
     const {control, onOpenChange} = renderLinkCard();
     fireEvent.mouseEnter(control);

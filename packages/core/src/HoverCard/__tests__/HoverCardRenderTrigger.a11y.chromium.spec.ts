@@ -66,18 +66,24 @@ test('a link trigger keeps its byline spacing and exposes the card state', async
   page,
 }) => {
   await openStory(page);
-  const gaps = await page.evaluate(() => {
-    const links = [
-      ...document.querySelectorAll<HTMLElement>('[data-testid="byline"] a'),
-    ].map(link => link.getBoundingClientRect());
-    return [links[1].left - links[0].right, links[2].left - links[1].right];
-  });
-  expect(Math.abs(gaps[0] - gaps[1])).toBeLessThan(0.5);
+  const bylineGaps = async () =>
+    page.evaluate(() => {
+      const links = [
+        ...document.querySelectorAll<HTMLElement>('[data-testid="byline"] a'),
+      ].map(link => link.getBoundingClientRect());
+      return [links[1].left - links[0].right, links[2].left - links[1].right];
+    });
+  const closed = await bylineGaps();
+  expect(Math.abs(closed[0] - closed[1])).toBeLessThan(0.5);
   expect(await axExpanded(page, 'link', 'Ruby Cheung')).toBe(false);
 
   await page.getByRole('link', {name: 'Ruby Cheung'}).hover();
   const card = page.getByRole('dialog', {name: 'Ruby Cheung'});
   await expect(card).toBeVisible();
+  // The open card renders outside the row, so the gaps stay the same.
+  const open = await bylineGaps();
+  expect(Math.abs(open[0] - closed[0])).toBeLessThan(0.5);
+  expect(Math.abs(open[1] - closed[1])).toBeLessThan(0.5);
   expect(await axExpanded(page, 'link', 'Ruby Cheung')).toBe(true);
   await expect(page.getByRole('link', {name: 'Ruby Cheung'})).toHaveAttribute(
     'aria-controls',
