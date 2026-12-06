@@ -60,7 +60,6 @@ import {
   keyboardDismissFollower,
 } from './transcriptDismiss';
 import {useCommittedRef} from '../hooks/useCommittedRef';
-import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {themeProps} from '../utils/themeProps';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
@@ -409,35 +408,45 @@ export function ChatLayout({
   );
 
   const bounceDockRef = useCommittedRef(bounceDock);
-  // Effect: the page's touch and pointer listeners of the drag watcher on the
-  // root, and the page hold under the composer, for the layout's life. Both
-  // elements render on every commit, so neither is ever replaced.
-  useIsomorphicLayoutEffect(() => {
-    const root = rootRef.current;
-    const composer = composerRef.current;
-    if (root == null || composer == null) {
-      return;
-    }
-    const stopWatching = watchDrags(root, [
-      keyboardDismissFollower(
-        // Where the page draws the composer. A browser's own pan to the
-        // focused field moves it with the page.
-        () => composer.getBoundingClientRect().top,
-        fingerSpeed => {
-          // No deeper than the composer's bottom padding.
-          const depth =
-            Number.parseFloat(getComputedStyle(composer).paddingBottom) || 0;
-          bounceDockRef.current(fingerSpeed, depth);
-        },
-      ),
-      composerDismissFollower(() => composer),
-    ]);
-    const releaseHold = holdPageUnderComposer(composer);
-    return () => {
-      stopWatching();
-      releaseHold();
-    };
-  }, [bounceDockRef, composerRef]);
+  // Ref callbacks attach the drag watcher to the root and the page hold to the
+  // composer region while each is in the document, and release them with it.
+  const watchRootDrags = useCallback(
+    (root: HTMLDivElement | null) =>
+      root == null
+        ? undefined
+        : watchDrags(root, [
+            keyboardDismissFollower(
+              // Where the page draws the composer. A browser's own pan to the
+              // focused field moves it with the page.
+              () =>
+                composerRef.current?.getBoundingClientRect().top ??
+                Number.POSITIVE_INFINITY,
+              fingerSpeed => {
+                const composer = composerRef.current;
+                if (composer != null) {
+                  // No deeper than the composer's bottom padding.
+                  const depth =
+                    Number.parseFloat(
+                      getComputedStyle(composer).paddingBottom,
+                    ) || 0;
+                  bounceDockRef.current(fingerSpeed, depth);
+                }
+              },
+            ),
+            composerDismissFollower(() => composerRef.current),
+          ]),
+    [bounceDockRef, composerRef],
+  );
+  const holdComposerPage = useCallback(
+    (composer: HTMLDivElement | null) =>
+      composer == null ? undefined : holdPageUnderComposer(composer),
+    [],
+  );
+  const mergedRootRef = useMergedRefs(ref, rootRef, watchRootDrags);
+  const mergedComposerRef = useMergedRefs(
+    keyboard.composerRef,
+    holdComposerPage,
+  );
 
   // --- Layout context ---
   const layoutContext = useMemo(
@@ -475,7 +484,7 @@ export function ChatLayout({
     <ChatLayoutContext value={layoutContext}>
       <div
         {...rest}
-        ref={useMergedRefs(ref, rootRef)}
+        ref={mergedRootRef}
         data-testid={testId}
         {...mergeProps(
           themeProps('chat-layout', {density}),
@@ -526,7 +535,7 @@ export function ChatLayout({
               on it, dismisses the software keyboard. */}
           <KeyboardSurfaceContext value={true}>
             <div
-              ref={keyboard.composerRef}
+              ref={mergedComposerRef}
               {...stylex.props(
                 focusOutlineStyles.focusVisible,
                 styles.dock,
