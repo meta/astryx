@@ -97,6 +97,11 @@ import {formatTokenValueText} from './formatTokenValue';
 const ROW_VALUE_SLOT = '\uE000';
 import type {PowerSearchValueEditor} from './PowerSearchValueEditor';
 import {buildRelativeDateOptions} from './relativeDateOptions';
+import {
+  MAX_BROWSE_MENU_ITEMS,
+  listedContentRows,
+  usePowerSearchContentQuery,
+} from './usePowerSearchContentQuery';
 import type {NestedEditor} from './PowerSearchEditPopover';
 import {useAnnounceRenderedText} from '../hooks/useAnnounceRenderedText';
 import {useInternalListFocus} from '../hooks/useListFocus';
@@ -104,8 +109,6 @@ import {useMergedRefs} from '../hooks/useMergedRefs';
 import {groupItems} from '../utils/groupItems';
 import {
   createSheetSuggestionSource,
-  isSameConfigContent,
-  type SheetSuggestionSource,
   fieldMatchesQuery,
   createFilterIdentities,
   filterSignature,
@@ -548,13 +551,6 @@ interface FilterDraft {
   readonly openingOperator?: string;
 }
 
-/** The content search's latest list for a query, and whether it waits. */
-interface ContentAnswer {
-  readonly query: string;
-  readonly items: PowerSearchItem[];
-  readonly isPending: boolean;
-}
-
 /** The people search a "More" row opened, and the text it searches. */
 interface PeopleSearch {
   readonly field: PowerSearchField;
@@ -607,25 +603,6 @@ const NO_ITEMS: SearchableItem[] = [];
 // Below this many fields a search box is noise: the whole list is on screen.
 const SEARCHABLE_FIELD_COUNT = 8;
 // Empty-query browsing keeps the popover presentation's safety ceiling.
-const MAX_BROWSE_MENU_ITEMS = 1000;
-
-/**
- * The rows Add filter lists for a content-search answer. A controlled config
- * update can drop a field or an operator a stored row names; that row no
- * longer lists.
- */
-function listedContentRows(
-  items: ReadonlyArray<PowerSearchItem>,
-  config: InternalConfig,
-): PowerSearchItem[] {
-  return items
-    .filter(({auxiliaryData: aux}) =>
-      aux?.operatorKey == null
-        ? config.getField(aux?.fieldKey ?? '') != null
-        : config.getOperator(aux.fieldKey, aux.operatorKey) != null,
-    )
-    .slice(0, MAX_BROWSE_MENU_ITEMS);
-}
 
 // =============================================================================
 // Choice rows (enum, enum_list, date_relative)
@@ -1031,7 +1008,6 @@ export function PowerSearchBottomSheet({
     return draftGenerationRef.current;
   }, []);
   const [fieldQuery, setFieldQuery] = useState('');
-  const [contentQuery, setContentQuery] = useState('');
   const [isClearConfirmationOpen, setIsClearConfirmationOpen] = useState(false);
   const clearAllButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -1050,115 +1026,20 @@ export function PowerSearchBottomSheet({
     announceRef.current?.(message);
   }, []);
 
-  // The content search's answer for the typed query: the rows the flow holds
-  // show at once, and a search source's rows join below them when it answers.
-  // A newer query, a pick, or the flow closing ends the query; a later answer
-  // for it is dropped.
-  const [contentAnswer, setContentAnswer] = useState<ContentAnswer | null>(
-    null,
-  );
-  const contentRequestRef = useRef(0);
-  // The source of the query still waiting. A newer query, a changed config
-  // or a close cancels it.
-  const contentSourceRef = useRef<SheetSuggestionSource | null>(null);
-  // The text the content search holds, which a changed config searches again.
-  const typedContentQueryRef = useRef('');
-  const endContentQuery = useCallback(() => {
-    contentRequestRef.current += 1;
-    contentSourceRef.current?.cancel();
-    contentSourceRef.current = null;
-  }, []);
-  const searchContent = useCallback(
-    (query: string) => {
-      endContentQuery();
-      const request = contentRequestRef.current;
-      if (query.trim() === '') {
-        setContentAnswer(null);
-        return;
-      }
-      const isCurrent = () => contentRequestRef.current === request;
-      let shown: PowerSearchItem[] = [];
-      const results = suggestionSource.search(query, {
-        update: items => {
-          if (isCurrent() && items.length > 0) {
-            shown = items;
-            setContentAnswer({query, items, isPending: true});
-          }
-        },
-      });
-      if (Array.isArray(results)) {
-        setContentAnswer({query, items: results, isPending: false});
-        return;
-      }
-      contentSourceRef.current = suggestionSource;
-      setContentAnswer({query, items: shown, isPending: true});
-      const settle = (items: PowerSearchItem[]) => {
-        if (!isCurrent()) {
-          return;
-        }
-        contentSourceRef.current = null;
-        setContentAnswer({query, items, isPending: false});
-        // The count of the rows the list shows is spoken once, at settle, and
-        // only while Add filter is the open step. A query that settles with
-        // nothing shows the empty state, which speaks for itself.
-        const count = listedContentRows(items, config).length;
-        if (count > 0 && stepRef.current === 'fields') {
-          announce(t('@astryx.typeahead.resultCount', {count}));
-        }
-      };
-      void results.then(settle, () => settle(shown));
-    },
-    [announce, config, endContentQuery, suggestionSource, t],
-  );
-  // Synchronizes the content search with a replaced search source. A config
-  // whose content changed lists other rows, so the query on hand ends before
-  // paint, and none of its answer lands; the new source then answers the same
-  // text. A rebuilt config that lists the same rows leaves the query as it is.
-  const askedRef = useRef({source: suggestionSource, config});
-  useLayoutEffect(() => {
-    const asked = askedRef.current;
-    if (asked.source === suggestionSource) {
-      return;
-    }
-    askedRef.current = {source: suggestionSource, config};
-    if (
-      asked.config !== config &&
-      isSameConfigContent(asked.config.config, config.config)
-    ) {
-      return;
-    }
-    const query = typedContentQueryRef.current;
-    if (contentSourceRef.current == null && query.trim() === '') {
-      return;
-    }
-    endContentQuery();
-    const request = contentRequestRef.current;
-    void Promise.resolve().then(() => {
-      if (contentRequestRef.current === request) {
-        searchContent(query);
-      }
-    });
-  }, [config, endContentQuery, searchContent, suggestionSource]);
-  // Synchronizes the content search's source with the flow: a flow that
-  // closes for any reason, the field turning disabled included, or unmounts,
-  // ends the query, so a source still working is cancelled.
-  useEffect(() => {
-    if (!isOpen) {
-      return undefined;
-    }
-    return () => {
-      typedContentQueryRef.current = '';
-      endContentQuery();
-    };
-  }, [endContentQuery, isOpen]);
-  const changeContentQuery = useCallback(
-    (query: string) => {
-      typedContentQueryRef.current = query;
-      setContentQuery(query);
-      searchContent(query);
-    },
-    [searchContent],
-  );
+  const {
+    contentQuery,
+    contentAnswer,
+    changeContentQuery,
+    endContentQuery,
+    resetContentQuery,
+  } = usePowerSearchContentQuery({
+    suggestionSource,
+    config,
+    isOpen,
+    announce,
+    stepRef,
+    t,
+  });
 
   // The controlled `isOpen` opens and closes the flow; the step follows it in
   // the render that sees the change, not an effect, so the entry step's sheet
@@ -1177,8 +1058,7 @@ export function PowerSearchBottomSheet({
       draftEditsRef.current = [];
       const startsOnAddFilter = committedFilters.length === 0 && isInteractive;
       setFieldQuery('');
-      setContentQuery('');
-      setContentAnswer(null);
+      resetContentQuery();
       setStep(startsOnAddFilter ? 'fields' : 'manage');
       setFieldPickerOrigin(startsOnAddFilter ? 'trigger' : 'manage');
     } else {
