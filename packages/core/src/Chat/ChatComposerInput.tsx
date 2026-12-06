@@ -52,6 +52,7 @@ import {
 } from '../theme/tokens.stylex';
 import {mergeProps, isImeKeyEvent} from '../utils';
 import {useTriggerMenu} from './useTriggerMenu';
+import {useControlledEditableValue} from './useControlledEditableValue';
 import {
   useChatComposerTokensInternal,
   isCustomToken,
@@ -557,32 +558,14 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
     };
   }, [inputControlRef, focusEditableAtEnd]);
 
-  // Syncs the contentEditable DOM with the controlled `value`.
-  useEffect(() => {
-    if (controlledValue === undefined || !editableRef.current) {
-      return;
-    }
-    const pendingEchoes = pendingEchoesRef.current;
-    if (pendingEchoes[0] === controlledValue) {
-      pendingEchoes.shift();
-      return;
-    }
-    const editable = editableRef.current;
-    if (serialize(editable) !== controlledValue) {
-      pendingEchoes.length = 0;
-      const wasFocused = document.activeElement === editable;
-      restoreValueRef.current(controlledValue);
-      // Replacing the children moves any caret in the editable to offset 0.
-      // If the editable had focus, put the caret at the end.
-      // The next keystroke then appends.
-      if (wasFocused) {
-        placeCaretAtEnd(editable);
-      }
-      setIsEmpty(controlledValue.length === 0);
-    } else {
-      pendingEchoes.length = 0;
-    }
-  }, [controlledValue]);
+  useControlledEditableValue({
+    controlledValue,
+    editableRef,
+    pendingEchoesRef,
+    restoreValueRef,
+    serialize,
+    setIsEmpty,
+  });
 
   const cleanupPortalsRef = useRef<(() => void) | null>(null);
   const emitChangeVersionRef = useRef(0);
