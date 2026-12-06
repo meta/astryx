@@ -17,7 +17,7 @@
  * - /packages/cli/assets/templates/blocks/components/SelectableCardGroup/ (blocks)
  */
 
-import {useId, useMemo, type ReactNode, type Ref} from 'react';
+import {useId, useMemo, useRef, type ReactNode, type Ref} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {BaseProps} from '../BaseProps';
 import {Field} from '../Field/Field';
@@ -32,9 +32,13 @@ import {
 import {spacingVars} from '../theme/tokens.stylex';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {joinAriaIDs} from '../utils/inputAria';
+import {useMergedRefs} from '../hooks/useMergedRefs';
 import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
-import {useRadioGroupTabStop} from '../utils/radioGroupTabStop';
+import {
+  keepFirstRadioInTabOrder,
+  useRadioGroupTabStop,
+} from '../utils/radioGroupTabStop';
 
 const styles = stylex.create({
   group: {
@@ -182,6 +186,7 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
   );
   const isMultiple = type === 'multiple';
   const tabStop = useRadioGroupTabStop(generatedName);
+  const groupRef = useRef<HTMLDivElement | null>(null);
 
   const membership = useMemo<SelectableCardInput>(() => {
     if (type === 'multiple') {
@@ -214,6 +219,12 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
           onChange(v);
         } else if (type === 'singleClearable' && value === v) {
           onChange(null);
+          // After React commits the clear, unless the parent keeps its value.
+          queueMicrotask(() => {
+            if (groupRef.current != null) {
+              keepFirstRadioInTabOrder(groupRef.current, generatedName);
+            }
+          });
         }
       },
     };
@@ -232,7 +243,7 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
       {...container}>
       <div
         {...otherGroupProps}
-        ref={ref}
+        ref={useMergedRefs(ref, groupRef)}
         role={isMultiple ? 'group' : 'radiogroup'}
         aria-labelledby={labelledBy}
         aria-describedby={describedBy}

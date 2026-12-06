@@ -328,9 +328,11 @@ export const docsDense = {
   },
   propDescriptions: {
     label: "group's visible label and accessible name",
-    type: "'single' (radio group, default) | 'multiple' (checkboxes)",
-    value: 'chosen value (single, null while none) or values (multiple)',
-    onChange: 'called w/ the chosen value (single) or the new list (multiple)',
+    type: "'single' (radio group, default) | 'singleClearable' (same; a click, tap or Space on the chosen card clears it) | 'multiple' (checkboxes)",
+    value:
+      'chosen value (single, singleClearable; null while none) or values (multiple)',
+    onChange:
+      'called w/ the chosen value (single), the value or null on a clear (singleClearable), or the new list (multiple)',
     isLabelHidden: 'hides the label visually; it still names the group',
     description: 'helper text under the label, linked to the group',
     htmlName: 'name the value submits under; default: generated',

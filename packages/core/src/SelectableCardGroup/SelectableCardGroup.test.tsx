@@ -397,6 +397,64 @@ describe('SelectableCardGroup type="singleClearable" (spec:AST-144 FR1–FR4)', 
     expect(onChange).toHaveBeenLastCalledWith('Basic');
   });
 
+  it("a caller's onClick on the chosen card runs before the clear, also for Space", () => {
+    const calls: string[] = [];
+    function Logged() {
+      const [value, setValue] = useState<string | null>('Pro');
+      return (
+        <SelectableCardGroup
+          label="Plan"
+          type="singleClearable"
+          value={value}
+          onChange={v => {
+            calls.push(`change:${v}`);
+            setValue(v);
+          }}>
+          {PLANS.map(plan => (
+            <SelectableCard
+              key={plan}
+              value={plan}
+              label={plan}
+              onClick={() => calls.push(`click:${plan}`)}>
+              {plan}
+            </SelectableCard>
+          ))}
+        </SelectableCardGroup>
+      );
+    }
+    render(<Logged />);
+    fireEvent.click(screen.getByRole('radio', {name: 'Pro'}));
+    expect(calls).toEqual(['click:Pro', 'change:null']);
+    calls.length = 0;
+    fireEvent.click(screen.getByRole('radio', {name: 'Team'}));
+    calls.length = 0;
+    fireEvent.keyDown(screen.getByRole('radio', {name: 'Team'}), {key: ' '});
+    expect(calls).toEqual(['click:Team', 'change:null']);
+  });
+
+  it('when the parent keeps its value after a clear, the chosen radio stays the Tab stop', async () => {
+    render(
+      <SelectableCardGroup
+        label="Plan"
+        type="singleClearable"
+        value="Pro"
+        onChange={() => {}}>
+        {PLANS.map(plan => (
+          <SelectableCard key={plan} value={plan} label={plan}>
+            {plan}
+          </SelectableCard>
+        ))}
+      </SelectableCardGroup>,
+    );
+    fireEvent.click(screen.getByRole('radio', {name: 'Pro'}));
+    await Promise.resolve();
+    expect(screen.getByRole('radio', {name: 'Pro'})).toBeChecked();
+    expect(screen.getByRole('radio', {name: 'Pro'}).tabIndex).toBe(0);
+    expect(
+      screen.getByRole('radio', {name: 'Basic'}).getAttribute('tabindex'),
+    ).toBeNull();
+  });
+
   it('a type="single" group never reports null for its chosen card', () => {
     const onChange = vi.fn();
     render(<Single initial="Pro" onChange={onChange} />);
