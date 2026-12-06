@@ -129,6 +129,11 @@ describe('StackItem', () => {
       expect(item()).toHaveAttribute('data-size', 'fill');
     });
 
+    it('reflects its default size, static, so a theme can select it', () => {
+      render(<StackItem data-testid="stack-item">Content</StackItem>);
+      expect(item()).toHaveAttribute('data-size', 'static');
+    });
+
     it('resets its minimum width and height to zero', () => {
       render(<StackItem data-testid="stack-item">Content</StackItem>);
       expect(declaredValue(item(), 'min-width')).toBe('0');
