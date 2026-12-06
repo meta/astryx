@@ -81,7 +81,6 @@ import type {SearchContext, SearchableItem, SearchSource} from './types';
 import {themeProps} from '../utils/themeProps';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
-import {useCommittedRefInto} from '../hooks/useCommittedRef';
 import {FOCUSABLE_SELECTOR} from '../hooks/focusableSelector';
 import {useBusyAnnouncement} from '../hooks/useBusyAnnouncement';
 import {layerViewportInset} from '../Layer/layerViewportInset.stylex';
@@ -258,7 +257,7 @@ export interface BaseTypeaheadProps<T extends SearchableItem> extends Omit<
    * and reports every change through `onChangeQuery`, including a pick and
    * a clear. Hold this value after a pick to keep the text. A change from
    * outside does not move focus. It does not open the listbox or announce a
-   * result count unless the field has focus.
+   * result count unless the field is enabled and has focus.
    */
   query?: string;
 
@@ -714,18 +713,10 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     () => (value == null && openingQueryFromContext) || '',
   );
   const isQueryControlled = queryProp !== undefined;
-  const [query, setQuery] = useState(
-    () => queryProp ?? defaultQuery ?? openingQuery,
+  const [uncontrolledQuery, setUncontrolledQuery] = useState(
+    () => defaultQuery ?? openingQuery,
   );
-  const [prevQueryProp, setPrevQueryProp] = useState(queryProp);
-  const [queryPropEpoch, setQueryPropEpoch] = useState(0);
-  if (queryProp !== prevQueryProp) {
-    setPrevQueryProp(queryProp);
-    if (queryProp !== undefined) {
-      setQuery(queryProp);
-      setQueryPropEpoch(epoch => epoch + 1);
-    }
-  }
+  const query = queryProp ?? uncontrolledQuery;
   const [results, setResults] = useState<T[]>([]);
 
   // `action` is declared on `SearchableItem` for the grid-adopting hosts;
@@ -937,15 +928,17 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // popup; a search's answer is kept for the next open of the same query, so
   // reopening does not search again.
   const dismissedRef = useRef(false);
-  const [isFocused, setIsFocused] = useState(false);
+  const isFocusedRef = useRef(false);
   // The query as typed, readable from a search's continuation.
   const queryRef = useRef(query);
-  useCommittedRefInto(queryRef, query);
-  // The last controlled-query change epoch the focused sync Effect handled.
-  const syncedQueryEpochRef = useRef(0);
-  // The query-prop epoch when a controlled pick reported an empty query, so
-  // the app echoing that empty string does not re-run the external search path.
-  const pickClearedEpochRef = useRef<number | null>(null);
+  // Previous `query` prop, so the sync effect reacts only when the prop changes.
+  const prevQueryPropRef = useRef(queryProp);
+  // App-supplied text waiting for focus to search it.
+  const unsearchedAppQueryRef = useRef<string | null>(
+    (queryProp ?? defaultQuery) || null,
+  );
+  // True only for the commit right after a controlled pick reports `''`.
+  const pickClearedRef = useRef(false);
   // The search still awaiting its answer, if any.
   const searchInFlightRef = useRef<{gen: number; query: string} | null>(null);
   // The result count of an answer kept while the popup was dismissed, for the
@@ -965,7 +958,6 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   const [sourceOfState, setSourceOfState] = useState(searchSource);
   if (sourceOfState !== searchSource) {
     setSourceOfState(searchSource);
-    setLastSearchedQuery('');
     if (isLoading) {
       setIsLoading(false);
       setHasSearched(false);
@@ -1638,23 +1630,16 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     });
   }, [committedChoicesKey]);
 
-  // `input` is an uncontrolled edit. `external` is a focused `query` prop
-  // change or an unsearched query when focus arrives.
+  // Sync the search source, layer, and live region with a query change.
   const handleQueryChange = useCallback(
-    (newQuery: string, origin: 'input' | 'external' = 'input') => {
+    (newQuery: string) => {
       isFocusListKeptRef.current = false;
       keptFocusListPicksRef.current = null;
-      if (origin === 'input') {
-        // eslint-disable-next-line @eslint-react/set-state-in-effect -- this branch runs from typing, never from the focused query-prop layout effect
-        setQuery(newQuery);
-      }
       queryRef.current = newQuery;
       keptCountRef.current = null;
       keptAnswerRef.current = false;
       droppedQueryRef.current = null;
-      if (origin === 'input') {
-        onChangeQuery?.(newQuery);
-      }
+      unsearchedAppQueryRef.current = null;
 
       if (searchTimeoutRef.current) {
         clearTimeout(searchTimeoutRef.current);
@@ -1724,7 +1709,6 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     },
     [
       replaceResults,
-      onChangeQuery,
       hasEntriesOnFocus,
       minQueryLength,
       __queryEntries,
@@ -1739,39 +1723,46 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     ],
   );
 
-  // No field event fires when the app changes `query` while the input has
-  // focus. Sync the search source, popover layer, and live region here.
+  // Keep `queryRef` current, expire the pick-echo flag after its commit, and
+  // sync an enabled focused `query` prop change with the search source, layer,
+  // and live region.
   useIsomorphicLayoutEffect(() => {
-    if (syncedQueryEpochRef.current === queryPropEpoch) {
+    queryRef.current = query;
+    const wasPickClear = pickClearedRef.current;
+    pickClearedRef.current = false;
+    if (prevQueryPropRef.current === queryProp) {
       return;
     }
-    syncedQueryEpochRef.current = queryPropEpoch;
-    const isPickEcho =
-      pickClearedEpochRef.current === queryPropEpoch - 1 && query === '';
-    pickClearedEpochRef.current = null;
-    if (isPickEcho) {
+    prevQueryPropRef.current = queryProp;
+    if (queryProp === undefined) {
+      return;
+    }
+    if (wasPickClear && queryProp === '') {
+      unsearchedAppQueryRef.current = null;
       return;
     }
     const input = inputRef.current;
     const isInputFocused =
-      isFocused ||
+      isFocusedRef.current ||
       (input != null && input.ownerDocument.activeElement === input);
-    if (!isInputFocused) {
+    if (isDisabled || !isInputFocused) {
+      unsearchedAppQueryRef.current = queryProp || null;
       return;
     }
-    handleQueryChange(query, 'external');
-  }, [queryPropEpoch, query, isFocused, handleQueryChange]);
+    handleQueryChange(queryProp);
+  }, [query, queryProp, listKey, isDisabled, handleQueryChange]);
 
   // Controlled fields report keystrokes without starting a search. The focused
   // layout effect searches the value the app keeps in `query`.
   const handleInputChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
-      pickClearedEpochRef.current = null;
-      if (isQueryControlled) {
-        onChangeQuery?.(e.target.value);
-        return;
+      pickClearedRef.current = false;
+      const next = e.target.value;
+      onChangeQuery?.(next);
+      if (!isQueryControlled) {
+        setUncontrolledQuery(next);
+        handleQueryChange(next);
       }
-      handleQueryChange(e.target.value);
     },
     [isQueryControlled, onChangeQuery, handleQueryChange],
   );
@@ -1840,10 +1831,10 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       // did not change. A controlled field reports the empty text and leaves
       // the shown value to the app: hold `query` to keep the text.
       if (!isQueryControlled) {
-        setQuery('');
+        setUncontrolledQuery('');
         queryRef.current = '';
       } else if (query !== '') {
-        pickClearedEpochRef.current = queryPropEpoch;
+        pickClearedRef.current = true;
       }
       if (query !== '') {
         onChangeQuery?.('');
@@ -1875,7 +1866,6 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       onChangeQuery,
       query,
       isQueryControlled,
-      queryPropEpoch,
       popover,
       searchSource,
       setLoading,
@@ -1969,10 +1959,11 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
 
   const openIfEligible = useCallback(() => {
     if (isDisabled) {
-      return false;
+      return;
     }
     if (openWithKeptAnswer(false)) {
-      return true;
+      unsearchedAppQueryRef.current = null;
+      return;
     }
     const hasBootstrapResults =
       results.length > 0 &&
@@ -1980,40 +1971,27 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       listQueryRef.current === '';
     if (hasEntriesOnFocus && !hasBootstrapResults && query.length === 0) {
       void performBootstrap();
-      return true;
+    } else if (query.length > 0 && unsearchedAppQueryRef.current === query) {
+      handleQueryChange(query);
     }
-    return false;
   }, [
     isDisabled,
     openWithKeptAnswer,
     hasEntriesOnFocus,
     results.length,
-    query.length,
+    query,
     performBootstrap,
+    handleQueryChange,
   ]);
 
   // Handle focus
   const handleFocus = useCallback(() => {
-    if (isQueryControlled) {
-      setIsFocused(true);
-    }
+    isFocusedRef.current = true;
     if (isDialogFocusReturnRef.current) {
       return;
     }
-    if (openIfEligible()) {
-      return;
-    }
-    if (!isDisabled && query.length > 0 && query !== lastSearchedQuery) {
-      handleQueryChange(query, 'external');
-    }
-  }, [
-    isQueryControlled,
-    isDisabled,
-    openIfEligible,
-    query,
-    lastSearchedQuery,
-    handleQueryChange,
-  ]);
+    openIfEligible();
+  }, [openIfEligible]);
 
   // Handle click — a click that focuses a previously-unfocused input is
   // already covered by handleFocus. A click on an input that was ALREADY
@@ -2054,10 +2032,8 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // input, so this only closes on a genuine focus-out of the whole field.
   const handleBlur = useCallback(
     (e: React.FocusEvent<HTMLInputElement>) => {
-      if (isFocused) {
-        setIsFocused(false);
-      }
-      pickClearedEpochRef.current = null;
+      isFocusedRef.current = false;
+      pickClearedRef.current = false;
       // A dialog-role menu takes focus from the input, so a blur keeps it.
       if (isDialogMenuRef.current) {
         return;
@@ -2082,7 +2058,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       // must not open it afterwards.
       dismiss();
     },
-    [isFocused, popover, anchorRef, dismiss],
+    [popover, anchorRef, dismiss],
   );
 
   // Keyboard navigation

@@ -652,6 +652,197 @@ describe('BaseTypeahead', () => {
         vi.useRealTimers();
       }
     });
+
+    it('skips searching and announcing when the app sets query on a focused disabled field, then searches on the next enabled focus', async () => {
+      const search = vi.fn(source.search);
+      const spySource: SearchSource<SearchableItem> = {
+        search,
+        bootstrap: () => [],
+      };
+      function App({query, isDisabled}: {query: string; isDisabled: boolean}) {
+        return (
+          <>
+            <Typeahead
+              label="Fruit"
+              searchSource={spySource}
+              value={null}
+              onChange={() => {}}
+              query={query}
+              isDisabled={isDisabled}
+              debounceMs={0}
+            />
+            <button type="button">Outside</button>
+          </>
+        );
+      }
+      const {rerender} = render(<App query="" isDisabled />);
+      const input = screen.getByRole('combobox');
+      act(() => input.focus());
+      expect(input).toHaveFocus();
+
+      rerender(<App query="Ap" isDisabled />);
+      expect(input).toHaveValue('Ap');
+      expect(input).toHaveFocus();
+      expect(search).not.toHaveBeenCalled();
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+      await flushAnnouncement();
+      expect(announcedResultCount()).toBe(false);
+
+      act(() => screen.getByRole('button', {name: 'Outside'}).focus());
+      rerender(<App query="Ap" isDisabled={false} />);
+      expect(search).not.toHaveBeenCalled();
+
+      act(() => input.focus());
+      await waitFor(() =>
+        expect(
+          screen.getByRole('option', {name: 'Apple', hidden: true}),
+        ).toBeInTheDocument(),
+      );
+      expect(search).toHaveBeenCalledWith('Ap', expect.anything());
+      expect(input).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('loads focus entries when the app clears a held query while focused after a pick', async () => {
+      const bootstrap = vi.fn(() => [
+        {id: 'a', label: 'Apple'},
+        {id: 'b', label: 'Apricot'},
+      ]);
+      const heldSource: SearchSource<SearchableItem> = {
+        search: source.search,
+        bootstrap,
+      };
+      const onChangeQuery = vi.fn();
+      function App({query}: {query: string}) {
+        return (
+          <Typeahead
+            label="Fruit"
+            searchSource={heldSource}
+            value={null}
+            onChange={() => {}}
+            query={query}
+            onChangeQuery={onChangeQuery}
+            hasEntriesOnFocus
+            debounceMs={0}
+          />
+        );
+      }
+      const {rerender} = render(<App query="Ap" />);
+      const input = screen.getByRole('combobox');
+      act(() => input.focus());
+      await waitFor(() =>
+        expect(
+          screen.getByRole('option', {name: 'Apple', hidden: true}),
+        ).toBeInTheDocument(),
+      );
+      const bootstrapCallsAtPick = bootstrap.mock.calls.length;
+      fireEvent.click(
+        screen.getByRole('option', {name: 'Apple', hidden: true}),
+      );
+      expect(onChangeQuery).toHaveBeenLastCalledWith('');
+      expect(input).toHaveValue('Ap');
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+      expect(bootstrap).toHaveBeenCalledTimes(bootstrapCallsAtPick);
+
+      rerender(<App query="" />);
+      expect(input).toHaveValue('');
+      await waitFor(() =>
+        expect(bootstrap).toHaveBeenCalledTimes(bootstrapCallsAtPick + 1),
+      );
+      await waitFor(() =>
+        expect(input).toHaveAttribute('aria-expanded', 'true'),
+      );
+      expect(
+        screen.getByRole('option', {name: 'Apple', hidden: true}),
+      ).toBeInTheDocument();
+    });
+
+    it('keeps the list closed on focus after a source change when uncontrolled with neither query nor defaultQuery, until ArrowDown', async () => {
+      const firstSearch = vi.fn(source.search);
+      const secondSearch = vi.fn(source.search);
+      const firstSource: SearchSource<SearchableItem> = {
+        search: firstSearch,
+        bootstrap: () => [],
+      };
+      const secondSource: SearchSource<SearchableItem> = {
+        search: secondSearch,
+        bootstrap: () => [],
+      };
+      function App({
+        searchSource,
+      }: {
+        searchSource: SearchSource<SearchableItem>;
+      }) {
+        return (
+          <>
+            <Typeahead
+              label="Fruit"
+              searchSource={searchSource}
+              value={null}
+              onChange={() => {}}
+              debounceMs={0}
+            />
+            <button type="button">Outside</button>
+          </>
+        );
+      }
+      const {rerender} = render(<App searchSource={firstSource} />);
+      const input = screen.getByRole('combobox');
+      act(() => input.focus());
+      fireEvent.change(input, {target: {value: 'Ap'}});
+      await waitFor(() =>
+        expect(input).toHaveAttribute('aria-expanded', 'true'),
+      );
+
+      act(() => screen.getByRole('button', {name: 'Outside'}).focus());
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+
+      rerender(<App searchSource={secondSource} />);
+      act(() => input.focus());
+      expect(secondSearch).not.toHaveBeenCalled();
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+
+      fireEvent.keyDown(input, {key: 'ArrowDown'});
+      await waitFor(() =>
+        expect(input).toHaveAttribute('aria-expanded', 'true'),
+      );
+      expect(secondSearch).toHaveBeenCalledWith('Ap', expect.anything());
+    });
+
+    it('does not call cancel on focus for uncontrolled typed text below minQueryLength', () => {
+      const cancel = vi.fn();
+      const search = vi.fn(source.search);
+      const cancelSource: SearchSource<SearchableItem> = {
+        search,
+        bootstrap: () => [],
+        cancel,
+      };
+      render(
+        <>
+          <Typeahead
+            label="Fruit"
+            searchSource={cancelSource}
+            value={null}
+            onChange={() => {}}
+            minQueryLength={2}
+            debounceMs={0}
+          />
+          <button type="button">Outside</button>
+        </>,
+      );
+      const input = screen.getByRole('combobox');
+      act(() => input.focus());
+      fireEvent.change(input, {target: {value: 'a'}});
+      expect(input).toHaveValue('a');
+      expect(search).not.toHaveBeenCalled();
+
+      act(() => screen.getByRole('button', {name: 'Outside'}).focus());
+      cancel.mockClear();
+
+      act(() => input.focus());
+      expect(cancel).not.toHaveBeenCalled();
+      expect(search).not.toHaveBeenCalled();
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+    });
   });
 
   it('asks a touch keyboard for its Search key and no autocorrection', () => {

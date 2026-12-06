@@ -230,7 +230,8 @@ export interface TypeaheadProps<T extends SearchableItem> extends Omit<
    * and reports every change through `onChangeQuery`, including a pick, a
    * clear, and entering edit mode. Hold this value after a pick to keep the
    * text. A change from outside does not move focus. It does not open the
-   * listbox or announce a result count unless the field has focus.
+   * listbox or announce a result count unless the field is enabled and has
+   * focus.
    */
   query?: string;
   /**
@@ -459,8 +460,6 @@ export function Typeahead<T extends SearchableItem>({
   hasAutoFocus,
   size: sizeProp,
   debounceMs,
-  query,
-  defaultQuery,
   onChangeQuery,
   onOpenChange,
   menu,
@@ -855,8 +854,6 @@ export function Typeahead<T extends SearchableItem>({
                   aria-invalid={
                     status?.type === 'error' || rest['aria-invalid']
                   }
-                  query={query}
-                  defaultQuery={defaultQuery}
                   onChangeQuery={onChangeQuery}
                   onOpenChange={handleOpenChange}
                   menu={menu}

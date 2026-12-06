@@ -343,7 +343,7 @@ export interface TokenizerProps<T extends SearchableItem> extends Omit<
    * and reports every change through `onChangeQuery`, including a pick and a
    * clear. Hold this value after a pick to keep the text. A change from
    * outside does not move focus. It does not open the listbox or announce a
-   * result count unless the field has focus.
+   * result count unless the field is enabled and has focus.
    */
   query?: string;
   /**
@@ -1207,12 +1207,11 @@ export function Tokenizer<T extends SearchableItem>({
   // from a press until its exit completes, and a close the field forces
   // keeps the query (FR18). The ref follows every report; the press
   // snapshots it into the state the next presentation starts from.
-  const sheetQueryRef = useRef(queryProp ?? defaultQuery ?? openingQuery ?? '');
+  const initialSheetQuery = queryProp ?? defaultQuery ?? openingQuery ?? '';
+  const sheetQueryRef = useRef(initialSheetQuery);
   // The first open after mount starts with the opening query, in whichever
   // presentation the field mounted. A close the person makes clears it.
-  const [sheetInitialQuery, setSheetInitialQuery] = useState(
-    queryProp ?? defaultQuery ?? openingQuery ?? '',
-  );
+  const [sheetInitialQuery, setSheetInitialQuery] = useState(initialSheetQuery);
   // An inline input holds the opening query until the sheet first opens.
   const [inlineOpeningQuery, setInlineOpeningQuery] = useState(openingQuery);
   const handleSheetQueryChange = useCallback(

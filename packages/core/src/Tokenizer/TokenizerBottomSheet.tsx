@@ -410,9 +410,8 @@ function TokenizerSheetContent<T extends SearchableItem>({
   // ---- sheet session ----
   // Starts from the field's copy, which `onChangeQuery` keeps current, so the
   // query survives the sheet's unmount between presentations (FR18).
-  const isQueryControlled = queryProp !== undefined;
   const [uncontrolledQuery, setUncontrolledQuery] = useState(initialQuery);
-  const query = isQueryControlled ? queryProp : uncontrolledQuery;
+  const query = queryProp ?? uncontrolledQuery;
   const [sourceResults, setSourceResults] = useState<T[]>([]);
   // Matches the cap hid from the last answer: the result count names every
   // match, and a hidden match the sheet lists as selected counts once.
@@ -479,45 +478,30 @@ function TokenizerSheetContent<T extends SearchableItem>({
   // the app sets while the sheet is open shows busy feedback and is announced.
   const [wasOpen, setWasOpen] = useState(isOpen);
   const [prevQuery, setPrevQuery] = useState(query);
-  if (isOpen !== wasOpen) {
+  if (isOpen !== wasOpen || query !== prevQuery) {
+    const opened = isOpen !== wasOpen;
     setWasOpen(isOpen);
     setPrevQuery(query);
     if (isOpen) {
-      setSelectedItemsAtOpen(value);
-      setValueAtOpen([...value]);
-      setDraftValue([...value]);
+      if (opened) {
+        setSelectedItemsAtOpen(value);
+        setValueAtOpen([...value]);
+        setDraftValue([...value]);
+        setIsClearConfirmationOpen(false);
+        setIsDiscardConfirmationOpen(false);
+      }
       setRenderedItemCount(LIST_RENDER_BATCH_SIZE);
-      setIsClearConfirmationOpen(false);
-      setIsDiscardConfirmationOpen(false);
-      // An open lists the bootstrap set, or searches a query kept across a
-      // close the field forced (FR18), and that load is pending; a kept
-      // query below the threshold leaves nothing pending, since no search
-      // runs for it.
+      // An open or query change lists the bootstrap set or searches the text
+      // when it meets the threshold. Otherwise any unsettled search is retired
+      // unannounced, so "0 results" is never said for an unsearched query.
       const willSearch = willSearchFor(trimmedQueryForSearch);
       setIsPending(willSearch);
       if (willSearch) {
         startSearch();
       }
-      // Each open gets its own id, and the search it retires unannounced
-      // when it runs none. The announcement and the load-more height read
-      // them, so a render React discards changes neither.
-      setOpenReset(reset => ({
-        id: reset.id + 1,
-        retireSearchId: willSearch ? null : searchId,
-      }));
-    }
-  } else if (query !== prevQuery) {
-    setPrevQuery(query);
-    if (isOpen) {
-      setRenderedItemCount(LIST_RENDER_BATCH_SIZE);
-      const willSearch = willSearchFor(trimmedQueryForSearch);
-      // A search still unsettled from the previous query is retired
-      // unannounced, so "0 results" is never said for a query that was never
-      // searched. Only a query that runs gets a search number.
-      setIsPending(willSearch);
-      if (willSearch) {
-        startSearch();
-      }
+      // Each open or query change gets its own id, and the search it retires
+      // unannounced when it runs none. The announcement and the load-more
+      // height read them, so a render React discards changes neither.
       setOpenReset(reset => ({
         id: reset.id + 1,
         retireSearchId: willSearch ? null : searchId,
@@ -534,13 +518,13 @@ function TokenizerSheetContent<T extends SearchableItem>({
     clearQueryRef,
     () => () => {
       if (query !== '') {
-        if (!isQueryControlled) {
+        if (queryProp === undefined) {
           setUncontrolledQuery('');
         }
         onChangeQuery?.('');
       }
     },
-    [query, isQueryControlled, onChangeQuery],
+    [query, queryProp, onChangeQuery],
   );
 
   // The source is read through a ref at request time, as the inline field
@@ -730,7 +714,7 @@ function TokenizerSheetContent<T extends SearchableItem>({
   ]);
 
   const handleQueryChange = (next: string) => {
-    if (!isQueryControlled) {
+    if (queryProp === undefined) {
       setUncontrolledQuery(next);
     }
     onChangeQuery?.(next);
