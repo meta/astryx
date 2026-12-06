@@ -15,7 +15,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {isValidSemver, satisfiesRange} from '../env/semver.mjs';
-import {findInstalledPackage} from '../fs/paths.mjs';
+import {findInstalledPackage, realDir} from '../fs/paths.mjs';
 
 /** The folder of the CLI's own modules, from which its packages resolve. */
 export const CLI_DIR = fileURLToPath(new URL('../..', import.meta.url));
@@ -101,20 +101,6 @@ function esbuildRange(cliDir, wasmDir) {
 }
 
 /**
- * The real path of a package folder, so that one install reached through two
- * links is one esbuild. The path itself when it cannot be resolved.
- * @param {string} dir
- * @returns {string}
- */
-function realPathOf(dir) {
-  try {
-    return fs.realpathSync(dir);
-  } catch {
-    return dir;
-  }
-}
-
-/**
  * The judgement behind the choice: which esbuild builds the page's script,
  * why each native esbuild found was passed over, and the range checked.
  * @param {string} from
@@ -162,7 +148,7 @@ function judge(from, project) {
   for (const {dir, label} of places) {
     const native = findInstalledPackage(dir, 'esbuild');
     if (!native) continue;
-    const real = realPathOf(native);
+    const real = realDir(native);
     if (seen.has(real)) continue;
     seen.add(real);
     const version = versionOf(native);
