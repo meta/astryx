@@ -258,6 +258,55 @@ describe('useDraftState', () => {
     );
   });
 
+  it('keeps an edit made during the first render and during renders of an inline object source', () => {
+    const isSameLabel = (a: {label: string}, b: {label: string}) =>
+      a.label === b.label;
+    const fromLabel = (source: {label: string}) => `initial ${source.label}`;
+    const handles = {} as {rerender: () => void};
+    function Owner() {
+      const [tick, setTick] = useState(0);
+      handles.rerender = () => setTick(t => t + 1);
+      const [value, setValue] = useDraftState<{label: string}, string>(
+        {label: 'A'},
+        fromLabel,
+        isSameLabel,
+      );
+      if (value === 'initial A') {
+        setValue(`edited in render ${tick}`);
+      }
+      return <output>{value}</output>;
+    }
+    const view = render(<Owner />);
+    expect(view.container.querySelector('output')?.textContent).toBe(
+      'edited in render 0',
+    );
+    act(() => handles.rerender());
+    expect(view.container.querySelector('output')?.textContent).toBe(
+      'edited in render 0',
+    );
+  });
+
+  it('drops an edit made during the render where the source changes', () => {
+    const handles = {} as {setSource: (source: string) => void};
+    function Owner() {
+      const [source, setSource] = useState('A');
+      handles.setSource = setSource;
+      const [value, setValue] = useDraftState<string, string>(
+        source,
+        initialFor,
+      );
+      if (source === 'B' && value === 'initial B') {
+        setValue('edited in the change render');
+      }
+      return <output>{value}</output>;
+    }
+    const view = render(<Owner />);
+    act(() => handles.setSource('B'));
+    expect(view.container.querySelector('output')?.textContent).toBe(
+      'initial B',
+    );
+  });
+
   it('keeps the setter identity while the source stays', () => {
     const setters = new Set<unknown>();
     const handles = {} as {rerender: () => void};

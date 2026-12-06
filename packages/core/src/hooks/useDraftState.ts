@@ -50,7 +50,9 @@ function sourceAsDraft<S, T>(source: S): T {
  * dropped, also when a later change brings the old source back. A setter
  * edits only the draft of the source it was committed with: a setter kept
  * from an earlier source changes nothing, even after that source comes back,
- * and an edit queued before a source change never survives it. `reset` keeps
+ * and an edit queued before a source change never survives it. A setter
+ * called during render edits the draft while the source stays; in the render
+ * where the source changes, the edit is dropped and the draft starts again. `reset` keeps
  * one identity; `setValue` changes identity with `source`, `initial` and
  * `isEqual`, so callers pass stable `initial` and `isEqual` functions.
  */
@@ -74,7 +76,13 @@ export function useDraftState<S, T = S>(
   const setValue = useCallback(
     (next: T | ((current: T) => T)) => {
       const commit = commitRef.current;
-      const sourceChange = commit.setters.get(setValue);
+      // A setter React has not committed yet comes from the render that is
+      // running; it edits the committed draft only while its source is the
+      // committed one.
+      const committedWith = commit.setters.get(setValue);
+      const sourceChange =
+        committedWith ??
+        (isEqual(source, commit.source) ? commit.sourceChange : undefined);
       if (sourceChange === undefined || sourceChange !== commit.sourceChange) {
         return;
       }
