@@ -635,6 +635,7 @@ cases.push({
           'ArrowRight',
           'ArrowDown',
         ]) {
+          const before = await selection();
           if (action === 'click') {
             await control.click();
           } else {
@@ -647,8 +648,8 @@ cases.push({
             await settle(page);
           }
           const now = await selection();
-          if (now !== rest) {
-            changed.push(`${card} ${kind} ${action}: ${now}`);
+          if (now !== before) {
+            changed.push(`${card} ${kind} ${action}: ${before} -> ${now}`);
           }
         }
       }
