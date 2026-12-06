@@ -28,6 +28,7 @@ const SCALED_TOKENS = [
   '--radius-element',
   '--radius-container',
   '--radius-page',
+  '--radius-chat',
 ] as const;
 
 /** Tokens that keep their px value at every root font size. */
