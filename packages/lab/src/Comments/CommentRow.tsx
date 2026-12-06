@@ -8,8 +8,8 @@
  *   useContainerReveal, useClickableContainer, ChatMessageMetadata,
  *   ChatTypingIndicator, and the Comments family's context and parts
  * @output Exports CommentRow: a thread (its first comment, render-derived open
- *   replies, typing state, hidden seen metadata, and reply composer, on a
- *   selectable Card or Section) at depth 0, or a reply at depth 1
+ *   replies, typing state, and reply composer, on a selectable Card or
+ *   Section) at depth 0, or a reply at depth 1
  * @position Internal row renderer shared by Comments and CommentThread
  */
 
@@ -352,7 +352,7 @@ export function CommentRow({
     container,
     currentUser,
     editTarget,
-    hasEmojiPicker,
+    renderEmojiPicker,
     highlightColor,
     isComposerActionPending,
     isSubmitting,
@@ -437,9 +437,7 @@ export function CommentRow({
               controlRef: resolveControlRef,
             }
           : undefined;
-  const hasHistory =
-    comment.isEdited === true &&
-    ((comment.previousVersions?.length ?? 0) > 0 || can.loadVersions);
+  const hasHistory = comment.isEdited === true && can.loadVersions;
   const actionFailure = actionErrors[comment.id];
   const actionError = actionFailure?.message;
   const editorIsOpen = editTarget?.comment.id === comment.id;
@@ -757,7 +755,7 @@ export function CommentRow({
                     highlightColor={highlightColor}
                     triggers={composerTriggers ?? []}
                     agentCommands={agentCommands}
-                    hasEmojiPicker={hasEmojiPicker}
+                    renderEmojiPicker={renderEmojiPicker}
                     onActionPendingChange={scope.composerActionPendingChange}
                     onUploadImages={uploaderFor({
                       kind: 'edit',
@@ -911,7 +909,7 @@ export function CommentRow({
                 highlightColor={highlightColor}
                 triggers={composerTriggers ?? []}
                 agentCommands={agentCommands}
-                hasEmojiPicker={hasEmojiPicker}
+                renderEmojiPicker={renderEmojiPicker}
                 onActionPendingChange={scope.composerActionPendingChange}
                 onUploadImages={uploaderFor({
                   kind: 'reply',
