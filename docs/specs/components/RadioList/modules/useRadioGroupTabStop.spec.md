@@ -37,7 +37,7 @@ references: [component:SelectableCardGroup, architecture:knowledge-contracts]
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Public contract         | None. `useRadioGroupTabStop(name)` in `packages/core/src/utils/radioGroupTabStop.ts` is an internal hook that `component:RadioList` and `component:SelectableCardGroup` import; it is not exported from a package.                          |
 | Behavior                | It returns `onKeyDown` and `onBlur` for a radio group's element. On a Tab press from one of the group's own radios, the group's other radios with that `name` leave the Tab order for that press and return after it, or when focus leaves. |
-| End-user impact         | A keyboard user leaves a radio group in one Tab or Shift+Tab press, also in Chromium after a re-render writes the radios' `name` while none is checked.                                                                                     |
+| End-user impact         | Tab or Shift+Tab from any of a group's radios leaves its radios in one press, also in Chromium after a re-render writes the radios' `name` while none is checked; a control inside an option or card keeps its own Tab stop.                |
 | Builder impact          | None.                                                                                                                                                                                                                                       |
 | Compatibility/readiness | Internal hook shared by two components; no API, default, or DOM change.                                                                                                                                                                     |
 | Review checks           | Reject a copy of this handler in another component, a radio left out of the Tab order after the press, a handler that acts on a nested group's radios or on a key other than Tab, and a global listener.                                    |
@@ -85,11 +85,11 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Behavioral contract
 
-| ID  | Candidate invariant                                                                                                                                                                                                                 | Basis                   | Draft review state |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- | ------------------ |
-| FR1 | On a Tab or Shift+Tab press without Ctrl or Meta from a radio with the hook's `name` inside the group element, the hook sets `tabIndex` to `-1` on every other radio with that `name` in the group element.                         | DEC-1; current behavior | settled            |
-| FR2 | It restores each of those radios' previous `tabindex` (or removes the attribute when there was none) one task after the press, when focus leaves the group element, or before it handles the next Tab press, whichever comes first. | current behavior        | settled            |
-| FR3 | A key other than Tab, Ctrl+Tab or Meta+Tab, and a press from an element that is not a radio with the hook's `name` (a nested group's radio included) change nothing.                                                                | current behavior        | settled            |
+| ID  | Candidate invariant                                                                                                                                                                                                                   | Basis                   | Draft review state |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- | ------------------ |
+| FR1 | On a Tab or Shift+Tab press without Ctrl or Meta from a radio with the hook's `name` inside the group element, the hook sets `tabIndex` to `-1` on every other radio with that `name` in the group element.                           | DEC-1; current behavior | settled            |
+| FR2 | It restores each of those radios' previous `tabindex` (or removes the attribute when there was none) one task after the press, when a radio of the group loses focus, or before it handles the next Tab press, whichever comes first. | current behavior        | settled            |
+| FR3 | A key other than Tab, Ctrl+Tab or Meta+Tab, and a press from an element that is not a radio with the hook's `name` (a nested group's radio included) change nothing.                                                                  | current behavior        | settled            |
 
 ### Performance and resources
 
@@ -98,8 +98,9 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Accessibility contract
 
-- **AR1 — One Tab stop.** A radio group that uses the hook is left in one Tab
-  or Shift+Tab press from any of its radios (WAI-ARIA radio group pattern).
+- **AR1 — One Tab stop.** Tab or Shift+Tab from any of a group's radios
+  leaves its radios in one press; a control inside an option or card keeps its
+  own Tab stop (WAI-ARIA radio group pattern).
 
 ## Design relationships
 
@@ -109,8 +110,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Parent and system relationships
 
-- `component:RadioList` owns the hook (it is RadioList's handler, moved to a
-  shared file) and uses it for its group (FR4, PR1).
+- `component:RadioList` owns the hook and uses it for its group (FR4, PR1).
 - `component:SelectableCardGroup` uses it for a single choice (AR1, PR1).
 
 ## Verification map

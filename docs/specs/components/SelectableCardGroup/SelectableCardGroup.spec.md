@@ -143,7 +143,8 @@ Consumer migration instructions belong in consumer docs and release notes.
   group's Tab-press exit handling (`module:RadioList/useRadioGroupTabStop`,
   shared with `component:RadioList`) runs only on a Tab key press from one of its own
   radios. It takes the group's other radios out of the Tab order for that
-  press and puts them back one task later, or when focus leaves the group.
+  press and puts them back one task later, or when one of its radios loses
+  focus.
 
 Current measurements belong in the audit record; this subsection owns only
 durable constraints and their verification target.
