@@ -69,8 +69,8 @@ const styles = stylex.create({
 
 /**
  * Props `renderTrigger` hands to the control the caller renders. Spread them
- * onto that one element: it anchors the card, focus returns to it while it can
- * take focus, it opens
+ * onto that one element: it anchors the card, focus returns to it when the card
+ * closes with focus inside it and the control can take focus, it opens
  * and closes the card from a mouse, a pen, a keyboard and a tap, and it
  * announces the card's open state.
  */

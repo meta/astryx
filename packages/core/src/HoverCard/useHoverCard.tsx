@@ -842,9 +842,10 @@ export function useHoverCardInternal(
     ],
   );
 
-  // A caller-rendered trigger takes the same six listeners as React props,
-  // so it binds nothing on the element, and the caller's own handler set after
-  // the spread replaces a handed one.
+  // A caller-rendered trigger takes the same six listeners as React props, and
+  // the caller's own handler set after the spread replaces a handed one. Only
+  // the tap recognizer binds listeners on the element, one-shot, for a touch
+  // or pen press.
   const controlRef: RefCallback<HTMLElement> = useCallback(
     (el: HTMLElement | null) => {
       layerRef(el);
