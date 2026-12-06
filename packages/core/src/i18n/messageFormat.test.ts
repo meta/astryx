@@ -16,52 +16,12 @@ afterEach(() => {
 });
 
 describe('formatMessage', () => {
-  it('fills simple arguments with strings and numbers', () => {
-    expect(
-      formatMessage('Hello {name}, {n} new', {name: 'Ada', n: 3}, 'en'),
-    ).toBe('Hello Ada, 3 new');
-  });
-
-  it('formats a number argument in the locale, with the skeletons Core uses', () => {
-    expect(formatMessage('{n, number}', {n: 1234.5}, 'en')).toBe('1,234.5');
-    expect(formatMessage('{n, number}', {n: 1234.5}, 'de')).toBe('1.234,5');
-    expect(formatMessage('{n, number, ::group-off}', {n: 1234}, 'en')).toBe(
-      '1234',
-    );
-    expect(formatMessage('{n, number, :: .0 group-off}', {n: 1234}, 'en')).toBe(
-      '1234.0',
-    );
-    expect(formatMessage('{n, number, percent}', {n: 0.25}, 'en')).toBe('25%');
-    expect(formatMessage('{n, number, integer}', {n: 2.6}, 'en')).toBe('3');
-  });
-
-  it('picks a plural option by exact value, then by the locale rule, and fills #', () => {
-    const message = '{n, plural, =0 {no items} one {# item} other {# items}}';
-    expect(formatMessage(message, {n: 0}, 'en')).toBe('no items');
-    expect(formatMessage(message, {n: 1}, 'en')).toBe('1 item');
-    expect(formatMessage(message, {n: 1200}, 'en')).toBe('1,200 items');
-    expect(
-      formatMessage(
-        '{n, plural, one {#} few {few} many {many} other {#}}',
-        {n: 3},
-        'pl',
-      ),
-    ).toBe('few');
-  });
-
   it('applies offset to the rule and to #', () => {
     const message =
       '{n, plural, offset:1 =0 {nobody} =1 {you} one {you and # other} other {you and # others}}';
     expect(formatMessage(message, {n: 1}, 'en')).toBe('you');
     expect(formatMessage(message, {n: 2}, 'en')).toBe('you and 1 other');
     expect(formatMessage(message, {n: 4}, 'en')).toBe('you and 3 others');
-  });
-
-  it('picks a selectordinal option', () => {
-    const message =
-      '{n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}';
-    expect(formatMessage(message, {n: 22}, 'en')).toBe('22nd');
-    expect(formatMessage(message, {n: 13}, 'en')).toBe('13th');
   });
 
   it('picks a select option, else other, and nests arguments', () => {

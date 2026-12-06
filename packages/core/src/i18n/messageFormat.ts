@@ -699,7 +699,11 @@ function formatParts(
         const format = cached(
           dateFormats,
           key,
-          () => new Intl.DateTimeFormat(locale, dateOptions(type, part.style)),
+          () =>
+            new Intl.DateTimeFormat(locale, {
+              ...dateOptions(type, part.style),
+              calendar: 'gregory',
+            }),
         );
         out += format.format(value as Date | number);
         break;

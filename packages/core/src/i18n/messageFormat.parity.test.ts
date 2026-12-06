@@ -256,6 +256,15 @@ describe('messageFormat parity on messages the catalogs do not use', () => {
 // The differences the internationalization record lists for app-supplied
 // messages, pinned beside what intl-messageformat gives.
 describe('messageFormat differences from intl-messageformat', () => {
+  it('formats date and time arguments in the Gregorian calendar whatever the locale calendar', () => {
+    // intl-messageformat follows the locale's calendar (2569 in Thai); the
+    // formatter pins Gregorian (INV10).
+    const day = new Date(Date.UTC(2026, 0, 15, 13, 5, 9));
+    const thai = formatMessage('{d, date, long}', {d: day}, 'th-TH');
+    expect(thai).toContain('2026');
+    expect(thai).not.toContain('2569');
+  });
+
   it('returns text where a tag function returns something that is not text', () => {
     const element = {type: 'strong'};
     const values = {b: () => element};
