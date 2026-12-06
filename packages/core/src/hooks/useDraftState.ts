@@ -9,7 +9,7 @@
  * @output A draft that edits locally, starts again when the source changes,
  *   and resets only when its caller asks
  * @position Core's one shared draft hook: a component that keeps state from
- *   its props keeps it here
+ *   its props keeps each such draft here
  */
 import {useCallback, useInsertionEffect, useRef, useState} from 'react';
 
@@ -19,6 +19,16 @@ type StoredDraft<S, T> = {
   readonly sourceChange: number;
   readonly value: T;
 } | null;
+
+/**
+ * The hook's commit record: the source React last committed, how many times
+ * it changed, and the source change count each setter was committed with.
+ */
+interface CommitRecord<S> {
+  source: S;
+  sourceChange: number;
+  readonly setters: WeakMap<object, number>;
+}
 
 export type DraftState<T> = readonly [
   value: T,
@@ -37,11 +47,11 @@ function sourceAsDraft<S, T>(source: S): T {
 /**
  * A draft of `source`. The draft shows `initial(source)` until the caller
  * edits it. When the committed source changes, every earlier edit is
- * dropped, also when a later change brings the old source back. An edit
- * belongs to the source and source change count of the call that made it, so
- * an edit queued before a source change never survives it, and a setter kept
- * from an earlier source changes nothing. `reset` keeps one
- * identity; `setValue` changes identity only with `source`, `initial` and
+ * dropped, also when a later change brings the old source back. A setter
+ * edits only the draft of the source it was committed with: a setter kept
+ * from an earlier source changes nothing, even after that source comes back,
+ * and an edit queued before a source change never survives it. `reset` keeps
+ * one identity; `setValue` changes identity with `source`, `initial` and
  * `isEqual`, so callers pass stable `initial` and `isEqual` functions.
  */
 export function useDraftState<S, T = S>(
@@ -50,31 +60,24 @@ export function useDraftState<S, T = S>(
   isEqual: (a: S, b: S) => boolean = sameValue,
 ): DraftState<T> {
   const [stored, setStored] = useState<StoredDraft<S, T>>(null);
-  const committedSourceRef = useRef(source);
-  const sourceChangeRef = useRef(0);
+  const commitRef = useRef<CommitRecord<S>>({
+    source,
+    sourceChange: 0,
+    setters: new WeakMap(),
+  });
   const isCurrent =
     stored !== null &&
-    stored.sourceChange === sourceChangeRef.current &&
+    stored.sourceChange === commitRef.current.sourceChange &&
     isEqual(stored.source, source);
   const value = isCurrent ? stored.value : initial(source);
 
-  // Effect: synchronizes the source change count with the source React
-  // commits. Not a callback, ref callback or CSS because a parent can change
-  // the source with no event here. The insertion phase also runs for a hidden
-  // Activity and before any layout Effect that edits the draft.
-  useInsertionEffect(() => {
-    if (!isEqual(committedSourceRef.current, source)) {
-      committedSourceRef.current = source;
-      sourceChangeRef.current += 1;
-    }
-  });
-
   const setValue = useCallback(
     (next: T | ((current: T) => T)) => {
-      if (!isEqual(source, committedSourceRef.current)) {
+      const commit = commitRef.current;
+      const sourceChange = commit.setters.get(setValue);
+      if (sourceChange === undefined || sourceChange !== commit.sourceChange) {
         return;
       }
-      const sourceChange = sourceChangeRef.current;
       setStored(previous => {
         const isPreviousCurrent =
           previous !== null &&
@@ -91,6 +94,20 @@ export function useDraftState<S, T = S>(
     },
     [source, initial, isEqual],
   );
+
+  // Effect: synchronizes the hook's commit record with the source React
+  // commits. Not a callback, ref callback or CSS because a parent can change
+  // the source with no event here. The insertion phase also runs for a hidden
+  // Activity and before any layout Effect that edits the draft.
+  useInsertionEffect(() => {
+    const commit = commitRef.current;
+    if (!isEqual(commit.source, source)) {
+      commit.source = source;
+      commit.sourceChange += 1;
+    }
+    commit.setters.set(setValue, commit.sourceChange);
+  });
+
   const reset = useCallback(() => setStored(null), []);
   return [value, setValue, reset];
 }

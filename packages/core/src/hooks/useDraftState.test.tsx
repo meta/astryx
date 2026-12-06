@@ -216,6 +216,48 @@ describe('useDraftState', () => {
     );
   });
 
+  it('ignores a setter kept from a source that changed and came back', () => {
+    const handles = {} as {setSource: (source: string) => void};
+    let setterFromFirstA: ((next: string) => void) | null = null;
+    function Owner() {
+      const [source, setSource] = useState('A');
+      handles.setSource = setSource;
+      const [value, setValue] = useDraftState<string, string>(
+        source,
+        initialFor,
+      );
+      if (setterFromFirstA == null) {
+        setterFromFirstA = setValue;
+      }
+      return <output>{value}</output>;
+    }
+    const view = render(<Owner />);
+    act(() => handles.setSource('B'));
+    act(() => handles.setSource('A'));
+    act(() => setterFromFirstA?.('stale edit'));
+    expect(view.container.querySelector('output')?.textContent).toBe(
+      'initial A',
+    );
+  });
+
+  it('keeps an edit a component makes during render while the source stays', () => {
+    const handles = {} as {rerender: () => void};
+    function Owner() {
+      const [tick, setTick] = useState(0);
+      handles.rerender = () => setTick(t => t + 1);
+      const [value, setValue] = useDraftState<string, string>('A', initialFor);
+      if (tick === 1 && value === 'initial A') {
+        setValue('edited in render');
+      }
+      return <output>{value}</output>;
+    }
+    const view = render(<Owner />);
+    act(() => handles.rerender());
+    expect(view.container.querySelector('output')?.textContent).toBe(
+      'edited in render',
+    );
+  });
+
   it('keeps the setter identity while the source stays', () => {
     const setters = new Set<unknown>();
     const handles = {} as {rerender: () => void};
