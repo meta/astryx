@@ -1467,6 +1467,30 @@
     "defaultMessage": "{label} (bottom)",
     "description": "Accessible name for the pagination `<nav>` rendered below the table when position='both' renders two navs. `label` is the resolved base label (default \"Table pagination\" or consumer-supplied); the suffix keeps the two same-type landmarks distinguishable."
   },
+  "@astryx.table.columnSettings.menuLabel": {
+    "defaultMessage": "Columns",
+    "description": "Label of the button that opens TableColumnSettingsMenu, the menu where a person chooses which columns of a table are shown."
+  },
+  "@astryx.table.columnSettings.showAll": {
+    "defaultMessage": "Show all",
+    "description": "Menu action in TableColumnSettingsMenu that shows every column of the table."
+  },
+  "@astryx.table.columnSettings.hideAll": {
+    "defaultMessage": "Hide all",
+    "description": "Menu action in TableColumnSettingsMenu that hides every column of the table that can be hidden. Columns that must stay visible stay."
+  },
+  "@astryx.table.columnSettings.alwaysShown": {
+    "defaultMessage": "Always shown",
+    "description": "Secondary text under a column in TableColumnSettingsMenu that the person cannot hide. It is part of the menu item's accessible name and explains why its checkbox cannot be cleared."
+  },
+  "@astryx.table.columnSettings.lastColumn": {
+    "defaultMessage": "The table needs one column",
+    "description": "Secondary text under the only column a table still shows, in TableColumnSettingsMenu. It explains why that column's checkbox cannot be cleared."
+  },
+  "@astryx.table.columnSettings.shownCount": {
+    "defaultMessage": "{shown, number} of {total, number} shown",
+    "description": "Visible count above the column list in TableColumnSettingsMenu, also announced after Show all or Hide all. `shown` is the number of columns the table shows and `total` is the number of columns the menu lists."
+  },
   "@astryx.timeInput.placeholder": {
     "defaultMessage": "Select a time",
     "description": "\"Time\" = clock time (HH:MM), not duration or era. Grey placeholder inside an empty TimeInput field; imperative verb."
