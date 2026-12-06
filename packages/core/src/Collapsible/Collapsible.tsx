@@ -50,6 +50,7 @@ import {
 
 import {useCollapsible} from './useCollapsible';
 import {LayoutChangeSnapshot} from '../motion/LayoutChangeSnapshot';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {
   moveFocusLeftBehind,
   noteFocusWithin,
@@ -580,7 +581,11 @@ export function Collapsible({
           ),
         )}>
         {isChevronAtStart && chevron}
-        <span {...stylex.props(styles.triggerLabel)}>{trigger}</span>
+        <span {...stylex.props(styles.triggerLabel)}>
+          <InteractiveHostContext value={true}>
+            {trigger}
+          </InteractiveHostContext>
+        </span>
         {!isChevronAtStart && chevron}
       </button>
       <LayoutChangeSnapshot value={isOpen} onBeforeChange={beforeOpenChange} />

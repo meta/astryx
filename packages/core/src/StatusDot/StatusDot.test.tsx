@@ -9,6 +9,7 @@ import {StatusDot} from './StatusDot';
 import {Button} from '../Button/Button';
 import {Item} from '../Item/Item';
 import {Link} from '../Link/Link';
+import {Collapsible} from '../Collapsible/Collapsible';
 import {getForcedColorsRules} from '../__tests__/forcedColors';
 import {declaredValue} from '../__tests__/stylexDeclarations';
 import {rulesDeclaredFor} from '../__tests__/pressState';
@@ -507,6 +508,75 @@ describe('StatusDot tooltip placement', () => {
     expect(
       screen.getByRole('link', {name: 'Ana Busy In a meeting'}),
     ).toBeInTheDocument();
+  });
+
+  it('adds no focus stop inside a Link without href or onClick', () => {
+    render(
+      <Link>
+        Cleo <StatusDot variant="error" label="Offline" tooltip="Back Monday" />
+      </Link>,
+    );
+    expect(screen.getByRole('img', {name: 'Offline'})).not.toHaveAttribute(
+      'tabindex',
+    );
+  });
+
+  it('joins the tooltip text to a Collapsible trigger name', () => {
+    render(
+      <Collapsible
+        trigger={
+          <>
+            Build 812{' '}
+            <StatusDot
+              variant="success"
+              label="Passed"
+              tooltip="Passed in 4 min"
+            />
+          </>
+        }>
+        Details
+      </Collapsible>,
+    );
+    expect(screen.getByRole('img', {name: 'Passed'})).not.toHaveAttribute(
+      'tabindex',
+    );
+    expect(
+      screen.getByRole('button', {name: /Build 812 Passed Passed in 4 min/}),
+    ).toBeInTheDocument();
+  });
+
+  it.each(['treeitem', 'gridcell', 'checkbox'])(
+    'adds no focus stop inside an Item row with role %s',
+    role => {
+      render(
+        <Item
+          role={role}
+          label="Docs"
+          endContent={
+            <StatusDot variant="warning" label="Busy" tooltip="In a meeting" />
+          }
+        />,
+      );
+      expect(screen.getByRole('img', {name: 'Busy'})).not.toHaveAttribute(
+        'tabindex',
+      );
+    },
+  );
+
+  it('keeps a focus stop for a dot outside a row action, in its end content', () => {
+    render(
+      <Item
+        label="Docs"
+        onClick={() => {}}
+        endContent={
+          <StatusDot variant="warning" label="Busy" tooltip="In a meeting" />
+        }
+      />,
+    );
+    expect(screen.getByRole('img', {name: 'Busy'})).toHaveAttribute(
+      'tabindex',
+      '0',
+    );
   });
 
   it('does not repeat a tooltip that matches the label inside a control', () => {

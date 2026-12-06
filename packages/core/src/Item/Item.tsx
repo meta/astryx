@@ -407,6 +407,17 @@ export function servesSwipeActions({
   );
 }
 
+/**
+ * Row roles that make the whole row one control: the shared interactive roles,
+ * plus a tree item and a grid cell, which a row can be and which hold focus as
+ * one control.
+ */
+const ITEM_HOST_ROLES: ReadonlySet<string> = new Set([
+  ...INTERACTIVE_ROLES,
+  'treeitem',
+  'gridcell',
+]);
+
 // =============================================================================
 // Styles
 // =============================================================================
@@ -726,8 +737,7 @@ export function Item({
     (onClick != null || href != null) && !hasParentRole && !isLinkRoot;
   // The whole row is one control when its root is a link or carries an
   // interactive role, so content anywhere in it is inside that control.
-  const isHostRoot =
-    isLinkRoot || (role != null && INTERACTIVE_ROLES.includes(role));
+  const isHostRoot = isLinkRoot || (role != null && ITEM_HOST_ROLES.has(role));
   const isInsideHost = useIsInsideInteractiveHost();
   const pressOnRow = (event: React.PointerEvent<HTMLElement>) =>
     cancelNestedPress(

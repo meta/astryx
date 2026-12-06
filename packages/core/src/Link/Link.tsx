@@ -441,15 +441,13 @@ export function Link({
       )}
     </>
   );
-  // A link or link-styled button is one control, so content inside it is too.
-  const hostedContent =
-    href != null || onClick != null ? (
-      <InteractiveHostContext value={true}>
-        {sharedContent}
-      </InteractiveHostContext>
-    ) : (
-      sharedContent
-    );
+  // Every Link renders a control (an anchor or a button), so content inside it
+  // is inside that control.
+  const hostedContent = (
+    <InteractiveHostContext value={true}>
+      {sharedContent}
+    </InteractiveHostContext>
+  );
 
   let linkElement: React.ReactElement;
 
