@@ -31,6 +31,7 @@ test.afterAll(async () => {
 
 const PLACEHOLDER = 'Type a message...';
 const FRAME_COUNT = 10;
+const BUTTON = 'Load a draft';
 
 interface Frame {
   text: string;
@@ -47,11 +48,14 @@ test('text the page sets never paints over the placeholder', async ({page}) => {
   // From the click on, record each frame before it paints: the editor's
   // text, and whether the placeholder is in the page.
   await page.evaluate(
-    ({placeholder, frameCount}) => {
+    ({placeholder, frameCount, buttonLabel}) => {
       const frames: Frame[] = [];
       (window as unknown as {frames_: Frame[]}).frames_ = frames;
       const editable = document.querySelector('[contenteditable]');
-      const button = document.querySelector('button');
+      // Storybook's frame holds buttons of its own, so find the story's.
+      const button = Array.from(document.querySelectorAll('button')).find(
+        node => node.textContent === buttonLabel,
+      );
       const record = () => {
         frames.push({
           text: editable?.textContent ?? '',
@@ -67,11 +71,11 @@ test('text the page sets never paints over the placeholder', async ({page}) => {
         once: true,
       });
     },
-    {placeholder: PLACEHOLDER, frameCount: FRAME_COUNT},
+    {placeholder: PLACEHOLDER, frameCount: FRAME_COUNT, buttonLabel: BUTTON},
   );
-  await page.getByRole('button', {name: 'Load a draft'}).click();
+  await page.getByRole('button', {name: BUTTON}).click();
 
-  const readFrames = () =>
+  const readFrames = async () =>
     page.evaluate(() => (window as unknown as {frames_: Frame[]}).frames_);
   await expect.poll(async () => (await readFrames()).length).toBe(FRAME_COUNT);
   const frames = await readFrames();
