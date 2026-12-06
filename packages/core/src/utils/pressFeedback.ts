@@ -576,27 +576,10 @@ function pressButton(
   apply(button, pressGestureStep(button.live.gesture, {kind: 'buttonDown'}));
 }
 
-/**
- * Whether a release on `element` ends at once. Under Reduce Motion a fine
- * pointer's release changes at once, with no fade. This holds on a surface
- * that takes the fine-pointer press, where the primary pointer is fine.
- */
-function releasesAtOnce(element: Element): boolean {
-  return (
-    paintsFinePointerPress(element) &&
-    !stylesheetDroppedActive() &&
-    reducesMotion(element)
-  );
-}
-
 /** The mouse button or the key came up: the press fades like a finger's. */
 function releaseButton(): void {
   holdKey(false);
   if (button.live == null) {
-    return;
-  }
-  if (releasesAtOnce(button.live.element)) {
-    cancelButton();
     return;
   }
   apply(button, pressGestureStep(button.live.gesture, {kind: 'up'}));
@@ -766,11 +749,7 @@ function onPointerUp(event: PointerEvent): void {
   ) {
     return;
   }
-  const step =
-    event.pointerType === 'pen' && releasesAtOnce(live.element)
-      ? 'cancel'
-      : 'up';
-  apply(finger, pressGestureStep(live.gesture, {kind: step}));
+  apply(finger, pressGestureStep(live.gesture, {kind: 'up'}));
   releaseIfDead(finger);
 }
 

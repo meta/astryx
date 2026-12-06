@@ -118,9 +118,8 @@ export interface ZoomStageDismiss {
   onDrag: (travel: number) => void;
   /**
    * The release: whether it dismisses, so the photo leaves, or springs back,
-   * and whether a finger released it. Under reduced motion a finger's
-   * release cross-fades. A mouse's, a trackpad's or a pen's cross-fades on a
-   * coarse primary pointer.
+   * and whether a finger released it. Under reduced motion every pointer's
+   * release cross-fades.
    */
   onRelease: (dismisses: boolean, touch: boolean) => void;
   /** The dismissed photo has left the stage. */
@@ -323,9 +322,7 @@ export function useZoomStage(
   });
 
   // Whether a finger began each gesture, read from its first touch as it
-  // begins. Under reduced motion a finger's release cross-fades. A mouse's, a
-  // trackpad's or a pen's release completes at once where the primary pointer
-  // is fine.
+  // begins. The release reports it.
   const fingerRef = useRef({pinch: false, catch: false, dismiss: false});
   const [recognizers] = useState(() => {
     const pinch = new PinchGestureRecognizer({

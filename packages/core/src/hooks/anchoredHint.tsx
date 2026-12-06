@@ -29,7 +29,6 @@ import {
   typeScaleVars,
 } from '../theme/tokens.stylex';
 import type {ContextLayerReturn} from '../Layer/useLayer';
-import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 import {layerViewportInset} from '../Layer/layerViewportInset.stylex';
 
 const HINT_FADE_DURATION = '150ms';
@@ -63,10 +62,8 @@ const styles = stylex.create({
       ':popover-open': 1,
     },
     transitionProperty: 'opacity, display, overlay',
-    transitionDuration: {
-      default: `calc(${HINT_FADE_DURATION} * ${reducedMotionTransform.factor})`,
-      '@media (pointer: coarse)': HINT_FADE_DURATION,
-    },
+    // An opacity-only fade, which Reduce Motion keeps on every pointer.
+    transitionDuration: HINT_FADE_DURATION,
     transitionBehavior: 'allow-discrete',
   },
   // No position-try fallbacks: Chrome 133 on Android crashes the renderer
