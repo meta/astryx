@@ -15,6 +15,7 @@ import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
 import {act, render, screen, fireEvent, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {CodeBlock} from './CodeBlock';
+import {declaredValue} from '../__tests__/stylexDeclarations';
 import {rtlStyles} from '../utils';
 import {__resetLiveRegionsForTest} from '../hooks/useAnnounce';
 import {dracula} from '../theme/syntax';
@@ -612,7 +613,9 @@ describe('CodeBlock', () => {
       .getAllByRole('button')
       .find(el => el.hasAttribute('aria-expanded'))!;
     fireEvent.click(header);
-    expect(screen.getByRole('group').closest('[inert]')).not.toBeNull();
+    expect(
+      screen.getByRole('group', {hidden: true}).closest('[inert]'),
+    ).not.toBeNull();
 
     rerender(<CodeBlock code={LONG_CODE} language="plaintext" isCollapsible />);
     expect(
@@ -658,6 +661,37 @@ describe('CodeBlock', () => {
     expect(region).toContainElement(screen.getByRole('group'));
   });
 
+  it('fades its code only after the first toggle, and hides it once collapsed', () => {
+    render(
+      <CodeBlock
+        code={LONG_CODE}
+        language="javascript"
+        title="example"
+        isCollapsible
+      />,
+    );
+    const header = screen
+      .getAllByRole('button')
+      .find(el => el.hasAttribute('aria-expanded'))!;
+    const region = document.getElementById(
+      header.getAttribute('aria-controls') as string,
+    )!;
+    // A block that loads expanded shows its code at once, with no fade.
+    expect(declaredValue(region, 'transition-property')).toBeNull();
+    expect(declaredValue(region, 'display')).toBeNull();
+
+    fireEvent.click(header);
+    // The collapse fades only the code's opacity, then hides it: no
+    // height animates, so the content after the block moves once.
+    expect(declaredValue(region, 'transition-property')).toBe(
+      'opacity,display',
+    );
+    expect(declaredValue(region, 'display')).toBe('none');
+
+    fireEvent.click(header);
+    expect(declaredValue(region, 'display')).toBeNull();
+  });
+
   it('keeps aria-controls resolvable when collapsed (region stays mounted)', () => {
     render(
       <CodeBlock
@@ -672,9 +706,9 @@ describe('CodeBlock', () => {
       .find(el => el.hasAttribute('aria-expanded'))!;
     fireEvent.click(header);
     expect(header).toHaveAttribute('aria-expanded', 'false');
-    // The code region uses a CSS grid animation to collapse, so it stays in
-    // the DOM — aria-controls stays a valid, resolvable reference (unlike a
-    // conditionally-mounted region, which would need a conditional attribute).
+    // The code region stays in the DOM when collapsed, so aria-controls stays
+    // a valid, resolvable reference (unlike a conditionally-mounted region,
+    // which would need a conditional attribute).
     const controlsId = header.getAttribute('aria-controls');
     expect(controlsId).toBeTruthy();
     expect(document.getElementById(controlsId as string)).not.toBeNull();
@@ -704,7 +738,7 @@ describe('CodeBlock', () => {
     // drops out of the tab order and the accessibility tree instead of
     // remaining an invisible tab stop while it overflows.
     expect(region).toHaveAttribute('inert');
-    const scrollContainer = screen.getByRole('group');
+    const scrollContainer = screen.getByRole('group', {hidden: true});
     expect(scrollContainer.closest('[inert]')).toBe(region);
   });
 
