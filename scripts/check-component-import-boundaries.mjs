@@ -525,10 +525,10 @@ export async function measureEntry(
 /**
  * The closed list of `import()` calls in Core source: a module and the
  * specifier it loads. It holds the layer surfaces that load on demand and the
- * loads the record lists as gaps. A call outside it fails, a listed call that
- * is gone fails, and a row the base revision's list lacks is reported for the
- * record owner's review. A new call to an existing loader function is not an
- * `import()` call, and this list does not hold it (the record's INV9 gap).
+ * loads the record lists as gaps. A call outside it fails and a listed call
+ * that is gone fails. A row the base revision's list lacks is only reported,
+ * so a new `import()` with its own row passes CI and review decides it (the
+ * record's INV9 gap), as does a new call to an existing loader function.
  */
 export const DEFERRED_LOADS = [
   ['DateRangeInput/DateRangeCalendar.tsx', '../Calendar/Calendar'],
