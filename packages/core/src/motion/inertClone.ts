@@ -3,12 +3,17 @@
 /**
  * @file inertClone.ts
  * @input The DOM
- * @output Exports `inertClone`, a deep clone that takes no part in the page,
- *   and `paintedBackground`, the background an element shows
+ * @output Exports `inertClone`, a deep clone that takes no part in the page;
+ *   `previewCopyOf`, a drag preview's copy, which falls back to the bare
+ *   box `bareCopyOf` makes; and `paintedBackground`, the background an
+ *   element shows
  * @position Motion foundation, internal to core. transientCopy.ts builds the
  *   swap's and the layer exit's copies on the clone, and the List reorder
  *   builds its drag preview on it
  */
+
+/** The attributes a copy drops, so it names, labels and focuses nothing. */
+const LIVE_ATTRIBUTES = ['id', 'data-testid', 'name', 'for', 'autofocus'];
 
 /** The listed controls a form can own. */
 const FORM_CONTROLS =
@@ -70,7 +75,7 @@ export function inertClone(element: HTMLElement): HTMLElement | null {
   const sourceNodes = [element, ...element.querySelectorAll('*')];
   const copyNodes = [copy, ...copy.querySelectorAll('*')];
   for (const node of copyNodes) {
-    for (const name of ['id', 'data-testid', 'name', 'for', 'autofocus']) {
+    for (const name of LIVE_ATTRIBUTES) {
       node.removeAttribute(name);
     }
   }
@@ -113,6 +118,28 @@ export function inertClone(element: HTMLElement): HTMLElement | null {
   copy.setAttribute('inert', '');
   copy.style.pointerEvents = 'none';
   return copy;
+}
+
+/**
+ * A copy of `element` without its children, ids, test ids, names, label ties
+ * or autofocus: a drag preview's box for content it cannot copy, and the
+ * shell a preview lays copied content in.
+ */
+export function bareCopyOf<E extends HTMLElement>(element: E): E {
+  const box = element.cloneNode(false) as E;
+  for (const name of LIVE_ATTRIBUTES) {
+    box.removeAttribute(name);
+  }
+  return box;
+}
+
+/**
+ * A drag preview's copy of `element`, which takes no part in the page
+ * (`inertClone`). Content holding a canvas that reads back empty is not
+ * copied: its bare box is (`bareCopyOf`).
+ */
+export function previewCopyOf(element: HTMLElement): HTMLElement {
+  return inertClone(element) ?? bareCopyOf(element);
 }
 
 /** The background `element` shows: its own, or the nearest ancestor's. */
