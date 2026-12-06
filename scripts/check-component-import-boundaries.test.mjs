@@ -880,7 +880,7 @@ describe('the closed list of on-demand loads', () => {
     expect(report).toContain(
       'import() calls outside the closed DEFERRED_LOADS list',
     );
-    expect(report).toContain('fail on the closed list of on-demand loads');
+    expect(report).toContain('For the closed list of on-demand loads');
     expect(report).not.toContain('Component import boundaries hold.');
   });
 });

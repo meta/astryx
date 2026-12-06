@@ -1057,7 +1057,7 @@ export function formatReport(
   }
   if (deferred?.unlisted.length) {
     lines.push(
-      'import() calls outside the closed DEFERRED_LOADS list (INV1, INV11: make the load static, or add its row to DEFERRED_LOADS, which the base comparison reports for review):',
+      'import() calls outside the closed DEFERRED_LOADS list (INV1, INV11: make the load static; add a row only for a surface INV1 lists, such as a moved or renamed listed load):',
       ...deferred.unlisted.map(load => `  ${load}`),
       '',
     );
@@ -1079,9 +1079,19 @@ export function formatReport(
   lines.push(
     comparison.ok && (mustNotReach?.ok ?? true) && (deferred?.ok ?? true)
       ? 'Component import boundaries hold.'
-      : comparison.ok && (mustNotReach?.ok ?? true)
-        ? 'Component import boundaries fail on the closed list of on-demand loads. Make the load static, delete a gone row, or add the import() to DEFERRED_LOADS for review.'
-        : `Component import boundaries fail. Fix the import, or ask the owner of ${RECORD} to change its allowlist or its "Must not reach" table.`,
+      : [
+          'Component import boundaries fail.',
+          ...(comparison.ok && (mustNotReach?.ok ?? true)
+            ? []
+            : [
+                `Fix the import, or ask the owner of ${RECORD} to change its allowlist or its "Must not reach" table.`,
+              ]),
+          ...((deferred?.ok ?? true)
+            ? []
+            : [
+                `For the closed list of on-demand loads: make the load static, delete a gone row, or add a row only for a surface INV1 lists; a new on-demand surface needs the owner of ${RECORD} to add it to INV1 first.`,
+              ]),
+        ].join(' '),
   );
   return lines.join('\n');
 }
