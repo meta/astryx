@@ -96,6 +96,24 @@ describe('CommentPin', () => {
     },
   );
 
+  it('resolves an unknown runtime size to sm', () => {
+    const {container} = render(
+      <CommentPin
+        label="Open annotation from Ada"
+        participants={[ADA]}
+        // An untyped caller can pass any string.
+        size={'xl' as 'sm'}
+      />,
+    );
+
+    expect(
+      screen.getByRole('button', {name: 'Open annotation from Ada'}),
+    ).toHaveAttribute('data-size', 'sm');
+    expect(
+      container.querySelector('.astryx-avatar')?.getAttribute('style') ?? '',
+    ).toContain('20px');
+  });
+
   it("passes each participant's src to its Avatar", () => {
     const {container} = render(
       <CommentPin
