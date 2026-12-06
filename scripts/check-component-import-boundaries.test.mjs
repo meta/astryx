@@ -19,6 +19,7 @@
  */
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 
@@ -37,6 +38,8 @@ import {
   parseAllowlist,
   parseMustNotReach,
   rowsByCrossing,
+  compareDeferredLoads,
+  findDeferredLoads,
 } from './check-component-import-boundaries.mjs';
 
 const REPO = path.resolve(import.meta.dirname, '..');
@@ -781,5 +784,40 @@ describe("Core's boundaries", () => {
         pattern.test('gestures/GestureArena'),
       ),
     ).toBe(true);
+  });
+});
+
+describe('the closed list of on-demand loads', () => {
+  function tree(files) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'deferred-'));
+    for (const [file, text] of Object.entries(files)) {
+      fs.mkdirSync(path.dirname(path.join(dir, file)), {recursive: true});
+      fs.writeFileSync(path.join(dir, file), text);
+    }
+    return dir;
+  }
+
+  it('finds import() in source and skips tests, stories and docs', () => {
+    const dir = tree({
+      'A/A.tsx': "const load = async () => import('./Sheet');\n",
+      'A/A.test.tsx': "await import('./Sheet');\n",
+      'A/A.stories.tsx': "await import('./Story');\n",
+      'A/__tests__/x.ts': "await import('./X');\n",
+      'A/A.doc.mjs': "await import('./Doc');\n",
+    });
+    expect(findDeferredLoads(dir)).toEqual([['A/A.tsx', './Sheet']]);
+  });
+
+  it('fails a load outside the list and a listed load that is gone', () => {
+    expect(
+      compareDeferredLoads([['A/A.tsx', './Sheet']], [['B/B.tsx', './Card']]),
+    ).toEqual({unlisted: ['A/A.tsx → ./Sheet'], gone: ['B/B.tsx → ./Card']});
+  });
+
+  it("matches Core's source today", () => {
+    expect(compareDeferredLoads(findDeferredLoads())).toEqual({
+      unlisted: [],
+      gone: [],
+    });
   });
 });
