@@ -64,6 +64,16 @@ export const LAYER_CLEARANCE_PROPERTY = '--_astryx-layer-clearance';
  */
 export const LAYER_LIFT_PROPERTY = '--_astryx-layer-lift';
 
+/**
+ * The custom property a layer placed or flipped above its anchor writes its
+ * software-keyboard lift to. Unlike `LAYER_LIFT_PROPERTY`, it leaves the
+ * block-start inset at the top viewport edge so the top gutter still holds,
+ * and adds to the anchor-side block-end inset so the layer's bottom clears
+ * the keyboard (both under `flip-block` and under the declared `above` rules).
+ * useLayer.tsx names it in its own styles (`FLIP_LIFT`).
+ */
+export const LAYER_FLIP_LIFT_PROPERTY = '--_astryx-layer-flip-lift';
+
 type Side = 'same' | 'opposite';
 
 export function slideRuleName(placement: LayerPlacement, side: Side): string {
@@ -72,6 +82,7 @@ export function slideRuleName(placement: LayerPlacement, side: Side): string {
 
 const CLEARANCE = `var(${LAYER_CLEARANCE_PROPERTY}, 0px)`;
 const LIFT = `var(${LAYER_LIFT_PROPERTY}, 0px)`;
+const FLIP_LIFT = `var(${LAYER_FLIP_LIFT_PROPERTY}, 0px)`;
 
 /** Two declarations: the `env()`-less fallback first, then the full value. */
 function pair(property: string, fallback: string, value: string): string {
@@ -110,7 +121,7 @@ const OPPOSITE: Record<LayerPlacement, LayerPlacement> = {
 function placementGeometry(placement: LayerPlacement): string {
   switch (placement) {
     case 'above':
-      return `inset-block-end:calc(anchor(outside) + ${LIFT});inset-block-start:calc(0px - ${LIFT});align-self:self-end;margin-block-end:${CLEARANCE};${blockGutter('margin-block-start')}`;
+      return `inset-block-end:calc(anchor(outside) + ${LIFT} + ${FLIP_LIFT});inset-block-start:calc(0px - ${LIFT});align-self:self-end;margin-block-end:${CLEARANCE};${blockGutter('margin-block-start')}`;
     case 'below':
       return `inset-block-start:calc(anchor(outside) - ${LIFT});inset-block-end:${LIFT};align-self:self-start;margin-block-start:${CLEARANCE};${blockGutter('margin-block-end')}`;
     case 'start':
