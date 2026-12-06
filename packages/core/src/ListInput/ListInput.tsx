@@ -1081,7 +1081,6 @@ export function ListInput<T>({
                 : isDisabled
                   ? 'disabled'
                   : undefined,
-              reorderable: showReorderHandle ? 'true' : undefined,
             }),
             stylex.props(
               styles.group,
