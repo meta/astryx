@@ -272,9 +272,8 @@ export interface AnimateOptions {
   at?: number;
   /**
    * The call starts from the release of a touch drag (a sheet let go, a swipe
-   * back released). Under Reduced Motion every call cross-fades, on every
-   * pointer (design:reduced-motion DR2, DR3), so this no longer changes what
-   * plays; callers still name the release.
+   * back released). Under Reduced Motion every call cross-fades on every
+   * pointer, so this option has no effect.
    */
   touchRelease?: boolean;
   /**
@@ -468,8 +467,8 @@ export interface Animator {
   /**
    * What Reduced Motion makes of a call on this element right now:
    * `'off'` (motion plays) or `'crossfade'` (an opacity-only fade, on every
-   * pointer; `touchRelease` no longer changes it). `'instant'` stays in the
-   * type for callers that read it. For feedback that has no fade of its own
+   * pointer; `touchRelease` has no effect). The type also names `'instant'`,
+   * which this animator does not return. For feedback that has no fade of its own
    * (a press lift, a lens chasing the finger): skip it unless `'off'`.
    */
   reducedMotion(options?: {
