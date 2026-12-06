@@ -5,6 +5,7 @@ import {HoverCard, useHoverCard} from '@astryxdesign/core/HoverCard';
 import {Button} from '@astryxdesign/core/Button';
 import {VStack, HStack} from '@astryxdesign/core/Layout';
 import {Text} from '@astryxdesign/core/Text';
+import {Link} from '@astryxdesign/core/Link';
 
 const meta: Meta<typeof HoverCard> = {
   title: 'Core/HoverCard',
@@ -235,6 +236,47 @@ export const LabelledTextTrigger: Story = {
         and shipped last week.
       </p>
     </div>
+  ),
+};
+
+/**
+ * `renderTrigger` hands its props to a control you render, such as a Link or
+ * a Button, and HoverCard renders nothing around it: a byline spaced by a
+ * `* + *` rule keeps its spacing, and the link announces the card with
+ * `aria-expanded`. A disabled Button opens its card on focus only.
+ */
+export const RenderTrigger: Story = {
+  render: () => (
+    <VStack gap={6}>
+      <div data-testid="byline" className="render-trigger-byline">
+        <style>
+          {'.render-trigger-byline > * + * { margin-inline-start: 12px; }'}
+        </style>
+        <Link href="#alex">Alex Kim</Link>
+        <HoverCard
+          label="Ruby Cheung"
+          placement="below"
+          content={
+            <VStack gap={2}>
+              <ProfileCard />
+              <Button label="Message" />
+            </VStack>
+          }
+          renderTrigger={props => (
+            <Link href="#ruby" {...props}>
+              Ruby Cheung
+            </Link>
+          )}
+        />
+        <Link href="#sam">Sam Ortiz</Link>
+      </div>
+      <HoverCard
+        label="Why is Follow off?"
+        placement="below"
+        content={<Text>Follow opens once your account is verified.</Text>}
+        renderTrigger={props => <Button label="Follow" isDisabled {...props} />}
+      />
+    </VStack>
   ),
 };
 

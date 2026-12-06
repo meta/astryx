@@ -54,7 +54,13 @@ export const docs = {
           name: 'children',
           type: 'ReactNode',
           description:
-            'The trigger. Text children, a string or number or text written around an expression such as `Edited {when}`, are wrapped in a focusable inline span; holes such as `false` and `null` are ignored. With element children, HoverCard wires the first element, so that element does not need to accept a ref.',
+            'The trigger. Text children, a string or number or text written around an expression such as `Edited {when}`, are wrapped in a focusable inline span; holes such as `false` and `null` are ignored. With element children, HoverCard wires the first element, so that element does not need to accept a ref. Not rendered beside `renderTrigger`.',
+        },
+        {
+          name: 'renderTrigger',
+          type: '(props: HoverCardRenderTriggerProps) => ReactNode',
+          description:
+            'Render the control that opens the card yourself, such as a Link in a byline or a Button, with nothing around it, so a row spaced by a `* + *` rule keeps its spacing (a hidden marker still follows the control, so a rule that names an element, such as `a + a`, or one that sets the `display` of every item, can still shift the next item). Spread the given props onto that one element: `ref`, the listeners that open and close the card from a mouse, a pen, a keyboard and a tap, and `aria-haspopup`, `aria-expanded` and `aria-controls`. Style the open state from `[aria-expanded="true"]`; a pressed look keyed to `:active` is not a substitute, because `:active` behaves differently under a finger. Requires `label`; the card is a dialog it names. When the card closes with focus inside it, focus returns to the control, if the control is still on the page and can take focus. Known issue: inside a shadow root, a close by setting `isOpen` to `false` does not return focus. A control that runs no handler while disabled, such as a disabled Button, opens the card on focus only; to explain why a control is disabled, wrap it as `children` instead.',
         },
         {
           name: 'content',
@@ -272,7 +278,13 @@ export const docsZh = {
           name: 'children',
           type: 'ReactNode',
           description:
-            '触发元素。文本子元素（字符串或数字，或围绕表达式书写的文本，例如 `Edited {when}`）会被包裹在可聚焦的内联 span 中；`false`、`null` 等空位会被忽略。传入元素时，HoverCard 连接第一个元素，因此该元素无需接受 ref。',
+            '触发元素。文本子元素（字符串或数字，或围绕表达式书写的文本，例如 `Edited {when}`）会被包裹在可聚焦的内联 span 中；`false`、`null` 等空位会被忽略。传入元素时，HoverCard 连接第一个元素，因此该元素无需接受 ref。与 `renderTrigger` 同时传入时不渲染。',
+        },
+        {
+          name: 'renderTrigger',
+          type: '(props: HoverCardRenderTriggerProps) => ReactNode',
+          description:
+            '自行渲染打开卡片的控件，例如署名行中的 Link 或 Button，外面不加任何元素，因此用 `* + *` 规则设置间距的行保持间距（控件后仍跟着一个隐藏标记，所以指名元素的规则，例如 `a + a`，或给每一项设置 `display` 的规则，仍可能移动下一项）。把传入的 props 展开到这一个元素上：`ref`、在鼠标、触控笔、键盘和点按下打开和关闭卡片的监听器，以及 `aria-haspopup`、`aria-expanded` 和 `aria-controls`。用 `[aria-expanded="true"]` 设置打开状态的样式；以 `:active` 设置的按下外观不能替代它，因为 `:active` 在手指操作下的行为不同。需要 `label`；卡片是由它命名的对话框。卡片在焦点位于其中时关闭，且该控件仍在页面上并可以获得焦点时，焦点回到该控件。已知问题：在 shadow root 内，通过将 `isOpen` 设为 `false` 关闭时，焦点不会返回。禁用时不运行处理函数的控件（例如禁用的 Button）只在获得焦点时打开卡片；要说明控件为何禁用，请改为把它作为 `children` 包裹。',
         },
         {
           name: 'content',
@@ -491,7 +503,9 @@ export const docsDense = {
         'Component wrapper for hover card overlay; richer overlay triggered on hover/focus.',
       propDescriptions: {
         children:
-          'Trigger. Text children (strings/numbers, incl. `Edited {when}`; holes like false/null ignored) are wrapped in a focusable inline span. With elements, the first element is wired (no ref needed).',
+          'Trigger. Text children (strings/numbers, incl. `Edited {when}`; holes like false/null ignored) are wrapped in a focusable inline span. With elements, the first element is wired (no ref needed). Not rendered beside renderTrigger.',
+        renderTrigger:
+          'Render the opener yourself (Link, Button), no wrapper (`* + *` spacing kept; a hidden marker follows it, so `a + a` or per-item `display` rules can shift the next item). Spread props onto one element: ref, open/close listeners, aria-haspopup/expanded/controls; style open state via [aria-expanded="true"], not :active. Requires label (card is a named dialog). Focus returns on close from inside the card, if the control is on the page and focusable (known issue: not for an `isOpen={false}` close inside a shadow root). A disabled Button opens on focus only; use children for a disabled reason.',
         content: 'Hover card content.',
         placement:
           "Position relative to anchor element. Logical: start/end follow the popover's inherited direction (RTL mirrors).",
