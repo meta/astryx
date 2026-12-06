@@ -279,13 +279,12 @@ the position, the single Tab stop and the arrow keys.
 ### DEC-2 — "Something else" is a member card whose input takes the label's place
 
 **Reference:** `spec:AST-144/DEC-2`
-**Decider:** `cixzhang`, `2026-12-04` (16:01:59, 16:29:50, 16:58:50, 16:59:39, 17:05:09)
+**Decider:** `cixzhang`, `2026-12-04` (16:01:59, 16:29:50, 16:59:39, 17:05:09)
 
 The owner said: "There's also stuff like, after selecting a radio item, the
 "something else" free form option transforms into an "add context" input";
 "I want the choice text variant to be another child and work the same as the
-other cards"; "So in this case, we want the field to replace the label text in
-the selectable card. Doable?"; "oh should it be like labelField? I dunno if
+other cards"; "oh should it be like labelField? I dunno if
 it's clear about which anatomy slot it takes up"; and "yeah maybe label,
 labelField (inputs), children if you want input underneath, we do the guard
 for any interactive element in children of the card". The answer in the
@@ -335,11 +334,10 @@ write with `type="multiple"`.
 ### DEC-5 — Interactive content inside a card keeps its own input
 
 **Reference:** `spec:AST-144/DEC-5`
-**Decider:** `cixzhang`, `2026-12-04` (17:03:21, 17:04:20, 17:05:09)
+**Decider:** `cixzhang`, `2026-12-04` (17:03:21, 17:05:09)
 
 The owner said: "Hmm but we could also make any focusable element within the
-card avoid this", "then if we want content underneath the option it just
-becomes children", and "we do the guard for any interactive element in
+card avoid this" and "we do the guard for any interactive element in
 children of the card". Every interactive element in a card's `children` keeps
 its own keys and clicks through Core's one shared nested-control list, so a
 card needs no slot per kind of content; `labelField` is the one element that
@@ -351,7 +349,7 @@ every clickable container shares.
 ### DEC-6 — SelectableCardGroup's new features are recorded after its Core graduation
 
 **Reference:** `spec:AST-144/DEC-6`
-**Decider:** `cixzhang`, `2026-12-04` (17:54:06), approved after trying the
+**Decider:** `cixzhang`, `2026-12-04` (17:54:05), approved after trying the
 live prototype
 
 The owner said: "Okay the selectable card group looks good lets make sure to
