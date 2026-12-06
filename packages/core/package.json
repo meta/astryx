@@ -869,6 +869,11 @@
       "types": "./dist/internal/reorderHandle.stylex.d.ts",
       "default": "./dist/internal/reorderHandle.stylex.js"
     },
+    "./internal/scrollbarPresentation.stylex": {
+      "source": "./src/internal/scrollbarPresentation.stylex.ts",
+      "types": "./dist/internal/scrollbarPresentation.stylex.d.ts",
+      "default": "./dist/internal/scrollbarPresentation.stylex.js"
+    },
     "./internal/touchHitArea.stylex": {
       "source": "./src/internal/touchHitArea.stylex.ts",
       "types": "./dist/internal/touchHitArea.stylex.d.ts",
