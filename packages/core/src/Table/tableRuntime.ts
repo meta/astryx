@@ -220,6 +220,10 @@ export function createTableRuntime() {
 }
 export type TableRuntime = ReturnType<typeof createTableRuntime>;
 export const TableRuntimeContext = createSharedContext<
-  | (TableRuntime & {isBlockViewport: boolean; isLoadingAdmitted?: boolean})
+  | (TableRuntime & {
+      isBlockViewport: boolean;
+      hasWindowedRows?: boolean;
+      isLoadingAdmitted?: boolean;
+    })
   | null
 >('TableRuntimeContext', 2, null);

@@ -156,9 +156,10 @@ const tableStyles = stylex.create({
 const CONTENT_STYLE: CSSProperties = {overflow: 'visible'};
 
 const scrollWrapperStyles = stylex.create({
-  // A windowed table scrolls inside the height its parent gives it. Where a
-  // padding host publishes block bleed to the region (containerBleed), its
-  // height adds that padding back, so it ends at the same edge.
+  // A data-mode Table with a valid rows capability scrolls inside its parent's
+  // height, whether its rows window or fall back. Where a padding host
+  // publishes block bleed to the region (containerBleed), its height adds that
+  // padding back, so it ends at the same edge.
   blockViewport: {
     '--_table-bleed-block-start': {
       default: '0px',

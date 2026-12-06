@@ -1338,13 +1338,21 @@ function BaseTableInner<T extends Record<string, unknown>>({
       parentAppearance == null ? null : {...parentAppearance, textOverflow},
     [parentAppearance, textOverflow],
   );
+  // The box does not depend on whether the rows window, so a fallback costs
+  // rendering time, not layout.
+  const isBlockViewport =
+    mode === 'data' &&
+    config != null &&
+    ScrollWrapper != null &&
+    isTableScrollWrapperOwned(ScrollWrapper);
   const runtimeValue = useMemo(
     () => ({
       ...runtime,
-      isBlockViewport: windowPlan.isWindowed,
+      isBlockViewport,
+      hasWindowedRows: windowPlan.isWindowed,
       isLoadingAdmitted,
     }),
-    [runtime, windowPlan.isWindowed, isLoadingAdmitted],
+    [runtime, isBlockViewport, windowPlan.isWindowed, isLoadingAdmitted],
   );
   return (
     <TableRuntimeContext value={runtimeValue}>
