@@ -548,8 +548,11 @@ export const DEFERRED_LOADS = [
 ];
 
 const ts = require('typescript');
+// Tests, test helpers, stories and docs: `*.test.*`, `*.test-<name>.*`,
+// `*.spec.*`, `*.stories.*`, `*testing.*` helpers, type declarations, doc
+// files, and anything under `__tests__/`.
 const NOT_SOURCE =
-  /\.(?:test|spec|stories|perf\.test)\.[jt]sx?$|\.d\.ts$|\.doc\.mjs$|\/__tests__\//;
+  /\.(?:test|spec|stories)(?:[.-][\w.-]*)?\.[jt]sx?$|[./-](?:render-)?testing\.[jt]sx?$|\.d\.ts$|\.doc\.mjs$|\/__tests__\//;
 
 /**
  * The `import()` calls in one module, read with the TypeScript parser: a
@@ -584,7 +587,7 @@ export function deferredLoadsIn(fileName, text) {
   return loads;
 }
 
-/** Every `import()` call in Core source outside tests, stories and docs. */
+/** Every `import()` call in Core source outside tests, test helpers, stories and docs. */
 export function findDeferredLoads(srcDir = path.join(REPO, CORE_SRC)) {
   const loads = [];
   const walk = dir => {
@@ -635,12 +638,31 @@ export function compareDeferredLoads(
   baseListed = null,
 ) {
   const key = ([file, specifier]) => `${file} → ${specifier}`;
-  const listedKeys = new Set(listed.map(key));
-  const foundKeys = new Set(found.map(key));
+  const count = loads => {
+    const counts = new Map();
+    for (const load of loads) {
+      counts.set(key(load), (counts.get(key(load)) ?? 0) + 1);
+    }
+    return counts;
+  };
+  // A pair counts once per call, so a second `import()` of a listed pair is
+  // a new load.
+  const listedCounts = count(listed);
+  const foundCounts = count(found);
+  const unlisted = [];
+  for (const [k, n] of foundCounts) {
+    const allowed = listedCounts.get(k) ?? 0;
+    for (let call = allowed + 1; call <= n; call++) {
+      unlisted.push(allowed === 0 && n === 1 ? k : `${k} (call ${call})`);
+    }
+  }
+  const gone = [...listedCounts]
+    .filter(([k, n]) => (foundCounts.get(k) ?? 0) < n)
+    .map(([k]) => k);
   const baseKeys = baseListed ? new Set(baseListed.map(key)) : null;
-  const unlisted = [...foundKeys].filter(k => !listedKeys.has(k));
-  const gone = [...listedKeys].filter(k => !foundKeys.has(k));
-  const added = baseKeys ? [...listedKeys].filter(k => !baseKeys.has(k)) : [];
+  const added = baseKeys
+    ? [...listedCounts.keys()].filter(k => !baseKeys.has(k))
+    : [];
   return {
     unlisted,
     gone,
@@ -1057,7 +1079,7 @@ export function formatReport(
   }
   if (deferred?.unlisted.length) {
     lines.push(
-      'import() calls outside the closed DEFERRED_LOADS list (INV1, INV11: make the load static; add a row only for a surface INV1 lists, such as a moved or renamed listed load):',
+      "import() calls outside the closed DEFERRED_LOADS list (INV1, INV11: make the load static; add a row only for a surface INV1 lists, or move a listed load's row with the load when it moves or is renamed):",
       ...deferred.unlisted.map(load => `  ${load}`),
       '',
     );
@@ -1089,7 +1111,7 @@ export function formatReport(
           ...((deferred?.ok ?? true)
             ? []
             : [
-                `For the closed list of on-demand loads: make the load static, delete a gone row, or add a row only for a surface INV1 lists; a new on-demand surface needs the owner of ${RECORD} to add it to INV1 first.`,
+                `For the closed list of on-demand loads: make the load static, delete a gone row, move a listed load\'s row with the load when it moves or is renamed, or add a row only for a surface INV1 lists; a new on-demand surface needs the owner of ${RECORD} to add it to INV1 first.`,
               ]),
         ].join(' '),
   );

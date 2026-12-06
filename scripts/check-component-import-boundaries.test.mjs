@@ -807,6 +807,9 @@ describe('the closed list of on-demand loads', () => {
       'A/A.stories.tsx': "await import('./Story');\n",
       'A/__tests__/x.ts': "await import('./X');\n",
       'A/A.doc.mjs': "await import('./Doc');\n",
+      'A/A.test-violations.tsx': "await import('./Violations');\n",
+      'A/a.render-testing.tsx': "await import('./RenderTesting');\n",
+      'A/a.testing.ts': "await import('./Testing');\n",
     });
     expect(findDeferredLoads(dir)).toEqual([['A/A.tsx', './Sheet']]);
   });
@@ -848,6 +851,18 @@ describe('the closed list of on-demand loads', () => {
     expect(
       compareDeferredLoads([['C/C.tsx', './New']], [['C/C.tsx', './New']], []),
     ).toMatchObject({added: ['C/C.tsx → ./New'], ok: true});
+  });
+
+  it('counts a second import() of a listed pair as a new load', () => {
+    expect(
+      compareDeferredLoads(
+        [
+          ['A/A.tsx', './Sheet'],
+          ['A/A.tsx', './Sheet'],
+        ],
+        [['A/A.tsx', './Sheet']],
+      ),
+    ).toMatchObject({unlisted: ['A/A.tsx → ./Sheet (call 2)'], ok: false});
   });
 
   it("reads the base revision's list from its copy of the script", () => {
