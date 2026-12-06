@@ -376,6 +376,18 @@ describe('newEffects (spec:architecture:react-component-runtime INV3, INV3a)', (
     ).toEqual([['useLayer', 'no-reason']]);
   });
 
+  it("counts an Effect in a hook file's private helper component as a component Effect", () => {
+    const file = 'packages/core/src/Table/useTableRowExpansion.tsx';
+    const source = calls =>
+      `function PanelDividerModeWatch() {\n${calls}\n  return <div />;\n}\nexport function useTableRowExpansion() {\n  return PanelDividerModeWatch;\n}\n`;
+    expect(
+      check(
+        {[file]: source('')},
+        {[file]: source(effect('useEffect', REASON))},
+      ).failing.map(site => site.fails),
+    ).toEqual(['component']);
+  });
+
   it('counts an Effect called through a local forwarder', () => {
     for (const forwarder of [
       "const useIso = typeof window !== 'undefined' ? useLayoutEffect : useEffect;\n",

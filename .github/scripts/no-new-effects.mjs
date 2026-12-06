@@ -286,9 +286,12 @@ export function analyze(ts, file, text) {
   };
 
   const calls = [];
-  // owner: the nearest enclosing hook. declared: the name a variable gives the
-  // function it is initialized with, through wrapper calls and type casts.
-  const visit = (node, owner, declared) => {
+  // owner: the nearest enclosing hook. inComponent: the nearest enclosing hook
+  // or component is a component (a component-named function that returns
+  // JSX), such as a helper component a hook file defines. declared: the name a
+  // variable gives the function it is initialized with, through wrapper calls
+  // and type casts.
+  const visit = (node, owner, inComponent, declared) => {
     if (
       ts.isFunctionDeclaration(node) ||
       ts.isFunctionExpression(node) ||
@@ -297,8 +300,18 @@ export function analyze(ts, file, text) {
     ) {
       const name =
         node.name && ts.isIdentifier(node.name) ? node.name.text : declared;
-      const hook = name && RULES.hookName.test(name) ? name : owner;
-      ts.forEachChild(node, child => visit(child, hook, undefined));
+      const isHook = Boolean(name && RULES.hookName.test(name));
+      const isComponent = Boolean(
+        name && RULES.componentName.test(name) && hasJsx(node),
+      );
+      ts.forEachChild(node, child =>
+        visit(
+          child,
+          isHook ? name : owner,
+          isHook ? false : isComponent ? true : inComponent,
+          undefined,
+        ),
+      );
       return;
     }
     if (
@@ -306,7 +319,7 @@ export function analyze(ts, file, text) {
       ts.isIdentifier(node.name) &&
       node.initializer
     ) {
-      visit(node.initializer, owner, node.name.text);
+      visit(node.initializer, owner, inComponent, node.name.text);
       return;
     }
     if (ts.isCallExpression(node)) {
@@ -321,6 +334,7 @@ export function analyze(ts, file, text) {
             source.getLineAndCharacterOfPosition(callee.getStart(source)).line +
             1,
           owner: owner ?? null,
+          inComponent: Boolean(inComponent),
           reason: reasonAbove(node),
           text: node.getText(source).replace(/\s+/g, ' '),
         });
@@ -332,10 +346,10 @@ export function analyze(ts, file, text) {
       (typeof ts.isSatisfiesExpression === 'function' &&
         ts.isSatisfiesExpression(node));
     ts.forEachChild(node, child =>
-      visit(child, owner, wraps ? declared : undefined),
+      visit(child, owner, inComponent, wraps ? declared : undefined),
     );
   };
-  visit(source, undefined, undefined);
+  visit(source, undefined, false, undefined);
   return {
     component: component && !RULES.hookFile.test(path.basename(file)),
     calls,
@@ -423,7 +437,8 @@ function newCalls(headCalls, baseCalls, count) {
  *   record does not approve it;
  * - `no-reason`: a hook's Effect count grows and a new Effect has no reason
  *   comment directly above it.
- * A component file is compared as a whole, any other file hook by hook, so an
+ * A component file is compared as a whole; any other file compares its
+ * helper components' Effects as one group and its hooks one by one, so an
  * Effect that moves into another hook counts there. A renamed file is compared
  * with its old path. An Effect that is only edited, or one swapped for
  * another in the same hook, adds none.
@@ -481,8 +496,20 @@ export function newEffects(ts, {cwd, base, head, approved = new Set()}) {
       }
       return groups;
     };
-    const baseByOwner = byOwner(baseCalls);
-    for (const [owner, calls] of byOwner(headFile.calls)) {
+    // A helper component's Effects in a hook file are component Effects: their
+    // count, together, cannot grow.
+    const headComponent = headFile.calls.filter(call => call.inComponent);
+    const baseComponent = baseCalls.filter(call => call.inComponent);
+    for (const call of newCalls(
+      headComponent,
+      baseComponent,
+      headComponent.length - baseComponent.length,
+    ))
+      flagged.push(site(call, 'component'));
+    const baseByOwner = byOwner(baseCalls.filter(call => !call.inComponent));
+    for (const [owner, calls] of byOwner(
+      headFile.calls.filter(call => !call.inComponent),
+    )) {
       const before = baseByOwner.get(owner) ?? [];
       const newHook =
         owner != null && before.length === 0 && !approved.has(owner);
