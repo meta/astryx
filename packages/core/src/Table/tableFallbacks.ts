@@ -1,0 +1,133 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * @file tableFallbacks.ts
+ * @input Plugins that the fallback hooks return
+ * @output The fallbacks Table renders
+ * @position Internal Table module. The declarations are private to the
+ *   fallback hooks: a custom plugin cannot declare one, and `TablePlugin` does
+ *   not change. Each declaration carries its own presentation, so a Table
+ *   without the hooks loads none of it.
+ */
+
+import type {ComponentType, ReactNode, RefObject} from 'react';
+import {sharedKey} from '../utils/sharedRealm';
+import type {TableColumnLayout} from './tableColumnWindowing';
+import type {
+  TableCellComponentProps,
+  TableColumn,
+  TablePlugin,
+  TableRowComponentProps,
+} from './types';
+
+/** Why Table ignores a fallback plugin. */
+export interface TableFallbackWarningProps {
+  readonly mode: 'data' | 'children';
+  /** The kinds a later plugin declared again. */
+  readonly duplicates: ReadonlyArray<TableFallback['kind']>;
+}
+
+/** What every fallback declaration carries. */
+interface TableFallbackBase {
+  /** Warns in development that Table ignores a fallback plugin. */
+  readonly Warning: ComponentType<TableFallbackWarningProps>;
+}
+
+/** What Table hands the loading fallback to build its placeholder rows. */
+export interface TablePlaceholderRowsProps {
+  readonly columns: ReadonlyArray<TableColumn<Record<string, unknown>>>;
+  /** Mounted columns and spacers, only while columns window. */
+  readonly columnLayout: TableColumnLayout | undefined;
+  readonly RowComponent: ComponentType<TableRowComponentProps>;
+  readonly CellComponent: ComponentType<TableCellComponentProps>;
+}
+
+/** Placeholder rows while the Table loads with no rows. */
+export interface TableLoadingFallback extends TableFallbackBase {
+  readonly kind: 'loading';
+  readonly isLoading: boolean;
+  readonly placeholderRowCount: number;
+  /** The placeholder rows, one placeholder cell per mounted column. */
+  readonly renderPlaceholderRows: (
+    props: TablePlaceholderRowsProps,
+  ) => ReactNode;
+  /**
+   * Announces each busy start that `isBusy` reports, unless an
+   * incremental-loading command turns busy before it goes out. Renders
+   * nothing.
+   */
+  readonly Announcer: ComponentType<{
+    isBusy: boolean;
+    /** Whether an incremental-loading command owns the announcement now. */
+    isOwnedElsewhere: boolean;
+    elementRef: RefObject<Element | null>;
+  }>;
+}
+
+export type TableFallback = TableLoadingFallback;
+
+/** The first declaration of each kind, in plugin order. */
+export type ResolvedTableFallbacks = {
+  readonly [Kind in TableFallback['kind']]?: Extract<
+    TableFallback,
+    {kind: Kind}
+  >;
+};
+
+// A registered key, so a swizzled Table reads a fallback the package's hook
+// declares, and the package reads a copy's. A fallback plugin carries no
+// transforms, only this declaration.
+const TABLE_FALLBACK = sharedKey('table/fallback', 1);
+
+/** A plugin that only declares `fallback`. Only the fallback hooks call this. */
+export function declareTableFallback<T extends Record<string, unknown>>(
+  fallback: TableFallback,
+): TablePlugin<T> {
+  return Object.freeze({[TABLE_FALLBACK]: fallback});
+}
+
+function getTableFallback(plugin: object): TableFallback | undefined {
+  return TABLE_FALLBACK in plugin
+    ? (plugin as {readonly [TABLE_FALLBACK]: TableFallback})[TABLE_FALLBACK]
+    : undefined;
+}
+
+/** Whether `plugin` only declares a fallback and has no transforms. */
+export function isTableFallbackPlugin(plugin: object): boolean {
+  return TABLE_FALLBACK in plugin;
+}
+
+/** The fallbacks of one Table's plugins. */
+export interface ResolvedTableFallbackSet {
+  /** The first declaration of each kind, in plugin order. */
+  readonly fallbacks: ResolvedTableFallbacks;
+  /** The kinds a later plugin declared again, which Table ignores. */
+  readonly duplicates: ReadonlyArray<TableFallback['kind']>;
+  /** The first declaration's development warning. */
+  readonly Warning: ComponentType<TableFallbackWarningProps>;
+}
+
+/** The fallbacks `plugins` declare, or null when none declares one. */
+export function resolveTableFallbacks(
+  plugins: ReadonlyArray<object>,
+): ResolvedTableFallbackSet | null {
+  let resolved:
+    | {
+        fallbacks: Record<string, TableFallback>;
+        duplicates: TableFallback['kind'][];
+        Warning: ComponentType<TableFallbackWarningProps>;
+      }
+    | undefined;
+  for (const plugin of plugins) {
+    const fallback = getTableFallback(plugin);
+    if (fallback != null) {
+      resolved ??= {fallbacks: {}, duplicates: [], Warning: fallback.Warning};
+      if (resolved.fallbacks[fallback.kind] == null) {
+        resolved.fallbacks[fallback.kind] = fallback;
+      } else {
+        resolved.duplicates.push(fallback.kind);
+      }
+    }
+  }
+  return resolved ?? null;
+}
