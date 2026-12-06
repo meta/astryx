@@ -377,6 +377,10 @@ const PRIVATE_SYSTEM_VARS = new Set([
   // clear band at the edge and the fade length on its viewport.
   '--_scroll-fade-inset',
   '--_scroll-fade-length',
+  // Button's size style sets the room a label line may take from the block
+  // padding, and the label box reads it, so a theme's border never cuts a line
+  // that fits. It follows the size token; it is not a theme surface.
+  '--_button-label-room',
 ]);
 
 const CROSS_COMPONENT_VARS: Record<string, string[]> = {

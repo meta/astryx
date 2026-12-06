@@ -95,12 +95,12 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Public concepts
 
-| Concept     | Closed values or states      | Meaning                                   | Availability by variant/orientation/state | Default                   | Owner                   | Stability | Invalid-value behavior           |
-| ----------- | ---------------------------- | ----------------------------------------- | ----------------------------------------- | ------------------------- | ----------------------- | --------- | -------------------------------- |
-| Orientation | `horizontal`, `vertical`     | Direction of the row and of arrow keys.   | Always.                                   | `horizontal`              | `component:ButtonGroup` | Stable    | TypeScript rejects other values. |
-| Size        | `sm`, `md`, `lg`             | Default size for members.                 | Always; a member's own `size` wins.       | Inherited size, else `md` | `family:buttons`        | Stable    | TypeScript rejects other values. |
-| Elevation   | `none`, `low`, `med`, `high` | Shadow under the whole connected surface. | Always; members paint none.               | `none`                    | `family:buttons`        | Stable    | TypeScript rejects other values. |
-| Disabled    | off, on                      | Every Button member is disabled.          | Always.                                   | off                       | `component:ButtonGroup` | Stable    | Not applicable.                  |
+| Concept     | Closed values or states      | Meaning                                                                      | Availability by variant/orientation/state | Default                   | Owner                   | Stability | Invalid-value behavior           |
+| ----------- | ---------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------- | ------------------------- | ----------------------- | --------- | -------------------------------- |
+| Orientation | `horizontal`, `vertical`     | Direction of the row and of arrow keys.                                      | Always.                                   | `horizontal`              | `component:ButtonGroup` | Stable    | TypeScript rejects other values. |
+| Size        | `sm`, `md`, `lg`             | Default size for members; each member's height follows `family:buttons` FR7. | Always; a member's own `size` wins.       | Inherited size, else `md` | `family:buttons`        | Stable    | TypeScript rejects other values. |
+| Elevation   | `none`, `low`, `med`, `high` | Shadow under the whole connected surface.                                    | Always; members paint none.               | `none`                    | `family:buttons`        | Stable    | TypeScript rejects other values. |
+| Disabled    | off, on                      | Every Button member is disabled.                                             | Always.                                   | off                       | `component:ButtonGroup` | Stable    | Not applicable.                  |
 
 ## Behavioral and layout contract
 
