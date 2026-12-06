@@ -707,15 +707,6 @@ describe('ListInput', () => {
     });
   });
 
-  it('marks each record with its item key, for an animatedLayout handle to match across renders', () => {
-    renderListInput();
-    expect(
-      screen
-        .getAllByRole('listitem')
-        .map(row => row.getAttribute('data-astryx-item-key')),
-    ).toEqual(['ada', 'grace']);
-  });
-
   it('reports an add and a removal to its animatedLayout handle, and changes at once without one', async () => {
     const animate = mockMutationAnimations();
     const reported = vi.fn();

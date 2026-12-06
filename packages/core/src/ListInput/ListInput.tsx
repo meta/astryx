@@ -751,12 +751,12 @@ export function ListInput<T>({
     duplicateColumnKey != null,
   );
 
-  // Syncs the page's scroll containers with the owner's value. The owner
-  // applies an add in its own commit, so only a layout effect sees the new
-  // record in place before it paints, and keeps Add under the pointer.
-  useLayoutEffect(() => {
+  // The record the owner added attaches in the commit that applies the add,
+  // before it paints. Its fields' ref callback focuses its first field and
+  // keeps Add under the pointer.
+  const anchorAddedRecord = (itemKey: string) => {
     const pendingAnchor = pendingAddScrollAnchorRef.current;
-    if (pendingAnchor == null) {
+    if (pendingAnchor == null || pendingAnchor.itemKey !== itemKey) {
       return;
     }
     const matchesValue =
@@ -824,7 +824,7 @@ export function ListInput<T>({
         }
       });
     }
-  }, [getItemKey, value]);
+  };
 
   // Syncs focus and the live region with the owner's value. Each change that
   // ListInput asked for waits on its own record. An add applies once its key
@@ -1151,6 +1151,7 @@ export function ListInput<T>({
                                 fieldsRef.current.delete(itemKeyString);
                               } else {
                                 fieldsRef.current.set(itemKeyString, node);
+                                anchorAddedRecord(itemKeyString);
                               }
                             }}
                             {...stylex.props(
