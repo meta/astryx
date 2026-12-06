@@ -98,7 +98,8 @@ describe('checksCell', () => {
     // A changed shot is for review, not a failure: ✗ means only that something needs a fix.
     expect(checksCell({visual: 'changed'})).toBe('Δ · — · —');
     // A stale RTL verified-N/A reason needs a new look, not a fix.
-    expect(checksCell({rtl: 'reverify'})).toBe('— · — · ↻');
+    // A stale RTL entry is a failure, marked ✗; no other mark stands for it.
+    expect(checksCell({rtl: 'fail'})).toBe('— · — · ✗');
   });
 });
 
@@ -235,7 +236,7 @@ describe('buildComponentTable', () => {
     });
     expect(table).toMatch(/^\| \[Chat\][^\n]* \| Δ · ✓ · ✗ \|$/m);
     expect(table).toContain(
-      '✓ passed · ✗ needs a fix · Δ changed, for review in the shots below · ↻ needs re-verify · — did not run',
+      '✓ passed · ✗ needs a fix · Δ changed, for review in the shots below · — did not run',
     );
     expect(table).toMatch(/^\| \[lab\/Chat\][^\n]* \| ✓ · ✓ · ✓ \|$/m);
   });
