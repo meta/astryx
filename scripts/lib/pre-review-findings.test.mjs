@@ -151,7 +151,11 @@ describe('sharedOwnerFindings', () => {
 });
 
 describe('effectFindings', () => {
-  const file = 'packages/core/src/Tooltip/useTooltip.ts';
+  // The scanning cases run outside Core and Lab, where the INV3 note rule
+  // applies; inside, CI's INV3a rule decides (its own case below).
+  const file = 'packages/richtext/src/internal/useSync.ts';
+  const outside = file;
+  const core = 'packages/core/src/Tooltip/useTooltip.ts';
 
   function findingsFor(source, at = file) {
     const sourceLines = source.split('\n');
@@ -160,7 +164,7 @@ describe('effectFindings', () => {
     ).map(f => [f.line, f.rule]);
   }
 
-  it('flags a new Effect with no note', () => {
+  it('flags a new Effect with no note outside Core and Lab', () => {
     expect(
       findingsFor(
         [
@@ -168,13 +172,69 @@ describe('effectFindings', () => {
           '  return subscribe(onChange);',
           '}, [onChange]);',
         ].join('\n'),
+        outside,
       ),
     ).toEqual([
       [1, 'The new Effect has no note that names the system it syncs'],
     ]);
   });
 
-  it('accepts a note above the Effect or at the top of its body', () => {
+  it("judges a Core or Lab Effect by CI's rule: no Effect in a component, INV3a's reason above a hook's", () => {
+    const reason =
+      '// Effect: synchronizes the document title. Not a callback, ref callback or CSS because the title lives outside React.';
+    expect(
+      findingsFor(
+        [
+          'export function useTitle(title) {',
+          '  // Syncs the title.',
+          '  useEffect(() => {',
+          '    document.title = title;',
+          '  }, [title]);',
+          `  ${reason}`,
+          '  useLayoutEffect(() => {',
+          '    document.title = title;',
+          '  }, [title]);',
+          '}',
+        ].join('\n'),
+        core,
+      ),
+    ).toEqual([[3, 'The new Effect has no reason comment directly above it']]);
+    expect(
+      findingsFor(
+        [
+          'export function Button() {',
+          `  ${reason}`,
+          '  useEffect(() => {});',
+          '  return <button />;',
+          '}',
+        ].join('\n'),
+        'packages/core/src/Button/Button.tsx',
+      ),
+    ).toEqual([[3, 'The Effect is in a component file']]);
+  });
+
+  it("finds a Core component's aliased Effect, and names a ref copy before the component rule", () => {
+    expect(
+      findingsFor(
+        [
+          "import {useEffect as useMount} from 'react';",
+          'export function Button() {',
+          '  useMount(() => {});',
+          '  useLayoutEffect(() => {',
+          '    onPanRef.current = onPan;',
+          '  });',
+          '  return <button />;',
+          '}',
+        ].join('\n'),
+        'packages/core/src/Button/Button.tsx',
+      ),
+    ).toEqual([
+      [3, 'The Effect is in a component file'],
+      [4, 'The Effect only copies a value into a ref'],
+    ]);
+  });
+
+  it('accepts a note above the Effect or at the top of its body outside Core and Lab', () => {
     expect(
       findingsFor(
         [
@@ -189,6 +249,7 @@ describe('effectFindings', () => {
           '  return subscribe(onChange);',
           '}, [onChange]);',
         ].join('\n'),
+        outside,
       ),
     ).toEqual([]);
   });
@@ -453,8 +514,17 @@ describe('effectFindings', () => {
       '  return null;',
       '}',
     ];
+    // ToastViewport.tsx is Core source, so CI's rule judges this snippet's
+    // Effect too; this case checks only that the commit sync is no ref copy
+    // and no render write.
     expect(
-      effectFindings(addedLinesOf(toast, lines), () => lines.join('\n')),
+      effectFindings(addedLinesOf(toast, lines), () => lines.join('\n')).filter(
+        finding =>
+          ![
+            'The new Effect has no reason comment directly above it',
+            'The Effect is outside every hook',
+          ].includes(finding.rule),
+      ),
     ).toEqual([]);
   });
 
