@@ -6668,6 +6668,21 @@ describe('Selector renderTrigger', () => {
     ).toBeInTheDocument();
   });
 
+  it('inside an InputGroup, the group names the control even with a caller aria-label', () => {
+    render(
+      <InputGroup label="Filters">
+        <Selector
+          label="Status"
+          options={OPTIONS}
+          aria-label="Favorite"
+          onChange={() => {}}
+          renderTrigger={renderPill}
+        />
+      </InputGroup>,
+    );
+    expect(getPill()).toHaveAccessibleName('Filters Status');
+  });
+
   it('passes a caller onPointerDownCapture and onPointerEnter to the control', () => {
     const onPointerDownCapture = vi.fn();
     const onPointerEnter = vi.fn();

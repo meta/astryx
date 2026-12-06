@@ -695,11 +695,17 @@ export interface SelectorRenderTriggerProps extends Omit<
    * selector it is absent: the search input in the popup is the combobox.
    */
   role?: 'combobox';
-  /** Your own `aria-label`, passed through: it names the control instead of the label. */
+  /**
+   * Your own `aria-label`, passed through. Outside an InputGroup it names the
+   * control instead of the label; inside one, the group and input labels name
+   * it.
+   */
   'aria-label'?: string;
   /**
-   * The field's label and, with `hasSearch` on an editable selector, the value
-   * text after it.
+   * The parts that name the control: the field's label (inside an InputGroup,
+   * the group and input labels), then your own `aria-labelledby`. With
+   * `hasSearch` on an editable selector the value text follows, and when your
+   * `aria-label` names the control, the control itself comes first.
    */
   'aria-labelledby'?: string;
   /**
