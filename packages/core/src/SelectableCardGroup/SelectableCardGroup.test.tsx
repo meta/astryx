@@ -110,6 +110,51 @@ describe('SelectableCardGroup', () => {
     expect(screen.getByRole('radio', {name: 'Basic'})).toBeChecked();
   });
 
+  it('takes the other radios out of the Tab order for one Tab press, so a re-render with nothing chosen adds no Tab stop', () => {
+    vi.useFakeTimers();
+    try {
+      render(<Single />);
+      const [basic, pro, team] = screen.getAllByRole('radio');
+      basic.focus();
+      fireEvent.keyDown(basic, {key: 'Tab'});
+      expect(pro).toHaveAttribute('tabindex', '-1');
+      expect(team).toHaveAttribute('tabindex', '-1');
+      expect(basic).not.toHaveAttribute('tabindex', '-1');
+      vi.runAllTimers();
+      expect(pro).not.toHaveAttribute('tabindex');
+      expect(team).not.toHaveAttribute('tabindex');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("passes a card's Enter to a caller's onKeyDown on a single-choice group", () => {
+    const onKeyDown = vi.fn();
+    render(
+      <SelectableCardGroup
+        label="Plan"
+        value={null}
+        onChange={() => {}}
+        onKeyDown={onKeyDown}>
+        {PLANS.map(plan => (
+          <SelectableCard key={plan} value={plan} label={plan}>
+            {plan}
+          </SelectableCard>
+        ))}
+      </SelectableCardGroup>,
+    );
+    fireEvent.keyDown(screen.getAllByRole('radio')[0], {key: 'Enter'});
+    expect(onKeyDown).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a several-choice group Tab order alone', () => {
+    render(<Multiple />);
+    const [basic, pro] = screen.getAllByRole('checkbox');
+    basic.focus();
+    fireEvent.keyDown(basic, {key: 'Tab'});
+    expect(pro).not.toHaveAttribute('tabindex');
+  });
+
   it('a disabled group selects nothing and keeps its cards focusable', () => {
     const onChange = vi.fn();
     render(<Single isDisabled onChange={onChange} />);
