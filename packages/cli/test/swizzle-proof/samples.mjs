@@ -979,6 +979,41 @@ export const samples = {
     }
     return React.createElement(Sample);
   },
+  // The hook needs a connection, a loadNext that returns a Promise and a
+  // formatLoadingLabel function, so the sample gives them all, as an app
+  // does. The connection holds a null edge, as a Relay connection may, and
+  // stays outside the component with the callbacks, as Relay keeps them.
+  lab__useTableRelayPagination: ({React, mod, Core}) => {
+    const columns = [{key: 'name', header: 'Name'}];
+    const connection = {
+      edges: [
+        {node: {id: 'ana', name: 'Ana'}},
+        null,
+        {node: {id: 'ben', name: 'Ben'}},
+      ],
+      pageInfo: {hasNextPage: true},
+    };
+    const loadNext = () => Promise.resolve();
+    const formatLoadingLabel = page => `Loading page ${page}`;
+    function Sample() {
+      const people = mod.useTableRelayPagination({
+        connection,
+        loadNext,
+        isLoadingNext: false,
+        pageSize: 2,
+        pagination: {label: 'People pages'},
+        formatLoadingLabel,
+      });
+      return React.createElement(Core.Table, {
+        data: people.data,
+        columns,
+        idKey: 'id',
+        'aria-label': 'People',
+        plugins: {pagination: people.plugin},
+      });
+    }
+    return React.createElement(Sample);
+  },
 };
 
 /**
