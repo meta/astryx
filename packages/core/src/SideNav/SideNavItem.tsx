@@ -498,8 +498,13 @@ export interface SideNavItemProps extends BaseProps<HTMLElement> {
    */
   children?: ReactNode;
   /**
-   * Enables collapse behavior for items with children.
+   * Collapse behavior for items with children, on unless `false`.
    *
+   * - `false` — no expand and collapse toggle; in an expanded rail and the
+   *   mobile drawer, the children show. Known issue: when `collapsible`
+   *   changes to `false` after the first render, the item keeps its own
+   *   collapsed state and ignores `isCollapsed`, so its children stay hidden
+   *   if that state is collapsed
    * - `true` — collapsible, starts expanded
    * - Object — configured:
    *   - `defaultIsCollapsed` — start collapsed (default: false)
@@ -509,7 +514,7 @@ export interface SideNavItemProps extends BaseProps<HTMLElement> {
    * runs `onClick`, and a separate chevron button expands and collapses the
    * children. Without either, clicking the row toggles them.
    *
-   * @default false
+   * @default true
    */
   collapsible?:
     | boolean
