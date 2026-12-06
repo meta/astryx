@@ -19,7 +19,7 @@ export interface ControlledEditableValueOptions {
   controlledValue: string | undefined;
   editableRef: RefObject<HTMLDivElement | null>;
   /** Emitted values the parent has not committed yet, oldest first. */
-  pendingEchoesRef: {current: string[]};
+  pendingEchoesRef: RefObject<string[]>;
   /** Writes a value into the editable, tokens included. */
   restoreValueRef: {current: (value: string) => void};
   /** Reads the editable's value as the composer serializes it. */
@@ -45,14 +45,16 @@ export function useControlledEditableValue({
     if (controlledValue === undefined || !editableRef.current) {
       return;
     }
+    // The queue is replaced, not edited in place: it comes in as an argument,
+    // and every reader takes it from the ref.
     const pendingEchoes = pendingEchoesRef.current;
     if (pendingEchoes[0] === controlledValue) {
-      pendingEchoes.shift();
+      pendingEchoesRef.current = pendingEchoes.slice(1);
       return;
     }
     const editable = editableRef.current;
     if (serialize(editable) !== controlledValue) {
-      pendingEchoes.length = 0;
+      pendingEchoesRef.current = [];
       const wasFocused = document.activeElement === editable;
       restoreValueRef.current(controlledValue);
       // Replacing the children moves any caret in the editable to offset 0.
@@ -63,7 +65,7 @@ export function useControlledEditableValue({
       }
       setIsEmpty(controlledValue.length === 0);
     } else {
-      pendingEchoes.length = 0;
+      pendingEchoesRef.current = [];
     }
   }, [
     controlledValue,
