@@ -44,22 +44,27 @@ prop only for behavior it owns (`architecture:public-component-api/INV33`).
 ## Requirements
 
 - **FR1 — Parts are named for what they render.** The family exports `Comment`
-  (one comment), `CommentThread` (a first comment and its replies),
-  `CommentList` (threads and activity in time order, in a labelled log region)
-  and `CommentComposer` (a draft input that posts). Each part's props type is
-  `<Part>Props`, and each hook is `use<Name>`, as in Core's `Chat*` family
-  (`ChatMessage`, `ChatMessageList`, `ChatComposer`)
+  (one comment), `CommentThread` (a first comment and its replies), a list part
+  (threads and activity in time order, in a labelled log region; its name is
+  OQ1, and this record calls it the list part) and `CommentComposer` (a draft
+  input that posts). It also exports the provider `CommentsProvider` and the
+  parts a product composes into: `CommentActions` (a comment's actions),
+  `CommentQuote` (a quoted passage), `CommentEvent` (an activity row),
+  `CommentHistoryVersion` (one edit-history version), `CommentAvatarColumn`,
+  `CommentComposerFooter` and `CommentComposerEmojiButton`. Each part's props
+  type is `<Part>Props`, and each hook is `use<Name>`, as in Core's `Chat*`
+  family (`ChatMessage`, `ChatMessageList`, `ChatComposer`)
   (`architecture:public-component-api` INV2; DEC-1).
 - **FR2 — One comment stands on its own.** `Comment` renders one comment
   (author, avatar, time, edited, unread and resolved state, body, reactions and
-  actions) outside any list or thread. With no surrounding `CommentList` or
+  actions) outside any list or thread. With no surrounding list part or
   `CommentThread`, it shows the comment and offers only the actions whose
   callbacks it receives (DEC-2).
 - **FR3 — Larger parts compose smaller ones.** Comments is a pattern built from
   parts (`architecture:public-component-api/INV33`): its owned
   behavior lives in one place, the provider (FR4), and its body extends through
   Markdown plugins; everything else a product adds is composed. `CommentThread` renders its
-  comments as `Comment` parts, and `CommentList` renders `CommentThread` parts.
+  comments as `Comment` parts, and the list part renders `CommentThread` parts.
   A product that needs a different arrangement builds it from the same parts
   and hooks, and gets the same focus, announcement and keyboard behavior.
 - **FR4 — Behavior lives in hooks the parts share.** One provider,
@@ -99,11 +104,12 @@ prop only for behavior it owns (`architecture:public-component-api/INV33`).
 - **FR9 — One comment is an article.** A standalone `Comment` renders as an
   `article` named by its author and its time, so a screen reader lists and
   announces it as one comment.
-- **FR10 — A composed typing line is announced once.** Inside a
-  `CommentThread`, a typing line the product composes is announced through the
-  thread's live region, once per change in who is typing; the composed child
-  itself announces nothing (`spec:AST-086` FR6: the owner announces once
-  per occasion).
+- **FR10 — A composed typing line is announced once.** Inside the list part,
+  the list's log region owns a typing line the product composes into a thread:
+  the log delivers it, once per change in who is typing, and the composed child
+  carries no live role and announces nothing (`spec:AST-086` FR1, FR4, FR6). A
+  standalone `CommentThread`, which has no log, announces it once per change
+  through the shared announcement channel (`spec:AST-086` FR2, FR6).
 
 ### Platform support
 
@@ -117,27 +123,29 @@ prop only for behavior it owns (`architecture:public-component-api/INV33`).
 ## Current-state impact
 
 The family today is three components (`Comments`, `CommentThread`,
-`CommentComposer`) with 13 props that hand a product's piece through. Each moves
-as follows:
+`CommentComposer`) with 12 props that hand a product's piece through, and one
+data field, `typingUsers`, that draws a built-in piece. Each moves as follows:
 
 | Today                                 | Composed                                                                       |
 | ------------------------------------- | ------------------------------------------------------------------------------ |
-| `Comments`                            | `CommentList` (FR1)                                                            |
+| `Comments`                            | the list part (FR1; its name is OQ1)                                           |
 | `hasEmojiPicker`                      | the product's picker as the child of the composer's emoji button (FR5)         |
 | `renderBody`                          | the product's body as the child of `Comment`                                   |
-| `renderVersionBody`                   | the product's body as the child of a history version                           |
+| `renderVersionBody`                   | the product's body as the child of `CommentHistoryVersion`                     |
 | `renderAnchor`                        | the product's quote, or `CommentQuote`, placed above the comment               |
-| `renderAdditionalActions`             | the product's action as a child of the comment's actions                       |
+| `renderAdditionalActions`             | the product's action as a child of `CommentActions`                            |
 | `renderComposer`                      | the product's input with `useCommentComposer`                                  |
-| `composerControls`, `controls`        | the product's control as a child of the composer's footer                      |
-| `composerPosition`                    | the product places `CommentComposer` before or after `CommentList`             |
-| `emptyState`                          | the product's empty content as `CommentList`'s child when there are no threads |
-| `renderEvent`                         | the product's row, or `CommentEvent`, as `CommentList`'s child                 |
+| `composerControls`, `controls`        | the product's control as a child of `CommentComposerFooter`                    |
+| `composerPosition`                    | the product places `CommentComposer` before or after the list part             |
+| `emptyState`                          | the product's empty content as the list part's child when there are no threads |
+| `renderEvent`                         | the product's row, or `CommentEvent`, as the list part's child                 |
 | `container` (`section`/`card`)        | derived from the surrounding surface: inside a Card, threads are Sections      |
 | `typingUsers` drawing Lab's indicator | the product's typing line in `CommentThread`, from `useCommentThread`          |
 
 Props for owned behavior and data stay: the viewer, the mode, the actions,
-drafts, selection, loading, errors, pagination, density, the highlight color,
+drafts, selection, loading, errors, pagination, density, the list part's
+`layout` (`pane` scrolls and docks the composer, `embedded` does not), the
+highlight color,
 reaction options, typeahead sources, uploads and `loadVersions`. So do
 `markdownPlugins` and `markdownInlinePlugins`: the comment body extends through
 Markdown plugins, which `architecture:public-component-api/INV33`
@@ -149,24 +157,24 @@ keeps as a prop.
 | -------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | FR1      | Public-API report and export tests                                                                       | every part and hook                                                                                  | a part named for a mechanism, or a missing export, fails                                             |
 | FR2      | `Comment` alone: render, keyboard and announcement tests                                                 | read-only, with actions, with a custom body                                                          | a `Comment` that needs a list or thread to render fails                                              |
-| FR3      | The default `CommentThread` and `CommentList` compared with the same parts arranged by hand              | panel, standalone thread, embedded                                                                   | a composed arrangement that loses focus return or announcements fails                                |
+| FR3      | The default `CommentThread` and list part compared with the same parts arranged by hand                  | panel, standalone thread, embedded                                                                   | a composed arrangement that loses focus return or announcements fails                                |
 | FR4      | Hook tests for `useCommentThread`, `useCommentComposer` and `useCommentHistory` under `CommentsProvider` | typing people with the viewer and duplicates, an insert at the caret, a history that answers at once | a typing list that repeats a person or includes the viewer, or an insert that loses the caret, fails |
 | FR5      | The public-API report                                                                                    | every part                                                                                           | a new render or replacement prop fails                                                               |
 | FR6      | Real-browser layout checks of a child in each column                                                     | a typing line, an action row                                                                         | a child that needs a width to line up fails                                                          |
 | FR7      | First-load size reports                                                                                  | with and without each optional piece                                                                 | an unused picker, typing line or history in the eager graph fails                                    |
 | FR8      | The migration table's cases as tests                                                                     | each row                                                                                             | a current product case that cannot be rebuilt fails                                                  |
 | FR9      | `Comment` alone: role and accessible-name tests                                                          | a comment by a person, by an agent, edited                                                           | a standalone comment without an article role or a name from author and time fails                    |
-| FR10     | Announcement-routing tests with a composed typing child                                                  | one person, two people, the viewer typing                                                            | a typing change announced twice, or not at all, fails                                                |
+| FR10     | Announcement-routing tests with a composed typing child                                                  | inside the list part's log and in a standalone thread; one person, two people, the viewer typing     | a typing change announced twice, or not at all, fails                                                |
 
 ## Decision log
 
-### DEC-1 — The parts are named Comment, CommentThread, CommentList and CommentComposer
+### DEC-1 — The parts are named for what they render
 
 **Reference:** `spec:AST-145/DEC-1`
 **Decider:** proposed; Cindy Zhang's card decides
 
 FR1. Raised by Cindy Zhang's question, 2026-12-06 07:51 PT: "Whys it is
-comments and not like comment list?" The list part's name stays OQ1.
+comments and not like comment list?" The list part's name is OQ1.
 
 ### DEC-2 — One comment stands on its own
 
@@ -205,8 +213,9 @@ FR9, with DEC-2: no current record names a standalone item's role.
 **Reference:** `spec:AST-145/DEC-6`
 **Decider:** proposed; Cindy Zhang's card decides
 
-FR10, with DEC-2. The single announcement follows `spec:AST-086` FR6; the routing
-through the thread's live region is this record's.
+FR10, with DEC-2. The single announcement and its owner follow `spec:AST-086`
+FR1, FR4 and FR6; which owner a composed typing line has, inside the list part
+and in a standalone thread, is this record's.
 
 ## Open questions
 
