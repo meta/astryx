@@ -102,9 +102,11 @@ prop only for behavior it owns (`architecture:public-component-api/INV33`).
   piece through today has a composition that renders the same result (the
   migration table below), and a codemod or a documented edit moves each
   current caller.
-- **FR9 — One comment is an article.** A standalone `Comment` renders as an
-  `article` named by its author and its time, so a screen reader lists and
-  announces it as one comment.
+- **FR9 — One comment is an article.** Every `Comment` renders as an `article`
+  named by its author and its time: on its own, inside a `CommentThread`, and
+  inside the list part. A screen reader lists and announces each comment as one
+  item, and two comments by the same author in one thread have different
+  names.
 - **FR10 — A composed typing line is announced once.** Inside the list part,
   the list's log region owns a typing line the product composes into a thread:
   the log delivers it, once per change in who is typing, and the composed child
@@ -156,18 +158,18 @@ keeps as a prop.
 
 ## Verification
 
-| Contract | Verification                                                                                             | Representative states                                                                                | Mutation or failure expectation                                                                      |
-| -------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| FR1      | Public-API report and export tests                                                                       | every part and hook                                                                                  | a part named for a mechanism, or a missing export, fails                                             |
-| FR2      | `Comment` alone: render, keyboard and announcement tests                                                 | read-only, with actions, with a custom body                                                          | a `Comment` that needs a list or thread to render fails                                              |
-| FR3      | The default `CommentThread` and list part compared with the same parts arranged by hand                  | panel, standalone thread, embedded                                                                   | a composed arrangement that loses focus return or announcements fails                                |
-| FR4      | Hook tests for `useCommentThread`, `useCommentComposer` and `useCommentHistory` under `CommentsProvider` | typing people with the viewer and duplicates, an insert at the caret, a history that answers at once | a typing list that repeats a person or includes the viewer, or an insert that loses the caret, fails |
-| FR5      | The public-API report                                                                                    | every part                                                                                           | a new render or replacement prop fails                                                               |
-| FR6      | Real-browser layout checks of a child in each column                                                     | a typing line, an action row                                                                         | a child that needs a width to line up fails                                                          |
-| FR7      | First-load size reports                                                                                  | with and without each optional piece                                                                 | an unused picker, typing line or history in the eager graph fails                                    |
-| FR8      | The migration table's cases as tests                                                                     | each row                                                                                             | a current product case that cannot be rebuilt fails                                                  |
-| FR9      | `Comment` alone: role and accessible-name tests                                                          | a comment by a person, by an agent, edited                                                           | a standalone comment without an article role or a name from author and time fails                    |
-| FR10     | Announcement-routing tests with a composed typing child                                                  | inside the list part's log and in a standalone thread; one person, two people, the viewer typing     | a typing change announced twice, or not at all, fails                                                |
+| Contract | Verification                                                                                             | Representative states                                                                                | Mutation or failure expectation                                                                                            |
+| -------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| FR1      | Public-API report and export tests                                                                       | every part and hook                                                                                  | a part named for a mechanism, or a missing export, fails                                                                   |
+| FR2      | `Comment` alone: render, keyboard and announcement tests                                                 | read-only, with actions, with a custom body                                                          | a `Comment` that needs a list or thread to render fails                                                                    |
+| FR3      | The default `CommentThread` and list part compared with the same parts arranged by hand                  | panel, standalone thread, embedded                                                                   | a composed arrangement that loses focus return or announcements fails                                                      |
+| FR4      | Hook tests for `useCommentThread`, `useCommentComposer` and `useCommentHistory` under `CommentsProvider` | typing people with the viewer and duplicates, an insert at the caret, a history that answers at once | a typing list that repeats a person or includes the viewer, or an insert that loses the caret, fails                       |
+| FR5      | The public-API report                                                                                    | every part                                                                                           | a new render, replacement, layout-number or piece-switching flag prop fails                                                |
+| FR6      | Real-browser layout checks of a child in each column                                                     | a typing line, an action row                                                                         | a child that needs a width to line up fails                                                                                |
+| FR7      | First-load size reports                                                                                  | with and without each optional piece                                                                 | an unused picker, typing line or history in the eager graph fails                                                          |
+| FR8      | The migration table's cases as tests                                                                     | each row                                                                                             | a current product case that cannot be rebuilt fails                                                                        |
+| FR9      | `Comment` role and accessible-name tests, alone, in a `CommentThread` and in the list part               | a comment by a person, by an agent, edited; two comments by one author in one thread                 | a comment without an article role, a name without author and time, or two comments in one thread with the same name, fails |
+| FR10     | Announcement-routing tests with a composed typing child                                                  | inside the list part's log and in a standalone thread; one person, two people, the viewer typing     | a typing change announced twice, or not at all, fails                                                                      |
 
 ## Decision log
 
@@ -207,14 +209,15 @@ one provider, and its body keeps its Markdown plugin extension, as INV33 rules.
 FR6 follows INV33, which bars a layout number such as a column width. The name
 of the part that lines a child up, `CommentAvatarColumn`, is DEC-1's.
 
-### DEC-5 — A standalone comment is an article
+### DEC-5 — Every comment is an article named by its author and time
 
 **Reference:** `spec:AST-145/DEC-5`
 **Decider:** proposed; Cindy Zhang's card decides
 
-FR9, with DEC-2. It follows `component:ChatMessage` FR6 and AR1, where one
-message is an `article` named by its sender. A comment's name adds its time,
-because one thread often holds several comments by the same author.
+FR9, with DEC-2. It follows `component:ChatMessage` FR6 and AR1, where every
+message is an `article` named by its sender. A comment's name adds its time
+because one thread often holds several comments by the same author, and their
+names must differ.
 
 ### DEC-6 — A composed typing line is announced once
 
