@@ -140,6 +140,7 @@ export interface CommentsContextValue {
   markdownPlugins?: readonly MarkdownPluginEntry[];
   markdownInlinePlugins?: readonly MarkdownInlinePlugin[];
   renderEmojiPicker?: CommentThreadSharedProps['renderEmojiPicker'];
+  renderTypingIndicator?: CommentThreadSharedProps['renderTypingIndicator'];
   onUploadImages?: CommentImageUploader;
   renderAnchor?: CommentThreadSharedProps['renderAnchor'];
   renderBody?: CommentThreadSharedProps['renderBody'];
@@ -236,6 +237,7 @@ export function useCommentsController({
   markdownInlinePlugins,
   getReplyMention,
   renderEmojiPicker,
+  renderTypingIndicator,
   isSubmitting = false,
   onComposerDraftChange,
   onSubmit,
@@ -568,6 +570,7 @@ export function useCommentsController({
     markdownPlugins,
     markdownInlinePlugins,
     renderEmojiPicker,
+    renderTypingIndicator,
     onUploadImages,
     renderAnchor,
     renderBody,
