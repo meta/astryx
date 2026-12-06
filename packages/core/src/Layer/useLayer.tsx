@@ -51,12 +51,10 @@ import {layerStructureReset} from './layerStructureReset.stylex';
 import {layerViewportInset} from './layerViewportInset.stylex';
 import {keyboardLiftStyle, useLayerKeyboardClearance} from './LayerTouch';
 import {
-  layerEntranceSide,
   readLayerEntranceSide,
   writeLayerEntranceSide,
 } from './layerEntranceSide';
 import {LAYER_ANCHORED_ATTRIBUTE} from './layerKeyboardClearance';
-import {settledBox} from './settledBox';
 import {layerInsetProperties} from './layerInset';
 import {
   LAYER_CLEARANCE_PROPERTY,
@@ -219,11 +217,13 @@ const styles = stylex.create({
   // Alignment axis of an aligned layer: the aligned inset meets the anchor's
   // edge, held off the viewport edge by the gutter, and the far inset meets
   // the viewport edge with the gutter as its margin. A margin on the aligned
-  // edge would push the layer off its anchor.
+  // edge would push the layer off its anchor. The gutter holds only while part
+  // of the anchor is in view: `min()` with the anchor's far edge lets the inset
+  // follow an anchor that is fully out of view, so the layer goes with it.
   alignInlineStart: {
     insetInlineStart: stylex.firstThatWorks(
-      `max(${layerViewportInset.gutterInline}, anchor(inside))`,
-      `max(${layerViewportInset.gutterInlineFallback}, anchor(inside))`,
+      `max(anchor(inside), min(${layerViewportInset.gutterInline}, anchor(outside)))`,
+      `max(anchor(inside), min(${layerViewportInset.gutterInlineFallback}, anchor(outside)))`,
     ),
     insetInlineEnd: 0,
     marginInlineEnd: stylex.firstThatWorks(
@@ -234,8 +234,8 @@ const styles = stylex.create({
   alignInlineEnd: {
     insetInlineStart: 0,
     insetInlineEnd: stylex.firstThatWorks(
-      `max(${layerViewportInset.gutterInline}, anchor(inside))`,
-      `max(${layerViewportInset.gutterInlineFallback}, anchor(inside))`,
+      `max(anchor(inside), min(${layerViewportInset.gutterInline}, anchor(outside)))`,
+      `max(anchor(inside), min(${layerViewportInset.gutterInlineFallback}, anchor(outside)))`,
     ),
     marginInlineStart: stylex.firstThatWorks(
       `calc(${layerViewportInset.gutterInline})`,
@@ -244,8 +244,8 @@ const styles = stylex.create({
   },
   alignBlockStart: {
     insetBlockStart: stylex.firstThatWorks(
-      `calc(max(${layerViewportInset.gutterBlock}, anchor(inside)) - ${LIFT})`,
-      `calc(max(${layerViewportInset.gutterBlockFallback}, anchor(inside)) - ${LIFT})`,
+      `calc(max(anchor(inside), min(${layerViewportInset.gutterBlock}, anchor(outside))) - ${LIFT})`,
+      `calc(max(anchor(inside), min(${layerViewportInset.gutterBlockFallback}, anchor(outside))) - ${LIFT})`,
     ),
     insetBlockEnd: `calc(${LIFT})`,
     marginBlockEnd: stylex.firstThatWorks(
@@ -256,28 +256,13 @@ const styles = stylex.create({
   alignBlockEnd: {
     insetBlockStart: `calc(0px - ${LIFT})`,
     insetBlockEnd: stylex.firstThatWorks(
-      `calc(max(${layerViewportInset.gutterBlock}, anchor(inside)) + ${LIFT})`,
-      `calc(max(${layerViewportInset.gutterBlockFallback}, anchor(inside)) + ${LIFT})`,
+      `calc(max(anchor(inside), min(${layerViewportInset.gutterBlock}, anchor(outside))) + ${LIFT})`,
+      `calc(max(anchor(inside), min(${layerViewportInset.gutterBlockFallback}, anchor(outside))) + ${LIFT})`,
     ),
     marginBlockStart: stylex.firstThatWorks(
       `calc(${layerViewportInset.gutterBlock})`,
       `calc(${layerViewportInset.gutterBlockFallback})`,
     ),
-  },
-  // While the anchor is out of view the aligned inset follows the anchor
-  // without the gutter's hold, so the layer keeps the position its flips give
-  // it instead of sliding to the edge.
-  heldInlineStart: {
-    insetInlineStart: 'anchor(inside)',
-  },
-  heldInlineEnd: {
-    insetInlineEnd: 'anchor(inside)',
-  },
-  heldBlockStart: {
-    insetBlockStart: `calc(anchor(inside) - ${LIFT})`,
-  },
-  heldBlockEnd: {
-    insetBlockEnd: `calc(anchor(inside) + ${LIFT})`,
   },
   // Alignment axis of a centered layer: both insets meet the viewport edges
   // with the gutter as both margins.
@@ -687,19 +672,23 @@ function toCssLength(value: number | string): string {
 }
 
 /**
- * Make the engine choose a shown layer's position option afresh: a browser
- * keeps a laid-out layer on the option it last used until the layer stops
- * being rendered, so the layer is taken out of rendering for one forced
- * layout and restored, in the same task. No frame paints in between and the
- * popover stays open, so no toggle event fires and focus and hover are
- * untouched. Every CSS animation and transition of the layer and its content
- * is put back in the state it was in (`preserveAnimations`).
+ * Make the engine resolve a shown layer's `anchor()` insets again. During a
+ * scroll, Chromium moves an open layer with the scroll and does not resolve
+ * its clamped insets again. The layer is taken out of rendering for one style
+ * resolution and restored, in the same task. It reads no box and writes no
+ * position. No frame paints in between and the popover stays open, so no
+ * toggle event fires and focus and hover are untouched. The engine keeps the
+ * position option it last used, so a flipped layer stays flipped. Every CSS
+ * animation and transition of the layer and its content is put back in the
+ * state it was in (`preserveAnimations`).
  */
 function placeAfresh(layer: HTMLElement): void {
   preserveAnimations(layer, () => {
     const display = layer.style.display;
     layer.style.display = 'none';
-    layer.getBoundingClientRect();
+    layer.ownerDocument.defaultView
+      ?.getComputedStyle(layer)
+      .getPropertyValue('display');
     layer.style.display = display;
   });
 }
@@ -765,90 +754,19 @@ function animationNames(layer: HTMLElement): string {
   return style?.getPropertyValue('animation-name').trim() || 'none';
 }
 
-/** The settled boxes of a layer and its anchor, from one measurement pass. */
-interface AnchorBoxes {
-  readonly layer: DOMRect;
-  readonly anchor: DOMRect;
-}
-
 /**
- * Whether the standard list has failed a layer that must keep its anchor
- * clear: its box covers the anchor or, while the anchor is in view, leaves the
- * viewport on the block axis. Only a box that overlaps the anchor counts; a
- * layer flush against it does not.
- */
-function failsAnchor(
-  {layer: l, anchor: a}: AnchorBoxes,
-  viewportBlock: number,
-): boolean {
-  if (l.width <= 0 || l.height <= 0) {
-    return false;
-  }
-  const covers =
-    l.left < a.right &&
-    a.left < l.right &&
-    l.top < a.bottom &&
-    a.top < l.bottom;
-  const anchorInView = a.bottom > 0 && a.top < viewportBlock;
-  return covers || (anchorInView && (l.top < 0 || l.bottom > viewportBlock));
-}
-
-/**
- * For a layer that must never settle over its anchor (spec:AST-059 FR4). Every
- * option of its one combined fallback list keeps it clear of its anchor, and
- * the engine picks one. Where the box still covers the anchor or, while the
- * anchor is in view, leaves the viewport on the block axis, the layer is
- * placed afresh (`placeAfresh`) from that list. The runtime calls this in the
- * same task as every show and remount, and while the layer is open whenever
- * its size, its content's size, its anchor's size or the viewport changes;
- * each of those reads lands before the next frame paints. It also runs once
- * in the first frame painted after a scroll of the anchor stops
- * (`observeScrollStop`), because during a scroll the browser does not choose
- * an option again. Nothing watches an anchor that moves without resizing, so
- * the layer never jumps to another side mid-scroll. It returns the boxes it
- * read when it leaves the layer in place, so a show reads them once. After a
- * fresh placement, or without an anchor, it returns `null`.
- */
-function keepAnchorClear(
-  layer: HTMLElement,
-  anchor: HTMLElement | null,
-): AnchorBoxes | null {
-  if (anchor == null) {
-    return null;
-  }
-  // One measurement pass. `settledBox` can write the layer's transforms and
-  // restore them, so it reads last.
-  const anchorBox = anchor.getBoundingClientRect();
-  // The viewport's block extent, as the layer's anchor positioning sees it.
-  const viewportBlock = layer.ownerDocument.documentElement.clientHeight;
-  const boxes = {anchor: anchorBox, layer: settledBox(layer)};
-  if (failsAnchor(boxes, viewportBlock)) {
-    placeAfresh(layer);
-    return null;
-  }
-  return boxes;
-}
-
-/**
- * Gives a shown layer's entrance its side. The boxes `keepAnchorClear` read
- * stand when it left the layer in place; otherwise the side is read here,
- * after the placement. Only an anchored layer has a side.
+ * Gives a shown layer's entrance its side, read once after the placement.
+ * Only an anchored layer has a side.
  */
 function writeEntranceSide(
   layer: HTMLElement,
   trigger: HTMLElement | null,
-  boxes: AnchorBoxes | null,
 ): void {
   if (trigger == null || !layer.hasAttribute(LAYER_ANCHORED_ATTRIBUTE)) {
     writeLayerEntranceSide(layer, null);
     return;
   }
-  writeLayerEntranceSide(
-    layer,
-    boxes == null
-      ? readLayerEntranceSide(layer, trigger)
-      : layerEntranceSide(boxes.layer, boxes.anchor),
-  );
+  writeLayerEntranceSide(layer, readLayerEntranceSide(layer, trigger));
 }
 
 /**
@@ -880,8 +798,8 @@ function shadowRootsAbove(node: Node): ShadowRoot[] {
 /**
  * Calls `onStop` once each time a scroll of the page or of an ancestor of
  * `anchor` stops, in the first frame painted after it stops. During a scroll,
- * Chromium does not choose a layer's position option again, so the layer is
- * checked once the scroll stops. A scroll stops at `scrollend`; where the
+ * Chromium moves a layer with the scroll and does not resolve its `anchor()`
+ * insets again, so the layer is placed afresh once the scroll stops. A scroll stops at `scrollend`; where the
  * browser does not fire it, a scroll stops after `SCROLL_STILL_MS` with no
  * `scroll` event. A scroll that starts again before the check cancels it. No
  * handler reads layout.
@@ -961,63 +879,6 @@ function observeScrollStop(
       shadowRoot.removeEventListener('scrollend', onScrollEnd, listening);
     }
     cancel();
-  };
-}
-
-/**
- * Watch an open layer that keeps its anchor clear, and its anchor, for every
- * change that can re-settle the layer over the anchor (spec:AST-059 FR4, FR8):
- * the layer, its content or the anchor resizing (ResizeObserver, before
- * paint), the viewport resizing (before paint), and a scroll of the anchor
- * stopping (`observeScrollStop`, in the first frame painted after it). Each
- * calls `keepAnchorClear` for this layer and anchor while `isCurrent` says
- * they are still the live pair, except that a scroll stop with the anchor in
- * view (`isAnchorInView`) places the layer afresh. Returns the function that
- * removes every observer and listener it added.
- */
-function observeAnchorClearance(
-  layer: HTMLElement,
-  anchor: HTMLElement,
-  isCurrent: () => boolean,
-  isAnchorInView: () => boolean,
-  onPlacedAfresh: () => void,
-): () => void {
-  const view = layer.ownerDocument.defaultView;
-  if (!view) {
-    return () => {};
-  }
-  const reread = () => {
-    if (isCurrent()) {
-      keepAnchorClear(layer, anchor);
-    }
-  };
-  let observer: ResizeObserver | null = null;
-  if (typeof ResizeObserver !== 'undefined') {
-    observer = new ResizeObserver(reread);
-    observer.observe(layer);
-    for (const child of Array.from(layer.children)) {
-      observer.observe(child);
-    }
-    observer.observe(anchor);
-  }
-  view.addEventListener('resize', reread);
-  // At a scroll stop a layer whose anchor is in view is placed afresh, as
-  // every anchored layer is; otherwise it is checked against its anchor.
-  const stopObservingScrollStop = observeScrollStop(view, anchor, () => {
-    if (!isCurrent()) {
-      return;
-    }
-    if (isAnchorInView() && layer.hasAttribute(LAYER_ANCHORED_ATTRIBUTE)) {
-      placeAfresh(layer);
-      onPlacedAfresh();
-    } else {
-      keepAnchorClear(layer, anchor);
-    }
-  });
-  return () => {
-    observer?.disconnect();
-    stopObservingScrollStop();
-    view.removeEventListener('resize', reread);
   };
 }
 
@@ -1306,22 +1167,16 @@ export function getPositionTryFallbacks(
  * placement axis the box aligns toward its anchor. On the alignment axis an
  * aligned layer aligns to its anchor's edge, and a centered one uses
  * `anchor-center`, which shifts the box the least distance that keeps its
- * margin box inside the viewport. While the anchor is out of view an aligned
- * layer's alignment is `unsafe`, so the layer holds the position its flips
- * give it.
+ * margin box inside the viewport.
  */
 export function getSelfAlignment(
   placement: LayerPlacement,
   alignment: LayerAlignment,
-  isAnchorInView: boolean,
 ): React.CSSProperties {
   const isBlockSide = placement === 'above' || placement === 'below';
   const towardAnchor =
     placement === 'above' || placement === 'start' ? 'self-end' : 'self-start';
-  const along =
-    alignment === 'center'
-      ? 'anchor-center'
-      : `${isAnchorInView ? '' : 'unsafe '}self-${alignment}`;
+  const along = alignment === 'center' ? 'anchor-center' : `self-${alignment}`;
   return isBlockSide
     ? {alignSelf: towardAnchor, justifySelf: along}
     : {justifySelf: towardAnchor, alignSelf: along};
@@ -1329,13 +1184,11 @@ export function getSelfAlignment(
 
 /**
  * The anchor geometry for a placement/alignment pair: the placement-axis
- * insets, then the alignment-axis insets and gutter. An aligned layer whose
- * anchor is out of view follows the anchor without the gutter's hold.
+ * insets, then the alignment-axis insets and gutter.
  */
 function getAnchorGeometry(
   placement: LayerPlacement,
   alignment: LayerAlignment,
-  isAnchorInView: boolean,
 ): ReadonlyArray<StyleXStyles> {
   const isBlockSide = placement === 'above' || placement === 'below';
   const side =
@@ -1357,16 +1210,7 @@ function getAnchorGeometry(
     : isStart
       ? styles.alignBlockStart
       : styles.alignBlockEnd;
-  const held = isAnchorInView
-    ? null
-    : isBlockSide
-      ? isStart
-        ? styles.heldInlineStart
-        : styles.heldInlineEnd
-      : isStart
-        ? styles.heldBlockStart
-        : styles.heldBlockEnd;
-  return held == null ? [side, aligned] : [side, aligned, held];
+  return [side, aligned];
 }
 
 /**
@@ -1461,58 +1305,6 @@ function useLayerImplementation(
   const anchorId = `--astryx-layer-${id.replace(/:/g, '')}`;
 
   const [isOpen, setIsOpen] = useState(false);
-  // Whether the anchor is inside the viewport (spec:AST-059 FR5). The slide
-  // fallback is withdrawn while it is not, so an aligned layer holds its
-  // position and size instead of chasing an anchor nobody can see.
-  const [isAnchorInView, setIsAnchorInView] = useState(true);
-  // Mirror so the pre-paint read commits nothing when the answer is unchanged.
-  const isAnchorInViewRef = useRef(true);
-  const updateAnchorInView = useCallback((inView: boolean) => {
-    if (isAnchorInViewRef.current !== inView) {
-      isAnchorInViewRef.current = inView;
-      setIsAnchorInView(inView);
-    }
-  }, []);
-  // Anchor visibility (FR5). The first read is synchronous, against the
-  // visual viewport, so the frame that shows the layer is already right
-  // (FR8). IntersectionObserver then tracks changes; with no root it reports
-  // against the viewport and through every ancestor clip, so an anchor
-  // scrolled out of a panel reads as out of view too. `null` stops the watch.
-  const inViewObserverRef = useRef<IntersectionObserver | null>(null);
-  const watchAnchorInView = useCallback(
-    (anchor: Element | null) => {
-      inViewObserverRef.current?.disconnect();
-      inViewObserverRef.current = null;
-      if (anchor == null) {
-        return;
-      }
-      const view = anchor.ownerDocument.defaultView;
-      if (view) {
-        // Edge-adjacent counts as in view, as IntersectionObserver reports
-        // it; an engine with no layout (a zero rect) therefore reads as in
-        // view too.
-        const rect = anchor.getBoundingClientRect();
-        updateAnchorInView(
-          rect.bottom >= 0 &&
-            rect.right >= 0 &&
-            rect.top <= view.innerHeight &&
-            rect.left <= view.innerWidth,
-        );
-      }
-      if (typeof IntersectionObserver === 'undefined') {
-        return;
-      }
-      const observer = new IntersectionObserver(entries => {
-        const latest = entries[entries.length - 1];
-        if (latest) {
-          updateAnchorInView(latest.isIntersecting);
-        }
-      });
-      observer.observe(anchor);
-      inViewObserverRef.current = observer;
-    },
-    [updateAnchorInView],
-  );
   // The inset the app declared on LayerProvider (FR6). Read through context
   // and written inline on the layer, so a corrective portal cannot escape it
   // and no measurement is needed to apply it.
@@ -1908,11 +1700,8 @@ function useLayerImplementation(
           dismissFromOutside,
         );
       }
-      const anchorBoxes = keepsAnchorClear
-        ? keepAnchorClear(popover, triggerRef.current)
-        : null;
       if (!writesEntranceSide) {
-        writeEntranceSide(popover, triggerRef.current, anchorBoxes);
+        writeEntranceSide(popover, triggerRef.current);
       }
       isOpenRef.current = true;
       setIsOpen(true);
@@ -1921,7 +1710,6 @@ function useLayerImplementation(
   }, [
     anchorId,
     onShow,
-    keepsAnchorClear,
     writesEntranceSide,
     lightDismiss,
     watchesOutside,
@@ -2218,12 +2006,6 @@ function useLayerImplementation(
   const showRef = useRef(show);
   useCommittedRefInto(showRef, show);
 
-  // The open-state geometry observers of a layer that keeps its anchor clear
-  // (`observeAnchorClearance`), as their teardown. The open-state layout
-  // effect binds them; the trigger callback ref rebinds them when a caller
-  // replaces the trigger element while the layer stays open.
-  const clearObserversRef = useRef<(() => void) | null>(null);
-
   // Stable ref for the trigger element (context mode only).
   //
   // A combined ref can call this ref with `null` and then with the same
@@ -2248,13 +2030,9 @@ function useLayerImplementation(
           removeAnchorName(stale, anchorId);
           triggerRef.current = null;
           // A real unmount: stop waiting on an element that will never get a
-          // box, and release the observers an open layer kept on it.
+          // box.
           if (pendingAnchorElementRef.current === stale) {
             cancelPendingAnchorWait();
-          }
-          if (keepsAnchorClear && isOpenRef.current) {
-            clearObserversRef.current?.();
-            clearObserversRef.current = null;
           }
         };
         // The owner of a named anchor passes `null` only to drop it, so the
@@ -2286,36 +2064,10 @@ function useLayerImplementation(
         addAnchorName(el, anchorId);
       }
 
-      const previous = triggerRef.current;
       triggerRef.current = el;
-      // The in-view watch follows a trigger replaced while the layer is
-      // open.
-      if (mode === 'context' && isOpenRef.current && el !== previous) {
-        watchAnchorInView(el);
-      }
       // A trigger in another document (a frame, a pop-out window) has its
       // presses counted there too, before its first press.
       listenForGestures(el.ownerDocument);
-
-      // A trigger replaced while the layer is open (React detaches the old
-      // node with `null`, then attaches the new one): the old trigger's
-      // observers are removed before the new trigger's are added, and
-      // binding them reads the new trigger's geometry at once.
-      if (keepsAnchorClear && isOpenRef.current && el !== previous) {
-        clearObserversRef.current?.();
-        clearObserversRef.current = null;
-        const layer = popoverRef.current;
-        if (layer) {
-          clearObserversRef.current = observeAnchorClearance(
-            layer,
-            el,
-            () => popoverRef.current === layer && triggerRef.current === el,
-            () => isAnchorInViewRef.current,
-            () => onPlacedAfreshRef.current?.(),
-          );
-          keepAnchorClear(layer, el);
-        }
-      }
 
       // A show() still waits for a box on another trigger, or for any anchor.
       // That wait never ends for this one. Restart it on the new trigger,
@@ -2336,15 +2088,7 @@ function useLayerImplementation(
         });
       }
     },
-    [
-      anchorId,
-      cancelPendingAnchorWait,
-      keepsAnchorClear,
-      mode,
-      onPlacedAfreshRef,
-      waitsForAnchorRef,
-      watchAnchorInView,
-    ],
+    [anchorId, cancelPendingAnchorWait, waitsForAnchorRef],
   );
 
   // Arm only when the dismissing gesture's click is still ahead of us. Some
@@ -2585,10 +2329,7 @@ function useLayerImplementation(
         // keyboard cap follows the replacement element too.
         followLayerElement();
         const followShownReplacement = () => {
-          const anchorBoxes = keepsAnchorClear
-            ? keepAnchorClear(el, triggerRef.current)
-            : null;
-          writeEntranceSide(el, triggerRef.current, anchorBoxes);
+          writeEntranceSide(el, triggerRef.current);
           // The owner's watch judges presses against the layer element.
           if (stopOutsideWatchRef.current != null) {
             stopOutsideWatch();
@@ -2619,7 +2360,6 @@ function useLayerImplementation(
       show,
       showPopoverElement,
       isCurrentContextPopover,
-      keepsAnchorClear,
       followLayerElement,
       stopOutsideWatch,
       watchesOutside,
@@ -2669,65 +2409,17 @@ function useLayerImplementation(
     };
   }, [handleToggle, bindToggleListener, handleBeforeToggle]);
 
-  // Syncs the in-view watch (IntersectionObserver) with the open layer's
-  // anchor. A layout effect runs before paint, and a state change inside it
-  // re-renders before paint, so the opening read reaches the first frame.
-  useIsomorphicLayoutEffect(() => {
-    if (!isOpen || mode !== 'context') {
-      return;
-    }
-    watchAnchorInView(triggerRef.current);
-    return () => watchAnchorInView(null);
-  }, [isOpen, mode, watchAnchorInView]);
-
-  // A layer that keeps its anchor clear re-reads its geometry while it
-  // is open: content that grows, an anchor that resizes or moves (in layout or
-  // by a scroll) or a viewport resize can each re-settle the standard list over the anchor or
-  // give the layer a scroll range (`observeAnchorClearance`). The external
-  // systems are those browser observers and listeners; this effect binds them
-  // while the layer is open and removes them when it closes, unmounts or is
-  // remounted by a moved render call (`mountGeneration`). A trigger replaced
-  // while open is rebound by the trigger callback ref, so no DOM node enters
-  // state.
-  useIsomorphicLayoutEffect(() => {
-    if (!keepsAnchorClear || !isOpen || mode !== 'context') {
-      return;
-    }
-    const layer = popoverRef.current;
-    const anchor = triggerRef.current;
-    if (!layer || !anchor) {
-      return;
-    }
-    clearObserversRef.current?.();
-    clearObserversRef.current = observeAnchorClearance(
-      layer,
-      anchor,
-      () => popoverRef.current === layer && triggerRef.current === anchor,
-      () => isAnchorInViewRef.current,
-      () => onPlacedAfreshRef.current?.(),
-    );
-    return () => {
-      clearObserversRef.current?.();
-      clearObserversRef.current = null;
-    };
-  }, [keepsAnchorClear, isOpen, mode, mountGeneration]);
-
-  // A scroll only moves an anchored layer by the scroll distance. The browser
-  // keeps the insets it resolved at the last placement. While the anchor is
-  // out of view, the aligned inset follows the anchor, which the move keeps
-  // right. While the anchor is in view, the aligned inset can hold a gutter,
-  // and the browser can pick another option. A move updates neither. So a
-  // layer whose anchor is in view when a scroll stops is placed afresh
-  // (`observeScrollStop`). Nothing reads or forces layout during the scroll.
-  // A layer that keeps its anchor clear has its own scroll-stop listener
-  // (`observeAnchorClearance`), which places it afresh in the same way, so it
-  // is not placed twice.
+  // A scroll only moves an anchored layer by the scroll distance: the browser
+  // keeps the `anchor()` insets it resolved at the last placement, so a
+  // clamped inset does not follow the scroll. At each scroll stop the layer
+  // is placed afresh (`placeAfresh`), which reads no box and writes no
+  // position. Nothing reads or forces layout during the scroll.
   // Effect: syncs the browser's last placement of the layer with the scroll
   // position at each scroll stop. The scroll-stop listeners are bound while
   // the layer is open and removed when it closes, unmounts or is remounted by
   // a moved render call (`mountGeneration`).
   useIsomorphicLayoutEffect(() => {
-    if (!isOpen || mode !== 'context' || keepsAnchorClear) {
+    if (!isOpen || mode !== 'context') {
       return;
     }
     const layer = popoverRef.current;
@@ -2738,7 +2430,6 @@ function useLayerImplementation(
     }
     return observeScrollStop(view, anchor, () => {
       if (
-        isAnchorInViewRef.current &&
         popoverRef.current === layer &&
         layer.hasAttribute(LAYER_ANCHORED_ATTRIBUTE)
       ) {
@@ -2746,7 +2437,7 @@ function useLayerImplementation(
         onPlacedAfreshRef.current?.();
       }
     });
-  }, [isOpen, mode, keepsAnchorClear, mountGeneration, onPlacedAfreshRef]);
+  }, [isOpen, mode, mountGeneration, onPlacedAfreshRef]);
 
   // Render function for context mode
   const renderContext = useCallback(
@@ -2783,7 +2474,7 @@ function useLayerImplementation(
           : {
               positionAnchor: anchorId,
               positionTryFallbacks: clearFallbacks || standardFallbacks,
-              ...getSelfAlignment(placement, alignment, isAnchorInView),
+              ...getSelfAlignment(placement, alignment),
               ...(clearFallbacks
                 ? {alignSelf: anchorClearAlignment(placement)}
                 : {}),
@@ -2815,10 +2506,7 @@ function useLayerImplementation(
 
       const viewportStyles =
         positioning === 'anchor'
-          ? [
-              styles.viewportFit,
-              ...getAnchorGeometry(placement, alignment, isAnchorInView),
-            ]
+          ? [styles.viewportFit, ...getAnchorGeometry(placement, alignment)]
           : null;
 
       const stylexResult = stylex.props(
@@ -2898,7 +2586,6 @@ function useLayerImplementation(
       anchorId,
       declaredInset,
       id,
-      isAnchorInView,
       keepsAnchorClear,
       keyboardCap,
       keyboardInset,
