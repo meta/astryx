@@ -626,6 +626,58 @@ describe('CommentPin', () => {
     }
   });
 
+  it('draws the focus outline of a highlighted pin in CanvasText under forced colors (FR5)', () => {
+    // A highlighted pin opts out of forced colors to keep its Highlight
+    // fill, so its focus outline needs a system color of its own; the theme
+    // focus color can match the forced canvas.
+    const atoms = (style: stylex.StyleXStyles) =>
+      stylex
+        .props(style)
+        .className!.split(' ')
+        .filter(name => name.includes('x') && !name.includes('__'));
+    const forced = stylex.create({
+      outline: {
+        outlineColor: {
+          default: null,
+          ':focus-visible': {
+            default: null,
+            '@media (forced-colors: active)': 'CanvasText',
+          },
+        },
+      },
+    });
+    const forcedAtoms = atoms(forced.outline);
+    expect(forcedAtoms.length).toBeGreaterThan(0);
+
+    const {rerender} = render(
+      <CommentPin
+        label="Current annotation from Ada"
+        participants={[ADA]}
+        isHighlighted
+      />,
+    );
+
+    const pin = screen.getByRole('button', {
+      name: 'Current annotation from Ada',
+    });
+    for (const name of forcedAtoms) {
+      expect(pin).toHaveClass(name);
+    }
+
+    // A disabled highlighted pin keeps its tab stop and the same outline.
+    rerender(
+      <CommentPin
+        label="Current annotation from Ada"
+        participants={[ADA]}
+        isHighlighted
+        isDisabled
+      />,
+    );
+    for (const name of forcedAtoms) {
+      expect(pin).toHaveClass(name);
+    }
+  });
+
   it('keeps the root text colour on a disabled pin without the highlight outside forced colors', () => {
     // disabledUnhighlighted must repeat the root's colour token as its default:
     // a null default would replace it under StyleX's per-property merge and
