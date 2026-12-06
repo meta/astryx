@@ -45,6 +45,10 @@ describe('applicableChecks', () => {
       'j',
     );
     expect(idsFor([[file, ['const y = 2;']]])).not.toContain('j');
+    // A changed comment that only names an Effect is no added Effect.
+    expect(
+      idsFor([[file, ['  // useLayoutEffect(() => {}) is not needed here.']]]),
+    ).not.toContain('j');
     // Outside the record's scope, and in a test file, item j is not listed.
     expect(
       idsFor([['packages/richtext/src/x.tsx', ['useEffect(() => {});']]]),
