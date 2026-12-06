@@ -19,7 +19,7 @@ import {
   type LayerFocusRecord,
 } from './focusReturn';
 import {sharedWeakMap} from './sharedRealm';
-import {isElement, isHTMLElement} from './nodeType';
+import {isElement} from './nodeType';
 
 // Per page, the element that just lost the page's focus to nothing, as focus
 // that moves into a frame does. It holds only until that focus move ends (the
@@ -126,23 +126,19 @@ export function attachLayerFocus(
  * frame element. When focus already moved into the layer, it is the element
  * focus came from as it entered (`noteFocusEnteringLayer`) while that element
  * is still on the page. Otherwise it is the focused element inside the layer,
- * as focus return expects.
+ * as focus return expects. An SVG element can take focus, as an HTML one can.
  */
-export function layerOpener(layer: Element): HTMLElement | null {
+export function layerOpener(layer: Element): HTMLElement | SVGElement | null {
   const layerDoc = layer.ownerDocument;
   const frame = frameHolding(layerDoc);
-  const focused = (layerDoc.hasFocus() ? layerDoc : document).activeElement;
-  if (focused == null || !(layer.contains(focused) || focused === frame)) {
-    return isHTMLElement(focused) ? focused : null;
+  let opener = (layerDoc.hasFocus() ? layerDoc : document).activeElement;
+  if (opener && (layer.contains(opener) || opener === frame)) {
+    const entered = sources().get(layer)?.element;
+    if (entered?.isConnected && !layer.contains(entered)) {
+      opener = entered;
+    }
   }
-  const entered = sources().get(layer)?.element;
-  if (
-    isHTMLElement(entered) &&
-    entered.isConnected &&
-    entered !== frame &&
-    !layer.contains(entered)
-  ) {
-    return entered;
-  }
-  return isHTMLElement(focused) && focused !== frame ? focused : null;
+  return isElement(opener) && 'tabIndex' in opener && opener !== frame
+    ? (opener as HTMLElement | SVGElement)
+    : null;
 }

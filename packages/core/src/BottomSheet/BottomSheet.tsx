@@ -637,7 +637,7 @@ function StandaloneBottomSheet({
             return;
           }
           if (triggerRef.current == null) {
-            triggerRef.current = layerOpener(dialog);
+            triggerRef.current = layerOpener(dialog) as HTMLElement | null;
           }
           if (!hasScrim) {
             showSheetHostNonModal(dialog, panelRef.current);
@@ -1255,7 +1255,7 @@ function SwitcherBottomSheetItem({
     }
     if (!dialog.open) {
       if (hasScrim) {
-        onBeforeSheetPresent(sheetId);
+        onBeforeSheetPresent(sheetId, dialog);
         if (ownsScrim) {
           presentStepModally(dialog);
         } else {
@@ -1269,7 +1269,7 @@ function SwitcherBottomSheetItem({
           presentWithClearScrim(dialog);
         }
       } else {
-        onBeforeSheetShow();
+        onBeforeSheetShow(dialog);
         dialog.show();
       }
     }
@@ -1359,6 +1359,7 @@ function SwitcherBottomSheetItem({
       id={isHostSheet ? switcherId : undefined}
       data-testid={isHostSheet ? switcherTestId : undefined}
       ref={handleDialogElementChange}
+      onFocusCapture={noteFocusEnteringLayer}
       aria-label={
         switcherAriaLabel ??
         (switcherAriaLabelledBy == null ? label : undefined)

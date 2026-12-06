@@ -106,6 +106,7 @@ import {
   noteFocusEnteringLayer,
 } from '../utils/focusReturnOpener';
 import {ModalAnnounceProvider} from '../hooks/ModalAnnounceProvider';
+import {isHTMLElement} from '../utils/nodeType';
 import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 import {
   reducesMotion,
@@ -127,7 +128,7 @@ keepFocusHistory();
  * center, scaled to the given distance.
  */
 function getDialogDirection(
-  triggerEl: HTMLElement,
+  triggerEl: Element,
   distance = 16,
 ): {x: number; y: number} {
   const rect = triggerEl.getBoundingClientRect();
@@ -652,8 +653,8 @@ export function Dialog({
   const {ref: modalityRef} = useInteractionModalityTracking();
 
   const focusRecordRef = useRef<LayerFocusRecord | null>(null);
-  // Focus return finds the opener and repairs a removal while open; the
-  // dialog makes no capture of its own.
+  // A root removed while open loses focus. `attachLayerFocus` sends it where a
+  // close would.
   const attachFocusReturn = useCallback(
     (node: HTMLDialogElement | null) =>
       node == null
@@ -680,8 +681,7 @@ export function Dialog({
   // Syncs the entrance offset in the dialog's style with the opener's
   // position, before the frame paints. It runs before the Effect below opens
   // the dialog, and again when an open dialog's variant starts to travel,
-  // which replays its entrance. Focus return names the opener. Only the travelling
-  // keyframes use the offset, so an entrance that does not travel skips the
+  // which replays its entrance. Only the travelling keyframes use the offset, so an entrance that does not travel skips the
   // read, which can force layout.
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
@@ -736,7 +736,8 @@ export function Dialog({
         if (focusRecordRef.current != null) {
           cancelLayerFocus(focusRecordRef.current);
         }
-        const opener = layerOpener(dialog);
+        const found = layerOpener(dialog);
+        const opener = isHTMLElement(found) ? found : null;
         focusRecordRef.current = trackLayerFocus({
           getLayer: () => dialogRef.current,
           opener,

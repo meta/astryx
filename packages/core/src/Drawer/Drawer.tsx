@@ -634,7 +634,6 @@ export function Drawer({
         ...safeProps,
         onClick: composeEventHandlers(onClickProp, scrimPress.onClick),
       })}
-      // Focus return notes where focus came from as it enters the drawer.
       onFocusCapture={chainEventHandlers(
         noteFocusEnteringLayer,
         safeProps.onFocusCapture as

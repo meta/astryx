@@ -163,9 +163,7 @@ export function useDrawerDialogPresence({
 
     if (isOpen) {
       if (!isDrawerHostOpen(dialog, isModal)) {
-        // Focus return names the opener, also once focus moved into the
-        // drawer or its frame.
-        triggerElementRef.current = layerOpener(dialog);
+        triggerElementRef.current = layerOpener(dialog) as HTMLElement | null;
         focusRecordRef.current?.stopListening();
         focusRecordRef.current = trackLayerFocus({
           getLayer: () => dialog,

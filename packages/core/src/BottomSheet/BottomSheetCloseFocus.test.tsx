@@ -86,6 +86,26 @@ function PageOpensFrameSheet({doc}: {doc: Document}) {
   );
 }
 
+/** A focusable SVG control that opens the sheet. */
+function SheetSvgOpener() {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <>
+      <svg
+        tabIndex={0}
+        role="button"
+        aria-label="Filters"
+        onClick={() => setIsOpen(true)}
+      />
+      <BottomSheet isOpen={isOpen} onOpenChange={setIsOpen} label="Filters">
+        <button type="button" onClick={() => setIsOpen(false)}>
+          Done
+        </button>
+      </BottomSheet>
+    </>
+  );
+}
+
 function sheet(): HTMLDialogElement {
   const dialog = document.querySelector<HTMLDialogElement>(
     'dialog[aria-label="Filters"]',
@@ -370,6 +390,19 @@ describe('BottomSheet close order for focus', () => {
     } finally {
       frame.remove();
     }
+  });
+
+  it('returns focus to a focusable SVG control that opened the sheet', () => {
+    render(<SheetSvgOpener />);
+    const opener = screen.getByRole('button', {name: 'Filters'});
+    act(() => opener.focus());
+    fireEvent.click(opener);
+    const done = screen.getByRole('button', {name: 'Done'});
+    act(() => done.focus());
+    fireEvent.click(done);
+    finishExit();
+
+    expect(opener).toHaveFocus();
   });
 
   it('opens again usable after a close that returned focus to the opener', async () => {

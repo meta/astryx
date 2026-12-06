@@ -101,6 +101,26 @@ function PageOpensFrameDrawer({doc}: {doc: Document}) {
   );
 }
 
+/** A focusable SVG control that opens a Drawer. */
+function DrawerSvgOpener() {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <>
+      <svg
+        tabIndex={0}
+        role="button"
+        aria-label="Open inspector"
+        onClick={() => setIsOpen(true)}
+      />
+      <Drawer isOpen={isOpen} onOpenChange={setIsOpen} label="Inspector">
+        <button type="button" onClick={() => setIsOpen(false)}>
+          Close inspector
+        </button>
+      </Drawer>
+    </>
+  );
+}
+
 describe('Drawer', () => {
   it('clips its panel with `clip`, not `hidden`: the panel is no scroll container', () => {
     // `hidden` clips exactly as well, so it reads as a harmless tidy-up, but it
@@ -1254,6 +1274,24 @@ describe('Drawer', () => {
       } finally {
         vi.useRealTimers();
         frame.remove();
+      }
+    });
+
+    it('restores focus to a focusable SVG control that opened the drawer (pins main)', () => {
+      vi.useFakeTimers();
+      try {
+        render(<DrawerSvgOpener />);
+        const opener = screen.getByRole('button', {name: 'Open inspector'});
+        act(() => opener.focus());
+        fireEvent.click(opener);
+
+        fireEvent.click(screen.getByRole('button', {name: 'Close inspector'}));
+        act(() => {
+          vi.advanceTimersByTime(300);
+        });
+        expect(opener).toHaveFocus();
+      } finally {
+        vi.useRealTimers();
       }
     });
 
