@@ -521,6 +521,51 @@ describe('attachContextRequest (spec:AST-094 FR43)', () => {
     expect(outer.map(request => request.kind)).toEqual(['pointer']);
   });
 
+  it('hears no right click or request key inside what it ignores, such as its own menu inside the element, and answers them, so no request around it hears them either', () => {
+    const {card, dialog, menu} = mount(
+      '<div id="card">Card <div id="dialog" tabindex="0">Dialog <div id="menu" tabindex="0">Menu row</div></div></div>',
+    );
+    const outer = requests(card);
+    const own = requests(dialog, {
+      ignores: (target: unknown) =>
+        target instanceof Node && menu.contains(target),
+    });
+    const right = contextmenu(menu, {x: 5, y: 5, pointerType: 'mouse'});
+    host.arena.advanceTime(1000);
+    menu.focus();
+    const shiftF10 = key(menu, {key: 'F10', shiftKey: true});
+    expect(own).toEqual([]);
+    expect(outer).toEqual([]);
+    // The menu's own handlers decide these events.
+    expect(right.defaultPrevented).toBe(false);
+    expect(shiftF10.defaultPrevented).toBe(false);
+    // On the element itself, the element still requests, past any key's
+    // echo window (the arena runs to an absolute time).
+    host.arena.advanceTime(2000);
+    contextmenu(dialog, {x: 1, y: 1, pointerType: 'mouse'});
+    expect(own.map(request => request.kind)).toEqual(['pointer']);
+    expect(outer).toEqual([]);
+  });
+
+  it('starts no hold for a finger inside what it ignores, and still holds on the element', () => {
+    const {dialog, menu} = mount(
+      '<div id="dialog">Dialog <div id="menu">Menu row</div></div>',
+    );
+    const own = requests(dialog, {
+      ignores: (target: unknown) =>
+        target instanceof Node && menu.contains(target),
+    });
+    touch('touchstart', menu, {id: 1, x: 20, y: 10}, 0);
+    host.arena.advanceTime(1000);
+    touch('touchend', menu, {id: 1, x: 20, y: 10}, 1000, true);
+    expect(own).toEqual([]);
+    // The arena runs to an absolute time.
+    touch('touchstart', dialog, {id: 2, x: 30, y: 10}, 2000);
+    host.arena.advanceTime(3000);
+    expect(own.map(request => request.kind)).toEqual(['hold']);
+    touch('touchend', dialog, {id: 2, x: 30, y: 10}, 3000, true);
+  });
+
   it('answers a right click inside nested requests from two copies of Core once, at the innermost', async () => {
     vi.resetModules();
     const copy = await import('../contextRequest');
@@ -642,5 +687,89 @@ describe('attachContextRequest (spec:AST-094 FR43)', () => {
       'pointerdown',
       'touchmove',
     ]);
+  });
+});
+
+describe('attachContextRequest on Android (spec:AST-094 FR12)', () => {
+  beforeEach(() => {
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      userAgentData: {platform: 'Android'},
+    });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("takes no hold of a finger, and makes one request from the browser's menu event during it, at its point", () => {
+    const {row} = mount('<div id="row">Row</div>');
+    const seen = requests(row);
+    touch('touchstart', row, {id: 1, x: 20, y: 10}, 0);
+    host.arena.advanceTime(600);
+    expect(seen).toEqual([]);
+    const native = contextmenu(row, {x: 20, y: 10, pointerType: 'touch'});
+    expect(native.defaultPrevented).toBe(true);
+    expect(seen).toEqual([
+      expect.objectContaining({
+        kind: 'hold',
+        pointerType: 'touch',
+        point: {x: 20, y: 10},
+      }),
+    ]);
+    touch('touchend', row, {id: 1, x: 20, y: 10}, 700, true);
+    expect(seen).toHaveLength(1);
+  });
+
+  it("takes no hold of a pen, and makes one request from that pen's menu event", () => {
+    const {row} = mount('<div id="row">Row</div>');
+    const seen = requests(row);
+    pointer('pointerdown', row, {
+      pointerType: 'pen',
+      x: 20,
+      y: 10,
+      buttons: 1,
+      time: 0,
+    });
+    host.arena.advanceTime(600);
+    expect(seen).toEqual([]);
+    contextmenu(row, {x: 20, y: 10, pointerType: 'pen'});
+    pointer('pointerup', row, {pointerType: 'pen', x: 20, y: 10, time: 700});
+    expect(seen.map(request => [request.kind, request.pointerType])).toEqual([
+      ['hold', 'pen'],
+    ]);
+  });
+
+  it("leaves a hold-repeat control its hold, and another participant's claimed hold its finger: their menu events make no request", () => {
+    const {row, stepper, handle} = mount(
+      '<div id="row">Row <button id="stepper">+</button><span id="handle">≡</span></div>',
+    );
+    const seen = requests(row);
+    detachers.push(
+      host.attachConsumer(
+        stepper,
+        createPressTracker({getBounds: () => null, keepsTouch: true}),
+      ),
+    );
+    // A reorder handle's own hold claims the finger first.
+    const reorder = new LongPressGestureRecognizer({
+      name: 'reorder',
+      minimumPressDuration: 150,
+    });
+    detachers.push(host.attach(handle, reorder));
+    let time = 0;
+    for (const [id, target] of [
+      [1, stepper],
+      [2, handle],
+    ] as const) {
+      touch('touchstart', target, {id, x: 5, y: 5}, time);
+      time += 700;
+      host.arena.advanceTime(time);
+      const menu = contextmenu(target, {x: 5, y: 5, pointerType: 'touch'});
+      expect(menu.defaultPrevented).toBe(true);
+      touch('touchend', target, {id, x: 5, y: 5}, time, true);
+      time += 2000;
+      host.arena.advanceTime(time);
+    }
+    expect(seen).toEqual([]);
   });
 });

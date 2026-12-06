@@ -10,6 +10,7 @@
  *   headless context menu and row menus build on it.
  */
 
+import {isAndroidPlatform} from '../utils/isApplePlatform';
 import {lockSelection} from '../utils/selectionLock';
 import {sharedWeakSet} from '../utils/sharedRealm';
 import {getGestureHost, type GestureHost} from './GestureHost';
@@ -48,6 +49,19 @@ export interface ContextRequestOptions {
    * before it requests reports nothing.
    */
   onHold?: (phase: 'committed' | 'ended' | 'cancelled') => void;
+  /**
+   * Whether an input on `target` is not this request's, such as one inside
+   * the element's own menu where that menu renders inside the element. Such
+   * an input makes no request. Its right click and request key are answered,
+   * so no request around the element hears them either. @default () => false
+   */
+  ignores?: (target: unknown) => boolean;
+  /**
+   * Whether an input on `target` belongs to a menu inside the element that
+   * answers it after this request hears it. The request neither answers such
+   * an input nor takes its touch. @default () => false
+   */
+  yields?: (target: unknown) => boolean;
 }
 
 /**
@@ -59,10 +73,11 @@ const MENU_ECHO_MS = 500;
 /**
  * Menu events and keys a request already answered: one inside nested
  * requests reaches only the innermost, as a hold resolves to one winner.
- * Every copy of Core shares the set, so nested requests from two copies
- * still answer once.
+ * ContextMenu reads and writes the same set by name (sharedSlots in
+ * scripts/shared-identity.baseline.json). Every copy of Core shares the set,
+ * so nested requests from two copies still answer once.
  */
-const answered = sharedWeakSet<Event>('gestures/context-request/answered', 1);
+const answered = sharedWeakSet<object>('gestures/context-request/answered', 1);
 
 const POINTER_KINDS: ReadonlySet<string> = new Set(['touch', 'mouse', 'pen']);
 
@@ -81,6 +96,12 @@ export function attachContextRequest(
   host: GestureHost = getGestureHost(element.ownerDocument),
 ): () => void {
   const isEnabled = () => options.isEnabled?.() !== false;
+  const isIgnored = (target: unknown) => options.ignores?.(target) === true;
+  const isYielded = (target: unknown) => options.yields?.(target) === true;
+  // Inside an open shadow root, a listener outside it sees the shadow host as
+  // the event's target. The composed path starts at the node the input
+  // reached, as the gesture host reads it for touches.
+  const originOf = (event: Event) => event.composedPath()[0] ?? event.target;
   if (!isEnabled()) {
     return () => {};
   }
@@ -97,7 +118,15 @@ export function attachContextRequest(
     // A hold that opens a menu takes no selection or callout.
     selectionLock: lockSelection,
     shouldReceiveTouch: (_recognizer, touch) => {
-      if (!isEnabled() || host.keepsPressBetween(touch.target, element)) {
+      if (
+        // On Android the browser's own menu event times a held finger's or
+        // pen's menu, so the hold takes neither (onContextMenu).
+        isAndroidPlatform() ||
+        !isEnabled() ||
+        isIgnored(touch.target) ||
+        isYielded(touch.target) ||
+        host.keepsPressBetween(touch.target, element)
+      ) {
         return false;
       }
       held = {touchId: touch.id, pointerType: touch.pointerType};
@@ -136,14 +165,41 @@ export function attachContextRequest(
     const menu = event as MouseEvent;
     // A hold-repeat control inside owns only its hold: its right click
     // reaches this request. A request inside already answered this event.
-    if (!isEnabled() || answered.has(menu)) {
+    if (!isEnabled() || answered.has(menu) || isYielded(originOf(menu))) {
       return;
     }
     answered.add(menu);
+    if (isIgnored(originOf(menu))) {
+      return;
+    }
     // The browser's own menu stays off either way.
     menu.preventDefault();
     const time = host.arena.now();
     const pointerType = pointerKindOf(menu);
+    if (
+      isAndroidPlatform() &&
+      (pointerType === 'touch' ||
+        pointerType === 'pen' ||
+        host.isFingerDownIn(element))
+    ) {
+      // On Android this event is a held finger's or pen's hold. A
+      // hold-repeat control inside keeps it, and so does another
+      // participant whose own hold of the press began.
+      if (
+        host.keepsPressBetween(originOf(menu), element) ||
+        host.isPressHeldIn(element)
+      ) {
+        return;
+      }
+      options.onRequest({
+        kind: 'hold',
+        pointerType: pointerType ?? 'touch',
+        point: {x: menu.clientX, y: menu.clientY},
+        pointerId: (menu as Partial<PointerEvent>).pointerId ?? null,
+        time,
+      });
+      return;
+    }
     // A held finger's menu is the hold's to request, or a claim refused it.
     // That needs a finger down inside this element. A key's menu event is
     // that key's echo.
@@ -175,10 +231,18 @@ export function attachContextRequest(
       (key.key === 'F10' && key.shiftKey) || key.key === 'ContextMenu';
     // A hold-repeat control inside owns only its hold: Shift+F10 on it
     // reaches this request.
-    if (!isRequestKey || !isEnabled() || answered.has(key)) {
+    if (
+      !isRequestKey ||
+      !isEnabled() ||
+      answered.has(key) ||
+      isYielded(originOf(key))
+    ) {
       return;
     }
     answered.add(key);
+    if (isIgnored(originOf(key))) {
+      return;
+    }
     key.preventDefault();
     // A held key repeats its keydown. Each repeat keeps the echo window
     // open, and only the first keydown requests.
