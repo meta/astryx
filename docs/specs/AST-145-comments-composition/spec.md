@@ -172,7 +172,7 @@ comments and not like comment list?" The list part's name stays OQ1.
 **Reference:** `spec:AST-145/DEC-2`
 **Decider:** proposed; Cindy Zhang's card decides
 
-FR2. Raised by Cindy Zhang's question, 2026-12-06 07:52 PT: "ehat about a
+FR2, with FR9 (DEC-5). Raised by Cindy Zhang's question, 2026-12-06 07:52 PT: "ehat about a
 single individual comment? This component feels monolihic snd perhaps we
 should write specs on our api principles".
 
@@ -192,12 +192,19 @@ one provider, and its body keeps its Markdown plugin extension, as INV33 rules.
 
 FR6.
 
-### DEC-5 — A standalone comment is an article, and a composed typing line is announced once
+### DEC-5 — A standalone comment is an article
 
 **Reference:** `spec:AST-145/DEC-5`
 **Decider:** proposed; Cindy Zhang's card decides
 
-FR9 and FR10.
+FR9, with DEC-2.
+
+### DEC-6 — A composed typing line is announced once
+
+**Reference:** `spec:AST-145/DEC-6`
+**Decider:** proposed; Cindy Zhang's card decides
+
+FR10.
 
 ## Open questions
 
