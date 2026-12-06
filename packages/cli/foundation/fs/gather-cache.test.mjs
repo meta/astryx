@@ -134,8 +134,8 @@ describe('a recorded run', () => {
         const before = run.env.size;
         void process.env.HOME;
         expect(run.env.size).toBe(before);
-        const dir = fs.mkdtempSync(
-          path.join(os.tmpdir(), 'gather-cache-hook-'),
+        const dir = fs.realpathSync(
+          fs.mkdtempSync(path.join(os.tmpdir(), 'gather-cache-hook-')),
         );
         const late = path.join(dir, 'late.cjs');
         fs.writeFileSync(late, 'module.exports = 1;\n');
