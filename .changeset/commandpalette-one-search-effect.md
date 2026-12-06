@@ -2,6 +2,6 @@
 '@astryxdesign/core': patch
 ---
 
-[fix] CommandPalette ends the searches still waiting on a search source it replaces while open, so the new source's results show and the palette stops looking busy. It still ends them when it closes or unmounts.
+[chore] CommandPalette ends its waiting searches from the Effect that syncs its search source, in place of a second Effect that ran only at unmount; behavior is unchanged.
 
 @cixzhang
