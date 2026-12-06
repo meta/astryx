@@ -84,7 +84,6 @@ const PRESSED_ON = '[data-astryx-press="on"]';
 const PRESSED_FADING = '[data-astryx-press="fading"]';
 
 const styles = stylex.create({
-  // The Indicator part at the card's start, beside the content.
   withIndicator: {
     display: 'flex',
     alignItems: 'flex-start',
@@ -625,22 +624,18 @@ export function SelectableCard({
   const defaultIndicator = (
     <DefaultIndicator state={state} isDisabled={isDisabled} />
   );
-  // Hover, focus and position are read only for a caller's renderIndicator.
+  // Hover and focus are tracked only for a caller's renderIndicator.
   const [isHovered, setIsHovered] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
   const memberIndex =
     memberValue == null ? -1 : (group?.memberOrder.indexOf(memberValue) ?? -1);
   const index = memberIndex < 0 ? undefined : memberIndex;
-  // The group's register function is stable, so the ref callback stays the
-  // same when the member order changes.
-  const registerWithGroup = group?.registerMember;
-  const registerMember = useCallback(
-    (element: HTMLDivElement | null) =>
-      element != null && registerWithGroup != null && memberValue != null
-        ? registerWithGroup(memberValue, element)
-        : undefined,
-    [registerWithGroup, memberValue],
-  );
+  // A new ref callback on each render registers the member again after each
+  // commit, so the group sees a reorder that mounts no card.
+  const registerMember = (element: HTMLInputElement | null) =>
+    element != null && group != null && memberValue != null
+      ? group.registerMember(memberValue, element)
+      : undefined;
   const indicator =
     renderIndicator == null
       ? defaultIndicator
@@ -736,7 +731,7 @@ export function SelectableCard({
 
   return (
     <Card
-      ref={useMergedRefs(ref, containerRef, registerMember)}
+      ref={useMergedRefs(ref, containerRef)}
       {...(isDisabled ? undefined : pressable)}
       width={width}
       height={height}
@@ -781,7 +776,7 @@ export function SelectableCard({
         renderIndicator == null
           ? onPointerEnterProp
           : chainEventHandlers((event: PointerEvent<HTMLDivElement>) => {
-              if (event.pointerType === 'mouse') {
+              if (event.pointerType !== 'touch') {
                 setIsHovered(true);
               }
             }, onPointerEnterProp)
@@ -801,7 +796,7 @@ export function SelectableCard({
           : props.onClickCapture
       }>
       <input
-        ref={interactiveRef}
+        ref={useMergedRefs(interactiveRef, registerMember)}
         type={isRadio ? 'radio' : 'checkbox'}
         name={group?.inputName}
         value={group == null ? undefined : memberValue}

@@ -176,26 +176,38 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
   const isMultiple = type === 'multiple';
   const membersRef = useRef(new Map<string, Element>());
   const [memberOrder, setMemberOrder] = useState<ReadonlyArray<string>>([]);
-  const registerMember = useCallback((member: string, element: Element) => {
-    const order = () =>
-      setMemberOrder(
-        [...membersRef.current]
+  // The updater reads the members when React applies it, after every member
+  // of the commit has registered again, so an unchanged order keeps its array
+  // and renders nothing.
+  const orderMembers = useCallback(
+    () =>
+      setMemberOrder(previous => {
+        const next = [...membersRef.current]
           .sort(([, a], [, b]) =>
             a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
               ? -1
               : 1,
           )
-          .map(([key]) => key),
-      );
-    membersRef.current.set(member, element);
-    order();
-    return () => {
-      if (membersRef.current.get(member) === element) {
-        membersRef.current.delete(member);
-        order();
-      }
-    };
-  }, []);
+          .map(([key]) => key);
+        return JSON.stringify(next) === JSON.stringify(previous)
+          ? previous
+          : next;
+      }),
+    [],
+  );
+  const registerMember = useCallback(
+    (member: string, element: Element) => {
+      membersRef.current.set(member, element);
+      orderMembers();
+      return () => {
+        if (membersRef.current.get(member) === element) {
+          membersRef.current.delete(member);
+          orderMembers();
+        }
+      };
+    },
+    [orderMembers],
+  );
 
   const membership = useMemo<SelectableCardInput>(() => {
     if (type === 'multiple') {
