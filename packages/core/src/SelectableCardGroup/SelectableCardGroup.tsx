@@ -194,18 +194,18 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
   const isMultiple = type === 'multiple';
   const tabStop = useRadioGroupTabStop(generatedName);
   const clearPendingRef = useRef(false);
-  const hasValue = type !== 'multiple' && value != null;
+  const isClearedSingle = type === 'singleClearable' && value == null;
   // React calls a new ref callback after the commit that clears the value,
   // also when the parent applies the clear in a transition. A parent that
   // keeps its value commits no change, so nothing moves.
   const keepTabStopAfterClear = useCallback(
     (group: HTMLDivElement | null) => {
-      if (group != null && !hasValue && clearPendingRef.current) {
+      if (group != null && isClearedSingle && clearPendingRef.current) {
         clearPendingRef.current = false;
         keepFirstRadioInTabOrder(group, generatedName);
       }
     },
-    [hasValue, generatedName],
+    [isClearedSingle, generatedName],
   );
 
   const membership = useMemo<SelectableCardInput>(() => {

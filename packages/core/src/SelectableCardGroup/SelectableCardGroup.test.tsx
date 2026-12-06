@@ -397,7 +397,7 @@ describe('SelectableCardGroup type="singleClearable" (spec:AST-144 FR1–FR4)', 
     expect(onChange).toHaveBeenLastCalledWith('Basic');
   });
 
-  it("a caller's onClick on the chosen card runs before the clear, also for Space", () => {
+  it("a caller's onClick on the chosen card's radio runs before the clear, also for Space", () => {
     const calls: string[] = [];
     function Logged() {
       const [value, setValue] = useState<string | null>('Pro');
