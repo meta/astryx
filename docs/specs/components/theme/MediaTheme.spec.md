@@ -69,6 +69,13 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 - The wrapper, its surface marker, and resolving `auto` with `fallback`
   (FR1–FR3).
+- `packages/core/src/theme/MediaThemeSurface.tsx`: fixed-mode theme
+  application, used by MediaTheme, Toast and Tooltip. It applies one side's
+  surface marker, dark-page side and text color, and measures nothing. It is
+  internal and not exported.
+- StyleX's default marker on the fixed-mode surface's element, so inline code
+  inside a media surface styles itself for it with `stylex.when.ancestor`
+  (`component:Code` FR2).
 
 **Does not own / non-goals**
 
