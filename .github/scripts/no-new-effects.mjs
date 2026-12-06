@@ -2,10 +2,11 @@
 
 /**
  * @file No new Effects (architecture:react-component-runtime INV3, INV3a): a
- *   pull request may not grow a component file's count of `useEffect`,
- *   `useLayoutEffect`, `useInsertionEffect` and `useIsomorphicLayoutEffect`
- *   calls; an Effect it adds elsewhere needs its reason comment directly
- *   above it; and a hook that held no Effect at the merge base must be on the
+ *   pull request may not add a `useEffect`, `useLayoutEffect`,
+ *   `useInsertionEffect` or `useIsomorphicLayoutEffect` call to a component
+ *   (a component file, a hook file's helper component, or code outside any
+ *   hook); an Effect it adds in a hook needs its reason comment directly above
+ *   it; and a hook that held no Effect at the merge base must be on the
  *   record's approved-hook list before it gains one.
  * @input `--base <sha>` (the merge base) and `--head <sha>` in a Git checkout
  *   that has both; `--record <file>` (the base's react-component-runtime
@@ -33,14 +34,14 @@ import {pathToFileURL} from 'node:url';
  * - `componentName` / `hookFile`: a component file is a source file that is
  *   not a hook file (its name does not start with `use`) and whose top level
  *   defines a component: a function with a `componentName` name, or a
- *   `forwardRef`/`memo` call assigned to one, that returns JSX. Its Effect
- *   count cannot grow. A hook file stays a hook file even when it defines
- *   private helper components.
+ *   `forwardRef`/`memo` call assigned to one, that returns JSX. It takes no
+ *   new Effect. A hook file stays a hook file even when it defines private
+ *   helper components.
  * - `hookName`: an Effect belongs to the nearest enclosing function with this
- *   kind of name, its hook. Outside component files, a hook whose Effect count
- *   grows needs a reason comment on each new Effect, and a hook that held no
- *   Effect at the merge base (a new hook, or a hook renamed to a new name,
- *   included) must be on the record's approved-hook list first.
+ *   kind of name, its hook. An Effect added in a hook needs a reason comment,
+ *   and a hook that held no Effect at the merge base (a new hook, or a hook
+ *   renamed to a new name, included) must be on the record's approved-hook
+ *   list first, in any file.
  * - `reason` / `reasonFormat`: the comment directly above an added Effect
  *   outside a component file (INV3a), wrapped over several lines or not.
  * - `approvedHooks`: the record sentence that lists the approved hooks.
@@ -175,6 +176,15 @@ export function analyze(ts, file, text) {
       return value.arguments.some(isComponentValue);
     return false;
   };
+  // A function value, through wrapper calls such as forwardRef or memo.
+  const holdsFunction = node => {
+    const value = unwrap(node);
+    if (!value) return false;
+    if (ts.isArrowFunction(value) || ts.isFunctionExpression(value))
+      return true;
+    if (ts.isCallExpression(value)) return value.arguments.some(holdsFunction);
+    return false;
+  };
   let component = false;
   for (const statement of source.statements) {
     if (ts.isFunctionDeclaration(statement)) {
@@ -187,7 +197,9 @@ export function analyze(ts, file, text) {
         if (
           ts.isIdentifier(declaration.name) &&
           RULES.componentName.test(declaration.name.text) &&
-          isComponentValue(declaration.initializer)
+          (isComponentValue(declaration.initializer) ||
+            (jsxTags.has(declaration.name.text) &&
+              holdsFunction(declaration.initializer)))
         )
           component = true;
       }
@@ -412,18 +424,17 @@ function likeness(a, b) {
 }
 
 /**
- * The `count` head calls taken as new among `headCalls`, against
- * `baseCalls` (both one hook's, or one file's). A call with the same text as
- * a base call is that call; a call at least half like a remaining base call
- * is that call edited. Of the calls left, the least like any base call are
- * taken as new. So an Effect a pull request only moved or reindented is not
- * blamed in place of the one it added. This is a likeness heuristic, not
+ * The head calls that are added among `headCalls`, against `baseCalls` (both
+ * one hook's, one group's, or one file's): every call that pairs with no base
+ * call. A call with the same text as a base call is that call; a call at
+ * least half like a remaining base call is that call edited. So an Effect a
+ * pull request only moved, reindented or edited is not added, and one that
+ * replaces a different Effect is. Pairing is a likeness heuristic, not
  * provenance: for an edit plus a copy of the same Effect it may name either.
  */
-function newCalls(headCalls, baseCalls, count) {
-  if (count <= 0) return [];
-  let heads = [...headCalls];
-  let bases = [...baseCalls];
+function newCalls(headCalls, baseCalls) {
+  const heads = [...headCalls];
+  const bases = [...baseCalls];
   for (const base of [...bases]) {
     const same = heads.findIndex(head => head.text === base.text);
     if (same !== -1) {
@@ -444,27 +455,26 @@ function newCalls(headCalls, baseCalls, count) {
     edited.add(head);
     used.add(base);
   }
-  const best = head =>
-    Math.max(0, ...baseCalls.map(base => likeness(head.text, base.text)));
   return heads
     .filter(head => !edited.has(head))
-    .sort((a, b) => best(a) - best(b) || a.line - b.line)
-    .slice(0, count)
     .sort((a, b) => a.line - b.line);
 }
 
 /**
  * The Effects a pull request adds, and why each fails, if it does:
- * - `component`: a component file's Effect count grows;
+ * - `component`: an Effect added in a component file;
+ * - `helper`: an Effect added in a hook file's helper component;
+ * - `no-hook`: an Effect added outside any hook in a file that is not a
+ *   component file (a component the component test does not see);
  * - `new-hook`: a hook that held no Effect at the base gains one, and the
- *   record does not approve it;
- * - `no-reason`: a hook's Effect count grows and a new Effect has no reason
- *   comment directly above it.
+ *   record does not approve it, in any file;
+ * - `no-reason`: an Effect added in a hook has no reason comment directly
+ *   above it.
  * A component file is compared as a whole; any other file compares its
- * helper components' Effects as one group and its hooks one by one, so an
- * Effect that moves into another hook counts there. A renamed file is compared
- * with its old path. An Effect that is only edited, or one swapped for
- * another in the same hook, adds none.
+ * helper components' Effects, its Effects outside any hook, and each hook's
+ * Effects apart, so an Effect that moves into another hook is added there.
+ * A renamed file is compared with its old path. An Effect that is only
+ * edited adds none.
  * @param {any} ts
  * @param {{cwd: string, base: string, head: string, approved?: Set<string>}} options
  */
@@ -506,15 +516,6 @@ export function newEffects(ts, {cwd, base, head, approved = new Set()}) {
       baseCount: baseCalls.length,
       headCount: headFile.calls.length,
     });
-    if (headFile.component) {
-      for (const call of newCalls(
-        headFile.calls,
-        baseCalls,
-        headFile.calls.length - baseCalls.length,
-      ))
-        flagged.push(site(call, 'component'));
-      continue;
-    }
     const byOwner = calls => {
       const groups = new Map();
       for (const call of calls) {
@@ -523,24 +524,38 @@ export function newEffects(ts, {cwd, base, head, approved = new Set()}) {
       }
       return groups;
     };
-    // A helper component's Effects in a hook file are component Effects: their
-    // count, together, cannot grow.
-    const headComponent = headFile.calls.filter(call => call.inComponent);
-    const baseComponent = baseCalls.filter(call => call.inComponent);
-    for (const call of newCalls(
-      headComponent,
-      baseComponent,
-      headComponent.length - baseComponent.length,
-    ))
-      flagged.push(site(call, 'helper'));
-    const baseByOwner = byOwner(baseCalls.filter(call => !call.inComponent));
-    for (const [owner, calls] of byOwner(
-      headFile.calls.filter(call => !call.inComponent),
-    )) {
+    const baseOwners = new Set(baseCalls.map(call => call.owner));
+    const unapprovedNewHook = owner =>
+      owner != null && !baseOwners.has(owner) && !approved.has(owner);
+    if (headFile.component) {
+      const added = new Set(newCalls(headFile.calls, baseCalls));
+      for (const call of added) flagged.push(site(call, 'component'));
+      // An Effect moved into a new hook in the same file is no added call,
+      // but the hook is a new governing hook.
+      for (const call of headFile.calls)
+        if (!added.has(call) && unapprovedNewHook(call.owner))
+          flagged.push(site(call, 'new-hook'));
+      continue;
+    }
+    // A helper component's Effects, and Effects outside any hook, are
+    // component Effects: none may be added.
+    const inHelper = call => call.inComponent;
+    const outsideHooks = call => !call.inComponent && call.owner == null;
+    for (const [group, fails] of [
+      [inHelper, 'helper'],
+      [outsideHooks, 'no-hook'],
+    ])
+      for (const call of newCalls(
+        headFile.calls.filter(group),
+        baseCalls.filter(group),
+      ))
+        flagged.push(site(call, fails));
+    const inHook = call => !call.inComponent && call.owner != null;
+    const baseByOwner = byOwner(baseCalls.filter(inHook));
+    for (const [owner, calls] of byOwner(headFile.calls.filter(inHook))) {
       const before = baseByOwner.get(owner) ?? [];
-      const newHook =
-        owner != null && before.length === 0 && !approved.has(owner);
-      for (const call of newCalls(calls, before, calls.length - before.length))
+      const newHook = before.length === 0 && !approved.has(owner);
+      for (const call of newCalls(calls, before))
         flagged.push(
           site(call, newHook ? 'new-hook' : call.reason ? null : 'no-reason'),
         );
@@ -553,9 +568,11 @@ export function newEffects(ts, {cwd, base, head, approved = new Set()}) {
 
 const WHY = {
   helper:
-    "a helper component's Effect count cannot grow: use an event callback, a ref callback or CSS, or move the work into the hook that governs the behavior",
+    'a helper component takes no new Effect: use an event callback, a ref callback or CSS, or move the work into the hook that governs the behavior',
+  'no-hook':
+    'an Effect outside any `use…` hook is a component Effect and takes no new one: use an event callback, a ref callback or CSS, or move the work into the hook that governs the behavior',
   component:
-    "a component file's Effect count cannot grow: use an event callback, a ref callback or CSS, or move the work into the hook that governs the behavior",
+    'a component file takes no new Effect: use an event callback, a ref callback or CSS, or move the work into the hook that governs the behavior',
   'new-hook':
     "new governing hook: needs owner review (a hook that held no Effect at the merge base must be on the record's approved-hook list first)",
   'no-reason': `needs its reason comment directly above it: ${RULES.reasonFormat}`,
@@ -575,11 +592,11 @@ export function effectsSummary(flagged, {bootstrap = false} = {}) {
   }
   const failing = flagged.filter(site => site.fails);
   lines.push(
-    "A component file is one whose top level defines a PascalCase function, an anonymous default-exported function, or a PascalCase variable holding a function, that renders JSX, `createElement` or `createPortal`, or a PascalCase function declaration that a JSX tag in the file renders. Known gaps: a component that renders only by returning another function's result, or one with a lowercase name, is not detected, so an Effect added there is judged as a hook module's.",
+    'A component file is one whose top level defines a PascalCase function, an anonymous default-exported function, or a PascalCase variable holding a function, that renders JSX, `createElement` or `createPortal`, or that a JSX tag in the file renders. In any other file, an Effect outside every `use…` hook is judged as a component Effect too.',
     '',
   );
   lines.push(
-    "When a hook's or a component file's Effect count grows, the check judges the calls least like any Effect already there. It does not trace each call: for an edit plus a copy of the same Effect it may name either one, and a reason comment on both passes. An equal count adds no Effect.",
+    'An Effect is added when it pairs with no Effect at the merge base in the same place (the same text, or at least half alike), so an edited Effect is not added and a different one that replaces it is. Pairing does not trace each call: for an edit plus a copy of the same Effect it may name either one, and a reason comment on both passes.',
     '',
   );
   lines.push(

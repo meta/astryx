@@ -492,6 +492,61 @@ describe('newEffects (spec:architecture:react-component-runtime INV3, INV3a)', (
     ).toEqual([]);
   });
 
+  it('fails a different Effect that replaces an existing one, in a component file and in a hook', () => {
+    const listener = (event, reason = '') =>
+      `${reason ? `  ${reason}\n` : ''}  useEffect(() => {\n    window.addEventListener('${event}', onScroll);\n    return () => window.removeEventListener('${event}', onScroll);\n  }, [onScroll]);`;
+    const other = (reason = '') =>
+      `${reason ? `  ${reason}\n` : ''}  useLayoutEffect(() => {\n    document.title = label;\n  }, [label]);`;
+    expect(
+      check(
+        {[COMPONENT_FILE]: componentSource(listener('scroll'))},
+        {[COMPONENT_FILE]: componentSource(other())},
+      ).failing.map(site => [site.hook, site.fails]),
+    ).toEqual([['useLayoutEffect', 'component']]);
+    expect(
+      check(
+        {[HOOK_FILE]: hookSource(listener('scroll', REASON))},
+        {[HOOK_FILE]: hookSource(other())},
+      ).failing.map(site => [site.hook, site.fails]),
+    ).toEqual([['useLayoutEffect', 'no-reason']]);
+  });
+
+  it('judges an Effect outside every hook in a file that is not a component file as a component Effect', () => {
+    const file = 'packages/core/src/Input/InputClearButton.tsx';
+    const source = calls =>
+      `export function InputClearButton(props) {\n${calls}\n  return renderButton(props);\n}\n`;
+    expect(
+      check(
+        {[file]: source('')},
+        {[file]: source(effect('useEffect', REASON))},
+      ).failing.map(site => site.fails),
+    ).toEqual(['no-hook']);
+  });
+
+  it('calls a file whose PascalCase variable a JSX tag renders a component file', () => {
+    const file = 'packages/core/src/Layer/LayerWatch.tsx';
+    const source = calls =>
+      `const Watch = () => {\n${calls}\n  return null;\n};\nexport function useWatch() {\n  return <Watch />;\n}\n`;
+    expect(
+      check(
+        {[file]: source('')},
+        {[file]: source(effect('useEffect', REASON))},
+      ).failing.map(site => site.fails),
+    ).toEqual(['component']);
+  });
+
+  it('fails an Effect moved into a new hook inside a component file', () => {
+    const file = 'packages/core/src/Foo/Foo.tsx';
+    const before = `export function Foo({title}) {\n${effect('useEffect')}\n  return <div />;\n}\n`;
+    const after = `function useFooTitle(title) {\n${effect('useEffect')}\n}\nexport function Foo({title}) {\n  useFooTitle(title);\n  return <div />;\n}\n`;
+    expect(
+      check({[file]: before}, {[file]: after}).failing.map(site => [
+        site.owner,
+        site.fails,
+      ]),
+    ).toEqual([['useFooTitle', 'new-hook']]);
+  });
+
   it('flags the new call, not one that only moved or was reindented', () => {
     const base = {[HOOK_FILE]: hookSource(effect('useEffect', REASON))};
     const head = {
@@ -545,7 +600,7 @@ describe('the summary and the command', () => {
       expect(code).toBe(1);
       const text = logged.join('\n');
       expect(text).toContain(
-        `::error file=${COMPONENT_FILE},line=4,title=New Effect::useEffect in ${COMPONENT_FILE}:4: a component file's Effect count cannot grow`,
+        `::error file=${COMPONENT_FILE},line=4,title=New Effect::useEffect in ${COMPONENT_FILE}:4: a component file takes no new Effect`,
       );
       expect(text).not.toContain(`::error file=${HOOK_FILE}`);
       const summary = fs.readFileSync(path.join(r.dir, 'summary.md'), 'utf8');

@@ -514,14 +514,16 @@ describe('effectFindings', () => {
       '  return null;',
       '}',
     ];
-    // ToastViewport.tsx is Core source, so CI's rule asks for INV3a's reason
-    // sentence; this case checks only that the commit sync is no ref copy and
-    // no render write.
+    // ToastViewport.tsx is Core source, so CI's rule judges this snippet's
+    // Effect too; this case checks only that the commit sync is no ref copy
+    // and no render write.
     expect(
       effectFindings(addedLinesOf(toast, lines), () => lines.join('\n')).filter(
         finding =>
-          finding.rule !==
-          'The new Effect has no reason comment directly above it',
+          ![
+            'The new Effect has no reason comment directly above it',
+            'The Effect is outside every hook',
+          ].includes(finding.rule),
       ),
     ).toEqual([]);
   });

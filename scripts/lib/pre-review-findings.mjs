@@ -598,7 +598,7 @@ export function effectFindings(addedLines, readHead) {
     return renderUsesByFile.get(file);
   };
   const analyses = new Map();
-  // The CI check's verdict for the Effect call on this line: 'component',
+  // The CI check's verdict for the Effect call on this line: 'component', 'no-hook',
   // 'helper', 'no-reason' or 'ok'; null outside Core and Lab, or when no call
   // starts on the line.
   const effectRuleOf = (file, line) => {
@@ -616,6 +616,7 @@ export function effectFindings(addedLines, readHead) {
     if (call == null) return null;
     if (analysis.component) return 'component';
     if (call.inComponent) return 'helper';
+    if (call.owner == null) return 'no-hook';
     return call.reason ? 'ok' : 'no-reason';
   };
   for (const {file, line, text} of addedLines) {
@@ -677,14 +678,20 @@ export function effectFindings(addedLines, readHead) {
         'The Effect only copies a value into state',
         `Derive the value during render, or set the state in the handler that changes it (${RUNTIME} INV1 and INV2).`,
       );
-    } else if (ruled === 'component' || ruled === 'helper') {
+    } else if (
+      ruled === 'component' ||
+      ruled === 'helper' ||
+      ruled === 'no-hook'
+    ) {
       add(
         file,
         line,
         ruled === 'component'
           ? 'The Effect is in a component file'
-          : "The Effect is in a hook file's helper component",
-        `A component holds no Effects: use an event callback, a ref callback or CSS, or move the work into the hook that governs the behavior (${RUNTIME} INV3a). CI's no-new-effects check fails it when the count grows.`,
+          : ruled === 'helper'
+            ? "The Effect is in a hook file's helper component"
+            : 'The Effect is outside every hook',
+        `A component holds no Effects: use an event callback, a ref callback or CSS, or move the work into the hook that governs the behavior (${RUNTIME} INV3a). CI's no-new-effects check fails it when the change adds it.`,
       );
     } else if (ruled === 'no-reason') {
       add(
