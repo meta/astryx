@@ -880,6 +880,22 @@ describe('typography.scale component auto-generation', () => {
 });
 
 describe('radius', () => {
+  it('compiles a px size step to its exact rem, in any case or number form', () => {
+    const theme = defineTheme({
+      name: 'px-forms',
+      tokens: {
+        '--radius-inner': '6.5px',
+        '--radius-element': '12PX',
+        '--size-element-md': '4e1px',
+        '--border-width': '1px',
+      },
+    });
+    expect(theme.tokens['--radius-inner']).toBe('0.40625rem');
+    expect(theme.tokens['--radius-element']).toBe('0.75rem');
+    expect(theme.tokens['--size-element-md']).toBe('2.5rem');
+    expect(theme.tokens['--border-width']).toBe('1px');
+  });
+
   it('generates radius tokens from radius', () => {
     const theme = defineTheme({
       name: 'rounded',
