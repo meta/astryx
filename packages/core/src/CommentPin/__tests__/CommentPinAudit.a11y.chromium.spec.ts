@@ -293,6 +293,11 @@ async function readPins(page: Page) {
             : {
                 variant: dot.getAttribute('data-variant'),
                 background: getComputedStyle(dot).backgroundColor,
+                ring: {
+                  style: getComputedStyle(dot).outlineStyle,
+                  width: parseFloat(getComputedStyle(dot).outlineWidth),
+                  color: getComputedStyle(dot).outlineColor,
+                },
                 box: box(dot),
               },
         trailing: box(pin.querySelector(':scope > span + span')),
@@ -804,26 +809,31 @@ add(
         );
       }
       if (pin.dot != null) {
-        // The dot takes the pin's own forced text color, so it shows on the
+        // StatusDot draws a forced-colors ring, so the dot shows on the
         // forced surface whatever palette the system uses (FR10).
         check(
-          pin.dot.background === pin.color,
-          `${expected.label}: forced dot ${pin.dot.background}, text ${pin.color}`,
+          pin.dot.ring.style === 'solid' && pin.dot.ring.width >= 1,
+          `${expected.label}: forced dot ring ${JSON.stringify(pin.dot.ring)}`,
         );
         const ratio = contrast(
-          pin.dot.background,
+          pin.dot.ring.color,
           pin.background,
           pin.backdrop,
         );
         check(
           ratio >= NON_TEXT_CONTRAST,
-          `${expected.label}: forced dot ${ratio.toFixed(2)}:1 on ${pin.background}`,
+          `${expected.label}: forced dot ring ${ratio.toFixed(2)}:1 on ${pin.background}`,
         );
       }
     });
-    // The focused pin is highlighted; its outline sits on the canvas and
-    // keeps 3:1 there whatever palette the system uses (FR5, WCAG 2.4.7).
+    // The focused pin is highlighted. Its outline is Highlight, as every
+    // other forced-colors focus outline is, and keeps 3:1 on the canvas
+    // whatever palette the system uses (FR5, WCAG 2.4.7).
     const focused = pins[2];
+    check(
+      focused?.outline.color === focused?.expected.highlight,
+      `forced focused pin: outline ${focused?.outline.color}, Highlight ${focused?.expected.highlight}`,
+    );
     check(
       focused?.focusVisible === true,
       `forced focused pin: focus-visible ${String(focused?.focusVisible)}`,

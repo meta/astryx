@@ -5,7 +5,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {fireEvent, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as stylex from '@stylexjs/stylex';
-import {colorVars, focusVars} from '../theme/tokens.stylex';
+import {colorVars} from '../theme/tokens.stylex';
 import {usePopover} from '../Popover/usePopover';
 import {useCollapsible} from '../Collapsible/useCollapsible';
 import {CommentPin} from './CommentPin';
@@ -589,93 +589,6 @@ describe('CommentPin', () => {
     );
     for (const name of forcedAtoms) {
       expect(pin).not.toHaveClass(name);
-    }
-  });
-
-  it('gives an unread pin ButtonText in forced colors, which its dot inherits (FR10)', () => {
-    // The dot opts out of forced colors and paints `currentColor`, so it
-    // inherits the pin's color before the browser forces it. The pin names
-    // the forced button text color itself, so the dot matches the forced
-    // text whatever palette the system uses.
-    const atoms = (style: stylex.StyleXStyles) =>
-      stylex
-        .props(style)
-        .className!.split(' ')
-        .filter(name => name.includes('x') && !name.includes('__'));
-    const forced = stylex.create({
-      text: {
-        color: {default: null, '@media (forced-colors: active)': 'ButtonText'},
-      },
-    });
-    const forcedAtoms = atoms(forced.text);
-    expect(forcedAtoms.length).toBeGreaterThan(0);
-
-    render(
-      <CommentPin
-        label="Open unread annotation from Ada"
-        participants={[ADA]}
-        unreadCount={1}
-      />,
-    );
-
-    const pin = screen.getByRole('button', {
-      name: 'Open unread annotation from Ada',
-    });
-    for (const name of forcedAtoms) {
-      expect(pin).toHaveClass(name);
-    }
-  });
-
-  it('draws the focus outline of a highlighted pin in CanvasText under forced colors (FR5)', () => {
-    // A highlighted pin opts out of forced colors to keep its Highlight
-    // fill, so its focus outline needs a system color of its own; the theme
-    // focus color can match the forced canvas.
-    const atoms = (style: stylex.StyleXStyles) =>
-      stylex
-        .props(style)
-        .className!.split(' ')
-        .filter(name => name.includes('x') && !name.includes('__'));
-    const forced = stylex.create({
-      outline: {
-        outlineColor: {
-          default: null,
-          ':focus-visible': {
-            // Outside forced colors the shared focus color stays.
-            default: focusVars['--focus-outline-color'],
-            '@media (forced-colors: active)': 'CanvasText',
-          },
-        },
-      },
-    });
-    const forcedAtoms = atoms(forced.outline);
-    expect(forcedAtoms.length).toBeGreaterThan(0);
-
-    const {rerender} = render(
-      <CommentPin
-        label="Current annotation from Ada"
-        participants={[ADA]}
-        isHighlighted
-      />,
-    );
-
-    const pin = screen.getByRole('button', {
-      name: 'Current annotation from Ada',
-    });
-    for (const name of forcedAtoms) {
-      expect(pin).toHaveClass(name);
-    }
-
-    // A disabled highlighted pin keeps its tab stop and the same outline.
-    rerender(
-      <CommentPin
-        label="Current annotation from Ada"
-        participants={[ADA]}
-        isHighlighted
-        isDisabled
-      />,
-    );
-    for (const name of forcedAtoms) {
-      expect(pin).toHaveClass(name);
     }
   });
 

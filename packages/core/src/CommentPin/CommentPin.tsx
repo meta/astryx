@@ -152,12 +152,7 @@ const styles = stylex.create({
     backgroundColor: colorVars['--color-background-popover'],
     backgroundImage: 'none',
     boxShadow: shadowVars['--shadow-med'],
-    // The unread dot opts out of forced colors. It inherits the authored
-    // color, not the forced color, so forced colors set a system color here.
-    color: {
-      default: colorVars['--color-text-secondary'],
-      '@media (forced-colors: active)': 'ButtonText',
-    },
+    color: colorVars['--color-text-secondary'],
     cursor: {
       default: 'pointer',
       ':is(:disabled,[aria-disabled="true"])': 'default',
@@ -200,14 +195,14 @@ const styles = stylex.create({
       '@media (forced-colors: active)': 'HighlightText',
     },
     // The opt-out above also keeps the theme focus color, which can match
-    // the forced canvas. The focus outline sits on the canvas, so it takes
-    // CanvasText there. StyleX replaces the whole property, so the default
-    // repeats the shared focus color.
+    // the forced canvas. In forced colors every other focus outline is
+    // Highlight, so this one is too. StyleX replaces the whole property, so
+    // the default repeats the shared focus color.
     outlineColor: {
       default: null,
       ':focus-visible': {
         default: focusVars['--focus-outline-color'],
-        '@media (forced-colors: active)': 'CanvasText',
+        '@media (forced-colors: active)': 'Highlight',
       },
     },
   },
