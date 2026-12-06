@@ -276,27 +276,27 @@
     "component:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/Layer/gestureCounter.ts": [
-    "component:useEffect"
+    "unreasoned:useEffect"
   ],
   "packages/core/src/Layer/modalOutlet.ts": [
-    "component:useEffect",
-    "component:useEffect",
-    "component:useLayoutEffect"
+    "unreasoned:useEffect",
+    "unreasoned:useEffect",
+    "unreasoned:useLayoutEffect"
   ],
   "packages/core/src/Layer/outsidePress.ts": [
-    "component:useEffect"
+    "unreasoned:useEffect"
   ],
   "packages/core/src/Layer/toastHost.tsx": [
     "component:useEffect",
     "component:useEffect"
   ],
   "packages/core/src/Layer/useLayer.tsx": [
-    "unreasoned:useEffect",
-    "unreasoned:useEffect",
-    "unreasoned:useIsomorphicLayoutEffect",
-    "unreasoned:useIsomorphicLayoutEffect",
-    "unreasoned:useIsomorphicLayoutEffect",
-    "unreasoned:useIsomorphicLayoutEffect"
+    "component:useEffect",
+    "component:useEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/Layer/useLayerDismissal.ts": [
     "unreasoned:useEffect",
@@ -339,10 +339,10 @@
     "component:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/List/listLayoutUpdates.ts": [
-    "component:useIsomorphicLayoutEffect"
+    "unreasoned:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/List/listReorderContext.ts": [
-    "component:useIsomorphicLayoutEffect"
+    "unreasoned:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/List/listReorderEngine.tsx": [
     "component:useIsomorphicLayoutEffect",
@@ -452,10 +452,10 @@
     "component:useEffect"
   ],
   "packages/core/src/Selector/hooks.ts": [
-    "component:useIsomorphicLayoutEffect",
-    "component:useIsomorphicLayoutEffect",
-    "component:useIsomorphicLayoutEffect",
-    "component:useIsomorphicLayoutEffect"
+    "unreasoned:useIsomorphicLayoutEffect",
+    "unreasoned:useIsomorphicLayoutEffect",
+    "unreasoned:useIsomorphicLayoutEffect",
+    "unreasoned:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/SideNav/SideNav.tsx": [
     "component:useLayoutEffect",
@@ -475,7 +475,7 @@
     "unreasoned:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/SnapPaging/SnapPaging.ts": [
-    "component:useIsomorphicLayoutEffect"
+    "unreasoned:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/Stepper/Step.tsx": [
     "component:useLayoutEffect"
@@ -505,30 +505,30 @@
     "component:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/Table/plugins/columnResize/useTableColumnResize.tsx": [
-    "unreasoned:useEffect",
-    "unreasoned:useEffect",
-    "unreasoned:useIsomorphicLayoutEffect"
+    "component:useEffect",
+    "component:useEffect",
+    "component:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/Table/plugins/columnSettings/useTableColumnSettingsState.tsx": [
     "unreasoned:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/Table/plugins/infiniteScroll/useTableInfiniteScroll.tsx": [
-    "unreasoned:useEffect",
-    "unreasoned:useLayoutEffect",
-    "unreasoned:useLayoutEffect",
-    "unreasoned:useLayoutEffect"
+    "component:useEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect"
   ],
   "packages/core/src/Table/plugins/rowExpansion/useTableRowExpansion.tsx": [
-    "unreasoned:useLayoutEffect",
-    "unreasoned:useLayoutEffect",
-    "unreasoned:useLayoutEffect",
-    "unreasoned:useLayoutEffect",
-    "unreasoned:useLayoutEffect",
-    "unreasoned:useLayoutEffect",
-    "unreasoned:useLayoutEffect"
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect",
+    "component:useLayoutEffect"
   ],
   "packages/core/src/Table/plugins/selection/useTableSelection.tsx": [
-    "unreasoned:useEffect"
+    "component:useEffect"
   ],
   "packages/core/src/Table/plugins/selection/useTableSelectionState.tsx": [
     "unreasoned:useIsomorphicLayoutEffect"
@@ -538,7 +538,7 @@
     "unreasoned:useLayoutEffect"
   ],
   "packages/core/src/Table/plugins/tree/useTableTreeData.tsx": [
-    "unreasoned:useEffect"
+    "component:useEffect"
   ],
   "packages/core/src/Table/plugins/tree/useTableTreeState.tsx": [
     "unreasoned:useIsomorphicLayoutEffect"
@@ -557,7 +557,7 @@
     "component:useEffect"
   ],
   "packages/core/src/Text/cutTextOnKeyboardFocus.tsx": [
-    "component:useEffect"
+    "unreasoned:useEffect"
   ],
   "packages/core/src/TimeInput/TimeInput.tsx": [
     "component:useEffect"
@@ -604,12 +604,12 @@
     "component:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/Tooltip/useTooltip.tsx": [
-    "unreasoned:useEffect",
-    "unreasoned:useEffect",
-    "unreasoned:useEffect",
-    "unreasoned:useEffect",
-    "unreasoned:useEffect",
-    "unreasoned:useIsomorphicLayoutEffect"
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect",
+    "component:useEffect",
+    "component:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/TopNav/TopNavMegaMenu.tsx": [
     "component:useEffect"
@@ -635,7 +635,7 @@
     "component:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/gestures/gestureSync.ts": [
-    "component:useIsomorphicLayoutEffect"
+    "unreasoned:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/gestures/useFingerScroll.ts": [
     "unreasoned:useIsomorphicLayoutEffect"
@@ -779,9 +779,9 @@
     "component:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/utils/interactionModality.ts": [
-    "component:useEffect",
-    "component:useEffect",
-    "component:useEffect"
+    "unreasoned:useEffect",
+    "unreasoned:useEffect",
+    "unreasoned:useEffect"
   ],
   "packages/core/src/utils/useFocusAcrossSwap.ts": [
     "unreasoned:useEffect"
@@ -842,7 +842,7 @@
     "component:useLayoutEffect"
   ],
   "packages/lab/src/Comments/CommentsContext.tsx": [
-    "component:useEffect"
+    "unreasoned:useEffect"
   ],
   "packages/lab/src/Comments/useCommentThreadDismissal.ts": [
     "unreasoned:useEffect",
@@ -879,7 +879,7 @@
     "component:useEffect"
   ],
   "packages/lab/src/MediaPlayer/MediaPlayerContext.ts": [
-    "component:useEffect"
+    "unreasoned:useEffect"
   ],
   "packages/lab/src/NavigationStack/NavigationStack.tsx": [
     "component:useLayoutEffect",
@@ -897,9 +897,9 @@
     "component:useLayoutEffect"
   ],
   "packages/lab/src/PageControl/PageControlTouch.ts": [
-    "component:useEffect",
-    "component:useLayoutEffect",
-    "component:useLayoutEffect"
+    "unreasoned:useEffect",
+    "unreasoned:useLayoutEffect",
+    "unreasoned:useLayoutEffect"
   ],
   "packages/lab/src/Radial/RadialChart.tsx": [
     "component:useLayoutEffect"
@@ -908,12 +908,12 @@
     "component:useLayoutEffect"
   ],
   "packages/lab/src/RefreshControl/refreshTouchController.ts": [
-    "component:useEffect",
-    "component:useEffect",
-    "component:useEffect",
-    "component:useEffect",
-    "component:useEffect",
-    "component:useLayoutEffect"
+    "unreasoned:useEffect",
+    "unreasoned:useEffect",
+    "unreasoned:useEffect",
+    "unreasoned:useEffect",
+    "unreasoned:useEffect",
+    "unreasoned:useLayoutEffect"
   ],
   "packages/lab/src/RefreshControl/useRefreshControl.ts": [
     "unreasoned:useEffect",
@@ -942,21 +942,21 @@
     "unreasoned:useLayoutEffect"
   ],
   "packages/lab/src/TableInfinity/useTableInfinityVirtualization.tsx": [
-    "unreasoned:useLayoutEffect",
-    "unreasoned:useLayoutEffect"
+    "component:useLayoutEffect",
+    "component:useLayoutEffect"
   ],
   "packages/lab/src/TableRowExpansionDataSource/useTableRowExpansionDataSource.tsx": [
-    "unreasoned:useEffect"
+    "component:useEffect"
   ],
   "packages/lab/src/TableServerPagination/useLoadingTablePlugin.tsx": [
-    "unreasoned:useLayoutEffect"
+    "component:useLayoutEffect"
   ],
   "packages/lab/src/TableServerPagination/useTableServerPagination.tsx": [
     "unreasoned:useEffect"
   ],
   "packages/lab/src/TableTreeDataSource/useTableTreeDataSource.tsx": [
-    "unreasoned:useEffect",
-    "unreasoned:useLayoutEffect"
+    "component:useEffect",
+    "component:useLayoutEffect"
   ],
   "packages/lab/src/ThreeD/ThreeDChart.tsx": [
     "component:useEffect",
