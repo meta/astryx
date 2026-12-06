@@ -81,6 +81,7 @@ import type {SearchContext, SearchableItem, SearchSource} from './types';
 import {themeProps} from '../utils/themeProps';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
+import {useCommittedRefInto} from '../hooks/useCommittedRef';
 import {FOCUSABLE_SELECTOR} from '../hooks/focusableSelector';
 import {useBusyAnnouncement} from '../hooks/useBusyAnnouncement';
 import {layerViewportInset} from '../Layer/layerViewportInset.stylex';
@@ -931,6 +932,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   const isFocusedRef = useRef(false);
   // The query as typed, readable from a search's continuation.
   const queryRef = useRef(query);
+  useCommittedRefInto(queryRef, query);
   // Previous `query` prop, so the sync effect reacts only when the prop changes.
   const prevQueryPropRef = useRef(queryProp);
   // App-supplied text waiting for focus to search it.
@@ -1723,11 +1725,10 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     ],
   );
 
-  // Keep `queryRef` current, expire the pick-echo flag after its commit, and
-  // sync an enabled focused `query` prop change with the search source, layer,
-  // and live region.
+  // No field event fires when the app changes `query` while the input has
+  // focus. Expire the pick-echo flag after its commit, and sync an enabled
+  // focused `query` prop change with the search source, layer, and live region.
   useIsomorphicLayoutEffect(() => {
-    queryRef.current = query;
     const wasPickClear = pickClearedRef.current;
     pickClearedRef.current = false;
     if (prevQueryPropRef.current === queryProp) {
