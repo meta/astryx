@@ -443,3 +443,10 @@ export {
   type UseTableServerPaginationConfig,
   type UseTableServerPaginationResult,
 } from './TableServerPagination/useTableServerPagination';
+
+export {
+  useTablePrefetch,
+  type TablePrefetchRequest,
+  type TablePrefetchTrigger,
+  type UseTablePrefetchOptions,
+} from './TablePrefetch/useTablePrefetch';
