@@ -385,6 +385,18 @@ guidance owns the process used to propose and test APIs.
   as optional. A row that matches no existing role states that it found
   none. A new prop that the component can replace with a better default
   behavior is a finding (INV4).
+- **INV33 — A composed pattern is built from parts, not extended by
+  exceptions.** A large composed pattern, such as Comments, is assembled from
+  exported functional parts that a product can arrange itself. When a product
+  needs something the pattern does not show, it composes those parts. The
+  pattern does not gain a prop that passes one product's piece through: no
+  replacement slot, no render override, and no layout number such as a column
+  width. A pattern keeps a prop only for behavior it owns. A single larger
+  component is acceptable in two cases (DEC-16): its behavior must be owned in
+  one place, as one state machine, one keyboard and focus model, or one
+  accessibility tree across what it shows, as in PowerSearch and Markdown's
+  tables; or it extends through a plugin system instead of per-need props, as
+  RichTextEditor and Table do.
 
 This record applies to stable public packages, and INV23 also applies to Lab
 source. INV8's handle-ref rule (DEC-10) applies in every package, Lab, Charts
@@ -652,6 +664,22 @@ low level and callers composing it are on the hook. Do nothing").
 
 Rejected: documented usage that asks a caller to author `aria-*` for correct
 semantics.
+
+### DEC-16 — Composed patterns are built from parts
+
+**Reference:** `architecture:public-component-api/DEC-16`
+**Decider:** `cixzhang`, `2026-12-06 07:57 PT`
+
+The owner said: "large composed patterns like comments seem poorly designed if
+we keep needing to add these exceptions. Prefer functionsl patterns that able
+for composition instead", and on when one larger component is fine: "maybe with
+tightly coordinated behaviors or plugins". INV33 states the rule and its two
+exceptions. Comments, whose parts share no single state machine or plugin seam,
+is built from parts; PowerSearch and Markdown's tables keep one component for
+their coordinated behavior; RichTextEditor and Table extend through plugins.
+
+Rejected: the rule with no exceptions; no rule, with each pass-through prop
+judged on its own.
 
 ## Verification
 
