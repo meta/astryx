@@ -1958,7 +1958,7 @@ function StatusFilter() {
 /**
  * A caller-rendered opener: a filter-bar pill rendered through
  * `renderTrigger`. The pill gets the trigger's combobox role, popup state and
- * name, the list anchors to it, and focus returns to it on every close.
+ * name, the list anchors to it, and focus returns to it when the list closes on a pick, Escape or a press outside it.
  */
 export const CallerRenderedTrigger: Story = {
   render: () => <StatusFilter />,

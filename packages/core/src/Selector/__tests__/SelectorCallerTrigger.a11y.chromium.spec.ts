@@ -7,8 +7,9 @@
  *   Notes field, then a filter-bar pill rendered through `renderTrigger`
  * @output Real-browser evidence for `component:Selector` FR11 and AR7: the
  *   list anchors to the pill's own box, the pill opens and closes from the
- *   keyboard with its own focus ring, and focus returns to the pill on every
- *   close, even after a press on the Notes field
+ *   keyboard with its own focus ring, and focus returns to the pill when the
+ *   list closes on a pick, Escape or a press outside it, even a press on the
+ *   Notes field
  * @position Testing; the unit cases are Selector/Selector.test.tsx and
  *   Selector/Selector.fr10.test.tsx
  *

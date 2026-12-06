@@ -1010,8 +1010,9 @@ interface SelectorPropsBase<
    * Renders your own control as the selector's only opener, in place of the
    * Field and the built-in trigger. Spread the given props onto one element:
    * it gets the role, popup state and name the built-in trigger has in the
-   * same state, opens the list, anchors it, and gets focus back whenever the
-   * list closes while it is in the document. Its accessible name is the one
+   * same state, opens the list, anchors it, and gets focus back when the list closes on a pick, Escape or a press outside it,
+   * while it is in the document. Tab and Shift+Tab close the list and move
+   * focus on. Its accessible name is the one
    * the built-in trigger has with the same props, for example the label with
    * its Required or Optional marker. `description`, the status message, the clear action, the spinner and the
    * chevron do not render, and `container*` and `control*` have no effect.
@@ -1580,8 +1581,8 @@ export function Selector<T extends SelectorOptionType>(
   const remeasureOverlayRef = useRef<(() => void) | null>(null);
   const surface = useSelectorPresentation({
     presentation,
-    // A caller's control gets focus back whenever the list closes, even when a press
-    // already moved focus to another field.
+    // A caller's control gets focus back when the list closes, even when a
+    // press already moved focus to another field.
     isFocusReturnAlways: hasCallerTrigger,
     onHide: handleLayerHide,
     onShow: handleLayerShow,
@@ -2530,7 +2531,10 @@ export function Selector<T extends SelectorOptionType>(
       // handler runs, as on the built-in trigger's box.
       onPointerDownCapture: composeEventHandlers<
         React.PointerEvent<HTMLElement>
-      >(surface.preloadSheet, callerProps.onPointerDownCapture),
+      >(
+        canOpenSurface ? surface.preloadSheet : undefined,
+        callerProps.onPointerDownCapture,
+      ),
       // A caller `onClick` runs first, as on the built-in trigger, where the
       // press reaches the toggle only by bubbling: stopping propagation keeps
       // the list closed.
