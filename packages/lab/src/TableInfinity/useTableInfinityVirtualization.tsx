@@ -58,7 +58,7 @@ const styles = stylex.create({
   tableWidth: (width: number) => ({inlineSize: width}),
   cell: {boxSizing: 'border-box', paddingBlock: 0},
   // The body rows scroll under the header, so each header cell paints over
-  // them. WebKit does not position a table row, so the cells carry it.
+  // them.
   headerCell: {
     position: 'relative',
     zIndex: 1,
