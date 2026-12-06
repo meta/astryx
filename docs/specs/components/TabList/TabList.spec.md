@@ -234,9 +234,6 @@ does, because the Toolbar's slot aligns it.
   clip or hide a focus ring, selected indicator, visible tab content, or an
   overflow control required to reach offscreen tabs. Every tab's focus ring
   draws inside the tab, so no tab's ring is cut by its container (DEC-7).
-- **AR2 gap:** a tab's focus ring draws outside the tab, so under `bleed`,
-  `outset`, `outsetStart` or `outsetEnd`, a clipping host, such as a Card with
-  its default padding, cuts an edge tab's standard ring.
 
 ## Design relationships
 
