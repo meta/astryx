@@ -213,6 +213,27 @@ describe('effectFindings', () => {
     ).toEqual([[3, 'The Effect is in a component file']]);
   });
 
+  it("finds a Core component's aliased Effect, and names a ref copy before the component rule", () => {
+    expect(
+      findingsFor(
+        [
+          "import {useEffect as useMount} from 'react';",
+          'export function Button() {',
+          '  useMount(() => {});',
+          '  useLayoutEffect(() => {',
+          '    onPanRef.current = onPan;',
+          '  });',
+          '  return <button />;',
+          '}',
+        ].join('\n'),
+        'packages/core/src/Button/Button.tsx',
+      ),
+    ).toEqual([
+      [3, 'The Effect is in a component file'],
+      [4, 'The Effect only copies a value into a ref'],
+    ]);
+  });
+
   it('accepts a note above the Effect or at the top of its body outside Core and Lab', () => {
     expect(
       findingsFor(

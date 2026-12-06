@@ -571,6 +571,10 @@ export function effectsSummary(flagged, {bootstrap = false} = {}) {
   }
   const failing = flagged.filter(site => site.fails);
   lines.push(
+    "A component file is one whose top level defines a function that renders JSX, `createElement` or `createPortal`, or that a JSX tag in the file renders. Known gap: a component that renders only by returning another function's result is not detected, so an Effect added there is judged as a hook module's.",
+    '',
+  );
+  lines.push(
     "When a hook's or a component file's Effect count grows, the check judges the calls least like any Effect already there. It does not trace each call: for an edit plus a copy of the same Effect it may name either one, and a reason comment on both passes. An equal count adds no Effect.",
     '',
   );

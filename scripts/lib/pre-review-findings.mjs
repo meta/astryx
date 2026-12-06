@@ -9,7 +9,10 @@
  * @position Called by `scripts/pre-review.mjs`. SYNC: keep each rule in step
  *   with its item in `docs/contributing/pull-requests.md#pre-review-checklist`.
  *   Item j's Core and Lab Effect rule is CI's own, imported from
- *   `.github/scripts/no-new-effects.mjs`, so the two never disagree.
+ *   `.github/scripts/no-new-effects.mjs`: the same calls, component test and
+ *   reason sentence. Item j reads one changed line at a time; only CI compares
+ *   counts with the merge base, so only CI judges a new governing hook, and an
+ *   Effect a change only edits can get an item j line that CI passes.
  */
 import path from 'node:path';
 import {createRequire} from 'node:module';
@@ -645,24 +648,20 @@ export function effectFindings(addedLines, readHead) {
         );
       }
     }
-    if (!EFFECT.test(text)) continue;
+    // In Core and Lab source the check's own parse finds the calls (an alias
+    // or a local forwarder included); elsewhere the line pattern does.
+    const ruled = effectRuleOf(file, line);
+    if (ruled == null && !EFFECT.test(text)) continue;
     const lines = linesOf(file);
     if (lines == null) continue;
-    const body = effectBody(lines, line - 1);
+    // effectBody reads an Effect the line pattern names; an alias or a
+    // forwarder gets no body scan.
+    const body = EFFECT.test(text) ? effectBody(lines, line - 1) : null;
     const hasNote = hasEffectNote(lines, line - 1, body);
-    // In Core and Lab source, the CI check's own rule decides (INV3a): no
-    // Effect in a component, and INV3a's reason sentence above a hook's.
-    const ruled = effectRuleOf(file, line);
-    if (ruled === 'component' || ruled === 'helper') {
-      add(
-        file,
-        line,
-        ruled === 'component'
-          ? 'The Effect is in a component file'
-          : "The Effect is in a hook file's helper component",
-        `A component holds no Effects: use an event callback, a ref callback or CSS, or move the work into the hook that governs the behavior (${RUNTIME} INV3a). CI's no-new-effects check fails it when the count grows.`,
-      );
-    } else if (body != null && copiesIntoRef(body)) {
+    // A ref or state copy is named first, whatever file holds it; then, in
+    // Core and Lab source, the CI check's own rule (INV3a): no Effect in a
+    // component, and INV3a's reason sentence above a hook's.
+    if (body != null && copiesIntoRef(body)) {
       if (file !== COMMITTED_REF_MODULE) {
         add(
           file,
@@ -677,6 +676,15 @@ export function effectFindings(addedLines, readHead) {
         line,
         'The Effect only copies a value into state',
         `Derive the value during render, or set the state in the handler that changes it (${RUNTIME} INV1 and INV2).`,
+      );
+    } else if (ruled === 'component' || ruled === 'helper') {
+      add(
+        file,
+        line,
+        ruled === 'component'
+          ? 'The Effect is in a component file'
+          : "The Effect is in a hook file's helper component",
+        `A component holds no Effects: use an event callback, a ref callback or CSS, or move the work into the hook that governs the behavior (${RUNTIME} INV3a). CI's no-new-effects check fails it when the count grows.`,
       );
     } else if (ruled === 'no-reason') {
       add(
