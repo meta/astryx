@@ -286,10 +286,13 @@ const styles = stylex.create({
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     minWidth: 0,
-    // A label line taller than the button's size is cut evenly at the size's
-    // edges. A line that fits keeps its whole box, whatever padding or border
-    // a theme or caller adds.
-    maxBlockSize: 'max(100%, min(1lh, var(--_button-size, 1lh)))',
+    // The first term lets the box reach into the token's own padding, so a
+    // theme's border never cuts a line that fits. The second keeps a line
+    // that fits the token whole under a caller's larger padding; it is zero
+    // when the line is taller than the token. So a taller line is cut evenly
+    // at the member's own edges.
+    maxBlockSize:
+      'max(calc(100% + max(0px, var(--_button-size, 0px) - 1lh)), min(1lh, max(0px, (var(--_button-size, 0px) - 1lh + 1px) * 999)))',
     alignContent: 'unsafe center',
   },
   link: {
@@ -304,7 +307,8 @@ const dynamicStyles = stylex.create({
 });
 
 // The token is the height and the floor. A caller lowers both with `minHeight`
-// and `height`. A theme's border or padding stays inside it.
+// and `height`. A theme's border or padding stays inside it; a caller's block
+// padding, block border or box sizing changes the height from it.
 const sizeStyles = stylex.create({
   sm: {
     height: sizeVars['--size-element-sm'],

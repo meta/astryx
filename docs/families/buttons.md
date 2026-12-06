@@ -148,7 +148,7 @@ Membership follows public responsibility, not an import of Button or a rendered
   `height` and `minHeight` in this rule. Its block padding is
   `(element size − the label's line height) / 2`, derived from the token and
   the label's line height either way. A member whose label does not wrap and
-  whose caller sets no `height` or `minHeight` is exactly its size token, at every zoom level
+  whose caller sets nothing on the block axis (no `height`, `minHeight`, `blockSize`, `minBlockSize`, block padding, block border or `boxSizing`) is exactly its size token, at every zoom level
   and text size and under any theme. An icon-only member is square at that size. Implementation gap: in
   the Butter theme an `sm` icon-only member is 34 by 32, because the theme's
   inline padding is wider than the token leaves. Button and IconButton

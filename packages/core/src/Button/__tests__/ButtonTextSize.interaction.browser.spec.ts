@@ -292,3 +292,37 @@ test("a caller's block padding keeps a label line that fits whole", async ({
   expect(label).not.toBeNull();
   expect(label!.box).toBeGreaterThanOrEqual(label!.line - 0.5);
 });
+
+test("at a set text size a caller's smaller member cuts its label at its own edges", async ({
+  page,
+}) => {
+  await openFamily(page);
+  await page.addStyleTag({
+    content:
+      '#storybook-root [data-caller] button { font-size: 40px; line-height: 60px; }',
+  });
+  const tiny = await page.evaluate(() => {
+    const button = [
+      ...document.querySelectorAll<HTMLElement>(
+        '#storybook-root [data-caller] button',
+      ),
+    ].find(element => element.textContent?.trim() === 'Tiny');
+    const label = [
+      ...(button?.querySelectorAll<HTMLElement>('span') ?? []),
+    ].find(span => getComputedStyle(span).textOverflow === 'ellipsis');
+    if (button === undefined || label === undefined) {
+      return null;
+    }
+    const box = button.getBoundingClientRect();
+    const clip = label.getBoundingClientRect();
+    return {
+      height: box.height,
+      above: box.top - clip.top,
+      below: clip.bottom - box.bottom,
+    };
+  });
+  expect(tiny).not.toBeNull();
+  expect(tiny!.height).toBeCloseTo(20, 1);
+  expect(tiny!.above).toBeLessThanOrEqual(0.5);
+  expect(tiny!.below).toBeLessThanOrEqual(0.5);
+});
