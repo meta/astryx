@@ -152,9 +152,10 @@ export interface StatusDotProps extends BaseProps<HTMLSpanElement> {
    * rendered.
    *
    * A standalone dot with a tooltip is a focus stop: hover, keyboard focus,
-   * or a tap shows the tooltip, and a click passes to the container. Inside a
-   * button, link, menu item, or option, the dot adds no focus stop, the
-   * tooltip shows on hover, and its text joins that control's accessible name.
+   * or a tap shows the tooltip, and a click passes to the container. Inside an
+   * Astryx Button, a Link with `href` or `onClick`, or an interactive Item row
+   * such as a menu item or option, the dot adds no focus stop, the tooltip
+   * shows on hover, and its text joins that control's accessible name.
    */
   tooltip?: string;
   /**
@@ -186,8 +187,8 @@ export interface StatusDotProps extends BaseProps<HTMLSpanElement> {
  * non-colour mark, or convey the status accessibly elsewhere. See the usage
  * guidance in the component docs.
  *
- * Renders as a non-focusable `<span>` with `role="img"` and
- * `aria-label` for accessibility. Styles use Astryx theme tokens via StyleX.
+ * Renders a `<span>` with `role="img"` and `aria-label`. A standalone dot
+ * with a tooltip is also a focus stop that shows the tooltip. Styles use Astryx theme tokens via StyleX.
  * Wrap your app in `<Theme>` to apply a theme.
  *
  * @example

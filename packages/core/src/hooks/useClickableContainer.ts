@@ -53,6 +53,28 @@ import {isElement, isHTMLElement} from '../utils/nodeType';
 export const PRESSABLE_CONTAINER_ATTRIBUTE = 'data-pressable-container';
 
 /**
+ * ARIA roles that make an element a control. INTERACTIVE_SELECTORS matches
+ * them in the DOM; a component that knows its own role, such as an Item row,
+ * reads the list directly.
+ */
+export const INTERACTIVE_ROLES: ReadonlyArray<string> = [
+  'button',
+  'link',
+  'checkbox',
+  'radio',
+  'switch',
+  'tab',
+  'menuitem',
+  'menuitemcheckbox',
+  'menuitemradio',
+  'option',
+  'combobox',
+  'listbox',
+  'slider',
+  'spinbutton',
+];
+
+/**
  * Canonical list of interactive element selectors — native controls plus
  * role-based interactive elements. Clicks on these (or their descendants)
  * should NOT bubble to a clickable container's click handler.
@@ -71,20 +93,7 @@ export const INTERACTIVE_SELECTORS = [
   'textarea',
   'summary',
   '[contenteditable]:not([contenteditable="false"])',
-  '[role="button"]',
-  '[role="link"]',
-  '[role="checkbox"]',
-  '[role="radio"]',
-  '[role="switch"]',
-  '[role="tab"]',
-  '[role="menuitem"]',
-  '[role="menuitemcheckbox"]',
-  '[role="menuitemradio"]',
-  '[role="option"]',
-  '[role="combobox"]',
-  '[role="listbox"]',
-  '[role="slider"]',
-  '[role="spinbutton"]',
+  ...INTERACTIVE_ROLES.map(role => `[role="${role}"]`),
   `[${PRESSABLE_CONTAINER_ATTRIBUTE}]`,
 ].join(',');
 

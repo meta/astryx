@@ -71,6 +71,7 @@ import {
 import {
   cancelNestedPress,
   delegatePressToRow,
+  INTERACTIVE_ROLES,
   pressBelongsToControl,
   PRESSABLE_CONTAINER_ATTRIBUTE,
   useClickableContainerProxy,
@@ -406,18 +407,6 @@ export function servesSwipeActions({
   );
 }
 
-/** Row roles that make the whole row one control (a menu item or option). */
-const INTERACTIVE_HOST_ROLES: Readonly<Partial<Record<string, true>>> = {
-  button: true,
-  link: true,
-  menuitem: true,
-  menuitemcheckbox: true,
-  menuitemradio: true,
-  option: true,
-  tab: true,
-  treeitem: true,
-};
-
 // =============================================================================
 // Styles
 // =============================================================================
@@ -738,7 +727,7 @@ export function Item({
   // The whole row is one control when its root is a link or carries an
   // interactive role, so content anywhere in it is inside that control.
   const isHostRoot =
-    isLinkRoot || (role != null && INTERACTIVE_HOST_ROLES[role] === true);
+    isLinkRoot || (role != null && INTERACTIVE_ROLES.includes(role));
   const isInsideHost = useIsInsideInteractiveHost();
   const pressOnRow = (event: React.PointerEvent<HTMLElement>) =>
     cancelNestedPress(
