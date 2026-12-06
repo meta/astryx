@@ -449,14 +449,15 @@ export interface SelectableCardRenderIndicatorProps {
   state: 'checked' | 'unchecked';
   /** The card's input: a radio in a single-choice group, else a checkbox. */
   inputType: 'radio' | 'checkbox';
-  /** Whether a mouse pointer is over the card. */
+  /** Whether a mouse or pen is over the card; touch never sets it. */
   isHovered: boolean;
   /** Whether the card's input has focus. */
   isFocused: boolean;
   isDisabled: boolean;
   /**
-   * The card's 0-based position among its group's members in DOM order;
-   * `undefined` on a standalone card.
+   * The card's 0-based position among its group's members in DOM order,
+   * following a reorder; `undefined` on a standalone card and before the
+   * group mounts, as in server-rendered HTML.
    */
   index: number | undefined;
   /** The theme's indicator for `inputType`, drawn for this card's state. */
@@ -630,12 +631,21 @@ export function SelectableCard({
   const memberIndex =
     memberValue == null ? -1 : (group?.memberOrder.indexOf(memberValue) ?? -1);
   const index = memberIndex < 0 ? undefined : memberIndex;
-  // A new ref callback on each render registers the member again after each
-  // commit, so the group sees a reorder that mounts no card.
-  const registerMember = (element: HTMLInputElement | null) =>
-    element != null && group != null && memberValue != null
-      ? group.registerMember(memberValue, element)
-      : undefined;
+  const registerWithGroup = group?.registerMember;
+  const registerOnce = useCallback(
+    (element: HTMLInputElement | null) =>
+      element != null && registerWithGroup != null && memberValue != null
+        ? registerWithGroup(memberValue, element)
+        : undefined,
+    [registerWithGroup, memberValue],
+  );
+  // A card that draws its own indicator registers again after each of its
+  // commits, so its index follows a reorder that mounts no card. Other cards
+  // register once and add no commit.
+  const registerMember =
+    renderIndicator == null
+      ? registerOnce
+      : (element: HTMLInputElement | null) => registerOnce(element);
   const indicator =
     renderIndicator == null
       ? defaultIndicator
