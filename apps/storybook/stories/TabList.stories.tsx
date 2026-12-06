@@ -862,6 +862,7 @@ export const EdgeOutsetGeometry: Story = {
           data-edge-fixture="banner"
           style={fullBleedFixtureStyle(OUTSET_FIXTURE_PADDING)}>
           <Banner
+            status="info"
             title="Outset banner"
             endContent={<EdgeTabs label="Outset in a banner" edge="outset" />}
           />
@@ -870,6 +871,7 @@ export const EdgeOutsetGeometry: Story = {
           data-edge-fixture="banner-control"
           style={fullBleedFixtureStyle(OUTSET_FIXTURE_PADDING)}>
           <Banner
+            status="info"
             title="Padded banner"
             endContent={<EdgeTabs label="Padded in a banner" />}
           />

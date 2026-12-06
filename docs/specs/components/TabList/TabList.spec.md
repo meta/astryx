@@ -170,6 +170,10 @@ TabList place their first tab differently.
 FR7 gap: an edge tab whose state, size or TabMenu padding is wider than the base
 inset lands short of the content line.
 
+FR8 gap: a theme's `padding` shorthand on `tab` or `tab-menu` does not reach
+TabList's edge treatment, which then follows the default tab inset;
+`paddingInline`, `paddingInlineStart` and `paddingInlineEnd` do.
+
 FR9 gap: an explicit `outset` on a TabList in a Toolbar looks as `padded`
 does, because the Toolbar's slot aligns it.
 
