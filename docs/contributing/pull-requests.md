@@ -270,7 +270,7 @@ each finding at its file and line.
   `subscribeInput`, `useDevWarning`, or `parentAcrossShadow`
   ([`architecture:react-component-runtime`](../architecture/react-component-runtime.md#boundaries-and-invariants)
   INV16).
-- **j. Effects (automatic).** Interaction logic lives in callbacks, and no
+- **j. Effects (automatic).** Inspect every `useEffect`, `useLayoutEffect` and `useInsertionEffect` in changed files; suggest a callback, ref, CSS or owning-hook route; allow an effect only when INV2, INV3 or INV16 shows no other way; an unjustified effect is a blocking finding. Interaction logic lives in callbacks, and no
   Effect reacts to interaction state. These are findings: an added Effect with
   no comment that names the system it syncs; an Effect that only copies props
   or state into other state; an Effect that only copies a value into a ref

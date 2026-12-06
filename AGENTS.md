@@ -38,6 +38,7 @@ nested `AGENTS.md`.
   route exposes only the listed claim; it never makes the whole record govern
   the component or change. Preserve each matched record, claim, trigger, and
   match reason in the review receipt.
+- Effects in review: Inspect every `useEffect`, `useLayoutEffect` and `useInsertionEffect` in changed files; suggest a callback, ref, CSS or owning-hook route; allow an effect only when [`architecture:react-component-runtime`](docs/architecture/react-component-runtime.md) INV2/INV3/INV16 shows no other way; an unjustified effect is a blocking finding.
 - Before editing a path, run `pnpm specs:for <path>`. After editing, before
   you commit or push, run `pnpm specs:for --diff origin/main` and follow every
   concern-routed claim.
