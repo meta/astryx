@@ -566,6 +566,7 @@
     "/templates/SideNavSectionShowcase/",
     "/templates/SideNavShowcase/",
     "/templates/SideNavWithHeaderMenu/",
+    "/templates/SingleSelectionHookUsage/",
     "/templates/SkeletonCardSkeleton/",
     "/templates/SkeletonShowcase/",
     "/templates/SkeletonStaggeredList/",

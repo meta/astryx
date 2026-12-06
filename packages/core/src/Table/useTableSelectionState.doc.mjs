@@ -35,6 +35,13 @@ export const docs = {
       required: true,
     },
     {
+      name: 'selectionMode',
+      type: "'multiple' | 'single'",
+      description:
+        "'single' lets a person choose one row: each choice replaces the set with that row's key, a chosen disabled row included, and the set is never all or indeterminate. Pass the returned selectionConfig to useTableSingleSelection, which draws one radio per selectable row. A controlled set with two or more keys warns in development, and its rows stay selected until the next choice.",
+      default: "'multiple'",
+    },
+    {
       name: 'getIsItemSelectable',
       type: '(item: T) => boolean',
       description:
@@ -89,6 +96,8 @@ export const docsDense = {
     idKey: 'key extractor: property name or fn returning unique string ID',
     selectedKeys: 'controlled set of selected item IDs',
     setSelectedKeys: 'setter for controlled selected keys',
+    selectionMode:
+      "'single' => each choice replaces the set with one key; never all/indeterminate; pass selectionConfig to useTableSingleSelection. Defaults to 'multiple'.",
     getIsItemSelectable:
       'Returns whether row shows checkbox; non-selectable rows excluded from select-all. Defaults to () => true.',
     getIsItemEnabled:

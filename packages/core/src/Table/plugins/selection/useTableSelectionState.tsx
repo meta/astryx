@@ -20,7 +20,11 @@
 
 import {useCallback, useMemo, useRef} from 'react';
 import {useIsomorphicLayoutEffect} from '../../../hooks/useIsomorphicLayoutEffect';
-import type {UseTableSelectionConfig} from './useTableSelection';
+import type {
+  TableSelectionMode,
+  UseTableSelectionConfig,
+} from './useTableSelection';
+import {useDevWarning} from '../../../hooks/useDevWarning';
 
 // =============================================================================
 // Config Type
@@ -62,6 +66,14 @@ export interface UseTableSelectionStateConfig<
    * Setter for the controlled selected keys.
    */
   setSelectedKeys: React.Dispatch<React.SetStateAction<Set<string>>>;
+  /**
+   * `'single'` lets a person choose one row: each choice replaces the set with
+   * that row's key, and the set is never all or indeterminate. Pass the
+   * returned `selectionConfig` to useTableSingleSelection, which draws one
+   * radio per selectable row.
+   * @default 'multiple'
+   */
+  selectionMode?: TableSelectionMode;
 }
 
 export interface TableSelectionState {
@@ -89,6 +101,7 @@ export interface UseTableSelectionStateResult<
 // =============================================================================
 
 const stableTrue = () => true;
+const returnFalse = () => false;
 
 export function useTableSelectionState<T extends Record<string, unknown>>(
   config: UseTableSelectionStateConfig<T>,
@@ -101,6 +114,12 @@ export function useTableSelectionState<T extends Record<string, unknown>>(
     selectedKeys,
     setSelectedKeys,
   } = config;
+  const isSingle = config.selectionMode === 'single';
+  useDevWarning(
+    'useTableSelectionState',
+    "With selectionMode: 'single', selectedKeys holds two or more keys. Their rows stay selected until the next choice replaces them with one.",
+    isSingle && selectedKeys.size > 1,
+  );
 
   const getId = useCallback(
     (item: T): string =>
@@ -163,6 +182,9 @@ export function useTableSelectionState<T extends Record<string, unknown>>(
 
   const onSelectAll = useCallback(
     ({isAllSelected}: {isAllSelected: boolean}) => {
+      if (isSingle) {
+        return;
+      }
       setSelectedKeys(
         isAllSelected
           ? // Select all actionable + preserve frozen
@@ -171,14 +193,17 @@ export function useTableSelectionState<T extends Record<string, unknown>>(
             frozenSelectedIDsRef.current,
       );
     },
-    [setSelectedKeys],
+    [setSelectedKeys, isSingle],
   );
 
   const onSelectItem = useCallback(
     ({item, isSelected}: {item: T; isSelected: boolean}) => {
       setSelectedKeys(prev => {
-        const next = new Set(prev);
         const id = getId(item);
+        if (isSingle && isSelected) {
+          return new Set([id]);
+        }
+        const next = new Set(prev);
         if (isSelected) {
           next.add(id);
         } else {
@@ -187,10 +212,13 @@ export function useTableSelectionState<T extends Record<string, unknown>>(
         return next;
       });
     },
-    [getId, setSelectedKeys],
+    [getId, setSelectedKeys, isSingle],
   );
 
   const getIsIndeterminate = useCallback(() => {
+    if (isSingle) {
+      return false;
+    }
     const selectedActionableCount = data.filter(
       item =>
         getIsItemSelectableAndEnabled(item) && selectedKeys.has(getId(item)),
@@ -199,19 +227,28 @@ export function useTableSelectionState<T extends Record<string, unknown>>(
       selectedActionableCount > 0 &&
       selectedActionableCount < selectableIDs.size
     );
-  }, [data, getIsItemSelectableAndEnabled, selectedKeys, getId, selectableIDs]);
+  }, [
+    data,
+    getIsItemSelectableAndEnabled,
+    selectedKeys,
+    getId,
+    selectableIDs,
+    isSingle,
+  ]);
 
   const selectionConfig = useMemo(
     (): UseTableSelectionConfig<T> => ({
+      selectionMode: isSingle ? 'single' : 'multiple',
       getIsItemSelected: item => selectedKeys.has(getId(item)),
       onSelectItem,
       onSelectAll,
-      getIsAllSelected: getAllSelected,
+      getIsAllSelected: isSingle ? returnFalse : getAllSelected,
       getIsIndeterminate,
       getIsItemSelectable,
       getIsItemEnabled,
     }),
     [
+      isSingle,
       selectedKeys,
       getId,
       onSelectItem,

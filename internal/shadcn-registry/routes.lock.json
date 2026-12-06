@@ -4143,6 +4143,11 @@
       "aliases": []
     },
     {
+      "name": "example-use-table-single-selection-choose-one-plan",
+      "path": "examples/use-table-single-selection/choose-one-plan",
+      "aliases": []
+    },
+    {
       "name": "example-use-table-sortable-state-multi-sort-orders",
       "path": "examples/use-table-sortable-state/multi-sort-orders",
       "aliases": []
@@ -4620,6 +4625,11 @@
     {
       "name": "hook-use-table-selection-state",
       "path": "hooks/use-table-selection-state",
+      "aliases": []
+    },
+    {
+      "name": "hook-use-table-single-selection",
+      "path": "hooks/use-table-single-selection",
       "aliases": []
     },
     {
