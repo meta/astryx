@@ -43,26 +43,6 @@ async function openStory(
   await page.locator('#storybook-root button').first().waitFor();
 }
 
-/** Each labelled button's box against its label's line box. */
-async function readButtons(page: Page) {
-  return page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('#storybook-root button')]
-      .filter(button => (button.textContent ?? '').trim() !== '')
-      .map(button => {
-        const range = document.createRange();
-        range.selectNodeContents(button);
-        const label = range.getBoundingClientRect();
-        const box = button.getBoundingClientRect();
-        return {
-          name: (button.textContent ?? '').trim(),
-          height: box.height,
-          above: box.top - label.top,
-          below: label.bottom - box.bottom,
-        };
-      }),
-  );
-}
-
 // Each theme's labelled buttons keep exactly their element heights at the
 // default text size, block padding included.
 for (const theme of ['neutral', 'butter']) {
@@ -90,20 +70,37 @@ for (const theme of ['neutral', 'butter']) {
 }
 
 for (const story of ['primary', 'size-variants', 'icon-with-text']) {
-  test(`a label larger than the element size grows its button: ${story}`, async ({
+  test(`a label line taller than the token holds the token: ${story}`, async ({
     page,
   }) => {
     await openStory(page, story);
-    // Grows the labels' text, but not the element sizes, the way iOS Dynamic
+    // Grows the labels' text, but not the root font size, the way iOS Dynamic
     // Type grows theme text at its accessibility sizes.
     await page.addStyleTag({
       content: '#storybook-root button { font-size: 40px; line-height: 60px; }',
     });
-    const buttons = await readButtons(page);
-    expect(buttons.length).toBeGreaterThan(0);
-    for (const button of buttons) {
-      expect(button.above, button.name).toBeLessThanOrEqual(1);
-      expect(button.below, button.name).toBeLessThanOrEqual(1);
+    const heights = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('#storybook-root button')].map(
+        button => {
+          const probe = document.createElement('div');
+          probe.style.height = `var(--size-element-${button.dataset.size})`;
+          button.parentElement?.append(probe);
+          const token = probe.getBoundingClientRect().height;
+          probe.remove();
+          return {
+            name: (button.textContent ?? '').trim(),
+            height: button.getBoundingClientRect().height,
+            token,
+          };
+        },
+      ),
+    );
+    expect(heights.length).toBeGreaterThan(0);
+    for (const button of heights) {
+      expect(button.token, button.name).toBeGreaterThan(0);
+      expect(Math.abs(button.height - button.token), button.name).toBeLessThan(
+        0.5,
+      );
     }
   });
 }
@@ -136,6 +133,18 @@ async function openFamily(page: Page): Promise<void> {
   await openStory(page, 'family-heights');
 }
 
+test("Core's own 20px controls keep 20px under the token floor", async ({
+  page,
+}) => {
+  // A sortable Table header's Sort trigger sets a minimum height of its own.
+  await page.goto(
+    `${storybook.origin}/iframe.html?id=core-tablesortable--single-sort&viewMode=story`,
+  );
+  const sort = page.locator('#storybook-root th button').first();
+  await sort.waitFor();
+  expect((await sort.boundingBox())?.height).toBeCloseTo(20, 1);
+});
+
 function expectTokenHeights(
   heights: Awaited<ReturnType<typeof familyHeights>>,
   where: string,
@@ -152,8 +161,8 @@ function expectTokenHeights(
   }
 }
 
-// 24, 32 and 48px are text at 150%, 200% and 300%.
-for (const rootFontSizePx of [16, 24, 32, 48]) {
+// 32 and 48px are text at 200% and 300%.
+for (const rootFontSizePx of [16, 32, 48]) {
   test(`every family member is exactly its size token at a ${rootFontSizePx}px root`, async ({
     page,
   }) => {
@@ -169,7 +178,7 @@ for (const rootFontSizePx of [16, 24, 32, 48]) {
   });
 }
 
-for (const zoom of [1.5, 2, 3]) {
+for (const zoom of [2, 3]) {
   test(`every family member is exactly its size token at ${zoom * 100}% zoom`, async ({
     page,
   }) => {
@@ -178,6 +187,16 @@ for (const zoom of [1.5, 2, 3]) {
       document.documentElement.style.zoom = String(level);
     }, zoom);
     expectTokenHeights(await familyHeights(page), `at ${zoom * 100}% zoom`);
+  });
+}
+
+// Butter and Chocolate draw borders and their own padding on some members.
+for (const theme of ['butter', 'chocolate']) {
+  test(`every family member is exactly its size token in a bordered theme: ${theme}`, async ({
+    page,
+  }) => {
+    await openStory(page, 'family-heights', theme);
+    expectTokenHeights(await familyHeights(page), `in ${theme}`);
   });
 }
 

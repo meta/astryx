@@ -101,6 +101,7 @@ const HOLE_RTL = `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${END_GR
 const styles = stylex.create({
   button: {
     height: '20px',
+    minHeight: '20px',
     flexShrink: 0,
     // A pseudo-element takes no media condition here, so the button holds
     // the conditions and its `::after` reads them.

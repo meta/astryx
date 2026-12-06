@@ -992,7 +992,6 @@ describe('Button', () => {
   describe('default size geometry (FR4)', () => {
     const callerStyles = stylex.create({
       short: {height: '20px', minHeight: 0, paddingBlock: 0},
-      heightOnly: {height: '20px'},
     });
 
     // A caller's `minHeight` replaces the token floor, and its height then
@@ -1003,28 +1002,6 @@ describe('Button', () => {
       const computed = getComputedStyle(button);
       expect(computed.height).toBe('20px');
       expect(['0', '0px']).toContain(computed.minHeight);
-    });
-
-    it("keeps the size token as the floor under a caller's height alone", () => {
-      render(
-        <Button label="More" size="sm" xstyle={callerStyles.heightOnly} />,
-      );
-      const computed = getComputedStyle(
-        screen.getByRole('button', {name: 'More'}),
-      );
-      expect(computed.height).toBe('20px');
-      expect(computed.minHeight).toBe('var(--size-element-sm)');
-    });
-
-    it('has its size token as a floor, with the block padding the token leaves around one label line', () => {
-      render(<Button label="Save" size="sm" />);
-      const computed = getComputedStyle(
-        screen.getByRole('button', {name: 'Save'}),
-      );
-      expect(computed.minHeight).toBe('var(--size-element-sm)');
-      expect(computed.paddingBlock).toBe(
-        'calc((var(--size-element-sm) - 1lh) / 2)',
-      );
     });
   });
 

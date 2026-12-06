@@ -19,6 +19,7 @@ export const tableHeaderControlStyles = stylex.create({
   // Button's touch band grows the target under a coarse pointer.
   tiny: {
     height: '1.25rem',
+    minHeight: '1.25rem',
     flexShrink: 0,
   },
 });

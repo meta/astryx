@@ -298,20 +298,23 @@ const dynamicStyles = stylex.create({
   width: (width: SizeValue | null) => ({width}),
 });
 
-// A member's minimum height is its size's element-size token. The block
-// padding is what the token leaves around one label line, so a member whose
-// label does not wrap is exactly the token. A line taller than the token
-// clamps the padding at 0. An icon-only member is square at the token.
+// The size token is the floor a caller's `height` cannot go below; only a
+// caller's `minHeight` replaces it. `height` holds the border box at the
+// token, so a theme's border or padding does not add to it, and a label line
+// taller than the token (a set text size) is cut instead of growing it.
 const sizeStyles = stylex.create({
   sm: {
+    height: sizeVars['--size-element-sm'],
     minHeight: sizeVars['--size-element-sm'],
     paddingBlock: `calc((${sizeVars['--size-element-sm']} - 1lh) / 2)`,
   },
   md: {
+    height: sizeVars['--size-element-md'],
     minHeight: sizeVars['--size-element-md'],
     paddingBlock: `calc((${sizeVars['--size-element-md']} - 1lh) / 2)`,
   },
   lg: {
+    height: sizeVars['--size-element-lg'],
     minHeight: sizeVars['--size-element-lg'],
     paddingBlock: `calc((${sizeVars['--size-element-lg']} - 1lh) / 2)`,
   },
