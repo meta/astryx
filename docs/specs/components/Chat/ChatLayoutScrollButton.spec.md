@@ -38,15 +38,15 @@ system_specs: [spec:AST-029]
 
 ## Contract at a glance
 
-| Area                    | Contract                                                                                                                                                                                                                                           |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public contract         | `ChatLayoutScrollButton` with required `isVisible` and `onClick`, optional `label`, and root `div` passthrough, styles, and ref.                                                                                                                   |
-| Behavior                | A pill holding one ghost Button. Hidden state paints nothing and leaves the tab order; a non-empty `label` expands the pill and becomes the visible text; omitted or empty renders icon-only.                                                      |
-| End-user impact         | Readers who scrolled up get one control back to the newest message, which is hidden and out of the tab order when they are already there; a theme that restyles its target repaints the pill they see.                                             |
-| Builder impact          | None.                                                                                                                                                                                                                                              |
-| Compatibility/readiness | Records shipped behavior; no public change. Three implementation gaps (FR1a, FR3a, FR6a) are listed under Current-state impact; eight owner questions stay open.                                                                                   |
-| Review checks           | Reject a target on the centring row, a hidden pill that keeps keyboard focus, a non-empty label that is not also the accessible name, or a state that paints identically to its opposite. FR1a, FR3a, and FR6a are recorded gaps, not acceptances. |
-| Governing rules         | `architecture:component-theming-surface/INV4`; `architecture:component-style-authoring/INV1, INV5`; `architecture:public-component-api/INV5, INV6, INV8`; WCAG 2.2 SC 2.4.7 and SC 2.5.8 (AA).                                                     |
+| Area                    | Contract                                                                                                                                                                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public contract         | `ChatLayoutScrollButton` with required `isVisible` and `onClick`, optional `label`, and root `div` passthrough, styles, and ref.                                                                                                            |
+| Behavior                | A pill holding one ghost Button. Hidden state paints nothing and leaves the tab order; a non-empty `label` expands the pill and becomes the visible text; omitted or empty renders icon-only.                                               |
+| End-user impact         | Readers who scrolled up get one control back to the newest message, which is hidden and out of the tab order when they are already there; a theme that restyles its target repaints the pill they see.                                      |
+| Builder impact          | None.                                                                                                                                                                                                                                       |
+| Compatibility/readiness | Records shipped behavior; no public change. Two implementation gaps (FR3a, FR6a) are listed under Current-state impact; seven owner questions stay open.                                                                                    |
+| Review checks           | Reject a target on the centring row, a hidden pill that keeps keyboard focus, a non-empty label that is not also the accessible name, or a state that paints identically to its opposite. FR3a and FR6a are recorded gaps, not acceptances. |
+| Governing rules         | `architecture:component-theming-surface/INV4`; `architecture:component-style-authoring/INV1, INV5`; `architecture:public-component-api/INV5, INV6, INV8`; WCAG 2.2 SC 2.4.7 and SC 2.5.8 (AA).                                              |
 
 This table is a review projection; the body below is authoritative.
 
@@ -70,9 +70,6 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Current-state impact
 
-- **An empty label leaves the control unnamed (FR1a).** `label=''` renders an
-  icon-only control with an empty accessible name; WCAG 2.2 SC 4.1.2 requires a
-  name (OQ7).
 - **The focus ring is clipped away (FR3a).** The pill's `overflow: hidden`
   clips the Button's outset focus ring, so a focused control looks the same as
   a resting one; WCAG 2.2 SC 2.4.7 requires a visible indicator (OQ8).
@@ -107,7 +104,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 | `isVisible`         | `true`, `false`             | Whether the affordance is presented and operable                     | always                                    | required            | `component:ChatLayoutScrollButton`  | stable    | required boolean; no fallback                     |
 | `label` — omitted   | `undefined`                 | Icon-only; the translated default becomes the accessible name        | always                                    | this is the default | `component:ChatLayoutScrollButton`  | stable    | —                                                 |
 | `label` — non-empty | any non-empty string        | Visible text, which is also the accessible name                      | always                                    | —                   | `component:ChatLayoutScrollButton`  | stable    | —                                                 |
-| `label` — empty     | `''`                        | Icon-only with an empty accessible name — see FR1a                   | always                                    | —                   | `component:ChatLayoutScrollButton`  | stable    | no fallback is applied; the control is unnamed    |
+| `label` — empty     | `''`                        | Icon-only; the translated default becomes the accessible name (FR1a) | always                                    | —                   | `component:ChatLayoutScrollButton`  | stable    | an empty label falls back to the default name     |
 | `onClick`           | `() => void`                | Activation callback; its type declares no arguments                  | always                                    | required            | `component:ChatLayoutScrollButton`  | stable    | required; no default action                       |
 | root `div`          | `BaseProps<HTMLDivElement>` | `ref`, `xstyle`, `className`, `style`, and remaining DOM passthrough | always                                    | none                | `architecture:public-component-api` | stable    | `onClick` is omitted from the inherited DOM props |
 
@@ -118,7 +115,7 @@ Consumer syntax and prop defaults remain in `ChatLayoutScrollButton.doc.mjs`.
 | ID   | Invariant                                                                                                                                                                                                            | Basis                                                                          |
 | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
 | FR1  | The control MUST expose a non-empty accessible name in every reachable state.                                                                                                                                        | WCAG 2.2 SC 4.1.2                                                              |
-| FR1a | `label` omitted uses the translated default; a non-empty `label` is the name. Implementation gap: `label=''` satisfies neither (Current-state impact).                                                               | Current source                                                                 |
+| FR1a | `label` omitted or empty uses the translated default; a non-empty `label` is the name.                                                                                                                               | `family:buttons` FR1 (DEC-2)                                                   |
 | FR2  | While `isVisible` is false the pill MUST paint nothing and MUST NOT accept focus, programmatic or sequential.                                                                                                        | Current source and tests; WCAG 2.2 SC 2.4.7                                    |
 | FR3  | While `isVisible` is true the pill MUST remain keyboard reachable and activate on Enter.                                                                                                                             | Current source and tests; WCAG 2.2 SC 2.1.1                                    |
 | FR3a | A focused control MUST paint a visible focus indicator. Implementation gap: the ring is clipped away entirely (Current-state impact).                                                                                | WCAG 2.2 SC 2.4.7; `spec:AST-020/FR1`                                          |
@@ -130,19 +127,11 @@ Consumer syntax and prop defaults remain in `ChatLayoutScrollButton.doc.mjs`.
 | FR8  | The collapsed control MUST be at least 24 by 24 CSS pixels.                                                                                                                                                          | WCAG 2.2 SC 2.5.8 (AA)                                                         |
 | FR9  | Consumer `ref`, styles, and remaining DOM props MUST reach the component's outer element.                                                                                                                            | Current source and tests; `architecture:public-component-api/INV5, INV6, INV8` |
 
-**FR1a — the empty-label naming gap.** `label=''` is permitted by the public
-type and is what ordinary caller code produces from an empty or not-yet-loaded
-string. It reaches the Button as `label=''`, `aria-label=''`, and
-`isIconOnly={true}`, because `??` passes an empty string through. Button sets
-its own `aria-label` only when `label !== ''`, so the caller's empty
-`aria-label` survives; icon-only renders no visible text; and the chevron Icon
-carries no `label`, so it is `aria-hidden="true"`. The result is a focusable,
-operable control with no accessible name.
-
-This record states the obligation and records the current behavior as violating
-it. Closing the gap means choosing between falling back to the default name,
-rejecting the value, or treating an empty label as a caller error — a public
-API and compatibility decision that belongs to the owner. See OQ7.
+**FR1a — an empty label.** `label=''` is permitted by the public type and is
+what ordinary caller code produces from an empty or not-yet-loaded string. The
+control treats it as omitted: the composed Button receives the translated
+default as its `label` and `aria-label` and renders icon-only, so the control
+keeps a non-empty accessible name (DEC-2).
 
 **FR3a — the clipped focus ring.** The composed Button draws its focus ring as
 an `outline` at a positive `outline-offset`, outside its border box. The button
@@ -180,7 +169,7 @@ the owner. See OQ1.
 | hidden                    | paints nothing, refuses focus, keeps its layout box (FR2)                                                    | transition duration               |
 | visible, label omitted    | named from the default, focusable, at least 24 by 24 CSS pixels, no visible text (FR1, FR3, FR4, FR8)        | resolved pill size                |
 | visible, non-empty label  | the label is both the visible text and the accessible name (FR1, FR4)                                        | expanded width up to the ceiling  |
-| visible, empty label      | **fails FR1** — icon-only with an empty accessible name (FR1a)                                               | none; this is a recorded defect   |
+| visible, empty label      | named from the default, no visible text (FR1, FR1a, FR4)                                                     | none                              |
 | visible, hovered          | the pointer paints a state distinct from rest                                                                | the overlay the theme resolves    |
 | visible, keyboard-focused | **fails FR3a** — focus is held and `:focus-visible` matches, but the ring is clipped away and paints nothing | none; this is a recorded defect   |
 | visible, pressed          | the press paints a state distinct from hover and rest                                                        | the pressed treatment             |
@@ -196,8 +185,7 @@ the owner. See OQ1.
 
 - **AR1 — Named.** The control MUST expose a non-empty accessible name in every
   reachable state (WCAG 2.2 SC 4.1.2) (FR1). Omitted and non-empty `label`
-  satisfy this; `label=''` does not, and that gap is recorded as FR1a rather
-  than resolved here.
+  satisfy this, and `label=''` takes the default name (FR1a).
 - **AR2 — Focus follows paint.** A control that paints nothing MUST NOT be
   focusable, because focus landing on it would have no visible indicator
   (WCAG 2.2 SC 2.4.7). `opacity` and `pointer-events` do not achieve this;
@@ -241,7 +229,7 @@ scroll affordance today, so these rows record the gap rather than a requirement.
 | Contract       | Verification                                                                                                                                                                                                                                                                                        | Representative states                  | Mutation or failure expectation                                                                            | Audit section                             |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
 | FR1, FR4       | `ChatLayoutScrollButton.test.tsx` role/name and visible-text cases                                                                                                                                                                                                                                  | label omitted; non-empty label         | dropping `isIconOnly` renders the translated name as clipped visible text, and the name case still passes  | `audit:ChatLayoutScrollButton/a11y`       |
-| FR1a           | No focused test; read from source across three files (`??` passing `''` through, Button's `label !== ''` guard, the Icon's decorative default).                                                                                                                                                     | label empty                            | a fallback added here would make the derivation stale without any test failing                             | `audit:ChatLayoutScrollButton/a11y`       |
+| FR1a           | `ChatLayoutScrollButton.test.tsx` empty-label case                                                                                                                                                                                                                                                  | label empty                            | an empty label that leaves the button unnamed, or renders visible text, fails                              | `audit:ChatLayoutScrollButton/a11y`       |
 | FR2, FR3       | `ChatLayoutScrollButton.test.tsx` tab cases; `ChatLayoutScrollButton.a11y.chromium.spec.ts`                                                                                                                                                                                                         | hidden at rest; scrolled up; re-hidden | replacing `visibility` with `opacity` alone leaves the invisible control in the tab order                  | `audit:ChatLayoutScrollButton/a11y`       |
 | FR3a           | `ChatLayoutScrollButtonSurface.a11y.chromium.spec.ts` interaction pass: the focused frame's bytes are compared with a rest frame captured from the same page, and the ring's outward reach is measured against the clipping ancestor's room (recorded as `ringChangedPixels`, `outreach`, `roomPx`) | collapsed and labelled, light and dark | the result is recorded and annotated, never asserted, so repairing the clip cannot turn this check red     | `audit:ChatLayoutScrollButton/a11y`       |
 | FR5            | `ChatLayoutScrollButton.a11y.chromium.spec.ts` two-theme geometry pair                                                                                                                                                                                                                              | neutral and butter                     | a literal height lets a larger element scale clip the Button the pill wraps                                | `audit:ChatLayoutScrollButton/theming`    |
@@ -253,7 +241,6 @@ scroll affordance today, so these rows record the gap rather than a requirement.
 
 Read from source, with no focused test yet:
 
-- FR1a: `label=''` producing an empty accessible name.
 - FR6a: the target reflecting no state.
 - FR7: the transition collapsing to `0s` under reduced motion.
 
@@ -273,6 +260,23 @@ and DOM props stay on the outer row (FR9).
 Rejected: a second target for the pill — new theming surface for one painted part.
 
 Rejected: moving consumer passthrough to the pill — it changes where a caller's `id` and ref resolve.
+
+### DEC-2 — An empty label falls back to the translated default name
+
+**Reference:** `component:ChatLayoutScrollButton/DEC-2`
+**Decider:** `cixzhang`, `2026-12-06` (records-decided: `family:buttons` FR1, a
+Button-family control MUST receive a non-empty accessible `label`, applied to
+the Button this control composes; FR1)
+
+The composed Button receives the translated default when `label` is empty, as
+when it is omitted, and renders icon-only (FR1a, FR4). The prop's type does not
+change.
+
+Rejected: rejecting `''` in the prop's type — it changes a released prop's
+type.
+
+Rejected: treating an empty label as a caller error — it puts a duty on
+callers instead of stating what the control does.
 
 ## Open questions
 
@@ -310,11 +314,6 @@ Rejected: moving consumer passthrough to the pill — it changes where a caller'
   conflict. Candidate answers — inset the button so the ring fits, draw the
   ring on the pill, or clip on a different element — each change rendered
   geometry and belong to a visual review.
-- **OQ7 — What should `label=''` do?** (`human-api`)
-  It produces an unnamed control (FR1a). The candidate answers — fall
-  back to the translated default, reject the value in the type, or treat it as
-  a caller error — are a public API and compatibility decision on a released
-  prop, so this record states the gap without choosing one.
 
 ## Content boundary
 
