@@ -2649,20 +2649,42 @@ async function validateRegistryGraphs(/** @type {Array<{specifier: string, expor
  * stale or missing is left to the comparison of the outputs, which reports it.
  * @param {{outDir: string, modulesDir: string, writes: Array<{dest: string, content: string}>, check?: boolean}} compiled
  */
-async function checkFamilyRegistries(registries, aggregatePath, {outDir, modulesDir, writes, check}) {
+async function checkFamilyRegistries(
+  registries,
+  aggregatePath,
+  {outDir, modulesDir, writes, check},
+) {
   // A compiled copy this build does not write (a file of yours holds its
   // path) is not what the family module imports, so that registry is checked
   // from its source, as before.
   const written = new Set(writes.map(write => write.dest));
-  registries = registries.map(({compiledCopy, ...registry}) => (compiledCopy && written.has(compiledCopy) ? {...registry, compiledCopy} : registry));
+  registries = registries.map(({compiledCopy, ...registry}) =>
+    compiledCopy && written.has(compiledCopy)
+      ? {...registry, compiledCopy}
+      : registry,
+  );
   if (check) {
     // The committed copies are imported only when every module this build
     // compiles matches its committed copy: a copy imports the others.
-    const current = writes.every(write => path.relative(modulesDir, write.dest).startsWith('..') || (fs.existsSync(write.dest) && normalizeThemeBuildForCompare(fs.readFileSync(write.dest, 'utf8')) === normalizeThemeBuildForCompare(write.content)));
-    return validateRegistryGraphs(current ? registries : registries.filter(registry => !registry.compiledCopy), aggregatePath);
+    const current = writes.every(
+      write =>
+        path.relative(modulesDir, write.dest).startsWith('..') ||
+        (fs.existsSync(write.dest) &&
+          normalizeThemeBuildForCompare(fs.readFileSync(write.dest, 'utf8')) ===
+            normalizeThemeBuildForCompare(write.content)),
+    );
+    return validateRegistryGraphs(
+      current
+        ? registries
+        : registries.filter(registry => !registry.compiledCopy),
+      aggregatePath,
+    );
   }
-  if (!registries.some(registry => registry.compiledCopy)) return validateRegistryGraphs(registries, aggregatePath);
-  const checkDir = fs.mkdtempSync(path.join(outDir, `.${path.basename(modulesDir)}-check-`));
+  if (!registries.some(registry => registry.compiledCopy))
+    return validateRegistryGraphs(registries, aggregatePath);
+  const checkDir = fs.mkdtempSync(
+    path.join(outDir, `.${path.basename(modulesDir)}-check-`),
+  );
   /** @param {string} file */
   const inCheck = file => path.join(checkDir, path.relative(modulesDir, file));
   try {
@@ -2673,12 +2695,15 @@ async function checkFamilyRegistries(registries, aggregatePath, {outDir, modules
     }
     await validateRegistryGraphs(
       registries.map(registry =>
-        registry.compiledCopy ? {...registry, compiledCopy: inCheck(registry.compiledCopy)} : registry,
+        registry.compiledCopy
+          ? {...registry, compiledCopy: inCheck(registry.compiledCopy)}
+          : registry,
       ),
       aggregatePath,
     );
   } catch (error) {
-    if (error instanceof Error) error.message = error.message.split(checkDir).join(modulesDir);
+    if (error instanceof Error)
+      error.message = error.message.split(checkDir).join(modulesDir);
     throw error;
   } finally {
     fs.rmSync(checkDir, {recursive: true, force: true});
@@ -5328,7 +5353,7 @@ async function themeBuildInternal(
     return {...t, line, inherited: false, elsewhere: line == null, from: null};
   });
 
-  // A radius scale missing a field builds every scaled corner as NaNpx:
+  // A radius scale missing a field builds every scaled corner as NaNrem:
   // warned at its line.
   const radiusInput =
     interception?.inputOf(themeDef)?.radius ??
