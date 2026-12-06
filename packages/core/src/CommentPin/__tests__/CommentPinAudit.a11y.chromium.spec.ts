@@ -266,6 +266,7 @@ async function readPins(page: Page) {
           popover: probe(pin, 'color', 'var(--color-background-popover)'),
           textSecondary: probe(pin, 'color', 'var(--color-text-secondary)'),
           highlight: probe(pin, 'color', 'Highlight'),
+          focusOutline: probe(pin, 'color', 'var(--focus-outline-color)'),
           highlightText: probe(pin, 'color', 'HighlightText'),
           spacing1: parseFloat(
             probe(pin, 'padding-left', 'var(--spacing-1)') || '0',
@@ -355,12 +356,27 @@ function luminance(color: string, under = 'rgb(255, 255, 255)'): number {
   return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
 }
 
-/** Contrast of `foreground` composited over the opaque `background`. */
-function contrast(foreground: string, background: string): number {
-  const [hi, lo] = [
-    luminance(foreground, background),
-    luminance(background),
-  ].sort((x, y) => y - x);
+/** `color` composited over the opaque `under`, as an opaque `rgb()`. */
+function flatten(color: string, under: string): string {
+  const [r, g, b, a] = channels(color);
+  const [ur, ug, ub] = channels(under);
+  const mix = (top: number, bottom: number) => top * a + bottom * (1 - a);
+  return `rgb(${mix(r, ur)}, ${mix(g, ug)}, ${mix(b, ub)})`;
+}
+
+/**
+ * Contrast of `foreground` over `background`; a translucent background is
+ * first composited over `under`.
+ */
+function contrast(
+  foreground: string,
+  background: string,
+  under = 'rgb(255, 255, 255)',
+): number {
+  const surface = flatten(background, under);
+  const [hi, lo] = [luminance(foreground, surface), luminance(surface)].sort(
+    (x, y) => y - x,
+  );
   return (hi + 0.05) / (lo + 0.05);
 }
 
@@ -577,6 +593,23 @@ function checkPin(check: Check, pin: Pin, expected: Expected) {
   checkGeometry(check, pin, what, 28, 20);
 }
 
+/**
+ * The story focuses its third pin on mount, and that pin's tooltip covers the
+ * pin above it. This frame blurs it, so every state shows unobstructed.
+ */
+async function unfocused(page: Page, frame: FrameSink, state = 'unfocused') {
+  await page.evaluate(() => {
+    (document.activeElement as HTMLElement | null)?.blur();
+  });
+  await page
+    .getByRole('tooltip')
+    .first()
+    .waitFor({state: 'hidden', timeout: 5_000})
+    .catch(() => {});
+  await settle(page);
+  await frame(state, {blurred: true});
+}
+
 const cases: AuditCase[] = [];
 
 function add(
@@ -662,7 +695,7 @@ add(
         );
       }
       if (pin.count != null && !expected.disabled) {
-        const ratio = contrast(pin.count.color, pin.background);
+        const ratio = contrast(pin.count.color, pin.background, pin.backdrop);
         check(
           ratio >= TEXT_CONTRAST,
           `${expected.label}: count ${ratio.toFixed(2)}:1 (${pin.count.color} on ${pin.background})`,
@@ -691,6 +724,12 @@ add(
       check(
         focused.outline.offset > 2,
         `focused pin: outline offset ${focused.outline.offset}`,
+      );
+      // Outside forced colors the highlighted pin keeps the shared focus
+      // color.
+      check(
+        focused.outline.color === focused.expected.focusOutline,
+        `focused pin: outline ${focused.outline.color}, token ${focused.expected.focusOutline}`,
       );
       const ratio = contrast(focused.outline.color, focused.backdrop);
       check(
@@ -724,6 +763,7 @@ add(
     }
     const axe = await checkAxe(page, check);
     await frame('rest', {pins, tree, axe});
+    await unfocused(page, frame);
   },
   {directions: ['ltr', 'rtl']},
 );
@@ -770,7 +810,11 @@ add(
           pin.dot.background === pin.color,
           `${expected.label}: forced dot ${pin.dot.background}, text ${pin.color}`,
         );
-        const ratio = contrast(pin.dot.background, pin.background);
+        const ratio = contrast(
+          pin.dot.background,
+          pin.background,
+          pin.backdrop,
+        );
         check(
           ratio >= NON_TEXT_CONTRAST,
           `${expected.label}: forced dot ${ratio.toFixed(2)}:1 on ${pin.background}`,
@@ -796,6 +840,7 @@ add(
       );
     }
     await frame('forced-colors', {pins});
+    await unfocused(page, frame, 'forced-colors-unfocused');
   },
   {forcedColors: true, crossScheme: true},
 );

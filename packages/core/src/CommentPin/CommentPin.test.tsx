@@ -5,7 +5,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {fireEvent, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as stylex from '@stylexjs/stylex';
-import {colorVars} from '../theme/tokens.stylex';
+import {colorVars, focusVars} from '../theme/tokens.stylex';
 import {usePopover} from '../Popover/usePopover';
 import {useCollapsible} from '../Collapsible/useCollapsible';
 import {CommentPin} from './CommentPin';
@@ -640,7 +640,8 @@ describe('CommentPin', () => {
         outlineColor: {
           default: null,
           ':focus-visible': {
-            default: null,
+            // Outside forced colors the shared focus color stays.
+            default: focusVars['--focus-outline-color'],
             '@media (forced-colors: active)': 'CanvasText',
           },
         },
