@@ -46,7 +46,7 @@ import type {IconType} from '../Icon';
 import type {InputStatus} from '../Field/types';
 import {Spinner} from '../Spinner';
 import {useTooltip} from '../Tooltip';
-import {mergeProps, mergeRefs, rtlStyles} from '../utils';
+import {mergeProps, rtlStyles} from '../utils';
 import {switchFocusInput, switchScope} from './switch.markers.stylex';
 import type {BaseProps} from '../BaseProps';
 import type {SizeValue} from '../utils/types';
@@ -273,8 +273,7 @@ const pressOwnerStyles = stylex.create({
       default: null,
       [PRESS_FADING]: {
         default: pressStrengthRelease,
-        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-          'none',
+        '@media (prefers-reduced-motion: reduce)': 'none',
         '@media (pointer: coarse)': 'none',
       },
     },
@@ -386,9 +385,7 @@ const styles = stylex.create({
     transitionDuration: {
       default: durationVars['--duration-fast'],
       [TOUCH]: '0s',
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': '0s',
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        '0s',
+      '@media (prefers-reduced-motion: reduce)': '0s',
     },
     transitionTimingFunction: easeVars['--ease-standard'],
     boxSizing: 'border-box',
@@ -472,7 +469,7 @@ const styles = stylex.create({
           default: null,
           [TOUCH]: {
             default: PRESS_RELEASE_DURATION,
-            '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+            '@media (prefers-reduced-motion: reduce)':
               PRESS_RELEASE_DURATION_REDUCED,
           },
         },
@@ -597,13 +594,11 @@ const styles = stylex.create({
       default: 'transform, width, height',
       [TOUCH]: 'none',
     },
-    // Under reduced motion nothing slides: under a finger the thumb
-    // cross-fades through the animator, and with a mouse it moves at once.
+    // Under reduced motion nothing slides. Under a finger the animator
+    // cross-fades the thumb; otherwise it moves at once.
     transitionDuration: {
       default: `calc(${durationVars['--duration-fast']} * ${reducedMotionTransform.factor})`,
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': '0s',
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        '0s',
+      '@media (prefers-reduced-motion: reduce)': '0s',
     },
     transitionTimingFunction: easeVars['--ease-standard'],
     // The lifted shadow, under a finger: the theme's elevation on a layer the
@@ -654,7 +649,7 @@ const styles = stylex.create({
           default: null,
           [TOUCH]: {
             default: PRESS_RELEASE_DURATION,
-            '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+            '@media (prefers-reduced-motion: reduce)':
               PRESS_RELEASE_DURATION_REDUCED,
           },
         },

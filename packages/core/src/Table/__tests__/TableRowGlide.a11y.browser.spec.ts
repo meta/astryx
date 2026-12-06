@@ -406,7 +406,7 @@ for (const edge of ['tbody', 'top'] as const) {
   });
 }
 
-test('the chevron turns on the glide; column lines and Reduce Motion change at once', async ({
+test('the chevron turns on the glide; column lines change at once, and Reduce Motion fades in place', async ({
   page,
 }) => {
   await mount(page, 'gliding-rows');
@@ -451,7 +451,24 @@ test('the chevron turns on the glide; column lines and Reduce Motion change at o
 
   await page.emulateMedia({reducedMotion: 'reduce'});
   await mount(page, 'gliding-rows');
-  expect(await toggleAndHold(page, 0, 90)).toBe(0);
+  // The rows animate, so the check below has animations to read.
+  expect(await toggleAndHold(page, 0, 0)).toBeGreaterThan(0);
+  // With a mouse too, the rows fade at their new place, never translate
+  // (design:reduced-motion DR2).
+  const moves = await page.evaluate(
+    () =>
+      document
+        .getAnimations()
+        .filter(animation => !(animation instanceof CSSTransition))
+        .flatMap(
+          animation =>
+            (animation.effect as KeyframeEffect | null)?.getKeyframes() ?? [],
+        )
+        .filter(
+          keyframe => keyframe.translate != null || keyframe.transform != null,
+        ).length,
+  );
+  expect(moves).toBe(0);
 });
 
 test('under Reduce Motion a finger sees the rows fade in place, not move', async ({

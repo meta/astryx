@@ -1126,7 +1126,7 @@ describe('BottomSheet replace: reduced motion (design:reduced-motion)', () => {
     expect(summary()).toEqual(['Two:top:0']);
   });
 
-  it('fine pointer (DR3): an exit ends on its (collapsed) transform, as without the preference', () => {
+  it('fine pointer (DR3): an exit fades out, as under a finger', () => {
     stubMedia(['(prefers-reduced-motion: reduce)']);
     render(<Flow />);
     openFlow();
@@ -1138,6 +1138,8 @@ describe('BottomSheet replace: reduced motion (design:reduced-motion)', () => {
     expect(summary()).toEqual(['Two:top:0']);
     fireEvent.click(screen.getByRole('button', {name: 'Finish'}));
     endMotion(two, 'transform');
+    expect(two).toHaveAttribute('open');
+    endMotion(two, 'opacity');
     expect(two).not.toHaveAttribute('open');
     expect(openDialogs()).toEqual([]);
   });

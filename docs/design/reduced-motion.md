@@ -81,9 +81,7 @@ color, which apply at once.
   ring, also applies at once on any pointer, as on iOS (DEC-4). So does the
   onset of its press color. A color that changes with a part that cross-fades
   follows that cross-fade, such as Switch's track with its thumb
-  (`component:Switch` FR15). A touch press's release keeps its fade of 200 ms or less. DR2 gap: under a fine
-  primary pointer, today's components change at once instead of cross-fading,
-  except a transition a touch drag's release started.
+  (`component:Switch` FR15). A touch press's release keeps its fade of 200 ms or less.
 - **DR2a — A theme may reduce motion for everyone.** A theme's
   `reducedMotion: 'always'` applies DR1–DR3 for every person, whatever their
   setting; `'system'` follows each person's setting (`spec:AST-108`). No theme
@@ -134,14 +132,14 @@ No normative assets are included.
 
 ### Verification
 
-| Contract     | Verification                                                                   | Representative states                                                                                         | Failure signal                                                                                                                                                |
-| ------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| DR1, DR2     | Real-browser computed animations under reduced motion, coarse and fine pointer | Layer entrance and exit (Tooltip, Popover, menu); Dialog; modal BottomSheet; a presentation switch            | An animated transform, size, or position; a spring; a property other than opacity; over 200 ms; a change with no cross-fade                                   |
-| DR2 momentum | Real-browser computed animations under reduced motion after a touch throw      | A flick that coasts and settles at an edge; a release that snaps to a detent, dismisses, or pages to a target | A coast replaced by a cross-fade or stopped at release; a snap, dismissal, or page that travels instead of cross-fading                                       |
-| DR2 values   | Real-browser computed animations under reduced motion, coarse and fine pointer | A determinate ProgressBar's fill and another continuous value changing in place                               | A value that animates, cross-fades, or adds an element under reduced motion fails                                                                             |
-| DR2 colors   | Real-browser computed animations under reduced motion, coarse and fine pointer | Button's press onset; ClickableCard's, SelectableCard's and Thumbnail's hover, border and selection colors    | A hover or selection color, or a press onset, that animates or cross-fades; a touch release fade over 200 ms                                                  |
-| DR3          | Real-browser computed animations under reduced motion, fine pointer            | The same components                                                                                           | A change at once instead of a cross-fade, or any animated property other than opacity; the fine-pointer cases pin DR2's gap until components cross-fade there |
-| DR4          | Component prop and theme review plus the browser checks above                  | A component with a motion prop or theme motion value set                                                      | A prop or theme value that restores travel or a longer animation under reduced motion                                                                         |
+| Contract     | Verification                                                                   | Representative states                                                                                         | Failure signal                                                                                                              |
+| ------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| DR1, DR2     | Real-browser computed animations under reduced motion, coarse and fine pointer | Layer entrance and exit (Tooltip, Popover, menu); Dialog; modal BottomSheet; a presentation switch            | An animated transform, size, or position; a spring; a property other than opacity; over 200 ms; a change with no cross-fade |
+| DR2 momentum | Real-browser computed animations under reduced motion after a touch throw      | A flick that coasts and settles at an edge; a release that snaps to a detent, dismisses, or pages to a target | A coast replaced by a cross-fade or stopped at release; a snap, dismissal, or page that travels instead of cross-fading     |
+| DR2 values   | Real-browser computed animations under reduced motion, coarse and fine pointer | A determinate ProgressBar's fill and another continuous value changing in place                               | A value that animates, cross-fades, or adds an element under reduced motion fails                                           |
+| DR2 colors   | Real-browser computed animations under reduced motion, coarse and fine pointer | Button's press onset; ClickableCard's, SelectableCard's and Thumbnail's hover, border and selection colors    | A hover or selection color, or a press onset, that animates or cross-fades; a touch release fade over 200 ms                |
+| DR3          | Real-browser computed animations under reduced motion, fine pointer            | The same components                                                                                           | A change at once instead of a cross-fade, or any animated property other than opacity                                       |
+| DR4          | Component prop and theme review plus the browser checks above                  | A component with a motion prop or theme motion value set                                                      | A prop or theme value that restores travel or a longer animation under reduced motion                                       |
 
 ## Decision log
 

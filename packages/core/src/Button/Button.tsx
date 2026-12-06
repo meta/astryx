@@ -188,17 +188,11 @@ const styles = stylex.create({
         '@media (pointer: coarse)': 'scale(1)',
         // Under reduced motion a press never scales the button. The overlay
         // alone shows the press.
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-          'scale(1)',
-        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-          'scale(1)',
+        '@media (prefers-reduced-motion: reduce)': 'scale(1)',
       },
       [`${PRESSED_ON}:not(${POPUP_OPEN})`]: {
         default: 'scale(var(--_astryx-press-scale, 0.98))',
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-          'scale(1)',
-        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-          'scale(1)',
+        '@media (prefers-reduced-motion: reduce)': 'scale(1)',
       },
     },
   },
@@ -214,10 +208,7 @@ const styles = stylex.create({
       default: 'scale(1)',
       [`${PRESSED_ON}:not(${POPUP_OPEN})`]: {
         default: 'scale(var(--_astryx-press-scale, 0.98))',
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-          'scale(1)',
-        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-          'scale(1)',
+        '@media (prefers-reduced-motion: reduce)': 'scale(1)',
       },
     },
   },

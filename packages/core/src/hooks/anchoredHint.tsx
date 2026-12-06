@@ -66,8 +66,6 @@ const styles = stylex.create({
     transitionDuration: {
       default: `calc(${HINT_FADE_DURATION} * ${reducedMotionTransform.factor})`,
       '@media (pointer: coarse)': HINT_FADE_DURATION,
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        '0s',
     },
     transitionBehavior: 'allow-discrete',
   },

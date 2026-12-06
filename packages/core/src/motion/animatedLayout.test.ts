@@ -417,10 +417,15 @@ describe('one shared motion (spec:AST-105 FR4)', () => {
     }
   });
 
-  it('changes at once under Reduce Motion on a fine pointer', async () => {
+  it('cross-fades the same way under Reduce Motion on a fine pointer', async () => {
     media['(prefers-reduced-motion: reduce)'] = true;
     await changeOnce();
-    expect(played).toEqual([]);
+    expect(played).toHaveLength(2);
+    for (const entry of played) {
+      expect(entry.keyframes[0].translate).toBeUndefined();
+      expect(entry.keyframes[0].opacity).toBe(0);
+      expect(Number(entry.options.duration)).toBeLessThanOrEqual(200);
+    }
   });
 
   it('retargets an element already gliding: one glide, started from where it is on screen', async () => {
@@ -751,13 +756,17 @@ describe('the changed element exits (spec:AST-105 FR4)', () => {
     expect(done).not.toHaveBeenCalled();
   });
 
-  it('lands at once without a handle, and under Reduce Motion with a fine pointer', () => {
-    const {content, layout} = exitSetUp();
+  it('lands at once without a handle', () => {
+    const {content} = exitSetUp();
     expect(holdLayoutExit(null, content, vi.fn())).toBe(false);
-    media['(prefers-reduced-motion: reduce)'] = true;
-    expect(holdLayoutExit(layout, content, vi.fn())).toBe(false);
     expect(content.style.getPropertyValue('margin-block-end')).toBe('');
     expect(played).toEqual([]);
+  });
+
+  it('fades under Reduce Motion with a fine pointer (design:reduced-motion DR3)', () => {
+    const {content, layout} = exitSetUp();
+    media['(prefers-reduced-motion: reduce)'] = true;
+    expect(holdLayoutExit(layout, content, vi.fn())).toBe(true);
   });
 
   it('lands at once where no end margin frees its space (a grid track)', () => {

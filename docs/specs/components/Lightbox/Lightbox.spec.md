@@ -253,7 +253,7 @@ under `spec:AST-020` FR1; reduced motion cites `design:reduced-motion`.
   accessibility tree. Focus reaching a control, from the keyboard or from
   assistive technology, and any key press inside the viewer bring them back. A
   zoom from the keyboard never hides them.
-- **AR6 — Reduced motion (`design:reduced-motion` DR1, DR2).** Under reduced motion, the thumbnail transition, the touch exit, the page settle, the dismiss and pinch-close settles, and the controls fade change opacity only and finish within 200 ms under every pointer (DR2). AR6 gap: under a fine primary pointer, except after a touch drag's release, they complete at once. The momentum coast of a thrown zoomed photo is direct
+- **AR6 — Reduced motion (`design:reduced-motion` DR1, DR2).** Under reduced motion, the thumbnail transition, the touch exit, the page settle, the dismiss and pinch-close settles, and the controls fade change opacity only and finish within 200 ms under every pointer (DR2). AR6 gap: with a fine pointer, a page change from Previous, Next or an arrow key lands at once. The momentum coast of a thrown zoomed photo is direct
   movement and continues (DR2). These motions read the named motion roles (FR5), which carry the
   reduced-motion path.
 - **AR7 — Focus visible and not obscured (WCAG 2.2 2.4.7, 2.4.11).** Every

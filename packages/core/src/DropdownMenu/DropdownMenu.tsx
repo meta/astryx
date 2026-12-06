@@ -1263,8 +1263,7 @@ function DropdownMenuPopover({
   useCommittedRefInto(presentSurfaceRef, () => {
     const surface = popover.contentRef.current;
     // A finger's or a pen's open grows the menu. Under Reduce Motion the
-    // animator decides: a fade at full size on a coarse pointer, at once
-    // elsewhere.
+    // animator fades it in at full size instead.
     surfaceMotion.present(
       surface,
       buttonRef.current,
