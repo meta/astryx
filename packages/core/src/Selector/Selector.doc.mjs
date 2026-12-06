@@ -281,7 +281,7 @@ export const docs = {
       name: 'renderTrigger',
       type: '(props: SelectorRenderTriggerProps) => ReactNode',
       description:
-        "Render your own control, such as a filter-bar pill, as the only opener, instead of the selector's field and trigger. Spread the given props (ref, id, onClick, onKeyDown, onFocus, the combobox role and its aria-* state and name) onto one element: it opens the list, the list anchors to it, `label` names it, and focus returns to it on every close. `description`, the status message, the clear action, the spinner and the chevron do not render, and `container*` and `control*` have no effect; `htmlName` still submits the value. Hover and pressed paint are yours: style the open state from `[aria-expanded='true']` on your control. A pressed look keyed to `:active` is not a substitute, because `:active` does not behave the same under a finger.",
+        "Render your own control, such as a filter-bar pill, as the only opener, instead of the selector's field and trigger. Spread the given props (ref, id, onClick, onKeyDown, onFocus, and the role, aria-* state and name the built-in trigger has in the same state) onto one element: it opens the list, the list anchors to it, it is named as the built-in trigger is (by `label` with its Required or Optional marker, or your `aria-label`; with hasSearch, then by the value), and focus returns to it whenever the list closes while it is in the document. `description`, the status message, the clear action, the spinner and the chevron do not render, and `container*` and `control*` have no effect; `htmlName` still submits the value. Hover and pressed paint are yours: style the open state from `[aria-expanded='true']` on your control. A pressed look keyed to `:active` is not a substitute, because `:active` does not behave the same under a finger.",
     },
     {
       name: 'disabledMessage',
@@ -410,7 +410,7 @@ export const docs = {
       name: 'ref',
       type: 'Ref<HTMLButtonElement>',
       description:
-        'Ref to the trigger button, which shows the value and carries the accessible name. The trigger is also the combobox, except with hasSearch on a selector that is not read-only, where the search input in the open list is the combobox.',
+        'Ref to the trigger button, which shows the value and carries the accessible name. The trigger is also the combobox, except with hasSearch on a selector that is not read-only, where the search input in the open list is the combobox. With renderTrigger, the ref receives the control you render.',
     },
     {
       name: 'containerXstyle',

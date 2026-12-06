@@ -33,7 +33,12 @@ import userEvent from '@testing-library/user-event';
 import * as stylex from '@stylexjs/stylex';
 import {Suspense, startTransition, use, useState} from 'react';
 import type {ReactNode} from 'react';
-import {Selector, type SelectorRenderTriggerProps} from './Selector';
+import {
+  Selector,
+  type SelectorProps,
+  type SelectorRenderTriggerProps,
+} from './Selector';
+import {computeAccessibleName} from 'dom-accessibility-api';
 import {SelectorOption} from './SelectorOption';
 import {Item} from '../Item';
 import type {SelectorOptionData} from './types';
@@ -6244,6 +6249,27 @@ describe('Selector renderTrigger', () => {
       Status pill
     </button>
   );
+  // The accessible name the built-in trigger has in the same state, which
+  // the caller's control must match.
+  const builtInName = (props: Partial<SelectorProps>): string => {
+    const {container, unmount} = render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        onChange={() => {}}
+        {...(props as object)}
+      />,
+    );
+    const trigger = container.querySelector<HTMLElement>(
+      'button[aria-haspopup]',
+    );
+    if (trigger == null) {
+      throw new Error('The built-in trigger did not render');
+    }
+    const name = computeAccessibleName(trigger);
+    unmount();
+    return name;
+  };
   // The caller's own button, found by its own content, so a test cannot pass
   // on the built-in trigger.
   const getPill = (): HTMLElement => {
@@ -6359,7 +6385,7 @@ describe('Selector renderTrigger', () => {
     );
     const pill = getPill();
     expect(pill).toHaveAttribute('role', 'combobox');
-    expect(pill).toHaveAccessibleName('Fruit');
+    expect(pill).toHaveAccessibleName(builtInName({isRequired: true}));
     expect(pill).toHaveAttribute('aria-required', 'true');
     expect(pill).toHaveAttribute('aria-busy', 'true');
     expect(pill).toHaveAttribute('aria-invalid', 'true');
@@ -6470,6 +6496,178 @@ describe('Selector renderTrigger', () => {
     ).toHaveValue('Cherry');
   });
 
+  it('with hasSearch and isRequired, says Required as the built-in trigger does', () => {
+    render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        value="Banana"
+        hasSearch
+        isRequired
+        onChange={() => {}}
+        renderTrigger={renderPill}
+      />,
+    );
+    expect(getPill()).toHaveAccessibleName(
+      builtInName({value: 'Banana', hasSearch: true, isRequired: true}),
+    );
+    expect(getPill()).toHaveAccessibleName(/Required/);
+  });
+
+  it("a caller aria-label takes the label's place, as on the built-in trigger", () => {
+    render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        aria-label="Favorite fruit"
+        onChange={() => {}}
+        renderTrigger={renderPill}
+      />,
+    );
+    expect(getPill()).toHaveAccessibleName('Favorite fruit');
+    expect(getPill()).toHaveAccessibleName(
+      builtInName({'aria-label': 'Favorite fruit'}),
+    );
+  });
+
+  it('with an Optional marker, names the control as the built-in trigger', () => {
+    render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        isOptional
+        onChange={() => {}}
+        renderTrigger={renderPill}
+      />,
+    );
+    expect(getPill()).toHaveAccessibleName(builtInName({isOptional: true}));
+  });
+
+  it('runs a caller onClick first, and stopping propagation keeps the list closed', async () => {
+    const user = userEvent.setup();
+    const order: string[] = [];
+    render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        onChange={() => {}}
+        onClick={event => {
+          order.push(
+            event.currentTarget.getAttribute('aria-expanded') ?? 'unset',
+          );
+          event.stopPropagation();
+        }}
+        renderTrigger={renderPill}
+      />,
+    );
+    await user.click(getPill());
+    expect(order).toEqual(['false']);
+    expect(getPill()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('returns focus to the caller control after a pick', async () => {
+    const user = userEvent.setup();
+    render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        onChange={() => {}}
+        renderTrigger={renderPill}
+      />,
+    );
+    await user.click(getPill());
+    await user.click(
+      screen.getByRole('option', {name: /Banana/, hidden: true}),
+    );
+    expect(getPill()).toHaveAttribute('aria-expanded', 'false');
+    expect(getPill()).toHaveFocus();
+  });
+
+  it('with isDisabled and a disabledMessage, the reason describes the caller control', () => {
+    render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        isDisabled
+        disabledMessage="No fruit today"
+        onChange={() => {}}
+        renderTrigger={renderPill}
+      />,
+    );
+    expect(getPill()).toHaveAccessibleDescription(/No fruit today/);
+  });
+
+  it('while a changeAction is pending, the caller control is busy', async () => {
+    const user = userEvent.setup();
+    let finish = () => {};
+    render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        changeAction={async () =>
+          new Promise<void>(resolve => {
+            finish = resolve;
+          })
+        }
+        renderTrigger={renderPill}
+      />,
+    );
+    await user.click(getPill());
+    await user.click(
+      screen.getByRole('option', {name: /Banana/, hidden: true}),
+    );
+    expect(getPill()).toHaveAttribute('aria-busy', 'true');
+    await act(async () => {
+      finish();
+    });
+  });
+
+  it('with no options, opens a group named by the label', async () => {
+    const user = userEvent.setup();
+    render(
+      <Selector
+        label="Fruit"
+        options={[]}
+        onChange={() => {}}
+        renderTrigger={renderPill}
+      />,
+    );
+    await user.click(getPill());
+    const group = popupOf(getPill());
+    expect(group).toHaveAttribute('role', 'group');
+    expect(group).toHaveAccessibleName('Fruit');
+  });
+
+  it('with sections, lists their options', async () => {
+    const user = userEvent.setup();
+    render(
+      <Selector
+        label="Fruit"
+        options={[
+          {
+            type: 'section',
+            title: 'Citrus',
+            options: [{value: 'orange', label: 'Orange'}],
+          },
+          {
+            type: 'section',
+            title: 'Berries',
+            options: [{value: 'blueberry', label: 'Blueberry'}],
+          },
+        ]}
+        onChange={() => {}}
+        renderTrigger={renderPill}
+      />,
+    );
+    await user.click(getPill());
+    expect(
+      screen.getByRole('option', {name: /Orange/, hidden: true}),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('option', {name: /Blueberry/, hidden: true}),
+    ).toBeInTheDocument();
+  });
+
   it('in the bottom sheet, announces a dialog and names the sheet dialog in aria-controls', async () => {
     const user = userEvent.setup();
     render(
@@ -6491,5 +6689,13 @@ describe('Selector renderTrigger', () => {
       expect(dialog.id).not.toBe('');
       expect(pill).toHaveAttribute('aria-controls', dialog.id);
     });
+    // A pick closes the sheet; when its exit ends, focus is back on the
+    // caller control.
+    const panel = dialog.querySelector<HTMLElement>('.astryx-bottom-sheet');
+    await user.click(screen.getByRole('option', {name: /Banana/}));
+    await waitFor(() => expect(dialog).not.toHaveAttribute('aria-modal'));
+    fireEvent.transitionEnd(panel!, {propertyName: 'transform'});
+    await waitFor(() => expect(pill).toHaveFocus());
+    expect(pill).toHaveAttribute('aria-expanded', 'false');
   });
 });

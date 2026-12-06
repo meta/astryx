@@ -6,7 +6,7 @@
  * @file fieldParts.ts
  * @input Uses BaseProps, FormLayoutContext, InputGroupContext, useDevWarning
  * @output Exports FieldInputBaseProps, the container and control part style
- *   props, and useFieldInputStyling
+ *   props, useFieldInputStyling, and useCallerControlPartsWarning
  * @position Shared styling contract for every Field-composed input
  *   (family:input-fields FR10): base props reach the primary semantic control,
  *   there is no root `xstyle`/`className`/`style`, `container*` styles the Field
@@ -171,4 +171,31 @@ export function useFieldInputStyling<R extends object>(
         }
       : {},
   };
+}
+
+/**
+ * Warns when `container*` or `control*` is set on an input whose caller
+ * renders its own control (`renderTrigger`): no Field box or control box
+ * renders, so the props have no effect. The message is left out of
+ * production builds.
+ */
+export function useCallerControlPartsWarning(
+  component: string,
+  hasCallerControl: boolean,
+  parts: FieldPartStyleProps,
+): void {
+  useDevWarning(
+    component,
+    process.env.NODE_ENV !== 'production'
+      ? '`container*` and `control*` styling props have no effect with `renderTrigger`: ' +
+          'no Field box or control box renders. Style the control you render instead.'
+      : '',
+    hasCallerControl &&
+      (parts.containerXstyle != null ||
+        parts.containerClassName != null ||
+        parts.containerStyle != null ||
+        parts.controlXstyle != null ||
+        parts.controlClassName != null ||
+        parts.controlStyle != null),
+  );
 }
