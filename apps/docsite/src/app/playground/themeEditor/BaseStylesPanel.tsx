@@ -224,7 +224,8 @@ export function BaseStylesPanel({
 
   // Corner radius — linear scale anchored on --radius-inner (= base).
   const radiusMatch = (() => {
-    const inner = parseInt(tokens['--radius-inner'] ?? '', 10);
+    // Radius and size tokens compile to rem; a theme's own value may be px.
+    const inner = spacingToPx(tokens['--radius-inner']);
     if (!Number.isFinite(inner)) {
       return null;
     }
@@ -235,7 +236,9 @@ export function BaseStylesPanel({
       '--radius-container',
       '--radius-page',
     ];
-    return keys.every(k => tokens[k] === expected[k]) ? inner : null;
+    return keys.every(k => spacingToPx(tokens[k]) === spacingToPx(expected[k]))
+      ? inner
+      : null;
   })();
 
   // Spacing — linear scale where step N = base × N (base = --spacing-1), read
@@ -270,9 +273,9 @@ export function BaseStylesPanel({
 
   // Element size — md = base, sm = base − 4, lg = base + 4.
   const sizeMatch = (() => {
-    const md = parseInt(tokens['--size-element-md'] ?? '', 10);
-    const sm = parseInt(tokens['--size-element-sm'] ?? '', 10);
-    const lg = parseInt(tokens['--size-element-lg'] ?? '', 10);
+    const md = spacingToPx(tokens['--size-element-md']);
+    const sm = spacingToPx(tokens['--size-element-sm']);
+    const lg = spacingToPx(tokens['--size-element-lg']);
     if (!Number.isFinite(md)) {
       return null;
     }

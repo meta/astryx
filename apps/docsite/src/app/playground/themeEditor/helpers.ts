@@ -131,8 +131,8 @@ export function getConcentricityWarning(
     return null;
   }
   const radii = expandRadiusScale({base: radiusBase, multiplier: 1});
-  const container = parseInt(radii['--radius-container'], 10);
-  const element = parseInt(radii['--radius-element'], 10);
+  const container = spacingToPx(radii['--radius-container']);
+  const element = spacingToPx(radii['--radius-element']);
   const gap = spacingToPx(buildSpacingScale(spacingBase)['--spacing-1']);
   const suggestion =
     control === 'radius'
