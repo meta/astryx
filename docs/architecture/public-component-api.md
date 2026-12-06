@@ -398,8 +398,8 @@ guidance owns the process used to propose and test APIs.
   tables; or it extends through a plugin system instead of per-need props, as
   RichTextEditor and Table do.
 
-This record applies to stable public packages, and INV23 also applies to Lab
-source. INV8's handle-ref rule (DEC-10) applies in every package, Lab, Charts
+This record applies to stable public packages, and INV23 and INV33 also apply
+to Lab source. INV8's handle-ref rule (DEC-10) applies in every package, Lab, Charts
 and Vega included. Lab components are not stable public promises until
 promotion.
 
@@ -753,6 +753,11 @@ Known verification gaps:
   and has no `create…` factory yet; no full inventory exists yet. Each conforms
   by adding its factory; a shipped hook's signature changes only when a real
   need arises (INV21a).
+- INV33 gap: Lab Comments takes six render overrides (`renderAnchor`,
+  `renderBody`, `renderVersionBody`, `renderAdditionalActions`,
+  `renderComposer`, `renderEvent`) and the `emptyState` and `composerControls`
+  slots, each passing a product's piece through instead of letting the product
+  compose parts.
 - INV29 gap: no lint rule checks the `Ref` suffix or the ref type;
   public-API review is the only check. Eight shipped members break the rule:
   `useMenuPress`'s `getScroller` and `useLayerDismissal`'s `getContainer` take
