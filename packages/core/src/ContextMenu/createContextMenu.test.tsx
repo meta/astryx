@@ -1123,6 +1123,36 @@ describe('createContextMenu: a finger\u2019s press outside (spec:AST-107 FR8)', 
     }
   });
 
+  it('in a browser that reports Android, a held finger on the element starts no text selection until it lifts', () => {
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      userAgentData: {platform: 'Android'},
+    });
+    try {
+      attach({items: [{label: 'Archive'}]});
+      const selectionStarts = () => {
+        const event = new Event('selectstart', {
+          bubbles: true,
+          cancelable: true,
+        });
+        element.dispatchEvent(event);
+        return !event.defaultPrevented;
+      };
+      expect(selectionStarts()).toBe(true);
+      act(() => {
+        fingerDown(element, 1);
+      });
+      expect(selectionStarts()).toBe(false);
+      fingerMenuEvent(element);
+      expect(isOpen()).toBe(true);
+      expect(selectionStarts()).toBe(false);
+      fingerUp(element);
+      expect(selectionStarts()).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   /** An element inside a closed shadow root, and the browser's menu event for a held finger on it. */
   function closedRootRow() {
     const host = document.createElement('div');

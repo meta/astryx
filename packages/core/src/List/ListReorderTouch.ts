@@ -43,14 +43,13 @@ import {
 } from '../motion/spring';
 import {reorder} from '../motion/uikit/reorder';
 import {registerSpringsTable, springs} from '../motion/uikit/springs';
-import {subscribeInput} from '../utils/inputStream';
 import {
   animateRow,
   animatorFor,
   motionOf,
   releaseMotion,
 } from '../utils/rowMotion';
-import {lockSelection, locksSelectionFor} from '../utils/selectionLock';
+import {lockSelectionWhileHeld} from '../utils/selectionLock';
 
 /**
  * The list's hold: a finger held still for the content-touch delay on one of
@@ -84,57 +83,19 @@ export function attachTouchHold(
   const unlisten = recognizer.addListener(onGesture);
   // The handles set their own `touch-action`.
   const detach = host.attach(list, recognizer, {manageStyle: false});
-  const unlock = lockSelectionWhileHeld(list, pointerTypes, isOnHandle);
+  // The host leaves the hold's selection lock to the list, since the list
+  // keeps its own styles. From a finger's or a pen's touch-down on a handle
+  // until it lifts, no text on the list starts a selection or the callout.
+  const unlock = lockSelectionWhileHeld(
+    list,
+    event =>
+      pointerTypes.some(type => type === event.pointerType) &&
+      isOnHandle(event.target),
+  );
   return () => {
     detach();
     unlisten();
     unlock();
-  };
-}
-
-/**
- * The hold's selection lock. The host leaves it to the list, since the list
- * keeps its own styles. From a finger's or a pen's touch-down on a handle
- * until it lifts, no text on the list starts a selection or the callout.
- * iOS starts its own selection under a still finger before the hold claims
- * the drag, so the lock starts at the touch-down. Returns the detach.
- */
-function lockSelectionWhileHeld(
-  list: HTMLElement,
-  pointerTypes: ReadonlyArray<PointerKind>,
-  isOnHandle: (target: unknown) => boolean,
-): () => void {
-  const view = list.ownerDocument.defaultView;
-  if (view == null) {
-    return () => {};
-  }
-  const held = new Map<number, () => void>();
-  const release = (event: PointerEvent) => {
-    held.get(event.pointerId)?.();
-    held.delete(event.pointerId);
-  };
-  const unsubscribe = [
-    subscribeInput(view, 'pointerdown', event => {
-      if (
-        locksSelectionFor(event.pointerType) &&
-        pointerTypes.some(type => type === event.pointerType) &&
-        isOnHandle(event.target)
-      ) {
-        release(event);
-        held.set(event.pointerId, lockSelection([list], event.target));
-      }
-    }),
-    subscribeInput(view, 'pointerup', release),
-    subscribeInput(view, 'pointercancel', release),
-  ];
-  return () => {
-    for (const stop of unsubscribe) {
-      stop();
-    }
-    for (const unlockHeld of held.values()) {
-      unlockHeld();
-    }
-    held.clear();
   };
 }
 

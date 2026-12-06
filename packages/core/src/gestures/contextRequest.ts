@@ -10,8 +10,9 @@
  *   headless context menu and row menus build on it.
  */
 
+import {containsAlongFlatTree} from '../utils/flatTree';
 import {isAndroidPlatform} from '../utils/isApplePlatform';
-import {lockSelection} from '../utils/selectionLock';
+import {lockSelection, lockSelectionWhileHeld} from '../utils/selectionLock';
 import {sharedWeakSet} from '../utils/sharedRealm';
 import {getGestureHost, type GestureHost} from './GestureHost';
 import {LongPressGestureRecognizer} from './LongPressGestureRecognizer';
@@ -260,11 +261,29 @@ export function attachContextRequest(
   };
 
   const detachRecognizer = host.attach(element, recognizer);
+  // On Android the recognizer takes no touch, so it brings no selection
+  // lock. The browser selects the word under a held finger at its own long
+  // press, so the request locks the selection from the touch-down to the
+  // lift.
+  const unlockHeld = isAndroidPlatform()
+    ? lockSelectionWhileHeld(element, event => {
+        const origin = originOf(event);
+        return (
+          isEnabled() &&
+          origin instanceof Node &&
+          containsAlongFlatTree(element, origin) &&
+          !isIgnored(origin) &&
+          !isYielded(origin) &&
+          !host.keepsPressBetween(origin, element)
+        );
+      })
+    : () => {};
   element.addEventListener('contextmenu', onContextMenu);
   element.addEventListener('keydown', onKeyDown);
   return () => {
     element.removeEventListener('contextmenu', onContextMenu);
     element.removeEventListener('keydown', onKeyDown);
     detachRecognizer();
+    unlockHeld();
   };
 }
