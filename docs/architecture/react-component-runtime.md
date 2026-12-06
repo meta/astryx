@@ -627,6 +627,16 @@ contracts.
   caret position the engine puts at a client point, as `{node, offset}` or
   null. The selection lock and the keyboard height import it, so the keyboard
   height does not bring the selection lock into a page.
+- `packages/core/src/gestures/contactTracker.ts` — the gesture system's
+  contact tracking: records made by `createContactRecords` of which contact
+  each finger and pointer is, the one channel that samples each finger (its
+  pointer events, once its `pointerdown` pairs with its `touchstart`), and
+  the listeners on the element a finger landed on, non-passive only where
+  their user may cancel that event (`spec:AST-094` FR19, FR20, FR21, FR28);
+  and the steps that track contacts on them, as functions, so an importer
+  keeps only the steps it calls. The gesture host holds one set of records.
+  The module imports neither the host nor the arena, so a gesture user with
+  no arena tracks contacts with it.
 - `packages/core/src/hooks/useCommittedRef.ts` — one internal hook with two call
   shapes, beside the internal `useIsomorphicLayoutEffect` (INV3, INV17, DEC-3).
   `useCommittedRef<T>(value: T): { readonly current: T }` returns a read-only
