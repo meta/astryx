@@ -1786,9 +1786,7 @@ async function generateTemplateRegistry() {
 
     let doc;
     try {
-      const mod = await import(
-        fileURLToPath(new URL(`file://${docPath}`)).replace(/\\/g, '/')
-      );
+      const mod = await import(pathToFileURL(docPath).href);
       doc = mod.doc;
     } catch {
       const meta = readDocMeta(docPath);
