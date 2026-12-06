@@ -52,7 +52,6 @@ import {
 } from '../theme/tokens.stylex';
 import {mergeProps, isImeKeyEvent} from '../utils';
 import {useTriggerMenu} from './useTriggerMenu';
-import {useControlledEditableValue} from './useControlledEditableValue';
 import {
   useChatComposerTokensInternal,
   isCustomToken,
@@ -558,26 +557,35 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
     };
   }, [inputControlRef, focusEditableAtEnd]);
 
-  const takeEcho = useCallback((value: string) => {
-    const pendingEchoes = pendingEchoesRef.current;
-    if (pendingEchoes[0] !== value) {
-      return false;
-    }
-    pendingEchoes.shift();
-    return true;
-  }, []);
-  const clearEchoes = useCallback(() => {
-    pendingEchoesRef.current.length = 0;
-  }, []);
-  useControlledEditableValue({
-    controlledValue,
-    editableRef,
-    takeEcho,
-    clearEchoes,
-    restoreValueRef,
-    serialize,
-    setIsEmpty,
-  });
+  // Syncs the contentEditable DOM with the controlled `value`. The callback
+  // changes with the value, so React calls it at each commit that changes the
+  // value, before paint. The text and the empty state then change in the same
+  // frame, and the placeholder never shows over the text.
+  const editableCallbackRef = useCallback(
+    (editable: HTMLDivElement | null) => {
+      editableRef.current = editable;
+      if (controlledValue === undefined || editable == null) {
+        return;
+      }
+      const pendingEchoes = pendingEchoesRef.current;
+      if (pendingEchoes[0] === controlledValue) {
+        pendingEchoes.shift();
+        return;
+      }
+      if (serialize(editable) !== controlledValue) {
+        pendingEchoes.length = 0;
+        const wasFocused = document.activeElement === editable;
+        restoreValueRef.current(controlledValue);
+        if (wasFocused) {
+          placeCaretAtEnd(editable);
+        }
+        setIsEmpty(controlledValue.length === 0);
+      } else {
+        pendingEchoes.length = 0;
+      }
+    },
+    [controlledValue],
+  );
 
   const cleanupPortalsRef = useRef<(() => void) | null>(null);
   const emitChangeVersionRef = useRef(0);
@@ -941,7 +949,7 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
         </div>
       )}
       <div
-        ref={editableRef}
+        ref={editableCallbackRef}
         aria-label={label}
         aria-describedby={rest['aria-describedby']}
         // Explicit in both states: losing editability must not lose focus.

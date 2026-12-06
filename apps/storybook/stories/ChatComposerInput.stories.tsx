@@ -150,6 +150,30 @@ export const Controlled: Story = {
   },
 };
 
+/**
+ * A value the page sets, such as a loaded draft. The text replaces the
+ * placeholder in the same frame.
+ */
+export const ValueSetFromOutside: Story = {
+  render: () => {
+    const [value, setValue] = useState('');
+    return (
+      <div style={{display: 'flex', flexDirection: 'column', gap: 12}}>
+        <ChatComposerInput
+          value={value}
+          onChange={setValue}
+          placeholder="Type a message..."
+        />
+        <div>
+          <button type="button" onClick={() => setValue('Loaded draft text')}>
+            Load a draft
+          </button>
+        </div>
+      </div>
+    );
+  },
+};
+
 /** Custom placeholder */
 export const CustomPlaceholder: Story = {
   render: () => (
