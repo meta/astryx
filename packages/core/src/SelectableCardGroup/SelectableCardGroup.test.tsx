@@ -8,9 +8,9 @@
  * several choices are a named group of checkboxes.
  */
 
-import {useState} from 'react';
+import {startTransition, useState} from 'react';
 import {describe, it, expect, vi} from 'vitest';
-import {render, screen, fireEvent} from '@testing-library/react';
+import {render, screen, fireEvent, act} from '@testing-library/react';
 import {SelectableCard} from '../SelectableCard/SelectableCard';
 import {SelectableCardGroup} from './SelectableCardGroup';
 
@@ -430,6 +430,36 @@ describe('SelectableCardGroup type="singleClearable" (spec:AST-144 FR1–FR4)', 
     calls.length = 0;
     fireEvent.keyDown(screen.getByRole('radio', {name: 'Team'}), {key: ' '});
     expect(calls).toEqual(['click:Team', 'change:null']);
+  });
+
+  it('a clear the parent applies in a transition makes the first radio the Tab stop after it commits', async () => {
+    function InTransition() {
+      const [value, setValue] = useState<string | null>('Team');
+      return (
+        <SelectableCardGroup
+          label="Plan"
+          type="singleClearable"
+          value={value}
+          onChange={v => startTransition(() => setValue(v))}>
+          {PLANS.map(plan => (
+            <SelectableCard key={plan} value={plan} label={plan}>
+              {plan}
+            </SelectableCard>
+          ))}
+        </SelectableCardGroup>
+      );
+    }
+    render(<InTransition />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('radio', {name: 'Team'}));
+    });
+    const [basic, pro, team] = PLANS.map(plan =>
+      screen.getByRole('radio', {name: plan}),
+    );
+    expect(team).not.toBeChecked();
+    expect(basic.getAttribute('tabindex')).toBeNull();
+    expect(pro.tabIndex).toBe(-1);
+    expect(team.tabIndex).toBe(-1);
   });
 
   it('when the parent keeps its value after a clear, the chosen radio stays the Tab stop', async () => {

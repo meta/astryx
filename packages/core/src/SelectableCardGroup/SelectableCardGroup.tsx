@@ -17,7 +17,14 @@
  * - /packages/cli/assets/templates/blocks/components/SelectableCardGroup/ (blocks)
  */
 
-import {useId, useMemo, useRef, type ReactNode, type Ref} from 'react';
+import {
+  useCallback,
+  useId,
+  useMemo,
+  useRef,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {BaseProps} from '../BaseProps';
 import {Field} from '../Field/Field';
@@ -186,7 +193,20 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
   );
   const isMultiple = type === 'multiple';
   const tabStop = useRadioGroupTabStop(generatedName);
-  const groupRef = useRef<HTMLDivElement | null>(null);
+  const clearPendingRef = useRef(false);
+  const hasValue = type !== 'multiple' && value != null;
+  // React calls a new ref callback after the commit that clears the value,
+  // also when the parent applies the clear in a transition. A parent that
+  // keeps its value commits no change, so nothing moves.
+  const keepTabStopAfterClear = useCallback(
+    (group: HTMLDivElement | null) => {
+      if (group != null && !hasValue && clearPendingRef.current) {
+        clearPendingRef.current = false;
+        keepFirstRadioInTabOrder(group, generatedName);
+      }
+    },
+    [hasValue, generatedName],
+  );
 
   const membership = useMemo<SelectableCardInput>(() => {
     if (type === 'multiple') {
@@ -218,13 +238,8 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
         if (isSelected) {
           onChange(v);
         } else if (type === 'singleClearable' && value === v) {
+          clearPendingRef.current = true;
           onChange(null);
-          // After React commits the clear, unless the parent keeps its value.
-          queueMicrotask(() => {
-            if (groupRef.current != null) {
-              keepFirstRadioInTabOrder(groupRef.current, generatedName);
-            }
-          });
         }
       },
     };
@@ -243,7 +258,7 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
       {...container}>
       <div
         {...otherGroupProps}
-        ref={useMergedRefs(ref, groupRef)}
+        ref={useMergedRefs(ref, keepTabStopAfterClear)}
         role={isMultiple ? 'group' : 'radiogroup'}
         aria-labelledby={labelledBy}
         aria-describedby={describedBy}

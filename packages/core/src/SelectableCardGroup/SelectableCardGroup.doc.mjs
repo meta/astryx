@@ -39,7 +39,7 @@ export const docs = {
       name: 'value',
       type: 'string | null | ReadonlyArray<string>',
       description:
-        'The chosen value (`single`, `null` while none is chosen) or values (`multiple`).',
+        'The chosen value (`single` and `singleClearable`, `null` while none is chosen) or values (`multiple`).',
       required: true,
     },
     {
@@ -183,7 +183,7 @@ export const docsZh = {
       name: 'value',
       type: 'string | null | ReadonlyArray<string>',
       description:
-        '选中的值（`single`，未选择时为 `null`）或值列表（`multiple`）。',
+        '选中的值（`single` 和 `singleClearable`，未选择时为 `null`）或值列表（`multiple`）。',
       required: true,
     },
     {
