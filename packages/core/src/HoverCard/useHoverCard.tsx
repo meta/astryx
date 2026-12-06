@@ -732,25 +732,13 @@ export function useHoverCardInternal(
       const doc = ownerDocumentOf(triggerRef.current);
       const card = doc?.getElementById(layerId);
       const hadFocus = card?.contains(doc?.activeElement ?? null) ?? false;
-      if (returnsFocusToControl) {
-        closeLayer();
-      } else {
-        hideLayer();
-        if (hadFocus) {
-          returnFocusToTrigger();
-        }
+      hideLayer();
+      if (hadFocus) {
+        isEscapeDismissingRef.current = true;
+        triggerRef.current?.focus();
       }
     }
-  }, [
-    isOpen,
-    clearTimeouts,
-    showLayer,
-    hideLayer,
-    closeLayer,
-    returnsFocusToControl,
-    returnFocusToTrigger,
-    layerId,
-  ]);
+  }, [isOpen, clearTimeouts, showLayer, hideLayer, layerId]);
 
   // Render function that wraps layer.render with hover card behavior
   const renderHoverCard = useCallback(
