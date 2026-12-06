@@ -16,6 +16,7 @@
  * - /docs/specs/components/TransferList/TransferListSelector.spec.md
  */
 
+import {useMemo} from 'react';
 import type {ReactNode} from 'react';
 import {useDraftState} from '../hooks/useDraftState';
 import * as stylex from '@stylexjs/stylex';
@@ -250,10 +251,14 @@ export function TransferListSelector<T extends string = string>({
   const cancelLabel =
     cancelLabelFromProps ?? t('@astryx.transferListSelector.cancel');
   // A changed applied value or commit behavior discards the staged draft.
+  const draftSource = useMemo(
+    () => ({value, commitBehavior}),
+    [value, commitBehavior],
+  );
   const [draftValue, setDraftValue, resetDraft] = useDraftState<
     DraftSource<T>,
     ReadonlyArray<T>
-  >({value, commitBehavior}, draftFromSource, isSameDraftSource);
+  >(draftSource, draftFromSource, isSameDraftSource);
 
   const resolvedWidth =
     typeof width === 'number'

@@ -47,7 +47,8 @@ function sourceAsDraft<S, T>(source: S): T {
 /**
  * A draft of `source`. The draft shows `initial(source)` until the caller
  * edits it. When the committed source changes, every earlier edit is
- * dropped, also when a later change brings the old source back. A setter
+ * dropped, also when a later change brings the old source back. Inside a
+ * hidden Activity, only a change the hidden tree renders counts. A setter
  * edits only the draft of the source it was committed with: a setter kept
  * from an earlier source changes nothing, even after that source comes back,
  * and an edit queued before a source change never survives it. A setter
