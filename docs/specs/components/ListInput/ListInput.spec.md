@@ -160,9 +160,9 @@ intentional decision. A `current` contract contains no unresolved rows.
 - **PR1 — No standing observer.** ListInput adds no resize or scroll observer.
   The Add anchor's measurements and its one animation frame run only for the
   activation that starts them.
-- **Gap.** A ListInput page without an `animatedLayout` handle loads List's
-  `useListLayoutUpdates` module, 1,832 B gzip, over INV10's 0.3 KB
-  (`architecture:component-import-boundaries`).
+- **PR2 — The row tracker comes with the handle.** A ListInput without an
+  `animatedLayout` handle loads none of List's row tracker
+  (`component:List` PR2, `architecture:component-import-boundaries` INV10).
 
 Current measurements belong in the audit record; this subsection owns only
 durable constraints and their verification target.
@@ -218,6 +218,7 @@ durable constraints and their verification target.
 | FR10          | `ListInput.fr10.test.tsx`, the shared input-fields FR10 suite; `fieldInputFamily.test.tsx` coverage                                                                          | An untyped `className`; `container*` and `control*`; a caller `ref`, `id`, and `data-*`; a horizontal-labels FormLayout                                                                                                                                                                                                                                                                                            | A root styling prop that reaches the group, a `container*` prop that misses the Field box, or base props that miss the group fail.                | `audit:ListInput/api`      |
 | FR11          | `ListInput.test.tsx` animatedLayout-handle cases; List's update-motion tests for the shared motion                                                                           | An add and a removal with and without a handle                                                                                                                                                                                                                                                                                                                                                                     | A change that reaches the handle without one, no report with one, or motion that delays `onChange` or focus, fails.                               | `audit:ListInput/design`   |
 | FR12          | Lab `listInputPromotion.test.ts`                                                                                                                                             | The Lab entry's exports                                                                                                                                                                                                                                                                                                                                                                                            | A Lab export named `ListInput…` fails.                                                                                                            | `audit:ListInput/api`      |
+| PR2           | `scripts/list-layout-engine-bundle.test.mjs` (a List import carries no row tracker); `pnpm size:pages` on a ListInput page                                                   | A ListInput page without a handle                                                                                                                                                                                                                                                                                                                                                                                  |                                                                                                                                                   |                            |
 
 ## Decision log
 
