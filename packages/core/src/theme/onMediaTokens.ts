@@ -22,6 +22,7 @@
 
 import type {TokenValue, ComponentStyleMap} from './defineTheme';
 import {deepMergeComponents} from './mergeComponents';
+import {toRemSizeToken} from './remSizeTokens';
 
 /**
  * On-media theme overrides — same shape as the main theme but scoped
@@ -109,7 +110,7 @@ export function resolveOnMedia(
   if (input?.tokens) {
     for (const [key, value] of Object.entries(input.tokens)) {
       if (value !== undefined) {
-        tokens[key] = resolveValue(value);
+        tokens[key] = toRemSizeToken(key, resolveValue(value));
       }
     }
   }

@@ -896,6 +896,19 @@ describe('radius', () => {
     expect(theme.tokens['--border-width']).toBe('1px');
   });
 
+  it('compiles px size steps in surface overrides and signed px values to rem', () => {
+    const theme = defineTheme({
+      name: 'px-surfaces',
+      tokens: {'--radius-page': '+24px'},
+      onDark: {tokens: {'--radius-element': '12px', '--border-width': '2px'}},
+      onLight: {tokens: {'--size-element-sm': '24px'}},
+    });
+    expect(theme.tokens['--radius-page']).toBe('1.5rem');
+    expect(theme.__onDark?.tokens['--radius-element']).toBe('0.75rem');
+    expect(theme.__onDark?.tokens['--border-width']).toBe('2px');
+    expect(theme.__onLight?.tokens['--size-element-sm']).toBe('1.5rem');
+  });
+
   it('generates radius tokens from radius', () => {
     const theme = defineTheme({
       name: 'rounded',
