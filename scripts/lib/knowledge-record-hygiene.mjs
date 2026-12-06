@@ -25,16 +25,19 @@ import {
 /** The shrink-only list of findings that existed when the check arrived. */
 export const BASELINE_PATH = 'scripts/knowledge-record-hygiene.baseline.json';
 
-// Pull request and issue references: a pull or issue URL or path of any
-// repository (`github.com/o/r/pull/1`, `o/r/pull/1`), `owner/astryx#1234`,
-// `astryx#1234`, "pull request 1234", "issue 1234", "PR 1234", "PR#1234",
-// "PR-1234", and a bare `#123` to `#12345` outside a code span. A heading
-// anchor (`#inv3`) and a color (`#fff`, `#0a0a0a`) are not references.
+// Pull request and issue references, in these forms only: a pull or issue
+// URL or path of any repository (`github.com/o/r/pull/1`, `o/r/pull/1`),
+// `owner/astryx#12`, `astryx#12`, a keyword followed by a number ("pull
+// request 12", "pull requests 12 and 13", "PR 12", "PRs 12", "PR#12",
+// "PR-12", "issue #12", "issues 12"; a run-on "PR1" is a rubric id, not a
+// reference, unless it has three or more digits), and a bare `#1234` or `#12345` outside a
+// code span. A bare three-digit `#123` is not one, because colors such as
+// `#333` share that form; a heading anchor (`#inv3`) is not one either.
 const PR_PATH =
   /(?:^|[\s(<])(?:https?:\/\/)?(?:github\.com\/)?[\w.-]+\/[\w.-]+\/(?:pull|issues)\/\d+/i;
 const PR_NAMED =
-  /(?<![\w-])(?:[\w.-]+\/)?astryx#\d+\b|\b(?:pull request|issue|PR)[\s#-]*\d{3,6}\b/i;
-const PR_BARE = /(?<![\w/&#-])#\d{3,5}(?![\w-])/;
+  /(?<![\w-])(?:[\w.-]+\/)?astryx#\d+\b|\b(?:pull requests?|PRs?|issues?)(?:[\s#-]+\d{1,6}|\d{3,6})\b/i;
+const PR_BARE = /(?<![\w/&#-])#\d{4,5}(?![\w-])/;
 
 // A Decider label: bold with any words before "decider" (`**Decider:**`,
 // `**Second amendment decider:**`), or a plain `Decider:` as the first word
@@ -45,6 +48,8 @@ const DECIDER_PLAIN = /^\s*(?:[-*+]\s+|\d+[.)]\s+)?Deciders?:\s*(.*)$/;
 const PROPOSED = /^proposed\b/i;
 const PLACEHOLDER = /^(?:pending|tbd)\b|<[^>]*>/i;
 const DATE = /^\d{4}(?:-\d{2}){0,2}$/;
+// A record or claim id such as `DEC-18`, `AST-030`, `INV3`, `FR12` or `R7`.
+const RECORD_ID = /^[A-Z]+-?\d+[a-z]?$/;
 
 function bodyLines(content) {
   return recordBodyLines(content).filter(
@@ -68,7 +73,7 @@ export function findPullRequestReferences(content) {
 
 /**
  * Whether a Decider value names an account: a backtick-quoted or
- * `@`-prefixed login, or a login one of the repository's owner files names,
+ * `@`-prefixed login (not a date or a record id such as `DEC-18`), or a login one of the repository's owner files names,
  * anywhere in the value (so a role with a comma, a name with its login in
  * parentheses, and "`login` on <date>" all name one). A date is not a login.
  */
@@ -78,7 +83,9 @@ function namesAccount(value, knownAccounts) {
       /`@?([A-Za-z0-9][A-Za-z0-9-]{0,38})`|(?<![\w@])@([A-Za-z0-9][A-Za-z0-9-]{0,38})/g,
     ),
   ].map(match => match[1] ?? match[2]);
-  if (marked.some(login => !DATE.test(login))) return true;
+  if (marked.some(word => !DATE.test(word) && !RECORD_ID.test(word))) {
+    return true;
+  }
   return [...value.matchAll(/[A-Za-z0-9][A-Za-z0-9-]{0,38}/g)].some(match =>
     knownAccounts.has(match[0].toLowerCase()),
   );

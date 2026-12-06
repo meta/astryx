@@ -17,7 +17,9 @@ describe('findPullRequestReferences', () => {
   it('finds every reference form the check names', () => {
     const forms = [
       'See #14246.',
-      'See #812.',
+      'See issue #42.',
+      'See PRs 5555 and 5682.',
+      'See pull requests 5555 and 5682.',
       'See https://github.com/meta/astryx/pull/14246.',
       'See meta/astryx/pull/14246.',
       'See https://github.com/other/repo/issues/12.',
@@ -35,7 +37,7 @@ describe('findPullRequestReferences', () => {
 
   it('skips front matter, fenced code, code spans, colors and heading anchors', () => {
     const hits = findPullRequestReferences(
-      `---\nnote: '#12345'\n---\nNeutral \`#777777\`, short \`#0000\`, \`#812\`, color #fff, link [INV3](#inv3).\n\`\`\`\n#14246\n\`\`\`\n`,
+      `---\nnote: '#12345'\n---\nNeutral \`#777777\`, short \`#0000\`, \`#812\`, color #fff, #333 and #000, rubric item PR1, link [INV3](#inv3).\n\`\`\`\n#14246\n\`\`\`\n`,
     );
     expect(hits).toEqual([]);
   });
@@ -73,6 +75,8 @@ describe('findUnnamedDeciders', () => {
       '**Second amendment decider:** the release owner, 2026-10-06',
       '**Reference:** `x/DEC-1` **Decider:** maintainers, 2026-10-07',
       '**Decider:** handle, 2026-10-08',
+      '**Decider:** Specs consistency ruling, `2026-11-09`, applying `DEC-18`',
+      '**Decider:** release owner (`AST-030`)',
     ];
     const hits = findUnnamedDeciders(`${FRONT}${lines.join('\n')}\n`, owners);
     expect(hits.map(hit => hit.text)).toEqual(lines);
