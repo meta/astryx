@@ -321,6 +321,11 @@ export {
   useTableInfinityMeasuredRows,
   type TableInfinityMeasuredRows,
 } from './TableInfinity/useTableInfinityMeasuredRows';
+export {
+  DRAG_ROWS_COLUMN_KEY,
+  useTableDragAndDropRows,
+  type UseTableDragAndDropRowsConfig,
+} from './TableDragAndDrop/useTableDragAndDropRows';
 
 // LogStream — experimental streaming log viewer
 export {
