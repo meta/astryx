@@ -247,6 +247,39 @@ describe('RichTextEditorAutoLinkPlugin props', () => {
     expect(editor.read(() => $linkUrls($getRoot()))).toEqual([]);
   });
 
+  it('writes a caller matcher result only through the link sanitizer', async () => {
+    // A caller matcher that returns its text as the URL. The plugin passes
+    // each result through the sanitizer, so the stored URL, onChange and
+    // the exported state never carry a script or data scheme.
+    const rawSchemeMatcher = createLinkMatcherWithRegExp(
+      /(?:javascript|data):\S+/,
+      url => url,
+    );
+    const onChange = vi.fn();
+    const editor = await renderEditor(
+      'Start\n',
+      <RichTextEditorAutoLinkPlugin
+        matchers={[rawSchemeMatcher, ticketMatcher]}
+        onChange={onChange}
+      />,
+    );
+    typeAtEnd(
+      editor,
+      ' see javascript:alert(document.domain) and data:text/html and T7 now',
+    );
+    expect(editor.read(() => $linkUrls($getRoot()))).toEqual([
+      'about:blank',
+      'about:blank',
+      'https://tasks.example.com/T7',
+    ]);
+    expect(JSON.stringify(editor.getEditorState().toJSON())).not.toMatch(
+      /javascript:|data:text/,
+    );
+    for (const [url] of onChange.mock.calls) {
+      expect(url).not.toMatch(/^(?:javascript|data):/);
+    }
+  });
+
   it('gives a www. host the https scheme', () => {
     expect(DEFAULT_LINK_MATCHERS[0]('see www.example.org now')?.url).toBe(
       'https://www.example.org/',
