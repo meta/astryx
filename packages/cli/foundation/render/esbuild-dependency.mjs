@@ -101,6 +101,20 @@ function esbuildRange(cliDir, wasmDir) {
 }
 
 /**
+ * The real path of a package folder, so that one install reached through two
+ * links is one esbuild. The path itself when it cannot be resolved.
+ * @param {string} dir
+ * @returns {string}
+ */
+function realPathOf(dir) {
+  try {
+    return fs.realpathSync(dir);
+  } catch {
+    return dir;
+  }
+}
+
+/**
  * The judgement behind the choice: which esbuild builds the page's script,
  * why each native esbuild found was passed over, and the range checked.
  * @param {string} from
@@ -140,14 +154,17 @@ function judge(from, project) {
   const looked = project
     ? "the project or the CLI's folder"
     : "the CLI's folder";
-  // The project's esbuild can also be the one beside the CLI (a hoisted
-  // install); each folder is judged, and named, once.
+  // The project's esbuild can also be the one beside the CLI: a hoisted
+  // install, or pnpm's hidden hoist of the same store folder. Each esbuild is
+  // judged, and named, once, by its real path.
   /** @type {Set<string>} */
   const seen = new Set();
   for (const {dir, label} of places) {
     const native = findInstalledPackage(dir, 'esbuild');
-    if (!native || seen.has(native)) continue;
-    seen.add(native);
+    if (!native) continue;
+    const real = realPathOf(native);
+    if (seen.has(real)) continue;
+    seen.add(real);
     const version = versionOf(native);
     if (version != null && satisfiesRange(version, range)) {
       return {
