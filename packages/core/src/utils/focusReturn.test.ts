@@ -6,6 +6,8 @@ import {
   focusForLastInput,
   focusForLastInputTemporarily,
   releaseTemporaryFocus,
+  resetLayerFocusRecordsForTests,
+  trackLayerFocus,
   isFocusLost,
   isFocusUnclaimed,
   moveFocusLeftBehind,
@@ -721,5 +723,37 @@ describe('noteFocusWithin and moveFocusLeftBehind', () => {
     outside.focus();
     expect(moveFocusLeftBehind(noteFocusWithin(container), target)).toBe(false);
     expect(outside).toHaveFocus();
+  });
+});
+
+describe('a standalone layer focus record', () => {
+  afterEach(() => {
+    resetLayerFocusRecordsForTests();
+    document.body.innerHTML = '';
+  });
+
+  it('skips the walk over its opener\u2019s ancestors, which only a focus return reads', () => {
+    const outer = document.createElement('section');
+    const inner = document.createElement('div');
+    const opener = document.createElement('button');
+    inner.append(opener);
+    outer.append(inner);
+    const layer = document.createElement('div');
+    document.body.append(outer, layer);
+    const tracked = trackLayerFocus({getLayer: () => layer, opener});
+    expect(tracked.ancestors).toEqual([inner, outer]);
+    expect(tracked.places).toEqual([
+      {container: inner, index: 0},
+      {container: outer, index: 0},
+    ]);
+    tracked.stopListening();
+    const standalone = trackLayerFocus({
+      getLayer: () => layer,
+      opener,
+      isStandalone: true,
+    });
+    expect(standalone.ancestors).toEqual([]);
+    expect(standalone.places).toEqual([]);
+    standalone.stopListening();
   });
 });

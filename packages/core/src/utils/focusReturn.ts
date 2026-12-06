@@ -366,9 +366,10 @@ export function returnFocusForLastInput(
  * Once the commit has finished, the repair runs only when the surface really
  * left the document (StrictMode's simulated unmount keeps it) and the removal
  * lost focus, both in the surface's document and in the document that hosts
- * its frame, or as `isStranded` reads it when the caller gives one. A control
- * the user pressed outside the surface, or outside its frame, keeps its
- * focus, and so does a surface that took focus in the same commit.
+ * its frame. A control the user pressed outside the surface, or outside its
+ * frame, keeps its focus, and so does a surface that took focus in the same
+ * commit. With `isStranded`, the caller's check decides whether the removal
+ * lost focus.
  */
 export function prepareFocusRepairOnRemoval(
   surface: Element,
@@ -508,7 +509,7 @@ export interface TrackLayerFocusOptions {
   /**
    * The record only tracks whether focus entered the layer, for
    * `isLayerFocusStranded`. It reads the composed path, also from a listener
-   * on the layer's own root, so focus inside an open or closed shadow root
+   * on the layer's own root. So focus inside an open or closed shadow root
    * that holds the layer counts. It joins no chain of open layers, so a
    * layer opened inside it keeps the parent it has without it. Drawer, which
    * runs its own focus return, opts in.
@@ -579,8 +580,10 @@ export function trackLayerFocus(
   const opener = options.opener ?? fromFocus;
   const ancestors: Element[] = [];
   const places: OpenerPlace[] = [];
+  // A standalone record restores no focus, so it records no places.
   for (
-    let current = opener?.parentElement ?? null;
+    let current =
+      options.isStandalone === true ? null : (opener?.parentElement ?? null);
     current != null && !isPageRoot(current);
     current = current.parentElement
   ) {
@@ -620,7 +623,7 @@ export function trackLayerFocus(
   };
   // A standalone record reads the composed path, also from a listener on the
   // layer's own root. A document's listener sees only the host of the shadow
-  // root that holds the layer, and `contains` stops at the shadow root of a
+  // root that holds the layer. `contains` also stops at the shadow root of a
   // web component inside the layer.
   const isInLayer = (event: FocusEvent, layer: Element | null) => {
     if (layer == null) {
@@ -891,8 +894,8 @@ function holdsFocus(record: LayerFocusRecord): boolean {
  * Whether closing the layer now would strand focus: focus entered the layer
  * and is now inside it, inside another closing layer, or on nothing. Focus
  * that already left stays where it is. With `isStranded`, focus that entered
- * the layer is stranded as that check reads it; Drawer gives one that reads
- * the pages that hold its frame.
+ * the layer is stranded as that check reads it. Drawer gives a check that
+ * reads the pages that hold its frame.
  */
 export function isLayerFocusStranded(
   record: LayerFocusRecord,
