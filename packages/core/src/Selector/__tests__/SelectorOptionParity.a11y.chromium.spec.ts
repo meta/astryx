@@ -38,27 +38,18 @@ test.afterAll(async () => {
 // Selector's size is the option row's density.
 const SIZES = ['sm', 'md', 'lg'] as const;
 
-// The providers that change Item's plain row, each named in a test title:
-// every theme the Storybook carries, in light and dark mode, and in
-// left-to-right and right-to-left text. `none` is the base tokens. `probe`
-// styles the `item` target in every variant and state, so it covers the
-// theme's `item` target scope. Each theme runs once light and left-to-right,
-// and once dark and right-to-left.
+// The providers that change Item's plain row: one theme of each kind, each
+// named in a test title. `none` has no theme provider, so the row reads the
+// base tokens. `y2k` is the one design theme that both changes the spacing
+// scale, which the row's gap and padding read, and styles the `item` target.
+// `probe` styles the `item` target in every variant and state, so it covers
+// the theme's `item` target scope. Each theme runs once light and
+// left-to-right, and once dark and right-to-left.
 // No React provider changes a SelectorOption's plain Item row: Item resets
 // its edge-control, label-needed and list-row contexts for what it renders,
 // and its marker-columns context acts only on a `marker` prop, which
 // SelectorOption never passes.
-const THEMES = [
-  'none',
-  'neutral',
-  'stone',
-  'butter',
-  'chocolate',
-  'gothic',
-  'matcha',
-  'y2k',
-  'probe',
-] as const;
+const THEMES = ['none', 'y2k', 'probe'] as const;
 const SETTINGS = [
   {mode: 'light', direction: 'ltr'},
   {mode: 'dark', direction: 'rtl'},
