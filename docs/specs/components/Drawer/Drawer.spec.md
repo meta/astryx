@@ -92,9 +92,7 @@ Consumer migration instructions belong in consumer docs and release notes.
   `architecture:layer-runtime` INV14 has a layer use the runtime's top-layer
   mounting, presentation hold, exit copy, and backdrop tint.
 - **Reduced motion keeps a 0.01 s slide on every pointer.** Under reduced
-  motion the slide and the scrim transition still run for 0.01 s. For a fine
-  pointer, `design:reduced-motion` DR1 forbids the travel and DR3 allows no
-  animated property; a touch user gets no opacity fade, which DR2 calls for.
+  motion the slide and the scrim transition still run for 0.01 s. `design:reduced-motion` DR1 forbids the travel, and no pointer gets the opacity fade DR2 calls for.
 - **A finger is held during the entrance only under a coarse primary
   pointer.** There, a tap or a drag that lands while the drawer is still
   entering reaches nothing, and around a non-modal drawer only one on the
@@ -302,9 +300,7 @@ Consumer prop syntax and examples remain in `Drawer.doc.mjs`.
   including an explicit local override or an inherited direction. As required by
   `design:bidirectionality`, a region whose direction differs from its ancestor
   describes that direction in DOM `dir`; a CSS-only `direction` declaration is
-  not a supported substitute. Under reduced motion the entrance and exit are an
-  opacity-only fade of 200 ms or less on a coarse pointer
-  (`design:reduced-motion` DR2) and immediate otherwise (DR3), without changing
+  not a supported substitute. Under reduced motion the entrance and exit are an opacity-only fade of 200 ms or less under every pointer (`design:reduced-motion` DR2), without changing
   the final state, apart from the reduced-motion gap (Current-state impact).
 
 ## Design relationships
