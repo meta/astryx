@@ -979,6 +979,39 @@ export const samples = {
     }
     return React.createElement(Sample);
   },
+  // The hook needs a loadPage that returns a Promise and a
+  // formatLoadingLabel function, so the sample gives both, as an app does.
+  // The callbacks stay outside the component, so no render starts a new load.
+  lab__useTableCursorPagination: ({React, mod, Core}) => {
+    const columns = [{key: 'name', header: 'Name'}];
+    const loadPage = ({cursor, pageSize}) => {
+      const start = cursor == null ? 0 : Number(cursor);
+      return Promise.resolve({
+        rows: Array.from({length: pageSize}, (_, i) => ({
+          id: `order-${start + i + 1}`,
+          name: `Order ${start + i + 1}`,
+        })),
+        nextCursor: String(start + pageSize),
+      });
+    };
+    const formatLoadingLabel = page => `Loading page ${page}`;
+    function Sample() {
+      const orders = mod.useTableCursorPagination({
+        loadPage,
+        pageSize: 10,
+        pagination: {label: 'Order pages'},
+        formatLoadingLabel,
+      });
+      return React.createElement(Core.Table, {
+        data: orders.data,
+        columns,
+        idKey: 'id',
+        'aria-label': 'Orders',
+        plugins: {pagination: orders.plugin},
+      });
+    }
+    return React.createElement(Sample);
+  },
 };
 
 /**
