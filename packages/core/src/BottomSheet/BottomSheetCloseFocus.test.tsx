@@ -11,7 +11,8 @@
  * @position Core testing; validates the exit inertness in BottomSheet.tsx
  */
 
-import {act, fireEvent, render, screen} from '@testing-library/react';
+import {act, fireEvent, render, screen, within} from '@testing-library/react';
+import {createPortal} from 'react-dom';
 import {useRef, useState} from 'react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {BottomSheet} from './BottomSheet';
@@ -56,6 +57,46 @@ function Filters() {
       <button type="button" onClick={() => setIsOpen(true)}>
         Filters
       </button>
+      <BottomSheet isOpen={isOpen} onOpenChange={setIsOpen} label="Filters">
+        <button type="button" onClick={() => setIsOpen(false)}>
+          Done
+        </button>
+      </BottomSheet>
+    </>
+  );
+}
+
+function PageOpensFrameSheet({doc}: {doc: Document}) {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setIsOpen(true)}>
+        Open from the page
+      </button>
+      {createPortal(
+        <BottomSheet isOpen={isOpen} onOpenChange={setIsOpen} label="Filters">
+          {isOpen ? <input aria-label="Search" autoFocus /> : null}
+          <button type="button" onClick={() => setIsOpen(false)}>
+            Done
+          </button>
+        </BottomSheet>,
+        doc.body,
+      )}
+    </>
+  );
+}
+
+/** A focusable SVG control that opens the sheet. */
+function SheetSvgOpener() {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <>
+      <svg
+        tabIndex={0}
+        role="button"
+        aria-label="Filters"
+        onClick={() => setIsOpen(true)}
+      />
       <BottomSheet isOpen={isOpen} onOpenChange={setIsOpen} label="Filters">
         <button type="button" onClick={() => setIsOpen(false)}>
           Done
@@ -311,6 +352,51 @@ describe('BottomSheet close order for focus', () => {
     fireEvent.click(opener);
     expect(screen.getByRole('textbox', {name: 'Search'})).toHaveFocus();
 
+    const done = screen.getByRole('button', {name: 'Done'});
+    act(() => done.focus());
+    fireEvent.click(done);
+    finishExit();
+
+    expect(opener).toHaveFocus();
+  });
+
+  it('returns focus to the control in the page that opened a sheet in a frame whose autoFocus field took focus', () => {
+    // An app can render a sheet into a same-origin iframe through a portal.
+    // While focus is inside the frame, the page reports only the frame.
+    const frame = document.createElement('iframe');
+    document.body.appendChild(frame);
+    const second = frame.contentDocument!;
+    const view = second.defaultView!;
+    view.HTMLDialogElement.prototype.showModal =
+      HTMLDialogElement.prototype.showModal;
+    view.HTMLDialogElement.prototype.close = HTMLDialogElement.prototype.close;
+    view.scrollTo = vi.fn();
+    view.matchMedia = window.matchMedia;
+    try {
+      const {unmount} = render(<PageOpensFrameSheet doc={second} />);
+      const opener = screen.getByRole('button', {name: 'Open from the page'});
+      act(() => opener.focus());
+      fireEvent.click(opener);
+      expect(second.activeElement).toBe(second.querySelector('input'));
+
+      fireEvent.click(within(second.body).getByRole('button', {name: 'Done'}));
+      const panel = second.querySelector<HTMLElement>('.astryx-bottom-sheet');
+      if (panel != null) {
+        fireEvent.transitionEnd(panel, {propertyName: 'transform'});
+      }
+
+      expect(opener).toHaveFocus();
+      unmount();
+    } finally {
+      frame.remove();
+    }
+  });
+
+  it('returns focus to a focusable SVG control that opened the sheet', () => {
+    render(<SheetSvgOpener />);
+    const opener = screen.getByRole('button', {name: 'Filters'});
+    act(() => opener.focus());
+    fireEvent.click(opener);
     const done = screen.getByRole('button', {name: 'Done'});
     act(() => done.focus());
     fireEvent.click(done);

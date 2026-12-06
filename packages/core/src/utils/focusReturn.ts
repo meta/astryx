@@ -11,7 +11,8 @@
  *   into view (`revealReturnTarget`); the path that moves
  *   focus out of removed or hidden content; and the focus return that
  *   Popover, Dialog and DropdownMenu run as they close (`trackLayerFocus`,
- *   `restoreLayerFocus`).
+ *   `restoreLayerFocus`). focusReturnOpener.ts holds the opener that Dialog,
+ *   Drawer, BottomSheet and BottomSheetSwitcher read as they open.
  * @position Utility; used by the focus trap (Popover, Drawer), by Dialog,
  *   DropdownMenu, BottomSheet and disclosures that hide focused content, and
  *   by useFocusAcrossSwap. isFocusDetached lives in isFocusDetached.ts,
