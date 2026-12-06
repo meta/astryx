@@ -1726,8 +1726,8 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   );
 
   // No field event fires when the app changes `query` while the input has
-  // focus. Expire the pick-echo flag after its commit, and sync an enabled
-  // focused `query` prop change with the search source, layer, and live region.
+  // focus. Expire the pick-echo flag after its commit. Sync an enabled,
+  // focused `query` change with the search source, layer, and live region.
   useIsomorphicLayoutEffect(() => {
     const wasPickClear = pickClearedRef.current;
     pickClearedRef.current = false;
