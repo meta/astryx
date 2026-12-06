@@ -19,46 +19,37 @@ import {
   FAILING_STATUS_PHRASES,
   findStatusPhrases,
   isStatusCheckedPath,
+  recordBodyLines,
 } from './knowledge-status-phrases.mjs';
 
 /** The shrink-only list of findings that existed when the check arrived. */
 export const BASELINE_PATH = 'scripts/knowledge-record-hygiene.baseline.json';
 
-// A pull or issue URL of any repository, `owner/astryx#1234`, `astryx#1234`,
-// "PR 1234" or "PR#1234", or a bare `#1234` outside a code span. A heading
-// anchor (`#inv3`) or a six-digit color is not a four- or five-digit number.
-const PR_URL = /github\.com\/[\w.-]+\/[\w.-]+\/(?:pull|issues)\/\d+/i;
-const PR_NAMED = /(?<![\w-])(?:[\w.-]+\/)?astryx#\d+\b|\bPR\s?#?\d{3,6}\b/i;
-const PR_BARE = /(?<![\w/&#-])#\d{4,5}(?![\w-])/;
+// Pull request and issue references: a pull or issue URL or path of any
+// repository (`github.com/o/r/pull/1`, `o/r/pull/1`), `owner/astryx#1234`,
+// `astryx#1234`, "pull request 1234", "issue 1234", "PR 1234", "PR#1234",
+// "PR-1234", and a bare `#123` to `#12345` outside a code span. A heading
+// anchor (`#inv3`) and a color (`#fff`, `#0a0a0a`) are not references.
+const PR_PATH =
+  /(?:^|[\s(<])(?:https?:\/\/)?(?:github\.com\/)?[\w.-]+\/[\w.-]+\/(?:pull|issues)\/\d+/i;
+const PR_NAMED =
+  /(?<![\w-])(?:[\w.-]+\/)?astryx#\d+\b|\b(?:pull request|issue|PR)[\s#-]*\d{3,6}\b/i;
+const PR_BARE = /(?<![\w/&#-])#\d{3,5}(?![\w-])/;
 
-// A Decider label, bold or plain, at the start of a list item or after a
-// Reference on the same line.
-const DECIDER_LABEL =
-  /(?:^\s*(?:[-*]\s+)?|\*\*Reference:\*\*[^*]*?)\*{0,2}(?:[A-Z][\w-]*\s)?[Dd]eciders?(?::\*\*|\*\*:|:)\s*(.*)$/;
+// A Decider label: bold with any words before "decider" (`**Decider:**`,
+// `**Second amendment decider:**`), or a plain `Decider:` as the first word
+// of a line or list item. Prose that says "The decider: …" is not a label.
+const DECIDER_BOLD =
+  /^\s*(?:[-*+]\s+|\d+[.)]\s+)?(?:\*\*Reference:\*\*[^*]*?)?\*\*(?:[\w-]+\s)*?[Dd]eciders?(?::\*\*|\*\*:)\s*(.*)$/;
+const DECIDER_PLAIN = /^\s*(?:[-*+]\s+|\d+[.)]\s+)?Deciders?:\s*(.*)$/;
 const PROPOSED = /^proposed\b/i;
 const PLACEHOLDER = /^(?:pending|tbd)\b|<[^>]*>/i;
-const LOGIN = /^@?[A-Za-z0-9][A-Za-z0-9-]{0,38}$/;
 const DATE = /^\d{4}(?:-\d{2}){0,2}$/;
 
 function bodyLines(content) {
-  const lines = String(content ?? '').split(/\r?\n/);
-  let start = 0;
-  if (lines[0] === '---') {
-    const end = lines.indexOf('---', 1);
-    if (end > 0) start = end + 1;
-  }
-  const out = [];
-  let fence = null;
-  for (let i = start; i < lines.length; i++) {
-    const mark = lines[i].match(/^\s*(`{3,}|~{3,})/);
-    if (mark) {
-      if (!fence) fence = mark[1][0];
-      else if (mark[1][0] === fence) fence = null;
-      continue;
-    }
-    if (!fence) out.push({line: i + 1, text: lines[i]});
-  }
-  return out;
+  return recordBodyLines(content).filter(
+    ({fenceMark, fenced}) => !fenceMark && !fenced,
+  );
 }
 
 const withoutCodeSpans = text => text.replace(/(`+)[^`]*?\1/g, ' ');
@@ -68,7 +59,7 @@ export function findPullRequestReferences(content) {
   return bodyLines(content)
     .filter(
       ({text}) =>
-        PR_URL.test(text) ||
+        PR_PATH.test(text) ||
         PR_NAMED.test(text) ||
         PR_BARE.test(withoutCodeSpans(text)),
     )
@@ -76,24 +67,25 @@ export function findPullRequestReferences(content) {
 }
 
 /**
- * Whether the first field of a Decider line names accounts only: logins that
- * are backtick-quoted, `@`-prefixed, or listed in the repository's owner
- * files (CODEOWNERS, ENGOWNERS, DESIGNOWNERS), joined by "and" or "&", each with an optional parenthetical role.
+ * Whether a Decider value names an account: a backtick-quoted or
+ * `@`-prefixed login, or a login one of the repository's owner files names,
+ * anywhere in the value (so a role with a comma, a name with its login in
+ * parentheses, and "`login` on <date>" all name one). A date is not a login.
  */
-function namesAccounts(value, knownAccounts) {
-  const first = value.split(/[;,]/)[0].trim();
-  const names = first.split(/\s+(?:and|&)\s+/);
-  return names.every(raw => {
-    const name = raw.replace(/\s*\([^)]*\)\s*$/, '').trim();
-    const marked = /^`[^`]+`$/.test(name) || name.startsWith('@');
-    const login = name.replace(/`/g, '').replace(/^@/, '');
-    if (!LOGIN.test(login) || DATE.test(login)) return false;
-    return marked || knownAccounts.has(login.toLowerCase());
-  });
+function namesAccount(value, knownAccounts) {
+  const marked = [
+    ...value.matchAll(
+      /`@?([A-Za-z0-9][A-Za-z0-9-]{0,38})`|(?<![\w@])@([A-Za-z0-9][A-Za-z0-9-]{0,38})/g,
+    ),
+  ].map(match => match[1] ?? match[2]);
+  if (marked.some(login => !DATE.test(login))) return true;
+  return [...value.matchAll(/[A-Za-z0-9][A-Za-z0-9-]{0,38}/g)].some(match =>
+    knownAccounts.has(match[0].toLowerCase()),
+  );
 }
 
 function deciderValue(text) {
-  const match = text.match(DECIDER_LABEL);
+  const match = text.match(DECIDER_BOLD) ?? text.match(DECIDER_PLAIN);
   return match ? match[1].trim() : null;
 }
 
@@ -104,7 +96,7 @@ export function findUnnamedDeciders(content, knownAccounts = new Set()) {
     const value = deciderValue(text);
     if (value == null || value === '') continue;
     if (PROPOSED.test(value) || PLACEHOLDER.test(value)) continue;
-    if (!namesAccounts(value, knownAccounts)) {
+    if (!namesAccount(value, knownAccounts)) {
       hits.push({line, text: text.trim()});
     }
   }
@@ -150,8 +142,11 @@ export function knownAccountsIn(root) {
   ]) {
     const full = path.join(root, file);
     if (!fs.existsSync(full)) continue;
-    for (const match of fs.readFileSync(full, 'utf8').matchAll(/@([\w-]+)/g)) {
-      accounts.add(match[1].toLowerCase());
+    for (const line of fs.readFileSync(full, 'utf8').split(/\r?\n/)) {
+      if (/^\s*#/.test(line)) continue;
+      for (const match of line.matchAll(/@([\w-]+)/g)) {
+        accounts.add(match[1].toLowerCase());
+      }
     }
   }
   return accounts;

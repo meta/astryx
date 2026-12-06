@@ -115,11 +115,6 @@
     "text": "PR #6457, not an independent approved contract."
   },
   {
-    "path": "docs/specs/AST-050-app-themes/spec.md",
-    "kind": "unnamed-decider",
-    "text": "**Decider:** maintainers under `josephfarina`'s delegation, `2026-11-17`"
-  },
-  {
     "path": "docs/specs/AST-055-caller-rendered-trigger/spec.md",
     "kind": "pr-reference",
     "text": "request #6839 proposes making that wrapper inline or box-less so a reference"
@@ -178,11 +173,6 @@
     "path": "docs/specs/AST-059-layer-viewport-inset/spec.md",
     "kind": "unnamed-decider",
     "text": "**Decider:** Cindy Zhang, 2026-10-03"
-  },
-  {
-    "path": "docs/specs/AST-066-theme-data-boundary/spec.md",
-    "kind": "unnamed-decider",
-    "text": "**Decider:** `josephfarina` (HQ, under his delegation), `2026-11-17`"
   },
   {
     "path": "docs/specs/AST-094-touch-presentations/spec.md",

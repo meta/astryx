@@ -14,43 +14,73 @@ import {
 const FRONT = '---\nid: spec:AST-900\nauthority: current\n---\n';
 
 describe('findPullRequestReferences', () => {
-  it('finds a number, pull and issue URLs of any repository, owner/astryx#N, astryx#N and PR#N', () => {
-    const hits = findPullRequestReferences(
-      `${FRONT}See #14246.\nSee https://github.com/meta/astryx/pull/14246.\nAs PR 5800 showed.\nSee meta/astryx#14246.\nSee astryx#14246.\nSee PR#14246.\nSee https://github.com/other/repo/issues/12.\n`,
-    );
-    expect(hits.map(hit => hit.line)).toEqual([5, 6, 7, 8, 9, 10, 11]);
+  it('finds every reference form the check names', () => {
+    const forms = [
+      'See #14246.',
+      'See #812.',
+      'See https://github.com/meta/astryx/pull/14246.',
+      'See meta/astryx/pull/14246.',
+      'See https://github.com/other/repo/issues/12.',
+      'See meta/astryx#14246.',
+      'See astryx#14246.',
+      'As PR 5800 showed.',
+      'See PR#14246.',
+      'See PR-14246.',
+      'See pull request 14246.',
+      'Issue 14246 tracks the gap.',
+    ];
+    const hits = findPullRequestReferences(`${FRONT}${forms.join('\n')}\n`);
+    expect(hits.map(hit => hit.text)).toEqual(forms);
   });
 
-  it('skips colors, anchors, fenced code and the front matter', () => {
+  it('skips front matter, fenced code, code spans, colors and heading anchors', () => {
     const hits = findPullRequestReferences(
-      `---\nnote: '#12345'\n---\nNeutral \`#777777\`, short \`#0000\`, link [INV3](#inv3).\n\`\`\`\n#14246\n\`\`\`\n`,
+      `---\nnote: '#12345'\n---\nNeutral \`#777777\`, short \`#0000\`, \`#812\`, color #fff, link [INV3](#inv3).\n\`\`\`\n#14246\n\`\`\`\n`,
     );
     expect(hits).toEqual([]);
   });
 });
 
 describe('findUnnamedDeciders', () => {
-  const owners = new Set(['cixzhang', 'vjeux', 'ernestt']);
+  const owners = new Set(['cixzhang', 'vjeux', 'ernestt', 'josephfarina']);
 
-  it('accepts a quoted, @-prefixed or owner-file login, joined deciders and a role in parentheses', () => {
+  it('accepts a line that names an account anywhere in its value', () => {
     const hits = findUnnamedDeciders(
-      `${FRONT}**Decider:** cixzhang, 2026-10-22\n**Decider:** ernestt, 2026-11-03\n**Decider:** \`josephfarina\`, \`2026-12-06 05:17 PT\`\n**Decider:** @ernestt, 2026-11-03\n**Deciders:** cixzhang and vjeux, 2026-11-01\n**Decider:** \`cixzhang\` (owner), 2026-11-02\n`,
+      [
+        FRONT.trimEnd(),
+        '**Decider:** cixzhang, 2026-10-22',
+        '**Decider:** ernestt, 2026-11-03',
+        '**Decider:** `newperson`, `2026-12-06 05:17 PT`',
+        '**Decider:** @newperson, 2026-11-03',
+        '**Deciders:** cixzhang and vjeux, 2026-11-01',
+        '**Decider:** `cixzhang` (owner), 2026-11-02',
+        '**Decider:** design system lead, accessibility, `josephfarina`, 2026-11-04',
+        '**Decider:** Cindy Zhang (`cixzhang`), 2026-11-05',
+        '**Decider:** `cixzhang` on 2026-11-06',
+      ].join('\n') + '\n',
       owners,
     );
     expect(hits).toEqual([]);
   });
 
-  it('refuses a role, a bare name, an agent ruling, a plain list item and one after a Reference', () => {
-    const hits = findUnnamedDeciders(
-      `${FRONT}**Decider:** Specs consistency ruling, \`2026-12-05\`\n**Decider:** the Chief with the release owner, \`2026-11-05\`\n**Decider:** Cindy, 2026-10-03\n- Decider: owner, 2026-10-04\n**Reference:** \`x/DEC-1\` **Decider:** maintainers, 2026-10-05\n`,
-      owners,
-    );
-    expect(hits.map(hit => hit.line)).toEqual([5, 6, 7, 8, 9]);
+  it('refuses a role, a bare name, a ruling, and labels in every form', () => {
+    const lines = [
+      '**Decider:** Specs consistency ruling, `2026-12-05`',
+      '**Decider:** the Chief with the release owner, `2026-11-05`',
+      '**Decider:** Cindy, 2026-10-03',
+      '- Decider: owner, 2026-10-04',
+      '1. **Decider:** maintainers, 2026-10-05',
+      '**Second amendment decider:** the release owner, 2026-10-06',
+      '**Reference:** `x/DEC-1` **Decider:** maintainers, 2026-10-07',
+      '**Decider:** handle, 2026-10-08',
+    ];
+    const hits = findUnnamedDeciders(`${FRONT}${lines.join('\n')}\n`, owners);
+    expect(hits.map(hit => hit.text)).toEqual(lines);
   });
 
-  it('leaves pending and proposed Decider lines and prose alone', () => {
+  it('leaves pending and proposed lines and prose that mentions a decider alone', () => {
     const hits = findUnnamedDeciders(
-      `${FRONT}**Decider:** pending owner review\n**Decider:** proposed by \`vjeux\`\n- **the original decider** is the account the line names.\n`,
+      `${FRONT}**Decider:** pending owner review\n**Decider:** proposed by \`vjeux\`\nThe original decider: the account the line names.\n- **the original decider** is the account the line names.\n`,
       owners,
     );
     expect(hits).toEqual([]);
@@ -65,23 +95,18 @@ describe('findRecordHygiene', () => {
     expect(kinds).toEqual([['status', 7]]);
   });
 
-  it('warns, and does not fail, on a status phrase that can describe behavior', () => {
+  it('fails only the phrases in its failing list and warns on the rest', () => {
     const hits = findRecordHygiene(
-      `${FRONT}The exit animation lands before focus moves to the opener.\nDuring phase 1 of the gesture, the sheet follows the finger.\nThe module is not yet implemented.\n`,
+      `${FRONT}The exit animation lands before focus moves to the opener.\n\nIf the exit animation has not started, Escape removes the layer at once.\n\nThe module is not yet implemented.\n\nTable adopts it first.\n\nImplementation pending for FR2.\n\nThe rest waits on a follow-up pull request.\n`,
     ).map(hit => [hit.detail, hit.warning]);
     expect(hits).toEqual([
       ['lands before', true],
-      ['phase 1', true],
-      ['not yet implemented', false],
+      ['has not started', true],
+      ['not yet implemented', true],
+      ['adopts it first', true],
+      ['implementation pending', false],
+      ['follow-up pull request', false],
     ]);
-  });
-
-  it('reads prose that mentions a decider as prose', () => {
-    expect(
-      findUnnamedDeciders(
-        `${FRONT}The original decider: the account the line names.\n`,
-      ),
-    ).toEqual([]);
   });
 });
 

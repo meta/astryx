@@ -241,11 +241,11 @@ results section reaches the reviewer. Neither replaces the other.
 `pnpm check:knowledge` validates record structure: frontmatter, required
 sections, schema and template versions, relationship links, and metadata blocks.
 It also fails on three things a file shows on its own
-(`architecture:knowledge-contracts` DEC-20): a status phrase with no behavior
-reading (R7), a pull request or issue reference (R3, R5), and a Decider line
-that names no account (a login, quoted, `@`-prefixed, or named in an owners
-file). A status phrase that can also describe behavior is a warning. Lines
-that held a failing finding when the check arrived are in
+(`architecture:knowledge-contracts` DEC-20): a phrase from its failing status
+list, which records use only for status (R7); a pull request or issue
+reference (R3, R5); and a Decider line that names no account (a quoted or
+`@`-prefixed login, or a login an owners file names). The other status phrases
+are warnings. Lines that held a failing finding when the check arrived are in
 `scripts/knowledge-record-hygiene.baseline.json`; delete a line from it when you
 fix the record, and never add one. It fails on no other rubric item, by design:
 whether a sentence is narration (R1), research (R2), or a ruled question (R6)
