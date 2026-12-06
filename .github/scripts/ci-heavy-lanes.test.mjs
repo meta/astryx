@@ -167,11 +167,16 @@ describe('visual, accessibility and RTL owners', () => {
     // main-side read: it reports only, warns, and never says "blocking is off".
     for (const [config, tool] of [
       [null, 'curl failed'],
-      ['{"prBlocksOwnChanges": tru', 'jq failed'],
+      ['{"prBlocksOwnChanges": tru', 'parse failed'],
       // Two documents, or one value that is not an object: blocking.mjs reads
       // these as unreadable too.
-      ['{"prBlocksOwnChanges": true}{"x": 1}', 'jq failed'],
-      ['[]', 'jq failed'],
+      ['{"prBlocksOwnChanges": true}{"x": 1}', 'parse failed'],
+      ['[]', 'parse failed'],
+      // JSON.parse refuses what a looser reader would take: NaN, a leading
+      // zero, a byte-order mark.
+      ['{"prBlocksOwnChanges": NaN}', 'parse failed'],
+      ['{"prBlocksOwnChanges": true, "n": 01}', 'parse failed'],
+      ['\ufeff{"prBlocksOwnChanges": true}', 'parse failed'],
     ]) {
       const unreadable = runUndecided(config);
       expect(unreadable.status, tool).toBe(0);

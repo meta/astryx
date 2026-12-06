@@ -55,7 +55,7 @@ export function readBlockingSwitch(file) {
   const notOneObject = {
     enforced: false,
     unreadable:
-      "jq failed: the base's visual-gate.config.json is not one JSON object",
+      "parse failed: the base's visual-gate.config.json is not one JSON object",
   };
   let config;
   try {

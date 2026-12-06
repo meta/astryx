@@ -2690,16 +2690,17 @@ jobs:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
           VISUAL_JOB: ${{ needs.pr-visual.result }}
         run: |
-          if ! config=$(curl -fsSL --retry 2 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github.raw' "https://api.github.com/repos/$REPO/contents/.github/scripts/visual-gate/visual-gate.config.json?ref=$BASE_REF" 2>/dev/null) || [ -z "$config" ]; then
+          config=$(mktemp)
+          if ! curl -fsSL --retry 2 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github.raw' "https://api.github.com/repos/$REPO/contents/.github/scripts/visual-gate/visual-gate.config.json?ref=$BASE_REF" > "$config" 2>/dev/null; then
             # The switch is a main-side read: unreadable, the run reports only, and says why.
             echo "::warning title=Visual blocking state unreadable::Blocking state unreadable (curl failed: the base's visual-gate.config.json could not be downloaded); this run reports only."
             echo "pr-visual ended ($VISUAL_JOB) before it decided; blocking state unreadable (curl failed), so this run reports only."
             exit 0
           fi
-          # The switch is one JSON object, or unreadable; blocking.mjs agrees on any well-formed config.
-          if ! enforced=$(printf '%s' "$config" | jq -sr 'if length != 1 or (.[0] | type) != "object" then error("not one JSON object") else .[0].prBlocksOwnChanges == true end' 2>/dev/null) || [ -z "$enforced" ]; then
-            echo "::warning title=Visual blocking state unreadable::Blocking state unreadable (jq failed: the base's visual-gate.config.json is not one JSON object); this run reports only."
-            echo "pr-visual ended ($VISUAL_JOB) before it decided; blocking state unreadable (jq failed), so this run reports only."
+          # The switch is one JSON object, read with JSON.parse as blocking.mjs reads it, or unreadable.
+          if ! enforced=$(node -e 'let c; try { c = JSON.parse(require("fs").readFileSync(0, "utf8")); } catch { process.exit(1); } if (c === null || typeof c !== "object" || Array.isArray(c)) process.exit(1); process.stdout.write(String(c.prBlocksOwnChanges === true));' < "$config" 2>/dev/null); then
+            echo "::warning title=Visual blocking state unreadable::Blocking state unreadable (parse failed: the base's visual-gate.config.json is not one JSON object); this run reports only."
+            echo "pr-visual ended ($VISUAL_JOB) before it decided; blocking state unreadable (parse failed), so this run reports only."
             exit 0
           fi
           if [ "$enforced" = true ]; then
@@ -6457,9 +6458,9 @@ jobs:
           api "contents/.github/scripts/visual-gate/visual-gate.config.json?ref=$BASE_REF" 'Accept: application/vnd.github.raw' > .base-visual-config.json 2>/dev/null || rm -f .base-visual-config.json
           # Without the checkout the decision script is missing: the run is still the pull request's own incomplete run.
           if [ ! -f .github/scripts/visual-gate/blocking.mjs ]; then
-            if ! enforced=$(jq -sr 'if length != 1 or (.[0] | type) != "object" then error("not one JSON object") else .[0].prBlocksOwnChanges == true end' .base-visual-config.json 2>/dev/null) || [ -z "$enforced" ]; then
+            if ! enforced=$(node -e 'let c; try { c = JSON.parse(require("fs").readFileSync(0, "utf8")); } catch { process.exit(1); } if (c === null || typeof c !== "object" || Array.isArray(c)) process.exit(1); process.stdout.write(String(c.prBlocksOwnChanges === true));' < .base-visual-config.json 2>/dev/null); then
               enforced=false
-              echo "::warning title=Visual blocking state unreadable::Blocking state unreadable (curl/jq failed: the base's visual-gate.config.json could not be read); this run reports only."
+              echo "::warning title=Visual blocking state unreadable::Blocking state unreadable (curl/parse failed: the base's visual-gate.config.json could not be read); this run reports only."
             fi
             echo "::error title=Visual run incomplete::pr-visual stopped before its visual check could run."
             printf 'blocks=%s\nreason=incomplete\n' "$enforced" >> "$GITHUB_OUTPUT"; exit 0

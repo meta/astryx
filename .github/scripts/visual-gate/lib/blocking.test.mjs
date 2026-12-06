@@ -464,7 +464,7 @@ describe('an unreadable blocking switch (spec:AST-030 FR12)', () => {
         "curl failed: the base's visual-gate.config.json could not be downloaded",
     });
     // Malformed JSON, two documents and a value that is not an object all
-    // read as unreadable, as the test job's jq read does.
+    // read as unreadable, as the test job's JSON.parse read does.
     for (const contents of [
       '{"prBlocksOwnChanges": tru',
       '{"prBlocksOwnChanges": true}\n{"prBlocksOwnChanges": false}',
@@ -474,7 +474,7 @@ describe('an unreadable blocking switch (spec:AST-030 FR12)', () => {
       expect(withFile(contents, readBlockingSwitch), contents).toEqual({
         enforced: false,
         unreadable:
-          "jq failed: the base's visual-gate.config.json is not one JSON object",
+          "parse failed: the base's visual-gate.config.json is not one JSON object",
       });
   });
 
@@ -547,7 +547,7 @@ describe('an unreadable blocking switch (spec:AST-030 FR12)', () => {
           {GITHUB_OUTPUT: path.join(dir, 'out.txt')},
         );
         const out = fs.readFileSync(path.join(dir, 'out.txt'), 'utf8');
-        const tool = contents == null ? 'curl failed' : 'jq failed';
+        const tool = contents == null ? 'curl failed' : 'parse failed';
         // An own screenshot move, but the run cannot tell whether it blocks.
         expect(out, tool).toContain('blocks=false\n');
         expect(
