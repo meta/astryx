@@ -2696,7 +2696,7 @@ jobs:
             echo "pr-visual ended ($VISUAL_JOB) before it decided; blocking state unreadable (curl failed), so this run reports only."
             exit 0
           fi
-          # One reader for the switch, as blocking.mjs reads it: one JSON object, or unreadable.
+          # The switch is one JSON object, or unreadable; blocking.mjs agrees on any well-formed config.
           if ! enforced=$(printf '%s' "$config" | jq -sr 'if length != 1 or (.[0] | type) != "object" then error("not one JSON object") else .[0].prBlocksOwnChanges == true end' 2>/dev/null) || [ -z "$enforced" ]; then
             echo "::warning title=Visual blocking state unreadable::Blocking state unreadable (jq failed: the base's visual-gate.config.json is not one JSON object); this run reports only."
             echo "pr-visual ended ($VISUAL_JOB) before it decided; blocking state unreadable (jq failed), so this run reports only."
