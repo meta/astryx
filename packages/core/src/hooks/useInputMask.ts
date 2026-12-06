@@ -43,7 +43,7 @@ export interface UseInputMaskReturn {
 export interface UseInputMaskOptions {
   /** Pattern where `#` marks a digit slot; every other character is a literal. */
   mask: string;
-  /** Raw value in the caller's own shape, typically digits only. */
+  /** The raw digits, with none of the pattern's literals. */
   value: string;
   /** Called with the raw value and the change event after a change. */
   onChange: (value: string, event: ChangeEvent<HTMLInputElement>) => void;

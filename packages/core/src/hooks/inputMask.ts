@@ -25,7 +25,7 @@ export interface InputMaskHiddenInput {
 export interface InputMaskOptions {
   /** Pattern where `#` marks a digit slot; every other character is a literal. */
   mask: string;
-  /** Raw value in the caller's own shape, typically digits only. */
+  /** The raw digits, with none of the pattern's literals. */
   value: string;
   /** Called with the raw value and the input event after a change. */
   onChange: (value: string, event: Event) => void;

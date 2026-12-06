@@ -22,8 +22,7 @@ export const docs = {
     {
       name: 'options.value',
       type: 'string',
-      description:
-        'Raw value in the caller’s own shape, typically digits only.',
+      description: 'The raw digits, with none of the pattern’s literals.',
       required: true,
     },
     {
@@ -82,6 +81,11 @@ export const docs = {
           'Describe the expected shape in the field’s description, such as "Format: (555) 555-5555".',
       },
       {
+        guidance: true,
+        description:
+          'To run an action as the value changes, start it from the onChange you pass the hook, which receives the raw digits: onChange: raw => { setPhone(raw); startTransition(() => savePhone(raw)); }. TextInput’s own changeAction reads the field’s unformatted text while the action is pending.',
+      },
+      {
         guidance: false,
         description:
           'Do not seed a defaultValue; an uncontrolled field renders unformatted text on the server.',
@@ -101,7 +105,7 @@ export const docsDense = {
   paramDescriptions: {
     options: 'config for the mask.',
     'options.mask': "pattern: '#' = digit slot, others literals.",
-    'options.value': 'raw value in caller shape, typically digits.',
+    'options.value': 'raw digits, none of the pattern literals.',
     'options.onChange': 'called with raw value and change event.',
     'options.htmlName': 'form name for raw value; adds hiddenInputProps.',
     'options.isDisabled':
@@ -116,6 +120,10 @@ export const docsDense = {
       'Spread inputProps onto a controlled TextInput; render hiddenInputProps in the form to post raw digits. Keep value controlled; seeding defaultValue renders unformatted server text. createInputMask is the non-React form.',
     bestPractices: [
       {guidance: true, description: 'Keep raw digits in controlled state.'},
+      {
+        guidance: true,
+        description: 'Start an action from onChange with the raw digits.',
+      },
       {guidance: false, description: 'Do not use defaultValue with a mask.'},
     ],
   },

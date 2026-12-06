@@ -498,6 +498,7 @@ describe('useInputMask returned shape', () => {
       'onChange',
       'value',
     ]);
+    expect(unnamed.current.inputProps).not.toHaveProperty('changeAction');
     expect(Object.keys(named.current).sort()).toEqual([
       'hiddenInputProps',
       'inputProps',
