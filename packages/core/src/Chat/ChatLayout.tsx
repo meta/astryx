@@ -5,8 +5,8 @@
 /**
  * @file ChatLayout.tsx
  * @input Uses React, StyleX, theme tokens, useChatStreamScroll, useChatNewMessages,
- *   useChatKeyboard, the pooled resize observer, useAttachment, the drag
- *   watcher and the keyboard dismissal's followers
+ *   useChatKeyboard, the pooled resize observer, the drag watcher and the
+ *   keyboard dismissal's followers
  * @output Exports ChatLayout component and ChatLayoutProps
  * @position Layout shell for full chat interfaces — messages in page flow, composer fixed to bottom
  *
@@ -60,7 +60,7 @@ import {
   keyboardDismissFollower,
 } from './transcriptDismiss';
 import {useCommittedRef} from '../hooks/useCommittedRef';
-import {useAttachment} from '../hooks/useAttachment';
+import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {themeProps} from '../utils/themeProps';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
@@ -409,32 +409,35 @@ export function ChatLayout({
   );
 
   const bounceDockRef = useCommittedRef(bounceDock);
-  useAttachment(
-    rootRef,
-    root =>
-      watchDrags(root, [
-        keyboardDismissFollower(
-          // Where the page draws the composer. A browser's own pan to the
-          // focused field moves it with the page.
-          () =>
-            composerRef.current?.getBoundingClientRect().top ??
-            Number.POSITIVE_INFINITY,
-          fingerSpeed => {
-            const composer = composerRef.current;
-            if (composer != null) {
-              // No deeper than the composer's bottom padding.
-              const depth =
-                Number.parseFloat(getComputedStyle(composer).paddingBottom) ||
-                0;
-              bounceDockRef.current(fingerSpeed, depth);
-            }
-          },
-        ),
-        composerDismissFollower(() => composerRef.current),
-      ]),
-    null,
-  );
-  useAttachment(composerRef, holdPageUnderComposer, null);
+  // Effect: the page's touch and pointer listeners of the drag watcher on the
+  // root, and the page hold under the composer, for the layout's life. Both
+  // elements render on every commit, so neither is ever replaced.
+  useIsomorphicLayoutEffect(() => {
+    const root = rootRef.current;
+    const composer = composerRef.current;
+    if (root == null || composer == null) {
+      return;
+    }
+    const stopWatching = watchDrags(root, [
+      keyboardDismissFollower(
+        // Where the page draws the composer. A browser's own pan to the
+        // focused field moves it with the page.
+        () => composer.getBoundingClientRect().top,
+        fingerSpeed => {
+          // No deeper than the composer's bottom padding.
+          const depth =
+            Number.parseFloat(getComputedStyle(composer).paddingBottom) || 0;
+          bounceDockRef.current(fingerSpeed, depth);
+        },
+      ),
+      composerDismissFollower(() => composer),
+    ]);
+    const releaseHold = holdPageUnderComposer(composer);
+    return () => {
+      stopWatching();
+      releaseHold();
+    };
+  }, [bounceDockRef, composerRef]);
 
   // --- Layout context ---
   const layoutContext = useMemo(
