@@ -225,7 +225,7 @@ async function isHiddenFromAccessibilityTree(page: Page) {
       nodeId,
       fetchRelatives: false,
     });
-    // An empty div is also ignored as uninteresting; only the aria-hidden
+    // An empty span is also ignored as uninteresting; only the aria-hidden
     // reason proves the attribute does the work.
     return (
       nodes.length > 0 &&
@@ -276,7 +276,7 @@ function only(check: Check, state: Blocks, count: number): boolean {
   return state.blocks.length === count;
 }
 
-// Default: one childless div, hidden from assistive technology, at its size,
+// Default: one childless span, hidden from assistive technology, at its size,
 // painting the skeleton color at rest opacity.
 add('default', async (page, check, frame) => {
   const state = await readBlocks(page);
@@ -284,7 +284,7 @@ add('default', async (page, check, frame) => {
     return;
   }
   const [block] = state.blocks;
-  check(block.tag === 'div', `tag ${block.tag}`);
+  check(block.tag === 'span', `tag ${block.tag}`);
   check(block.children === 0, `${block.children} children`);
   check(block.ariaHidden === 'true', `aria-hidden ${block.ariaHidden}`);
   check(
