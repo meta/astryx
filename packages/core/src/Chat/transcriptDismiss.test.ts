@@ -6,7 +6,8 @@
  *   dismissal's followers, driven by timestamped touch and pointer events
  * @output Tests that a transcript drag dismisses the keyboard as it reaches
  *   the line, once, before its lift, and that flicks above it do not. It
- *   covers a cancelled touch, a touch the browser scrolls with, a zoomed page,
+ *   covers a cancelled touch, a touch or a pen the browser scrolls with, a
+ *   zoomed page,
  *   a primary pointer that turns fine and the drag's begin. It also covers
  *   the browser's pan to the field and which contacts each follower takes. A
  *   drag down that starts on the composer dismisses too. A drag up or across,
@@ -55,6 +56,8 @@ let stopWatching: () => void;
 let sent: Event[];
 // The fingers on the screen, by id, in each document.
 let down: Map<number, {x: number; y: number; target: Element}>;
+// The pens that also send touches, as WebKit's stylus touches.
+let stylusIds: Set<number>;
 
 function showKeyboard() {
   viewport.height = window.innerHeight - COVER;
@@ -76,6 +79,7 @@ function touchEvent(
     clientX: x,
     clientY: y,
     target: at,
+    ...(stylusIds.has(id) ? {touchType: 'stylus'} : {}),
   });
   const event = new (viewOf(target).Event)(type, {
     bubbles: true,
@@ -136,7 +140,8 @@ function pointerEvent(
 
 /**
  * A finger, as Chromium reports it (each pointer event before its touch
- * event), or a pen or a mouse, as pointer events.
+ * event), or a pen or a mouse, as pointer events. A pen with `stylus` also
+ * sends touches, as on an iPad.
  */
 function contact(id: number) {
   let target: Element | null = null;
@@ -144,20 +149,29 @@ function contact(id: number) {
   let x = 0;
   let y = 0;
   let isPointerFed = true;
+  const sendsTouches = () => kind === 'touch' || stylusIds.has(id);
   const api = {
     down(
       atX: number,
       atY: number,
       time: number,
-      options: {target: Element; pointerType?: Kind; isPrimary?: boolean},
+      options: {
+        target: Element;
+        pointerType?: Kind;
+        isPrimary?: boolean;
+        stylus?: boolean;
+      },
     ) {
       target = options.target;
       kind = options.pointerType ?? 'touch';
+      if (kind === 'pen' && options.stylus === true) {
+        stylusIds.add(id);
+      }
       x = atX;
       y = atY;
       const isPrimary = options.isPrimary ?? true;
       pointerEvent('pointerdown', target, {id, x, y, kind, isPrimary}, time);
-      if (kind === 'touch') {
+      if (sendsTouches()) {
         down.set(id, {x, y, target});
         touchEvent('touchstart', target, [{id, x, y}], time);
       }
@@ -169,10 +183,10 @@ function contact(id: number) {
       if (target == null) {
         throw new Error('not down');
       }
-      if (isPointerFed || kind !== 'touch') {
+      if (isPointerFed) {
         pointerEvent('pointermove', target, {id, x, y, kind}, time);
       }
-      if (kind === 'touch') {
+      if (sendsTouches()) {
         down.set(id, {x, y, target});
         touchEvent('touchmove', target, [{id, x, y}], time);
       }
@@ -184,10 +198,10 @@ function contact(id: number) {
       if (target == null) {
         throw new Error('not down');
       }
-      if (isPointerFed || kind !== 'touch') {
+      if (isPointerFed) {
         pointerEvent('pointerup', target, {id, x, y, kind}, time);
       }
-      if (kind === 'touch') {
+      if (sendsTouches()) {
         down.delete(id);
         touchEvent('touchend', target, [{id, x, y}], time);
       }
@@ -225,6 +239,7 @@ interface DragOptions {
   pointerType?: Kind;
   x?: number;
   toX?: number;
+  stylus?: boolean;
 }
 
 // A contact down at `from` on `target`, then one sample per 60 Hz frame to
@@ -240,9 +255,14 @@ function drag(
     pointerType = 'touch',
     x = 100,
     toX = x,
+    stylus,
   }: DragOptions = {},
 ): {finger: ReturnType<typeof contact>; last: number} {
-  const finger = contact(id).down(x, from, start, {target, pointerType});
+  const finger = contact(id).down(x, from, start, {
+    target,
+    pointerType,
+    stylus,
+  });
   const distance = Math.max(Math.abs(to - from), Math.abs(toX - x));
   const steps = Math.max(1, Math.ceil(distance / pxPerFrame));
   let last = start;
@@ -275,6 +295,7 @@ function setUp(html: string, followers: () => DragFollower[]) {
   document.body.innerHTML = html;
   sent = [];
   down = new Map();
+  stylusIds = new Set();
   dismissals = [];
   stopWatching = watchDrags(document.body, followers());
 }
@@ -401,6 +422,62 @@ describe('keyboardDismissFollower', () => {
       for (let y = 268; y <= TRIGGER + 20; y += 8) {
         time += 16;
         finger.move(100, y, time);
+      }
+      expect(document.activeElement).not.toBe(field);
+    });
+
+    it('follows a pen the browser takes for a scroll until it reaches the line, from its stylus touch', () => {
+      const {finger: pen, last} = drag(row, 200, 260, {
+        pointerType: 'pen',
+        stylus: true,
+      });
+      pen.takenByBrowser(last + 1);
+      let time = last + 1;
+      for (let y = 268; y <= TRIGGER + 20; y += 8) {
+        time += 16;
+        pen.move(100, y, time);
+      }
+      expect(document.activeElement).not.toBe(field);
+      // Its touch's lift ends the drag: the next drag is followed.
+      pen.up(time + REST_MS);
+      field.focus();
+      drag(row, 200, TRIGGER + 20, {id: 3, start: time + 1000});
+      expect(dismissals).toHaveLength(2);
+    });
+
+    it('follows a pen whose stylus touch comes before its pointer events', () => {
+      stylusIds.add(2);
+      const at = (y: number, time: number, first: boolean) => {
+        down.set(2, {x: 100, y, target: row});
+        if (first) {
+          touchEvent('touchstart', row, [{id: 2, x: 100, y}], time);
+          pointerEvent(
+            'pointerdown',
+            row,
+            {id: 2, x: 100, y, kind: 'pen'},
+            time,
+          );
+          return;
+        }
+        touchEvent('touchmove', row, [{id: 2, x: 100, y}], time);
+        pointerEvent('pointermove', row, {id: 2, x: 100, y, kind: 'pen'}, time);
+      };
+      at(200, 0, true);
+      let time = 0;
+      for (let y = 208; y <= 260; y += 8) {
+        time += 16;
+        at(y, time, false);
+      }
+      pointerEvent(
+        'pointercancel',
+        row,
+        {id: 2, x: 100, y: 260, kind: 'pen'},
+        time + 1,
+      );
+      for (let y = 268; y <= TRIGGER + 20; y += 8) {
+        time += 16;
+        down.set(2, {x: 100, y, target: row});
+        touchEvent('touchmove', row, [{id: 2, x: 100, y}], time);
       }
       expect(document.activeElement).not.toBe(field);
     });

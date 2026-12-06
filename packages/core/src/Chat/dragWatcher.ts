@@ -107,6 +107,12 @@ interface Follow {
   readonly tracker: VelocityTracker;
 }
 
+/** A pen's `stylus` touch (WebKit), and what it landed on. */
+interface PenTouch {
+  readonly touch: Touch;
+  readonly native: EventTarget | null;
+}
+
 const ZERO: Point = {x: 0, y: 0};
 
 /**
@@ -116,7 +122,8 @@ const ZERO: Point = {x: 0, y: 0};
  * second finger anywhere fails it; once it moves, a second contact is
  * ignored. A mouse never reaches it. Each finger's own element keeps passive
  * listeners for it, so a finger whose element leaves the page still ends.
- * Returns a function that stops following.
+ * A pen the browser takes for a scroll is followed from its touch, as a
+ * finger is. Returns a function that stops following.
  */
 export function watchDrags(
   element: Element,
@@ -315,6 +322,20 @@ export function watchDrags(
     return contact;
   };
 
+  // WebKit reports a pen twice: as pen pointer events, which sample it, and
+  // as a `stylus` touch. When the browser takes the pen for a scroll, its
+  // pointer events end at `pointercancel`, and its touch goes on to the lift,
+  // as a finger's does. So the watcher keeps the pen's touch until it ends.
+  let penTouch: PenTouch | null = null;
+
+  const forgetPenTouch = (event: TouchEvent): void => {
+    for (const touch of touchesOf(event.changedTouches)) {
+      if (touch.identifier === penTouch?.touch.identifier) {
+        penTouch = null;
+      }
+    }
+  };
+
   const onTouchStart = (event: TouchEvent): void => {
     if (!takeEvent(contacts, event)) {
       return;
@@ -327,6 +348,12 @@ export function watchDrags(
     const landed: DragContact[] = [];
     for (const touch of touchesOf(event.changedTouches)) {
       if ((touch as StylusTouch).touchType === 'stylus') {
+        penTouch = {
+          touch,
+          native: isNode(touch.target)
+            ? landedOn(event, touch.target)
+            : landedOn(event),
+        };
         continue;
       }
       const previous = restartFinger(contacts, touch.identifier);
@@ -387,6 +414,7 @@ export function watchDrags(
       forgetFinger(contacts, touch.identifier);
       lifts.push(lift);
     }
+    forgetPenTouch(end);
     ended(lifts);
   };
 
@@ -396,6 +424,7 @@ export function watchDrags(
       return;
     }
     cancelled(fingersCancelled(contacts, cancel));
+    forgetPenTouch(cancel);
   };
 
   const contacts: ContactRecords = createContactRecords({
@@ -482,10 +511,29 @@ export function watchDrags(
       return;
     }
     const id = contacts.pointerIds.get(event.pointerId);
-    if (id != null) {
-      forgetPointer(contacts, event.pointerId);
-      cancelled([id]);
+    if (id == null) {
+      return;
     }
+    forgetPointer(contacts, event.pointerId);
+    const contact = live.get(id);
+    if (penTouch == null || contact == null) {
+      cancelled([id]);
+      return;
+    }
+    // The browser took the pen: its touch, now the only channel, follows it
+    // to the lift, as a finger's touch does.
+    live.delete(id);
+    live.set(
+      trackFinger(
+        contacts,
+        penTouch.touch,
+        penTouch.native,
+        {isBlocking: false, isClaiming: false},
+        timeOf(event),
+      ),
+      contact,
+    );
+    penTouch = null;
   };
 
   /** The app lost focus, or the primary pointer turned fine: no drag goes on. */
@@ -494,6 +542,7 @@ export function watchDrags(
     ids.push(...cancelFingers(contacts));
     forgetPointers(contacts);
     forgetCancelled(contacts);
+    penTouch = null;
     cancelled(ids);
   };
 
