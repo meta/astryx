@@ -40,8 +40,12 @@ const COLLAPSIBLE_STORY = 'core-sidenav--collapsible-sidebar';
 const COLLAPSED_MENU_STORY = 'core-sidenav--collapsed-header-menu';
 
 type Mode = 'light' | 'dark';
-/** Every case runs in the Storybook default theme. */
-type Theme = 'neutral';
+/**
+ * Every case runs in the Storybook default theme. The links-menu case also
+ * runs, left to right only, in chocolate, butter, stone and gothic, where the
+ * suite link's line height differs.
+ */
+type Theme = 'neutral' | 'chocolate' | 'butter' | 'stone' | 'gothic';
 type Direction = 'ltr' | 'rtl';
 type Viewport = {width: number; height: number};
 type Check = (condition: boolean, message: string) => void;
@@ -84,8 +88,9 @@ const KNOWN: {
   {
     story: LINKS_MENU_STORY,
     rule: 'target-size',
-    within: `${TARGET} .astryx-link, ${MENU_HEADING_BUTTON} .astryx-link`,
-    reason: 'Open finding: a supporting-line link is shorter than 24 px.',
+    within: `${TARGET} .astryx-link`,
+    reason:
+      'axe measures the suite link box, not its hit layer; checkTargetSpacing measures the hit regions.',
   },
 ];
 
@@ -120,6 +125,9 @@ async function pageSensors(page: Page) {
         document.documentElement.getAttribute('data-theme') ??
         document.documentElement.style.getPropertyValue('color-scheme'),
       direction: root == null ? null : getComputedStyle(root).direction,
+      theme: document
+        .querySelector('[data-astryx-theme]')
+        ?.getAttribute('data-astryx-theme'),
       viewport: {width: innerWidth, height: innerHeight},
       dpr: devicePixelRatio,
       fonts: document.fonts.status,
@@ -308,6 +316,118 @@ async function checkFocusRing(
   return ring;
 }
 
+/**
+ * The suite link is shorter than 24 px in these themes, and its 24 px circle
+ * meets the heading link: a recorded gap in `component:SideNavHeading` AR3.
+ */
+const TARGET_SPACING_GAP: Theme[] = ['butter', 'stone', 'gothic'];
+
+/**
+ * WCAG 2.2 SC 2.5.8 for every link and button in the heading. A point is
+ * sampled every 0.25 px down and 1 px across the heading, and each target's
+ * hit region is the box of the points that land on it, so a pseudo-element
+ * hit layer and the rail's clipping count as a pointer sees them. A target
+ * under 24 px passes only if a 24 px circle centred on its region meets no
+ * other target's region and no other undersized target's circle.
+ */
+async function checkTargetSpacing(page: Page, check: Check, theme: Theme) {
+  const result = await page.locator(TARGET).evaluate(root => {
+    const near = root.getBoundingClientRect();
+    const targets = Array.from(
+      document.querySelectorAll<HTMLElement>('a[href], button'),
+    ).filter(element => {
+      const box = element.getBoundingClientRect();
+      return (
+        box.width > 0 &&
+        box.bottom > near.top - 40 &&
+        box.top < near.bottom + 40
+      );
+    });
+    const regions = new Map<
+      HTMLElement,
+      {left: number; top: number; right: number; bottom: number}
+    >();
+    for (let y = near.top - 30; y < near.bottom + 30; y += 0.25) {
+      for (let x = near.left - 30; x < near.right + 30; x += 1) {
+        const hit = document.elementFromPoint(x, y);
+        const target = hit && targets.find(element => element.contains(hit));
+        if (!target) {
+          continue;
+        }
+        const region = regions.get(target) ?? {
+          left: x,
+          top: y,
+          right: x,
+          bottom: y,
+        };
+        region.left = Math.min(region.left, x);
+        region.top = Math.min(region.top, y);
+        region.right = Math.max(region.right, x + 1);
+        region.bottom = Math.max(region.bottom, y + 0.25);
+        regions.set(target, region);
+      }
+    }
+    const items = Array.from(regions, ([element, region]) => ({
+      name: `${element.tagName.toLowerCase()} "${(
+        element.getAttribute('aria-label') ??
+        element.textContent ??
+        ''
+      ).trim()}"`,
+      ...region,
+      width: region.right - region.left,
+      height: region.bottom - region.top,
+    }));
+    const isUndersized = (item: (typeof items)[number]) =>
+      item.width < 24 || item.height < 24;
+    const centre = (item: (typeof items)[number]) => ({
+      x: (item.left + item.right) / 2,
+      y: (item.top + item.bottom) / 2,
+    });
+    return items.map(item => {
+      if (!isUndersized(item)) {
+        return {
+          name: item.name,
+          width: item.width,
+          height: item.height,
+          meets: [],
+        };
+      }
+      const {x, y} = centre(item);
+      const meets = items
+        .filter(other => other !== item)
+        .filter(other => {
+          const nearestX = Math.max(other.left, Math.min(x, other.right));
+          const nearestY = Math.max(other.top, Math.min(y, other.bottom));
+          const toRegion = Math.hypot(nearestX - x, nearestY - y);
+          const otherCentre = centre(other);
+          const toCircle = Math.hypot(otherCentre.x - x, otherCentre.y - y);
+          return toRegion < 12 || (isUndersized(other) && toCircle < 24);
+        })
+        .map(other => other.name);
+      return {name: item.name, width: item.width, height: item.height, meets};
+    });
+  });
+  const failures = result.filter(item => item.meets.length > 0);
+  if (TARGET_SPACING_GAP.includes(theme)) {
+    // The recorded gap, exactly: only the suite link misses, and only
+    // against the heading link.
+    check(
+      failures.length === 1 &&
+        failures[0].name.includes('Suite Name') &&
+        failures[0].meets.length === 1 &&
+        failures[0].meets[0].includes('Product Name') &&
+        !failures[0].meets[0].startsWith('button'),
+      `target spacing differs from the recorded ${theme} gap: ${JSON.stringify(result)}`,
+    );
+  } else {
+    check(
+      failures.length === 0,
+      `targets under 24 px fail WCAG 2.2 2.5.8 spacing: ${JSON.stringify(failures)}`,
+    );
+  }
+  return result;
+}
+
 /** Start edge of a box in the given direction. */
 function startEdge(
   box: {left: number; right: number},
@@ -379,52 +499,63 @@ for (const mode of ['light', 'dark'] as const) {
       },
     });
 
-    cases.push({
-      ...base,
-      key: `links-menu__${mode}__${direction}`,
-      group: 'links-menu',
-      story: LINKS_MENU_STORY,
-      run: async (page, check, frame) => {
-        const heading = await readHeading(page);
-        checkOneTarget(check, heading);
-        check(
-          partNamed(heading, 'a', /^Suite Name$/).length === 1,
-          'suite link missing',
-        );
-        check(
-          partNamed(heading, 'a', /^Product Name$/).length === 2,
-          'icon link and heading link must both be named by the heading',
-        );
-        const chevrons = partNamed(heading, 'button', /Product Name/);
-        check(
-          chevrons.length === 1,
-          `chevron name must contain the heading: ${JSON.stringify(heading.parts)}`,
-        );
-        const axe = await checkAxe(page, check, LINKS_MENU_STORY);
-        await frame('rest', {heading, axe});
+    const linksMenuThemes: Theme[] =
+      mode === 'light' && direction === 'ltr'
+        ? ['neutral', 'chocolate', 'butter', 'stone', 'gothic']
+        : ['neutral'];
+    for (const theme of linksMenuThemes) {
+      cases.push({
+        ...base,
+        theme,
+        key:
+          theme === 'neutral'
+            ? `links-menu__${mode}__${direction}`
+            : `links-menu__${theme}__${mode}__${direction}`,
+        group: 'links-menu',
+        story: LINKS_MENU_STORY,
+        run: async (page, check, frame) => {
+          const heading = await readHeading(page);
+          checkOneTarget(check, heading);
+          check(
+            partNamed(heading, 'a', /^Suite Name$/).length === 1,
+            'suite link missing',
+          );
+          check(
+            partNamed(heading, 'a', /^Product Name$/).length === 2,
+            'icon link and heading link must both be named by the heading',
+          );
+          const chevrons = partNamed(heading, 'button', /Product Name/);
+          check(
+            chevrons.length === 1,
+            `chevron name must contain the heading: ${JSON.stringify(heading.parts)}`,
+          );
+          const axe = await checkAxe(page, check, LINKS_MENU_STORY);
+          const targetSpacing = await checkTargetSpacing(page, check, theme);
+          await frame('rest', {heading, axe, targetSpacing});
 
-        const chevron = page
-          .locator(TARGET)
-          .getByRole('button', {name: /Product Name/});
-        const ring = await checkFocusRing(page, check, chevron, 'chevron');
-        await frame('chevron-focus-visible', {ring});
-        await page.keyboard.press('Enter');
-        await settle(page);
-        const menu = await readMenu(page);
-        check(menu.open, 'Enter on the chevron does not open the menu');
-        check(!menu.dialog, 'menu is wrapped in a dialog');
-        check(menu.menuName === 'Product Name', `menu name ${menu.menuName}`);
-        const openAxe = await checkAxe(page, check, LINKS_MENU_STORY);
-        await frame('open', {menu, axe: openAxe});
-        await page.keyboard.press('Escape');
-        await settle(page);
-        check(!(await readMenu(page)).open, 'Escape does not close the menu');
-        check(
-          await chevron.evaluate(node => node === document.activeElement),
-          'Escape does not return focus to the chevron',
-        );
-      },
-    });
+          const chevron = page
+            .locator(TARGET)
+            .getByRole('button', {name: /Product Name/});
+          const ring = await checkFocusRing(page, check, chevron, 'chevron');
+          await frame('chevron-focus-visible', {ring});
+          await page.keyboard.press('Enter');
+          await settle(page);
+          const menu = await readMenu(page);
+          check(menu.open, 'Enter on the chevron does not open the menu');
+          check(!menu.dialog, 'menu is wrapped in a dialog');
+          check(menu.menuName === 'Product Name', `menu name ${menu.menuName}`);
+          const openAxe = await checkAxe(page, check, LINKS_MENU_STORY);
+          await frame('open', {menu, axe: openAxe});
+          await page.keyboard.press('Escape');
+          await settle(page);
+          check(!(await readMenu(page)).open, 'Escape does not close the menu');
+          check(
+            await chevron.evaluate(node => node === document.activeElement),
+            'Escape does not return focus to the chevron',
+          );
+        },
+      });
+    }
 
     cases.push({
       ...base,
@@ -684,6 +815,7 @@ async function runCase(page: Page, item: AuditCase) {
     sensors = await pageSensors(page);
     check(!sensors.storybookError, 'storybook error display');
     check(sensors.mode === item.mode, `mode ${sensors.mode}`);
+    check(sensors.theme === item.theme, `theme ${sensors.theme}`);
     check(
       sensors.direction === item.direction,
       `direction ${sensors.direction}`,
