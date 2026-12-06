@@ -8,6 +8,7 @@
  * @position Local behavior coverage that remains after AST-021 migration.
  */
 
+import {Profiler, useState} from 'react';
 import {describe, it, expect, vi} from 'vitest';
 import {render, screen, fireEvent} from '@testing-library/react';
 import {SelectableCard} from './SelectableCard';
@@ -430,6 +431,32 @@ describe('the Indicator part (FR10)', () => {
       .closest('.astryx-selectable-card');
     expect(card?.querySelector('[aria-hidden="true"]')).toBeNull();
     expect(screen.getByText('Plain content').parentElement).toBe(card);
+  });
+
+  it('a group without renderIndicator commits once per update', () => {
+    let commits = 0;
+    function Plans() {
+      const [value, setValue] = useState<string | null>(null);
+      return (
+        <Profiler id="plans" onRender={() => (commits += 1)}>
+          <SelectableCardGroup
+            label="Plan"
+            type="single"
+            value={value}
+            onChange={setValue}>
+            {['a', 'b', 'c'].map(key => (
+              <SelectableCard key={key} value={key} label={key}>
+                {key}
+              </SelectableCard>
+            ))}
+          </SelectableCardGroup>
+        </Profiler>
+      );
+    }
+    render(<Plans />);
+    commits = 0;
+    fireEvent.click(screen.getByRole('radio', {name: 'b'}));
+    expect(commits).toBe(1);
   });
 
   it('updates each index when the members move, and sets isHovered for a mouse or pen but not touch', () => {

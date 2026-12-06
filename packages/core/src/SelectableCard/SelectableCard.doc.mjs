@@ -104,7 +104,7 @@ export const docs = {
       name: 'renderIndicator',
       type: '(props: SelectableCardRenderIndicatorProps) => ReactNode',
       description:
-        "Draws the card's indicator at its start, before the content. It receives `state` (`'checked'` or `'unchecked'`), `inputType` (`'radio'` or `'checkbox'`), `isHovered`, `isFocused` (the card's input has focus), `isDisabled`, `index` (the 0-based position among the group's members; `undefined` on a standalone card) and `defaultIndicator`, the theme's indicator for the input type. Without it the card draws `defaultIndicator`; `() => null` draws none. The indicator is decorative: the card's hidden input keeps the role, name and state.",
+        "Draws the card's indicator at its start, before the content. It receives `state` (`'checked'` or `'unchecked'`), `inputType` (`'radio'` or `'checkbox'`), `isHovered` (a mouse or pen is over the card), `isFocused` (the card's input has focus), `isDisabled`, `index` (the 0-based position among the group's members; `undefined` on a standalone card and before the group mounts, as in server-rendered HTML) and `defaultIndicator`, the theme's indicator for the input type. Without it the card draws `defaultIndicator`; `() => null` draws none. The indicator is decorative: the card's hidden input keeps the role, name and state.",
     },
     {
       name: 'padding',
