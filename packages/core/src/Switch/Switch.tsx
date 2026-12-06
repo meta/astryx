@@ -273,7 +273,6 @@ const pressOwnerStyles = stylex.create({
       default: null,
       [PRESS_FADING]: {
         default: pressStrengthRelease,
-        '@media (prefers-reduced-motion: reduce)': 'none',
         '@media (pointer: coarse)': 'none',
       },
     },

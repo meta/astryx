@@ -59,7 +59,10 @@ const styles = stylex.create({
     // Animation
     opacity: {
       default: 0,
-      ':popover-open': 1,
+      ':popover-open': {
+        default: 1,
+        '@starting-style': 0,
+      },
     },
     transitionProperty: 'opacity, display, overlay',
     // An opacity-only fade, which Reduce Motion keeps on every pointer.
