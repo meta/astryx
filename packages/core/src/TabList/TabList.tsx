@@ -186,11 +186,10 @@ export interface TabListProps extends Omit<BaseProps<HTMLElement>, 'onChange'> {
  *
  * A bleed is not free, though. The padding is real geometry: the strip's
  * border box sticks out of the TabList's, and any ancestor that scrolls counts
- * that as something to scroll to. So the ring's share of the bleed is taken
- * only while such a ring is drawn inside the strip, and at rest the strip is
- * exactly as wide and as tall as the TabList, as it was before the strip could
- * scroll. The indicator's share is always taken, because the indicator is
- * always drawn.
+ * that as something to scroll to. So the strip takes the ring's share only
+ * while such a ring is drawn inside it. At rest the strip is exactly as wide
+ * and as tall as the TabList. The indicator's share is always taken, because
+ * the indicator is always drawn.
  *
  * Turning the bleed on moves nothing: padding and negative margin cancel, so
  * the border box grows outwards and the content stays put.
