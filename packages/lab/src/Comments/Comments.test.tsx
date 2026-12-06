@@ -20,6 +20,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import type * as CoreHooks from '@astryxdesign/core/hooks';
 
 // jsdom has no layout, so the measuring OverflowList is replaced by one that
 // collapses exactly the comment actions a test names.
@@ -32,8 +33,7 @@ const announce = vi.hoisted(() => vi.fn());
 // Records each announcement and still speaks it through the real channel, which
 // other tests here read back.
 vi.mock('@astryxdesign/core/hooks', async importOriginal => {
-  const actual =
-    await importOriginal<typeof import('@astryxdesign/core/hooks')>();
+  const actual = await importOriginal<typeof CoreHooks>();
   return {
     ...actual,
     useAnnounce: () => {

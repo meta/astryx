@@ -19,9 +19,10 @@ import {
   it,
   vi,
 } from 'vitest';
+import type * as CoreHooks from '@astryxdesign/core/hooks';
 const announce = vi.hoisted(() => vi.fn());
 vi.mock('@astryxdesign/core/hooks', async importOriginal => ({
-  ...(await importOriginal<typeof import('@astryxdesign/core/hooks')>()),
+  ...(await importOriginal<typeof CoreHooks>()),
   useAnnounce: () => announce,
 }));
 
