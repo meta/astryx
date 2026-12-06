@@ -279,7 +279,8 @@ for all 30 shipped locales plus `pseudo`.
   argument values are primitive strings, numbers or bigints (and, for `date` and
   `time` arguments, `Date` objects), whose tag functions return text, and whose
   locale is a valid BCP 47 tag, the output is identical to the output of the reference implementation that
-  the parity test compares against. The supported subset is:
+  the parity test compares against, except that `date` and `time` arguments use
+  the Gregorian calendar whatever the locale's calendar (INV10). The supported subset is:
   - simple arguments;
   - `number` arguments with no style, the style `integer` or `percent`, or
     a skeleton of these tokens: `.0#` precision with no `/` options;
@@ -297,8 +298,7 @@ for all 30 shipped locales plus `pseudo`.
   - apostrophe quoting.
 
   The message syntax (names, keys, white space, `=N` and `offset:` values, tags,
-  and quoting) reads as the reference implementation reads it. `date` and `time` arguments use the Gregorian calendar whatever the
-  locale's calendar (INV10). Outside the
+  and quoting) reads as the reference implementation reads it. Outside the
   subset, other number skeleton tokens and date and time skeletons may format
   differently; an unread number or date skeleton token is left out and warns
   once in development.
