@@ -98,7 +98,7 @@ export const docs = {
       name: 'labelField',
       type: 'ReactElement',
       description:
-        "A TextInput or TextArea that takes the label's place, as in a \"Something else\" option. The card's `label` names it and is its placeholder, and the field shows no status of its own: show the choice's status beside the group. Focusing it or typing in it picks the card; it is reachable by Tab only while the card is picked, and the card's radio or checkbox is described by what was typed. A printable key on the card's control moves into it, and ↑ at its start moves back. Both the card's value and the field's text submit.",
+        "A TextInput or TextArea that takes the label's place, as in a \"Something else\" option. The card's `label` names it and is its placeholder, and the field shows no status of its own: show the choice's status beside the group. Focusing it or typing in it picks the card; it is reachable by Tab only while the card is picked, and the card's radio or checkbox is described by what was typed. A printable key on the card's control moves into it, and ↑ at its start moves back. The card sets the field's `id`. Both the card's value and the field's text submit.",
     },
     {
       name: 'renderIndicator',

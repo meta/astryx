@@ -432,6 +432,48 @@ describe('the Indicator part (FR10)', () => {
     expect(screen.getByText('Plain content').parentElement).toBe(card);
   });
 
+  it('updates each index when the members move, and sets isHovered for a mouse or pen but not touch', () => {
+    function Reorder({order}: {order: string[]}) {
+      return (
+        <SelectableCardGroup
+          label="Plan"
+          type="single"
+          value={null}
+          onChange={() => {}}>
+          {order.map(key => (
+            <SelectableCard
+              key={key}
+              value={key}
+              label={key}
+              renderIndicator={({index, isHovered}) => (
+                <span data-testid={`badge-${key}`}>
+                  {index}
+                  {isHovered ? ' hovered' : ''}
+                </span>
+              )}>
+              {key}
+            </SelectableCard>
+          ))}
+        </SelectableCardGroup>
+      );
+    }
+    const {rerender} = render(<Reorder order={['a', 'b', 'c']} />);
+    expect(screen.getByTestId('badge-a')).toHaveTextContent('0');
+    rerender(<Reorder order={['c', 'a', 'b']} />);
+    expect(screen.getByTestId('badge-c')).toHaveTextContent('0');
+    expect(screen.getByTestId('badge-a')).toHaveTextContent('1');
+    expect(screen.getByTestId('badge-b')).toHaveTextContent('2');
+    const cardB = screen
+      .getByRole('radio', {name: 'b'})
+      .closest('.astryx-selectable-card');
+    fireEvent.pointerEnter(cardB!, {pointerType: 'touch'});
+    expect(screen.getByTestId('badge-b')).toHaveTextContent('2');
+    fireEvent.pointerEnter(cardB!, {pointerType: 'pen'});
+    expect(screen.getByTestId('badge-b')).toHaveTextContent('2 hovered');
+    fireEvent.pointerLeave(cardB!, {pointerType: 'pen'});
+    expect(screen.getByTestId('badge-b')).toHaveTextContent('2');
+  });
+
   it('passes state, input type, disabled, the default indicator and each member index in DOM order', () => {
     const seen: Record<string, unknown> = {};
     const record =

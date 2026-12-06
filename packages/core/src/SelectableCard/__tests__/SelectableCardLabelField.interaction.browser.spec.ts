@@ -1,0 +1,102 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * @file SelectableCardLabelField.interaction.browser.spec.ts
+ * @input The built "Something else (labelField)" SelectableCardGroup story
+ * @output Real-keyboard and pointer evidence, in each browser the
+ *   interaction config runs, that a member's labelField input is a Tab stop
+ *   only while its card is picked, that arrows and typing pick the card, and
+ *   that the card's radio is described by the typed text
+ * @position Browser proof of SelectableCard FR7
+ */
+
+import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
+import {
+  DEFAULT_STORYBOOK_DIR,
+  serveStorybook,
+  type StaticServer,
+} from '@astryxdesign/a11y-spec/storybook';
+
+let storybook: StaticServer;
+
+test.beforeAll(async () => {
+  storybook = await serveStorybook(
+    process.env.ASTRYX_STORYBOOK_DIR ?? DEFAULT_STORYBOOK_DIR,
+  );
+});
+
+test.afterAll(async () => {
+  await storybook?.close();
+});
+
+async function openSomethingElse(page: Page): Promise<void> {
+  await page.goto(
+    `${storybook.origin}/iframe.html?id=core-selectablecardgroup--something-else&viewMode=story`,
+  );
+  await page
+    .getByRole('radiogroup', {
+      name: 'Which queue should the ingest service use?',
+    })
+    .waitFor();
+}
+
+const field = (page: Page) =>
+  page.getByRole('textbox', {name: 'Something else'});
+const radio = (page: Page, name: string) => page.getByRole('radio', {name});
+
+test('Tab skips the input until its card is picked; arrows pick the card; a typed letter goes into the input; ↑ returns', async ({
+  page,
+  browserName,
+}) => {
+  await openSomethingElse(page);
+  await radio(page, 'Kafka').focus();
+  await page.keyboard.press('Tab');
+  await expect(field(page)).not.toBeFocused();
+  await radio(page, 'Kafka').focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await expect(radio(page, 'Something else')).toBeFocused();
+  await expect(radio(page, 'Something else')).toBeChecked();
+  await page.keyboard.type('Pulsar');
+  await expect(field(page)).toBeFocused();
+  await expect(field(page)).toHaveValue('Pulsar');
+  await page.keyboard.press('Shift+Tab');
+  await expect(radio(page, 'Something else')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(field(page)).toBeFocused();
+  await field(page).evaluate((input: HTMLInputElement) =>
+    input.setSelectionRange(0, 0),
+  );
+  await page.keyboard.press('ArrowUp');
+  await expect(radio(page, 'Something else')).toBeFocused();
+  if (browserName === 'chromium') {
+    // Chromium's own accessibility tree: an input referenced as a
+    // description contributes its value.
+    const cdp = await page.context().newCDPSession(page);
+    const {nodes} = (await cdp.send('Accessibility.getFullAXTree')) as {
+      nodes: {
+        role?: {value?: string};
+        name?: {value?: string};
+        description?: {value?: string};
+      }[];
+    };
+    const node = nodes.find(
+      candidate =>
+        candidate.role?.value === 'radio' &&
+        candidate.name?.value === 'Something else',
+    );
+    expect(node?.description?.value).toBe('Pulsar');
+  }
+});
+
+test('a press into the input picks its card and keeps the caret there', async ({
+  page,
+}) => {
+  await openSomethingElse(page);
+  await field(page).click();
+  await expect(radio(page, 'Something else')).toBeChecked();
+  await expect(field(page)).toBeFocused();
+  await page.keyboard.type('a b');
+  await expect(field(page)).toHaveValue('a b');
+  await expect(radio(page, 'Something else')).toBeChecked();
+});

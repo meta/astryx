@@ -108,6 +108,7 @@ import {InputGroupInternalContext} from '../InputGroup/InputGroupInternalContext
 import {
   LabelFieldHostContext,
   labelFieldControlProps,
+  labelFieldStyles,
 } from '../SelectableCard/labelFieldHost';
 import type {BaseProps} from '../BaseProps';
 import {
@@ -362,20 +363,13 @@ export function TextInput({
   const inputGroup = useInputGroup();
   const inputGroupState = use(InputGroupInternalContext);
   const labelFieldHost = use(LabelFieldHostContext);
-  useDevWarning(
-    'TextInput',
-    process.env.NODE_ENV !== 'production'
-      ? `${statusProp != null ? 'status' : 'statusVariant'} is ignored inside a labelField; show the choice's status on its group.`
-      : '',
-    labelFieldHost != null && (statusProp ?? statusVariantProp) != null,
-  );
   // Inside a labelField the field shows no status; the group shows it.
   const status = labelFieldHost == null ? statusProp : undefined;
   const statusVariant = statusVariantProp ?? 'attached';
   const isDisabled =
     isDisabledProp ||
     inputGroupState.isDisabled ||
-    (labelFieldHost?.isDisabled ?? false);
+    !!labelFieldHost?.isDisabled;
   const {rest, container} = useFieldInputStyling('TextInput', restProps, {
     containerXstyle,
     containerClassName,
@@ -552,7 +546,7 @@ export function TextInput({
           status && !isDisabled && inputStatusHoverShadowStyles[status.type],
           status && inputStatusFocusWithinStyles[status.type],
           inputGroup && groupStyles.inGroup,
-          labelFieldHost != null && inputWrapperStyles.labelField,
+          labelFieldHost != null && labelFieldStyles.box,
           controlXstyle,
         ),
         controlClassName,

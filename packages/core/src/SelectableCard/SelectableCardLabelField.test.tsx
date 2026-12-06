@@ -156,6 +156,82 @@ describe('SelectableCard labelField (FR7, spec:AST-144 FR7–FR12)', () => {
     expect(onChange).toHaveBeenCalledWith(true);
   });
 
+  it("keeps the card label in the input's name beside a caller aria-labelledby, chains a caller onInput, and ↑ returns from an email field", () => {
+    const onInput = vi.fn();
+    const onChange = vi.fn();
+    render(
+      <>
+        <span id="hint">Hint</span>
+        <SelectableCard
+          label="Other address"
+          isSelected
+          onChange={onChange}
+          labelField={
+            <TextInput
+              label="Other address"
+              type="email"
+              value=""
+              onChange={() => {}}
+              aria-labelledby="hint"
+              onInput={onInput}
+            />
+          }
+        />
+      </>,
+    );
+    const input = screen.getByRole('textbox', {name: 'Other address'});
+    expect(input).not.toHaveAttribute('aria-labelledby');
+    fireEvent.input(input, {target: {value: 'a@b.c'}});
+    expect(onInput).toHaveBeenCalledTimes(1);
+    act(() => {
+      input.focus();
+    });
+    fireEvent.keyDown(input, {key: 'ArrowUp'});
+    expect(document.activeElement).toBe(
+      screen.getByRole('checkbox', {name: 'Other address'}),
+    );
+  });
+
+  it('a TextArea over its maxLength inside a labelField is not marked invalid and has no counter', () => {
+    render(
+      <SelectableCard
+        label="Details"
+        isSelected
+        onChange={() => {}}
+        labelField={
+          <TextArea
+            label="Details"
+            value="too long"
+            onChange={() => {}}
+            maxLength={3}
+          />
+        }
+      />,
+    );
+    const area = screen.getByRole('textbox', {name: 'Details'});
+    expect(area).not.toHaveAttribute('aria-invalid');
+    expect(area).not.toHaveAttribute('aria-describedby');
+  });
+
+  it('warns once in development when a caller sets an id inside a labelField', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(
+      <SelectableCard
+        label="Note"
+        isSelected
+        onChange={() => {}}
+        labelField={
+          <TextInput id="mine" label="Note" value="" onChange={() => {}} />
+        }
+      />,
+    );
+    expect(screen.getByRole('textbox', {name: 'Note'}).id).not.toBe('mine');
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('id on a labelField is ignored'),
+    );
+    warn.mockRestore();
+  });
+
   it('ignores the input status inside a labelField and warns once in development', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     render(
@@ -176,7 +252,9 @@ describe('SelectableCard labelField (FR7, spec:AST-144 FR7–FR12)', () => {
     const input = screen.getByRole('textbox', {name: 'Note'});
     expect(input).not.toHaveAttribute('aria-invalid');
     expect(screen.queryByText('Required')).toBeNull();
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('TextInput:'));
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('status on a labelField is ignored'),
+    );
     warn.mockRestore();
   });
 });

@@ -13,7 +13,7 @@ review_triggers: [behavior, interaction, accessibility]
 verified_by:
   [
     packages/core/src/SelectableCard/SelectableCardLabelField.test.tsx,
-    packages/core/src/SelectableCardGroup/__tests__/SelectableCardGroupRadio.a11y.chromium.spec.ts,
+    packages/core/src/SelectableCard/__tests__/SelectableCardLabelField.interaction.browser.spec.ts,
   ]
 parent_component: component:SelectableCard
 references:
@@ -113,15 +113,14 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Verification map
 
-| Contract | Verification                                                      | Representative states                              | Mutation or failure expectation                                                 |
-| -------- | ----------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------- |
-| FR1–FR3  | `SelectableCardLabelField.test.tsx`                               | TextInput and TextArea; picked, unpicked, disabled | An input outside a `labelField` that changes, or one that does not pick, fails. |
-| AR1      | `SelectableCardGroupRadio.a11y.chromium.spec.ts` labelField cases | Typed text; Chromium accessibility tree            | A control not described by the typed text fails.                                |
+| Contract | Verification                                           | Representative states                              | Mutation or failure expectation                                                 |
+| -------- | ------------------------------------------------------ | -------------------------------------------------- | ------------------------------------------------------------------------------- |
+| FR1–FR3  | `SelectableCardLabelField.test.tsx`                    | TextInput and TextArea; picked, unpicked, disabled | An input outside a `labelField` that changes, or one that does not pick, fails. |
+| AR1      | `SelectableCardLabelField.interaction.browser.spec.ts` | Typed text; Chromium accessibility tree            | A control not described by the typed text fails.                                |
 
 ## Decision log
 
-None yet: FR1 awaits the owner's decision (`architecture:knowledge-contracts`
-DEC-22).
+None.
 
 ## Open questions
 

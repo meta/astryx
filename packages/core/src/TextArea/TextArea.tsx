@@ -74,6 +74,7 @@ import {useMergedRefs} from '../hooks/useMergedRefs';
 import {
   LabelFieldHostContext,
   labelFieldControlProps,
+  labelFieldStyles,
 } from '../SelectableCard/labelFieldHost';
 import {useBusyAnnouncement} from '../hooks/useBusyAnnouncement';
 import type {FieldStatusPlacement} from '../Field/fieldStatusPlacement';
@@ -439,7 +440,7 @@ export function TextArea({
   autoCapitalize,
   hasAutoCorrect,
   onPaste,
-  maxLength,
+  maxLength: maxLengthProp,
   htmlMaxLength,
   hasAutoFocus = false,
   size: sizeProp,
@@ -460,17 +461,12 @@ export function TextArea({
   ...restProps
 }: TextAreaProps) {
   const labelFieldHost = use(LabelFieldHostContext);
-  useDevWarning(
-    'TextArea',
-    process.env.NODE_ENV !== 'production'
-      ? `${statusProp != null ? 'status' : 'statusVariant'} is ignored inside a labelField; show the choice's status on its group.`
-      : '',
-    labelFieldHost != null && (statusProp ?? statusVariantProp) != null,
-  );
   // Inside a labelField the field shows no status; the group shows it.
   const status = labelFieldHost == null ? statusProp : undefined;
   const statusVariant = statusVariantProp ?? 'attached';
-  const isDisabled = isDisabledProp || (labelFieldHost?.isDisabled ?? false);
+  const isDisabled = isDisabledProp || !!labelFieldHost?.isDisabled;
+  // Inside a labelField the field shows no counter and no over-limit state.
+  const maxLength = labelFieldHost == null ? maxLengthProp : undefined;
   const {rest, container} = useFieldInputStyling('TextArea', restProps, {
     containerXstyle,
     containerClassName,
@@ -651,7 +647,7 @@ export function TextArea({
           status && inputStatusBorderStyles[status.type],
           status && !isDisabled && inputStatusHoverShadowStyles[status.type],
           status && inputStatusFocusWithinStyles[status.type],
-          labelFieldHost != null && inputWrapperStyles.labelField,
+          labelFieldHost != null && labelFieldStyles.box,
           controlXstyle,
         ),
         controlClassName,
@@ -740,7 +736,7 @@ export function TextArea({
         </span>
       )}
       {/* eslint-disable-next-line @astryx/no-nullish-jsx-guard -- `maxLength` is a number; 0 still shows its counter */}
-      {maxLength != null && !labelFieldHost && (
+      {maxLength != null && (
         <div
           id={counterID}
           {...mergeProps(

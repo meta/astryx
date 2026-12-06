@@ -13,6 +13,8 @@
  */
 
 import type {FocusEvent, KeyboardEvent, RefObject} from 'react';
+import * as stylex from '@stylexjs/stylex';
+import {borderVars, spacingVars} from '../theme/tokens.stylex';
 import {createLayerScopedContext} from '../Layer/layerScopedContext';
 
 /** The member around a `labelField` input. */
@@ -42,11 +44,22 @@ LabelFieldHostContext.displayName = 'LabelFieldHostContext';
 
 type FieldControl = HTMLInputElement | HTMLTextAreaElement;
 
+/** The field's box inside a labelField: a borderless line that keeps its focus ring. */
+export const labelFieldStyles = stylex.create({
+  box: {
+    borderColor: 'transparent',
+    backgroundColor: 'transparent',
+    // Its text lines up with the other members' labels.
+    marginInlineStart: `calc(-1 * ${spacingVars['--spacing-2']} - ${borderVars['--border-width']})`,
+  },
+});
+
 /**
  * The props a TextInput or TextArea puts on its native control inside a
  * labelField, after its own: the member names it and is its placeholder,
  * focusing or typing picks the member, it is a Tab stop only while the member
- * is picked, and ↑ at the very start returns to the member's control.
+ * is picked, and ↑ at the very start returns to the member's control. The
+ * member's input id replaces a caller's `id`.
  */
 export function labelFieldControlProps<T extends FieldControl>(
   host: LabelFieldHost,
@@ -57,19 +70,17 @@ export function labelFieldControlProps<T extends FieldControl>(
     id: host.inputID,
     placeholder: host.label,
     'aria-label': host.label,
+    'aria-labelledby': undefined,
     tabIndex: host.isPicked ? undefined : -1,
-    onInput: host.pick,
+    // Capture leaves a caller's onInput in place.
+    onInputCapture: host.pick,
     onFocus: (event: FocusEvent<T>) => {
       host.pick();
       onFocus?.(event);
     },
     onKeyDown: (event: KeyboardEvent<T>) => {
-      const {selectionStart, selectionEnd} = event.currentTarget;
-      if (
-        event.key === 'ArrowUp' &&
-        selectionStart === 0 &&
-        selectionEnd === 0
-      ) {
+      // An email field reports no caret, so ↑ always returns from it.
+      if (event.key === 'ArrowUp' && !event.currentTarget.selectionEnd) {
         event.preventDefault();
         host.controlRef.current?.focus();
         return;

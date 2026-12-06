@@ -34,15 +34,6 @@ import {
  * (e.g. padding, alignItems, gap) as needed.
  */
 export const inputWrapperStyles = stylex.create({
-  // Inside a member's labelField: a borderless line in the member's label
-  // place.
-  // It keeps the focus ring.
-  labelField: {
-    borderColor: 'transparent',
-    backgroundColor: 'transparent',
-    // Its text lines up with the other members' labels.
-    marginInlineStart: `calc(-1 * ${spacingVars['--spacing-2']} - ${borderVars['--border-width']})`,
-  },
   base: {
     boxSizing: 'border-box',
     position: 'relative',
