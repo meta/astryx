@@ -31,6 +31,8 @@ import {
   generateTypeScaleComponents,
   type TypeScaleConfig,
 } from './expandTypeScale';
+import {toRemSizeToken} from './remSizeTokens';
+
 import {
   expandThemeMotion,
   MOTION_TEMPO_PROPERTY,
@@ -370,6 +372,10 @@ export function resolveThemeValues(
         }
       }
     }
+  }
+
+  for (const [name, value] of Object.entries(tokens)) {
+    tokens[name] = toRemSizeToken(name, value);
   }
 
   // At 'standard', --ease-entrance and --ease-move equal the resolved
