@@ -17,17 +17,10 @@
  * TouchDateTimeField.tsx and DateInputTouch.test.tsx.
  */
 
-import {
-  memo,
-  useCallback,
-  useEffect,
-  useImperativeHandle,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import {memo, useCallback, useImperativeHandle, useRef, useState} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {useCommittedRef} from '../hooks/useCommittedRef';
+import {useMergedRefs} from '../hooks/useMergedRefs';
 import {usePager} from '../hooks/usePager';
 import {UIKIT_GESTURES} from '../motion/uikit/gestures';
 import {observeResize} from '../utils/sharedResizeObserver';
@@ -158,23 +151,6 @@ function MonthPagerComponent({
     },
   });
 
-  // Syncs the pane width with the viewport's size, through the shared resize
-  // observer. It measures once on registration, then on every resize.
-  useLayoutEffect(() => {
-    const viewport = viewportRef.current;
-    if (viewport == null) {
-      return;
-    }
-    return observeResize(viewport, () => {
-      // Ignore zero: the picker can be mounted inside something not yet
-      // displayed (a closed BottomSheet).
-      const measured = viewport.clientWidth;
-      if (measured > 0) {
-        setPaneSize(measured);
-      }
-    });
-  }, []);
-
   // The settle's frames, read for the title until the grid rests.
   const settleFrameRef = useRef<number | null>(null);
   const followSettle = useCallback(() => {
@@ -194,44 +170,37 @@ function MonthPagerComponent({
     };
     settleFrameRef.current = requestAnimationFrame(step);
   }, [pager, report, rowCount]);
-  // Synchronizes with the browser's frame loop: stops reading a settle's
-  // frames once the grid unmounts.
-  useEffect(
-    () => () => {
-      if (settleFrameRef.current != null) {
-        cancelAnimationFrame(settleFrameRef.current);
-      }
-    },
-    [],
-  );
-
   // The title follows the drag: the month nearest the offset, reported as the
   // content crosses half a page (UIDatePicker's
   // `datePicker.calendar.pager.titleFollows`). The pager's own listener runs
-  // first, so the position read here is the one this move wrote.
-  useEffect(
-    () =>
-      pager.pan.addListener(recognizer => {
-        const state = recognizer.state;
-        if (state === 'began' || state === 'changed') {
-          report(
-            clampIndex(
-              pager.nearestPage(pager.presentation()),
-              0,
-              rowCount - 1,
-            ),
-          );
-        } else if (state === 'ended' || state === 'cancelled') {
-          // Not at the lift: the settle carries the title on, changing it as
-          // the content crosses half a page, as during the drag. Its first
-          // two frames report nothing. So the owner's render stays out of
-          // Mobile Safari's hand-off of the settle to the compositor, as the
-          // pager's own report does.
-          followSettle();
-        }
-      }),
+  // first, so the position read here is the one this move wrote. The track
+  // holds the listener while it is mounted.
+  const followPan = useCallback(
+    (track: HTMLDivElement | null) =>
+      track == null
+        ? undefined
+        : pager.pan.addListener(recognizer => {
+            const state = recognizer.state;
+            if (state === 'began' || state === 'changed') {
+              report(
+                clampIndex(
+                  pager.nearestPage(pager.presentation()),
+                  0,
+                  rowCount - 1,
+                ),
+              );
+            } else if (state === 'ended' || state === 'cancelled') {
+              // Not at the lift: the settle carries the title on, changing it as
+              // the content crosses half a page, as during the drag. Its first
+              // two frames report nothing. So the owner's render stays out of
+              // Mobile Safari's hand-off of the settle to the compositor, as the
+              // pager's own report does.
+              followSettle();
+            }
+          }),
     [pager, report, rowCount, followSettle],
   );
+  const trackRefs = useMergedRefs(trackRef, followPan);
 
   // An arrow, a key or the wheels name the month. The settle they interrupt
   // stops reporting, so the title stays on that month
@@ -242,6 +211,50 @@ function MonthPagerComponent({
       settleFrameRef.current = null;
     }
   }, []);
+
+  // The viewport measures the pane width through the shared resize observer:
+  // once as it mounts, then on every resize (rotation, a split-screen
+  // change). As it unmounts, it stops reading a settle's frames.
+  const measureViewport = useCallback(
+    (viewport: HTMLDivElement | null) => {
+      if (viewport == null) {
+        return;
+      }
+      const stopObserving = observeResize(viewport, () => {
+        // Ignore zero: the picker can be mounted inside something not yet
+        // displayed (a closed BottomSheet).
+        const measured = viewport.clientWidth;
+        if (measured > 0) {
+          setPaneSize(measured);
+        }
+      });
+      return () => {
+        stopObserving();
+        stopFollowingSettle();
+      };
+    },
+    [stopFollowingSettle],
+  );
+  const viewportRefs = useMergedRefs(viewportRef, measureViewport);
+
+  // The rows whose panes are mounted now, kept by each pane's ref.
+  const mountedRowsRef = useRef(new Set<number>());
+  // A far jump moves the track when the target's pane mounts, before paint.
+  const handlePaneMount = useCallback(
+    (monthIndex: number, isMounted: boolean) => {
+      const row = monthIndex - minMonthIndex;
+      if (!isMounted) {
+        mountedRowsRef.current.delete(row);
+        return;
+      }
+      mountedRowsRef.current.add(row);
+      if (pendingRowRef.current === row) {
+        pendingRowRef.current = null;
+        pager.goTo(row, {animated: false});
+      }
+    },
+    [pager, minMonthIndex],
+  );
 
   const scrollToMonth = useCallback(
     (monthIndex: number, behavior: ScrollBehavior = 'smooth') => {
@@ -260,27 +273,19 @@ function MonthPagerComponent({
         pager.goTo(row, {animated: true});
         return;
       }
-      // Beyond the mounted window there is no pane at the target yet: mount
-      // it first, then move (the layout effect below). A jump that far is
-      // never worth animating either.
+      // A jump that far is never worth animating. When the target's pane is
+      // mounted, the track moves now. Otherwise the pane mounts first, and
+      // its ref moves the track.
+      if (mountedRowsRef.current.has(row)) {
+        pendingRowRef.current = null;
+        pager.goTo(row, {animated: false});
+        return;
+      }
       pendingRowRef.current = row;
       setCenterRow(row);
     },
     [minMonthIndex, rowCount, pager, stopFollowingSettle],
   );
-
-  // Synchronizes the pager's position with the DOM. A far jump moves once
-  // the render that mounts the target's pane commits, before paint. It has
-  // no dependencies: it costs a null check and must run on whichever render
-  // mounts the pending row's pane.
-  useLayoutEffect(() => {
-    const row = pendingRowRef.current;
-    if (row == null) {
-      return;
-    }
-    pendingRowRef.current = null;
-    pager.goTo(row, {animated: false});
-  });
 
   useImperativeHandle(handleRef, () => ({scrollToMonth}), [scrollToMonth]);
 
@@ -305,10 +310,10 @@ function MonthPagerComponent({
 
   return (
     <div
-      ref={viewportRef}
+      ref={viewportRefs}
       data-scroller="months"
       {...stylex.props(styles.viewport)}>
-      <div ref={trackRef} {...stylex.props(styles.track)}>
+      <div ref={trackRefs} {...stylex.props(styles.track)}>
         {paneSize > 0 &&
           rowsIn(visibleRows).map(row => (
             <MonthPane
@@ -327,6 +332,7 @@ function MonthPagerComponent({
               onDayFocus={handleDayFocus}
               hasTabStop={row === centerRow}
               paneStyle={styles.paneLayer}
+              onMountChange={handlePaneMount}
             />
           ))}
       </div>
