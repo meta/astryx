@@ -557,32 +557,34 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
     };
   }, [inputControlRef, focusEditableAtEnd]);
 
-  // Syncs the contentEditable DOM with the controlled `value`.
-  useEffect(() => {
-    if (controlledValue === undefined || !editableRef.current) {
-      return;
-    }
-    const pendingEchoes = pendingEchoesRef.current;
-    if (pendingEchoes[0] === controlledValue) {
-      pendingEchoes.shift();
-      return;
-    }
-    const editable = editableRef.current;
-    if (serialize(editable) !== controlledValue) {
-      pendingEchoes.length = 0;
-      const wasFocused = document.activeElement === editable;
-      restoreValueRef.current(controlledValue);
-      // Replacing the children moves any caret in the editable to offset 0.
-      // If the editable had focus, put the caret at the end.
-      // The next keystroke then appends.
-      if (wasFocused) {
-        placeCaretAtEnd(editable);
+  // Syncs the contentEditable DOM with the controlled `value` from a ref
+  // callback keyed on the value: React calls it at each commit that changes
+  // the value, in the layout phase, before paint.
+  const editableCallbackRef = useCallback(
+    (editable: HTMLDivElement | null) => {
+      editableRef.current = editable;
+      if (controlledValue === undefined || editable == null) {
+        return;
       }
-      setIsEmpty(controlledValue.length === 0);
-    } else {
-      pendingEchoes.length = 0;
-    }
-  }, [controlledValue]);
+      const pendingEchoes = pendingEchoesRef.current;
+      if (pendingEchoes[0] === controlledValue) {
+        pendingEchoes.shift();
+        return;
+      }
+      if (serialize(editable) !== controlledValue) {
+        pendingEchoes.length = 0;
+        const wasFocused = document.activeElement === editable;
+        restoreValueRef.current(controlledValue);
+        if (wasFocused) {
+          placeCaretAtEnd(editable);
+        }
+        setIsEmpty(controlledValue.length === 0);
+      } else {
+        pendingEchoes.length = 0;
+      }
+    },
+    [controlledValue],
+  );
 
   const cleanupPortalsRef = useRef<(() => void) | null>(null);
   const emitChangeVersionRef = useRef(0);
@@ -946,7 +948,7 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
         </div>
       )}
       <div
-        ref={editableRef}
+        ref={editableCallbackRef}
         aria-label={label}
         aria-describedby={rest['aria-describedby']}
         // Explicit in both states: losing editability must not lose focus.
