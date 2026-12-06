@@ -6,10 +6,11 @@
  * @file useScrollOverflow.ts
  * @input React refs, state and effects, and react-dom's flushSync
  * @output useScrollOverflow, which tracks the overflow at the scroll edges,
- *   and the internal useShownScrollOverflow, which can also measure from a
- *   position its caller reports
+ *   the internal useShownScrollOverflow, which can also measure from a
+ *   position its caller reports, and the internal revealInScroller, which
+ *   scrolls a strip the least distance that shows one of its items
  * @position Core hook; used by Carousel and TabList for fade-edge and button
- *   state
+ *   state, and by TabList and SegmentedControl to reveal an item
  *
  * SYNC: When modified, update:
  * - /packages/core/src/hooks/index.ts
@@ -18,6 +19,7 @@
 import {useState, useCallback, useEffect, useRef} from 'react';
 import {flushSync} from 'react-dom';
 import {observeResizeAfterLayout} from '../utils/sharedResizeObserver';
+import {isRtlElement} from './isRtlElement';
 
 /**
  * Where the content is shown while something other than scrolling moves it:
@@ -329,4 +331,37 @@ export function useShownScrollOverflow() {
     followShown,
     ...state,
   };
+}
+
+/**
+ * Scrolls `scroller` the least distance that shows all of `item`, inside its
+ * inline scroll padding. An item wider than that space shows from its reading
+ * start, as `scrollIntoView({inline: 'nearest'})` does. The scroll is
+ * instant: the scroller arrives already showing the item.
+ */
+export function revealInScroller(
+  scroller: HTMLElement | null,
+  item: HTMLElement | null,
+): void {
+  if (scroller == null || item == null) {
+    return;
+  }
+  const view = scroller.getBoundingClientRect();
+  const box = item.getBoundingClientRect();
+  const inset = parseFloat(getComputedStyle(scroller).scrollPaddingLeft) || 0;
+  const pastEnd = box.right - (view.right - inset);
+  const pastStart = box.left - (view.left + inset);
+  const isTooWide = box.width > view.width - 2 * inset;
+  const delta = isTooWide
+    ? isRtlElement(scroller)
+      ? pastEnd
+      : pastStart
+    : pastEnd > 0
+      ? pastEnd
+      : pastStart < 0
+        ? pastStart
+        : 0;
+  if (delta !== 0) {
+    scroller.scrollBy({left: delta, behavior: 'instant'});
+  }
 }

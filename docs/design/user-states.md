@@ -62,7 +62,9 @@ surface.
   keep its raised selected surface during pointer hold; only an unselected item
   receives the pressed overlay. Under the touch presentation that surface lifts,
   as UISegmentedControl's does (`component:SegmentedControl` FR14); under a fine
-  primary pointer it stays unchanged. Its press timing follows `spec:AST-094`
+  primary pointer it stays unchanged. While a SegmentedControl's track scrolls,
+  nothing lifts and the held selected surface shows no response
+  (`component:SegmentedControl` FR15). Its press timing follows `spec:AST-094`
   FR11.
 
 ## Anatomy and hierarchy

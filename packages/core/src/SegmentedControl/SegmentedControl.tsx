@@ -17,7 +17,13 @@
  * - /packages/cli/assets/templates/blocks/components/SegmentedControl/ (showcase blocks)
  */
 
-import React, {useMemo, useCallback, useRef, type ReactNode} from 'react';
+import React, {
+  useMemo,
+  useCallback,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {colorVars, spacingVars, radiusVars} from '../theme/tokens.stylex';
 import {SegmentedControlContext} from './SegmentedControlContext';
@@ -40,6 +46,13 @@ import {themeProps} from '../utils/themeProps';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useTouchPresentation} from '../utils/touchPresentation';
 import {useSegmentedSelectionMotion} from './useSegmentedSelectionMotion';
+import {observeResizeAfterLayout} from '../utils/sharedResizeObserver';
+import {observeMutations} from '../utils/sharedMutationObserver';
+import {revealInScroller} from '../hooks/useScrollOverflow';
+import {subscribeInput} from '../utils/inputStream';
+import {isPrimaryClick} from '../utils/primaryClick';
+import {cancelRevealsFocus} from './useSegmentedTouchTracking';
+import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 
 export interface SegmentedControlProps extends Omit<
   BaseProps<HTMLDivElement>,
@@ -100,6 +113,17 @@ export interface SegmentedControlProps extends Omit<
 // =============================================================================
 
 const styles = stylex.create({
+  // While the segments at their minimum are wider than the control's box, the
+  // track scrolls them inside its own box.
+  scrolling: {
+    overflowX: 'auto',
+    // `overflow-x: auto` makes the block axis scroll too; a vertical swipe
+    // must scroll the page, not the segments.
+    overflowY: 'hidden',
+    overscrollBehaviorX: 'contain',
+    scrollbarWidth: 'thin',
+    scrollPaddingInline: 'var(--_segmented-control-padding)',
+  },
   container: {
     // The lens's containing block and stacking context. The lens sits at
     // z-index -1 inside it: above the track's own background, below every
@@ -110,20 +134,11 @@ const styles = stylex.create({
     alignItems: 'center',
     width: 'fit-content',
     // Hug sizes to its segments but never past its container: in a narrow
-    // card or a phone row the segments shrink and their labels truncate
-    // instead of the control running off the edge. The cap and the min-size
-    // reset apply only when a segment has a visible label to truncate
-    // (icon-only segments carry `aria-label` and keep their size): a control
-    // of icon-only segments has nothing that can shrink, and squeezing it
-    // would leave segments hanging outside its track.
-    maxWidth: {
-      default: 'none',
-      ':has([role="radio"]:not([aria-label]))': '100%',
-    },
-    minWidth: {
-      default: 'auto',
-      ':has([role="radio"]:not([aria-label]))': 0,
-    },
+    // card or a phone row labelled segments shrink and their labels truncate,
+    // and segments that still do not fit scroll inside the track instead of
+    // running off the edge. Icon-only segments keep their size and scroll.
+    maxWidth: '100%',
+    minWidth: 0,
     gap: spacingVars['--spacing-0-5'],
     '--_segmented-control-padding': spacingVars['--spacing-0-5'],
     padding: 'var(--_segmented-control-padding)',
@@ -328,14 +343,82 @@ export function SegmentedControl({
   // duration and easing.
   const isTouchPresentation = useTouchPresentation().isTouch;
   const trackRef = useRef<HTMLDivElement | null>(null);
+  const [isScrolling, setIsScrolling] = useState(false);
+  const isScrollingRef = useRef(false);
+  // The track scrolls while its segments, each at its minimum target, are
+  // wider than the control's box. The track is capped at its
+  // container, so its own width is the room it has.
+  const measureScrolling = useCallback(() => {
+    const track = trackRef.current;
+    if (track == null) {
+      return;
+    }
+    const next = minimumTrackWidth(track) > track.offsetWidth + 0.5;
+    if (next !== isScrollingRef.current) {
+      isScrollingRef.current = next;
+      setIsScrolling(next);
+    }
+  }, []);
+  // Selection changes segment widths (the selected label is bolder), so a
+  // segment that focus selects comes into view again once the new value
+  // has laid out.
+  const revealAfterSelectRef = useRef<{
+    segment: HTMLElement;
+    value: string;
+  } | null>(null);
+  useIsomorphicLayoutEffect(() => {
+    const pending = revealAfterSelectRef.current;
+    revealAfterSelectRef.current = null;
+    const track = trackRef.current;
+    if (!isScrollingRef.current || track == null) {
+      return;
+    }
+    // A parent that kept its value leaves nothing to reveal.
+    if (pending != null && pending.value === value) {
+      revealInScroller(track, pending.segment);
+      return;
+    }
+    // A press or click selected the focused segment: its new width can push
+    // its edge out of view again.
+    const focused = track.ownerDocument.activeElement;
+    if (
+      focused instanceof HTMLElement &&
+      track.contains(focused) &&
+      focused.dataset.value === value
+    ) {
+      revealInScroller(track, focused);
+    }
+  }, [value]);
+  const observeTrack = useCallback(
+    (track: HTMLDivElement | null) => {
+      if (track == null) {
+        return undefined;
+      }
+      const stop = observeResizeAfterLayout(track, measureScrolling);
+      // Segments added or removed change the room they need, though the
+      // track may keep its size.
+      const stopMutations = observeMutations(
+        track,
+        {childList: true},
+        measureScrolling,
+      );
+      return () => {
+        stop?.();
+        stopMutations();
+      };
+    },
+    [measureScrolling],
+  );
   // Every pointer's press is tracked. A drag from the selected segment
   // carries the lens, and the lift commits the segment nearest the pointer.
-  // A lift outside the control commits nothing.
+  // While the track scrolls, a swipe scrolls it, nothing drags, and a lift
+  // counts only on the track's visible part.
   const {selection, attachTrack} = useSegmentedSelectionMotion(
     trackRef,
     value,
     isTouchPresentation,
     !isDisabled,
+    !isScrolling,
   );
 
   // Disabled-reason tooltip. Applies to the whole-group disabled state. The
@@ -388,6 +471,50 @@ export function SegmentedControl({
     [selection, isDisabled, onKeyDownProp, hint, handleKeyDown],
   );
 
+  // A pointer held on a scrolling track keeps the content under it. The
+  // press tracker reveals at a primary press's lift in an enabled control.
+  // Any other press (a disabled control, a context click) reveals the
+  // focused segment at its release here. A cancel that is a scroll reveals
+  // nothing.
+  const isPointerHeldRef = useRef(false);
+  const handleContainerPointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      const view = e.currentTarget.ownerDocument.defaultView;
+      if (!isScrollingRef.current || isPointerHeldRef.current || view == null) {
+        return;
+      }
+      isPointerHeldRef.current = true;
+      const track = e.currentTarget;
+      const {pointerType} = e;
+      const isTrackedPress =
+        !isDisabled && (e.pointerType === 'touch' || isPrimaryClick(e));
+      const finish = (event: PointerEvent) => {
+        stopUp();
+        stopCancel();
+        isPointerHeldRef.current = false;
+        if (isTrackedPress || !isScrollingRef.current) {
+          return;
+        }
+        if (
+          event.type === 'pointercancel' &&
+          !cancelRevealsFocus(pointerType, track.ownerDocument)
+        ) {
+          return;
+        }
+        const focused = track.ownerDocument.activeElement;
+        if (focused instanceof HTMLElement && track.contains(focused)) {
+          revealInScroller(
+            track,
+            focused.closest<HTMLElement>('[role="radio"]'),
+          );
+        }
+      };
+      const stopUp = subscribeInput(view, 'pointerup', finish);
+      const stopCancel = subscribeInput(view, 'pointercancel', finish);
+    },
+    [isDisabled],
+  );
+
   // Selection-follows-focus (APG radiogroup): useListFocus only *moves* focus,
   // so whenever it lands focus on a new radio (arrow/Home/End, or a click) we
   // select that radio's value. Reading the focused element's data-value here
@@ -399,6 +526,21 @@ export function SegmentedControl({
     (e: React.FocusEvent<HTMLDivElement>) => {
       hint.onFocus(e);
       handleFocus(e);
+      // A focused segment in a scrolling track comes into view. A press's
+      // focus moves nothing: the content must stay under the pointer, and
+      // the lift reveals the segment it selects.
+      if (
+        isScrollingRef.current &&
+        !selection.isPressing() &&
+        !isPointerHeldRef.current
+      ) {
+        revealInScroller(
+          e.currentTarget,
+          (e.target as HTMLElement | null)?.closest<HTMLElement>(
+            '[role="radio"]',
+          ) ?? null,
+        );
+      }
       if (isDisabled) {
         return;
       }
@@ -425,6 +567,7 @@ export function SegmentedControl({
       }
       const nextValue = focused.dataset.value;
       if (nextValue != null && nextValue !== value) {
+        revealAfterSelectRef.current = {segment: focused, value: nextValue};
         onChange(nextValue);
       }
     },
@@ -442,6 +585,7 @@ export function SegmentedControl({
         ? disabledMessageTooltip.describedBy
         : undefined,
       isTouchPresentation,
+      isScrolling,
     }),
     [
       value,
@@ -452,8 +596,11 @@ export function SegmentedControl({
       showsDisabledMessage,
       disabledMessageTooltip.describedBy,
       isTouchPresentation,
+      isScrolling,
     ],
   );
+
+  const callerProps = withholdCallerHandlers(rest, isDisabled);
 
   return (
     <SegmentedControlContext value={contextValue}>
@@ -462,10 +609,11 @@ export function SegmentedControl({
           ref,
           listRef,
           trackRef,
+          observeTrack,
           attachTrack,
           disabledMessageTooltip.ref,
         )}
-        {...withholdCallerHandlers(rest, isDisabled)}
+        {...callerProps}
         role="radiogroup"
         aria-label={label}
         aria-disabled={isDisabled || undefined}
@@ -475,6 +623,10 @@ export function SegmentedControl({
           showsDisabledMessage ? disabledMessageTooltip.describedBy : undefined,
         )}
         onKeyDown={handleContainerKeyDown}
+        onPointerDown={chainEventHandlers(
+          callerProps.onPointerDown,
+          handleContainerPointerDown,
+        )}
         // The public API promises no cancellation of focus behavior, so a
         // caller's preventDefault() does not stop the hint, the Tab-stop
         // sync, or selection-follows-focus.
@@ -488,6 +640,7 @@ export function SegmentedControl({
             layout === 'fill' && styles.fill,
             (isTouchPresentation || !isDisabled) && styles.lens,
             isDisabled && styles.disabled,
+            isScrolling && styles.scrolling,
             xstyle,
           ),
           className,
@@ -503,6 +656,29 @@ export function SegmentedControl({
 }
 
 SegmentedControl.displayName = 'SegmentedControl';
+
+/**
+ * The narrowest the track lays out: each segment at its minimum width (an
+ * icon-only segment at its own width), with the track's gaps and padding.
+ */
+function minimumTrackWidth(track: HTMLElement): number {
+  const style = getComputedStyle(track);
+  const segments = Array.from(
+    track.querySelectorAll<HTMLElement>('[role="radio"]'),
+  );
+  const gap = parseFloat(style.columnGap) || 0;
+  let width =
+    (parseFloat(style.paddingLeft) || 0) +
+    (parseFloat(style.paddingRight) || 0) +
+    gap * Math.max(segments.length - 1, 0);
+  for (const segment of segments) {
+    const isIconOnly = segment.hasAttribute('aria-label');
+    width += isIconOnly
+      ? segment.offsetWidth
+      : parseFloat(getComputedStyle(segment).minWidth) || 0;
+  }
+  return width;
+}
 
 /**
  * The control's segments, its Tab stop first: the selected segment, enabled
