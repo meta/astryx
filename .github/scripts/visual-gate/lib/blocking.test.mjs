@@ -6,7 +6,7 @@ import path from 'node:path';
 
 import {describe, expect, it} from 'vitest';
 
-import {main} from '../blocking.mjs';
+import {main, readBlockingSwitch} from '../blocking.mjs';
 
 import {
   WIDE_SHOT_CAP,
@@ -436,6 +436,113 @@ describe('blocking.mjs', () => {
     expect(run({prBlocksOwnChanges: true}, {mainDrift: true}).output).toBe(
       'blocks=false\n',
     );
+  });
+});
+
+describe('an unreadable blocking switch (spec:AST-030 FR12)', () => {
+  const withFile = (contents, fn) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'visual-switch-'));
+    try {
+      const file = path.join(dir, 'config.json');
+      if (contents != null) fs.writeFileSync(file, contents);
+      return fn(file);
+    } finally {
+      fs.rmSync(dir, {recursive: true, force: true});
+    }
+  };
+
+  it('reads on and off, and names a failed download or malformed JSON as unreadable', () => {
+    expect(
+      withFile('{"prBlocksOwnChanges": true}', readBlockingSwitch),
+    ).toEqual({enforced: true, unreadable: null});
+    expect(
+      withFile('{"prBlocksOwnChanges": false}', readBlockingSwitch),
+    ).toEqual({enforced: false, unreadable: null});
+    expect(withFile(null, readBlockingSwitch)).toEqual({
+      enforced: false,
+      unreadable:
+        "curl failed: the base's visual-gate.config.json could not be downloaded",
+    });
+    expect(withFile('{"prBlocksOwnChanges": tru', readBlockingSwitch)).toEqual({
+      enforced: false,
+      unreadable:
+        "jq failed: the base's visual-gate.config.json is not valid JSON",
+    });
+  });
+
+  it('blocks nothing, warns, and never says "blocking is off" when the switch cannot be read', () => {
+    for (const contents of [null, '{"prBlocksOwnChanges": tru']) {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'visual-switch-run-'));
+      const logged = [];
+      const log = console.log;
+      const write = process.stdout.write;
+      console.log = line => logged.push(String(line));
+      process.stdout.write = chunk => (logged.push(String(chunk)), true);
+      try {
+        const put = (name, value) =>
+          fs.writeFileSync(path.join(dir, name), JSON.stringify(value));
+        put('verdict.json', verdictOf('core-a--x__l'));
+        put('manifest.json', manifestOf(shot('core-a--x__l', 2)));
+        put('base.json', manifestOf(shot('core-a--x__l', 1)));
+        put('head.json', manifestOf(shot('core-a--x__l', 1)));
+        put('main-baseline.json', manifestOf(shot('core-a--x__l', 1)));
+        fs.mkdirSync(path.join(dir, 'main'));
+        put('main/verdict.json', {changes: []});
+        put('main/manifest.json', manifestOf());
+        if (contents != null)
+          fs.writeFileSync(path.join(dir, 'config.json'), contents);
+        fs.writeFileSync(path.join(dir, 'out.txt'), '');
+        main(
+          [
+            ...['verdict', 'manifest'].flatMap(name => [
+              `--${name}`,
+              path.join(dir, `${name}.json`),
+            ]),
+            '--base-baseline',
+            path.join(dir, 'base.json'),
+            '--head-baseline',
+            path.join(dir, 'head.json'),
+            '--main-report',
+            path.join(dir, 'main'),
+            '--main-baseline',
+            path.join(dir, 'main-baseline.json'),
+            '--base-config',
+            path.join(dir, 'config.json'),
+            '--out',
+            path.join(dir, 'blocking.json'),
+          ],
+          {GITHUB_OUTPUT: path.join(dir, 'out.txt')},
+        );
+        const out = fs.readFileSync(path.join(dir, 'out.txt'), 'utf8');
+        const tool = contents == null ? 'curl failed' : 'jq failed';
+        // An own screenshot move, but the run cannot tell whether it blocks.
+        expect(out, tool).toContain('blocks=false\n');
+        expect(
+          logged.some(line =>
+            line.startsWith(
+              `::warning title=Visual blocking state unreadable::Blocking state unreadable (${tool}`,
+            ),
+          ),
+          tool,
+        ).toBe(true);
+        const text = logged.join('');
+        expect(text, tool).toContain(`**Blocking state unreadable** (${tool}`);
+        expect(text, tool).toContain('this run reports only');
+        expect(text, tool).toContain(
+          'would fail the visual check if blocking is on',
+        );
+        expect(text, tool).not.toContain('once it blocks');
+        expect(text, tool).not.toContain('blocking is off');
+        const record = JSON.parse(
+          fs.readFileSync(path.join(dir, 'blocking.json'), 'utf8'),
+        );
+        expect(record.switchUnreadable, tool).toMatch(new RegExp(`^${tool}`));
+      } finally {
+        console.log = log;
+        process.stdout.write = write;
+        fs.rmSync(dir, {recursive: true, force: true});
+      }
+    }
   });
 });
 

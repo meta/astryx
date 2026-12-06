@@ -223,8 +223,10 @@ export function blocksWith(decision, failures) {
 /** The step summary for a decision; `enforced` says whether it fails the job. */
 export function blockingSummary(
   decision,
-  {enforced, baseUnreadable = false, failures = null},
+  {enforced, baseUnreadable = false, failures = null, switchUnreadable = null},
 ) {
+  // Without the base's switch the run cannot say whether it blocks.
+  const later = switchUnreadable ? 'if blocking is on' : 'once it blocks';
   const list = entries =>
     entries
       .map(
@@ -233,9 +235,14 @@ export function blockingSummary(
       )
       .join('\n');
   const lines = ['## Visual check: own changes', ''];
+  if (switchUnreadable)
+    lines.push(
+      `**Blocking state unreadable** (${switchUnreadable}); this run reports only.`,
+      '',
+    );
   if (failures?.own.length) {
     lines.push(
-      `**${enforced ? 'The check fails' : 'The check would fail once it blocks'}: this pull request's own visual run is incomplete** (${failures.own.join('; ')}). Fix the capture and push again.`,
+      `**${enforced ? 'The check fails' : `The check would fail ${later}`}: this pull request's own visual run is incomplete** (${failures.own.join('; ')}). Fix the capture and push again.`,
       '',
     );
   } else if (failures?.main.length) {
@@ -259,7 +266,7 @@ export function blockingSummary(
         ? `${decision.own.length} screenshot(s) this pull request changes would count as its own once the gate can read \`main\`'s side; this run fails none of them.`
         : enforced
           ? `**${decision.own.length} screenshot(s) this pull request changes fail the visual check.** Update each one's reviewed baseline in this pull request if the change is intended.`
-          : `${decision.own.length} screenshot(s) this pull request changes would fail the visual check once it blocks.`,
+          : `${decision.own.length} screenshot(s) this pull request changes would fail the visual check ${later}.`,
       '',
       list(decision.own),
       '',
