@@ -17,6 +17,7 @@ import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 import {collectThemingTargets} from '../packages/cli/foundation/discovery/theming-targets.mjs';
 import {readObjects} from './lib/git-objects.mjs';
+import {recordHygieneProblems} from './lib/knowledge-record-hygiene.mjs';
 import {parseKnowledgeFrontmatter} from './lib/knowledge-frontmatter.mjs';
 import {
   findStatusPhrases,
@@ -2576,20 +2577,6 @@ export function statusPhraseWarnings(root = DEFAULT_ROOT) {
   return warnings;
 }
 
-function printStatusPhraseWarnings(root) {
-  const warnings = statusPhraseWarnings(root);
-  if (!warnings.length) return;
-  console.warn(
-    `Records state temporary project status (${warnings.length}; warning only). Describe the system, or keep one Status line:`,
-  );
-  for (const {filePath, line, phrase} of warnings)
-    console.warn(
-      process.env.GITHUB_ACTIONS === 'true'
-        ? `::warning file=${filePath},line=${line},title=Project status in a record::"${phrase}"`
-        : `- ${filePath}:${line}: "${phrase}"`,
-    );
-}
-
 /** The checkout `--root` names, or this repository. */
 function rootArgument() {
   const rootIndex = process.argv.indexOf('--root');
@@ -2607,7 +2594,14 @@ async function main() {
     );
   }
   const problems = await validateKnowledgeRoot(root);
-  printStatusPhraseWarnings(root);
+  problems.push(
+    ...recordHygieneProblems(
+      root,
+      discoverKnowledgeRecords(root).map(absolutePath =>
+        path.relative(root, absolutePath).split(path.sep).join('/'),
+      ),
+    ).problems,
+  );
   const baseIndex = process.argv.indexOf('--base');
   if (baseIndex !== -1) {
     const baseRevision = process.argv[baseIndex + 1];
