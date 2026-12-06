@@ -145,17 +145,6 @@ shared behavior hook, not the exclusive owner of that behavior.
   opt-in viewport bleed.
 - `spec:AST-025` owns shared effective-axis, observation, accessibility, overscroll,
   ownership, edge, and native presentation rules.
-- `@astryxdesign/core/internal/scrollbarPresentation.stylex` holds FR3's
-  scrollbar presentation, so ScrollableArea's viewport and Lab's TableInfinity
-  scrollbar, which draws its own bar, take it from one place. `native` is FR3
-  on a native scrollbar. `drawnTrack` and `drawnThumb` are FR3 for a drawn
-  bar: a transparent track, a thumb in `--color-border-control`, which holds
-  3:1 against the page and surface in every theme (`architecture:theme-tokens`
-  INV13; a drawn thumb is page content, unlike a native one), and system
-  colors in forced colors. Under a coarse primary pointer, where FR3 restores
-  the platform's indicator, a drawn bar takes no touches and shows only while
-  it has keyboard focus, so a finger moves the content itself. It is internal,
-  like the other `internal/*.stylex` entries.
 
 ## Verification map
 
