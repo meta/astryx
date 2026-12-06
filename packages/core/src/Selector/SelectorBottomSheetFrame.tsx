@@ -9,7 +9,7 @@
  * @position Internal presentation frame loaded on demand by SelectorBottomSheet
  */
 
-import {useCallback, type ReactNode, type RefObject} from 'react';
+import {useEffect, type ReactNode, type RefObject} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {BottomSheet} from '../BottomSheet/BottomSheet';
 import {Heading} from '../Heading/Heading';
@@ -40,6 +40,26 @@ export interface SelectorBottomSheetProps {
   dialogId?: string;
 }
 
+function SelectorBottomSheetInitialFocus({
+  isOpen,
+  targetRef,
+}: {
+  isOpen: boolean;
+  targetRef: RefObject<HTMLElement | null>;
+}) {
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      targetRef.current?.focus({preventScroll: true});
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [isOpen, targetRef]);
+
+  return null;
+}
+
 export function SelectorBottomSheetFrame({
   children,
   finalFocusRef,
@@ -49,21 +69,6 @@ export function SelectorBottomSheetFrame({
   onOpenChange,
   dialogId,
 }: SelectorBottomSheetProps) {
-  // The content stays mounted while the sheet is closed, so this ref changes
-  // identity only when `isOpen` does: React attaches it again on the commit
-  // that opens the sheet, and focus moves to the target on the next frame.
-  const focusTargetOnOpen = useCallback(
-    (content: HTMLDivElement | null) => {
-      if (content == null || !isOpen) {
-        return;
-      }
-      const frame = requestAnimationFrame(() => {
-        initialFocusRef.current?.focus({preventScroll: true});
-      });
-      return () => cancelAnimationFrame(frame);
-    },
-    [isOpen, initialFocusRef],
-  );
   // BottomSheet gives its own props to the panel inside its dialog, so the id
   // goes on the dialog around the panel.
   const nameDialog = (panel: HTMLDivElement | null) => {
@@ -86,11 +91,15 @@ export function SelectorBottomSheetFrame({
       height="hug"
       purpose="info">
       <Section paddingBlockStart={4} paddingBlockEnd={0} paddingInline={1}>
-        <div ref={focusTargetOnOpen} {...stylex.props(styles.content)}>
+        <div {...stylex.props(styles.content)}>
           <Heading level={3} xstyle={styles.heading}>
             {label}
           </Heading>
           {children}
+          <SelectorBottomSheetInitialFocus
+            isOpen={isOpen}
+            targetRef={initialFocusRef}
+          />
         </div>
       </Section>
     </BottomSheet>

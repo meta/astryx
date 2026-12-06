@@ -95,8 +95,7 @@ import {SelectorRowLayoutContext} from './SelectorRowLayoutContext';
 import {getInputARIA, isImeKeyEvent, mergeProps} from '../utils';
 import {joinAriaIDs} from '../utils/inputAria';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
-import {devPropError} from '../utils/devWarning';
-import {useDevWarningPerMessage} from '../hooks/useDevWarning';
+import {devPropError, warnOnce} from '../utils/devWarning';
 import {useSize} from '../SizeContext/SizeContext';
 import {
   useCallerControlPartsWarning,
@@ -1514,12 +1513,16 @@ export function Selector<T extends SelectorOptionType>(
   // this listbox has not adopted it, so it renders the option without the
   // control and says so (spec:AST-058 FR9) rather than nesting a control in
   // an option.
-  useDevWarningPerMessage(
-    'Selector',
-    'An option carries `action`, which Selector does not render yet; the ' +
-      'option is shown without it. MultiSelector renders option actions.',
-    selectableItems.some(item => item.action != null),
-  );
+  useEffect(() => {
+    if (selectableItems.some(item => item.action != null)) {
+      warnOnce(
+        'selector:option-action',
+        'Selector',
+        'An option carries `action`, which Selector does not render yet; the ' +
+          'option is shown without it. MultiSelector renders option actions.',
+      );
+    }
+  }, [selectableItems]);
 
   // Filter items by search query
   const filteredItems = useMemo(
