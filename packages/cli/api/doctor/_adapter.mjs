@@ -162,6 +162,7 @@ import {
   findInstalledPackage,
   findPackageRoot,
   isInside,
+  realDir,
 } from '../../foundation/fs/paths.mjs';
 import {compareText} from '../../foundation/text/compare-text.mjs';
 import {
@@ -535,6 +536,9 @@ export function findButtonsWithoutAction(projectDir) {
         localPackages.set(name, dir);
     }
   }
+  // The real path, as a member's folder is: a project given through a link
+  // still holds its members.
+  const realProjectDir = realDir(projectDir);
   /** @type {Map<string, {kind: 'member' | 'installed' | 'none', dir: string | null}>} */
   const installed = new Map();
   // Where Node finds a package from a file: a workspace member is linked from
@@ -554,9 +558,9 @@ export function findButtonsWithoutAction(projectDir) {
         try {
           const dir = fs.realpathSync(packageDir);
           if (
-            isInside(dir, projectDir) &&
+            isInside(dir, realProjectDir) &&
             !path
-              .relative(projectDir, dir)
+              .relative(realProjectDir, dir)
               .split(path.sep)
               .includes('node_modules')
           ) {

@@ -393,6 +393,20 @@ describe('FieldLabel', () => {
       expect(document.getElementById('ctrl')).toHaveFocus();
     });
 
+    it('does not forward a click on a disclosure summary in a ReactNode description', async () => {
+      const user = userEvent.setup();
+      const onClick = renderWithControl({
+        description: (
+          <details>
+            <summary>Why we ask</summary>
+            For receipts
+          </details>
+        ),
+      });
+      await user.click(screen.getByText('Why we ask'));
+      expect(onClick).not.toHaveBeenCalled();
+    });
+
     it('does NOT forward description clicks for a group label', async () => {
       const user = userEvent.setup();
       const onClick = renderWithControl({isGroupLabel: true});

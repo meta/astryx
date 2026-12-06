@@ -60,9 +60,11 @@ import {
   storiesInPackages,
   summarizeBaselineAccounting,
   visualComponentScope,
+  representativeStories,
   withThemeMetadata,
 } from './lib/plan.mjs';
 import {renderReport} from './lib/report.mjs';
+import {capShots, representedComponents} from './lib/blocking.mjs';
 import {accept, incomparable, readBaseline} from './lib/baseline.mjs';
 import {loadConfig, loadThemeOverrides, loadThemingTargets, readOnlyGate} from './lib/sources.mjs';
 
@@ -116,6 +118,20 @@ const dependents = (flag('dependents') ?? '').split(',').filter(Boolean);
  * `skipped` verdict, which the workflow also answers with the whole plan.
  */
 const BROADEN_EXIT_CODE = 3;
+/** Touched components with no stable story, left out of the check; the summary names each one. */
+let notCaptured = [];
+/** The summary's list of touched components the check could not capture. */
+function notCapturedSection() {
+  if (notCaptured.length === 0) return '';
+  return `\n**Not captured:**\n\n${notCaptured.map(name => `- \`${name}\`: no stable visual story, not captured`).join('\n')}\n`;
+}
+/** Asks the caller for the whole plan, with the not-captured list in the summary. */
+function broaden() {
+  if (flag('summary-output')) {
+    fs.writeFileSync(flag('summary-output'), `## Visual gate: nothing to capture in scope\n${notCapturedSection()}`);
+  }
+  process.exit(BROADEN_EXIT_CODE);
+}
 /** For the `theme-matrix` tier: only these shipped themes changed. */
 const matrixThemes = (flag('themes') ?? '').split(',').filter(Boolean);
 const explicitMaxShots = has('max-shots') ? flag('max-shots') : null;
@@ -249,6 +265,19 @@ async function plan({scoutOnly = false} = {}) {
     config.defaultTheme,
   );
   const themeStories = baselineVisualStories(stories, baselineManifest);
+  // A touched component with no stable story of its own is left out of every
+  // touched check, capped or not; it does not stop the check, so the other
+  // touched components still get their verdict (spec:AST-030 FR12). A check
+  // left with no component asks for the whole plan.
+  if (components.length > 0) {
+    const scope = representedComponents(components, representativeStories(stories));
+    if (scope.dropped.length > 0) {
+      console.log(`Components with no stable story, left out of the check: ${scope.dropped.join(', ')}`);
+    }
+    notCaptured = scope.dropped;
+    components = scope.components;
+    if (components.length === 0 && dependents.length === 0) broaden();
+  }
   if (dependents.length > 0) {
     const scope = visualComponentScope(stories, components, dependents);
     if (scope.dropped.length > 0) {
@@ -388,6 +417,12 @@ async function runCapture(shots, releasePlan = null) {
   // one here, on the way in, so a scope whose keys are missing from the
   // accepted baseline cannot report the absence of evidence as evidence.
   if (shots.length === 0) {
+    // A touched scope with nothing to capture asks for the whole plan, as a
+    // scope with no stable story does; any other empty plan fails.
+    if (components.length > 0 || dependents.length > 0) {
+      console.log(emptyVisualPlanMessage(plannedScope()));
+      broaden();
+    }
     throw new Error(emptyVisualPlanMessage(plannedScope()));
   }
   if (shots.length > config.visualPlanSafetyLimit) {
@@ -459,8 +494,17 @@ function stageReportImages({reportDir, keys, currentDir, baselinePath}) {
 }
 
 async function check() {
-  const {shots, stories, baselineAccount, componentShotCount = 0} =
-    await plan();
+  const planned = await plan();
+  const {stories, baselineAccount} = planned;
+  let {shots, componentShotCount = 0} = planned;
+  // A wide pull request is checked within a cap, its most affected components
+  // first; the shots beyond it are named as reported only (spec:AST-030 FR12).
+  let beyondCap = [];
+  if (has('shot-cap')) {
+    ({shots, beyondCap} = capShots(shots, components, Number(flag('shot-cap'))));
+    componentShotCount = Math.min(componentShotCount, shots.length);
+    if (beyondCap.length) process.stderr.write(`Visual gate: ${beyondCap.length} shots beyond the ${flag('shot-cap')}-shot cap are reported only\n`);
+  }
   const releasePlan = releaseMode ? createReleasePlan(shots) : null;
   const baselineAccounting = releaseMode
     ? summarizeBaselineAccounting(baselineAccount, shots)
@@ -517,7 +561,7 @@ async function check() {
     };
     fs.mkdirSync(outDir, {recursive: true});
     fs.writeFileSync(path.join(outDir, 'verdict.json'), `${JSON.stringify(verdict, null, 2)}\n`);
-    const summary = `## Visual gate: skipped\n\n${verdict.reason}\n`;
+    const summary = `## Visual gate: skipped\n\n${verdict.reason}\n${notCapturedSection()}`;
     process.stdout.write(summary);
     if (flag('summary-output')) fs.writeFileSync(flag('summary-output'), summary);
     if (process.env.GITHUB_OUTPUT) {
@@ -600,6 +644,7 @@ async function check() {
       tiers,
       baselineExists: exists,
       components,
+      ...(beyondCap.length ? {beyondCap} : {}),
       ...(baselineAccounting ? {baselineAccounting} : {}),
       ...(readOnlyGate() ? {themesNotBuilt: [...new Set(themesNotBuilt)].sort()} : {}),
     },
@@ -622,7 +667,7 @@ async function check() {
   // and the verdict has a stable URL next to the pictures it describes.
   fs.writeFileSync(path.join(reportDir, 'verdict.json'), verdictJson);
 
-  const summary = summarize(verdict, exists);
+  const summary = `${summarize(verdict, exists)}${notCapturedSection()}`;
   process.stdout.write(summary);
   if (flag('summary-output')) fs.writeFileSync(flag('summary-output'), summary);
   if (process.env.GITHUB_OUTPUT) {
