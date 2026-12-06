@@ -22,6 +22,7 @@ import * as stylex from '@stylexjs/stylex';
 import {useCommittedRef} from '../hooks/useCommittedRef';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {usePager} from '../hooks/usePager';
+import type {PanGestureRecognizer} from '../gestures/PanGestureRecognizer';
 import {UIKIT_GESTURES} from '../motion/uikit/gestures';
 import {observeResize} from '../utils/sharedResizeObserver';
 import {dateInputTouchGeometry} from './tokens.stylex';
@@ -138,6 +139,8 @@ function MonthPagerComponent({
     // The settle has come to rest: whatever the frames showed, the title
     // names the month the grid rests on.
     onSettle: index => report(index),
+    // The title follows the drag (below).
+    onPan: recognizer => followPan(recognizer),
     // UIKit's split in a sheet (useOwnScrollGesture's 'pager' mode,
     // MEASUREMENTS.md M-DP01). The pan begins on the first move where either
     // axis travels its hysteresis, and only if the sideways travel has reached
@@ -172,35 +175,23 @@ function MonthPagerComponent({
   }, [pager, report, rowCount]);
   // The title follows the drag: the month nearest the offset, reported as the
   // content crosses half a page (UIDatePicker's
-  // `datePicker.calendar.pager.titleFollows`). The pager's own listener runs
-  // first, so the position read here is the one this move wrote. The track
-  // holds the listener while it is mounted.
-  const followPan = useCallback(
-    (track: HTMLDivElement | null) =>
-      track == null
-        ? undefined
-        : pager.pan.addListener(recognizer => {
-            const state = recognizer.state;
-            if (state === 'began' || state === 'changed') {
-              report(
-                clampIndex(
-                  pager.nearestPage(pager.presentation()),
-                  0,
-                  rowCount - 1,
-                ),
-              );
-            } else if (state === 'ended' || state === 'cancelled') {
-              // Not at the lift: the settle carries the title on, changing it as
-              // the content crosses half a page, as during the drag. Its first
-              // two frames report nothing. So the owner's render stays out of
-              // Mobile Safari's hand-off of the settle to the compositor, as the
-              // pager's own report does.
-              followSettle();
-            }
-          }),
-    [pager, report, rowCount, followSettle],
-  );
-  const trackRefs = useMergedRefs(trackRef, followPan);
+  // `datePicker.calendar.pager.titleFollows`). The pager calls it after it
+  // moves the track, so the position read here is the one this move wrote.
+  function followPan(recognizer: PanGestureRecognizer) {
+    const state = recognizer.state;
+    if (state === 'began' || state === 'changed') {
+      report(
+        clampIndex(pager.nearestPage(pager.presentation()), 0, rowCount - 1),
+      );
+    } else if (state === 'ended' || state === 'cancelled') {
+      // Not at the lift: the settle carries the title on, changing it as the
+      // content crosses half a page, as during the drag. Its first two frames
+      // report nothing. So the owner's render stays out of Mobile Safari's
+      // hand-off of the settle to the compositor, as the pager's own report
+      // does.
+      followSettle();
+    }
+  }
 
   // An arrow, a key or the wheels name the month. The settle they interrupt
   // stops reporting, so the title stays on that month
@@ -313,7 +304,7 @@ function MonthPagerComponent({
       ref={viewportRefs}
       data-scroller="months"
       {...stylex.props(styles.viewport)}>
-      <div ref={trackRefs} {...stylex.props(styles.track)}>
+      <div ref={trackRef} {...stylex.props(styles.track)}>
         {paneSize > 0 &&
           rowsIn(visibleRows).map(row => (
             <MonthPane
