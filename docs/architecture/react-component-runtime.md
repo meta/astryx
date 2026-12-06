@@ -150,14 +150,15 @@ those contracts, and one user-facing rule that no component owns: how a
   `useLayerDismissal`, `useHotkeys`, `useGestureRecognizer`, ComplexSelector,
   and Lab's NavigationStack.
 - **INV3a — Components hold no Effects.** A component file, a Core or Lab source
-  file that defines a React component, calls no `useEffect`, `useLayoutEffect`,
+  file outside tests that defines a React component, calls no `useEffect`, `useLayoutEffect`,
   `useInsertionEffect` or `useIsomorphicLayoutEffect`, nor a hook that only
   forwards to one. An Effect lives only in a hook that owns one behavior;
   directly above each Effect the hook writes
   `// Effect: synchronizes <external system>. Not a callback, ref callback or CSS because <reason>.`,
   naming the outside system it synchronizes (INV3) and why a callback, a ref
-  callback or CSS cannot do the work. A hook that held Effects at DEC-5 stands,
-  and each of its Effects takes that comment when the hook changes. A governing
+  callback or CSS cannot do the work. A hook module, a file named `use…`, stays a hook file when it also defines
+  private helper components. A hook that held Effects at DEC-5 stands,
+  and each of its Effects takes that comment when a change edits that Effect. A governing
   hook added after DEC-5 is added only on the owner's approval of that hook.
   State a component keeps from its props, a draft value edited before it is
   committed, goes through Core's one shared draft hook, never a copy written
@@ -166,8 +167,7 @@ those contracts, and one user-facing rule that no component owns: how a
   owner's approval of a hook adds it here. INV3a gap: about 321 Effects remain
   in Core and Lab component files, including the announcement Effect INV10
   keeps in ChatTypingIndicator; about 200 Effects in hooks lack the comment;
-  and no shared draft hook exists, so about 80 components keep state from
-  props by hand.
+  and about 80 components keep state from props by hand.
 - **INV4 — Mutable refs do not become hidden rendered state.** Refs MAY hold general
   non-rendering mutable data. A ref mutation MUST NOT be the sole source for a value
   later read to produce React-rendered output. A callback ref MAY synchronously
