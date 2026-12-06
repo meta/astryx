@@ -214,8 +214,9 @@ Rejected: a layout effect that restores the caret after the commit.
 ### DEC-4 — The returned shape follows the owner's outcomes and the system's rules
 
 **Reference:** `module:TextInput/useInputMask/DEC-4`
-**Decider:** Specs consistency ruling, `2026-12-05`, applying DEC-1 and
-`component:TextInput`'s `onChange`
+**Decider:** Specs consistency ruling, `2026-12-05`, applying DEC-1, DEC-3,
+`architecture:public-component-api` INV21 and INV22, and `component:TextInput`'s
+`onChange`
 
 The returned props hold only what the hook sets, with no `ref`, so the type
 promises nothing the hook does not deliver (DEC-3, INV21). The raw value posts
