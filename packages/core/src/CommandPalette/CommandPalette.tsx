@@ -589,9 +589,15 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
   const runSearchRef = useRef(runSearch);
   runSearchRef.current = runSearch;
 
-  // Ends the searches still waiting when the palette unmounts, so no
-  // transition it started stays pending.
-  useEffect(() => endPendingSearches, [endPendingSearches]);
+  // Ends the searches still waiting when the palette's content leaves the
+  // page, so no transition it started stays pending after an unmount. A ref
+  // callback, not an Effect: the detach is the event. Its identity is stable,
+  // so React detaches it only when the content goes.
+  const endSearchesOnDetach = useCallback(
+    (content: HTMLDivElement | null) =>
+      content == null ? undefined : endPendingSearches,
+    [endPendingSearches],
+  );
 
   // Syncs the caller's search source with the open palette. Opening runs the
   // bootstrap; a new source while open runs the shown query again. Cleanup
@@ -794,6 +800,7 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
       {...rest}>
       <CommandPaletteContext value={contextValue}>
         <Layout
+          ref={endSearchesOnDetach}
           defaultHasDividers
           header={
             <LayoutHeader hasDivider padding={0}>
