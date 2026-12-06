@@ -17,7 +17,7 @@ import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {describe, expect, it} from 'vitest';
+import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 import yaml from 'yaml';
 import {
   CELL_KEY,
@@ -25,7 +25,10 @@ import {
   MAX_CELLS,
   MAX_STEPS,
   runSteps,
+  assertFocus,
+  focusTarget,
   settle,
+  storyHasBox,
   waitForStoryBox,
   TITLE,
   parseCells,
@@ -33,6 +36,7 @@ import {
   renderReport,
   resolveStory,
   storyPath,
+  stillsKey,
 } from './chrome-macos-stills.mjs';
 import {publishStills, stillsToPublish} from './publish-stills.mjs';
 
@@ -53,6 +57,81 @@ const PNG = Buffer.from(
     '1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082',
   'hex',
 );
+
+/*
+ * One real browser serves the file's browser tests: Playwright's Chrome channel, its bundled Chromium, or a system
+ * Chromium (STILLS_TEST_CHROMIUM, /usr/bin/chromium-browser, /usr/bin/chromium) where the Playwright download is
+ * unavailable. It starts once, before the tests and outside the per-test 30 s: on a loaded runner a browser start
+ * can use most of that, and no test checks the start. Each launch attempt may take LAUNCH_ATTEMPT_MS, so a hung
+ * launch moves on to the next browser; the hook's bound holds every attempt. When no browser starts, the browser
+ * tests are skipped, loudly, never passed. STILLS_TEST_LAUNCH_DELAY_MS delays the start, so a test run can show
+ * that a slow start fails no test.
+ */
+const LAUNCH_ATTEMPT_MS = 90_000;
+const MAX_LAUNCH_ATTEMPTS = 5;
+let sharedBrowser = null;
+beforeAll(
+  async () => {
+    const delay = Number(process.env.STILLS_TEST_LAUNCH_DELAY_MS ?? 0);
+    if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
+    let chromium = null;
+    try {
+      ({chromium} = await import('playwright'));
+    } catch {
+      // No Playwright: the browser tests are skipped.
+    }
+    const systemPaths = [
+      process.env.STILLS_TEST_CHROMIUM,
+      '/usr/bin/chromium-browser',
+      '/usr/bin/chromium',
+    ].filter(p => p && fs.existsSync(p));
+    for (const options of chromium
+      ? [
+          launchOptions(),
+          {},
+          ...systemPaths.map(executablePath => ({executablePath})),
+        ]
+      : []) {
+      try {
+        sharedBrowser = await chromium.launch({
+          ...options,
+          timeout: LAUNCH_ATTEMPT_MS,
+        });
+        return;
+      } catch {
+        // Try the next browser.
+      }
+    }
+  },
+  MAX_LAUNCH_ATTEMPTS * LAUNCH_ATTEMPT_MS +
+    Number(process.env.STILLS_TEST_LAUNCH_DELAY_MS ?? 0) +
+    30_000,
+);
+afterAll(async () => {
+  await sharedBrowser?.close();
+});
+
+/**
+ * A test's view of the shared browser: each page opens in a browser context of its own, and close() closes this
+ * test's contexts, never the browser. Without a browser the test is skipped, loudly, never passed.
+ */
+async function realBrowser(ctx, what) {
+  if (!sharedBrowser) {
+    console.warn(`skipped: no browser (${what})`);
+    return ctx.skip('skipped: no browser');
+  }
+  const contexts = [];
+  return {
+    async newPage(options) {
+      const context = await sharedBrowser.newContext(options);
+      contexts.push(context);
+      return context.newPage();
+    },
+    async close() {
+      await Promise.all(contexts.map(context => context.close()));
+    },
+  };
+}
 
 describe('the workflow', () => {
   it('starts only on a dispatch and holds no permission by default', () => {
@@ -94,10 +173,10 @@ describe('the workflow', () => {
       'npx playwright install chrome',
     );
     expect(step(stills, 'Capture the head').run).toContain(
-      'capture --dist "$RUNNER_TEMP/storybook-head"',
+      'capture --side head --dist "$RUNNER_TEMP/storybook-head"',
     );
     expect(step(stills, 'Capture the base').run).toContain(
-      'capture --dist .base/apps/storybook/dist',
+      'capture --side base --dist .base/apps/storybook/dist',
     );
     expect(step(stills, 'Check out the base').with.ref).toBe(
       '${{ steps.pr.outputs.base_sha }}',
@@ -107,7 +186,7 @@ describe('the workflow', () => {
   it('writes only in the publish job, for a same-repository pull request, from main', () => {
     expect(publish.permissions).toEqual({contents: 'write'});
     expect(publish.if).toBe(
-      "inputs.publish && needs.stills.outputs.same_repo == 'true'",
+      "${{ !cancelled() && needs.stills.result == 'success' && inputs.publish && needs.stills.outputs.same_repo == 'true' }}",
     );
     const checkout = step(publish, 'Checkout trusted default-branch code');
     expect(checkout.with.ref).toBe('main');
@@ -123,6 +202,67 @@ describe('the workflow', () => {
       publish.steps.filter(s => s.uses?.startsWith('actions/checkout')),
     ).toHaveLength(1);
   });
+
+  const movedSha = 'b'.repeat(40);
+  it.each([
+    ['current head', `${SHA}|owner/repo`, 0, 0, 'publish=true\n', ''],
+    [
+      'moved head',
+      `${movedSha}|owner/repo`,
+      0,
+      1,
+      '',
+      `::error::The head of #17 moved from ${SHA} to ${movedSha}; nothing was published; the captured stills are in this run's artifact; dispatch again with the current head.`,
+    ],
+    ['fork', `${SHA}|owner/fork`, 0, 1, '', '::error::'],
+    ['invalid head', '|owner/repo', 0, 1, '', '::error::'],
+    ['failed API call', `${SHA}|owner/repo`, 1, 1, '', ''],
+  ])(
+    'authorizes publishing only for a current same-repo head: %s',
+    (_case, reply, apiStatus, status, output, annotation) => {
+      const check = step(
+        publish,
+        'Check the pull request is from this repository',
+      );
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stills-pr-'));
+      const outputFile = path.join(dir, 'output');
+      try {
+        fs.writeFileSync(outputFile, '');
+        const result = spawnSync(
+          'bash',
+          [
+            '--noprofile',
+            '--norc',
+            '-eo',
+            'pipefail',
+            '-c',
+            `gh() { printf '%s\\n' "$REPLY"; return "$API_STATUS"; }\n${check.run}`,
+          ],
+          {
+            encoding: 'utf8',
+            env: {
+              PATH: process.env.PATH,
+              PR: '17',
+              REPO: 'owner/repo',
+              HEAD_SHA: SHA,
+              GITHUB_OUTPUT: outputFile,
+              REPLY: reply,
+              API_STATUS: String(apiStatus),
+            },
+          },
+        );
+        expect(result.status, result.stdout + result.stderr).toBe(status);
+        expect(fs.readFileSync(outputFile, 'utf8')).toBe(output);
+        if (annotation) expect(result.stdout).toContain(annotation);
+        for (const name of ['Download the stills', 'Publish the stills'])
+          expect(step(publish, name).if).toBe(
+            `steps.${check.id}.outputs.publish == 'true'`,
+          );
+      } finally {
+        fs.rmSync(dir, {recursive: true, force: true});
+      }
+    },
+  );
 
   it('loads the publisher from only the files its sparse checkout takes', () => {
     const files = step(publish, 'Checkout trusted default-branch code')
@@ -182,6 +322,11 @@ describe('parseCells', () => {
     ])
       expect(() => parseCells(JSON.stringify(bad))).toThrow();
     expect(() => parseCells('not json')).toThrow('JSON array');
+    expect(() =>
+      parseCells(JSON.stringify([{story: 'core/button', viewport: '400x400'}])),
+    ).toThrow(
+      /only in hyphens before the first "--".*an exact ID wins, and an ID that matches more than one story fails/,
+    );
     expect(() =>
       parseCells(
         JSON.stringify(
@@ -573,60 +718,47 @@ describe('scripted steps', () => {
 });
 
 describe('waiting for the story', () => {
-  // A real browser: Playwright's Chrome channel, its bundled Chromium, or a system Chromium (for example
-  // /usr/bin/chromium-browser, or STILLS_TEST_CHROMIUM) where the Playwright download is unavailable.
-  async function launch() {
-    let chromium;
-    try {
-      ({chromium} = await import('playwright'));
-    } catch {
-      return null;
-    }
-    const systemPaths = [
-      process.env.STILLS_TEST_CHROMIUM,
-      '/usr/bin/chromium-browser',
-      '/usr/bin/chromium',
-    ].filter(p => p && fs.existsSync(p));
-    for (const options of [
-      launchOptions(),
-      {},
-      ...systemPaths.map(executablePath => ({executablePath})),
-    ]) {
-      try {
-        return await chromium.launch(options);
-      } catch {
-        // Try the next browser.
-      }
-    }
-    return null;
-  }
-
-  it('blocks while the story is empty and passes through a display: contents theme wrapper once the story renders a box; the still is the whole viewport', async ctx => {
-    const browser = await launch();
-    // Reported as skipped, loudly, never as passed, where no browser can start.
-    if (!browser) {
-      console.warn('skipped: no browser (story readiness test)');
-      return ctx.skip('skipped: no browser');
-    }
+  it('finds no box while only a display: contents theme wrapper is there, and a box once the story renders; the still is the whole viewport', async ctx => {
+    const browser = await realBrowser(ctx, 'story readiness test');
     try {
       const page = await browser.newPage({viewport: {width: 400, height: 300}});
+      expect(await page.evaluate(storyHasBox)).toBe(false);
       await page.setContent(
         '<div id="storybook-root"><div class="theme" style="display: contents"></div></div>',
       );
       // Only the empty, box-less wrapper exists: the story has not rendered.
-      await expect(waitForStoryBox(page, {timeout: 300})).rejects.toThrow();
+      expect(await page.evaluate(storyHasBox)).toBe(false);
       await page.evaluate(() => {
         const button = document.createElement('button');
         button.textContent = 'Story';
         document.querySelector('.theme').append(button);
       });
-      await waitForStoryBox(page, {timeout: 2_000});
+      expect(await page.evaluate(storyHasBox)).toBe(true);
       const png = await page.screenshot();
       expect(png.readUInt32BE(16)).toBe(400);
       expect(png.readUInt32BE(20)).toBe(300);
     } finally {
       await browser.close();
     }
+  });
+
+  it('blocks until the story has a box: waitForStoryBox waits on storyHasBox, 30 s by default, and fails when the wait does', async () => {
+    const calls = [];
+    const page = {
+      async waitForFunction(fn, arg, options) {
+        calls.push({fn, arg, options});
+        if (options.timeout < 100) throw new Error('Timeout exceeded');
+      },
+    };
+    await waitForStoryBox(page);
+    await waitForStoryBox(page, {timeout: 2_000});
+    expect(calls).toEqual([
+      {fn: storyHasBox, arg: null, options: {timeout: 30_000}},
+      {fn: storyHasBox, arg: null, options: {timeout: 2_000}},
+    ]);
+    await expect(waitForStoryBox(page, {timeout: 50})).rejects.toThrow(
+      'Timeout exceeded',
+    );
   });
 
   it('the capture waits with waitForStoryBox before its steps and its still', () => {
@@ -637,7 +769,7 @@ describe('waiting for the story', () => {
     const wait = source.indexOf('await waitForStoryBox(page);');
     expect(wait).toBeGreaterThan(-1);
     expect(wait).toBeLessThan(
-      source.indexOf('if (cell.steps) await runSteps(page, cell);'),
+      source.indexOf('if (cell.steps) await runSteps(page, cell, {side});'),
     );
   });
 
@@ -764,8 +896,10 @@ describe('focus is checked again just before the still', () => {
       path.join(root, '.github/scripts/chrome-macos-stills.mjs'),
       'utf8',
     );
-    const steps = source.indexOf('if (cell.steps) await runSteps(page, cell);');
-    const settled = source.indexOf('await settle(page, cell);');
+    const steps = source.indexOf(
+      'if (cell.steps) await runSteps(page, cell, {side});',
+    );
+    const settled = source.indexOf('await settle(page, cell, {side});');
     const shot = source.indexOf('await page.screenshot({path:');
     expect(steps).toBeGreaterThan(-1);
     expect(settled).toBeGreaterThan(steps);
@@ -773,38 +907,12 @@ describe('focus is checked again just before the still', () => {
   });
 
   it('in a real browser, focus that moves while the page settles fails the cell', async ctx => {
-    let chromium;
-    try {
-      ({chromium} = await import('playwright'));
-    } catch {
-      console.warn('skipped: no browser (settle focus test)');
-      return ctx.skip('skipped: no browser');
-    }
-    const systemPaths = [
-      process.env.STILLS_TEST_CHROMIUM,
-      '/usr/bin/chromium-browser',
-      '/usr/bin/chromium',
-    ].filter(p => p && fs.existsSync(p));
-    let browser = null;
-    for (const options of [
-      launchOptions(),
-      {},
-      ...systemPaths.map(executablePath => ({executablePath})),
-    ]) {
-      try {
-        browser = await chromium.launch(options);
-        break;
-      } catch {
-        // Try the next browser.
-      }
-    }
-    if (!browser) {
-      console.warn('skipped: no browser (settle focus test)');
-      return ctx.skip('skipped: no browser');
-    }
+    const browser = await realBrowser(ctx, 'settle focus test');
     try {
       const page = await browser.newPage();
-      await page.setContent('<button id="a">A</button><button id="b">B</button>');
+      await page.setContent(
+        '<button id="a">A</button><button id="b">B</button>',
+      );
       await runSteps(page, cell);
       // Move focus inside the settle wait, so a slow runSteps cannot lose focus first.
       const waitForTimeout = page.waitForTimeout.bind(page);
@@ -818,5 +926,454 @@ describe('focus is checked again just before the still', () => {
     } finally {
       await browser.close();
     }
+  });
+});
+
+describe('a held press, and focus checked per side', () => {
+  const base = {story: 'core-clickablecard--default', viewport: '1280x800'};
+  const parse = cells => parseCells(JSON.stringify(cells));
+  const held = {
+    ...base,
+    state: 'pressed',
+    steps: [{pointerDown: {role: 'button', name: 'Open'}}],
+    expectFocus: {role: 'button', name: 'Open'},
+  };
+
+  it('takes a pointerDown step and a {body: true} focus target', () => {
+    const [cell] = parse([held]);
+    expect(cell.steps).toEqual([
+      {
+        kind: 'pointerDown',
+        target: {role: 'button', name: 'Open'},
+        modifiers: [],
+      },
+    ]);
+    const [lost] = parse([
+      {
+        ...held,
+        state: 'lost',
+        expectFocus: {role: 'button', name: 'Open'},
+        baseExpectFocus: {body: true},
+      },
+    ]);
+    expect(lost.baseExpectFocus).toEqual({body: true});
+    expect(lost.key).toBe('core-clickablecard--default__1280x800__lost');
+    const [none] = parse([
+      {...held, state: 'blurred', expectFocus: {body: true}},
+    ]);
+    expect(none.expectFocus).toEqual({body: true});
+  });
+
+  it.each([
+    [
+      'pointerDown with modifiers',
+      {...held, steps: [{pointerDown: {testId: 'x'}, modifiers: ['Shift']}]},
+      'unknown field: modifiers',
+    ],
+    [
+      'a body target in a step',
+      {...held, steps: [{click: {body: true}}]},
+      'only a focus check target',
+    ],
+    ['body: false', {...held, expectFocus: {body: false}}, 'body must be true'],
+    [
+      'body with another field',
+      {...held, expectFocus: {body: true, role: 'button'}},
+      'target must be',
+    ],
+    [
+      'baseExpectFocus without steps',
+      {...base, baseExpectFocus: {body: true}},
+      'baseExpectFocus only goes with steps',
+    ],
+    [
+      'a bad baseExpectFocus target',
+      {...held, baseExpectFocus: {selector: '#x'}},
+      'baseExpectFocus: target must be',
+    ],
+  ])('refuses %s', (_name, cell, message) => {
+    expect(() => parse([cell])).toThrow(message);
+  });
+
+  it('checks baseExpectFocus on the base side only', () => {
+    const [cell] = parse([
+      {...held, state: 'lost', baseExpectFocus: {body: true}},
+    ]);
+    expect(focusTarget(cell, 'head')).toEqual({role: 'button', name: 'Open'});
+    expect(focusTarget(cell, 'base')).toEqual({body: true});
+    const [plain] = parse([held]);
+    expect(focusTarget(plain, 'base')).toEqual({role: 'button', name: 'Open'});
+  });
+
+  it('hovers the target (scroll and hit check), presses, and does not release', async () => {
+    const calls = [];
+    const page = {
+      getByRole: () => ({
+        first: () => ({
+          hover: async opts => calls.push(['hover', opts.timeout]),
+          evaluate: async () => true,
+        }),
+      }),
+      mouse: {
+        down: async () => calls.push(['down']),
+        up: async () => calls.push(['up']),
+      },
+      evaluate: async () => 'button "Open"',
+    };
+    await runSteps(page, parse([held])[0]);
+    expect(calls).toEqual([['hover', 5000], ['down']]);
+  });
+
+  it('refuses any step after pointerDown', () => {
+    expect(() =>
+      parse([
+        {
+          ...held,
+          steps: [
+            {pointerDown: {role: 'button', name: 'Open'}},
+            {click: {role: 'button', name: 'Open'}},
+          ],
+        },
+      ]),
+    ).toThrow('step 2: no step may follow pointerDown');
+    expect(() =>
+      parse([
+        {
+          ...held,
+          steps: [
+            {pointerDown: {role: 'button', name: 'Open'}},
+            {press: 'Tab'},
+          ],
+        },
+      ]),
+    ).toThrow('no step may follow pointerDown');
+    expect(
+      parse([
+        {
+          ...held,
+          steps: [
+            {focus: {role: 'button', name: 'Open'}},
+            {pointerDown: {role: 'button', name: 'Open'}},
+          ],
+        },
+      ])[0].steps,
+    ).toHaveLength(2);
+  });
+
+  it('the capture passes its side on and releases a held press in teardown', () => {
+    const source = fs.readFileSync(
+      path.join(root, '.github/scripts/chrome-macos-stills.mjs'),
+      'utf8',
+    );
+    expect(source).toContain('await runSteps(page, cell, {side});');
+    expect(source).toContain('await settle(page, cell, {side});');
+    expect(source).toMatch(
+      /kind === 'pointerDown'\)\)\s*await page\.mouse\.up\(\)/,
+    );
+    expect(step(stills, 'Capture the head').run).toContain('--side head');
+    expect(step(stills, 'Capture the base').run).toContain('--side base');
+  });
+
+  it('in a real browser, pointerDown holds :active paint until the press is released', async ctx => {
+    const browser = await realBrowser(ctx, 'held press / focus side test');
+    try {
+      const page = await browser.newPage({viewport: {width: 400, height: 200}});
+      await page.setContent(
+        '<style>button{background:rgb(0,0,255)} button:active{background:rgb(255,0,0)}</style><button>Open</button>',
+      );
+      await runSteps(page, parse([held])[0]);
+      // The paint is what the still shows; a script's matches(':active') does not report a held real press here.
+      const paint = () =>
+        page.evaluate(
+          () =>
+            getComputedStyle(document.querySelector('button')).backgroundColor,
+        );
+      expect(await paint()).toBe('rgb(255, 0, 0)');
+      await page.mouse.up();
+      expect(await paint()).toBe('rgb(0, 0, 255)');
+    } finally {
+      await browser.close();
+    }
+  });
+
+  it('in a real browser, pointerDown scrolls a target below the viewport into view and presses it', async ctx => {
+    const browser = await realBrowser(ctx, 'held press / focus side test');
+    try {
+      const page = await browser.newPage({viewport: {width: 400, height: 200}});
+      await page.setContent(
+        '<style>button{background:rgb(0,0,255)} button:active{background:rgb(255,0,0)}</style><div style="height:1500px"></div><button>Open</button>',
+      );
+      await runSteps(page, parse([held])[0]);
+      expect(
+        await page.evaluate(
+          () =>
+            getComputedStyle(document.querySelector('button')).backgroundColor,
+        ),
+      ).toBe('rgb(255, 0, 0)');
+      await page.mouse.up();
+    } finally {
+      await browser.close();
+    }
+  });
+
+  it('in a real browser, pointerDown on a target under an overlay fails the step instead of capturing it unpressed', async ctx => {
+    const browser = await realBrowser(ctx, 'held press / focus side test');
+    try {
+      const page = await browser.newPage({viewport: {width: 400, height: 200}});
+      await page.setContent(
+        '<button>Open</button><div style="position:fixed;inset:0;background:rgba(0,0,0,0.01)"></div>',
+      );
+      await expect(
+        runSteps(page, parse([held])[0], {timeout: 1000}),
+      ).rejects.toThrow('step 1 (pointerDown button "Open") failed');
+    } finally {
+      await browser.close();
+    }
+  });
+
+  it('in a real browser, a base cell expecting the page body passes while a head cell expecting it fails on a ring', async ctx => {
+    const browser = await realBrowser(ctx, 'held press / focus side test');
+    try {
+      const page = await browser.newPage();
+      // Escape blurs the opener, as on a base where focus falls to the page body.
+      await page.setContent(
+        '<button>Open</button><script>document.addEventListener("keydown", e => { if (e.key === "Escape") document.activeElement.blur(); });</script>',
+      );
+      const [cell] = parse([
+        {
+          ...base,
+          state: 'lost',
+          steps: [{focus: {role: 'button', name: 'Open'}}, {press: 'Escape'}],
+          expectFocus: {role: 'button', name: 'Open'},
+          baseExpectFocus: {body: true},
+        },
+      ]);
+      await runSteps(page, cell, {side: 'base'});
+      await expect(runSteps(page, cell, {side: 'head'})).rejects.toThrow(
+        'expected focus on button "Open", but focus is on the page body',
+      );
+      // A head cell that expects the page body fails while the opener still has focus (its ring is present).
+      const [bodyHead] = parse([
+        {
+          ...base,
+          state: 'blurred',
+          steps: [{focus: {role: 'button', name: 'Open'}}],
+          expectFocus: {body: true},
+        },
+      ]);
+      await expect(runSteps(page, bodyHead, {side: 'head'})).rejects.toThrow(
+        'expected focus on the page body (nothing focused), but focus is on button "Open"',
+      );
+    } finally {
+      await browser.close();
+    }
+  });
+});
+
+describe('the stills dedupe', () => {
+  const base = {
+    pr: '14357',
+    headSha: 'a'.repeat(40),
+    baseSha: '',
+    cells: '[{"story":"core-button--primary","viewport":"1280x800"}]',
+    publish: 'true',
+    workflowBlob: 'b'.repeat(40),
+    scriptBlob: 'c'.repeat(40),
+  };
+
+  it('keys the same dispatch the same, so a repeat that does not publish, of a kept complete run dispatched from main in the last 6 days that recorded its key, at the current head, reuses it', () => {
+    expect(stillsKey(base)).toBe(stillsKey({...base}));
+    expect(
+      stillsKey({
+        ...base,
+        cells:
+          '[ { "story": "core-button--primary", "viewport": "1280x800" } ]',
+      }),
+    ).toBe(stillsKey(base));
+    // Key order does not change the key either.
+    expect(
+      stillsKey({
+        ...base,
+        cells: '[{"viewport":"1280x800","story":"core-button--primary"}]',
+      }),
+    ).toBe(stillsKey(base));
+    expect(stillsKey(base)).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('keys any change to the inputs, the workflow or the capture script differently', () => {
+    for (const change of [
+      {cells: '[{"story":"core-button--secondary","viewport":"1280x800"}]'},
+      {headSha: 'd'.repeat(40)},
+      {baseSha: 'e'.repeat(40)},
+      {pr: '14359'},
+      {publish: 'false'},
+      {workflowBlob: 'f'.repeat(40)},
+      {scriptBlob: '0'.repeat(40)},
+    ]) {
+      expect(stillsKey({...base, ...change})).not.toBe(stillsKey(base));
+    }
+  });
+
+  it('runs the macOS job for a dispatch that does not publish unless a kept run of this workflow from main, dispatched in the last 6 days for this pull request, head, base and publish choice, at the current head, has the key (which record uploads only after a complete run, and the code such a run executes, its head and its base, could also upload), and fails open', () => {
+    const {dedupe, stills, record} = workflow.jobs;
+    expect(dedupe['runs-on']).toBe('ubuntu-slim');
+    expect(dedupe.steps.every(step => step['continue-on-error'] === true)).toBe(
+      true,
+    );
+    expect(stills.needs).toBe('dedupe');
+    expect(stills.if).toContain("needs.dedupe.outputs.reuse == ''");
+    expect(stills.if).toContain('!cancelled()');
+    expect(record.needs).toEqual(['dedupe', 'stills', 'publish']);
+    expect(record.if).toContain("needs.stills.result == 'success'");
+    expect(record.if).toContain("needs.stills.outputs.base_ok == 'true'");
+    expect(stills.outputs.base_ok).toContain(
+      "steps.base-capture.outcome == 'success'",
+    );
+    const find = dedupe.steps.find(step => step.id === 'find').with.script;
+    // Only main's own runs count, and a moved head reuses nothing.
+    expect(find).toContain('mainArtifacts');
+    expect(find).not.toContain('listArtifactsForRepo');
+    expect(find).toContain('pull.head.sha !== process.env.HEAD_SHA');
+    // publish checks the stills job's result itself: with an implicit success()
+    // a dedupe job that failed as a whole would skip publish after a capture.
+    expect(publish.if).toContain("needs.stills.result == 'success'");
+    expect(publish.if).toContain('!cancelled()');
+    // A publishing run records no key: dedupe never looks one up.
+    expect(record.if).toContain('!inputs.publish }}');
+    expect(record.if).not.toContain('needs.publish.result');
+  });
+
+  it('reuses a run only within 6 days of its dispatch and while it keeps the stills, and gives the key a shorter retention than the stills', () => {
+    const upload = (job, name) =>
+      workflow.jobs[job].steps.find(step => step.name === name).with;
+    const stillsDays = upload('stills', 'Upload the stills')['retention-days'];
+    const keyUpload = upload('record', 'Upload the key');
+    expect(keyUpload.name).toBe(
+      'chrome-macos-stills-key-${{ needs.dedupe.outputs.key }}',
+    );
+    expect(keyUpload['retention-days']).toBeLessThan(stillsDays);
+    const find = workflow.jobs.dedupe.steps.find(step => step.id === 'find')
+      .with.script;
+    expect(find).toContain('listWorkflowRunArtifacts');
+    expect(find).toContain('!artifact.expired');
+    // Only a run whose title names these inputs counts, so another pull request's run cannot plant a key.
+    expect(workflow['run-name']).toBe(
+      "Chrome macOS stills #${{ inputs.pr }} at ${{ inputs.head_sha }} base ${{ inputs.base_sha || '-' }} publish ${{ inputs.publish }}",
+    );
+    expect(find).toContain('getWorkflowRun');
+    expect(find).toContain('run.display_title !== title');
+    // A dispatch that publishes never reuses: a reuse would skip publish and
+    // leave another dispatch's stills in the pull request body.
+    expect(
+      find.indexOf("if (process.env.PUBLISH === 'true') return;"),
+    ).toBeGreaterThan(-1);
+    expect(
+      find.indexOf("if (process.env.PUBLISH === 'true') return;"),
+    ).toBeLessThan(find.indexOf('mainArtifacts('));
+    // A run dispatched more than six days ago is not reused, even if a late re-run uploaded its key.
+    expect(find).toContain(
+      'Date.now() - Date.parse(run.created_at) > 6 * 24 * 60 * 60_000',
+    );
+    expect(find).toContain(
+      "const title = `Chrome macOS stills #${process.env.PR} at ${process.env.HEAD_SHA} base ${process.env.BASE_SHA || '-'} publish ${process.env.PUBLISH}`;",
+    );
+  });
+});
+
+describe('a coarse-pointer cell', () => {
+  const one = extra =>
+    parseCells(
+      JSON.stringify([
+        {story: 'core-wheel--minutes', viewport: '420x520', ...extra},
+      ]),
+    )[0];
+
+  it('captures as under a finger, with its own key, and leaves a fine cell unchanged', () => {
+    const coarse = one({pointer: 'coarse', mode: 'dark'});
+    expect(coarse.pointer).toBe('coarse');
+    expect(coarse.key).toBe('core-wheel--minutes__420x520__dark__coarse');
+    expect(one({pointer: 'fine', mode: 'dark'}).key).toBe(
+      'core-wheel--minutes__420x520__dark',
+    );
+    expect(one({mode: 'dark'}).pointer).toBeUndefined();
+  });
+
+  it('refuses any other pointer, and a state named like one', () => {
+    expect(() => one({pointer: 'pen'})).toThrow(
+      'pointer must be one of fine, coarse',
+    );
+    expect(() =>
+      one({
+        state: 'coarse',
+        steps: [{press: 'Tab'}],
+        expectFocus: {body: true},
+      }),
+    ).toThrow('names a theme, mode or direction');
+  });
+
+  it('keeps motion only when a cell asks, with its own key', () => {
+    expect(one({motion: 'full'}).key).toBe(
+      'core-wheel--minutes__420x520__full',
+    );
+    expect(one({motion: 'reduce'}).key).toBe('core-wheel--minutes__420x520');
+    expect(() => one({motion: 'slow'})).toThrow(
+      'motion must be one of reduce, full',
+    );
+    const source = fs.readFileSync(
+      path.join(root, '.github/scripts/chrome-macos-stills.mjs'),
+      'utf8',
+    );
+    expect(source).toContain(
+      "reducedMotion: cell.motion === 'full' ? 'no-preference' : 'reduce'",
+    );
+  });
+
+  it('refuses mouse steps on a coarse cell, and keeps state names that reach no key', () => {
+    expect(() =>
+      one({
+        pointer: 'coarse',
+        state: 'pressed',
+        steps: [{click: {role: 'button', name: 'Go'}}],
+        expectFocus: {body: true},
+      }),
+    ).toThrow(
+      "a coarse cell's steps may only press keys or focus; click uses the mouse",
+    );
+    expect(
+      one({
+        pointer: 'coarse',
+        state: 'tabbed',
+        steps: [{press: 'Tab'}],
+        expectFocus: {body: true},
+      }).key,
+    ).toBe('core-wheel--minutes__420x520__coarse__tabbed');
+    for (const state of ['fine', 'reduce']) {
+      expect(
+        one({
+          state,
+          steps: [{press: 'Tab'}],
+          expectFocus: {body: true},
+        }).state,
+      ).toBe(state);
+    }
+  });
+
+  it('opens the page with touch input and fails a coarse still the page saw as fine', () => {
+    const source = fs.readFileSync(
+      path.join(root, '.github/scripts/chrome-macos-stills.mjs'),
+      'utf8',
+    );
+    expect(source).toContain('hasTouch: coarse');
+    expect(source).toContain('isMobile: coarse');
+    expect(source).toContain("matchMedia('(pointer: coarse)')");
+    expect(source).toContain("'the page did not report (pointer: coarse)'");
+    // The check comes before the image is written.
+    expect(
+      source.indexOf("'the page did not report (pointer: coarse)'"),
+    ).toBeLessThan(
+      source.indexOf(
+        'await page.screenshot({path: path.join(out, `${cell.key}.png`)})',
+      ),
+    );
   });
 });

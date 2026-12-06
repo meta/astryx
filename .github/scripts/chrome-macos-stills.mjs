@@ -9,13 +9,14 @@
  *   cell from branded Chrome (Playwright's `chrome` channel), after the cell's
  *   scripted steps when it has them and only when its expectFocus target then
  *   has focus, and the Chrome version; `report`: a Markdown and JSON record of the head, the base, macOS,
- *   Chrome and each cell's result
+ *   Chrome and each cell's result; `stillsKey`: the dispatch's dedupe key
  * @position The helper of .github/workflows/chrome-macos-stills.yml, taken
  *   from the workflow's own ref, not from the pull request under test, so a
  *   head that predates it still runs.
  */
 
 import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import {createRequire} from 'node:module';
@@ -24,6 +25,56 @@ import {pathToFileURL} from 'node:url';
 
 /** The report's first line: what the stills are, and what they are not. */
 export const TITLE = 'Branded Chrome on macOS (Playwright chrome channel)';
+
+/** A value with every object's keys in sorted order, so equal values serialize alike. */
+function canonical(value) {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map(key => [key, canonical(value[key])]),
+    );
+  }
+  return value;
+}
+
+/**
+ * The dedupe key of a dispatch: the same key means the same stills. It covers
+ * every input that changes a capture (the pull request, its head, the base as
+ * given, the cells and whether they publish) and the blob of this workflow
+ * and of this script, so a change to either captures again. Cells that parse
+ * as JSON key by their value: not their spacing, and not their key order.
+ * @param {{pr: string, headSha: string, baseSha: string, cells: string,
+ *   publish: boolean | string, workflowBlob: string, scriptBlob: string}} input
+ * @returns {string} sha256, hex
+ */
+export function stillsKey({
+  pr,
+  headSha,
+  baseSha,
+  cells,
+  publish,
+  workflowBlob,
+  scriptBlob,
+}) {
+  let cellValue = cells;
+  try {
+    cellValue = canonical(JSON.parse(cells));
+  } catch {
+    // A cell list that does not parse fails its own check later; it keys as given.
+  }
+  const fields = [
+    String(pr),
+    String(headSha),
+    String(baseSha ?? ''),
+    cellValue,
+    String(publish) === 'true',
+    String(workflowBlob),
+    String(scriptBlob),
+  ];
+  return createHash('sha256').update(JSON.stringify(fields)).digest('hex');
+}
 
 /** The most cells one dispatch captures. */
 export const MAX_CELLS = 24;
@@ -46,10 +97,21 @@ const THEMES = new Set([
 ]);
 const MODES = new Set(['light', 'dark']);
 const DIRS = new Set(['ltr', 'rtl']);
+/** A coarse cell captures as under a finger: touch input and a mobile viewport, so `(pointer: coarse)` matches. */
+const POINTERS = new Set(['fine', 'coarse']);
+/** Stills capture under reduced motion, which stops or slows the animations that honour it; `full` keeps motion a look depends on, such as a scroll-driven tilt. */
+const MOTIONS = new Set(['reduce', 'full']);
 
 /** Scripted steps per cell: data from the dispatch input, checked against these lists; never script text. */
 export const MAX_STEPS = 12;
-const STEP_KINDS = ['press', 'click', 'hover', 'focus', 'waitForFocus'];
+const STEP_KINDS = [
+  'press',
+  'click',
+  'hover',
+  'focus',
+  'waitForFocus',
+  'pointerDown',
+];
 const KEYS = new Set([
   'Tab',
   'Enter',
@@ -101,11 +163,22 @@ const TEST_ID = /^[A-Za-z0-9_-]{1,64}$/;
 // Printable text without control characters (C0, DEL and C1), for an accessible name or label.
 const NAME = /^[^\u0000-\u001f\u007f-\u009f]{1,80}$/;
 
-/** A step's target, checked: {role, name?} | {testId} | {label}. */
-function parseTarget(target, where) {
+/**
+ * A target, checked: {role, name?} | {testId} | {label}; a focus check (expectFocus, baseExpectFocus) also takes
+ * {body: true}, which means no element has focus.
+ */
+function parseTarget(target, where, {allowBody = false} = {}) {
   if (!target || typeof target !== 'object' || Array.isArray(target))
     throw new Error(`${where}: target must be an object`);
   const keys = Object.keys(target).sort().join(',');
+  if (keys === 'body') {
+    if (target.body !== true) throw new Error(`${where}: body must be true`);
+    if (!allowBody)
+      throw new Error(
+        `${where}: {body: true} is only a focus check target (expectFocus, baseExpectFocus)`,
+      );
+    return {body: true};
+  }
   if (keys === 'role' || keys === 'name,role') {
     if (!ROLES.has(target.role))
       throw new Error(`${where}: role must be one of ${[...ROLES].join(', ')}`);
@@ -126,7 +199,7 @@ function parseTarget(target, where) {
     return {label: String(target.label)};
   }
   throw new Error(
-    `${where}: target must be {role, name?}, {testId} or {label}`,
+    `${where}: target must be {role, name?}, {testId} or {label}${allowBody ? ', or {body: true}' : ''}`,
   );
 }
 
@@ -150,6 +223,14 @@ function parseSteps(steps, where) {
   if (steps.length > MAX_STEPS)
     throw new Error(
       `${where}: steps has ${steps.length} entries; at most ${MAX_STEPS}`,
+    );
+  // A step after a held press would release it (click) or move focus away (focus, press), so the press comes last.
+  const pressAt = steps.findIndex(
+    st => st && typeof st === 'object' && 'pointerDown' in st,
+  );
+  if (pressAt !== -1 && pressAt !== steps.length - 1)
+    throw new Error(
+      `${where} step ${pressAt + 2}: no step may follow pointerDown (it would release the press or move focus)`,
     );
   return steps.map((step, i) => {
     const at = `${where} step ${i + 1}`;
@@ -207,16 +288,19 @@ export function parseCells(text) {
           'theme',
           'mode',
           'dir',
+          'pointer',
+          'motion',
           'state',
           'steps',
           'expectFocus',
+          'baseExpectFocus',
         ].includes(k),
     );
     if (extra.length)
       throw new Error(`${where} has an unknown field: ${extra[0]}`);
     if (!STORY.test(String(cell.story)))
       throw new Error(
-        `${where}: story must be a story id like core-button--primary`,
+        `${where}: story must be a story ID like core-button--primary. It may differ from Storybook's ID only in hyphens before the first "--" (core-segmented-control--default finds core-segmentedcontrol--default); an exact ID wins, and an ID that matches more than one story fails`,
       );
     const vp = VIEWPORT.exec(String(cell.viewport));
     const [width, height] = vp ? [Number(vp[1]), Number(vp[2])] : [0, 0];
@@ -226,6 +310,8 @@ export function parseCells(text) {
       ['theme', THEMES],
       ['mode', MODES],
       ['dir', DIRS],
+      ['pointer', POINTERS],
+      ['motion', MOTIONS],
     ])
       if (cell[field] !== undefined && !allowed.has(cell[field]))
         throw new Error(
@@ -245,24 +331,51 @@ export function parseCells(text) {
       throw new Error(
         `${where}: state must be a string of 1-24 lowercase letters or digits`,
       );
-    // A state named like a theme, mode or direction would share that variant's key.
+    // A state named like a theme, mode, direction, `coarse` or `full` would share that variant's key.
     if (
       scripted.length &&
-      (THEMES.has(cell.state) || MODES.has(cell.state) || DIRS.has(cell.state))
+      (THEMES.has(cell.state) ||
+        MODES.has(cell.state) ||
+        DIRS.has(cell.state) ||
+        cell.state === 'coarse' ||
+        cell.state === 'full')
     )
       throw new Error(
-        `${where}: state ${cell.state} names a theme, mode or direction; pick another name`,
+        `${where}: state ${cell.state} names a theme, mode or direction, or a pointer or motion that reaches a key; pick another name`,
       );
     const steps = scripted.length ? parseSteps(cell.steps, where) : undefined;
+    // Click, hover and pointerDown go through the mouse, so a coarse cell would show mouse behaviour.
+    const mouseStep = steps?.find(st =>
+      ['click', 'hover', 'pointerDown'].includes(st.kind),
+    );
+    if (cell.pointer === 'coarse' && mouseStep)
+      throw new Error(
+        `${where}: a coarse cell's steps may only press keys or focus; ${mouseStep.kind} uses the mouse`,
+      );
     const expectFocus = scripted.length
-      ? parseTarget(cell.expectFocus, `${where} expectFocus`)
+      ? parseTarget(cell.expectFocus, `${where} expectFocus`, {allowBody: true})
       : undefined;
+    // baseExpectFocus changes only the base side's focus check: steps, story and variants stay the same on both
+    // sides, so a before/after pair compares one scenario.
+    if (cell.baseExpectFocus !== undefined && !scripted.length)
+      throw new Error(
+        `${where}: baseExpectFocus only goes with steps, a state and expectFocus`,
+      );
+    const baseExpectFocus =
+      cell.baseExpectFocus === undefined
+        ? undefined
+        : parseTarget(cell.baseExpectFocus, `${where} baseExpectFocus`, {
+            allowBody: true,
+          });
     const key = [
       cell.story,
       `${width}x${height}`,
       cell.theme,
       cell.mode,
       cell.dir,
+      // The default, fine pointer adds nothing, so existing keys stay the same.
+      cell.pointer === 'coarse' ? 'coarse' : undefined,
+      cell.motion === 'full' ? 'full' : undefined,
       cell.state,
     ]
       .filter(Boolean)
@@ -279,7 +392,10 @@ export function parseCells(text) {
       theme: cell.theme,
       mode: cell.mode,
       dir: cell.dir,
+      ...(cell.pointer === 'coarse' ? {pointer: 'coarse'} : {}),
+      ...(cell.motion === 'full' ? {motion: 'full'} : {}),
       ...(steps ? {state: cell.state, steps, expectFocus} : {}),
+      ...(baseExpectFocus ? {baseExpectFocus} : {}),
     };
   });
 }
@@ -298,15 +414,21 @@ export function locate(page, target) {
 const describeTarget = t =>
   t.role
     ? `${t.role}${t.name === undefined ? '' : ` "${t.name}"`}`
-    : t.testId
-      ? `testId ${t.testId}`
-      : `label "${t.label}"`;
+    : t.body
+      ? 'the page body (nothing focused)'
+      : t.testId
+        ? `testId ${t.testId}`
+        : `label "${t.label}"`;
 
 /**
  * Runs a cell's steps on a page, then checks that its expectFocus target has focus. Throws, naming the step or the
  * focus that did not match, so a bad step fails the cell instead of capturing the wrong state.
  */
-export async function runSteps(page, cell, {timeout = 5_000} = {}) {
+export async function runSteps(
+  page,
+  cell,
+  {timeout = 5_000, side = 'head'} = {},
+) {
   for (const [i, step] of cell.steps.entries()) {
     const label = `step ${i + 1} (${step.kind}${step.key ? ` ${[...step.modifiers, step.key].join('+')}` : ` ${describeTarget(step.target)}`})`;
     try {
@@ -319,7 +441,12 @@ export async function runSteps(page, cell, {timeout = 5_000} = {}) {
         await target.click({modifiers: step.modifiers, timeout});
       else if (step.kind === 'hover') await target.hover({timeout});
       else if (step.kind === 'focus') await target.focus({timeout});
-      else {
+      else if (step.kind === 'pointerDown') {
+        // A held press: hover scrolls the target into view and checks that it receives the pointer, then the button
+        // goes down and stays down until the capture's teardown, so the still shows :active paint.
+        await target.hover({timeout});
+        await page.mouse.down();
+      } else {
         const handle = await target.elementHandle({timeout});
         await page.waitForFunction(
           el => el === el.ownerDocument.activeElement,
@@ -333,15 +460,32 @@ export async function runSteps(page, cell, {timeout = 5_000} = {}) {
       );
     }
   }
-  await assertFocus(page, cell, {timeout});
+  await assertFocus(page, cell, {timeout, side});
 }
 
-/** Throws, naming both elements, unless the cell's expectFocus target has focus now. */
-export async function assertFocus(page, cell, {timeout = 5_000} = {}) {
-  const expected = locate(page, cell.expectFocus).first();
-  const focused = await expected
-    .evaluate(el => el === el.ownerDocument.activeElement, null, {timeout})
-    .catch(() => false);
+/** The focus target a side checks: baseExpectFocus on the base when the cell has one, else expectFocus. */
+export function focusTarget(cell, side = 'head') {
+  return side === 'base' && cell.baseExpectFocus
+    ? cell.baseExpectFocus
+    : cell.expectFocus;
+}
+
+/** Throws, naming both elements, unless the side's focus target has focus now ({body: true}: nothing focused). */
+export async function assertFocus(
+  page,
+  cell,
+  {timeout = 5_000, side = 'head'} = {},
+) {
+  const target = focusTarget(cell, side);
+  const focused = target.body
+    ? await page.evaluate(
+        () =>
+          !document.activeElement || document.activeElement === document.body,
+      )
+    : await locate(page, target)
+        .first()
+        .evaluate(el => el === el.ownerDocument.activeElement, null, {timeout})
+        .catch(() => false);
   if (!focused) {
     const actual = await page.evaluate(() => {
       const el = document.activeElement;
@@ -352,7 +496,7 @@ export async function assertFocus(page, cell, {timeout = 5_000} = {}) {
       return `${el.tagName.toLowerCase()}${el.getAttribute('role') ? ` role=${el.getAttribute('role')}` : ''}${name ? ` "${name}"` : ''}`;
     });
     throw new Error(
-      `expected focus on ${describeTarget(cell.expectFocus)}, but focus is on ${actual}`,
+      `expected focus on ${describeTarget(target)}, but focus is on ${actual}`,
     );
   }
 }
@@ -361,9 +505,9 @@ export async function assertFocus(page, cell, {timeout = 5_000} = {}) {
  * Lets the page settle before the still, then checks focus again for a cell with steps, so focus that moves while the
  * page settles fails the cell instead of being captured.
  */
-export async function settle(page, cell, {ms = 300} = {}) {
+export async function settle(page, cell, {ms = 300, side = 'head'} = {}) {
   await page.waitForTimeout(ms);
-  if (cell.steps) await assertFocus(page, cell);
+  if (cell.steps) await assertFocus(page, cell, {side});
 }
 
 /** The story URL (path and query) for one cell. */
@@ -437,19 +581,18 @@ function serve(root) {
  * the check does not depend on the wrapper. The still is the whole viewport, so no element's box decides what is captured.
  */
 export async function waitForStoryBox(page, {timeout = 30_000} = {}) {
-  await page.waitForFunction(
-    () => {
-      const root = document.querySelector('#storybook-root');
-      if (!root) return false;
-      for (const el of root.querySelectorAll('*')) {
-        const box = el.getBoundingClientRect();
-        if (box.width > 0 && box.height > 0) return true;
-      }
-      return false;
-    },
-    null,
-    {timeout},
-  );
+  await page.waitForFunction(storyHasBox, null, {timeout});
+}
+
+/** Whether the story has rendered an element with a box below #storybook-root. It runs in the page. */
+export function storyHasBox() {
+  const root = document.querySelector('#storybook-root');
+  if (!root) return false;
+  for (const el of root.querySelectorAll('*')) {
+    const box = el.getBoundingClientRect();
+    if (box.width > 0 && box.height > 0) return true;
+  }
+  return false;
 }
 
 /** Branded Chrome, not Playwright's bundled Chromium. */
@@ -458,7 +601,7 @@ export function launchOptions() {
 }
 
 /** Screenshots every cell from one built Storybook; returns per-cell results and the Chrome version. */
-async function capture({dist, cells, out}) {
+async function capture({dist, cells, out, side = 'head'}) {
   const {entries} = JSON.parse(
     fs.readFileSync(path.join(dist, 'index.json'), 'utf8'),
   );
@@ -478,9 +621,12 @@ async function capture({dist, cells, out}) {
       let page;
       try {
         const story = resolveStory(cell.story, storyIds);
+        const coarse = cell.pointer === 'coarse';
         page = await browser.newPage({
           viewport: {width: cell.width, height: cell.height},
-          reducedMotion: 'reduce',
+          reducedMotion: cell.motion === 'full' ? 'no-preference' : 'reduce',
+          hasTouch: coarse,
+          isMobile: coarse,
         });
         await page.goto(origin + storyPath({...cell, story}), {
           waitUntil: 'networkidle',
@@ -488,12 +634,19 @@ async function capture({dist, cells, out}) {
         });
         await waitForStoryBox(page);
         await page.evaluate(() => document.fonts.ready);
-        if (cell.steps) await runSteps(page, cell);
-        await settle(page, cell);
+        if (cell.steps) await runSteps(page, cell, {side});
+        await settle(page, cell, {side});
+        // A coarse still is never a mouse still by mistake: check before the image is written.
+        const pointerCoarse = await page.evaluate(
+          () => matchMedia('(pointer: coarse)').matches,
+        );
+        if (coarse && !pointerCoarse)
+          throw new Error('the page did not report (pointer: coarse)');
         await page.screenshot({path: path.join(out, `${cell.key}.png`)});
         results.push({
           key: cell.key,
           result: 'captured',
+          pointerCoarse,
           ...(story !== cell.story && {story}),
         });
       } catch (error) {
@@ -503,6 +656,9 @@ async function capture({dist, cells, out}) {
           reason: String(error.message ?? error).split('\n')[0],
         });
       } finally {
+        // Release a held press before the page closes (no page when the story id did not resolve).
+        if (page && cell.steps?.some(st => st.kind === 'pointerDown'))
+          await page.mouse.up().catch(() => {});
         await page?.close();
       }
     }
@@ -573,7 +729,15 @@ async function main(argv) {
   }
   if (command === 'capture') {
     const cells = JSON.parse(fs.readFileSync(flag('cells'), 'utf8'));
-    const got = await capture({dist: flag('dist'), cells, out: flag('out')});
+    const side = flag('side') ?? 'head';
+    if (side !== 'head' && side !== 'base')
+      throw new Error('--side must be head or base');
+    const got = await capture({
+      dist: flag('dist'),
+      cells,
+      out: flag('out'),
+      side,
+    });
     fs.writeFileSync(
       path.join(flag('out'), 'capture.json'),
       JSON.stringify(got, null, 2),

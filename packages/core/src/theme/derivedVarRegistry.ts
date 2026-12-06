@@ -34,11 +34,10 @@ export interface DerivedVarEntry {
    */
   replaces?: boolean;
   /**
-   * A `borderRadius` entry whose component also reads each corner on its
-   * own. The theme pipeline writes each corner of the radius to its own
-   * variable, `<var>-<corner>` (see `radiusCornerVars`). A radius of
-   * different corners then reaches what the component hands each corner to,
-   * such as a full-bleed child of a Card.
+   * A `borderRadius` entry of a rounded container host (Card, Dialog). The
+   * theme pipeline also writes each corner of the radius to the container's
+   * corner variables (`CONTAINER_RADIUS_CORNER_VARS`). A radius of different
+   * corners then reaches the host's full-bleed child, corner by corner.
    */
   corners?: boolean;
 }
@@ -60,16 +59,17 @@ export const LOGICAL_RADIUS_CORNERS = [
 ] as const;
 
 /**
- * The corner variables the theme pipeline writes for a `corners` entry's
- * variable, physical corners first.
- *
- * @example radiusCornerVars('--_card-radius')[0] -> '--_card-radius-top-left'
+ * The container's radius variable. A rounded container host sets it to its
+ * own radius. The theme pipeline writes each corner of a host's radius to
+ * `<CONTAINER_RADIUS_VAR>-<corner>`.
  */
-export function radiusCornerVars(varName: string): string[] {
-  return [...PHYSICAL_RADIUS_CORNERS, ...LOGICAL_RADIUS_CORNERS].map(
-    corner => `${varName}-${corner}`,
-  );
-}
+export const CONTAINER_RADIUS_VAR = '--_container-radius';
+
+/** The container's corner radius variables, physical corners first. */
+export const CONTAINER_RADIUS_CORNER_VARS = [
+  ...PHYSICAL_RADIUS_CORNERS,
+  ...LOGICAL_RADIUS_CORNERS,
+].map(corner => `${CONTAINER_RADIUS_VAR}-${corner}`);
 
 /**
  * The inline-side variables of a component whose parts read each inline side
@@ -134,19 +134,11 @@ export const derivedVarRegistry: Record<string, DerivedVarEntry[]> = {
   ],
   drawer: [{property: 'padding', expand: 'container'}],
   'context-menu': [
-    {
-      property: 'borderRadius',
-      vars: ['--_dropdown-menu-radius'],
-      corners: true,
-    },
+    {property: 'borderRadius', vars: ['--_dropdown-menu-radius']},
     {property: 'padding', vars: ['--_dropdown-menu-padding']},
   ],
   'dropdown-menu': [
-    {
-      property: 'borderRadius',
-      vars: ['--_dropdown-menu-radius'],
-      corners: true,
-    },
+    {property: 'borderRadius', vars: ['--_dropdown-menu-radius']},
     {property: 'padding', vars: ['--_dropdown-menu-padding']},
   ],
   field: [{property: 'borderRadius', vars: ['--_field-radius']}],

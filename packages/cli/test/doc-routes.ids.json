@@ -490,6 +490,7 @@
     "CollapsibleHookUsage",
     "CollapsibleMultipleAccordion",
     "CollapsibleShowcase",
+    "CollapsibleSidePanelTrigger",
     "CollapsibleSingleAccordion",
     "CollapsibleWithoutCard",
     "ColumnResizeHookUsage",
