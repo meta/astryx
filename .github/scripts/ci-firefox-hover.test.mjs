@@ -14,7 +14,7 @@ import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import yaml from 'yaml';
 
-import {FIREFOX_HOVER_SPECS} from './lib/a11y-spec-files.mjs';
+import {FIREFOX_A11Y_SPECS} from './lib/a11y-spec-files.mjs';
 
 const ci = yaml.parse(
   fs.readFileSync(
@@ -29,12 +29,12 @@ const inScope = file => new RegExp(scope.with.paths).test(file);
 const step = name => job.steps.find(each => each.name === name);
 
 describe("a pull request's Firefox hover scope", () => {
-  it('reaches every listed hover spec', () => {
-    for (const file of FIREFOX_HOVER_SPECS)
+  it('reaches every spec in the Firefox project', () => {
+    for (const file of FIREFOX_A11Y_SPECS)
       expect(inScope(file), file).toBe(true);
   });
 
-  it("reaches the hover components' code and the shared hover and dismiss code", () => {
+  it('reaches the hover and anchor placement implementations', () => {
     for (const file of [
       'packages/core/src/Tooltip/useTooltip.tsx',
       'packages/core/src/InfoTip/InfoTip.tsx',
@@ -42,6 +42,12 @@ describe("a pull request's Firefox hover scope", () => {
       'packages/core/src/DropdownMenu/menuItemHover.ts',
       'packages/core/src/NavMenu/NavHeadingMenu.tsx',
       'packages/core/src/hooks/useMenuHover.ts',
+      'packages/core/src/hooks/anchoredHint.tsx',
+      'packages/core/src/hooks/useKeyboardHint.tsx',
+      'packages/core/src/Layer/layerSlideRules.ts',
+      'packages/core/src/Layer/layerViewportFallbacks.stylex.ts',
+      'packages/core/src/Popover/Popover.tsx',
+      'apps/storybook/stories/useKeyboardHint.stories.tsx',
       'packages/core/src/Layer/useLayerDismissal.ts',
       'packages/core/src/utils/interactionModality.ts',
       'playwright.config.ts',

@@ -5,10 +5,10 @@
  * @input A layer's placement and alignment
  * @output The `@position-try` rules for its slide options and their names, and
  *   the beside and fit options of a layer that must never settle over its
- *   anchor
+ *   anchor, and the Firefox overflow options
  * @position Layer runtime geometry; the slide of spec:AST-059 FR4
  *
- * Every option places the layer with `anchor()` insets, not a position area.
+ * The rules use insets, not a position area.
  * A position area grows to include an anchor that runs past the viewport, so
  * an option can fit there while the layer leaves the screen. Insets resolve
  * against the viewport itself.
@@ -51,6 +51,7 @@
 
 import type {LayerPlacement} from './useLayer';
 import {layerViewportInset} from './layerViewportInset.stylex';
+import {viewportRuleNames} from './layerViewportFallbacks.stylex';
 
 /** The custom property a layer writes its anchor clearance to. */
 export const LAYER_CLEARANCE_PROPERTY = '--_astryx-layer-clearance';
@@ -226,9 +227,24 @@ export function getAnchorClearFallbacks(placement: LayerPlacement): string {
   return `flip-block, ${besideRuleName('end')}, ${besideRuleName('start')}, ${fitRuleName(placement)}, ${fitRuleName(opposite)}`;
 }
 
-/**
- * Every slide rule, for every placement, and the beside and fit rules.
- */
+type BlockPlacement = 'above' | 'below';
+
+// A tall layer keeps its anchor alignment if it fits on the inline axis.
+// Otherwise its far edge meets the gutter, not the center of the anchor.
+// The end-aligned option uses flip-inline to mirror the inset and margins.
+function viewportRule(placement: BlockPlacement, shiftInline: boolean): string {
+  const block =
+    placement === 'below'
+      ? `inset-block-start:calc(0px - ${LIFT});align-self:self-end;`
+      : `inset-block-end:${LIFT};align-self:self-start;`;
+  const name = viewportRuleNames[placement][shiftInline ? 1 : 0];
+  const inline = shiftInline
+    ? `inset-inline-start:auto;inset-inline-end:0;justify-self:self-end;margin-inline-start:0;${inlineGutter('margin-inline-end')}`
+    : '';
+  return `@position-try ${name}{${block}${inline}}`;
+}
+
+/** The slide, beside, fit and viewport rules. */
 export function slideRulesCss(): string {
   return [
     ...PLACEMENTS.flatMap(placement => [
@@ -239,6 +255,10 @@ export function slideRulesCss(): string {
     besideRule('start'),
     fitRule('above'),
     fitRule('below'),
+    viewportRule('above', false),
+    viewportRule('above', true),
+    viewportRule('below', false),
+    viewportRule('below', true),
   ].join('');
 }
 
