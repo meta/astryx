@@ -268,3 +268,27 @@ test("a caller's minHeight with height sets a smaller size; either alone stops a
   expect(caller['Block size only']).toBeCloseTo(28, 1);
   expect(caller['Block size pair']).toBeCloseTo(20, 1);
 });
+
+test("a caller's block padding keeps a label line that fits whole", async ({
+  page,
+}) => {
+  await openFamily(page);
+  const label = await page.evaluate(() => {
+    const button = [
+      ...document.querySelectorAll<HTMLElement>(
+        '#storybook-root [data-caller] button',
+      ),
+    ].find(element => element.textContent?.trim() === 'Padded');
+    const text = [
+      ...(button?.querySelectorAll<HTMLElement>('span') ?? []),
+    ].find(span => getComputedStyle(span).textOverflow === 'ellipsis');
+    return text === undefined
+      ? null
+      : {
+          box: text.getBoundingClientRect().height,
+          line: parseFloat(getComputedStyle(text).lineHeight),
+        };
+  });
+  expect(label).not.toBeNull();
+  expect(label!.box).toBeGreaterThanOrEqual(label!.line - 0.5);
+});

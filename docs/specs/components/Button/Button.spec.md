@@ -81,8 +81,10 @@ link mode, and resting elevation. Consumer usage lives in `Button.doc.mjs`.
   Button renders as before, except where its caller sized it below its
   element size or set a label line taller than it: a caller's `height`,
   `blockSize`, `maxHeight` or `maxBlockSize` below the element size alone now
-  stops at the element size, and a label line taller than the element size is
-  cut instead of growing the Button
+  stops at the element size, a content-sized `height` or `blockSize` (`auto`,
+  `fit-content`) is the element size because the block padding comes from it,
+  and a label line taller than the element size is cut instead of growing the
+  Button
 - Builder choice: a caller `tooltip` or a wrapping `Tooltip` wins; there is no
   opt-out otherwise
 - Decider: josephfarina, 2026-11-16: keyboard focus opens the cut-label

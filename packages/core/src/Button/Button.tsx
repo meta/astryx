@@ -286,9 +286,10 @@ const styles = stylex.create({
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     minWidth: 0,
-    // A label line taller than the button is cut evenly at its edges. The box
-    // may reach into the padding, so a border never cuts a line that fits.
-    maxBlockSize: 'calc(100% + var(--_button-label-room, 0px))',
+    // A label line taller than the button's size is cut evenly at the size's
+    // edges. A line that fits keeps its whole box, whatever padding or border
+    // a theme or caller adds.
+    maxBlockSize: 'max(100%, min(1lh, var(--_button-size, 1lh)))',
     alignContent: 'unsafe center',
   },
   link: {
@@ -309,19 +310,19 @@ const sizeStyles = stylex.create({
     height: sizeVars['--size-element-sm'],
     minHeight: sizeVars['--size-element-sm'],
     paddingBlock: `calc((${sizeVars['--size-element-sm']} - 1lh) / 2)`,
-    '--_button-label-room': `max(0px, ${sizeVars['--size-element-sm']} - 1lh)`,
+    '--_button-size': sizeVars['--size-element-sm'],
   },
   md: {
     height: sizeVars['--size-element-md'],
     minHeight: sizeVars['--size-element-md'],
     paddingBlock: `calc((${sizeVars['--size-element-md']} - 1lh) / 2)`,
-    '--_button-label-room': `max(0px, ${sizeVars['--size-element-md']} - 1lh)`,
+    '--_button-size': sizeVars['--size-element-md'],
   },
   lg: {
     height: sizeVars['--size-element-lg'],
     minHeight: sizeVars['--size-element-lg'],
     paddingBlock: `calc((${sizeVars['--size-element-lg']} - 1lh) / 2)`,
-    '--_button-label-room': `max(0px, ${sizeVars['--size-element-lg']} - 1lh)`,
+    '--_button-size': sizeVars['--size-element-lg'],
   },
 });
 

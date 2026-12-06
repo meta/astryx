@@ -128,6 +128,7 @@ const callerSizeStyles = stylex.create({
   taller: {minHeight: 40},
   blockSizeOnly: {blockSize: 20},
   blockSizePair: {blockSize: 20, minBlockSize: 20, paddingBlock: 0},
+  padded: {paddingBlock: 12},
 });
 
 /**
@@ -197,6 +198,7 @@ export const FamilyHeights: Story = {
             size="sm"
             xstyle={callerSizeStyles.blockSizePair}
           />
+          <Button label="Padded" size="sm" xstyle={callerSizeStyles.padded} />
         </div>
       </VStack>
     );

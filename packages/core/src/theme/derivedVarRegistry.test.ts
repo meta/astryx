@@ -380,7 +380,7 @@ const PRIVATE_SYSTEM_VARS = new Set([
   // Button's size style sets the room a label line may take from the block
   // padding, and the label box reads it, so a theme's border never cuts a line
   // that fits. It follows the size token; it is not a theme surface.
-  '--_button-label-room',
+  '--_button-size',
 ]);
 
 const CROSS_COMPONENT_VARS: Record<string, string[]> = {

@@ -8,7 +8,7 @@ Old usage: A caller's `height`, `blockSize`, `maxHeight` or `maxBlockSize` in `x
 
 Replacement: The size token is the minimum height, so `height`, `blockSize`, `maxHeight` or `maxBlockSize` alone below the token stops at the token (a `sm` Button renders 28px at the default text size), and so does `minHeight` alone; a caller's label font whose line is taller than the token is cut; either one above the token makes the member that tall, and a caller's `minHeight` with `height` sets a smaller one. Every member with no caller `height` or `minHeight` (or `blockSize` or `minBlockSize`) is its token at every browser default font size, and the token grows with that font size.
 
-Migration: A Button sized below its token (with `height`, `blockSize`, `maxHeight` or `maxBlockSize`) sets `minHeight` beside `height` (or `minBlockSize` beside `blockSize`) in `xstyle` (`{height: 20, minHeight: 20}`). A Button whose caller's label font needs a taller line sets that height with `minHeight`. A Button sized at or above its token needs no change.
+Migration: A Button sized below its token (with `height`, `blockSize`, `maxHeight` or `maxBlockSize`) sets `minHeight` beside `height` (or `minBlockSize` beside `blockSize`) in `xstyle` (`{height: 20, minHeight: 20}`). A Button whose caller's label font needs a taller line sets that height with `minHeight`. A content-sized Button (`height: 'auto'` or `'fit-content'`, or `blockSize: 'auto'`) is now its token tall, because its block padding comes from the token; to keep a taller size, set `minHeight`. A Button sized at or above its token needs no change.
 
 Codemod: None. An `xstyle` value is composed at runtime from StyleX styles anywhere in an app, so a static rewrite cannot tell which styles reach a Button.
 
