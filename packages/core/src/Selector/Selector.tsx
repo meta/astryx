@@ -686,9 +686,12 @@ export interface SelectorRenderTriggerProps extends Omit<
   onClick: (event: React.MouseEvent<HTMLElement>) => void;
   onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => void;
   onFocus: (event: React.FocusEvent<HTMLElement>) => void;
-  /** Start loading the bottom sheet's code before it opens. */
-  onPointerDownCapture?: () => void;
-  onPointerEnter?: (event: {readonly pointerType: string}) => void;
+  /**
+   * Start loading the bottom sheet's code before it opens, then run your own
+   * handler of the same name.
+   */
+  onPointerDownCapture?: (event: React.PointerEvent<HTMLElement>) => void;
+  onPointerEnter?: (event: React.PointerEvent<HTMLElement>) => void;
   /**
    * `combobox`, as on the built-in trigger. With `hasSearch` and an editable
    * selector it is absent: the search input in the popup is the combobox.
@@ -1012,7 +1015,8 @@ interface SelectorPropsBase<
    * same state, opens the list, anchors it, and gets focus back whenever the
    * list closes while it is in the document. It is named as the built-in
    * trigger is: by the label with its Required or Optional marker, or by your
-   * `aria-label`, and with `hasSearch` then by the value. `description`, the
+   * `aria-label`, and with `hasSearch` on an editable selector then by the
+   * value. `description`, the
    * status message, the clear action, the
    * spinner and the chevron do not render, and `container*` and `control*`
    * have no effect. `htmlName` still submits the selected value.
@@ -2521,11 +2525,19 @@ export function Selector<T extends SelectorOptionType>(
           : triggerStateProps['aria-controls'],
       ref: mergeRefs<HTMLElement>(attachAnchor, triggerButtonRef),
       // The list's sheet starts loading on a press or a pointer entering the
-      // control, as on the built-in trigger's box.
-      onPointerDownCapture: canOpenSurface ? surface.preloadSheet : undefined,
-      onPointerEnter: canOpenSurface
-        ? surface.preloadSheetOnPointerEnter
-        : undefined,
+      // control, as on the built-in trigger's box, whose capture listener runs
+      // before the button's own handler. A caller handler of the same name
+      // runs after it.
+      onPointerDownCapture: composeEventHandlers<
+        React.PointerEvent<HTMLElement>
+      >(
+        canOpenSurface ? surface.preloadSheet : undefined,
+        callerProps.onPointerDownCapture,
+      ),
+      onPointerEnter: composeEventHandlers<React.PointerEvent<HTMLElement>>(
+        canOpenSurface ? surface.preloadSheetOnPointerEnter : undefined,
+        callerProps.onPointerEnter,
+      ),
       // A caller `onClick` runs first, as on the built-in trigger, where the
       // press reaches the toggle only by bubbling: stopping propagation keeps
       // the list closed.
@@ -2543,7 +2555,14 @@ export function Selector<T extends SelectorOptionType>(
         {renderTrigger(triggerProps as SelectorRenderTriggerProps)}
         {/* The parts the props name and describe the control with. Hidden:
             a reference still reads them, and the page does not. The label
-            holds the marker the Field label would show. */}
+            holds the marker the Field label would show. Inside an
+            InputGroup, the group names the control together with the
+            input-label part, as on the built-in trigger. */}
+        {inputGroup && (
+          <span hidden id={inputLabelId}>
+            {label}
+          </span>
+        )}
         <span hidden id={fieldLabelId}>
           {label}
           {isLabelOptionalMarkerShown

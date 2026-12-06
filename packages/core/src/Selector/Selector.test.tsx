@@ -6668,6 +6668,57 @@ describe('Selector renderTrigger', () => {
     ).toBeInTheDocument();
   });
 
+  it('passes a caller onPointerDownCapture and onPointerEnter to the control', () => {
+    const onPointerDownCapture = vi.fn();
+    const onPointerEnter = vi.fn();
+    render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        onChange={() => {}}
+        onPointerDownCapture={onPointerDownCapture}
+        onPointerEnter={onPointerEnter}
+        renderTrigger={renderPill}
+      />,
+    );
+    fireEvent.pointerEnter(getPill());
+    fireEvent.pointerDown(getPill());
+    expect(onPointerEnter).toHaveBeenCalledTimes(1);
+    expect(onPointerDownCapture).toHaveBeenCalledTimes(1);
+  });
+
+  it('inside an InputGroup, is named as the built-in trigger is', () => {
+    const {unmount} = render(
+      <InputGroup label="Filters">
+        <Selector
+          label="Status"
+          options={OPTIONS}
+          onChange={() => {}}
+        />
+      </InputGroup>,
+    );
+    const builtIn = document.querySelector<HTMLElement>(
+      'button[aria-haspopup]',
+    );
+    if (builtIn == null) {
+      throw new Error('The built-in trigger did not render');
+    }
+    const expected = computeAccessibleName(builtIn);
+    unmount();
+    render(
+      <InputGroup label="Filters">
+        <Selector
+          label="Status"
+          options={OPTIONS}
+          onChange={() => {}}
+          renderTrigger={renderPill}
+        />
+      </InputGroup>,
+    );
+    expect(expected).toMatch(/Status/);
+    expect(getPill()).toHaveAccessibleName(expected);
+  });
+
   it('in the bottom sheet, announces a dialog and names the sheet dialog in aria-controls', async () => {
     const user = userEvent.setup();
     render(
