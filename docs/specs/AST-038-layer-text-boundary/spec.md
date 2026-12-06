@@ -37,10 +37,9 @@ On the same date, `cixzhang` corrected its scope to **text/layout/visual isolati
 only** (DEC-4). Approved DEC-5 removes the requirement to separate visual fields:
 surface/group membership stops as a whole under FR7/FR8. Unrelated ARIA, focus,
 keyboard ownership, dismissal, semantic/data/interaction contexts, and authored
-DOM/accessibility-tree semantics remain unchanged. `cixzhang` approved DEC-4 and
-authorized its spec-only merge on 2026-09-23. [Implementation PR #6457](https://github.com/meta/astryx/pull/6457)
-may align to this accepted contract. Neither this record nor test success
-authorizes implementation merge. Architecture
+DOM/accessibility-tree semantics remain unchanged. `cixzhang` approved DEC-4 on
+2026-09-23. Neither this record nor test success authorizes an implementation
+merge. Architecture
 projects the decision rather than independently approving it.
 
 ### Ownership
@@ -52,15 +51,12 @@ AST-003 remains the owner of accepted hosting and interaction changes; this spec
 neither duplicates those requirements nor makes its unimplemented changes current.
 
 [Layer runtime](../../architecture/layer-runtime.md) describes shipped hosting
-mechanisms and will project the approved text boundary when implemented. Its
+mechanisms. Its
 existing approval cannot authorize this new cross-component styling decision.
 [Component style authoring](../../architecture/component-style-authoring.md),
 [theme application](../../architecture/theme-application.md), and
 [public component API](../../architecture/public-component-api.md) continue to
 own lowering, live theme context, and existing override seams respectively.
-Current records and open work for the affected layer paths, `layerTextReset`,
-`inherited text`, and `AST-038` were checked; the overlapping implementation is
-PR #6457, not an independent approved contract.
 
 ## Non-goals
 

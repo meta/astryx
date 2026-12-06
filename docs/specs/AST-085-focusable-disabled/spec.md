@@ -123,10 +123,10 @@ non-operable control. No component renders the native `disabled` attribute.
   becomes "focusable".
 - `component:DateRangeInput` AR3 and its disabled-preset state, and
   `component:Tokenizer`'s disabled state and verification, follow this record
-  instead of native `disabled`. Their tests that assert native disabled are
-  pending conformance.
+  instead of native `disabled`. Their tests that assert native disabled
+  contradict this record.
 - `component:Slider` AR1: a disabled thumb without a message gains a Tab stop;
-  its disabled-thumb tests are pending conformance.
+  its disabled-thumb tests contradict this record.
 - `component:Selector`: a disabled trigger with a reason keeps its Tab stop, as
   every disabled trigger now does.
 - Consumer docs that describe disabled controls as natively disabled, not
@@ -140,7 +140,7 @@ non-operable control. No component renders the native `disabled` attribute.
 - `useIndicatorFocusRing`: its `isDisabled` input suppresses the keyboard focus
   ring. Under FR6 a focused disabled control still shows it.
 - `family:buttons` and `component:Tokenizer` tests that assert native disabled
-  are pending conformance.
+  contradict this record.
 - Draft records for ClickableCard, BaseTypeahead, CheckboxInput, ChatComposer,
   and CommentPin describe native `disabled` as observed behavior; they change
   with conformance work.
