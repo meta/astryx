@@ -8,7 +8,8 @@
  * @output Exports BaseTypeahead; empty feedback belongs to the current settled query;
  *   focus bootstraps a replaced search source; a source shows partial lists
  *   for a query through context.update, and later lists only append
- *   (spec:AST-092); a dismissed popup stays closed while pending work settles
+ *   (spec:AST-092); a dismissed popup stays closed while pending work settles;
+ *   the field owns and cancels a deferred pointer show
  * @position Core implementation; used by Typeahead and Tokenizer
  *
  * Pure combobox engine: input, search, keyboard navigation, dropdown.
@@ -864,6 +865,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // list that opens during a press starts its outside-press watch after that
   // press ends and never judges it.
   const pointerActiveRef = useRef(false);
+  const showFrameRef = useRef<number | null>(null);
 
   // Whether the input was ALREADY the active element the moment the current
   // click gesture began, captured at pointerdown -- before the browser's own
@@ -945,6 +947,19 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     }
   }
 
+  // Includes a show deferred during a press, until it runs or is cancelled.
+  const isShowingRef = useRef(false);
+  const cancelShowFrame = useCallback(() => {
+    if (showFrameRef.current == null) {
+      return;
+    }
+    cancelAnimationFrame(showFrameRef.current);
+    showFrameRef.current = null;
+    isShowingRef.current = false;
+  }, []);
+  // The browser's pending animation frame must not outlive the field.
+  useEffect(() => cancelShowFrame, [cancelShowFrame]);
+
   // Results that arrive from a replaced source must not land in the new
   // source's menu, so the replacement starts a new generation. That happens
   // when the replacement commits, not in render. React can render a
@@ -983,6 +998,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // hand then answer older text, so the generation moves past them and the
   // next open searches what the field holds.
   const dismiss = useCallback(() => {
+    cancelShowFrame();
     dismissedRef.current = true;
     // The cancelled search's rejection is not a failed answer.
     closedGenRef.current = searchGenRef.current;
@@ -996,12 +1012,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     }
     searchSource.cancel?.();
     setLoading(false);
-  }, [searchSource, setLoading]);
-
-  // True from the moment the list is asked to open until it closes, including
-  // a show deferred past the active click, so committed values that change in
-  // the same event that opened the list still reload it.
-  const isShowingRef = useRef(false);
+  }, [searchSource, setLoading, cancelShowFrame]);
 
   // Set by the handle's `open()`. A pick reads it to keep the menu open. The
   // open runs after the commit, so it uses the menu the caller rendered in
@@ -1148,9 +1159,10 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
 
   const hideList = useCallback(() => {
     if (!isDialogMenuRef.current) {
+      cancelShowFrame();
       popover.hide();
     }
-  }, [popover]);
+  }, [popover, cancelShowFrame]);
   // The latest hideList, read by the effect that runs when the field becomes
   // disabled, as an effect event.
   const hideListRef = useRef(hideList);
@@ -1167,6 +1179,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     if (!isDisabled) {
       return;
     }
+    cancelShowFrame();
     // Search work scheduled or in flight when the field became disabled is
     // dropped: a later answer lists, announces and spins nothing
     // (spec:AST-085 FR2). Bumping the generation fails its checks.
@@ -1184,27 +1197,31 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     if (isFocusListKeptRef.current) {
       hideListRef.current();
     }
-  }, [isDisabled]);
+  }, [isDisabled, cancelShowFrame]);
   const showLayer = useCallback(() => {
     if (isDisabledRef.current || isDialogMenuRef.current) {
       return;
     }
+    cancelShowFrame();
     isShowingRef.current = true;
-    if (pointerActiveRef.current) {
-      document.addEventListener(
-        'click',
-        () =>
-          requestAnimationFrame(() => {
-            if (!isDisabledRef.current) {
-              popover.show();
-            }
-          }),
-        {once: true},
-      );
+    if (pointerActiveRef.current && !popover.isOpen) {
+      const sourceGen = sourceGenRef.current;
+      showFrameRef.current = requestAnimationFrame(() => {
+        showFrameRef.current = null;
+        if (
+          isDisabledRef.current ||
+          isDialogMenuRef.current ||
+          sourceGenRef.current !== sourceGen
+        ) {
+          isShowingRef.current = false;
+          return;
+        }
+        popover.show();
+      });
     } else {
       popover.show();
     }
-  }, [popover]);
+  }, [popover, cancelShowFrame]);
 
   // Set up anchor on the provided anchorRef or fall back to the input itself
   useEffect(() => {
@@ -1953,7 +1970,8 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       if (
         !popover.isOpen &&
         !loadingRef.current &&
-        searchTimeoutRef.current == null
+        searchTimeoutRef.current == null &&
+        showFrameRef.current == null
       ) {
         return;
       }
@@ -1993,6 +2011,9 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         return;
       }
 
+      // A press without a click must not defer a later keyboard open.
+      pointerActiveRef.current = false;
+
       // A focusable-disabled field opens no list and picks nothing; it only
       // lets a list that was open before it became disabled close
       // (spec:AST-085 FR2).
@@ -2015,11 +2036,12 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         if (isDialogMenu) {
           return;
         }
-        // Escape before the first list shows still dismisses: the answer of a
-        // search that runs or waits on its debounce must not open the popup.
+        // Dismissal also cancels a pointer show that has not reached its frame.
         if (
-          e.key === 'Escape' &&
-          (loadingRef.current || searchTimeoutRef.current != null)
+          (e.key === 'Escape' || e.key === 'Tab') &&
+          (showFrameRef.current != null ||
+            (e.key === 'Escape' &&
+              (loadingRef.current || searchTimeoutRef.current != null)))
         ) {
           dismiss();
           return;
@@ -2176,10 +2198,11 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         setOpenRequest(request => request + 1);
       },
       close() {
+        cancelShowFrame();
         popover.hide();
       },
     }),
-    [popover, pressedOpenerRef],
+    [popover, pressedOpenerRef, cancelShowFrame],
   );
 
   const handledOpenRequestRef = useRef(openRequest);
@@ -2416,7 +2439,10 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       )}
     </div>
   );
-  const closeMenu = () => popover.hide();
+  const closeMenu = () => {
+    cancelShowFrame();
+    popover.hide();
+  };
   let menuContent: ReactNode = listbox;
   if (menu?.role === 'dialog') {
     // The popover itself is the named dialog (usePopover's dialog role).
@@ -2458,23 +2484,20 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         tabIndex={resolvedInputTabIndex}
         value={query}
         onChange={handleInputChange}
-        onPointerDown={composeEventHandlers(() => {
+        onPointerDown={composeEventHandlers(event => {
           // Captured before the browser's own default action moves focus
           // onto the input as part of this same pointerdown — see
           // wasAlreadyFocusedRef above.
           wasAlreadyFocusedRef.current =
-            document.activeElement === inputRef.current;
+            event.currentTarget.ownerDocument.activeElement ===
+            event.currentTarget;
           pointerActiveRef.current = true;
-          document.addEventListener(
-            'click',
-            () => {
-              pointerActiveRef.current = false;
-            },
-            {once: true},
-          );
         }, onPointerDownProp)}
         onFocus={composeEventHandlers(handleFocus, onFocusProp)}
-        onClick={composeEventHandlers(handleClick, onClickProp)}
+        onClick={composeEventHandlers(() => {
+          handleClick();
+          pointerActiveRef.current = false;
+        }, onClickProp)}
         onBlur={composeEventHandlers(handleBlur, onBlurProp)}
         onKeyDown={
           trailingKeyDown
