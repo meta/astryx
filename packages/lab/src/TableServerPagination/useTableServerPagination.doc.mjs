@@ -20,7 +20,7 @@ export default {
       name: 'resetKey',
       type: 'unknown',
       description:
-        'Any value, compared with Object.is. When it changes, the hook loads the first page again. Derive it from the sort and filter state that loadPage reads, as a string or a stable object rather than a new array on each render.',
+        'Any value, compared with Object.is. When it changes, the hook loads the first page again. If that page fails, the earlier rows stay on screen until a later request succeeds, such as retry. error holds the failure until the next request starts. Derive it from the sort and filter state that loadPage reads, as a string or a stable object rather than a new array on each render.',
     },
     {
       name: 'pageSize',
@@ -33,13 +33,13 @@ export default {
       name: 'pagination',
       type: "Omit<UseTablePaginationConfig, 'page' | 'onPageChange' | 'totalItems' | 'totalPages' | 'hasMore' | 'pageSize'>",
       description:
-        'Display options for the pagination controls, the same that useTablePagination takes, such as variant, position, label, pageSizeOptions and onPageSizeChange. The hook supplies the page and the row count, and draws the controls with Pagination.',
+        'Display options for the pagination controls, the same that useTablePagination takes, such as variant, position, label, pageSizeOptions and onPageSizeChange. The hook supplies the page and the row count, and draws the controls with Pagination. A pick in the pageSizeOptions selector calls onPageSizeChange; when pageSize changes, the hook loads page 1 at the new size, once.',
     },
     {
       name: 'formatLoadingLabel',
       type: '(page: number) => string',
       description:
-        'Returns the words that screen readers hear, once and politely, when a page starts to load, such as page => `Loading page ${page}`. Translate them like your other labels.',
+        'Returns the words that screen readers hear, politely, when a page starts to load, such as page => `Loading page ${page}`. A request that replaces one for the same page says nothing new. Translate them like your other labels.',
       required: true,
     },
   ],
@@ -54,7 +54,7 @@ export default {
       name: 'plugin',
       type: 'TablePlugin<T>',
       description:
-        'Pass it to Table as plugins={{pagination: plugin}}. It draws the pagination controls and the loading state: while a page loads, the table is aria-busy, the shown rows are dimmed and inert, and the controls are disabled beside a spinner. While the first page loads, placeholder rows show, up to five.',
+        'Pass it to Table as plugins={{pagination: plugin}}. It draws the pagination controls and the loading state: while a page loads, the table is aria-busy, the shown rows are dimmed and inert, and the controls are disabled beside a spinner. While the first page loads, placeholder rows show, up to five, in data mode with flat rows.',
     },
     {
       name: 'page',
@@ -86,12 +86,17 @@ export default {
   ],
   usage: {
     description:
-      'Experimental adapter for a Table whose server returns one numbered page and the total row count. The controls offer every page, and only the latest request can change the table. When rows were removed and the requested page is past the new last page, the hook loads the last page instead. While a page loads, the shown rows stay in place, dimmed and inert, the controls stay disabled beside a spinner, and screen readers hear the formatLoadingLabel words once.',
+      'Experimental adapter for a Table whose server returns one numbered page and the total row count. The controls offer every page, and only the latest request can change the table. When rows were removed and the requested page is past the new last page, the hook loads the last page instead. While a page loads, the shown rows stay in place, dimmed and inert, the controls stay disabled beside a spinner, so a page press is ignored, and screen readers hear the formatLoadingLabel words when the page starts to load.',
     bestPractices: [
       {
         guidance: true,
         description:
           'Show error with a retry action near the table, in a live region such as an error Banner with role="alert", so screen readers hear it. The hook keeps the shown rows when a request fails.',
+      },
+      {
+        guidance: true,
+        description:
+          "Pass Table an emptyState only while isLoading is false. Table keeps a caller's empty state during the first load, beside the placeholder rows.",
       },
       {
         guidance: false,
@@ -101,7 +106,7 @@ export default {
       {
         guidance: false,
         description:
-          'Do not rely on the hidden empty state with row expansion, tree data, grouped rows or a custom scroll wrapper. Table shows its empty state there while the first page loads; the table is still aria-busy.',
+          'Do not rely on the hidden empty state with row expansion, tree data, grouped rows or a custom scroll wrapper. Table shows its empty state there while the first page loads; the table is still aria-busy. A custom scroll wrapper that renders afterTable also shows the placeholder rows beside it.',
       },
     ],
   },
