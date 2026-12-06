@@ -133,9 +133,8 @@ function componentDetailBlocks(
     result.data.replaces === requested
       ? result.data.name
       : requested;
-  // The command that prints this read's props whole names the read's own
-  // selector, scope and language, so it resolves to the same component and
-  // prints in the same language.
+  // The props and full-read commands name this read's selector, scope and
+  // language. So they read the same component in the same language.
   const language = locale && locale !== 'en' ? ` --lang ${locale}` : '';
   const scope = `${scopePackage ? ` --package ${scopePackage}` : ''}${language}`;
   const propsCommand = requestedName
