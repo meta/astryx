@@ -697,7 +697,7 @@ export interface SelectorRenderTriggerProps extends Omit<
   role?: 'combobox';
   /** Your own `aria-label`, passed through as the built-in trigger gets it. */
   'aria-label'?: string;
-  /** The ids that name the control, the same ones the built-in trigger gets. */
+  /** Ids that give the control the accessible name the built-in trigger has. */
   'aria-labelledby'?: string;
   /**
    * The disabled reason, the read-only text, the required text and a caller
