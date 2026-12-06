@@ -218,7 +218,7 @@ onSettle}) → {settleTo(index), destroy}`, and `createAnimator(element) →
 - **FR8 — A headless context menu.** `createContextMenu(element, {items | render, label?, isDisabled?,
 onOpenChange?, presentation?}) → {open(at?), close(), destroy()}`
   attaches a context menu to any element: it opens on the element's context
-  request (a right click, Shift+F10, or a long press within the document or an open shadow root; `component:ContextMenu` FR10 limit), at `at` when given; on Android, a held finger or pen opens it at the browser's own `contextmenu` event (`spec:AST-094` FR12); `render(container)`
+  request (a right click, Shift+F10, or a long press within the document or an open shadow root; `component:ContextMenu` FR10 limit), at `at` when given; on Android, a long press opens it at the moment `spec:AST-094` FR12 sets; `render(container)`
   fills the menu's container with custom content in plain DOM; `label` names
   the menu, `isDisabled` keeps it from opening, and the shared options mean
   what `component:ContextMenu`'s props of the same names mean; its menu follows the
