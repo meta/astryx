@@ -22,7 +22,12 @@
  */
 
 import {describe, expect, it} from 'vitest';
-import {blockMainThread, busyWindowProof, BusyWindowTooLateError, castStep} from './busy';
+import {
+  blockMainThread,
+  busyWindowProof,
+  BusyWindowTooLateError,
+  castStep,
+} from './busy';
 import * as lateBlock from './busy.lateblock.fixture';
 import * as skip from './busy.skip.fixture';
 import * as slowTail from './busy.slowtail.fixture';
@@ -1339,9 +1344,21 @@ describe('busyWindowProof and blockMainThread input validation', () => {
     expect(() =>
       busyWindowProof(moving(), {from: 1000, to: 1030}, {marginMs: 20}),
     ).toThrow(RangeError);
-    expect(() =>
-      busyWindowProof(moving(), BLOCK, {marginMs: -5}),
-    ).toThrow(RangeError);
+    expect(() => busyWindowProof(moving(), BLOCK, {marginMs: -5})).toThrow(
+      RangeError,
+    );
+  });
+
+  it('rejects NaN, non-finite, or inverted window bounds', () => {
+    for (const badWindow of [
+      {from: 1000, to: Number.NaN},
+      {from: Number.NaN, to: 1030},
+      {from: 1000, to: Number.POSITIVE_INFINITY},
+      {from: Number.NEGATIVE_INFINITY, to: 1030},
+      {from: 1050, to: 1000},
+    ]) {
+      expect(() => busyWindowProof(moving(), badWindow)).toThrow(RangeError);
+    }
   });
 
   it('rejects negative, NaN, and non-finite durations in blockMainThread before touching the page', async () => {

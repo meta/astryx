@@ -2223,7 +2223,6 @@ function predictionOf(
         points.reduce((sum, [p, v]) => sum + (p - meanP) * (v - meanV), 0) /
         spread;
       const worst = Math.max(
-        0,
         ...shown
           .filter(f => f.t >= judged.from && f.t <= judged.to)
           .map(f =>
@@ -2890,6 +2889,11 @@ function judgeBusyWindow(
   if (!Number.isFinite(marginMs) || marginMs < 0) {
     throw new RangeError(
       `busyWindowProof: marginMs must be a non-negative finite number, got ${marginMs}`,
+    );
+  }
+  if (!Number.isFinite(window.from) || !Number.isFinite(window.to)) {
+    throw new RangeError(
+      `busyWindowProof: window bounds must be finite numbers, got ${window.from}..${window.to}`,
     );
   }
   if (window.to - marginMs < window.from + marginMs) {
