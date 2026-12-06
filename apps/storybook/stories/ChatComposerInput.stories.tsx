@@ -155,6 +155,8 @@ export const Controlled: Story = {
  * placeholder in the same frame.
  */
 export const ValueSetFromOutside: Story = {
+  // A browser spec checks its frames; the Controlled story covers its look.
+  tags: ['no-visual'],
   render: () => {
     const [value, setValue] = useState('');
     return (
