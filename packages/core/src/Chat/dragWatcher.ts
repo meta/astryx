@@ -34,6 +34,7 @@ import {
   forgetFinger,
   forgetPointer,
   forgetPointers,
+  isSamePlace,
   liftOf,
   restartFinger,
   samplesToFeed,
@@ -322,11 +323,15 @@ export function watchDrags(
     return contact;
   };
 
-  // WebKit reports a pen twice: as pen pointer events, which sample it, and
-  // as a `stylus` touch. When the browser takes the pen for a scroll, its
-  // pointer events end at `pointercancel`, and its touch goes on to the lift,
-  // as a finger's does. So the watcher keeps the pen's touch until it ends.
+  // A browser reports a pen twice: as pen pointer events, which sample it,
+  // and as a touch, which WebKit marks `stylus` and Chrome on Android does
+  // not. When the browser takes the pen for a scroll, its pointer events end
+  // at `pointercancel`, and its touch goes on to the lift, as a finger's
+  // does. So the watcher keeps the pen's touch until it ends: a marked touch,
+  // or one where the live pen came down, as the tracker pairs a finger's.
   let penTouch: PenTouch | null = null;
+  // Where the live pen came down, while its touch is not kept yet.
+  let penDown: {x: number; y: number; target: EventTarget | null} | null = null;
 
   const forgetPenTouch = (event: TouchEvent): void => {
     for (const touch of touchesOf(event.changedTouches)) {
@@ -347,22 +352,26 @@ export function watchDrags(
     const stale: number[] = [];
     const landed: DragContact[] = [];
     for (const touch of touchesOf(event.changedTouches)) {
-      if ((touch as StylusTouch).touchType === 'stylus') {
-        penTouch = {
-          touch,
-          native: isNode(touch.target)
-            ? landedOn(event, touch.target)
-            : landedOn(event),
-        };
+      const native = isNode(touch.target)
+        ? landedOn(event, touch.target)
+        : landedOn(event);
+      if (
+        (touch as StylusTouch).touchType === 'stylus' ||
+        (penDown != null &&
+          isSamePlace(penDown, {
+            x: touch.clientX,
+            y: touch.clientY,
+            target: native,
+          }))
+      ) {
+        penTouch = {touch, native};
+        penDown = null;
         continue;
       }
       const previous = restartFinger(contacts, touch.identifier);
       if (previous != null) {
         stale.push(previous);
       }
-      const native = isNode(touch.target)
-        ? landedOn(event, touch.target)
-        : landedOn(event);
       if (!isOnElement(native)) {
         continue;
       }
@@ -390,6 +399,17 @@ export function watchDrags(
     const move = event as TouchEvent;
     if (!takeEvent(contacts, move)) {
       return;
+    }
+    // Under a fine primary pointer the listeners come with the pen's press,
+    // after a stylus touch that started first: it is kept at its first move.
+    if (penDown != null) {
+      const stylus = touchesOf(move.changedTouches).find(
+        touch => (touch as StylusTouch).touchType === 'stylus',
+      );
+      if (stylus != null) {
+        penTouch = {touch: stylus, native: penDown.target};
+        penDown = null;
+      }
     }
     cancelled(dropFingersNotDown(contacts, move));
     moved(touchSampled(contacts, fingerMoves(contacts, move, timeOf(move))));
@@ -463,6 +483,9 @@ export function watchDrags(
     }
     const time = timeOf(event);
     const id = trackPointer(contacts, event.pointerId, type);
+    if (type === 'pen' && penTouch == null) {
+      penDown = {x: event.clientX, y: event.clientY, target: landed};
+    }
     began(contactAt(id, type, landed, event.clientX, event.clientY, time));
     if (type === 'touch' && event.isPrimary === false) {
       failLoneFingerDrags();
@@ -501,6 +524,7 @@ export function watchDrags(
       return;
     }
     forgetPointer(contacts, event.pointerId);
+    penDown = null;
     ended([{id, x: event.clientX, y: event.clientY, time: timeOf(event)}]);
   };
 
@@ -515,6 +539,7 @@ export function watchDrags(
       return;
     }
     forgetPointer(contacts, event.pointerId);
+    penDown = null;
     const contact = live.get(id);
     if (penTouch == null || contact == null) {
       cancelled([id]);
@@ -543,6 +568,7 @@ export function watchDrags(
     forgetPointers(contacts);
     forgetCancelled(contacts);
     penTouch = null;
+    penDown = null;
     cancelled(ids);
   };
 

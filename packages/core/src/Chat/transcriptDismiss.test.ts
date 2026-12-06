@@ -56,7 +56,8 @@ let stopWatching: () => void;
 let sent: Event[];
 // The fingers on the screen, by id, in each document.
 let down: Map<number, {x: number; y: number; target: Element}>;
-// The pens that also send touches, as WebKit's stylus touches.
+// The pens that also send touches, and those of them WebKit marks `stylus`.
+let penTouchIds: Set<number>;
 let stylusIds: Set<number>;
 
 function showKeyboard() {
@@ -140,8 +141,9 @@ function pointerEvent(
 
 /**
  * A finger, as Chromium reports it (each pointer event before its touch
- * event), or a pen or a mouse, as pointer events. A pen with `stylus` also
- * sends touches, as on an iPad.
+ * event), or a pen or a mouse, as pointer events. A pen with `penTouch`
+ * also sends touches: marked `stylus`, as on an iPad, or unmarked, as Chrome
+ * on Android sends them.
  */
 function contact(id: number) {
   let target: Element | null = null;
@@ -149,7 +151,7 @@ function contact(id: number) {
   let x = 0;
   let y = 0;
   let isPointerFed = true;
-  const sendsTouches = () => kind === 'touch' || stylusIds.has(id);
+  const sendsTouches = () => kind === 'touch' || penTouchIds.has(id);
   const api = {
     down(
       atX: number,
@@ -159,13 +161,16 @@ function contact(id: number) {
         target: Element;
         pointerType?: Kind;
         isPrimary?: boolean;
-        stylus?: boolean;
+        penTouch?: 'stylus' | 'unmarked';
       },
     ) {
       target = options.target;
       kind = options.pointerType ?? 'touch';
-      if (kind === 'pen' && options.stylus === true) {
-        stylusIds.add(id);
+      if (kind === 'pen' && options.penTouch != null) {
+        penTouchIds.add(id);
+        if (options.penTouch === 'stylus') {
+          stylusIds.add(id);
+        }
       }
       x = atX;
       y = atY;
@@ -239,7 +244,7 @@ interface DragOptions {
   pointerType?: Kind;
   x?: number;
   toX?: number;
-  stylus?: boolean;
+  penTouch?: 'stylus' | 'unmarked';
 }
 
 // A contact down at `from` on `target`, then one sample per 60 Hz frame to
@@ -255,13 +260,13 @@ function drag(
     pointerType = 'touch',
     x = 100,
     toX = x,
-    stylus,
+    penTouch,
   }: DragOptions = {},
 ): {finger: ReturnType<typeof contact>; last: number} {
   const finger = contact(id).down(x, from, start, {
     target,
     pointerType,
-    stylus,
+    penTouch,
   });
   const distance = Math.max(Math.abs(to - from), Math.abs(toX - x));
   const steps = Math.max(1, Math.ceil(distance / pxPerFrame));
@@ -295,6 +300,7 @@ function setUp(html: string, followers: () => DragFollower[]) {
   document.body.innerHTML = html;
   sent = [];
   down = new Map();
+  penTouchIds = new Set();
   stylusIds = new Set();
   dismissals = [];
   stopWatching = watchDrags(document.body, followers());
@@ -429,7 +435,7 @@ describe('keyboardDismissFollower', () => {
     it('follows a pen the browser takes for a scroll until it reaches the line, from its stylus touch', () => {
       const {finger: pen, last} = drag(row, 200, 260, {
         pointerType: 'pen',
-        stylus: true,
+        penTouch: 'stylus',
       });
       pen.takenByBrowser(last + 1);
       let time = last + 1;
@@ -445,7 +451,9 @@ describe('keyboardDismissFollower', () => {
       expect(dismissals).toHaveLength(2);
     });
 
-    it('follows a pen whose stylus touch comes before its pointer events', () => {
+    // A pen as WebKit may report it: its stylus touch first, then its pointer
+    // events, until the browser takes it and its touch goes on past the line.
+    const touchFirstPen = () => {
       stylusIds.add(2);
       const at = (y: number, time: number, first: boolean) => {
         down.set(2, {x: 100, y, target: row});
@@ -478,6 +486,39 @@ describe('keyboardDismissFollower', () => {
         time += 16;
         down.set(2, {x: 100, y, target: row});
         touchEvent('touchmove', row, [{id: 2, x: 100, y}], time);
+      }
+    };
+
+    it('follows a pen whose stylus touch comes before its pointer events', () => {
+      touchFirstPen();
+      expect(document.activeElement).not.toBe(field);
+    });
+
+    it('follows such a pen under a fine primary pointer, where the listeners come with its press', () => {
+      query.set(false);
+      touchFirstPen();
+      expect(document.activeElement).not.toBe(field);
+    });
+
+    it('follows a pen whose touch carries no stylus mark, as Chrome on Android sends it', () => {
+      const {finger: pen, last} = drag(row, 200, TRIGGER + 20, {
+        pointerType: 'pen',
+        penTouch: 'unmarked',
+      });
+      expect(document.activeElement).not.toBe(field);
+      pen.up(last + REST_MS);
+    });
+
+    it('follows that pen from its unmarked touch once the browser takes it for a scroll', () => {
+      const {finger: pen, last} = drag(row, 200, 260, {
+        pointerType: 'pen',
+        penTouch: 'unmarked',
+      });
+      pen.takenByBrowser(last + 1);
+      let time = last + 1;
+      for (let y = 268; y <= TRIGGER + 20; y += 8) {
+        time += 16;
+        pen.move(100, y, time);
       }
       expect(document.activeElement).not.toBe(field);
     });
