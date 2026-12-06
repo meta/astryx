@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {
+  Activity,
   createRef,
   StrictMode,
   Suspense,
@@ -577,6 +578,32 @@ describe('ChatComposerInput', () => {
   // of its own emission and restores the caret to the end of the new
   // content when the editable is focused.
   describe('controlled value sync', () => {
+    it('applies a value the parent sets back while an Activity hides the input', async () => {
+      const tree = (isHidden: boolean, value: string) => (
+        <Activity mode={isHidden ? 'hidden' : 'visible'}>
+          <ChatComposerInput value={value} onChange={() => {}} />
+        </Activity>
+      );
+      const {rerender} = render(tree(false, 'a'));
+      const textbox = screen.getByRole('textbox');
+      textbox.textContent = 'abc';
+      fireEvent.input(textbox);
+
+      // While hidden, the parent sets another value and then its own again.
+      for (const [isHidden, value] of [
+        [true, 'a'],
+        [true, 'b'],
+        [true, 'a'],
+        [false, 'a'],
+      ] as const) {
+        await act(async () => {
+          rerender(tree(isHidden, value));
+        });
+      }
+
+      expect((await screen.findByRole('textbox')).textContent).toBe('a');
+    });
+
     it('keeps a draft the parent has not committed when a Suspense boundary shows the input again', async () => {
       let resume: () => void = () => {};
       let pause: Promise<void> | null = null;

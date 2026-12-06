@@ -561,14 +561,13 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
   // changes with the value, so React calls it at each commit that changes the
   // value, before paint. The text and the empty state then change in the same
   // frame, and the placeholder never shows over the text.
-  // The node and value of the last sync. A Suspense reveal or a StrictMode
-  // replay attaches the same node again with the same value; that sync has
-  // nothing new, and running it would write the value over a draft the
-  // parent has not committed.
+  // React attaches the same node with the same callback again on a Suspense
+  // or Activity reveal and in a StrictMode replay. Nothing changed then. A
+  // sync would write the old value over an uncommitted draft.
   const lastSyncRef = useRef<{
     editable: HTMLDivElement | null;
-    value: string | undefined;
-  }>({editable: null, value: undefined});
+    callback: unknown;
+  }>({editable: null, callback: null});
   const editableCallbackRef = useCallback(
     (editable: HTMLDivElement | null) => {
       editableRef.current = editable;
@@ -578,11 +577,11 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
       const lastSync = lastSyncRef.current;
       if (
         lastSync.editable === editable &&
-        lastSync.value === controlledValue
+        lastSync.callback === editableCallbackRef
       ) {
         return;
       }
-      lastSyncRef.current = {editable, value: controlledValue};
+      lastSyncRef.current = {editable, callback: editableCallbackRef};
       if (controlledValue === undefined) {
         return;
       }
