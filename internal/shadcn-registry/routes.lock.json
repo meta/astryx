@@ -1119,6 +1119,11 @@
       "aliases": []
     },
     {
+      "name": "component-table-accessibility-grid",
+      "path": "components/table-accessibility-grid",
+      "aliases": []
+    },
+    {
       "name": "component-table-body",
       "path": "components/table-body",
       "aliases": []
@@ -3300,6 +3305,11 @@
     {
       "name": "example-tab-selected-icon",
       "path": "examples/tab/selected-icon",
+      "aliases": []
+    },
+    {
+      "name": "example-table-accessibility-grid-keyboard-row-navigation",
+      "path": "examples/table-accessibility-grid/keyboard-row-navigation",
       "aliases": []
     },
     {
