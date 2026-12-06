@@ -9,6 +9,7 @@
 import {withListingCache} from '../../../foundation/fs/listing-cache.mjs';
 import {findCoreDir} from '../../../foundation/fs/paths.mjs';
 import {resolveImportPath} from '../../../foundation/discovery/component-discovery.mjs';
+import {localeOf} from '../../../foundation/discovery/component-loader.mjs';
 import {
   formatFull,
   formatCompact,
@@ -265,7 +266,7 @@ export function registerComponent(program) {
       const zh = program.opts().zh || false;
       const dense = program.opts().dense || false;
       const lang = program.opts().lang || null;
-      const locale = lang || (dense ? 'dense' : zh ? 'zh' : null);
+      const locale = localeOf({zh, dense, lang});
       const detailSource = program.getOptionValueSource('detail');
       const isListView = options.list || options.category || !names?.length;
       // A component read defaults to the short answer (compact), which names

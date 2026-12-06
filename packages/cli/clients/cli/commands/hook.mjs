@@ -22,6 +22,7 @@ import {ERROR_CODES} from '../../../foundation/response/error-codes.mjs';
 import {hook as hookApi} from '../../../api/hook/hook.mjs';
 import {doc as hookCommand} from './hook.doc.mjs';
 import {doc as hookFn} from '../../../api/hook/hook.doc.mjs';
+import {localeOf} from '../../../foundation/discovery/component-loader.mjs';
 
 /**
  * The api layer's hook() widens its return to `{type: string, data: unknown}`,
@@ -66,8 +67,9 @@ export function registerHook(program) {
       const run = getCliInvocation();
       const zh = program.opts().zh || false;
       const lang = program.opts().lang || null;
-      // The commands a read prints name its language, so they print in it too.
-      const locale = lang || (zh ? 'zh' : null);
+      // The commands a read prints name the language it loads. A hook read
+      // takes no `--dense`, so neither the load nor the commands use it.
+      const locale = localeOf({zh, lang});
       const language = locale && locale !== 'en' ? ` --lang ${locale}` : '';
       const detailSource = program.getOptionValueSource('detail');
       const isListView = options.list || options.category || !name;

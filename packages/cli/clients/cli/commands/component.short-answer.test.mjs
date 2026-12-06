@@ -76,6 +76,24 @@ describe('component read default', () => {
     },
   );
 
+  it('prints a dense full-read command that runs as printed', async () => {
+    const read = await runCli(['component', 'Dialog', '--dense'], {cwd});
+    expect(read.status, read.stderr).toBe(0);
+    const printed = read.stdout
+      .trimEnd()
+      .split('\n')
+      .at(-1)
+      ?.match(/(component Dialog [^`]*)`$/)?.[1];
+    expect(printed).toBe('component Dialog --lang dense --detail full');
+    const asPrinted = await runCli(String(printed).split(' '), {cwd});
+    const asDense = await runCli(
+      ['component', 'Dialog', '--dense', '--detail', 'full'],
+      {cwd},
+    );
+    expect(asPrinted.status, asPrinted.stderr).toBe(0);
+    expect(asPrinted.stdout).toBe(asDense.stdout);
+  });
+
   it('names the read language in each batch row', async () => {
     const run = await runCli(['component', 'Dialog', 'Button', '--zh'], {cwd});
     expect(run.status, run.stderr).toBe(0);
