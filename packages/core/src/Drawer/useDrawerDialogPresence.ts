@@ -36,7 +36,7 @@ import {flushSync} from 'react-dom';
 import {holdEntranceInput} from '../Layer/holdEntranceInput';
 import {notifyTopLayerEntry} from '../Layer/modalOutlet';
 import {runPopoverOperation} from '../Layer/popoverOperations';
-import {prepareFocusReturnOnRemoval} from '../utils/focusReturn';
+import {layerOpener, prepareFocusReturnOnRemoval} from '../utils/focusReturn';
 
 /** Slack past the computed transition before the backstop gives up waiting. */
 const EXIT_BACKSTOP_BUFFER_MS = 50;
@@ -144,8 +144,9 @@ export function useDrawerDialogPresence({
 
     if (isOpen) {
       if (!isDrawerHostOpen(dialog, isModal)) {
-        triggerElementRef.current =
-          document.activeElement as HTMLElement | null;
+        // Focus return names the opener: in a frame, the page reports only
+        // the frame element.
+        triggerElementRef.current = layerOpener(dialog);
         showDrawerHost(dialog, isModal);
         // React's autoFocus calls .focus() during commit, before the native host
         // is visible, so it silently fails — honour data-autofocus instead (same

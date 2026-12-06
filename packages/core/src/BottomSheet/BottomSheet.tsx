@@ -85,6 +85,7 @@ import {useModalOutlet} from '../Layer/modalOutlet';
 import {useLayerDismissal} from '../Layer/useLayerDismissal';
 import {useFocusRegionContainment} from '../hooks/useFocusTrap';
 import {
+  layerOpener,
   prepareFocusRepairOnRemoval,
   returnFocusForLastInput,
 } from '../utils/focusReturn';
@@ -627,7 +628,9 @@ function StandaloneBottomSheet({
             return;
           }
           if (triggerRef.current == null) {
-            triggerRef.current = document.activeElement as HTMLElement | null;
+            // Focus return names the opener: in a frame, the page reports
+            // only the frame element.
+            triggerRef.current = layerOpener(dialog);
           }
           if (!hasScrim) {
             showSheetHostNonModal(dialog, panelRef.current);

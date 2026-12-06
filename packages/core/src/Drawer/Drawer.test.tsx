@@ -10,7 +10,15 @@
  */
 
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
-import {render, screen, fireEvent, act, waitFor} from '@testing-library/react';
+import {
+  render,
+  screen,
+  fireEvent,
+  act,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import {createPortal} from 'react-dom';
 import {
   StrictMode,
   Suspense,
@@ -67,6 +75,24 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
 });
+
+/** A Drawer portaled into `doc`, a same-origin frame's document. */
+function FrameHarness({doc}: {doc: Document}) {
+  const [isOpen, setIsOpen] = useState(false);
+  return createPortal(
+    <>
+      <button type="button" onClick={() => setIsOpen(true)}>
+        Open inspector
+      </button>
+      <Drawer isOpen={isOpen} onOpenChange={setIsOpen} label="Inspector">
+        <button type="button" onClick={() => setIsOpen(false)}>
+          Close inspector
+        </button>
+      </Drawer>
+    </>,
+    doc.body,
+  );
+}
 
 describe('Drawer', () => {
   it('clips its panel with `clip`, not `hidden`: the panel is no scroll container', () => {
@@ -750,6 +776,54 @@ describe('Drawer', () => {
         expect(trigger).toHaveFocus();
       } finally {
         vi.useRealTimers();
+      }
+    });
+
+    it('restores focus to the control in a frame that opened a drawer there', () => {
+      // An app can render a Drawer into a same-origin iframe through a portal.
+      // The page's document then reports only the frame as focused.
+      const frame = document.createElement('iframe');
+      document.body.appendChild(frame);
+      const second = frame.contentDocument!;
+      const view = second.defaultView!;
+      const {prototype: dialogPrototype} = view.HTMLDialogElement;
+      dialogPrototype.showModal = HTMLDialogElement.prototype.showModal;
+      dialogPrototype.show = HTMLDialogElement.prototype.show;
+      dialogPrototype.close = HTMLDialogElement.prototype.close;
+      view.HTMLElement.prototype.showPopover =
+        HTMLElement.prototype.showPopover;
+      view.HTMLElement.prototype.hidePopover =
+        HTMLElement.prototype.hidePopover;
+      view.matchMedia = window.matchMedia;
+      // A browser reports the frame element as the page's focus while focus
+      // is inside the frame; jsdom keeps each document's focus apart.
+      const pageFocus = vi
+        .spyOn(document, 'activeElement', 'get')
+        .mockReturnValue(frame);
+      const frameFocus = vi.spyOn(frame, 'focus');
+      vi.useFakeTimers();
+      try {
+        const {unmount} = render(<FrameHarness doc={second} />);
+        const opener = within(second.body).getByRole('button', {
+          name: 'Open inspector',
+        });
+        act(() => opener.focus());
+        fireEvent.click(opener);
+
+        fireEvent.click(
+          within(second.body).getByRole('button', {name: 'Close inspector'}),
+        );
+        act(() => {
+          vi.advanceTimersByTime(300);
+        });
+        expect(frameFocus).not.toHaveBeenCalled();
+        expect(second.activeElement).toBe(opener);
+        unmount();
+      } finally {
+        vi.useRealTimers();
+        pageFocus.mockRestore();
+        frameFocus.mockRestore();
+        frame.remove();
       }
     });
 

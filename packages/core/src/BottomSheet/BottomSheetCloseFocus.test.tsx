@@ -11,7 +11,8 @@
  * @position Core testing; validates the exit inertness in BottomSheet.tsx
  */
 
-import {act, fireEvent, render, screen} from '@testing-library/react';
+import {act, fireEvent, render, screen, within} from '@testing-library/react';
+import {createPortal} from 'react-dom';
 import {useRef, useState} from 'react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {BottomSheet} from './BottomSheet';
@@ -62,6 +63,24 @@ function Filters() {
         </button>
       </BottomSheet>
     </>
+  );
+}
+
+/** The filters sheet portaled into `doc`, a same-origin frame's document. */
+function FrameFilters({doc}: {doc: Document}) {
+  const [isOpen, setIsOpen] = useState(false);
+  return createPortal(
+    <>
+      <button type="button" onClick={() => setIsOpen(true)}>
+        Filters
+      </button>
+      <BottomSheet isOpen={isOpen} onOpenChange={setIsOpen} label="Filters">
+        <button type="button" onClick={() => setIsOpen(false)}>
+          Done
+        </button>
+      </BottomSheet>
+    </>,
+    doc.body,
   );
 }
 
@@ -282,6 +301,37 @@ describe('BottomSheet close order for focus', () => {
 
     expect(opener).toHaveFocus();
     expect(sheet()).not.toHaveAttribute('open');
+  });
+
+  it('returns focus to the control in a frame that opened a sheet there', () => {
+    // An app can render a sheet into a same-origin iframe through a portal.
+    // The page's document then reports only the frame as focused.
+    const frame = document.createElement('iframe');
+    document.body.appendChild(frame);
+    const second = frame.contentDocument!;
+    const view = second.defaultView!;
+    view.HTMLDialogElement.prototype.showModal =
+      HTMLDialogElement.prototype.showModal;
+    view.HTMLDialogElement.prototype.close = HTMLDialogElement.prototype.close;
+    view.scrollTo = vi.fn();
+    view.matchMedia = window.matchMedia;
+    try {
+      const {unmount} = render(<FrameFilters doc={second} />);
+      const opener = within(second.body).getByRole('button', {name: 'Filters'});
+      act(() => opener.focus());
+      fireEvent.click(opener);
+
+      fireEvent.click(within(second.body).getByRole('button', {name: 'Done'}));
+      const panel = second.querySelector<HTMLElement>('.astryx-bottom-sheet');
+      if (panel != null) {
+        fireEvent.transitionEnd(panel, {propertyName: 'transform'});
+      }
+
+      expect(second.activeElement).toBe(opener);
+      unmount();
+    } finally {
+      frame.remove();
+    }
   });
 
   it('opens again usable after a close that returned focus to the opener', async () => {

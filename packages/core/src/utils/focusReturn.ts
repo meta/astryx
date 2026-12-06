@@ -11,7 +11,8 @@
  *   into view (`revealReturnTarget`); the path that moves
  *   focus out of removed or hidden content; and the focus return that
  *   Popover, Dialog and DropdownMenu run as they close (`trackLayerFocus`,
- *   `restoreLayerFocus`).
+ *   `restoreLayerFocus`), with the opener a layer finds itself
+ *   (`layerOpener`; the recent focus it can read lives in focusHistory.ts).
  * @position Utility; used by the focus trap (Popover, Drawer), by Dialog,
  *   DropdownMenu, BottomSheet and disclosures that hide focused content, and
  *   by useFocusAcrossSwap. isFocusDetached lives in isFocusDetached.ts,
@@ -517,7 +518,7 @@ function tabStopsIn(container: Element): HTMLElement[] {
   );
 }
 
-function isPageRoot(element: Element): boolean {
+export function isPageRoot(element: Element): boolean {
   const doc = element.ownerDocument;
   return element === doc.body || element === doc.documentElement;
 }
@@ -539,6 +540,41 @@ function recordHolding(element: Element | null): LayerFocusRecord | null {
     }
   }
   return holder;
+}
+
+/** The frame element that holds `doc` in its parent page, when the page is readable. */
+export function frameHolding(doc: Document): Element | null {
+  try {
+    return doc.defaultView?.frameElement ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The element that opens `layer` now: the element focused in the layer's
+ * document while that document has focus, else in `doc`, and so in the page
+ * when the layer renders in a frame. The frame element is never the opener.
+ * When focus already moved into the layer, `findFocusLeft` (such as
+ * focusHistory.ts's `openerFocusLeft`) names the element focus came from.
+ */
+export function layerOpener(
+  layer: Element,
+  findFocusLeft?: (layer: Element, frame: Element | null) => HTMLElement | null,
+  doc: Document = typeof document === 'undefined'
+    ? layer.ownerDocument
+    : document,
+): HTMLElement | null {
+  const layerDoc = layer.ownerDocument;
+  const frame = frameHolding(layerDoc);
+  const focused = (layerDoc.hasFocus() ? layerDoc : doc).activeElement;
+  if (focused == null || !(layer.contains(focused) || focused === frame)) {
+    return isHTMLElement(focused) ? focused : null;
+  }
+  return (
+    findFocusLeft?.(layer, frame) ??
+    (isHTMLElement(focused) && focused !== frame ? focused : null)
+  );
 }
 
 /**
