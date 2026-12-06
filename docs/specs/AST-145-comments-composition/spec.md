@@ -1,0 +1,172 @@
+---
+schema_version: 4
+template_version: 2
+kind: system-spec
+id: spec:AST-145
+authority: draft
+archive_reason: null
+superseded_by: null
+approved_by: null
+approved_at: null
+phase: proposed
+owners: [cixzhang]
+affects_architecture:
+  [
+    architecture:public-component-api,
+    architecture:react-component-runtime,
+    architecture:component-import-boundaries,
+  ]
+affects_families: []
+affects_contributing: [contributing:api-conventions]
+affects_consumer_docs: [packages/lab/src/Comments]
+---
+
+# Comments are composed from parts system spec
+
+## Intent
+
+People discuss a document, a code change or a video in comments. A product shows
+one comment, one thread, or a list of threads with a composer, and adds what its
+own surface needs: its emoji picker, its typing line, its own actions. The
+family is a set of parts a product arranges, named for what each part renders,
+so that a product meets its own need by composing the parts and Comments keeps a
+prop only for behavior it owns (`architecture:public-component-api/<composed-patterns>`).
+
+## Non-goals
+
+- The look of a comment, a thread or a composer: rows, spacing, avatars,
+  reactions and focus stay as they are today.
+- Moving the family from Lab to Core (`spec:AST-017`), which this shape makes
+  possible but does not decide.
+- Equivalent internal implementations remain valid when they satisfy this
+  contract.
+
+## Requirements
+
+- **FR1 — Parts are named for what they render.** The family exports `Comment`
+  (one comment), `CommentThread` (a first comment and its replies),
+  `CommentList` (threads and activity in time order, in a labelled log region)
+  and `CommentComposer` (a draft input that posts). Each part's props type is
+  `<Part>Props`, and each hook is `use<Name>`, as in Core's `Chat*` family
+  (`ChatMessage`, `ChatMessageList`, `ChatComposer`)
+  (`architecture:public-component-api` INV2; `architecture:public-component-api/<name-by-what-it-renders>`).
+- **FR2 — One comment stands on its own.** `Comment` renders one comment
+  (author, avatar, time, edited, unread and resolved state, body, reactions and
+  actions) outside any list or thread. With no surrounding `CommentList` or
+  `CommentThread`, it shows the comment and offers only the actions whose
+  callbacks it receives (`architecture:public-component-api/<one-item-is-a-part>`).
+- **FR3 — Larger parts compose smaller ones.** Comments is a pattern built from
+  parts (`architecture:public-component-api/<composed-patterns>`): its owned
+  behavior lives in one place, the provider (FR4), and its body extends through
+  Markdown plugins; everything else a product adds is composed. `CommentThread` renders its
+  comments as `Comment` parts, and `CommentList` renders `CommentThread` parts.
+  A product that needs a different arrangement builds it from the same parts
+  and hooks, and gets the same focus, announcement and keyboard behavior.
+- **FR4 — Behavior lives in hooks the parts share.** One provider,
+  `CommentsProvider`, holds the
+  family's owned behavior: the viewer, the mode, the actions (post, edit,
+  delete, react, retry, resolve, reopen), drafts, selection, edit history
+  loading and failures. `useCommentThread` gives a thread's open state, replies
+  and the people typing in it (each once, without the viewer);
+  `useCommentComposer` gives the draft, the inserting of text at the caret,
+  and posting; `useCommentHistory` opens a comment's history from the product's
+  versions.
+- **FR5 — A product piece is a child, not a prop.** A product adds its own
+  piece by placing it as a child of the part it belongs to:
+  - an emoji picker inside the composer's emoji button
+    (`CommentComposerEmojiButton`), which inserts what the picker returns
+    through `useCommentComposer`;
+  - a typing line inside `CommentThread`, which reads the typing people from
+    `useCommentThread`;
+  - an action inside a comment's actions;
+  - a body it draws itself as the child of `Comment`.
+
+  No part takes a prop that hands a product's piece through (a replacement
+  slot, a render override, a flag for a piece, or a layout number such as a
+  column width) (`architecture:public-component-api/<composed-patterns>`).
+
+- **FR6 — Placement lines up by composition.** A child placed in a thread's
+  content column lines up with the comment text, and a child placed in its
+  avatar column (`CommentAvatarColumn`) lines up with the avatars, without a
+  width the product passes.
+- **FR7 — Unused pieces cost nothing.** A page that composes no emoji picker,
+  typing line or edit history loads none of their code
+  (`architecture:component-import-boundaries` INV10).
+- **FR8 — Every current product case keeps working.** Each prop that hands a
+  piece through today has a composition that renders the same result (the
+  migration table below), and a codemod or a documented edit moves each
+  current caller.
+- **FR9 — One comment is an article.** A standalone `Comment` renders as an
+  `article` named by its author and its time, so a screen reader lists and
+  announces it as one comment.
+- **FR10 — A composed typing line is announced once.** Inside a
+  `CommentThread`, a typing line the product composes is announced through the
+  thread's live region, once per change in who is typing; the composed child
+  itself announces nothing.
+
+### Platform support
+
+- Supported feature/engine floor: the repository's browser support matrix.
+- Unsupported behavior: none added; the parts render what the family renders
+  today.
+- Browser evidence: real-browser keyboard, focus and screen-reader-announcement
+  runs of each part alone and composed (FR2, FR3), and first-load size reports
+  (FR7).
+
+## Current-state impact
+
+The family today is three components (`Comments`, `CommentThread`,
+`CommentComposer`) with 13 props that hand a product's piece through. Each moves
+as follows:
+
+| Today                                 | Composed                                                                       |
+| ------------------------------------- | ------------------------------------------------------------------------------ |
+| `Comments`                            | `CommentList` (FR1)                                                            |
+| `hasEmojiPicker`                      | the product's picker as the child of the composer's emoji button (FR5)         |
+| `renderBody`                          | the product's body as the child of `Comment`                                   |
+| `renderVersionBody`                   | the product's body as the child of a history version                           |
+| `renderAnchor`                        | the product's quote, or `CommentQuote`, placed above the comment               |
+| `renderAdditionalActions`             | the product's action as a child of the comment's actions                       |
+| `renderComposer`                      | the product's input with `useCommentComposer`                                  |
+| `composerControls`, `controls`        | the product's control as a child of the composer's footer                      |
+| `composerPosition`                    | the product places `CommentComposer` before or after `CommentList`             |
+| `emptyState`                          | the product's empty content as `CommentList`'s child when there are no threads |
+| `renderEvent`                         | the product's row, or `CommentEvent`, as `CommentList`'s child                 |
+| `container` (`section`/`card`)        | derived from the surrounding surface: inside a Card, threads are Sections      |
+| `typingUsers` drawing Lab's indicator | the product's typing line in `CommentThread`, from `useCommentThread`          |
+
+Props for owned behavior and data stay: the viewer, the mode, the actions,
+drafts, selection, loading, errors, pagination, density, the highlight color,
+reaction options, typeahead sources, uploads and `loadVersions`. So do
+`markdownPlugins` and `markdownInlinePlugins`: the comment body extends through
+Markdown plugins, which `architecture:public-component-api/<composed-patterns>`
+keeps as a prop.
+
+## Verification
+
+| Contract | Verification                                                                                             | Representative states                                                                                | Mutation or failure expectation                                                                      |
+| -------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| FR1      | Public-API report and export tests                                                                       | every part and hook                                                                                  | a part named for a mechanism, or a missing export, fails                                             |
+| FR2      | `Comment` alone: render, keyboard and announcement tests                                                 | read-only, with actions, with a custom body                                                          | a `Comment` that needs a list or thread to render fails                                              |
+| FR3      | The default `CommentThread` and `CommentList` compared with the same parts arranged by hand              | panel, standalone thread, embedded                                                                   | a composed arrangement that loses focus return or announcements fails                                |
+| FR4      | Hook tests for `useCommentThread`, `useCommentComposer` and `useCommentHistory` under `CommentsProvider` | typing people with the viewer and duplicates, an insert at the caret, a history that answers at once | a typing list that repeats a person or includes the viewer, or an insert that loses the caret, fails |
+| FR5      | The public-API report                                                                                    | every part                                                                                           | a new render or replacement prop fails                                                               |
+| FR6      | Real-browser layout checks of a child in each column                                                     | a typing line, an action row                                                                         | a child that needs a width to line up fails                                                          |
+| FR7      | First-load size reports                                                                                  | with and without each optional piece                                                                 | an unused picker, typing line or history in the eager graph fails                                    |
+| FR8      | The migration table's cases as tests                                                                     | each row                                                                                             | a current product case that cannot be rebuilt fails                                                  |
+| FR9      | `Comment` alone: role and accessible-name tests                                                          | a comment by a person, by an agent, edited                                                           | a standalone comment without an article role or a name from author and time fails                    |
+| FR10     | Announcement-routing tests with a composed typing child                                                  | one person, two people, the viewer typing                                                            | a typing change announced twice, or not at all, fails                                                |
+
+## Decision log
+
+The pattern's shape (parts, not one component with slot props) follows
+`architecture:public-component-api/<composed-patterns>`; this record decides
+nothing beyond it.
+
+## Open questions
+
+- **OQ1 — The list part's name: `CommentList` or `Comments`.** (`human-api`)
+  `CommentList` names what it renders and matches `ChatMessageList`; `Comments`
+  keeps today's import for Lab callers.
+- **OQ2 — Whether a named element prop counts as a pass-through.**
+  (`human-api`) Settled by the API-principles work.
