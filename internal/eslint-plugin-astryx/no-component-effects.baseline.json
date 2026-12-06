@@ -291,12 +291,12 @@
     "component:useEffect"
   ],
   "packages/core/src/Layer/useLayer.tsx": [
-    "component:useEffect",
-    "component:useEffect",
-    "component:useIsomorphicLayoutEffect",
-    "component:useIsomorphicLayoutEffect",
-    "component:useIsomorphicLayoutEffect",
-    "component:useIsomorphicLayoutEffect"
+    "unreasoned:useEffect",
+    "unreasoned:useEffect",
+    "unreasoned:useIsomorphicLayoutEffect",
+    "unreasoned:useIsomorphicLayoutEffect",
+    "unreasoned:useIsomorphicLayoutEffect",
+    "unreasoned:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/Layer/useLayerDismissal.ts": [
     "unreasoned:useEffect",
@@ -505,30 +505,30 @@
     "component:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/Table/plugins/columnResize/useTableColumnResize.tsx": [
-    "component:useEffect",
-    "component:useEffect",
-    "component:useIsomorphicLayoutEffect"
+    "unreasoned:useEffect",
+    "unreasoned:useEffect",
+    "unreasoned:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/Table/plugins/columnSettings/useTableColumnSettingsState.tsx": [
     "unreasoned:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/Table/plugins/infiniteScroll/useTableInfiniteScroll.tsx": [
-    "component:useEffect",
-    "component:useLayoutEffect",
-    "component:useLayoutEffect",
-    "component:useLayoutEffect"
+    "unreasoned:useEffect",
+    "unreasoned:useLayoutEffect",
+    "unreasoned:useLayoutEffect",
+    "unreasoned:useLayoutEffect"
   ],
   "packages/core/src/Table/plugins/rowExpansion/useTableRowExpansion.tsx": [
-    "component:useLayoutEffect",
-    "component:useLayoutEffect",
-    "component:useLayoutEffect",
-    "component:useLayoutEffect",
-    "component:useLayoutEffect",
-    "component:useLayoutEffect",
-    "component:useLayoutEffect"
+    "unreasoned:useLayoutEffect",
+    "unreasoned:useLayoutEffect",
+    "unreasoned:useLayoutEffect",
+    "unreasoned:useLayoutEffect",
+    "unreasoned:useLayoutEffect",
+    "unreasoned:useLayoutEffect",
+    "unreasoned:useLayoutEffect"
   ],
   "packages/core/src/Table/plugins/selection/useTableSelection.tsx": [
-    "component:useEffect"
+    "unreasoned:useEffect"
   ],
   "packages/core/src/Table/plugins/selection/useTableSelectionState.tsx": [
     "unreasoned:useIsomorphicLayoutEffect"
@@ -538,7 +538,7 @@
     "unreasoned:useLayoutEffect"
   ],
   "packages/core/src/Table/plugins/tree/useTableTreeData.tsx": [
-    "component:useEffect"
+    "unreasoned:useEffect"
   ],
   "packages/core/src/Table/plugins/tree/useTableTreeState.tsx": [
     "unreasoned:useIsomorphicLayoutEffect"
@@ -604,12 +604,12 @@
     "component:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/Tooltip/useTooltip.tsx": [
-    "component:useEffect",
-    "component:useEffect",
-    "component:useEffect",
-    "component:useEffect",
-    "component:useEffect",
-    "component:useIsomorphicLayoutEffect"
+    "unreasoned:useEffect",
+    "unreasoned:useEffect",
+    "unreasoned:useEffect",
+    "unreasoned:useEffect",
+    "unreasoned:useEffect",
+    "unreasoned:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/TopNav/TopNavMegaMenu.tsx": [
     "component:useEffect"
@@ -942,21 +942,21 @@
     "unreasoned:useLayoutEffect"
   ],
   "packages/lab/src/TableInfinity/useTableInfinityVirtualization.tsx": [
-    "component:useLayoutEffect",
-    "component:useLayoutEffect"
+    "unreasoned:useLayoutEffect",
+    "unreasoned:useLayoutEffect"
   ],
   "packages/lab/src/TableRowExpansionDataSource/useTableRowExpansionDataSource.tsx": [
-    "component:useEffect"
+    "unreasoned:useEffect"
   ],
   "packages/lab/src/TableServerPagination/useLoadingTablePlugin.tsx": [
-    "component:useLayoutEffect"
+    "unreasoned:useLayoutEffect"
   ],
   "packages/lab/src/TableServerPagination/useTableServerPagination.tsx": [
     "unreasoned:useEffect"
   ],
   "packages/lab/src/TableTreeDataSource/useTableTreeDataSource.tsx": [
-    "component:useEffect",
-    "component:useLayoutEffect"
+    "unreasoned:useEffect",
+    "unreasoned:useLayoutEffect"
   ],
   "packages/lab/src/ThreeD/ThreeDChart.tsx": [
     "component:useEffect",

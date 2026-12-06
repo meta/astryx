@@ -34,6 +34,11 @@ ruleTester.run('no-component-effects', rule, {
       filename: MODULE,
       code: 'export function useInteractionModality() {\n  // Effect: synchronizes the document title. Not a callback, ref\n  // callback or CSS because the title lives outside React.\n  useEffect(() => {});\n}',
     },
+    // A hook file that defines a private helper component is still a hook file.
+    {
+      filename: 'packages/core/src/Layer/useLayer.tsx',
+      code: `function Slot() {\n  return <div />;\n}\nexport function useLayer() {\n  ${REASON}\n  useEffect(() => {});\n  return Slot;\n}`,
+    },
     // A comment, a string, an import or a type name is not an Effect call.
     {
       filename: COMPONENT,
@@ -61,6 +66,16 @@ ruleTester.run('no-component-effects', rule, {
       code: "import {useEffect as useMount} from 'react';\nfunction Button() { useIsomorphicLayoutEffect(() => {}); useMount(() => {}); return <button />; }",
       errors: [
         {messageId: 'component', data: {hook: 'useIsomorphicLayoutEffect'}},
+        {messageId: 'component', data: {hook: 'useEffect'}},
+      ],
+    },
+    // A local forwarder counts.
+    {
+      filename: COMPONENT,
+      code: "const useIso = typeof window !== 'undefined' ? useLayoutEffect : useEffect;\nconst {useEffect: sync} = React;\nfunction Button() { useIso(() => {}); sync(() => {}); React['useEffect'](() => {}); return <button />; }",
+      errors: [
+        {messageId: 'component', data: {hook: 'useLayoutEffect'}},
+        {messageId: 'component', data: {hook: 'useEffect'}},
         {messageId: 'component', data: {hook: 'useEffect'}},
       ],
     },
