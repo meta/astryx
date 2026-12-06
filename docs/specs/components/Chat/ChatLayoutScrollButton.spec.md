@@ -264,9 +264,8 @@ Rejected: moving consumer passthrough to the pill — it changes where a caller'
 ### DEC-2 — An empty label falls back to the translated default name
 
 **Reference:** `component:ChatLayoutScrollButton/DEC-2`
-**Decider:** `cixzhang`, `2026-12-06` (records-decided: `family:buttons` FR1, a
-Button-family control MUST receive a non-empty accessible `label`, applied to
-the Button this control composes; FR1)
+**Decider:** Specs consistency ruling, `2026-12-05`, applying `family:buttons`
+FR1 to the Button this control composes
 
 The composed Button receives the translated default when `label` is empty, as
 when it is omitted, and renders icon-only (FR1a, FR4). The prop's type does not
