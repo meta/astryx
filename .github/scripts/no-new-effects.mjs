@@ -37,10 +37,10 @@ import {pathToFileURL} from 'node:url';
  *   count cannot grow. A hook file stays a hook file even when it defines
  *   private helper components.
  * - `hookName`: an Effect belongs to the nearest enclosing function with this
- *   kind of name, its hook. A hook whose Effect count grows needs a reason
- *   comment on each new Effect, and a hook that held no Effect at the merge
- *   base (a new hook, or a hook renamed to a new name, included) must be on
- *   the record's approved-hook list first.
+ *   kind of name, its hook. Outside component files, a hook whose Effect count
+ *   grows needs a reason comment on each new Effect, and a hook that held no
+ *   Effect at the merge base (a new hook, or a hook renamed to a new name,
+ *   included) must be on the record's approved-hook list first.
  * - `reason` / `reasonFormat`: the comment directly above an added Effect
  *   outside a component file (INV3a), wrapped over several lines or not.
  * - `approvedHooks`: the record sentence that lists the approved hooks.

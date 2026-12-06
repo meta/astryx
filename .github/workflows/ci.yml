@@ -2485,8 +2485,8 @@ jobs:
 
   # No new Effects (architecture:react-component-runtime INV3, INV3a): a
   # component file's Effect count cannot grow; a hook's new Effect needs its
-  # reason comment directly above it; a hook that held no Effect at the merge
-  # base must be on the record's approved-hook list. It runs the base's copy of
+  # reason comment directly above it; outside component files, a hook that held
+  # no Effect at the merge base must be on the record's approved-hook list. It runs the base's copy of
   # the script and reads the base's record, so a pull request that leaves this
   # workflow unchanged cannot change the check or the list that judge it; only
   # the pull request that adds the script runs its own copy. The test join
@@ -2522,6 +2522,11 @@ jobs:
           script=.github/scripts/no-new-effects.mjs
           bootstrap=
           if [ ! -f "$script" ]; then
+            # A branch cut before the check landed has it on neither side.
+            if ! git cat-file -e "$HEAD_SHA:$script" 2>/dev/null; then
+              echo "No new Effects: neither the base nor the head has $script, so there is nothing to check." | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
             git show "$HEAD_SHA:$script" > "$RUNNER_TEMP/no-new-effects.mjs"
             script=$RUNNER_TEMP/no-new-effects.mjs
             bootstrap=--bootstrap
