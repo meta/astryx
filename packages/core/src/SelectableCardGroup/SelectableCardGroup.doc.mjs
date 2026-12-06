@@ -145,7 +145,7 @@ export const docs = {
         name: 'Description',
         required: false,
         description:
-          'Optional helper text below the group label; it describes the group.',
+          'Optional helper text below the group label; it describes the group. isLabelHidden hides it too; screen readers still read it.',
       },
       {
         name: 'Group',
@@ -307,7 +307,8 @@ export const docsZh = {
       {
         name: 'Description',
         required: false,
-        description: '组标签下方的可选辅助文字，用于描述该组。',
+        description:
+          '组标签下方的可选辅助文字，用于描述该组。isLabelHidden 也会隐藏它；读屏软件仍会读出。',
       },
       {
         name: 'Group',
@@ -362,7 +363,7 @@ export const docsDense = {
       {
         name: 'Description',
         required: false,
-        description: 'helper text; describes the group',
+        description: 'helper text; describes the group; hidden w/ the label',
       },
       {
         name: 'Group',

@@ -56,8 +56,8 @@ type AuditCase = {
 };
 
 const DESKTOP = {width: 900, height: 700};
-/** A phone-width viewport, where three 160px cards no longer fit one row. */
-const NARROW = {width: 390, height: 844};
+/** The WCAG 2.2 1.4.10 reflow width, where three 160px cards cannot share a row. */
+const NARROW = {width: 320, height: 844};
 /** WCAG 2.2 1.4.3 normal text contrast. */
 const TEXT_CONTRAST = 4.5;
 /** Sub-pixel layout tolerance, in CSS px. */
@@ -311,6 +311,9 @@ async function readGroup(page: Page) {
 
 type Group = NonNullable<Awaited<ReturnType<typeof readGroup>>>;
 
+/** Values a receipt records without checking them. */
+const observations: Record<string, unknown> = {};
+
 const near = (a: number, b: number, tolerance = EPSILON) =>
   Math.abs(a - b) <= tolerance;
 
@@ -364,9 +367,13 @@ function checkSemantics(
   }
   if (group.label == null) {
     check(false, 'no group label element');
-  } else if (!expected.disabled) {
+  } else if (expected.disabled) {
     // A disabled group's label is text of an inactive control, which
     // WCAG 2.2 1.4.3 exempts; the receipt records its ratio only.
+    observations.disabledLabelContrast = Number(
+      contrast(group.label.color, group.label.background).toFixed(2),
+    );
+  } else {
     const ratio = contrast(group.label.color, group.label.background);
     check(
       ratio >= TEXT_CONTRAST,
@@ -521,8 +528,8 @@ add(
   {directions: ['ltr', 'rtl']},
 );
 
-// At phone width the cards wrap into rows, each row --spacing-3 apart, with no
-// horizontal scroll (FR6, WCAG 1.4.10).
+// At the 320px reflow width the cards wrap into rows, each row --spacing-3
+// apart, with no horizontal scroll (FR6, WCAG 2.2 1.4.10).
 add(
   'narrow',
   async (page, check, frame) => {
@@ -630,7 +637,39 @@ add(
     // None chosen: Tab lands on the first card and leaves after it.
     const tab = await checkOneTabStop(page, check, 'Basic');
     const axe = await checkAxe(page, check);
-    await frame('rest', {group, tab, axe});
+    // With none chosen, focus the first card, write each radio's name again
+    // (what a React commit does on a re-render), then press Tab. AR1 expects
+    // focus to leave the group. Recorded, not checked: the fix is separate.
+    const afterRerender = await page.evaluate(() => {
+      const radios = Array.from(
+        document.querySelectorAll<HTMLInputElement>(
+          '#storybook-root input[type="radio"]',
+        ),
+      );
+      radios[0]?.focus();
+      for (const radio of radios) {
+        radio.setAttribute('name', radio.name);
+      }
+      return radios.every(radio => !radio.checked);
+    });
+    await page.keyboard.press('Tab');
+    const rerenderTab = await page.evaluate(() => ({
+      insideGroup:
+        document.activeElement?.closest('.astryx-selectable-card-group') !=
+        null,
+      label:
+        document.activeElement?.getAttribute('aria-label') ??
+        (
+          document.activeElement as HTMLInputElement | null
+        )?.labels?.[0]?.textContent?.trim() ??
+        null,
+    }));
+    await frame('rest', {
+      group,
+      tab,
+      axe,
+      observedRerenderTab: {noneChosen: afterRerender, ...rerenderTab},
+    });
   },
   {directions: ['ltr', 'rtl'], modes: ['light']},
 );
@@ -675,7 +714,14 @@ add('disabled', async (page, check, frame) => {
   );
   await page.mouse.move(0, 0);
   const axe = await checkAxe(page, check);
-  await frame('rest', {group, tree, tab, checkedAfter, axe});
+  await frame('rest', {
+    group,
+    tree,
+    tab,
+    checkedAfter,
+    axe,
+    disabledLabelContrast: observations.disabledLabelContrast,
+  });
 });
 
 // Forced colors: the group still lays out and names its cards; its own
