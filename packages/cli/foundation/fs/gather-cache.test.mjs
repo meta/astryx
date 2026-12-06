@@ -157,8 +157,10 @@ describe('a recorded run', () => {
     async () => {
       const real = process.env;
       const name = `ASTRYX_GATHER_CACHE_NESTED_${process.pid}`;
-      const dir = fs.mkdtempSync(
-        path.join(os.tmpdir(), 'gather-cache-nested-'),
+      // Real, as Node's loader names the modules it loads (on macOS the temp
+      // folder is under a link).
+      const dir = fs.realpathSync(
+        fs.mkdtempSync(path.join(os.tmpdir(), 'gather-cache-nested-')),
       );
       const late = path.join(dir, 'late.cjs');
       fs.writeFileSync(late, 'module.exports = 1;\n');
@@ -209,7 +211,10 @@ describe('a recorded run', () => {
   it.skipIf(!hasModuleHooks)(
     'notes a module it loads by its stamp, though it only checked for it first',
     async () => {
-      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gather-cache-hook-'));
+      // Real, as Node's loader names the module it loads.
+      const dir = fs.realpathSync(
+        fs.mkdtempSync(path.join(os.tmpdir(), 'gather-cache-hook-')),
+      );
       const checked = path.join(dir, 'checked.cjs');
       fs.writeFileSync(checked, 'module.exports = 1;\n');
       try {
@@ -233,7 +238,9 @@ describe('a recorded run', () => {
   it.skipIf(!hasModuleHooks)(
     'notes the modules a gather loads while it is armed',
     async () => {
-      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gather-cache-hook-'));
+      const dir = fs.realpathSync(
+        fs.mkdtempSync(path.join(os.tmpdir(), 'gather-cache-hook-')),
+      );
       // Loaded through Node's own loader (vitest serves its own imports), and
       // outside fs recording, so only the module hook can note it.
       const early = path.join(dir, 'early.cjs');

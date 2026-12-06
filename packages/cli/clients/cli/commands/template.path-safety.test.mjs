@@ -143,8 +143,9 @@ describe('template path safety', () => {
       const elsewhere = path.join(root, "someone's folder");
       fs.mkdirSync(cwd, {recursive: true});
       fs.mkdirSync(elsewhere, {recursive: true});
-      // A home folder inside the temp folder turns scratch copies off, so a
-      // path outside the project is refused here as it is elsewhere.
+      // A home folder inside the temp folder turns that folder's scratch
+      // copies off, so a path outside the project is refused here as it is
+      // elsewhere.
       const before = process.env.HOME;
       process.env.HOME = path.join(root, 'home');
       try {
@@ -161,8 +162,14 @@ describe('template path safety', () => {
         ]);
         // The message names that way too, and does not say the page can be
         // written only inside the project just above it.
+        // `/tmp` still takes a scratch copy where it does not hold this home:
+        // on macOS it is apart from the temp folder the home is in.
+        const realTmp = fs.existsSync('/tmp') ? fs.realpathSync('/tmp') : null;
+        const tmpOffered =
+          realTmp !== null &&
+          path.relative(realTmp, process.env.HOME).startsWith('..');
         expect(err.message).toContain(
-          "The template is written only inside the folder the command runs in. Give a path inside the project, run the command from the destination's folder, or print the source.",
+          `The template is written only inside the folder the command runs in${tmpOffered ? ', or as a scratch copy in the system temp folder (/tmp)' : ''}. Give a path inside the project, run the command from the destination's folder, or print the source.`,
         );
         expect(err.message).not.toContain('only inside the project');
         expect(err.suggestions[1].name).toBe(
@@ -274,7 +281,12 @@ describe('template path safety', () => {
         targetPath: path.join(root, 'scratch'),
         cwd,
       });
-      expect(written.data.outputDir).toBe(path.join(root, 'scratch'));
+      // The receipt spells it through the temp folder as named, which on
+      // macOS is a link; it is the same folder.
+      expect(path.isAbsolute(written.data.outputDir)).toBe(true);
+      expect(fs.realpathSync(written.data.outputDir)).toBe(
+        path.join(root, 'scratch'),
+      );
     },
   );
 
