@@ -463,11 +463,19 @@ describe('an unreadable blocking switch (spec:AST-030 FR12)', () => {
       unreadable:
         "curl failed: the base's visual-gate.config.json could not be downloaded",
     });
-    expect(withFile('{"prBlocksOwnChanges": tru', readBlockingSwitch)).toEqual({
-      enforced: false,
-      unreadable:
-        "jq failed: the base's visual-gate.config.json is not valid JSON",
-    });
+    // Malformed JSON, two documents and a value that is not an object all
+    // read as unreadable, as the test job's jq read does.
+    for (const contents of [
+      '{"prBlocksOwnChanges": tru',
+      '{"prBlocksOwnChanges": true}\n{"prBlocksOwnChanges": false}',
+      '[]',
+      'true',
+    ])
+      expect(withFile(contents, readBlockingSwitch), contents).toEqual({
+        enforced: false,
+        unreadable:
+          "jq failed: the base's visual-gate.config.json is not one JSON object",
+      });
   });
 
   it('says "if blocking is on" for an incomplete own run whose main report is unreadable, under an unreadable switch', () => {

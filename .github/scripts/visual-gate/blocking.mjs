@@ -52,16 +52,20 @@ export function readBlockingSwitch(file) {
       unreadable:
         "curl failed: the base's visual-gate.config.json could not be downloaded",
     };
+  const notOneObject = {
+    enforced: false,
+    unreadable:
+      "jq failed: the base's visual-gate.config.json is not one JSON object",
+  };
+  let config;
   try {
-    const config = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return {enforced: config?.prBlocksOwnChanges === true, unreadable: null};
+    config = JSON.parse(fs.readFileSync(file, 'utf8'));
   } catch {
-    return {
-      enforced: false,
-      unreadable:
-        "jq failed: the base's visual-gate.config.json is not valid JSON",
-    };
+    return notOneObject;
   }
+  if (config == null || typeof config !== 'object' || Array.isArray(config))
+    return notOneObject;
+  return {enforced: config.prBlocksOwnChanges === true, unreadable: null};
 }
 
 /** @param {string[]} argv @param {NodeJS.ProcessEnv} env */

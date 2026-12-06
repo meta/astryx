@@ -2696,8 +2696,9 @@ jobs:
             echo "pr-visual ended ($VISUAL_JOB) before it decided; blocking state unreadable (curl failed), so this run reports only."
             exit 0
           fi
-          if ! enforced=$(printf '%s' "$config" | jq -r '.prBlocksOwnChanges == true' 2>/dev/null) || [ -z "$enforced" ]; then
-            echo "::warning title=Visual blocking state unreadable::Blocking state unreadable (jq failed: the base's visual-gate.config.json is not valid JSON); this run reports only."
+          # One reader for the switch, as blocking.mjs reads it: one JSON object, or unreadable.
+          if ! enforced=$(printf '%s' "$config" | jq -sr 'if length != 1 or (.[0] | type) != "object" then error("not one JSON object") else .[0].prBlocksOwnChanges == true end' 2>/dev/null) || [ -z "$enforced" ]; then
+            echo "::warning title=Visual blocking state unreadable::Blocking state unreadable (jq failed: the base's visual-gate.config.json is not one JSON object); this run reports only."
             echo "pr-visual ended ($VISUAL_JOB) before it decided; blocking state unreadable (jq failed), so this run reports only."
             exit 0
           fi
@@ -6456,7 +6457,7 @@ jobs:
           api "contents/.github/scripts/visual-gate/visual-gate.config.json?ref=$BASE_REF" 'Accept: application/vnd.github.raw' > .base-visual-config.json 2>/dev/null || rm -f .base-visual-config.json
           # Without the checkout the decision script is missing: the run is still the pull request's own incomplete run.
           if [ ! -f .github/scripts/visual-gate/blocking.mjs ]; then
-            if ! enforced=$(jq -r '.prBlocksOwnChanges == true' .base-visual-config.json 2>/dev/null) || [ -z "$enforced" ]; then
+            if ! enforced=$(jq -sr 'if length != 1 or (.[0] | type) != "object" then error("not one JSON object") else .[0].prBlocksOwnChanges == true end' .base-visual-config.json 2>/dev/null) || [ -z "$enforced" ]; then
               enforced=false
               echo "::warning title=Visual blocking state unreadable::Blocking state unreadable (curl/jq failed: the base's visual-gate.config.json could not be read); this run reports only."
             fi

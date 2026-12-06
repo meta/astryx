@@ -163,11 +163,15 @@ describe('visual, accessibility and RTL owners', () => {
     const off = runUndecided('{"prBlocksOwnChanges": false}');
     expect(off.status).toBe(0);
     expect(off.stdout).toContain('blocking is off, so this reports only');
-    // An unreadable switch (a failed download or malformed JSON) is a
+    // An unreadable switch (a failed download, or anything but one JSON object) is a
     // main-side read: it reports only, warns, and never says "blocking is off".
     for (const [config, tool] of [
       [null, 'curl failed'],
       ['{"prBlocksOwnChanges": tru', 'jq failed'],
+      // Two documents, or one value that is not an object: blocking.mjs reads
+      // these as unreadable too.
+      ['{"prBlocksOwnChanges": true}{"x": 1}', 'jq failed'],
+      ['[]', 'jq failed'],
     ]) {
       const unreadable = runUndecided(config);
       expect(unreadable.status, tool).toBe(0);
