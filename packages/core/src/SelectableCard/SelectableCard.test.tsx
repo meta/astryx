@@ -11,6 +11,7 @@
 import {describe, it, expect, vi} from 'vitest';
 import {render, screen, fireEvent} from '@testing-library/react';
 import {SelectableCard} from './SelectableCard';
+import {SelectableCardGroup} from '../SelectableCardGroup/SelectableCardGroup';
 import {getForcedColorsRules} from '../__tests__/forcedColors';
 import {
   afterPaintsPress,
@@ -380,5 +381,166 @@ describe("SelectableCard — a form control's label inside the card", () => {
     fireEvent.click(screen.getByText('Auto-renew'));
     expect(screen.getByRole('checkbox', {name: 'Auto-renew'})).toBeChecked();
     expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('the Indicator part (FR10)', () => {
+  const indicatorOf = (input: HTMLElement) =>
+    input
+      .closest('.astryx-selectable-card')
+      ?.querySelector('[aria-hidden="true"]') ?? null;
+
+  it('draws the theme checkbox for a standalone card and the radio in a single-choice group, hidden from assistive technology', () => {
+    render(
+      <>
+        <SelectableCard label="Alone" isSelected onChange={() => {}}>
+          Alone
+        </SelectableCard>
+        <SelectableCardGroup label="Plan" value="a" onChange={() => {}}>
+          <SelectableCard value="a" label="A">
+            A
+          </SelectableCard>
+        </SelectableCardGroup>
+      </>,
+    );
+    const alone = indicatorOf(screen.getByRole('checkbox', {name: 'Alone'}));
+    const member = indicatorOf(screen.getByRole('radio', {name: 'A'}));
+    expect(alone?.querySelector('.astryx-checkbox-indicator')).toBeInstanceOf(
+      HTMLElement,
+    );
+    expect(member?.querySelector('.astryx-radio-indicator')).toBeInstanceOf(
+      HTMLElement,
+    );
+    expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+    expect(screen.getAllByRole('radio')).toHaveLength(1);
+  });
+
+  it('renderIndicator={() => null} draws no indicator and keeps the content where it was', () => {
+    render(
+      <SelectableCard
+        label="Plain"
+        isSelected={false}
+        onChange={() => {}}
+        renderIndicator={() => null}>
+        <span>Plain content</span>
+      </SelectableCard>,
+    );
+    const card = screen
+      .getByRole('checkbox', {name: 'Plain'})
+      .closest('.astryx-selectable-card');
+    expect(card?.querySelector('[aria-hidden="true"]')).toBeNull();
+    expect(screen.getByText('Plain content').parentElement).toBe(card);
+  });
+
+  it('passes state, input type, disabled, the default indicator and each member index in DOM order', () => {
+    const seen: Record<string, unknown> = {};
+    const record =
+      (label: string) =>
+      (props: {
+        state: string;
+        inputType: string;
+        isDisabled: boolean;
+        index: number | undefined;
+        defaultIndicator: unknown;
+      }) => {
+        seen[label] = {
+          state: props.state,
+          inputType: props.inputType,
+          isDisabled: props.isDisabled,
+          index: props.index,
+          hasDefault: props.defaultIndicator != null,
+        };
+        return <span>{label} badge</span>;
+      };
+    render(
+      <>
+        <SelectableCard
+          label="Alone"
+          isSelected={false}
+          onChange={() => {}}
+          renderIndicator={record('Alone')}>
+          Alone
+        </SelectableCard>
+        <SelectableCardGroup
+          label="Plan"
+          type="multiple"
+          value={['b']}
+          onChange={() => {}}>
+          <SelectableCard value="a" label="A" renderIndicator={record('A')}>
+            A
+          </SelectableCard>
+          <div>
+            <SelectableCard
+              label="Not a member"
+              isSelected={false}
+              onChange={() => {}}>
+              x
+            </SelectableCard>
+            <SelectableCard
+              value="b"
+              label="B"
+              isDisabled
+              renderIndicator={record('B')}>
+              B
+            </SelectableCard>
+          </div>
+        </SelectableCardGroup>
+      </>,
+    );
+    expect(seen.Alone).toEqual({
+      state: 'unchecked',
+      inputType: 'checkbox',
+      isDisabled: false,
+      index: undefined,
+      hasDefault: true,
+    });
+    expect(seen.A).toEqual({
+      state: 'unchecked',
+      inputType: 'checkbox',
+      isDisabled: false,
+      index: 0,
+      hasDefault: true,
+    });
+    expect(seen.B).toEqual({
+      state: 'checked',
+      inputType: 'checkbox',
+      isDisabled: true,
+      index: 1,
+      hasDefault: true,
+    });
+    expect(
+      screen.getByText('A badge').closest('[aria-hidden="true"]'),
+    ).not.toBeNull();
+  });
+
+  it('reports hover from a mouse and focus on the card input, and a press on the indicator selects the card', () => {
+    const calls: [boolean, boolean][] = [];
+    const onChange = vi.fn();
+    render(
+      <SelectableCard
+        label="Pro"
+        isSelected={false}
+        onChange={onChange}
+        renderIndicator={({isHovered, isFocused, defaultIndicator}) => {
+          calls.push([isHovered, isFocused]);
+          return defaultIndicator;
+        }}>
+        Pro
+      </SelectableCard>,
+    );
+    const input = screen.getByRole('checkbox', {name: 'Pro'});
+    const card = input.closest('.astryx-selectable-card') as HTMLElement;
+    fireEvent.pointerEnter(card, {pointerType: 'touch'});
+    expect(calls.at(-1)).toEqual([false, false]);
+    fireEvent.pointerEnter(card, {pointerType: 'mouse'});
+    expect(calls.at(-1)).toEqual([true, false]);
+    fireEvent.pointerLeave(card, {pointerType: 'mouse'});
+    expect(calls.at(-1)).toEqual([false, false]);
+    fireEvent.focus(input);
+    expect(calls.at(-1)).toEqual([false, true]);
+    fireEvent.blur(input);
+    expect(calls.at(-1)).toEqual([false, false]);
+    fireEvent.click(indicatorOf(input) as HTMLElement);
+    expect(onChange).toHaveBeenCalledWith(true);
   });
 });

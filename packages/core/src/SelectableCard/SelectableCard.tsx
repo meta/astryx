@@ -31,19 +31,27 @@
  */
 
 import {
+  type ReactElement,
   type ReactNode,
   type MouseEvent,
   type KeyboardEvent,
+  type PointerEvent,
   useRef,
   useCallback,
+  useState,
   use,
   type Ref,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {StyleXStyles} from '@stylexjs/stylex';
-import {colorVars, durationVars, easeVars} from '../theme/tokens.stylex';
+import {
+  colorVars,
+  durationVars,
+  easeVars,
+  spacingVars,
+} from '../theme/tokens.stylex';
 import type {Elevation, SizeValue, SpacingStep} from '../utils/types';
-import {isImeKeyEvent, mergeProps} from '../utils';
+import {isImeKeyEvent, isRenderable, mergeProps} from '../utils';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {Card} from '../Card/Card';
 import type {CardVariant} from '../Card/Card';
@@ -59,6 +67,7 @@ import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
+import {useIndicator} from '../Indicator/useIndicator';
 import {SelectableCardInputContext} from './selectableCardInput';
 // =============================================================================
 // Styles — selection + interaction; Card handles the rest
@@ -75,6 +84,24 @@ const PRESSED_ON = '[data-astryx-press="on"]';
 const PRESSED_FADING = '[data-astryx-press="fading"]';
 
 const styles = stylex.create({
+  // The Indicator part at the card's start, beside the content.
+  withIndicator: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    gap: spacingVars['--spacing-2'],
+  },
+  indicator: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+    minWidth: spacingVars['--spacing-6'],
+    minHeight: spacingVars['--spacing-6'],
+  },
+  content: {
+    flexGrow: 1,
+    minWidth: 0,
+  },
   interactive: {
     // Declared here, on the element that carries the `astryx-selectable-card`
     // target, so a theme has something to override — the ring for a variant
@@ -380,6 +407,14 @@ export interface SelectableCardProps extends Omit<BaseProps, 'onChange'> {
   children?: ReactNode;
 
   /**
+   * Draws the card's Indicator part, at its start before the content. Without
+   * it, the card draws `defaultIndicator`: the theme's radio for a radio input
+   * or checkbox for a checkbox input. `() => null` draws none. The part is
+   * decorative: the card's hidden input keeps the role, name and state.
+   */
+  renderIndicator?: (props: SelectableCardRenderIndicatorProps) => ReactNode;
+
+  /**
    * Internal padding of the card using the spacing scale.
    * @default 4 (16px)
    */
@@ -406,6 +441,27 @@ export interface SelectableCardProps extends Omit<BaseProps, 'onChange'> {
 
   /** Maximum width of the card. */
   maxWidth?: SizeValue;
+}
+
+/** What `renderIndicator` draws from. */
+// eslint-disable-next-line @astryx/require-base-props, @astryx/require-ref-prop -- the argument of a render callback, not props of an element
+export interface SelectableCardRenderIndicatorProps {
+  /** The card's selection, as Core's indicators take it. */
+  state: 'checked' | 'unchecked';
+  /** The card's input: a radio in a single-choice group, else a checkbox. */
+  inputType: 'radio' | 'checkbox';
+  /** Whether a mouse pointer is over the card. */
+  isHovered: boolean;
+  /** Whether the card's input has focus. */
+  isFocused: boolean;
+  isDisabled: boolean;
+  /**
+   * The card's 0-based position among its group's members in DOM order;
+   * `undefined` on a standalone card.
+   */
+  index: number | undefined;
+  /** The theme's indicator for `inputType`, drawn for this card's state. */
+  defaultIndicator: ReactElement;
 }
 
 /**
@@ -519,8 +575,11 @@ export function SelectableCard({
   onClick: onClickProp,
   onMouseUp: onMouseUpProp,
   onPointerDown: onPointerDownProp,
+  onPointerEnter: onPointerEnterProp,
+  onPointerLeave: onPointerLeaveProp,
   isDisabled: isDisabledProp = false,
   children,
+  renderIndicator,
   padding,
   variant = 'default',
   elevation = 'none',
@@ -559,6 +618,41 @@ export function SelectableCard({
   // A radio only selects: a native radio stays checked when it is clicked
   // again.
   const isRadio = group?.inputType === 'radio';
+  const state = isSelected ? 'checked' : 'unchecked';
+  const RadioIndicator = useIndicator('radio');
+  const CheckboxIndicator = useIndicator('checkbox');
+  const DefaultIndicator = isRadio ? RadioIndicator : CheckboxIndicator;
+  const defaultIndicator = (
+    <DefaultIndicator state={state} isDisabled={isDisabled} />
+  );
+  // Hover, focus and position are read only for a caller's renderIndicator.
+  const [isHovered, setIsHovered] = useState(false);
+  const [isFocused, setIsFocused] = useState(false);
+  const memberIndex =
+    memberValue == null ? -1 : (group?.memberOrder.indexOf(memberValue) ?? -1);
+  const index = memberIndex < 0 ? undefined : memberIndex;
+  // The group's register function is stable, so the ref callback stays the
+  // same when the member order changes.
+  const registerWithGroup = group?.registerMember;
+  const registerMember = useCallback(
+    (element: HTMLDivElement | null) =>
+      element != null && registerWithGroup != null && memberValue != null
+        ? registerWithGroup(memberValue, element)
+        : undefined,
+    [registerWithGroup, memberValue],
+  );
+  const indicator =
+    renderIndicator == null
+      ? defaultIndicator
+      : renderIndicator({
+          state,
+          inputType: isRadio ? 'radio' : 'checkbox',
+          isHovered,
+          isFocused,
+          isDisabled,
+          index,
+          defaultIndicator,
+        });
   const requestChange = useCallback(() => {
     if (memberValue == null) {
       onChange?.(!isSelected);
@@ -642,7 +736,7 @@ export function SelectableCard({
 
   return (
     <Card
-      ref={useMergedRefs(ref, containerRef)}
+      ref={useMergedRefs(ref, containerRef, registerMember)}
       {...(isDisabled ? undefined : pressable)}
       width={width}
       height={height}
@@ -683,6 +777,20 @@ export function SelectableCard({
           ? chainEventHandlers(onPointerDown, onPointerDownProp)
           : onPointerDownProp
       }
+      onPointerEnter={
+        renderIndicator == null
+          ? onPointerEnterProp
+          : chainEventHandlers((event: PointerEvent<HTMLDivElement>) => {
+              if (event.pointerType === 'mouse') {
+                setIsHovered(true);
+              }
+            }, onPointerEnterProp)
+      }
+      onPointerLeave={
+        renderIndicator == null
+          ? onPointerLeaveProp
+          : chainEventHandlers(() => setIsHovered(false), onPointerLeaveProp)
+      }
       {...props}
       onClickCapture={
         !isDisabled && handleLayerClickCapture
@@ -713,12 +821,23 @@ export function SelectableCard({
           requestChange();
         }}
         onKeyDown={handleKeyDown}
+        onFocus={renderIndicator == null ? undefined : () => setIsFocused(true)}
+        onBlur={renderIndicator == null ? undefined : () => setIsFocused(false)}
         {...stylex.props(styles.srOnly)}
       />
       {group != null && isRadio && isSelected && !isDisabled ? (
         <input type="hidden" name={group.submitName} value={memberValue} />
       ) : null}
-      {children}
+      {!isRenderable(indicator) ? (
+        children
+      ) : (
+        <div {...stylex.props(styles.withIndicator)}>
+          <span aria-hidden="true" {...stylex.props(styles.indicator)}>
+            {indicator}
+          </span>
+          <div {...stylex.props(styles.content)}>{children}</div>
+        </div>
+      )}
     </Card>
   );
 }

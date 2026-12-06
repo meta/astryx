@@ -111,14 +111,10 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Current-state impact
 
-- **FR7 and FR10 gap: the Indicator and Label field parts are not in the
-  canonical anatomy.** The component doc's anatomy and the theming anatomy map
-  name only Container and Content; both parts belong in them, with no paint
-  target of their own.
-- **Every shipped card gains an indicator (FR10).** A card that shows its
-  selection only through the ring draws the theme's radio or checkbox
-  indicator by default, and `renderIndicator={() => null}` keeps the old
-  look.
+- **FR7 gap: the Label field part is not in the canonical anatomy.** The
+  component doc's anatomy and the theming anatomy map name Container,
+  Indicator and Content; the Label field part belongs in them, with no paint
+  target of its own.
 - **Caller `onClick` still receives clicks inside an open layer (FR2).** A
   click inside an open layer inside the card (a Tooltip or HoverCard surface)
   reaches the caller's `onClick` from a capture-phase handler on the card
@@ -258,6 +254,11 @@ Consumer migration instructions belong in consumer docs and release notes.
 ```json
 {
   "Container": {"target": "selectable-card"},
+  "Indicator": {
+    "none": {
+      "reason": "intentional: it draws the theme's own radio or checkbox indicator, or the caller's, each with its own targets"
+    }
+  },
   "Content": {
     "none": {
       "reason": "intentional: caller content keeps its own styling and has no component-owned paint target"

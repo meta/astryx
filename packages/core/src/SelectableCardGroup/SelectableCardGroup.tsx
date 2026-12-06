@@ -17,7 +17,15 @@
  * - /packages/cli/assets/templates/blocks/components/SelectableCardGroup/ (blocks)
  */
 
-import {useId, useMemo, type ReactNode, type Ref} from 'react';
+import {
+  useCallback,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {BaseProps} from '../BaseProps';
 import {Field} from '../Field/Field';
@@ -166,6 +174,28 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
     callerDescribedBy,
   );
   const isMultiple = type === 'multiple';
+  const membersRef = useRef(new Map<string, Element>());
+  const [memberOrder, setMemberOrder] = useState<ReadonlyArray<string>>([]);
+  const registerMember = useCallback((member: string, element: Element) => {
+    const order = () =>
+      setMemberOrder(
+        [...membersRef.current]
+          .sort(([, a], [, b]) =>
+            a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
+              ? -1
+              : 1,
+          )
+          .map(([key]) => key),
+      );
+    membersRef.current.set(member, element);
+    order();
+    return () => {
+      if (membersRef.current.get(member) === element) {
+        membersRef.current.delete(member);
+        order();
+      }
+    };
+  }, []);
 
   const membership = useMemo<SelectableCardInput>(() => {
     if (type === 'multiple') {
@@ -174,6 +204,8 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
         inputName: submitName,
         submitName,
         isDisabled,
+        memberOrder,
+        registerMember,
         isSelected: v => value.includes(v),
         onMemberChange: (v, isSelected) =>
           onChange(
@@ -190,6 +222,8 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
       inputName: generatedName,
       submitName,
       isDisabled,
+      memberOrder,
+      registerMember,
       isSelected: v => value === v,
       onMemberChange: (v, isSelected) => {
         if (isSelected) {
@@ -197,7 +231,16 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
         }
       },
     };
-  }, [type, value, onChange, generatedName, submitName, isDisabled]);
+  }, [
+    type,
+    value,
+    onChange,
+    generatedName,
+    submitName,
+    isDisabled,
+    memberOrder,
+    registerMember,
+  ]);
 
   return (
     <Field

@@ -5,8 +5,9 @@
 /**
  * @file selectableCardInput.ts
  * @input The selection, input and disabled state of a group of cards
- * @output SelectableCardInputContext: the input, selection and disabled
- *   default a group gives each SelectableCard that its `value` makes a member
+ * @output SelectableCardInputContext: the input, selection, disabled default
+ *   and member order a group gives each SelectableCard that its `value` makes a
+ *   member
  * @position Private: SelectableCardGroup provides it to its cards. It is not
  *   public API.
  */
@@ -25,6 +26,10 @@ export interface SelectableCardInput {
   readonly isDisabled: boolean;
   readonly isSelected: (value: string) => boolean;
   readonly onMemberChange: (value: string, isSelected: boolean) => void;
+  /** The members' values in DOM order, for each card's `index`. */
+  readonly memberOrder: ReadonlyArray<string>;
+  /** Adds a member's root element; the returned function removes it. */
+  readonly registerMember: (value: string, element: Element) => () => void;
 }
 
 /**

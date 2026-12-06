@@ -4,4 +4,5 @@ export {SelectableCard} from './SelectableCard';
 export type {
   SelectableCardProps,
   SelectableCardMemberProps,
+  SelectableCardRenderIndicatorProps,
 } from './SelectableCard';
