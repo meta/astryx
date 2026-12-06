@@ -136,8 +136,8 @@ export interface ContactRecords extends ContactRecordsOptions {
   readonly touchIds: Map<number, number>;
   /**
    * Fingers cancelled because the app lost focus, kept until the browser
-   * ends them: a browser that keeps such a touch alive must not let its
-   * lift click: nothing acts. Its user takes each one at that lift.
+   * ends them. A browser can keep such a touch alive. Its lift must click
+   * nothing.
    */
   readonly cancelledFingers: Set<number>;
   /**
@@ -236,7 +236,6 @@ export function createContactRecords(
   };
 }
 
-/** A new contact id. */
 export function newContactId(records: ContactRecords): number {
   return records.nextId++;
 }
