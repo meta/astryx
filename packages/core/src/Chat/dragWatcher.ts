@@ -45,7 +45,7 @@ import {
 import {hysteresisTravel, reachesHysteresis} from '../gestures/geometry';
 import {VelocityTracker} from '../gestures/VelocityTracker';
 import type {Point, TouchInput} from '../gestures/types';
-import {PAN_HYSTERESIS_PX} from '../motion/uikit/pan';
+import {UIKIT_PAN} from '../motion/uikit/gestures';
 import {isCoarsePointer, watchCoarsePointer} from '../utils/coarsePointer';
 import {containsAlongFlatTree} from '../utils/flatTree';
 import {clockOf} from '../utils/inputAge';
@@ -217,11 +217,12 @@ export function watchDrags(
           report(follow, 'changed');
           continue;
         }
-        if (!reachesHysteresis(follow.raw, PAN_HYSTERESIS_PX)) {
+        const limit = UIKIT_PAN.hysteresis.value;
+        if (!reachesHysteresis(follow.raw, limit)) {
           continue;
         }
         // UIKit's start at .began, as PanGestureRecognizer's.
-        const swallowed = hysteresisTravel(follow.raw, PAN_HYSTERESIS_PX);
+        const swallowed = hysteresisTravel(follow.raw, limit);
         follow.offset = {x: -swallowed.x, y: -swallowed.y};
         follow.state = 'began';
         report(follow, 'began');

@@ -24,10 +24,9 @@ import {scroll, springs, timing} from '.';
 import {CLICK_GUARD_WINDOW_MS} from '../../utils/clickGuard';
 import {UIKIT_GESTURES} from './gestures';
 
-// Modules in this folder that hold no table of their own: longPress.ts and
-// pan.ts hold only the long-press and pan numbers, whose sources gestures.ts's
-// entries carry.
-const NON_TABLE_FILES: string[] = ['longPress.ts', 'pan.ts'];
+// Modules in this folder that hold no table of their own: longPress.ts holds
+// only the long-press numbers, whose sources gestures.ts's entries carry.
+const NON_TABLE_FILES: string[] = ['longPress.ts'];
 // Every domain file carries its sources as JSDoc tags: a new one is enforced
 // the moment it lands.
 const TABLE_FILES = fs
