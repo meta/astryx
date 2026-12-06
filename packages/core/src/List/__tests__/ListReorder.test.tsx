@@ -185,11 +185,18 @@ const outsideHandle = (row: HTMLElement, handle: HTMLElement) =>
  * A button of reorder mode's hint. jsdom never opens a popover, so the hint
  * layer stays `display: none` there: the query includes hidden elements.
  */
-/** Whether `element` carries the touch band (internal/touchHitArea.stylex.ts). */
+const isolatedHost = stylex.create({host: {isolation: 'isolate'}}).host;
+
+/**
+ * Whether `element` carries the touch band (internal/touchHitArea.stylex.ts),
+ * on a host that isolates itself under every pointer, as the reorder handle
+ * does.
+ */
 const hasTouchBand = (element: Element) =>
-  (stylex.props(touchHitAreaStyles.band).className ?? '')
+  (stylex.props(touchHitAreaStyles.band, isolatedHost).className ?? '')
     .split(' ')
-    .filter(name => name !== '' && !name.startsWith('touchHitArea__'))
+    // Dev builds add a debug class named after each style; those vary by file.
+    .filter(name => name !== '' && !name.includes('__'))
     .every(name => element.classList.contains(name));
 
 const hintButton = (name: string) =>

@@ -9,7 +9,9 @@
  *   group room styles. Each side grows toward 44 px, no further than its room.
  * @position Internal styles for the coarse-only touch band. The band sits
  *   below its host's content, in the host's own stacking context. The press
- *   check (utils/touchHitArea.ts) decides a band tap at its click.
+ *   check (utils/touchHitArea.ts) decides a band tap at its click. `layer`
+ *   unsets `isolation` under a fine pointer, so a host that isolates itself
+ *   applies `layer` before its own styles.
  *   SYNC: utils/touchHitArea.ts and utils/touchHitArea.test.tsx.
  */
 
