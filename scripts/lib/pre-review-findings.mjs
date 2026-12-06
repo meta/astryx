@@ -162,18 +162,23 @@ const COMMITTED_REF_HOOKS = `\`useCommittedRef\` or \`useCommittedRefInto\` (\`$
 const DOM_STATE =
   /\buseState\s*<[^>]*(?<![\w$.])(?:(?:HTML|SVG)\w*Element|Element|Node|NodeList|HTMLCollection)\b/;
 
-// A keyword, not a property (`counts.new`) or an identifier part (`$in`).
+// A keyword, not a property (`counts.new`), identifier (`$in`, `Δnew`), or
+// hyphenated JSX attribute (`data-in`).
 const REGEX_PREFIX_KEYWORD =
-  /(?<![\w$.#])(?:return|typeof|void|delete|in|instanceof|new|throw|case|yield|await|else|do)$/;
+  /(?<![\p{ID_Continue}$.#}-])(?:return|typeof|void|delete|in|of|instanceof|new|throw|case|yield|await|else|do|default)$/u;
+const NON_NULL_OPERAND =
+  /(?:[\p{ID_Continue}$)\]}]|\\u(?:\{[0-9a-fA-F]+\}|[0-9a-fA-F]{4}))$/u;
 
 /**
  * True when a `/` at `index` starts a regular expression literal rather than
  * division: at the start of a line, after an opening/operator punctuation
  * token, or after a keyword that precedes an expression. A `/` after `<`
  * closes a JSX tag, and so does a `/>` after `}` or at the start of a line.
- * After `}`, a `>` other than `=>`, or a `!` right after an identifier
- * character in the Basic Multilingual Plane, `$`, `)` or `]` (`size!`,
- * `list[0]!`, `get()!`), a `/` divides or is JSX text.
+ * After `}`, a `>` other than `=>`, or one or more `!` assertions after an
+ * operand (`size!`, `a!!`, `list[0]!`, `get()!`, `𠮷!`), a `/` divides or is
+ * JSX text. Known limits: `/>` after a bare attribute spelled like a keyword
+ * (`<Fade in />`) and `/` in JSX text at a line start, after punctuation, or
+ * after a keyword-like word still open a regex.
  */
 function canStartRegex(source, index, lineStart) {
   let j = index - 1;
@@ -192,9 +197,20 @@ function canStartRegex(source, index, lineStart) {
   const prev = source[j];
   // `</` closes a JSX tag; a regex never follows a bare `<` in practice.
   if (prev === '<') return false;
-  // `!` right after an identifier character, `$`, `)` or `]` is a non-null
-  // assertion, so a `/` after it divides.
-  if (prev === '!') return !/[\p{ID_Continue}$)\]]/u.test(source[j - 1] ?? '');
+  // One or more `!` assertions after an operand (`size!`, `a!!`, `𠮷!`) are
+  // non-null assertions, so a `/` after them divides.
+  if (prev === '!') {
+    let k = j;
+    while (
+      k >= lineStart &&
+      (source[k] === '!' || source[k] === ' ' || source[k] === '\t')
+    ) {
+      k -= 1;
+    }
+    return (
+      k < lineStart || !NON_NULL_OPERAND.test(source.slice(lineStart, k + 1))
+    );
+  }
   // After `}` a `/` divides, or is JSX text after an expression.
   if (prev === '}') return false;
   // `>` precedes an expression only in `=>`; otherwise it ends a JSX tag.
