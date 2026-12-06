@@ -96,8 +96,9 @@ the person's device.
   height never clips a label; a truncation a component record already defines,
   such as the ellipsis of `component:Badge` FR3, `component:Button` FR5, or
   `component:Token` FR7, still applies. Control sizes scale through rem size
-  tokens (`architecture:theme-tokens` INV16); Button-family heights:
-  `family:buttons` FR7.
+  tokens (`architecture:theme-tokens` INV16). A Button-family member is the
+  exception: at a set text size it holds its size token and cuts the label
+  (`family:buttons` FR7, DEC-1; owner decision 2026-12-05 22:06 PT, option B).
 
 ### Platform support
 

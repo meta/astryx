@@ -257,7 +257,11 @@ tokens which should be in ems Vertical Padding equsl to size token minus
 lineheight of text divided by 2 Screen test that buttons withoit wrap will
 equal the size token at all zoom levels snd custom themes", then "You can ise
 rem". The size tokens are `rem` (`architecture:theme-tokens` INV16), so the
-token grows with the text size and an unwrapped member stays exactly the token.
+token grows with the browser's default font size and an unwrapped member stays
+exactly the token. A set text size (iOS Dynamic Type, Android's font scale)
+leaves the root and the token unchanged: the member holds the token and its
+label is cut, as her answer "Always hold the size token" (2026-12-05 22:06 PT,
+option B) says.
 On a caller's own sizing she chose "Yes: an app's minHeight in xstyle replaces
 the floor"; a caller's `height` alone does not.
 

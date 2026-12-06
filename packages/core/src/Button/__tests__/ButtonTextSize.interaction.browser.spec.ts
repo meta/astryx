@@ -9,7 +9,7 @@
  * @output Real-browser evidence that a member whose label does not wrap is
  *   exactly its size token at every text size, zoom level and theme, that a
  *   caller's minHeight replaces the token and its height alone does not, and
- *   that a label line taller than the token stays inside its button
+ *   that a label line taller than the token is cut at its button's edges
  * @position Browser proof of the Button family's control height
  */
 
@@ -70,7 +70,7 @@ for (const theme of ['neutral', 'butter']) {
 }
 
 for (const story of ['primary', 'size-variants', 'icon-with-text']) {
-  test(`a label line taller than the token holds the token: ${story}`, async ({
+  test(`a label line taller than the token holds the token and is cut: ${story}`, async ({
     page,
   }) => {
     await openStory(page, story);
@@ -87,10 +87,18 @@ for (const story of ['primary', 'size-variants', 'icon-with-text']) {
           button.parentElement?.append(probe);
           const token = probe.getBoundingClientRect().height;
           probe.remove();
+          const box = button.getBoundingClientRect();
+          const label = [...button.querySelectorAll('span')].find(
+            span => getComputedStyle(span).textOverflow === 'ellipsis',
+          );
+          const clip = label?.getBoundingClientRect();
           return {
             name: (button.textContent ?? '').trim(),
-            height: button.getBoundingClientRect().height,
+            height: box.height,
             token,
+            isClippedInside:
+              clip == null ||
+              (clip.top >= box.top - 0.5 && clip.bottom <= box.bottom + 0.5),
           };
         },
       ),
@@ -101,6 +109,7 @@ for (const story of ['primary', 'size-variants', 'icon-with-text']) {
       expect(Math.abs(button.height - button.token), button.name).toBeLessThan(
         0.5,
       );
+      expect(button.isClippedInside, button.name).toBe(true);
     }
   });
 }

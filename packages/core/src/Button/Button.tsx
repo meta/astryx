@@ -286,6 +286,9 @@ const styles = stylex.create({
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     minWidth: 0,
+    // A label line taller than the button is cut evenly at its edges.
+    maxBlockSize: '100%',
+    alignContent: 'unsafe center',
   },
   link: {
     textDecoration: 'none',
@@ -298,10 +301,8 @@ const dynamicStyles = stylex.create({
   width: (width: SizeValue | null) => ({width}),
 });
 
-// The size token is the floor a caller's `height` cannot go below; only a
-// caller's `minHeight` replaces it. `height` holds the border box at the
-// token, so a theme's border or padding does not add to it, and a label line
-// taller than the token (a set text size) is cut instead of growing it.
+// The token is the height and the floor. Only a caller's `minHeight` lowers
+// it. A theme's border or padding stays inside it.
 const sizeStyles = stylex.create({
   sm: {
     height: sizeVars['--size-element-sm'],
