@@ -591,9 +591,8 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
 
   // Syncs the caller's search source with the open palette. Opening runs the
   // bootstrap; a new source while open runs the shown query again. Cleanup
-  // cancels the source's pending request and ends the searches still waiting
-  // when the source is replaced, the palette closes, or it unmounts, so no
-  // transition it started stays pending.
+  // ends the waiting searches, open or closed. No transition from this palette
+  // then stays pending after a new source or an unmount.
   const openSourceRef = useRef<SearchSource<T> | null>(null);
   useEffect(() => {
     if (!isOpen) {
@@ -601,7 +600,9 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
       // A close the app makes ends the waiting searches too, as handleClose
       // does for the palette's own closes.
       endPendingSearches();
-      return;
+      // A search can start while closed, from slot content that sets the
+      // query; it ends at the next source or at unmount.
+      return endPendingSearches;
     }
     const isNewSourceWhileOpen =
       openSourceRef.current !== null && openSourceRef.current !== searchSource;
