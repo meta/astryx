@@ -279,12 +279,7 @@ describe('template path safety', () => {
         targetPath: path.join(root, 'scratch'),
         cwd,
       });
-      // The receipt spells it through the temp folder as named, which on
-      // macOS is a link; it is the same folder.
-      expect(path.isAbsolute(written.data.outputDir)).toBe(true);
-      expect(fs.realpathSync(written.data.outputDir)).toBe(
-        path.join(root, 'scratch'),
-      );
+      expect(written.data.outputDir).toBe(path.join(tmpDir, 'scratch'));
     },
   );
 
