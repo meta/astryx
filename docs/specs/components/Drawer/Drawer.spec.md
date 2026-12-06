@@ -420,9 +420,6 @@ Read from source, with no focused test yet:
 - Should an explicit `padding` prop keep adding the block-end safe area
   (DEC-2), or adopt Dialog's fullscreen rule, where an explicit value replaces
   the safe-area fallback entirely?
-- How `DrawerHeader`'s `endContentEdgeCompensation` axis values map onto
-  `endContentEdge` treatment values is carried in `component:DrawerHeader`'s
-  open questions.
 
 Regional placement, independent modality/scrim axes, and block-axis sheets
 are outside the current component boundary. Any future proposal for them requires
