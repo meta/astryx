@@ -171,13 +171,14 @@ keeps as a prop.
 
 ## Decision log
 
-### DEC-1 — The parts are named for what they render
+### DEC-1 — The parts are named for what they render, every new part included
 
 **Reference:** `spec:AST-145/DEC-1`
 **Decider:** proposed; Cindy Zhang's card decides
 
 FR1. Raised by Cindy Zhang's question, 2026-12-06 07:51 PT: "Whys it is
-comments and not like comment list?" The list part's name is OQ1.
+comments and not like comment list?" The list part's name is OQ1; every new
+part name in FR1 is part of this decision.
 
 ### DEC-2 — One comment stands on its own
 
@@ -200,9 +201,11 @@ one provider, and its body keeps its Markdown plugin extension, as INV33 rules.
 ### DEC-4 — A child lines up without a width
 
 **Reference:** `spec:AST-145/DEC-4`
-**Decider:** proposed; Cindy Zhang's card decides
+**Decider:** Cindy Zhang, 2026-12-06 07:57 PT, through
+`architecture:public-component-api/INV33`
 
-FR6.
+FR6 follows INV33, which bars a layout number such as a column width. The name
+of the part that lines a child up, `CommentAvatarColumn`, is DEC-1's.
 
 ### DEC-5 — A standalone comment is an article
 
