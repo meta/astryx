@@ -695,18 +695,9 @@ export interface SelectorRenderTriggerProps extends Omit<
    * selector it is absent: the search input in the popup is the combobox.
    */
   role?: 'combobox';
-  /**
-   * Your own `aria-label`, passed through. Outside an InputGroup it names the
-   * control instead of the label; inside one, the group and input labels name
-   * it.
-   */
+  /** Your own `aria-label`, passed through as the built-in trigger gets it. */
   'aria-label'?: string;
-  /**
-   * The parts that name the control: the field's label (inside an InputGroup,
-   * the group and input labels), then your own `aria-labelledby`. With
-   * `hasSearch` on an editable selector the value text follows, and when your
-   * `aria-label` names the control, the control itself comes first.
-   */
+  /** The ids that name the control, the same ones the built-in trigger gets. */
   'aria-labelledby'?: string;
   /**
    * The disabled reason, the read-only text, the required text and a caller
@@ -1020,11 +1011,9 @@ interface SelectorPropsBase<
    * Field and the built-in trigger. Spread the given props onto one element:
    * it gets the role, popup state and name the built-in trigger has in the
    * same state, opens the list, anchors it, and gets focus back whenever the
-   * list closes while it is in the document. It is named as the built-in
-   * trigger is. Outside an InputGroup that is the label with its Required or
-   * Optional marker, or your `aria-label`; inside one, the group and input
-   * labels. With `hasSearch` on an editable selector the value follows.
-   * `description`, the status message, the clear action, the spinner and the
+   * list closes while it is in the document. Its accessible name is the one
+   * the built-in trigger has with the same props, for example the label with
+   * its Required or Optional marker. `description`, the status message, the clear action, the spinner and the
    * chevron do not render, and `container*` and `control*` have no effect.
    * `htmlName` still submits the selected value.
    *

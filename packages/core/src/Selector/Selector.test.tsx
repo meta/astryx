@@ -32,7 +32,7 @@ import {
 import userEvent from '@testing-library/user-event';
 import * as stylex from '@stylexjs/stylex';
 import {Suspense, startTransition, use, useState} from 'react';
-import type {ReactNode} from 'react';
+import type {ReactElement, ReactNode} from 'react';
 import {
   Selector,
   type SelectorProps,
@@ -6675,38 +6675,64 @@ describe('Selector renderTrigger', () => {
     ).toBeInTheDocument();
   });
 
-  it('inside an InputGroup, the group names the control even with a caller aria-label', () => {
-    const {container, unmount} = render(
-      <InputGroup label="Filters">
-        <Selector
-          label="Status"
-          options={OPTIONS}
-          aria-label="Favorite"
-          onChange={() => {}}
-        />
-      </InputGroup>,
-    );
-    const builtIn = container.querySelector<HTMLElement>(
+  // The names of the built-in trigger and of the caller's control, rendered
+  // with the same props inside the same surroundings.
+  const namesOnBothPaths = (
+    surround: (selector: ReactElement) => ReactElement,
+    props: Partial<SelectorProps>,
+  ): [string, string] => {
+    const shared = {
+      label: 'Status',
+      options: OPTIONS,
+      onChange: () => {},
+      ...props,
+    } as SelectorProps;
+    const builtIn = render(surround(<Selector {...shared} />));
+    const trigger = builtIn.container.querySelector<HTMLElement>(
       'button[aria-haspopup]',
     );
-    if (builtIn == null) {
+    if (trigger == null) {
       throw new Error('The built-in trigger did not render');
     }
-    const expected = computeAccessibleName(builtIn);
-    unmount();
-    render(
-      <InputGroup label="Filters">
-        <Selector
-          label="Status"
-          options={OPTIONS}
-          aria-label="Favorite"
-          onChange={() => {}}
-          renderTrigger={renderPill}
-        />
-      </InputGroup>,
+    const expected = computeAccessibleName(trigger);
+    builtIn.unmount();
+    render(surround(<Selector {...shared} renderTrigger={renderPill} />));
+    return [expected, computeAccessibleName(getPill())];
+  };
+  const inFilters = (selector: ReactElement) => (
+    <InputGroup label="Filters">{selector}</InputGroup>
+  );
+
+  it('inside an InputGroup, the group names the control even with a caller aria-label', () => {
+    const [builtIn, pill] = namesOnBothPaths(inFilters, {
+      'aria-label': 'Favorite',
+    });
+    expect(builtIn).toBe('Filters Status');
+    expect(pill).toBe(builtIn);
+  });
+
+  it('inside an InputGroup, a searchable selector is named by a caller aria-label and the value', () => {
+    const [builtIn, pill] = namesOnBothPaths(inFilters, {
+      'aria-label': 'Favorite',
+      hasSearch: true,
+      value: 'Banana',
+    });
+    expect(builtIn).toBe('Favorite Banana');
+    expect(pill).toBe(builtIn);
+  });
+
+  it('a caller aria-labelledby outranks a caller aria-label, as on the built-in trigger', () => {
+    const [builtIn, pill] = namesOnBothPaths(
+      selector => (
+        <>
+          <span id="caller-extra">Extra</span>
+          {selector}
+        </>
+      ),
+      {'aria-label': 'Favorite', 'aria-labelledby': 'caller-extra'},
     );
-    expect(expected).toBe('Filters Status');
-    expect(getPill()).toHaveAccessibleName(expected);
+    expect(builtIn).toBe('Status Extra');
+    expect(pill).toBe(builtIn);
   });
 
   it('passes a caller onPointerDownCapture and onPointerEnter to the control', () => {
