@@ -247,11 +247,11 @@ __componentIcons as public" (`cixzhang`, 2026-11-11).
 - **INV17 — Size steps a theme writes in `px` compile to `rem`.** A theme
   writes `--size-element-sm`, `--size-element-md`, `--size-element-lg`,
   `--radius-inner`, `--radius-element`, `--radius-container`, `--radius-page`
-  and `--radius-chat` in `px`, and the theme build converts each to `rem` at a
-  16px root with the type scale's conversion; `expandRadiusScale` emits `rem`
-  steps. `--border-width`, `--focus-outline-width`, `--focus-outline-offset`,
+  and `--radius-chat` in `px` (any case, decimal or exponent form), and the
+  theme build converts each to `rem` at a 16px root, the exact quotient of the
+  `px` value and 16; `expandRadiusScale` emits `rem` steps. `--border-width`, `--focus-outline-width`, `--focus-outline-offset`,
   `--radius-none`, `--radius-full` and the `--shadow-*` tokens stay as written
-  (`architecture:theme-tokens` INV16, DEC-4).
+  (`architecture:theme-tokens` INV16, DEC-6).
 
 This record does not own:
 

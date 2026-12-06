@@ -30,7 +30,6 @@ import {
   expandTypeScale,
   generateTypeScaleComponents,
   type TypeScaleConfig,
-  pxToRem,
 } from './expandTypeScale';
 
 /** Size tokens a theme writes in px and the build compiles to rem. */
@@ -385,12 +384,14 @@ export function resolveThemeValues(
     }
   }
 
-  // A theme writes size and radius steps in px; they compile to rem at a 16px
-  // root, so they grow with the reader's root font size like spacing does.
+  // A theme writes size and radius steps in px; they compile to the exact rem
+  // at a 16px root, so they grow with the root font size like spacing does.
   for (const name of REM_SIZE_TOKENS) {
-    const px = /^(-?\d*\.?\d+)px$/.exec(tokens[name] ?? '');
+    const px = /^(-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)px$/i.exec(
+      (tokens[name] ?? '').trim(),
+    );
     if (px != null) {
-      tokens[name] = pxToRem(Number(px[1]));
+      tokens[name] = `${Number(px[1]) / 16}rem`;
     }
   }
 

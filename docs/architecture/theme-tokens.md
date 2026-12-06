@@ -243,7 +243,7 @@ then have contradictory winners.
   `--radius-element`, `--radius-container` and `--radius-page` are `rem` at a
   16px root (`--size-element-md` is `2rem`, 32px at the default root), and
   `--radius-chat` follows `--radius-container`, so control sizes scale with the
-  text size. A theme's `px` values for them compile to `rem`
+  browser's default font size. A theme's `px` values for them compile to `rem`
   (`architecture:theme-authoring-contract` INV17). These tokens stay `px`:
   `--border-width`, `--focus-outline-width`, `--focus-outline-offset`,
   `--radius-none`, `--radius-full` and the `--shadow-*` tokens.
@@ -358,7 +358,7 @@ surfaces would darken with it.
 Rejected: pointing fields at `--color-border-gray`, because it fails 3:1 in some
 themes and ties fields to badge theming.
 
-### DEC-4 — Size tokens follow the root font size
+### DEC-6 — Size tokens follow the browser's default font size
 
 **Decider:** `cixzhang`, `2026-12-05 22:14 PT`, and `2026-12-05 23:15 PT`
 (option A)
@@ -367,9 +367,11 @@ The owner said: "You can ise rem", for the element-size tokens a Button's
 height comes from. She then chose to "Keep the four groups in px (hairlines,
 focus ring, radius sentinels, shadows)", with everything else compiling to
 `rem` (INV16). A theme keeps writing `px`, and the theme build converts each
-size token with the type scale's own 16px-root conversion
-(`architecture:theme-authoring-contract` INV17), so a reader who
-raises the text size gets larger controls and corners in proportion. A border
+size token to `rem` at a 16px root
+(`architecture:theme-authoring-contract` INV17), so a reader who raises the
+browser's default font size gets larger controls and corners in proportion.
+iOS Dynamic Type and Android's system font scale leave the root font size
+unchanged, so they do not move these tokens. A border
 and a focus ring keep their crisp `px` width, and browser zoom still scales
 them.
 
