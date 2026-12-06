@@ -9,6 +9,7 @@ import {createRepository} from './lib/git-fixture.mjs';
 import {
   CHECKS,
   applicableChecks,
+  reportChecks,
   fileClass,
   findingChecks,
   formatReport,
@@ -53,6 +54,12 @@ describe('applicableChecks', () => {
         ['packages/core/src/Toast/Toast.test.tsx', ['useEffect(() => {});']],
       ]),
     ).not.toContain('j');
+    // An item the change triggers and that also has findings is listed once.
+    expect(
+      reportChecks([file], diffAdding(file, ['  useEffect(() => {});']), [
+        {item: 'j'},
+      ]).filter(item => item.id === 'j'),
+    ).toHaveLength(1);
   });
 
   it('always applies the public boundary item', () => {
