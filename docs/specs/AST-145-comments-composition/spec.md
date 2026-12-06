@@ -187,7 +187,7 @@ part name in FR1 is part of this decision.
 **Reference:** `spec:AST-145/DEC-2`
 **Decider:** proposed; Cindy Zhang's card decides
 
-FR2, with FR9 (DEC-5). Raised by Cindy Zhang's question, 2026-12-06 07:52 PT: "ehat about a
+FR2. Raised by Cindy Zhang's question, 2026-12-06 07:52 PT: "ehat about a
 single individual comment? This component feels monolihic snd perhaps we
 should write specs on our api principles".
 
@@ -214,7 +214,7 @@ of the part that lines a child up, `CommentAvatarColumn`, is DEC-1's.
 **Reference:** `spec:AST-145/DEC-5`
 **Decider:** proposed; Cindy Zhang's card decides
 
-FR9, with DEC-2. It follows `component:ChatMessage` FR6 and AR1, where every
+FR9. It follows `component:ChatMessage` FR6 and AR1, where every
 message is an `article` named by its sender. A comment's name adds its time
 because one thread often holds several comments by the same author, and their
 names must differ.
@@ -224,7 +224,7 @@ names must differ.
 **Reference:** `spec:AST-145/DEC-6`
 **Decider:** proposed; Cindy Zhang's card decides
 
-FR10, with DEC-2. The single announcement and its owner follow `spec:AST-086`
+FR10. The single announcement and its owner follow `spec:AST-086`
 FR1, FR4 and FR6; which owner a composed typing line has, inside the list part
 and in a standalone thread, is this record's.
 
