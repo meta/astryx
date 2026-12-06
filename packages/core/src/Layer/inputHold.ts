@@ -12,7 +12,8 @@
  *   or dismisses, or while it dismisses with focus kept inside, and a press
  *   held outside an open menu
  * @position The Layer module's one input hold, for components whose layer
- *   presents under a finger
+ *   presents under a finger; the popover menus take its outside scope
+ *   through touchOutsideHold.ts
  *
  * SYNC: When modified, update inputHold.test.tsx,
  * __tests__/inputHold.interaction.browser.spec.ts and the holdInput callers.
@@ -96,8 +97,8 @@ export interface InputHoldOptions {
 }
 
 /**
- * The hold's `'outside'` scope, which DropdownMenu takes while it is open
- * under the touch presentation. A finger's or a pen's press that starts
+ * The hold's `'outside'` scope, which the anchored popover menus take while
+ * they are open, through touchOutsideHold.ts. A finger's or a pen's press that starts
  * outside the layer, its owner, any live shield and any closed shadow root
  * that holds the layer is held to its end. None of its events reaches the rest
  * of the layer's document. Its moves are never canceled, so a pan still
