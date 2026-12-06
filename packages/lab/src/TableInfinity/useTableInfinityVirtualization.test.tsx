@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {act, fireEvent, render, screen, within} from '@testing-library/react';
-import {describe, expect, it, vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {Table, pixel, type TableColumn} from '@astryxdesign/core/Table';
 import {useTableInfinityVirtualization} from './useTableInfinityVirtualization';
 
@@ -107,70 +107,146 @@ describe('Table Infinity window', () => {
     }
   });
 
-  it.each(['ltr', 'rtl'] as const)(
-    'in %s, a touch drag on the viewport moves the table as far as the same wheel delta',
-    direction => {
-      vi.useFakeTimers();
-      try {
-        const readTranslates = () => {
-          const table = screen.getByRole('table', {name: 'Archive'});
-          return [
-            table.style.translate,
-            table.querySelector('tbody')?.style.translate,
-          ];
-        };
-        const wheeled = render(<Fixture direction={direction} />);
-        // Forward along the inline axis: physical right in LTR, left in RTL.
-        const forward = direction === 'rtl' ? -1 : 1;
-        fireEvent.wheel(screen.getByRole('group', {name: 'Table viewport'}), {
-          deltaX: 50 * forward,
-          deltaY: 100,
-        });
-        frame();
-        const expected = readTranslates();
-        wheeled.unmount();
+  describe('pan', () => {
+    const COARSE = /\(\s*pointer\s*:\s*coarse\s*\)/;
+    let originalMatchMedia: typeof window.matchMedia;
+    let clock = 0;
 
+    beforeEach(() => {
+      originalMatchMedia = window.matchMedia;
+      window.matchMedia = (query: string) =>
+        ({
+          matches: COARSE.test(query),
+          media: query,
+          onchange: null,
+          addListener: () => {},
+          removeListener: () => {},
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          dispatchEvent: () => false,
+        }) as MediaQueryList;
+      clock = 0;
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      window.matchMedia = originalMatchMedia;
+    });
+
+    function touch(
+      type: string,
+      target: EventTarget,
+      x: number,
+      y: number,
+      isLift = false,
+    ) {
+      clock += 16;
+      const event = new Event(type, {bubbles: true, cancelable: true});
+      const entry = {identifier: 1, clientX: x, clientY: y, target};
+      Object.defineProperty(event, 'changedTouches', {value: [entry]});
+      Object.defineProperty(event, 'touches', {value: isLift ? [] : [entry]});
+      Object.defineProperty(event, 'timeStamp', {value: clock});
+      act(() => {
+        target.dispatchEvent(event);
+      });
+    }
+
+    function pointer(
+      type: string,
+      target: EventTarget,
+      pointerType: 'mouse' | 'pen',
+      x: number,
+      y: number,
+    ) {
+      clock += 16;
+      const event = new PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        pointerId: 7,
+        pointerType,
+        isPrimary: true,
+        clientX: x,
+        clientY: y,
+        button: 0,
+        buttons: type === 'pointerup' ? 0 : 1,
+      });
+      Object.defineProperty(event, 'timeStamp', {value: clock});
+      act(() => {
+        target.dispatchEvent(event);
+      });
+    }
+
+    // The table's inline translate and the body's block translate, in px.
+    function readOffset() {
+      const table = screen.getByRole('table', {name: 'Archive'});
+      const inline = parseFloat(table.style.translate || '0');
+      const block = parseFloat(
+        (table.querySelector('tbody')?.style.translate ?? '0px 0px').split(
+          ' ',
+        )[1] ?? '0',
+      );
+      return {inline, block};
+    }
+
+    it.each(['ltr', 'rtl'] as const)(
+      'in %s, once a finger drag begins, the table follows each move one to one',
+      direction => {
         render(<Fixture direction={direction} />);
         const viewport = screen.getByRole('group', {name: 'Table viewport'});
-        const before = readTranslates();
-        const touch = {pointerId: 7, pointerType: 'touch', isPrimary: true};
+        // Forward along the inline axis: physical right in LTR, left in RTL.
+        const forward = direction === 'rtl' ? -1 : 1;
+        touch('touchstart', viewport, 300, 300);
+        touch('touchmove', viewport, 300 - 20 * forward, 280);
+        frame();
+        const begun = readOffset();
         // The finger moves against the content, as on a native scroller.
-        const inline = -50 * forward;
-        fireEvent.pointerDown(viewport, {...touch, clientX: 300, clientY: 300});
-        fireEvent.pointerMove(viewport, {
-          ...touch,
-          clientX: 300 + inline,
-          clientY: 200,
-        });
+        touch('touchmove', viewport, 300 - 40 * forward, 250);
         frame();
-        expect(readTranslates()).not.toEqual(before);
-        expect(readTranslates()).toEqual(expected);
+        const moved = readOffset();
+        expect(moved.block - begun.block).toBe(-30);
+        expect(moved.inline - begun.inline).toBe(-20 * forward);
+      },
+    );
 
-        fireEvent.pointerUp(viewport, {...touch, clientX: 300, clientY: 200});
-        fireEvent.pointerMove(viewport, {...touch, clientX: 0, clientY: 0});
-        frame();
-        expect(readTranslates()).toEqual(expected);
-      } finally {
-        vi.useRealTimers();
-      }
-    },
-  );
-
-  it('does not pan for a mouse drag on the viewport', () => {
-    vi.useFakeTimers();
-    try {
+    it('pans again after a drag whose finger lifts outside the table', () => {
       render(<Fixture />);
-      const table = screen.getByRole('table', {name: 'Archive'});
       const viewport = screen.getByRole('group', {name: 'Table viewport'});
-      const before = table.querySelector('tbody')?.style.translate;
-      const mouse = {pointerId: 1, pointerType: 'mouse', button: 0};
-      fireEvent.pointerDown(viewport, {...mouse, clientX: 300, clientY: 300});
-      fireEvent.pointerMove(viewport, {...mouse, clientX: 300, clientY: 100});
+      touch('touchstart', viewport, 300, 300);
+      touch('touchmove', viewport, 300, 200);
+      touch('touchmove', document.body, 300, 20);
+      touch('touchend', document.body, 300, 20, true);
       frame();
-      expect(table.querySelector('tbody')?.style.translate).toBe(before);
-    } finally {
-      vi.useRealTimers();
-    }
+      const afterFirst = readOffset();
+      touch('touchstart', viewport, 300, 300);
+      touch('touchmove', viewport, 300, 280);
+      frame();
+      const begun = readOffset();
+      touch('touchmove', viewport, 300, 250);
+      frame();
+      expect(afterFirst.block).not.toBe(0);
+      expect(readOffset().block - begun.block).toBe(-30);
+    });
+
+    it('pans for a pen drag and not for a mouse drag', () => {
+      render(<Fixture />);
+      const viewport = screen.getByRole('group', {name: 'Table viewport'});
+      pointer('pointerdown', viewport, 'mouse', 300, 300);
+      pointer('pointermove', viewport, 'mouse', 300, 200);
+      pointer('pointerup', viewport, 'mouse', 300, 200);
+      frame();
+      expect(readOffset().block).toBe(0);
+
+      pointer('pointerdown', viewport, 'pen', 300, 300);
+      pointer('pointermove', viewport, 'pen', 300, 280);
+      frame();
+      const begun = readOffset();
+      pointer('pointermove', viewport, 'pen', 300, 250);
+      frame();
+      expect(readOffset().block - begun.block).toBe(-30);
+      pointer('pointerup', viewport, 'pen', 300, 250);
+    });
   });
 
   it('inherits the document direction unless an explicit direction is supplied', () => {

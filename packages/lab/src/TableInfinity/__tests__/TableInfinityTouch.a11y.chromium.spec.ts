@@ -4,8 +4,8 @@
 /**
  * @file TableInfinityTouch.a11y.chromium.spec.ts
  * @input The InfinityTable Archive story on a phone-size touch screen
- * @output Checks that a finger drag on the table viewport moves the rows and
- *   columns with the finger, and that the page itself does not move
+ * @output Checks that, once a finger drag on the table viewport begins, the
+ *   rows and columns follow the finger one to one and the page does not move
  * @position Chromium touch spec for the Lab Table Infinity plugin
  */
 
@@ -29,28 +29,32 @@ test.afterAll(async () => {
 });
 
 // Real touch input, so the browser applies touch-action as on a device.
-async function swipe(
-  page: Page,
-  from: {x: number; y: number},
-  by: {x: number; y: number},
-) {
+async function startTouch(page: Page, at: {x: number; y: number}) {
   const cdp = await page.context().newCDPSession(page);
+  let point = at;
   await cdp.send('Input.dispatchTouchEvent', {
     type: 'touchStart',
-    touchPoints: [from],
+    touchPoints: [point],
   });
-  for (let step = 1; step <= 10; step++) {
-    await cdp.send('Input.dispatchTouchEvent', {
-      type: 'touchMove',
-      touchPoints: [
-        {x: from.x + (by.x * step) / 10, y: from.y + (by.y * step) / 10},
-      ],
-    });
-  }
-  await cdp.send('Input.dispatchTouchEvent', {
-    type: 'touchEnd',
-    touchPoints: [],
-  });
+  return {
+    async moveBy(by: {x: number; y: number}) {
+      for (let step = 1; step <= 10; step++) {
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [
+            {x: point.x + (by.x * step) / 10, y: point.y + (by.y * step) / 10},
+          ],
+        });
+      }
+      point = {x: point.x + by.x, y: point.y + by.y};
+    },
+    async lift() {
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchEnd',
+        touchPoints: [],
+      });
+    },
+  };
 }
 
 test('a finger drag moves the table, not the page', async ({browser}) => {
@@ -84,11 +88,29 @@ test('a finger drag moves the table, not the page', async ({browser}) => {
         };
       });
 
-    await swipe(page, from, {x: 0, y: -120});
-    await expect.poll(read).toMatchObject({block: '0px -120px', pageY: 0});
+    const px = (value: string, index: number) =>
+      parseFloat(value.split(' ')[index] ?? '0') || 0;
 
-    await swipe(page, from, {x: -80, y: 0});
-    await expect.poll(read).toMatchObject({inline: '-80px', pageX: 0});
+    // The pan begins past a small threshold, as a native scroller does; from
+    // then on the content follows the finger one to one.
+    const vertical = await startTouch(page, from);
+    await vertical.moveBy({x: 0, y: -20});
+    const begun = await read();
+    await vertical.moveBy({x: 0, y: -100});
+    await expect
+      .poll(async () => px((await read()).block, 1) - px(begun.block, 1))
+      .toBe(-100);
+    await vertical.lift();
+
+    const horizontal = await startTouch(page, from);
+    await horizontal.moveBy({x: -20, y: 0});
+    const started = await read();
+    await horizontal.moveBy({x: -80, y: 0});
+    await expect
+      .poll(async () => px((await read()).inline, 0) - px(started.inline, 0))
+      .toBe(-80);
+    await horizontal.lift();
+    expect(await read()).toMatchObject({pageX: 0, pageY: 0});
   } finally {
     await context.close();
   }

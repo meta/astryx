@@ -26,7 +26,11 @@ import {
   type TableProps,
 } from '@astryxdesign/core/Table';
 import {colorVars, spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
-import {composeEventHandlers, mergeProps} from '@astryxdesign/core/utils';
+import {
+  PanGestureRecognizer,
+  useGestureRecognizer,
+} from '@astryxdesign/core/internal/touch';
+import {mergeProps, mergeRefs} from '@astryxdesign/core/utils';
 import {InfinityScrollbar} from './InfinityScrollbar';
 import {
   endPosition,
@@ -50,8 +54,7 @@ const styles = stylex.create({
     gridTemplateRows: 'minmax(0, 1fr) auto',
     justifySelf: 'start',
   },
-  // The table pans a touch drag itself; the browser keeps only pinch zoom.
-  viewport: {overflow: 'clip', touchAction: 'pinch-zoom'},
+  viewport: {overflow: 'clip'},
   height: (height: number) => ({blockSize: height}),
   frameWidth: (width: number) => ({
     inlineSize: `calc(${width}px + ${spacingVars['--spacing-3']})`,
@@ -349,15 +352,34 @@ export function useTableInfinityVirtualization<
     moveAxis,
     readPosition,
     readInlineSign,
-    startPan,
-    movePan,
-    endPan,
+    panBy,
     isRowAtEnd,
     refreshRows,
     startDrag,
     dragAxis,
     endDrag,
   } = useTableInfinityScroll(axes, direction, paint);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  // A finger or a pen drag on the viewport pans both axes. The shared pan
+  // recognizer sets the viewport's touch-action and follows the pointer
+  // outside the viewport.
+  useGestureRecognizer(
+    viewportRef,
+    () =>
+      new PanGestureRecognizer({
+        name: 'table-infinity-pan',
+        allowedPointerTypes: ['touch', 'pen'],
+      }),
+    pan => {
+      if (pan.state !== 'began' && pan.state !== 'changed') {
+        return;
+      }
+      const {x, y} = pan.translation();
+      pan.setTranslation({x: 0, y: 0});
+      // The content moves with the finger, so a move down shows earlier rows.
+      panBy(-x, -y);
+    },
+  );
   const [, refreshScrollbars] = useReducer((count: number) => count + 1, 0);
   // Effect: synchronizes the ResizeObserver-backed measured-rows object with
   // the table, the row axis and the scroll position after each commit, before
@@ -446,22 +468,10 @@ export function useTableInfinityVirtualization<
           id,
           role: 'group',
           'aria-label': viewportLabel,
-          onPointerDown: composeEventHandlers(
-            render.htmlProps?.onPointerDown,
-            startPan,
-          ),
-          onPointerMove: composeEventHandlers(
-            render.htmlProps?.onPointerMove,
-            movePan,
-          ),
-          onPointerUp: composeEventHandlers(
-            render.htmlProps?.onPointerUp,
-            endPan,
-          ),
-          onPointerCancel: composeEventHandlers(
-            render.htmlProps?.onPointerCancel,
-            endPan,
-          ),
+          ref:
+            render.htmlProps?.ref == null
+              ? viewportRef
+              : mergeRefs(render.htmlProps.ref, viewportRef),
         },
         xstyle: [
           ...render.xstyle,

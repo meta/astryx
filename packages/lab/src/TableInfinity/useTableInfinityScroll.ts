@@ -4,18 +4,11 @@
 
 /**
  * @file useTableInfinityScroll.ts
- * @input A bounded row and column viewport, physical wheel deltas and touch pans
+ * @input A bounded row and column viewport, physical wheel deltas and pan deltas
  * @output One committed window and two logical positions
  * @position Frame controller for the Lab Table plugin
  */
-import {
-  useCallback,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type PointerEvent,
-} from 'react';
+import {useCallback, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {flushSync} from 'react-dom';
 import {useCommittedRefInto} from '@astryxdesign/core/internal/committed-ref';
 import {observeMutations} from '@astryxdesign/core/internal/line-clamp';
@@ -336,30 +329,10 @@ export function useTableInfinityScroll(
     (axis: keyof Axes<unknown>) => position.current[axis],
     [],
   );
-  const pan = useRef<{pointer: number; x: number; y: number} | null>(null);
-  const startPan = useCallback((event: PointerEvent) => {
-    if (event.pointerType !== 'touch' || pan.current !== null) {
-      return;
-    }
-    pan.current = {
-      pointer: event.pointerId,
-      x: event.clientX,
-      y: event.clientY,
-    };
-  }, []);
-  const movePan = useCallback(
-    (event: PointerEvent) => {
-      const held = pan.current;
-      if (held === null || held.pointer !== event.pointerId) {
-        return;
-      }
-      // The content moves with the finger, so a move down shows earlier rows.
-      const deltaX = held.x - event.clientX;
-      const deltaY = held.y - event.clientY;
-      held.x = event.clientX;
-      held.y = event.clientY;
+  const panBy = useCallback(
+    (deltaX: number, deltaY: number) => {
       const current = position.current;
-      navigate({
+      return navigate({
         row: movePosition(axes.row, current.row, deltaY),
         column: movePosition(
           axes.column,
@@ -370,11 +343,6 @@ export function useTableInfinityScroll(
     },
     [axes, navigate],
   );
-  const endPan = useCallback((event: PointerEvent) => {
-    if (pan.current?.pointer === event.pointerId) {
-      pan.current = null;
-    }
-  }, []);
 
   const attach = useCallback(
     (node: HTMLDivElement | null) => {
@@ -471,9 +439,7 @@ export function useTableInfinityScroll(
     moveAxis,
     readPosition,
     readInlineSign,
-    startPan,
-    movePan,
-    endPan,
+    panBy,
     isRowAtEnd,
     refreshRows,
     startDrag,
