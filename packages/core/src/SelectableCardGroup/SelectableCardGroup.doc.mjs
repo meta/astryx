@@ -134,6 +134,32 @@ export const docs = {
   usage: {
     description:
       'Use it for a choice among a few rich options shown as cards: a plan, an appearance, a layout. One choice gives users the radio-group keyboard and the position they expect; use `multiple` when several cards can be on.',
+    anatomy: [
+      {
+        name: 'Group label',
+        required: true,
+        description:
+          'Names the group of cards. Screen readers still read it when isLabelHidden hides it.',
+      },
+      {
+        name: 'Description',
+        required: false,
+        description:
+          'Optional helper text below the group label; it describes the group.',
+      },
+      {
+        name: 'Group',
+        required: true,
+        description:
+          'The element that lays out the cards in wrapping rows, or in one column when orientation is vertical: a radio group for one choice, a group of checkboxes for several.',
+      },
+      {
+        name: 'Cards',
+        required: true,
+        description:
+          'The SelectableCards, each with a value. Each card is one radio or checkbox.',
+      },
+    ],
     bestPractices: [
       {
         guidance: true,
@@ -272,6 +298,30 @@ export const docsZh = {
   usage: {
     description:
       '用于在少数以卡片呈现的丰富选项中做选择：套餐、外观、布局。单选为用户提供他们预期的单选按钮组键盘操作和位置播报；当可以同时开启多张卡片时，使用 `multiple`。',
+    anatomy: [
+      {
+        name: 'Group label',
+        required: true,
+        description: '为卡片组命名。isLabelHidden 隐藏它时，读屏软件仍会读出。',
+      },
+      {
+        name: 'Description',
+        required: false,
+        description: '组标签下方的可选辅助文字，用于描述该组。',
+      },
+      {
+        name: 'Group',
+        required: true,
+        description:
+          '排列卡片的元素：按行换行排列，orientation 为 vertical 时排成一列。单选时是单选按钮组，多选时是复选框组。',
+      },
+      {
+        name: 'Cards',
+        required: true,
+        description:
+          '带 value 的 SelectableCard 卡片。每张卡片是一个单选按钮或复选框。',
+      },
+    ],
     bestPractices: [
       {
         guidance: true,
@@ -303,6 +353,29 @@ export const docsDense = {
   usage: {
     description:
       'Choice among a few rich options shown as cards: plan, appearance, layout. One choice gets the radio-group keyboard; use `multiple` when several cards can be on.',
+    anatomy: [
+      {
+        name: 'Group label',
+        required: true,
+        description: 'names the group; read even when hidden',
+      },
+      {
+        name: 'Description',
+        required: false,
+        description: 'helper text; describes the group',
+      },
+      {
+        name: 'Group',
+        required: true,
+        description: 'lays out the cards (rows, or a column when vertical)',
+      },
+      {
+        name: 'Cards',
+        required: true,
+        description:
+          'SelectableCards, each w/ a value: one radio or checkbox each',
+      },
+    ],
     bestPractices: [
       {
         guidance: true,
