@@ -38,6 +38,34 @@ function idsFor(entries) {
 }
 
 describe('applicableChecks', () => {
+  it('lists item j for every changed Core or Lab source file that holds an Effect, even one the change does not touch', () => {
+    const effectFile = 'packages/core/src/Toast/ToastViewport.tsx';
+    const read = file =>
+      file === effectFile
+        ? 'export function T() {\n  useLayoutEffect(() => {}, []);\n}\n'
+        : 'export const x = 1;\n';
+    const ids = (files, reader) =>
+      applicableChecks(
+        files,
+        files.map(file => diffAdding(file, ['const y = 2;'])).join('\n'),
+        reader,
+      ).map(item => item.id);
+    expect(ids([effectFile], read)).toContain('j');
+    expect(ids(['packages/core/src/Button/Button.tsx'], read)).not.toContain(
+      'j',
+    );
+    // Outside the record's scope, and in a test file, item j is not listed.
+    expect(
+      ids(['packages/richtext/src/x.tsx'], () => 'useEffect(() => {});'),
+    ).not.toContain('j');
+    expect(
+      ids(
+        ['packages/core/src/Toast/Toast.test.tsx'],
+        () => 'useEffect(() => {});',
+      ),
+    ).not.toContain('j');
+  });
+
   it('always applies the public boundary item', () => {
     expect(idsFor([['README.md', ['text']]])).toEqual(['d']);
   });

@@ -38,7 +38,7 @@ nested `AGENTS.md`.
   route exposes only the listed claim; it never makes the whole record govern
   the component or change. Preserve each matched record, claim, trigger, and
   match reason in the review receipt.
-- Effects in review: Inspect every `useEffect`, `useLayoutEffect` and `useInsertionEffect` in changed files; suggest a callback, ref, CSS or owning-hook route; allow an effect only when [`architecture:react-component-runtime`](docs/architecture/react-component-runtime.md) INV2/INV3/INV16 shows no other way; an unjustified effect is a blocking finding.
+- **j. Every Effect in a changed file.** Review every `useEffect`, `useLayoutEffect`, `useInsertionEffect` and `useIsomorphicLayoutEffect` in each Core or Lab source file the pull request changes, not only the changed lines; this is an exception to reviewing only what a change touches. For each one, suggest the callback, ref callback or CSS route that removes it, and allow it only when no other way works (`architecture:react-component-runtime` INV2, INV3, INV3a, INV16). The owner, 2026-12-05 22:04 PT: "Tell codebunny it needs to review against all effects find suggestions that don’t need it and only allow it if there’s no other way read the spec"
 - Before editing a path, run `pnpm specs:for <path>`. After editing, before
   you commit or push, run `pnpm specs:for --diff origin/main` and follow every
   concern-routed claim.

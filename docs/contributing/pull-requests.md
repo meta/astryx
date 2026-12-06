@@ -194,8 +194,8 @@ CI's checks; it does not reproduce a reviewer's judgment.
 
 First apply the protocol above: one primary intent, no tagalongs, and
 specifications last. Then check each item that the report lists. Item d applies
-to every pull request. The report checks items i to l automatically and lists
-each finding at its file and line.
+to every pull request. The report checks items i to l automatically (item j
+in part, as it says) and lists each finding at its file and line.
 
 - **a. API delta.** A current record decides each added or changed row of the
   pull request's API delta, which the review bot posts at the start of its
@@ -270,9 +270,7 @@ each finding at its file and line.
   `subscribeInput`, `useDevWarning`, or `parentAcrossShadow`
   ([`architecture:react-component-runtime`](../architecture/react-component-runtime.md#boundaries-and-invariants)
   INV16).
-- **j. Effects (automatic).** Inspect every `useEffect`, `useLayoutEffect` and `useInsertionEffect` in changed files; suggest a callback, ref, CSS or owning-hook route; allow an effect only when INV2, INV3 or INV16 shows no other way; an unjustified effect is a blocking finding. Interaction logic lives in callbacks, and no
-  Effect reacts to interaction state. These are findings: an added Effect with
-  no comment that names the system it syncs; an Effect that only copies props
+- **j. Every Effect in a changed file.** Review every `useEffect`, `useLayoutEffect`, `useInsertionEffect` and `useIsomorphicLayoutEffect` in each Core or Lab source file the pull request changes, not only the changed lines; this is an exception to reviewing only what a change touches. For each one, suggest the callback, ref callback or CSS route that removes it, and allow it only when no other way works (`architecture:react-component-runtime` INV2, INV3, INV3a, INV16). The owner, 2026-12-05 22:04 PT: "Tell codebunny it needs to review against all effects find suggestions that don’t need it and only allow it if there’s no other way read the spec" The report lists this item for every changed Core or Lab source file that holds an Effect. Interaction logic lives in callbacks, and no Effect reacts to interaction state, so the report also finds these automatically: an added Effect with no comment that names the system it syncs; an Effect that only copies props
   or state into other state; an Effect that only copies a value into a ref
   (keep a latest prop or callback with `useCommittedRef` or
   `useCommittedRefInto` from `packages/core/src/hooks/useCommittedRef.ts`); a
