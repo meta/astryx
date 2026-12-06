@@ -213,8 +213,10 @@ export function useTableInfinityScroll(
   }, [commit]);
 
   const plannedAxes = useRef(axes);
-  // Effect: syncs the logical position, the mounted window and the table's
-  // transforms with new geometry before the browser paints.
+  // Effect: synchronizes the scroll container's table transforms and mounted
+  // window with new axis geometry before the browser paints. Not a callback,
+  // ref callback or CSS because the geometry arrives as props, not from an
+  // event, and the repaint must land before the first frame that shows it.
   useLayoutEffect(() => {
     const previous = plannedAxes.current;
     if (previous === axes) {

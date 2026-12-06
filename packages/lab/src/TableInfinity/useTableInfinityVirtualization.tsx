@@ -359,8 +359,11 @@ export function useTableInfinityVirtualization<
     endDrag,
   } = useTableInfinityScroll(axes, direction, paint);
   const [, refreshScrollbars] = useReducer((count: number) => count + 1, 0);
-  // Effect: gives measured rows the table, the row axis and the scroll
-  // position after each commit, before the browser paints.
+  // Effect: synchronizes the ResizeObserver-backed measured-rows object with
+  // the table, the row axis and the scroll position after each commit, before
+  // the browser paints. Not a callback, ref callback or CSS because every
+  // commit can change them, and the object diffs what it gets, so it runs
+  // idempotently after each commit.
   useLayoutEffect(() => {
     measuredRows?.update({
       table,
@@ -371,8 +374,10 @@ export function useTableInfinityVirtualization<
       refreshScrollbars,
     });
   });
-  // Effect: stops measuring, and removes the written row heights, when the
-  // measured rows change or go.
+  // Effect: releases the measured-rows object's ResizeObserver subscriptions,
+  // pending frame and written row heights when that object changes or goes.
+  // Not a callback, ref callback or CSS because the release follows the
+  // object's identity, which can change while the table frame stays mounted.
   useLayoutEffect(() => () => measuredRows?.detach(), [measuredRows]);
   // A new data generation reads the rows again, even through the same getRow.
   const data = useMemo(
