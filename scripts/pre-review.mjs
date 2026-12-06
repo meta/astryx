@@ -63,7 +63,7 @@ export const CHECKS = {
   g: 'Records: a changed record needs a spec owner to approve its spec content',
   h: `Size (guideline): prefer under about ${SIZE_GUIDELINE.toLocaleString('en-US')} authored lines; a reviewer may suggest a split, but size alone is never a finding`,
   i: 'Shared owners: a concern Core owns in a shared module is called through that module',
-  j: 'Every Effect in a changed file: Review every `useEffect`, `useLayoutEffect`, `useInsertionEffect` and `useIsomorphicLayoutEffect` in each Core or Lab source file the pull request changes, not only the changed lines; this is an exception to reviewing only what a change touches. For each one, suggest the callback, ref callback or CSS route that removes it, and allow it only when no other way works (`architecture:react-component-runtime` INV2, INV3, INV3a, INV16). The owner, 2026-12-05 22:04 PT: "Tell codebunny it needs to review against all effects find suggestions that don’t need it and only allow it if there’s no other way read the spec". The report finds automatically: an added Effect with no comment naming the system it syncs; an Effect that only copies a value into a ref or into state; a ref written during render except by lazy initialization; and a DOM node in state',
+  j: 'Every Effect the change adds: For each `useEffect`, `useLayoutEffect`, `useInsertionEffect` or `useIsomorphicLayoutEffect` that a pull request adds in a Core or Lab source file, suggest the callback, ref callback or CSS route that removes it, and allow it only when no other way works (`architecture:react-component-runtime` INV2, INV3, INV3a, INV16). The owner, 2026-12-05 22:04 PT: "Tell codebunny it needs to review against all effects find suggestions that don’t need it and only allow it if there’s no other way read the spec"; and 23:40 PT: "Thats fine then the check should only cover new ones". The report finds automatically: an added Effect with no comment naming the system it syncs; an Effect that only copies a value into a ref or into state; a ref written during render except by lazy initialization; and a DOM node in state',
   k: 'Release notes and records: a Changeset names each package that ships a change, its category fits, and no gap row stays for a claim the change builds',
   l: 'Mergeable: the change merges into the base without conflicts',
 };
@@ -134,7 +134,7 @@ export function fileClass(file, classes) {
  * The checklist items this change triggers, each with the reason. Item `d`
  * applies to every pull request.
  */
-export function applicableChecks(files, diff, read = () => null) {
+export function applicableChecks(files, diff) {
   const {addedByFile} = readDiff(diff);
   const classes = classifyPaths(files);
   const reasons = new Map([['d', 'every pull request is public']]);
@@ -146,9 +146,9 @@ export function applicableChecks(files, diff, read = () => null) {
     if (
       EFFECT_RECORD_SOURCE.test(file) &&
       isPackageSource(file) &&
-      EFFECT_CALL.test(read(file) ?? lines.join('\n'))
+      lines.some(line => EFFECT_CALL.test(line))
     )
-      note('j', `${file} holds an Effect`);
+      note('j', `${file} adds an Effect`);
     if (isPublishedPackageCode(file)) {
       note('a', `${file} is published package code, which can change its API`);
       note('b', `${file} is published package code`);
@@ -420,10 +420,7 @@ export function buildReport({base = 'origin/main', head = null} = {}) {
     records: [...records].map(([id, recordPath]) => ({id, path: recordPath})),
     claims: [...claims].sort(),
     baselines: globalBaselines(fork, headSha, [...triggers].sort()),
-    checks: [
-      ...applicableChecks(files, diff, readHead),
-      ...findingChecks(findings),
-    ],
+    checks: [...applicableChecks(files, diff), ...findingChecks(findings)],
     checklist: CHECKLIST_LINK,
   };
 }

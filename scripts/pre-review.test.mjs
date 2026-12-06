@@ -38,31 +38,20 @@ function idsFor(entries) {
 }
 
 describe('applicableChecks', () => {
-  it('lists item j for every changed Core or Lab source file that holds an Effect, even one the change does not touch', () => {
-    const effectFile = 'packages/core/src/Toast/ToastViewport.tsx';
-    const read = file =>
-      file === effectFile
-        ? 'export function T() {\n  useLayoutEffect(() => {}, []);\n}\n'
-        : 'export const x = 1;\n';
-    const ids = (files, reader) =>
-      applicableChecks(
-        files,
-        files.map(file => diffAdding(file, ['const y = 2;'])).join('\n'),
-        reader,
-      ).map(item => item.id);
-    expect(ids([effectFile], read)).toContain('j');
-    expect(ids(['packages/core/src/Button/Button.tsx'], read)).not.toContain(
+  it('lists item j for a Core or Lab source file whose diff adds an Effect, and not for one whose Effects it leaves alone', () => {
+    const file = 'packages/core/src/Toast/ToastViewport.tsx';
+    expect(idsFor([[file, ['  useLayoutEffect(() => {}, []);']]])).toContain(
       'j',
     );
+    expect(idsFor([[file, ['const y = 2;']]])).not.toContain('j');
     // Outside the record's scope, and in a test file, item j is not listed.
     expect(
-      ids(['packages/richtext/src/x.tsx'], () => 'useEffect(() => {});'),
+      idsFor([['packages/richtext/src/x.tsx', ['useEffect(() => {});']]]),
     ).not.toContain('j');
     expect(
-      ids(
-        ['packages/core/src/Toast/Toast.test.tsx'],
-        () => 'useEffect(() => {});',
-      ),
+      idsFor([
+        ['packages/core/src/Toast/Toast.test.tsx', ['useEffect(() => {});']],
+      ]),
     ).not.toContain('j');
   });
 
