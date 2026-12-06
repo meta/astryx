@@ -141,6 +141,32 @@ describe('a theme file that is a link', () => {
     expect(err.suggestions[0].name).toMatch(/ theme build real\/l\.mjs$/);
   });
 
+  it('names the same real path when the working folder is given through a link', async () => {
+    linked('./nowhere.mjs');
+    const via = path.join(tmpDir, 'via');
+    fs.symlinkSync(tmpDir, via);
+    const {err} = await captured(() => themeBuild('l.mjs', {}, {cwd: via}));
+    expect(err?.code).toBe('ERR_THEME_LOAD');
+    expect(err.message).toContain('l.mjs is a link to real/l.mjs');
+    expect(err.suggestions[0].name).toMatch(/ theme build real\/l\.mjs$/);
+  });
+
+  it('names the path from the working folder as given on Windows, where `..` resolves from it', async () => {
+    linked('./nowhere.mjs');
+    const realTmp = fs.realpathSync(tmpDir);
+    const via = path.join(realTmp, 'via');
+    fs.symlinkSync(realTmp, via);
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+    Object.defineProperty(process, 'platform', {value: 'win32'});
+    try {
+      const {err} = await captured(() => themeBuild('l.mjs', {}, {cwd: via}));
+      expect(err?.code).toBe('ERR_THEME_LOAD');
+      expect(err.message).toContain('l.mjs is a link to ../real/l.mjs');
+    } finally {
+      if (platform) Object.defineProperty(process, 'platform', platform);
+    }
+  });
+
   it('whose import resolves from either folder builds', async () => {
     const real = linked('./tokens.mjs');
     for (const dir of [tmpDir, real])
@@ -180,6 +206,28 @@ describe('a link that fails for another reason', () => {
     );
     fs.symlinkSync(path.join(real, 'l.mjs'), path.join(app, 'l.mjs'));
     const {err} = await captured(() => themeBuild('l.mjs', {}, {cwd: app}));
+    expect(err?.code).toBe('ERR_THEME_LOAD');
+    expect(err.suggestions[0].name).toMatch(
+      / theme build \.\.\/real\/l\.mjs --out l\.css$/,
+    );
+  });
+
+  it('keeps the outputs beside the link when the working folder and the file are spelled through different links', async () => {
+    const app = path.join(tmpDir, 'app');
+    const real = path.join(tmpDir, 'real');
+    fs.mkdirSync(app);
+    fs.mkdirSync(real);
+    fs.writeFileSync(path.join(app, 'package.json'), '{"name":"app"}');
+    fs.writeFileSync(
+      path.join(real, 'l.mjs'),
+      "import {c} from './nowhere.mjs';\nexport default { name: 'l', tokens: { '--color-bg': c } };\n",
+    );
+    fs.symlinkSync(path.join(real, 'l.mjs'), path.join(app, 'l.mjs'));
+    const via = path.join(tmpDir, 'via');
+    fs.symlinkSync(app, via);
+    const {err} = await captured(() =>
+      themeBuild(path.join(app, 'l.mjs'), {}, {cwd: via}),
+    );
     expect(err?.code).toBe('ERR_THEME_LOAD');
     expect(err.suggestions[0].name).toMatch(
       / theme build \.\.\/real\/l\.mjs --out l\.css$/,

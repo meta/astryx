@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-import {describe, it, expect} from 'vitest';
+import {afterEach, describe, it, expect, vi} from 'vitest';
 import {render, screen} from '@testing-library/react';
 import * as stylex from '@stylexjs/stylex';
 import {colorVars} from '../theme/tokens.stylex';
@@ -224,15 +224,38 @@ describe('StatusDot theme target names', () => {
   });
 });
 
-// jsdom cannot emulate forced colors, so this asserts the compiled rule the
-// status fill relies on (architecture:theme-tokens INV11): the fill becomes
-// Canvas, and a CanvasText boundary keeps its shape.
+// jsdom cannot emulate forced colors, so this asserts the compiled rule
+// each dot relies on: the fill becomes Canvas, and a CanvasText boundary
+// keeps its shape.
 describe('StatusDot forced colors', () => {
   it('keeps a visible boundary on the status fill', () => {
     render(<StatusDot variant="error" label="Offline" />);
     const css = getForcedColorsRules();
     expect(css).toContain('outline-style: solid;');
     expect(css).toContain('outline-color: canvastext;');
+  });
+
+  it('gives every variant, accent and neutral too, the same boundary', () => {
+    for (const variant of [
+      'success',
+      'warning',
+      'error',
+      'accent',
+      'neutral',
+    ] as const) {
+      const {unmount} = render(<StatusDot variant={variant} label={variant} />);
+      const dot = screen.getByRole('img', {name: variant});
+      const boundaryRules = getForcedColorsRules()
+        .split('\n')
+        .filter(rule => rule.includes('outline-style: solid'));
+      const hasBoundary = Array.from(dot.classList).some(name =>
+        boundaryRules.some(rule =>
+          new RegExp(`\\.${name}(?![\\w-])`).test(rule),
+        ),
+      );
+      expect(hasBoundary, variant).toBe(true);
+      unmount();
+    }
   });
 });
 
@@ -339,5 +362,63 @@ describe('StatusDot contract', () => {
     expect(declaredValue(dot, 'background-color')).toBe('transparent');
     expect(dot).toHaveClass('app-dot', 'astryx-status-dot');
     expect(dot).toHaveStyle({marginInlineStart: '4px'});
+  });
+
+  describe('performance (PR1)', () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    });
+
+    it('calls none of the spied listener, observer, frame or timer APIs while the five built-in variants mount, plain, pulsing or with an icon', () => {
+      let observers = 0;
+      class CountingObserver {
+        constructor() {
+          observers += 1;
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+        takeRecords() {
+          return [];
+        }
+      }
+      vi.stubGlobal('ResizeObserver', CountingObserver);
+      vi.stubGlobal('IntersectionObserver', CountingObserver);
+      vi.stubGlobal('MutationObserver', CountingObserver);
+      const frames = vi.fn();
+      vi.stubGlobal('requestAnimationFrame', frames);
+      // React's root adds its own listeners when it mounts, so the root
+      // mounts before the spies start.
+      const {rerender, unmount} = render(<span />);
+      const listeners = [
+        vi.spyOn(EventTarget.prototype, 'addEventListener'),
+        vi.spyOn(window, 'addEventListener'),
+        vi.spyOn(document, 'addEventListener'),
+      ];
+      const timeouts = vi.spyOn(window, 'setTimeout');
+      const intervals = vi.spyOn(window, 'setInterval');
+      rerender(
+        <>
+          <StatusDot variant="success" label="Online" />
+          <StatusDot variant="warning" label="Away" isPulsing />
+          <StatusDot
+            variant="error"
+            label="Offline"
+            icon={<svg aria-hidden="true" />}
+          />
+          <StatusDot variant="accent" label="New" />
+          <StatusDot variant="neutral" label="Idle" />
+        </>,
+      );
+      unmount();
+      for (const listener of listeners) {
+        expect(listener).not.toHaveBeenCalled();
+      }
+      expect(observers).toBe(0);
+      expect(frames).not.toHaveBeenCalled();
+      expect(timeouts).not.toHaveBeenCalled();
+      expect(intervals).not.toHaveBeenCalled();
+    });
   });
 });

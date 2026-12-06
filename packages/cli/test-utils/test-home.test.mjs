@@ -21,6 +21,7 @@ import {
   noAutoMaintenance,
   pointUserFolders,
   restoreUserFolders,
+  useTestCacheHome,
 } from './test-home.mjs';
 
 afterEach(() => {
@@ -243,4 +244,26 @@ describe('pointUserFolders', () => {
     restoreUserFolders(replaced, env);
     expect(env).toEqual({HOME: '/before', XDG_CONFIG_HOME: '/before/config'});
   });
+});
+
+const homeBeforeOwnCacheHome = process.env.HOME;
+
+describe('useTestCacheHome', () => {
+  const root = path.join(os.tmpdir(), 'own-cache-home');
+  const store = useTestCacheHome(root);
+
+  it("points the user folders at a home in the test's folder, and gives the store where the CLI finds it", () => {
+    expect(process.env.HOME).toBe(path.join(root, 'home'));
+    expect(store).toBe(path.join(userCacheDir(), 'catalogs'));
+    expect(path.relative(root, store).startsWith('..')).toBe(false);
+  });
+
+  it('keeps the same home for every test of the file', () => {
+    expect(process.env.HOME).not.toBe(homeBeforeOwnCacheHome);
+    expect(process.env.HOME).toBe(path.join(root, 'home'));
+  });
+});
+
+it('puts the user folders back after the suite that used useTestCacheHome', () => {
+  expect(process.env.HOME).toBe(homeBeforeOwnCacheHome);
 });

@@ -1,0 +1,67 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+#
+# The checked-in rosters a fork's heavy gate reads (.github/ENGOWNERS,
+# .github/REVIEW_APP; ci.yml's heavy-ci) must name the same people as the
+# ENGOWNERS and REVIEW_APP repository variables every other run reads. This
+# fails when they differ: on a push to main that changes a roster file, its parser
+# or this workflow, daily
+# (a variable can change without a commit), and on demand.
+
+name: Roster drift
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/ENGOWNERS
+      - .github/REVIEW_APP
+      - .github/scripts/lib/heavy-turn.mjs
+      - .github/workflows/roster-drift.yml
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: roster-drift
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-slim
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the roster parser
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts/lib
+          persist-credentials: false
+
+      # Each variable against its file, an empty one included: an empty
+      # variable names nobody (an unset REVIEW_APP turns the app off), and a
+      # fork's heavy gate would still read the file.
+      - name: Check the checked-in rosters match the repository variables
+        uses: actions/github-script@v9
+        env:
+          ENG_OWNERS: ${{ vars.ENGOWNERS }}
+          REVIEW_APP: ${{ vars.REVIEW_APP }}
+        with:
+          script: |
+            const {pathToFileURL} = await import('node:url');
+            const turn = await import(
+              pathToFileURL(`${process.env.GITHUB_WORKSPACE}/.github/scripts/lib/heavy-turn.mjs`).href
+            );
+            const read = path => turn.baseRoster({github, ...context.repo, ref: context.sha, path});
+            const owners = text => [...new Set(turn.ownerHandles(text))].sort().join(' ');
+            const checks = [
+              ['.github/REVIEW_APP', 'REVIEW_APP', await read('.github/REVIEW_APP'), (process.env.REVIEW_APP ?? '').trim()],
+              ['.github/ENGOWNERS', 'ENGOWNERS', owners(await read('.github/ENGOWNERS')), owners(process.env.ENG_OWNERS)],
+            ];
+            for (const [file, variable, fromFile, fromVariable] of checks)
+              if (fromFile !== fromVariable)
+                core.setFailed(
+                  `${file} names "${fromFile || 'nobody'}" but the ${variable} variable names "${fromVariable || 'nobody'}": a fork's heavy gate reads the file and every other run reads the variable, so change both together.`,
+                );
