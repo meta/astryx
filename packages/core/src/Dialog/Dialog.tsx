@@ -122,8 +122,8 @@ declare const process: {readonly env: {readonly NODE_ENV?: string}};
 
 type PointerHandler = (event: React.PointerEvent<HTMLDialogElement>) => void;
 
-// A dialog that mounts already open, with a field that takes focus as it
-// mounts, finds its opener in the page's recent focus.
+// A dialog that mounts already open in a frame, with a field that takes focus
+// as it mounts, finds the page's control that handed focus into the frame.
 keepFocusHistory();
 
 /**

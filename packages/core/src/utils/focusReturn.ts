@@ -12,7 +12,7 @@
  *   focus out of removed or hidden content; and the focus return that
  *   Popover, Dialog and DropdownMenu run as they close (`trackLayerFocus`,
  *   `restoreLayerFocus`), with the opener a layer finds itself
- *   (`layerOpener`; the recent focus it can read lives in focusHistory.ts).
+ *   (`layerOpener`; focusHistory.ts finds one that focus already left).
  * @position Utility; used by the focus trap (Popover, Drawer), by Dialog,
  *   DropdownMenu, BottomSheet and disclosures that hide focused content, and
  *   by useFocusAcrossSwap. isFocusDetached lives in isFocusDetached.ts,

@@ -551,6 +551,32 @@ describe('Dialog', () => {
     expect(document.activeElement).toBe(opener);
   });
 
+  it('does not return focus to a control the person left before a dialog whose autoFocus field took focus opened', () => {
+    function Harness({open}: {open: boolean}) {
+      return (
+        <>
+          <button type="button">Earlier</button>
+          <Dialog isOpen={open} onOpenChange={() => {}} aria-label="Review">
+            {open ? <input aria-label="Name" autoFocus /> : null}
+          </Dialog>
+        </>
+      );
+    }
+    const harness = render(<Harness open={false} />);
+    const earlier = screen.getByRole('button', {name: 'Earlier'});
+    // The person left this control; nothing has focus when the dialog opens.
+    earlier.focus();
+    earlier.blur();
+
+    harness.rerender(<Harness open />);
+    expect(document.activeElement).toBe(
+      screen.getByRole('textbox', {name: 'Name'}),
+    );
+
+    harness.rerender(<Harness open={false} />);
+    expect(earlier).not.toHaveFocus();
+  });
+
   it('restores focus to the opener of a dialog first mounted open with an autoFocus field', async () => {
     function Harness({open}: {open: boolean}) {
       return (
@@ -1407,6 +1433,42 @@ describe('Dialog', () => {
         harness.rerender(<Harness open={false} />);
         await Promise.resolve();
         expect(opener).toHaveFocus();
+      });
+
+      it('does not return focus to a page control the person left before a dialog in the frame opened', async () => {
+        function Harness({open}: {open: boolean}) {
+          return (
+            <>
+              <button type="button">Earlier</button>
+              {createPortal(
+                <Dialog
+                  isOpen={open}
+                  onOpenChange={() => {}}
+                  aria-label="Review">
+                  {open ? <input aria-label="Search" autoFocus /> : null}
+                </Dialog>,
+                secondDocument.body,
+              )}
+            </>
+          );
+        }
+        const harness = render(<Harness open={false} />);
+        const earlier = screen.getByRole('button', {name: 'Earlier'});
+        // The person left this control earlier; nothing in the page has focus
+        // when the dialog opens.
+        earlier.focus();
+        earlier.blur();
+        await act(async () => {
+          await Promise.resolve();
+        });
+
+        harness.rerender(<Harness open />);
+        expect(secondDocument.activeElement).toBe(
+          secondDocument.querySelector('input'),
+        );
+
+        harness.rerender(<Harness open={false} />);
+        expect(earlier).not.toHaveFocus();
       });
 
       it('takes the ring from the last input in its own document', () => {

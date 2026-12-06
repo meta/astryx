@@ -4,10 +4,10 @@
  * @file focusHistory.ts
  * @input Focus events in a layer's document and in the page that holds its
  *   frame.
- * @output The recent focus a layer reads to find an opener that focus already
- *   left (`openerFocusLeft`), the ref callbacks that keep it
- *   (`watchLayerFocus`, `attachLayerFocus`) and the page's kept history
- *   (`keepFocusHistory`).
+ * @output Where focus came from as it entered a layer, also from the page
+ *   into a frame (`noteFocusEnteringLayer`, kept by `watchLayerFocus` and
+ *   `keepFocusHistory`), the opener a layer reads from it
+ *   (`openerFocusLeft`), and a root's removal repair (`attachLayerFocus`).
  * @position Utility beside focusReturn.ts; used by Dialog. It is apart from
  *   focusReturn.ts so pages that use only focus return do not load it.
  */
@@ -23,12 +23,14 @@ import {
 import {sharedWeakMap} from './sharedRealm';
 import {isElement, isHTMLElement} from './nodeType';
 
-// Each document's recent focus, kept while an attached layer is in it or in a
-// frame it holds: one capture `focusin` listener per document, added with the
-// first such layer and removed with the last.
-const RECENT_FOCUS = 8;
+// The element that just lost each page's focus to nothing, as focus that
+// moves into a frame does. It holds only until the focus move ends (the next
+// microtask), and a move of the page's focus to one of its own elements clears
+// it. So it names the control that handed focus into a frame in that same
+// move, never one the person left before. One pair of capture listeners per
+// page, added with the first layer that needs it and removed with the last.
 interface FocusHistory {
-  readonly recent: Element[];
+  leftToNothing: Element | null;
   users: number;
   /** Kept for the life of the page (`keepFocusHistory`). */
   isKept: boolean;
@@ -36,33 +38,50 @@ interface FocusHistory {
 }
 const focusHistories = sharedWeakMap<Document, FocusHistory>(
   'utils/focus-return/focus-histories',
-  1,
+  3,
 );
+
+function isFrameElement(element: EventTarget | null): boolean {
+  return (
+    isElement(element) &&
+    (element.localName === 'iframe' || element.localName === 'frame')
+  );
+}
 
 function holdFocusHistory(doc: Document): () => void {
   let history = focusHistories.get(doc);
   if (history == null) {
-    const recent: Element[] = [];
-    const first = doc.activeElement;
-    if (first != null) {
-      recent.push(first);
-    }
-    const note = (event: FocusEvent) => {
-      const target = event.target;
-      if (isElement(target) && recent.at(-1) !== target) {
-        recent.push(target);
-        if (recent.length > RECENT_FOCUS) {
-          recent.shift();
-        }
-      }
-    };
-    doc.addEventListener('focusin', note, true);
-    history = {
-      recent,
+    const state: FocusHistory = {
+      leftToNothing: null,
       users: 0,
       isKept: false,
-      stop: () => doc.removeEventListener('focusin', note, true),
+      stop: () => {
+        doc.removeEventListener('focusout', noteLeave, true);
+        doc.removeEventListener('focusin', noteEnter, true);
+      },
     };
+    const noteEnter = (event: FocusEvent) => {
+      // Focus that goes into a frame can focus the frame element first.
+      if (!isFrameElement(event.target)) {
+        state.leftToNothing = null;
+      }
+    };
+    const noteLeave = (event: FocusEvent) => {
+      const from = event.target;
+      if (!isElement(from) || event.relatedTarget != null) {
+        state.leftToNothing = null;
+        return;
+      }
+      state.leftToNothing = from;
+      queueMicrotask(() => {
+        if (state.leftToNothing === from) {
+          state.leftToNothing = null;
+        }
+      });
+    };
+    doc.addEventListener('focusout', noteLeave, true);
+    doc.addEventListener('focusin', noteEnter, true);
+    history = state;
     focusHistories.set(doc, history);
   }
   const held = history;
@@ -89,7 +108,7 @@ function holdFocusHistory(doc: Document): () => void {
   };
 }
 
-// The element focus last came from as it entered each layer from outside. An
+// The element focus came from as it last entered each layer from outside. An
 // `autoFocus` field takes focus while React commits it, before the layer
 // opens; in its own document the focus event names the element it left.
 const focusEnteredFrom = sharedWeakMap<Element, Element>(
@@ -107,16 +126,32 @@ export function noteFocusEnteringLayer(event: {
 }): void {
   const layer = event.currentTarget;
   const from = event.relatedTarget;
-  if (isElement(layer) && isElement(from) && !layer.contains(from)) {
-    focusEnteredFrom.set(layer, from);
+  if (!isElement(layer) || (isElement(from) && layer.contains(from))) {
+    return;
+  }
+  // In a frame, focus that came from the page names no related target: the
+  // page's control that lost focus in this same move is where it came from.
+  // Focus that enters from nothing clears an earlier note, so the note never
+  // names an element the person left before.
+  const frame = isElement(from) ? null : frameHolding(layer.ownerDocument);
+  const source = isElement(from)
+    ? from
+    : frame == null
+      ? null
+      : (focusHistories.get(frame.ownerDocument)?.leftToNothing ?? null);
+  if (source != null && source !== frame) {
+    focusEnteredFrom.set(layer, source);
+  } else {
+    focusEnteredFrom.delete(layer);
   }
 }
 
 /**
- * Keeps `doc`'s recent focus for the life of the page. A layer that mounts
- * already open, with a field that takes focus as it mounts, finds its opener
- * there: no layer was attached to record it before. Call it once per module
- * that opens such a layer; later calls do nothing.
+ * Keeps the element that just lost `doc`'s focus to nothing, for the life of
+ * the page. A layer that mounts already open in a frame, with a field that
+ * takes focus as it mounts, finds the page's opener there: no layer was
+ * attached to record it before. Call it once per module that opens such a
+ * layer; later calls do nothing.
  */
 export function keepFocusHistory(
   doc: Document | null = typeof document === 'undefined' ? null : document,
@@ -131,22 +166,14 @@ export function keepFocusHistory(
 }
 
 /**
- * Keeps the recent focus of `layer`'s document and of the page that holds its
- * frame while the layer root is attached, so `layerOpener` can find an opener
- * that focus already left. Call it from the root's ref callback and return
- * its result.
+ * Keeps the element that just lost focus to nothing in the page that holds
+ * `layer`'s frame, while the layer root is attached, so focus that enters the
+ * layer from the page names its opener. A layer outside a frame keeps nothing.
+ * Call it from the root's ref callback and return its result.
  */
 export function watchLayerFocus(layer: Element): () => void {
-  const releases = [holdFocusHistory(layer.ownerDocument)];
   const frame = frameHolding(layer.ownerDocument);
-  if (frame != null) {
-    releases.push(holdFocusHistory(frame.ownerDocument));
-  }
-  return () => {
-    for (const release of releases) {
-      release();
-    }
-  };
+  return frame == null ? () => {} : holdFocusHistory(frame.ownerDocument);
 }
 
 /**
@@ -197,30 +224,17 @@ function canOpen(
 
 /**
  * The element focus came from as it moved into `layer` (an `autoFocus`
- * field), or that had the page's focus when the page reports only the frame:
- * read from the recent focus that `watchLayerFocus` and `keepFocusHistory`
- * keep, else from where focus last entered the layer.
+ * field): the element noted as focus entered the layer, or, for a layer in a
+ * frame, the element that has the page's focus.
  */
 export function openerFocusLeft(
   layer: Element,
   frame: Element | null,
 ): HTMLElement | null {
-  const latest = (from: Document): HTMLElement | null => {
-    const recent = focusHistories.get(from)?.recent ?? [];
-    for (let index = recent.length - 1; index >= 0; index -= 1) {
-      if (canOpen(layer, frame, recent[index])) {
-        return recent[index] as HTMLElement;
-      }
-    }
-    return null;
-  };
-  const page = frame?.ownerDocument;
-  const pageFocused = page?.activeElement;
   const entered = focusEnteredFrom.get(layer);
-  return (
-    latest(layer.ownerDocument) ??
-    (canOpen(layer, frame, pageFocused) ? pageFocused : null) ??
-    (page == null ? null : latest(page)) ??
-    (canOpen(layer, frame, entered) ? entered : null)
-  );
+  if (canOpen(layer, frame, entered)) {
+    return entered;
+  }
+  const pageFocused = frame?.ownerDocument.activeElement;
+  return canOpen(layer, frame, pageFocused) ? pageFocused : null;
 }
