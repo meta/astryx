@@ -31,6 +31,6 @@ export default {
   ],
   usage: {
     description:
-      'Experimental two-axis scrolling for read-only tables that exceed browser layout limits, with fixed or per-item row and column sizes. Table still renders its native header and body. Wheel and trackpad input scroll nearby cells. Each scrollbar reaches the full range, follows the logical row or column rather than pixels, and supports keyboard navigation. Only mounted cells are exposed to assistive technology. Provide non-interactive cell content that fits its row.',
+      'Experimental two-axis scrolling for read-only tables that exceed browser layout limits, with fixed or per-item row and column sizes. Table still renders its native header and body. Wheel, trackpad and touch-drag input scroll nearby cells; on a touch screen, a drag on the table moves the table with the finger and leaves the page still. Each scrollbar reaches the full range, follows the logical row or column rather than pixels, and supports keyboard navigation. Only mounted cells are exposed to assistive technology. Provide non-interactive cell content that fits its row.',
   },
 };

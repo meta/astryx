@@ -26,7 +26,11 @@ import {
   type TableProps,
 } from '@astryxdesign/core/Table';
 import {colorVars, spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
-import {mergeProps} from '@astryxdesign/core/utils';
+import {
+  PanGestureRecognizer,
+  useGestureRecognizer,
+} from '@astryxdesign/core/internal/touch';
+import {mergeProps, mergeRefs} from '@astryxdesign/core/utils';
 import {InfinityScrollbar} from './InfinityScrollbar';
 import {
   endPosition,
@@ -348,12 +352,33 @@ export function useTableInfinityVirtualization<
     moveAxis,
     readPosition,
     readInlineSign,
+    panBy,
     isRowAtEnd,
     refreshRows,
     startDrag,
     dragAxis,
     endDrag,
   } = useTableInfinityScroll(axes, direction, paint);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  // The shared pan recognizer sets the viewport's touch-action. It follows the
+  // pointer outside the viewport.
+  useGestureRecognizer(
+    viewportRef,
+    () =>
+      new PanGestureRecognizer({
+        name: 'table-infinity-pan',
+        allowedPointerTypes: ['touch', 'pen'],
+      }),
+    pan => {
+      if (pan.state !== 'began' && pan.state !== 'changed') {
+        return;
+      }
+      const {x, y} = pan.translation();
+      pan.setTranslation({x: 0, y: 0});
+      // The content moves with the finger, so a move down shows earlier rows.
+      panBy(-x, -y);
+    },
+  );
   const [, refreshScrollbars] = useReducer((count: number) => count + 1, 0);
   // Effect: synchronizes the ResizeObserver-backed measured-rows object with
   // the table, the row axis and the scroll position after each commit, before
@@ -442,6 +467,10 @@ export function useTableInfinityVirtualization<
           id,
           role: 'group',
           'aria-label': viewportLabel,
+          ref:
+            render.htmlProps?.ref == null
+              ? viewportRef
+              : mergeRefs(render.htmlProps.ref, viewportRef),
         },
         xstyle: [
           ...render.xstyle,
