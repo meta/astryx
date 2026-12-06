@@ -702,6 +702,55 @@ describe('BaseTypeahead', () => {
       expect(input).toHaveAttribute('aria-expanded', 'true');
     });
 
+    it('drops an open list when the app clears query on a focused field it disabled, without searching or announcing', async () => {
+      const search = vi.fn(source.search);
+      const spySource: SearchSource<SearchableItem> = {
+        search,
+        bootstrap: () => [],
+      };
+      function App({query, isDisabled}: {query: string; isDisabled: boolean}) {
+        return (
+          <Typeahead
+            label="Fruit"
+            searchSource={spySource}
+            value={null}
+            onChange={() => {}}
+            query={query}
+            isDisabled={isDisabled}
+            debounceMs={0}
+          />
+        );
+      }
+      const {rerender} = render(<App query="" isDisabled={false} />);
+      const input = screen.getByRole('combobox');
+      act(() => input.focus());
+      rerender(<App query="Ap" isDisabled={false} />);
+      await waitFor(() =>
+        expect(
+          screen.getByRole('option', {name: 'Apple', hidden: true}),
+        ).toBeInTheDocument(),
+      );
+      expect(input).toHaveAttribute('aria-expanded', 'true');
+      expect(search).toHaveBeenCalledTimes(1);
+
+      // The list stays open when the field becomes disabled.
+      rerender(<App query="Ap" isDisabled />);
+      expect(input).toHaveAttribute('aria-expanded', 'true');
+      await flushAnnouncement();
+      __resetLiveRegionsForTest();
+
+      // Clearing the query drops the old query's rows and closes the layer.
+      rerender(<App query="" isDisabled />);
+      expect(input).toHaveValue('');
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+      expect(
+        screen.queryByRole('option', {name: 'Apple', hidden: true}),
+      ).not.toBeInTheDocument();
+      expect(search).toHaveBeenCalledTimes(1);
+      await flushAnnouncement();
+      expect(announcedResultCount()).toBe(false);
+    });
+
     it('loads focus entries when the app clears a held query while focused after a pick', async () => {
       const bootstrap = vi.fn(() => [
         {id: 'a', label: 'Apple'},

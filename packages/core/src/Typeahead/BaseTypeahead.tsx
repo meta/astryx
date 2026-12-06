@@ -1748,6 +1748,26 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       (input != null && input.ownerDocument.activeElement === input);
     if (isDisabled || !isInputFocused) {
       unsearchedAppQueryRef.current = queryProp || null;
+      // A list left open when the field became disabled answers a query that
+      // is no longer current once the app changes `query`. Its rows drop and
+      // the layer closes, without a search or an announcement.
+      if (
+        isDisabled &&
+        isShowingRef.current &&
+        !isDialogMenuRef.current &&
+        listQueryRef.current !== queryProp
+      ) {
+        searchGenRef.current++;
+        resultsGenRef.current = searchGenRef.current;
+        listQueryRef.current = null;
+        setResults([]);
+        setQueryEntryCount(0);
+        setListKey(key => key + 1);
+        setHighlightedIndex(-1);
+        setHasSearched(false);
+        setLastSearchedQuery('');
+        hideListRef.current();
+      }
       return;
     }
     handleQueryChange(queryProp);
