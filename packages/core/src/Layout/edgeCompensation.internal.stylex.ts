@@ -62,15 +62,15 @@ export const tabListEdge = stylex.create({
     '--_tab-host-inset-end': 'var(--container-padding-inline-end, 0px)',
   },
   // The strip reaches past the TabList box by the inset of the stops, capped
-  // at the host inset, so it ends where the edge tab ends. A toolbar aligns
-  // its own edge items (`edgeCompSlot`), so a TabList in one moves nothing
-  // itself. A dialog or popover that the toolbar holds is a container of its
-  // own.
+  // at the host inset, so it ends where the edge tab ends. A toolbar or a
+  // banner aligns its own edge items (`edgeCompSlot`), so a TabList in one
+  // moves nothing itself. A dialog or popover that one holds is a container
+  // of its own.
   outsetStart: {
     '--_tab-host-inset-start': {
       default:
         'min(var(--_tab-list-inset-start), var(--container-padding-inline-start, 0px))',
-      ':is([role="toolbar"] *):not(:is([role="toolbar"] :is(dialog, [popover]) *))':
+      ':is([role="toolbar"] *, .astryx-banner *):not(:is([role="toolbar"], .astryx-banner) :is(dialog, [popover]) *)':
         '0px',
     },
     '--_tab-reach-start': 'var(--_tab-host-inset-start)',
@@ -79,7 +79,7 @@ export const tabListEdge = stylex.create({
     '--_tab-host-inset-end': {
       default:
         'min(var(--_tab-list-inset-end), var(--container-padding-inline-end, 0px))',
-      ':is([role="toolbar"] *):not(:is([role="toolbar"] :is(dialog, [popover]) *))':
+      ':is([role="toolbar"] *, .astryx-banner *):not(:is([role="toolbar"], .astryx-banner) :is(dialog, [popover]) *)':
         '0px',
     },
     '--_tab-reach-end': 'var(--_tab-host-inset-end)',

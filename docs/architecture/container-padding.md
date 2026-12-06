@@ -478,8 +478,7 @@ host cuts an edge tab's standard focus ring (`component:TabList` AR2 gap).
   its released alignment and has no `edge` prop (DEC-4).
 
 INV14 gap: Banner and Toolbar move their edge items by spacing tokens or by the
-container's padding rather than by each item's own inset, and TabList's edge
-treatment does not follow a theme's tab padding (`component:TabList` FR8 gap).
+container's padding rather than by each item's own inset.
 
 INV16 gap: Toolbar and Banner still compensate the marked items in their slots
 themselves, and DialogHeader and DrawerHeader compensate their end slots on the

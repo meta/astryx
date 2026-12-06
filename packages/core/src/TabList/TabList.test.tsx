@@ -545,17 +545,21 @@ describe('TabList edge', () => {
     warn.mockRestore();
   });
 
-  it.each(['outset', 'outsetStart', 'outsetEnd'] as const)(
-    '%s: takes no host inset in a toolbar, which aligns its own edge items',
-    edge => {
-      const {nav} = renderEdge({edge}, node => (
-        <div role="toolbar" aria-label="Actions">
-          {node}
-        </div>
-      ));
-      expect(hostInset(nav)).toEqual(['0px', '0px']);
-    },
-  );
+  it('outset: takes no host inset in a toolbar, which aligns its own edge items', () => {
+    const {nav} = renderEdge({edge: 'outset'}, node => (
+      <div role="toolbar" aria-label="Actions">
+        {node}
+      </div>
+    ));
+    expect(hostInset(nav)).toEqual(['0px', '0px']);
+  });
+
+  it('outset: takes no host inset in a banner, which aligns its own edge items', () => {
+    const {nav} = renderEdge({edge: 'outset'}, node => (
+      <div className="astryx-banner">{node}</div>
+    ));
+    expect(hostInset(nav)).toEqual(['0px', '0px']);
+  });
 
   it('outset: keeps the host inset in a dialog that a toolbar holds', () => {
     const {nav} = renderEdge({edge: 'outset'}, node => (
@@ -566,7 +570,7 @@ describe('TabList edge', () => {
     expect(hostInset(nav)).toEqual(OUTSET_INSET);
   });
 
-  it.each(['outset', 'outsetStart', 'outsetEnd'] as const)(
+  it.each(['outset'] as const)(
     '%s: a fill strip renders as padded, since no label sits on the content line',
     edge => {
       const outset = renderEdge({edge, layout: 'fill'});

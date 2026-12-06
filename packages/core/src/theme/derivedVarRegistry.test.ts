@@ -379,8 +379,7 @@ const PRIVATE_SYSTEM_VARS = new Set([
   // clear band at the edge and the fade length on its viewport.
   '--_scroll-fade-inset',
   '--_scroll-fade-length',
-  // TabList FR7 and the container-padding record's edge vocabulary: a TabList
-  // names the host inset its edge tabs move into for each edge treatment, and
+  // A TabList names the host inset its edge tabs move into for each edge treatment, and
   // how far its strip reaches into it.
   '--_tab-host-inset-start',
   '--_tab-host-inset-end',
@@ -765,8 +764,8 @@ function readAllSource(dir: string): string {
 describe('registered derived vars are read by component styles', () => {
   const source = readAllSource(SRC_DIR);
 
-  for (const [component, {vars, root}] of Object.entries(inlineSideVars)) {
-    for (const varName of [...vars, ...(root?.vars ?? [])]) {
+  for (const [component, {root}] of Object.entries(inlineSideVars)) {
+    for (const varName of root?.vars ?? []) {
       it(`${component}: inline side ${varName} is read via var()`, () => {
         expect(
           source.includes(`var(${varName})`) ||

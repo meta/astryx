@@ -63,7 +63,6 @@ import {createDevWarnings} from '../utils/devWarning';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
-import {useDevWarning} from '../hooks/useDevWarning';
 import {
   registerEnglishFallback,
   useComponentTranslator,
@@ -188,9 +187,9 @@ export interface TabListProps extends Omit<BaseProps<HTMLElement>, 'onChange'> {
    * BottomSheet, or Drawer, a Layout region, and a padded ScrollableArea.
    * Outside such a container, they place the tabs as `'padded'` does. When
    * the container's padding is smaller than a tab's own, the label moves only
-   * as far as that padding. In a `layout="fill"` strip and in a toolbar, the
-   * outset values place the tabs as `'padded'` does. A toolbar aligns its own
-   * edge items.
+   * as far as that padding. In a `layout="fill"` strip, a toolbar or a banner,
+   * the outset values place the tabs as `'padded'` does. A toolbar or a
+   * banner aligns its own edge items.
    *
    * `'outset'` is for a tab bar that spans its container. When other content
    * shares the row, use `'outsetStart'` if the content comes after the tabs
@@ -691,19 +690,23 @@ export function TabList({
 
   // Development-only checks. `role="tablist"` owns only tabs, so anything
   // else in the strip is invalid markup; only this check reads the rendered
-  // DOM.
-  useDevWarning(
-    'TabList',
-    process.env.NODE_ENV !== 'production'
-      ? '`edge` and the deprecated `isFullBleed` are both set; `edge` wins. ' +
-          'Remove `isFullBleed`. `astryx upgrade` rewrites existing usage.'
-      : '',
-    edgeProp != null && isFullBleed != null,
-  );
+  // DOM. The edge check reads the props after the production return, so a
+  // production build keeps no part of it.
   const [warn] = useState(createDevWarnings);
   useEffect(() => {
+    if (process.env.NODE_ENV === 'production') {
+      return;
+    }
+    if (edgeProp != null && isFullBleed != null) {
+      warn(
+        'TabList',
+        '`edge` and the deprecated `isFullBleed` are both set; `edge` wins. ' +
+          'Remove `isFullBleed`. `astryx upgrade` rewrites existing usage.',
+        'edge',
+      );
+    }
     const strip = stripRef.current;
-    if (process.env.NODE_ENV === 'production' || !isTabList || !strip) {
+    if (!isTabList || !strip) {
       return;
     }
     const stranger = Array.from(strip.children).find(

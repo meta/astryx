@@ -6,6 +6,7 @@ import * as stylex from '@stylexjs/stylex';
 import {TabList, Tab, TabMenu} from '@astryxdesign/core/TabList';
 import type {TabListEdge} from '@astryxdesign/core/TabList';
 import {Toolbar} from '@astryxdesign/core/Toolbar';
+import {Banner} from '@astryxdesign/core/Banner';
 import {Card} from '@astryxdesign/core/Card';
 import {Button} from '@astryxdesign/core/Button';
 import {
@@ -857,6 +858,22 @@ export const EdgeOutsetGeometry: Story = {
             startContent={<EdgeTabs label="Padded in a toolbar" />}
           />
         </div>
+        <div
+          data-edge-fixture="banner"
+          style={fullBleedFixtureStyle(OUTSET_FIXTURE_PADDING)}>
+          <Banner
+            title="Outset banner"
+            endContent={<EdgeTabs label="Outset in a banner" edge="outset" />}
+          />
+        </div>
+        <div
+          data-edge-fixture="banner-control"
+          style={fullBleedFixtureStyle(OUTSET_FIXTURE_PADDING)}>
+          <Banner
+            title="Padded banner"
+            endContent={<EdgeTabs label="Padded in a banner" />}
+          />
+        </div>
         <div style={{boxSizing: 'border-box', width: 560}}>
           <Toolbar
             label="Toolbar that holds a dialog"
@@ -1134,6 +1151,7 @@ export const EdgeOutsetGeometry: Story = {
       ['noop', 'noop-control'],
       ['fill', 'fill-control'],
       ['toolbar', 'toolbar-control'],
+      ['banner', 'banner-control'],
     ] as const) {
       const a = fixture(name);
       const b = fixture(control);
