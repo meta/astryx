@@ -17,6 +17,8 @@ import {
   useEffect,
   useRef,
   useState,
+  type FocusEvent as ReactFocusEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
   type RefCallback,
 } from 'react';
@@ -254,6 +256,23 @@ export interface HoverCardReturn {
 }
 
 /**
+ * The ref and the six listeners a caller-rendered trigger receives, as React
+ * props, instead of the listeners `ref` binds on a wired element.
+ *
+ * @internal
+ */
+export interface HoverCardControlWiring {
+  /** Anchors the card and is the element focus returns to. Binds nothing. */
+  ref: RefCallback<HTMLElement>;
+  onPointerEnter: (event: ReactPointerEvent<HTMLElement>) => void;
+  onMouseEnter: () => void;
+  onMouseLeave: () => void;
+  onFocus: (event: ReactFocusEvent<HTMLElement>) => void;
+  onBlur: (event: ReactFocusEvent<HTMLElement>) => void;
+  onPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
+}
+
+/**
  * Hook for hover card behavior with hover/focus triggers.
  *
  * Builds on useLayer to add:
@@ -272,6 +291,21 @@ export interface HoverCardReturn {
  */
 
 export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
+  const {control: _control, ...hoverCard} = useHoverCardInternal(options);
+  return hoverCard;
+}
+
+/**
+ * useHoverCard, plus the wiring HoverCard hands a `renderTrigger` control.
+ * With `returnsFocusToControl`, a close that leaves focus in the card, or on
+ * the page body after leaving the card, sends focus back to the trigger.
+ *
+ * @internal
+ */
+export function useHoverCardInternal(
+  options: HoverCardOptions = {},
+  returnsFocusToControl = false,
+): HoverCardReturn & {control: HoverCardControlWiring} {
   const {
     placement = 'above',
     alignment = 'center',
@@ -322,6 +356,49 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
   const isHoveringContentRef = useRef(false);
   // Track when we're dismissing via Escape to prevent re-show on refocus
   const isEscapeDismissingRef = useRef(false);
+  // Whether focus is in the card, or left it for the page body (a press on an
+  // empty area). A move to another element clears it.
+  const isFocusFromCardRef = useRef(false);
+
+  // Sends focus back to the trigger after a close. The re-show guard stays
+  // armed only if the focus lands: a trigger that cannot take focus (removed,
+  // natively disabled, or hidden) fires no focus event to clear it.
+  const returnFocusToTrigger = useCallback(() => {
+    const trigger = triggerRef.current;
+    if (trigger == null || !trigger.isConnected) {
+      return;
+    }
+    if (trigger.ownerDocument.activeElement === trigger) {
+      return;
+    }
+    isEscapeDismissingRef.current = true;
+    trigger.focus();
+    if (trigger.ownerDocument.activeElement !== trigger) {
+      isEscapeDismissingRef.current = false;
+    }
+  }, []);
+
+  // Hides the card. For a caller-rendered trigger, a close that takes focus
+  // from the card, or finds it on the page body after it left the card,
+  // returns focus to the trigger.
+  const closeLayer = useCallback(() => {
+    if (!returnsFocusToControl) {
+      hideLayer();
+      return;
+    }
+    const doc = ownerDocumentOf(triggerRef.current);
+    const active = doc?.activeElement ?? null;
+    const isFocusInCard =
+      doc?.getElementById(layerId)?.contains(active) ?? false;
+    const isFocusStranded =
+      isFocusInCard ||
+      (isFocusFromCardRef.current && (active == null || active === doc?.body));
+    isFocusFromCardRef.current = false;
+    hideLayer();
+    if (isFocusStranded) {
+      returnFocusToTrigger();
+    }
+  }, [returnsFocusToControl, hideLayer, layerId, returnFocusToTrigger]);
 
   // Clear all timeouts
   const clearTimeouts = useCallback(() => {
@@ -345,16 +422,16 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
   const hideNow = useCallback(() => {
     clearTimeouts();
     isHoveringContentRef.current = false;
-    hideLayer();
-  }, [clearTimeouts, hideLayer]);
+    closeLayer();
+  }, [clearTimeouts, closeLayer]);
 
   // The imperative hide. A card closed while the pointer rests on it unmounts
   // without a mouseleave, so the content-hover latch is cleared here; left set,
   // it would keep the trigger's next hover-open from closing on leave.
   const hide = useCallback(() => {
     isHoveringContentRef.current = false;
-    hideLayer();
-  }, [hideLayer]);
+    closeLayer();
+  }, [closeLayer]);
 
   const {
     isTouchPointerRef,
@@ -393,10 +470,10 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
     hideTimeoutRef.current = setTimeout(() => {
       // Don't hide if hovering content
       if (!isHoveringContentRef.current) {
-        hideLayer();
+        closeLayer();
       }
     }, hideDelay);
-  }, [isOpen, clearTimeouts, hideLayer, hideDelay]);
+  }, [isOpen, clearTimeouts, closeLayer, hideDelay]);
 
   // Event handlers
   const handleMouseEnter = useCallback(() => {
@@ -545,13 +622,13 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
         // guard unconditionally would swallow their next focus on the trigger,
         // because a focus() on the already-focused trigger fires no focusin to
         // clear it.
+        // A caller-rendered trigger gets focus back from `hide` itself.
         const doc = ownerDocumentOf(triggerRef.current);
         const card = doc?.getElementById(layerId);
         const hadFocus = card?.contains(doc?.activeElement ?? null) ?? false;
         hide();
-        if (hadFocus) {
-          isEscapeDismissingRef.current = true;
-          triggerRef.current?.focus();
+        if (hadFocus && !returnsFocusToControl) {
+          returnFocusToTrigger();
         }
       },
     },
@@ -655,13 +732,25 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
       const doc = ownerDocumentOf(triggerRef.current);
       const card = doc?.getElementById(layerId);
       const hadFocus = card?.contains(doc?.activeElement ?? null) ?? false;
-      hideLayer();
-      if (hadFocus) {
-        isEscapeDismissingRef.current = true;
-        triggerRef.current?.focus();
+      if (returnsFocusToControl) {
+        closeLayer();
+      } else {
+        hideLayer();
+        if (hadFocus) {
+          returnFocusToTrigger();
+        }
       }
     }
-  }, [isOpen, clearTimeouts, showLayer, hideLayer, layerId]);
+  }, [
+    isOpen,
+    clearTimeouts,
+    showLayer,
+    hideLayer,
+    closeLayer,
+    returnsFocusToControl,
+    returnFocusToTrigger,
+    layerId,
+  ]);
 
   // Render function that wraps layer.render with hover card behavior
   const renderHoverCard = useCallback(
@@ -722,6 +811,9 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
             isHoveringContentRef.current = false;
             scheduleHide();
           }}
+          onFocus={() => {
+            isFocusFromCardRef.current = true;
+          }}
           onBlur={e => {
             // Check if focus is moving back to the trigger or staying within content
             const relatedTarget = e.relatedTarget as HTMLElement | null;
@@ -730,6 +822,11 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
             // If focus stays within the hover card, do nothing
             if (popoverElement.contains(relatedTarget)) {
               return;
+            }
+            // Focus that leaves for an element is not stranded. Focus that
+            // leaves for the page body is.
+            if (relatedTarget != null) {
+              isFocusFromCardRef.current = false;
             }
 
             // If focus is moving back to the trigger, do nothing
@@ -757,7 +854,36 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
     ],
   );
 
+  // A caller-rendered trigger takes the same six listeners as React props,
+  // so it binds nothing on the element, and the caller's own handler set after
+  // the spread replaces a handed one.
+  const controlRef: RefCallback<HTMLElement> = useCallback(
+    (el: HTMLElement | null) => {
+      layerRef(el);
+      triggerRef.current = el;
+      if (el != null && el.ownerDocument !== triggerDocumentRef.current) {
+        triggerDocumentRef.current = el.ownerDocument;
+        setTriggerDocumentKey(key => key + 1);
+      }
+    },
+    [layerRef],
+  );
+  // A new object each render: the listeners in it keep their identity, and
+  // React reads handler props at dispatch, so nothing rebinds. A focus mode
+  // of `never` makes the focus listeners ignore every event.
+  const control: HoverCardControlWiring = {
+    ref: controlRef,
+    onPointerEnter: event =>
+      handlePointerEnter(event as unknown as PointerEvent),
+    onMouseEnter: handleMouseEnter,
+    onMouseLeave: handleMouseLeave,
+    onFocus: event => handleFocusIn(event as unknown as Event),
+    onBlur: event => handleFocusOut(event as unknown as FocusEvent),
+    onPointerDown: event => handlePointerDown(event as unknown as PointerEvent),
+  };
+
   return {
+    control,
     ref,
     positionRef: layerRef,
     interactionRef,

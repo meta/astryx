@@ -18,8 +18,12 @@
 
 import {
   useCallback,
+  useEffect,
   useRef,
   useState,
+  type FocusEvent,
+  type MouseEvent,
+  type PointerEvent,
   type ReactElement,
   type ReactNode,
 } from 'react';
@@ -29,7 +33,7 @@ import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import * as stylex from '@stylexjs/stylex';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {
-  useHoverCard,
+  useHoverCardInternal,
   type HoverCardFocusTrigger,
   type HoverCardTouchTrigger,
 } from './useHoverCard';
@@ -64,15 +68,33 @@ const styles = stylex.create({
   },
 });
 
-export interface HoverCardProps extends Pick<
+/**
+ * Props `renderTrigger` hands to the control the caller renders. Spread them
+ * onto that one element: it anchors the card, focus returns to it, it opens
+ * and closes the card from a mouse, a pen, a keyboard and a tap, and it
+ * announces the card's open state.
+ */
+// eslint-disable-next-line @astryx/require-base-props -- the argument of the render callback, spread onto the caller's control, which keeps its own props
+export interface HoverCardRenderTriggerProps {
+  /** Anchors the card and is the element focus returns to. */
+  ref: (element: HTMLElement | null) => void;
+  onPointerEnter: (event: PointerEvent<HTMLElement>) => void;
+  onMouseEnter: (event: MouseEvent<HTMLElement>) => void;
+  onMouseLeave: (event: MouseEvent<HTMLElement>) => void;
+  onFocus: (event: FocusEvent<HTMLElement>) => void;
+  onBlur: (event: FocusEvent<HTMLElement>) => void;
+  onPointerDown: (event: PointerEvent<HTMLElement>) => void;
+  'aria-haspopup': 'dialog';
+  /** Whether the card is open. Style the open state from it. */
+  'aria-expanded': boolean;
+  /** The card's id. */
+  'aria-controls': string;
+}
+
+interface HoverCardSharedProps extends Pick<
   BaseProps,
   'xstyle' | 'className' | 'style'
 > {
-  /**
-   * The trigger element(s). Children refs are preserved.
-   */
-  children: ReactNode;
-
   /**
    * Content to display in the hover card.
    */
@@ -180,6 +202,35 @@ export interface HoverCardProps extends Pick<
   isDefaultOpen?: boolean;
 }
 
+export interface HoverCardProps extends HoverCardSharedProps {
+  /**
+   * The trigger element(s). Children refs are preserved.
+   */
+  children: ReactNode;
+}
+
+interface HoverCardWithRenderTriggerProps extends HoverCardSharedProps {
+  /**
+   * Renders the control that opens the card, such as a Button or a Link.
+   * Spread the props onto it; HoverCard renders nothing around it. The card
+   * is a dialog named by `label`.
+   *
+   * @example
+   * ```
+   * <HoverCard
+   *   label="Ruby Cheung"
+   *   content={<ProfileCard user={ruby} />}
+   *   renderTrigger={props => <Link href="/ruby" {...props}>Ruby Cheung</Link>}
+   * />
+   * ```
+   */
+  renderTrigger: (props: HoverCardRenderTriggerProps) => ReactNode;
+  /** Names the card, a dialog. Required with `renderTrigger`. */
+  label: string;
+  /** Not rendered beside `renderTrigger`. */
+  children?: ReactNode;
+}
+
 /**
  * Check if children are text-only (no React elements)
  */
@@ -221,8 +272,11 @@ function isTextOnly(children: ReactNode): boolean {
  * </HoverCard>
  * ```
  */
+export function HoverCard(props: HoverCardWithRenderTriggerProps): ReactElement;
+export function HoverCard(props: HoverCardProps): ReactElement;
 export function HoverCard({
   children,
+  renderTrigger,
   content,
   placement = 'above',
   alignment = 'center',
@@ -239,9 +293,32 @@ export function HoverCard({
   xstyle,
   className,
   style,
-}: HoverCardProps): ReactElement {
+}: HoverCardSharedProps & {
+  children?: ReactNode;
+  renderTrigger?: (props: HoverCardRenderTriggerProps) => ReactNode;
+}): ReactElement {
   const wrapperRef = useRef<HTMLSpanElement>(null);
   const textOnly = isTextOnly(children);
+  const hasRenderTrigger = renderTrigger != null;
+  const hasIgnoredChildren = hasRenderTrigger && isRenderable(children);
+  const isMissingLabel = hasRenderTrigger && !label;
+  // Development-only: production builds drop the whole check.
+  useEffect(() => {
+    if (process.env.NODE_ENV !== 'production') {
+      if (hasIgnoredChildren) {
+        console.warn(
+          'HoverCard: `children` are not rendered beside `renderTrigger`: ' +
+            'the control `renderTrigger` renders is the only trigger.',
+        );
+      }
+      if (isMissingLabel) {
+        console.warn(
+          'HoverCard: `renderTrigger` needs `label`: without it no card ' +
+            'renders, and the control gets only `ref`.',
+        );
+      }
+    }
+  }, [hasIgnoredChildren, isMissingLabel]);
 
   // Determine if hover indication should be shown
   const showHoverIndication =
@@ -256,20 +333,23 @@ export function HoverCard({
   }, [onOpenChange]);
 
   // Use the hook for all hover card behavior
-  const hoverCard = useHoverCard({
-    placement,
-    alignment,
-    delay,
-    hideDelay,
-    focusTrigger,
-    touchTrigger,
-    isEnabled,
-    label,
-    isOpen,
-    isDefaultOpen,
-    onShow: handleShow,
-    onHide: handleHide,
-  });
+  const hoverCard = useHoverCardInternal(
+    {
+      placement,
+      alignment,
+      delay,
+      hideDelay,
+      focusTrigger,
+      touchTrigger,
+      isEnabled,
+      label,
+      isOpen,
+      isDefaultOpen,
+      onShow: handleShow,
+      onHide: handleHide,
+    },
+    hasRenderTrigger,
+  );
 
   // The wrapper's first element is the trigger, and it can be replaced after
   // mount: by new children, or by a child component that swaps its own root
@@ -279,7 +359,7 @@ export function HoverCard({
   const observedTriggerRef = useRef<Element | null>(null);
   useIsomorphicLayoutEffect(() => {
     const wrapper = wrapperRef.current;
-    if (textOnly || wrapper == null) {
+    if (hasRenderTrigger || textOnly || wrapper == null) {
       return;
     }
     observedTriggerRef.current = wrapper.firstElementChild;
@@ -291,13 +371,15 @@ export function HoverCard({
       observedTriggerRef.current = trigger;
       setTriggerReplacements(count => count + 1);
     });
-  }, [textOnly]);
+  }, [hasRenderTrigger, textOnly]);
 
   // For element children with display:contents, attach ref to first child
   useIsomorphicLayoutEffect(() => {
-    if (textOnly) {
+    // Text-only children carry the ref on their span; a caller-rendered
+    // trigger takes it from the handed props.
+    if (hasRenderTrigger || textOnly) {
       return;
-    } // Skip for text-only (ref is on wrapper)
+    }
 
     const wrapper = wrapperRef.current;
     if (!wrapper) {
@@ -360,6 +442,7 @@ export function HoverCard({
       }
     };
   }, [
+    hasRenderTrigger,
     textOnly,
     label,
     hoverCard.ref,
@@ -378,6 +461,28 @@ export function HoverCard({
     className,
     style,
   });
+
+  if (renderTrigger != null) {
+    // An untyped call without `label` would leave an unnamed dialog; the
+    // control gets only the ref, and no card renders.
+    if (!label) {
+      const refOnly: Pick<HoverCardRenderTriggerProps, 'ref'> = {
+        ref: hoverCard.control.ref,
+      };
+      return <>{renderTrigger(refOnly as HoverCardRenderTriggerProps)}</>;
+    }
+    return (
+      <>
+        {renderTrigger({
+          ...hoverCard.control,
+          'aria-haspopup': 'dialog',
+          'aria-expanded': hoverCard.isOpen,
+          'aria-controls': hoverCard.id,
+        })}
+        {renderedHoverCard}
+      </>
+    );
+  }
 
   // For text-only children: use inline span with ref on wrapper
   if (textOnly) {

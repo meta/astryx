@@ -20,4 +20,4 @@ export type {
 
 // HoverCard component
 export {HoverCard} from './HoverCard';
-export type {HoverCardProps} from './HoverCard';
+export type {HoverCardProps, HoverCardRenderTriggerProps} from './HoverCard';

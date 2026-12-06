@@ -73,6 +73,7 @@ export type {
   HoverCardOptions,
   HoverCardReturn,
   HoverCardProps,
+  HoverCardRenderTriggerProps,
 } from '../HoverCard';
 
 // Re-export Tooltip from new location (backward compat)

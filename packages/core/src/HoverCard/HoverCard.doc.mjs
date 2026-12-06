@@ -54,7 +54,13 @@ export const docs = {
           name: 'children',
           type: 'ReactNode',
           description:
-            'The trigger. Text children, a string or number or text written around an expression such as `Edited {when}`, are wrapped in a focusable inline span; holes such as `false` and `null` are ignored. With element children, HoverCard wires the first element, so that element does not need to accept a ref.',
+            'The trigger. Text children, a string or number or text written around an expression such as `Edited {when}`, are wrapped in a focusable inline span; holes such as `false` and `null` are ignored. With element children, HoverCard wires the first element, so that element does not need to accept a ref. Not rendered beside `renderTrigger`.',
+        },
+        {
+          name: 'renderTrigger',
+          type: '(props: HoverCardRenderTriggerProps) => ReactNode',
+          description:
+            'Render the control that opens the card yourself, such as a Link in a byline or a Button, with nothing around it, so a row spaced by sibling rules keeps its spacing. Spread the given props onto that one element: `ref`, the listeners that open and close the card from a mouse, a pen, a keyboard and a tap, and `aria-haspopup`, `aria-expanded` and `aria-controls`. Style the open state from `[aria-expanded="true"]`. Requires `label`; the card is a dialog it names. Focus returns to the control when the card closes. A control that runs no handler while disabled, such as a disabled Button, opens the card on focus only; to explain why a control is disabled, wrap it as `children` instead.',
         },
         {
           name: 'content',
@@ -272,7 +278,13 @@ export const docsZh = {
           name: 'children',
           type: 'ReactNode',
           description:
-            '触发元素。文本子元素（字符串或数字，或围绕表达式书写的文本，例如 `Edited {when}`）会被包裹在可聚焦的内联 span 中；`false`、`null` 等空位会被忽略。传入元素时，HoverCard 连接第一个元素，因此该元素无需接受 ref。',
+            '触发元素。文本子元素（字符串或数字，或围绕表达式书写的文本，例如 `Edited {when}`）会被包裹在可聚焦的内联 span 中；`false`、`null` 等空位会被忽略。传入元素时，HoverCard 连接第一个元素，因此该元素无需接受 ref。与 `renderTrigger` 同时传入时不渲染。',
+        },
+        {
+          name: 'renderTrigger',
+          type: '(props: HoverCardRenderTriggerProps) => ReactNode',
+          description:
+            '自行渲染打开卡片的控件，例如署名行中的 Link 或 Button，外面不加任何元素，因此用兄弟选择器设置间距的行保持间距。把传入的 props 展开到这一个元素上：`ref`、在鼠标、触控笔、键盘和点按下打开和关闭卡片的监听器，以及 `aria-haspopup`、`aria-expanded` 和 `aria-controls`。用 `[aria-expanded="true"]` 设置打开状态的样式。需要 `label`；卡片是由它命名的对话框。卡片关闭时焦点回到该控件。禁用时不运行处理函数的控件（例如禁用的 Button）只在获得焦点时打开卡片；要说明控件为何禁用，请改为把它作为 `children` 包裹。',
         },
         {
           name: 'content',
@@ -491,7 +503,9 @@ export const docsDense = {
         'Component wrapper for hover card overlay; richer overlay triggered on hover/focus.',
       propDescriptions: {
         children:
-          'Trigger. Text children (strings/numbers, incl. `Edited {when}`; holes like false/null ignored) are wrapped in a focusable inline span. With elements, the first element is wired (no ref needed).',
+          'Trigger. Text children (strings/numbers, incl. `Edited {when}`; holes like false/null ignored) are wrapped in a focusable inline span. With elements, the first element is wired (no ref needed). Not rendered beside renderTrigger.',
+        renderTrigger:
+          'Render the opener yourself (Link, Button), no wrapper. Spread props onto one element: ref, open/close listeners, aria-haspopup/expanded/controls; style open state via [aria-expanded="true"]. Requires label (card is a named dialog). Focus returns on close. A disabled Button opens on focus only; use children for a disabled reason.',
         content: 'Hover card content.',
         placement:
           "Position relative to anchor element. Logical: start/end follow the popover's inherited direction (RTL mirrors).",
