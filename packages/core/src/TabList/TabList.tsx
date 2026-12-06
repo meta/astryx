@@ -63,6 +63,7 @@ import {createDevWarnings} from '../utils/devWarning';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
+import {useDevWarning} from '../hooks/useDevWarning';
 import {
   registerEnglishFallback,
   useComponentTranslator,
@@ -690,23 +691,19 @@ export function TabList({
 
   // Development-only checks. `role="tablist"` owns only tabs, so anything
   // else in the strip is invalid markup; only this check reads the rendered
-  // DOM. The edge check reads the props after the production return, so a
-  // production build keeps no part of it.
+  // DOM.
+  useDevWarning(
+    'TabList',
+    process.env.NODE_ENV !== 'production'
+      ? '`edge` and the deprecated `isFullBleed` are both set; `edge` wins. ' +
+          'Remove `isFullBleed`. `astryx upgrade` rewrites existing usage.'
+      : '',
+    edgeProp != null && isFullBleed != null,
+  );
   const [warn] = useState(createDevWarnings);
   useEffect(() => {
-    if (process.env.NODE_ENV === 'production') {
-      return;
-    }
-    if (edgeProp != null && isFullBleed != null) {
-      warn(
-        'TabList',
-        '`edge` and the deprecated `isFullBleed` are both set; `edge` wins. ' +
-          'Remove `isFullBleed`. `astryx upgrade` rewrites existing usage.',
-        'edge',
-      );
-    }
     const strip = stripRef.current;
-    if (!isTabList || !strip) {
+    if (process.env.NODE_ENV === 'production' || !isTabList || !strip) {
       return;
     }
     const stranger = Array.from(strip.children).find(
