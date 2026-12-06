@@ -369,9 +369,10 @@ export interface RichTextEditorProps extends Omit<
    */
   isReadOnly?: boolean;
   /**
-   * Whether the editor is disabled: non-editable, dimmed, out of the tab
-   * order, and announced as disabled. Its links do not navigate and are not
-   * tab stops. Wins when `isReadOnly` is also set.
+   * Whether the editor is disabled: non-editable, dimmed, and announced as
+   * disabled. It stays in the tab order, so people can find it and hear why
+   * it takes no input. Its links do not navigate and are not tab stops.
+   * Wins when `isReadOnly` is also set.
    * Takes effect when changed after mount.
    * @default false
    */
@@ -1076,14 +1077,20 @@ function EditorContentEditable({
     'aria-required': ariaRequired ? ('true' as const) : undefined,
     'aria-invalid': ariaInvalid ? ('true' as const) : undefined,
     // Lexical announces every non-editable surface as aria-readonly and
-    // leaves it out of the tab order. Split the two states: read-only stays
-    // reachable and is announced read-only; disabled is announced disabled
-    // instead. These keys land after Lexical's computed attributes, so the
-    // disabled branch's explicit `undefined` removes the wrong read-only
-    // announcement. With neither prop set no keys are passed, so a plugin
-    // that drives editor.setEditable keeps Lexical's own aria-readonly.
+    // leaves it out of the tab order. Split the two states: both stay
+    // reachable by Tab; read-only is announced read-only, and disabled is
+    // announced disabled instead, so a keyboard or screen-reader user can
+    // find a disabled editor and hear why it takes no input. These keys land
+    // after Lexical's computed attributes, so the disabled branch's explicit
+    // `undefined` removes the wrong read-only announcement. With neither
+    // prop set no keys are passed, so a plugin that drives
+    // editor.setEditable keeps Lexical's own aria-readonly.
     ...(isDisabled
-      ? {'aria-disabled': 'true' as const, 'aria-readonly': undefined}
+      ? {
+          tabIndex: 0,
+          'aria-disabled': 'true' as const,
+          'aria-readonly': undefined,
+        }
       : isReadOnly
         ? {tabIndex: 0, 'aria-readonly': 'true' as const}
         : null),
