@@ -62,6 +62,7 @@ import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 import {lockSelection, locksSelectionFor} from '../utils/selectionLock';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
+import {useKeyboardFocus} from '../hooks/useKeyboardFocus';
 import {
   inputRowSizeStyles,
   inputRowStepperSizeStyles,
@@ -226,7 +227,6 @@ export type {
 export type {EntryErrorBehavior} from '../FormLayout/FormLayoutContext';
 import type {EntryErrorBehavior} from '../FormLayout/FormLayoutContext';
 import {isImeKeyEvent, mergeProps, mergeRefs} from '../utils';
-import type {BaseProps} from '../BaseProps';
 import {
   type FieldInputBaseProps,
   useFieldInputStyling,
@@ -1363,6 +1363,9 @@ export function NumberInput({
       disabled: isDisabled,
     });
 
+  // Browsers match `:focus-visible` on a text field after a click or a tap,
+  // so the disabled field's ring asks how focus came.
+  const disabledRingFocus = useKeyboardFocus();
   const inputWrapper = (
     <div
       ref={el => {
@@ -1371,9 +1374,12 @@ export function NumberInput({
         // Handlers are gated internally by isEnabled, and anchor names
         // compose, so attaching unconditionally is safe.
         disabledMessageTooltip.ref(el);
+        disabledRingFocus.ref(el);
       }}
       onClick={handleWrapperClick}
       onMouseUp={handleWrapperMouseUp}
+      onFocus={disabledRingFocus.onFocus}
+      onBlur={disabledRingFocus.onBlur}
       {...(inputGroup ? inputGroupItemProps : undefined)}
       {...mergeProps(
         themeProps('number-input', {
@@ -1390,7 +1396,9 @@ export function NumberInput({
           sizeStyles[size],
           hasNumberSteppers && inputRowStepperSizeStyles[size],
           isDisabled && inputWrapperStyles.disabled,
-          isDisabled && inputDisabledFocusStyles.ring,
+          isDisabled &&
+            disabledRingFocus.isKeyboardFocus &&
+            inputDisabledFocusStyles.ring,
           fieldStatus && inputStatusBorderStyles[fieldStatus.type],
           fieldStatus &&
             !isDisabled &&

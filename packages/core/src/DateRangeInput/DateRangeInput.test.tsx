@@ -179,7 +179,7 @@ describe('DateRangeInput', () => {
     expect(trigger).toHaveFocus();
   });
 
-  it('restores the focus ring on a focused disabled field (AST-085 FR6)', () => {
+  it('restores the focus ring on a disabled field that keyboard focus reaches (AST-085 FR6)', () => {
     // The same declarations as the field's ring style compile to the same
     // atomic classes.
     const ringClasses = stylex
@@ -208,6 +208,9 @@ describe('DateRangeInput', () => {
         onChange={() => {}}
       />,
     );
+    // The ring follows keyboard focus only.
+    fireEvent.keyDown(document, {key: 'Tab'});
+    act(() => getButton(/Range/).focus());
     // The shared disabled style alone drops these :focus-within declarations.
     const wrapper = getButton(/Range/).parentElement!;
     for (const name of ringClasses) {

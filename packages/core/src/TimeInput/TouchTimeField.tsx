@@ -29,6 +29,7 @@ import {
 import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
+import {useKeyboardFocus} from '../hooks/useKeyboardFocus';
 import {BottomSheet} from '../BottomSheet';
 import {Button} from '../Button';
 import {
@@ -373,9 +374,15 @@ export function TouchTimeField({
     }
   }, [isEffectivelyDisabled]);
 
+  // Browsers match `:focus-visible` on a text field after a click or a tap,
+  // so the disabled field's ring asks how focus came.
+  const disabledRingFocus = useKeyboardFocus();
   const inputWrapper = (
     <div
+      onFocusCapture={disabledRingFocus.onFocus}
+      onBlurCapture={disabledRingFocus.onBlur}
       ref={el => {
+        disabledRingFocus.ref(el);
         disabledMessageTooltip.ref(el);
       }}
       {...(inputGroup ? inputGroupItemProps : undefined)}
@@ -391,7 +398,9 @@ export function TouchTimeField({
           sizeStyles[size],
           inputRowSizeStyles[size],
           isDisabled && inputWrapperStyles.disabled,
-          isDisabled && inputDisabledFocusStyles.withinRing,
+          isDisabled &&
+            disabledRingFocus.isKeyboardFocus &&
+            inputDisabledFocusStyles.withinRing,
           status && inputStatusBorderStyles[status.type],
           status && !isDisabled && inputStatusHoverShadowStyles[status.type],
           status && inputStatusFocusWithinStyles[status.type],
