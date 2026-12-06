@@ -245,6 +245,16 @@ static style sheet the runtime installs in the layer's document head before
 the layer's first paint — never inside the layer, where a role-bearing layer's
 text would name them to assistive technology, and never beside it, where they
 would change a parent's last child.
+ContextMenu's layer, which is anchored to a point, keeps that order but writes
+each flip (across the placement axis, across the alignment axis, and across
+both) as a named `@position-try` option (`Layer/layerSlideRules.ts`), in a
+sheet the menu installs in its document head before it first shows. Each
+option carries the insets, margins, and self alignment that the flip tactic
+gives, so the layer lands where the tactic puts it. Chrome 133 for Android
+freezes, and then crashes the tab, when it tries a flip tactic for a layer
+anchored to a point that does not fit its own position; Chrome 145 does not.
+The named flips stay while Chrome 133 is inside the supported range
+(`spec:AST-013` FR1) and go when it leaves that range.
 Content taller than the placement axis can hold on either side is capped to the
 viewport minus both gutters and shifted into the viewport by the browser; its
 margin box stays inside the viewport, so it keeps its anchor clearance from the
@@ -926,7 +936,8 @@ it on the surface inside the layer and run no layout while it plays.
   reset applied on layer content roots.
 - `Layer/layerViewportInset.stylex.ts` owns the gutter and the viewport caps;
   `Layer/layerSlideRules.ts` owns the slide options' `@position-try` rules
-  and the anchor-clear list's beside and fit rules;
+  and the anchor-clear list's beside and fit rules, and the named flips of
+  a layer anchored to a point;
   `LayerProvider` publishes the declared inset through `LayerContext`, and
   `Layer/layerInset.ts` owns the `--astryx-layer-inset-*` properties a layer or
   the toast viewport writes on itself to carry it; `Layer/clampInlineSize.ts`
