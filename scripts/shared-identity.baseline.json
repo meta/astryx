@@ -270,7 +270,19 @@
       "status": "open",
       "group": "triage"
     },
-    "packages/core/src/i18n/resolve.ts:formatterCache": {
+    "packages/core/src/i18n/messageFormat.ts:dateFormats": {
+      "status": "allowed",
+      "reason": "A memo cache; a second cache per copy changes no result."
+    },
+    "packages/core/src/i18n/messageFormat.ts:numberFormats": {
+      "status": "allowed",
+      "reason": "A memo cache; a second cache per copy changes no result."
+    },
+    "packages/core/src/i18n/messageFormat.ts:parsedMessages": {
+      "status": "allowed",
+      "reason": "A memo cache; a second cache per copy changes no result."
+    },
+    "packages/core/src/i18n/messageFormat.ts:pluralRules": {
       "status": "allowed",
       "reason": "A memo cache; a second cache per copy changes no result."
     },

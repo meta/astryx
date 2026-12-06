@@ -11,7 +11,6 @@
  */
 
 import {warnOnce} from '../utils/devWarning';
-import {sharedMap} from '../utils/sharedRealm';
 
 type Part = string | Argument | Tag;
 
@@ -346,22 +345,10 @@ function parse(message: string): Part[] {
   return readParts(false, 0, null);
 }
 
-const parsedMessages = sharedMap<string, Part[]>(
-  'i18n/message-format/parsed',
-  1,
-);
-const numberFormats = sharedMap<string, Intl.NumberFormat>(
-  'i18n/message-format/number-formats',
-  1,
-);
-const dateFormats = sharedMap<string, Intl.DateTimeFormat>(
-  'i18n/message-format/date-formats',
-  1,
-);
-const pluralRules = sharedMap<string, Intl.PluralRules>(
-  'i18n/message-format/plural-rules',
-  1,
-);
+const parsedMessages = new Map<string, Part[]>();
+const numberFormats = new Map<string, Intl.NumberFormat>();
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
+const pluralRules = new Map<string, Intl.PluralRules>();
 
 function cached<T>(cache: Map<string, T>, key: string, make: () => T): T {
   let value = cache.get(key);
