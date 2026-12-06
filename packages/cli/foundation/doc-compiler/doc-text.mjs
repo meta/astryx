@@ -159,16 +159,19 @@ export function formatSection(section, detail, stem = getCliInvocation()) {
  * @returns {string}
  */
 export function formatReferenceFull(docs, detail, stem = getCliInvocation()) {
+  // The description names commands as the body does: bare in the doc,
+  // with the project's command in text.
+  const description = prefixCliCommands(docs.description, stem);
   if (detail === 'brief') {
-    const header = `${docs.title}: ${docs.description}`;
+    const header = `${docs.title}: ${description}`;
     const sections = docs.sections.map(s => formatSection(s, detail, stem));
     return `${header}\n${sections.join('\n')}`;
   }
 
   const header =
     detail === 'compact'
-      ? `# ${docs.title}\n${docs.description}`
-      : `# ${docs.title}\n\n${docs.description}`;
+      ? `# ${docs.title}\n${description}`
+      : `# ${docs.title}\n\n${description}`;
   const sections = docs.sections.map(s => formatSection(s, detail, stem));
   const sep = detail === 'compact' ? '\n\n' : '\n\n';
   return `${header}\n\n${sections.join(sep)}`;
