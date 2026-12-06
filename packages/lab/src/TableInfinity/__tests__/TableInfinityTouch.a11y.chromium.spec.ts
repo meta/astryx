@@ -1,5 +1,5 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
-// @pr-a11y scope ^(packages/lab/src/TableInfinity/|apps/storybook/stories/InfinityTable\.stories\.tsx)
+// @pr-a11y scope ^(packages/lab/(src/TableInfinity/|blocks/InfinityTableShowcase)|apps/storybook/stories/InfinityTable\.stories\.tsx)
 
 /**
  * @file TableInfinityTouch.a11y.chromium.spec.ts

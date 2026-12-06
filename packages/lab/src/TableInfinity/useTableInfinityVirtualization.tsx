@@ -360,9 +360,8 @@ export function useTableInfinityVirtualization<
     endDrag,
   } = useTableInfinityScroll(axes, direction, paint);
   const viewportRef = useRef<HTMLDivElement | null>(null);
-  // A finger or a pen drag on the viewport pans both axes. The shared pan
-  // recognizer sets the viewport's touch-action and follows the pointer
-  // outside the viewport.
+  // The shared pan recognizer sets the viewport's touch-action. It follows the
+  // pointer outside the viewport.
   useGestureRecognizer(
     viewportRef,
     () =>
