@@ -601,12 +601,16 @@ describe('ChatComposerInput', () => {
       pause = new Promise<void>(resolve => {
         resume = resolve;
       });
-      rerender(tree(1));
+      await act(async () => {
+        rerender(tree(1));
+      });
       await act(async () => {
         const waiting = pause;
         pause = null;
         resume();
         await waiting;
+        // React holds a revealed boundary for its fallback throttle.
+        await new Promise(resolve => setTimeout(resolve, 400));
       });
 
       // The boundary shows the input again once the sibling resumes.
