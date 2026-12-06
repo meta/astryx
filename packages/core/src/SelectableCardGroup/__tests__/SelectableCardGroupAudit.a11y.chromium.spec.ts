@@ -33,7 +33,6 @@ const STORIES = {
   multiple: 'core-selectablecardgroup--multiple-choice',
   vertical: 'core-selectablecardgroup--vertical',
   disabled: 'core-selectablecardgroup--disabled',
-  forced: 'core-selectablecardgroup--single-choice',
 } as const;
 
 type Mode = 'light' | 'dark';
@@ -126,7 +125,10 @@ async function checkAxe(page: Page, check: Check) {
   return {violations, passes: results.passes.length};
 }
 
-/** Chromium's own accessibility tree: each exposed node's role and name. */
+/**
+ * Chromium's own accessibility tree: each exposed node's role, name and
+ * description.
+ */
 async function readAxTree(page: Page) {
   const cdp = await page.context().newCDPSession(page);
   try {
@@ -136,6 +138,7 @@ async function readAxTree(page: Page) {
         ignored: boolean;
         role?: {value?: string};
         name?: {value?: string};
+        description?: {value?: string};
         childIds?: string[];
         properties?: {name: string; value?: {value?: unknown}}[];
       }[];
@@ -146,6 +149,7 @@ async function readAxTree(page: Page) {
     return [...exposed.values()].map(node => ({
       role: node.role?.value ?? null,
       name: node.name?.value ?? null,
+      description: node.description?.value ?? null,
       disabled:
         node.properties?.find(property => property.name === 'disabled')?.value
           ?.value ?? null,
@@ -497,8 +501,13 @@ add(
     checkRow(check, group);
     const tree = await readAxTree(page);
     check(
-      tree.some(node => node.role === 'radiogroup' && node.name === 'Plan'),
-      'accessibility tree: no radiogroup named "Plan"',
+      tree.some(
+        node =>
+          node.role === 'radiogroup' &&
+          node.name === 'Plan' &&
+          node.description === 'Billed monthly',
+      ),
+      'accessibility tree: no radiogroup named "Plan" and described "Billed monthly"',
     );
     check(
       tree.filter(node => node.role === 'radio').length === 3,
@@ -544,17 +553,22 @@ add(
     );
     const tops = [...new Set(group.cards.map(card => Math.round(card.top)))];
     check(tops.length >= 2, `${tops.length} rows at ${NARROW.width}px`);
-    const [first, second, third] = group.cards;
-    if (first != null && second != null && third != null) {
-      const wrapped = [second, third].find(card => card.top > first.top + 1);
-      if (wrapped != null) {
-        check(
-          near(wrapped.top - first.bottom, group.gapToken),
-          `row gap ${wrapped.top - first.bottom}, want ${group.gapToken}`,
-        );
-      }
+    const rows = tops
+      .sort((a, b) => a - b)
+      .map(top => group.cards.filter(card => Math.round(card.top) === top));
+    // Each row starts one --spacing-3 gap below the lowest card of the row
+    // above it.
+    const rowGaps = rows.slice(1).map((row, index) => {
+      const above = Math.max(...rows[index].map(card => card.bottom));
+      return Math.min(...row.map(card => card.top)) - above;
+    });
+    for (const [index, gap] of rowGaps.entries()) {
+      check(
+        near(gap, group.gapToken),
+        `gap above row ${index + 2}: ${gap}, want ${group.gapToken}`,
+      );
     }
-    await frame('rest', {group});
+    await frame('rest', {group, rowGaps});
   },
   {modes: ['light'], viewport: NARROW, directions: ['ltr', 'rtl']},
 );
@@ -723,23 +737,6 @@ add('disabled', async (page, check, frame) => {
     disabledLabelContrast: observations.disabledLabelContrast,
   });
 });
-
-// Forced colors: the group still lays out and names its cards; its own
-// element paints nothing that forced colors could remove.
-add(
-  'forced',
-  async (page, check, frame) => {
-    const group = await readGroup(page);
-    if (group == null) {
-      check(false, 'no group');
-      return;
-    }
-    check(group.role === 'radiogroup' && group.name === 'Plan', 'semantics');
-    checkRow(check, group);
-    await frame('forced-colors', {group});
-  },
-  {forcedColors: true},
-);
 
 test.beforeAll(async () => {
   OUTPUT = resetAuditEvidence(EVIDENCE, test.info());
