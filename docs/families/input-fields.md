@@ -248,9 +248,10 @@ another implementation helper.
      `style`; passing one is a type error, and a value an untyped caller passes at
      runtime is not applied.
   3. `containerXstyle`, `containerClassName`, and `containerStyle` MUST reach the
-     Field box when one renders. Where none renders (inside InputGroup, and in
+     Field box when one renders. Where none renders (inside InputGroup, in
      horizontal-label FormLayout, where Field lays out its children directly in
-     the form's columns), they have no effect and a development build warns.
+     the form's columns, and inside a choice member's `labelField`
+     (`spec:AST-144` FR7)), they have no effect and a development build warns.
      FR10 limit: Astryx renders no Field box there, so `container*` styles
      nothing.
   4. `controlXstyle`, `controlClassName`, and `controlStyle` MUST reach the

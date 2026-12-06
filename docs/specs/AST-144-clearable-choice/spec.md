@@ -369,6 +369,5 @@ both". The indicator belongs to the card; a group sets none
 ## Open questions
 
 - **OQ1:** whether a group announces a clear where the screen reader does not
-  announce it (formerly FR5), and whether a clearable group's description says
-  that pressing the chosen option again clears it (formerly FR6), awaits the
-  owner.
+  announce it, and whether a clearable group's description says that pressing
+  the chosen option again clears it, awaits the owner.
