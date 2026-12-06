@@ -250,7 +250,7 @@ govern review until they do and the owner approves it.
 ### DEC-1 — A caller-supplied overlay control is a render prop
 
 **Reference:** `spec:AST-055/DEC-1`
-**Decider:** `cixzhang`, `2026-10-02 17:21 PT` (spec approval, https://github.com/meta/astryx/pull/6899#issuecomment-5963563332)
+**Decider:** `cixzhang`, `2026-10-02 17:21 PT` (spec approval)
 
 The caller renders the control; the component hands back the props that make it
 work. Spreading those props on one element is the whole integration, so the
