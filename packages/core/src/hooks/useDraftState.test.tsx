@@ -186,19 +186,45 @@ describe('useDraftState', () => {
     );
   });
 
-  it('keeps the setter identity across source changes', () => {
+  it('keeps the setter identity while the source stays', () => {
     const setters = new Set<unknown>();
-    const handles = {} as {setSource: (source: string) => void};
+    const handles = {} as {rerender: () => void};
     function Owner() {
-      const [source, setSource] = useState('A');
-      handles.setSource = setSource;
-      const [, setValue] = useDraftState(source);
+      const [, setTick] = useState(0);
+      handles.rerender = () => setTick(tick => tick + 1);
+      const [, setValue] = useDraftState('A');
       setters.add(setValue);
       return null;
     }
     render(<Owner />);
-    act(() => handles.setSource('B'));
+    act(() => handles.rerender());
     expect(setters.size).toBe(1);
+  });
+
+  it('drops an edit queued in a transition before the source changes and back', () => {
+    const handles = {} as {
+      setSource: (source: string) => void;
+      setDraft: (next: string | ((current: string) => string)) => void;
+    };
+    function Owner() {
+      const [source, setSource] = useState('A');
+      handles.setSource = setSource;
+      const [value, setValue] = useDraftState<string, string>(
+        source,
+        initialFor,
+      );
+      handles.setDraft = setValue;
+      return <output>{value}</output>;
+    }
+    const view = render(<Owner />);
+    act(() => {
+      startTransition(() => handles.setDraft(current => `${current} edited`));
+      handles.setSource('B');
+    });
+    act(() => handles.setSource('A'));
+    expect(view.container.querySelector('output')?.textContent).toBe(
+      'initial A',
+    );
   });
 });
 

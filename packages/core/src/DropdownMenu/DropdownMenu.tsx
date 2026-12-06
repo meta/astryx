@@ -645,13 +645,13 @@ function DropdownMenuBottomSheet({
   const viewHeadingRef = useRef<HTMLHeadingElement>(null);
   const previousSubmenuDepthRef = useRef(0);
   const [internalIsOpen, setInternalIsOpen] = useState(false);
+  const isControlled = controlledIsOpen !== undefined;
+  const isOpen = isControlled ? controlledIsOpen : internalIsOpen;
   // The open sub-menus, outermost first, as keys into the current `items`:
   // the row's `id`, else its position. The rows render from the current
   // `items`, so a re-render shows a sub-menu's new labels and checks.
   // A level whose label is not a string is named by the label's text, read
-  // from its row when the level opened.
-  const isControlled = controlledIsOpen !== undefined;
-  const isOpen = isControlled ? controlledIsOpen : internalIsOpen;
+  // from its row when the level opened. Both start again at each open.
   const [submenuPath, setSubmenuPath, resetSubmenuPath] = useDraftState<
     boolean,
     SubmenuKey[]

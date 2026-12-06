@@ -10,8 +10,6 @@
  */
 import {useCallback, useInsertionEffect, useRef, useState} from 'react';
 
-import {useCommittedRef} from './useCommittedRef';
-
 type StoredDraft<S, T> = {
   readonly source: S;
   /** The source change count when the draft was edited. */
@@ -36,8 +34,11 @@ function sourceAsDraft<S, T>(source: S): T {
 /**
  * A draft of `source`. The draft shows `initial(source)` until the caller
  * edits it. When the committed source changes, every earlier edit is
- * dropped, also when a later change brings the old source back. `setValue`
- * and `reset` keep one identity for the life of the component.
+ * dropped, also when a later change brings the old source back. An edit
+ * belongs to the source and source change count of the call that made it, so
+ * an edit queued before a source change never survives it. `reset` keeps one
+ * identity; `setValue` changes identity only with `source`, `initial` and
+ * `isEqual`, so callers pass stable `initial` and `isEqual` functions.
  */
 export function useDraftState<S, T = S>(
   source: S,
@@ -47,7 +48,6 @@ export function useDraftState<S, T = S>(
   const [stored, setStored] = useState<StoredDraft<S, T>>(null);
   const committedSourceRef = useRef(source);
   const sourceChangeRef = useRef(0);
-  const latestRef = useCommittedRef({source, initial, isEqual});
   const isCurrent =
     stored !== null &&
     stored.sourceChange === sourceChangeRef.current &&
@@ -66,25 +66,23 @@ export function useDraftState<S, T = S>(
   });
 
   const setValue = useCallback(
-    (next: T | ((current: T) => T)) =>
+    (next: T | ((current: T) => T)) => {
+      const sourceChange = sourceChangeRef.current;
       setStored(previous => {
-        const latest = latestRef.current;
-        const sourceChange = sourceChangeRef.current;
         const isPreviousCurrent =
           previous !== null &&
           previous.sourceChange === sourceChange &&
-          latest.isEqual(previous.source, latest.source);
-        const base = isPreviousCurrent
-          ? previous.value
-          : latest.initial(latest.source);
+          isEqual(previous.source, source);
+        const base = isPreviousCurrent ? previous.value : initial(source);
         const nextValue =
           typeof next === 'function' ? (next as (current: T) => T)(base) : next;
         if (isPreviousCurrent && Object.is(nextValue, base)) {
           return previous;
         }
-        return {source: latest.source, sourceChange, value: nextValue};
-      }),
-    [latestRef],
+        return {source, sourceChange, value: nextValue};
+      });
+    },
+    [source, initial, isEqual],
   );
   const reset = useCallback(() => setStored(null), []);
   return [value, setValue, reset];
