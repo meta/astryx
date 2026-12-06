@@ -575,7 +575,7 @@ export function effectsSummary(flagged, {bootstrap = false} = {}) {
   }
   const failing = flagged.filter(site => site.fails);
   lines.push(
-    "A component file is one whose top level defines a PascalCase function, an anonymous default-exported function, or a PascalCase variable holding a function, that renders JSX, `createElement` or `createPortal`, or that a JSX tag in the file renders. Known gaps: a component that renders only by returning another function's result, or one with a lowercase name, is not detected, so an Effect added there is judged as a hook module's.",
+    "A component file is one whose top level defines a PascalCase function, an anonymous default-exported function, or a PascalCase variable holding a function, that renders JSX, `createElement` or `createPortal`, or a PascalCase function declaration that a JSX tag in the file renders. Known gaps: a component that renders only by returning another function's result, or one with a lowercase name, is not detected, so an Effect added there is judged as a hook module's.",
     '',
   );
   lines.push(

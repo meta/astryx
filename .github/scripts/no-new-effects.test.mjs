@@ -360,7 +360,7 @@ describe('newEffects (spec:architecture:react-component-runtime INV3, INV3a)', (
     ).toEqual([['useLayoutEffect', null]]);
   });
 
-  it("judges an Effect in a hook file's helper component by the hook rules", () => {
+  it("judges a hook's Effect by the hook rules in a hook file that defines a helper component", () => {
     const file = 'packages/core/src/Layer/useLayer.tsx';
     const source = calls =>
       `function ContextLayerSlot() {\n  return <div />;\n}\nexport function useLayer() {\n${calls}\n  return ContextLayerSlot;\n}\n`;
