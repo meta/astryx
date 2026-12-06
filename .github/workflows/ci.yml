@@ -2484,7 +2484,7 @@ jobs:
         run: node internal/shadcn-registry/verify-full-catalog.mjs --mode ${{ matrix.mode }}
 
   # No new Effects (architecture:react-component-runtime INV3, INV3a): a
-  # component file's Effect count cannot grow; a hook file's added Effect needs
+  # component file's Effect count cannot grow; an Effect added elsewhere needs
   # its reason comment directly above it; a hook that held no Effect at the
   # merge base must be on the record's approved-hook list. It runs the base's copy of the script and
   # reads the base's record, so a pull request cannot change the check or the
