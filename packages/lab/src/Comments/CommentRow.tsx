@@ -8,8 +8,8 @@
  *   useContainerReveal, useClickableContainer, ChatMessageMetadata,
  *   ChatTypingIndicator, and the Comments family's context and parts
  * @output Exports CommentRow: a thread (its first comment, render-derived open
- *   replies, typing state, hidden seen metadata, and reply composer, on a
- *   selectable Card or Section) at depth 0, or a reply at depth 1
+ *   replies, typing state, and reply composer, on a selectable Card or
+ *   Section) at depth 0, or a reply at depth 1
  * @position Internal row renderer shared by Comments and CommentThread
  */
 
