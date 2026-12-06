@@ -634,6 +634,20 @@ describe('recording a scorecard', () => {
     }
   });
 
+  it('names the whole-number rule for a fractional or negative blocks.count', () => {
+    for (const count of [1.5, -1]) {
+      expect(() =>
+        applyScorecard(
+          null,
+          {...card, blocks: {count, open: []}},
+          {component: 'B', pkg: 'core'},
+        ),
+      ).toThrow(
+        `B: blocks.count must be a whole number of 0 or more, got ${count}`,
+      );
+    }
+  });
+
   it('refuses to store an unaudited row — an unaudited component simply has none', () => {
     expect(() =>
       applyScorecard(null, {...card, status: 'unaudited'}, {component: 'B', pkg: 'core'}),

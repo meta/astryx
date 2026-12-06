@@ -1288,6 +1288,21 @@ export function applyScorecard(existing, scorecard, {component, pkg}) {
   };
   if (!next.package)
     throw new Error(`${component}: no package — pass --package`);
+  // A count that is not a whole number gets its own message: the shape
+  // message below would send the author looking for an array.
+  const blocks = next.blocks;
+  if (
+    blocks &&
+    typeof blocks === 'object' &&
+    !Array.isArray(blocks) &&
+    Array.isArray(blocks.open) &&
+    typeof blocks.count === 'number' &&
+    !(Number.isInteger(blocks.count) && blocks.count >= 0)
+  ) {
+    throw new Error(
+      `${component}: blocks.count must be a whole number of 0 or more, got ${blocks.count}`,
+    );
+  }
   // Checked before the grade, because a bare array (the shape a scorecard
   // naturally takes if you think of blocks as a list) reads as zero open
   // BLOCKs to `openBlockCount`. Left unchecked it does three things at once:
