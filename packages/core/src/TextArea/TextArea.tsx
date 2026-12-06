@@ -462,11 +462,11 @@ export function TextArea({
 }: TextAreaProps) {
   const labelFieldHost = use(LabelFieldHostContext);
   // Inside a labelField the field shows no status; the group shows it.
-  const status = labelFieldHost == null ? statusProp : undefined;
+  const status = labelFieldHost ? undefined : statusProp;
   const statusVariant = statusVariantProp ?? 'attached';
   const isDisabled = isDisabledProp || !!labelFieldHost?.isDisabled;
   // Inside a labelField the field shows no counter and no over-limit state.
-  const maxLength = labelFieldHost == null ? maxLengthProp : undefined;
+  const maxLength = labelFieldHost ? undefined : maxLengthProp;
   const {rest, container} = useFieldInputStyling('TextArea', restProps, {
     containerXstyle,
     containerClassName,
@@ -525,7 +525,20 @@ export function TextArea({
   // An error without a message gets hidden translated text in its place, so
   // assistive technology hears the error (WCAG 2.2 3.3.1).
   const hasMessagelessError = status?.type === 'error' && !status.message;
-  useDevWarning('TextArea', WARN_MESSAGELESS_ERROR, hasMessagelessError);
+  // Inside a labelField the status is ignored, so the two never meet. The
+  // labelField check runs only in development.
+  useDevWarning(
+    'TextArea',
+    hasMessagelessError
+      ? WARN_MESSAGELESS_ERROR
+      : process.env.NODE_ENV !== 'production'
+        ? `${statusProp != null ? 'status' : statusVariantProp != null ? 'statusVariant' : 'id'} is ignored inside a labelField: the choice names its field and sets its id, and its group shows a status.`
+        : '',
+    hasMessagelessError ||
+      (process.env.NODE_ENV !== 'production' &&
+        labelFieldHost != null &&
+        (statusProp ?? statusVariantProp ?? idProp) != null),
+  );
 
   const ariaDescribedBy =
     [
@@ -727,6 +740,7 @@ export function TextArea({
             labelFieldHost,
             onFocus,
             fieldProps.onKeyDown,
+            ariaLabelledByProp,
           ))}
       />
       {(isBusy || statusIcon) && (

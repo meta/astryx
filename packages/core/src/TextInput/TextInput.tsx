@@ -364,7 +364,7 @@ export function TextInput({
   const inputGroupState = use(InputGroupInternalContext);
   const labelFieldHost = use(LabelFieldHostContext);
   // Inside a labelField the field shows no status; the group shows it.
-  const status = labelFieldHost == null ? statusProp : undefined;
+  const status = labelFieldHost ? undefined : statusProp;
   const statusVariant = statusVariantProp ?? 'attached';
   const isDisabled =
     isDisabledProp ||
@@ -424,7 +424,20 @@ export function TextInput({
   // InputGroup the group's own status carries the text.
   const hasMessagelessError =
     !inputGroup && status?.type === 'error' && !status.message;
-  useDevWarning('TextInput', WARN_MESSAGELESS_ERROR, hasMessagelessError);
+  // Inside a labelField the status is ignored, so the two never meet. The
+  // labelField check runs only in development.
+  useDevWarning(
+    'TextInput',
+    hasMessagelessError
+      ? WARN_MESSAGELESS_ERROR
+      : process.env.NODE_ENV !== 'production'
+        ? `${statusProp != null ? 'status' : statusVariantProp != null ? 'statusVariant' : 'id'} is ignored inside a labelField: the choice names its field and sets its id, and its group shows a status.`
+        : '',
+    hasMessagelessError ||
+      (process.env.NODE_ENV !== 'production' &&
+        labelFieldHost != null &&
+        (statusProp ?? statusVariantProp ?? idProp) != null),
+  );
 
   const {ariaLabelledBy, ariaDescribedBy} = getInputARIA(
     inputLabelID,
@@ -597,6 +610,7 @@ export function TextInput({
             labelFieldHost,
             fieldProps.onFocus,
             handleKeyDown,
+            ariaLabelledByProp,
           ))}
       />
       {/* The Spinner comes first so it appears inward of the clear button

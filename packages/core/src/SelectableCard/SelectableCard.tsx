@@ -37,7 +37,6 @@ import {
   type KeyboardEvent,
   type PointerEvent,
   useRef,
-  isValidElement,
   useCallback,
   useId,
   useMemo,
@@ -71,7 +70,6 @@ import {usePressFeedback} from '../hooks/usePressFeedback';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useIndicator} from '../Indicator/useIndicator';
-import {useDevWarning} from '../hooks/useDevWarning';
 import {SelectableCardInputContext} from './selectableCardInput';
 import {LabelFieldHostContext, type LabelFieldHost} from './labelFieldHost';
 // =============================================================================
@@ -691,20 +689,7 @@ export function SelectableCard({
   }, [group, isRadio, isSelected, onChange, memberValue]);
 
   const labelFieldInputID = useId();
-  const ignoredFieldProps =
-    process.env.NODE_ENV !== 'production' &&
-    isValidElement<Record<string, unknown>>(labelField)
-      ? ['status', 'statusVariant', 'id'].filter(
-          name => labelField.props[name] != null,
-        )
-      : [];
-  useDevWarning(
-    'SelectableCard',
-    process.env.NODE_ENV !== 'production'
-      ? `${ignoredFieldProps.join(', ')} on a labelField is ignored: the card names its field and sets its id, and the group shows a status.`
-      : '',
-    ignoredFieldProps.length > 0,
-  );
+  const labelFieldControlID = useId();
   const pick = useCallback(() => {
     if (!isSelected && !isDisabled) {
       requestChange();
@@ -714,12 +699,20 @@ export function SelectableCard({
     () => ({
       label,
       inputID: labelFieldInputID,
+      controlID: labelFieldControlID,
       isDisabled,
       isPicked: isSelected,
       pick,
       controlRef: interactiveRef,
     }),
-    [label, labelFieldInputID, isDisabled, isSelected, pick],
+    [
+      label,
+      labelFieldInputID,
+      labelFieldControlID,
+      isDisabled,
+      isSelected,
+      pick,
+    ],
   );
   const content = !isRenderable(labelField) ? (
     children
@@ -895,6 +888,7 @@ export function SelectableCard({
         form={group != null && (isRadio || isDisabled) ? '' : undefined}
         checked={isSelected}
         {...focusOwnerProps}
+        id={isRenderable(labelField) ? labelFieldControlID : undefined}
         aria-label={label}
         // The control is described by what was typed in its labelField.
         aria-describedby={

@@ -179,8 +179,7 @@ describe('SelectableCard labelField (FR7, spec:AST-144 FR7–FR12)', () => {
         />
       </>,
     );
-    const input = screen.getByRole('textbox', {name: 'Other address'});
-    expect(input).not.toHaveAttribute('aria-labelledby');
+    const input = screen.getByRole('textbox', {name: 'Other address Hint'});
     fireEvent.input(input, {target: {value: 'a@b.c'}});
     expect(onInput).toHaveBeenCalledTimes(1);
     act(() => {
@@ -213,6 +212,32 @@ describe('SelectableCard labelField (FR7, spec:AST-144 FR7–FR12)', () => {
     expect(area).not.toHaveAttribute('aria-describedby');
   });
 
+  it('warns when a wrapper passes a status to the field it renders', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    function NoteField() {
+      return (
+        <TextArea
+          label="Note"
+          value=""
+          onChange={() => {}}
+          status={{type: 'warning', message: 'Check'}}
+        />
+      );
+    }
+    render(
+      <SelectableCard
+        label="Note"
+        isSelected
+        onChange={() => {}}
+        labelField={<NoteField />}
+      />,
+    );
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('status is ignored inside a labelField'),
+    );
+    warn.mockRestore();
+  });
+
   it('warns once in development when a caller sets an id inside a labelField', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     render(
@@ -227,7 +252,7 @@ describe('SelectableCard labelField (FR7, spec:AST-144 FR7–FR12)', () => {
     );
     expect(screen.getByRole('textbox', {name: 'Note'}).id).not.toBe('mine');
     expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining('id on a labelField is ignored'),
+      expect.stringContaining('id is ignored inside a labelField'),
     );
     warn.mockRestore();
   });
@@ -253,7 +278,7 @@ describe('SelectableCard labelField (FR7, spec:AST-144 FR7–FR12)', () => {
     expect(input).not.toHaveAttribute('aria-invalid');
     expect(screen.queryByText('Required')).toBeNull();
     expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining('status on a labelField is ignored'),
+      expect.stringContaining('status is ignored inside a labelField'),
     );
     warn.mockRestore();
   });

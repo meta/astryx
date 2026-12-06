@@ -23,6 +23,8 @@ export interface LabelFieldHost {
   readonly label: string;
   /** The input's id, so the member's control is described by its text. */
   readonly inputID: string;
+  /** The member's control's id; a caller `aria-labelledby` follows it. */
+  readonly controlID: string;
   /** A disabled member has a disabled input. */
   readonly isDisabled: boolean;
   /** The input is reachable by Tab only while its member is picked. */
@@ -65,12 +67,15 @@ export function labelFieldControlProps<T extends FieldControl>(
   host: LabelFieldHost,
   onFocus: ((event: FocusEvent<T>) => void) | undefined,
   onKeyDown: ((event: KeyboardEvent<T>) => void) | undefined,
+  labelledBy: string | undefined,
 ) {
   return {
     id: host.inputID,
     placeholder: host.label,
     'aria-label': host.label,
-    'aria-labelledby': undefined,
+    // The member's control carries its label, so a caller's ids follow it.
+    'aria-labelledby':
+      labelledBy == null ? undefined : `${host.controlID} ${labelledBy}`,
     tabIndex: host.isPicked ? undefined : -1,
     // Capture leaves a caller's onInput in place.
     onInputCapture: host.pick,
