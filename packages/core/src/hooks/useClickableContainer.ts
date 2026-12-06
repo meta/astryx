@@ -5,7 +5,8 @@
 /**
  * @file useClickableContainer.ts
  * @input Container ref, interactive element ref, click/href handlers
- * @output onClick, onMouseUp and onPointerDown handlers for the container;
+ * @output onClick, onMouseUp and onPointerDown handlers for the container
+ *   (and, from the internal proxy, onPointerDownCapture);
  *   INTERACTIVE_SELECTORS list; hasInteractiveAncestor, pressBelongsToControl
  *   and the shared innermostInteractive walk; the internal useClickableContainerProxy, the
  *   handlers without the marker, and delegatePressToRow, which gives a press
@@ -31,6 +32,7 @@
 import {
   useCallback,
   useEffect,
+  useRef,
   type RefObject,
   type MouseEvent,
   type PointerEvent,
@@ -407,7 +409,45 @@ export function useClickableContainer(
       el.setAttribute(PRESSABLE_CONTAINER_ATTRIBUTE, 'true');
     }
   }, [containerRef]);
-  return useClickableContainerProxy(options);
+  const {onClick, onMouseUp, onPointerDown} =
+    useClickableContainerProxy(options);
+  return {onClick, onMouseUp, onPointerDown};
+}
+
+interface ClickableContainerProxyOptions extends UseClickableContainerOptions {
+  /**
+   * A click in the container's padding, on the container itself, activates
+   * it only when the press was a touch. The padding grows a finger's target
+   * and not a mouse's or a pen's.
+   */
+  isPaddingTouchOnly?: boolean;
+  /**
+   * A press that starts inside an element that matches this selector is not
+   * the container's press, so the click that ends it does not activate the
+   * container. Such an element can stop its press from bubbling, so the
+   * container hears the press in the capture phase.
+   */
+  ignoresPressFrom?: string;
+}
+
+interface ClickableContainerProxyResult extends ClickableContainerResult {
+  /** Spread on the container with `onClick`; it reads where a press starts. */
+  onPointerDownCapture: (event: PointerEvent<HTMLElement>) => void;
+}
+
+/** Whether a point in `element` lies in its padding, outside its content box. */
+function inPadding(element: HTMLElement, x: number, y: number): boolean {
+  const box = element.getBoundingClientRect();
+  const style = getComputedStyle(element);
+  const edge = (side: 'Top' | 'Right' | 'Bottom' | 'Left') =>
+    (parseFloat(style[`padding${side}`]) || 0) +
+    (parseFloat(style[`border${side}Width`]) || 0);
+  return (
+    x < box.left + edge('Left') ||
+    x > box.right - edge('Right') ||
+    y < box.top + edge('Top') ||
+    y > box.bottom - edge('Bottom')
+  );
 }
 
 /**
@@ -422,15 +462,49 @@ export function useClickableContainerProxy({
   href,
   target,
   disabled = false,
-}: UseClickableContainerOptions): ClickableContainerResult {
+  isPaddingTouchOnly = false,
+  ignoresPressFrom,
+}: ClickableContainerProxyOptions): ClickableContainerProxyResult {
+  // Where the press that ends in the next click started, and with which
+  // pointer.
+  const pressRef = useRef({pointerType: '', isIgnored: false});
+  const onPointerDownCapture = useCallback(
+    (event: PointerEvent<HTMLElement>) => {
+      const pressTarget = event.target;
+      pressRef.current = {
+        pointerType: event.pointerType,
+        isIgnored:
+          ignoresPressFrom != null &&
+          isElement(pressTarget) &&
+          pressTarget.closest(ignoresPressFrom) != null,
+      };
+    },
+    [ignoresPressFrom],
+  );
+
   const onClick = useCallback(
     (event: MouseEvent<HTMLElement>) => {
+      const press = pressRef.current;
+      pressRef.current = {pointerType: '', isIgnored: false};
       if (disabled) {
         return;
       }
 
       const containerEl = containerRef.current;
       if (!containerEl) {
+        return;
+      }
+
+      if (press.isIgnored) {
+        return;
+      }
+
+      if (
+        isPaddingTouchOnly &&
+        press.pointerType !== 'touch' &&
+        event.target === containerEl &&
+        inPadding(containerEl, event.clientX, event.clientY)
+      ) {
         return;
       }
 
@@ -489,7 +563,15 @@ export function useClickableContainerProxy({
         event.stopPropagation();
       }
     },
-    [containerRef, interactiveRef, onClickProp, href, target, disabled],
+    [
+      containerRef,
+      interactiveRef,
+      onClickProp,
+      href,
+      target,
+      disabled,
+      isPaddingTouchOnly,
+    ],
   );
 
   const onMouseUp = useCallback(
@@ -540,5 +622,5 @@ export function useClickableContainerProxy({
     [containerRef, interactiveRef, disabled],
   );
 
-  return {onClick, onMouseUp, onPointerDown};
+  return {onClick, onMouseUp, onPointerDown, onPointerDownCapture};
 }

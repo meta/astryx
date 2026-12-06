@@ -197,6 +197,37 @@ export const BottomSheetPresentation: Story = {
   },
 };
 
+/**
+ * A bottom sheet whose value is its last option. The sheet's list shows fewer
+ * rows than it has, so that option starts below them. The sheet opens with the
+ * option scrolled into view.
+ */
+export const BottomSheetSelectedLast: Story = {
+  render: () => {
+    const [value, setValue] = useState<string | undefined>('0.75x');
+    return (
+      <Selector
+        label="Playback speed"
+        options={[
+          'Default',
+          '0.8x',
+          '1x',
+          '1.25x',
+          '1.5x',
+          '1.75x',
+          '2x',
+          '2.5x',
+          '3x',
+          '0.75x',
+        ]}
+        value={value}
+        onChange={setValue}
+        presentation="bottom-sheet"
+      />
+    );
+  },
+};
+
 // With hidden label
 export const HiddenLabel: Story = {
   render: args => {

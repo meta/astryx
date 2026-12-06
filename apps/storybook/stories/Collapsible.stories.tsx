@@ -3,7 +3,13 @@
 import {useEffect, useState} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
 import * as stylex from '@stylexjs/stylex';
-import {Collapsible, CollapsibleGroup} from '@astryxdesign/core/Collapsible';
+import {
+  Collapsible,
+  CollapsibleGroup,
+  useCollapsible,
+} from '@astryxdesign/core/Collapsible';
+import {Drawer, DrawerHeader} from '@astryxdesign/core/Drawer';
+import {Text} from '@astryxdesign/core/Text';
 import {Button} from '@astryxdesign/core/Button';
 import {Card} from '@astryxdesign/core/Card';
 import {VStack} from '@astryxdesign/core/Layout';
@@ -408,4 +414,33 @@ function CloseFocusDemo() {
 export const CloseFocus: Story = {
   name: 'Close Focus',
   render: () => <CloseFocusDemo />,
+};
+
+// A button elsewhere on the page opens an inline area and a side panel
+// through useCollapsible, with no aria-* written here.
+function SeparateTriggerDemo() {
+  const details = useCollapsible({isCollapsible: {defaultIsOpen: false}});
+  const filters = useCollapsible({isCollapsible: {defaultIsOpen: false}});
+  return (
+    <VStack gap={2}>
+      <Button {...details.triggerProps} label="Details" variant="secondary" />
+      <div {...details.regionProps} hidden={!details.isOpen}>
+        <Text type="body">Ships in two days.</Text>
+      </div>
+      <Button {...filters.triggerProps} label="Filters" variant="secondary" />
+      <Drawer
+        {...filters.regionProps}
+        label="Filters"
+        isOpen={filters.isOpen}
+        onOpenChange={filters.setIsOpen}>
+        <DrawerHeader title="Filters" onOpenChange={filters.setIsOpen} />
+        <Text type="body">Filter form</Text>
+      </Drawer>
+    </VStack>
+  );
+}
+
+export const SeparateTrigger: Story = {
+  name: 'Separate Trigger',
+  render: () => <SeparateTriggerDemo />,
 };
