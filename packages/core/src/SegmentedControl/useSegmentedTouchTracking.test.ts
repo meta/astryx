@@ -19,6 +19,7 @@ import {
   liftTargetAt,
   measureLiftArea,
   measureSegments,
+  revealFocusedIn,
   segmentTargetAt,
   type SegmentSpan,
 } from './useSegmentedTouchTracking';
@@ -244,5 +245,39 @@ describe('a cancelled press on a scrolling track', () => {
     vi.spyOn(document, 'hasFocus').mockReturnValue(false);
     expect(cancelRevealsFocus('pen', document)).toBe(true);
     expect(cancelRevealsFocus('touch', document)).toBe(true);
+  });
+});
+
+describe('a press that commits nothing on a scrolling track', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("reveals the focused segment of a control in another window's document", () => {
+    // An app can render the control into a same-origin iframe or a popup.
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    const frameDocument = frame.contentDocument;
+    if (frameDocument == null) {
+      throw new Error('The frame has no document.');
+    }
+    const track = frameDocument.createElement('div');
+    const segment = frameDocument.createElement('button');
+    segment.setAttribute('role', 'radio');
+    track.append(segment);
+    frameDocument.body.append(track);
+    const box = (left: number, right: number) => () =>
+      DOMRect.fromRect({x: left, y: 0, width: right - left, height: 32});
+    track.getBoundingClientRect = box(0, 100);
+    // Cut off past the track's end.
+    segment.getBoundingClientRect = box(120, 180);
+    const scrollBy = vi.fn();
+    track.scrollBy = scrollBy;
+    segment.focus();
+
+    revealFocusedIn(track, false);
+
+    expect(scrollBy).toHaveBeenCalledWith({left: 80, behavior: 'instant'});
+    frame.remove();
   });
 });

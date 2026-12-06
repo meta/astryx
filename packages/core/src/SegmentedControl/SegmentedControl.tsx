@@ -52,6 +52,7 @@ import {revealInScroller} from '../hooks/useScrollOverflow';
 import {subscribeInput} from '../utils/inputStream';
 import {isPrimaryClick} from '../utils/primaryClick';
 import {cancelRevealsFocus} from './useSegmentedTouchTracking';
+import {isHTMLElement} from '../utils/nodeType';
 
 export interface SegmentedControlProps extends Omit<
   BaseProps<HTMLDivElement>,
@@ -374,7 +375,7 @@ export function SegmentedControl({
         const focused = track.ownerDocument.activeElement;
         if (
           isScrollingRef.current &&
-          focused instanceof HTMLElement &&
+          isHTMLElement(focused) &&
           track.contains(focused) &&
           focused.dataset.value === nextValue &&
           focused.getAttribute('aria-checked') === 'true'
@@ -498,7 +499,7 @@ export function SegmentedControl({
           return;
         }
         const focused = track.ownerDocument.activeElement;
-        if (focused instanceof HTMLElement && track.contains(focused)) {
+        if (isHTMLElement(focused) && track.contains(focused)) {
           revealInScroller(
             track,
             focused.closest<HTMLElement>('[role="radio"]'),

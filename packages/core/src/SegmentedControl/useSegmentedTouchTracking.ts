@@ -38,6 +38,7 @@ import {
   SEGMENT_SELECTOR,
   type SegmentedSelectionMotion,
 } from './useSegmentedSelectionMotion';
+import {isHTMLElement} from '../utils/nodeType';
 
 /**
  * A tap's click still to come. Until it runs, a focus move the tap causes
@@ -189,12 +190,15 @@ export function cancelRevealsFocus(
  * After a press that commits nothing, the segment the press focused comes
  * into view on a scrolling track: the press itself scrolls nothing.
  */
-function revealFocusedIn(track: HTMLElement, isDraggable: boolean): void {
+export function revealFocusedIn(
+  track: HTMLElement,
+  isDraggable: boolean,
+): void {
   if (isDraggable) {
     return;
   }
   const focused = track.ownerDocument.activeElement;
-  if (focused instanceof HTMLElement && track.contains(focused)) {
+  if (isHTMLElement(focused) && track.contains(focused)) {
     revealInScroller(track, focused.closest<HTMLElement>('[role="radio"]'));
   }
 }
