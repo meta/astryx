@@ -214,10 +214,12 @@ export const spacingVars = stylex.defineVars(spacingDefaults);
 // Size Tokens
 // =============================================================================
 
+// rem, like spacing, so control sizes grow with the reader's root font size.
+// At the default 16px root they are 28, 32 and 36px.
 export const sizeDefaults = {
-  '--size-element-sm': '28px',
-  '--size-element-md': '32px',
-  '--size-element-lg': '36px',
+  '--size-element-sm': '1.75rem',
+  '--size-element-md': '2rem',
+  '--size-element-lg': '2.25rem',
 } as const;
 
 export const sizeVars = stylex.defineVars(sizeDefaults);
@@ -256,12 +258,15 @@ export const focusVars = stylex.defineVars(focusDefaults);
 // Radius Tokens
 // =============================================================================
 
+// The steps are rem, so corners keep their proportion as controls grow with
+// the root font size; at a 16px root they are 4, 8, 12 and 28px. None and
+// full stay px: zero and a full pill are the same in any unit.
 export const radiusDefaults = {
   '--radius-none': '0px',
-  '--radius-inner': '4px',
-  '--radius-element': '8px',
-  '--radius-container': '12px',
-  '--radius-page': '28px',
+  '--radius-inner': '0.25rem',
+  '--radius-element': '0.5rem',
+  '--radius-container': '0.75rem',
+  '--radius-page': '1.75rem',
   // A distinct token, so a theme can make chat rounder or squarer than its cards.
   '--radius-chat': 'var(--radius-container)',
   '--radius-full': '9999px',

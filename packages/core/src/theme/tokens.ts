@@ -123,9 +123,11 @@ export function resolveThemeTokens(
     resolved[key] = resolveXDSTokenValue(value, mode);
   }
 
+  // Only a light/dark pair needs its input form: a string input is already
+  // in `theme.tokens` as the theme compiled it (a px size token as rem).
   if (theme.__inputTokens) {
     for (const [key, value] of Object.entries(theme.__inputTokens)) {
-      if (value !== undefined) {
+      if (value !== undefined && typeof value !== 'string') {
         resolved[key] = resolveXDSTokenValue(value, mode);
       }
     }

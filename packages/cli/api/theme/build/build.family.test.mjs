@@ -562,7 +562,7 @@ describe('themeBuildFamily()', () => {
           path.join(themes, `${FAMILY_KEY}.css`),
           'utf8',
         );
-        expect(css).toContain('--radius-element: 6px;');
+        expect(css).toContain('--radius-element: 0.375rem;');
         expect(css).toContain('--color-accent: rgb(220 40 40);');
         expect(Reflect.get(globalThis, STYLESHEET_RAN)).toBeUndefined();
       } finally {

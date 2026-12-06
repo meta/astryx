@@ -25,6 +25,8 @@
  * - /packages/cli/assets/theme.template.ts (the annotated field reference)
  */
 
+import {pxToRem} from './expandTypeScale';
+
 // =============================================================================
 // Types
 // =============================================================================
@@ -87,10 +89,10 @@ export function expandRadiusScale(
   const {base, multiplier} = config;
   return {
     '--radius-none': '0px',
-    '--radius-inner': `${Math.round(base * 1 * multiplier)}px`,
-    '--radius-element': `${Math.round(base * 2 * multiplier)}px`,
-    '--radius-container': `${Math.round(base * 3 * multiplier)}px`,
-    '--radius-page': `${Math.round(base * 7 * multiplier)}px`,
+    '--radius-inner': pxToRem(Math.round(base * 1 * multiplier)),
+    '--radius-element': pxToRem(Math.round(base * 2 * multiplier)),
+    '--radius-container': pxToRem(Math.round(base * 3 * multiplier)),
+    '--radius-page': pxToRem(Math.round(base * 7 * multiplier)),
     '--radius-full': '9999px',
   };
 }

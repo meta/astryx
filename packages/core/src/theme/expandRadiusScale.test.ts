@@ -11,29 +11,29 @@ describe('expandRadiusScale', () => {
   it('generates default scale', () => {
     const tokens = expandRadiusScale({base: 4, multiplier: 1});
     expect(tokens['--radius-none']).toBe('0px');
-    expect(tokens['--radius-inner']).toBe('4px');
-    expect(tokens['--radius-element']).toBe('8px');
-    expect(tokens['--radius-container']).toBe('12px');
-    expect(tokens['--radius-page']).toBe('28px');
+    expect(tokens['--radius-inner']).toBe('0.25rem');
+    expect(tokens['--radius-element']).toBe('0.5rem');
+    expect(tokens['--radius-container']).toBe('0.75rem');
+    expect(tokens['--radius-page']).toBe('1.75rem');
     expect(tokens).not.toHaveProperty('--radius-chat');
     expect(tokens['--radius-full']).toBe('9999px');
   });
 
   it('applies multiplier', () => {
     const tokens = expandRadiusScale({base: 4, multiplier: 1.5});
-    expect(tokens['--radius-inner']).toBe('6px');
-    expect(tokens['--radius-element']).toBe('12px');
-    expect(tokens['--radius-container']).toBe('18px');
-    expect(tokens['--radius-page']).toBe('42px');
+    expect(tokens['--radius-inner']).toBe('0.375rem');
+    expect(tokens['--radius-element']).toBe('0.75rem');
+    expect(tokens['--radius-container']).toBe('1.125rem');
+    expect(tokens['--radius-page']).toBe('2.625rem');
   });
 
   it('multiplier 0 produces all zeros', () => {
     const tokens = expandRadiusScale({base: 4, multiplier: 0});
     expect(tokens['--radius-none']).toBe('0px');
-    expect(tokens['--radius-inner']).toBe('0px');
-    expect(tokens['--radius-element']).toBe('0px');
-    expect(tokens['--radius-container']).toBe('0px');
-    expect(tokens['--radius-page']).toBe('0px');
+    expect(tokens['--radius-inner']).toBe('0rem');
+    expect(tokens['--radius-element']).toBe('0rem');
+    expect(tokens['--radius-container']).toBe('0rem');
+    expect(tokens['--radius-page']).toBe('0rem');
     expect(tokens['--radius-full']).toBe('9999px');
   });
 
@@ -46,17 +46,17 @@ describe('expandRadiusScale', () => {
   it('rounds fractional results to nearest integer', () => {
     const tokens = expandRadiusScale({base: 3, multiplier: 1.3});
     // 3 * 1 * 1.3 = 3.9 → 4px
-    expect(tokens['--radius-inner']).toBe('4px');
+    expect(tokens['--radius-inner']).toBe('0.25rem');
     // 3 * 2 * 1.3 = 7.8 → 8px
-    expect(tokens['--radius-element']).toBe('8px');
+    expect(tokens['--radius-element']).toBe('0.5rem');
   });
 
   it('works with non-standard base', () => {
     const tokens = expandRadiusScale({base: 6, multiplier: 1});
-    expect(tokens['--radius-inner']).toBe('6px');
-    expect(tokens['--radius-element']).toBe('12px');
-    expect(tokens['--radius-container']).toBe('18px');
-    expect(tokens['--radius-page']).toBe('42px');
+    expect(tokens['--radius-inner']).toBe('0.375rem');
+    expect(tokens['--radius-element']).toBe('0.75rem');
+    expect(tokens['--radius-container']).toBe('1.125rem');
+    expect(tokens['--radius-page']).toBe('2.625rem');
   });
 });
 
@@ -68,7 +68,7 @@ describe('--radius-chat', () => {
     expect(radiusDefaults['--radius-chat']).toBe('var(--radius-container)');
     expect(
       resolveThemeTokens(defineTheme({name: 'ChatPlain'}), {mode: 'light'}),
-    ).toMatchObject({'--radius-chat': '12px'});
+    ).toMatchObject({'--radius-chat': '0.75rem'});
   });
 
   it('is declared again in a theme scope that sets --radius-container, so a nested theme follows its own value', () => {
@@ -78,7 +78,7 @@ describe('--radius-chat', () => {
     });
     expect(css(theme)).toContain('--radius-chat: var(--radius-container);');
     expect(resolveThemeTokens(theme, {mode: 'light'})).toMatchObject({
-      '--radius-chat': '18px',
+      '--radius-chat': '1.125rem',
     });
   });
 
@@ -89,7 +89,7 @@ describe('--radius-chat', () => {
     });
     expect(css(scaled)).toContain('--radius-chat: var(--radius-container);');
     expect(resolveThemeTokens(scaled, {mode: 'light'})).toMatchObject({
-      '--radius-chat': '18px',
+      '--radius-chat': '1.125rem',
     });
 
     const container = defineTheme({
@@ -99,8 +99,8 @@ describe('--radius-chat', () => {
     });
     expect(css(container)).toContain('--radius-chat: var(--radius-container);');
     expect(resolveThemeTokens(container, {mode: 'light'})).toMatchObject({
-      '--radius-container': '8px',
-      '--radius-chat': '8px',
+      '--radius-container': '0.5rem',
+      '--radius-chat': '0.5rem',
     });
   });
 
@@ -116,10 +116,10 @@ describe('--radius-chat', () => {
       extends: base,
       tokens: {'--radius-container': '8px'},
     });
-    expect(css(child)).toContain('--radius-chat: 28px;');
+    expect(css(child)).toContain('--radius-chat: 1.75rem;');
     expect(css(child)).not.toContain('--radius-chat: var(--radius-container);');
     expect(resolveThemeTokens(child, {mode: 'light'})).toMatchObject({
-      '--radius-chat': '28px',
+      '--radius-chat': '1.75rem',
     });
 
     expect(css({name: 'ChatNoRadius'})).not.toContain('--radius-chat');

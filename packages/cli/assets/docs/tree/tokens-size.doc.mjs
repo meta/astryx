@@ -35,15 +35,15 @@ export const docs = {
           "rows": [
             [
               "--size-element-sm",
-              "28px"
+              "1.75rem"
             ],
             [
               "--size-element-md",
-              "32px"
+              "2rem"
             ],
             [
               "--size-element-lg",
-              "36px"
+              "2.25rem"
             ]
           ]
         }
