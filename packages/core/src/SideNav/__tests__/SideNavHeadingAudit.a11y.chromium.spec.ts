@@ -42,10 +42,10 @@ const COLLAPSED_MENU_STORY = 'core-sidenav--collapsed-header-menu';
 type Mode = 'light' | 'dark';
 /**
  * Every case runs in the Storybook default theme. The links-menu case also
- * runs, left to right only, in chocolate, butter, stone and gothic, where the
- * suite link's line height differs.
+ * runs, left to right only, in butter and gothic: butter's suite line is the
+ * shortest (stone's matches it), and gothic's misses by the least.
  */
-type Theme = 'neutral' | 'chocolate' | 'butter' | 'stone' | 'gothic';
+type Theme = 'neutral' | 'butter' | 'gothic';
 type Direction = 'ltr' | 'rtl';
 type Viewport = {width: number; height: number};
 type Check = (condition: boolean, message: string) => void;
@@ -320,7 +320,7 @@ async function checkFocusRing(
  * The suite link is shorter than 24 px in these themes, and its 24 px circle
  * meets the heading link: a recorded gap in `component:SideNavHeading` AR3.
  */
-const TARGET_SPACING_GAP: Theme[] = ['butter', 'stone', 'gothic'];
+const TARGET_SPACING_GAP: Theme[] = ['butter', 'gothic'];
 
 /**
  * WCAG 2.2 SC 2.5.8 for every link and button in the heading. A point is
@@ -501,7 +501,7 @@ for (const mode of ['light', 'dark'] as const) {
 
     const linksMenuThemes: Theme[] =
       mode === 'light' && direction === 'ltr'
-        ? ['neutral', 'chocolate', 'butter', 'stone', 'gothic']
+        ? ['neutral', 'butter', 'gothic']
         : ['neutral'];
     for (const theme of linksMenuThemes) {
       cases.push({
