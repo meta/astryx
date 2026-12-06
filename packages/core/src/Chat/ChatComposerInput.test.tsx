@@ -1,6 +1,13 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-import {createRef, StrictMode, useLayoutEffect, useState} from 'react';
+import {
+  createRef,
+  StrictMode,
+  Suspense,
+  use,
+  useLayoutEffect,
+  useState,
+} from 'react';
 import {describe, it, expect, vi, afterEach, beforeEach} from 'vitest';
 import {
   render,
@@ -570,6 +577,41 @@ describe('ChatComposerInput', () => {
   // of its own emission and restores the caret to the end of the new
   // content when the editable is focused.
   describe('controlled value sync', () => {
+    it('keeps a draft the parent has not committed when a Suspense boundary shows the input again', async () => {
+      let resume: () => void = () => {};
+      let pause: Promise<void> | null = null;
+      function MaybeSuspend({tick}: {tick: number}) {
+        if (pause != null) {
+          use(pause);
+        }
+        return <span data-tick={tick} />;
+      }
+      const tree = (tick: number) => (
+        <Suspense fallback={null}>
+          <ChatComposerInput value="a" onChange={() => {}} />
+          <MaybeSuspend tick={tick} />
+        </Suspense>
+      );
+      const {rerender} = render(tree(0));
+      const textbox = screen.getByRole('textbox');
+      textbox.textContent = 'abc';
+      fireEvent.input(textbox);
+
+      // A sibling suspends, which hides the input, and then shows it again.
+      pause = new Promise<void>(resolve => {
+        resume = resolve;
+      });
+      rerender(tree(1));
+      await act(async () => {
+        const waiting = pause;
+        pause = null;
+        resume();
+        await waiting;
+      });
+
+      expect(screen.getByRole('textbox').textContent).toBe('abc');
+    });
+
     it('places caret at end after a programmatic value change while focused', () => {
       const {rerender} = render(
         <ChatComposerInput value="/" onChange={() => {}} />,
