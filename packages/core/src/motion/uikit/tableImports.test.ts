@@ -25,6 +25,8 @@ const SHARED_TABLES = new Set([
   // The long-press values: useLongPress and the menus' press model read them.
   'motion/uikit/longPress.ts',
   'motion/uikit/navigation.ts',
+  // The pan's begin travel: ChatLayout's drag watcher reads it.
+  'motion/uikit/pan.ts',
   'motion/uikit/paging.ts',
   'motion/uikit/scroll.ts',
   'motion/uikit/springs.ts',

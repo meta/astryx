@@ -45,6 +45,7 @@ import {
   LONG_PRESS_ALLOWABLE_MOVEMENT_PX,
   LONG_PRESS_DURATION_MS,
 } from './longPress';
+import {PAN_HYSTERESIS_PX} from './pan';
 
 export type GestureConstantUnit =
   'px' | 'ms' | 'px/s' | 'rad' | 'ratio' | 'count';
@@ -123,7 +124,7 @@ export const UIKIT_PAN = {
    *   and y began at 10.0, a diagonal at (10.67, 10.67); translation(in:) is
    *   0 at .began
    */
-  hysteresis: {value: 10, unit: 'px'},
+  hysteresis: {value: PAN_HYSTERESIS_PX, unit: 'px'},
 } as const satisfies Record<string, GestureConstant>;
 
 export const UIKIT_SWIPE = {

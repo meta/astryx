@@ -31,7 +31,7 @@ import {
   parentAcrossShadow,
 } from '../utils/flatTree';
 import {isElement, isNode} from '../utils/nodeType';
-import {UIKIT_LONG_PRESS} from '../motion/uikit/gestures';
+import {LONG_PRESS_DURATION_MS} from '../motion/uikit/longPress';
 import type {DragContact, DragFollower} from './dragWatcher';
 
 /** What a transcript drag decides against, read as it starts. */
@@ -211,8 +211,7 @@ export function composerDismissFollower(
         pan.state === 'ended' ||
         pan.state === 'cancelled' ||
         (pan.state === 'began' &&
-          contact.time - contact.startTime >=
-            UIKIT_LONG_PRESS.minimumPressDuration.value)
+          contact.time - contact.startTime >= LONG_PRESS_DURATION_MS)
       ) {
         drag = null;
         return;

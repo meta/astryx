@@ -45,7 +45,7 @@ import {
 import {hysteresisTravel, reachesHysteresis} from '../gestures/geometry';
 import {VelocityTracker} from '../gestures/VelocityTracker';
 import type {Point, TouchInput} from '../gestures/types';
-import {UIKIT_PAN} from '../motion/uikit/gestures';
+import {PAN_HYSTERESIS_PX} from '../motion/uikit/pan';
 import {isCoarsePointer, watchCoarsePointer} from '../utils/coarsePointer';
 import {containsAlongFlatTree} from '../utils/flatTree';
 import {clockOf} from '../utils/inputAge';
@@ -217,16 +217,31 @@ export function watchDrags(
           report(follow, 'changed');
           continue;
         }
-        const limit = UIKIT_PAN.hysteresis.value;
-        if (!reachesHysteresis(follow.raw, limit)) {
+        if (!reachesHysteresis(follow.raw, PAN_HYSTERESIS_PX)) {
           continue;
         }
         // UIKit's start at .began, as PanGestureRecognizer's.
-        const swallowed = hysteresisTravel(follow.raw, limit);
+        const swallowed = hysteresisTravel(follow.raw, PAN_HYSTERESIS_PX);
         follow.offset = {x: -swallowed.x, y: -swallowed.y};
         follow.state = 'began';
         report(follow, 'began');
       }
+    }
+  };
+
+  /** Ends or cancels the drag that follows `contact`, once it has begun. */
+  const finish = (contact: DragContact, state: 'ended' | 'cancelled'): void => {
+    for (const follow of follows) {
+      if (follow.contact !== contact) {
+        continue;
+      }
+      if (follow.state === 'began' || follow.state === 'changed') {
+        if (state === 'ended') {
+          follow.releaseTime = contact.time;
+        }
+        report(follow, state);
+      }
+      stop(follow);
     }
   };
 
@@ -242,16 +257,7 @@ export function watchDrags(
       contact.y = lift.y;
       contact.time = lift.time;
       contact.phase = 'ended';
-      for (const follow of follows) {
-        if (follow.contact !== contact) {
-          continue;
-        }
-        if (follow.state === 'began' || follow.state === 'changed') {
-          follow.releaseTime = lift.time;
-          report(follow, 'ended');
-        }
-        stop(follow);
-      }
+      finish(contact, 'ended');
     }
   };
 
@@ -264,15 +270,7 @@ export function watchDrags(
       }
       live.delete(id);
       contact.phase = 'cancelled';
-      for (const follow of follows) {
-        if (follow.contact !== contact) {
-          continue;
-        }
-        if (follow.state === 'began' || follow.state === 'changed') {
-          report(follow, 'cancelled');
-        }
-        stop(follow);
-      }
+      finish(contact, 'cancelled');
     }
   };
 
