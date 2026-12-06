@@ -83,8 +83,10 @@ test('a finger drag moves the table, not the page', async ({browser}) => {
         return {
           inline: table?.style.translate ?? '',
           block: table?.tBodies[0]?.style.translate ?? '',
-          pageX: window.scrollX,
-          pageY: window.scrollY,
+          // The visual viewport moves when a touch pans the page, even where
+          // the window's own scroll position stays 0.
+          pageX: window.visualViewport?.pageLeft ?? window.scrollX,
+          pageY: window.visualViewport?.pageTop ?? window.scrollY,
         };
       });
 
