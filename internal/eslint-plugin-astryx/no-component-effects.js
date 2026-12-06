@@ -23,9 +23,12 @@
 import path from 'node:path';
 import {baselineAllowance} from './rule-baseline.mjs';
 
-/** Where the repo config turns the rule on: shipped package source. */
+/**
+ * Where the repo config turns the rule on: shipped Core and Lab source, the
+ * packages the record applies to.
+ */
 export const scope = {
-  files: ['packages/*/src/**/*.{ts,tsx,mts,cts,js,jsx,mjs}'],
+  files: ['packages/{core,lab}/src/**/*.{ts,tsx,mts,cts,js,jsx,mjs}'],
   ignores: [
     '**/*.test.*',
     '**/*.spec.*',
@@ -42,6 +45,8 @@ export const EFFECT_HOOKS = new Set([
   'useEffect',
   'useLayoutEffect',
   'useInsertionEffect',
+  // Core's wrapper, which only forwards to useLayoutEffect or useEffect.
+  'useIsomorphicLayoutEffect',
 ]);
 const HOOK_FILE = /^use[A-Z0-9][A-Za-z0-9]*\.(?:[cm]?[jt]sx?)$/;
 const REASON =

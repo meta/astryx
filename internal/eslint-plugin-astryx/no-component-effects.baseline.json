@@ -1,45 +1,21 @@
 {
-  "packages/charts/src/Chart.tsx": [
-    "component:useLayoutEffect"
-  ],
-  "packages/charts/src/ChartTooltip.tsx": [
-    "component:useEffect",
-    "component:useEffect",
-    "component:useEffect"
-  ],
-  "packages/charts/src/marks/dotGL.tsx": [
-    "component:useEffect",
-    "component:useEffect",
-    "component:useEffect"
-  ],
-  "packages/charts/src/marks/dotGLInteractive.tsx": [
-    "component:useEffect",
-    "component:useEffect",
-    "component:useEffect"
-  ],
-  "packages/charts/src/marks/heatmapGL.tsx": [
-    "component:useEffect",
-    "component:useEffect",
-    "component:useEffect"
-  ],
-  "packages/charts/src/marks/streamGL.tsx": [
-    "component:useEffect",
-    "component:useEffect",
-    "component:useEffect",
-    "component:useEffect",
-    "component:useEffect",
-    "component:useEffect"
-  ],
   "packages/core/src/AlertDialog/useAlertMotion.ts": [
     "unreasoned:useEffect",
     "unreasoned:useEffect",
-    "unreasoned:useEffect"
+    "unreasoned:useEffect",
+    "unreasoned:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/AppShell/AppShell.tsx": [
     "component:useEffect",
     "component:useEffect",
     "component:useEffect",
     "component:useEffect"
+  ],
+  "packages/core/src/AppShell/useAppShellMainId.ts": [
+    "unreasoned:useIsomorphicLayoutEffect"
+  ],
+  "packages/core/src/AvatarGroup/AvatarGroup.tsx": [
+    "component:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/BottomSheet/BottomSheet.tsx": [
     "component:useEffect",
@@ -113,7 +89,15 @@
     "component:useEffect"
   ],
   "packages/core/src/Chat/useChatDictation.ts": [
-    "unreasoned:useEffect"
+    "unreasoned:useEffect",
+    "unreasoned:useIsomorphicLayoutEffect"
+  ],
+  "packages/core/src/Chat/useChatKeyboard.ts": [
+    "unreasoned:useIsomorphicLayoutEffect",
+    "unreasoned:useIsomorphicLayoutEffect",
+    "unreasoned:useIsomorphicLayoutEffect",
+    "unreasoned:useIsomorphicLayoutEffect",
+    "unreasoned:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/Chat/useChatNewMessages.ts": [
     "unreasoned:useEffect",
@@ -123,10 +107,14 @@
     "unreasoned:useEffect"
   ],
   "packages/core/src/Chat/useSpeechRecognition.ts": [
-    "unreasoned:useEffect"
+    "unreasoned:useEffect",
+    "unreasoned:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/Chat/useTriggerMenu.tsx": [
     "unreasoned:useEffect"
+  ],
+  "packages/core/src/CheckboxInput/CheckboxInput.tsx": [
+    "component:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/CodeBlock/CodeBlock.tsx": [
     "component:useEffect",
@@ -181,7 +169,14 @@
     "component:useEffect",
     "component:useEffect",
     "component:useEffect",
-    "component:useEffect"
+    "component:useEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/DateInput/TouchDateField.tsx": [
     "component:useEffect",
@@ -244,7 +239,10 @@
     "component:useEffect",
     "component:useEffect",
     "component:useEffect",
-    "component:useEffect"
+    "component:useEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/DropdownMenu/DropdownMenuSubMenu.tsx": [
     "component:useEffect",
@@ -253,6 +251,10 @@
   "packages/core/src/DropdownMenu/MenuBottomSheet.tsx": [
     "component:useEffect"
   ],
+  "packages/core/src/DropdownMenu/useMenuOverflow.ts": [
+    "unreasoned:useIsomorphicLayoutEffect",
+    "unreasoned:useIsomorphicLayoutEffect"
+  ],
   "packages/core/src/Field/useEntryErrorReport.ts": [
     "unreasoned:useEffect",
     "unreasoned:useEffect"
@@ -260,10 +262,18 @@
   "packages/core/src/FieldStatus/useFieldStatusAnnouncement.ts": [
     "unreasoned:useEffect"
   ],
+  "packages/core/src/HoverCard/HoverCard.tsx": [
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect"
+  ],
   "packages/core/src/HoverCard/useHoverCard.tsx": [
     "unreasoned:useEffect",
     "unreasoned:useEffect",
     "unreasoned:useEffect"
+  ],
+  "packages/core/src/Item/Item.tsx": [
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/Layer/gestureCounter.ts": [
     "component:useEffect"
@@ -282,20 +292,69 @@
   ],
   "packages/core/src/Layer/useLayer.tsx": [
     "unreasoned:useEffect",
-    "unreasoned:useEffect"
+    "unreasoned:useEffect",
+    "unreasoned:useIsomorphicLayoutEffect",
+    "unreasoned:useIsomorphicLayoutEffect",
+    "unreasoned:useIsomorphicLayoutEffect",
+    "unreasoned:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/Layer/useLayerDismissal.ts": [
     "unreasoned:useEffect",
     "unreasoned:useEffect"
   ],
+  "packages/core/src/Layer/useLayerKeyboardClearance.ts": [
+    "unreasoned:useIsomorphicLayoutEffect"
+  ],
   "packages/core/src/Layer/useTouchTrigger.ts": [
     "unreasoned:useEffect",
     "unreasoned:useEffect"
   ],
+  "packages/core/src/Layout/LayoutPanel.tsx": [
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect"
+  ],
   "packages/core/src/Lightbox/Lightbox.tsx": [
     "component:useEffect",
     "component:useEffect",
-    "component:useEffect"
+    "component:useEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect"
+  ],
+  "packages/core/src/Lightbox/useZoomCore.ts": [
+    "unreasoned:useIsomorphicLayoutEffect",
+    "unreasoned:useIsomorphicLayoutEffect",
+    "unreasoned:useIsomorphicLayoutEffect"
+  ],
+  "packages/core/src/Lightbox/useZoomStage.ts": [
+    "unreasoned:useIsomorphicLayoutEffect",
+    "unreasoned:useIsomorphicLayoutEffect"
+  ],
+  "packages/core/src/List/ListReorderHandle.tsx": [
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect"
+  ],
+  "packages/core/src/List/listLayoutUpdates.ts": [
+    "component:useIsomorphicLayoutEffect"
+  ],
+  "packages/core/src/List/listReorderContext.ts": [
+    "component:useIsomorphicLayoutEffect"
+  ],
+  "packages/core/src/List/listReorderEngine.tsx": [
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect"
+  ],
+  "packages/core/src/Markdown/Markdown.tsx": [
+    "component:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/MobileNav/MobileNav.tsx": [
     "component:useEffect",
@@ -321,17 +380,30 @@
     "unreasoned:useEffect",
     "unreasoned:useEffect"
   ],
+  "packages/core/src/OverflowList/OverflowList.tsx": [
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect"
+  ],
+  "packages/core/src/Overlay/Overlay.tsx": [
+    "component:useIsomorphicLayoutEffect"
+  ],
   "packages/core/src/Pagination/Pagination.tsx": [
     "component:useEffect"
   ],
   "packages/core/src/Popover/Popover.tsx": [
     "component:useEffect",
     "component:useEffect",
-    "component:useEffect"
+    "component:useEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/Popover/usePopover.tsx": [
     "unreasoned:useEffect",
-    "unreasoned:useEffect"
+    "unreasoned:useEffect",
+    "unreasoned:useIsomorphicLayoutEffect",
+    "unreasoned:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/Popover/usePopoverSurfaceMotion.ts": [
     "unreasoned:useEffect"
@@ -353,10 +425,23 @@
   ],
   "packages/core/src/Resizable/ResizeHandle.tsx": [
     "component:useEffect",
-    "component:useEffect"
+    "component:useEffect",
+    "component:useIsomorphicLayoutEffect"
+  ],
+  "packages/core/src/Resizable/useResizable.ts": [
+    "unreasoned:useIsomorphicLayoutEffect",
+    "unreasoned:useIsomorphicLayoutEffect",
+    "unreasoned:useIsomorphicLayoutEffect",
+    "unreasoned:useIsomorphicLayoutEffect",
+    "unreasoned:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/SegmentedControl/useSegmentedSelectionMotion.ts": [
-    "unreasoned:useEffect"
+    "unreasoned:useEffect",
+    "unreasoned:useIsomorphicLayoutEffect",
+    "unreasoned:useIsomorphicLayoutEffect"
+  ],
+  "packages/core/src/SegmentedControl/useSegmentedTouchTracking.ts": [
+    "unreasoned:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/Selector/Selector.tsx": [
     "component:useEffect",
@@ -365,6 +450,12 @@
   ],
   "packages/core/src/Selector/SelectorBottomSheetFrame.tsx": [
     "component:useEffect"
+  ],
+  "packages/core/src/Selector/hooks.ts": [
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/SideNav/SideNav.tsx": [
     "component:useLayoutEffect",
@@ -380,7 +471,11 @@
   ],
   "packages/core/src/Slider/useSliderTouch.ts": [
     "unreasoned:useEffect",
-    "unreasoned:useEffect"
+    "unreasoned:useEffect",
+    "unreasoned:useIsomorphicLayoutEffect"
+  ],
+  "packages/core/src/SnapPaging/SnapPaging.ts": [
+    "component:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/Stepper/Step.tsx": [
     "component:useLayoutEffect"
@@ -389,16 +484,33 @@
     "component:useEffect",
     "component:useEffect"
   ],
+  "packages/core/src/Swipe/useSwipeAction.ts": [
+    "unreasoned:useIsomorphicLayoutEffect",
+    "unreasoned:useIsomorphicLayoutEffect"
+  ],
   "packages/core/src/Switch/Switch.tsx": [
-    "component:useEffect"
+    "component:useEffect",
+    "component:useIsomorphicLayoutEffect"
+  ],
+  "packages/core/src/Switch/useSwitchTouch.ts": [
+    "unreasoned:useIsomorphicLayoutEffect",
+    "unreasoned:useIsomorphicLayoutEffect",
+    "unreasoned:useIsomorphicLayoutEffect",
+    "unreasoned:useIsomorphicLayoutEffect",
+    "unreasoned:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/TabList/TabList.tsx": [
     "component:useEffect",
-    "component:useEffect"
+    "component:useEffect",
+    "component:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/Table/plugins/columnResize/useTableColumnResize.tsx": [
     "unreasoned:useEffect",
-    "unreasoned:useEffect"
+    "unreasoned:useEffect",
+    "unreasoned:useIsomorphicLayoutEffect"
+  ],
+  "packages/core/src/Table/plugins/columnSettings/useTableColumnSettingsState.tsx": [
+    "unreasoned:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/Table/plugins/infiniteScroll/useTableInfiniteScroll.tsx": [
     "unreasoned:useEffect",
@@ -418,12 +530,24 @@
   "packages/core/src/Table/plugins/selection/useTableSelection.tsx": [
     "unreasoned:useEffect"
   ],
+  "packages/core/src/Table/plugins/selection/useTableSelectionState.tsx": [
+    "unreasoned:useIsomorphicLayoutEffect"
+  ],
   "packages/core/src/Table/plugins/stickyColumns/useTableStickyColumns.tsx": [
     "unreasoned:useLayoutEffect",
     "unreasoned:useLayoutEffect"
   ],
   "packages/core/src/Table/plugins/tree/useTableTreeData.tsx": [
     "unreasoned:useEffect"
+  ],
+  "packages/core/src/Table/plugins/tree/useTableTreeState.tsx": [
+    "unreasoned:useIsomorphicLayoutEffect"
+  ],
+  "packages/core/src/Table/plugins/virtualization/useTableColumnWindow.ts": [
+    "unreasoned:useIsomorphicLayoutEffect"
+  ],
+  "packages/core/src/Table/plugins/virtualization/useTableWindow.ts": [
+    "unreasoned:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/Table/useBaseTablePlugins.ts": [
     "unreasoned:useEffect"
@@ -444,6 +568,9 @@
   "packages/core/src/Timestamp/Timestamp.tsx": [
     "component:useEffect",
     "component:useEffect"
+  ],
+  "packages/core/src/Timestamp/TimestampHoverCard.tsx": [
+    "component:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/Toast/Toast.tsx": [
     "component:useEffect",
@@ -466,14 +593,23 @@
   ],
   "packages/core/src/Tokenizer/TokenizerBottomSheet.tsx": [
     "component:useEffect",
-    "component:useEffect"
+    "component:useEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect"
+  ],
+  "packages/core/src/Tooltip/Tooltip.tsx": [
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/Tooltip/useTooltip.tsx": [
     "unreasoned:useEffect",
     "unreasoned:useEffect",
     "unreasoned:useEffect",
     "unreasoned:useEffect",
-    "unreasoned:useEffect"
+    "unreasoned:useEffect",
+    "unreasoned:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/TopNav/TopNavMegaMenu.tsx": [
     "component:useEffect"
@@ -488,20 +624,50 @@
     "component:useEffect",
     "component:useEffect",
     "component:useEffect",
-    "component:useInsertionEffect"
+    "component:useInsertionEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect"
+  ],
+  "packages/core/src/gestures/gestureSync.ts": [
+    "component:useIsomorphicLayoutEffect"
+  ],
+  "packages/core/src/gestures/useFingerScroll.ts": [
+    "unreasoned:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/gestures/useGestureRecognizer.ts": [
-    "unreasoned:useEffect"
+    "unreasoned:useEffect",
+    "unreasoned:useIsomorphicLayoutEffect",
+    "unreasoned:useIsomorphicLayoutEffect"
+  ],
+  "packages/core/src/gestures/usePressTracker.ts": [
+    "unreasoned:useIsomorphicLayoutEffect",
+    "unreasoned:useIsomorphicLayoutEffect",
+    "unreasoned:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/hooks/ModalAnnounceProvider.tsx": [
     "component:useEffect",
-    "component:useEffect"
+    "component:useEffect",
+    "component:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/hooks/useActionGroupTracking.ts": [
-    "unreasoned:useEffect"
+    "unreasoned:useEffect",
+    "unreasoned:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/hooks/useAnnounceRenderedText.ts": [
     "unreasoned:useEffect"
+  ],
+  "packages/core/src/hooks/useAttachment.ts": [
+    "unreasoned:useIsomorphicLayoutEffect",
+    "unreasoned:useIsomorphicLayoutEffect"
+  ],
+  "packages/core/src/hooks/useAutoMediaMode.ts": [
+    "unreasoned:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/hooks/useBusyAnnouncement.ts": [
     "unreasoned:useEffect"
@@ -518,6 +684,9 @@
   "packages/core/src/hooks/useDevWarning.ts": [
     "unreasoned:useEffect"
   ],
+  "packages/core/src/hooks/useDragToSnapPoints.ts": [
+    "unreasoned:useIsomorphicLayoutEffect"
+  ],
   "packages/core/src/hooks/useFocusTrap.ts": [
     "unreasoned:useEffect",
     "unreasoned:useEffect",
@@ -525,6 +694,9 @@
     "unreasoned:useEffect",
     "unreasoned:useEffect",
     "unreasoned:useEffect"
+  ],
+  "packages/core/src/hooks/useGridFocus.ts": [
+    "unreasoned:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/hooks/useHighlightedOptionScroll.ts": [
     "unreasoned:useEffect",
@@ -542,21 +714,36 @@
     "unreasoned:useEffect"
   ],
   "packages/core/src/hooks/useKeyboardHint.tsx": [
-    "unreasoned:useEffect"
+    "unreasoned:useEffect",
+    "unreasoned:useIsomorphicLayoutEffect"
+  ],
+  "packages/core/src/hooks/useListFocus.ts": [
+    "unreasoned:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/hooks/useLongPress.ts": [
-    "unreasoned:useEffect"
+    "unreasoned:useEffect",
+    "unreasoned:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/hooks/useMenuHover.ts": [
     "unreasoned:useEffect",
     "unreasoned:useEffect",
-    "unreasoned:useEffect"
+    "unreasoned:useEffect",
+    "unreasoned:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/hooks/useMenuPress.ts": [
     "unreasoned:useEffect"
   ],
+  "packages/core/src/hooks/useOverflow.ts": [
+    "unreasoned:useIsomorphicLayoutEffect"
+  ],
   "packages/core/src/hooks/usePager.ts": [
-    "unreasoned:useEffect"
+    "unreasoned:useEffect",
+    "unreasoned:useIsomorphicLayoutEffect",
+    "unreasoned:useIsomorphicLayoutEffect",
+    "unreasoned:useIsomorphicLayoutEffect"
+  ],
+  "packages/core/src/hooks/usePanGesture.ts": [
+    "unreasoned:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/hooks/usePressFeedback.ts": [
     "unreasoned:useEffect"
@@ -567,8 +754,16 @@
   "packages/core/src/hooks/useScrollOverflow.ts": [
     "unreasoned:useEffect"
   ],
+  "packages/core/src/hooks/useScrollableArea.ts": [
+    "unreasoned:useIsomorphicLayoutEffect",
+    "unreasoned:useIsomorphicLayoutEffect",
+    "unreasoned:useIsomorphicLayoutEffect"
+  ],
   "packages/core/src/hooks/useStreamingText.ts": [
     "unreasoned:useEffect"
+  ],
+  "packages/core/src/hooks/useTreeFocus.ts": [
+    "unreasoned:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/hooks/useTypeahead.ts": [
     "unreasoned:useEffect"
@@ -578,7 +773,10 @@
   ],
   "packages/core/src/theme/Theme.tsx": [
     "component:useEffect",
-    "component:useInsertionEffect"
+    "component:useInsertionEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect"
   ],
   "packages/core/src/utils/interactionModality.ts": [
     "component:useEffect",
@@ -591,6 +789,15 @@
   "packages/core/src/utils/useFocusLeavingChange.ts": [
     "unreasoned:useLayoutEffect",
     "unreasoned:useLayoutEffect"
+  ],
+  "packages/core/src/virtualization/useInlineListWindow.ts": [
+    "unreasoned:useIsomorphicLayoutEffect"
+  ],
+  "packages/core/src/virtualization/useListFocusIsland.ts": [
+    "unreasoned:useIsomorphicLayoutEffect"
+  ],
+  "packages/core/src/virtualization/useListWindow.ts": [
+    "unreasoned:useIsomorphicLayoutEffect"
   ],
   "packages/lab/src/Chart/Chart.tsx": [
     "component:useLayoutEffect"
@@ -764,80 +971,18 @@
     "component:useEffect",
     "component:useEffect",
     "component:useEffect",
-    "component:useEffect"
+    "component:useEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect",
+    "component:useIsomorphicLayoutEffect"
   ],
   "packages/lab/src/internal/useScrollEdgeEffect.ts": [
     "unreasoned:useEffect"
   ],
   "packages/lab/src/useStatusAnnouncement.ts": [
     "unreasoned:useEffect"
-  ],
-  "packages/richtext/src/RichTextEditor.tsx": [
-    "component:useEffect",
-    "component:useEffect",
-    "component:useEffect",
-    "component:useEffect"
-  ],
-  "packages/richtext/src/RichTextEditorToolbar.tsx": [
-    "component:useEffect"
-  ],
-  "packages/richtext/src/RichTextView.tsx": [
-    "component:useEffect",
-    "component:useEffect"
-  ],
-  "packages/richtext/src/internal/BlockDirectionPlugin.tsx": [
-    "component:useLayoutEffect"
-  ],
-  "packages/richtext/src/internal/CodeBackspacePlugin.tsx": [
-    "component:useEffect"
-  ],
-  "packages/richtext/src/internal/CodeBlockHeaderPlugin.tsx": [
-    "component:useEffect"
-  ],
-  "packages/richtext/src/internal/CodePastePlugin.tsx": [
-    "component:useEffect"
-  ],
-  "packages/richtext/src/internal/CodeSyntaxPlugin.tsx": [
-    "component:useEffect"
-  ],
-  "packages/richtext/src/internal/CodeTabPlugin.tsx": [
-    "component:useEffect"
-  ],
-  "packages/richtext/src/internal/DisabledLinkGuardPlugin.tsx": [
-    "component:useEffect"
-  ],
-  "packages/richtext/src/internal/ImageSourceCaretPlugin.tsx": [
-    "component:useEffect"
-  ],
-  "packages/richtext/src/internal/ListItemShortcutsPlugin.tsx": [
-    "component:useEffect"
-  ],
-  "packages/richtext/src/internal/MarkdownExtensionsPlugin.tsx": [
-    "component:useEffect",
-    "component:useEffect",
-    "component:useEffect",
-    "component:useEffect"
-  ],
-  "packages/richtext/src/internal/SelectAllScopePlugin.tsx": [
-    "component:useEffect"
-  ],
-  "packages/richtext/src/internal/TableColumnFloorPlugin.tsx": [
-    "component:useEffect"
-  ],
-  "packages/richtext/src/internal/TablePastePlugin.tsx": [
-    "component:useEffect"
-  ],
-  "packages/richtext/src/internal/TableScrollRegionPlugin.tsx": [
-    "component:useEffect"
-  ],
-  "packages/richtext/src/internal/TaskCheckboxPlugin.tsx": [
-    "component:useEffect",
-    "component:useEffect"
-  ],
-  "packages/richtext/src/internal/ToolbarLinkPopover.tsx": [
-    "component:useEffect"
-  ],
-  "packages/vega/src/VegaChart.tsx": [
-    "component:useEffect"
   ]
 }

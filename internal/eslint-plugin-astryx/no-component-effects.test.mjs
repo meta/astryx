@@ -50,6 +50,14 @@ ruleTester.run('no-component-effects', rule, {
       code: `function Button() {\n  ${REASON}\n  React.useLayoutEffect(() => {});\n  return null;\n}`,
       errors: [{messageId: 'component', data: {hook: 'useLayoutEffect'}}],
     },
+    // Core's useIsomorphicLayoutEffect wrapper counts as an Effect.
+    {
+      filename: COMPONENT,
+      code: 'function Button() { useIsomorphicLayoutEffect(() => {}); return null; }',
+      errors: [
+        {messageId: 'component', data: {hook: 'useIsomorphicLayoutEffect'}},
+      ],
+    },
     // A hook's Effect without its reason, or with half of one.
     {
       filename: HOOK,
