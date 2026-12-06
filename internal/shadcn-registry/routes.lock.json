@@ -4398,6 +4398,11 @@
       "aliases": []
     },
     {
+      "name": "hook-use-input-mask",
+      "path": "hooks/use-input-mask",
+      "aliases": []
+    },
+    {
       "name": "hook-use-input-status-icon",
       "path": "hooks/use-input-status-icon",
       "aliases": []

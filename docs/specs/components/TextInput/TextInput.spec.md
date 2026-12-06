@@ -18,7 +18,7 @@ verified_by:
     packages/core/src/TextInput/__tests__/TextInput.a11y.chromium.spec.ts,
     packages/core/src/InputGroup/InputGroup.test.tsx,
   ]
-modules: []
+modules: [module:TextInput/useInputMask]
 families: [family:input-fields]
 design_specs: [design:reduced-motion]
 architecture:
