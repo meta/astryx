@@ -4,7 +4,8 @@
 
 /**
  * @file SelectorOption.tsx
- * @input Uses Item, Icon, and the Selector row layout context
+ * @input Uses Item, Icon, the Selector row layout context, and the static
+ *   label row (SelectorStaticLabelRow) for a label-only option
  * @output Exports SelectorOption component for custom option rendering; its
  *   `ref` and DOM props reach the row
  * @position Sub-component; used by Selector and consumers for custom options
@@ -17,6 +18,7 @@ import * as stylex from '@stylexjs/stylex';
 import type {StyleXStyles} from '@stylexjs/stylex';
 import {renderIconSlot, type IconType} from '../Icon';
 import {Item} from '../Item';
+import {SelectorStaticLabelRow} from './SelectorStaticLabelRow';
 import {useSelectorRowLayout} from './SelectorRowLayoutContext';
 import type {BaseProps} from '../BaseProps';
 import {mergeProps} from '../utils';
@@ -210,10 +212,34 @@ export function SelectorOption({
   // A height-pinned host (the trigger inside an InputGroup) overrides the
   // caller's choice: the row physically cannot be two lines there.
   const enforcedLayout = useSelectorRowLayout();
+  const domProps = rowDomProps(rest);
+
+  // A label-only row skips Item's hooks, so a long list mounts faster.
+  if (
+    typeof label === 'string' &&
+    icon == null &&
+    description == null &&
+    endContent == null &&
+    Object.keys(domProps).length === 0
+  ) {
+    const merged = mergeProps(themeProps('selector-option'), {
+      className,
+      style,
+    });
+    return (
+      <SelectorStaticLabelRow
+        ref={ref}
+        label={label}
+        xstyle={[embeddedStyles.root, xstyle]}
+        className={merged.className}
+        style={merged.style}
+      />
+    );
+  }
 
   return (
     <Item
-      {...rowDomProps(rest)}
+      {...domProps}
       ref={ref}
       startContent={
         icon
