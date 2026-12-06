@@ -5,11 +5,11 @@
  * @input Focus events on a layer's root and in the page that holds its frame.
  * @output The element that opens a layer (`layerOpener`), also after focus
  *   moved into the layer or its frame as it opened (`noteFocusEnteringLayer`,
- *   `keepFocusHistory`), and a root's repair of the focus its removal loses
+ *   and the page's `focusout` stream it reads from load), and a root's repair of the focus its removal loses
  *   while the layer is open (`attachLayerFocus`).
- * @position Part of focus return, beside focusReturn.ts; Dialog, Drawer and
- *   BottomSheet import it. It is a module of its own so a page that loads a
- *   layer only lazily loads it with that layer.
+ * @position Part of focus return, beside focusReturn.ts; Dialog, Drawer,
+ *   BottomSheet and BottomSheetSwitcher import it. It is a module of its own
+ *   so a page that loads a layer only lazily loads it with that layer.
  */
 
 import {
@@ -18,15 +18,16 @@ import {
   restoreLayerFocus,
   type LayerFocusRecord,
 } from './focusReturn';
+import {subscribeInput} from './inputStream';
 import {sharedWeakMap} from './sharedRealm';
 import {isElement} from './nodeType';
 
 // Per page, the element that just lost the page's focus to nothing, as focus
-// that moves into a frame does. It holds only until that focus move ends (the
-// next microtask), so it names the control that handed focus into a frame in
-// that same move, never one the person left before. Per layer, the element
-// focus came from as it last entered the layer from outside: an `autoFocus`
-// field takes focus while React commits it, before the layer opens.
+// that moves into a frame does. It holds until the focus move ends. So it
+// names only the control that handed focus into the frame. Per layer, the
+// element focus came from as it last entered the layer from outside: an
+// `autoFocus` field takes focus while React commits it, before the layer
+// opens.
 function sources() {
   return sharedWeakMap<Document | Element, {element: Element | null}>(
     'utils/focus-return-opener/sources',
@@ -34,33 +35,22 @@ function sources() {
   );
 }
 
-/**
- * Keeps the element that just lost the page's focus to nothing, for the life
- * of the page, through one passive capture `focusout` listener. A layer in a
- * frame of that page reads it as focus enters the layer, also a layer that
- * mounts already open with a field that takes focus. Each layer module calls
- * it once as it loads; later calls do nothing.
- */
-export function keepFocusHistory(): void {
-  if (typeof document === 'undefined' || sources().has(document)) {
-    return;
-  }
+// The page's shared `focusout` input stream keeps that element, from the
+// moment a layer module loads, so a layer that mounts already open in a frame
+// with a field that takes focus also finds its opener.
+if (typeof window !== 'undefined') {
   const state: {element: Element | null} = {element: null};
   sources().set(document, state);
-  document.addEventListener(
-    'focusout',
-    event => {
-      const from = event.target;
-      state.element =
-        isElement(from) && event.relatedTarget == null ? from : null;
-      queueMicrotask(() => {
-        if (state.element === from) {
-          state.element = null;
-        }
-      });
-    },
-    true,
-  );
+  subscribeInput(window, 'focusout', event => {
+    const from = event.target;
+    state.element =
+      isElement(from) && event.relatedTarget == null ? from : null;
+    queueMicrotask(() => {
+      if (state.element === from) {
+        state.element = null;
+      }
+    });
+  });
 }
 
 /** The frame element that holds `doc` in its parent page; null for a page across origins. */

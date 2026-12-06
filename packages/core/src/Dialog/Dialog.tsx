@@ -101,7 +101,6 @@ import {
 } from '../utils/focusReturn';
 import {
   attachLayerFocus,
-  keepFocusHistory,
   layerOpener,
   noteFocusEnteringLayer,
 } from '../utils/focusReturnOpener';
@@ -117,10 +116,6 @@ import {
 import {useMergedRefs} from '../hooks/useMergedRefs';
 
 type PointerHandler = (event: React.PointerEvent<HTMLDialogElement>) => void;
-
-// A dialog in a frame, also one that mounts already open with a field that
-// takes focus, finds the page's control that handed focus into the frame.
-keepFocusHistory();
 
 /**
  * Calculate a directional translate offset for dialog entry animation.
@@ -741,7 +736,8 @@ export function Dialog({
         focusRecordRef.current = trackLayerFocus({
           getLayer: () => dialogRef.current,
           opener,
-          doc: opener?.ownerDocument,
+          // The opener's own document, also for an opener the return skips.
+          doc: found?.ownerDocument,
           isFocusMovedInOnOpen: true,
           // The ring follows the last input in the opener's own document.
           focus: element => {

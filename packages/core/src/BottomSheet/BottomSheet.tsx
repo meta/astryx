@@ -68,6 +68,7 @@ import * as stylex from '@stylexjs/stylex';
 import type {BaseProps} from '../BaseProps';
 import type {DialogPurpose} from '../Dialog';
 import type {SpacingStep} from '../utils/types';
+import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {isNode} from '../utils/nodeType';
 import {subscribeInput} from '../utils/inputStream';
 import {isFocusDetached} from '../utils/isFocusDetached';
@@ -91,11 +92,7 @@ import {
   prepareFocusRepairOnRemoval,
   returnFocusForLastInput,
 } from '../utils/focusReturn';
-import {
-  keepFocusHistory,
-  layerOpener,
-  noteFocusEnteringLayer,
-} from '../utils/focusReturnOpener';
+import {layerOpener, noteFocusEnteringLayer} from '../utils/focusReturnOpener';
 import {useInteractionModalityTracking} from '../utils/interactionModality';
 import {
   BottomSheetPanel,
@@ -142,10 +139,6 @@ import {BottomSheetEscapeContext} from './bottomSheetEscape';
 import {layerClickBoundary} from '../Layer/layerClickBoundary';
 import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 import {useBackdropPress} from '../Layer/useBackdropPress';
-
-// A sheet in a frame, also one that mounts already open with a field that
-// takes focus, finds the page's control that handed focus into the frame.
-keepFocusHistory();
 
 const styles = stylex.create({
   dialog: {
@@ -1359,7 +1352,10 @@ function SwitcherBottomSheetItem({
       id={isHostSheet ? switcherId : undefined}
       data-testid={isHostSheet ? switcherTestId : undefined}
       ref={handleDialogElementChange}
-      onFocusCapture={noteFocusEnteringLayer}
+      onFocusCapture={chainEventHandlers(
+        noteFocusEnteringLayer,
+        switcherDialogProps.onFocusCapture,
+      )}
       aria-label={
         switcherAriaLabel ??
         (switcherAriaLabelledBy == null ? label : undefined)

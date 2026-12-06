@@ -1471,6 +1471,53 @@ describe('Dialog', () => {
         expect(earlier).not.toHaveFocus();
       });
 
+      it("falls back to the page's main landmark when a dialog in the frame opened from a page SVG control closes", () => {
+        function Harness({isOpen}: {isOpen: boolean}) {
+          return (
+            <main tabIndex={-1}>
+              <svg tabIndex={0} role="button" aria-label="Open from the page" />
+              {createPortal(
+                <Dialog
+                  isOpen={isOpen}
+                  onOpenChange={() => {}}
+                  aria-label="Review">
+                  <button type="button">Inside</button>
+                </Dialog>,
+                secondDocument.body,
+              )}
+            </main>
+          );
+        }
+        const {rerender} = render(<Harness isOpen={false} />);
+        const opener = screen.getByRole('button', {name: 'Open from the page'});
+        act(() => opener.focus());
+        rerender(<Harness isOpen />);
+
+        // Focus moves into the frame, and the page then reports only the
+        // frame as focused, as a browser does.
+        const frame = secondDocument.defaultView!.frameElement!;
+        act(() => {
+          opener.blur();
+          within(secondDocument.body)
+            .getByRole('button', {name: 'Inside', hidden: true})
+            .focus();
+        });
+        const pageFocus = vi
+          .spyOn(document, 'activeElement', 'get')
+          .mockReturnValue(frame);
+        const main = screen.getByRole('main');
+        const focusMain = vi.spyOn(main, 'focus');
+        try {
+          rerender(<Harness isOpen={false} />);
+        } finally {
+          pageFocus.mockRestore();
+        }
+
+        // Focus return does not take a non-HTML opener; its stand-in is the
+        // page's main landmark, not one in the frame.
+        expect(focusMain).toHaveBeenCalled();
+      });
+
       it('takes the ring from the last input in its own document', () => {
         __resetInteractionModalityForTest();
         const {rerender} = render(<SecondDocumentDialog isOpen={false} />);

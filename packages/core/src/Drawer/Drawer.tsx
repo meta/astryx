@@ -85,10 +85,7 @@ import {layerClickBoundary} from '../Layer/layerClickBoundary';
 import {ModalAnnounceProvider} from '../hooks/ModalAnnounceProvider';
 import {composeEventHandlers, mergeProps, themeProps} from '../utils';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
-import {
-  keepFocusHistory,
-  noteFocusEnteringLayer,
-} from '../utils/focusReturnOpener';
+import {noteFocusEnteringLayer} from '../utils/focusReturnOpener';
 import {container, overlayPaddingReset} from '../Layout';
 import {
   containerPaddingBlockEndVarStyles,
@@ -100,10 +97,6 @@ import {
 import type {SpacingStep, SpacingToken} from '../Layout';
 import {useDrawerDialogPresence} from './useDrawerDialogPresence';
 import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
-
-// A drawer in a frame, also one that mounts already open with a field that
-// takes focus, finds the page's control that handed focus into the frame.
-keepFocusHistory();
 
 type PointerHandler = (event: React.PointerEvent<HTMLDialogElement>) => void;
 

@@ -1410,6 +1410,23 @@ describe('BottomSheetSwitcher', () => {
     }
   });
 
+  it("forwards a consumer's onFocusCapture to the step dialog", () => {
+    const onFocusCapture = vi.fn();
+    render(
+      <BottomSheetSwitcher
+        activeSheet="search"
+        onActiveSheetChange={() => {}}
+        onFocusCapture={onFocusCapture}>
+        <BottomSheet sheetId="search" label="Search" data-testid="search-sheet">
+          <button type="button">Inside</button>
+        </BottomSheet>
+      </BottomSheetSwitcher>,
+    );
+    act(() => screen.getByRole('button', {name: 'Inside'}).focus());
+
+    expect(onFocusCapture).toHaveBeenCalled();
+  });
+
   it('captures a new focus trigger after switching through non-modal mode', () => {
     render(<ModeSwitchFlow />);
     const firstOpener = screen.getByRole('button', {name: 'Open first modal'});
