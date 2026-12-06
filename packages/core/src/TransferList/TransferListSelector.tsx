@@ -16,7 +16,8 @@
  * - /docs/specs/components/TransferList/TransferListSelector.spec.md
  */
 
-import {useCallback, useState, type ReactNode} from 'react';
+import type {ReactNode} from 'react';
+import {useDraftState} from '../hooks/useDraftState';
 import * as stylex from '@stylexjs/stylex';
 import {Button} from '../Button/Button';
 import {
@@ -174,6 +175,22 @@ export type TransferListSelectorProps<T extends string = string> = Omit<
     reorderable?: Reorderable<T>;
   };
 
+interface DraftSource<T> {
+  readonly value: ReadonlyArray<T>;
+  readonly commitBehavior: unknown;
+}
+
+function draftFromSource<T>(source: DraftSource<T>): ReadonlyArray<T> {
+  return [...source.value];
+}
+
+function isSameDraftSource<T>(a: DraftSource<T>, b: DraftSource<T>): boolean {
+  return (
+    areOrderedValuesEqual(a.value, b.value) &&
+    Object.is(a.commitBehavior, b.commitBehavior)
+  );
+}
+
 /**
  * A transfer-list field that opens in a selector popover.
  *
@@ -232,25 +249,11 @@ export function TransferListSelector<T extends string = string>({
     applyLabelFromProps ?? t('@astryx.transferListSelector.apply');
   const cancelLabel =
     cancelLabelFromProps ?? t('@astryx.transferListSelector.cancel');
-  const [draftValue, setDraftValue] = useState<ReadonlyArray<T>>(value);
-
-  const resetDraft = useCallback(() => {
-    setDraftValue([...value]);
-  }, [value]);
-
   // A changed applied value or commit behavior discards the staged draft.
-  // Adjusted during render, so no commit paints the discarded draft.
-  const [draftSource, setDraftSource] = useState(() => ({
-    value: [...value],
-    commitBehavior,
-  }));
-  if (
-    !areOrderedValuesEqual(draftSource.value, value) ||
-    !Object.is(draftSource.commitBehavior, commitBehavior)
-  ) {
-    setDraftSource({value: [...value], commitBehavior});
-    setDraftValue([...value]);
-  }
+  const [draftValue, setDraftValue, resetDraft] = useDraftState<
+    DraftSource<T>,
+    ReadonlyArray<T>
+  >({value, commitBehavior}, draftFromSource, isSameDraftSource);
 
   const resolvedWidth =
     typeof width === 'number'
