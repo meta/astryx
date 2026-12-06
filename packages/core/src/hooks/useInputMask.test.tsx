@@ -197,6 +197,19 @@ describe('useInputMask', () => {
     expect(event.target.value).toBe('(+1) 555 123');
   });
 
+  it('drops a country code pasted at the start of an empty field', () => {
+    const onChange = vi.fn();
+    const {result} = renderHook(() =>
+      useInputMask({mask: COUNTRY, value: '', onChange}),
+    );
+
+    const event = changeEvent('+1 555', 6, 'insertFromPaste');
+    act(() => result.current.inputProps.onChange(event.target.value, event));
+
+    expect(onChange).toHaveBeenCalledWith('555', event);
+    expect(event.target.value).toBe('(+1) 555');
+  });
+
   it('moves the caret across a run of separators that Backspace reaches', () => {
     const onChange = vi.fn();
     const {result} = renderHook(() =>
