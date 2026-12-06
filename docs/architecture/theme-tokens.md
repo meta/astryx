@@ -238,17 +238,15 @@ then have contradictory winners.
   `#445564`, has the hue and chroma of `--color-icon-secondary` (`#4E606F`)
   and is the smallest drop in CIE L* that meets 4.5:1 on every default tint.
   The lowest pair is `--color-background-gray` over the page body (4.52:1).
-- **INV16 — Size tokens compile to `rem`.** A theme writes `px`, and the theme
-  build converts each size token at a 16px root, so control sizes scale with
-  the text size. The size tokens are `--size-element-sm`, `--size-element-md`,
-  `--size-element-lg`, `--radius-inner`, `--radius-element`,
-  `--radius-container`, `--radius-page` and `--radius-chat`, and Core's
-  defaults for them are `rem` (`--size-element-md` is `2rem`, 32px at the
-  default root) or follow one that is (`--radius-chat` is
-  `var(--radius-container)`). These tokens
-  stay `px`: `--border-width`, `--focus-outline-width`,
-  `--focus-outline-offset`, `--radius-none`, `--radius-full` and the
-  `--shadow-*` tokens.
+- **INV16 — Size tokens are `rem`.** Core's defaults for `--size-element-sm`,
+  `--size-element-md`, `--size-element-lg`, `--radius-inner`,
+  `--radius-element`, `--radius-container` and `--radius-page` are `rem` at a
+  16px root (`--size-element-md` is `2rem`, 32px at the default root), and
+  `--radius-chat` follows `--radius-container`, so control sizes scale with the
+  text size. A theme's `px` values for them compile to `rem`
+  (`architecture:theme-authoring-contract` INV17). These tokens stay `px`:
+  `--border-width`, `--focus-outline-width`, `--focus-outline-offset`,
+  `--radius-none`, `--radius-full` and the `--shadow-*` tokens.
 
 This record does not own:
 
@@ -369,7 +367,8 @@ The owner said: "You can ise rem", for the element-size tokens a Button's
 height comes from. She then chose to "Keep the four groups in px (hairlines,
 focus ring, radius sentinels, shadows)", with everything else compiling to
 `rem` (INV16). A theme keeps writing `px`, and the theme build converts each
-size token with the type scale's own 16px-root conversion, so a reader who
+size token with the type scale's own 16px-root conversion
+(`architecture:theme-authoring-contract` INV17), so a reader who
 raises the text size gets larger controls and corners in proportion. A border
 and a focus ring keep their crisp `px` width, and browser zoom still scales
 them.
