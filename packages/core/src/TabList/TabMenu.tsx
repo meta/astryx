@@ -40,6 +40,7 @@ import {useMenuOverflow} from '../DropdownMenu/useMenuOverflow';
 import {useTabListContext} from './TabListContext';
 import type {TabListSize} from './TabListContext';
 import {tabScope} from './tab.markers.stylex';
+import {tabFocusRing} from './tabFocusRing.stylex';
 import {composeEventHandlers, mergeProps} from '../utils';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import type {BaseProps} from '../BaseProps';
@@ -394,6 +395,7 @@ export function TabMenu({
             sizeStyles[size],
             hasSelectedOption && styles.triggerSelected,
             tabScope,
+            tabFocusRing.inside,
             xstyle,
           ),
           className,
