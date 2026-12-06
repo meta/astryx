@@ -609,7 +609,8 @@ describe('ChatComposerInput', () => {
         await waiting;
       });
 
-      expect(screen.getByRole('textbox').textContent).toBe('abc');
+      // The boundary shows the input again once the sibling resumes.
+      expect((await screen.findByRole('textbox')).textContent).toBe('abc');
     });
 
     it('places caret at end after a programmatic value change while focused', () => {
