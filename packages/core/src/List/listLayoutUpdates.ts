@@ -90,7 +90,11 @@ export function keepPresentation(row: HTMLElement): void {
   keepStyles(row, styled);
 }
 
-/** The layout calls a handle carries, or null for a handle made without them. */
+/**
+ * The layout calls a handle carries, or null for a handle made without them.
+ * A handle from an older copy of Core carries calls without a tracker; its
+ * rows change at once.
+ */
 function layoutCallsOf(handle: AnimatedLayout): ListLayoutCalls | null {
   return (
     (handle as {readonly [LIST_LAYOUT]?: ListLayoutCalls})[LIST_LAYOUT] ?? null
@@ -111,7 +115,7 @@ export function useListLayoutUpdates(
     measuredRef.current = null;
     const list = listRef.current;
     const calls = animatedLayout == null ? null : layoutCallsOf(animatedLayout);
-    if (list == null || animatedLayout == null || calls == null) {
+    if (list == null || animatedLayout == null || calls?.tracker == null) {
       return;
     }
     const {tracker} = calls;
@@ -136,7 +140,7 @@ export function useListLayoutUpdates(
       measured == null ||
       list == null ||
       animatedLayout == null ||
-      calls == null
+      calls?.tracker == null
     ) {
       return;
     }
