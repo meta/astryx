@@ -296,7 +296,7 @@ describe('gap sections', () => {
 });
 
 describe('paths', () => {
-  it('reads spec and architecture records, never plans', () => {
+  it('reads spec, architecture, family and design records, never plans', () => {
     expect(isStatusCheckedPath('docs/specs/AST-001/spec.md')).toBe(true);
     expect(
       isStatusCheckedPath('docs/specs/components/Table/Table.spec.md'),
@@ -305,7 +305,7 @@ describe('paths', () => {
       isStatusCheckedPath('docs/architecture/knowledge-contracts.md'),
     ).toBe(true);
     expect(isStatusCheckedPath('docs/specs/AST-001/plan.md')).toBe(false);
-    expect(isStatusCheckedPath('docs/families/action-groups.md')).toBe(false);
-    expect(isStatusCheckedPath('docs/design/bidirectionality.md')).toBe(false);
+    expect(isStatusCheckedPath('docs/families/action-groups.md')).toBe(true);
+    expect(isStatusCheckedPath('docs/design/bidirectionality.md')).toBe(true);
   });
 });

@@ -1,12 +1,12 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file Find temporary project status in spec and architecture records.
+ * @file Find temporary project status in knowledge records.
  * @input A record's Markdown text, or a repository path
  * @output Build-status and sequencing phrases, each at the line where it
- *         starts, also when it wraps across lines; `pnpm check:knowledge`
- *         prints them as warnings and never fails on them
- * @position Advisory record-writing check beside scripts/check-knowledge.mjs
+ *         starts, also when it wraps across lines; the record hygiene check
+ *         fails on one its baseline does not hold
+ * @position Record-writing check beside scripts/check-knowledge.mjs
  */
 
 /**
@@ -33,6 +33,10 @@ export const STATUS_PHRASES = [
   'adopts it first',
   'lands before',
   'phase 1',
+  'pending owner review',
+  'pending engineering-owner review',
+  'implementation pending',
+  'follow-up pull request',
 ];
 
 /**
@@ -58,7 +62,12 @@ export const BEHAVIOR_CONTEXTS = [
 ];
 
 /** Record roots the check reads. */
-export const CHECKED_ROOTS = ['docs/specs/', 'docs/architecture/'];
+export const CHECKED_ROOTS = [
+  'docs/specs/',
+  'docs/architecture/',
+  'docs/families/',
+  'docs/design/',
+];
 
 /** Paths the check never reads: a plan orders work by design. */
 export const EXCLUDED_PATHS = [/^docs\/specs\/[^/]+\/plan\.md$/];
