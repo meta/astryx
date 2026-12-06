@@ -141,11 +141,13 @@ Membership follows public responsibility, not an import of Button or a rendered
   derive from the effective in-flight value rather than a stale committed value.
 - **FR7 — Shared size preserves family geometry.** Every member's minimum
   height is its size's element-size token (`--size-element-sm|md|lg`), unless
-  a caller's `xstyle` sets `minHeight`, which replaces it; its block padding is
+  a caller's `xstyle` sets `minHeight`, which replaces that floor; a caller
+  that sets `minHeight` with `height` sizes the member, and `minHeight` alone
+  leaves it at the token. Its block padding is
   `(element size − the label's line height) / 2`, derived from the token and
-  the label's line height either way. A member whose label does not wrap is
-  exactly its size token, at every zoom level and text size and under any
-  theme. An icon-only member is square at that size. Implementation gap: in
+  the label's line height either way. A member whose label does not wrap and
+  whose caller sets no height is exactly its size token, at every zoom level
+  and text size and under any theme. An icon-only member is square at that size. Implementation gap: in
   the Butter theme an `sm` icon-only member is 34 by 32, because the theme's
   inline padding is wider than the token leaves. Button and IconButton
   MUST default an Astryx Icon in their owned icon slot to `sm` for `sm` and

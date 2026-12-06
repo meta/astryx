@@ -286,8 +286,9 @@ const styles = stylex.create({
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     minWidth: 0,
-    // A label line taller than the button is cut evenly at its edges.
-    maxBlockSize: '100%',
+    // A label line taller than the button is cut evenly at its edges. The box
+    // may reach into the padding, so a border never cuts a line that fits.
+    maxBlockSize: 'calc(100% + var(--_button-label-room, 0px))',
     alignContent: 'unsafe center',
   },
   link: {
@@ -308,16 +309,19 @@ const sizeStyles = stylex.create({
     height: sizeVars['--size-element-sm'],
     minHeight: sizeVars['--size-element-sm'],
     paddingBlock: `calc((${sizeVars['--size-element-sm']} - 1lh) / 2)`,
+    '--_button-label-room': `max(0px, ${sizeVars['--size-element-sm']} - 1lh)`,
   },
   md: {
     height: sizeVars['--size-element-md'],
     minHeight: sizeVars['--size-element-md'],
     paddingBlock: `calc((${sizeVars['--size-element-md']} - 1lh) / 2)`,
+    '--_button-label-room': `max(0px, ${sizeVars['--size-element-md']} - 1lh)`,
   },
   lg: {
     height: sizeVars['--size-element-lg'],
     minHeight: sizeVars['--size-element-lg'],
     paddingBlock: `calc((${sizeVars['--size-element-lg']} - 1lh) / 2)`,
+    '--_button-label-room': `max(0px, ${sizeVars['--size-element-lg']} - 1lh)`,
   },
 });
 

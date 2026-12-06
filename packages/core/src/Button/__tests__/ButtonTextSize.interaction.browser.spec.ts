@@ -206,6 +206,25 @@ for (const theme of ['butter', 'chocolate']) {
   }) => {
     await openStory(page, 'family-heights', theme);
     expectTokenHeights(await familyHeights(page), `in ${theme}`);
+    // A label line that fits keeps its whole line box: the border cuts no
+    // stacked diacritic. A caller's own smaller size is the caller's choice.
+    const cut = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('#storybook-root button')]
+        .filter(button => button.closest('[data-caller]') == null)
+        .map(button =>
+          [...button.querySelectorAll<HTMLElement>('span')].find(
+            span => getComputedStyle(span).textOverflow === 'ellipsis',
+          ),
+        )
+        .filter(label => label != null)
+        .filter(
+          label =>
+            label.getBoundingClientRect().height + 0.5 <
+            parseFloat(getComputedStyle(label).lineHeight),
+        )
+        .map(label => label.textContent),
+    );
+    expect(cut, `labels cut in ${theme}`).toEqual([]);
   });
 }
 
