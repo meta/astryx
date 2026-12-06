@@ -66,6 +66,9 @@ export function registerHook(program) {
       const run = getCliInvocation();
       const zh = program.opts().zh || false;
       const lang = program.opts().lang || null;
+      // The commands a read prints name its language, so they print in it too.
+      const locale = lang || (zh ? 'zh' : null);
+      const language = locale && locale !== 'en' ? ` --lang ${locale}` : '';
       const detailSource = program.getOptionValueSource('detail');
       const isListView = options.list || options.category || !name;
       // Default detail level is full for single-hook view, brief for list views.
@@ -167,8 +170,9 @@ export function registerHook(program) {
                     result.data,
                     result.data.importPath || '@astryxdesign/core/hooks',
                     {
-                      propsCommand: `component ${result.data.name} --props`,
-                      fullCommand: `hook ${result.data.name} --detail full`,
+                      propsCommand: `component ${result.data.name}${language} --props`,
+                      fullCommand: `hook ${result.data.name}${language} --detail full`,
+                      readFlags: language,
                     },
                   )
                 : formatHookFull(result.data);

@@ -205,9 +205,15 @@ export function formatAccessibility(accessibility, heading = '##') {
  * @param {boolean} [whole] - print prop descriptions whole
  * @param {boolean} [ownProps] - the entry is the read's own component, whose
  *   props print under `## Props`: print no props list
+ * @param {string} [readFlags] - ends the command that reads it (the read's language)
  * @returns {string[]}
  */
-function formatSubComponent(comp, whole = true, ownProps = false) {
+function formatSubComponent(
+  comp,
+  whole = true,
+  ownProps = false,
+  readFlags = '',
+) {
   const out = [`### ${comp.name}\n`];
   if (comp.description) {
     out.push(comp.description + '\n');
@@ -219,7 +225,7 @@ function formatSubComponent(comp, whole = true, ownProps = false) {
     out.push(list + '\n');
   } else {
     out.push(
-      `See \`${getCliInvocation()} component ${comp.name}\` for props and usage.\n`,
+      `See \`${getCliInvocation()} component ${comp.name}${readFlags}\` for props and usage.\n`,
     );
   }
   return out;
@@ -248,9 +254,16 @@ function isBareReference(comp) {
  * @param {string} [exampleHashes] - heading level for inline examples; none when omitted
  * @param {boolean} [whole] - print prop descriptions whole
  * @param {any} [docs] - the doc being read, so its own entry prints no props again
+ * @param {string} [readFlags] - ends each command that reads a piece (the read's language)
  * @returns {string[]}
  */
-function formatSubComponents(components, exampleHashes, whole = true, docs) {
+function formatSubComponents(
+  components,
+  exampleHashes,
+  whole = true,
+  docs,
+  readFlags = '',
+) {
   /** @type {string[]} */
   const out = [];
   /** @type {string[]} */
@@ -258,11 +271,11 @@ function formatSubComponents(components, exampleHashes, whole = true, docs) {
   const flush = () => {
     if (names.length === 1) {
       out.push(
-        `See \`${getCliInvocation()} component ${names[0]}\` for its props and usage.\n`,
+        `See \`${getCliInvocation()} component ${names[0]}${readFlags}\` for its props and usage.\n`,
       );
     } else if (names.length > 1) {
       out.push(
-        `Read each with \`${getCliInvocation()} component <Name>\`: ${names.join(', ')}.\n`,
+        `Read each with \`${getCliInvocation()} component <Name>${readFlags}\`: ${names.join(', ')}.\n`,
       );
     }
     names = [];
@@ -278,6 +291,7 @@ function formatSubComponents(components, exampleHashes, whole = true, docs) {
         comp,
         whole,
         docs != null && isOwnEntry(docs, comp),
+        readFlags,
       ),
     );
     if (exampleHashes && comp.examples?.length) {
@@ -416,6 +430,7 @@ function formatTargetsTable(docs, themeData) {
  * @param {string|null} [options.importHint] - Import path hint (e.g. '@astryxdesign/core/Button')
  * @param {string|null} [options.propsCommand] - The `component … --props` command
  *   that prints this read's props whole; without it, descriptions print whole
+ * @param {string} [options.readFlags] - Ends each command that reads a piece (the read's language)
  */
 export function formatFull(docs, options = {}) {
   /** @type {string[]} */
@@ -476,7 +491,13 @@ export function formatFull(docs, options = {}) {
       sections.push(...pointer);
     }
     sections.push(
-      ...formatSubComponents(docs.components, '####', plan.whole, docs),
+      ...formatSubComponents(
+        docs.components,
+        '####',
+        plan.whole,
+        docs,
+        options.readFlags,
+      ),
     );
   }
 
@@ -658,7 +679,7 @@ export function shortUsage(docs, name) {
  * @param {any} docs
  * @param {string} componentName
  * @param {string} [importHint]
- * @param {{propsCommand?: string | null, fullCommand?: string | null}} [options]
+ * @param {{propsCommand?: string | null, fullCommand?: string | null, readFlags?: string}} [options] - `readFlags` ends the command that reads the pieces (the read's language)
  * @returns {string}
  */
 export function formatCompact(docs, componentName, importHint, options = {}) {
@@ -727,7 +748,7 @@ export function formatCompact(docs, componentName, importHint, options = {}) {
     sections.push(...pieces);
     if (bare.length) {
       sections.push(
-        `${bare.join(', ')}: read ${bare.length === 1 ? 'it' : 'them in one call'} with \`${run} component ${bare.join(' ')}\`.\n`,
+        `${bare.join(', ')}: read ${bare.length === 1 ? 'it' : 'them in one call'} with \`${run} component ${bare.join(' ')}${options.readFlags ?? ''}\`.\n`,
       );
     }
   }
