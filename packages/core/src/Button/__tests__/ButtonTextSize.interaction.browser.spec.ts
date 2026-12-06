@@ -2,12 +2,15 @@
 
 /**
  * @file ButtonTextSize.interaction.browser.spec.ts
- * @input The built Button stories, with the button labels' text enlarged
- *   while the element sizes stay put, as iOS Dynamic Type does
- * @output Real-browser evidence that a labelled button grows with its label,
- *   so the label stays inside its own tap target, and that the default text
- *   size keeps every button at its element size
- * @position Browser proof of Button FR4 (AST-102 FR4)
+ * @input The built Button stories: every Button-family member at each size,
+ *   at several text sizes and page zoom levels, under a theme that changes the
+ *   element-size tokens, with a caller's own height, and with labels enlarged
+ *   past the element size
+ * @output Real-browser evidence that a member whose label does not wrap is
+ *   exactly its size token at every text size, zoom level and theme, that a
+ *   caller's minHeight replaces the token and its height alone does not, and
+ *   that a label line taller than the token stays inside its button
+ * @position Browser proof of the Button family's control height
  */
 
 import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
@@ -104,3 +107,112 @@ for (const story of ['primary', 'size-variants', 'icon-with-text']) {
     }
   });
 }
+
+/**
+ * Each family member's height beside the height its own size token resolves
+ * to. Buttons inside a `data-caller` row size themselves and are left out.
+ */
+async function familyHeights(page: Page) {
+  return page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('#storybook-root button')]
+      .filter(button => button.closest('[data-caller]') == null)
+      .map(button => {
+        const probe = document.createElement('div');
+        probe.style.height = `var(--size-element-${button.dataset.size})`;
+        button.parentElement?.append(probe);
+        const token = probe.getBoundingClientRect().height;
+        probe.remove();
+        return {
+          name: button.getAttribute('aria-label') ?? button.textContent ?? '',
+          size: button.dataset.size ?? '',
+          height: button.getBoundingClientRect().height,
+          token,
+        };
+      }),
+  );
+}
+
+async function openFamily(page: Page): Promise<void> {
+  await openStory(page, 'family-heights');
+}
+
+function expectTokenHeights(
+  heights: Awaited<ReturnType<typeof familyHeights>>,
+  where: string,
+) {
+  // Button, IconButton, ToggleButton, two ButtonGroup members and two
+  // ToggleButtonGroup members, at each of three sizes.
+  expect(heights.length, where).toBe(21);
+  for (const button of heights) {
+    expect(button.token, `${button.name} ${where}`).toBeGreaterThan(0);
+    expect(
+      Math.abs(button.height - button.token),
+      `${button.name} (${button.size}) ${where}`,
+    ).toBeLessThan(0.5);
+  }
+}
+
+// 24, 32 and 48px are text at 150%, 200% and 300%.
+for (const rootFontSizePx of [16, 24, 32, 48]) {
+  test(`every family member is exactly its size token at a ${rootFontSizePx}px root`, async ({
+    page,
+  }) => {
+    await openFamily(page);
+    await page.evaluate(size => {
+      document.documentElement.style.fontSize = `${size}px`;
+    }, rootFontSizePx);
+    const heights = await familyHeights(page);
+    expectTokenHeights(heights, `at ${rootFontSizePx}px`);
+    // The token follows the root font size.
+    const md = heights.find(button => button.size === 'md');
+    expect(md?.token).toBeCloseTo((32 * rootFontSizePx) / 16, 1);
+  });
+}
+
+for (const zoom of [1.5, 2, 3]) {
+  test(`every family member is exactly its size token at ${zoom * 100}% zoom`, async ({
+    page,
+  }) => {
+    await openFamily(page);
+    await page.evaluate(level => {
+      document.documentElement.style.zoom = String(level);
+    }, zoom);
+    expectTokenHeights(await familyHeights(page), `at ${zoom * 100}% zoom`);
+  });
+}
+
+test('a theme that changes the element-size tokens moves every family member', async ({
+  page,
+}) => {
+  await openFamily(page);
+  await page.addStyleTag({
+    content:
+      '#storybook-root { --size-element-sm: 1.875rem; --size-element-md: 2.75rem; --size-element-lg: 3.5rem; }',
+  });
+  const heights = await familyHeights(page);
+  expectTokenHeights(heights, 'under a custom theme');
+  const expected: Record<string, number> = {sm: 30, md: 44, lg: 56};
+  for (const button of heights) {
+    expect(button.token, button.name).toBeCloseTo(expected[button.size], 1);
+  }
+});
+
+test("a caller's minHeight replaces the size token, and its height alone does not", async ({
+  page,
+}) => {
+  await openFamily(page);
+  const caller = await page.evaluate(() =>
+    Object.fromEntries(
+      [
+        ...document.querySelectorAll<HTMLElement>(
+          '#storybook-root [data-caller] button',
+        ),
+      ].map(button => [
+        button.textContent?.trim() ?? '',
+        button.getBoundingClientRect().height,
+      ]),
+    ),
+  );
+  expect(caller['Tiny']).toBeCloseTo(20, 1);
+  expect(caller['Height only']).toBeCloseTo(28, 1);
+});

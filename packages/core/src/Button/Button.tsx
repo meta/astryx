@@ -140,7 +140,6 @@ const styles = stylex.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacingVars['--spacing-2'],
-    paddingBlock: spacingVars['--spacing-2'],
     paddingInline: spacingVars['--spacing-3'],
     borderWidth: 0,
     borderStyle: 'none',
@@ -299,21 +298,23 @@ const dynamicStyles = stylex.create({
   width: (width: SizeValue | null) => ({width}),
 });
 
-// At the default text size one label line is shorter than the element size,
-// so a caller's height still replaces this one. A larger text size makes the
-// line taller, and the button grows with its label.
+// A member's minimum height is its size's element-size token. The block
+// padding is what the token leaves around one label line, so a member whose
+// label does not wrap is exactly the token. A line taller than the token
+// clamps the padding at 0. An icon-only member is square at the token.
 const sizeStyles = stylex.create({
-  sm: {height: `max(${sizeVars['--size-element-sm']}, 1lh)`},
-  md: {height: `max(${sizeVars['--size-element-md']}, 1lh)`},
-  lg: {height: `max(${sizeVars['--size-element-lg']}, 1lh)`},
-});
-
-// An icon-only button holds its glyph, which does not grow with the text, so
-// it keeps a fixed square size.
-const iconOnlySizeStyles = stylex.create({
-  sm: {height: sizeVars['--size-element-sm']},
-  md: {height: sizeVars['--size-element-md']},
-  lg: {height: sizeVars['--size-element-lg']},
+  sm: {
+    minHeight: sizeVars['--size-element-sm'],
+    paddingBlock: `calc((${sizeVars['--size-element-sm']} - 1lh) / 2)`,
+  },
+  md: {
+    minHeight: sizeVars['--size-element-md'],
+    paddingBlock: `calc((${sizeVars['--size-element-md']} - 1lh) / 2)`,
+  },
+  lg: {
+    minHeight: sizeVars['--size-element-lg'],
+    paddingBlock: `calc((${sizeVars['--size-element-lg']} - 1lh) / 2)`,
+  },
 });
 
 /**
@@ -941,7 +942,7 @@ export function Button({
   // Shared StyleX props for both button and link rendering
   const sharedStylexProps = focusOutlineProps.focusVisible(
     styles.base,
-    isIconOnly ? iconOnlySizeStyles[size] : sizeStyles[size],
+    sizeStyles[size],
     isIconOnly && styles.iconOnly,
     interactionOverlayStyles.backgroundImage,
     // The press the controller writes, on a layer under the label whose

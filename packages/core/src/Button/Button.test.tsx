@@ -991,26 +991,40 @@ describe('Button', () => {
 
   describe('default size geometry (FR4)', () => {
     const callerStyles = stylex.create({
-      short: {height: '20px', paddingBlock: 0},
+      short: {height: '20px', minHeight: 0, paddingBlock: 0},
+      heightOnly: {height: '20px'},
     });
 
-    // A caller's height decides a labelled button's height, as before the
-    // button grew with its label: no minimum holds it at the element size.
+    // A caller's `minHeight` replaces the token floor, and its height then
+    // decides the button's height.
     it("keeps a caller's height on a labelled button", () => {
       render(<Button label="More" size="sm" xstyle={callerStyles.short} />);
       const button = screen.getByRole('button', {name: 'More'});
       const computed = getComputedStyle(button);
       expect(computed.height).toBe('20px');
-      expect(['', '0px', 'auto']).toContain(computed.minHeight);
+      expect(['0', '0px']).toContain(computed.minHeight);
     });
 
-    it('pads a labelled button by its block padding, as before', () => {
+    it("keeps the size token as the floor under a caller's height alone", () => {
+      render(
+        <Button label="More" size="sm" xstyle={callerStyles.heightOnly} />,
+      );
+      const computed = getComputedStyle(
+        screen.getByRole('button', {name: 'More'}),
+      );
+      expect(computed.height).toBe('20px');
+      expect(computed.minHeight).toBe('var(--size-element-sm)');
+    });
+
+    it('has its size token as a floor, with the block padding the token leaves around one label line', () => {
       render(<Button label="Save" size="sm" />);
       const computed = getComputedStyle(
         screen.getByRole('button', {name: 'Save'}),
       );
-      expect(computed.paddingBlock).toBe('var(--spacing-2)');
-      expect(['', '0px', 'auto']).toContain(computed.minHeight);
+      expect(computed.minHeight).toBe('var(--size-element-sm)');
+      expect(computed.paddingBlock).toBe(
+        'calc((var(--size-element-sm) - 1lh) / 2)',
+      );
     });
   });
 
