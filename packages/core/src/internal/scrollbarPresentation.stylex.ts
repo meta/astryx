@@ -4,8 +4,8 @@
  * @file scrollbarPresentation.stylex.ts
  * @input Uses StyleX and the theme color tokens
  * @output Exports `scrollbarPresentationStyles`: `native`, the colors of a
- *   native scrollbar, and `drawnTrack` and `drawnThumb`, the same
- *   presentation for a scrollbar that a component draws itself
+ *   native scrollbar, and `drawnTrack` and `drawnThumb`, the presentation
+ *   for a scrollbar that a component draws itself
  * @position The one place the scrollbar presentation lives. ScrollableArea's
  *   viewport takes `native`. Lab's InfinityScrollbar takes the drawn styles.
  */
@@ -34,9 +34,12 @@ export const scrollbarPresentationStyles = stylex.create({
     backgroundColor: 'transparent',
     pointerEvents: {default: null, '@media (pointer: coarse)': 'none'},
   },
+  // A drawn thumb is page content, so it must meet the 3:1 non-text contrast
+  // that the browser's own scrollbar is exempt from. The control edge color
+  // holds 3:1 against the surface and the page body in every theme.
   drawnThumb: {
     backgroundColor: {
-      default: colorVars['--color-neutral'],
+      default: colorVars['--color-border-control'],
       '@media (forced-colors: active)': 'CanvasText',
     },
     forcedColorAdjust: {
