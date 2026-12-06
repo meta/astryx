@@ -13,6 +13,7 @@ import {scope as internalBarrelScope} from './internal/eslint-plugin-astryx/no-i
 import {scope as nullishGuardScope} from './internal/eslint-plugin-astryx/no-nullish-jsx-guard.js';
 import {scope as truthyGuardScope} from './internal/eslint-plugin-astryx/no-truthy-jsx-guard.js';
 import {scope as privateAttributeScope} from './internal/eslint-plugin-astryx/no-raw-private-attribute.js';
+import {scope as rawLengthScope} from './internal/eslint-plugin-astryx/no-raw-length.js';
 import {scope as pressRecipesScope} from './internal/eslint-plugin-astryx/press-through-recipes.js';
 import {scope as commentProvenanceScope} from './internal/eslint-plugin-astryx/no-comment-provenance.js';
 
@@ -63,6 +64,18 @@ const pressRecipesBaseline = JSON.parse(
     path.join(
       import.meta.dirname,
       'internal/eslint-plugin-astryx/press-through-recipes.baseline.json',
+    ),
+    'utf8',
+  ),
+);
+
+// Raw lengths in Core and Lab StyleX styles before `@astryx/no-raw-length`
+// arrived, by repo-relative file, once per site. The list only shrinks.
+const rawLengthBaseline = JSON.parse(
+  readFileSync(
+    path.join(
+      import.meta.dirname,
+      'internal/eslint-plugin-astryx/no-raw-length.baseline.json',
     ),
     'utf8',
   ),
@@ -1042,6 +1055,21 @@ export default defineConfig(
       '@astryx/no-raw-private-attribute': [
         reactSeverity,
         {baseline: privateAttributeBaseline, root: import.meta.dirname},
+      ],
+    },
+  },
+  // A raw length in a component style is a size no theme can reach. Literals
+  // that predate the rule are in its baseline, counted; one more is reported.
+  {
+    files: rawLengthScope.files,
+    ignores: rawLengthScope.ignores,
+    plugins: {
+      '@astryx': astryxEslintPlugin,
+    },
+    rules: {
+      '@astryx/no-raw-length': [
+        reactSeverity,
+        {baseline: rawLengthBaseline, root: import.meta.dirname},
       ],
     },
   },
