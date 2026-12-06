@@ -385,7 +385,7 @@ guidance owns the process used to propose and test APIs.
   as optional. A row that matches no existing role states that it found
   none. A new prop that the component can replace with a better default
   behavior is a finding (INV4).
-- **INV31 — A composed pattern is built from parts, not extended by
+- **INV33 — A composed pattern is built from parts, not extended by
   exceptions.** A large composed pattern, such as Comments, is assembled from
   exported functional parts that a product can arrange itself. When a product
   needs something the pattern does not show, it composes those parts. The
@@ -665,15 +665,15 @@ low level and callers composing it are on the hook. Do nothing").
 Rejected: documented usage that asks a caller to author `aria-*` for correct
 semantics.
 
-### DEC-15 — Composed patterns are built from parts
+### DEC-16 — Composed patterns are built from parts
 
-**Reference:** `architecture:public-component-api/DEC-15`
+**Reference:** `architecture:public-component-api/DEC-16`
 **Decider:** `cixzhang`, `2026-12-06 07:57 PT`
 
 The owner said: "large composed patterns like comments seem poorly designed if
 we keep needing to add these exceptions. Prefer functionsl patterns that able
 for composition instead", and on when one larger component is fine: "maybe with
-tightly coordinated behaviors or plugins". INV31 states the rule and its two
+tightly coordinated behaviors or plugins". INV33 states the rule and its two
 exceptions. Comments, whose parts share no single state machine or plugin seam,
 is built from parts; PowerSearch and Markdown's tables keep one component for
 their coordinated behavior; RichTextEditor and Table extend through plugins.
