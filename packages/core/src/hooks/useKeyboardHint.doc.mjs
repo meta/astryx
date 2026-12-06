@@ -43,7 +43,7 @@ export const docs = {
     {
       name: 'onFocus',
       type: '(e: React.FocusEvent) => void',
-      description: 'Attach to the container onFocus. Shows the hint on the first keyboard-focus (:focus-visible) entry from outside the composite.',
+      description: "Attach to the container onFocus. The hint can appear once when keyboard focus (:focus-visible) enters the group's own controls from outside or from a nested group with an enabled hint. When that group handles focus, this hint stays hidden or closes if open.",
     },
     {
       name: 'onBlur',
@@ -84,7 +84,7 @@ export const docsDense = {
   },
   returnDescriptions: {
     hintElement: 'popover hint to render as last child of the container. Kbd-rendered arrows, top-layer, self-managing; render unconditionally.',
-    onFocus: 'container onFocus: shows hint on first :focus-visible entry from outside.',
+    onFocus: 'container onFocus: can show once on :focus-visible entry to own controls from outside or from a nested group with an enabled hint. Focus handled by that group hides this hint instead.',
     onBlur: 'container onBlur: hides on leaving the composite; re-anchors on internal moves.',
     onKeyDown: 'container onKeyDown: dismisses on first arrow press. Never prevents default.',
   },
