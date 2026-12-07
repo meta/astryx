@@ -30,11 +30,11 @@ import * as stylex from '@stylexjs/stylex';
 import type {StyleXStyles} from '@stylexjs/stylex';
 import type {BaseProps} from '../BaseProps';
 import {RadioListContext} from './RadioList';
+import {RadioListClearContext} from './RadioListClearContext';
 import {RadioListReasonContext} from './RadioListReasonContext';
 import {joinAriaIDs} from '../utils/inputAria';
 import {isRenderable} from '../utils/isRenderable';
 import {isImeKeyEvent} from '../utils/ime';
-import {clearableRadioSpace} from '../utils/clearableRadioKey';
 import {mergeProps} from '../utils/mergeProps';
 import {rtlStyles} from '../utils/rtlStyles';
 import {indicatorScope} from '../Indicator/indicator.markers.stylex';
@@ -272,8 +272,8 @@ export function RadioListItem({
   const isChecked = context.value === value;
   // A native radio stays checked when it is activated again. In a clearable
   // group, a click, a tap, or Space on the checked radio clears the group.
-  const clearsWhenChecked =
-    context.isClearable === true && isChecked && !isDisabled;
+  const clear = use(RadioListClearContext);
+  const clearsWhenChecked = clear != null && isChecked && !isDisabled;
   // One predicate for both the rendered element and the aria-describedby that
   // points at it. A ReactNode description can be `false` or `''`, which render
   // nothing — a `!= null` check would leave the link dangling.
@@ -357,16 +357,25 @@ export function RadioListItem({
                   onClick?.(event);
                   // A click on a checked radio fires no change, so the clear
                   // reads the click, after the caller's onClick.
-                  context.clear?.();
+                  clear?.();
                 }
               : onClick
         }
-        // Space on the checked radio clears it. Enter never clears.
+        // The browser sends no click for Space on a checked radio, so Space
+        // on it sends one, and the clear follows the click. A held Space
+        // repeats its keydown, and its keyup would click again and pick the
+        // radio back, so the repeats are taken. Enter never clears.
         onKeyDown={
-          context.isClearable === true && !isDisabled
+          clear != null && !isDisabled
             ? (event: KeyboardEvent<HTMLInputElement>) => {
-                if (!isImeKeyEvent(event.nativeEvent)) {
-                  clearableRadioSpace(event, clearsWhenChecked);
+                if (event.key !== ' ' || isImeKeyEvent(event.nativeEvent)) {
+                  return;
+                }
+                if (event.repeat) {
+                  event.preventDefault();
+                } else if (clearsWhenChecked) {
+                  event.preventDefault();
+                  event.currentTarget.click();
                 }
               }
             : undefined

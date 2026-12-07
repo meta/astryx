@@ -16,6 +16,7 @@
  * - /packages/cli/assets/templates/blocks/components/RadioList/ (showcase blocks)
  */
 
+import {RadioListClearContext} from './RadioListClearContext';
 import {RadioListReasonContext} from './RadioListReasonContext';
 import {createLayerScopedContext} from '../Layer/layerScopedContext';
 import React, {
@@ -51,10 +52,6 @@ export interface RadioListContextValue {
   name: string;
   value: string;
   onChange: (value: string) => void;
-  /** Whether activating the checked radio clears the group. */
-  isClearable?: boolean;
-  /** Clears the group: its `onChange` receives `null`. */
-  clear?: () => void;
   isDisabled: boolean;
   /**
    * True when the whole group is disabled *and* a `disabledMessage` is set, so
@@ -129,7 +126,7 @@ export interface RadioListProps
   extends RadioListBaseProps, RadioListSelection {}
 
 /** The props of a RadioList whose checked radio clears on a second press. */
-export interface RadioListClearableProps
+interface RadioListClearableProps
   extends RadioListBaseProps, RadioListClearableSelection {}
 
 type RadioListAnyProps = RadioListBaseProps &
@@ -240,6 +237,11 @@ interface RadioListBaseProps extends Omit<
  * </RadioList>
  * ```
  */
+export function RadioList(props: RadioListClearableProps): ReactNode;
+// Either shape, for a caller that picks one at run time.
+export function RadioList(props: RadioListAnyProps): ReactNode;
+// Last, so a type read from the component is the one without `isClearable`.
+export function RadioList(props: RadioListProps): ReactNode;
 export function RadioList({
   ref,
   label,
@@ -269,7 +271,7 @@ export function RadioList({
   'aria-labelledby': ariaLabelledByProp,
   'aria-describedby': ariaDescribedByProp,
   ...restProps
-}: RadioListAnyProps) {
+}: RadioListAnyProps): ReactNode {
   const {rest, container} = useFieldInputStyling('RadioList', restProps, {
     containerXstyle,
     containerClassName,
@@ -308,11 +310,6 @@ export function RadioList({
       // The items read a cleared group as none, as they read ''.
       value: value ?? '',
       onChange,
-      isClearable,
-      // Only a clearable group's handler takes null.
-      clear: isClearable
-        ? () => (onChange as (value: string | null) => void)(null)
-        : undefined,
       isDisabled,
       hasDisabledMessage: showsDisabledMessage,
       isRequired,
@@ -323,7 +320,6 @@ export function RadioList({
       name,
       value,
       onChange,
-      isClearable,
       isDisabled,
       showsDisabledMessage,
       isRequired,
@@ -399,12 +395,17 @@ export function RadioList({
         return;
       }
 
-      // Infer tab direction from which end the browser chose. On a backward
-      // (Shift+Tab) entry into an unselected group, browsers focus the *last*
-      // radio; keep it as the deterministic backward tab stop. Any other entry
-      // (forward Tab, or a browser that lands mid-group) is normalized to the
-      // *first* enabled radio, the APG default.
-      const isBackwardEntry = targetIndex === radios.length - 1;
+      // Focus from an element after the group is a backward (Shift+Tab)
+      // entry: it stays on the *last* radio. Any other entry goes to the
+      // *first* enabled radio, the APG default. Chromium can land a forward
+      // Tab on the last radio after it had focus, so the end the browser
+      // chose tells the direction only when nothing lost focus.
+      const isBackwardEntry =
+        relatedTarget != null
+          ? (relatedTarget.compareDocumentPosition(group) &
+              Node.DOCUMENT_POSITION_PRECEDING) !==
+            0
+          : targetIndex === radios.length - 1;
       const intended = isBackwardEntry ? radios[radios.length - 1] : radios[0];
 
       if (target !== intended) {
@@ -415,6 +416,14 @@ export function RadioList({
   );
 
   const tabStop = useRadioGroupTabStop(name);
+  // Only a clearable group's handler takes null.
+  const clear = useMemo(
+    () =>
+      isClearable
+        ? () => (onChange as (value: string | null) => void)(null)
+        : null,
+    [isClearable, onChange],
+  );
 
   return (
     <Field
@@ -494,7 +503,9 @@ export function RadioList({
                 ? disabledMessageTooltip.describedBy
                 : undefined
             }>
-            {children}
+            <RadioListClearContext value={clear}>
+              {children}
+            </RadioListClearContext>
           </RadioListReasonContext>
         </RadioListContext>
       </div>

@@ -12,7 +12,7 @@
  * SYNC: When RadioList.tsx or RadioListItem.tsx changes, update tests to match new behavior
  */
 
-import {useState} from 'react';
+import {useState, type ComponentProps} from 'react';
 import {describe, it, expect, vi, beforeEach} from 'vitest';
 import {render, screen, fireEvent, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -1930,5 +1930,13 @@ describe('RadioList types without isClearable', () => {
       size: 'md',
     };
     expect(props.onChange).toBe(context.onChange);
+    // ComponentProps of the component keeps the string-only shape too.
+    type Inferred = ComponentProps<typeof RadioList>;
+    const inferred: Omit<Inferred, 'children'> = {
+      label: 'Plan',
+      value: 'a',
+      onChange: handler,
+    };
+    expect(inferred.value).toBe('a');
   });
 });

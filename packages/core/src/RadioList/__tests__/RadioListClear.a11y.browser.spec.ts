@@ -99,4 +99,30 @@ test.describe('RadioList isClearable', () => {
     await expect(sms).not.toBeChecked();
     await expect(page.locator('input[type="radio"]:checked')).toHaveCount(0);
   });
+  for (const how of ['Space', 'a click'] as const) {
+    test(`after ${how} clears, re-entering forward lands on the first radio`, async ({
+      page,
+    }) => {
+      await openStory(page, STORY);
+      const sms = page.getByRole('radio', {name: 'SMS'});
+      if (how === 'Space') {
+        await sms.focus();
+        await page.keyboard.press('Space');
+      } else {
+        await sms.click();
+      }
+      await expect(page.locator('input[type="radio"]:checked')).toHaveCount(0);
+      await page.keyboard.press('Tab');
+      await expect(page.getByRole('button', {name: 'After'})).toBeFocused();
+      // A backward entry stays on the last radio.
+      await page.keyboard.press('Shift+Tab');
+      await expect(
+        page.getByRole('radio', {name: 'Push notification'}),
+      ).toBeFocused();
+      await page.keyboard.press('Shift+Tab');
+      await expect(page.getByRole('button', {name: 'Before'})).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(page.getByRole('radio', {name: 'Email'})).toBeFocused();
+    });
+  }
 });
