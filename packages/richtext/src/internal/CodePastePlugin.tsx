@@ -7,7 +7,9 @@
  * @input Uses @lexical/react (composer context), @lexical/code (CodeNode), and
  *   lexical.
  * @output Exports CodePastePlugin, which makes rich content pasted or dropped
- *   into a code block go in as plain lines of code, and $startsInCodeBlock,
+ *   into a code block go in as plain lines of code, and keeps every pasted or
+ *   dropped link that core Markdown refuses as its text (pastedLinks.ts),
+ *   and $startsInCodeBlock,
  *   which TablePastePlugin uses to leave such a paste to it.
  * @position Rendered by RichTextEditor; always on; not exported. A paste
  *   whose selection starts in a code block goes in as plain text: the
@@ -17,6 +19,7 @@
 import {useEffect} from 'react';
 import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
 import {$isCodeNode} from '@lexical/code';
+import {$keepRefusedLinksAsText} from './pastedLinks';
 import {
   $addUpdateTag,
   $findMatchingParent,
@@ -24,6 +27,7 @@ import {
   $isElementNode,
   $isRangeSelection,
   $isSelectionCapturedInDecoratorInput,
+  COMMAND_PRIORITY_HIGH,
   COMMAND_PRIORITY_LOW,
   isDOMNode,
   mergeRegister,
@@ -91,6 +95,17 @@ export function CodePastePlugin(): null {
   useEffect(
     () =>
       mergeRegister(
+        // Ahead of every other insertion handler: a pasted or dropped link
+        // whose destination core Markdown refuses goes in as its text, as a
+        // Markdown import does. The insertion itself is left to the others.
+        editor.registerCommand(
+          SELECTION_INSERT_CLIPBOARD_NODES_COMMAND,
+          ({nodes}) => {
+            $keepRefusedLinksAsText(nodes);
+            return false;
+          },
+          COMMAND_PRIORITY_HIGH,
+        ),
         // Ahead of the rich-text paste, which inserts the clipboard's rich
         // content when there is any.
         editor.registerCommand(

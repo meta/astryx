@@ -1,14 +1,15 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file PastedLinkPlugin.test.tsx
+ * @file pastedLinks.test.tsx
  * @input RichTextEditor with pasted HTML and Lexical clipboard content that
  *   holds links
  * @output Proof that a pasted link whose destination core Markdown refuses
  *   stays as its text, inline or inside a pasted block, while an accepted
  *   link stays a link, and that the Markdown export then holds no refused
  *   destination
- * @position Colocated tests for internal/PastedLinkPlugin.tsx
+ * @position Colocated tests for internal/pastedLinks.ts, through CodePastePlugin's
+ *   clipboard-insertion handler
  */
 
 import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
@@ -97,7 +98,7 @@ function markdownOf(editor: LexicalEditor): string {
   );
 }
 
-describe('PastedLinkPlugin', () => {
+describe('pasted links', () => {
   it('keeps an inline pasted link with a refused destination as its text, and an accepted one as a link', async () => {
     const editor = await renderEditor();
     paste(editor, {
