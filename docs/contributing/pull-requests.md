@@ -292,9 +292,10 @@ each finding at its file and line.
   `pnpm check:knowledge --base <base>` fails on one form of the last: a
   verification-map row whose first cell names a claim and one of whose cells
   starts with `Gap:` or `Evidence gap:`, left as it was while the change adds a
-  test case or suite whose title cites that claim. A title the same change
-  removes elsewhere (a rewording, a reflow, a move to another file) adds no
-  test case, so its claims do not count. It warns, for review, on a
+  test case or suite whose title cites that claim. Table padding is ignored
+  when the row is compared. A claim that a title the same change removes also
+  cites does not count (a rewording, a reflow, a move to another file, or a
+  test replaced by another for the same claim). It warns, for review, on a
   requirement gap (`<id> gap: …`) and on a gap that starts a later sentence of
   a cell, because those often name a part of the claim the new test does not
   touch. A title cites a claim as `<kind>:<Name> <id>` (kinds: spec,

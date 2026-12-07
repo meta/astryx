@@ -28,15 +28,57 @@ const QUALIFIED = new RegExp(
 const SPEC_SHORT = new RegExp(`(?<![\\w:-])(AST-\\d+)\\s+(${ID_LIST})`, 'g');
 const BARE = new RegExp(`(?<![\\w:/.-])(${ID_LIST})(?![\\w-])`, 'g');
 const ID_LIST_GLOBAL = new RegExp(ID_LIST, 'g');
-// The title of a test case or suite: `it(`, `test(`, `describe(`, their
-// `.skip`/`.only`/`.each` forms (an `.each` table may span lines), and a
-// title Prettier moves to the line after the call.
-const TEST_TITLE = new RegExp(
-  '\\b(?:it|test|describe)(?:\\.(?:skip|only|todo|concurrent|fails))*' +
-    '(?:\\.each\\s*(?:`[^`]{0,4000}`|\\([\\s\\S]{0,4000}?\\))\\s*)?' +
-    '\\(\\s*([`\'"])((?:\\\\.|(?!\\1)[^\\\\])*)\\1',
-  'g',
-);
+// The start of a test case or suite call: `it(`, `test(`, `describe(` and
+// their `.skip`/`.only`/`.todo`/`.concurrent`/`.fails` forms, not a method
+// such as `pattern.test(`. An `.each` table after it is skipped by bracket
+// depth, so a table of any length is read; the title is the call's first
+// string, also when Prettier moves it to the next line.
+const TEST_CALL =
+  /(?<![\w.$])(?:it|test|describe)(?:\.(?:skip|only|todo|concurrent|fails))*/g;
+
+/** The title strings of the test calls in `source`. */
+export function testTitles(source) {
+  const titles = [];
+  for (const call of source.matchAll(TEST_CALL)) {
+    let index = call.index + call[0].length;
+    if (source.startsWith('.each', index)) {
+      index += '.each'.length;
+      while (/\s/.test(source[index] ?? '')) index++;
+      if (source[index] === '`') {
+        const end = source.indexOf('`', index + 1);
+        if (end === -1) continue;
+        index = end + 1;
+      } else if (source[index] === '(') {
+        let depth = 0;
+        let quote = null;
+        for (; index < source.length; index++) {
+          const char = source[index];
+          if (quote) {
+            if (char === '\\') index++;
+            else if (char === quote) quote = null;
+          } else if (char === '"' || char === "'" || char === '`') {
+            quote = char;
+          } else if (char === '(' || char === '[' || char === '{') {
+            depth++;
+          } else if (char === ')' || char === ']' || char === '}') {
+            depth--;
+            if (depth === 0) {
+              index++;
+              break;
+            }
+          }
+        }
+      } else {
+        continue;
+      }
+    }
+    const open = /^\s*\(\s*([`'"])((?:\\.|(?!\1)[^\\])*)\1/.exec(
+      source.slice(index, index + 2000),
+    );
+    if (open) titles.push(open[2]);
+  }
+  return titles;
+}
 
 /** The claim ids a written list names: `FR5–FR8`, `FR4, FR6 and INV2`. */
 export function expandClaimIds(list) {
@@ -179,6 +221,9 @@ function componentRecordFor(file, byId) {
   return byId.has(id) ? id : null;
 }
 
+// Table padding that Prettier changes when another row widens is not an edit.
+const collapseSpace = text => text.trim().replace(/\s+/g, ' ');
+
 /** The lines a unified diff removes, by the file's old path. */
 function removedLinesByFile(diff) {
   const out = {};
@@ -237,8 +282,8 @@ export function gapLinesLeftByTests(root, baseRevision, index, head = 'HEAD') {
   for (const [file, removed] of Object.entries(removedByFile)) {
     if (!TEST_FILE.test(file) || !removed.length) continue;
     const defaultRecord = componentRecordFor(file, index.byId);
-    for (const match of removed.join('\n').matchAll(TEST_TITLE)) {
-      for (const claim of claimsInTitle(match[2], defaultRecord)) {
+    for (const title of testTitles(removed.join('\n'))) {
+      for (const claim of claimsInTitle(title, defaultRecord)) {
         alreadyCited.add(`${claim.record}\u0000${claim.id}`);
       }
     }
@@ -247,8 +292,8 @@ export function gapLinesLeftByTests(root, baseRevision, index, head = 'HEAD') {
   for (const [file, added] of Object.entries(addedByFile)) {
     if (!TEST_FILE.test(file) || !added.length) continue;
     const defaultRecord = componentRecordFor(file, index.byId);
-    for (const match of added.join('\n').matchAll(TEST_TITLE)) {
-      for (const claim of claimsInTitle(match[2], defaultRecord)) {
+    for (const title of testTitles(added.join('\n'))) {
+      for (const claim of claimsInTitle(title, defaultRecord)) {
         const key = `${claim.record}\u0000${claim.id}`;
         if (alreadyCited.has(key)) continue;
         if (!cited.has(key)) cited.set(key, {...claim, file});
@@ -281,11 +326,11 @@ export function gapLinesLeftByTests(root, baseRevision, index, head = 'HEAD') {
       }
       baseText.set(
         target.path,
-        new Set(text.split(/\r?\n/).map(l => l.trim())),
+        new Set(text.split(/\r?\n/).map(collapseSpace)),
       );
     }
     for (const gap of gaps) {
-      if (!baseText.get(target.path).has(gap.text)) continue;
+      if (!baseText.get(target.path).has(collapseSpace(gap.text))) continue;
       const where = `${target.path}:${gap.line}`;
       const shown = id.replace(/^DEC(?=\d)/, 'DEC-');
       if (gap.strict) {

@@ -10,6 +10,7 @@ import {
   expandClaimIds,
   gapLinesFor,
   gapLinesLeftByTests,
+  testTitles,
 } from './knowledge-gap-closure.mjs';
 
 describe('expandClaimIds', () => {
@@ -64,6 +65,30 @@ describe('claimsInTitle', () => {
 
   it('reads no bare id without a folder record', () => {
     expect(claimsInTitle("it('works (FR1)', () => {")).toEqual([]);
+  });
+});
+
+describe('testTitles', () => {
+  it('reads test calls, .each tables of any length and wrapped titles, never a method', () => {
+    const rows = Array.from(
+      {length: 600},
+      (_, i) => `  ['row ${i}', ${i}],`,
+    ).join('\n');
+    const source = [
+      "it('plain (FR1)', () => {});",
+      `it.each([\n${rows}\n])('table (FR2)', () => {});`,
+      "test.each`\n  a | b\n`('template (FR3)', () => {});",
+      "describe.skip(\n  'wrapped (FR4)',\n  () => {},\n);",
+      "const ok = pattern.test('not a title (FR5)');",
+      "expect(re.test('also not (FR6)')).toBe(true);",
+    ].join('\n');
+    expect(source.length).toBeGreaterThan(4000);
+    expect(testTitles(source)).toEqual([
+      'plain (FR1)',
+      'table (FR2)',
+      'template (FR3)',
+      'wrapped (FR4)',
+    ]);
   });
 });
 
@@ -277,6 +302,37 @@ describe('gapLinesLeftByTests', () => {
     write({
       'packages/core/src/Stack/StackGroupTracking.test.tsx':
         "it('tracks the group (FR6)', () => {});\n",
+    });
+    expect(gapLinesLeftByTests(root, 'HEAD~1', index(root)).problems).toEqual(
+      [],
+    );
+  });
+
+  it('fails a gap row that only Prettier re-padded', () => {
+    const {root, write} = repo({
+      [record]:
+        '| FR6  | Gap: no size precedence. |\n| FR7  | ok                       |\n',
+      'packages/core/src/Stack/Stack.test.tsx': '\n',
+    });
+    write({
+      [record]:
+        '| FR6               | Gap: no size precedence. |\n| FR7 widened label | ok                       |\n',
+      'packages/core/src/Stack/Stack.test.tsx':
+        "it('puts size first (FR6)', () => {});\n",
+    });
+    expect(
+      gapLinesLeftByTests(root, 'HEAD~1', index(root)).problems,
+    ).toHaveLength(1);
+  });
+
+  it('does not read a method named test as a title', () => {
+    const {root, write} = repo({
+      [record]: '| FR6 | Gap: no size precedence. |\n',
+      'packages/core/src/Stack/Stack.test.tsx': '\n',
+    });
+    write({
+      'packages/core/src/Stack/Stack.test.tsx':
+        "const ok = pattern.test('a (FR6)');\n",
     });
     expect(gapLinesLeftByTests(root, 'HEAD~1', index(root)).problems).toEqual(
       [],
