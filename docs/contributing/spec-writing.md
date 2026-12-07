@@ -243,16 +243,22 @@ sections, schema and template versions, relationship links, and metadata blocks.
 It also fails on three things a file shows on its own
 (`architecture:knowledge-contracts` DEC-20): a phrase from its failing status
 list, which records use only for status (R7); a pull request or issue
-reference (R3, R5) in one of these forms: a pull or issue URL or path, an
-`astryx#` number, "pull request" or "PR" (or a plural) and a number after a
-space, `#`, `:`, `(` or a dash, "issue" with `#` or a number of three or more
-digits, or a bare `#` with four or five digits that does not start with 0; and
-a Decider line that names no account (a backtick-quoted or `@`-prefixed login
-that is not a date or a record id, or a login an owners file names). A Decider label is
-a bold label whose last word is "decider" (a hyphenated word such as
-"Co-decider" counts) anywhere on a line or in a table cell, outside a code
+reference (R3, R5) in one of these forms only: a GitHub-shaped pull or issue URL
+or path (`<owner>/<repo>/pull/<n>` or `<owner>/<repo>/issues/<n>`), an `astryx#`
+number, "pull request" or "PR" (or a plural) and a number of up to six digits
+after a space, `#`, `:`, `(` or a dash, "issue" with `#` or a number of three to
+six digits, or a bare `#` with four or five digits that does not start with 0;
+and a Decider line that names no account (a backtick-quoted or `@`-prefixed
+login that is not a date or a record id, or a login an owners file names). A
+Decider label is a Markdown bold label (`**…**`) whose words are letters,
+digits or hyphens and whose last word is "decider", with the colon right after
+it (`**Decider:**`, `**Co-decider:**`, `**Second amendment decider:**`),
+anywhere on a line or in a table cell that also holds the value, outside a code
 span, or a plain `Decider:` that starts a line or list item. A run-on "PR123"
-with three or more digits counts as a reference. What the check does not read:
+with three or more digits counts as a reference. What the check does not read: other reference forms (a tracker URL that is not
+GitHub-shaped, a number of seven or more digits); a label with other
+characters (an apostrophe, parentheses, a space before the colon), in HTML
+bold, or alone in a table cell with its value in the next cell;
 the front matter; status phrases outside prose paragraphs (headings, block
 quotes, fenced code, code spans and text in double quotes); references in fenced
 code (and a bare `#` number in a code span); a label written with underscores
