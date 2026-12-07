@@ -403,7 +403,8 @@ export interface DropdownMenuTriggerProps {
   onFocus: (event: React.FocusEvent<HTMLElement>) => void;
   'aria-haspopup': 'menu' | 'dialog';
   'aria-expanded': boolean;
-  'aria-controls': string;
+  /** The sheet's id, only while the sheet is in the document. */
+  'aria-controls'?: string;
 }
 
 interface DropdownMenuBaseProps extends BaseProps {
@@ -634,6 +635,13 @@ function DropdownMenuBottomSheet({
   const triggerId = useId();
   const sheetId = useId();
   const actionListRef = useRef<HTMLDivElement>(null);
+  // The closed sheet is not in the document, and the trigger may name only an
+  // element that is. The sheet's list reports when it attaches and detaches.
+  const [isSheetListAttached, setIsSheetListAttached] = useState(false);
+  const attachSheetList = useCallback((list: HTMLDivElement | null) => {
+    actionListRef.current = list;
+    setIsSheetListAttached(list != null);
+  }, []);
   const openModalityRef = useRef<'keyboard' | 'pointer'>('pointer');
   const {
     isFocusRingSuppressed,
@@ -861,7 +869,7 @@ function DropdownMenuBottomSheet({
           onFocus: onFocusReturnTargetFocus,
           'aria-haspopup': 'dialog',
           'aria-expanded': isOpen,
-          'aria-controls': sheetId,
+          'aria-controls': isSheetListAttached ? sheetId : undefined,
         })
       ) : (
         <Button
@@ -899,7 +907,7 @@ function DropdownMenuBottomSheet({
         finalFocusRef={buttonRef}
         label={sheetLabel}>
         <div
-          ref={actionListRef}
+          ref={attachSheetList}
           id={sheetId}
           {...rest}
           {...mergeProps(

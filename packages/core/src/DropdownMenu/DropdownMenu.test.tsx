@@ -240,6 +240,31 @@ describe('DropdownMenu', () => {
       expect(screen.getByRole('dialog', {name: 'Create'})).toBeInTheDocument();
     });
 
+    it('names the sheet in aria-controls only while the sheet is in the document', async () => {
+      const user = userEvent.setup();
+      render(
+        <DropdownMenu
+          aria-label="Create"
+          presentation="bottom-sheet"
+          renderTrigger={props => (
+            <button type="button" {...props}>
+              Add
+            </button>
+          )}
+          items={[{label: 'Contact'}]}
+        />,
+      );
+
+      const trigger = screen.getByRole('button', {name: 'Add'});
+      // A closed sheet is not in the document, so the trigger names nothing.
+      expect(trigger).not.toHaveAttribute('aria-controls');
+
+      await user.click(trigger);
+      const controls = trigger.getAttribute('aria-controls');
+      expect(controls).not.toBeNull();
+      expect(document.getElementById(controls ?? '')).not.toBeNull();
+    });
+
     it('keeps the default title when the trigger has no name to read', async () => {
       const user = userEvent.setup();
       render(
