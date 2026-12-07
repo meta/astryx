@@ -10,6 +10,7 @@ import {
   expandClaimIds,
   gapLinesFor,
   gapLinesLeftByTests,
+  testTitleNodes,
   testTitles,
 } from './knowledge-gap-closure.mjs';
 
@@ -22,6 +23,7 @@ describe('expandClaimIds', () => {
     expect(expandClaimIds('ORD2 and DEC-free')).toEqual(['ORD2']);
     expect(expandClaimIds('DEC-5 and DEC-7')).toEqual(['DEC5', 'DEC7']);
     expect(expandClaimIds('FR1, FR2, and FR6')).toEqual(['FR1', 'FR2', 'FR6']);
+    expect(expandClaimIds('FR1, 6 sizes')).toEqual(['FR1']);
   });
 });
 
@@ -90,6 +92,22 @@ describe('testTitles', () => {
       'wrapped (FR4)',
     ]);
   });
+
+  it('reads Playwright suites and curried forms, and skips comments', () => {
+    const source = [
+      "test.describe('suite (FR1)', () => {});",
+      "it.skipIf(slow)('conditional (FR2)', () => {});",
+      "it.for([[1]])('table (FR3)', () => {});",
+      "it.each([\n  ['a'], // it's a comment with an apostrophe\n])('each (FR4)', () => {});",
+      "// it('commented out (FR5)', () => {});",
+    ].join('\n');
+    expect(testTitleNodes(source)).toEqual([
+      {title: 'suite (FR1)', line: 1},
+      {title: 'conditional (FR2)', line: 2},
+      {title: 'table (FR3)', line: 3},
+      {title: 'each (FR4)', line: 6},
+    ]);
+  });
 });
 
 describe('gapLinesFor', () => {
@@ -114,6 +132,9 @@ describe('gapLinesFor', () => {
     ]);
     expect(gapLinesFor(content, 'FR8').map(g => g.line)).toEqual([6]);
     expect(gapLinesFor(content, 'FR3').map(g => g.line)).toEqual([7]);
+    expect(
+      gapLinesFor('| FR9 | `X.test.tsx` cases | Gap: no nested case |', 'FR9'),
+    ).toEqual([expect.objectContaining({strict: false})]);
     expect(
       gapLinesFor('| DEC-1 | Evidence gap: no test yet |', 'DEC1'),
     ).toHaveLength(1);
@@ -319,6 +340,49 @@ describe('gapLinesLeftByTests', () => {
         '| FR6               | Gap: no size precedence. |\n| FR7 widened label | ok                       |\n',
       'packages/core/src/Stack/Stack.test.tsx':
         "it('puts size first (FR6)', () => {});\n",
+    });
+    expect(
+      gapLinesLeftByTests(root, 'HEAD~1', index(root)).problems,
+    ).toHaveLength(1);
+  });
+
+  it('does not count a test replaced by another for the same claim', () => {
+    const {root, write} = repo({
+      [record]: '| FR6 | Gap: no size precedence. |\n',
+      'packages/core/src/Stack/Stack.test.tsx':
+        "it('old size case (FR6)', () => {});\n",
+    });
+    write({
+      'packages/core/src/Stack/Stack.test.tsx':
+        "it('new size case (FR6)', () => {});\n",
+    });
+    expect(gapLinesLeftByTests(root, 'HEAD~1', index(root)).problems).toEqual(
+      [],
+    );
+  });
+
+  it('does not count a commented-out test or a count after an id', () => {
+    const {root, write} = repo({
+      [record]: '| FR6 | Gap: no size precedence. |\n',
+      'packages/core/src/Stack/Stack.test.tsx': '\n',
+    });
+    write({
+      'packages/core/src/Stack/Stack.test.tsx':
+        "// it('puts size first (FR6)', () => {});\nit('renders (FR1, 6 sizes)', () => {});\n",
+    });
+    expect(gapLinesLeftByTests(root, 'HEAD~1', index(root)).problems).toEqual(
+      [],
+    );
+  });
+
+  it('reads a Playwright suite title', () => {
+    const {root, write} = repo({
+      [record]: '| FR6 | Gap: no size precedence. |\n',
+      'packages/core/src/Stack/Stack.browser.spec.ts': '\n',
+    });
+    write({
+      'packages/core/src/Stack/Stack.browser.spec.ts':
+        "test.describe('size precedence (FR6)', () => {});\n",
     });
     expect(
       gapLinesLeftByTests(root, 'HEAD~1', index(root)).problems,

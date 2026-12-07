@@ -290,20 +290,22 @@ each finding at its file and line.
   where nothing that ships changes, such as a change to tests or tooling only,
   and a gap row left in a record for a claim this change builds are findings.
   `pnpm check:knowledge --base <base>` fails on one form of the last: a
-  verification-map row whose first cell names a claim and one of whose cells
-  starts with `Gap:` or `Evidence gap:`, left as it was while the change adds a
-  test case or suite whose title cites that claim. Table padding is ignored
-  when the row is compared. A claim that a title the same change removes also
-  cites does not count (a rewording, a reflow, a move to another file, or a
-  test replaced by another for the same claim). It warns, for review, on a
-  requirement gap (`<id> gap: …`) and on a gap that starts a later sentence of
-  a cell, because those often name a part of the claim the new test does not
-  touch. A title cites a claim as `<kind>:<Name> <id>` (kinds: spec,
-  component, module, architecture, family, design, theme), as `AST-<n> <id>`,
-  or as a bare id in a test file named for a component record
-  (`SegmentedControl.test.tsx`); ids are FR, INV, AR, PR, DR, ORD, AV, IR and
-  DEC (`DEC-5`), alone, in ranges, or in lists with commas and "and". A test whose title cites no claim is not read. Delete the gap when the
-  tests close it, or edit it to say what stays unmet.
+  verification-map row whose first cell names a claim and whose verification
+  cell starts with `Gap:` or `Evidence gap:`, left as it was (table padding
+  aside), while the change raises the number of test titles that cite that
+  claim and adds one of them. A reworded, reflowed or moved title, or a test
+  replaced by another for the same claim, leaves that number as it was. The
+  check warns, for review, on a requirement gap (`<id> gap: …`) and on a gap
+  in another cell or later in a cell. A title is the first string of a call to
+  `it`, `test` or `describe` (with `.skip`, `.only`, `test.describe`, `.each`,
+  `.for`, `.skipIf` and similar forms), read from the syntax tree, so comments
+  and method calls are not titles. A title cites a claim as `<kind>:<Name>
+<id>` (spec, component, module, architecture, family, design, theme), as
+  `AST-<n> <id>`, or as a bare id in a test file named for a component record
+  (`SegmentedControl.test.tsx`). Ids are FR, INV, AR, PR, DR, ORD, AV, IR and
+  DEC (`DEC-5`), alone, in lists with commas and "and", or in ranges
+  (`FR1-3`). Other forms, such as `spec:AST-094/FR6`, are not read. Delete the
+  gap when the tests close it, or edit it to say what stays unmet.
 - **l. Mergeable (automatic).** A conflict with the base branch is a finding.
   For the working tree, the check merges the last commit. It writes nothing to
   the repository.
