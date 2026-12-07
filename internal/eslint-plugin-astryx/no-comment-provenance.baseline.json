@@ -909,9 +909,7 @@
     "spec:AST-085"
   ],
   "packages/core/src/Switch/Switch.tsx": [
-    "FR2",
     "FR6",
-    "spec:AST-085",
     "spec:AST-085",
     "spec:AST-086"
   ],
