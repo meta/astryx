@@ -32,6 +32,7 @@ import {
 } from '../theme/tokens.stylex';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {usePopoverInternal} from '../Popover/usePopover';
+import {holdMenuTouchOutside} from '../Layer/touchOutsideHold';
 import {MENU_ITEM_SELECTOR} from '../DropdownMenu/menuItemRoles';
 import {useListFocus} from '../hooks/useListFocus';
 import {useMenuPress} from '../hooks/useMenuPress';
@@ -291,6 +292,7 @@ export function TabMenu({
   const popover = usePopoverInternal({
     // The menu, not the layer, owns what a touch outside that pans does.
     ownsOutsidePan: true,
+    touchOutsideHold: holdMenuTouchOutside,
     hasLightDismiss: true,
     hasCloseButton: false,
     hasAutoFocus: false,
