@@ -17,17 +17,26 @@ import type {RefObject} from 'react';
 import {UndescribedTooltip} from '../Tooltip/Tooltip';
 import {isTooltipDescription} from '../privateAttributes/tooltipDescription.stylex';
 
-/** Whether a box clips its content, across or at its top and bottom. */
+/** Whether a box clips its content. */
 function overflows(element: Element): boolean {
-  const isHTML = element instanceof HTMLElement;
-  const width = element.clientWidth || (isHTML ? element.offsetWidth : 0);
-  if (width > 0 && element.scrollWidth > width) {
-    return true;
-  }
-  // A larger text size can cut a line at a box that keeps its height. A
-  // glyph can pass its line box by a pixel, so 1px more is not a cut.
-  const height = element.clientHeight || (isHTML ? element.offsetHeight : 0);
-  return height > 0 && element.scrollHeight > height + 1;
+  const box =
+    element.clientWidth ||
+    (element instanceof HTMLElement ? element.offsetWidth : 0);
+  return box > 0 && element.scrollWidth > box;
+}
+
+/**
+ * Whether a one-line box is shorter than its own line, so the line is cut at
+ * its top and bottom. The line height decides, not the glyphs: a glyph can
+ * pass a tight line and still show in full. 1px more is not a cut.
+ */
+function cutsItsLine(element: Element): boolean {
+  const height = element.clientHeight;
+  const lineHeight = Number.parseFloat(
+    element.ownerDocument.defaultView?.getComputedStyle(element).lineHeight ??
+      '',
+  );
+  return height > 0 && lineHeight > height + 1;
 }
 
 /** Whether an element is visually hidden: a screen-reader-only label. */
@@ -117,6 +126,7 @@ export function cutTextFor(
   measureRef: RefObject<HTMLElement | null> | undefined,
   target: Element,
   yieldsToCallerTooltip: boolean,
+  measuresLineHeight: boolean,
 ): string | null {
   const anchor = anchorRef.current;
   const measured = measureRef?.current ?? anchor;
@@ -131,7 +141,9 @@ export function cutTextFor(
     return null;
   }
   const text = visibleText(measured);
-  return text !== '' && isTextCut(measured) ? text : null;
+  const isCut =
+    isTextCut(measured) || (measuresLineHeight && cutsItsLine(measured));
+  return text !== '' && isCut ? text : null;
 }
 
 export {UndescribedTooltip};

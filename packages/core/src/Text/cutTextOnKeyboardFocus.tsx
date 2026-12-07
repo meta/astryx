@@ -64,6 +64,7 @@ export function useCutTextOnKeyboardFocus({
   measureRef,
   isEnabled,
   yieldsToCallerTooltip = false,
+  measuresLineHeight = false,
 }: {
   /** The element focus reaches and the tooltip attaches to. */
   anchorRef: RefObject<HTMLElement | null>;
@@ -72,6 +73,11 @@ export function useCutTextOnKeyboardFocus({
   isEnabled: boolean;
   /** Shows nothing while a caller's tooltip describes the anchor (Button). */
   yieldsToCallerTooltip?: boolean;
+  /**
+   * Also counts the text as cut when its line is taller than `measureRef`'s
+   * box: a one-line label in a box that holds its height (Button).
+   */
+  measuresLineHeight?: boolean;
 }): CutTextOnKeyboardFocus {
   const [cutText, setCutText] = useState<string | null>(null);
   const heldFocusRef = useRef<Element | null>(null);
@@ -97,6 +103,7 @@ export function useCutTextOnKeyboardFocus({
               measureRef,
               held,
               yieldsToCallerTooltip,
+              measuresLineHeight,
             ),
           );
         }
@@ -106,7 +113,13 @@ export function useCutTextOnKeyboardFocus({
     return () => {
       isCurrent = false;
     };
-  }, [isEnabled, anchorRef, measureRef, yieldsToCallerTooltip]);
+  }, [
+    isEnabled,
+    anchorRef,
+    measureRef,
+    yieldsToCallerTooltip,
+    measuresLineHeight,
+  ]);
   // The open tooltip takes this as `onHide`, so it keeps one identity.
   const hide = useCallback(() => {
     heldFocusRef.current = null;
@@ -129,7 +142,13 @@ export function useCutTextOnKeyboardFocus({
       heldFocusRef.current = target;
     } else {
       setCutText(
-        loaded.cutTextFor(anchorRef, measureRef, target, yieldsToCallerTooltip),
+        loaded.cutTextFor(
+          anchorRef,
+          measureRef,
+          target,
+          yieldsToCallerTooltip,
+          measuresLineHeight,
+        ),
       );
     }
   };

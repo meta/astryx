@@ -12,7 +12,15 @@
  */
 
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
-import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 import {Button} from './Button';
 import {Tooltip} from '../Tooltip/Tooltip';
 import {ToggleButton} from '../ToggleButton/ToggleButton';
@@ -175,55 +183,33 @@ describe('Button label truncation tooltip', () => {
   });
 
   describe('a label cut at its top and bottom', () => {
-    /** Makes the label taller than its box, as a set text size does. */
-    function withLabelHeight(scrollHeight: number) {
+    /**
+     * Gives every box `clientHeight` and the label `lineHeight`, as a set
+     * text size does in a Button that holds its height.
+     */
+    function withLabelLine(clientHeight: number, lineHeight: string) {
       const proto = window.HTMLElement.prototype;
-      const original = {
-        scrollHeight: Object.getOwnPropertyDescriptor(proto, 'scrollHeight'),
-        offsetHeight: Object.getOwnPropertyDescriptor(proto, 'offsetHeight'),
-      };
-      Object.defineProperty(proto, 'scrollHeight', {
+      Object.defineProperty(proto, 'clientHeight', {
         configurable: true,
-        get: () => scrollHeight,
+        get: () => clientHeight,
       });
-      Object.defineProperty(proto, 'offsetHeight', {
-        configurable: true,
-        get: () => 28,
-      });
+      const realStyle = window.getComputedStyle.bind(window);
+      vi.spyOn(window, 'getComputedStyle').mockImplementation(
+        (element, pseudo) => {
+          const style = realStyle(element, pseudo);
+          if (element.textContent === LABEL && element.tagName === 'SPAN') {
+            style.lineHeight = lineHeight;
+          }
+          return style;
+        },
+      );
+      // Removing the own property restores the Element getter.
       return () => {
-        if (original.scrollHeight) {
-          Object.defineProperty(proto, 'scrollHeight', original.scrollHeight);
-        }
-        if (original.offsetHeight) {
-          Object.defineProperty(proto, 'offsetHeight', original.offsetHeight);
-        }
+        Reflect.deleteProperty(proto, 'clientHeight');
       };
     }
 
-    it('shows the full label on keyboard focus', async () => {
-      const restoreWidth = withOverflow(false);
-      const restoreHeight = withLabelHeight(40);
-      restore = () => {
-        restoreHeight();
-        restoreWidth();
-      };
-      render(<Button label={LABEL} />);
-      const button = screen.getByRole('button', {name: LABEL});
-      await showByFocus(button);
-      expect(screen.getByRole('tooltip', {hidden: true})).toHaveTextContent(
-        LABEL,
-      );
-    });
-
-    it('shows nothing when the label passes its box by one pixel', async () => {
-      const restoreWidth = withOverflow(false);
-      const restoreHeight = withLabelHeight(29);
-      restore = () => {
-        restoreHeight();
-        restoreWidth();
-      };
-      render(<Button label={LABEL} />);
-      const button = screen.getByRole('button', {name: LABEL});
+    async function focusAndWait(button: HTMLElement) {
       const realMatches = Element.prototype.matches;
       vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
         this: Element,
@@ -237,6 +223,48 @@ describe('Button label truncation tooltip', () => {
         button.focus();
       });
       await new Promise(resolve => setTimeout(resolve, 300));
+    }
+
+    function setLine(clientHeight: number, lineHeight: string) {
+      const restoreWidth = withOverflow(false);
+      const restoreLine = withLabelLine(clientHeight, lineHeight);
+      restore = () => {
+        restoreLine();
+        restoreWidth();
+      };
+    }
+
+    it('shows the full label on keyboard focus', async () => {
+      setLine(28, '60px');
+      render(<Button label={LABEL} />);
+      const button = screen.getByRole('button', {name: LABEL});
+      await showByFocus(button);
+      expect(screen.getByRole('tooltip', {hidden: true})).toHaveTextContent(
+        LABEL,
+      );
+    });
+
+    it('shows nothing when the line passes its box by one pixel', async () => {
+      setLine(28, '29px');
+      render(<Button label={LABEL} />);
+      await focusAndWait(screen.getByRole('button', {name: LABEL}));
+      expect(screen.queryByRole('tooltip', {hidden: true})).toBeNull();
+    });
+
+    it('shows nothing for a tight line height whose glyphs pass the line', async () => {
+      // A 14px line in a 20px box: every glyph shows, though the glyph box
+      // is taller than the line.
+      setLine(20, '14px');
+      const proto = window.HTMLElement.prototype;
+      Object.defineProperty(proto, 'scrollHeight', {
+        configurable: true,
+        get: () => 24,
+      });
+      onTestFinished(() => {
+        Reflect.deleteProperty(proto, 'scrollHeight');
+      });
+      render(<Button label={LABEL} />);
+      await focusAndWait(screen.getByRole('button', {name: LABEL}));
       expect(screen.queryByRole('tooltip', {hidden: true})).toBeNull();
     });
   });
