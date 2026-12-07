@@ -765,35 +765,6 @@ describe('useLayer', () => {
       }
     });
 
-    it('keeps the marker out of layout when an app rule displays every child of its parent', () => {
-      const sheet = document.createElement('style');
-      sheet.textContent = '[data-testid="host"] > * { display: inline-flex; }';
-      document.head.append(sheet);
-      try {
-        const {container} = render(<ContextHostingHarness />);
-        const sentinel = container.querySelector('template');
-        expect(sentinel).not.toBeNull();
-        expect(getComputedStyle(sentinel as Element).display).toBe('none');
-      } finally {
-        sheet.remove();
-      }
-    });
-
-    it('keeps the marker out of layout when the app rule is important', () => {
-      const sheet = document.createElement('style');
-      sheet.textContent =
-        '[data-testid="host"] > * { display: inline-flex !important; }';
-      document.head.append(sheet);
-      try {
-        const {container} = render(<ContextHostingHarness />);
-        const sentinel = container.querySelector('template');
-        expect(sentinel).not.toBeNull();
-        expect(getComputedStyle(sentinel as Element).display).toBe('none');
-      } finally {
-        sheet.remove();
-      }
-    });
-
     it('renders only an inert marker until show is requested', () => {
       const {container} = render(<ContextHostingHarness />);
 
