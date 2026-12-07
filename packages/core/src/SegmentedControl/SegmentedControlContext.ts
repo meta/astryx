@@ -35,6 +35,12 @@ export interface SegmentedControlContextValue {
    * segments drop their CSS transitions.
    */
   isTouchPresentation?: boolean;
+  /**
+   * A clearable control's clear, called with a click on the selected
+   * segment: its surface fades out and `onChange` receives `null`, unless
+   * Enter made the click. `null` without `isClearable`.
+   */
+  clear?: ((click: React.MouseEvent<HTMLElement>) => void) | null;
 }
 
 export const SegmentedControlContext =

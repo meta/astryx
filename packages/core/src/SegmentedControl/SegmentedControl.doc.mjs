@@ -106,15 +106,21 @@ function WorkspaceCard() {
   props: [
     {
       name: 'value',
-      type: 'string',
-      description: 'The currently selected value (controlled).',
+      type: 'string | null',
+      description: 'The currently selected value (controlled). `null` is accepted only with `isClearable`, while no segment is selected.',
       required: true,
     },
     {
       name: 'onChange',
-      type: '(value: string) => void',
-      description: 'Callback fired when a segment is selected.',
+      type: '((value: string) => void) | ((value: string | null) => void)',
+      description: 'Callback fired when a segment is selected. With `isClearable`, it receives `null` when a click, a tap, or Space on the selected segment clears the control.',
       required: true,
+    },
+    {
+      name: 'isClearable',
+      type: 'boolean',
+      description: 'Whether a click, a tap, or Space on the selected segment clears the control. Enter, the arrow keys, Home, End and a drag that lifts on the selected segment never clear; the selected surface fades out in place, and after a clear the control is one Tab stop.',
+      default: 'false',
     },
     {
       name: 'label',
@@ -233,7 +239,7 @@ function WorkspaceCard() {
     bestPractices: [
       {guidance: true, description: 'Use for switching between 2–5 mutually exclusive views or modes where all options should be visible.'},
       {guidance: true, description: 'Provide a descriptive label for the control to ensure the group is accessible to screen readers.'},
-      {guidance: false, description: 'Use for page-level navigation; use TabList instead. TabList is a navigation component, while SegmentedControl is an input that always has exactly one selected option.'},
+      {guidance: false, description: 'Use for page-level navigation; use TabList instead. TabList is a navigation component, while SegmentedControl is an input with one selected option, or none after a clear with `isClearable`.'},
       {guidance: false, description: 'Use for simple on/off states; use ToggleButton instead. ToggleButton can be toggled on or off independently, while SegmentedControl enforces a single selection from a group.'},
       {guidance: false, description: 'Wrap a disabled SegmentedControl in Tooltip to explain why it is disabled; the reason is then not attached to the control or its segments. Use the disabledMessage prop instead.'},
     ],
@@ -249,7 +255,7 @@ export const docsZh = {
     bestPractices: [
       {guidance: true, description: 'Use for switching between 2–5 mutually exclusive views or modes where all options should be visible.'},
       {guidance: true, description: 'Provide a descriptive label for the control to ensure the group is accessible to screen readers.'},
-      {guidance: false, description: 'Use for page-level navigation; use TabList instead. TabList is a navigation component, while SegmentedControl is an input that always has exactly one selected option.'},
+      {guidance: false, description: 'Use for page-level navigation; use TabList instead. TabList is a navigation component, while SegmentedControl is an input with one selected option, or none after a clear with `isClearable`.'},
       {guidance: false, description: 'Use for simple on/off states; use ToggleButton instead. ToggleButton can be toggled on or off independently, while SegmentedControl enforces a single selection from a group.'},
       {guidance: false, description: 'Wrap a disabled SegmentedControl in Tooltip to explain why it is disabled; the reason is then not attached to the control or its segments. Use the disabledMessage prop instead.'},
     ],
@@ -265,7 +271,7 @@ export const docsDense = {
     bestPractices: [
       {guidance: true, description: 'Use for switching between 2–5 mutually exclusive views or modes where all options should be visible.'},
       {guidance: true, description: 'Provide a descriptive label for the control to ensure the group is accessible to screen readers.'},
-      {guidance: false, description: 'Use for page-level navigation; use TabList instead. TabList is a navigation component, while SegmentedControl is an input that always has exactly one selected option.'},
+      {guidance: false, description: 'Use for page-level navigation; use TabList instead. TabList is a navigation component, while SegmentedControl is an input with one selected option, or none after a clear with `isClearable`.'},
       {guidance: false, description: 'Use for simple on/off states; use ToggleButton instead. ToggleButton can be toggled on or off independently, while SegmentedControl enforces a single selection from a group.'},
       {guidance: false, description: 'Wrap a disabled SegmentedControl in Tooltip to explain why it is disabled; the reason is then not attached to the control or its segments. Use the disabledMessage prop instead.'},
     ],

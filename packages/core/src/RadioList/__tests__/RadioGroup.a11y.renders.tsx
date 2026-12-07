@@ -76,6 +76,21 @@ function RadioListFixture({
   );
 }
 
+function ClearableSegmentedFixture() {
+  const [value, setValue] = useState<string | null>(null);
+  return (
+    <SegmentedControl
+      isClearable
+      value={value}
+      onChange={setValue}
+      label="View mode">
+      <SegmentedControlItem value="list" label="List" />
+      <SegmentedControlItem value="grid" label="Grid" />
+      <SegmentedControlItem value="table" label="Table" />
+    </SegmentedControl>
+  );
+}
+
 function SegmentedFixture({
   initial = 'list',
   direction = 'ltr',
@@ -213,6 +228,7 @@ export const RADIO_GROUP_STATE_RENDERS: Record<
     <SegmentedFixture initial="not-an-option" />
   ),
   'segmented-group-disabled': () => <SegmentedFixture isDisabled />,
+  'segmented-group-clearable-none': () => <ClearableSegmentedFixture />,
   'segmented-group-disabled-with-message': () => (
     <SegmentedFixture
       isDisabled

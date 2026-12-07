@@ -371,6 +371,11 @@ export interface SegmentedSelection {
   readonly isPressing: () => boolean;
   /** A key went down: a focus move it causes is the keyboard's, and selects. */
   readonly keyPressed: () => void;
+  /**
+   * The selected `segment` is about to be cleared: its surface fades out in
+   * place once the clear commits.
+   */
+  readonly clearing: (segment: HTMLElement) => void;
 }
 
 export interface SegmentedSelectionMotionOptions {
@@ -498,6 +503,13 @@ export class SegmentedSelectionMotion {
   private isLeavingShown = false;
   /** Bumped by every leaving fade; a finished fade clears only its own. */
   private leaving = 0;
+  /**
+   * The leaving fade of a clear, pending or running, which a settle does not
+   * cut short; -1 once a pick follows. While it equals `leaving`, the ::after
+   * still holds the cleared surface. While it is set, the next pick fades its
+   * surface in.
+   */
+  private clearFade = -1;
 
   private readonly now: () => number;
   /** The ::after: the surface fading out under Reduced Motion. */
@@ -592,6 +604,13 @@ export class SegmentedSelectionMotion {
     this.clearFaces();
     this.committed = null;
     this.isAwaitingValue = false;
+    if (this.clearFade >= 0 && destination != null) {
+      // A pick after a clear: no segment was selected, so no surface carries
+      // it, and it fades in.
+      this.clearFade = -1;
+      this.fadeIn(track, destination);
+      return;
+    }
     if (isTouchCommit) {
       if (this.pending?.destination === destination && destination != null) {
         // Adopted during the click: the lens moves now, on the box the
@@ -610,6 +629,18 @@ export class SegmentedSelectionMotion {
         }
         this.reaim(track, destination);
       }
+      return;
+    }
+    if (
+      destination == null &&
+      origin != null &&
+      this.clearFade === this.leaving
+    ) {
+      // A clear: the surface the ::after took from the segment fades out in
+      // place, since there is no segment to slide to.
+      const box = boxesIn(track)(origin);
+      this.fadeLeaving(box, box, undefined, false);
+      this.clearFade = this.leaving;
       return;
     }
     if (!this.slidesChanges()) {
@@ -945,6 +976,31 @@ export class SegmentedSelectionMotion {
   }
 
   /**
+   * The selected `segment` is about to be cleared. While it still paints the
+   * selected surface, the ::after takes that surface and covers it, so the
+   * surface can fade out in place once the clear commits. A parent that keeps
+   * its value commits nothing, and the next frame hands the surface back.
+   */
+  clearing(segment: HTMLElement): void {
+    // The motion holds the track only while it is enabled.
+    const track = this.track;
+    if (track == null) {
+      return;
+    }
+    this.settle();
+    const box = boxesIn(track)(segment);
+    this.leave(track, false, segment, box, 1, box);
+    const pending = (this.clearFade = this.leaving);
+    track.ownerDocument.defaultView?.requestAnimationFrame(() => {
+      // A committed clear starts a new leaving fade.
+      if (this.leaving === pending) {
+        this.clearFade = -1;
+        this.endLeaving();
+      }
+    });
+  }
+
+  /**
    * The commit's click for `value` has run. A click that the item's
    * `onClick` cancels sends the lens back at once. Otherwise the lens waits
    * for the value, which a parent can adopt later.
@@ -1022,7 +1078,11 @@ export class SegmentedSelectionMotion {
 
   /** Hands the surface back to its segment now and hides the lens. */
   settle(): void {
-    this.endLeaving();
+    // A press's release can settle while a clear's fade runs: the fade ends
+    // on its own.
+    if (this.clearFade !== this.leaving) {
+      this.endLeaving();
+    }
     this.isHeld = false;
     this.isLifted = false;
     this.hasLiftedEdge = false;
@@ -1526,6 +1586,19 @@ export class SegmentedSelectionMotion {
     this.after.set({x: 0, scaleX: 1, scaleY: 1, opacity});
   }
 
+  /** The lens takes `segment`'s surface and fades it in where it is. */
+  private fadeIn(track: HTMLElement, segment: HTMLElement): void {
+    const at = this.carry(segment, boxesIn(track)(segment), null, segment);
+    this.animator.set({opacity: 0});
+    this.trackHandle(
+      this.animator.animate(
+        {opacity: 1},
+        {spring: segmentedControl.selectionSpring},
+        {at},
+      ),
+    );
+  }
+
   /**
    * The ::after fades out in place while the lens fades in on `box`. As a
    * leaving travel, it fades on the animator's Reduce Motion clock. It lands
@@ -1645,6 +1718,7 @@ export function useSegmentedSelectionMotion(
   value: string,
   isPresenting: boolean,
   isTracking: boolean,
+  isClearable = false,
 ): {
   readonly selection: SegmentedSelection;
   /** The radiogroup's callback ref: it gives the motion the node. */
@@ -1678,7 +1752,12 @@ export function useSegmentedSelectionMotion(
 
   // Every pointer's press is tracked. The lift commits the segment nearest
   // the pointer, through that segment's click.
-  const clickWait = useSegmentedTouchTracking(trackRef, motion, isTracking);
+  const clickWait = useSegmentedTouchTracking(
+    trackRef,
+    motion,
+    isTracking,
+    isClearable,
+  );
 
   // The motion holds the radiogroup while enabled. The lens aims at boxes
   // measured when its motion began, so a resize hands the surface back.
@@ -1701,6 +1780,7 @@ export function useSegmentedSelectionMotion(
   const [selection] = useState<SegmentedSelection>(() => ({
     isPressing: () => motion.isPressed || clickWait.isAwaiting(),
     keyPressed: clickWait.end,
+    clearing: (segment: HTMLElement) => motion.clearing(segment),
   }));
   return {selection, attachTrack};
 }

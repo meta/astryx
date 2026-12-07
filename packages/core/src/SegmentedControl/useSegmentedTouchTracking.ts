@@ -249,6 +249,7 @@ export function useSegmentedTouchTracking(
   trackRef: RefObject<HTMLElement | null>,
   motion: SegmentedSelectionMotion,
   isEnabled: boolean,
+  isClearable = false,
 ): ClickWait {
   /** The horizontal pan began for this touch: it is a drag, not a tap. */
   const isDraggingRef = useRef(false);
@@ -396,6 +397,12 @@ export function useSegmentedTouchTracking(
             // click, inside the lift's event; its onClick may veto it.
             tracker.end();
           } else {
+            if (isClearable && !isTap && lifted != null) {
+              // A drag that lifts on the selected segment commits nothing.
+              // The browser's own click for it still comes when the press
+              // began there; the guard takes it, so it never clears.
+              armClickGuard(track.ownerDocument);
+            }
             tracker.cancel();
           }
           break;

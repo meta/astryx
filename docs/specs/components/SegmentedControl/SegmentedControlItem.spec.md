@@ -56,7 +56,7 @@ system_specs: [spec:AST-020, spec:AST-085, spec:AST-102]
 | Behavior                | One segment: a `<button role="radio">` with `aria-checked`. A click, or Space or Enter on the focused segment, selects it unless it is selected, disabled, or the caller's `onClick` prevents default; in a control with `isClearable`, a click or Space on the selected segment clears it, and Enter or a drag that lifts on it does not. |
 | End-user impact         | People see the selected segment raised and bold, and pick another with one click. Icon-only segments are still named. A disabled selected segment keeps the Tab stop.                                                                                                                                                                      |
 | Builder impact          | None.                                                                                                                                                                                                                                                                                                                                      |
-| Compatibility/readiness | Records shipped behavior except FR2's clear under SegmentedControl's `isClearable` (`spec:AST-144`); no API, default, or DOM change. A truncated `sm` segment can be under 24 px wide; this is listed under Current-state impact.                                                                                                          |
+| Compatibility/readiness | Records shipped behavior; no API, default, or DOM change. A truncated `sm` segment can be under 24 px wide; this is listed under Current-state impact.                                                                                                                                                                                     |
 | Review checks           | Reject a segment without a name, a click that selects a disabled segment, press paint on the selected or a disabled segment, or a lost forced-colors selected state.                                                                                                                                                                       |
 | Governing rules         | `component:SegmentedControl`; `spec:AST-144` FR1, FR2; WAI-ARIA radio pattern; `spec:AST-020` FR9, FR15, DEC-5; `spec:AST-085` FR1, FR2; `spec:AST-102` FR4; `design:user-states` DR1–DR3 (pressed overlay, disabled non-response, and selected-segment exception); `architecture:public-component-api` INV5, INV6; WCAG 1.4.11.           |
 
@@ -72,8 +72,7 @@ item disabled state, and the segment's paint. Consumer usage lives in
 ## Compatibility and migration
 
 - Released default preserved: `yes`; label visible, enabled
-- Compatibility class: records shipped behavior except FR2's clear under
-  SegmentedControl's `isClearable` (`spec:AST-144`); no public prop, default,
+- Compatibility class: records shipped behavior; no public prop, default,
   export, or DOM change
 - Controlled/uncontrolled behavior: controlled by the parent's `value`
 - Migration decision: none

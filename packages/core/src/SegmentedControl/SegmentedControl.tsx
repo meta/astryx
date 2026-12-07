@@ -41,11 +41,14 @@ import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useTouchPresentation} from '../utils/touchPresentation';
 import {useSegmentedSelectionMotion} from './useSegmentedSelectionMotion';
 
-export interface SegmentedControlProps extends Omit<
-  BaseProps<HTMLDivElement>,
-  'onChange'
-> {
-  ref?: React.Ref<HTMLDivElement>;
+/** One selected value; activating the selected segment changes nothing. */
+interface SegmentedControlSelection {
+  /**
+   * Whether a click, a tap, or Space on the selected segment clears the
+   * control.
+   * @default false
+   */
+  isClearable?: false;
   /**
    * The currently selected value (controlled).
    */
@@ -54,6 +57,31 @@ export interface SegmentedControlProps extends Omit<
    * Callback fired when a segment is selected.
    */
   onChange: (value: string) => void;
+}
+
+/** One selected value or none; a second press on the selected segment clears it. */
+interface SegmentedControlClearableSelection {
+  /**
+   * Whether a click, a tap, or Space on the selected segment clears the
+   * control.
+   */
+  isClearable: true;
+  /**
+   * The currently selected value (controlled); `null` while none is selected.
+   */
+  value: string | null;
+  /**
+   * Callback fired when a segment is selected, or with `null` when a click, a
+   * tap, or Space on the selected segment clears the control.
+   */
+  onChange: (value: string | null) => void;
+}
+
+interface SegmentedControlBaseProps extends Omit<
+  BaseProps<HTMLDivElement>,
+  'onChange'
+> {
+  ref?: React.Ref<HTMLDivElement>;
   /**
    * Accessible label for the radio group (used as aria-label, never rendered visually).
    */
@@ -94,6 +122,17 @@ export interface SegmentedControlProps extends Omit<
    */
   children: ReactNode;
 }
+
+/** The props of a SegmentedControl whose selected segment does not clear. */
+export interface SegmentedControlProps
+  extends SegmentedControlBaseProps, SegmentedControlSelection {}
+
+/** The props of a SegmentedControl whose selected segment clears on a second press. */
+interface SegmentedControlClearableProps
+  extends SegmentedControlBaseProps, SegmentedControlClearableSelection {}
+
+type SegmentedControlAnyProps = SegmentedControlBaseProps &
+  (SegmentedControlSelection | SegmentedControlClearableSelection);
 
 // =============================================================================
 // Styles
@@ -303,10 +342,18 @@ const sizeStyles = stylex.create({
  * </SegmentedControl>
  * ```
  */
+export function SegmentedControl(
+  props: SegmentedControlClearableProps,
+): ReactNode;
+// Either shape, for a caller that picks one at run time.
+export function SegmentedControl(props: SegmentedControlAnyProps): ReactNode;
+// Last, so a type read from the component is the one without `isClearable`.
+export function SegmentedControl(props: SegmentedControlProps): ReactNode;
 export function SegmentedControl({
   ref,
   value,
-  onChange,
+  onChange: onChangeProp,
+  isClearable = false,
   label,
   size: sizeProp,
   layout = 'hug',
@@ -321,21 +368,30 @@ export function SegmentedControl({
   onBlur: onBlurProp,
   'aria-describedby': ariaDescribedByProp,
   ...rest
-}: SegmentedControlProps) {
+}: SegmentedControlAnyProps): ReactNode {
   const size = useSize(sizeProp, 'md');
+  // The two value shapes share one handler; only a clearable control ever
+  // passes it null.
+  const onChange = onChangeProp as (value: string | null) => void;
+  const callerProps = withholdCallerHandlers(rest, isDisabled);
   // A touch device (a coarse primary pointer) gets UIKit's motion: the
   // selection slides on a spring. Under a mouse it slides on the theme's
   // duration and easing.
   const isTouchPresentation = useTouchPresentation().isTouch;
   const trackRef = useRef<HTMLDivElement | null>(null);
+  const lastKeyRef = useRef('');
+  const forgetKey = () => {
+    lastKeyRef.current = '';
+  };
   // Every pointer's press is tracked. A drag from the selected segment
   // carries the lens, and the lift commits the segment nearest the pointer.
   // A lift outside the control commits nothing.
   const {selection, attachTrack} = useSegmentedSelectionMotion(
     trackRef,
-    value,
+    value ?? '',
     isTouchPresentation,
     !isDisabled,
+    isClearable,
   );
 
   // Disabled-reason tooltip. Applies to the whole-group disabled state. The
@@ -363,7 +419,7 @@ export function SegmentedControl({
       // One Tab stop, placed by the control (FR2, FR7): the selected segment,
       // enabled or not and in a disabled control too, else the first segment
       // not disabled by its own isDisabled, else the first.
-      tabStopOrder: orderTabStop,
+      tabStopOrder: isClearable ? orderClearableTabStop : orderTabStop,
       wrap: true,
       orientation: 'horizontal',
     });
@@ -375,6 +431,7 @@ export function SegmentedControl({
 
   const handleContainerKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
+      lastKeyRef.current = e.key;
       selection.keyPressed();
       if (!isDisabled) {
         onKeyDownProp?.(e);
@@ -433,7 +490,8 @@ export function SegmentedControl({
 
   const contextValue = useMemo(
     () => ({
-      value,
+      // The segments read a cleared control as none selected.
+      value: value ?? '',
       onChange,
       size,
       layout,
@@ -442,6 +500,17 @@ export function SegmentedControl({
         ? disabledMessageTooltip.describedBy
         : undefined,
       isTouchPresentation,
+      clear: isClearable
+        ? (click: React.MouseEvent<HTMLElement>) => {
+            // Enter on a segment arrives as a click with no pointer, as Space
+            // does; the last key tells them apart. Enter never clears.
+            if (!click.detail && lastKeyRef.current === 'Enter') {
+              return;
+            }
+            selection.clearing(click.currentTarget);
+            onChange(null);
+          }
+        : null,
     }),
     [
       value,
@@ -452,6 +521,8 @@ export function SegmentedControl({
       showsDisabledMessage,
       disabledMessageTooltip.describedBy,
       isTouchPresentation,
+      isClearable,
+      selection,
     ],
   );
 
@@ -465,7 +536,11 @@ export function SegmentedControl({
           attachTrack,
           disabledMessageTooltip.ref,
         )}
-        {...withholdCallerHandlers(rest, isDisabled)}
+        {...callerProps}
+        // Enter's click comes before its keyup, so the key is forgotten
+        // there, or when focus leaves first: a later click with no pointer is
+        // not Enter's.
+        onKeyUp={chainEventHandlers(callerProps.onKeyUp, forgetKey)}
         role="radiogroup"
         aria-label={label}
         aria-disabled={isDisabled || undefined}
@@ -479,7 +554,14 @@ export function SegmentedControl({
         // caller's preventDefault() does not stop the hint, the Tab-stop
         // sync, or selection-follows-focus.
         onFocus={chainEventHandlers(onFocusProp, handleContainerFocus)}
-        onBlur={chainEventHandlers(onBlurProp, hint.onBlur)}
+        // A blur places the stop again: a cleared segment holds it only
+        // while it has focus.
+        onBlur={chainEventHandlers(
+          onBlurProp,
+          hint.onBlur,
+          handleFocus,
+          forgetKey,
+        )}
         {...mergeProps(
           themeProps('segmented-control', {size}),
           stylex.props(
@@ -504,17 +586,27 @@ export function SegmentedControl({
 
 SegmentedControl.displayName = 'SegmentedControl';
 
+// In a clearable control, focus stays on a cleared segment. It keeps the stop
+// while it has focus, so Shift+Tab leaves the control in one press; once focus
+// leaves, the stop goes back to the first segment.
+const orderClearableTabStop = (list: HTMLElement) =>
+  orderTabStop(list, list.ownerDocument.activeElement);
+
 /**
  * The control's segments, its Tab stop first: the selected segment, enabled
- * or not, else the first segment not disabled by its own isDisabled, else the
- * first (FR2, FR7).
+ * or not, else the `focused` segment when one is passed, else the first
+ * segment not disabled by its own isDisabled, else the first (FR2, FR7).
  */
-function orderTabStop(list: HTMLElement): ReadonlyArray<HTMLElement> {
+function orderTabStop(
+  list: HTMLElement,
+  focused?: Element | null,
+): ReadonlyArray<HTMLElement> {
   const segments = Array.from(
     list.querySelectorAll<HTMLElement>('[role="radio"]'),
   );
   const stop =
     segments.find(segment => segment.getAttribute('aria-checked') === 'true') ??
+    segments.find(segment => segment === focused) ??
     segments.find(segment => !isSegmentDisabledOnItsOwn(segment)) ??
     segments[0];
   return stop == null

@@ -206,13 +206,10 @@ clicks.
 
 ## Current-state impact
 
-- `component:RadioList`, `component:SegmentedControl` and SelectableCardGroup
-  never clear a single choice. RadioList and SegmentedControl gain
-  `isClearable`, and SelectableCardGroup's `type` gains `'singleClearable'`
-  (FR1–FR4; `component:SelectableCardGroup` FR3 records it).
-  `component:SegmentedControlItem` FR2 records that a segment's click from a
-  pointer or Space clears in a clearable control, and Enter or a drag that
-  lifts on the selected segment (`component:SegmentedControl` FR13) does not.
+- `component:RadioList` and SelectableCardGroup never clear a single choice.
+  RadioList gains `isClearable`, and SelectableCardGroup's `type` gains
+  `'singleClearable'` (FR1–FR4; `component:SelectableCardGroup` FR3 records
+  it).
 - FR3 gap: in Chromium, a re-render while focus is in a group with nothing
   picked makes the next Tab stop on the next member (a radio `name` rewrite
   breaks the browser's same-group skip); the group should manage `tabIndex`

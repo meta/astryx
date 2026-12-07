@@ -284,6 +284,24 @@ export const RADIO_GROUP_BINDING_STATES = [
     storyId: story('segmented-group-none-selected'),
   },
   {
+    id: 'segmented-group-clearable-none',
+    binding: 'SegmentedControl',
+    summary:
+      'a clearable segmented choice with nothing selected, as after a clear',
+    facts: groupFacts({
+      selection: 'none',
+      selectedOption: null,
+      visibleLabel: false,
+    }),
+    subjectName: 'View mode',
+    relations: {
+      first: {role: 'radio', name: 'List'},
+      second: {role: 'radio', name: 'Grid'},
+      third: {role: 'radio', name: 'Table'},
+    },
+    storyId: story('segmented-group-clearable-none'),
+  },
+  {
     id: 'segmented-group-disabled',
     binding: 'SegmentedControl',
     summary: 'a disabled segmented group with one tab stop',

@@ -3492,3 +3492,187 @@ test('a drag that commits another segment keeps the lifted edge until the surfac
     [],
   );
 });
+
+test.describe('isClearable (FR15)', () => {
+  const CLEARABLE = 'core-segmentedcontrol--clearable';
+  const checked = (control: Control) =>
+    control.group.locator('[role="radio"][aria-checked="true"]');
+
+  test('a tap on the selected segment clears it, and its surface fades out in place', async ({
+    page,
+  }) => {
+    const control = await openControl(page, CLEARABLE);
+    const grid = boxOf(await control.boxes(), 'grid');
+    await control.tapSegment('grid');
+    await expect(checked(control)).toHaveCount(0);
+    const fading = await readLayer(control.group, '::after');
+    expect(fading.visible).toBe(true);
+    expect(Math.abs(fading.center - (grid.x + grid.width / 2))).toBeLessThan(
+      1.5,
+    );
+    await expect
+      .poll(async () => (await readLayer(control.group, '::after')).visible, {
+        timeout: 3000,
+      })
+      .toBe(false);
+    await expectLensHidden(control);
+  });
+
+  test('a drag that lifts on the selected segment never clears', async ({
+    page,
+  }) => {
+    const control = await openControl(page, CLEARABLE);
+    const grid = boxOf(await control.boxes(), 'grid');
+    const from = await clientCenter(control, 'grid');
+    const to = {x: from.x + Math.min(24, grid.width / 3), y: from.y};
+    await control.driver.play(
+      touchDrag(from, to, {durationMs: 400, restMs: 150}),
+    );
+    await expect(checked(control)).toHaveCount(1);
+    await expect(control.segment('grid')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+  });
+
+  test('Space on the selected segment clears it; Enter and the arrows never clear', async ({
+    page,
+  }) => {
+    const control = await openControl(page, CLEARABLE);
+    await control.segment('grid').focus();
+    await page.keyboard.press('Enter');
+    await expect(control.segment('grid')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await page.keyboard.press('Space');
+    await expect(checked(control)).toHaveCount(0);
+    await expect(control.segment('grid')).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(control.segment('list')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+  });
+});
+
+test.describe('isClearable (FR15) after a clear', () => {
+  const CLEARABLE = 'core-segmentedcontrol--clearable';
+
+  test('the next tap fades the picked segment’s surface in where it is, then hands it back', async ({
+    page,
+  }) => {
+    const control = await openControl(page, CLEARABLE);
+    await control.tapSegment('grid');
+    await expect(
+      control.group.locator('[role="radio"][aria-checked="true"]'),
+    ).toHaveCount(0);
+    await expect
+      .poll(async () => (await readLayer(control.group, '::after')).visible)
+      .toBe(false);
+    const table = boxOf(await control.boxes(), 'table');
+    await control.tapSegment('table');
+    await expect(control.segment('table')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    const lens = await readLayer(control.group);
+    expect(lens.visible).toBe(true);
+    expect(lens.opacity).toBeLessThan(1);
+    expect(Math.abs(lens.center - (table.x + table.width / 2))).toBeLessThan(
+      1.5,
+    );
+    await expectLensHidden(control);
+  });
+
+  test('with a mouse, a click on the selected segment clears it', async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: {width: 800, height: 600},
+    });
+    try {
+      const page = await context.newPage();
+      await openStory(page, storybook(), CLEARABLE);
+      const group = page.getByRole('radiogroup', {name: 'View mode'});
+      await group.locator('[data-value="grid"]').click();
+      await expect(
+        group.locator('[role="radio"][aria-checked="true"]'),
+      ).toHaveCount(0);
+      await group.locator('[data-value="list"]').click();
+      await expect(group.locator('[data-value="list"]')).toHaveAttribute(
+        'aria-checked',
+        'true',
+      );
+    } finally {
+      await context.close();
+    }
+  });
+  test('after Space clears a middle segment, Shift+Tab leaves the control in one press and picks nothing', async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: {width: 800, height: 600},
+    });
+    try {
+      const page = await context.newPage();
+      await openStory(page, storybook(), CLEARABLE);
+      const group = page.getByRole('radiogroup', {name: 'View mode'});
+      await group.locator('[data-value="list"]').click();
+      await expect(group.locator('[data-value="list"]')).toHaveAttribute(
+        'aria-checked',
+        'true',
+      );
+      await group.locator('[data-value="list"]').focus();
+      await page.keyboard.press('Space');
+      await expect(
+        group.locator('[role="radio"][aria-checked="true"]'),
+      ).toHaveCount(0);
+      await page.keyboard.press('Shift+Tab');
+      const inside = await group.evaluate(element =>
+        element.contains(document.activeElement),
+      );
+      expect(inside).toBe(false);
+      await expect(
+        group.locator('[role="radio"][aria-checked="true"]'),
+      ).toHaveCount(0);
+      // Back in, the stop is the first segment again; tabbing in picks nothing.
+      await page.keyboard.press('Tab');
+      await expect(group.locator('[data-value="grid"]')).toBeFocused();
+      await expect(
+        group.locator('[role="radio"][aria-checked="true"]'),
+      ).toHaveCount(0);
+    } finally {
+      await context.close();
+    }
+  });
+  test('with a mouse, a drag that lifts back on the selected segment never clears', async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: {width: 800, height: 600},
+    });
+    try {
+      const page = await context.newPage();
+      await openStory(page, storybook(), CLEARABLE);
+      const group = page.getByRole('radiogroup', {name: 'View mode'});
+      const box = await group.locator('[data-value="grid"]').boundingBox();
+      if (box == null) {
+        throw new Error('no grid segment');
+      }
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + box.width, y, {steps: 8});
+      await page.mouse.move(x, y, {steps: 8});
+      await page.mouse.up();
+      await expect(group.locator('[data-value="grid"]')).toHaveAttribute(
+        'aria-checked',
+        'true',
+      );
+    } finally {
+      await context.close();
+    }
+  });
+});

@@ -78,6 +78,9 @@ export const SegmentedGroupSelectedRtl = storyFor(
 export const SegmentedGroupNoneSelected = storyFor(
   'segmented-group-none-selected',
 );
+export const SegmentedGroupClearableNone = storyFor(
+  'segmented-group-clearable-none',
+);
 export const SegmentedGroupDisabled = storyFor('segmented-group-disabled');
 export const SegmentedGroupDisabledWithMessage = storyFor(
   'segmented-group-disabled-with-message',
