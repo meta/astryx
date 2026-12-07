@@ -9,7 +9,7 @@ import {Chart, bar, line} from '@astryxdesign/charts';
 ```
 
 Marks are factory functions (`bar`, `line`, `area`, `dot`, `band`, `candlestick`,
-`errorBar`, `referenceLine`, and WebGL variants) that return config objects passed
+`errorBar`, `referenceLine`, `trendLine`, and WebGL variants) that return config objects passed
 via the `series` prop. The chart root owns **one** x/y scale that every mark, axis,
 and grid line reads, so they can never disagree. It consumes `@astryxdesign/core`
 theme tokens directly (StyleX build mirrors `@astryxdesign/lab`).

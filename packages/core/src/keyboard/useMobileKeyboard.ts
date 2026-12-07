@@ -51,6 +51,7 @@ import type {KeyboardTransition} from './keyboardModel';
 import {
   FIELD_OFFSET,
   drawnOffsetOf,
+  FIELD_CLEARANCE_AT_REPORT,
   followKeyboard,
   keepFieldAboveKeyboard,
   registerKeyboardTarget,
@@ -58,13 +59,7 @@ import {
 } from './keyboardTarget';
 import {distanceIntoBand} from './revealBand';
 import {rideKeyboard} from './rideKeyboard';
-
-// Chrome on Android pans the page itself if the keyboard still covers the
-// focused field about 100 to 170 ms after the report. A field a fraction of a
-// pixel under the keyboard's top still counts as covered. So the reveal sets
-// the field 4 px above that top in the report's own commit, and only the rest
-// rides.
-const FIELD_CLEARANCE_AT_REPORT = 4;
+import {reducesMotion} from '../privateAttributes/reducedMotion.stylex';
 
 /** How a target keeps a focused field above the on-screen keyboard. */
 export interface MobileKeyboardOptions {
@@ -324,19 +319,20 @@ export function useMobileKeyboard(
       const ownsFocusTransitions = isTouch && isKeyboardMeasurable(window);
 
       // Lays the inset out before anything measures or scrolls the body: the
-      // reveal scrolls into the inset it adds in the same frame.
+      // reveal scrolls into the inset it adds in the same frame. An unchanged
+      // inset has nothing to lay out, so it forces no synchronous render.
       const writeInset = (inset: number) => {
-        const changes = inset !== laidOutInset;
-        const rangeBefore = changes ? body.scrollHeight : 0;
+        if (inset === laidOutInset) {
+          return;
+        }
+        const rangeBefore = body.scrollHeight;
         laidOutInset = inset;
         // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- the reveal scrolls into this inset in the same frame, so it must be laid out before the reveal measures
         flushSync(() => setKeyboardInset(inset));
-        if (changes) {
-          insetRange =
-            inset === 0
-              ? 0
-              : Math.max(0, insetRange + body.scrollHeight - rangeBefore);
-        }
+        insetRange =
+          inset === 0
+            ? 0
+            : Math.max(0, insetRange + body.scrollHeight - rangeBefore);
       };
 
       const clearKeyboardLayout = () => {
@@ -386,10 +382,9 @@ export function useMobileKeyboard(
           body.scrollTop += distance;
           return;
         }
-        // Reduce Motion applies on any pointer.
-        const reduceMotion =
-          typeof window.matchMedia === 'function' &&
-          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        // Reduce Motion (the setting, or a theme's reducedMotion: 'always')
+        // applies on any pointer.
+        const reduceMotion = reducesMotion(body);
         const behavior = smoothly && !reduceMotion ? 'smooth' : 'instant';
         if (behavior === 'smooth') {
           smoothTarget = body.scrollTop + distance;
