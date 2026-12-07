@@ -37,7 +37,6 @@ import {
   type KeyboardEvent,
   type PointerEvent,
   useRef,
-  isValidElement,
   useCallback,
   useId,
   useMemo,
@@ -48,6 +47,7 @@ import {
 import * as stylex from '@stylexjs/stylex';
 import type {StyleXStyles} from '@stylexjs/stylex';
 import {
+  borderVars,
   colorVars,
   durationVars,
   easeVars,
@@ -109,6 +109,8 @@ const styles = stylex.create({
   labelField: {
     display: 'grid',
     minWidth: 0,
+    // The field's text lines up with the other members' labels.
+    marginInlineStart: `calc(-1 * ${spacingVars['--spacing-2']} - ${borderVars['--border-width']})`,
   },
   interactive: {
     // Declared here, on the element that carries the `astryx-selectable-card`
@@ -683,18 +685,13 @@ export function SelectableCard({
     }
   }, [group, isRadio, isSelected, onChange, memberValue]);
 
-  const labelFieldInputID = useId();
   const labelFieldTextID = useId();
-  // The control is described by the typed text only. The input itself is
-  // named by the label, so an empty input would describe it by the label.
-  const labelFieldValue = isValidElement<{value?: unknown}>(labelField)
-    ? labelField.props.value
-    : undefined;
+  const labelFieldRef = useRef<HTMLDivElement | null>(null);
   const labelFieldControlID = useId();
   const labelFieldHost = useMemo<LabelFieldHost>(
     () => ({
       label,
-      inputID: labelFieldInputID,
+      textID: labelFieldTextID,
       controlID: labelFieldControlID,
       isDisabled,
       isPicked: isSelected,
@@ -707,7 +704,7 @@ export function SelectableCard({
     }),
     [
       label,
-      labelFieldInputID,
+      labelFieldTextID,
       labelFieldControlID,
       isDisabled,
       isSelected,
@@ -718,13 +715,10 @@ export function SelectableCard({
     children
   ) : (
     <>
-      <div {...stylex.props(styles.labelField)}>
+      <div ref={labelFieldRef} {...stylex.props(styles.labelField)}>
         <LabelFieldHostContext value={labelFieldHost}>
           {labelField}
         </LabelFieldHostContext>
-        <span id={labelFieldTextID} hidden>
-          {typeof labelFieldValue === 'string' ? labelFieldValue : null}
-        </span>
       </div>
       {children}
     </>
@@ -762,8 +756,9 @@ export function SelectableCard({
       ) {
         // A printable character moves focus into the labelField input, and
         // the browser enters the character there.
-        const root = event.currentTarget.getRootNode() as Document | ShadowRoot;
-        root.getElementById(labelFieldInputID)?.focus();
+        labelFieldRef.current
+          ?.querySelector<HTMLElement>('input, textarea')
+          ?.focus();
         return;
       }
       if (event.key === 'Enter') {
@@ -771,7 +766,7 @@ export function SelectableCard({
         requestChange();
       }
     },
-    [isDisabled, requestChange, labelField, labelFieldInputID],
+    [isDisabled, requestChange, labelField],
   );
 
   const {onClick, onMouseUp, onPointerDown} = useClickableContainer({

@@ -329,7 +329,7 @@ export function TextInput({
   disabledMessage,
   startIcon,
   status: statusProp,
-  statusVariant: statusVariantProp,
+  statusVariant = 'attached',
   size: sizeProp,
   onChange,
   changeAction,
@@ -365,7 +365,6 @@ export function TextInput({
   const labelFieldHost = use(LabelFieldHostContext);
   // Inside a labelField the field shows no status; the group shows it.
   const status = labelFieldHost ? undefined : statusProp;
-  const statusVariant = statusVariantProp ?? 'attached';
   const isDisabled =
     isDisabledProp ||
     inputGroupState.isDisabled ||
@@ -431,12 +430,12 @@ export function TextInput({
     hasMessagelessError
       ? WARN_MESSAGELESS_ERROR
       : process.env.NODE_ENV !== 'production'
-        ? `${statusProp != null ? 'status' : statusVariantProp != null ? 'statusVariant' : 'id'} is ignored inside a labelField: the choice names its field and sets its id, and its group shows a status.`
+        ? `${statusProp != null ? 'status' : 'statusVariant'} is ignored inside a labelField; the choice's group shows a status.`
         : '',
     hasMessagelessError ||
       (process.env.NODE_ENV !== 'production' &&
         labelFieldHost != null &&
-        (statusProp ?? statusVariantProp ?? idProp) != null),
+        (statusProp != null || statusVariant !== 'attached')),
   );
 
   const {ariaLabelledBy, ariaDescribedBy} = getInputARIA(
@@ -630,6 +629,11 @@ export function TextInput({
     return (
       <>
         {inputWrapper}
+        {labelFieldHost && (
+          <span id={labelFieldHost.textID} hidden>
+            {optimisticValue}
+          </span>
+        )}
         {showsDisabledMessage &&
           disabledMessageTooltip.renderTooltip(disabledMessage)}
       </>

@@ -87,6 +87,7 @@ describe('SelectableCard labelField (FR7, spec:AST-144 FR7–FR12)', () => {
   it('typing picks the card and describes its control by the text; both submit', () => {
     const onChange = vi.fn();
     render(<Choice initial="kafka" onChange={onChange} />);
+    fireEvent.keyDown(field(), {key: 'U'});
     fireEvent.input(field(), {target: {value: 'Use Pulsar'}});
     expect(onChange).toHaveBeenLastCalledWith('other');
     expect(control()).toHaveAccessibleDescription('Use Pulsar');
@@ -243,23 +244,35 @@ describe('SelectableCard labelField (FR7, spec:AST-144 FR7–FR12)', () => {
     warn.mockRestore();
   });
 
-  it('warns once in development when a caller sets an id inside a labelField', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  it("keeps a caller's id and onInputCapture on the field, and describes the control by a wrapper field's text", () => {
+    const onInputCapture = vi.fn();
+    function OtherField() {
+      const [text, setText] = useState('');
+      return (
+        <TextInput
+          id="other-queue"
+          label="Note"
+          value={text}
+          onChange={setText}
+          onInputCapture={onInputCapture}
+        />
+      );
+    }
     render(
       <SelectableCard
         label="Note"
         isSelected
         onChange={() => {}}
-        labelField={
-          <TextInput id="mine" label="Note" value="" onChange={() => {}} />
-        }
+        labelField={<OtherField />}
       />,
     );
-    expect(screen.getByRole('textbox', {name: 'Note'}).id).not.toBe('mine');
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining('id is ignored inside a labelField'),
-    );
-    warn.mockRestore();
+    const input = screen.getByRole('textbox', {name: 'Note'});
+    expect(input.id).toBe('other-queue');
+    fireEvent.input(input, {target: {value: 'Pulsar'}});
+    expect(onInputCapture).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByRole('checkbox', {name: 'Note'}),
+    ).toHaveAccessibleDescription('Pulsar');
   });
 
   it('ignores the input status inside a labelField and warns once in development', () => {

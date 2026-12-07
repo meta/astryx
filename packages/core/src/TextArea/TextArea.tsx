@@ -431,7 +431,7 @@ export function TextArea({
   isReadOnly = false,
   disabledMessage,
   status: statusProp,
-  statusVariant: statusVariantProp,
+  statusVariant = 'attached',
   labelTooltip,
   startIcon,
   hasSpellCheck = true,
@@ -463,7 +463,6 @@ export function TextArea({
   const labelFieldHost = use(LabelFieldHostContext);
   // Inside a labelField the field shows no status; the group shows it.
   const status = labelFieldHost ? undefined : statusProp;
-  const statusVariant = statusVariantProp ?? 'attached';
   const isDisabled = isDisabledProp || !!labelFieldHost?.isDisabled;
   // Inside a labelField the field shows no counter and no over-limit state.
   const maxLength = labelFieldHost ? undefined : maxLengthProp;
@@ -532,12 +531,12 @@ export function TextArea({
     hasMessagelessError
       ? WARN_MESSAGELESS_ERROR
       : process.env.NODE_ENV !== 'production'
-        ? `${statusProp != null ? 'status' : statusVariantProp != null ? 'statusVariant' : 'id'} is ignored inside a labelField: the choice names its field and sets its id, and its group shows a status.`
+        ? `${statusProp != null ? 'status' : 'statusVariant'} is ignored inside a labelField; the choice's group shows a status.`
         : '',
     hasMessagelessError ||
       (process.env.NODE_ENV !== 'production' &&
         labelFieldHost != null &&
-        (statusProp ?? statusVariantProp ?? idProp) != null),
+        (statusProp != null || statusVariant !== 'attached')),
   );
 
   const ariaDescribedBy =
@@ -779,6 +778,9 @@ export function TextArea({
     return (
       <>
         {control}
+        <span id={labelFieldHost.textID} hidden>
+          {optimisticValue}
+        </span>
         {showsDisabledMessage &&
           disabledMessageTooltip.renderTooltip(disabledMessage)}
       </>
