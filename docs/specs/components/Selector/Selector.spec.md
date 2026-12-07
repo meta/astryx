@@ -84,12 +84,13 @@ connection between the closed trigger and its selection surface.
   `input-clear-icon` and `.astryx-input-clear-icon`, or run
   `astryx upgrade --from 0.6.3 --apply --path .`.
 - A list of more than 40 options renders only the rows that cover its
-  scrollport (PR4). Undocumented markup is not a released contract
+  scrollport, an overscan of rows past each edge, and the active option (PR4).
+  Undocumented markup is not a released contract
   (`spec:AST-017` FR3), and the documented selection, keyboard, accessibility,
   and form behavior stays the same, so no caller must change source
   (`spec:AST-017` FR1). It ships as a victim-free patch `[fix]`
-  (`spec:AST-017` FR5, FR7). A product test that queries a far option of a long
-  open list scrolls to it or moves the highlight to it first.
+  (`spec:AST-017` FR5, FR7). PR4 limit: an option outside the window is not in
+  the DOM until the list scrolls to it or highlights it.
 
 ### DEP-0011 — Deprecate the `popover` default presentation
 
@@ -127,10 +128,6 @@ connection between the closed trigger and its selection surface.
   the open freezes the page longer as the option count grows.
 - **PR5 gap:** the listbox doesn't window through the shared windowing engine;
   it renders every option, whether or not the listbox scrolls.
-- **The bottom sheet misses the 100 ms freeze budget at every option count.**
-  The cause is a fixed cost of opening the sheet, not its rows, so windowing
-  does not remove it. It is a separate gap; no requirement in this record
-  governs it.
 
 ## Ownership boundary
 
@@ -480,8 +477,9 @@ pointer-sized anchored list unless the caller opts in.
 **Reference:** `component:Selector/DEC-3`
 **Decider:** pending owner confirmation
 
-A Selector with more than 40 options renders only the rows a person can see,
-and fast scrolling never shows a blank or flashing row (PR4); a shorter list
+A Selector with more than 40 options renders only the rows that cover the
+scrollport, an overscan of rows past each edge, and the active option, and fast
+scrolling never shows a blank or flashing row (PR4); a shorter list
 renders every option. The binding budget is a longest freeze under 100 ms on
 first open: a full render crosses it at about 50 options in Chromium with a 4×
 CPU slowdown, and 40 leaves margin for noise and slower devices. A windowed
