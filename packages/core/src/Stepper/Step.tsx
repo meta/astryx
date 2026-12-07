@@ -152,8 +152,9 @@ export interface StepProps extends BaseProps<HTMLLIElement> {
    */
   indicator?: StepIndicatorPreset | ReactNode;
   /**
-   * Controls vertical padding of the step. Falls back to the stepper-level
-   * density when unset.
+   * Controls the padding of the step: block padding in every layout, inline
+   * padding too for spacious separated steps, and both axes for vertical
+   * on-track steps. Falls back to the stepper-level density when unset.
    * - 'compact': minimal padding (4px block)
    * - 'balanced': default (8px block)
    * - 'spacious': generous (12px block, 12px inline)
@@ -188,8 +189,8 @@ export interface StepProps extends BaseProps<HTMLLIElement> {
 const checkStyles = stylex.create({
   // Forced colors set the disc to the forced text color, but not this stroke.
   // A surface stroke then matches the disc when the page mode and the system
-  // palette differ, and the check disappears. Canvas always contrasts with
-  // the forced text color.
+  // palette differ, and the check disappears. Canvas is the forced
+  // background, so the check reads against the forced disc.
   mark: {
     stroke: {
       default: colorVars['--color-background-surface'],

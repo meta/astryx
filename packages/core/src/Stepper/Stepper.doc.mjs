@@ -298,7 +298,8 @@ export const docsDense = {
         step: 'zero-based step index',
         label: 'step label text',
         description: 'supporting text below label',
-        status: 'semantic color: accent/success/warning/error (color only)',
+        status:
+          'semantic status: accent/success/warning/error; auto mode adds a status glyph, success/warning/error add a hidden status word',
         indicator: "'auto' | 'number' | 'none' | custom node",
         isDisabled: 'disable interaction',
         isOptional: 'append Optional affordance',

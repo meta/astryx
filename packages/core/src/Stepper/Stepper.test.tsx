@@ -2556,7 +2556,9 @@ describe('Step check forced colors', () => {
     expect(check).not.toBeNull();
     const css = getForcedColorsRules();
     expect(
-      Array.from(check?.classList ?? []).some(name => css.includes(`.${name}`)),
+      Array.from(check?.classList ?? []).some(name =>
+        new RegExp(`\\.${name}(?![\\w-])`).test(css),
+      ),
     ).toBe(true);
   });
 });

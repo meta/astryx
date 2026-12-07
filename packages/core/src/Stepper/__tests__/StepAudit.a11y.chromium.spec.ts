@@ -58,8 +58,10 @@ type AuditReceipt = {passed: boolean; failures: string[]; key: string};
 
 type Rgba = {r: number; g: number; b: number; a: number};
 // The contrast helpers PAGE_HELPERS installs on the page.
+// `parse` returns null for a value it cannot read, so a check never passes on
+// a guess.
 type Helpers = {
-  parse: (value: string) => Rgba;
+  parse: (value: string) => Rgba | null;
   over: (top: Rgba, bottom: Rgba) => Rgba;
   ratio: (a: Rgba, b: Rgba) => number;
   backdrop: (el: Element) => Rgba;
@@ -111,7 +113,7 @@ const PAGE_HELPERS = `
 window.__stepAudit = (() => {
   const parse = value => {
     const m = String(value).match(/rgba?\\(([^)]+)\\)/);
-    if (!m) return {r: 0, g: 0, b: 0, a: 0};
+    if (!m) return null;
     const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number);
     return {r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1};
   };
@@ -166,10 +168,12 @@ add(
             let digit: {text: string; ratio: number} | null = null;
             if (indicator && /^\d+$/.test(indicator.textContent ?? '')) {
               const s = getComputedStyle(indicator);
-              const bg = h.over(h.parse(s.backgroundColor), h.backdrop(li));
+              const fill = h.parse(s.backgroundColor);
+              const ink = h.parse(s.color);
+              const bg = fill ? h.over(fill, h.backdrop(li)) : null;
               digit = {
                 text: indicator.textContent ?? '',
-                ratio: h.ratio(h.over(h.parse(s.color), bg), bg),
+                ratio: bg && ink ? h.ratio(h.over(ink, bg), bg) : 0,
               };
             }
             const ib = indicator?.getBoundingClientRect();
@@ -317,7 +321,7 @@ for (const palette of ['light', 'dark'] as const) {
                 .fill,
               mark: getComputedStyle(el.querySelector('path') as Element)
                 .stroke,
-              ratio: h.ratio(mark, disc),
+              ratio: mark && disc ? h.ratio(mark, disc) : 0,
             };
           });
         const badges = Array.from(
@@ -504,7 +508,7 @@ add('status', 'status-all-states', async (page, check) => {
       return {
         label: li.querySelector('.astryx-step-label')?.textContent,
         status: indicator?.getAttribute('data-status') ?? null,
-        glyph: indicator?.querySelector('svg')?.innerHTML.length ?? 0,
+        glyph: indicator?.querySelector('svg')?.innerHTML ?? '',
         color: indicator ? getComputedStyle(indicator).color : null,
         name: li.querySelector('button')?.getAttribute('aria-label'),
       };
@@ -513,9 +517,12 @@ add('status', 'status-all-states', async (page, check) => {
   check(observed.length === 5, `five steps, saw ${observed.length}`);
   const [accent, success, warning, error, plain] = observed;
   const glyphs = new Set([success, warning, error].map(step => step.glyph));
-  check(glyphs.size === 3, 'success, warning and error glyphs differ');
   check(
-    accent.glyph === plain.glyph,
+    glyphs.size === 3 && !glyphs.has(''),
+    'success, warning and error each show their own glyph',
+  );
+  check(
+    accent.glyph !== '' && accent.glyph === plain.glyph,
     'accent shows the plain completed check',
   );
   check(
@@ -568,7 +575,10 @@ add('focus', 'default-horizontal', async (page, check) => {
       style: s.outlineStyle,
       width: parseFloat(s.outlineWidth),
       color: s.outlineColor,
-      ratio: h.ratio(h.over(h.parse(s.outlineColor), bg), bg),
+      ratio: (() => {
+        const outline = h.parse(s.outlineColor);
+        return outline ? h.ratio(h.over(outline, bg), bg) : 0;
+      })(),
     };
   });
   check(
@@ -600,6 +610,8 @@ add(
     const box = await disabled.boundingBox();
     if (box) {
       await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    } else {
+      check(false, 'the disabled step button has no box');
     }
     const observed = await page.evaluate(() => {
       const button = document.querySelector<HTMLButtonElement>(
