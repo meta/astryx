@@ -2558,13 +2558,15 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
   const showStatusTooltip =
     status != null && effectiveStatusVariant === 'tooltip' && !!status.message;
 
-  // `label` names the open popup in every presentation. A reference to the
-  // trigger gives the popup the trigger's value text ("Select...") in
-  // Chromium and no name in WebKit. A caller's anchor may carry no text of
-  // its own.
-  // The closed popup stays mounted but hidden, and carries no name, so a
-  // label query for the field finds only the field's control.
-  const listboxLabelProps = isSurfaceOpen ? {'aria-label': label} : {};
+  // `label` names the popup while it shows, in every presentation. A
+  // reference to the trigger gives the popup the trigger's value text
+  // ("Select...") in Chromium and no name in WebKit. A caller's anchor may
+  // carry no text of its own. A closing bottom sheet still shows its list,
+  // with focus on it, until its exit ends, so the name stays until then.
+  // The hidden popup at rest carries no name, so a label query for the field
+  // finds only the field's control.
+  const listboxLabelProps =
+    isSurfaceOpen || surface.isSheetPresented ? {'aria-label': label} : {};
   // With no options, the popup is a group, named as the listbox is. An empty
   // listbox or grid is invalid. With options it keeps its one role.
   const listboxRoleProps = isListEmpty
