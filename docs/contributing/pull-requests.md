@@ -289,6 +289,12 @@ each finding at its file and line.
   with no Changeset, a `[fix]`, `[feat]`, or `[perf]` Changeset for a package
   where nothing that ships changes, such as a change to tests or tooling only,
   and a gap row left in a record for a claim this change builds are findings.
+  `pnpm check:knowledge --base <base>` fails on one form of the last: a gap
+  line (`<id> gap: …`, or a verification-map row of that claim with a cell
+  that starts with `Gap:` or `Evidence gap:`) that the change leaves as it was
+  while it adds a test case whose title cites the claim. A title cites a claim
+  as `<kind>:<Name> <id>`, or as a bare id in a component's own folder. Delete
+  the gap when the tests close it, or edit it to say what stays unmet.
 - **l. Mergeable (automatic).** A conflict with the base branch is a finding.
   For the working tree, the check merges the last commit. It writes nothing to
   the repository.
