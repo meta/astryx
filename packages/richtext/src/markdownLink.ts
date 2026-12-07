@@ -71,8 +71,8 @@ export const LINK_KEEPING_DESTINATIONS: TextMatchTransformer = {
   // Lexical's own import reads every CommonMark destination and title shape,
   // an angle-bracket destination included.
   ...LINK,
-  // An import never reaches a refused link here: the source pass keeps it as
-  // text first. A typed link with a refused destination stays as typed.
+  // A link whose destination core Markdown refuses stays as its source
+  // text, typed or imported.
   replace: (textNode, match) => {
     const [, , angleDestination, plainDestination] = match;
     const destination =

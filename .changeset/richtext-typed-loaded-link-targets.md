@@ -2,6 +2,6 @@
 '@astryxdesign/richtext': patch
 ---
 
-[fix] RichTextEditor applies the link rule a Markdown load already uses to two more ways a link enters the editor: a link typed with the Markdown link shortcut whose destination Markdown would not link stays as typed, and such a link in a `defaultValue` state loads as its text.
+[fix] RichTextEditor's Markdown link shortcut leaves a typed link whose destination Markdown would not link as the typed text, the same rule a Markdown load already applies.
 
 @cixzhang
