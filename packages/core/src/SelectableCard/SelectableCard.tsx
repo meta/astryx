@@ -450,16 +450,16 @@ export interface SelectableCardRenderIndicatorProps {
   /** The card's input: a radio in a single-choice group, else a checkbox. */
   inputType: 'radio' | 'checkbox';
   /**
-   * Whether a mouse or pen has entered the card and not left it. Any layer
-   * the card's content opens, such as a Tooltip, DropdownMenu or Selector
-   * surface, counts as part of the card. Touch and an unknown pointer never
-   * set it, and a card that gains `renderIndicator` under a resting pointer
-   * reads `false` until the pointer next enters.
+   * Whether the last mouse or pen that entered the card has not left it. Any
+   * layer the card's content opens, such as a Tooltip, DropdownMenu or
+   * Selector surface, counts as part of the card. Touch and an unknown
+   * pointer never set it. A pointer that entered while the card had no
+   * `renderIndicator` counts only from its next enter.
    */
   isHovered: boolean;
   /**
-   * Whether the card's input has focus. A card that gains `renderIndicator`
-   * while its input has focus reads `false` until the input next gains focus.
+   * Whether the card's input has focus. A focus that arrived while the card
+   * had no `renderIndicator` counts only from the input's next focus.
    */
   isFocused: boolean;
   isDisabled: boolean;
@@ -634,9 +634,10 @@ export function SelectableCard({
   const defaultIndicator = (
     <DefaultIndicator state={state} isDisabled={isDisabled} />
   );
-  // Hover and focus turn on only for a caller's renderIndicator, and turn off
-  // on every leave and blur, so they are never left on.
-  const [isHovered, setIsHovered] = useState(false);
+  // Hover and focus turn on only for a caller's renderIndicator. They turn off
+  // whether or not it is set, so they are never left on.
+  const [hoverPointer, setHoverPointer] = useState<number | null>(null);
+  const isHovered = hoverPointer != null;
   const [isFocused, setIsFocused] = useState(false);
   const memberIndex =
     memberValue == null ? -1 : (group?.memberOrder.indexOf(memberValue) ?? -1);
@@ -794,15 +795,15 @@ export function SelectableCard({
                 event.pointerType === 'mouse' ||
                 event.pointerType === 'pen'
               ) {
-                setIsHovered(true);
+                setHoverPointer(event.pointerId);
               }
             }, onPointerEnterProp)
       }
       onPointerLeave={chainEventHandlers(
         (event: PointerEvent<HTMLDivElement>) => {
-          // A touch's leave after its lift does not end a mouse's hover.
-          if (event.pointerType !== 'touch') {
-            setIsHovered(false);
+          // Only the pointer that set hover ends it.
+          if (event.pointerId === hoverPointer) {
+            setHoverPointer(null);
           }
         },
         onPointerLeaveProp,
