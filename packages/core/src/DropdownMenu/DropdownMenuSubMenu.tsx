@@ -33,8 +33,8 @@
  *   RTL) / Escape closes it and returns focus to the trigger row.
  *
  * Drill-in (the phone presentation): this row pushes its view onto the root
- * menu's view stack (useMenuDrillIn), and the root shows the view in place of
- * its own rows. The row stays mounted, so its rows stay live.
+ * menu's view stack (useMenuDrillIn). The root shows the view in place of its
+ * own rows. The row stays mounted, so its rows stay live.
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/DropdownMenu/DropdownMenuSubMenu.doc.mjs
