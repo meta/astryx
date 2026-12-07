@@ -108,14 +108,25 @@ describe('observeMainOverflow', () => {
     resizeObserver.exists = true;
     frames = [];
     stop = null;
+    const requested = new Map<number, FrameRequestCallback>();
     vi.stubGlobal(
       'requestAnimationFrame',
       vi.fn((callback: FrameRequestCallback) => {
         frames.push(callback);
-        return frames.length;
+        requested.set(requested.size + 1, callback);
+        return requested.size;
       }),
     );
-    vi.stubGlobal('cancelAnimationFrame', vi.fn());
+    // A cancelled callback does not run.
+    vi.stubGlobal(
+      'cancelAnimationFrame',
+      vi.fn((id: number) => {
+        const index = frames.indexOf(requested.get(id) as FrameRequestCallback);
+        if (index >= 0) {
+          frames.splice(index, 1);
+        }
+      }),
+    );
     vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
     // jsdom computes no overflow longhands; main scrolls (`overflow: auto`).
     const nativeGetComputedStyle = window.getComputedStyle.bind(window);
@@ -251,6 +262,25 @@ describe('observeMainOverflow', () => {
     expect(onChange.mock.calls).toEqual([[false], [true]]);
   });
 
+  it('measures once for a frame callback signal and a resize notification in the same frame', async () => {
+    stop = observeMainOverflow(main, vi.fn());
+    const readsOfMain = () =>
+      vi
+        .mocked(window.getComputedStyle)
+        .mock.calls.filter(([element]) => element === main).length;
+    notify(main);
+    await Promise.resolve();
+    const perMeasurement = readsOfMain();
+    vi.mocked(window.getComputedStyle).mockClear();
+
+    // A change before the frame, then a child's resize after its layout.
+    window.dispatchEvent(new Event('resize'));
+    notify(main.children[0]);
+    vi.runOnlyPendingTimers();
+    runFrames();
+    expect(readsOfMain()).toBe(perMeasurement);
+  });
+
   it('measures once as it starts, though main and each child send a first notification', async () => {
     stop = observeMainOverflow(main, vi.fn());
     // One delivery reports the children, then main.
@@ -308,12 +338,17 @@ describe('observeMainOverflow', () => {
     expect(onChange.mock.calls).toEqual([[true]]);
   });
 
-  it('stops every observer and listener, and measures nothing after', () => {
+  it('stops every observer and listener, and measures nothing after', async () => {
     const onChange = vi.fn();
     stop = observeMainOverflow(main, onChange);
     notify(main);
+    await Promise.resolve();
     const children = Array.from(main.children);
+    // A window resize requests a frame; a later notification posts a task.
     window.dispatchEvent(new Event('resize'));
+    notify(children[0]);
+    expect(frames).toHaveLength(1);
+    expect(vi.getTimerCount()).toBe(1);
     stop();
     stop = null;
 

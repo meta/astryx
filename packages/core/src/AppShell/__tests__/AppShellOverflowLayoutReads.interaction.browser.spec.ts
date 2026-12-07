@@ -1,5 +1,4 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
-// @pr-a11y scope ^packages/core/src/AppShell/ ^apps/storybook/stories/AppShell
 
 /**
  * @file AppShellOverflowLayoutReads.interaction.browser.spec.ts

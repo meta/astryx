@@ -56,9 +56,8 @@ const CONTENT_MUTATIONS: MutationObserverInit = {
  * pass before the browser's own. So the first measurement waits for the
  * first resize notification, which comes after the browser lays main or a
  * child out. Where no ResizeObserver exists, main is measured at once. A
- * later measurement runs in a task after the browser paints, where style and
- * layout are already up to date, not in a frame callback, where a read lays
- * out the frame's changes before the browser does.
+ * later measurement runs in a task after the browser paints. A read in a
+ * frame callback lays out the frame's changes before the browser does.
  */
 export function observeMainOverflow(
   main: HTMLElement,
@@ -74,6 +73,11 @@ export function observeMainOverflow(
 
   const measure = () => {
     task = null;
+    // This read also answers a signal whose frame callback has not run yet.
+    if (frame != null) {
+      window.cancelAnimationFrame(frame);
+      frame = null;
+    }
     if (!isActive) {
       return;
     }
