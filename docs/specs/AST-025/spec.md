@@ -165,8 +165,8 @@ the behavior.
   inside it with no keyboard path. Under the ARIA tooltip pattern a tooltip
   never takes focus, and its trigger keeps focus while it is shown; the full
   content stays available to assistive technology through the trigger's
-  accessible description; long or essential content belongs in a HoverCard or
-  Popover, which do take focus; and the alternative, overflow left outside the
+  accessible description; HoverCard and Popover take focus, so their overflow
+  scrolls from the keyboard; and the alternative, overflow left outside the
   viewport, reaches no one.
   FR12 limit: a scrolling LayoutContent, LayoutPanel or scrollable StackItem
   whose content holds nothing focusable is keyboard reachable only where the

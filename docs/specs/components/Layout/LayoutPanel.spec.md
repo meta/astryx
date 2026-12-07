@@ -80,8 +80,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 - **Two divider owners can paint one boundary (FR4).** A panel with
   `hasDivider` beside a ResizeHandle that draws the same line paints the
-  boundary twice; nothing prevents it, so callers keep `hasDivider={false}`
-  when the ResizeHandle owns the line (`family:layout-regions` FR5).
+  boundary twice; nothing prevents it (`family:layout-regions` FR5).
 
 ## Ownership boundary
 
