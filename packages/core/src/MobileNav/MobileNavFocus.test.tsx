@@ -40,7 +40,7 @@ import {
   beforeEach,
   afterEach,
 } from 'vitest';
-import {useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {render, screen, fireEvent, act} from '@testing-library/react';
 import {MobileNav} from './MobileNav';
 import {AppShell} from '../AppShell/AppShell';
@@ -179,6 +179,185 @@ function DetachHarness() {
         }}>
         Detach
       </button>
+      <MobileNav isOpen={isOpen} onOpenChange={setIsOpen} side="start">
+        <span>Content</span>
+      </MobileNav>
+    </>
+  );
+}
+
+/** Hides the opener (an inert navigation region) as the drawer closes. */
+function HiddenOpenerHarness({isPlainMain = false}: {isPlainMain?: boolean}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isHidden, setIsHidden] = useState(false);
+  return (
+    <>
+      <div inert={isHidden || undefined}>
+        <button
+          type="button"
+          data-testid="trigger"
+          onClick={() => setIsOpen(true)}>
+          Open nav
+        </button>
+      </div>
+      <main tabIndex={isPlainMain ? undefined : -1} data-testid="main">
+        <button
+          type="button"
+          data-testid="hide"
+          onClick={() => {
+            setIsHidden(true);
+            setIsOpen(false);
+          }}>
+          Hide
+        </button>
+      </main>
+      <MobileNav isOpen={isOpen} onOpenChange={setIsOpen} side="start">
+        <span>Content</span>
+      </MobileNav>
+    </>
+  );
+}
+
+/** Hides the opener with `visibility: hidden` as the drawer closes. */
+function InvisibleOpenerHarness() {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isHidden, setIsHidden] = useState(false);
+  return (
+    <>
+      <div style={isHidden ? {visibility: 'hidden'} : undefined}>
+        <button
+          type="button"
+          data-testid="trigger"
+          onClick={() => setIsOpen(true)}>
+          Open nav
+        </button>
+      </div>
+      <main tabIndex={-1} data-testid="main">
+        <button
+          type="button"
+          data-testid="hide"
+          onClick={() => {
+            setIsHidden(true);
+            setIsOpen(false);
+          }}>
+          Hide
+        </button>
+      </main>
+      <MobileNav isOpen={isOpen} onOpenChange={setIsOpen} side="start">
+        <span>Content</span>
+      </MobileNav>
+    </>
+  );
+}
+
+/**
+ * Puts the opener inside an open shadow root, and makes a region inside that
+ * root inert as the drawer closes. The shadow host stays visible.
+ */
+function ShadowOpenerHarness() {
+  const [isOpen, setIsOpen] = useState(false);
+  const hostRef = useRef<HTMLDivElement>(null);
+  const regionRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const host = hostRef.current;
+    if (host == null || host.shadowRoot != null) {
+      return;
+    }
+    const region = document.createElement('div');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'Open nav';
+    const open = () => setIsOpen(true);
+    button.addEventListener('click', open);
+    region.append(button);
+    host.attachShadow({mode: 'open'}).append(region);
+    regionRef.current = region;
+    return () => button.removeEventListener('click', open);
+  }, []);
+  return (
+    <>
+      <div ref={hostRef} data-testid="shadow-host" />
+      <main tabIndex={-1} data-testid="main">
+        <button
+          type="button"
+          data-testid="hide"
+          onClick={() => {
+            regionRef.current?.setAttribute('inert', '');
+            setIsOpen(false);
+          }}>
+          Hide
+        </button>
+      </main>
+      <MobileNav isOpen={isOpen} onOpenChange={setIsOpen} side="start">
+        <span>Content</span>
+      </MobileNav>
+    </>
+  );
+}
+
+/**
+ * A drawer whose content holds a button inside a shadow root. That button
+ * disables the opener and closes the drawer while it has focus.
+ */
+function ShadowContentHarness() {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isOpenerDisabled, setIsOpenerDisabled] = useState(false);
+  const hostRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const host = hostRef.current;
+    if (host == null) {
+      return;
+    }
+    const root = host.shadowRoot ?? host.attachShadow({mode: 'open'});
+    let button = root.querySelector('button');
+    if (button == null) {
+      button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = 'Done';
+      root.append(button);
+    }
+    button.onclick = () => {
+      setIsOpenerDisabled(true);
+      setIsOpen(false);
+    };
+  }, [isOpen]);
+  return (
+    <>
+      <button
+        type="button"
+        data-testid="trigger"
+        disabled={isOpenerDisabled}
+        onClick={() => setIsOpen(true)}>
+        Open nav
+      </button>
+      <main tabIndex={-1} data-testid="main" />
+      <MobileNav isOpen={isOpen} onOpenChange={setIsOpen} side="start">
+        <div ref={hostRef} data-testid="shadow-content" />
+      </MobileNav>
+    </>
+  );
+}
+
+/** An opener that hands focus to a related control once armed. */
+function HandOnHarness() {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        data-testid="trigger"
+        onClick={() => setIsOpen(true)}
+        onFocus={event => {
+          if (event.currentTarget.dataset.handOn != null) {
+            document.getElementById('related')?.focus();
+          }
+        }}>
+        Open nav
+      </button>
+      <button type="button" id="related">
+        Related
+      </button>
+      <main tabIndex={-1} data-testid="main" />
       <MobileNav isOpen={isOpen} onOpenChange={setIsOpen} side="start">
         <span>Content</span>
       </MobileNav>
@@ -524,6 +703,120 @@ describe('MobileNav focus restoration', () => {
       }).not.toThrow();
       expect(screen.queryByTestId('trigger')).toBeNull();
       expect(triggerFocus).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('moves focus to main when the opener is connected but hidden', () => {
+    vi.useFakeTimers();
+    try {
+      render(<HiddenOpenerHarness />);
+      openFromTrigger();
+      fireEvent.click(screen.getByTestId('hide'));
+      act(() => {
+        vi.advanceTimersByTime(400);
+      });
+      expect(screen.getByTestId('main')).toHaveFocus();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('moves focus to a plain main with no tab stop when the opener is hidden', () => {
+    vi.useFakeTimers();
+    try {
+      render(<HiddenOpenerHarness isPlainMain />);
+      const main = screen.getByTestId('main');
+      expect(main.hasAttribute('tabindex')).toBe(false);
+      openFromTrigger();
+      fireEvent.click(screen.getByTestId('hide'));
+      act(() => {
+        vi.advanceTimersByTime(400);
+      });
+      expect(main).toHaveFocus();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('moves focus to main when the opener is hidden with visibility: hidden', () => {
+    vi.useFakeTimers();
+    // The test environment has no checkVisibility; this one reads only the
+    // inline visibility a browser would compute.
+    const original = Element.prototype.checkVisibility;
+    Element.prototype.checkVisibility = function (
+      this: Element,
+      options?: CheckVisibilityOptions,
+    ) {
+      return !(
+        options?.visibilityProperty === true &&
+        this.closest('[style*="visibility: hidden"]') != null
+      );
+    };
+    try {
+      render(<InvisibleOpenerHarness />);
+      openFromTrigger();
+      fireEvent.click(screen.getByTestId('hide'));
+      act(() => {
+        vi.advanceTimersByTime(400);
+      });
+      expect(screen.getByTestId('main')).toHaveFocus();
+    } finally {
+      Element.prototype.checkVisibility = original;
+      vi.useRealTimers();
+    }
+  });
+
+  it('moves focus to main when an opener inside a shadow root is hidden there while its host stays visible', () => {
+    vi.useFakeTimers();
+    try {
+      render(<ShadowOpenerHarness />);
+      const opener = screen
+        .getByTestId('shadow-host')
+        .shadowRoot!.querySelector('button')!;
+      opener.focus();
+      fireEvent.click(opener);
+      fireEvent.click(screen.getByTestId('hide'));
+      act(() => {
+        vi.advanceTimersByTime(400);
+      });
+      expect(screen.getByTestId('main')).toHaveFocus();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('moves focus to main when the opener cannot take focus and focus was inside a shadow root in the drawer', () => {
+    vi.useFakeTimers();
+    try {
+      render(<ShadowContentHarness />);
+      openFromTrigger();
+      const done = screen.getByTestId('shadow-content').shadowRoot
+        ?.firstElementChild as HTMLButtonElement;
+      done.focus();
+      fireEvent.click(done);
+      act(() => {
+        vi.advanceTimersByTime(400);
+      });
+      expect(screen.getByTestId('main')).toHaveFocus();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps focus where an opener hands it on as the drawer closes', () => {
+    vi.useFakeTimers();
+    try {
+      render(<HandOnHarness />);
+      const trigger = openFromTrigger();
+      // From now on the opener hands focus on when it gets it back.
+      trigger.dataset.handOn = '';
+      clickDrawerClose();
+      act(() => {
+        vi.advanceTimersByTime(400);
+      });
+      expect(screen.getByText('Related')).toHaveFocus();
     } finally {
       vi.useRealTimers();
     }
