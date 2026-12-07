@@ -999,7 +999,7 @@ export class SegmentedSelectionMotion {
     this.after.set({x: 0, scaleX: 1, scaleY: 1, opacity: 1});
     this.clearedSegment = segment;
     this.clearFade = this.leaving;
-    requestAnimationFrame(() => {
+    track.ownerDocument.defaultView?.requestAnimationFrame(() => {
       if (this.clearedSegment === segment) {
         this.clearedSegment = null;
         this.clearFade = -1;

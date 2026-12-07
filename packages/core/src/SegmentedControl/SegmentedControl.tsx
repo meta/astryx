@@ -566,17 +566,17 @@ export function SegmentedControl({
 
 SegmentedControl.displayName = 'SegmentedControl';
 
-/**
- * The control's segments, its Tab stop first: the selected segment, enabled
- * or not, else the first segment not disabled by its own isDisabled, else the
- * first (FR2, FR7).
- */
 // In a clearable control, focus stays on a cleared segment. It keeps the stop
 // while it has focus, so Shift+Tab leaves the control in one press; once focus
 // leaves, the stop goes back to the first segment.
 const orderClearableTabStop = (list: HTMLElement) =>
   orderTabStop(list, list.ownerDocument.activeElement);
 
+/**
+ * The control's segments, its Tab stop first: the selected segment, enabled
+ * or not, else the `focused` segment when one is passed, else the first
+ * segment not disabled by its own isDisabled, else the first (FR2, FR7).
+ */
 function orderTabStop(
   list: HTMLElement,
   focused?: Element | null,
