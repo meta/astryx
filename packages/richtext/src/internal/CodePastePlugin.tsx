@@ -95,9 +95,9 @@ export function CodePastePlugin(): null {
   useEffect(
     () =>
       mergeRegister(
-        // Ahead of every other insertion handler: a pasted or dropped link
-        // whose destination core Markdown refuses goes in as its text, as a
-        // Markdown import does. The insertion itself is left to the others.
+        // A pasted or dropped link whose destination core Markdown refuses
+        // goes in as its text. Runs before the other insertion handlers, so
+        // each of them inserts the edited nodes.
         editor.registerCommand(
           SELECTION_INSERT_CLIPBOARD_NODES_COMMAND,
           ({nodes}) => {
