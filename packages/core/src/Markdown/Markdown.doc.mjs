@@ -167,7 +167,7 @@ export const docs = {
     },
     {
       name: 'components',
-      type: 'MarkdownComponents',
+      type: 'Partial<MarkdownComponents>',
       description:
         'Custom React component overrides for rendered Markdown elements (code, inlineCode, math, link, heading, paragraph, image, blockquote, hr, citation). Providing math enables `$…$` inline and `$$…$$` display parsing and receives `{value, display}`; omit it when dollar text should stay literal.',
     },
@@ -711,7 +711,7 @@ export const docsZh = {
     },
     {
       name: 'components',
-      type: 'MarkdownComponents',
+      type: 'Partial<MarkdownComponents>',
       description:
         '用于覆盖 Markdown 渲染元素的自定义 React 组件（code、inlineCode、math、link、heading、paragraph、image、blockquote、hr、citation）。提供 math 会启用 `$…$` 行内数学和 `$$…$$` 块级数学解析，并接收 `{value, display}`；不提供时美元符号保持原样。',
     },

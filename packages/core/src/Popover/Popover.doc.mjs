@@ -29,9 +29,9 @@ export const docs = {
       props: [
         {
           name: 'children',
-          type: 'ReactNode',
+          type: 'ReactNode | ((props: PopoverTriggerRenderProps) => ReactNode)',
           description:
-            'Trigger element. Must contain a <button> or [role="button"] element.',
+            'Trigger element. Must contain a <button> or [role="button"] element. Or a function that receives the trigger props and returns the trigger.',
         },
         {
           name: 'anchorRef',
@@ -310,9 +310,9 @@ export const docsZh = {
       props: [
         {
           name: 'children',
-          type: 'ReactNode',
+          type: 'ReactNode | ((props: PopoverTriggerRenderProps) => ReactNode)',
           description:
-            '触发元素。必须包含一个 <button> 或 [role="button"] 元素。',
+            '触发元素。必须包含一个 <button> 或 [role="button"] 元素。也可以是一个接收触发器属性并返回触发元素的函数。',
         },
         {
           name: 'anchorRef',
