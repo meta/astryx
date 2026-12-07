@@ -29,9 +29,10 @@
 
 import {describe, it, expect} from 'vitest';
 import {
+  CONTAINER_RADIUS_CORNER_VARS,
+  CONTAINER_RADIUS_VAR,
   derivedVarRegistry,
   getDerivedVars,
-  radiusCornerVars,
 } from './derivedVarRegistry';
 import {readdirSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -52,7 +53,6 @@ type DerivedDocEntry = {
   property: string;
   vars?: string[];
   expand?: string;
-  corners?: boolean;
 };
 
 // ---------------------------------------------------------------------------
@@ -102,6 +102,11 @@ const STRUCTURAL_VARS = new Set([
   '--_table-header-inline',
   '--_table-header-end-room',
   '--_table-edge-inline-end',
+  // A container's press paint while a press on a nested control is held,
+  // and what it paints at rest instead (hooks/useClickableContainer.ts).
+  // Private runtime plumbing, never authored by a theme.
+  '--_nested-press-paint',
+  '--_nested-press-rest',
   // A gliding row's divider, carried on the row for the glide
   // (Table/glidingDivider.ts). Private runtime plumbing.
   '--_table-row-glide-width',
@@ -129,15 +134,6 @@ const STRUCTURAL_VARS = new Set([
   // every render and read by the fill's transform. Runtime state, never
   // authored by a theme.
   '--_progress-bar-fill',
-  // ProgressBar's touch layer (ProgressBarTouch) writes these inline on every
-  // render: the touch move's duration and curve, the three-step return offset
-  // and the touch minimum. The duration and curve are the progress table's
-  // motion roles, which no theme sets. Runtime state, never authored by a
-  // theme.
-  '--_progress-bar-move',
-  '--_progress-bar-curve',
-  '--_progress-bar-flip',
-  '--_progress-bar-min',
   // The reduced-motion pulse's duration, curve and floor, written inline from
   // the progress table on the indeterminate fill. Runtime state, never
   // authored by a theme.
@@ -343,6 +339,10 @@ const PRIVATE_SYSTEM_VARS = new Set([
   // `break-word` fallback. scripts/text-overflow-wrap-anywhere.test.mjs
   // keeps every such container setting it.
   '--_astryx-text-overflow-wrap',
+  // Button FR19: an open popover sets it on the control that holds its
+  // separate anchor, and the control reads it as the factor a press scales
+  // it by. Popover/PopoverAnchor.test.tsx keeps every such control reading it.
+  '--_astryx-press-scale',
   // List FR5 and the container-padding record's corner geometry: a bleeding
   // List passes its first and last rows the container corner they take.
   '--_list-corner-start-start',
@@ -360,18 +360,11 @@ const PRIVATE_SYSTEM_VARS = new Set([
   '--_container-corner-start-end',
   '--_container-corner-end-start',
   '--_container-corner-end-end',
-  // A rounded host's radius, copied for the shared corner reading in
-  // Layout/containerCorners.stylex.ts. The host's own radius variables are
-  // the theme surface.
-  '--_container-host-radius',
-  '--_container-host-radius-top-left',
-  '--_container-host-radius-top-right',
-  '--_container-host-radius-bottom-right',
-  '--_container-host-radius-bottom-left',
-  '--_container-host-radius-start-start',
-  '--_container-host-radius-start-end',
-  '--_container-host-radius-end-start',
-  '--_container-host-radius-end-end',
+  // The container's radius: a rounded host sets the whole radius, and the
+  // theme pipeline writes each corner of a themed host radius
+  // (Layout/containerCorners.stylex.ts reads them).
+  CONTAINER_RADIUS_VAR,
+  ...CONTAINER_RADIUS_CORNER_VARS,
   // The container-padding record's block-edge bleed: a padding publisher
   // gives its block padding only to a direct first or last Table.
   '--_container-bleed-block-start',
@@ -394,11 +387,7 @@ const CROSS_COMPONENT_VARS: Record<string, string[]> = {
   // owns and documents it (and sets it itself when it is the group root).
   AvatarGroup: ['--_avatar-group-overlap'],
   // BreadcrumbItem tunes the DropdownMenu it opens.
-  Breadcrumbs: [
-    '--_dropdown-menu-radius',
-    '--_dropdown-menu-padding',
-    ...radiusCornerVars('--_dropdown-menu-radius'),
-  ],
+  Breadcrumbs: ['--_dropdown-menu-radius', '--_dropdown-menu-padding'],
   // SelectableCard draws its selection ring through the Card shadow slot.
   SelectableCard: ['--_card-ring'],
   // Toolbar offsets the TabList indicator it hosts.
@@ -407,8 +396,9 @@ const CROSS_COMPONENT_VARS: Record<string, string[]> = {
   // documents and reads both slots.
   DropdownMenu: ['--_item-label-color', '--_item-description-color'],
   // List's edge="flush" zeroes the inline inset of the Item each ListItem
-  // renders; Item owns, documents and reads it.
-  List: ['--_item-inset-inline'],
+  // renders, and a reorderable row that stays put sets the room after its
+  // marker; Item owns, documents and reads both.
+  List: ['--_item-inset-inline', '--_item-marker-room'],
   // A layer content root stops an outer Stepper's connector gap; Stepper owns,
   // documents and reads it.
   Layer: ['--step-connector-gap'],
@@ -425,21 +415,38 @@ const CROSS_COMPONENT_VARS: Record<string, string[]> = {
  * name. The list should shrink over time, not grow.
  */
 const VARS_WITHOUT_DERIVED_MAPPING = new Set([
+  // The scroll bounds of each TransferList panel's body. The panel target is
+  // the panel, not the body that scrolls inside it, so no property a theme
+  // sets on a target maps onto them. A theme sets them through
+  // transferListVars.
+  '--transfer-list-panel-min-block-size',
+  '--transfer-list-panel-max-block-size',
   // No standard CSS property maps onto these — they are component behaviors.
   '--button-focus-offset',
   '--button-icon-only-aspect',
   '--_avatar-group-overlap',
   '--_field-status-overlap',
+  '--_tab-indicator-bottom',
   '--_codeblock-gutter-width',
   // The page's direction, read with :dir(rtl) on the block root so the
   // gutter mirrors; a theme has no direction to set.
   '--_codeblock-direction',
-  '--_tab-indicator-bottom',
   // Hit-area outset on a ::after overlay, and whether that overlay is
   // generated at all — `inset` and `content` on a pseudo-element are not
   // properties a theme author sets on the component.
   '--_thumbnail-hit-inset',
   '--_power-search-sheet-hit-inset',
+  '--_power-search-sheet-hit-content',
+  // A reorderable list's values for its rows' handle room: whether the
+  // handles take a place, their targets' reach, and a bleeding list's start
+  // padding. They are reorder layout, not properties a theme author sets.
+  '--_reorder-shown',
+  '--_reorder-reach',
+  '--_reorder-bleed-start',
+  // The room a row keeps after its list marker for its neighbours' reorder
+  // handles: a reorderable List row that stays put sets it, and Item pads the
+  // content after the marker by it.
+  '--_item-marker-room',
   // The border width a host draws where its touch hit layer reaches past,
   // such as a divided ListItem's divider (0 on the last row).
   // The ::after layer adds it to its offset, so the band starts past the
@@ -466,7 +473,6 @@ const VARS_WITHOUT_DERIVED_MAPPING = new Set([
   // A CheckboxList row's own press paint, handed to its checkbox's box:
   // written by the row's own press arms, never a value a theme author sets.
   '--_checkbox-row-press-paint',
-  '--_power-search-sheet-hit-content',
   // Placement and swipe lifecycle values are private Toast behavior. A theme
   // author controls the surface transform/opacity as a whole, not these values.
   '--_toast-slide-y',
@@ -536,20 +542,11 @@ describe('component CSS vars are documented and themeable', () => {
 
   for (const {dir, sourceVars, docVars, docDerived} of components) {
     const crossVars = new Set(CROSS_COMPONENT_VARS[dir] || []);
-    // The theme pipeline writes each corner variable of a `corners` entry, so
-    // the entry documents them.
-    const cornerVars = new Set(
-      docDerived
-        .filter(d => d.corners)
-        .flatMap(d => (d.vars || []).flatMap(radiusCornerVars)),
-    );
-
     it(`${dir}: all source vars are in doc file`, () => {
       const undocumented = sourceVars.filter(
         v =>
           !docVars.includes(v) &&
           !crossVars.has(v) &&
-          !cornerVars.has(v) &&
           !PRIVATE_SYSTEM_VARS.has(v),
       );
       expect(
@@ -616,7 +613,9 @@ describe('derivedVarRegistry ↔ doc file consistency', () => {
     const key = keys.join(', ');
 
     it(`${dir} (${key}): registry matches doc derived`, () => {
-      for (const k of keys) expect(derivedVarRegistry[k]).toBeDefined();
+      for (const k of keys) {
+        expect(derivedVarRegistry[k]).toBeDefined();
+      }
       expect(keys.flatMap(k => derivedVarRegistry[k] ?? [])).toEqual(
         docDerived,
       );
@@ -625,7 +624,9 @@ describe('derivedVarRegistry ↔ doc file consistency', () => {
     // generateThemeRules looks the registry up by the theme's components key,
     // so a key that is not one of the doc's targets never expands.
     it(`${dir} (${key}): registry key is a documented theming target`, () => {
-      for (const k of keys) expect(docTargetKeys).toContain(k);
+      for (const k of keys) {
+        expect(docTargetKeys).toContain(k);
+      }
     });
   }
 
@@ -642,12 +643,15 @@ describe('derivedVarRegistry ↔ doc file consistency', () => {
           `${dir}: has theming.derived but no DIR_TO_REGISTRY_KEY mapping. ` +
             `Add the mapping and a derivedVarRegistry entry.`,
         );
-      } else
-        for (const key of [mapped].flat())
-          if (!derivedVarRegistry[key])
+      } else {
+        for (const key of [mapped].flat()) {
+          if (!derivedVarRegistry[key]) {
             missing.push(
               `${dir} (${key}): has theming.derived but no derivedVarRegistry entry.`,
             );
+          }
+        }
+      }
     }
     expect(missing).toEqual([]);
   });

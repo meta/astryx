@@ -41,6 +41,51 @@ describe('Carousel', () => {
     expect(region).toHaveAttribute('aria-roledescription', 'carousel');
   });
 
+  it('names the region and its scroll area from label', () => {
+    render(
+      <Carousel label="Featured products">
+        <div>Item</div>
+      </Carousel>,
+    );
+    expect(
+      screen.getByRole('region', {name: 'Featured products'}),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('group', {name: 'Featured products'}),
+    ).toBeInTheDocument();
+  });
+
+  it('lets a caller aria-labelledby name the region beside label', () => {
+    render(
+      <>
+        <h2 id="carousel-heading">Recent work</h2>
+        <Carousel label="Team members" aria-labelledby="carousel-heading">
+          <div>Item</div>
+        </Carousel>
+      </>,
+    );
+    expect(
+      screen.getByRole('region', {name: 'Recent work'}),
+    ).toBeInTheDocument();
+  });
+
+  it('takes label over a caller aria-label, and falls back to the translated name', () => {
+    const view = render(
+      <Carousel label="Team members" aria-label="Ignored">
+        <div>Item</div>
+      </Carousel>,
+    );
+    expect(
+      screen.getByRole('region', {name: 'Team members'}),
+    ).toBeInTheDocument();
+    view.rerender(
+      <Carousel>
+        <div>Item</div>
+      </Carousel>,
+    );
+    expect(screen.getByRole('region', {name: 'Carousel'})).toBeInTheDocument();
+  });
+
   it('exposes each slide as a group with aria-roledescription="slide" and a positional name', () => {
     render(
       <Carousel aria-label="Photos">
@@ -347,6 +392,69 @@ describe('Carousel', () => {
     // around each is inert: an invisible button is never a Tab stop.
     expect(left.closest('[inert]')).not.toBeNull();
     expect(right.closest('[inert]')).not.toBeNull();
+  });
+
+  it('shows a scroll button from the first measurement without its fade, and fades the later changes', async () => {
+    render(
+      <Carousel aria-label="Photos">
+        <div>Item 1</div>
+        <div>Item 2</div>
+      </Carousel>,
+    );
+    const scroller = screen.getByRole('group', {name: 'Photos'});
+    // A 200 px scroll area over 500 px of slides.
+    let scrollLeft = 0;
+    Object.defineProperty(scroller, 'scrollWidth', {
+      value: 500,
+      configurable: true,
+    });
+    Object.defineProperty(scroller, 'clientWidth', {
+      value: 200,
+      configurable: true,
+    });
+    Object.defineProperty(scroller, 'scrollLeft', {
+      get: () => scrollLeft,
+      configurable: true,
+    });
+    const pillOf = (label: string) => {
+      const pill = screen.getByLabelText(label).closest('[inert]');
+      if (!(pill instanceof HTMLElement)) {
+        throw new Error(`no hidden pill around "${label}"`);
+      }
+      return pill;
+    };
+    const start = pillOf('Scroll left');
+    const end = pillOf('Scroll right');
+    // The mount renders both pills hidden, and the first frame styles that.
+    expect(getComputedStyle(end).opacity).toBe('0');
+
+    // The browser's first notification after layout. Its result commits in
+    // a microtask, before the frame paints.
+    const observer = MockResizeObserver.last;
+    await act(async () => {
+      observer?.callback(
+        [{target: scroller} as unknown as ResizeObserverEntry],
+        observer,
+      );
+    });
+    expect(getComputedStyle(end).opacity).toBe('1');
+    expect(getComputedStyle(end).transitionProperty).toBe('none');
+    // Its button leaves the disabled state at once too, and keeps the rest.
+    const endButton = screen.getByLabelText('Scroll right');
+    expect(getComputedStyle(endButton).transitionProperty).not.toContain(
+      'opacity',
+    );
+    expect(getComputedStyle(endButton).transitionProperty).toContain(
+      'transform',
+    );
+
+    // A scroll changes the edges that a frame has shown: the pills fade.
+    scrollLeft = 150;
+    fireEvent.scroll(scroller);
+    expect(getComputedStyle(start).opacity).toBe('1');
+    expect(getComputedStyle(start).transitionProperty).toBe('opacity');
+    expect(getComputedStyle(end).transitionProperty).toBe('opacity');
+    expect(getComputedStyle(endButton).transitionProperty).toContain('opacity');
   });
 
   describe('Shift + wheel horizontal scroll', () => {

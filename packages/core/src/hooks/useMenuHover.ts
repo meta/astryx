@@ -34,6 +34,7 @@ import {useListFocus} from './useListFocus';
 import {useMediaQuery} from './useMediaQuery';
 import {focusForLastInput} from '../utils/focusReturn';
 import {subscribeInput} from '../utils/inputStream';
+import {isElement, isNode} from '../utils/nodeType';
 
 const DEFAULT_CLICK_GUARD_MS = 500;
 
@@ -260,6 +261,8 @@ export function useMenuHover<T extends HTMLElement = HTMLElement>(
   /** When the current open began as a hover-open; 0 once confirmed or closed. */
   const hoverOpenedAtRef = useRef(0);
   const prevIsOpenRef = useRef(isOpen);
+  // The element that carries the trigger's hover props.
+  const hoverRootRef = useRef<Element | null>(null);
 
   const clearTimeouts = useCallback(() => {
     if (showTimerRef.current) {
@@ -458,6 +461,9 @@ export function useMenuHover<T extends HTMLElement = HTMLElement>(
 
   const handleMouseEnter = useCallback(
     (event?: React.MouseEvent) => {
+      if (isElement(event?.currentTarget)) {
+        hoverRootRef.current = event.currentTarget;
+      }
       if (!hasHover) {
         return;
       }
@@ -601,6 +607,26 @@ export function useMenuHover<T extends HTMLElement = HTMLElement>(
     [clearTimeouts, hide, hideDelay, isOpen, menuRef, flyoutRef],
   );
 
+  // A panel that covers its trigger and hides under a still pointer fires a
+  // leave onto the trigger. The pointer did not move, so the suppression
+  // window stays. Any other leave ends it.
+  const handleContentMouseLeave = useCallback(
+    (event?: React.MouseEvent) => {
+      const hoverRoot = hoverRootRef.current;
+      const landsOn = event?.relatedTarget;
+      if (
+        !prevIsOpenRef.current &&
+        hoverRoot != null &&
+        isNode(landsOn) &&
+        hoverRoot.contains(landsOn)
+      ) {
+        return;
+      }
+      handleMouseLeave(event);
+    },
+    [handleMouseLeave],
+  );
+
   const handleContentMouseEnter = useCallback(() => {
     clearTimeouts();
   }, [clearTimeouts]);
@@ -645,7 +671,7 @@ export function useMenuHover<T extends HTMLElement = HTMLElement>(
     },
     contentProps: {
       onMouseEnter: handleContentMouseEnter,
-      onMouseLeave: handleMouseLeave,
+      onMouseLeave: handleContentMouseLeave,
       onKeyDown: handleContentKeyDown,
     },
     menuRef,

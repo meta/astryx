@@ -15,6 +15,13 @@ import {Temporal as TemporalPolyfill} from 'temporal-polyfill/full';
 import {DateRangeInput, type DateRangeInputProps} from './DateRangeInput';
 import {InternationalizationProvider} from '../i18n/InternationalizationProvider';
 import {__resetDevWarnings} from '../utils/devWarning';
+import {loadDateRangeCalendar} from './DateRangeCalendar';
+// Calendar loads on the trigger's first intent. Loading it up front lets these
+// cases open the popover synchronously; DateRangeInput.calendarLoad*.test.tsx
+// covers the load itself.
+beforeAll(async () => {
+  await loadDateRangeCalendar();
+});
 
 const host = globalThis as {Temporal?: unknown};
 const hadTemporal = host.Temporal != null;
@@ -129,8 +136,12 @@ describe('DateRangeInput in a calendar', () => {
 });
 
 describe('DateRangeInput in a calendar without Temporal', () => {
-  const saved = host.Temporal;
+  // Read when each case starts, not when the file is collected: the file's
+  // beforeAll installs the polyfill after collection, so the collected value
+  // is none, and restoring it would leave every later case without Temporal.
+  let saved: unknown;
   beforeEach(() => {
+    saved = host.Temporal;
     delete host.Temporal;
   });
   afterEach(() => {

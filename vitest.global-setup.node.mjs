@@ -5,13 +5,12 @@
  * @input Shared ensureCoreBuilt helper and authored Sandbox template descriptors.
  * @output Holds this run's lease and builds Core. It rebuilds a Core build
  *   older than its sources once no earlier run is still running. It
- *   regenerates the Sandbox template registry and route wrappers, builds the
- *   theme editor's cache for the CLI's own Core, gives the folder the run
- *   builds each bundled theme once in, packs the CLI, points the home
- *   folder, the temp folder and every per-user folder at folders of this run
- *   and names the repository's package manager as the run's launcher, once,
- *   before any test worker forks. Its teardown fails the run when a test
- *   wrote into the checkout.
+ *   regenerates the Sandbox template registry and route wrappers, gives the
+ *   folder the run builds each bundled theme once in, packs the CLI, points
+ *   the home folder, the temp folder and every per-user folder at folders of
+ *   this run and names the repository's package manager as the run's
+ *   launcher, once, before any test worker forks. Its teardown fails the run
+ *   when a test wrote into the checkout.
  * @position Referenced by vitest.config.ts's `node` project. The build-theme
  *   suites need a compiled Core; the Sandbox route contract imports generated
  *   template metadata and scans ignored wrappers that do not exist in a fresh
@@ -41,6 +40,7 @@ import {packCli} from './packages/cli/test-utils/pack-cli.mjs';
 import {moveUserHome} from './packages/cli/test-utils/test-home.mjs';
 import {repositoryUserAgent} from './packages/cli/test-utils/test-launcher.mjs';
 import {
+  TEST_TMP_PREFIX,
   sweepTrash,
   trashFolder,
 } from './packages/cli/test-utils/run-folder.mjs';
@@ -92,38 +92,12 @@ export default async function setup(project) {
     );
     // The run's temp folder sits beside its home folder, not around it, as
     // on a developer's computer.
-    const runTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-test-tmp-'));
+    const runTmp = fs.mkdtempSync(path.join(os.tmpdir(), TEST_TMP_PREFIX));
     moveUserHome(userHome, runTmp);
     // Tests read the package manager that started them from its user agent.
     // The run names the repository's own, so a run started with `node` or
     // `npx vitest` prints the same commands as one started with pnpm.
     process.env.npm_config_user_agent = repositoryUserAgent(root);
-    // Every theme editor fixture that links the CLI's own Core reads the
-    // same part data and component docs, which take a render of every
-    // component to build. They are built once here, and each fixture starts
-    // with a copy (test-utils/theme-cache.mjs). A build that fails leaves
-    // each fixture to build its own.
-    const themeCache = fs.mkdtempSync(
-      path.join(os.tmpdir(), 'astryx-test-theme-cache-'),
-    );
-    try {
-      execFileSync(
-        process.execPath,
-        [
-          fileURLToPath(
-            new URL(
-              './packages/cli/test-utils/theme-cache-warm.mjs',
-              import.meta.url,
-            ),
-          ),
-          themeCache,
-        ],
-        {stdio: 'ignore'},
-      );
-      project.provide('astryxThemeCacheDir', themeCache);
-    } catch {
-      // Each fixture builds its own.
-    }
     // A checkout with no theme dist builds a bundled theme for the fixtures
     // that install one: once for the run, in this folder, by the first
     // worker that needs it (test-utils/real-base-themes.mjs).

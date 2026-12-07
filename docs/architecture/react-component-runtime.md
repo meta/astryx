@@ -39,6 +39,7 @@ deciding_specs:
       "INV1",
       "INV2",
       "INV3",
+      "INV3a",
       "INV4",
       "INV5",
       "INV6",
@@ -56,11 +57,11 @@ deciding_specs:
   "concerns": {
     "effects-listeners-observers": {
       "patterns": [
-        "\\buse(?:Layout|Insertion)?Effect\\b",
+        "\\buse(?:Layout|Insertion|IsomorphicLayout)?Effect\\b",
         "\\b(?:add|remove)EventListener\\b",
         "\\b(?:Mutation|Resize|Intersection)Observer\\b"
       ],
-      "claims": ["INV2", "INV3", "INV5", "INV6"]
+      "claims": ["INV2", "INV3", "INV3a", "INV5", "INV6"]
     },
     "slot-presence": {
       "names": ["isRenderable"],
@@ -88,7 +89,8 @@ shared runtime roles to render, handlers, refs, Effects, external resources, and
 private behavior seams.
 
 It defines correctness and ownership boundaries. It does not ban React features or
-require one implementation pattern whenever several preserve the same contract.
+require one implementation pattern whenever several preserve the same contract,
+except INV3a, which keeps Effects out of component files.
 
 ## System model
 
@@ -147,6 +149,26 @@ those contracts, and one user-facing rule that no component owns: how a
   components keep a latest-value ref in their own Effect, such as
   `useLayerDismissal`, `useHotkeys`, `useGestureRecognizer`, ComplexSelector,
   and Lab's NavigationStack.
+- **INV3a — Components hold no Effects.** A component file, a Core or Lab source
+  file outside tests that defines a React component, calls no `useEffect`, `useLayoutEffect`,
+  `useInsertionEffect` or `useIsomorphicLayoutEffect`, nor a hook that only
+  forwards to one. An Effect lives only in a hook that owns one behavior;
+  directly above each Effect the hook writes
+  `// Effect: synchronizes <external system>. Not a callback, ref callback or CSS because <reason>.`,
+  naming the outside system it synchronizes (INV3) and why a callback, a ref
+  callback or CSS cannot do the work. A hook module, a file named `use…`, stays a hook file when it also defines
+  private helper components; those helpers hold no Effects either. A hook that held Effects at DEC-5 stands,
+  and each of its Effects takes that comment when a change edits that Effect. A governing
+  hook added after DEC-5 is added only on the owner's approval of that hook.
+  State a component keeps from its props, a draft value edited before it is
+  committed, goes through Core's one shared draft hook, never a copy written
+  during render and never a per-component Effect. A concern Core already owns
+  is used from its owner (INV16) (DEC-5). Approved governing hooks: none. The
+  owner's approval of a hook adds it here. INV3a gap: about 330 Effects remain
+  in Core and Lab component files and hook helper components, including the
+  announcement Effect INV10 keeps in ChatTypingIndicator; about 230 Effects in
+  hooks and other modules lack the comment;
+  and about 80 components keep state from props by hand.
 - **INV4 — Mutable refs do not become hidden rendered state.** Refs MAY hold general
   non-rendering mutable data. A ref mutation MUST NOT be the sole source for a value
   later read to produce React-rendered output. A callback ref MAY synchronously
@@ -328,16 +350,16 @@ those contracts, and one user-facing rule that no component owns: how a
   FR6), and the Reduce Motion substitution for a move, an entrance or an exit
   (`design:reduced-motion` DR1–DR3); the touch hit-area expansion; and List's
   reorder session, for a collection that adapts the reorderable object to its
-  own values or whose rows are not `ListItem`s (`createReorderable`'s
-  plain-element `attach`, `spec:AST-103` FR4b, is not built). One chosen
+  own values or whose rows are not `ListItem`s (`createReorderable` has
+  no plain-element `attach`; `spec:AST-103` FR4b owns that form). One chosen
   start, `start: 'next-frame'`, exists for motion an interaction starts in an
   input event's own task. On a busy page such motion then starts on the first
   frame after that task, so it does not skip ahead. It is internal:
   `createAnimator`'s options do not have it, and no public entry exports it.
   Components import
   them statically, and the bundler
-  keeps one copy per page however many components use them. A surface
-  revealed by interaction that a component loads with `import()` under
+  keeps one copy per page however many components use them. A listed
+  surface that a component loads with `import()` under
   `architecture:component-import-boundaries` INV1 imports these modules
   statically too; the bundler still keeps one copy per page. That `import()`
   targets the surface module, never one of these modules, and it is not a
@@ -361,7 +383,7 @@ those contracts, and one user-facing rule that no component owns: how a
   the modules through an internal hook only. A component's own touch logic is
   small glue in its own build over these modules. The gesture host attaches for
   every pointer, with no touch-only query; under a fine pointer only a component that
-  uses a gesture listens (`spec:AST-094` FR19, FR24, FR43). The gesture host, press feedback, page hold, finger-scroll watch and click guard hear document-wide input through one capture-phase listener per event type on the window, present while a subscriber needs it. They run in subscription order, before any document or element listener; it is passive unless a subscriber cancels the event. The modules are not public exports and are not
+  uses a gesture listens (`spec:AST-094` FR19, FR24, FR43). The gesture host, press feedback, page hold, finger-scroll watch, click guard and the hover tooltips' still-mouse check (Tooltip triggers and truncated text) hear document-wide input through one capture-phase listener per event type on the window, present while a subscriber needs it. They run in subscription order, before any document or element listener; it is passive unless a subscriber cancels the event. The modules are not public exports and are not
   documented for consumers; Core and Lab components reach them through
   `@astryxdesign/core/internal/touch`, a subpath reserved for Astryx's own
   packages: undocumented, outside the compatibility promise, versioned in
@@ -380,8 +402,10 @@ those contracts, and one user-facing rule that no component owns: how a
   subpath too: it marks a group's member so press feedback leaves its press to
   the group's tracker.
   `prepareFocusReturnOnRemoval` is on that subpath too: it returns focus when
-  a removal loses it, so a Lab Tour step that ends sends focus to its target
-  or the opener.
+  a removal loses it. `playReducedMotionCrossFade` is on that subpath too:
+  under Reduce Motion, it cross-fades an element through an inert copy, so the
+  element's area never goes blank. The animator and `motion/reducedMotion.ts`
+  give only a dip, which blanks the area between the old state and the new one.
 - **INV15 — The animator animates a number.** The animator has a value mode:
   it plays a number, such as a count or a chart value, on the same timing as its property channels: theme motion tokens for a program-started change, and measured springs only where `spec:AST-094` FR45 keeps them, and hands the value to an `onUpdate`
   callback each frame for the component to format and write. The component owns
@@ -500,7 +524,7 @@ The following are preferred techniques, not independent compatibility promises:
   Tooling owns the required import and enforcement; INV7 owns the runtime outcome.
 - Give a separately nameable state machine, gesture, timing protocol, or
   interaction algorithm a private hook or pure utility when that creates a useful
-  focused test seam. Small behavior inseparable from rendering may remain inline;
+  focused test seam. Small behavior inseparable from rendering may remain inline, except an Effect (INV3a);
   do not extract a hook per callback.
 - Do not add memoization ceremony without a measured broadcast boundary or a
   current identity contract.
@@ -597,6 +621,12 @@ contracts.
   correctness boundary without receiving stable public API status.
 - `packages/core/src/utils/sharedResizeObserver.ts` — current shared Core resize
   observation mechanism; tooling and utility tests own its concrete API.
+- `packages/core/src/utils/selectionLock.ts` — the selection lock during a
+  gesture, one of the known public-API gaps above.
+  `packages/core/src/utils/caretAt.ts` — `caretAt(doc, x, y, shadowRoots)`, the
+  caret position the engine puts at a client point, as `{node, offset}` or
+  null. The selection lock and the keyboard height import it, so the keyboard
+  height does not bring the selection lock into a page.
 - `packages/core/src/hooks/useCommittedRef.ts` — one internal hook with two call
   shapes, beside the internal `useIsomorphicLayoutEffect` (INV3, INV17, DEC-3).
   `useCommittedRef<T>(value: T): { readonly current: T }` returns a read-only
@@ -611,6 +641,18 @@ contracts.
   `@astryxdesign/core/internal/shared-context`, so a Lab component's context
   reaches a swizzled copy's provider under one shared key (`spec:AST-110`
   FR3).
+- `packages/core/src/utils/useFocusAcrossSwap.ts` — the internal hook that
+  carries focus to the node replacing a focused one (`spec:AST-085` FR4).
+  `useFocusAcrossSwap(ref, {getFocusTarget, getFallbackTarget})` returns a
+  callback ref for every node in one swap. A node that attaches after a
+  focused node detached takes focus when focus fell to the page.
+  `getFallbackTarget` covers a swap in which no node attaches after the
+  focused one leaves: a replacement that renders into a container already in
+  the page, such as a more menu already in the header, or a replacement that attached a
+  commit before the focused node left. Then, in the microtask that expires
+  the handoff, an element that `getFallbackTarget()` returns takes focus when
+  focus fell to the page. Without the option, such a swap moves no focus.
+  Internal: Lab imports it from `@astryxdesign/core/internal/touch`.
 - `packages/core/src/hooks/useClipboard.ts` `useClipboardCopy` — the body of
   the public `useClipboard` plus the failed-write state a copy control shows:
   `isFailed` for the copied state's reset time, an optional assertive failure
@@ -618,6 +660,25 @@ contracts.
   sets no state, starts no timer and announces nothing (INV5). Internal: never
   in `hooks/index.ts` or the package entry; Lab imports it from
   `@astryxdesign/core/internal/clipboard-copy`.
+- `packages/core/src/internal/tour.ts` — the entry
+  `@astryxdesign/core/internal/tour`. It re-exports by name what the Lab Tour
+  takes from Core. `usePopoverInternal` is `usePopover` with Core's internal
+  options and results. Tour uses three of those options and one result:
+  `surfaceProps` and `surfaceRef` make the popover surface a component's own
+  root, `getInvoker` chooses the element that the popover follows in the
+  focus order (`spec:AST-116` FR12), and `isFocusInScope` reports whether
+  focus is in the popover's Escape scope. `isModalDialog`, `isShownAsPopover`
+  and `focusRegionAround` find the layer and the focus region that hold an
+  anchor. `getActiveModalOutlet` gives a step with no anchor the open modal
+  to render in. `layerClickBoundary` keeps a press on Tour's overlay from
+  handlers around Tour. `readsPopoverSource` reports whether the browser puts
+  a popover after the element it is shown with, `getFocusableElements` lists
+  the tab stops inside an element, and `precedes` compares two nodes in document
+  order. The rest are an Effect hook (`useIsomorphicLayoutEffect`), a
+  media-query read (`matchesMediaQuery`) and DOM reads and checks
+  (`containsAlongFlatTree`, `deepActiveElement`, `takesFocusAsIs`,
+  `isHTMLElement`). The package entry and the other internal entries export
+  none of these. Internal: never in the package entry.
 
 ## Deciding specs
 
@@ -681,6 +742,21 @@ every component that uses it, or its record says why no engine fits (INV19).
 Rejected: leaving large private behavior files to review judgment alone,
 because they grow unnoticed until they duplicate a shared engine.
 
+### DEC-5 — Components hold no Effects
+
+**Decider:** `cixzhang`, `2026-12-05 22:20 PT`
+
+The owner chose option A: components hold no Effects, and an Effect in a
+governing hook needs only its reason line, which review checks, with no
+per-Effect owner decision (INV3a). The owner also set two conditions. State a
+component keeps from its props goes through one shared draft hook, not into
+render and not into a per-component Effect. Each new governing hook comes to
+the owner for review before any component moves onto it. Component files
+become markup and handlers, and every outside-system sync has one named home.
+
+Rejected: an owner decision for every new hook Effect, because the reason
+comment and review already show why each hook Effect exists.
+
 ## Verification
 
 Lint and focused tests are one-way evidence. A lint failure means the construct
@@ -695,6 +771,7 @@ component suite is not blanket conformance with every invariant.
 | INV1–INV2             | Initial-render and interaction tests                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Output flashes a known-wrong state, or one action is delayed or repeated through an Effect                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | INV3, INV5            | StrictMode setup/cleanup and dependency-change tests                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Duplicate callback, leaked work, stale subscription, or missing resynchronization                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | INV3 (ref sync)       | `pnpm review:pre` item j flags an Effect that only copies a value into a ref; review accepts a latest-value ref only through `useCommittedRef` or `useCommittedRefInto`, read in an event or gesture callback, never during render or in `useMemo`. Item j also flags a committed ref read during render or in `useMemo`, with tests in `scripts/lib/pre-review-findings.test.mjs`                                                                                                                                                                                                                                                                                                                                                                                               | A per-site Effect or render-time write that keeps a latest-value ref in place of `useCommittedRef`, or a read of one during render or in `useMemo`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| INV3a                 | The CI check over every Core and Lab source file outside tests, with a shrink-only baseline of the component Effects at DEC-5 (evidence gap: no CI check)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | CI refuses a pull request that adds an Effect call site in a component file; in a hook, it refuses one unless a comment next to the Effect names the external system it synchronizes and why a callback, a ref callback or CSS cannot do the work; a new hook that holds an Effect passes only when INV3a's approved-hook list names it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | INV1, INV4, INV6      | Ref attach/null/replacement, DOM-in-state rejection, and old-node cleanup-before-new-attach mutations                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | A DOM node or collection enters state, old node remains active, cleanup misses replacement, or ref mutation changes semantics silently                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | INV7                  | Real-browser geometry plus N-consumer observer-instance/subscription mutations                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Geometry is invalid, observer instances grow with repeated consumers, one unsubscribe silences peers, or cleanup removes another subscriber                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | INV8                  | Owner-observable behavior across documented composition replacement; optional focused internal mechanism tests                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Behavior disappears or changes owner when a documented subpart is replaced                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |

@@ -10,6 +10,7 @@
  */
 
 import {readFileSync} from 'node:fs';
+import {createRef, type ComponentPropsWithRef} from 'react';
 import {describe, it, expect, vi} from 'vitest';
 import {
   render,
@@ -37,13 +38,14 @@ import {InputGroup} from '../InputGroup';
 import {TextInput} from '../TextInput';
 import {IconButton} from '../IconButton';
 import {InternationalizationProvider} from '../i18n';
+import {LinkProvider} from '../Link/LinkProvider';
 
 const narrowRowProbe = stylex.create({
   rigid: {flexShrink: 0, minWidth: 'auto'},
 });
 
 describe('Button', () => {
-  it('gives a Latin label its own direction, so a cut label keeps its start, and leaves a right-to-left label in the page direction', () => {
+  it('gives a Latin label its own direction, so a cut label keeps its start, and gives a right-to-left label its own right-to-left direction', () => {
     render(
       <div dir="rtl">
         <Button label="Monthly report" />
@@ -51,9 +53,25 @@ describe('Button', () => {
       </div>,
     );
     expect(screen.getByText('Monthly report')).toHaveAttribute('dir', 'ltr');
-    expect(screen.getByText('דוח חודשי')).not.toHaveAttribute('dir');
+    expect(screen.getByText('דוח חודשי')).toHaveAttribute('dir', 'rtl');
     expect(screen.getByRole('button', {name: 'Monthly report'})).toBeTruthy();
   });
+
+  it.each(['ltr', 'rtl'])(
+    'leaves a label that mixes both scripts to the page on a %s page, as before',
+    dir => {
+      render(
+        <div dir={dir}>
+          <Button label="Invoice for שירה כהן" />
+          <Button label="iPhone של דנה" />
+        </div>,
+      );
+      expect(screen.getByText('Invoice for שירה כהן')).not.toHaveAttribute(
+        'dir',
+      );
+      expect(screen.getByText('iPhone של דנה')).not.toHaveAttribute('dir');
+    },
+  );
 
   // Retained, narrowed: the shared contract proves the ROLE and the accessible
   // NAME in a real engine (button.role.exposed, button.name.exposed), which is
@@ -79,7 +97,8 @@ describe('Button', () => {
     );
 
     const addon = screen.getByRole('button', {name: 'Save'});
-    expect(addon.className).toContain('groupStyles.buttonAddon');
+    expect(addon.className).toContain('baseGroupStyles.buttonAddon');
+    expect(addon.className).toContain('groupEndStyles.inputGroupAddon');
 
     // jsdom cannot resolve this compound StyleX focus selector. Keep the
     // direct-child keyboard stacking rule explicit at its definition instead.
@@ -609,6 +628,45 @@ describe('Button', () => {
       );
       const button = screen.getByRole('button', {name: 'Close'});
       expect(button).not.toHaveAttribute('aria-describedby');
+      // No hidden copy either, so browse mode reads the name once.
+      expect(
+        document.querySelector('span[hidden][id$="-description"]'),
+      ).toBeNull();
+    });
+
+    it('describes the button with a hidden copy of a tooltip that adds to the name', () => {
+      render(
+        <Button
+          label="Close"
+          tooltip="Close the panel"
+          icon={<span>x</span>}
+          isIconOnly
+        />,
+      );
+      const button = screen.getByRole('button', {name: 'Close'});
+      expect(button).toHaveAccessibleDescription('Close the panel');
+      const description = document.getElementById(
+        button.getAttribute('aria-describedby') ?? '',
+      );
+      expect(description).toHaveAttribute('hidden');
+      expect(button).not.toContainElement(description);
+      // No layer until the first show.
+      expect(screen.queryByRole('tooltip', {hidden: true})).toBeNull();
+    });
+
+    it('keeps the description when the tooltip is only part of the name', () => {
+      // FR12's public rule is equality: a tooltip with fewer words than the
+      // name still describes the Button.
+      render(
+        <Button
+          label="Dismiss banner"
+          tooltip="Dismiss"
+          icon={<span>x</span>}
+          isIconOnly
+        />,
+      );
+      const button = screen.getByRole('button', {name: 'Dismiss banner'});
+      expect(button).toHaveAccessibleDescription('Dismiss');
     });
 
     it('keeps a caller description when the tooltip repeats the name', () => {
@@ -779,7 +837,15 @@ describe('Button', () => {
   it('suppresses activation keys but passes other keys while aria-disabled via isLoading', async () => {
     const user = userEvent.setup();
     const handleKeyDown = vi.fn();
-    render(<Button label="Save" isLoading onKeyDown={handleKeyDown} />);
+    const handleKeyUpCapture = vi.fn();
+    render(
+      <Button
+        label="Save"
+        isLoading
+        onKeyDown={handleKeyDown}
+        onKeyUpCapture={handleKeyUpCapture}
+      />,
+    );
     const button = screen.getByRole('button');
     button.focus();
     await user.keyboard('{Enter}');
@@ -787,6 +853,9 @@ describe('Button', () => {
 
     await user.keyboard('{Escape}');
     expect(handleKeyDown).toHaveBeenCalledTimes(1);
+    expect(handleKeyUpCapture).toHaveBeenCalledWith(
+      expect.objectContaining({key: 'Escape'}),
+    );
   });
 
   it('suppresses activation keys but passes other keys on a busy-only anchor Button', async () => {
@@ -811,6 +880,47 @@ describe('Button', () => {
 
     await user.keyboard('{Escape}');
     expect(handleKeyDown).toHaveBeenCalledTimes(1);
+  });
+
+  describe('a held Enter key', () => {
+    it('cancels the auto-repeated keydowns and leaves the first one alone', () => {
+      render(<Button label="Add" />);
+      const button = screen.getByRole('button');
+
+      // fireEvent returns false when the event's default was prevented, which
+      // is what stops the native button from clicking again.
+      expect(fireEvent.keyDown(button, {key: 'Enter'})).toBe(true);
+      expect(fireEvent.keyDown(button, {key: 'Enter', repeat: true})).toBe(
+        false,
+      );
+    });
+
+    it('still lets a caller onKeyDown see the repeats', () => {
+      const onKeyDown = vi.fn();
+      render(<Button label="Add" onKeyDown={onKeyDown} />);
+      const button = screen.getByRole('button');
+
+      fireEvent.keyDown(button, {key: 'Enter'});
+      fireEvent.keyDown(button, {key: 'Enter', repeat: true});
+
+      expect(onKeyDown).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not cancel a repeated key that is not Enter', () => {
+      render(<Button label="Add" />);
+      const button = screen.getByRole('button');
+
+      expect(fireEvent.keyDown(button, {key: 'ArrowDown', repeat: true})).toBe(
+        true,
+      );
+    });
+
+    it('cancels the repeats on a Button that renders as a link', () => {
+      render(<Button label="Docs" href="https://example.com" />);
+      const link = screen.getByRole('link');
+
+      expect(fireEvent.keyDown(link, {key: 'Enter', repeat: true})).toBe(false);
+    });
   });
 
   it('uses aria-disabled (not native disabled) when isDisabled, even without a tooltip (AST-085)', () => {
@@ -1078,12 +1188,208 @@ describe('Button', () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
-  it('falls back to <button> with aria-disabled for a disabled href Button', () => {
-    render(<Button label="Docs" href="https://example.com" isDisabled />);
+  it.each([
+    {platform: 'MacIntel', newTab: 'metaKey', other: 'ctrlKey'},
+    {platform: 'iPhone', newTab: 'metaKey', other: 'ctrlKey'},
+    {platform: 'Linux x86_64', newTab: 'ctrlKey', other: 'metaKey'},
+    {platform: 'Win32', newTab: 'ctrlKey', other: 'metaKey'},
+  ] as const)(
+    'on $platform leaves only a $newTab click on a busy-only anchor to the browser, and runs no activation for any click',
+    ({platform, newTab, other}) => {
+      const platformSpy = vi
+        .spyOn(navigator, 'platform', 'get')
+        .mockReturnValue(platform);
+      const handleClick = vi.fn();
+      const handleAction = vi.fn();
+      const ancestorClick = vi.fn();
+      render(
+        <div onClick={ancestorClick}>
+          <Button
+            label="Docs"
+            href="https://example.com"
+            isLoading
+            onClick={handleClick}
+            clickAction={handleAction}
+          />
+        </div>,
+      );
+      const link = screen.getByRole('link', {name: 'Docs'});
+      const isCancelled = (modifier?: 'ctrlKey' | 'metaKey') => {
+        const event = createEvent.click(
+          link,
+          modifier ? {[modifier]: true} : {},
+        );
+        fireEvent(link, event);
+        return event.defaultPrevented;
+      };
+
+      expect(isCancelled(newTab)).toBe(false);
+      expect(isCancelled(other)).toBe(true);
+      expect(isCancelled()).toBe(true);
+      expect(handleClick).not.toHaveBeenCalled();
+      expect(handleAction).not.toHaveBeenCalled();
+      expect(ancestorClick).not.toHaveBeenCalled();
+      platformSpy.mockRestore();
+    },
+  );
+
+  it('still cancels a Control-click on a busy button that is not a link', () => {
+    render(<Button label="Save" isLoading />);
+    const button = screen.getByRole('button');
+
+    const event = createEvent.click(button, {ctrlKey: true});
+    fireEvent(button, event);
+
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it('keeps focus and explicit tab order when a disabled href Button falls back to a button', async () => {
+    const user = userEvent.setup();
+    const ref = createRef<HTMLButtonElement>();
+    const view = (isDisabled: boolean) => (
+      <>
+        <Button
+          ref={ref}
+          label="Docs"
+          href="#docs"
+          isDisabled={isDisabled}
+          tabIndex={-1}
+        />
+        <button type="button">After</button>
+      </>
+    );
+    const {rerender} = render(view(false));
+    act(() => screen.getByRole('link').focus());
+    rerender(view(true));
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
     const button = screen.getByRole('button', {name: 'Docs'});
     expect(button).not.toHaveAttribute('disabled');
     expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toHaveAttribute('tabindex', '-1');
+    expect(button).toHaveFocus();
+    expect(ref.current).toBe(button);
+    await user.tab();
+    const after = screen.getByRole('button', {name: 'After'});
+    expect(after).toHaveFocus();
+    rerender(view(false));
+    expect(after).toHaveFocus();
+    expect(screen.getByRole('link')).toHaveAttribute('href', '#docs');
+  });
+
+  it('keeps focus across disablement without a provider router forwarding its ref', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    const clickAction = vi.fn();
+    const router = vi.fn(
+      ({
+        ref: _ref,
+        href,
+        to,
+        ...props
+      }: ComponentPropsWithRef<'a'> & {to?: string}) => {
+        if (href == null) {
+          throw new Error('Router requires an href');
+        }
+        return <a {...props} href={href} data-destination={to} />;
+      },
+    );
+    const view = (isDisabled: boolean) => (
+      <LinkProvider component={router}>
+        <Button
+          label="Docs"
+          href="#docs"
+          isDisabled={isDisabled}
+          onClick={onClick}
+          clickAction={clickAction}
+        />
+      </LinkProvider>
+    );
+    const {rerender} = render(view(false));
+    await user.tab();
+    router.mockClear();
+    rerender(view(true));
+    const disabled = screen.getByRole('button', {name: 'Docs'});
+    expect(disabled).toHaveFocus();
+    expect(router).not.toHaveBeenCalled();
+    expect(disabled).not.toHaveAttribute('href');
+    await user.keyboard('{Enter} ');
+    await user.click(disabled);
+    expect(onClick).not.toHaveBeenCalled();
+    expect(clickAction).not.toHaveBeenCalled();
+    rerender(view(false));
+    const enabled = screen.getByRole('link');
+    expect(enabled).toHaveFocus();
+    expect(enabled).toHaveAttribute('data-destination', '#docs');
+    await user.click(enabled);
+    expect(onClick).toHaveBeenCalledOnce();
+    expect(clickAction).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the focused router link and its destination while busy', () => {
+    const Router = ({
+      to,
+      ...props
+    }: ComponentPropsWithRef<'a'> & {to?: string}) => (
+      <a {...props} data-destination={to} />
+    );
+    const view = (isLoading: boolean) => (
+      <Button
+        label="Docs"
+        href="#docs"
+        as={Router}
+        target="_blank"
+        rel="external"
+        isLoading={isLoading}
+      />
+    );
+    const {rerender} = render(view(false));
+    const link = screen.getByRole('link', {name: 'Docs'});
+    act(() => link.focus());
+    rerender(view(true));
+    expect(link).toHaveFocus();
+    expect(link).toHaveAttribute('data-destination', '#docs');
+    expect(link).toHaveAttribute('href', '#docs');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'external');
+  });
+
+  it('withholds disabled activation callbacks but preserves focus and non-activation key handling', () => {
+    const activate = vi.fn();
+    const inspect = vi.fn();
+    render(
+      <Button
+        label="Save"
+        isDisabled
+        onClickCapture={activate}
+        onDoubleClick={activate}
+        onAuxClick={activate}
+        onPointerDown={activate}
+        onKeyDown={activate}
+        onKeyDownCapture={activate}
+        onKeyUp={activate}
+        onKeyUpCapture={activate}
+        onFocus={inspect}
+        onBlur={inspect}
+      />,
+    );
+    const button = screen.getByRole('button');
+    fireEvent.click(button);
+    fireEvent.doubleClick(button);
+    fireEvent.pointerDown(button);
+    fireEvent(
+      button,
+      new MouseEvent('auxclick', {bubbles: true, cancelable: true, button: 1}),
+    );
+    expect(fireEvent.keyDown(button, {key: 'Enter'})).toBe(false);
+    fireEvent.keyUp(button, {key: 'Enter'});
+    expect(fireEvent.keyDown(button, {key: ' '})).toBe(false);
+    fireEvent.keyUp(button, {key: ' '});
+    expect(activate).not.toHaveBeenCalled();
+    act(() => button.focus());
+    act(() => button.blur());
+    expect(inspect).toHaveBeenCalledTimes(2);
+    fireEvent.keyDown(button, {key: 'Escape'});
+    expect(activate).toHaveBeenCalledOnce();
   });
 });
 
