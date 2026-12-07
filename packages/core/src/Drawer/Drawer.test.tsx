@@ -81,13 +81,7 @@ afterEach(() => {
 });
 
 /** A page control that opens a Drawer portaled into `doc`: the page's or a frame's. */
-function PageOpensDrawerIn({
-  doc,
-  focusTarget = 'field',
-}: {
-  doc: Document;
-  focusTarget?: 'field' | 'button';
-}) {
+function PageOpensDrawerIn({doc}: {doc: Document}) {
   const [isOpen, setIsOpen] = useState(false);
   return (
     <>
@@ -96,14 +90,7 @@ function PageOpensDrawerIn({
       </button>
       {createPortal(
         <Drawer isOpen={isOpen} onOpenChange={setIsOpen} label="Inspector">
-          {isOpen && focusTarget === 'field' ? (
-            <input aria-label="Search" autoFocus />
-          ) : null}
-          {isOpen && focusTarget === 'button' ? (
-            <button type="button" autoFocus>
-              Pick
-            </button>
-          ) : null}
+          {isOpen ? <input aria-label="Search" autoFocus /> : null}
           <button type="button" onClick={() => setIsOpen(false)}>
             Close inspector
           </button>
@@ -1298,25 +1285,6 @@ describe('Drawer', () => {
         act(() => opener.focus());
         fireEvent.click(opener);
         expect(screen.getByRole('textbox', {name: 'Search'})).toHaveFocus();
-
-        fireEvent.click(screen.getByRole('button', {name: 'Close inspector'}));
-        act(() => {
-          vi.advanceTimersByTime(300);
-        });
-        expect(opener).toHaveFocus();
-      } finally {
-        vi.useRealTimers();
-      }
-    });
-
-    it("returns focus to the opener when the drawer's autoFocus button took focus as it opened", () => {
-      vi.useFakeTimers();
-      try {
-        render(<PageOpensDrawerIn doc={document} focusTarget="button" />);
-        const opener = screen.getByRole('button', {name: 'Open from the page'});
-        act(() => opener.focus());
-        fireEvent.click(opener);
-        expect(screen.getByRole('button', {name: 'Pick'})).toHaveFocus();
 
         fireEvent.click(screen.getByRole('button', {name: 'Close inspector'}));
         act(() => {

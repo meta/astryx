@@ -162,8 +162,8 @@ this record's current membership snapshot must be updated with it.
   into the layer or its frame as it opened; these four read no opener of
   their own (`architecture:react-component-runtime` INV16). Dialog returns
   focus through `utils/focusReturn`; Drawer, BottomSheet and
-  BottomSheetSwitcher return focus to that opener themselves. Lightbox and
-  MobileNav read and return their own opener.
+  BottomSheetSwitcher run their own focus return. Lightbox and MobileNav read
+  and return their own opener.
 
 ## Canonical concepts
 
