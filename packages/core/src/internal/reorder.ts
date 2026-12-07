@@ -3,19 +3,12 @@
 /**
  * @file reorder.ts
  * @input A reorderable object made by createReorderable
- * @output `reorderableOptions`: the options a reorderable object was made
- *   with. `adaptReorderable`: an object that runs the owner's engine with
- *   other options. A Lab collection uses it to adapt the owner's moves, such
- *   as a staged selector that aims them at its draft. The owner's `start`
- *   still finds its list. Neither loads the reorder engine: it comes with the
- *   owner's object.
- *   It also gives List's reorder session for rows that are not ListItems,
- *   for Lab's ListInput: `useListReorderScope` and `ListReorderScope`. The
- *   handle each row ends with is the session's `Handle`: it comes with the
- *   owner's object, so this entry loads no reorder code
- * @position `@astryxdesign/core/internal/reorder`: an internal entry reserved
- *   for Core and Lab. It is undocumented, outside the public API and its
- *   compatibility promise, and versioned in lockstep with Core.
+ * @output `reorderableOptions` and `adaptReorderable`, which run the owner's
+ *   engine with other options (a staged selector aims moves at its draft);
+ *   `useListReorderScope`, `ListReorderScope` and `isReorderHandle`, List's
+ *   reorder session for rows that are not ListItems. None loads reorder code
+ * @position `@astryxdesign/core/internal/reorder`: an internal Core and Lab
+ *   entry, outside the public API, versioned in lockstep with Core
  */
 
 import {
@@ -38,7 +31,7 @@ export function reorderableOptions<TKey extends string | number, TTo>(
 
 /**
  * An object that reorders with `reorderable`'s engine but `options`' moves
- * and `isReorderable`: a Lab collection's adapter of the owner's object. The
+ * and `isReorderable`: a collection's adapter of the owner's object. The
  * owner's `start(key)` still finds the collection's list,
  * and its own `start` is the owner's.
  */
@@ -50,6 +43,8 @@ export function adaptReorderable<TKey extends string | number, TTo>(
   const adapted: ReorderableInternals = {
     options: {
       ...(options as unknown as ListReorderOptions),
+      // An adapted list places its handles as the owner's list does.
+      handle: options.handle ?? source.options.handle,
       startedBy: source.options.startedBy ?? source.options,
     },
     [REORDER_ENGINE]: source[REORDER_ENGINE],
@@ -59,6 +54,7 @@ export function adaptReorderable<TKey extends string | number, TTo>(
 }
 
 export {ListReorderScope, useListReorderScope} from '../List/ListReorderScope';
+export {isReorderHandle} from '../privateAttributes/listReorder.stylex';
 export type {
   ListReorderContextValue,
   ListReorderHandleProps,

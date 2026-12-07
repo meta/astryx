@@ -30,7 +30,7 @@ const anatomy = [
     name: 'Sort control',
     required: false,
     description:
-      "Button that wraps a sortable column label and changes that column's sort direction.",
+      "Ghost icon-only Button, 1.25rem tall (20 px at the default text size) and, at the default text size and larger, within the heading's line, beside a sortable column label that changes that column's sort direction. It is the header's one sort tab stop (the label and the cell add none), and a click on its label, or a tap elsewhere in the header cell outside its controls and outside the part the previous header control's touch band reaches (up to 12 px past that control at the default text size), presses it.",
   },
   {
     name: 'Sort indicator glyph',
@@ -155,6 +155,13 @@ export const docs = {
         default: 'unset (a pinned cell shows its base)',
         private: true,
       },
+      {
+        name: '--_table-open-row-divider-width',
+        description:
+          "The divider width of an open expandable row's cells: 0, because the expansion panel below the row draws the divider, so the row and its panel read as one unit.",
+        default: "unset (a cell draws the theme's border width)",
+        private: true,
+      },
     ],
     derived: [{property: 'backgroundColor', vars: ['--table-row-overlay']}],
     componentIcons: [
@@ -173,7 +180,7 @@ export const docs = {
           },
         ],
         whenNull:
-          'Hides the glyph. The Sort control keeps its label and its click and keyboard sorting; the column header keeps `aria-sort`.',
+          'Hides the glyph. The Sort control keeps its size, its label and its click and keyboard sorting; the column header keeps `aria-sort`.',
       },
       {
         slot: 'table-row-expand',
@@ -205,7 +212,7 @@ export const docs = {
       name: 'columns',
       type: 'TableColumn<T>[]',
       description:
-        "Column definitions: each column has {key, header, width?, align?, renderCell?}, and Table has no onRowClick prop: to open a row, put a Link or Button in its main cell's renderCell; on a phone, column floors wider than the screen scroll sideways, so for a phone-first page also render one List with `hasDividers` (not a Card per item) and switch with a StyleX `display` rule under `@media` (Best practices). The `header` field sets the column heading text. If omitted, columns are auto-generated from data object keys. The `width` field is typed as `ColumnWidth` (not a number); use `proportional(n)` or `pixel(n)` helpers imported from `@astryxdesign/core/Table`. Omitting `width` keeps an equal flexible share with a compact 60px readability floor. To give one column a different floor, set `width: proportional(1, {minWidth: 80})`; its `minWidth` replaces the 60px floor for that column. Example: `width: pixel(120)` for 120px fixed, `width: proportional(1)` for a flexible column with a 120px default minimum.",
+        "Column definitions: each column has {key, header, width?, align?, renderCell?}, and Table has no onRowClick prop; the supported way to open a dialog, side panel or detail page from a row is a Link or Button in the row's main cell (renderCell) that opens it, and to show a row's details inline on a click anywhere on it, use useTableRowExpansion with hasRowClickExpansion; on a phone, column floors wider than the screen scroll sideways, so for a phone-first page also render one List with `hasDividers` (not a Card per item) and switch with a StyleX `display` rule under `@media` (Best practices). The `header` field sets the column heading text. If omitted, columns are auto-generated from data object keys. The `width` field is typed as `ColumnWidth` (not a number); use `proportional(n)` or `pixel(n)` helpers imported from `@astryxdesign/core/Table`. Omitting `width` keeps an equal flexible share with a compact 60px readability floor. To give one column a different floor, set `width: proportional(1, {minWidth: 80})`; its `minWidth` replaces the 60px floor for that column. Example: `width: pixel(120)` for 120px fixed, `width: proportional(1)` for a flexible column with a 120px default minimum.",
     },
     {
       name: 'idKey',
@@ -329,6 +336,11 @@ export const docs = {
         guidance: true,
         description:
           'Compose rich cell content with Astryx components like Text, StatusDot, and Avatar via renderCell. Pair a StatusDot with Text, and keep a solid Badge for the rare cell that needs attention.',
+      },
+      {
+        guidance: true,
+        description:
+          'A sortable column header can hold its own control, such as a button or link. The control sits beside the Sort control, not inside it, so assistive technology can operate it, and a press on it does not sort when it is a button, link, form field or similar control the shared click rule recognizes.',
       },
       {
         guidance: true,
@@ -550,6 +562,11 @@ export const docsDense = {
         guidance: true,
         description:
           'Phone-first page: below a breakpoint show the data as a List instead of the Table. Render both; switch w/ a StyleX `display` rule under `@media (not (min-width: 768px))` (theme `md` breakpoint; CSS: right layout at first paint, no script). Not `useMediaQuery` (only after script).',
+      },
+      {
+        guidance: true,
+        description:
+          'Sortable column header may hold own control (button or link): sits beside Sort control, not inside; operable by assistive tech; a press on a button, link, form field or similar control the shared click rule recognizes does not sort.',
       },
       {
         guidance: false,

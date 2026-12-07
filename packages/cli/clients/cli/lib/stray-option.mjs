@@ -3,8 +3,7 @@
 /**
  * @file The answer to an option a command does not take: the options the
  * command takes, and the command as meant when the option points at one of
- * them. Every command gets it, except the theme editor commands, which have
- * their own reader.
+ * them. Every command gets it.
  *
  * @input the Commander command that refused the option, Commander's message,
  *   and the words of the run after the program name

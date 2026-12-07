@@ -16,6 +16,7 @@
  */
 
 import React, {
+  use,
   useCallback,
   useMemo,
   useRef,
@@ -31,6 +32,11 @@ import type {
   DateTimeRangePart,
 } from './types';
 import type {InternalConfig} from './useInternalConfig';
+import {
+  entityListValueOf,
+  stringListValueOf,
+  stringValueOf,
+} from './searchItemValues';
 import type {SearchableItem, SearchSource} from '../Typeahead/types';
 import type {ISODateString} from '../utils/dateTypes';
 import type {ISOTimeString} from '../utils';
@@ -66,6 +72,7 @@ import {
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/PowerSearch/PowerSearchValueEditor.generated';
 import {buildRelativeDateOptions} from './relativeDateOptions';
+import {createSharedContext} from '../utils/sharedContext';
 
 registerEnglishFallback(english);
 
@@ -179,7 +186,7 @@ function StringEditor({
         value={selectedItem}
         onChange={item => {
           if (item) {
-            onChange({type: 'string', value: item.label}, true);
+            onChange(stringValueOf(item), true);
           } else {
             onChange({type: 'string', value: ''});
           }
@@ -264,10 +271,7 @@ function StringListEditor({
       searchSource={source}
       value={currentValue}
       onChange={items => {
-        onChange({
-          type: 'string_list',
-          value: items.map(item => item.label),
-        });
+        onChange(stringListValueOf(items));
       }}
       placeholder={t('@astryx.powersearch.valueEditor.addValuesPlaceholder')}
       debounceMs={operatorValue.searchSource ? 150 : 0}
@@ -927,18 +931,7 @@ function EntityListEditor({
       searchSource={source}
       value={currentValue}
       onChange={items => {
-        onChange({
-          type: 'entity_list',
-          // Round-trip photo from auxiliaryData back to PowerSearchEntity (#1106).
-          value: items.map(item => {
-            const aux = item.auxiliaryData as {photo?: string} | undefined;
-            return {
-              id: item.id,
-              label: item.label,
-              ...(aux?.photo ? {photo: aux.photo} : {}),
-            };
-          }),
-        });
+        onChange(entityListValueOf(items));
       }}
       renderItem={operatorValue.renderItem}
       placeholder={t('@astryx.powersearch.valueEditor.searchPlaceholder')}
@@ -950,6 +943,17 @@ function EntityListEditor({
   );
 }
 
+/**
+ * Tells the edit popover that a custom editor called `onSave`. The popover
+ * skips its own Enter save for that key event. Only the popover provides it.
+ */
+export const CustomEditorSaveContext = createSharedContext<(() => void) | null>(
+  'CustomEditorSaveContext',
+  1,
+  null,
+);
+CustomEditorSaveContext.displayName = 'CustomEditorSaveContext';
+
 function CustomEditor({
   operatorValue,
   filterValue,
@@ -958,13 +962,14 @@ function CustomEditor({
 }: {
   operatorValue: OperatorValue & {type: 'custom'};
   filterValue: FilterValue | undefined;
-  onChange: (value: FilterValue) => void;
+  onChange: (value: FilterValue, shouldSave?: boolean) => void;
   isDisabled?: boolean;
 }) {
   const t = useComponentTranslator();
   const currentValue =
     filterValue?.type === 'custom' ? filterValue.value : null;
   const EditorComponent = operatorValue.Editor;
+  const onEditorSave = use(CustomEditorSaveContext);
 
   return (
     <EditorComponent
@@ -972,6 +977,12 @@ function CustomEditor({
       onChange={value => {
         if (value != null) {
           onChange({type: 'custom', value});
+        }
+      }}
+      onSave={value => {
+        onEditorSave?.();
+        if (value != null) {
+          onChange({type: 'custom', value}, true);
         }
       }}
       placeholder={t('@astryx.powersearch.valueEditor.enterValuePlaceholder')}

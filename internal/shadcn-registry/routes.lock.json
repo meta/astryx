@@ -302,6 +302,13 @@
       "aliases": []
     },
     {
+      "name": "component-comment-pin",
+      "path": "components/comment-pin",
+      "aliases": [
+        "components/lab/comment-pin"
+      ]
+    },
+    {
       "name": "component-complex-selector",
       "path": "components/complex-selector",
       "aliases": []
@@ -598,11 +605,6 @@
       "aliases": []
     },
     {
-      "name": "component-lab-comment-pin",
-      "path": "components/lab/comment-pin",
-      "aliases": []
-    },
-    {
       "name": "component-lab-comment-thread",
       "path": "components/lab/comment-thread",
       "aliases": []
@@ -723,11 +725,6 @@
       "aliases": []
     },
     {
-      "name": "component-lab-selectable-card-group",
-      "path": "components/lab/selectable-card-group",
-      "aliases": []
-    },
-    {
       "name": "component-lab-stat",
       "path": "components/lab/stat",
       "aliases": []
@@ -780,22 +777,9 @@
     {
       "name": "component-lab-tour",
       "path": "components/lab/tour",
-      "aliases": []
-    },
-    {
-      "name": "component-lab-tour-step",
-      "path": "components/lab/tour-step",
-      "aliases": []
-    },
-    {
-      "name": "component-lab-transfer-list",
-      "path": "components/lab/transfer-list",
-      "aliases": []
-    },
-    {
-      "name": "component-lab-transfer-list-selector",
-      "path": "components/lab/transfer-list-selector",
-      "aliases": []
+      "aliases": [
+        "components/lab/tour-step"
+      ]
     },
     {
       "name": "component-lab-video-player",
@@ -1021,6 +1005,13 @@
       "name": "component-selectable-card",
       "path": "components/selectable-card",
       "aliases": []
+    },
+    {
+      "name": "component-selectable-card-group",
+      "path": "components/selectable-card-group",
+      "aliases": [
+        "components/lab/selectable-card-group"
+      ]
     },
     {
       "name": "component-selector",
@@ -1270,6 +1261,16 @@
     {
       "name": "component-top-nav-menu",
       "path": "components/top-nav-menu",
+      "aliases": []
+    },
+    {
+      "name": "component-transfer-list",
+      "path": "components/transfer-list",
+      "aliases": []
+    },
+    {
+      "name": "component-transfer-list-selector",
+      "path": "components/transfer-list-selector",
       "aliases": []
     },
     {
@@ -3022,6 +3023,11 @@
       "aliases": []
     },
     {
+      "name": "example-selectable-card-group-shipping-speed",
+      "path": "examples/selectable-card-group/shipping-speed",
+      "aliases": []
+    },
+    {
       "name": "example-selectable-card-elevated",
       "path": "examples/selectable-card/elevated",
       "aliases": []
@@ -3299,6 +3305,11 @@
     {
       "name": "example-table-column-settings",
       "path": "examples/table/column-settings",
+      "aliases": []
+    },
+    {
+      "name": "example-table-custom-row",
+      "path": "examples/table/custom-row",
       "aliases": []
     },
     {
@@ -3862,6 +3873,11 @@
       "aliases": []
     },
     {
+      "name": "example-use-collapsible-side-panel-trigger",
+      "path": "examples/use-collapsible/side-panel-trigger",
+      "aliases": []
+    },
+    {
       "name": "example-use-collator-locale-aware-name-sort",
       "path": "examples/use-collator/locale-aware-name-sort",
       "aliases": []
@@ -3917,6 +3933,11 @@
       "aliases": []
     },
     {
+      "name": "example-use-indicator-focus-ring-custom-checkbox-ring",
+      "path": "examples/use-indicator-focus-ring/custom-checkbox-ring",
+      "aliases": []
+    },
+    {
       "name": "example-use-input-container-search-field-wrapper",
       "path": "examples/use-input-container/search-field-wrapper",
       "aliases": []
@@ -3964,6 +3985,11 @@
     {
       "name": "example-use-locale-invoice-summary",
       "path": "examples/use-locale/invoice-summary",
+      "aliases": []
+    },
+    {
+      "name": "example-use-long-press-touch-right-click-context-actions",
+      "path": "examples/use-long-press/touch-right-click-context-actions",
       "aliases": []
     },
     {
@@ -5302,6 +5328,11 @@
       "aliases": []
     },
     {
+      "name": "showcase-selectable-card-group-plan-picker",
+      "path": "showcases/selectable-card-group/plan-picker",
+      "aliases": []
+    },
+    {
       "name": "showcase-selectable-card-default",
       "path": "showcases/selectable-card/default",
       "aliases": []
@@ -5409,6 +5440,11 @@
     {
       "name": "showcase-table-default",
       "path": "showcases/table/default",
+      "aliases": []
+    },
+    {
+      "name": "showcase-table-two-axis-archive",
+      "path": "showcases/table/two-axis-archive",
       "aliases": []
     },
     {

@@ -26,9 +26,9 @@ const actions = [
 /**
  * VisuallyHidden is invisible by design, so this hero teaches the concept by
  * contrast: the icon-only buttons are all a sighted user sees, while the
- * caption spells out the accessible name each one exposes. A live
- * <VisuallyHidden> region below announces the same names to assistive tech,
- * so the demo genuinely exercises the component it documents.
+ * caption spells out the accessible name each one exposes. A
+ * <VisuallyHidden> summary below gives assistive tech the same names in
+ * reading order, so the demo genuinely exercises the component it documents.
  */
 export default function VisuallyHiddenShowcase() {
   const showToast = useToast();
@@ -91,8 +91,8 @@ export default function VisuallyHiddenShowcase() {
         </Card>
       </HStack>
 
-      {/* A real live region: silent to sighted users, announced by AT. */}
-      <VisuallyHidden as="div" aria-live="polite">
+      {/* Read in reading order by assistive tech; hidden from sight. */}
+      <VisuallyHidden as="div">
         Actions available: Download, Share, Delete.
       </VisuallyHidden>
       {confirm.element}
