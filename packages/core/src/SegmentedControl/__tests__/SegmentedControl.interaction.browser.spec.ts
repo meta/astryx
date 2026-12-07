@@ -3608,4 +3608,42 @@ test.describe('isClearable (FR15) after a clear', () => {
       await context.close();
     }
   });
+  test('after Space clears a middle segment, Shift+Tab leaves the control in one press and picks nothing', async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: {width: 800, height: 600},
+    });
+    try {
+      const page = await context.newPage();
+      await openStory(page, storybook(), CLEARABLE);
+      const group = page.getByRole('radiogroup', {name: 'View mode'});
+      await group.locator('[data-value="list"]').click();
+      await expect(group.locator('[data-value="list"]')).toHaveAttribute(
+        'aria-checked',
+        'true',
+      );
+      await group.locator('[data-value="list"]').focus();
+      await page.keyboard.press('Space');
+      await expect(
+        group.locator('[role="radio"][aria-checked="true"]'),
+      ).toHaveCount(0);
+      await page.keyboard.press('Shift+Tab');
+      const inside = await group.evaluate(element =>
+        element.contains(document.activeElement),
+      );
+      expect(inside).toBe(false);
+      await expect(
+        group.locator('[role="radio"][aria-checked="true"]'),
+      ).toHaveCount(0);
+      // Back in, the stop is the first segment again; tabbing in picks nothing.
+      await page.keyboard.press('Tab');
+      await expect(group.locator('[data-value="grid"]')).toBeFocused();
+      await expect(
+        group.locator('[role="radio"][aria-checked="true"]'),
+      ).toHaveCount(0);
+    } finally {
+      await context.close();
+    }
+  });
 });

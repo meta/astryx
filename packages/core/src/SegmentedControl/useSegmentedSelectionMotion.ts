@@ -1591,11 +1591,6 @@ export class SegmentedSelectionMotion {
     this.after.set({x: 0, scaleX: 1, scaleY: 1, opacity});
   }
 
-  /**
-   * The ::after fades out in place while the lens fades in on `box`. As a
-   * leaving travel, it fades on the animator's Reduce Motion clock. It lands
-   * only once it is invisible.
-   */
   /** The lens takes `segment`'s surface and fades it in where it is. */
   private fadeIn(segment: HTMLElement): void {
     const track = this.track;
@@ -1617,6 +1612,11 @@ export class SegmentedSelectionMotion {
     );
   }
 
+  /**
+   * The ::after fades out in place while the lens fades in on `box`. As a
+   * leaving travel, it fades on the animator's Reduce Motion clock. It lands
+   * only once it is invisible.
+   */
   private fadeLeaving(
     box: Box,
     from: Box,

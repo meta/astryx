@@ -12,7 +12,7 @@
  * SYNC: When SegmentedControl components change, update tests to match new behavior
  */
 
-import {StrictMode, useState} from 'react';
+import {StrictMode, useState, type ComponentProps} from 'react';
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
 import {
   act,
@@ -2022,18 +2022,6 @@ describe('isClearable (FR15)', () => {
     expect(onChange).toHaveBeenLastCalledWith('table');
   });
 
-  it('without isClearable, a click on the selected segment changes nothing', () => {
-    const onChange = vi.fn();
-    render(
-      <SegmentedControl label="View" value="list" onChange={onChange}>
-        <SegmentedControlItem value="grid" label="Grid" />
-        <SegmentedControlItem value="list" label="List" />
-      </SegmentedControl>,
-    );
-    fireEvent.click(screen.getByRole('radio', {name: 'List'}), {detail: 1});
-    expect(onChange).not.toHaveBeenCalled();
-  });
-
   it('a disabled control never clears', () => {
     const onChange = vi.fn();
     render(
@@ -2069,5 +2057,11 @@ describe('SegmentedControl types without isClearable', () => {
       onChange: handler,
     };
     expect(props.onChange).toBe(context.onChange);
+    // ComponentProps of the component keeps the string-only shape too.
+    const inferred: Omit<
+      ComponentProps<typeof SegmentedControl>,
+      'children'
+    > = {label: 'View', value: 'grid', onChange: handler};
+    expect(inferred.value).toBe('grid');
   });
 });

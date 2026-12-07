@@ -17,7 +17,7 @@
  * - /packages/cli/assets/templates/blocks/components/SegmentedControl/ (showcase blocks)
  */
 
-import React, {useRef, type KeyboardEvent, type ReactNode} from 'react';
+import React, {use, useRef, type KeyboardEvent, type ReactNode} from 'react';
 import {joinAriaIDs} from '../utils/inputAria';
 import {segmentDisabledProps} from '../privateAttributes/segmentDisabled.stylex';
 import {segmentTitleProps} from '../privateAttributes/segmentTitle.stylex';
@@ -32,6 +32,7 @@ import {
   shadowVars,
   typeScaleVars,
 } from '../theme/tokens.stylex';
+import {SegmentedControlClearContext} from './SegmentedControlClearContext';
 import {useSegmentedControlContext} from './SegmentedControlContext';
 import type {SegmentedControlSize} from './SegmentedControlContext';
 import {mergeProps, composeEventHandlers} from '../utils';
@@ -219,6 +220,7 @@ export function SegmentedControlItem({
 }: SegmentedControlItemProps) {
   const pressable = usePressFeedback();
   const ctx = useSegmentedControlContext();
+  const clear = use(SegmentedControlClearContext);
 
   const isSelected = ctx.value === value;
   const isItemDisabled = isDisabled || ctx.isDisabled;
@@ -242,8 +244,8 @@ export function SegmentedControlItem({
       }
       if (!isSelected) {
         ctx.onChange(value);
-      } else if (ctx.isClearable && !isEnterClick) {
-        ctx.clear?.(event.currentTarget);
+      } else if (clear != null && !isEnterClick) {
+        clear(event.currentTarget);
       }
     },
   );
