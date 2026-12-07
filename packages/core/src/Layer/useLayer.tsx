@@ -82,6 +82,7 @@ import {observeMutations} from '../utils/sharedMutationObserver';
 import {containsAlongFlatTree, parentAcrossShadow} from '../utils/flatTree';
 import {
   isDialogShown,
+  isHTMLElement,
   isNode,
   isShadowRoot,
   isShownAsPopover,
@@ -1709,8 +1710,8 @@ function useLayerImplementation(
         return false;
       }
       const expectedParent =
-        mount.portalTarget ?? sentinelRef.current?.parentElement ?? null;
-      return popover.parentElement === expectedParent;
+        mount.portalTarget ?? sentinelRef.current?.parentNode ?? null;
+      return popover.parentNode === expectedParent;
     },
     [mode],
   );
@@ -1721,8 +1722,13 @@ function useLayerImplementation(
     }
 
     const sentinel = sentinelRef.current;
-    const inlineParent = sentinel?.parentElement ?? null;
-    if (!sentinel || !inlineParent) {
+    // A layer rendered straight into a shadow root has that root, which is
+    // not an element, as its inline parent. It stays inline there.
+    const inlineParent = sentinel?.parentNode ?? null;
+    if (
+      !sentinel ||
+      !(isShadowRoot(inlineParent) || isHTMLElement(inlineParent))
+    ) {
       return;
     }
 
@@ -1732,7 +1738,9 @@ function useLayerImplementation(
     // render call mounts with its host or later. One sheet serves every layer.
     ensureSlideRules(sentinel.ownerDocument);
 
-    const portalTarget = resolveLayerPortalTarget(inlineParent);
+    const portalTarget = isShadowRoot(inlineParent)
+      ? null
+      : resolveLayerPortalTarget(inlineParent);
     // A mount for a layer that is opening or open reads its writing context
     // now; a closed layer's waits for its first show.
     const opening = pendingShowRef.current || isOpenRef.current;
