@@ -38,7 +38,8 @@ test.afterAll(async () => {
 });
 
 // A failing test keeps its trace. The finger cases depend on the order of
-// the browser's close and its focus move, and the trace records that order.
+// the browser's close and its focus move. A trace keeps console messages
+// but not DOM events, so openStory writes that order to the console.
 test.use({trace: 'retain-on-failure'});
 
 async function openStory(page: Page, story = 'inside-focusable-container') {
@@ -56,6 +57,31 @@ async function openStory(page: Page, story = 'inside-focusable-container') {
     element.addEventListener('focus', () => {
       record.containerFocuses += 1;
     });
+    const name = (node: EventTarget | null) =>
+      node instanceof HTMLElement
+        ? (node.dataset.testid ?? node.getAttribute('role') ?? node.tagName)
+        : String(node);
+    for (const type of [
+      'pointerdown',
+      'pointerup',
+      'mousedown',
+      'focusin',
+      'click',
+      'toggle',
+    ]) {
+      // Capture phase: `toggle` does not bubble.
+      document.addEventListener(
+        type,
+        event => {
+          const state = (event as ToggleEvent).newState ?? '';
+          // eslint-disable-next-line no-console -- the trace keeps console messages
+          console.log(
+            `[order] ${performance.now().toFixed(1)} ${type} ${state} target=${name(event.target)} active=${name(document.activeElement)}`,
+          );
+        },
+        true,
+      );
+    }
   });
   return {container, combobox, listbox: page.getByRole('listbox')};
 }
