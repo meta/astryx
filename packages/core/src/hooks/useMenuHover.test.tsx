@@ -325,6 +325,23 @@ describe('useMenuHover — a trigger that layout moves under a still mouse', () 
     });
   }
 
+  it('stays closed when the mouse came to rest before the menu mounted', () => {
+    vi.useFakeTimers();
+    const trigger = renderMenu();
+    // No move since the menu mounted: the stream has no point to compare.
+    fireEvent.mouseEnter(trigger, {clientX: 60, clientY: 20});
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    moveMouse(trigger, 61, 20);
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  });
+
   it('stays closed when the mouse rests between pixels', () => {
     vi.useFakeTimers();
     const trigger = renderMenu();
@@ -356,6 +373,32 @@ describe('useMenuHover — a trigger that layout moves under a still mouse', () 
       const view = render(<TriggerRefMenu />, {container: host});
       const trigger = view.getByRole('button', {name: 'Trigger'});
       moveMouse(frameWindow, 40, 12);
+      fireEvent.mouseEnter(trigger, {clientX: 40, clientY: 12});
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+      moveMouse(trigger, 41, 12);
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    } finally {
+      frame.remove();
+    }
+  });
+
+  it('stays closed at the first still enter in another document when the menu attaches no trigger ref', () => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    const frameDocument = frame.contentDocument as Document;
+    const host = frameDocument.createElement('div');
+    frameDocument.body.append(host);
+    vi.useFakeTimers();
+    try {
+      const view = render(<SecondDocumentMenu />, {container: host});
+      const trigger = view.getByRole('button', {name: 'Trigger'});
       fireEvent.mouseEnter(trigger, {clientX: 40, clientY: 12});
       act(() => {
         vi.advanceTimersByTime(300);

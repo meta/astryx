@@ -5,7 +5,7 @@
 /**
  * @file useMenuHover.ts
  * @input React hooks, useListFocus, useMediaQuery, the shared input stream
- *   (createMouseMoveHold, getLastMousePoint, isMouseMove)
+ *   (createMouseMoveHold, isMouseMove)
  * @output useMenuHover hook
  * @position Internal hook for nav heading components, TopNavMenu,
  *   TopNavMegaMenu and DropdownMenuSubMenu
@@ -34,11 +34,7 @@ import {useIsomorphicLayoutEffect} from './useIsomorphicLayoutEffect';
 import {useListFocus} from './useListFocus';
 import {useMediaQuery} from './useMediaQuery';
 import {focusForLastInput} from '../utils/focusReturn';
-import {
-  createMouseMoveHold,
-  getLastMousePoint,
-  isMouseMove,
-} from '../utils/inputStream';
+import {createMouseMoveHold, isMouseMove} from '../utils/inputStream';
 import {isElement, isNode} from '../utils/nodeType';
 
 const DEFAULT_CLICK_GUARD_MS = 500;
@@ -322,8 +318,8 @@ export function useMenuHover<T extends HTMLElement = HTMLElement>(
   // scheduled would still fire, and it would open a surface whose handlers can
   // no longer close it.
   // Syncs with the input stream of the trigger's window. While hover is
-  // enabled, the stream hears mouse moves, so the hook knows the mouse's last
-  // point before the first mouseenter. Refs attach before this Effect runs.
+  // enabled, the stream hears mouse moves, so isMouseMove can tell a move
+  // from a still mouse's repeated point. Refs attach before this Effect runs.
   // A consumer with no trigger ref holds the page's window until a mouse
   // enters its trigger.
   useEffect(() => {
@@ -464,26 +460,20 @@ export function useMenuHover<T extends HTMLElement = HTMLElement>(
       stationaryCleanupRef.current?.();
       stationaryCleanupRef.current = null;
 
-      // A layout change can move the trigger under a mouse that has not
-      // moved, and the browser then sends mouseenter. The user did not point
-      // at the trigger, so the menu waits for the mouse to move over it.
+      // A browser also sends mouseenter when a layout change moves the
+      // trigger under a mouse that has not moved. The user did not point at
+      // the trigger then, so the menu opens on the first move over it. A
+      // mouse that moves onto the trigger also moves over it in the same
+      // frame, so a real hover opens after the usual delay. An enter with no
+      // point (a synthetic mouseenter at the viewport origin) opens as before.
       const hoverRoot = isElement(event?.currentTarget)
         ? event.currentTarget
         : null;
-      const view = hoverRoot?.ownerDocument.defaultView ?? null;
-      holdMouseMovesIn(view);
-      const lastPoint = view == null ? null : getLastMousePoint(view);
-      // An enter at the viewport origin carries no point to compare: a
-      // synthetic mouseenter has none, so it opens as before. A pointer event
-      // can carry a fractional point where the mouse event has whole pixels,
-      // so points less than one pixel apart are the same point.
+      holdMouseMovesIn(hoverRoot?.ownerDocument.defaultView ?? null);
       if (
         event != null &&
         (event.clientX !== 0 || event.clientY !== 0) &&
-        hoverRoot != null &&
-        lastPoint != null &&
-        Math.abs(lastPoint.x - event.clientX) < 1 &&
-        Math.abs(lastPoint.y - event.clientY) < 1
+        hoverRoot != null
       ) {
         // The hover root's own listeners also hear a move inside a closed
         // shadow root, which the window's view of the event leaves out.
