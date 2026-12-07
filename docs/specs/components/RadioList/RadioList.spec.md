@@ -213,10 +213,11 @@ Consumer migration instructions belong in consumer docs and release notes.
   Label/Value parts; RadioList renders a group label, options, and a status
   message, and has no header.
 - **FR10 gap: Tab after a pointer clear on the option's row.** In Chromium,
-  a click on the checked option's label or description clears it with focus
-  on nothing. The next Tab or Shift+Tab starts from that point in the row, so
-  a Tab can enter the group on the last radio and a Shift+Tab on the first,
-  not where FR4 puts them: FR4's entry handler cannot tell Tab from Shift+Tab
+  a click on the checked option's row outside its radio and any control in it
+  (its label, description, or start or end content) clears it with focus on
+  nothing. The next Tab or Shift+Tab starts from that point in the row, so a
+  Tab can enter the group on the last radio and a Shift+Tab on the first, not
+  where FR4 puts them: FR4's entry handler cannot tell Tab from Shift+Tab
   without the key itself.
 
 ## Decision log
