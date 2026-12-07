@@ -927,6 +927,27 @@ describe('RichTextEditor', () => {
     await waitFor(() => expect(screen.getByText('3/4')).toBeInTheDocument());
   });
 
+  it('announces nothing when an editor near the limit is removed', async () => {
+    const {unmount} = render(
+      <RichTextEditor
+        label="Notes"
+        defaultValue={markdownToEditorStateJSON('x'.repeat(9))}
+        maxLength={10}
+      />,
+    );
+    await waitFor(() => expect(screen.getByText('9/10')).toBeInTheDocument());
+    unmount();
+    // The shared regions write on the next frame; let it pass first.
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 80));
+    });
+    const regionText = (politeness: string) =>
+      document.querySelector(`[data-astryx-live-region="${politeness}"]`)
+        ?.textContent ?? '';
+    expect(regionText('polite')).not.toContain('remaining');
+    expect(regionText('assertive')).not.toContain('over the limit');
+  });
+
   it('announces the count only when an edit lands in a new zone', async () => {
     let editor: LexicalEditor | undefined;
     render(

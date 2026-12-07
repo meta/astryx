@@ -1064,6 +1064,11 @@ function CharCountPlugin({
       false,
     );
     return editor.registerTextContentListener(textContent => {
+      // Lexical's teardown reports the text once more after the root element
+      // is gone. That report is no edit, so it must not announce.
+      if (editor.getRootElement() == null) {
+        return;
+      }
       onCountChange(characterCount(textContent), true);
     });
   }, [editor, onCountChange]);
