@@ -251,6 +251,21 @@ describe('formatVersionBlock output is Prettier-clean', () => {
     expect(await prettierFormat(out)).toBe(out);
   });
 
+  it('keeps one-line entries in a row without blank lines between them', async () => {
+    const body = [
+      '### Patch Changes',
+      '',
+      '- [fix] A first one-line entry. — thanks @athz',
+      '- [fix] A second one-line entry. — thanks @cixzhang',
+      '- [fix] A third one-line entry. — thanks @vjeux',
+    ].join('\n');
+    const out = formatVersionBlock('0.9.9', body);
+    expect(out).toContain(
+      '- A first one-line entry.\n- A second one-line entry.\n- A third one-line entry.',
+    );
+    expect(await prettierFormat(out)).toBe(out);
+  });
+
   it('keeps tight entries, sub-bullets included, without blank lines between them', async () => {
     const body = [
       '### Patch Changes',
