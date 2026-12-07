@@ -174,6 +174,64 @@ describe('Button label truncation tooltip', () => {
     expect(screen.queryByRole('tooltip', {hidden: true})).toBeNull();
   });
 
+  describe('a label cut at its top and bottom', () => {
+    /** Makes the label taller than its box, as a set text size does. */
+    function withLabelHeight(scrollHeight: number) {
+      const proto = window.HTMLElement.prototype;
+      const original = {
+        scrollHeight: Object.getOwnPropertyDescriptor(proto, 'scrollHeight'),
+        offsetHeight: Object.getOwnPropertyDescriptor(proto, 'offsetHeight'),
+      };
+      Object.defineProperty(proto, 'scrollHeight', {
+        configurable: true,
+        get: () => scrollHeight,
+      });
+      Object.defineProperty(proto, 'offsetHeight', {
+        configurable: true,
+        get: () => 28,
+      });
+      return () => {
+        if (original.scrollHeight) {
+          Object.defineProperty(proto, 'scrollHeight', original.scrollHeight);
+        }
+        if (original.offsetHeight) {
+          Object.defineProperty(proto, 'offsetHeight', original.offsetHeight);
+        }
+      };
+    }
+
+    it('shows the full label on keyboard focus', async () => {
+      const restoreWidth = withOverflow(false);
+      const restoreHeight = withLabelHeight(40);
+      restore = () => {
+        restoreHeight();
+        restoreWidth();
+      };
+      render(<Button label={LABEL} />);
+      const button = screen.getByRole('button', {name: LABEL});
+      await showByFocus(button);
+      expect(screen.getByRole('tooltip', {hidden: true})).toHaveTextContent(
+        LABEL,
+      );
+    });
+
+    it('shows nothing when the label passes its box by one pixel', async () => {
+      const restoreWidth = withOverflow(false);
+      const restoreHeight = withLabelHeight(29);
+      restore = () => {
+        restoreHeight();
+        restoreWidth();
+      };
+      render(<Button label={LABEL} />);
+      const button = screen.getByRole('button', {name: LABEL});
+      act(() => {
+        button.focus();
+      });
+      await new Promise(resolve => setTimeout(resolve, 300));
+      expect(screen.queryByRole('tooltip', {hidden: true})).toBeNull();
+    });
+  });
+
   it("shows on keyboard focus when the caller's own hidden description ends in -description", async () => {
     restore = withOverflow(true);
     render(

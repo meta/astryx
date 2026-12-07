@@ -17,12 +17,17 @@ import type {RefObject} from 'react';
 import {UndescribedTooltip} from '../Tooltip/Tooltip';
 import {isTooltipDescription} from '../privateAttributes/tooltipDescription.stylex';
 
-/** Whether a box clips its content. */
+/** Whether a box clips its content, across or at its top and bottom. */
 function overflows(element: Element): boolean {
-  const box =
-    element.clientWidth ||
-    (element instanceof HTMLElement ? element.offsetWidth : 0);
-  return box > 0 && element.scrollWidth > box;
+  const isHTML = element instanceof HTMLElement;
+  const width = element.clientWidth || (isHTML ? element.offsetWidth : 0);
+  if (width > 0 && element.scrollWidth > width) {
+    return true;
+  }
+  // A larger text size can cut a line at a box that keeps its height. A
+  // glyph can pass its line box by a pixel, so 1px more is not a cut.
+  const height = element.clientHeight || (isHTML ? element.offsetHeight : 0);
+  return height > 0 && element.scrollHeight > height + 1;
 }
 
 /** Whether an element is visually hidden: a screen-reader-only label. */
