@@ -161,7 +161,7 @@ the behavior.
   persistent subtree or ancestor observation for keyboard eligibility; existing
   geometry observation remains governed by FR5–FR9. Both paths MUST retain clear
   accessible naming and native Arrow/Page access to the full scroll range.
-  A tooltip is the one exception: content too tall for the viewport scrolls
+  Apart from the FR12 limit below, a tooltip is the one exception: content too tall for the viewport scrolls
   inside it with no keyboard path. Under the ARIA tooltip pattern a tooltip
   never takes focus, and its trigger keeps focus while it is shown; the full
   content stays available to assistive technology through the trigger's

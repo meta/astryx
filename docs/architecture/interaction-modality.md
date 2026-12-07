@@ -162,7 +162,7 @@ work.
   their own ring conditions.
 - **INV4 — Every modality has an operable path.** Keyboard, pointer, and touch or
   pen can reach each supported interaction. Hover is never the only discovery or
-  activation path. A tooltip's scrolling overflow is the one exception, as
+  activation path. Apart from the INV4 limit below, a tooltip's scrolling overflow is the one exception, as
   `spec:AST-025` FR12 records: a tooltip never takes focus under the ARIA
   tooltip pattern, so content too tall for the viewport scrolls inside it with
   no keyboard path; its full content stays available to assistive technology
@@ -173,6 +173,9 @@ work.
   the tooltip; a hint-only trigger that performs no action opens its tooltip
   on a tap under the default `touchTrigger="auto"`, and help behind an info
   icon pins through `component:InfoTip` (`component:Tooltip` DEC-1).
+  INV4 limit: a scrolling LayoutContent, LayoutPanel or scrollable StackItem
+  whose content holds nothing focusable has no keyboard path where the browser
+  makes no Tab stop of a scroller (WebKit), as `spec:AST-025` FR12 records.
 - **INV5 — Existing state semantics win.** Disabled controls do not become
   interactive because of modality. Read-only and busy controls preserve their
   documented focus and activation behavior.
