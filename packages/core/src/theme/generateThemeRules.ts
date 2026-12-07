@@ -2445,16 +2445,26 @@ export function generateOnMediaCSS(
   // One surface's token and component rules, into `out`.
   // A dark-page copy repeats rules already checked, so it reports nothing.
   const quiet: DiagnosticSink = () => {};
-  const emitSurface = (surface: MediaSurface, out: string[]): void => {
-    const surfaceSink =
-      surface.includes('@') && !surface.endsWith('@unflipped') ? quiet : sink;
-    const side = sideOf(surface);
+  /**
+   * One side's own token entries and its re-declarations of the root's
+   * scheme-dependent values. Each side is worked out once; every surface of
+   * that side writes the same entries.
+   */
+  const sideTokens = new Map<
+    MediaSide,
+    {own: [string, string][]; replayed: [string, string][]}
+  >();
+  const tokensOf = (
+    side: MediaSide,
+  ): {own: [string, string][]; replayed: [string, string][]} | null => {
+    const known = sideTokens.get(side);
+    if (known) {
+      return known;
+    }
     const onMedia = side === 'dark' ? theme.__onDark : theme.__onLight;
     if (!onMedia) {
-      return;
+      return null;
     }
-    const location = side === 'dark' ? 'onDark.' : 'onLight.';
-
     // Token overrides. MediaTheme writes on a descendant surface, so a source
     // alias must be local unless an authored root/adaptation role owns it.
     const statusRoleDefaults = generatedMediaStatusRoleDefaults(
@@ -2470,11 +2480,11 @@ export function generateOnMediaCSS(
       ...statusRoleDefaults.map(([role]) => role),
     ]);
     surfaceOwnNames.set(side, ownNames);
-    const ownEntries = [
+    const own: [string, string][] = [
       ...Object.entries(onMedia.tokens),
       ...statusRoleDefaults,
     ];
-    const replayedEntries = withRootAliases(
+    const replayed = withRootAliases(
       withoutDeclarationCycles(
         surfaceValues(
           schemeDependentEntries(rootValues, Object.keys(rootValues), ownNames),
@@ -2482,14 +2492,62 @@ export function generateOnMediaCSS(
           rootValues,
           aliases,
         ),
-        ownEntries,
+        own,
       ),
       [],
       ownNames,
       aliases,
     );
-    surfaceReplays.set(side, replayedEntries);
-    const tokenEntries = [...replayedEntries, ...ownEntries];
+    surfaceReplays.set(side, replayed);
+    const result = {own, replayed};
+    sideTokens.set(side, result);
+    return result;
+  };
+
+  // A re-declaration both sides write with the same value is written once,
+  // for every surface, before the surfaces' own rules. Every surface of a
+  // theme with both sides writes one of the side blocks below, so each
+  // surface still gets the same value, and a side's own tokens still win by
+  // source order. A font size is left in the side blocks, where the reader's
+  // text size pairs it with its scaled step.
+  const darkTokens = tokensOf('dark');
+  const lightTokens = tokensOf('light');
+  const lightReplayed = new Map(lightTokens?.replayed ?? []);
+  const shared =
+    darkTokens && lightTokens
+      ? darkTokens.replayed.filter(
+          ([name, value]) =>
+            lightReplayed.get(name) === value &&
+            readerTextSizeEntries([[name, value]]).length === 1 &&
+            readerTextSizeEntries([[name, value]])[0][1] === value,
+        )
+      : [];
+  const sharedNames = new Set(shared.map(([name]) => name));
+  if (shared.length > 0) {
+    parts.push(
+      `  ${mediaSelector('dark')}, ${mediaSelector('light')} {\n${joinDeclarations(
+        shared,
+        'onDark.tokens',
+        quiet,
+      )}\n  }`,
+    );
+  }
+
+  const emitSurface = (surface: MediaSurface, out: string[]): void => {
+    const surfaceSink =
+      surface.includes('@') && !surface.endsWith('@unflipped') ? quiet : sink;
+    const side = sideOf(surface);
+    const onMedia = side === 'dark' ? theme.__onDark : theme.__onLight;
+    const tokens = tokensOf(side);
+    if (!onMedia || !tokens) {
+      return;
+    }
+    const location = side === 'dark' ? 'onDark.' : 'onLight.';
+
+    const tokenEntries = [
+      ...tokens.replayed.filter(([name]) => !sharedNames.has(name)),
+      ...tokens.own,
+    ];
     if (tokenEntries.length > 0) {
       // The surface re-declares font sizes the way a theme's root does, so they
       // keep following the reader's text size there (see dynamicType.ts).
