@@ -18,8 +18,8 @@ import {readDiff} from './review-diff.mjs';
 
 const TEST_FILE = /(?:^|\/)__tests__\/|\.(?:test|spec)\.[cm]?[jt]sx?$/;
 const KINDS = 'spec|component|module|architecture|family|design|theme';
-const ID = '(?:FR|INV|AR|PR|DR|ORD|AV|IR|DEC)\\d+[a-z]?';
-const ID_LIST = `${ID}(?:\\s*(?:[\\u2013\\u2014-]|,|and)\\s*(?:${ID}|\\d+[a-z]?))*`;
+const ID = '(?:(?:FR|INV|AR|PR|DR|ORD|AV|IR)\\d+[a-z]?|DEC-?\\d+[a-z]?)';
+const ID_LIST = `${ID}(?:\\s*(?:[\\u2013\\u2014-]|,\\s*and|,|and)\\s*(?:${ID}|\\d+[a-z]?))*`;
 const QUALIFIED = new RegExp(
   `(?<![\\w:])((?:${KINDS}):[A-Za-z0-9][\\w/.-]*?)\\s+(${ID_LIST})`,
   'g',
@@ -43,7 +43,10 @@ export function expandClaimIds(list) {
   const ids = [];
   let prefix = null;
   let previous = null;
-  const tokens = list.split(/\s*(,|and|[\u2013\u2014-])\s*/);
+  // A decision id is written `DEC-5`; read it as one token, `DEC5`.
+  const tokens = list
+    .replace(/\bDEC-(?=\d)/g, 'DEC')
+    .split(/\s*(,\s*and|,|and|[\u2013\u2014-])\s*/);
   for (let index = 0; index < tokens.length; index += 2) {
     const token = tokens[index];
     const separator = tokens[index - 1];
@@ -124,7 +127,9 @@ const SENTENCE_GAP = /[.;:]\s+(?:evidence )?gap:/i;
  * strict.
  */
 export function gapLinesFor(content, id) {
-  const escaped = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const escaped = id
+    .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    .replace(/^DEC(?=\d)/, 'DEC-?');
   const requirementGap = new RegExp(
     `(?:^|[\\s|(*])${escaped}(?:\\*\\*)?\\s+gap:`,
   );
@@ -174,6 +179,30 @@ function componentRecordFor(file, byId) {
   return byId.has(id) ? id : null;
 }
 
+/** The lines a unified diff removes, by the file's old path. */
+function removedLinesByFile(diff) {
+  const out = {};
+  let file = null;
+  let inHunk = false;
+  for (const line of diff.split('\n')) {
+    if (line.startsWith('diff --git ')) {
+      file = null;
+      inHunk = false;
+      continue;
+    }
+    if (line.startsWith('@@')) {
+      inHunk = file != null;
+      continue;
+    }
+    if (!inHunk) {
+      if (line.startsWith('--- a/')) file = line.slice(6);
+      continue;
+    }
+    if (line.startsWith('-')) (out[file] ??= []).push(line.slice(1));
+  }
+  return out;
+}
+
 /**
  * Gap lines this change leaves in place while its new test cases cite the
  * same claim. A gap line the change adds or edits counts as handled.
@@ -201,6 +230,19 @@ export function gapLinesLeftByTests(root, baseRevision, index, head = 'HEAD') {
     };
   }
   const {addedByFile} = readDiff(diff);
+  // Claims a removed title line already cited: a reworded, reflowed or moved
+  // title adds no test case, so its claims do not count.
+  const removedByFile = removedLinesByFile(diff);
+  const alreadyCited = new Set();
+  for (const [file, removed] of Object.entries(removedByFile)) {
+    if (!TEST_FILE.test(file) || !removed.length) continue;
+    const defaultRecord = componentRecordFor(file, index.byId);
+    for (const match of removed.join('\n').matchAll(TEST_TITLE)) {
+      for (const claim of claimsInTitle(match[2], defaultRecord)) {
+        alreadyCited.add(`${claim.record}\u0000${claim.id}`);
+      }
+    }
+  }
   const cited = new Map();
   for (const [file, added] of Object.entries(addedByFile)) {
     if (!TEST_FILE.test(file) || !added.length) continue;
@@ -208,6 +250,7 @@ export function gapLinesLeftByTests(root, baseRevision, index, head = 'HEAD') {
     for (const match of added.join('\n').matchAll(TEST_TITLE)) {
       for (const claim of claimsInTitle(match[2], defaultRecord)) {
         const key = `${claim.record}\u0000${claim.id}`;
+        if (alreadyCited.has(key)) continue;
         if (!cited.has(key)) cited.set(key, {...claim, file});
       }
     }
@@ -244,13 +287,14 @@ export function gapLinesLeftByTests(root, baseRevision, index, head = 'HEAD') {
     for (const gap of gaps) {
       if (!baseText.get(target.path).has(gap.text)) continue;
       const where = `${target.path}:${gap.line}`;
+      const shown = id.replace(/^DEC(?=\d)/, 'DEC-');
       if (gap.strict) {
         problems.push(
-          `${where}: a gap line for ${id} stays while this change adds a test case citing ${record} ${id} (${file}). Delete the gap if the tests close it, or edit it to say what stays unmet.`,
+          `${where}: a gap line for ${shown} stays while this change adds a test case citing ${record} ${shown} (${file}). Delete the gap if the tests close it, or edit it to say what stays unmet.`,
         );
       } else {
         warnings.push(
-          `${where}: the gap for ${id} may be closed by a new test citing ${record} ${id} (${file}); delete or edit it if so.`,
+          `${where}: the gap for ${shown} may be closed by a new test citing ${record} ${shown} (${file}); delete or edit it if so.`,
         );
       }
     }

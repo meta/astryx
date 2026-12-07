@@ -292,14 +292,16 @@ each finding at its file and line.
   `pnpm check:knowledge --base <base>` fails on one form of the last: a
   verification-map row whose first cell names a claim and one of whose cells
   starts with `Gap:` or `Evidence gap:`, left as it was while the change adds a
-  test case or suite whose title cites that claim. It warns, for review, on a
+  test case or suite whose title cites that claim. A title the same change
+  removes elsewhere (a rewording, a reflow, a move to another file) adds no
+  test case, so its claims do not count. It warns, for review, on a
   requirement gap (`<id> gap: …`) and on a gap that starts a later sentence of
   a cell, because those often name a part of the claim the new test does not
   touch. A title cites a claim as `<kind>:<Name> <id>` (kinds: spec,
   component, module, architecture, family, design, theme), as `AST-<n> <id>`,
   or as a bare id in a test file named for a component record
   (`SegmentedControl.test.tsx`); ids are FR, INV, AR, PR, DR, ORD, AV, IR and
-  DEC. A test whose title cites no claim is not read. Delete the gap when the
+  DEC (`DEC-5`), alone, in ranges, or in lists with commas and "and". A test whose title cites no claim is not read. Delete the gap when the
   tests close it, or edit it to say what stays unmet.
 - **l. Mergeable (automatic).** A conflict with the base branch is a finding.
   For the working tree, the check merges the last commit. It writes nothing to

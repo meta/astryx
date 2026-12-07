@@ -19,6 +19,8 @@ describe('expandClaimIds', () => {
     expect(expandClaimIds('FR1-3')).toEqual(['FR1', 'FR2', 'FR3']);
     expect(expandClaimIds('AR1')).toEqual(['AR1']);
     expect(expandClaimIds('ORD2 and DEC-free')).toEqual(['ORD2']);
+    expect(expandClaimIds('DEC-5 and DEC-7')).toEqual(['DEC5', 'DEC7']);
+    expect(expandClaimIds('FR1, FR2, and FR6')).toEqual(['FR1', 'FR2', 'FR6']);
   });
 });
 
@@ -45,6 +47,19 @@ describe('claimsInTitle', () => {
     expect(
       claimsInTitle('keeps one Tab stop (AST-085 FR2)', 'component:TimeInput'),
     ).toEqual([{record: 'spec:AST-085', id: 'FR2'}]);
+  });
+
+  it('reads a serial-comma list as one citation', () => {
+    expect(
+      claimsInTitle(
+        'covers it (spec:AST-085 FR1, FR2, and FR6)',
+        'component:X',
+      ),
+    ).toEqual([
+      {record: 'spec:AST-085', id: 'FR1'},
+      {record: 'spec:AST-085', id: 'FR2'},
+      {record: 'spec:AST-085', id: 'FR6'},
+    ]);
   });
 
   it('reads no bare id without a folder record', () => {
@@ -74,6 +89,9 @@ describe('gapLinesFor', () => {
     ]);
     expect(gapLinesFor(content, 'FR8').map(g => g.line)).toEqual([6]);
     expect(gapLinesFor(content, 'FR3').map(g => g.line)).toEqual([7]);
+    expect(
+      gapLinesFor('| DEC-1 | Evidence gap: no test yet |', 'DEC1'),
+    ).toHaveLength(1);
   });
 });
 
@@ -125,17 +143,36 @@ describe('gapLinesLeftByTests', () => {
   });
 
   it('reads an .each table title and a title on the line after the call', () => {
+    for (const body of [
+      "it.each([\n  ['sm'],\n  ['lg'],\n])('resolves %s (FR6)', () => {});\n",
+      "it(\n  'resolves the size (FR6)',\n  () => {},\n);\n",
+    ]) {
+      const {root, write} = repo({
+        [record]: '| FR6 | Gap: no size precedence. |\n',
+        'packages/core/src/Stack/Stack.test.tsx': '\n',
+      });
+      write({'packages/core/src/Stack/Stack.test.tsx': body});
+      expect(
+        gapLinesLeftByTests(root, 'HEAD~1', index(root)).problems,
+      ).toHaveLength(1);
+    }
+  });
+
+  it('does not count a reworded or moved title, or a RegExp.test string', () => {
     const {root, write} = repo({
       [record]: '| FR6 | Gap: no size precedence. |\n',
-      'packages/core/src/Stack/Stack.test.tsx': '\n',
+      'packages/core/src/Stack/Stack.test.tsx':
+        "describe('target, size and ref (FR6)', () => {});\n",
+      'packages/core/src/Stack/Stack.size.test.tsx': '\n',
     });
     write({
-      'packages/core/src/Stack/Stack.test.tsx':
-        "it.each([\n  ['sm'],\n  ['lg'],\n])('resolves %s (FR6)', () => {});\n",
+      'packages/core/src/Stack/Stack.test.tsx': '\n',
+      'packages/core/src/Stack/Stack.size.test.tsx':
+        "describe('size and ref (FR6)', () => {});\nconst ok = /x/.test('a (FR6)');\n",
     });
-    expect(
-      gapLinesLeftByTests(root, 'HEAD~1', index(root)).problems,
-    ).toHaveLength(1);
+    expect(gapLinesLeftByTests(root, 'HEAD~1', index(root)).problems).toEqual(
+      [],
+    );
   });
 
   it('does not charge a moved test file for titles it already had', () => {
