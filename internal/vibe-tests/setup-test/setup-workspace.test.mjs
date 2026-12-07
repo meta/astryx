@@ -569,13 +569,8 @@ describeWithPnpm('a copy that is not a copy is caught', () => {
   }, 120_000);
 });
 
-/**
- * The manifest is the instrument every proof above depends on, so it has to be
- * able to fail. A build's own writes are covered end to end by those cases;
- * these are the two differences a content hash alone would miss.
- */
 describeWithPnpm('the pnpm these cases run', () => {
-  it('reads the stand-in registry when the environment names another in upper case', () => {
+  it('keeps its own registry when the environment names another in upper case', () => {
     const saved = {
       NPM_CONFIG_REGISTRY: process.env.NPM_CONFIG_REGISTRY,
       PNPM_CONFIG_REGISTRY: process.env.PNPM_CONFIG_REGISTRY,
@@ -598,6 +593,11 @@ describeWithPnpm('the pnpm these cases run', () => {
   });
 });
 
+/**
+ * The manifest is the instrument every proof above depends on, so it has to be
+ * able to fail. A build's own writes are covered end to end by those cases;
+ * these are the two differences a content hash alone would miss.
+ */
 describe('tree manifest', () => {
   function plainSandbox() {
     const app = path.join(temporary('setup-manifest-test-'), 'app');
