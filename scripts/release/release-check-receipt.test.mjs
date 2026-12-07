@@ -37,11 +37,7 @@ const unitRunFor = (id, headSha, conclusion = 'success') => ({
 /** `runs` are newest first; `jobs` maps a run id to its jobs. */
 function fake({runs = [], units, jobs = {}} = {}) {
   const listed = [];
-  const listJobsForWorkflowRun = async ({
-    run_id,
-    per_page = 100,
-    page = 1,
-  }) => {
+  const listJobsForWorkflowRun = async ({run_id, per_page = 100, page = 1}) => {
     const all = jobs[run_id] ?? [];
     const start = (page - 1) * per_page;
     return {
