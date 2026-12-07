@@ -270,6 +270,12 @@ one pending load per module, caches a success, and resets after a failure.
   Link and Avatar. It is an unused optional feature, and an engineering owner
   accepts its cost over the allowance (`component:Timestamp` DEC-1).
 
+  Named entry: Tooltip's mount at its first show and its description before
+  then (`component:Tooltip` PR2, AR1) cost under 1.3 KB gzip on a page that
+  renders Buttons, IconButtons or Links with no tooltip. It is an unused
+  optional feature, and an engineering owner accepts its cost over the
+  allowance.
+
 - **INV11 — Core adds no deferred load.** Outside INV1's list, a Core
   module reaches every module it uses through a static import. Core has no
   `import()`, `React.lazy`, or shared module-loader call outside that list.
