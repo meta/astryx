@@ -3646,4 +3646,33 @@ test.describe('isClearable (FR15) after a clear', () => {
       await context.close();
     }
   });
+  test('with a mouse, a drag that lifts back on the selected segment never clears', async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: {width: 800, height: 600},
+    });
+    try {
+      const page = await context.newPage();
+      await openStory(page, storybook(), CLEARABLE);
+      const group = page.getByRole('radiogroup', {name: 'View mode'});
+      const box = await group.locator('[data-value="grid"]').boundingBox();
+      if (box == null) {
+        throw new Error('no grid segment');
+      }
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + box.width, y, {steps: 8});
+      await page.mouse.move(x, y, {steps: 8});
+      await page.mouse.up();
+      await expect(group.locator('[data-value="grid"]')).toHaveAttribute(
+        'aria-checked',
+        'true',
+      );
+    } finally {
+      await context.close();
+    }
+  });
 });

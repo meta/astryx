@@ -505,10 +505,11 @@ export class SegmentedSelectionMotion {
   private leaving = 0;
   /** The segment a clear leaves: the ::after holds its surface until then. */
   private clearedSegment: HTMLElement | null = null;
-  /** The leaving fade a clear started; a settle does not cut it short. */
+  /**
+   * The leaving fade a clear started, which a settle does not cut short; -1
+   * once a pick follows. While it is set, the next pick fades its surface in.
+   */
   private clearFade = -1;
-  /** A clear left nothing selected: the next pick fades its surface in. */
-  private isCleared = false;
 
   private readonly now: () => number;
   /** The ::after: the surface fading out under Reduced Motion. */
@@ -621,11 +622,11 @@ export class SegmentedSelectionMotion {
         }
         this.reaim(track, destination);
       }
-      if (carried == null && this.isCleared && destination != null) {
+      if (carried == null && this.clearFade >= 0 && destination != null) {
         // A tap after a clear: no surface carried it, so it fades in.
-        this.fadeIn(destination);
+        this.fadeIn(track, destination);
       }
-      this.isCleared = false;
+      this.clearFade = -1;
       return;
     }
     if (
@@ -639,7 +640,6 @@ export class SegmentedSelectionMotion {
       const box = boxesIn(track)(origin);
       this.fadeLeaving(box, box, undefined, false);
       this.clearFade = this.leaving;
-      this.isCleared = true;
       return;
     }
     if (!this.slidesChanges()) {
@@ -656,13 +656,13 @@ export class SegmentedSelectionMotion {
     if (this.carried == null && origin == null) {
       // Nothing was selected: there is no surface to slide from. After a
       // clear, the picked segment's surface fades in where it is.
-      if (this.isCleared) {
-        this.isCleared = false;
-        this.fadeIn(destination);
+      if (this.clearFade >= 0) {
+        this.clearFade = -1;
+        this.fadeIn(track, destination);
       }
       return;
     }
-    this.isCleared = false;
+    this.clearFade = -1;
     const boxOf = boxesIn(track);
     const to_ = boxOf(destination);
     if (!isLaidOut(to_)) {
@@ -986,8 +986,10 @@ export class SegmentedSelectionMotion {
    * surface can fade out in place once the clear commits. A parent that keeps
    * its value commits nothing, and the next frame hands the surface back.
    */
-  clearing(track: HTMLElement, segment: HTMLElement): void {
-    if (this.track !== track) {
+  clearing(segment: HTMLElement): void {
+    // The motion holds the track only while it is enabled.
+    const track = this.track;
+    if (track == null) {
       return;
     }
     this.settle();
@@ -1000,6 +1002,7 @@ export class SegmentedSelectionMotion {
     requestAnimationFrame(() => {
       if (this.clearedSegment === segment) {
         this.clearedSegment = null;
+        this.clearFade = -1;
         this.endLeaving();
       }
     });
@@ -1592,16 +1595,8 @@ export class SegmentedSelectionMotion {
   }
 
   /** The lens takes `segment`'s surface and fades it in where it is. */
-  private fadeIn(segment: HTMLElement): void {
-    const track = this.track;
-    if (track == null) {
-      return;
-    }
-    const box = boxesIn(track)(segment);
-    if (!isLaidOut(box)) {
-      return;
-    }
-    const at = this.carry(segment, box, null, segment);
+  private fadeIn(track: HTMLElement, segment: HTMLElement): void {
+    const at = this.carry(segment, boxesIn(track)(segment), null, segment);
     this.animator.set({opacity: 0});
     this.trackHandle(
       this.animator.animate(
@@ -1731,6 +1726,7 @@ export function useSegmentedSelectionMotion(
   value: string,
   isPresenting: boolean,
   isTracking: boolean,
+  isClearable = false,
 ): {
   readonly selection: SegmentedSelection;
   /** The radiogroup's callback ref: it gives the motion the node. */
@@ -1764,7 +1760,12 @@ export function useSegmentedSelectionMotion(
 
   // Every pointer's press is tracked. The lift commits the segment nearest
   // the pointer, through that segment's click.
-  const clickWait = useSegmentedTouchTracking(trackRef, motion, isTracking);
+  const clickWait = useSegmentedTouchTracking(
+    trackRef,
+    motion,
+    isTracking,
+    isClearable,
+  );
 
   // The motion holds the radiogroup while enabled. The lens aims at boxes
   // measured when its motion began, so a resize hands the surface back.
@@ -1787,13 +1788,7 @@ export function useSegmentedSelectionMotion(
   const [selection] = useState<SegmentedSelection>(() => ({
     isPressing: () => motion.isPressed || clickWait.isAwaiting(),
     keyPressed: clickWait.end,
-    clearing: (segment: HTMLElement) => {
-      // The motion holds the track only while it is enabled.
-      const track = trackRef.current;
-      if (track != null) {
-        motion.clearing(track, segment);
-      }
-    },
+    clearing: (segment: HTMLElement) => motion.clearing(segment),
   }));
   return {selection, attachTrack};
 }

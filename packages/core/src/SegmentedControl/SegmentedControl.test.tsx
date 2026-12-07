@@ -2022,6 +2022,33 @@ describe('isClearable (FR15)', () => {
     expect(onChange).toHaveBeenLastCalledWith('table');
   });
 
+  it('only a clearable control keeps the stop on a focused segment while nothing is selected', () => {
+    const {rerender} = render(
+      <SegmentedControl label="View" value="none" onChange={() => {}}>
+        <SegmentedControlItem value="grid" label="Grid" />
+        <SegmentedControlItem value="list" label="List" />
+      </SegmentedControl>,
+    );
+    const grid = screen.getByRole('radio', {name: 'Grid'});
+    const list = screen.getByRole('radio', {name: 'List'});
+    act(() => list.focus());
+    expect(grid).toHaveAttribute('tabindex', '0');
+    expect(list).toHaveAttribute('tabindex', '-1');
+    rerender(
+      <SegmentedControl
+        label="View"
+        isClearable
+        value={null}
+        onChange={() => {}}>
+        <SegmentedControlItem value="grid" label="Grid" />
+        <SegmentedControlItem value="list" label="List" />
+      </SegmentedControl>,
+    );
+    act(() => list.focus());
+    expect(list).toHaveAttribute('tabindex', '0');
+    expect(grid).toHaveAttribute('tabindex', '-1');
+  });
+
   it('a disabled control never clears', () => {
     const onChange = vi.fn();
     render(

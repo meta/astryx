@@ -20,7 +20,6 @@
 import React, {useMemo, useCallback, useRef, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {colorVars, spacingVars, radiusVars} from '../theme/tokens.stylex';
-import {SegmentedControlClearContext} from './SegmentedControlClearContext';
 import {SegmentedControlContext} from './SegmentedControlContext';
 import {useInternalListFocus} from '../hooks/useListFocus';
 import {isSegmentDisabledOnItsOwn} from '../privateAttributes/segmentDisabled.stylex';
@@ -387,16 +386,7 @@ export function SegmentedControl({
     value ?? '',
     isTouchPresentation,
     !isDisabled,
-  );
-  const clear = useMemo(
-    () =>
-      isClearable
-        ? (segment: HTMLElement) => {
-            selection.clearing(segment);
-            onChange(null);
-          }
-        : null,
-    [isClearable, selection, onChange],
+    isClearable,
   );
 
   // Disabled-reason tooltip. Applies to the whole-group disabled state. The
@@ -424,7 +414,7 @@ export function SegmentedControl({
       // One Tab stop, placed by the control (FR2, FR7): the selected segment,
       // enabled or not and in a disabled control too, else the first segment
       // not disabled by its own isDisabled, else the first.
-      tabStopOrder: orderTabStop,
+      tabStopOrder: isClearable ? orderClearableTabStop : orderTabStop,
       wrap: true,
       orientation: 'horizontal',
     });
@@ -433,18 +423,6 @@ export function SegmentedControl({
     orientation: 'horizontal',
     isEnabled: !isDisabled,
   });
-
-  // Focus leaving the control places the stop by the usual rule again: a
-  // cleared segment held it only while it had focus.
-  const handleContainerBlur = useCallback(
-    (e: React.FocusEvent<HTMLDivElement>) => {
-      const next = e.relatedTarget;
-      if (!(next instanceof Node) || !e.currentTarget.contains(next)) {
-        handleFocus(e);
-      }
-    },
-    [handleFocus],
-  );
 
   const handleContainerKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -516,6 +494,12 @@ export function SegmentedControl({
         ? disabledMessageTooltip.describedBy
         : undefined,
       isTouchPresentation,
+      clear: isClearable
+        ? (segment: HTMLElement) => {
+            selection.clearing(segment);
+            onChange(null);
+          }
+        : null,
     }),
     [
       value,
@@ -526,6 +510,8 @@ export function SegmentedControl({
       showsDisabledMessage,
       disabledMessageTooltip.describedBy,
       isTouchPresentation,
+      isClearable,
+      selection,
     ],
   );
 
@@ -553,11 +539,9 @@ export function SegmentedControl({
         // caller's preventDefault() does not stop the hint, the Tab-stop
         // sync, or selection-follows-focus.
         onFocus={chainEventHandlers(onFocusProp, handleContainerFocus)}
-        onBlur={chainEventHandlers(
-          onBlurProp,
-          hint.onBlur,
-          handleContainerBlur,
-        )}
+        // A blur places the stop again: a cleared segment holds it only
+        // while it has focus.
+        onBlur={chainEventHandlers(onBlurProp, hint.onBlur, handleFocus)}
         {...mergeProps(
           themeProps('segmented-control', {size}),
           stylex.props(
@@ -571,9 +555,7 @@ export function SegmentedControl({
           className,
           style,
         )}>
-        <SegmentedControlClearContext value={clear}>
-          {children}
-        </SegmentedControlClearContext>
+        {children}
         {hint.hintElement}
       </div>
       {showsDisabledMessage &&
@@ -589,21 +571,22 @@ SegmentedControl.displayName = 'SegmentedControl';
  * or not, else the first segment not disabled by its own isDisabled, else the
  * first (FR2, FR7).
  */
-function orderTabStop(list: HTMLElement): ReadonlyArray<HTMLElement> {
+// In a clearable control, focus stays on a cleared segment. It keeps the stop
+// while it has focus, so Shift+Tab leaves the control in one press; once focus
+// leaves, the stop goes back to the first segment.
+const orderClearableTabStop = (list: HTMLElement) =>
+  orderTabStop(list, list.ownerDocument.activeElement);
+
+function orderTabStop(
+  list: HTMLElement,
+  focused?: Element | null,
+): ReadonlyArray<HTMLElement> {
   const segments = Array.from(
     list.querySelectorAll<HTMLElement>('[role="radio"]'),
   );
-  // After a clear, focus stays on the cleared segment. It keeps the stop while
-  // it has focus, so Shift+Tab leaves the control in one press; once focus
-  // leaves, the stop goes back to the first segment.
-  const focused = segments.find(
-    segment =>
-      segment === segment.ownerDocument.activeElement &&
-      !isSegmentDisabledOnItsOwn(segment),
-  );
   const stop =
     segments.find(segment => segment.getAttribute('aria-checked') === 'true') ??
-    focused ??
+    segments.find(segment => segment === focused) ??
     segments.find(segment => !isSegmentDisabledOnItsOwn(segment)) ??
     segments[0];
   return stop == null
