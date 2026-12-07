@@ -22,7 +22,8 @@ export interface LabelFieldHost {
   readonly label: string;
   /**
    * The id of the hidden copy of the input's text the field renders, which
-   * describes the member's control; empty text adds no description.
+   * describes the member's control. Empty text, or a password field's text,
+   * adds no description.
    */
   readonly textID: string;
   /** The member's control's id; a caller `aria-labelledby` follows it. */

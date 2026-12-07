@@ -906,7 +906,8 @@ export function SelectableCard({
         {...focusOwnerProps}
         id={isRenderable(labelField) ? labelFieldControlID : undefined}
         aria-label={label}
-        // The control is described by what was typed in its labelField.
+        // The control is described by what was typed in its labelField, except
+        // in a password field.
         aria-describedby={
           isRenderable(labelField) ? labelFieldTextID : undefined
         }
