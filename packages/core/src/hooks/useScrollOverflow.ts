@@ -224,9 +224,10 @@ export function useShownScrollOverflow() {
       };
       edgesRef.current = next;
       if (isLive) {
-        // A live report comes from the paging's frame or event, or it is the
-        // first measurement. An edge change commits there: before the paging
-        // can hand the row back, or before the first frame paints.
+        // A live report comes from a scroll event, the paging's frame or
+        // event, or the first measurement. An edge change commits there:
+        // before the next press, before the paging can hand the row back, or
+        // before the first frame paints.
         // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- an edge change must show in the frame its report belongs to
         flushSync(() => setState(next));
       } else {
@@ -260,11 +261,13 @@ export function useShownScrollOverflow() {
 
   // A scroll is measured hidden or not. Script scrolled the hidden container,
   // so its layout is already current. A reveal at the same size brings no
-  // resize observation, so this read keeps the edges right.
+  // resize observation, so this read keeps the edges right. An edge change
+  // commits in the scroll event itself: on a busy page a later render lets
+  // an arrow whose edge ran out take the next press.
   const measureOnScroll = useCallback(() => {
     const el = elRef.current;
     if (el) {
-      measureNow(el);
+      measureNow(el, true);
     }
   }, [measureNow]);
 
