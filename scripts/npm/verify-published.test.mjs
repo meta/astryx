@@ -90,6 +90,42 @@ describe('verifyRegistryEntry', () => {
       }),
     ).rejects.toThrow('tarball returned HTTP 404');
   });
+
+  it('cancels the response body when a JSON endpoint returns non-200', async () => {
+    let canceled = false;
+    await expect(
+      verifyRegistryEntry({
+        name: '@astryxdesign/core',
+        version: '0.7.5',
+        tag: 'latest',
+        fetchImpl: async () => ({
+          status: 503,
+          body: {
+            cancel: async () => {
+              canceled = true;
+            },
+          },
+        }),
+      }),
+    ).rejects.toThrow('version document returned HTTP 503');
+    expect(canceled).toBe(true);
+  });
+
+  it('rejects an empty dist-tag without querying the registry', async () => {
+    const calls = [];
+    await expect(
+      verifyRegistryEntry({
+        name: '@astryxdesign/core',
+        version: '0.7.5',
+        tag: '   ',
+        fetchImpl: async url => {
+          calls.push(url);
+          return response({});
+        },
+      }),
+    ).rejects.toThrow('dist-tag must be a non-empty string');
+    expect(calls).toEqual([]);
+  });
 });
 
 describe('verifyPublishedPackages', () => {
@@ -286,5 +322,28 @@ describe('verification window', () => {
     expect(result.stderr).toContain(
       '--window-ms must be a non-negative number of milliseconds',
     );
+  });
+
+  it('refuses unknown flags, duplicate flags, and empty dist-tags', () => {
+    const root = path.resolve(import.meta.dirname, '../..');
+    const {version} = JSON.parse(
+      fs.readFileSync(path.join(root, 'packages/core/package.json'), 'utf8'),
+    );
+    for (const [args, expected] of [
+      [['--version', version, '--windiw-ms', '0'], 'expected --version X.Y.Z'],
+      [
+        ['--version', version, '--tag', 'latest', '--tag', 'next'],
+        'expected --version X.Y.Z',
+      ],
+      [['--version', version, '--tag', ''], '--tag must be non-empty'],
+    ]) {
+      const result = spawnSync(
+        process.execPath,
+        ['scripts/npm/verify-published.mjs', ...args],
+        {cwd: root, encoding: 'utf8', timeout: 20_000},
+      );
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(expected);
+    }
   });
 });
