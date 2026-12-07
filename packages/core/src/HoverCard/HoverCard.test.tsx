@@ -1659,6 +1659,37 @@ describe('HoverCard', () => {
       __resetInteractionModalityForTest();
     });
 
+    it.each([
+      ['mouse', true],
+      ['touch', false],
+    ] as const)(
+      'after a %s press outside it, focus that script moves into its text field opens it: %s',
+      async (pointerType, opens) => {
+        const onShow = vi.fn();
+        function FieldCard() {
+          const card = useHoverCard({onShow, delay: 0});
+          return (
+            <div>
+              <input aria-label="Name" ref={card.ref} />
+              {card.renderHoverCard(<span>Card</span>)}
+              <button type="button">Edit</button>
+            </div>
+          );
+        }
+        render(<FieldCard />);
+        fireEvent.pointerDown(screen.getByRole('button', {name: 'Edit'}), {
+          pointerType,
+        });
+        fireEvent.focusIn(screen.getByRole('textbox', {name: 'Name'}));
+        if (opens) {
+          await waitFor(() => expect(onShow).toHaveBeenCalledTimes(1));
+        } else {
+          await new Promise(resolve => setTimeout(resolve, 50));
+          expect(onShow).not.toHaveBeenCalled();
+        }
+      },
+    );
+
     /**
      * A tap, in the order a browser dispatches it: the finger's pointer events,
      * then the hover it synthesizes, then the `click` that says the touch was a

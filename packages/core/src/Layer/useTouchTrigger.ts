@@ -63,6 +63,7 @@ import {isDisabledControl} from '../utils/pressDisabled';
 import {isElement, isHTMLElement} from '../utils/nodeType';
 import {findTextEntryControl} from '../keyboard/keyboardHeight';
 import {
+  isLastPointerPressTouch,
   isTextEntrySincePointer,
   useInteractionModalityTrackingFor,
 } from '../utils/interactionModality';
@@ -459,11 +460,16 @@ export function useTouchTriggerInternal(
 
   // Releases the outside-dismiss listener on unmount.
   useEffect(() => disarmOutsideDismiss, [disarmOutsideDismiss]);
-  const isTouchInteraction = useCallback(
-    () =>
-      isTouchPointerRef.current && isTextEntrySincePointer(triggerRef.current),
-    [triggerRef],
-  );
+  // A finger can focus the trigger from outside it: a label, or an app
+  // button that calls `focus()`. So the document's last press decides. A
+  // store from an older bundle does not record it; then the trigger's own
+  // press decides.
+  const isTouchInteraction = useCallback(() => {
+    const trigger = triggerRef.current;
+    const isTouchPress =
+      isLastPointerPressTouch(trigger) ?? isTouchPointerRef.current;
+    return isTouchPress && isTextEntrySincePointer(trigger);
+  }, [triggerRef]);
 
   const handlePointerEnter = useCallback((event: PointerEvent) => {
     // Only a finger is hoverless on arrival. A pen in detection range hovers

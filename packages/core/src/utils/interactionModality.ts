@@ -7,8 +7,10 @@
  * @input Global pointerdown/keydown events
  * @output useInteractionModalityTracking, useInteractionModalityTrackingFor,
  *   and getInteractionModality, which reads how the user last interacted in a
- *   document, and isTextEntrySincePointer, which reads whether every key
- *   since the last pointer press typed into a text-entry field
+ *   document, isTextEntrySincePointer, which reads whether every key
+ *   since the last pointer press typed into a text-entry field, and
+ *   isLastPointerPressTouch, which reads whether that press was a finger or
+ *   a pen
  * @position Internal document-wide singleton; used where `:focus-visible`
  *   alone is too broad
  */
@@ -44,10 +46,15 @@ type InteractionModalityStore = {
    * field. Undefined in a store that an older bundle made.
    */
   isTextEntrySincePointer?: boolean;
+  /**
+   * The `pointerType` of the last pointer press. Undefined before the first
+   * press, and in a store that an older bundle made.
+   */
+  lastPointerType?: string;
   isListening: boolean;
   /** Mounted consumers holding a second document's listeners. */
   consumers?: number;
-  onPointerDown: () => void;
+  onPointerDown: (event: PointerEvent) => void;
   onKeyDown: (event: KeyboardEvent) => void;
 };
 
@@ -71,9 +78,10 @@ function getStore(targetDocument: Document): InteractionModalityStore {
     modality: 'keyboard',
     isTextEntrySincePointer: false,
     isListening: false,
-    onPointerDown: () => {
+    onPointerDown: event => {
       store.modality = 'pointer';
       store.isTextEntrySincePointer = true;
+      store.lastPointerType = event.pointerType;
     },
     onKeyDown: event => {
       // Modifier-only presses are not navigation — holding Shift before a
@@ -354,12 +362,38 @@ export function isTextEntrySincePointer(
   return store.isTextEntrySincePointer ?? store.modality === 'pointer';
 }
 
+/**
+ * Whether the last pointer press in `target`'s document, or the page's, was a
+ * finger or a pen. Undefined before the first press, and in a store that an
+ * older bundle made, which does not record the press's pointer type.
+ */
+export function isLastPointerPressTouch(
+  target?: Document | Node | null,
+): boolean | undefined {
+  const targetDocument =
+    target == null
+      ? typeof document === 'undefined'
+        ? null
+        : document
+      : target.nodeType === 9
+        ? (target as Document)
+        : target.ownerDocument;
+  if (targetDocument == null) {
+    return undefined;
+  }
+  const pointerType = getStore(targetDocument).lastPointerType;
+  return pointerType == null
+    ? undefined
+    : pointerType === 'touch' || pointerType === 'pen';
+}
+
 /** Test-only: restore the initial state between cases. */
 export function __resetInteractionModalityForTest(): void {
   if (typeof document !== 'undefined') {
     const store = getStore(document);
     store.modality = 'keyboard';
     store.isTextEntrySincePointer = false;
+    store.lastPointerType = undefined;
   }
 }
 
