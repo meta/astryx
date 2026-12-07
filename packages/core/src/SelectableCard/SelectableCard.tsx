@@ -109,8 +109,12 @@ const styles = stylex.create({
   labelField: {
     display: 'grid',
     minWidth: 0,
-    // The field's text lines up with the other members' labels.
+    // The field's text lines up with the other members' labels: a one-line
+    // field takes a label's line height and overflows it evenly, so its text
+    // centers on the line, beside the indicator.
     marginInlineStart: `calc(-1 * ${spacingVars['--spacing-2']} - ${borderVars['--border-width']})`,
+    blockSize: {default: null, ':has(input)': '1lh'},
+    alignContent: 'center',
   },
   interactive: {
     // Declared here, on the element that carries the `astryx-selectable-card`

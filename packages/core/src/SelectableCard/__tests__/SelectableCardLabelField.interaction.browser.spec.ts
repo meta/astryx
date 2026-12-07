@@ -123,3 +123,28 @@ test('under forced colors, the input shows focus with its border', async ({
   );
   expect(focusBorder).not.toBe(restBorder);
 });
+
+test("the input's text sits on the same line as the other cards' labels, and its card is as tall as theirs", async ({
+  page,
+}) => {
+  await openSomethingElse(page);
+  const metrics = await page.evaluate(() =>
+    [...document.querySelectorAll('.astryx-selectable-card')].map(card => {
+      const cardBox = card.getBoundingClientRect();
+      const field = card.querySelector('input[type="text"]');
+      const label = [...card.querySelectorAll('span')].find(
+        span => span.childElementCount === 0 && span.textContent?.trim(),
+      );
+      const text = (field ?? label)?.getBoundingClientRect();
+      return {
+        height: cardBox.height,
+        textCenter: text ? text.top + text.height / 2 - cardBox.top : NaN,
+      };
+    }),
+  );
+  const [kafka, , somethingElse] = metrics;
+  expect(
+    Math.abs(somethingElse.textCenter - kafka.textCenter),
+  ).toBeLessThanOrEqual(1);
+  expect(somethingElse.height).toBe(kafka.height);
+});
