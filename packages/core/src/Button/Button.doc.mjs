@@ -438,7 +438,7 @@ export const docsDense = {
     isIconOnly: 'when true, renders square icon-only button; label becomes aria-label',
     width: "Width of button. Numbers=pixels, strings=as-is (e.g. '100%' for full-width). Default: content width, capped at the container; label truncates w/ ellipsis in a narrow row (full label in a tooltip); icon-only stays square.",
     children: 'optional visible override; label is still required for a11y. Prefer <Button label="Save" /> over using children',
-    endContent: 'trailing icon/badge after label; ignored when isIconOnly; color inherited',
+    endContent: 'content after label, such as an icon, badge or chevron; ignored when isIconOnly; color inherited',
     tooltip:
       'tooltip text on hover, shown above; other side, rich content or open control: wrap in Tooltip instead, without this prop (placement, content, isOpen)',
     onClick: 'standard click handler; fires before clickAction',
