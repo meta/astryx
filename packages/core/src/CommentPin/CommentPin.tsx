@@ -195,9 +195,10 @@ const styles = stylex.create({
       '@media (forced-colors: active)': 'HighlightText',
     },
     // The opt-out above also keeps the theme focus color, which can match
-    // the forced canvas. In forced colors every other focus outline is
-    // Highlight, so this one is too. StyleX replaces the whole property, so
-    // the default repeats the shared focus color.
+    // the forced canvas. In forced colors the browser gives an unhighlighted
+    // pin's focus outline Highlight, so this one uses Highlight too. StyleX
+    // replaces the whole property, so the default repeats the shared focus
+    // color.
     outlineColor: {
       default: null,
       ':focus-visible': {

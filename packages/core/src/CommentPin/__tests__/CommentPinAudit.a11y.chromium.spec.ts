@@ -774,8 +774,8 @@ add(
 );
 
 // Forced colors: the highlighted pins paint the platform Highlight, a
-// disabled highlighted pin keeps it, and the unread dot takes the pin's own
-// text color (FR5, FR10, AST-085 FR6).
+// disabled highlighted pin keeps it, and the unread dot shows through
+// StatusDot's own ring (FR5, FR10, AST-085 FR6).
 add(
   'forced',
   async (page, check, frame) => {
@@ -826,9 +826,9 @@ add(
         );
       }
     });
-    // The focused pin is highlighted. Its outline is Highlight, as every
-    // other forced-colors focus outline is, and keeps 3:1 on the canvas
-    // whatever palette the system uses (FR5, WCAG 2.4.7).
+    // The focused pin is highlighted. Its outline is Highlight, the color the
+    // browser gives an unhighlighted pin's focus outline, and keeps 3:1 on
+    // the canvas whatever palette the system uses (FR5, WCAG 2.4.7).
     const focused = pins[2];
     check(
       focused?.outline.color === focused?.expected.highlight,
