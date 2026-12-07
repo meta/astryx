@@ -290,7 +290,8 @@ const styles = stylex.create({
     // theme's border never cuts a line that fits. The second keeps a line
     // that fits the token whole under a caller's larger padding; it is zero
     // when the line is taller than the token. So a taller line is cut evenly
-    // at the member's own edges.
+    // at the member's own edges, or at its content box when a caller adds
+    // block padding or a border.
     maxBlockSize:
       'max(calc(100% + max(0px, var(--_button-size, 0px) - 1lh)), min(1lh, max(0px, (var(--_button-size, 0px) - 1lh + 1px) * 999)))',
     alignContent: 'unsafe center',
