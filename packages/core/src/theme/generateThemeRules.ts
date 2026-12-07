@@ -2505,11 +2505,9 @@ export function generateOnMediaCSS(
   };
 
   // A re-declaration both sides write with the same value is written once,
-  // for every surface, before the surfaces' own rules. Every surface of a
-  // theme with both sides writes one of the side blocks below, so each
-  // surface still gets the same value, and a side's own tokens still win by
-  // source order. A font size is left in the side blocks, where the reader's
-  // text size pairs it with its scaled step.
+  // in one rule for both sides. With both sides defined, every surface also
+  // matches a side rule, so it still gets that value. Font sizes stay in the
+  // side rules: there the reader's text size reads them together.
   const darkTokens = tokensOf('dark');
   const lightTokens = tokensOf('light');
   const lightReplayed = new Map(lightTokens?.replayed ?? []);
@@ -2518,8 +2516,7 @@ export function generateOnMediaCSS(
       ? darkTokens.replayed.filter(
           ([name, value]) =>
             lightReplayed.get(name) === value &&
-            readerTextSizeEntries([[name, value]]).length === 1 &&
-            readerTextSizeEntries([[name, value]])[0][1] === value,
+            !/^--(?:font-size-|text-.*-size$)/.test(name),
         )
       : [];
   const sharedNames = new Set(shared.map(([name]) => name));

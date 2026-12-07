@@ -495,6 +495,29 @@ describe('generateOnMediaCSS scheme-dependent replays', () => {
     );
   });
 
+  it('keeps a scheme-dependent font size in the side rules', () => {
+    const sized = generateOnMediaCSS(
+      defineTheme({
+        name: 'media-scheme-replay-size',
+        tokens: {
+          '--color-text-secondary': ['#555555', '#aaaaaa'],
+          '--font-size-sm': 'var(--color-text-secondary)',
+          '--text-supporting-size': 'var(--color-text-secondary)',
+        },
+      }),
+    );
+    const both = '[data-astryx-media="dark"], [data-astryx-media="light"] {';
+    const start = sized.indexOf(both);
+    const shared = sized.slice(start, sized.indexOf('}', start));
+    expect(shared).toContain('--color-text-secondary');
+    expect(shared).not.toContain('--font-size-sm');
+    expect(shared).not.toContain('--text-supporting-size');
+    for (const surface of ['dark', 'light'] as const) {
+      const declared = mediaDeclarations(sized, surface);
+      expect(declared['--font-size-sm']).toBe('var(--color-text-secondary)');
+    }
+  });
+
   it('re-declares each scheme-dependent root token with its root value', () => {
     for (const surface of ['dark', 'light'] as const) {
       const declared = mediaDeclarations(css, surface);
