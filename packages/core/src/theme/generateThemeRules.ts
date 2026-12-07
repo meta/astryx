@@ -2447,8 +2447,8 @@ export function generateOnMediaCSS(
   const quiet: DiagnosticSink = () => {};
   /**
    * One side's own token entries and its re-declarations of the root's
-   * scheme-dependent values. Each side is worked out once; every surface of
-   * that side writes the same entries.
+   * scheme-dependent values. The generator works each side out once, and
+   * every surface of that side writes the same entries.
    */
   const sideTokens = new Map<
     MediaSide,
@@ -2504,10 +2504,11 @@ export function generateOnMediaCSS(
     return result;
   };
 
-  // A re-declaration both sides write with the same value is written once,
-  // in one rule for both sides. With both sides defined, every surface also
+  // One rule for both sides holds each base re-declaration that both sides
+  // write with the same value. With both sides defined, every surface also
   // matches a side rule, so it still gets that value. Font sizes stay in the
-  // side rules: there the reader's text size reads them together.
+  // side rules: there the reader's text size reads them together. The
+  // restatements under adaptation queries stay in each side rule.
   const darkTokens = tokensOf('dark');
   const lightTokens = tokensOf('light');
   const lightReplayed = new Map(lightTokens?.replayed ?? []);
