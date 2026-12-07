@@ -71,11 +71,8 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Current-state impact
 
-- **Empty or lost name (AR1).** `aria-label=""` is used as the name, and
-  `label=""` renders an empty visible Text and names the indicator from it; either
-  leaves the indicator with an empty accessible name (WCAG 2.2 4.1.2). With a
-  `label`, a caller `aria-labelledby` reaches the role-less wrapper instead of
-  the indicator.
+- **Lost caller name (AR1).** With a `label`, a caller `aria-labelledby`
+  reaches the role-less wrapper instead of the indicator.
 
 ## Ownership boundary
 
@@ -146,8 +143,8 @@ Consumer migration instructions belong in consumer docs and release notes.
   reaches the indicator and names it from the referenced element. Then:
   non-empty caller `aria-label` → non-empty string `label` (by
   `aria-labelledby` when no `aria-label` is set) → translated
-  `@astryx.spinner.loading` ("Loading"). An empty `aria-label` or `label`, and
-  a caller `aria-labelledby` beside a `label`, are AR1 gaps.
+  `@astryx.spinner.loading` ("Loading"). A caller `aria-labelledby` beside a
+  `label` is an AR1 gap.
 - **ORD2 — Variable values.** Theme rule on a `size:` or `shade:` variant →
   theme rule on the base target → the component's per-size and per-shade
   defaults.
@@ -179,9 +176,8 @@ Consumer migration instructions belong in consumer docs and release notes.
   search indicator named, silence it through an internal, non-exported path. A caller `role` other than
   `progressbar` also keeps it silent, as shipped compatibility under
   `spec:AST-017` FR53 (see Compatibility and migration). No public prop
-  silences it. Implementation gaps: `aria-label=""` or `label=""` leaves it with an
-  empty name; and with a `label`, a caller `aria-labelledby` lands on the
-  role-less wrapper and names nothing.
+  silences it. Implementation gap: with a `label`, a caller `aria-labelledby`
+  lands on the role-less wrapper and names nothing.
 
 - **AR2 — Decorative ring.** The ring is `aria-hidden`.
 - **AR3 — Translated default.** The default name comes from the translation
@@ -219,7 +215,7 @@ consumer anatomy names no parts, so no anatomy-theming block is declared.
 | FR3, FR4, PR2 | `Spinner.test.tsx` ring suite, including the 135-degree sweep test; `SpinnerMotion.a11y.chromium.spec.ts` | Track and rotor structure, default dash and arc fraction, frame scheduling; a 700 ms main-thread block, one period, several rings | A lost circle, a changed default dash or arc fraction, an extra frame, or unbatched pinning fails, and so does a ring that stops while a script runs, paints every frame, turns at another rate or direction, or drifts out of phase. Gap: the start-angle test checks only for no SVG `transform` attribute, so removing the CSS start rotation passes; the themed arc fraction and dropping an unmounted ring from pending phase work have no automated check. | `audit:Spinner/motion`   |
 | FR5, FR6      | `Spinner.test.tsx` theme-variable suite                                                                   | Size-, shade-, and base-scoped overrides                                                                                          | A themed variable emitted on the wrong selector fails. Gap: no test fails if the component declares its defaults on the inner span of a labelled Spinner, and the shade tests assert presence and reflection only, so the default colors and track opacities have no automated check.                                                                                                                                                                            | `audit:Spinner/theming`  |
 | PR1           | `Spinner.test.tsx` registration suite                                                                     | Import, repeated evaluation                                                                                                       | Doing the work on mount or throwing on a second evaluation fails. Gap: the suite runs only with a DOM, so server-side safety has no automated check.                                                                                                                                                                                                                                                                                                             | `audit:Spinner/behavior` |
-| AR1, AR3      | `Spinner.test.tsx` naming and localization tests                                                          | Default, explicit, string, and rich labels                                                                                        | A missing name, a string label repeated as `aria-label`, or an untranslated default fails. The announcement suite covers once-per-appearance delivery, page-load silence, silence inside a Core owner and a caller `aria-labelledby` name. Gap: no test covers an empty `aria-label` or `label`.                                                                                                                                                                 | `audit:Spinner/a11y`     |
+| AR1, AR3      | `Spinner.test.tsx` naming and localization tests                                                          | Default, explicit, string, and rich labels                                                                                        | A missing name, a string label repeated as `aria-label`, or an untranslated default fails. The announcement suite covers once-per-appearance delivery, page-load silence, silence inside a Core owner and a caller `aria-labelledby` name. The naming tests also cover an empty or blank `aria-label` or string `label`.                                                                                                                                         | `audit:Spinner/a11y`     |
 | AR4           | `SpinnerMotion.a11y.chromium.spec.ts` reduced-motion test                                                 | Reduced motion                                                                                                                    | A ring that stops, or turns at another rate than 3 seconds per cycle, fails.                                                                                                                                                                                                                                                                                                                                                                                     | `audit:Spinner/motion`   |
 | AR2           | Source review                                                                                             | Every state                                                                                                                       | Gap: no automated check fails if the track or the rotor loses `aria-hidden`.                                                                                                                                                                                                                                                                                                                                                                                     | `audit:Spinner/a11y`     |
 | AR1, AR2      | `StatusMessage.a11y.chromium.spec.ts` Spinner states                                                      | Default label and visible string label, mounted                                                                                   | A changed role or name fails the accessibility-tree assertions. Gap: rich labels, empty names and the hidden ring have no accessibility-tree check; channel delivery is checked by `Spinner.test.tsx`'s announcement suite.                                                                                                                                                                                                                                      | `audit:Spinner/a11y`     |

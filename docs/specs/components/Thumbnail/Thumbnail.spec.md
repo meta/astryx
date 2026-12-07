@@ -199,7 +199,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Placeholder      | An image silhouette when there is no image.                        | Current source and docs  | Supporting     | FR2                |
 | Remove button    | An overlaid close control on a fixed scrim legible over any image. | Current source and docs  | Supporting     | FR5, AR4, AR6      |
 | Upload overlay   | A scrim with a spinner while an image uploads.                     | Current source and docs  | Supporting     | FR2, AR3           |
-| Skeleton         | A shimmer while loading without an image.                          | Current source and docs  | Supporting     | FR2                |
+| Skeleton         | A pulsing placeholder while loading without an image.              | Current source and docs  | Supporting     | FR2                |
 
 Theming: the root is the single `thumbnail` target; the parts add no targets.
 The consumer anatomy names no root part, so no anatomy-theming block is
