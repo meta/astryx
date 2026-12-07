@@ -187,7 +187,10 @@ describe('Button label truncation tooltip', () => {
      * Gives every box `clientHeight` and the label `lineHeight`, as a set
      * text size does in a Button that holds its height.
      */
-    function withLabelLine(clientHeight: number, lineHeight: string) {
+    function withLabelLine(
+      clientHeight: number,
+      lineHeightOf: (element: Element) => string | undefined,
+    ) {
       const proto = window.HTMLElement.prototype;
       Object.defineProperty(proto, 'clientHeight', {
         configurable: true,
@@ -197,7 +200,8 @@ describe('Button label truncation tooltip', () => {
       vi.spyOn(window, 'getComputedStyle').mockImplementation(
         (element, pseudo) => {
           const style = realStyle(element, pseudo);
-          if (element.textContent === LABEL && element.tagName === 'SPAN') {
+          const lineHeight = lineHeightOf(element);
+          if (lineHeight != null) {
             style.lineHeight = lineHeight;
           }
           return style;
@@ -225,9 +229,22 @@ describe('Button label truncation tooltip', () => {
       await new Promise(resolve => setTimeout(resolve, 300));
     }
 
-    function setLine(clientHeight: number, lineHeight: string) {
+    /** The label span: a span whose text is the label. */
+    function isLabel(element: Element) {
+      return element.tagName === 'SPAN' && element.textContent === LABEL;
+    }
+
+    function setLine(
+      clientHeight: number,
+      lineHeight: string | ((element: Element) => string | undefined),
+    ) {
       const restoreWidth = withOverflow(false);
-      const restoreLine = withLabelLine(clientHeight, lineHeight);
+      const restoreLine = withLabelLine(
+        clientHeight,
+        typeof lineHeight === 'function'
+          ? lineHeight
+          : element => (isLabel(element) ? lineHeight : undefined),
+      );
       restore = () => {
         restoreLine();
         restoreWidth();
@@ -239,6 +256,44 @@ describe('Button label truncation tooltip', () => {
       render(<Button label={LABEL} />);
       const button = screen.getByRole('button', {name: LABEL});
       await showByFocus(button);
+      expect(screen.getByRole('tooltip', {hidden: true})).toHaveTextContent(
+        LABEL,
+      );
+    });
+
+    it('shows the full label when its line height is normal', async () => {
+      // A `normal` line has no length; the label's content height stands in.
+      setLine(28, 'normal');
+      const proto = window.HTMLElement.prototype;
+      Object.defineProperty(proto, 'scrollHeight', {
+        configurable: true,
+        get: () => 48,
+      });
+      onTestFinished(() => {
+        Reflect.deleteProperty(proto, 'scrollHeight');
+      });
+      render(<Button label={LABEL} />);
+      await showByFocus(screen.getByRole('button', {name: LABEL}));
+      expect(screen.getByRole('tooltip', {hidden: true})).toHaveTextContent(
+        LABEL,
+      );
+    });
+
+    it('shows the full label when a child of the label has a taller line', async () => {
+      // The label keeps its own 20px line; its child's larger font makes a
+      // 57px line in the 28px box.
+      setLine(28, element => {
+        if (element instanceof HTMLElement && element.dataset.big != null) {
+          return '57px';
+        }
+        return element.tagName === 'SPAN' ? '20px' : undefined;
+      });
+      render(
+        <Button label={LABEL}>
+          <span data-big="">{LABEL}</span>
+        </Button>,
+      );
+      await showByFocus(screen.getByRole('button', {name: LABEL}));
       expect(screen.getByRole('tooltip', {hidden: true})).toHaveTextContent(
         LABEL,
       );

@@ -26,17 +26,37 @@ function overflows(element: Element): boolean {
 }
 
 /**
- * Whether a one-line box is shorter than its own line, so the line is cut at
- * its top and bottom. The line height decides, not the glyphs: a glyph can
- * pass a tight line and still show in full. 1px more is not a cut.
+ * Whether a one-line box is shorter than its line, so the line is cut at its
+ * top and bottom. The tallest line among the box and the text inside it
+ * decides, not the glyphs: a glyph can pass a tight line and still show in
+ * full. A `normal` line height has no length, so the box's content height
+ * stands in for it. 1px more is not a cut.
  */
-function cutsItsLine(element: Element): boolean {
+function cutsItsLine(element: HTMLElement): boolean {
   const height = element.clientHeight;
-  const lineHeight = Number.parseFloat(
-    element.ownerDocument.defaultView?.getComputedStyle(element).lineHeight ??
-      '',
-  );
-  return height > 0 && lineHeight > height + 1;
+  if (height <= 0) {
+    return false;
+  }
+  const view = element.ownerDocument.defaultView;
+  let tallestLine = 0;
+  let hasNormalLine = false;
+  for (const box of [element, ...element.querySelectorAll('*')]) {
+    if (box !== element && isLeftOut(box)) {
+      continue;
+    }
+    const lineHeight = Number.parseFloat(
+      view?.getComputedStyle(box).lineHeight ?? '',
+    );
+    if (Number.isNaN(lineHeight)) {
+      hasNormalLine = true;
+    } else {
+      tallestLine = Math.max(tallestLine, lineHeight);
+    }
+  }
+  const line = hasNormalLine
+    ? Math.max(tallestLine, element.scrollHeight)
+    : tallestLine;
+  return line > height + 1;
 }
 
 /** Whether an element is visually hidden: a screen-reader-only label. */
