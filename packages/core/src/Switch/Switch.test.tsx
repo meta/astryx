@@ -1184,6 +1184,23 @@ describe('Switch', () => {
       expect(control).toHaveAttribute('aria-invalid', 'true');
     });
 
+    it('drops a caller aria-checked, so the native checked state alone reports on and off', () => {
+      const {container} = render(
+        <Switch
+          label="Notifications"
+          value={false}
+          onChange={() => {}}
+          data-testid="my-switch"
+          aria-checked
+        />,
+      );
+      const control = screen.getByRole('switch');
+      expect(control).not.toHaveAttribute('aria-checked');
+      expect(control).not.toBeChecked();
+      const root = container.querySelector('[data-testid="my-switch"]');
+      expect(root).not.toHaveAttribute('aria-checked');
+    });
+
     // component:Switch ORD2: caller description, description, status
     // message, then the disabled reason.
     it('orders the switch description caller first, then description, status message and disabled reason', () => {

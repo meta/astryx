@@ -924,10 +924,14 @@ export function Switch({
   const t = useComponentTranslator();
   const id = useId();
   // Caller ARIA names and describes the switch, so it reaches the input. The
+  // native checked state owns `aria-checked`, so a caller's is dropped. The
   // other passthrough props reach the field root.
   const inputAriaProps: Record<string, unknown> = {};
   const fieldProps: Record<string, unknown> = {};
   for (const [key, propValue] of Object.entries(rest)) {
+    if (key === 'aria-checked') {
+      continue;
+    }
     if (key.startsWith('aria-')) {
       inputAriaProps[key] = propValue;
     } else {
