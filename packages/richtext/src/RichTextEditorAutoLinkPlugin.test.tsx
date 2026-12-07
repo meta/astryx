@@ -6,7 +6,9 @@
  * @output Proof that auto-linking skips code blocks, on import and on paste,
  *   and still links a URL in ordinary text; that a caller's matchers replace
  *   the defaults; that onChange reports a link as it is created and removed;
- *   and that the default links open in a new tab (spec:AST-062 FR3, FR6)
+ *   and that the default links open in a new tab (spec:AST-062 FR3, FR6).
+ *   A caller matcher links only an allowed target; loaded auto-links are
+ *   checked the same way
  * @position Colocated tests for the auto-link plugin
  */
 
@@ -247,140 +249,101 @@ describe('RichTextEditorAutoLinkPlugin props', () => {
     expect(editor.read(() => $linkUrls($getRoot()))).toEqual([]);
   });
 
-  it('stores a caller matcher URL with a blocked scheme as about:blank', async () => {
-    // A caller matcher that returns its text as the URL. A URL with a
-    // blocked scheme is stored and reported as about:blank.
-    const rawSchemeMatcher = createLinkMatcherWithRegExp(
-      /(?:javascript|vbscript|data):\S+/,
-      url => url,
+  it('links a caller matcher only to an allowed target, and leaves other text as text', async () => {
+    const otherScheme = createLinkMatcherWithRegExp(
+      /\bnote-\d+\b/,
+      note => `notes-app:${note}`,
+    );
+    const encodedScheme = createLinkMatcherWithRegExp(
+      /\bblob-\d+\b/,
+      // A tab inside a scheme is dropped as a browser reads the URL.
+      blob => `notes\t-app:${blob}`,
+    );
+    const relativeTarget = createLinkMatcherWithRegExp(
+      /\bpage-\d+\b/,
+      page => `/pages/${page}`,
     );
     const onChange = vi.fn();
     const editor = await renderEditor(
       'Start\n',
       <RichTextEditorAutoLinkPlugin
-        matchers={[rawSchemeMatcher, ticketMatcher]}
+        matchers={[otherScheme, encodedScheme, relativeTarget, ticketMatcher]}
         onChange={onChange}
       />,
     );
-    typeAtEnd(editor, ' see javascript:x and vbscript:x and data:x and T7 now');
-    expect(editor.read(() => $linkUrls($getRoot()))).toEqual([
-      'about:blank',
-      'about:blank',
-      'about:blank',
-      'https://tasks.example.com/T7',
-    ]);
-    // The typed words stay as text; only each link's stored url matters.
-    const json = JSON.stringify(editor.getEditorState().toJSON());
-    expect([...json.matchAll(/"url":"([^"]*)"/g)].map(m => m[1])).toEqual([
-      'about:blank',
-      'about:blank',
-      'about:blank',
-      'https://tasks.example.com/T7',
-    ]);
-    for (const [url] of onChange.mock.calls) {
-      expect(url).not.toMatch(/^(?:javascript|vbscript|data):/);
-    }
-  });
+    typeAtEnd(editor, ' see note-1, blob-2, page-3 and T4 today');
 
-  it('keeps a caller matcher URL without a blocked scheme as returned', async () => {
-    // Paths, fragments and other schemes, sms: included, are the caller's
-    // own links and stay as the matcher returns them.
-    const keptMatchers = [
-      createLinkMatcherWithRegExp(/@alice\b/, () => '/users/alice'),
-      createLinkMatcherWithRegExp(/§2\b/, () => '#section-2'),
-      createLinkMatcherWithRegExp(/\bSMS\b/, () => 'sms:+15550100'),
-    ];
-    const editor = await renderEditor(
-      'Start\n',
-      <RichTextEditorAutoLinkPlugin matchers={keptMatchers} />,
+    expect(editor.read(() => $linkUrls($getRoot()))).toEqual([
+      '/pages/page-3',
+      'https://tasks.example.com/T4',
+    ]);
+    expect(onChange.mock.calls.map(([url]) => url)).toEqual([
+      '/pages/page-3',
+      'https://tasks.example.com/T4',
+    ]);
+    expect(editor.read(() => $getRoot().getTextContent())).toContain(
+      'note-1, blob-2',
     );
-    typeAtEnd(editor, ' ask @alice about §2 by SMS today');
-    expect(editor.read(() => $linkUrls($getRoot()))).toEqual([
-      '/users/alice',
-      '#section-2',
-      'sms:+15550100',
-    ]);
   });
 
-  it('reports a saved link with a blocked scheme as about:blank when it changes', async () => {
-    // Saved content can hold an auto link whose url has a blocked scheme;
-    // breaking that link reports it as the previous URL.
-    const saved = {
-      root: {
-        type: 'root',
-        version: 1,
-        format: '',
-        indent: 0,
-        direction: null,
-        children: [
-          {
-            type: 'paragraph',
+  it('unlinks a loaded auto-link whose target is not allowed', async () => {
+    const editor = await renderEditor('Start\n');
+    act(() => {
+      editor.setEditorState(
+        editor.parseEditorState({
+          root: {
+            type: 'root',
             version: 1,
+            direction: null,
             format: '',
             indent: 0,
-            direction: null,
-            textFormat: 0,
-            textStyle: '',
             children: [
               {
-                type: 'autolink',
+                type: 'paragraph',
                 version: 1,
+                direction: null,
                 format: '',
                 indent: 0,
-                direction: null,
-                url: 'javascript:x',
-                rel: null,
-                target: null,
-                title: null,
-                isUnlinked: false,
+                textFormat: 0,
+                textStyle: '',
                 children: [
                   {
-                    type: 'text',
+                    type: 'autolink',
                     version: 1,
-                    detail: 0,
-                    format: 0,
-                    mode: 'normal',
-                    style: '',
-                    text: 'javascript:x',
+                    direction: null,
+                    format: '',
+                    indent: 0,
+                    url: 'notes-app:open',
+                    rel: null,
+                    target: null,
+                    title: null,
+                    isUnlinked: false,
+                    children: [
+                      {
+                        type: 'text',
+                        version: 1,
+                        detail: 0,
+                        format: 0,
+                        mode: 'normal',
+                        style: '',
+                        text: 'open notes',
+                      },
+                    ],
                   },
                 ],
               },
             ],
           },
-        ],
-      },
-    };
-    const onChange = vi.fn();
-    let captured: LexicalEditor | undefined;
-    function CaptureEditor() {
-      const [editor] = useLexicalComposerContext();
-      useEffect(() => {
-        captured = editor;
-      }, [editor]);
-      return null;
-    }
-    render(
-      <RichTextEditor
-        label="Notes"
-        defaultValue={JSON.stringify(saved)}
-        plugins={
-          <>
-            <RichTextEditorAutoLinkPlugin onChange={onChange} />
-            <CaptureEditor />
-          </>
-        }
-      />,
-    );
-    await waitFor(() => expect(captured).toBeDefined());
-    act(() => {
-      captured!.update(() => undefined, {discrete: true});
+        }),
+      );
     });
-    for (const call of onChange.mock.calls) {
-      for (const url of call) {
-        expect(url ?? '').not.toMatch(/^javascript:/);
-      }
-    }
-    expect(onChange).toHaveBeenCalledWith(null, 'about:blank');
+    // A later edit runs the plugin's transform on the loaded link.
+    typeAtEnd(editor, ' now');
+
+    expect(editor.read(() => $linkUrls($getRoot()))).toEqual([]);
+    expect(editor.read(() => $getRoot().getTextContent())).toBe(
+      'open notes now',
+    );
   });
 
   it('gives a www. host the https scheme', () => {
