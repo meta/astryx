@@ -32,6 +32,7 @@ export * from './SnapPaging';
 export * from './Calendar';
 export * from './Center';
 export * from './CodeBlock';
+export * from './CommentPin';
 export * from './CommandPalette';
 export * from './ComplexSelector';
 export * from './Chat';
@@ -90,6 +91,7 @@ export * from './Tokenizer';
 export * from './Thumbnail';
 export * from './PowerSearch';
 export * from './TreeList';
+export * from './TransferList';
 
 // Keyboard shortcut display
 export * from './Kbd';

@@ -294,6 +294,11 @@
       "types": "./dist/CommandPalette/index.d.ts",
       "default": "./dist/CommandPalette/index.js"
     },
+    "./CommentPin": {
+      "source": "./src/CommentPin/index.ts",
+      "types": "./dist/CommentPin/index.d.ts",
+      "default": "./dist/CommentPin/index.js"
+    },
     "./ComplexSelector": {
       "source": "./src/ComplexSelector/index.ts",
       "types": "./dist/ComplexSelector/index.d.ts",
@@ -698,6 +703,11 @@
       "source": "./src/TopNav/index.ts",
       "types": "./dist/TopNav/index.d.ts",
       "default": "./dist/TopNav/index.js"
+    },
+    "./TransferList": {
+      "source": "./src/TransferList/index.ts",
+      "types": "./dist/TransferList/index.d.ts",
+      "default": "./dist/TransferList/index.js"
     },
     "./TreeList": {
       "source": "./src/TreeList/index.ts",

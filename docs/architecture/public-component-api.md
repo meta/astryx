@@ -20,6 +20,7 @@ applies_to:
     packages/vega/src/,
     packages/cli/authoring/doctypes/component/,
     internal/eslint-plugin-astryx/,
+    packages/cli/assets/templates/blocks/,
   ]
 verified_by:
   [
@@ -64,7 +65,8 @@ deciding_specs:
       "INV12",
       "INV16",
       "INV24",
-      "INV25"
+      "INV25",
+      "DEC-14"
     ]
   }
 }
@@ -552,6 +554,104 @@ public ref that exposes an imperative handle, in any package, takes
 `Ref<Handle>` and accepts an object ref or a callback ref (INV8).
 
 Rejected: accepting callback refs only in the packages that ask for them.
+
+### DEC-14 — Accessibility is built into the system
+
+**Reference:** `architecture:public-component-api/DEC-14`
+**Decider:** `cixzhang`, `2026-12-04 05:11 PT`
+
+The owner said: "Philosohy: accessibility is built into the system no one
+should ideally have to provide or think about aria". Core moves every documented
+caller-authored `aria-*` into the component or hook that owns it. A component derives its roles, names and states
+from its own props and from the Core parts it composes with, and where
+composition with a separate surface needs wiring, Core supplies it, as
+`usePopover` does for its trigger. The direction becomes a current invariant of
+this record when no family below remains.
+
+This list names caller-written `aria-*` attributes, and caller-written roles that
+name or describe a part. A landmark role a caller chooses for a region
+(`family:layout-regions` FR8, LayoutPanel, ScrollableArea's `region`, the `useCollapsible` panel) is outside this list, and so is an `aria-*`
+pass-through in a styling example (`styling-basics`).
+
+Direction: these current clauses and documented examples have the caller
+author `aria-*`, and each family moves it into Core:
+
+- `component:ComplexSelector` AR4: caller-rendered content supplies its own role,
+  name, keyboard model and selected state.
+- `component:BaseTypeahead` AR2: a direct caller names it through `aria-label`
+  or `aria-labelledby`, not a named prop.
+- `component:Tooltip` FR10: a button that pins the tooltip through `show()` and
+  `hide()` carries FR2's `aria-describedby` and `aria-expanded` itself; the
+  `useTooltip` example writes `aria-describedby` by hand.
+- `component:NavHeadingMenu` AR1: a standalone menu is named by a caller
+  `aria-label`.
+- `component:TreeList` AR1: without a Header, the tree is named by a caller
+  `aria-label` or `aria-labelledby`.
+- `component:Spinner` ORD1 and AR1: a caller with a rich-node `label` names the
+  Spinner through `aria-label`; a caller `aria-labelledby` reaches it only
+  without a `label`; and a composer silences a Spinner with `aria-hidden`.
+- The `useInputStatusIcon` example writes the returned id into
+  `aria-describedby` by hand, and sets `aria-invalid`.
+- The `useCombobox` doc has a caller name the listbox through `aria-label`,
+  and a caller with a button control write `role`, `aria-expanded`,
+  `aria-controls` and `aria-activedescendant` on it.
+- The `useMultiCombobox`, `useTreeFocus`, `useGridFocus`, `useListFocus`,
+  `useKeyboardHint`, `useFocusTrap`, `usePressFeedback`, `useOverflow` and
+  `useCalendarConstraints` examples: the hook returns no ARIA props, so the
+  example writes the role, name and state attributes itself.
+- The `useHoverCard` doc and example wire `aria-haspopup`, `aria-expanded`,
+  `aria-controls` and the returned `describedBy` id into `aria-describedby` on
+  the trigger.
+- The `useCollapsible` example writes `aria-expanded` and `aria-controls` on the
+  trigger and `aria-label` on the panel: `useCollapsible` returns
+  `{isEnabled, isOpen, toggle}`.
+- Block examples that name, describe, state or announce their own parts with
+  `aria-*`:
+  AvatarGroup interactive, the `useCalendarNavigation`, `useInputContainer`,
+  `useLongPress`, `useMergedRefs`, `useScrollLock`, `useScrollOverflow`,
+  `useTypeahead`, `useSyntaxTheme` and `useTheme` examples, Item document tabs,
+  the SideNavHeading showcase, Spinner with label, and the animator,
+  drag-to-snap-points and pan-gesture cards.
+- Page templates that write their own live region: the inline form wizard
+  page, and the table filter page's loading region.
+- Docs that ask a caller for `aria-*`: AppShell renames SideNav through
+  `aria-label`, Skeleton has the caller set `aria-busy` on the region and
+  `aria-hidden={false}` to expose a Skeleton, a replacement Indicator must
+  set `aria-hidden`, and the Table leading-mark selection block's doc has a
+  caller add `aria-selected` to a checked item.
+- `useAppShellMobile`'s doc has a custom AppShell toggle point `aria-controls`
+  at the drawer's id.
+- The data-colors-in-renderers doc's chart examples set `role="img"` and
+  `aria-label` themselves.
+- The Calendar doc's custom month view names its `section` through
+  `aria-label`.
+- Tab's doc examples name the TabList through `aria-label`, and write
+  `role="tablist"` on the TabList and `role="tabpanel"` on the caller's panels;
+  TabList's doc has a caller set `role="tablist"` when the strip switches panels.
+- The CheckboxListItem and RadioListItem docs and examples have a caller name
+  an item through `aria-label` when its label text is absent or rich.
+- Kbd's doc has a caller name a Kbd from visible text through
+  `aria-labelledby`.
+- Banner's doc has a caller pass `role="alert"` for an urgent message
+  (`component:Banner` FR8).
+- Popover's `role` prop and `usePopover`'s `role` option have a caller choose
+  `dialog` or `none`.
+- BaseTypeahead's, Typeahead's and Tokenizer's `menu` prop has a caller set its
+  `role` to `listbox` or `dialog`.
+- The `useMenuPress` doc has a picker that highlights an option wire
+  `aria-activedescendant` itself, and the hook's JSDoc example writes
+  `role="menu"` on the menu root, which `menuProps` does not carry.
+- FieldStatus's doc has a caller beside a custom control pass its `id` into
+  that control's `aria-describedby`.
+- The `useLayer` doc has a caller pass an `id` for `aria-describedby` on the
+  trigger, and the `usePopover` doc an `id` for `aria-describedby`.
+
+Exception: `component:Field` and `component:FieldLabel` are low-level; a caller
+composing them wires its own control (Decider `cixzhang`, 2026-12-04: "Field is
+low level and callers composing it are on the hook. Do nothing").
+
+Rejected: documented usage that asks a caller to author `aria-*` for correct
+semantics.
 
 ## Verification
 
