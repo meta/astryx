@@ -11,6 +11,32 @@ export const docs = {
   isHiddenFromOverview: true,
   description:
     "Individual step within a Stepper. Renders a progress-bar segment, an indicator, and a label with optional description. Progress (completed/active/not-started) is derived from the parent Stepper's activeStep and this step's step index.",
+  usage: {
+    description:
+      'Use one Step per stage inside a Stepper. Each step reads its progress from its `step` index against the Stepper\'s `activeStep`; give the Stepper `onStepClick` to make steps buttons that ask to go to their stage.',
+    bestPractices: [
+      {
+        guidance: true,
+        description:
+          'Keep labels short. A label stays on one line and ellipsizes when its step is narrow; the full label stays in the accessible name.',
+      },
+      {
+        guidance: true,
+        description:
+          "Give a disabled step a `description` that says why. In a clickable Stepper the description describes the step's button, so the reason reaches assistive technology.",
+      },
+      {
+        guidance: false,
+        description:
+          "Do not rely on `status` color with `indicator=\"number\"`, a custom indicator, or `indicator=\"none\"`. Only the default 'auto' indicator adds a status glyph; the other modes show status by color or only in the hidden status word.",
+      },
+      {
+        guidance: false,
+        description:
+          "Do not put information a user needs only in `isOptional` or `endContent` of a clickable step. A clickable step's accessible name is its number, label and status word, so the Optional cue and end content do not reach assistive technology.",
+      },
+    ],
+  },
   props: [
     {
       name: 'step',
@@ -42,13 +68,13 @@ export const docs = {
       name: 'status',
       type: "'accent' | 'success' | 'warning' | 'error'",
       description:
-        'Semantic color for the step. Controls color only and maps to the global Astryx semantic tokens. Leave unset for the progress-derived default coloring.',
+        "Semantic status for the step, mapped to the global Astryx semantic tokens. With the default 'auto' indicator, `success`, `warning` and `error` also swap in a matching status glyph on every step except the current one, which keeps its ring; with 'number', status colors only the badges of reached steps. `accent` is color only. Status never recolors the progress bar. `success`, `warning` and `error` also reach assistive technology as a hidden status word (\"completed\", \"warning\", \"error\"). Leave unset for the progress-derived default coloring.",
     },
     {
       name: 'indicator',
       type: "'auto' | 'number' | 'none' | ReactNode",
       description:
-        "What to show as the step indicator. 'auto' shows a number until completed then a check, 'number' always shows a numbered badge, 'none' hides it, or pass any ReactNode (e.g. an Icon) for a fully custom indicator.",
+        "What to show as the step indicator. 'auto' shows the step number until the step is reached, a ring on the current step, and a check once it is completed; 'number' always shows a numbered badge; 'none' hides it; or pass any ReactNode (e.g. an Icon) for a fully custom indicator. The indicator is hidden from assistive technology.",
       slotElements: [{__element: 'Icon', props: {icon: 'check', size: 'sm'}}],
       default: "'auto'",
     },
@@ -56,7 +82,7 @@ export const docs = {
       name: 'isDisabled',
       type: 'boolean',
       description:
-        'Disables interaction and dims the step indicator and label.',
+        'Dims the step indicator and label and blocks activation. In a clickable Stepper the step keeps its button, focusable and announced as disabled, so keyboard users still reach it.',
       default: 'false',
     },
     {
@@ -75,7 +101,7 @@ export const docs = {
       name: 'density',
       type: "'compact' | 'balanced' | 'spacious'",
       description:
-        'Controls vertical padding of the step. Falls back to the stepper-level density when unset.',
+        "Controls the step's padding: block padding in every layout, inline padding too for 'spacious' separated steps, and both axes for vertical on-track steps. Falls back to the stepper-level density when unset.",
     },
   ],
   // A Step reads its progress from the parent Stepper's context and throws

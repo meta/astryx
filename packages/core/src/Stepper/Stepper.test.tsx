@@ -2388,3 +2388,175 @@ describe('Step number badge forced colors', () => {
     expect(css).toContain('outline-color: canvastext;');
   });
 });
+
+describe('Step indicator modes', () => {
+  const indicatorOf = (testid: string) =>
+    screen
+      .getByTestId(testid)
+      .querySelector<HTMLElement>('.astryx-step-indicator');
+
+  it('shows the number, then the ring, then the check under auto', () => {
+    render(
+      <Stepper activeStep={1}>
+        <Step step={0} label="Done" data-testid="done" />
+        <Step step={1} label="Current" data-testid="current" />
+        <Step step={2} label="Next" data-testid="next" />
+      </Stepper>,
+    );
+    // The check: one filled circle with a check path.
+    const done = indicatorOf('done');
+    expect(done?.querySelectorAll('circle')).toHaveLength(1);
+    expect(done?.querySelector('path')).not.toBeNull();
+    expect(done?.textContent).toBe('');
+    // The ring: a ring and its dot, no path.
+    const current = indicatorOf('current');
+    expect(current?.querySelectorAll('circle')).toHaveLength(2);
+    expect(current?.querySelector('path')).toBeNull();
+    // Not started: the step number, no glyph.
+    const next = indicatorOf('next');
+    expect(next?.querySelector('svg')).toBeNull();
+    expect(next?.textContent).toBe('3');
+    for (const indicator of [done, current, next]) {
+      expect(indicator).toHaveAttribute('aria-hidden', 'true');
+    }
+  });
+
+  it('renders no indicator under none', () => {
+    render(
+      <Stepper activeStep={1}>
+        <Step step={0} label="Done" indicator="none" data-testid="done" />
+        <Step step={1} label="Current" indicator="none" data-testid="cur" />
+        <Step step={2} label="Next" indicator="none" data-testid="next" />
+      </Stepper>,
+    );
+    for (const testid of ['done', 'cur', 'next']) {
+      expect(indicatorOf(testid)).toBeNull();
+      expect(screen.getByTestId(testid).querySelector('svg')).toBeNull();
+    }
+  });
+
+  it('falls back to the ring and the check for an unknown string, with no number or status', () => {
+    const unknown = 'dots' as unknown as 'auto';
+    render(
+      <Stepper activeStep={1}>
+        <Step
+          step={0}
+          label="Done"
+          indicator={unknown}
+          status="error"
+          data-testid="done"
+        />
+        <Step step={1} label="Current" indicator={unknown} data-testid="cur" />
+        <Step
+          step={2}
+          label="Next"
+          indicator={unknown}
+          status="warning"
+          data-testid="next"
+        />
+        <Step step={3} label="Last" indicator={unknown} data-testid="last" />
+      </Stepper>,
+    );
+    const done = indicatorOf('done');
+    expect(done?.querySelectorAll('circle')).toHaveLength(1);
+    expect(done?.querySelector('path')).not.toBeNull();
+    for (const testid of ['cur', 'next']) {
+      const indicator = indicatorOf(testid);
+      expect(indicator?.querySelectorAll('circle')).toHaveLength(2);
+      expect(indicator?.textContent).toBe('');
+    }
+    // No status paint: the warning step paints like the plain step after it.
+    expect(indicatorOf('next')?.className).toBe(indicatorOf('last')?.className);
+  });
+});
+
+describe('Step optional cue and end content', () => {
+  it('puts the translated Optional cue after the label and the end content at the end of the label row', () => {
+    render(
+      <Stepper activeStep={0}>
+        <Step
+          step={0}
+          label="Photo"
+          isOptional
+          endContent={<span data-testid="end">2 pending</span>}
+        />
+      </Stepper>,
+    );
+    const label = screen.getByText('Photo');
+    const optional = screen.getByText('Optional');
+    const end = screen.getByTestId('end');
+    const row = label.parentElement as HTMLElement;
+    expect(optional.parentElement).toBe(row);
+    expect(end.parentElement).toBe(row);
+    expect(
+      label.compareDocumentPosition(optional) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(row.lastElementChild).toBe(end);
+  });
+
+  it('shows no Optional cue by default', () => {
+    render(
+      <Stepper activeStep={0}>
+        <Step step={0} label="Photo" />
+      </Stepper>,
+    );
+    expect(screen.queryByText('Optional')).not.toBeInTheDocument();
+  });
+});
+
+// architecture:press-feedback lists Step as a momentary control: every step
+// button joins the press engine, so a finger press paints on every layout.
+describe('Step press feedback', () => {
+  const layouts = [
+    {orientation: 'horizontal', indicatorPosition: 'separated'},
+    {orientation: 'vertical', indicatorPosition: 'separated'},
+    {orientation: 'horizontal', indicatorPosition: 'on-track'},
+    {orientation: 'vertical', indicatorPosition: 'on-track'},
+  ] as const;
+
+  it.each(layouts)(
+    'marks every $orientation $indicatorPosition step button as pressable',
+    ({orientation, indicatorPosition}) => {
+      render(
+        <Stepper
+          activeStep={1}
+          orientation={orientation}
+          indicatorPosition={indicatorPosition}
+          onStepClick={() => {}}>
+          <Step step={0} label="Account" />
+          <Step step={1} label="Profile" />
+          <Step step={2} label="Review" isDisabled />
+        </Stepper>,
+      );
+      const buttons = screen.getAllByRole('button');
+      expect(buttons).toHaveLength(3);
+      for (const button of buttons) {
+        expect(button).toHaveAttribute('data-astryx-pressable');
+      }
+    },
+  );
+});
+
+// jsdom cannot paint forced colors, and its CSS parser drops a system color
+// on `stroke`. This asserts that the check path carries a forced-colors rule
+// of its own; the audit browser spec proves the rule paints the check in
+// Canvas on the forced disc.
+describe('Step check forced colors', () => {
+  it('gives the completed check its own forced-colors rule', () => {
+    render(
+      <Stepper activeStep={1}>
+        <Step step={0} label="Done" data-testid="done" />
+        <Step step={1} label="Current" />
+      </Stepper>,
+    );
+    const check = screen
+      .getByTestId('done')
+      .querySelector('.astryx-step-indicator path');
+    expect(check).not.toBeNull();
+    const css = getForcedColorsRules();
+    expect(
+      Array.from(check?.classList ?? []).some(name => css.includes(`.${name}`)),
+    ).toBe(true);
+  });
+});
