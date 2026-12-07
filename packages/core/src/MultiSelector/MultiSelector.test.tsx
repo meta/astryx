@@ -275,6 +275,35 @@ describe('MultiSelector', () => {
     },
   );
 
+  it.each([[defaultOptions], [[]]])(
+    'names the popover popup by the label, not by the trigger (options=%#)',
+    async options => {
+      const user = userEvent.setup();
+      render(
+        <MultiSelector
+          label="Fruit"
+          placeholder="Select..."
+          options={options}
+          value={[]}
+          onChange={() => {}}
+          isRequired
+          presentation="popover"
+        />,
+      );
+
+      const trigger = screen.getByRole('combobox');
+      await user.click(trigger);
+      const popup = document.getElementById(
+        trigger.getAttribute('aria-controls') ?? '',
+      );
+      // A reference to the trigger takes its value text ("Select...") and
+      // its required state in Chromium.
+      expect(popup).toHaveAttribute('aria-label', 'Fruit');
+      expect(popup).not.toHaveAttribute('aria-labelledby');
+      expect(popup).toHaveAccessibleName('Fruit');
+    },
+  );
+
   it.each([false, true])(
     'keeps the required state on the trigger, not in the listbox name (hasSearch=%s)',
     async hasSearch => {

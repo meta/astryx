@@ -202,9 +202,6 @@ this state.
   listbox's accessible name is the field's label (`label`), as `component:Selector`
   AR1 states. A required or optional state stays on the field's control, not in
   the listbox name, as the required rule below states.
-  Gap: the default popover names its listbox through the trigger
-  (`aria-labelledby`), so a required or optional field's open list carries that
-  state in its name.
 
 With `hasSearch`, MultiSelector follows `component:Selector` AR1's required rule
 through the same shared implementation: the editable trigger is a role-less

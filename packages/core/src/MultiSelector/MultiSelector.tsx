@@ -2558,11 +2558,12 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
   const showStatusTooltip =
     status != null && effectiveStatusVariant === 'tooltip' && !!status.message;
 
-  // With the caller's own trigger, `label` names the listbox directly: the
-  // anchor may carry no text of its own (a glyph in a link row).
-  const listboxLabelProps = hasExternalTrigger
-    ? {'aria-label': label}
-    : {'aria-labelledby': triggerId};
+  // `label` names the open popup in every presentation. A reference to the
+  // trigger would take the trigger's value text ("Select...") and its
+  // required state, and a caller's anchor may carry no text of its own.
+  // The closed popup stays mounted but hidden, and carries no name, so a
+  // label query for the field finds only the field's control.
+  const listboxLabelProps = isSurfaceOpen ? {'aria-label': label} : {};
   // With no options, the popup is a group, named as the listbox is. An empty
   // listbox or grid is invalid. With options it keeps its one role.
   const listboxRoleProps = isListEmpty
@@ -2575,12 +2576,6 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
   // the listbox itself owns the keyboard.
   const listboxOwnsKeyboard =
     surface.activePresentation === 'bottom-sheet' || hasExternalTrigger;
-  // A bottom sheet is a modal layer, so Chromium cannot reliably compute the
-  // listbox's name from the trigger outside that layer.
-  const panelListboxLabelProps =
-    surface.activePresentation === 'bottom-sheet'
-      ? {'aria-label': label}
-      : listboxLabelProps;
   // A press on a row keeps focus in the field: the search input whenever
   // there is one, otherwise the trigger. The keyboard drives the list from
   // there through aria-activedescendant. Without search, a listbox that owns
@@ -2607,7 +2602,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
           ref={surface.attachListbox}
           id={listboxId}
           {...listboxRoleProps}
-          {...panelListboxLabelProps}
+          {...listboxLabelProps}
           onMouseDown={keepFieldFocus}
           {...stylex.props(styles.listbox)}>
           {renderOptions()}
@@ -2620,7 +2615,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
         ref={surface.attachListbox}
         id={listboxId}
         {...listboxRoleProps}
-        {...panelListboxLabelProps}
+        {...listboxLabelProps}
         aria-activedescendant={activeDescendantId}
         tabIndex={listboxOwnsKeyboard ? 0 : undefined}
         onKeyDown={listboxOwnsKeyboard ? onKeyDown : undefined}
