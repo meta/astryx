@@ -296,8 +296,8 @@ describe('MultiSelector', () => {
       const popup = document.getElementById(
         trigger.getAttribute('aria-controls') ?? '',
       );
-      // A reference to the trigger takes its value text ("Select...") and
-      // its required state in Chromium.
+      // A reference to the trigger takes its value text ("Select...") in
+      // Chromium.
       expect(popup).toHaveAttribute('aria-label', 'Fruit');
       expect(popup).not.toHaveAttribute('aria-labelledby');
       expect(popup).toHaveAccessibleName('Fruit');
