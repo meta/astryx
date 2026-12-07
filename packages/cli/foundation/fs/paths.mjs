@@ -13,6 +13,7 @@ import {createRequire} from 'node:module';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {expandGlob} from './glob.mjs';
 import {
   findEntry,
   listDir,
@@ -24,11 +25,27 @@ import {ERROR_CODES} from '../response/error-codes.mjs';
 import {carriedCore, runChoice} from '../release/run-context.mjs';
 import {findDeclaringPackage} from '../release/project.mjs';
 import {hostedRun, recordResolved} from '../runtime/package-root.mjs';
+import {currentNonCoreBase} from '../bases/state.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 /** Root of the @astryxdesign/cli package */
 export const CLI_ROOT = path.resolve(__dirname, '..', '..');
+
+/**
+ * Whether `target`, a path or a file URL, names one of the CLI's own files:
+ * one inside the CLI's folder, outside the node_modules folder inside it. In
+ * an installed CLI, its build id stands for exactly these files (AST-081 FR7).
+ * @param {string} target
+ * @param {string} root - the CLI's folder in the same form, ending in `sep`
+ * @param {string} sep - the separator of that form
+ * @returns {boolean}
+ */
+export function isCliBuildFile(target, root, sep) {
+  return (
+    target.startsWith(root) && !target.startsWith(`${root}node_modules${sep}`)
+  );
+}
 
 /** The package every Core lookup answers for. */
 const CORE_PACKAGE = '@astryxdesign/core';
@@ -121,6 +138,19 @@ export function requireCoreDir(startDir = process.cwd()) {
 }
 
 /**
+ * The Core whose components, hooks, and docs this run reads: as
+ * {@link requireCoreDir} in a run on Core, and null in a run on another
+ * base, which reads no Core content. Each content reader treats null as no
+ * Core items and answers from the run's integrations alone.
+ *
+ * @param {string} [startDir]
+ * @returns {string | null}
+ */
+export function coreContentDir(startDir = process.cwd()) {
+  return currentNonCoreBase() ? null : requireCoreDir(startDir);
+}
+
+/**
  * An Error carrying a stable error code, which the JSON envelope and every
  * command's error output read the way they read an API error's.
  * @param {string} message
@@ -151,6 +181,8 @@ export function findCarriedCoreDir(startDir, {fetch = false} = {}) {
  * @returns {{dir: string | null, unavailable: string | null, version?: string, reason?: string}}
  */
 function carriedCoreFor(startDir, fetch = false) {
+  // A run whose base is not Core never reads Core, so it never fetches one.
+  if (currentNonCoreBase()) return {dir: null, unavailable: null};
   const carried = carriedCore({fetch: false});
   if (!carried.dir && !fetch) return carried;
   if (runChoice(startDir).copy === 'project') {
@@ -169,6 +201,18 @@ function carriedCoreFor(startDir, fetch = false) {
  * @returns {string | null}
  */
 export function findProjectCoreDir(startDir = process.cwd()) {
+  // A run whose base is not Core reads no Core, even one the project installs.
+  if (currentNonCoreBase()) return null;
+  return installedProjectCoreDir(startDir);
+}
+
+/**
+ * The project's installed @astryxdesign/core, whatever base the run reads:
+ * the lookup that decides the run's base.
+ * @param {string} [startDir]
+ * @returns {string | null}
+ */
+export function installedProjectCoreDir(startDir = process.cwd()) {
   const near = findNearbyCoreDir(startDir);
   if (near) return near;
   // A folder deeper than that reach still belongs to the project the walk to
@@ -239,7 +283,7 @@ function installedIn(dir, name) {
  * @param {string} dir
  * @returns {Record<string, any>|null}
  */
-function readPackageJson(dir) {
+export function readPackageJson(dir) {
   try {
     const pkg = JSON.parse(
       fs.readFileSync(path.join(dir, 'package.json'), 'utf-8'),
@@ -278,6 +322,18 @@ export function realDir(p) {
 }
 
 /**
+ * The folder a printed path is named from. A Windows shell keeps a junction's
+ * linked spelling in its working folder and resolves `..` from it, so there
+ * the folder stays as given. Elsewhere it is the real folder.
+ *
+ * @param {string} p
+ * @returns {string}
+ */
+export function shownDir(p) {
+  return process.platform === 'win32' ? path.resolve(p) : realDir(p);
+}
+
+/**
  * The home folder, resolved through symlinks, or null when there is none.
  *
  * @returns {string|null}
@@ -301,7 +357,9 @@ export function homeFolder() {
  * @returns {boolean}
  */
 export function climbsOut(rel) {
-  return rel === '..' || rel.startsWith('../') || rel.startsWith(`..${path.sep}`);
+  return (
+    rel === '..' || rel.startsWith('../') || rel.startsWith(`..${path.sep}`)
+  );
 }
 
 /**
@@ -420,6 +478,29 @@ export function findWorkspaceRoot(startDir) {
 }
 
 /**
+ * Dependency names declared from `startDir` through its workspace root.
+ * @param {string} startDir
+ * @returns {Set<string>}
+ */
+export function declaredProjectPackages(startDir) {
+  const names = new Set();
+  const workspaceRoot = findWorkspaceRoot(startDir);
+  for (const dir of foldersUpFrom(startDir)) {
+    const pkg = readPackageJson(dir);
+    for (const name of Object.keys({
+      ...pkg?.dependencies,
+      ...pkg?.devDependencies,
+      ...pkg?.peerDependencies,
+      ...pkg?.optionalDependencies,
+    })) {
+      names.add(name);
+    }
+    if (dir === workspaceRoot) break;
+  }
+  return names;
+}
+
+/**
  * The nearest directory at or above `startDir` that declares a workspace,
  * by a `pnpm-workspace.yaml` or a package.json `workspaces` field; null
  * outside a workspace.
@@ -509,7 +590,9 @@ function globSource(glob) {
   for (let i = 0; i < glob.length; i++) {
     const char = glob[i];
     const list = char === '{' ? braceList(glob, i) : null;
-    if (char === '*' && glob[i + 1] === '*') {
+    if (char === '/' && glob.slice(i) === '/**') {
+      return `${source}(?:/.*)?`;
+    } else if (char === '*' && glob[i + 1] === '*') {
       // `**/` also matches no folder at all.
       source += glob[i + 2] === '/' ? '(?:.*/)?' : '.*';
       i += glob[i + 2] === '/' ? 2 : 1;
@@ -591,16 +674,26 @@ function pnpmWorkspacePatterns(dir) {
  *
  * @param {string} dir
  * @param {string} root
+ * @param {{includePnpm?: boolean}} [options]
  * @returns {boolean}
  */
-function isWorkspaceMember(dir, root) {
-  const rel = path.relative(root, dir).split(path.sep).join('/');
-  if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) return false;
+export function isWorkspaceMember(dir, root, {includePnpm = true} = {}) {
   const workspaces = readPackageJson(root)?.workspaces;
   const patterns = [
     ...(Array.isArray(workspaces) ? workspaces : (workspaces?.packages ?? [])),
-    ...pnpmWorkspacePatterns(root),
+    ...(includePnpm ? pnpmWorkspacePatterns(root) : []),
   ].filter(pattern => typeof pattern === 'string');
+  return matchesWorkspacePatterns(dir, root, patterns);
+}
+
+/**
+ * @param {string} dir
+ * @param {string} root
+ * @param {string[]} patterns
+ */
+function matchesWorkspacePatterns(dir, root, patterns) {
+  const rel = path.relative(root, dir).split(path.sep).join('/');
+  if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) return false;
   const matches = (/** @type {string} */ pattern) =>
     workspacePatternRegExp(pattern).test(rel);
   return (
@@ -609,6 +702,60 @@ function isWorkspaceMember(dir, root) {
       pattern => pattern.startsWith('!') && matches(pattern.slice(1)),
     )
   );
+}
+
+/** Expand brace alternatives before a file glob splits them into path segments. @param {string} glob @returns {string[]} */
+function globAlternatives(glob) {
+  const start = glob.indexOf('{');
+  const list = start === -1 ? null : braceList(glob, start);
+  if (!list) return [glob];
+  return list.alternatives.flatMap(alternative =>
+    globAlternatives(
+      glob.slice(0, start) + alternative + glob.slice(list.end + 1),
+    ),
+  );
+}
+
+/**
+ * pnpm applies a name filter to every package with that name.
+ * @param {string} dir
+ * @param {string} root
+ * @param {string} name
+ */
+export function isUniquePnpmWorkspaceName(dir, root, name) {
+  const patterns = pnpmWorkspacePatterns(root);
+  if (!matchesWorkspacePatterns(dir, root, patterns)) return false;
+  const manifestPatterns = patterns
+    .filter(pattern => !pattern.startsWith('!'))
+    .flatMap(globAlternatives)
+    .map(pattern => path.posix.join(pattern, 'package.json'));
+  // The glob checks the inclusion patterns. Apply exclusions to its results.
+  const included = [
+    '**',
+    ...patterns.filter(pattern => pattern.startsWith('!')),
+  ];
+  try {
+    const manifests = new Set(['package.json']);
+    for (const pattern of manifestPatterns) {
+      for (const file of expandGlob(pattern, root, {
+        limit: Infinity,
+        ignore: ['node_modules', 'bower_components', '.git'],
+      })) {
+        manifests.add(file);
+      }
+    }
+    const matches = [...manifests]
+      .map(file => path.dirname(path.resolve(root, file)))
+      .filter(
+        folder =>
+          (path.relative(root, folder) === '' ||
+            matchesWorkspacePatterns(folder, root, included)) &&
+          readPackageJson(folder)?.name === name,
+      );
+    return matches.length === 1 && path.relative(dir, matches[0]) === '';
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -691,14 +838,57 @@ function findNearbyCoreDir(startDir) {
  * @returns {string|null}
  */
 function findPnpPackage(startDir, name) {
-  if (!process.versions.pnp) return null;
+  const api = pnpApi(startDir);
+  if (!api) return null;
   try {
     const from = path.resolve(startDir);
-    const api = createRequire(path.join(from, 'noop.js'))('pnpapi');
     const dir = api.resolveToUnqualified(name, path.join(from, '/'));
     return dir && fs.existsSync(path.join(dir, 'package.json')) ? dir : null;
   } catch {
-    // The project does not declare it, or this is not a PnP process after all.
+    // The project does not declare it.
+    return null;
+  }
+}
+
+/**
+ * Does the workspace or package that holds `startDir` depend on `name`, by
+ * Yarn's Plug'n'Play runtime? Yarn then runs that package's commands from
+ * `startDir`, as a package runner runs a command it finds in
+ * `node_modules/.bin`. False outside a PnP process.
+ *
+ * @param {string} startDir
+ * @param {string} name
+ * @returns {boolean}
+ */
+export function pnpDependsOn(startDir, name) {
+  const api = pnpApi(startDir);
+  if (!api) return false;
+  try {
+    const from = path.join(path.resolve(startDir), '/');
+    const locator = api.findPackageLocator(from);
+    const info = locator ? api.getPackageInformation(locator) : null;
+    return Boolean(info?.packageDependencies?.get(name));
+  } catch {
+    // The runtime cannot place the folder.
+    return false;
+  }
+}
+
+/**
+ * The Plug'n'Play runtime's API, asked from `startDir`; null outside a PnP
+ * process.
+ *
+ * @param {string} startDir
+ * @returns {any}
+ */
+function pnpApi(startDir) {
+  if (!process.versions.pnp) return null;
+  try {
+    return createRequire(path.join(path.resolve(startDir), 'noop.js'))(
+      'pnpapi',
+    );
+  } catch {
+    // Not a PnP process after all.
     return null;
   }
 }
@@ -902,9 +1092,11 @@ export function discoverExternalPackages(startDir = process.cwd()) {
  * List available component directories in packages/core/src.
  * Component directories are capitalized (`Button`, `Dialog`); lowercase
  * directories hold shared infrastructure and are never listed.
- * @param {string} coreDir
+ * @param {string | null} coreDir null in a run that reads no Core
+ * @returns {string[]}
  */
 export function listComponents(coreDir) {
+  if (coreDir == null) return [];
   const srcDir = path.join(coreDir, 'src');
   if (!fs.existsSync(srcDir)) return [];
 

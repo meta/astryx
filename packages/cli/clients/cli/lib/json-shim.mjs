@@ -47,34 +47,26 @@ import {
   toErrorEnvelope,
 } from '../../../foundation/response/json.mjs';
 import {answeredBy} from '../../../foundation/release/run-context.mjs';
+import {
+  answerBareSubcommand,
+  answersBareSubcommands,
+} from './define-command.mjs';
 import {ERROR_CODES} from '../../../foundation/response/error-codes.mjs';
 import {
   setCommand,
   setOutcome,
   recordHelp,
+  recordCommandResult,
 } from '../../../foundation/debug/index.mjs';
+import {formatCliCommand} from '../../../foundation/env/package-manager.mjs';
 import {
-  formatCliCommand,
-  getCliInvocation,
-} from '../../../foundation/env/package-manager.mjs';
-
-/**
- * Fully-qualified name of a command relative to the root program, e.g.
- * `theme build`. The root itself is ''.
- * @param {import('commander').Command} cmd
- * @returns {string}
- */
-function fullNameOf(cmd) {
-  /** @type {string[]} */
-  const parts = [];
-  /** @type {any} */
-  let node = cmd;
-  while (node?.parent) {
-    parts.unshift(node.name());
-    node = node.parent;
-  }
-  return parts.join(' ');
-}
+  commandAvailable,
+  helpBase,
+  optionAvailable,
+  servedHelpDescription,
+  servedHelpOptionDescription,
+} from './base-gate.mjs';
+import {commandPath} from './command-path.mjs';
 
 /**
  * Cheap argv check used before preAction has had a chance to engage
@@ -109,10 +101,11 @@ export function buildHelpEnvelope(cmd) {
     c = c.parent;
   }
 
+  const base = helpBase();
   /** @type {Array<{flags: string, description: string, defaultValue?: unknown, choices?: string[]}>} */
-  const options = cmd.options.map(o => {
+  const options = cmd.options.filter(o => optionAvailable(cmd, o, base)).map(o => {
     /** @type {any} */
-    const opt = {flags: o.flags, description: o.description || ''};
+    const opt = {flags: o.flags, description: servedHelpOptionDescription(cmd, o) || ''};
     if (o.defaultValue !== undefined) opt.defaultValue = o.defaultValue;
     if (Array.isArray(o.argChoices) && o.argChoices.length)
       opt.choices = o.argChoices;
@@ -120,15 +113,21 @@ export function buildHelpEnvelope(cmd) {
   });
 
   const subcommands = cmd.commands
-    .filter(s => !(/** @type {any} */ (s)._hidden))
-    .map(s => ({name: s.name(), description: s.description() || ''}));
+    .filter(s => !(/** @type {any} */ (s)._hidden) && commandAvailable(s, base))
+    // Off Core, a group's listing reads its summary, as text help does: its
+    // full description can name commands the base refuses.
+    .map(s => ({
+      name: s.name(),
+      description:
+        (base != null && !base.core && s.summary()) || servedHelpDescription(s) || '',
+    }));
 
   return {
     apiVersion: API_VERSION,
     type: 'help',
     data: {
       command: nameParts.join(' '),
-      description: cmd.description() || '',
+      description: servedHelpDescription(cmd) || '',
       usage: `${nameParts.join(' ')} ${cmd.usage()}`.trim(),
       options,
       subcommands,
@@ -147,7 +146,12 @@ export function buildHelpEnvelope(cmd) {
  */
 export function buildHelpErrorEnvelope(cmd) {
   const available = cmd.commands
-    .filter(s => !(/** @type {any} */ (s)._hidden) && s.name() !== 'help')
+    .filter(
+      s =>
+        !(/** @type {any} */ (s))._hidden &&
+        s.name() !== 'help' &&
+        commandAvailable(s, helpBase()),
+    )
     .map(s => s.name());
   if (!cmd.parent) {
     // Commander dispatches `help <name>` with ['help', <name>, ...] in args.
@@ -158,7 +162,7 @@ export function buildHelpErrorEnvelope(cmd) {
       ERROR_CODES.ERR_UNKNOWN_COMMAND,
     );
   }
-  const group = fullNameOf(cmd);
+  const group = commandPath(cmd);
   return toErrorEnvelope(
     `'${group}' needs a subcommand`,
     available.map(name => ({
@@ -271,7 +275,7 @@ function applyShimRecursively(cmd) {
   // recorded against the root program instead of `theme build`.
   cmd.exitOverride(err => {
     try {
-      setCommand(fullNameOf(cmd));
+      setCommand(commandPath(cmd));
     } catch {
       // Never let recording interfere with the error path.
     }
@@ -319,13 +323,6 @@ function usageSuggestion(err, code) {
   if (!cmd) return undefined;
   const parts = [];
   for (let node = cmd; node; node = node.parent) parts.unshift(node.name());
-  // The theme editor names what is missing with its usage and its help, as
-  // the project runs the CLI.
-  if (
-    code === 'commander.missingArgument' &&
-    parts.slice(1, 4).join(' ') === 'experimental theme editor'
-  )
-    return editorMissingSuggestions(cmd);
   if (code !== 'commander.optionMissingArgument') return undefined;
   // The command's usage with the option in it, as it takes its value
   // (`astryx theme build --out <path> <files...>`).
@@ -339,142 +336,6 @@ function usageSuggestion(err, code) {
     ? cmd.usage().replace('[options]', `${option} [options]`)
     : cmd.usage();
   return [{name: `${parts.join(' ')} ${usage}`.trim(), reason: 'usage'}];
-}
-
-/**
- * The theme editor's message for a missing argument: what the command takes
- * and the words it was given, in order.
- * @param {unknown} err
- * @param {string} message Commander's message
- */
-function editorMissingMessage(err, message) {
-  const cmd = /** @type {any} */ (err)?.[REJECTED_COMMAND];
-  const wants = (cmd?.registeredArguments ?? [])
-    .filter((/** @type {any} */ a) => a.required)
-    .map((/** @type {any} */ a) => a.name());
-  return editorMissingArgument(cmd, wants, /'([^']+)'/.exec(message)?.[1])
-    .message;
-}
-
-/**
- * The editor themes of the app a command runs in, as the theme editor
- * lists them; the editor registers it, so this module reads no theme files.
- * @type {(cwd: string) => string[]}
- */
-let editorThemesHere = () => [];
-
-/**
- * How the theme commands read an option commander does not know, or one
- * given no value (commander's code says which), which the editor
- * registers: the message and the commands that work, or undefined for a
- * command it does not read.
- * @type {(cmd: any, code: string) => {message: string, suggestions: Array<{name: string, reason: string}>} | undefined | Promise<{message: string, suggestions: Array<{name: string, reason: string}>} | undefined>}
- */
-let unknownOptionReader = () => undefined;
-
-/**
- * Register how the theme commands read an option they do not take.
- * @param {(cmd: any, code: string) => {message: string, suggestions: Array<{name: string, reason: string}>} | undefined | Promise<{message: string, suggestions: Array<{name: string, reason: string}>} | undefined>} read
- */
-export function setUnknownOptionReader(read) {
-  unknownOptionReader = read;
-}
-
-/**
- * The theme name the editor offers `new` here, the one its own refusals
- * offer: the name asked for when its folder is free, else name-2, name-3…
- * The editor registers it, so this module reads no theme files.
- * @type {(cwd: string, name: string) => string}
- */
-let editorFreeName = (_cwd, name) => name;
-
-/**
- * Register the theme name the editor offers `new` here.
- * @param {(cwd: string, name: string) => string} free
- */
-export function setEditorFreeName(free) {
-  editorFreeName = free;
-}
-
-/**
- * Register how the theme editor lists the themes of the app a command runs
- * in, for the missing-theme suggestions.
- * @param {(cwd: string) => string[]} list
- */
-export function setEditorThemeList(list) {
-  editorThemesHere = list;
-}
-
-/**
- * The theme editor's usage and help suggestions for a missing argument, as
- * the project runs the CLI.
- * @param {any} cmd
- * @returns {Array<{name: string, reason: string}>}
- */
-function editorMissingSuggestions(cmd) {
-  const parts = [];
-  for (let node = cmd; node; node = node.parent) parts.unshift(node.name());
-  const words = parts.slice(1).join(' ');
-  const invocation = getCliInvocation(process.cwd());
-  // No theme named, and the app has exactly one editor theme: the command
-  // on that theme, when the theme is all it takes.
-  const wants = (cmd?.registeredArguments ?? []).filter(
-    (/** @type {any} */ a) => a.required,
-  );
-  // (`new` names a theme that does not exist yet: never the one here.)
-  if (
-    !(cmd?.args ?? []).length &&
-    wants.length === 1 &&
-    wants[0].name() === 'theme' &&
-    cmd.name() !== 'new'
-  ) {
-    const themes = editorThemesHere(process.cwd());
-    if (themes.length === 1)
-      return [
-        {
-          name: `${invocation} ${words} ${themes[0]}`,
-          reason: `do this instead: ${themes[0]} is the theme here`,
-        },
-        {
-          name: `${invocation} ${words} --help`,
-          reason: 'what each argument is',
-        },
-      ];
-  }
-  // `new` with no name: a name no theme here has.
-  if (!(cmd?.args ?? []).length && cmd.name() === 'new') {
-    const free = editorFreeName(process.cwd(), 'my-theme');
-    return [
-      {
-        name: `${invocation} ${words} ${free}`,
-        reason: 'do this instead: a name for the new theme',
-      },
-      {name: `${invocation} ${words} --help`, reason: 'what each argument is'},
-    ];
-  }
-  return [
-    {name: `${invocation} ${words} ${cmd.usage()}`.trim(), reason: 'usage'},
-    {name: `${invocation} ${words} --help`, reason: 'what each argument is'},
-  ];
-}
-
-/**
- * The theme editor's missing-argument report: what the command takes, the
- * words it was given and what each was read as, and its usage and help.
- * The parser's error uses it, and so does a command that checks its own
- * arguments (set, whose value may come inside a pasted declaration).
- * @param {any} cmd the Commander command
- * @param {string[]} wants the argument names it takes, in order
- * @param {string | undefined} missing the argument that is missing
- * @returns {{message: string, suggestions: Array<{name: string, reason: string}>}}
- */
-export function editorMissingArgument(cmd, wants, missing) {
-  const given = /** @type {string[]} */ (cmd?.args ?? []);
-  const shown = wants.map(w => `<${w}>`);
-  return {
-    message: `${cmd.name()} takes ${shown.join(' ')}, and ${given.length ? `was given ${given.length} (${given.join(' ')}), read as ${shown.slice(0, given.length).join(' ')}` : 'was given none'}: ${missing ? `<${missing}>` : 'an argument'} is missing.`,
-    suggestions: editorMissingSuggestions(cmd),
-  };
 }
 
 /** Marks a command whose `command`/`addCommand` already self-install the shim. */
@@ -654,34 +515,30 @@ export function handleCommanderError(err) {
     code: commanderCodeToErrorCode(code, message),
   });
 
-  // An option a command does not take: the editor's own reader reads its
-  // commands' options; every other command gets the generic answer.
   const rejected = /** @type {any} */ (err)?.[REJECTED_COMMAND];
+  // An option a command does not take: the options the command takes and
+  // the run as meant.
   if (code === 'commander.unknownOption' && rejected)
     return answerStrayOption(err, rejected, message, exitCode);
 
+  // A subcommand called bare without the argument it needs: its group may
+  // answer in its place, or add a suggestion to the error.
+  if (
+    code === 'commander.missingArgument' &&
+    answersBareSubcommands(rejected?.parent)
+  )
+    return answerBareMissingArgument(err, rejected, message, exitCode);
+
   // Real error paths. Strip Commander's "error: " prefix once: in the envelope
   // the key is already `error`, and in text mode the Astryx prefix replaces it.
-  // The editor's reader also reads an option given without its value and
-  // words a theme command does not take.
-  const read =
-    code === 'commander.optionMissingArgument' ||
-    code === 'commander.excessArguments'
-      ? unknownOptionReader(rejected, code)
-      : undefined;
-  // The reader checks the commands it offers as the command itself would
-  // (which may take a moment): the answer is written once it has them.
-  if (read instanceof Promise)
-    return read.then(r => finishParseError(err, code, message, exitCode, r));
-  return finishParseError(err, code, message, exitCode, read);
+  return finishParseError(err, code, message, exitCode, undefined);
 }
 
 /**
  * The answer to an option a command does not take, loaded only for this
  * error. On the program itself, before a word that names no command
  * (`astryx describe Table --format json`), the unknown command is the fault
- * to report, and its answer names the command meant. Otherwise the editor's
- * reader reads the option for its own commands, and every other command
+ * to report, and its answer names the command meant. Otherwise the command
  * gets the options it takes and the run as meant (./stray-option.mjs).
  * @param {unknown} err
  * @param {any} rejected the command that refused the option
@@ -695,8 +552,14 @@ async function answerStrayOption(err, rejected, message, exitCode) {
   const stray = /unknown option '([^']+)'/.exec(message)?.[1] ?? '';
   const {strayOptionAnswer, withoutStray} = await import('./stray-option.mjs');
   if (!rejected.parent) {
-    const {findEntry, firstWord, unknownCommandAnswer} =
-      await import('./unknown-command.mjs');
+    const {
+      findEntry,
+      firstWord,
+      iconFeaturesOn,
+      projectScript,
+      unknownCommandAnswer,
+    } = await import('./unknown-command.mjs');
+    const context = {findEntry, iconFeatures: iconFeaturesOn, projectScript};
     // Only a word before the stray option is read as the command: after it,
     // the word may be the option's value (`astryx --format text component
     // Table`), and the unknown option stays the fault.
@@ -707,9 +570,17 @@ async function answerStrayOption(err, rejected, message, exitCode) {
       first &&
       !rejected.commands.some((/** @type {any} */ c) => c.name() === first.word)
     ) {
-      const answer = await unknownCommandAnswer(rejected, cleaned, {
-        findEntry,
-      });
+      /** @param {Awaited<ReturnType<typeof unknownCommandAnswer>>} a */
+      const withRun = a =>
+        a && !a.fallback && a.suggestions.some(s => !a.near?.includes(s.name))
+          ? a
+          : null;
+      // The whole run first: a command the words point at can take the
+      // option (`migrate --from 0.6.0` is `upgrade --from 0.6.0`). Without a
+      // run, the run without the option.
+      const answer =
+        withRun(await unknownCommandAnswer(rejected, words, context)) ??
+        (await unknownCommandAnswer(rejected, cleaned, context));
       setOutcome('parse-error', {
         exitCode: exitCode || 1,
         error: new Error(answer?.message ?? message),
@@ -722,42 +593,90 @@ async function answerStrayOption(err, rejected, message, exitCode) {
         exitCode,
         answer && {
           message: answer.message,
-          // Only the runs: a near or listed command name is no run to print
-          // after `Run:`, so the program's help stands in for those.
-          suggestions: answer.suggestions.some(s =>
-            s.name.startsWith('astryx '),
-          )
-            ? answer.suggestions
-                .filter(s => s.name.startsWith('astryx '))
-                .map(s => ({name: formatCliCommand(s.name), reason: s.reason}))
-            : [{name: formatCliCommand('--help'), reason: 'every command'}],
+          // Only runs: a near command name is no run to print after `Run:`,
+          // so the help run, with the options typed, stands in for those. A
+          // run of the project's own script keeps its package manager.
+          suggestions: [
+            ...answer.suggestions
+              .filter(s => !answer.near?.includes(s.name))
+              .map(s => ({
+                name: s.name.startsWith('astryx ')
+                  ? formatCliCommand(s.name)
+                  : s.name,
+                reason: s.reason,
+              })),
+            ...(answer.near
+              ? [
+                  {
+                    name: formatCliCommand(answer.help.name),
+                    reason: answer.help.reason,
+                  },
+                ]
+              : []),
+          ],
         },
         ERROR_CODES.ERR_UNKNOWN_COMMAND,
       );
     }
   }
-  const read = await unknownOptionReader(rejected, code);
   return finishParseError(
     err,
     code,
     message,
     exitCode,
-    read ??
-      strayOptionAnswer(rejected, message.replace(/^error:\s*/i, ''), words, {
-        jsonSupported,
-      }),
+    strayOptionAnswer(rejected, message.replace(/^error:\s*/i, ''), words, {
+      jsonSupported,
+    }),
+  );
+}
+
+/**
+ * The answer to a missing argument. When the subcommand was called bare and
+ * its group answers in its place, that answer is the run's result and the
+ * run succeeds. Otherwise the error is Commander's, with the group's
+ * suggestion after the usage when it gives one.
+ * @param {unknown} err
+ * @param {any} rejected the command that is missing its argument
+ * @param {string} message Commander's message
+ * @param {number} exitCode
+ * @returns {Promise<boolean>}
+ */
+async function answerBareMissingArgument(err, rejected, message, exitCode) {
+  const code = 'commander.missingArgument';
+  const bare = await answerBareSubcommand(rejected);
+  if (bare && 'result' in bare) {
+    recordCommandResult(bare.result);
+    setOutcome('ok', {exitCode: 0});
+    process.exit(0);
+    return true;
+  }
+  return finishParseError(
+    err,
+    code,
+    message,
+    exitCode,
+    bare && {
+      message: message.replace(/^error:\s*/i, ''),
+      // Text prints a suggestion's name as the run to type.
+      suggestions: [
+        ...(usageSuggestion(err, code) ?? []),
+        jsonActive()
+          ? bare.suggestion
+          : {...bare.suggestion, name: formatCliCommand(bare.suggestion.name)},
+      ],
+    },
   );
 }
 
 /**
  * The rest of {@link handleCommanderError} for a parse failure: the message
- * and suggestions written (the theme reader's answer when it read the
- * option), and the exit.
+ * and suggestions written (the reader's answer when one read the error), and
+ * the exit.
  * @param {unknown} err
  * @param {string} code
  * @param {string} message
  * @param {number} exitCode
- * @param {{message: string, suggestions: Array<{name: string, reason: string}>} | undefined | null} read
+ * @param {{message: string, suggestions: import('../../../foundation/response/base').Suggestion[]} | undefined | null} read
  * @param {string} [errorCode] the code the answer reports, when it is not
  *   the one Commander's code maps to
  * @returns {boolean}
@@ -765,14 +684,9 @@ async function answerStrayOption(err, rejected, message, exitCode) {
 function finishParseError(err, code, message, exitCode, read, errorCode) {
   const answer = read ?? undefined;
   const suggestions = answer?.suggestions ?? usageSuggestion(err, code);
-  // In the theme editor a missing argument names what was given: in
-  // `set corners small` the first word is read as the theme, so "value" alone
-  // would name the wrong thing.
   const cleaned = answer
     ? answer.message
-    : code === 'commander.missingArgument' && suggestions?.length === 2
-      ? editorMissingMessage(err, message)
-      : message.replace(/^error:\s*/i, '');
+    : message.replace(/^error:\s*/i, '');
   if (jsonActive()) {
     emitJsonError(
       cleaned,
