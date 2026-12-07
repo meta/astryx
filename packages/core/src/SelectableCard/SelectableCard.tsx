@@ -472,12 +472,15 @@ export interface SelectableCardRenderIndicatorProps {
   /**
    * Whether a mouse or pen has entered the card and not left it. Any layer
    * the card's content opens, such as a Tooltip, DropdownMenu or Selector
-   * surface, counts as part of the card. Touch and an unknown pointer never set it, and a card that gains
-   * `renderIndicator` under a resting pointer reads `false` until the pointer
-   * next enters.
+   * surface, counts as part of the card. Touch and an unknown pointer never
+   * set it, and a card that gains `renderIndicator` under a resting pointer
+   * reads `false` until the pointer next enters.
    */
   isHovered: boolean;
-  /** Whether the card's input has focus. */
+  /**
+   * Whether the card's input has focus. A card that gains `renderIndicator`
+   * while its input has focus reads `false` until the input next gains focus.
+   */
   isFocused: boolean;
   isDisabled: boolean;
   /**
@@ -652,15 +655,10 @@ export function SelectableCard({
   const defaultIndicator = (
     <DefaultIndicator state={state} isDisabled={isDisabled} />
   );
-  // Hover and focus are tracked only for a caller's renderIndicator.
+  // Hover and focus turn on only for a caller's renderIndicator, and turn off
+  // on every leave and blur, so they are never left on.
   const [isHovered, setIsHovered] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
-  // Hover and focus are tracked only while the card draws its own indicator,
-  // so they start over when it stops.
-  if (renderIndicator == null && (isHovered || isFocused)) {
-    setIsHovered(false);
-    setIsFocused(false);
-  }
   const memberIndex =
     memberValue == null ? -1 : (group?.memberOrder.indexOf(memberValue) ?? -1);
   const index = memberIndex < 0 ? undefined : memberIndex;
@@ -875,11 +873,15 @@ export function SelectableCard({
               }
             }, onPointerEnterProp)
       }
-      onPointerLeave={
-        renderIndicator == null
-          ? onPointerLeaveProp
-          : chainEventHandlers(() => setIsHovered(false), onPointerLeaveProp)
-      }
+      onPointerLeave={chainEventHandlers(
+        (event: PointerEvent<HTMLDivElement>) => {
+          // A touch's leave after its lift does not end a mouse's hover.
+          if (event.pointerType !== 'touch') {
+            setIsHovered(false);
+          }
+        },
+        onPointerLeaveProp,
+      )}
       {...props}
       onClickCapture={
         !isDisabled && handleLayerClickCapture
@@ -916,7 +918,7 @@ export function SelectableCard({
         }}
         onKeyDown={handleKeyDown}
         onFocus={renderIndicator == null ? undefined : () => setIsFocused(true)}
-        onBlur={renderIndicator == null ? undefined : () => setIsFocused(false)}
+        onBlur={() => setIsFocused(false)}
         {...stylex.props(styles.srOnly)}
       />
       {group != null && isRadio && isSelected && !isDisabled ? (
