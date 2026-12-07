@@ -183,8 +183,9 @@ interface UseMultiComboboxInternalResult extends Omit<
 /**
  * `useMultiCombobox` with MultiSelector's held open: an open whose list is not
  * in the document yet. `onKeyboardHighlight` runs after each move of the
- * highlight by a key, with the new index, so the caller can announce the
- * active option. Internal; not exported from the package.
+ * highlight between options by a key, with the new index, so the caller can
+ * announce the active option; a grid's move between a row's cells does not
+ * call it. Internal; not exported from the package.
  */
 export function useMultiComboboxInternal(
   {

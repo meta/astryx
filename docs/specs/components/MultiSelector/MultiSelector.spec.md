@@ -241,11 +241,13 @@ their own announcer.
   listbox or grid role returns when options match (FR10).
 
 - **AR3 — Active option under iOS VoiceOver.** Under iOS VoiceOver, which does
-  not voice `aria-activedescendant`, a keyboard move also announces the active
-  option politely ('{label}, {n} of {total}'; 'selected' when it is); this is
-  a `spec:AST-013` FR6 workaround, removed once iOS VoiceOver follows
-  `aria-activedescendant` (`spec:AST-020` FR1, WCAG 2.2 4.1.2). Other screen
-  readers follow `aria-activedescendant` alone, so a move is not announced twice.
+  not voice `aria-activedescendant`, a keyboard move between options also
+  announces the active option politely ('{label}, {n} of {total}'; 'selected'
+  when it is); this is a `spec:AST-013` FR6 workaround, removed once iOS
+  VoiceOver follows `aria-activedescendant` (`spec:AST-020` FR1, WCAG 2.2
+  4.1.2). Other screen readers follow `aria-activedescendant` alone, so a move
+  is not announced twice. Implementation gap: in a grid, a move between an
+  option's cell and its action cell is not announced.
 
 ## Design relationships
 
