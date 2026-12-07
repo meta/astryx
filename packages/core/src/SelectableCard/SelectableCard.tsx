@@ -449,7 +449,13 @@ export interface SelectableCardRenderIndicatorProps {
   state: 'checked' | 'unchecked';
   /** The card's input: a radio in a single-choice group, else a checkbox. */
   inputType: 'radio' | 'checkbox';
-  /** Whether a mouse or pen is over the card; touch never sets it. */
+  /**
+   * Whether a mouse or pen has entered the card and not left it. A Tooltip
+   * or HoverCard surface the card's content opens counts as part of the
+   * card. Touch and an unknown pointer never set it, and a card that gains
+   * `renderIndicator` under a resting pointer reads `false` until the pointer
+   * next enters.
+   */
   isHovered: boolean;
   /** Whether the card's input has focus. */
   isFocused: boolean;
@@ -457,7 +463,7 @@ export interface SelectableCardRenderIndicatorProps {
   /**
    * The card's 0-based position among its group's members in DOM order,
    * following a reorder; `undefined` on a standalone card and before the
-   * group mounts, as in server-rendered HTML.
+   * card mounts, as in server-rendered HTML.
    */
   index: number | undefined;
   /** The theme's indicator for `inputType`, drawn for this card's state. */
