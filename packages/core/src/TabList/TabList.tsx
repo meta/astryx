@@ -656,10 +656,9 @@ export function TabList({
   );
 
   // `role="tablist"` owns only tabs, so anything else in the strip is invalid
-  // markup. Dev-only, and only under the asserted role: nothing else in the
-  // component reads the rendered DOM. The strip's children can change without
-  // a prop this component watches, so a development build checks them when
-  // the strip attaches and again when a child or a child's role changes.
+  // markup. Only a development build checks, and only under the asserted role.
+  // A child can change the strip without a TabList render. So the check runs
+  // when the strip attaches and again when a child or its role changes.
   const [warn] = useState(createDevWarnings);
   const checkStripHoldsOnlyTabs = useCallback(
     (strip: HTMLDivElement | null) => {
