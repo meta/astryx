@@ -25,6 +25,7 @@
  */
 
 import {
+  useCallback,
   useEffect,
   useId,
   useImperativeHandle,
@@ -51,10 +52,11 @@ import {
   type FieldStatusVariant,
 } from '@astryxdesign/core/Field';
 import type {BaseProps} from '@astryxdesign/core';
-import {useInputStatusIcon} from '@astryxdesign/core/hooks';
+import {useAnnounce, useInputStatusIcon} from '@astryxdesign/core/hooks';
 import {VisuallyHidden} from '@astryxdesign/core/VisuallyHidden';
 import {useTranslator} from '@astryxdesign/core/i18n';
 import {
+  characterCount,
   isRenderable,
   mergeProps,
   themeProps,
@@ -573,6 +575,46 @@ export const RichTextEditor = function RichTextEditor({
   // Plain-text character count, tracked from inside the composer via
   // CharCountPlugin. Only used when maxLength is set.
   const [charCount, setCharCount] = useState(0);
+  const announce = useAnnounce();
+  // The counter zone the last edit landed in. Unset at mount, so the first
+  // edit announces the near or over zone it lands in.
+  const counterZoneRef = useRef<'under' | 'near' | 'over' | null>(null);
+  // An edit announces the count only when it lands in a different zone than
+  // the previous edit, as TextArea does. Over the limit is assertive; near
+  // the limit is polite; back under announces nothing.
+  const handleCountChange = useCallback(
+    (count: number, isEdit: boolean) => {
+      setCharCount(count);
+      if (!isEdit || maxLength == null) {
+        return;
+      }
+      const zone: 'under' | 'near' | 'over' =
+        count > maxLength
+          ? 'over'
+          : count >= maxLength * COUNTER_WARNING_THRESHOLD
+            ? 'near'
+            : 'under';
+      if (zone === counterZoneRef.current) {
+        return;
+      }
+      counterZoneRef.current = zone;
+      if (zone === 'over') {
+        announce(
+          t('@astryx.textArea.charactersOverLimit', {
+            count: count - maxLength,
+          }),
+          'assertive',
+        );
+      } else if (zone === 'near') {
+        announce(
+          t('@astryx.textArea.charactersRemaining', {
+            count: maxLength - count,
+          }),
+        );
+      }
+    },
+    [announce, maxLength, t],
+  );
 
   // Theme is stable per render; build once.
   const themeRef = useRef<EditorThemeClasses | null>(null);
@@ -782,7 +824,7 @@ export const RichTextEditor = function RichTextEditor({
                 transformers={markdownTransformers}
               />
               {maxLength != null && (
-                <CharCountPlugin onCountChange={setCharCount} />
+                <CharCountPlugin onCountChange={handleCountChange} />
               )}
             </div>
             {statusIcon && (
@@ -803,17 +845,6 @@ export const RichTextEditor = function RichTextEditor({
             charCount > maxLength && styles.counterError,
           )}>
           {charCount}/{maxLength}
-          <VisuallyHidden aria-live="polite">
-            {charCount >= maxLength * COUNTER_WARNING_THRESHOLD
-              ? charCount > maxLength
-                ? t('@astryx.textArea.charactersOverLimit', {
-                    count: charCount - maxLength,
-                  })
-                : t('@astryx.textArea.charactersRemaining', {
-                    count: maxLength - charCount,
-                  })
-              : ''}
-          </VisuallyHidden>
         </div>
       )}
     </Field>
@@ -1006,14 +1037,16 @@ function EditorRefBridge({
 }
 
 /**
- * Tracks the editor's plain-text length and reports it to the host component.
+ * Tracks the editor's plain-text length in user-perceived characters, so an
+ * emoji counts once, and reports it to the host component: once at mount,
+ * then as an edit after each text change.
  * Split into its own plugin so it runs inside the composer context and can
  * read the editor state via `useLexicalComposerContext()`. Renders nothing.
  */
 function CharCountPlugin({
   onCountChange,
 }: {
-  onCountChange: (count: number) => void;
+  onCountChange: (count: number, isEdit: boolean) => void;
 }): null {
   const [editor] = useLexicalComposerContext();
   useEffect(() => {
@@ -1026,9 +1059,12 @@ function CharCountPlugin({
     // build it forces Babel to transpile lexical's raw `src/*.ts` (which uses
     // `declare` class fields) and fails. Both APIs used here are methods on the
     // editor instance, so no top-level `lexical` value import is needed.
-    onCountChange(editor.getRootElement()?.textContent?.length ?? 0);
+    onCountChange(
+      characterCount(editor.getRootElement()?.textContent ?? ''),
+      false,
+    );
     return editor.registerTextContentListener(textContent => {
-      onCountChange(textContent.length);
+      onCountChange(characterCount(textContent), true);
     });
   }, [editor, onCountChange]);
   return null;
