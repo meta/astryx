@@ -501,9 +501,7 @@ add(
 // and a hidden status word; accent is color only (FR4, FR5, ORD1).
 add('status', 'status-all-states', async (page, check) => {
   const observed = await page.evaluate(() =>
-    Array.from(
-      document.querySelectorAll('ol.astryx-stepper > li'),
-    ).map(li => {
+    Array.from(document.querySelectorAll('ol.astryx-stepper > li')).map(li => {
       const indicator = li.querySelector('.astryx-step-indicator');
       return {
         label: li.querySelector('.astryx-step-label')?.textContent,
@@ -526,10 +524,10 @@ add('status', 'status-all-states', async (page, check) => {
     'accent shows the plain completed check',
   );
   check(
-    /completed/.test(success.name ?? '') &&
-      /warning/.test(warning.name ?? '') &&
-      /error/.test(error.name ?? '') &&
-      /completed/.test(plain.name ?? ''),
+    (success.name ?? '').includes('completed') &&
+      (warning.name ?? '').includes('warning') &&
+      (error.name ?? '').includes('error') &&
+      (plain.name ?? '').includes('completed'),
     `status words in the names: ${observed.map(s => s.name).join(' | ')}`,
   );
   const violations = await axe(page);

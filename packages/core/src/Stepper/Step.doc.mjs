@@ -13,7 +13,7 @@ export const docs = {
     "Individual step within a Stepper. Renders a progress-bar segment, an indicator, and a label with optional description. Progress (completed/active/not-started) is derived from the parent Stepper's activeStep and this step's step index.",
   usage: {
     description:
-      'Use one Step per stage inside a Stepper. Each step reads its progress from its `step` index against the Stepper\'s `activeStep`; give the Stepper `onStepClick` to make steps buttons that ask to go to their stage.',
+      "Use one Step per stage inside a Stepper. Each step reads its progress from its `step` index against the Stepper's `activeStep`; give the Stepper `onStepClick` to make steps buttons that ask to go to their stage.",
     bestPractices: [
       {
         guidance: true,
@@ -28,7 +28,7 @@ export const docs = {
       {
         guidance: false,
         description:
-          "Do not rely on `status` color with `indicator=\"number\"`, a custom indicator, or `indicator=\"none\"`. Only the default 'auto' indicator adds a status glyph; the other modes show status by color or only in the hidden status word.",
+          'Do not rely on `status` color with `indicator="number"`, a custom indicator, or `indicator="none"`. Only the default \'auto\' indicator adds a status glyph; the other modes show status by color or only in the hidden status word.',
       },
       {
         guidance: false,
@@ -68,7 +68,7 @@ export const docs = {
       name: 'status',
       type: "'accent' | 'success' | 'warning' | 'error'",
       description:
-        "Semantic status for the step, mapped to the global Astryx semantic tokens. With the default 'auto' indicator, `success`, `warning` and `error` also swap in a matching status glyph on every step except the current one, which keeps its ring; with 'number', status colors only the badges of reached steps. `accent` is color only. Status never recolors the progress bar. `success`, `warning` and `error` also reach assistive technology as a hidden status word (\"completed\", \"warning\", \"error\"). Leave unset for the progress-derived default coloring.",
+        'Semantic status for the step, mapped to the global Astryx semantic tokens. With the default \'auto\' indicator, `success`, `warning` and `error` also swap in a matching status glyph on every step except the current one, which keeps its ring; with \'number\', status colors only the badges of reached steps. `accent` is color only. Status never recolors the progress bar. `success`, `warning` and `error` also reach assistive technology as a hidden status word ("completed", "warning", "error"). Leave unset for the progress-derived default coloring.',
     },
     {
       name: 'indicator',
