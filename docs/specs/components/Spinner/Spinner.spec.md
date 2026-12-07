@@ -39,7 +39,7 @@ system_specs:
 | Area                    | Contract                                                                                                                                                                                                                                                                                                                                        |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Public contract         | An animated ring with `size` (`sm`–`xl`), `shade`, an optional visible `label`, and five public theme variables for geometry and color.                                                                                                                                                                                                         |
-| Behavior                | The ring sits in a named indicator; a visible label renders below it, and a non-empty string label names the indicator through `aria-labelledby` instead of repeating it. A standalone Spinner announces through the shared channel (AR1).                                                                                                      |
+| Behavior                | The ring sits in a named indicator; a visible label renders below it, and a string label with text names the indicator through `aria-labelledby` instead of repeating it. A standalone Spinner announces through the shared channel (AR1).                                                                                                      |
 | End-user impact         | Sighted users see ongoing work; screen-reader users find a named indicator, defaulting to a translated "Loading"; readers who reduce motion see a slowed ring rather than a frozen one.                                                                                                                                                         |
 | Builder impact          | Every Spinner's indicator changes from `status` to `progressbar`, including the hidden rings inside composing components, so a consumer test that queries the indicator by role changes; no prop, default or styling changes. A theme can replace the ring through the `spinner` indicator (FR9).                                               |
 | Compatibility/readiness | An accessibility fix: the role becomes `progressbar` and a standalone Spinner announces through the channel; no public prop or default changes, and app code needs no change (`spec:AST-017` FR53): a caller `role` other than `progressbar` keeps the Spinner silent, as it shipped. The remaining gaps are listed under Current-state impact. |
@@ -141,8 +141,8 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 - **ORD1 — Accessible name.** Without a `label`, a caller `aria-labelledby`
   reaches the indicator and names it from the referenced element. Then:
-  non-empty caller `aria-label` → non-empty string `label` (by
-  `aria-labelledby` when no `aria-label` is set) → translated
+  a caller `aria-label` with text → a string `label` with text (by
+  `aria-labelledby` when no `aria-label` with text is set) → translated
   `@astryx.spinner.loading` ("Loading"). A caller `aria-labelledby` beside a
   `label` is an AR1 gap.
 - **ORD2 — Variable values.** Theme rule on a `size:` or `shade:` variant →

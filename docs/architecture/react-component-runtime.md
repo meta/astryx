@@ -437,7 +437,7 @@ those contracts, and one user-facing rule that no component owns: how a
   `0` or render it as a stray `0` outside its slot, or show nothing instead
   of their default for `''`, `false`, or `true`; for example, TopNavItem
   `children` of `''` leaves its link without an accessible name, and an empty
-  List `header` or Spinner `label` gives the list or the status an empty name;
+  List `header` gives the list an empty name;
   Dialog calls
   `useInteractionModalityTracking()` and also keeps its own Effect that tracks
   modality in a second document; MobileNav keeps its own page scroll lock Effect
