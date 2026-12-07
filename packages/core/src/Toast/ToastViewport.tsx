@@ -79,10 +79,10 @@ const SAFE_AREA_BLOCK_START = `max(${spacingVars['--spacing-4']}, env(safe-area-
 // On an iPhone, a downward swipe that starts in the bottom inset can pull the
 // whole screen down. Keep the toast clear of that inset.
 const SAFE_AREA_BLOCK_END = `calc(${spacingVars['--spacing-4']} + env(safe-area-inset-bottom, 0px))`;
-// Safari reports the inset only to a page with `viewport-fit=cover`. Under a
-// coarse pointer the gutter clears 34 px anyway: a Face ID iPhone's bottom
-// inset in portrait.
-const SAFE_AREA_BLOCK_END_TOUCH = `calc(${spacingVars['--spacing-4']} + max(env(safe-area-inset-bottom, 0px), 34px))`;
+// iOS Safari reports the inset only to a page with `viewport-fit=cover`. On
+// iOS and iPadOS the gutter still clears 34 px, the portrait inset of a Face
+// ID iPhone. Only iOS and iPadOS WebKit support `-webkit-touch-callout`.
+const SAFE_AREA_BLOCK_END_IOS = `calc(${spacingVars['--spacing-4']} + max(env(safe-area-inset-bottom, 0px), 34px))`;
 const TOAST_EDGE_DRIFT = spacingVars['--spacing-2'];
 const TOAST_EDGE_DRIFT_NEGATIVE = `calc(-1 * ${TOAST_EDGE_DRIFT})`;
 
@@ -99,7 +99,8 @@ const styles = stylex.create({
     paddingBlockStart: SAFE_AREA_BLOCK_START,
     paddingBlockEnd: {
       default: SAFE_AREA_BLOCK_END,
-      '@media (pointer: coarse)': SAFE_AREA_BLOCK_END_TOUCH,
+      // @ios-platform-gate: the home indicator, under every pointer
+      '@supports (-webkit-touch-callout: none)': SAFE_AREA_BLOCK_END_IOS,
     },
     paddingInlineStart: {
       default: SAFE_AREA_INLINE_START,
@@ -330,51 +331,51 @@ function ToastRow({
   // Each move between modal outlets renders the row and its card again. Their
   // starting styles must not apply then.
   const [hasEntryStarted, setHasEntryStarted] = useState(false);
-  const rowRef = useRef<HTMLDivElement | null>(null);
-  // React's transition run and cancel events have no propertyName field.
-  const watchEntry = useCallback((row: HTMLDivElement | null) => {
-    rowRef.current = row;
-    if (row == null) {
-      return;
-    }
-    const onTransition = (event: TransitionEvent) => {
-      if (event.target !== row || event.propertyName !== 'grid-template-rows') {
+  // React's transition run and cancel events have no propertyName field. The
+  // callback runs again when the row starts to exit, after its exit styles
+  // commit, so it can read whether the collapse transition started.
+  const watchEntry = useCallback(
+    (row: HTMLDivElement | null) => {
+      if (row == null) {
         return;
       }
-      setHasEntryStarted(true);
-      // A move cancels the entry, and the row then renders fully open. No
-      // transition ends, so the row settles here.
-      if (event.type === 'transitioncancel') {
-        setIsSettled(true);
+      const onTransition = (event: TransitionEvent) => {
+        if (
+          event.target !== row ||
+          event.propertyName !== 'grid-template-rows'
+        ) {
+          return;
+        }
+        setHasEntryStarted(true);
+        // A move cancels the entry, and the row then renders fully open. No
+        // transition ends, so the row settles here.
+        if (event.type === 'transitioncancel') {
+          setIsSettled(true);
+        }
+      };
+      row.addEventListener('transitionrun', onTransition);
+      row.addEventListener('transitioncancel', onTransition);
+      // A dismissal before the entrance starts finds the row collapsed. The
+      // browser then starts no transition, so no transitionend event comes.
+      if (isExiting && typeof row.getAnimations === 'function') {
+        const collapses = row
+          .getAnimations()
+          .some(
+            animation =>
+              'transitionProperty' in animation &&
+              animation.transitionProperty === 'grid-template-rows',
+          );
+        if (!collapses) {
+          onExited(entry.id);
+        }
       }
-    };
-    row.addEventListener('transitionrun', onTransition);
-    row.addEventListener('transitioncancel', onTransition);
-    return () => {
-      row.removeEventListener('transitionrun', onTransition);
-      row.removeEventListener('transitioncancel', onTransition);
-      rowRef.current = null;
-    };
-  }, []);
-  // Syncs the exit with the browser's CSS transitions. A dismissal before the
-  // entrance starts finds the row collapsed. The browser then starts no
-  // transition, so no transitionend event comes.
-  useLayoutEffect(() => {
-    const row = rowRef.current;
-    if (!isExiting || row == null || typeof row.getAnimations !== 'function') {
-      return;
-    }
-    const collapses = row
-      .getAnimations()
-      .some(
-        animation =>
-          'transitionProperty' in animation &&
-          animation.transitionProperty === 'grid-template-rows',
-      );
-    if (!collapses) {
-      onExited(entry.id);
-    }
-  }, [entry.id, isExiting, onExited]);
+      return () => {
+        row.removeEventListener('transitionrun', onTransition);
+        row.removeEventListener('transitioncancel', onTransition);
+      };
+    },
+    [entry.id, isExiting, onExited],
+  );
 
   return (
     <div
