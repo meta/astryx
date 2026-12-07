@@ -305,6 +305,15 @@ const styles = stylex.create({
       `calc(${layerViewportInset.gutterBlockFallback})`,
     ),
   },
+  // The position marker takes no layout, also when an app rule displays
+  // every child of its row, such as `.row > * { display: inline-flex }`. A
+  // displayed marker takes the row's spacing and moves the next item. StyleX
+  // emits this class inside a cascade layer, which an unlayered app rule
+  // beats; an important declaration in a layer beats every normal rule and an
+  // unlayered important one, so only `!important` holds here.
+  marker: {
+    display: 'none !important',
+  },
 });
 
 /**
@@ -1215,7 +1224,9 @@ function ContextLayerSlot({
   // Keep the marker mounted after resolving the layer. Apart from giving
   // us the real JSX parent on first show, this lets its ref report when a
   // persistent hook's render call moves to a different host.
-  const sentinel = <template ref={sentinelRef} style={MARKER_STYLE} />;
+  const sentinel = (
+    <template ref={sentinelRef} {...stylex.props(styles.marker)} />
+  );
   // The stand-in and the layer share this render, so the commit that mounts
   // the layer also removes the stand-in, and the reverse. Each child keeps
   // its own position, so the marker never remounts.
@@ -1230,13 +1241,6 @@ function ContextLayerSlot({
     </>
   );
 }
-
-// The marker takes no layout, also when an app rule displays every child of
-// its row, such as `.row > * { display: inline-flex }`. A displayed marker
-// takes the row's spacing and moves the next item. This is an inline style
-// because StyleX emits its classes inside a cascade layer, and an app's
-// unlayered rule wins over any layered rule. Only an inline style wins here.
-const MARKER_STYLE: React.CSSProperties = {display: 'none'};
 
 function readPortalWritingContext(
   element: HTMLElement,
