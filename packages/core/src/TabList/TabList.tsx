@@ -55,6 +55,7 @@ import {isRtlElement} from '../hooks/isRtlElement';
 import {Icon} from '../Icon';
 import {EDGE_COMP_ATTR} from '../Layout/edgeCompensation.stylex';
 import {themeProps} from '../utils/themeProps';
+import {observeMutations} from '../utils/sharedMutationObserver';
 import {observeResizeAfterLayout} from '../utils/sharedResizeObserver';
 import {createDevWarnings} from '../utils/devWarning';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
@@ -683,13 +684,11 @@ export function TabList({
         }
       };
       check();
-      const observer = new MutationObserver(check);
-      observer.observe(strip, {
-        childList: true,
-        subtree: true,
-        attributeFilter: ['role'],
-      });
-      return () => observer.disconnect();
+      return observeMutations(
+        strip,
+        {childList: true, subtree: true, attributeFilter: ['role']},
+        check,
+      );
     },
     [isTabList, warn],
   );
