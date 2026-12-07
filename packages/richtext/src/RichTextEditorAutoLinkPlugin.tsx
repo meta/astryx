@@ -70,8 +70,8 @@ export const DEFAULT_LINK_MATCHERS: LinkMatcher[] = [
 // when this array changes. Keep it a module constant.
 const EXCLUDE_PARENTS: ((parent: ElementNode) => boolean)[] = [$isCodeNode];
 
-// A matcher's target must use a scheme that a link entered in the link
-// field may use. Text whose target does not stays text.
+// Only a relative target or one with a link-field scheme becomes a link.
+// Any other match stays text.
 function keepAllowedTarget(matcher: LinkMatcher): LinkMatcher {
   return text => {
     const match = matcher(text);

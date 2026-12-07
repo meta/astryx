@@ -7,8 +7,8 @@
  *   and still links a URL in ordinary text; that a caller's matchers replace
  *   the defaults; that onChange reports a link as it is created and removed;
  *   and that the default links open in a new tab (spec:AST-062 FR3, FR6).
- *   A caller matcher links only an allowed target; loaded auto-links are
- *   checked the same way
+ *   A caller matcher links only an allowed target, also when it recognizes a
+ *   loaded auto-link
  * @position Colocated tests for the auto-link plugin
  */
 
@@ -286,8 +286,15 @@ describe('RichTextEditorAutoLinkPlugin props', () => {
     );
   });
 
-  it('unlinks a loaded auto-link whose target is not allowed', async () => {
-    const editor = await renderEditor('Start\n');
+  it('unlinks a loaded auto-link that a caller matcher recognizes but whose target is not allowed', async () => {
+    const noteMatcher = createLinkMatcherWithRegExp(
+      /\bnote-\d+\b/,
+      note => `notes-app:${note}`,
+    );
+    const editor = await renderEditor(
+      'Start\n',
+      <RichTextEditorAutoLinkPlugin matchers={[noteMatcher]} />,
+    );
     act(() => {
       editor.setEditorState(
         editor.parseEditorState({
@@ -313,7 +320,7 @@ describe('RichTextEditorAutoLinkPlugin props', () => {
                     direction: null,
                     format: '',
                     indent: 0,
-                    url: 'notes-app:open',
+                    url: 'notes-app:note-1',
                     rel: null,
                     target: null,
                     title: null,
@@ -326,7 +333,7 @@ describe('RichTextEditorAutoLinkPlugin props', () => {
                         format: 0,
                         mode: 'normal',
                         style: '',
-                        text: 'open notes',
+                        text: 'note-1',
                       },
                     ],
                   },
@@ -341,9 +348,7 @@ describe('RichTextEditorAutoLinkPlugin props', () => {
     typeAtEnd(editor, ' now');
 
     expect(editor.read(() => $linkUrls($getRoot()))).toEqual([]);
-    expect(editor.read(() => $getRoot().getTextContent())).toBe(
-      'open notes now',
-    );
+    expect(editor.read(() => $getRoot().getTextContent())).toBe('note-1 now');
   });
 
   it('gives a www. host the https scheme', () => {
