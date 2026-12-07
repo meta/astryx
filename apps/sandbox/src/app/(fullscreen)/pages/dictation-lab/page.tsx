@@ -409,9 +409,7 @@ function SoundBarsButton({
         aria-label={isListening ? 'Stop dictation' : 'Start dictation'}
         variant="ghost"
         size={size}
-        icon={
-          isListening ? undefined : <Icon icon="microphone" size={size} />
-        }
+        icon={isListening ? undefined : <Icon icon="microphone" size={size} />}
         isIconOnly
         onClick={dictation.toggle}
       />
@@ -465,9 +463,8 @@ export default function DictationLabPage() {
         <VStack gap={3}>
           <Heading level={3}>Live Demo</Heading>
           <Text type="supporting" color="secondary">
-            
-            Click the mic button to start dictating. Speak naturally; the
-            volume ring reacts to your voice.
+            Click the mic button to start dictating. Speak naturally; the volume
+            ring reacts to your voice.
           </Text>
 
           {messages.length > 0 && (
@@ -613,7 +610,6 @@ export default function DictationLabPage() {
         <VStack gap={3}>
           <Heading level={3}>Sound Mixer</Heading>
           <Text type="supporting" color="secondary">
-            
             Combine any attack style with any note pattern. All synthesized: no
             audio files.
           </Text>

@@ -64,10 +64,7 @@ export function resolveTokenForMode(
 /**
  * Resolve a token for the current mode (resolves light-dark() to a single value).
  */
-export function resolveToken(
-  theme: DefinedTheme,
-  tokenName: string,
-): string {
+export function resolveToken(theme: DefinedTheme, tokenName: string): string {
   const resolved = theme.tokens[tokenName];
   if (resolved) {
     const parsed = parseLightDark(resolved);
