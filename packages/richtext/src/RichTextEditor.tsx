@@ -81,6 +81,7 @@ import {TablePastePlugin} from './internal/TablePastePlugin';
 import {CodeBackspacePlugin} from './internal/CodeBackspacePlugin';
 import {CodeBlockHeaderPlugin} from './internal/CodeBlockHeaderPlugin';
 import {CodePastePlugin} from './internal/CodePastePlugin';
+import {PastedLinkPlugin} from './internal/PastedLinkPlugin';
 import {CodeSyntaxPlugin} from './internal/CodeSyntaxPlugin';
 import {BlockDirectionPlugin} from './internal/BlockDirectionPlugin';
 import {CodeTabPlugin} from './internal/CodeTabPlugin';
@@ -748,6 +749,7 @@ export const RichTextEditor = function RichTextEditor({
                   paragraph, instead of merging it into the block above. */}
               <CodeBackspacePlugin />
               <CodePastePlugin />
+              <PastedLinkPlugin />
               {markdownExtensions != null && markdownExtensions.length > 0 ? (
                 <MarkdownExtensionsPlugin
                   extensions={markdownExtensions}
