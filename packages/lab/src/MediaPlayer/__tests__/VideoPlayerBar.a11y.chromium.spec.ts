@@ -7,9 +7,11 @@
  * @output Measured proof of the video control bar's inset, height, button
  *   size, and hide distance in a compact and a wide player, of the size a
  *   tooltip from the compact bar keeps, of the timeline's track color on the
- *   bar and in the audio player, that the bar stays dark under its icons on
- *   a palette of plain values, and that the bar stays drawn before playback
- *   while a marker popover opened from the keyboard is open
+ *   bar and in the audio player, that the empty track keeps 3:1 against the
+ *   bar in every shipped theme and with no theme, that the bar stays dark
+ *   under its icons on a palette of plain values, and that the bar stays
+ *   drawn before playback while a marker popover opened from the keyboard is
+ *   open
  * @position Run with `pnpm test:a11y-contract`. jsdom lays out nothing and
  *   matches no container query, so only a browser can measure the bar.
  */
@@ -41,11 +43,12 @@ const BAR = '#storybook-root [data-visible]';
  * no media error replaces the state before playback, and the bar stays hidden
  * until keyboard focus enters it.
  */
-async function open(page: Page, story: string): Promise<void> {
+async function open(page: Page, story: string, theme?: string): Promise<void> {
   await page.route('https://interactive-examples.mdn.mozilla.net/**', () => {});
   await page.setViewportSize({width: 900, height: 700});
+  const globals = theme == null ? '' : `&globals=astryxTheme:${theme}`;
   await page.goto(
-    `${storybook.origin}/iframe.html?id=lab-mediaplayer--${story}&viewMode=story`,
+    `${storybook.origin}/iframe.html?id=lab-mediaplayer--${story}&viewMode=story${globals}`,
     {waitUntil: 'domcontentloaded'},
   );
   await expect(page.locator(PLAYER)).toBeVisible();
@@ -330,10 +333,18 @@ for (const story of ['small-player', 'video']) {
   }) => {
     await open(page, story);
     const paint = await page.locator(PLAYER).evaluate((player, palette) => {
-      for (const [name, value] of Object.entries(palette)) {
-        (player as HTMLElement).style.setProperty(name, value);
-      }
       const bar = player.querySelector('[data-visible]') as HTMLElement;
+      // The player's media context declares the palette again inside the
+      // player, so the plain values go on each element down to the bar.
+      for (
+        let element = bar.parentElement;
+        element != null;
+        element = element === player ? null : element.parentElement
+      ) {
+        for (const [name, value] of Object.entries(palette)) {
+          element.style.setProperty(name, value);
+        }
+      }
       const button = bar.querySelector('.astryx-button') as HTMLElement;
       return {
         bar: getComputedStyle(bar).backgroundColor,
@@ -346,34 +357,48 @@ for (const story of ['small-player', 'video']) {
   });
 }
 
-test('the empty track on the video bar keeps 3:1 against the bar over a white or a black picture', async ({
-  page,
-}) => {
-  await open(page, 'video');
-  const paint = await page.locator(BAR).evaluate(bar => {
-    const timeline = bar.querySelector('[role="slider"]')?.closest('[dir]');
-    const layer = timeline?.querySelector(':scope > [aria-hidden="true"]');
-    const segment = Array.from(layer?.children ?? []).find(
-      child => child.children.length === 2,
-    );
-    if (segment == null) {
-      throw new Error('the timeline drew no track segment');
+/** Every shipped theme, and no theme (`none`, the base token values). */
+const THEMES = [
+  'none',
+  'neutral',
+  'stone',
+  'butter',
+  'chocolate',
+  'gothic',
+  'matcha',
+  'y2k',
+];
+
+for (const theme of THEMES) {
+  test(`the empty track on the video bar keeps 3:1 against the bar over a white or a black picture (${theme})`, async ({
+    page,
+  }) => {
+    await open(page, 'video', theme);
+    const paint = await page.locator(BAR).evaluate(bar => {
+      const timeline = bar.querySelector('[role="slider"]')?.closest('[dir]');
+      const layer = timeline?.querySelector(':scope > [aria-hidden="true"]');
+      const segment = Array.from(layer?.children ?? []).find(
+        child => child.children.length === 2,
+      );
+      if (segment == null) {
+        throw new Error('the timeline drew no track segment');
+      }
+      return {
+        bar: getComputedStyle(bar).backgroundColor,
+        track: getComputedStyle(segment).backgroundColor,
+      };
+    });
+    const frost = parseColor(paint.bar);
+    const track = parseColor(paint.track);
+    for (const picture of [
+      [255, 255, 255, 1],
+      [0, 0, 0, 1],
+    ] as Rgba[]) {
+      const ground = over(frost, picture);
+      expect(contrast(over(track, ground), ground)).toBeGreaterThanOrEqual(3);
     }
-    return {
-      bar: getComputedStyle(bar).backgroundColor,
-      track: getComputedStyle(segment).backgroundColor,
-    };
   });
-  const frost = parseColor(paint.bar);
-  const track = parseColor(paint.track);
-  for (const picture of [
-    [255, 255, 255, 1],
-    [0, 0, 0, 1],
-  ] as Rgba[]) {
-    const ground = over(frost, picture);
-    expect(contrast(over(track, ground), ground)).toBeGreaterThanOrEqual(3);
-  }
-});
+}
 
 function over([r, g, b, a]: Rgba, [ur, ug, ub]: Rgba): Rgba {
   return [r * a + ur * (1 - a), g * a + ug * (1 - a), b * a + ub * (1 - a), 1];
