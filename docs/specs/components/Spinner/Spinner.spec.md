@@ -128,14 +128,15 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ### Representative states
 
-| State                 | Required invariant                                                                    | Allowed variation |
-| --------------------- | ------------------------------------------------------------------------------------- | ----------------- |
-| Unlabelled            | Progressbar `span` carries the target and the translated "Loading" name.              | Size, shade.      |
-| String label          | Wrapper carries the target; indicator named by `aria-labelledby` to the visible Text. | Label text.       |
-| Rich label            | Indicator named by `aria-label` (caller's, else "Loading"); node renders as supplied. | Node content.     |
-| Explicit `aria-label` | Indicator named by that value, with or without a label.                               | —                 |
-| Reduced motion        | Arc keeps moving at a 3-second cycle.                                                 | —                 |
-| Narrow flex host      | Indicator box keeps its full size and overflows rather than compressing.              | —                 |
+| State                 | Required invariant                                                                                                                                                                | Allowed variation |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| Unlabelled            | Progressbar `span` carries the target and the translated "Loading" name.                                                                                                          | Size, shade.      |
+| String label          | Wrapper carries the target; with text, indicator named by `aria-labelledby` to the visible Text.                                                                                  | Label text.       |
+| Rich label            | Indicator named by `aria-label` (caller's with text, else "Loading"); node renders as supplied.                                                                                   | Node content.     |
+| Explicit `aria-label` | With text, indicator named by that value, with or without a label.                                                                                                                | —                 |
+| Empty or blank name   | An empty or blank `aria-label` or string `label` names nothing; the next ORD1 source names the indicator. An empty or blank `label` still renders the wrapper and its empty Text. | —                 |
+| Reduced motion        | Arc keeps moving at a 3-second cycle.                                                                                                                                             | —                 |
+| Narrow flex host      | Indicator box keeps its full size and overflows rather than compressing.                                                                                                          | —                 |
 
 ### Transformation and precedence order
 
