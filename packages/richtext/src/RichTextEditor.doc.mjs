@@ -169,7 +169,7 @@ export const docs = {
       name: 'maxLength',
       type: 'number',
       description:
-        'Maximum number of characters. When set, a character counter (current/max) is displayed below the editor. Like TextArea, does not enforce the limit natively; the counter shows error styling when the plain-text length exceeds the limit. It counts user-perceived characters, so an emoji counts once, and like TextArea it announces only when an edit enters the last 20% of the limit (politely) or goes over it (assertively).',
+        'Maximum number of characters. When set, a character counter (current/max) is displayed below the editor. Like TextArea, does not enforce the limit natively; the counter shows error styling when the plain-text length exceeds the limit. It counts user-perceived characters, so an emoji counts once, and like TextArea it announces when an edit enters the last 20% of the limit (politely) or goes over it (assertively). The first edit after mount announces the near or over zone it lands in, even when the mounted value was already there. The counter itself reads only current/max.',
     },
     {
       name: 'width',

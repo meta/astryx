@@ -967,6 +967,10 @@ describe('RichTextEditor', () => {
     // 9 of 10: the same zone, so nothing new is announced.
     typeAtEnd('x');
     await waitFor(() => expect(screen.getByText('9/10')).toBeInTheDocument());
+    // The shared regions write on the next frame; let it pass first.
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 80));
+    });
     expect(politeRegion()).not.toHaveTextContent('1 character remaining');
     // 11 of 10: the edit goes over the limit, which is announced assertively.
     typeAtEnd('xx');

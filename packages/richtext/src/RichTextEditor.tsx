@@ -491,8 +491,8 @@ export interface RichTextEditorProps extends Omit<
    * Maximum number of characters. When set, a character counter
    * (current/max) is displayed below the editor. Like TextArea, this does
    * NOT enforce the limit natively — the counter shows error styling when the
-   * plain-text length exceeds the limit. Count is the editor's plain-text
-   * content length.
+   * plain-text length exceeds the limit. The count is in user-perceived
+   * characters, so an emoji counts once.
    */
   maxLength?: number;
   /**
@@ -1038,8 +1038,8 @@ function EditorRefBridge({
 
 /**
  * Tracks the editor's plain-text length in user-perceived characters, so an
- * emoji counts once, and reports it to the host component: once at mount,
- * then as an edit after each text change.
+ * emoji counts once. Reports it to the host component once at mount, then as
+ * an edit after each text change.
  * Split into its own plugin so it runs inside the composer context and can
  * read the editor state via `useLexicalComposerContext()`. Renders nothing.
  */
