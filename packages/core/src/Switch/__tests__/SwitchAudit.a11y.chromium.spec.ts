@@ -196,7 +196,8 @@ async function readTracks(page: Page): Promise<TrackReading[]> {
         track: trackStyle.backgroundColor,
         thumb: thumbStyle.backgroundColor,
         trackRatio: trackColor ? h.ratio(trackColor, surface) : 0,
-        thumbRatio: thumbColor && trackColor ? h.ratio(thumbColor, trackColor) : 0,
+        thumbRatio:
+          thumbColor && trackColor ? h.ratio(thumbColor, trackColor) : 0,
         trackRadius: trackStyle.borderRadius,
         thumbRadius: thumbStyle.borderRadius,
         thumbBox: {width: thumbBox.width, height: thumbBox.height},
@@ -312,10 +313,7 @@ for (const size of ['sm', 'md'] as const) {
       'default',
       async (page, check) => {
         const [track] = await readTracks(page);
-        const box = await page
-          .locator('.astryx-switch')
-          .first()
-          .boundingBox();
+        const box = await page.locator('.astryx-switch').first().boundingBox();
         const want = size === 'sm' ? {w: 32, h: 20} : {w: 40, h: 24};
         check(
           track?.size === size,
@@ -552,8 +550,7 @@ add('status', 'status-variations', async (page, check) => {
         invalid: input.getAttribute('aria-invalid'),
         message: status?.textContent ?? null,
         icon:
-          status?.closest('.astryx-field-status')?.querySelector('svg') !=
-          null,
+          status?.closest('.astryx-field-status')?.querySelector('svg') != null,
       };
     }),
   );
@@ -599,10 +596,7 @@ add(
         return track && label ? (track.x < label.x ? 'end' : 'start') : null;
       }),
     );
-    check(
-      order.join() === 'end,start',
-      `label positions: ${order.join()}`,
-    );
+    check(order.join() === 'end,start', `label positions: ${order.join()}`);
     return {order};
   },
   {modes: ['light']},
@@ -706,7 +700,10 @@ for (const item of cases) {
     page.on('pageerror', error => pageErrors.push(String(error)));
     await page.addInitScript(PAGE_HELPERS);
     await page.goto(storyUrl(item), {waitUntil: 'load'});
-    await page.locator('#storybook-root input[role="switch"]').first().waitFor();
+    await page
+      .locator('#storybook-root input[role="switch"]')
+      .first()
+      .waitFor();
     await holdMotionStill(page);
     await page.evaluate(async () => document.fonts.ready);
     await page.waitForTimeout(40);
