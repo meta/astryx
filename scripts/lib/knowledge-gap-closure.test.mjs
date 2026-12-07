@@ -18,6 +18,7 @@ describe('expandClaimIds', () => {
     expect(expandClaimIds('FR4, FR6 and INV2')).toEqual(['FR4', 'FR6', 'INV2']);
     expect(expandClaimIds('FR1-3')).toEqual(['FR1', 'FR2', 'FR3']);
     expect(expandClaimIds('AR1')).toEqual(['AR1']);
+    expect(expandClaimIds('ORD2 and DEC-free')).toEqual(['ORD2']);
   });
 });
 
@@ -40,22 +41,39 @@ describe('claimsInTitle', () => {
     ]);
   });
 
+  it('reads a spec cited without its prefix as that spec', () => {
+    expect(
+      claimsInTitle('keeps one Tab stop (AST-085 FR2)', 'component:TimeInput'),
+    ).toEqual([{record: 'spec:AST-085', id: 'FR2'}]);
+  });
+
   it('reads no bare id without a folder record', () => {
     expect(claimsInTitle("it('works (FR1)', () => {")).toEqual([]);
   });
 });
 
 describe('gapLinesFor', () => {
-  it('finds a requirement gap and a verification row whose cell starts with a gap', () => {
+  it('finds requirement gaps and verification rows with a gap at a sentence start', () => {
     const content = [
       '- FR2 gap: the menu opens at the top.',
       '| FR6 | Evidence gap: no test asserts size precedence |',
-      '| FR7 | `Stack.test.tsx` size cases; no gap: here |',
+      '| FR7 | `Stack.test.tsx` size cases; uses a gap: token |',
       '| FR1, FR6 | Gap: covered elsewhere |',
+      '| FR1, AR1 | tests | states | Lost semantics fails. Evidence gap: no test asserts the target. |',
+      '| FR8 (outer size) | x | Gap: none yet |',
+      '| FR3 (size and disabled) | x | Gap: none yet |',
     ].join('\n');
-    expect(gapLinesFor(content, 'FR2').map(g => g.line)).toEqual([1]);
+    expect(gapLinesFor(content, 'FR2').map(g => [g.line, g.strict])).toEqual([
+      [1, false],
+    ]);
     expect(gapLinesFor(content, 'FR6').map(g => g.line)).toEqual([2, 4]);
     expect(gapLinesFor(content, 'FR7')).toEqual([]);
+    expect(gapLinesFor(content, 'FR1').map(g => [g.line, g.strict])).toEqual([
+      [4, true],
+      [5, false],
+    ]);
+    expect(gapLinesFor(content, 'FR8').map(g => g.line)).toEqual([6]);
+    expect(gapLinesFor(content, 'FR3').map(g => g.line)).toEqual([7]);
   });
 });
 
@@ -106,7 +124,55 @@ describe('gapLinesLeftByTests', () => {
     ]);
   });
 
-  it('passes when the change deletes or edits the gap line', () => {
+  it('reads an .each table title and a title on the line after the call', () => {
+    const {root, write} = repo({
+      [record]: '| FR6 | Gap: no size precedence. |\n',
+      'packages/core/src/Stack/Stack.test.tsx': '\n',
+    });
+    write({
+      'packages/core/src/Stack/Stack.test.tsx':
+        "it.each([\n  ['sm'],\n  ['lg'],\n])('resolves %s (FR6)', () => {});\n",
+    });
+    expect(
+      gapLinesLeftByTests(root, 'HEAD~1', index(root)).problems,
+    ).toHaveLength(1);
+  });
+
+  it('does not charge a moved test file for titles it already had', () => {
+    const {root, write} = repo({
+      [record]: '| FR6 | Gap: no size precedence. |\n',
+      'packages/core/src/Stack/Stack.test.tsx':
+        "it('puts size first (FR6)', () => {});\nit('a', () => {});\nit('b', () => {});\n",
+    });
+    fs.mkdirSync(path.join(root, 'packages/core/src/Stack/__tests__'), {
+      recursive: true,
+    });
+    fs.renameSync(
+      path.join(root, 'packages/core/src/Stack/Stack.test.tsx'),
+      path.join(root, 'packages/core/src/Stack/__tests__/Stack.test.tsx'),
+    );
+    write({});
+    expect(gapLinesLeftByTests(root, 'HEAD~1', index(root)).problems).toEqual(
+      [],
+    );
+  });
+
+  it('passes when the change deletes the gap line', () => {
+    const {root, write} = repo({
+      [record]: '| FR6 | Gap: no size precedence. |\n| FR7 | Gap: other. |\n',
+      'packages/core/src/Stack/Stack.test.tsx': '\n',
+    });
+    write({
+      [record]: '| FR7 | Gap: other. |\n',
+      'packages/core/src/Stack/Stack.test.tsx':
+        "it('puts size first (FR6)', () => {});\n",
+    });
+    expect(gapLinesLeftByTests(root, 'HEAD~1', index(root)).problems).toEqual(
+      [],
+    );
+  });
+
+  it('passes when the change edits the gap line', () => {
     const {root, write} = repo({
       [record]: '| FR6 | Evidence gap: no test asserts size precedence |\n',
       'packages/core/src/Stack/Stack.test.tsx': '\n',
@@ -129,6 +195,51 @@ describe('gapLinesLeftByTests', () => {
     write({
       'packages/core/src/Stack/Stack.test.tsx':
         "it('puts size first (FR6)', () => {});\n",
+    });
+    expect(gapLinesLeftByTests(root, 'HEAD~1', index(root)).problems).toEqual(
+      [],
+    );
+  });
+
+  it('warns, and does not fail, on a gap that starts a later sentence of a cell', () => {
+    const {root, write} = repo({
+      [record]:
+        '| FR6 | tests | Lost size fails. Evidence gap: no nested case. |\n',
+      'packages/core/src/Stack/Stack.test.tsx': '\n',
+    });
+    write({
+      'packages/core/src/Stack/Stack.test.tsx':
+        "it('puts size first (FR6)', () => {});\n",
+    });
+    const result = gapLinesLeftByTests(root, 'HEAD~1', index(root));
+    expect(result.problems).toEqual([]);
+    expect(result.warnings).toEqual([
+      expect.stringContaining('the gap for FR6 may be closed'),
+    ]);
+  });
+
+  it('warns, and does not fail, on a requirement gap', () => {
+    const {root, write} = repo({
+      [record]: '- FR6 gap: a nested provider is ignored.\n',
+      'packages/core/src/Stack/Stack.test.tsx': '\n',
+    });
+    write({
+      'packages/core/src/Stack/Stack.test.tsx':
+        "it('puts size first (FR6)', () => {});\n",
+    });
+    const result = gapLinesLeftByTests(root, 'HEAD~1', index(root));
+    expect(result.problems).toEqual([]);
+    expect(result.warnings).toHaveLength(1);
+  });
+
+  it('reads bare ids only in a test file named for its record', () => {
+    const {root, write} = repo({
+      [record]: '| FR6 | Gap: no size precedence. |\n',
+      'packages/core/src/Stack/StackGroupTracking.test.tsx': '\n',
+    });
+    write({
+      'packages/core/src/Stack/StackGroupTracking.test.tsx':
+        "it('tracks the group (FR6)', () => {});\n",
     });
     expect(gapLinesLeftByTests(root, 'HEAD~1', index(root)).problems).toEqual(
       [],

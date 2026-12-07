@@ -2626,6 +2626,7 @@ async function main() {
       loadKnowledgeIndex(root),
     );
     if (gaps.skipped) console.warn(gaps.skipped);
+    for (const warning of gaps.warnings) console.warn(warning);
     problems.push(...gaps.problems);
     const repositoryFiles = repositoryFileList(root);
     const changes = repositoryFiles
