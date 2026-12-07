@@ -1,0 +1,71 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+#
+# Format drift: the TypeScript and Markdown files on main that are not
+# formatted with the repository's Prettier settings. Lint checks only the
+# files a pull request changes, with the same patterns as the pre-commit hook
+# (`*.ts`, `*.tsx`, `*.md`), so an unformatted file lands quietly and then
+# fails the next pull request that touches it. This lists them weekly and on
+# demand. It fails when a file that ships to no consumer and is no record is
+# unformatted (anyone can format it), and only warns on a shipped file or a
+# record, which the next change to it formats (.github/scripts/format-drift.mjs).
+# It fails too when Prettier cannot read a file. It gates no pull request and
+# is no required check.
+
+name: Format drift
+
+on:
+  schedule:
+    - cron: '37 6 * * 0'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: format-drift
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      # Prettier alone, at the version the lockfile pins for the root package,
+      # as lint installs it for a change that installs no dependencies.
+      - name: Install Prettier
+        run: |
+          set -eu
+          version=$(awk '/^importers:/ {i = 1} i && /^  \.:$/ {r = 1; next} r && /^  [^ ]/ {exit} r && /^      prettier:$/ {p = 1; next} p && /version:/ {print $2; exit}' pnpm-lock.yaml | sed 's/(.*//')
+          if [ -z "$version" ]; then
+            echo '::error title=Prettier version::pnpm-lock.yaml pins no Prettier version for the root package.'
+            exit 1
+          fi
+          npm install --no-save --no-package-lock --ignore-scripts --loglevel=error \
+            --prefix "$RUNNER_TEMP/prettier" "prettier@$version"
+
+      - name: List unformatted files
+        run: |
+          set -eu
+          # Prettier exits 1 when it lists a file and 2 when it cannot read
+          # one. Each batch exits 0 for a 0 or a 1, and 255 for anything else,
+          # which stops xargs with its own status (124). So xargs exits 0 when
+          # Prettier only lists files, and a listed file never hides a file
+          # Prettier failed on.
+          status=0
+          git ls-files -z -- '*.ts' '*.tsx' '*.md' |
+            xargs -0 -r sh -c '"$0" --list-different --ignore-unknown "$@"; s=$?; [ "$s" -le 1 ] || exit 255' \
+              "$RUNNER_TEMP/prettier/node_modules/.bin/prettier" > "$RUNNER_TEMP/unformatted" || status=$?
+          if [ "$status" -ne 0 ]; then
+            echo "::error title=Prettier failed::Prettier could not read a file (xargs exited with $status); see the error above. Lint fails the next pull request that changes it."
+            exit 1
+          fi
+          node .github/scripts/format-drift.mjs --files "$RUNNER_TEMP/unformatted"
