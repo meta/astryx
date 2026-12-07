@@ -14,7 +14,8 @@
  *   removed while its sheet is open returns focus to the flow's opener, with
  *   and without the scrim; a flow whose step mounts an autoFocus field as it
  *   opens returns focus to its opener (FR12, FR9); a flow without its scrim
- *   whose opener sits in a same-origin frame returns focus to that opener.
+ *   in a same-origin frame returns focus to its opener, in the frame or in
+ *   the page.
  * @position jsdom stubs the dialog methods and implements neither `inert` nor
  *   the browser's own focus return, so only a browser shows where focus ends.
  */
@@ -145,3 +146,26 @@ for (const close of ['click', 'keyboard'] as const) {
     await expect(opener).toBeFocused();
   });
 }
+
+test('a flow without its scrim in a frame returns focus to the page control that opened it', async ({
+  page,
+}) => {
+  await page.goto(
+    `${storybook.origin}/iframe.html?id=core-bottomsheetswitcher--no-scrim-in-frame&viewMode=story`,
+  );
+  const opener = page.getByRole('button', {
+    name: 'Start from the page',
+    exact: true,
+  });
+  await opener.scrollIntoViewIfNeeded();
+  await opener.focus();
+  await page.keyboard.press('Enter');
+  const frame = page.frameLocator('iframe[title="Embedded frame"]');
+  const done = frame.getByRole('button', {name: 'Done', exact: true});
+  await expect(done).toBeVisible();
+  await done.scrollIntoViewIfNeeded();
+  await done.focus();
+  await page.keyboard.press('Enter');
+  await expect(frame.getByRole('dialog')).toBeHidden();
+  await expect(opener).toBeFocused();
+});

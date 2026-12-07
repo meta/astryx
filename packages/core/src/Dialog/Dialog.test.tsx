@@ -1404,6 +1404,33 @@ describe('Dialog', () => {
         expect(opener).toHaveFocus();
       });
 
+      it('returns focus to the control in the page that opened a dialog whose autoFocus button took focus', () => {
+        // The key mounts a new button, so its autoFocus runs as the dialog
+        // opens, rather than React reusing the closed dialog's button.
+        const pick = (
+          <button key="pick" type="button" autoFocus>
+            Pick
+          </button>
+        );
+        const {rerender} = render(
+          <PageOpensSecondDocumentFieldDialog isOpen={false} field={pick} />,
+        );
+        const opener = screen.getByRole('button', {
+          name: 'Open from the page',
+        });
+        opener.focus();
+
+        rerender(
+          <PageOpensSecondDocumentFieldDialog isOpen={true} field={pick} />,
+        );
+        expect(secondDocument.activeElement?.textContent).toBe('Pick');
+
+        rerender(
+          <PageOpensSecondDocumentFieldDialog isOpen={false} field={pick} />,
+        );
+        expect(opener).toHaveFocus();
+      });
+
       it('returns focus to the control in the page when the dialog mounts open with a field that took focus', async () => {
         function Harness({open}: {open: boolean}) {
           return (

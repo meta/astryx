@@ -405,6 +405,44 @@ describe('BottomSheet close order for focus', () => {
     expect(opener).toHaveFocus();
   });
 
+  it('returns focus to a focusable SVG control that opened a sheet whose autoFocus field took focus', () => {
+    function SvgSearchSheet() {
+      const [isOpen, setIsOpen] = useState(false);
+      return (
+        <>
+          <svg
+            tabIndex={0}
+            role="button"
+            aria-label="Filters"
+            onClick={() => setIsOpen(true)}
+          />
+          <BottomSheet isOpen={isOpen} onOpenChange={setIsOpen} label="Filters">
+            {isOpen && (
+              <>
+                <input aria-label="Search" autoFocus />
+                <button type="button" onClick={() => setIsOpen(false)}>
+                  Done
+                </button>
+              </>
+            )}
+          </BottomSheet>
+        </>
+      );
+    }
+    render(<SvgSearchSheet />);
+    const opener = screen.getByRole('button', {name: 'Filters'});
+    act(() => opener.focus());
+    fireEvent.click(opener);
+    expect(screen.getByRole('textbox', {name: 'Search'})).toHaveFocus();
+
+    const done = screen.getByRole('button', {name: 'Done'});
+    act(() => done.focus());
+    fireEvent.click(done);
+    finishExit();
+
+    expect(opener).toHaveFocus();
+  });
+
   it('opens again usable after a close that returned focus to the opener', async () => {
     const opener = openFilters();
     const done = screen.getByRole('button', {name: 'Done'});

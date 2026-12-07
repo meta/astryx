@@ -679,8 +679,9 @@ export function Dialog({
   // Syncs the entrance offset in the dialog's style with the opener's
   // position, before the frame paints. It runs before the Effect below opens
   // the dialog, and again when an open dialog's variant starts to travel,
-  // which replays its entrance. Only the travelling keyframes use the offset, so an entrance that does not travel skips the
-  // read, which can force layout.
+  // which replays its entrance. Only the travelling keyframes use the offset,
+  // so an entrance that does not travel skips the read, which can force
+  // layout.
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
     if (isInline || !isOpen || dialog == null) {

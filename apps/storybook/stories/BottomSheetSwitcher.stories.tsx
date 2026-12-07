@@ -677,8 +677,9 @@ function AutoFocusStepExample() {
 }
 
 /**
- * A flow without its scrim that renders, with its opener, into a same-origin
- * frame. The page's styles are copied into the frame.
+ * A flow without its scrim that renders into a same-origin frame. It opens
+ * from a control in the frame or from one in the page. The page's styles are
+ * copied into the frame.
  */
 function FrameNoScrimExample() {
   const [activeSheet, setActiveSheet] = useState<string | null>(null);
@@ -697,6 +698,10 @@ function FrameNoScrimExample() {
   }, []);
   return (
     <>
+      <Button
+        label="Start from the page"
+        onClick={() => setActiveSheet('step')}
+      />
       <iframe
         ref={attachFrame}
         title="Embedded frame"
