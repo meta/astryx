@@ -7,11 +7,10 @@
  * becomes `language={createCodeLanguage({name: 'x', identifiers: ['x'],
  * tokenize: fn})}` (`component:CodeBlock` FR13). The custom language paints
  * with the same function, labels `x`, and reflects `data-language="x"`, so the
- * block looks the same. `createCodeLanguage` is imported from
- * `@astryxdesign/core/CodeBlock` when the file does not import it yet, under
- * a free alias when the file already binds the name to something else. A
- * `tokenizer` that is a name or a call-free property may be undefined at run
- * time, so it is guarded: `fn ? createCodeLanguage({...}) : 'x'`.
+ * block looks the same. Reuse a `createCodeLanguage` value import visible at
+ * every rewrite. Otherwise import it from `@astryxdesign/core/CodeBlock` under
+ * a free name. A `tokenizer` name or property may be undefined at run time,
+ * so the transform uses `fn ? createCodeLanguage({...}) : 'x'`.
  *
  * Built on the shared `transformProp` helper, so it does not follow
  * variables, helpers, wrappers, or types. Where a CodeBlock writes
@@ -26,7 +25,7 @@
  * added once, so a second run changes nothing.
  */
 
-import {transformProp} from '../../transform-prop.mjs';
+import {isModuleBinding, transformProp} from '../../transform-prop.mjs';
 
 export const meta = {
   title: 'Migrate CodeBlock tokenizer to a custom language',
@@ -145,23 +144,62 @@ function addComment(j, node, text) {
   return true;
 }
 
+/** @param {{importKind?: string}} node */
+function isValueImport(node) {
+  return node.importKind == null || node.importKind === 'value';
+}
+
 /**
- * The local name `createCodeLanguage` is imported under, adding the import
- * when the file has none.
+ * Enum names, enum members and names in merged namespaces can resolve to
+ * TypeScript bindings that the shared scope lookup misses.
  * @param {any} j @param {any} root
+ * @returns {Set<string>}
  */
-function ensureCreateImport(j, root) {
+function reservedTypeScriptNames(j, root) {
+  const names = new Set();
+  for (const {id} of root.find(j.TSEnumDeclaration).nodes()) {
+    names.add(id.name);
+  }
+  for (const {id} of root.find(j.TSEnumMember).nodes()) {
+    names.add(id.name ?? id.value);
+  }
+  for (const {name} of root
+    .find(j.TSModuleDeclaration)
+    .find(j.Identifier)
+    .nodes()) {
+    names.add(name);
+  }
+  return names;
+}
+
+/**
+ * A factory name usable at all the rewrite sites.
+ * @param {any} j @param {any} root @param {any[]} sites
+ */
+function ensureCreateImport(j, root, sites) {
+  const reserved = reservedTypeScriptNames(j, root);
   let local = null;
   root
     .find(j.ImportDeclaration)
-    .filter((/** @type {any} */ p) => CORE_IMPORT_RE.test(p.node.source.value))
+    .filter(
+      (/** @type {any} */ p) =>
+        isValueImport(p.node) && CORE_IMPORT_RE.test(p.node.source.value),
+    )
     .forEach((/** @type {any} */ p) => {
       for (const specifier of p.node.specifiers ?? []) {
         if (
           specifier.type === 'ImportSpecifier' &&
-          specifier.imported.name === 'createCodeLanguage'
+          isValueImport(specifier) &&
+          (specifier.imported.name ?? specifier.imported.value) ===
+            'createCodeLanguage'
         ) {
-          local = specifier.local?.name ?? 'createCodeLanguage';
+          const name = specifier.local?.name ?? 'createCodeLanguage';
+          if (
+            !reserved.has(name) &&
+            sites.every(site => isModuleBinding(site, name))
+          ) {
+            local = name;
+          }
         }
       }
     });
@@ -170,7 +208,7 @@ function ensureCreateImport(j, root) {
   }
   // Any other binding of the name (a local import or function) would clash,
   // so the import takes the first free alias instead.
-  const name = freeName(j, root, 'createCodeLanguage');
+  const name = freeName(j, root, 'createCodeLanguage', reserved);
   const specifier =
     name === 'createCodeLanguage'
       ? j.importSpecifier(j.identifier('createCodeLanguage'))
@@ -181,7 +219,7 @@ function ensureCreateImport(j, root) {
   const existing = root.find(j.ImportDeclaration).filter(
     (/** @type {any} */ p) =>
       p.node.source.value === CODEBLOCK_SOURCE &&
-      p.node.importKind !== 'type' &&
+      isValueImport(p.node) &&
       // A namespace import cannot take a named specifier beside it.
       !(p.node.specifiers ?? []).some(
         (/** @type {any} */ s) => s.type === 'ImportNamespaceSpecifier',
@@ -208,9 +246,10 @@ function ensureCreateImport(j, root) {
  * `preferred`, or `preferred` with a numeric suffix, whichever no binding or
  * reference in the file already uses.
  * @param {any} j @param {any} root @param {string} preferred
+ * @param {Set<string>} reserved
  */
-function freeName(j, root, preferred) {
-  const used = new Set();
+function freeName(j, root, preferred, reserved) {
+  const used = new Set(reserved);
   root.find(j.Identifier).forEach((/** @type {any} */ p) => {
     used.add(p.node.name);
   });
@@ -233,7 +272,7 @@ export default function transformer(file, api) {
   const j = api.jscodeshift;
   const root = j(file.source);
   let hasChanges = false;
-  /** @type {Array<() => void>} */
+  /** @type {Array<{path: any, apply: (create: string) => void}>} */
   const rewrites = [];
 
   transformProp(
@@ -281,8 +320,8 @@ export default function transformer(file, api) {
         hasChanges = addComment(j, prop, VALUE_COMMENT) || hasChanges;
         return;
       }
-      rewrites.push(() => {
-        const create = ensureCreateImport(j, root);
+      /** @param {string} create */
+      const apply = create => {
         const value = j.callExpression(j.identifier(create), [
           j.objectExpression([
             j.objectProperty(j.identifier('name'), j.stringLiteral(language)),
@@ -305,12 +344,18 @@ export default function transformer(file, api) {
         opening.attributes = opening.attributes.filter(
           (/** @type {any} */ a) => a !== prop,
         );
-      });
+      };
+      rewrites.push({path: propPath, apply});
     },
   );
 
-  for (const rewrite of rewrites) {
-    rewrite();
+  if (rewrites.length > 0) {
+    const create = ensureCreateImport(
+      j,
+      root,
+      rewrites.map(rewrite => rewrite.path),
+    );
+    for (const rewrite of rewrites) rewrite.apply(create);
     hasChanges = true;
   }
   if (!hasChanges) return undefined;
