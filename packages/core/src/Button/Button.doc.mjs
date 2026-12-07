@@ -182,9 +182,9 @@ export const docs = {
     },
     {
       name: 'endContent',
-      type: 'ReactElement<IconProps> | ReactElement<BadgeProps>',
+      type: 'ReactNode',
       description:
-        'Trailing icon or badge rendered after the label. Ignored when isIconOnly is true. Color is inherited from the button variant.',
+        'Content rendered after the label, such as an icon, a badge or a chevron. Ignored when isIconOnly is true. Color is inherited from the button variant.',
       slotElements: [
         {__element: 'Icon', props: {icon: 'chevronDown', size: 'sm'}},
         {__element: 'Badge', props: {label: '3'}},
@@ -366,9 +366,9 @@ export const docsZh = {
     {name: 'children', type: 'ReactNode', description: '可选的可见内容覆盖；label 仍然是必需的（用于无障碍名称）。大多数情况使用 <Button label="Save" />。'},
     {
       name: 'endContent',
-      type: 'ReactElement<IconProps> | ReactElement<BadgeProps>',
+      type: 'ReactNode',
       description:
-        '标签后方渲染的尾部图标或徽章。仅接受 <Icon> 或 <Badge>。纯图标按钮时忽略。颜色继承自按钮变体。',
+        '标签后方渲染的内容，例如图标、徽章或下拉箭头。纯图标按钮时忽略。颜色继承自按钮变体。',
     },
     {
       name: 'tooltip',
