@@ -168,6 +168,11 @@ the behavior.
   accessible description; long or essential content belongs in a HoverCard or
   Popover, which do take focus; and the alternative, overflow left outside the
   viewport, reaches no one.
+  FR12 limit: a scrolling LayoutContent, LayoutPanel or scrollable StackItem
+  whose content holds nothing focusable is keyboard reachable only where the
+  browser makes a Tab stop of a scroller (Chromium and Firefox do; WebKit makes
+  none), as `component:LayoutContent` AR3, `component:LayoutPanel` AR3 and
+  `component:Stack` AR2 state.
 - **FR13 — Losing overflow does not move focus.** If a focused viewport stops
   overflowing, the system MAY remove it from future sequential navigation but MUST
   NOT move or blur current focus solely because geometry changed.

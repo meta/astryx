@@ -33,11 +33,6 @@ function Lines() {
   ));
 }
 
-/** Read-only text with nothing focusable, as a long page of prose is. */
-function TextLines() {
-  return LINES.map(line => <p key={line}>{line}</p>);
-}
-
 function Frame({children}: {children: ReactNode}) {
   return <div {...stylex.props(styles.frame)}>{children}</div>;
 }
@@ -57,20 +52,6 @@ export const ContentScrolls: StoryObj = {
         content={
           <LayoutContent data-scroll-region>
             <Lines />
-          </LayoutContent>
-        }
-      />
-    </Frame>
-  ),
-};
-
-export const ContentTextOnly: StoryObj = {
-  render: () => (
-    <Frame>
-      <Layout
-        content={
-          <LayoutContent data-scroll-region>
-            <TextLines />
           </LayoutContent>
         }
       />
