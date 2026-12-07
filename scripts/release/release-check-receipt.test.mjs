@@ -57,9 +57,16 @@ function fake({runs = [], units, jobs = {}} = {}) {
               },
             };
           },
-          listJobsForWorkflowRun: async ({run_id}) => ({
-            data: {jobs: jobs[run_id] ?? []},
-          }),
+          listJobsForWorkflowRun: async ({run_id, per_page = 100, page = 1}) => {
+            const all = jobs[run_id] ?? [];
+            const start = (page - 1) * per_page;
+            return {
+              data: {
+                total_count: all.length,
+                jobs: all.slice(start, start + per_page),
+              },
+            };
+          },
         },
       },
     },
@@ -101,6 +108,19 @@ describe('the release-check receipt for a cut commit', () => {
       per_page: 30,
       head_sha: CUT,
     });
+  });
+
+  it('finds release-check past the first page of 100 workflow jobs', async () => {
+    const filler = Array.from({length: 105}, (_, index) => ({
+      name: `shard (${index + 1})`,
+      conclusion: 'success',
+    }));
+    const {result, messages} = await require_({
+      runs: [run(7, CUT)],
+      jobs: {7: [...filler, join('success')]},
+    });
+    expect(result.id).toBe(7);
+    expect(messages.failed).toEqual([]);
   });
 
   it('does not take a maintenance capture of the same commit for a release-check', async () => {
@@ -201,6 +221,40 @@ describe('the full unit run receipt for a cut commit (spec:AST-030 FR21)', () =>
       head_sha: CUT,
       per_page: 30,
     });
+  });
+
+  it('inspects unit legs past the first page of 100 workflow jobs', async () => {
+    const filler = Array.from({length: 100}, (_, index) => ({
+      name: `prep (${index + 1})`,
+      conclusion: 'success',
+    }));
+    const {result, messages} = await unit({
+      runs: [unitRunFor(5, CUT)],
+      jobs: {5: [...filler, ...legs('success')]},
+    });
+    expect(result.id).toBe(5);
+    expect(messages.failed).toEqual([]);
+
+    const failingSecondPage = await unit({
+      runs: [unitRunFor(6, CUT)],
+      jobs: {
+        6: [
+          ...filler,
+          ...legs('success'),
+          {name: 'test-node (5)', conclusion: 'failure'},
+        ],
+      },
+    });
+    expect(failingSecondPage.result).toBeNull();
+  });
+
+  it('refuses a cut commit that is not a full SHA', async () => {
+    const {result, messages, listed} = await unit({}, 'main');
+    expect(result).toBeNull();
+    expect(listed).toEqual([]);
+    expect(messages.failed).toEqual([
+      "The release marker's cut commit is not a full SHA: main",
+    ]);
   });
 
   it('does not take an unnamed run, which tests whatever was the tip when it started', async () => {

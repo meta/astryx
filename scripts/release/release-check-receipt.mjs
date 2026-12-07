@@ -9,6 +9,32 @@
  * @position read by release.yml's stable publish before anything is built
  */
 
+const SHA_RE = /^[0-9a-f]{40}$/;
+const JOBS_PER_PAGE = 100;
+
+/** All jobs for a workflow run across every page. */
+async function listAllJobs({github, owner, repo, runId}) {
+  const jobs = [];
+  for (let page = 1; ; page += 1) {
+    const {data} = await github.rest.actions.listJobsForWorkflowRun({
+      owner,
+      repo,
+      run_id: runId,
+      per_page: JOBS_PER_PAGE,
+      page,
+    });
+    const batch = data.jobs ?? [];
+    jobs.push(...batch);
+    if (
+      batch.length < JOBS_PER_PAGE ||
+      (typeof data.total_count === 'number' && jobs.length >= data.total_count)
+    ) {
+      break;
+    }
+  }
+  return jobs;
+}
+
 /**
  * Whether a ci.yml run is a passing canonical release-check: its
  * `release-check` join succeeded. A maintenance capture, also a dispatch of
@@ -16,14 +42,7 @@
  */
 async function passedReleaseCheck({github, owner, repo, run}) {
   if (run.conclusion !== 'success') return false;
-  const {
-    data: {jobs},
-  } = await github.rest.actions.listJobsForWorkflowRun({
-    owner,
-    repo,
-    run_id: run.id,
-    per_page: 100,
-  });
+  const jobs = await listAllJobs({github, owner, repo, runId: run.id});
   return jobs.some(
     job => job.name === 'release-check' && job.conclusion === 'success',
   );
@@ -73,7 +92,7 @@ export async function lastCheckedMain({github, owner, repo}) {
  * there.
  */
 export async function requireReleaseCheck({github, core, owner, repo, sha}) {
-  if (!/^[0-9a-f]{40}$/.test(sha ?? '')) {
+  if (!SHA_RE.test(sha ?? '')) {
     core.setFailed(`The release marker's cut commit is not a full SHA: ${sha}`);
     return null;
   }
@@ -105,14 +124,7 @@ async function recutAdvice({github, owner, repo}) {
  */
 async function passedUnitRun({github, owner, repo, run}) {
   if (run.conclusion !== 'success') return false;
-  const {
-    data: {jobs},
-  } = await github.rest.actions.listJobsForWorkflowRun({
-    owner,
-    repo,
-    run_id: run.id,
-    per_page: 100,
-  });
+  const jobs = await listAllJobs({github, owner, repo, runId: run.id});
   const legs = prefix => jobs.filter(job => job.name.startsWith(prefix));
   return ['test-ui (', 'test-node ('].every(
     prefix =>
@@ -166,6 +178,10 @@ export async function findUnitRun({github, owner, repo, sha}) {
  * passing release-check normally has one too.
  */
 export async function requireUnitRun({github, core, owner, repo, sha}) {
+  if (!SHA_RE.test(sha ?? '')) {
+    core.setFailed(`The release marker's cut commit is not a full SHA: ${sha}`);
+    return null;
+  }
   const run = await findUnitRun({github, owner, repo, sha});
   if (run) {
     core.info(`Cut commit ${sha} passed the full unit run in ${run.html_url}.`);
