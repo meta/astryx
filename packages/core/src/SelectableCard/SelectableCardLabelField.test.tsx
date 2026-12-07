@@ -96,6 +96,27 @@ describe('SelectableCard labelField (FR7, spec:AST-144 FR7–FR12)', () => {
     expect(data.get('queueOther')).toBe('Use Pulsar');
   });
 
+  it('a password field never describes the control by its text', () => {
+    render(
+      <SelectableCard
+        label="Passcode"
+        isSelected
+        onChange={() => {}}
+        labelField={
+          <TextInput
+            label="Passcode"
+            type="password"
+            value="hunter2"
+            onChange={() => {}}
+          />
+        }
+      />,
+    );
+    expect(
+      screen.getByRole('checkbox', {name: 'Passcode'}),
+    ).toHaveAccessibleDescription('');
+  });
+
   it('an empty field leaves the control with no description', () => {
     render(<Choice initial="other" />);
     expect(control()).toHaveAccessibleDescription('');

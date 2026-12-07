@@ -631,7 +631,8 @@ export function TextInput({
         {inputWrapper}
         {labelFieldHost && (
           <span id={labelFieldHost.textID} hidden>
-            {optimisticValue}
+            {/* A password stays out of the card's description. */}
+            {type === 'password' ? null : optimisticValue}
           </span>
         )}
         {showsDisabledMessage &&

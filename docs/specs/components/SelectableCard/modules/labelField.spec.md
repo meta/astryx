@@ -71,8 +71,10 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 **Owns**
 
-- What a member tells the input in its `labelField`: its label, the input's
-  id, its disabled and picked state, how to pick it, and its control.
+- What a member tells the input in its `labelField`: its label, its
+  control's id, the id the field gives a hidden copy of its text (empty for a
+  password field), its disabled and picked state, how to pick it, and its
+  control.
 
 **Does not own / non-goals**
 
