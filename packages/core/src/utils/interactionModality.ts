@@ -51,12 +51,6 @@ type InteractionModalityStore = {
    * press, and in a store that an older bundle made.
    */
   lastPointerType?: string;
-  /**
-   * Whether this bundle stopped a second document's listeners in the current
-   * task. A hold that is released and taken again in one commit keeps the
-   * press; a real gap forgets it.
-   */
-  isStoppedThisTask?: boolean;
   isListening: boolean;
   /** Mounted consumers holding a second document's listeners. */
   consumers?: number;
@@ -197,11 +191,6 @@ function trackInteractionModalityIn(targetDocument: Document): () => void {
   }
   const store = getStore(targetDocument);
   store.consumers = (store.consumers ?? 0) + 1;
-  // A press kept while nothing listened is stale. Another bundle can stop the
-  // listeners without forgetting the press, so the check runs here too.
-  if (!store.isListening && store.isStoppedThisTask !== true) {
-    store.lastPointerType = undefined;
-  }
   setListening(targetDocument, store, true);
   let isReleased = false;
   return () => {
@@ -212,30 +201,8 @@ function trackInteractionModalityIn(targetDocument: Document): () => void {
     store.consumers = (store.consumers ?? 1) - 1;
     if (store.consumers === 0) {
       setListening(targetDocument, store, false);
-      forgetPressUnlessHeldAgain(store);
     }
   };
-}
-
-/**
- * Forget a second document's last press once its listeners stop, unless a
- * consumer takes the document again in the same task. A re-render releases
- * and takes the hold in one commit, and no input event can arrive before the
- * microtask, so that press is still current. Without a press, the caller
- * falls back to the trigger's own press.
- */
-function forgetPressUnlessHeldAgain(store: InteractionModalityStore): void {
-  if (typeof queueMicrotask !== 'function') {
-    store.lastPointerType = undefined;
-    return;
-  }
-  store.isStoppedThisTask = true;
-  queueMicrotask(() => {
-    store.isStoppedThisTask = false;
-    if (!store.isListening) {
-      store.lastPointerType = undefined;
-    }
-  });
 }
 
 /** What a component gets from its one modality call. */
@@ -396,9 +363,10 @@ export function isTextEntrySincePointer(
 }
 
 /**
- * Whether the last pointer press in `target`'s document, or the page's, was a
- * finger or a pen. Undefined before the first press, and in a store that an
- * older bundle made, which does not record the press's pointer type.
+ * Whether the last pointer press in the page's document was a finger or a
+ * pen. Undefined before the first press, for a node in a second document, and
+ * in a store that an older bundle made, which does not record the press's
+ * pointer type.
  */
 export function isLastPointerPressTouch(
   target?: Document | Node | null,
@@ -411,7 +379,13 @@ export function isLastPointerPressTouch(
       : target.nodeType === 9
         ? (target as Document)
         : target.ownerDocument;
-  if (targetDocument == null) {
+  // A second document hears input only while a consumer there is mounted, so
+  // its record can miss a press or keep an old one. Only the page's own
+  // record answers; elsewhere the caller uses the trigger's own press.
+  if (
+    targetDocument == null ||
+    (typeof document !== 'undefined' && targetDocument !== document)
+  ) {
     return undefined;
   }
   const pointerType = getStore(targetDocument).lastPointerType;
