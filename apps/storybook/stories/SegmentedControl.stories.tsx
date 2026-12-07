@@ -65,6 +65,28 @@ export const Default: Story = {
   },
 };
 
+/**
+ * A clearable control: a click, a tap, or Space on the selected segment clears
+ * it, and `onChange` receives `null`. Enter, the arrow keys and a drag that
+ * lifts on the selected segment never clear.
+ */
+export const Clearable: Story = {
+  render: () => {
+    const [value, setValue] = useState<string | null>('grid');
+    return (
+      <SegmentedControl
+        isClearable
+        value={value}
+        onChange={setValue}
+        label="View mode">
+        <SegmentedControlItem value="grid" label="Grid" />
+        <SegmentedControlItem value="list" label="List" />
+        <SegmentedControlItem value="table" label="Table" />
+      </SegmentedControl>
+    );
+  },
+};
+
 /** Segments too narrow for their labels: a Latin label keeps its start under a right-to-left page. */
 export const TruncatedLabels: Story = {
   render: () => {

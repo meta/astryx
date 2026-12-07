@@ -396,6 +396,12 @@ export function useSegmentedTouchTracking(
             // click, inside the lift's event; its onClick may veto it.
             tracker.end();
           } else {
+            if (!isTap && lifted != null) {
+              // A drag that lifts on the selected segment commits nothing.
+              // The browser's own click for it still comes when the press
+              // began there; the guard takes it, so it never clears.
+              armClickGuard(track.ownerDocument);
+            }
             tracker.cancel();
           }
           break;

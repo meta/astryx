@@ -17,7 +17,7 @@
  * - /packages/cli/assets/templates/blocks/components/SegmentedControl/ (showcase blocks)
  */
 
-import React, {type ReactNode} from 'react';
+import React, {useRef, type KeyboardEvent, type ReactNode} from 'react';
 import {joinAriaIDs} from '../utils/inputAria';
 import {segmentDisabledProps} from '../privateAttributes/segmentDisabled.stylex';
 import {segmentTitleProps} from '../privateAttributes/segmentTitle.stylex';
@@ -210,6 +210,7 @@ export function SegmentedControlItem({
   icon,
   isDisabled = false,
   onClick: onClickProp,
+  onKeyDown: onKeyDownProp,
   xstyle,
   className,
   style,
@@ -224,17 +225,32 @@ export function SegmentedControlItem({
   const size: SegmentedControlSize = ctx.size;
   const isFill = ctx.layout === 'fill';
 
-  // Consumer-first: a consumer onClick can call preventDefault() to opt out of
-  // selection; otherwise selection proceeds when enabled and not selected.
-  // A disabled segment invokes no caller callback (spec:AST-085 FR2), so the
-  // consumer onClick is left out while it is disabled, including the selected
-  // segment of a group disabled with a reason, which stays focusable.
+  // Consumer-first: a consumer onClick can call preventDefault() to opt out.
+  // A disabled segment calls no caller callback. So its consumer onClick is
+  // left out, also on the selected segment of a group disabled with a reason,
+  // which stays focusable.
+  // Enter on a segment arrives as a click with no pointer, as Space does. The
+  // key that started a keyboard click tells them apart: Enter never clears.
+  const keyRef = useRef<string | null>(null);
   const handleClick = composeEventHandlers(
     isItemDisabled ? undefined : onClickProp,
-    () => {
-      if (!isItemDisabled && !isSelected) {
-        ctx.onChange(value);
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      const isEnterClick = event.detail === 0 && keyRef.current === 'Enter';
+      keyRef.current = null;
+      if (isItemDisabled) {
+        return;
       }
+      if (!isSelected) {
+        ctx.onChange(value);
+      } else if (ctx.isClearable && !isEnterClick) {
+        ctx.clear?.(event.currentTarget);
+      }
+    },
+  );
+  const handleKeyDown = composeEventHandlers(
+    isItemDisabled ? undefined : onKeyDownProp,
+    (event: KeyboardEvent<HTMLButtonElement>) => {
+      keyRef.current = event.key;
     },
   );
 
@@ -267,6 +283,7 @@ export function SegmentedControlItem({
       // selected segment, the group places the stop (SegmentedControl FR2).
       tabIndex={isSelected ? 0 : -1}
       onClick={handleClick}
+      onKeyDown={handleKeyDown}
       {...mergeProps(
         themeProps('segmented-control-item', {
           size,

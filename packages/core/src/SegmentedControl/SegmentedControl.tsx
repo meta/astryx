@@ -41,11 +41,14 @@ import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useTouchPresentation} from '../utils/touchPresentation';
 import {useSegmentedSelectionMotion} from './useSegmentedSelectionMotion';
 
-export interface SegmentedControlProps extends Omit<
-  BaseProps<HTMLDivElement>,
-  'onChange'
-> {
-  ref?: React.Ref<HTMLDivElement>;
+/** One selected value; activating the selected segment changes nothing. */
+interface SegmentedControlSelection {
+  /**
+   * Whether a click, a tap, or Space on the selected segment clears the
+   * control.
+   * @default false
+   */
+  isClearable?: false;
   /**
    * The currently selected value (controlled).
    */
@@ -54,6 +57,31 @@ export interface SegmentedControlProps extends Omit<
    * Callback fired when a segment is selected.
    */
   onChange: (value: string) => void;
+}
+
+/** One selected value or none; a second press on the selected segment clears it. */
+interface SegmentedControlClearableSelection {
+  /**
+   * Whether a click, a tap, or Space on the selected segment clears the
+   * control.
+   */
+  isClearable: true;
+  /**
+   * The currently selected value (controlled); `null` while none is selected.
+   */
+  value: string | null;
+  /**
+   * Callback fired when a segment is selected, or with `null` when a click, a
+   * tap, or Space on the selected segment clears the control.
+   */
+  onChange: (value: string | null) => void;
+}
+
+interface SegmentedControlBaseProps extends Omit<
+  BaseProps<HTMLDivElement>,
+  'onChange'
+> {
+  ref?: React.Ref<HTMLDivElement>;
   /**
    * Accessible label for the radio group (used as aria-label, never rendered visually).
    */
@@ -94,6 +122,17 @@ export interface SegmentedControlProps extends Omit<
    */
   children: ReactNode;
 }
+
+/** The props of a SegmentedControl whose selected segment does not clear. */
+export interface SegmentedControlProps
+  extends SegmentedControlBaseProps, SegmentedControlSelection {}
+
+/** The props of a SegmentedControl whose selected segment clears on a second press. */
+export interface SegmentedControlClearableProps
+  extends SegmentedControlBaseProps, SegmentedControlClearableSelection {}
+
+type SegmentedControlAnyProps = SegmentedControlBaseProps &
+  (SegmentedControlSelection | SegmentedControlClearableSelection);
 
 // =============================================================================
 // Styles
@@ -306,7 +345,8 @@ const sizeStyles = stylex.create({
 export function SegmentedControl({
   ref,
   value,
-  onChange,
+  onChange: onChangeProp,
+  isClearable = false,
   label,
   size: sizeProp,
   layout = 'hug',
@@ -321,8 +361,11 @@ export function SegmentedControl({
   onBlur: onBlurProp,
   'aria-describedby': ariaDescribedByProp,
   ...rest
-}: SegmentedControlProps) {
+}: SegmentedControlAnyProps) {
   const size = useSize(sizeProp, 'md');
+  // The two value shapes share one handler; only a clearable control ever
+  // passes it null.
+  const onChange = onChangeProp as (value: string | null) => void;
   // A touch device (a coarse primary pointer) gets UIKit's motion: the
   // selection slides on a spring. Under a mouse it slides on the theme's
   // duration and easing.
@@ -333,9 +376,16 @@ export function SegmentedControl({
   // A lift outside the control commits nothing.
   const {selection, attachTrack} = useSegmentedSelectionMotion(
     trackRef,
-    value,
+    value ?? '',
     isTouchPresentation,
     !isDisabled,
+  );
+  const clear = useCallback(
+    (segment: HTMLElement) => {
+      selection.clearing(segment);
+      onChange(null);
+    },
+    [selection, onChange],
   );
 
   // Disabled-reason tooltip. Applies to the whole-group disabled state. The
@@ -433,8 +483,11 @@ export function SegmentedControl({
 
   const contextValue = useMemo(
     () => ({
-      value,
+      // The segments read a cleared control as none selected.
+      value: value ?? '',
       onChange,
+      isClearable,
+      clear,
       size,
       layout,
       isDisabled,
@@ -446,6 +499,8 @@ export function SegmentedControl({
     [
       value,
       onChange,
+      isClearable,
+      clear,
       size,
       layout,
       isDisabled,

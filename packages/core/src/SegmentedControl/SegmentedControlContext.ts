@@ -35,6 +35,10 @@ export interface SegmentedControlContextValue {
    * segments drop their CSS transitions.
    */
   isTouchPresentation?: boolean;
+  /** Whether a click, a tap, or Space on the selected segment clears it. */
+  isClearable?: boolean;
+  /** Clears the control from its selected `segment`. */
+  clear?: (segment: HTMLElement) => void;
 }
 
 export const SegmentedControlContext =
