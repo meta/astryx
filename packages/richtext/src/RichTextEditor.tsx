@@ -81,6 +81,7 @@ import {TablePastePlugin} from './internal/TablePastePlugin';
 import {CodeBackspacePlugin} from './internal/CodeBackspacePlugin';
 import {CodeBlockHeaderPlugin} from './internal/CodeBlockHeaderPlugin';
 import {CodePastePlugin} from './internal/CodePastePlugin';
+import {withoutRefusedLinks} from './internal/loadedLinks';
 import {CodeSyntaxPlugin} from './internal/CodeSyntaxPlugin';
 import {BlockDirectionPlugin} from './internal/BlockDirectionPlugin';
 import {CodeTabPlugin} from './internal/CodeTabPlugin';
@@ -613,7 +614,10 @@ export const RichTextEditor = function RichTextEditor({
       // which seeds the empty document with one paragraph — what
       // LexicalComposer did when no `editorState` was given. `null` would mean
       // "start from a genuinely empty root".
-      $initialEditorState: defaultValue ?? undefined,
+      // A loaded link whose destination core Markdown refuses becomes its
+      // text, as a Markdown import of the same link does.
+      $initialEditorState:
+        defaultValue == null ? undefined : withoutRefusedLinks(defaultValue),
       onError(error: Error) {
         // Surface errors to the host app rather than swallowing them.
         throw error;

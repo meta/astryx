@@ -389,7 +389,7 @@ function angleDestinationEnd(
  * source: its own parser decides, so both surfaces refuse the same
  * destinations by one policy.
  */
-function coreRefusesDestination(destination: string): boolean {
+export function coreRefusesDestination(destination: string): boolean {
   const probe = `[x](${destination})`;
   const [only, ...rest] = parseInlineAst(probe);
   return rest.length === 0 && only?.type === 'text' && only.value === probe;
