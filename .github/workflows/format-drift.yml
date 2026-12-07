@@ -5,10 +5,11 @@
 # files a pull request changes, with the same patterns as the pre-commit hook
 # (`*.ts`, `*.tsx`, `*.md`), so an unformatted file lands quietly and then
 # fails the next pull request that touches it. This lists them weekly and on
-# demand. It fails when a file that ships to no consumer is unformatted (its
-# fix needs no Changeset), and only warns on a shipped file, which the next
-# change to its package formats (.github/scripts/format-drift.mjs). It gates
-# no pull request and is no required check.
+# demand. It fails when a file that ships to no consumer and is no record is
+# unformatted (anyone can format it), and only warns on a shipped file or a
+# record, which the next change to it formats (.github/scripts/format-drift.mjs).
+# It fails too when Prettier cannot read a file. It gates no pull request and
+# is no required check.
 
 name: Format drift
 
@@ -54,13 +55,16 @@ jobs:
       - name: List unformatted files
         run: |
           set -eu
+          # Prettier exits 1 when it lists a file and 2 when it cannot read
+          # one. Each batch maps a 2 to 255, which stops xargs with its own
+          # status (124), so a listed file can never hide a file Prettier
+          # failed on; xargs exits 123 for listed files alone.
           status=0
           git ls-files -z -- '*.ts' '*.tsx' '*.md' |
-            xargs -0 -r "$RUNNER_TEMP/prettier/node_modules/.bin/prettier" \
-              --list-different --ignore-unknown > "$RUNNER_TEMP/unformatted" || status=$?
-          # Prettier exits 1 when it lists a file; any other failure is its own.
-          if [ "$status" -ne 0 ] && [ ! -s "$RUNNER_TEMP/unformatted" ]; then
-            echo "::error title=Prettier failed::Prettier failed (xargs exited with $status); see the error above."
-            exit "$status"
+            xargs -0 -r sh -c '"$0" --list-different --ignore-unknown "$@"; s=$?; [ "$s" -le 1 ] || exit 255' \
+              "$RUNNER_TEMP/prettier/node_modules/.bin/prettier" > "$RUNNER_TEMP/unformatted" || status=$?
+          if [ "$status" -ne 0 ] && [ "$status" -ne 123 ]; then
+            echo "::error title=Prettier failed::Prettier could not read a file (xargs exited with $status); see the error above. Lint fails the next pull request that changes it."
+            exit 1
           fi
           node .github/scripts/format-drift.mjs --files "$RUNNER_TEMP/unformatted"

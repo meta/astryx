@@ -2,7 +2,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file Format drift: the files on a branch that lint would fail on touch.
+ * @file Format drift: the unformatted TypeScript and Markdown files on a branch.
  * @input `--files <file>`: the files Prettier lists as unformatted
  *   (`--list-different`), one per line; `--root <dir>` (the checkout,
  *   default the repository); `--rev <ref>` (default HEAD); `--summary <file>`

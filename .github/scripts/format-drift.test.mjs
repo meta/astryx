@@ -157,6 +157,9 @@ describe('format-drift.yml', () => {
     expect(job.permissions).toEqual({contents: 'read'});
     const list = job.steps.find(step => step.name === 'List unformatted files');
     expect(list.run).toContain("git ls-files -z -- '*.ts' '*.tsx' '*.md'");
+    // A file Prettier cannot read fails the run even while others are listed.
+    expect(list.run).toContain('[ "$s" -le 1 ] || exit 255');
+    expect(list.run).toContain('[ "$status" -ne 123 ]');
     expect(list.run).toContain('node .github/scripts/format-drift.mjs');
     // The same patterns lint's changed-file check reads.
     const lint = fs.readFileSync(
