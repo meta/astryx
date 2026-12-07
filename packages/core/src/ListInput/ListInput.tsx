@@ -68,6 +68,7 @@ import {
   typeScaleVars,
 } from '../theme/tokens.stylex';
 import {joinAriaIDs} from '../utils/inputAria';
+import {isFocusDetached} from '../utils/isFocusDetached';
 import {mergeProps} from '../utils/mergeProps';
 import {
   useListInputPendingChanges,
@@ -771,6 +772,30 @@ export function ListInput<T>({
   // The record the owner added attaches in the commit that applies the add,
   // before it paints. Its fields' ref callback focuses its first field and
   // keeps Add under the pointer.
+  // Probe (option B): an added record applies its own request as it
+  // attaches, in page order, instead of the pending-change sync.
+  const applyAttachedRecord = (itemKey: string) => {
+    const pendingChange = pendingChangesRef.current.get(itemKey);
+    if (pendingChange == null || pendingChange.type !== 'add') {
+      return;
+    }
+    pendingChangesRef.current.delete(itemKey);
+    const keys = value.map(item => String(getItemKey(item)));
+    announce(pendingChange.announcement(keys));
+    const pendingFocus = pendingChange.focus;
+    if (pendingFocus == null) {
+      return;
+    }
+    const doc = groupRef.current?.ownerDocument ?? document;
+    if (
+      doc.activeElement !== pendingChange.focusedBefore &&
+      !isFocusDetached(doc)
+    ) {
+      return;
+    }
+    resolveFocus(pendingFocus, keys)?.focus();
+  };
+
   const anchorAddedRecord = (itemKey: string) => {
     const pendingAnchor = pendingAddScrollAnchorRef.current;
     if (pendingAnchor == null || pendingAnchor.itemKey !== itemKey) {
@@ -1113,6 +1138,7 @@ export function ListInput<T>({
                               } else {
                                 fieldsRef.current.set(itemKeyString, node);
                                 anchorAddedRecord(itemKeyString);
+                                applyAttachedRecord(itemKeyString);
                               }
                             }}
                             {...stylex.props(
