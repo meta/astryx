@@ -146,6 +146,41 @@ export const SomethingElse: Story = {
   },
 };
 
+export const SomethingElseWithDetails: Story = {
+  name: 'Something else with details (labelField)',
+  render: () => {
+    const [queue, setQueue] = useState<string | null>(null);
+    const [other, setOther] = useState('');
+    return (
+      <SelectableCardGroup
+        label="Which queue should the ingest service use?"
+        orientation="vertical"
+        value={queue}
+        onChange={setQueue}>
+        <SelectableCard value="kafka" label="Kafka" maxWidth={360}>
+          <Text type="body">Kafka</Text>
+        </SelectableCard>
+        <SelectableCard
+          value="other"
+          label="Something else"
+          maxWidth={360}
+          labelField={
+            <TextInput
+              label="Something else"
+              htmlName="queueOther"
+              value={other}
+              onChange={setOther}
+            />
+          }>
+          <Text type="supporting" color="secondary">
+            Name a queue your team runs.
+          </Text>
+        </SelectableCard>
+      </SelectableCardGroup>
+    );
+  },
+};
+
 export const MultipleChoice: Story = {
   name: 'Multiple choice (checkboxes)',
   render: () => {

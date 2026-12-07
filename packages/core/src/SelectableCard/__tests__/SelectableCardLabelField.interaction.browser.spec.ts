@@ -148,3 +148,22 @@ test("the input's text sits on the same line as the other cards' labels, and its
   ).toBeLessThanOrEqual(1);
   expect(somethingElse.height).toBe(kafka.height);
 });
+
+test("with content under it, the input's box stays above that content", async ({
+  page,
+}) => {
+  await page.goto(
+    `${storybook.origin}/iframe.html?id=core-selectablecardgroup--something-else-with-details&viewMode=story`,
+  );
+  await field(page).waitFor();
+  const gap = await page.evaluate(() => {
+    const input = document.querySelector('input[type="text"]');
+    const box = input?.parentElement?.getBoundingClientRect();
+    const details = [...document.querySelectorAll('span')].find(span =>
+      span.textContent?.startsWith('Name a queue'),
+    );
+    const detailsBox = details?.getBoundingClientRect();
+    return box && detailsBox ? detailsBox.top - box.bottom : NaN;
+  });
+  expect(gap).toBeGreaterThanOrEqual(0);
+});

@@ -51,6 +51,7 @@ import {
   colorVars,
   durationVars,
   easeVars,
+  sizeVars,
   spacingVars,
 } from '../theme/tokens.stylex';
 import type {Elevation, SizeValue, SpacingStep} from '../utils/types';
@@ -109,12 +110,22 @@ const styles = stylex.create({
   labelField: {
     display: 'grid',
     minWidth: 0,
-    // The field's text lines up with the other members' labels: a one-line
-    // field takes a label's line height and overflows it evenly, so its text
-    // centers on the line, beside the indicator.
+    // The field's text lines up with the other members' labels.
     marginInlineStart: `calc(-1 * ${spacingVars['--spacing-2']} - ${borderVars['--border-width']})`,
-    blockSize: {default: null, ':has(input)': '1lh'},
-    alignContent: 'center',
+    // A one-line field is taller than a label line. Its box reaches up by half
+    // the difference, so its text centers beside the indicator.
+    marginBlockStart: {
+      default: null,
+      ':has(input)': `calc((1lh - ${sizeVars['--size-element-md']}) / 2)`,
+    },
+  },
+  // With no content under it, the box also gives back the lower half, so the
+  // card is as tall as a card with a label.
+  labelFieldAlone: {
+    marginBlockEnd: {
+      default: null,
+      ':has(input)': `calc((1lh - ${sizeVars['--size-element-md']}) / 2)`,
+    },
   },
   interactive: {
     // Declared here, on the element that carries the `astryx-selectable-card`
@@ -730,7 +741,12 @@ export function SelectableCard({
     children
   ) : (
     <>
-      <div ref={labelFieldRef} {...stylex.props(styles.labelField)}>
+      <div
+        ref={labelFieldRef}
+        {...stylex.props(
+          styles.labelField,
+          !isRenderable(children) && styles.labelFieldAlone,
+        )}>
         <LabelFieldHostContext value={labelFieldHost}>
           {labelField}
         </LabelFieldHostContext>
