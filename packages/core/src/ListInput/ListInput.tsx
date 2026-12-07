@@ -24,7 +24,6 @@ import {
   use,
   useCallback,
   useId,
-  useLayoutEffect,
   useMemo,
   useRef,
   type Key,
@@ -69,8 +68,11 @@ import {
   typeScaleVars,
 } from '../theme/tokens.stylex';
 import {joinAriaIDs} from '../utils/inputAria';
-import {isFocusDetached} from '../utils/isFocusDetached';
 import {mergeProps} from '../utils/mergeProps';
+import {
+  useListInputPendingChanges,
+  type PendingFocus,
+} from './useListInputPendingChanges';
 import {scrollingAncestors} from '../utils/scrollingAncestor';
 import {themeProps} from '../utils/themeProps';
 
@@ -194,20 +196,6 @@ export interface ListInputProps<T> extends Omit<
   isOptional?: boolean;
   /** Marks the list required. */
   isRequired?: boolean;
-}
-
-type PendingFocus =
-  | {target: 'add'}
-  | {target: 'first-field'; itemKey: string}
-  | {target: 'remove'; itemKey: string; removedIndex: number};
-
-/** A change that ListInput asked its owner for, until a value applies it. */
-interface PendingChange {
-  type: 'add' | 'remove';
-  announcement: (keys: string[]) => string;
-  focusedBefore: Element | null;
-  /** Null when the Add anchor moved it. */
-  focus: PendingFocus | null;
 }
 
 interface PendingAddScrollAnchor {
@@ -696,11 +684,40 @@ export function ListInput<T>({
   const addButtonRef = useRef<HTMLButtonElement>(null);
   const addPointerAnchorTopRef = useRef<number | null>(null);
   const addAnchorFrameRef = useRef<number | null>(null);
-  const pendingChangesRef = useRef(new Map<string, PendingChange>());
   const pendingAddScrollAnchorRef = useRef<PendingAddScrollAnchor | null>(null);
   const t = useComponentTranslator();
   const itemName = itemNameProp ?? t('@astryx.listInput.defaultItemName');
   const announce = useAnnounce();
+  // Each change that ListInput asked for waits on its own record. An add
+  // applies once its key is in the value, a removal once its key is gone.
+  const resolveFocus = useCallback(
+    (pendingFocus: PendingFocus, keys: string[]): HTMLElement | null => {
+      let target: HTMLElement | null = null;
+      if (pendingFocus.target === 'first-field') {
+        target = firstFieldIn(fieldsRef.current.get(pendingFocus.itemKey));
+      } else if (pendingFocus.target === 'remove') {
+        // The planned record can leave in the same value. Then the record now
+        // in the removed record's place takes focus.
+        const neighborKey =
+          keys[Math.min(pendingFocus.removedIndex, keys.length - 1)];
+        target =
+          removeButtonsRef.current.get(pendingFocus.itemKey) ??
+          (neighborKey == null
+            ? undefined
+            : removeButtonsRef.current.get(neighborKey)) ??
+          null;
+      }
+      return target ?? addButtonRef.current;
+    },
+    [],
+  );
+  const {pendingChangesRef, requestChange} = useListInputPendingChanges({
+    value,
+    getItemKey,
+    announce,
+    groupRef,
+    resolveFocus,
+  });
   // Each record row reveals its row actions (Remove and, when reorderable, the
   // reorder handle) on hover or keyboard focus; touch keeps them visible.
   const {getContainerProps, getContentRevealProps} = useContainerReveal();
@@ -826,63 +843,8 @@ export function ListInput<T>({
     }
   };
 
-  // Syncs focus and the live region with the owner's value. Each change that
-  // ListInput asked for waits on its own record. An add applies once its key
-  // is in the value. A removal applies once its key is gone. The owner may
-  // apply changes later, in any order, and may order or replace other records.
-  useLayoutEffect(() => {
-    const pendingChanges = pendingChangesRef.current;
-    if (pendingChanges.size === 0) {
-      return;
-    }
-    const keys = value.map(item => String(getItemKey(item)));
-    let latestApplied: PendingChange | null = null;
-    for (const [itemKey, pendingChange] of pendingChanges) {
-      if (keys.includes(itemKey) === (pendingChange.type === 'add')) {
-        pendingChanges.delete(itemKey);
-        announce(pendingChange.announcement(keys));
-        latestApplied = pendingChange;
-      }
-    }
-    const pendingFocus = latestApplied?.focus;
-    if (latestApplied == null || pendingFocus == null) {
-      return;
-    }
-    const doc = ownerDocumentOf(groupRef.current);
-    // Focus that the user moved elsewhere in the list's document stays there.
-    if (
-      doc.activeElement !== latestApplied.focusedBefore &&
-      !isFocusDetached(doc)
-    ) {
-      return;
-    }
-    let target: HTMLElement | null = null;
-    if (pendingFocus.target === 'first-field') {
-      target = firstFieldIn(fieldsRef.current.get(pendingFocus.itemKey));
-    } else if (pendingFocus.target === 'remove') {
-      // The planned record can leave in the same value. Then the record now in
-      // the removed record's place takes focus.
-      const neighborKey =
-        keys[Math.min(pendingFocus.removedIndex, keys.length - 1)];
-      target =
-        removeButtonsRef.current.get(pendingFocus.itemKey) ??
-        (neighborKey == null
-          ? undefined
-          : removeButtonsRef.current.get(neighborKey)) ??
-        null;
-    }
-    (target ?? addButtonRef.current)?.focus();
-  }, [announce, getItemKey, value]);
-
   const mutationsDisabled = isDisabled || isLoading;
   const hasReachedMax = maxItems != null && value.length >= maxItems;
-
-  const requestChange = (itemKey: string, change: PendingChange) => {
-    const pendingChanges = pendingChangesRef.current;
-    // A record keeps one request. The newest request is last in the map.
-    pendingChanges.delete(itemKey);
-    pendingChanges.set(itemKey, change);
-  };
 
   const prepareAddScrollAnchor = (
     nextValue: T[],
