@@ -5,7 +5,7 @@
 /**
  * @file useMenuHover.ts
  * @input React hooks, useListFocus, useMediaQuery, the shared input stream
- *   (holdMouseMoves, getLastMousePoint, isMouseMove, subscribeInput)
+ *   (holdMouseMoves, getLastMousePoint, isMouseMove)
  * @output useMenuHover hook
  * @position Internal hook for nav heading components, TopNavMenu,
  *   TopNavMegaMenu and DropdownMenuSubMenu
@@ -38,7 +38,6 @@ import {
   getLastMousePoint,
   holdMouseMoves,
   isMouseMove,
-  subscribeInput,
 } from '../utils/inputStream';
 import {isElement, isNode} from '../utils/nodeType';
 
@@ -221,8 +220,21 @@ export function useMenuHover<T extends HTMLElement = HTMLElement>(
   const triggerElRef = useRef<HTMLElement | null>(null);
   /** Removes the document pointer listener that watches the safe triangle. */
   const safeTriangleCleanupRef = useRef<(() => void) | null>(null);
-  /** Removes the document listener that waits for deliberate movement under a stationary pointer. */
+  /** Removes the hover root's listeners that wait for a still mouse to move. */
   const stationaryCleanupRef = useRef<(() => void) | null>(null);
+  /** Keeps the trigger's window hearing mouse moves while hover is enabled. */
+  const mouseMoveHoldRef = useRef<{view: Window; release: () => void} | null>(
+    null,
+  );
+  const holdMouseMovesIn = useCallback((view: Window | null) => {
+    const held = mouseMoveHoldRef.current;
+    if ((held?.view ?? null) === view) {
+      return;
+    }
+    held?.release();
+    mouseMoveHoldRef.current =
+      view == null ? null : {view, release: holdMouseMoves(view)};
+  }, []);
   /** Menu was hover-opened, so mouseleave may close it. */
   const hoverModeRef = useRef(false);
   const closedAtRef = useRef(0);
@@ -320,16 +332,22 @@ export function useMenuHover<T extends HTMLElement = HTMLElement>(
   // inert handlers below is not enough on its own: the open this hover already
   // scheduled would still fire, and it would open a surface whose handlers can
   // no longer close it.
-  // Syncs with the window's input stream: while the trigger is enabled, the
+  // Syncs with the trigger window's input stream: while hover is enabled, the
   // stream hears mouse moves, so the mouse's last point is known before the
-  // first mouseenter.
+  // first mouseenter. Refs attach before this runs, so an attached trigger
+  // gives its own window; a consumer with no trigger ref holds the page's
+  // window until a mouse enters its trigger.
   useEffect(() => {
     if (!isEnabled) {
       clearTimeouts();
       return undefined;
     }
-    return holdMouseMoves(typeof window === 'undefined' ? null : window);
-  }, [isEnabled, clearTimeouts]);
+    holdMouseMovesIn(
+      triggerElRef.current?.ownerDocument.defaultView ??
+        (typeof window === 'undefined' ? null : window),
+    );
+    return () => holdMouseMovesIn(null);
+  }, [isEnabled, clearTimeouts, holdMouseMovesIn]);
 
   const focusMenu = useCallback(() => {
     // An empty or still-loading menu has no focusable item; focus the container
@@ -457,31 +475,32 @@ export function useMenuHover<T extends HTMLElement = HTMLElement>(
       stationaryCleanupRef.current?.();
       stationaryCleanupRef.current = null;
 
-      // A layout change or a scroll can move the trigger under a mouse that
-      // has not moved, and the browser then sends mouseenter. The user did not
-      // point at the trigger, so the menu waits for the mouse to move over it.
+      // A layout change can move the trigger under a mouse that has not
+      // moved, and the browser then sends mouseenter. The user did not point
+      // at the trigger, so the menu waits for the mouse to move over it.
       const hoverRoot = isElement(event?.currentTarget)
         ? event.currentTarget
         : null;
       const view = hoverRoot?.ownerDocument.defaultView ?? null;
+      holdMouseMovesIn(view);
       const lastPoint = view == null ? null : getLastMousePoint(view);
       // An enter at the viewport origin carries no point to compare: a
-      // synthetic mouseenter has none, so it opens as before.
-      const hasEnterPoint =
-        event != null && (event.clientX !== 0 || event.clientY !== 0);
+      // synthetic mouseenter has none, so it opens as before. A pointer event
+      // can carry a fractional point where the mouse event has whole pixels,
+      // so points less than one pixel apart are the same point.
       if (
         event != null &&
-        hasEnterPoint &&
+        (event.clientX !== 0 || event.clientY !== 0) &&
         hoverRoot != null &&
-        view != null &&
         lastPoint != null &&
-        lastPoint.x === event.clientX &&
-        lastPoint.y === event.clientY
+        Math.abs(lastPoint.x - event.clientX) < 1 &&
+        Math.abs(lastPoint.y - event.clientY) < 1
       ) {
+        // The hover root's own listeners also hear a move inside a closed
+        // shadow root, which the window's view of the event leaves out.
         const onMove = (moveEvent: Event) => {
           if (
             (moveEvent as Partial<PointerEvent>).pointerType === 'touch' ||
-            !moveEvent.composedPath().includes(hoverRoot) ||
             !isMouseMove(moveEvent as MouseEvent)
           ) {
             return;
@@ -490,18 +509,18 @@ export function useMenuHover<T extends HTMLElement = HTMLElement>(
           stationaryCleanupRef.current = null;
           startHoverOpen();
         };
-        const stopPointerMoves = subscribeInput(view, 'pointermove', onMove);
-        const stopMouseMoves = subscribeInput(view, 'mousemove', onMove);
+        hoverRoot.addEventListener('pointermove', onMove);
+        hoverRoot.addEventListener('mousemove', onMove);
         stationaryCleanupRef.current = () => {
-          stopPointerMoves();
-          stopMouseMoves();
+          hoverRoot.removeEventListener('pointermove', onMove);
+          hoverRoot.removeEventListener('mousemove', onMove);
         };
         return;
       }
 
       startHoverOpen();
     },
-    [hasHover, isOpen, clearTimeouts, startHoverOpen],
+    [hasHover, isOpen, clearTimeouts, startHoverOpen, holdMouseMovesIn],
   );
 
   const handleMouseLeave = useCallback(
