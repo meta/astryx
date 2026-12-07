@@ -373,6 +373,7 @@ export function SegmentedControl({
   // The two value shapes share one handler; only a clearable control ever
   // passes it null.
   const onChange = onChangeProp as (value: string | null) => void;
+  const callerProps = withholdCallerHandlers(rest, isDisabled);
   // A touch device (a coarse primary pointer) gets UIKit's motion: the
   // selection slides on a spring. Under a mouse it slides on the theme's
   // duration and easing.
@@ -427,12 +428,7 @@ export function SegmentedControl({
 
   const handleContainerKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
-      // Enter clicks during its keydown, so the key is kept only until the
-      // next task: a later click with no pointer is not Enter's.
       lastKeyRef.current = e.key;
-      setTimeout(() => {
-        lastKeyRef.current = '';
-      });
       selection.keyPressed();
       if (!isDisabled) {
         onKeyDownProp?.(e);
@@ -537,7 +533,12 @@ export function SegmentedControl({
           attachTrack,
           disabledMessageTooltip.ref,
         )}
-        {...withholdCallerHandlers(rest, isDisabled)}
+        {...callerProps}
+        // Enter's click comes before its keyup, so the key is forgotten
+        // there: a later click with no pointer is not Enter's.
+        onKeyUp={chainEventHandlers(callerProps.onKeyUp, () => {
+          lastKeyRef.current = '';
+        })}
         role="radiogroup"
         aria-label={label}
         aria-disabled={isDisabled || undefined}

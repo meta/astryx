@@ -2011,16 +2011,18 @@ describe('isClearable (FR15)', () => {
     expect(onChange).toHaveBeenCalledWith(null);
   });
 
-  it('after an Enter press, a later click with no pointer on the selected segment clears it', async () => {
+  it('Enter never clears, also when its click comes in a later task; after its keyup, a click with no pointer clears', async () => {
     const onChange = vi.fn();
     render(<Clearable onChange={onChange} />);
     const list = screen.getByRole('radio', {name: 'List'});
     fireEvent.keyDown(list, {key: 'Enter'});
+    // Chromium raises Enter's click from the keypress, a separate input
+    // event that can come after a timer.
+    await act(async () => new Promise(resolve => setTimeout(resolve, 20)));
     fireEvent.click(list, {detail: 0});
     expect(onChange).not.toHaveBeenCalled();
-    // A screen reader's browse-mode activation, or element.click(), comes in
-    // a later task.
-    await act(async () => new Promise(resolve => setTimeout(resolve)));
+    fireEvent.keyUp(list, {key: 'Enter'});
+    // A screen reader's browse-mode activation, or element.click().
     fireEvent.click(list, {detail: 0});
     expect(onChange).toHaveBeenCalledWith(null);
   });
