@@ -1814,6 +1814,34 @@ describe('TabList ARIA pattern — role="tablist"', () => {
     warn.mockRestore();
   });
 
+  it('warns about a stranger a child adds to the strip after mount, with no TabList render', async () => {
+    const warn = warnSpy();
+    let showStranger: () => void = () => {};
+    function LateStranger() {
+      const [isShown, setIsShown] = useState(false);
+      showStranger = () => setIsShown(true);
+      return isShown ? <div>Not a tab</div> : null;
+    }
+    render(
+      <TabList value="a" onChange={() => {}} role="tablist">
+        <Tab value="a" label="Alpha" panelId="panel-a" />
+        <LateStranger />
+      </TabList>,
+    );
+    expect(warn).not.toHaveBeenCalled();
+
+    act(() => {
+      showStranger();
+    });
+
+    await waitFor(() =>
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('TabList: role="tablist" owns only tabs'),
+      ),
+    );
+    warn.mockRestore();
+  });
+
   it('says nothing when the strip holds only tabs with panels', () => {
     const warn = warnSpy();
     render(

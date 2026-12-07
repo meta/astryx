@@ -51,7 +51,6 @@ import {useListFocus} from '../hooks/useListFocus';
 import {useKeyboardHint} from '../hooks/useKeyboardHint';
 import {useScrollOverflow} from '../hooks/useScrollOverflow';
 import {useCommittedRef} from '../hooks/useCommittedRef';
-import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {isRtlElement} from '../hooks/isRtlElement';
 import {Icon} from '../Icon';
 import {EDGE_COMP_ATTR} from '../Layout/edgeCompensation.stylex';
@@ -469,14 +468,6 @@ export function TabList({
 
   const {scrollRef, overflowStart, overflowEnd} = useScrollOverflow();
 
-  const attachStrip = useCallback(
-    (el: HTMLDivElement | null) => {
-      stripRef.current = el;
-      scrollRef(hasScroll ? el : null);
-    },
-    [hasScroll, scrollRef],
-  );
-
   const revealStop = useCallback(
     (stop: HTMLElement | null) => {
       const strip = stripRef.current;
@@ -523,8 +514,9 @@ export function TabList({
 
   // Both reveals below reach the callback through a ref instead of depending
   // on it: its identity also changes with `overflow`, and that is not a reason
-  // to scroll anything. The ref is current before the layout effects run:
-  // the resize registration below is one, and can call it at once.
+  // to scroll anything. The ref is current before refs attach: the strip's
+  // ref callback below registers the resize observation and can call it at
+  // once.
   const revealSelectedTabRef = useCommittedRef(revealSelectedTab);
 
   // The tab whose focus revealed it (see `handleRootFocus`), while it keeps
@@ -569,23 +561,30 @@ export function TabList({
   // reads force no style or layout pass. Where no ResizeObserver exists, the
   // tab is revealed at once.
   //
-  // A layout effect registers the wrapper in the commit that attaches the
-  // strip. Both first reports then come in one delivery, and the strip's
-  // edges are measured after the reveal. A passive effect can run after that
-  // delivery.
-  useIsomorphicLayoutEffect(() => {
-    const root = listRef.current;
-    if (!hasScroll || !root) {
-      return;
-    }
-    const onResize = () => revealSelectedTabRef.current();
-    const stop = observeResizeAfterLayout(root, onResize);
-    if (stop == null) {
-      onResize();
-      return undefined;
-    }
-    return stop;
-  }, [hasScroll, listRef, revealSelectedTabRef]);
+  // The strip's ref callback registers the wrapper in the commit that
+  // attaches the strip. Both first reports then come in one delivery, and the
+  // strip's edges are measured after the reveal.
+  const attachStrip = useCallback(
+    (strip: HTMLDivElement | null) => {
+      stripRef.current = strip;
+      scrollRef(hasScroll ? strip : null);
+      const wrapper = strip?.parentElement;
+      if (!hasScroll || wrapper == null) {
+        return undefined;
+      }
+      const onResize = () => revealSelectedTabRef.current();
+      const stopObserving = observeResizeAfterLayout(wrapper, onResize);
+      if (stopObserving == null) {
+        onResize();
+      }
+      return () => {
+        stopObserving?.();
+        stripRef.current = null;
+        scrollRef(null);
+      };
+    },
+    [hasScroll, scrollRef, revealSelectedTabRef],
+  );
 
   const scrollByPage = useCallback((direction: -1 | 1) => {
     const strip = stripRef.current;
@@ -656,28 +655,45 @@ export function TabList({
   );
 
   // `role="tablist"` owns only tabs, so anything else in the strip is invalid
-  // markup. Dev-only, and only under the asserted role — nothing else in the
-  // component reads the rendered DOM.
+  // markup. Dev-only, and only under the asserted role: nothing else in the
+  // component reads the rendered DOM. The strip's children can change without
+  // a prop this component watches, so a development build checks them when
+  // the strip attaches and again when a child or a child's role changes.
   const [warn] = useState(createDevWarnings);
-  useEffect(() => {
-    const strip = stripRef.current;
-    if (process.env.NODE_ENV === 'production' || !isTabList || !strip) {
-      return;
-    }
-    const stranger = Array.from(strip.children).find(
-      child => child.getAttribute('role') !== 'tab',
-    );
-    if (stranger) {
-      warn(
-        'TabList',
-        `role="tablist" owns only tabs, but the strip contains a <${stranger.tagName.toLowerCase()}> that is not one. ` +
-          'Render menus and other controls outside the strip, or drop the role for the navigation pattern.',
-        'content',
-      );
-    }
-    // No dependency list: the check is on rendered DOM, which can change
-    // without any prop this component could watch.
-  });
+  const checkStripHoldsOnlyTabs = useCallback(
+    (strip: HTMLDivElement | null) => {
+      if (
+        process.env.NODE_ENV === 'production' ||
+        !isTabList ||
+        strip == null
+      ) {
+        return undefined;
+      }
+      const check = () => {
+        const stranger = Array.from(strip.children).find(
+          child => child.getAttribute('role') !== 'tab',
+        );
+        if (stranger) {
+          warn(
+            'TabList',
+            `role="tablist" owns only tabs, but the strip contains a <${stranger.tagName.toLowerCase()}> that is not one. ` +
+              'Render menus and other controls outside the strip, or drop the role for the navigation pattern.',
+            'content',
+          );
+        }
+      };
+      check();
+      const observer = new MutationObserver(check);
+      observer.observe(strip, {
+        childList: true,
+        subtree: true,
+        attributeFilter: ['role'],
+      });
+      return () => observer.disconnect();
+    },
+    [isTabList, warn],
+  );
+  const stripRefs = useMergedRefs(attachStrip, checkStripHoldsOnlyTabs);
 
   const fadeStyle = !hasScroll
     ? null
@@ -719,7 +735,7 @@ export function TabList({
           style,
         )}>
         <div
-          ref={attachStrip}
+          ref={stripRefs}
           role={isTabList ? 'tablist' : undefined}
           aria-label={isTabList ? ariaLabel : undefined}
           // The name belongs to whichever element carries the widget role.
