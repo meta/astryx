@@ -846,6 +846,45 @@ describe('Switch', () => {
       expect(onKeyUp).not.toHaveBeenCalled();
     });
 
+    // spec:AST-085 FR2: a disabled control invokes no caller callback, so
+    // pointer and mouse handlers are withheld too, as on CheckboxInput.
+    it('does not run caller pointer or mouse handlers while disabled', async () => {
+      const user = userEvent.setup();
+      const onPointerDown = vi.fn();
+      const onMouseDown = vi.fn();
+      const onPointerUp = vi.fn();
+      render(
+        <Switch
+          label="Enable notifications"
+          value={false}
+          onChange={() => {}}
+          onPointerDown={onPointerDown}
+          onMouseDown={onMouseDown}
+          onPointerUp={onPointerUp}
+          isDisabled
+        />,
+      );
+      await user.click(screen.getByRole('switch'));
+      expect(onPointerDown).not.toHaveBeenCalled();
+      expect(onMouseDown).not.toHaveBeenCalled();
+      expect(onPointerUp).not.toHaveBeenCalled();
+    });
+
+    it('still runs caller pointer handlers on an enabled switch', async () => {
+      const user = userEvent.setup();
+      const onPointerDown = vi.fn();
+      render(
+        <Switch
+          label="Enable notifications"
+          value={false}
+          onChange={() => {}}
+          onPointerDown={onPointerDown}
+        />,
+      );
+      await user.click(screen.getByRole('switch'));
+      expect(onPointerDown).toHaveBeenCalledTimes(1);
+    });
+
     it('still runs caller key handlers on an enabled switch', async () => {
       const user = userEvent.setup();
       const onKeyDown = vi.fn();

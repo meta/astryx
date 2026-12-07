@@ -47,6 +47,7 @@ import type {InputStatus} from '../Field/types';
 import {Spinner} from '../Spinner';
 import {useTooltip} from '../Tooltip';
 import {mergeProps, rtlStyles} from '../utils';
+import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {switchFocusInput, switchScope} from './switch.markers.stylex';
 import type {BaseProps} from '../BaseProps';
 import type {SizeValue} from '../utils/types';
@@ -1161,13 +1162,9 @@ export function Switch({
         className,
         style,
       )}
-      {...fieldProps}
-      // Native `disabled` suppressed clicks and key events on the switch; the
-      // switch is no longer natively disabled, so withhold the caller's
-      // handlers while disabled (spec:AST-085 FR2).
-      onClick={isDisabled ? undefined : rest.onClick}
-      onKeyDown={isDisabled ? undefined : rest.onKeyDown}
-      onKeyUp={isDisabled ? undefined : rest.onKeyUp}>
+      // Native `disabled` ran no caller handler. The switch stays focusable
+      // instead, so a disabled switch drops the caller's handlers here.
+      {...withholdCallerHandlers(fieldProps, isDisabled)}>
       <div
         ref={el => {
           // Interaction (hover/focus) listeners for the disabled-message
