@@ -9,10 +9,10 @@
  *   with no credentials or query. The call log lists the headers of the
  *   request and of the response, cookies and authorization included, so it
  *   is not kept.
- * @position Used by run.mjs, lib/grade.mjs and lib/probe-kit.mjs. The eval
- *   folder runs on its own, outside the repository, so it keeps its own copy.
+ * @position Used by run.mjs, lib/grade.mjs and lib/probe-kit.mjs, which must
+ *   load without the repository's .github folder.
  * SYNC: Keep equal to /.github/scripts/lib/fetch-error.js;
- *   fetch-error.test.mjs fails when the two give different errors.
+ *   fetch-error.test.mjs compares the two on each branch of the function.
  */
 
 const MAX_LINE = 300;

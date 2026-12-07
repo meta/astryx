@@ -7,27 +7,30 @@ import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 
-// The weekly eval run gets this folder only, not the rest of the repository.
-// So each entry module must load from a copy of the folder alone.
+// The eval's entry modules must load where the eval folder sits at its
+// repository path and nothing else of the repository is present.
 const EVAL_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(EVAL_DIR, '../../..');
+const EVAL_PATH = path.relative(REPO_ROOT, EVAL_DIR);
 const ENTRY_MODULES = ['run.mjs', 'lib/grade.mjs', 'lib/probe-kit.mjs'];
 
-describe('the eval folder copied on its own', () => {
+describe('the eval folder without the rest of the repository', () => {
+  let copyRoot;
   let copyDir;
 
   beforeAll(() => {
-    const parent = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'vibe-eval-alone-')));
-    copyDir = path.join(parent, 'eval');
+    copyRoot = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'vibe-eval-alone-')));
+    // A copy inside the repository could resolve repository files and pass
+    // for the wrong reason.
+    if (!path.relative(fs.realpathSync(REPO_ROOT), copyRoot).startsWith('..')) {
+      throw new Error(`the copy must be outside the repository: ${copyRoot}`);
+    }
+    copyDir = path.join(copyRoot, EVAL_PATH);
     fs.cpSync(EVAL_DIR, copyDir, {recursive: true});
   });
 
   afterAll(() => {
-    fs.rmSync(path.dirname(copyDir), {recursive: true, force: true});
-  });
-
-  it('is outside the repository', () => {
-    expect(path.relative(fs.realpathSync(REPO_ROOT), copyDir).startsWith('..')).toBe(true);
+    fs.rmSync(copyRoot, {recursive: true, force: true});
   });
 
   it.each(ENTRY_MODULES)('loads %s in a fresh Node process', entry => {

@@ -30,6 +30,12 @@ const INPUTS = [
   ['a named error', timeoutError('locator.waitFor: Timeout 5000ms exceeded.\nCall log:\n  - waiting for x')],
   ['a long first line', new Error(`boom ${'x'.repeat(400)}`)],
   ['a value that is not an error', 'plain text http://u:p@h.example/p?q#f'],
+  ['an address that does not parse, with credentials', new Error('page.goto: failed http://user:FAKE-PASS@[zz]/p?q=FAKE')],
+  ['a request address over 200 characters', new Error(`page.goto: failed\nCall log:\n  - → GET http://a.example/${'x'.repeat(300)}`)],
+  [
+    'a status before the last request and none after it',
+    new Error('page.goto: failed\nCall log:\n  - → GET http://a.example/1\n  - ← 302 Found\n  - → GET http://a.example/2'),
+  ],
 ];
 
 describe('safeFetchError, the eval copy', () => {
