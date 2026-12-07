@@ -541,7 +541,7 @@ describe('the Indicator part (FR10)', () => {
     expect(screen.getByTestId('inline-b')).toHaveTextContent('2');
   });
 
-  it('hover ends on any leave and focus on any blur, also while renderIndicator is away, and a touch leave keeps a mouse hover', () => {
+  it('hover ends when its own pointer leaves and focus on any blur, also while renderIndicator is away; another pointer leaving keeps a mouse hover', () => {
     const draw = ({
       isHovered,
       isFocused,
@@ -567,8 +567,10 @@ describe('the Indicator part (FR10)', () => {
     const {rerender} = render(<Toggle hasIndicator />);
     const input = screen.getByRole('checkbox', {name: 'Toggle'});
     const card = input.closest('.astryx-selectable-card');
-    fireEvent.pointerEnter(card!, {pointerType: 'mouse'});
-    fireEvent.pointerLeave(card!, {pointerType: 'touch'});
+    fireEvent.pointerEnter(card!, {pointerType: 'mouse', pointerId: 1});
+    fireEvent.pointerLeave(card!, {pointerType: 'touch', pointerId: 2});
+    fireEvent.pointerLeave(card!, {pointerType: 'pen', pointerId: 3});
+    fireEvent.pointerLeave(card!, {pointerType: '', pointerId: 4});
     expect(screen.getByTestId('state')).toHaveTextContent('hovered');
     fireEvent.focus(input);
     expect(screen.getByTestId('state')).toHaveTextContent('hovered focused');
@@ -576,7 +578,7 @@ describe('the Indicator part (FR10)', () => {
     rerender(<Toggle hasIndicator />);
     expect(screen.getByTestId('state')).toHaveTextContent('hovered focused');
     rerender(<Toggle hasIndicator={false} />);
-    fireEvent.pointerLeave(card!, {pointerType: 'mouse'});
+    fireEvent.pointerLeave(card!, {pointerType: 'mouse', pointerId: 1});
     fireEvent.blur(input);
     rerender(<Toggle hasIndicator />);
     expect(screen.getByTestId('state')).toHaveTextContent('rest blurred');
