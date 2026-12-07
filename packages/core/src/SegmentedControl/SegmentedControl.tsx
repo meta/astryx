@@ -378,6 +378,7 @@ export function SegmentedControl({
   // duration and easing.
   const isTouchPresentation = useTouchPresentation().isTouch;
   const trackRef = useRef<HTMLDivElement | null>(null);
+  const lastKeyRef = useRef('');
   // Every pointer's press is tracked. A drag from the selected segment
   // carries the lens, and the lift commits the segment nearest the pointer.
   // A lift outside the control commits nothing.
@@ -426,6 +427,7 @@ export function SegmentedControl({
 
   const handleContainerKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
+      lastKeyRef.current = e.key;
       selection.keyPressed();
       if (!isDisabled) {
         onKeyDownProp?.(e);
@@ -495,8 +497,13 @@ export function SegmentedControl({
         : undefined,
       isTouchPresentation,
       clear: isClearable
-        ? (segment: HTMLElement) => {
-            selection.clearing(segment);
+        ? (click: React.MouseEvent<HTMLElement>) => {
+            // Enter on a segment arrives as a click with no pointer, as Space
+            // does; the last key tells them apart. Enter never clears.
+            if (!click.detail && lastKeyRef.current === 'Enter') {
+              return;
+            }
+            selection.clearing(click.currentTarget);
             onChange(null);
           }
         : null,

@@ -503,11 +503,11 @@ export class SegmentedSelectionMotion {
   private isLeavingShown = false;
   /** Bumped by every leaving fade; a finished fade clears only its own. */
   private leaving = 0;
-  /** The segment a clear leaves: the ::after holds its surface until then. */
-  private clearedSegment: HTMLElement | null = null;
   /**
-   * The leaving fade a clear started, which a settle does not cut short; -1
-   * once a pick follows. While it is set, the next pick fades its surface in.
+   * The leaving fade of a clear, pending or running, which a settle does not
+   * cut short; -1 once a pick follows. While it equals `leaving`, the ::after
+   * still holds the cleared surface. While it is set, the next pick fades its
+   * surface in.
    */
   private clearFade = -1;
 
@@ -604,6 +604,13 @@ export class SegmentedSelectionMotion {
     this.clearFaces();
     this.committed = null;
     this.isAwaitingValue = false;
+    if (this.clearFade >= 0 && destination != null) {
+      // A pick after a clear: no segment was selected, so no surface carries
+      // it, and it fades in.
+      this.clearFade = -1;
+      this.fadeIn(track, destination);
+      return;
+    }
     if (isTouchCommit) {
       if (this.pending?.destination === destination && destination != null) {
         // Adopted during the click: the lens moves now, on the box the
@@ -622,21 +629,15 @@ export class SegmentedSelectionMotion {
         }
         this.reaim(track, destination);
       }
-      if (carried == null && this.clearFade >= 0 && destination != null) {
-        // A tap after a clear: no surface carried it, so it fades in.
-        this.fadeIn(track, destination);
-      }
-      this.clearFade = -1;
       return;
     }
     if (
       destination == null &&
       origin != null &&
-      this.clearedSegment === origin
+      this.clearFade === this.leaving
     ) {
       // A clear: the surface the ::after took from the segment fades out in
       // place, since there is no segment to slide to.
-      this.clearedSegment = null;
       const box = boxesIn(track)(origin);
       this.fadeLeaving(box, box, undefined, false);
       this.clearFade = this.leaving;
@@ -654,15 +655,9 @@ export class SegmentedSelectionMotion {
       return;
     }
     if (this.carried == null && origin == null) {
-      // Nothing was selected: there is no surface to slide from. After a
-      // clear, the picked segment's surface fades in where it is.
-      if (this.clearFade >= 0) {
-        this.clearFade = -1;
-        this.fadeIn(track, destination);
-      }
+      // Nothing was selected: there is no surface to slide from.
       return;
     }
-    this.clearFade = -1;
     const boxOf = boxesIn(track);
     const to_ = boxOf(destination);
     if (!isLaidOut(to_)) {
@@ -993,15 +988,12 @@ export class SegmentedSelectionMotion {
       return;
     }
     this.settle();
-    paintLayer(track, 'after', segment);
-    placeLayer(track, 'after', boxesIn(track)(segment));
-    this.isLeavingShown = true;
-    this.after.set({x: 0, scaleX: 1, scaleY: 1, opacity: 1});
-    this.clearedSegment = segment;
-    this.clearFade = this.leaving;
+    const box = boxesIn(track)(segment);
+    this.leave(track, false, segment, box, 1, box);
+    const pending = (this.clearFade = this.leaving);
     track.ownerDocument.defaultView?.requestAnimationFrame(() => {
-      if (this.clearedSegment === segment) {
-        this.clearedSegment = null;
+      // A committed clear starts a new leaving fade.
+      if (this.leaving === pending) {
         this.clearFade = -1;
         this.endLeaving();
       }
