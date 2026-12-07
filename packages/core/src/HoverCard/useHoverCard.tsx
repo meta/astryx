@@ -566,8 +566,7 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
         const hadFocus = card?.contains(doc?.activeElement ?? null) ?? false;
         hide();
         if (hadFocus) {
-          isEscapeDismissingRef.current = true;
-          triggerRef.current?.focus();
+          returnFocusToTrigger();
         }
       },
     },
