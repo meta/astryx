@@ -12,6 +12,7 @@
  *   public API.
  */
 
+import type {RefObject} from 'react';
 import {createLayerScopedContext} from '../Layer/layerScopedContext';
 
 /** What a group gives each card that it names by `value`. */
@@ -26,17 +27,8 @@ export interface SelectableCardInput {
   readonly isDisabled: boolean;
   readonly isSelected: (value: string) => boolean;
   readonly onMemberChange: (value: string, isSelected: boolean) => void;
-  /** The members' values in DOM order, for each card's `index`. */
-  readonly memberOrder: ReadonlyArray<string>;
-  /**
-   * Adds a member's input element, and whether the member reads its index;
-   * the returned function removes it.
-   */
-  readonly registerMember: (
-    value: string,
-    element: Element,
-    readsIndex: boolean,
-  ) => () => void;
+  /** The group's element, where a card's indicator state finds its peers. */
+  readonly rootRef: RefObject<HTMLElement | null>;
 }
 
 /**

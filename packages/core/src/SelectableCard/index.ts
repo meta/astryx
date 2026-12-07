@@ -6,3 +6,8 @@ export type {
   SelectableCardMemberProps,
   SelectableCardRenderIndicatorProps,
 } from './SelectableCard';
+export {SelectableCardIndicatorState} from './SelectableCardIndicatorState';
+export type {
+  SelectableCardIndicatorStateProps,
+  SelectableCardIndicatorStateValue,
+} from './SelectableCardIndicatorState';

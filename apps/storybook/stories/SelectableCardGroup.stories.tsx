@@ -7,6 +7,7 @@ import {Text} from '@astryxdesign/core/Text';
 import {VStack} from '@astryxdesign/core/Layout';
 import {
   SelectableCard,
+  SelectableCardIndicatorState,
   type SelectableCardRenderIndicatorProps,
 } from '@astryxdesign/core/SelectableCard';
 import {SelectableCardGroup} from '@astryxdesign/core/SelectableCardGroup';
@@ -73,15 +74,18 @@ export const SingleChoice: Story = {
  */
 function numberThenIndicator({
   state,
-  isFocused,
-  isHovered,
-  index,
   defaultIndicator,
 }: SelectableCardRenderIndicatorProps) {
-  return state === 'checked' || isFocused || isHovered ? (
-    defaultIndicator
-  ) : (
-    <Badge label={String((index ?? 0) + 1)} variant="neutral" />
+  return (
+    <SelectableCardIndicatorState>
+      {({isFocused, isHovered, index}) =>
+        state === 'checked' || isFocused || isHovered ? (
+          defaultIndicator
+        ) : (
+          <Badge label={String((index ?? 0) + 1)} variant="neutral" />
+        )
+      }
+    </SelectableCardIndicatorState>
   );
 }
 

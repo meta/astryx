@@ -92,7 +92,7 @@ export const docs = {
       name: 'renderIndicator',
       type: '(props: SelectableCardRenderIndicatorProps) => ReactNode',
       description:
-        "Draws the card's indicator at its start, before the content. It receives `state` (`'checked'` or `'unchecked'`), `inputType` (`'radio'` or `'checkbox'`), `isHovered` (the last mouse or pen that entered the card has not left it, counting any layer the card's content opens (a Tooltip, HoverCard, DropdownMenu, Popover or Selector surface) as part of the card; touch and an unknown pointer never set it, and a pointer that entered while the card had no `renderIndicator` counts only from its next enter), `isFocused` (the card's input has focus; a focus that arrived while the card had no `renderIndicator` counts only from the input's next focus), `isDisabled`, `index` (the 0-based position among the group's members; `undefined` on a standalone card and before the card mounts, as in server-rendered HTML) and `defaultIndicator`, the theme's indicator for the input type. Without it the card draws `defaultIndicator`; `() => null` draws none. The indicator is decorative: the card's hidden input keeps the role, name and state.",
+        "Draws the card's indicator at its start, before the content. It receives `state` (`'checked'` or `'unchecked'`), `inputType` (`'radio'` or `'checkbox'`), `isDisabled` and `defaultIndicator`, the theme's indicator for the input type. To draw from the card's hover, focus or position, render `SelectableCardIndicatorState` inside it: its child function receives `isHovered` (the last mouse or pen that entered the card has not left it, counting any layer the card's content opens as part of the card; touch and an unknown pointer never set it), `isFocused` (the card's input has focus) and `index` (the 0-based position among the group's members; `undefined` on a standalone card and before the card mounts, as in server-rendered HTML). It starts from rest each time it mounts, reads the focus the input already has, and learns hover at the pointer's next enter. A page that does not import it pays nothing for this tracking. Without it the card draws `defaultIndicator`; `() => null` draws none. The indicator is decorative: the card's hidden input keeps the role, name and state.",
     },
     {
       name: 'padding',
@@ -211,7 +211,7 @@ export const docsDense = {
       'joins the card group around it: the group owns selection, input type, disabled default',
     isDisabled: 'disables card; a disabled group disables every member card',
     renderIndicator:
-      'draws the start indicator from {state, inputType, isHovered, isFocused, isDisabled, index, defaultIndicator}; default the theme radio/checkbox; () => null for none',
+      'draws the start indicator from {state, inputType, isDisabled, defaultIndicator}; default the theme radio/checkbox; () => null for none; wrap in SelectableCardIndicatorState for {isHovered, isFocused, index}',
     padding: 'inner padding',
     variant: 'background color variant',
     elevation:
