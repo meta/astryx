@@ -212,6 +212,11 @@ Consumer migration instructions belong in consumer docs and release notes.
 - **Consumer docs.** `RadioList.doc.mjs` anatomy lists Header, Children, and
   Label/Value parts; RadioList renders a group label, options, and a status
   message, and has no header.
+- **FR10 gap: Tab after a label-click clear.** In Chromium, a click on the
+  checked option's label clears it with focus on nothing. The next Tab starts
+  from that label. When the radio after it is the last radio, focus enters
+  the group there, not on the first radio (FR4): FR4's entry handler cannot
+  tell that Tab from Shift+Tab without the key itself.
 
 ## Decision log
 
