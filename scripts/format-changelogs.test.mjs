@@ -10,6 +10,7 @@
 
 import {createRequire} from 'node:module';
 import {describe, it, expect} from 'vitest';
+import * as prettier from 'prettier';
 import {reflowBulletBody, formatVersionBlock} from './format-changelogs.mjs';
 
 const {parseEntry, renderReleaseLine} = createRequire(import.meta.url)(
@@ -186,5 +187,81 @@ describe('formatVersionBlock line-wrapping', () => {
     // No detail becomes an entry of its own.
     expect(out).not.toContain('#### Other Changes');
     expect(out).not.toMatch(/^- The editor also reads/m);
+  });
+});
+
+describe('formatVersionBlock output is Prettier-clean', () => {
+  // The changelogs are Markdown that Prettier checks in CI. Prettier puts a
+  // blank line after a list item that holds a blank line of its own (a loose
+  // item). The v0.7.20 notes needed that blank line added by hand.
+  const prettierFormat = async text => {
+    const config = await prettier.resolveConfig('packages/core/CHANGELOG.md');
+    return prettier.format(text, {...config, parser: 'markdown'});
+  };
+
+  const looseEntry = [
+    '[fix] On a phone or tablet, the calendar in the DateInput bottom sheet now pages its months like the iOS date picker.',
+    '',
+    '- A swipe moves at most one month.',
+    '- An arrow scrolls one month.',
+    '',
+    'Where the primary pointer is a mouse or trackpad, the calendar still scrolls natively.',
+    '',
+    '@vjeux',
+  ].join('\n');
+
+  it('puts a blank line after an entry with sub-bullets and a later paragraph', async () => {
+    const body = [
+      '### Patch Changes',
+      '',
+      renderReleaseLine(parseEntry(looseEntry)),
+      '- [fix] Another entry. — thanks @cixzhang',
+    ].join('\n');
+    const out = formatVersionBlock('0.9.9', body);
+    expect(out).toContain(
+      '  Where the primary pointer is a mouse or trackpad, the calendar still scrolls natively.\n\n- Another entry.',
+    );
+    expect(await prettierFormat(out)).toBe(out);
+  });
+
+  it('puts a blank line after an entry with two prose paragraphs', async () => {
+    const body = [
+      '### Patch Changes',
+      '',
+      '- [fix] First paragraph of the entry. — thanks @athz',
+      '  More of the first paragraph.',
+      '',
+      '  A second paragraph.',
+      '- [fix] Another entry. — thanks @cixzhang',
+    ].join('\n');
+    const out = formatVersionBlock('0.9.9', body);
+    expect(out).toContain('  A second paragraph.\n\n- Another entry.');
+    expect(await prettierFormat(out)).toBe(out);
+  });
+
+  it('adds no second blank line when the loose entry ends its section', async () => {
+    const body = [
+      '### Patch Changes',
+      '',
+      '- [fix] A tight entry. — thanks @cixzhang',
+      renderReleaseLine(parseEntry(looseEntry)),
+    ].join('\n');
+    const out = formatVersionBlock('0.9.9', body);
+    expect(out).not.toMatch(/\n\n\n/);
+    expect(await prettierFormat(out)).toBe(out);
+  });
+
+  it('keeps tight entries, sub-bullets included, without blank lines between them', async () => {
+    const body = [
+      '### Patch Changes',
+      '',
+      '- [fix] An entry with details. — thanks @athz',
+      '  - One detail.',
+      '  - Another detail.',
+      '- [fix] Another entry. — thanks @cixzhang',
+    ].join('\n');
+    const out = formatVersionBlock('0.9.9', body);
+    expect(out).toContain('  - Another detail.\n- Another entry.');
+    expect(await prettierFormat(out)).toBe(out);
   });
 });

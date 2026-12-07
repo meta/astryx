@@ -223,6 +223,10 @@ function formatVersionBlock(version, body) {
       let line = `- ${it.text}`;
       if (it.extra) line += '\n' + it.extra;
       out.push(line);
+      // An entry that holds a blank line is a loose list item. Prettier puts a
+      // blank line after a loose item, so write it here. At the end of the
+      // section, the join below merges it with the section's own blank line.
+      if (/^$/m.test(it.extra)) out.push('');
     }
     out.push('');
   }
