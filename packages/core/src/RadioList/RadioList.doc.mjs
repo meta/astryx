@@ -44,15 +44,24 @@ export const docs = {
     },
     {
       name: 'value',
-      type: 'string',
-      description: 'The currently selected value.',
+      type: 'string | null',
+      description:
+        "The currently selected value; `''` while none is chosen. `null` is accepted only with `isClearable`.",
       required: true,
     },
     {
       name: 'onChange',
-      type: '(value: string) => void',
-      description: 'Callback fired when the selected value changes.',
+      type: '(value: string) => void | (value: string | null) => void',
+      description:
+        'Callback fired when the selected value changes. With `isClearable`, it receives `null` when a click, a tap, or Space on the checked radio clears the group.',
       required: true,
+    },
+    {
+      name: 'isClearable',
+      type: 'boolean',
+      description:
+        'Whether a click, a tap, or Space on the checked radio clears the group. The arrow keys, Enter and focus never clear, the group stays a radio group, and after a clear its radios are one Tab stop.',
+      default: 'false',
     },
     {
       name: 'children',

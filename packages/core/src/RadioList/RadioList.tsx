@@ -49,8 +49,11 @@ export type RadioListSize = 'sm' | 'md';
 
 export interface RadioListContextValue {
   name: string;
-  value: string;
-  onChange: (value: string) => void;
+  /** The chosen value; `''` or `null` while none is chosen. */
+  value: string | null;
+  onChange: (value: string | null) => void;
+  /** Whether activating the checked radio clears the group. */
+  isClearable: boolean;
   isDisabled: boolean;
   /**
    * True when the whole group is disabled *and* a `disabledMessage` is set, so
@@ -86,7 +89,44 @@ const styles = stylex.create({
   },
 });
 
-export interface RadioListProps extends Omit<
+/** One chosen value; activating the checked radio changes nothing. */
+interface RadioListSelection {
+  /**
+   * Whether a click, a tap, or Space on the checked radio clears the group.
+   * @default false
+   */
+  isClearable?: false;
+  /**
+   * The currently selected value; `''` while none is chosen.
+   */
+  value: string;
+  /**
+   * Callback fired when the selected value changes.
+   */
+  onChange: (value: string) => void;
+}
+
+/** One chosen value or none; a second press on the checked radio clears it. */
+interface RadioListClearableSelection {
+  /**
+   * Whether a click, a tap, or Space on the checked radio clears the group.
+   */
+  isClearable: true;
+  /**
+   * The currently selected value; `null` (or `''`) while none is chosen.
+   */
+  value: string | null;
+  /**
+   * Callback fired with the chosen value, or `null` when a click, a tap, or
+   * Space on the checked radio clears the group.
+   */
+  onChange: (value: string | null) => void;
+}
+
+export type RadioListProps = RadioListBaseProps &
+  (RadioListSelection | RadioListClearableSelection);
+
+interface RadioListBaseProps extends Omit<
   FieldInputBaseProps<HTMLDivElement>,
   'onChange'
 > {
@@ -105,14 +145,6 @@ export interface RadioListProps extends Omit<
    * Description text displayed below the label.
    */
   description?: string;
-  /**
-   * The currently selected value.
-   */
-  value: string;
-  /**
-   * Callback fired when the selected value changes.
-   */
-  onChange: (value: string) => void;
   /**
    * Layout direction of the radio items.
    * @default "vertical"
@@ -206,6 +238,7 @@ export function RadioList({
   description,
   value,
   onChange,
+  isClearable = false,
   orientation = 'vertical',
   isDisabled = false,
   disabledMessage,
@@ -264,7 +297,10 @@ export function RadioList({
     () => ({
       name,
       value,
-      onChange,
+      // The two value shapes share one handler; only a clearable group ever
+      // passes it null.
+      onChange: onChange as (value: string | null) => void,
+      isClearable,
       isDisabled,
       hasDisabledMessage: showsDisabledMessage,
       isRequired,
@@ -275,6 +311,7 @@ export function RadioList({
       name,
       value,
       onChange,
+      isClearable,
       isDisabled,
       showsDisabledMessage,
       isRequired,
@@ -306,7 +343,7 @@ export function RadioList({
     (e: React.FocusEvent<HTMLDivElement>) => {
       // Only correct the no-selection case; a selected value already provides
       // a deterministic native tab stop.
-      if (value !== '') {
+      if (value != null && value !== '') {
         return;
       }
 

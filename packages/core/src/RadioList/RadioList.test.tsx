@@ -12,6 +12,7 @@
  * SYNC: When RadioList.tsx or RadioListItem.tsx changes, update tests to match new behavior
  */
 
+import {useState} from 'react';
 import {describe, it, expect, vi, beforeEach} from 'vitest';
 import {render, screen, fireEvent, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -1781,5 +1782,124 @@ describe('RadioListItem record contract', () => {
     expect(row!.className).toContain(
       stylex.props(itemTestStyles.custom).className!.split(' ')[0],
     );
+  });
+});
+
+describe('isClearable (FR10)', () => {
+  function Clearable({
+    initial = 'sms',
+    onChange,
+    onItemClick,
+    isDisabled = false,
+  }: {
+    initial?: string | null;
+    onChange?: (value: string | null) => void;
+    onItemClick?: () => void;
+    isDisabled?: boolean;
+  }) {
+    const [value, setValue] = useState<string | null>(initial);
+    return (
+      <RadioList
+        label="Notifications"
+        isClearable
+        isDisabled={isDisabled}
+        value={value}
+        onChange={next => {
+          onChange?.(next);
+          setValue(next);
+        }}>
+        <RadioListItem label="Email" value="email" />
+        <RadioListItem label="SMS" value="sms" onClick={onItemClick} />
+      </RadioList>
+    );
+  }
+
+  it('a click on the checked radio clears the group once, after the caller onClick', () => {
+    const calls: string[] = [];
+    render(
+      <Clearable
+        onChange={value => calls.push(`change:${value}`)}
+        onItemClick={() => calls.push('click')}
+      />,
+    );
+    const sms = screen.getByRole('radio', {name: 'SMS'});
+    fireEvent.click(sms);
+    expect(calls).toEqual(['click', 'change:null']);
+    expect(sms).not.toBeChecked();
+    expect(screen.getByRole('radio', {name: 'Email'})).not.toBeChecked();
+  });
+
+  it('a click on the row of the checked option clears it too', () => {
+    const onChange = vi.fn();
+    render(<Clearable onChange={onChange} />);
+    fireEvent.click(screen.getByText('SMS'));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith(null);
+  });
+
+  it('Space on the checked radio clears it; Enter does not', () => {
+    const onChange = vi.fn();
+    render(<Clearable onChange={onChange} />);
+    const sms = screen.getByRole('radio', {name: 'SMS'});
+    fireEvent.keyDown(sms, {key: 'Enter'});
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(sms, {key: ' '});
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith(null);
+  });
+
+  it('a click on an unchecked radio picks it, and a click after a clear picks again', () => {
+    const onChange = vi.fn();
+    render(<Clearable initial={null} onChange={onChange} />);
+    expect(screen.getByRole('radio', {name: 'SMS'})).not.toBeChecked();
+    fireEvent.click(screen.getByRole('radio', {name: 'Email'}));
+    expect(onChange).toHaveBeenLastCalledWith('email');
+    fireEvent.click(screen.getByRole('radio', {name: 'Email'}));
+    expect(onChange).toHaveBeenLastCalledWith(null);
+    fireEvent.click(screen.getByRole('radio', {name: 'Email'}));
+    expect(onChange).toHaveBeenLastCalledWith('email');
+  });
+
+  it('a disabled group never clears', () => {
+    const onChange = vi.fn();
+    render(<Clearable isDisabled onChange={onChange} />);
+    const sms = screen.getByRole('radio', {name: 'SMS'});
+    fireEvent.click(sms);
+    fireEvent.keyDown(sms, {key: ' '});
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('without isClearable, activating the checked radio changes nothing', () => {
+    const onChange = vi.fn();
+    render(
+      <RadioList label="Notifications" value="sms" onChange={onChange}>
+        <RadioListItem label="Email" value="email" />
+        <RadioListItem label="SMS" value="sms" />
+      </RadioList>,
+    );
+    const sms = screen.getByRole('radio', {name: 'SMS'});
+    fireEvent.click(sms);
+    fireEvent.keyDown(sms, {key: ' '});
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('with a cleared value, focus entering the group mid-way lands on the first radio', () => {
+    render(
+      <>
+        <button type="button">before</button>
+        <RadioList
+          label="Notifications"
+          isClearable
+          value={null}
+          onChange={() => {}}>
+          <RadioListItem label="Email" value="email" />
+          <RadioListItem label="SMS" value="sms" />
+          <RadioListItem label="Push" value="push" />
+        </RadioList>
+      </>,
+    );
+    screen.getByText('before').focus();
+    screen.getByRole('radio', {name: 'SMS'}).focus();
+    expect(screen.getByRole('radio', {name: 'Email'})).toHaveFocus();
   });
 });

@@ -18,7 +18,14 @@
  * - /packages/cli/assets/templates/blocks/components/RadioList/ (showcase blocks)
  */
 
-import React, {use, useId, useRef, type ReactNode} from 'react';
+import React, {
+  use,
+  useId,
+  useRef,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {StyleXStyles} from '@stylexjs/stylex';
 import type {BaseProps} from '../BaseProps';
@@ -26,6 +33,7 @@ import {RadioListContext} from './RadioList';
 import {RadioListReasonContext} from './RadioListReasonContext';
 import {joinAriaIDs} from '../utils/inputAria';
 import {isRenderable} from '../utils/isRenderable';
+import {isImeKeyEvent} from '../utils/ime';
 import {mergeProps} from '../utils/mergeProps';
 import {rtlStyles} from '../utils/rtlStyles';
 import {indicatorScope} from '../Indicator/indicator.markers.stylex';
@@ -261,6 +269,9 @@ export function RadioListItem({
   // disabled item uses the native disabled attribute.
   const keepsFocusableWhileDisabled = context.isDisabled && !isItemDisabled;
   const isChecked = context.value === value;
+  // A native radio stays checked when it is activated again. In a clearable
+  // group, a click, a tap, or Space on the checked radio clears the group.
+  const clearsWhenChecked = context.isClearable && isChecked && !isDisabled;
   // One predicate for both the rendered element and the aria-describedby that
   // points at it. A ReactNode description can be `false` or `''`, which render
   // nothing — a `!= null` check would leave the link dangling.
@@ -336,7 +347,30 @@ export function RadioListItem({
         // radio that stays focusable (`aria-disabled`, not native `disabled`)
         // is not silenced by the browser, so drop the handler here
         // (`spec:AST-085` FR2), as CheckboxInput does.
-        onClick={isDisabled ? undefined : onClick}
+        onClick={
+          isDisabled
+            ? undefined
+            : clearsWhenChecked
+              ? (event: MouseEvent<HTMLInputElement>) => {
+                  onClick?.(event);
+                  // A click on a checked radio fires no change, so the clear
+                  // reads the click, after the caller's onClick.
+                  context.onChange(null);
+                }
+              : onClick
+        }
+        // The browser sends no click for Space on a checked radio, so this
+        // sends one, and the clear follows the click. Enter never clears.
+        onKeyDown={
+          clearsWhenChecked
+            ? (event: KeyboardEvent<HTMLInputElement>) => {
+                if (event.key === ' ' && !isImeKeyEvent(event.nativeEvent)) {
+                  event.preventDefault();
+                  event.currentTarget.click();
+                }
+              }
+            : undefined
+        }
         // The radio names itself from the visible label element, which works
         // for a rich label as well as a plain string. `aria-label` replaces
         // that name rather than adding to it, so the two are mutually

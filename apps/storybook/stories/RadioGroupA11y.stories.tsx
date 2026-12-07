@@ -51,6 +51,7 @@ export const RadioListGroupSelectedVertical = storyFor(
 export const RadioListGroupNoneSelected = storyFor(
   'radio-list-group-none-selected',
 );
+export const RadioListGroupCleared = storyFor('radio-list-group-cleared');
 export const RadioListGroupRequiredInvalidDescribed = storyFor(
   'radio-list-group-required-invalid-described',
 );

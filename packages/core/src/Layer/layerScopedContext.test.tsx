@@ -292,6 +292,7 @@ describe.each(boundaries)('%s provider boundary', (name, boundary) => {
       name: 'outer',
       value: 'outer',
       onChange: outerChange,
+      isClearable: false,
       isDisabled: true,
       hasDisabledMessage: false,
       isRequired: false,

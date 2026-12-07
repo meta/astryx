@@ -30,8 +30,10 @@ function RadioListFixture({
   isDisabled = false,
   disabledMessage,
   disabledOption,
+  isClearable = false,
 }: {
-  initial?: string;
+  initial?: string | null;
+  isClearable?: boolean;
   orientation?: 'horizontal' | 'vertical';
   direction?: 'ltr' | 'rtl';
   description?: string;
@@ -41,14 +43,15 @@ function RadioListFixture({
   disabledMessage?: string;
   disabledOption?: 'express';
 }) {
-  const [value, setValue] = useState(initial);
+  const [value, setValue] = useState<string | null>(initial);
   return (
     <div dir={direction}>
       <RadioList
         label="Delivery speed"
         description={description}
-        value={value}
-        onChange={setValue}
+        {...(isClearable
+          ? {isClearable: true as const, value, onChange: setValue}
+          : {value: value ?? '', onChange: setValue})}
         orientation={orientation}
         isRequired={isRequired}
         isDisabled={isDisabled}
@@ -169,6 +172,9 @@ export const RADIO_GROUP_STATE_RENDERS: Record<
   ),
   'radio-list-group-none-selected': () => (
     <RadioListFixture initial="" orientation="vertical" />
+  ),
+  'radio-list-group-cleared': () => (
+    <RadioListFixture initial={null} isClearable orientation="vertical" />
   ),
   'radio-list-group-required-invalid-described': () => (
     <RadioListFixture

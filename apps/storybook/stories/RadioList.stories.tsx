@@ -498,3 +498,28 @@ export const TabLeavesGroupInDialog: Story = {
     );
   },
 };
+
+/**
+ * A clearable group: a click, a tap, or Space on the checked radio clears it,
+ * and `onChange` receives `null`. After a clear, the radios are one Tab stop.
+ */
+export const Clearable: Story = {
+  render: () => {
+    const [value, setValue] = useState<string | null>('sms');
+    return (
+      <div style={{display: 'flex', flexDirection: 'column', gap: 16}}>
+        <Button label="Before" />
+        <RadioList
+          label="Notifications"
+          isClearable
+          value={value}
+          onChange={setValue}>
+          <RadioListItem label="Email" value="email" />
+          <RadioListItem label="SMS" value="sms" />
+          <RadioListItem label="Push notification" value="push" />
+        </RadioList>
+        <Button label="After" />
+      </div>
+    );
+  },
+};
