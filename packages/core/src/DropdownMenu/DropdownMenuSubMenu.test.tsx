@@ -1252,6 +1252,41 @@ describe('DropdownMenuSubMenu hover timing', () => {
     vi.useRealTimers();
   });
 
+  it('keeps the flyout closed when layout moves the row under a still mouse, and opens it on a move', async () => {
+    vi.useFakeTimers({shouldAdvanceTime: true});
+    const user = userEvent.setup({advanceTimers: vi.advanceTimersByTime});
+    render(<TimedMoveMenu />);
+
+    await user.click(screen.getByRole('button', {name: /Actions/}));
+    const trigger = screen.getByRole('menuitem', {
+      name: /Move to/,
+      hidden: true,
+    });
+    fireEvent.pointerMove(window, {
+      clientX: 60,
+      clientY: 90,
+      pointerType: 'mouse',
+    });
+    // The layout change places the row under the still mouse.
+    fireEvent.mouseEnter(trigger, {clientX: 60, clientY: 90});
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.pointerMove(trigger, {
+      clientX: 61,
+      clientY: 90,
+      pointerType: 'mouse',
+    });
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+    vi.useRealTimers();
+  });
+
   it('waits the `delay` it is given before a hover opens the flyout', async () => {
     vi.useFakeTimers({shouldAdvanceTime: true});
     const user = userEvent.setup({advanceTimers: vi.advanceTimersByTime});

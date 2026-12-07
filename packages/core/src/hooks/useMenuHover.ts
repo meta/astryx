@@ -4,7 +4,8 @@
 
 /**
  * @file useMenuHover.ts
- * @input React hooks, useListFocus, useMediaQuery, subscribeInput
+ * @input React hooks, useListFocus, useMediaQuery, the shared input stream
+ *   (holdMouseMoves, getLastMousePoint, isMouseMove, subscribeInput)
  * @output useMenuHover hook
  * @position Internal hook for nav heading components, TopNavMenu,
  *   TopNavMegaMenu and DropdownMenuSubMenu
@@ -33,7 +34,12 @@ import {useIsomorphicLayoutEffect} from './useIsomorphicLayoutEffect';
 import {useListFocus} from './useListFocus';
 import {useMediaQuery} from './useMediaQuery';
 import {focusForLastInput} from '../utils/focusReturn';
-import {subscribeInput} from '../utils/inputStream';
+import {
+  getLastMousePoint,
+  holdMouseMoves,
+  isMouseMove,
+  subscribeInput,
+} from '../utils/inputStream';
 import {isElement, isNode} from '../utils/nodeType';
 
 const DEFAULT_CLICK_GUARD_MS = 500;
@@ -55,44 +61,6 @@ const SAFE_TRIANGLE_PADDING_PX = 8;
 interface Point {
   x: number;
   y: number;
-}
-
-interface PointerRecord {
-  x: number;
-  y: number;
-  pressure?: number;
-  tiltX?: number;
-  tiltY?: number;
-}
-
-const lastWindowPointers = new WeakMap<Window, PointerRecord>();
-const windowPointerListeners = new WeakSet<Window>();
-
-function ensurePointerListener(view: Window): void {
-  if (windowPointerListeners.has(view)) {
-    return;
-  }
-  windowPointerListeners.add(view);
-  const onMove = (e: Event) => {
-    const pe = e as PointerEvent;
-    lastWindowPointers.set(view, {
-      x: pe.clientX,
-      y: pe.clientY,
-      pressure: pe.pressure,
-      tiltX: pe.tiltX,
-      tiltY: pe.tiltY,
-    });
-  };
-  subscribeInput(view, 'pointermove', onMove);
-  subscribeInput(view, 'mousemove', onMove);
-}
-
-export function __resetPointerForTest(view?: Window): void {
-  const targetView =
-    view ?? (typeof window !== 'undefined' ? window : undefined);
-  if (targetView) {
-    lastWindowPointers.delete(targetView);
-  }
 }
 
 interface EdgeRect {
@@ -352,10 +320,15 @@ export function useMenuHover<T extends HTMLElement = HTMLElement>(
   // inert handlers below is not enough on its own: the open this hover already
   // scheduled would still fire, and it would open a surface whose handlers can
   // no longer close it.
+  // Syncs with the window's input stream: while the trigger is enabled, the
+  // stream hears mouse moves, so the mouse's last point is known before the
+  // first mouseenter.
   useEffect(() => {
     if (!isEnabled) {
       clearTimeouts();
+      return undefined;
     }
+    return holdMouseMoves(typeof window === 'undefined' ? null : window);
   }, [isEnabled, clearTimeouts]);
 
   const focusMenu = useCallback(() => {
@@ -484,52 +457,46 @@ export function useMenuHover<T extends HTMLElement = HTMLElement>(
       stationaryCleanupRef.current?.();
       stationaryCleanupRef.current = null;
 
-      // Pointer Events allows a layout change to dispatch a boundary event
-      // under a stationary pointer. Hover activation requires coordinate
-      // movement or explicit activation, so layout shifts do not open menus.
+      // A layout change or a scroll can move the trigger under a mouse that
+      // has not moved, and the browser then sends mouseenter. The user did not
+      // point at the trigger, so the menu waits for the mouse to move over it.
+      const hoverRoot = isElement(event?.currentTarget)
+        ? event.currentTarget
+        : null;
+      const view = hoverRoot?.ownerDocument.defaultView ?? null;
+      const lastPoint = view == null ? null : getLastMousePoint(view);
+      // An enter at the viewport origin carries no point to compare: a
+      // synthetic mouseenter has none, so it opens as before.
+      const hasEnterPoint =
+        event != null && (event.clientX !== 0 || event.clientY !== 0);
       if (
-        event &&
-        typeof event.clientX === 'number' &&
-        typeof event.clientY === 'number' &&
-        (event.clientX !== 0 || event.clientY !== 0)
+        event != null &&
+        hasEnterPoint &&
+        hoverRoot != null &&
+        view != null &&
+        lastPoint != null &&
+        lastPoint.x === event.clientX &&
+        lastPoint.y === event.clientY
       ) {
-        const targetEl =
-          (event.currentTarget as HTMLElement | null) ?? triggerElRef.current;
-        const view =
-          targetEl?.ownerDocument?.defaultView ??
-          (typeof window !== 'undefined' ? window : null);
-        if (view) {
-          ensurePointerListener(view);
-          const last = lastWindowPointers.get(view);
+        const onMove = (moveEvent: Event) => {
           if (
-            last != null &&
-            last.x === event.clientX &&
-            last.y === event.clientY
+            (moveEvent as Partial<PointerEvent>).pointerType === 'touch' ||
+            !moveEvent.composedPath().includes(hoverRoot) ||
+            !isMouseMove(moveEvent as MouseEvent)
           ) {
-            const onMove = (moveEvent: Event) => {
-              stationaryCleanupRef.current?.();
-              stationaryCleanupRef.current = null;
-              const currentTrigger = triggerElRef.current ?? targetEl;
-              const moveTarget = moveEvent.target as Node | null;
-              if (
-                currentTrigger &&
-                moveTarget &&
-                (currentTrigger.contains(moveTarget) ||
-                  currentTrigger === moveTarget)
-              ) {
-                startHoverOpen();
-              }
-            };
-
-            const unsubPointer = subscribeInput(view, 'pointermove', onMove);
-            const unsubMouse = subscribeInput(view, 'mousemove', onMove);
-            stationaryCleanupRef.current = () => {
-              unsubPointer();
-              unsubMouse();
-            };
             return;
           }
-        }
+          stationaryCleanupRef.current?.();
+          stationaryCleanupRef.current = null;
+          startHoverOpen();
+        };
+        const stopPointerMoves = subscribeInput(view, 'pointermove', onMove);
+        const stopMouseMoves = subscribeInput(view, 'mousemove', onMove);
+        stationaryCleanupRef.current = () => {
+          stopPointerMoves();
+          stopMouseMoves();
+        };
+        return;
       }
 
       startHoverOpen();
@@ -633,12 +600,6 @@ export function useMenuHover<T extends HTMLElement = HTMLElement>(
 
   const setTriggerRef = useCallback((el: HTMLElement | null) => {
     triggerElRef.current = el;
-    const view =
-      el?.ownerDocument?.defaultView ??
-      (typeof window !== 'undefined' ? window : null);
-    if (view) {
-      ensurePointerListener(view);
-    }
   }, []);
 
   const noop = useCallback(() => {}, []);

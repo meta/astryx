@@ -2,6 +2,6 @@
 '@astryxdesign/core': patch
 ---
 
-[fix] useMenuHover ignores layout boundary events under a stationary pointer until deliberate pointer movement or explicit activation occurs (#13610). SideNavHeading and other menus using useMenuHover stay closed when layout changes or scrolling place the trigger under a resting pointer.
+[fix] Menus that open on hover (SideNavHeading, TopNavHeading, TopNavMenu, TopNavMegaMenu, DropdownMenuSubMenu and a collapsed SideNavItem) stay closed when a layout change or a scroll moves the trigger under a mouse that has not moved. The first move over the trigger opens the menu as a hover does. A pen or a finger is unchanged.
 
 @rheatkhs
