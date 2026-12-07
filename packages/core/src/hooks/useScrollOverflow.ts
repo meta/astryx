@@ -262,8 +262,8 @@ export function useShownScrollOverflow() {
   // A scroll is measured hidden or not. Script scrolled the hidden container,
   // so its layout is already current. A reveal at the same size brings no
   // resize observation, so this read keeps the edges right. An edge change
-  // commits in the scroll event itself: on a busy page a later render lets
-  // an arrow whose edge ran out take the next press.
+  // commits in the scroll event. On a busy page, a later render lets a
+  // run-out arrow take the next press.
   const measureOnScroll = useCallback(() => {
     const el = elRef.current;
     if (el) {
