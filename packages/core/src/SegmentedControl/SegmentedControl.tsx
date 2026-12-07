@@ -380,6 +380,9 @@ export function SegmentedControl({
   const isTouchPresentation = useTouchPresentation().isTouch;
   const trackRef = useRef<HTMLDivElement | null>(null);
   const lastKeyRef = useRef('');
+  const forgetKey = () => {
+    lastKeyRef.current = '';
+  };
   // Every pointer's press is tracked. A drag from the selected segment
   // carries the lens, and the lift commits the segment nearest the pointer.
   // A lift outside the control commits nothing.
@@ -535,10 +538,9 @@ export function SegmentedControl({
         )}
         {...callerProps}
         // Enter's click comes before its keyup, so the key is forgotten
-        // there: a later click with no pointer is not Enter's.
-        onKeyUp={chainEventHandlers(callerProps.onKeyUp, () => {
-          lastKeyRef.current = '';
-        })}
+        // there, or when focus leaves first: a later click with no pointer is
+        // not Enter's.
+        onKeyUp={chainEventHandlers(callerProps.onKeyUp, forgetKey)}
         role="radiogroup"
         aria-label={label}
         aria-disabled={isDisabled || undefined}
@@ -554,7 +556,12 @@ export function SegmentedControl({
         onFocus={chainEventHandlers(onFocusProp, handleContainerFocus)}
         // A blur places the stop again: a cleared segment holds it only
         // while it has focus.
-        onBlur={chainEventHandlers(onBlurProp, hint.onBlur, handleFocus)}
+        onBlur={chainEventHandlers(
+          onBlurProp,
+          hint.onBlur,
+          handleFocus,
+          forgetKey,
+        )}
         {...mergeProps(
           themeProps('segmented-control', {size}),
           stylex.props(

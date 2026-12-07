@@ -2027,6 +2027,23 @@ describe('isClearable (FR15)', () => {
     expect(onChange).toHaveBeenCalledWith(null);
   });
 
+  it('after focus leaves between Enter and its keyup, a click with no pointer clears', () => {
+    const onChange = vi.fn();
+    render(
+      <>
+        <Clearable onChange={onChange} />
+        <button type="button">After</button>
+      </>,
+    );
+    const list = screen.getByRole('radio', {name: 'List'});
+    const after = screen.getByRole('button', {name: 'After'});
+    fireEvent.keyDown(list, {key: 'Enter'});
+    fireEvent.focusOut(list, {relatedTarget: after});
+    fireEvent.keyUp(after, {key: 'Enter'});
+    fireEvent.click(list, {detail: 0});
+    expect(onChange).toHaveBeenCalledWith(null);
+  });
+
   it('after a clear, a click picks a segment again, and the first segment is the Tab stop', () => {
     const onChange = vi.fn();
     render(<Clearable initial={null} onChange={onChange} />);
