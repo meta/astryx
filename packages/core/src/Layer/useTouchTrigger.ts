@@ -461,9 +461,9 @@ export function useTouchTriggerInternal(
   // Releases the outside-dismiss listener on unmount.
   useEffect(() => disarmOutsideDismiss, [disarmOutsideDismiss]);
   // A finger can focus the trigger from outside it: a label, or an app
-  // button that calls `focus()`. So the document's last press decides. A
-  // store from an older bundle does not record it; then the trigger's own
-  // press decides.
+  // button that calls `focus()`. So the page's last press decides. A trigger
+  // in a second document, or a record from an older bundle, gives no press
+  // type; then the trigger's own press decides.
   const isTouchInteraction = useCallback(() => {
     const trigger = triggerRef.current;
     const isTouchPress =
