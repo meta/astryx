@@ -60,7 +60,9 @@ async function openStory(page: Page, story = 'inside-focusable-container') {
     const name = (node: EventTarget | null) =>
       node instanceof HTMLElement
         ? (node.dataset.testid ?? node.getAttribute('role') ?? node.tagName)
-        : String(node);
+        : node instanceof Node
+          ? node.nodeName
+          : 'none';
     for (const type of [
       'pointerdown',
       'pointerup',
@@ -69,7 +71,9 @@ async function openStory(page: Page, story = 'inside-focusable-container') {
       'click',
       'toggle',
     ]) {
-      // Capture phase: `toggle` does not bubble.
+      // Capture phase: `toggle` does not bubble. This listener runs before
+      // the popover's own, so a `toggle` line shows focus before the close's
+      // focus return; the next `focusin` line shows where that return went.
       document.addEventListener(
         type,
         event => {
