@@ -6,7 +6,8 @@
  *   recorded resize observer, and frames run by hand
  * @output Regression coverage for measuring a scroll container that holds its
  *   content as direct children: no read before the first resize notification,
- *   one measurement for that notification's delivery,
+ *   one measurement for that notification's delivery, no read in a frame
+ *   callback (a later measurement runs after the frame paints),
  *   font loads, the children's sizes, the children coming and going, unknown
  *   geometry, and stopping
  * @position Unit contract of AppShell's internal overflow observer;
@@ -115,6 +116,7 @@ describe('observeMainOverflow', () => {
       }),
     );
     vi.stubGlobal('cancelAnimationFrame', vi.fn());
+    vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
     // jsdom computes no overflow longhands; main scrolls (`overflow: auto`).
     const nativeGetComputedStyle = window.getComputedStyle.bind(window);
     vi.spyOn(window, 'getComputedStyle').mockImplementation(element => {
@@ -141,11 +143,14 @@ describe('observeMainOverflow', () => {
     Reflect.deleteProperty(document, 'fonts');
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 
+  /** Runs the frame's callbacks, then the tasks after that frame paints. */
   function runFrames() {
     const pending = frames.splice(0);
     pending.forEach(callback => callback(performance.now()));
+    vi.runOnlyPendingTimers();
   }
 
   it('reads no layout as it starts, and measures at the first resize notification', () => {
@@ -212,6 +217,37 @@ describe('observeMainOverflow', () => {
     setGeometry(main, 300, 1200);
     window.dispatchEvent(new Event('resize'));
     runFrames();
+    expect(onChange.mock.calls).toEqual([[false], [true]]);
+  });
+
+  it('reads nothing in a frame callback; the measurement runs after the frame paints', () => {
+    const onChange = vi.fn();
+    stop = observeMainOverflow(main, onChange);
+    notify(main);
+    vi.mocked(window.getComputedStyle).mockClear();
+
+    setGeometry(main, 300, 1200);
+    window.dispatchEvent(new Event('resize'));
+    frames.splice(0).forEach(callback => callback(performance.now()));
+    expect(window.getComputedStyle).not.toHaveBeenCalled();
+    expect(onChange.mock.calls).toEqual([[false]]);
+
+    vi.runOnlyPendingTimers();
+    expect(window.getComputedStyle).toHaveBeenCalledWith(main);
+    expect(onChange.mock.calls).toEqual([[false], [true]]);
+  });
+
+  it('measures a later resize notification after that frame paints, with no frame callback', async () => {
+    const onChange = vi.fn();
+    stop = observeMainOverflow(main, onChange);
+    notify(main);
+    await Promise.resolve();
+
+    setGeometry(main, 300, 1200);
+    notify(main);
+    expect(frames).toEqual([]);
+    expect(onChange.mock.calls).toEqual([[false]]);
+    vi.runOnlyPendingTimers();
     expect(onChange.mock.calls).toEqual([[false], [true]]);
   });
 
@@ -282,6 +318,7 @@ describe('observeMainOverflow', () => {
     stop = null;
 
     expect(cancelAnimationFrame).toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
     expect(observed.get(main)?.stopped).toBe(true);
     for (const child of children) {
       expect(observed.get(child)?.stopped).toBe(true);

@@ -48,14 +48,17 @@ const CONTENT_MUTATIONS: MutationObserverInit = {
 /**
  * Calls `onChange` with whether `main`'s content overflows it on either axis:
  * once with the first measurement, then whenever the answer changes. Signals
- * coalesce into one measurement per frame. A hidden, disconnected or
- * zero-size main is unknown rather than fitting: the last answer stands until
- * a later signal measures it.
+ * coalesce into one measurement. A hidden, disconnected or zero-size main is
+ * unknown rather than fitting: the last answer stands until a later signal
+ * measures it.
  *
  * Main attaches in React's commit, where a read forces a style and layout
  * pass before the browser's own. So the first measurement waits for the
  * first resize notification, which comes after the browser lays main or a
- * child out. Where no ResizeObserver exists, main is measured at once.
+ * child out. Where no ResizeObserver exists, main is measured at once. A
+ * later measurement runs in a task after the browser paints, where style and
+ * layout are already up to date, not in a frame callback, where a read lays
+ * out the frame's changes before the browser does.
  */
 export function observeMainOverflow(
   main: HTMLElement,
@@ -63,13 +66,14 @@ export function observeMainOverflow(
 ): () => void {
   let isActive = true;
   let frame: number | null = null;
+  let task: ReturnType<typeof setTimeout> | null = null;
   let overflows: boolean | null = null;
   // Before the first notification, a signal reads nothing: the layout that
   // the notification follows includes the change.
   let isLaidOut = false;
 
   const measure = () => {
-    frame = null;
+    task = null;
     if (!isActive) {
       return;
     }
@@ -90,9 +94,21 @@ export function observeMainOverflow(
     }
   };
 
+  // A task posted during the frame's rendering steps, such as a resize
+  // notification, runs after that frame paints.
+  const measureAfterPaint = () => {
+    if (isActive && isLaidOut && task == null) {
+      task = setTimeout(measure, 0);
+    }
+  };
+  // Any other signal comes before the frame that lays its change out. Its
+  // frame callback posts the measurement, so it runs after that frame paints.
   const scheduleMeasure = () => {
-    if (isActive && isLaidOut && frame == null) {
-      frame = window.requestAnimationFrame(measure);
+    if (isActive && isLaidOut && frame == null && task == null) {
+      frame = window.requestAnimationFrame(() => {
+        frame = null;
+        measureAfterPaint();
+      });
     }
   };
 
@@ -101,7 +117,7 @@ export function observeMainOverflow(
   const onResize = splitFirstResizeDelivery(() => {
     isLaidOut = true;
     measure();
-  }, scheduleMeasure);
+  }, measureAfterPaint);
 
   // Main keeps its size while its content grows; its children do not. Each
   // direct child's size is watched, following the children as they change.
@@ -158,6 +174,10 @@ export function observeMainOverflow(
     if (frame != null) {
       window.cancelAnimationFrame(frame);
       frame = null;
+    }
+    if (task != null) {
+      clearTimeout(task);
+      task = null;
     }
     stopObservingMain?.();
     stopObservingContent();
