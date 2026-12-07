@@ -17,8 +17,8 @@
  *   a pointer press, survives another pointer's press for its own pointer,
  *   and is null for a keystroke. The unclaimed mouse press in flight is its
  *   pointerdown, and null for a finger, after a keystroke or once claimed.
- *   afterGestureClick runs once at its own gesture's click, and the next press
- *   or keystroke drops it, so no later click calls it
+ *   afterGestureClick runs once, in the task after its own gesture's browser
+ *   click, and the next press or keystroke drops it
  * @position Unit test of packages/core/src/Layer/gestureCounter.ts
  */
 
@@ -662,13 +662,17 @@ describe('the release in flight and afterRelease', () => {
 });
 
 describe('afterGestureClick', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
   afterEach(() => {
+    vi.useRealTimers();
     document.body.replaceChildren();
   });
 
   /** A touch press on a fresh element: down, then up, as the window sees them. */
   function touchPress(pointerId = 7) {
-    const target = document.createElement('div');
+    const target = document.createElement('button');
     document.body.append(target);
     currentGesture();
     target.dispatchEvent(touchPointerEvent('pointerdown', pointerId));
@@ -679,16 +683,43 @@ describe('afterGestureClick', () => {
     };
   }
 
-  it("runs once at its own gesture's click, after the lift", () => {
+  it("runs once, in the task after its own gesture's click", () => {
     const {target, lift} = touchPress();
     const callback = vi.fn();
     afterGestureClick(callback);
     lift();
+    browserClick(target);
     expect(callback).not.toHaveBeenCalled();
-    browserClick(target);
+    vi.runOnlyPendingTimers();
     expect(callback).toHaveBeenCalledTimes(1);
     browserClick(target);
+    vi.runOnlyPendingTimers();
     expect(callback).toHaveBeenCalledTimes(1);
+  });
+
+  it("runs after the click's own handlers have moved focus", () => {
+    const {target, lift} = touchPress();
+    const other = document.createElement('button');
+    document.body.append(other);
+    target.addEventListener('click', () => other.focus());
+    let focusInCallback: Element | null = null;
+    afterGestureClick(() => {
+      focusInCallback = document.activeElement;
+    });
+    lift();
+    browserClick(target);
+    vi.runOnlyPendingTimers();
+    expect(focusInCallback).toBe(other);
+  });
+
+  it('never runs at a click that a script dispatches', () => {
+    const {target, lift} = touchPress();
+    const callback = vi.fn();
+    afterGestureClick(callback);
+    lift();
+    target.click();
+    vi.runOnlyPendingTimers();
+    expect(callback).not.toHaveBeenCalled();
   });
 
   it('never runs for a press that brings no click, even at a later click', () => {
@@ -701,6 +732,7 @@ describe('afterGestureClick', () => {
     const next = touchPress(8);
     next.lift();
     browserClick(next.target);
+    vi.runOnlyPendingTimers();
     expect(callback).not.toHaveBeenCalled();
   });
 
@@ -711,6 +743,18 @@ describe('afterGestureClick', () => {
     lift();
     document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Tab'}));
     browserClick(target);
+    vi.runOnlyPendingTimers();
+    expect(callback).not.toHaveBeenCalled();
+  });
+
+  it('does not run when a new press lands between the click and the next task', () => {
+    const {target, lift} = touchPress(7);
+    const callback = vi.fn();
+    afterGestureClick(callback);
+    lift();
+    browserClick(target);
+    touchPress(8);
+    vi.runOnlyPendingTimers();
     expect(callback).not.toHaveBeenCalled();
   });
 
@@ -721,16 +765,18 @@ describe('afterGestureClick', () => {
     const callback = vi.fn();
     afterGestureClick(callback);
     browserClick(target);
+    vi.runOnlyPendingTimers();
     expect(callback).not.toHaveBeenCalled();
   });
 
-  it('runs nothing once cancelled', () => {
+  it('runs nothing once cancelled, also after its click', () => {
     const {target, lift} = touchPress();
     const callback = vi.fn();
     const cancel = afterGestureClick(callback);
     lift();
-    cancel();
     browserClick(target);
+    cancel();
+    vi.runOnlyPendingTimers();
     expect(callback).not.toHaveBeenCalled();
   });
 });

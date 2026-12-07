@@ -4282,6 +4282,9 @@ describe('MultiSelector light dismiss focus', () => {
       container.focus();
     });
     fireEvent.click(container, {detail: 1});
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
 
     expect(trigger).toHaveFocus();
   });

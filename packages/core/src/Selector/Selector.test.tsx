@@ -4932,6 +4932,48 @@ describe('Selector light dismiss focus (spec:Popover AR4)', () => {
       container.focus();
     });
     fireEvent.click(container, {detail: 1});
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+
+    expect(trigger).toHaveFocus();
+  });
+
+  it('returns focus to the trigger when a tapped control moves focus to the container in its click, after the list closed', async () => {
+    const user = userEvent.setup();
+    render(
+      <div tabIndex={-1} data-testid="container">
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {}}
+          placement="below"
+        />
+        <button
+          type="button"
+          onClick={() => screen.getByTestId('container').focus()}>
+          Show details
+        </button>
+      </div>,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    const details = screen.getByRole('button', {
+      name: 'Show details',
+      hidden: true,
+    });
+    fireEvent.pointerDown(details, {pointerType: 'touch', pointerId: 9});
+    fireEvent.pointerUp(details, {pointerType: 'touch', pointerId: 9});
+    closeByLightDismiss();
+    act(() => {
+      details.focus();
+    });
+    // The button's click moves focus to the container.
+    fireEvent.click(details, {detail: 1});
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
 
     expect(trigger).toHaveFocus();
   });
@@ -4965,6 +5007,9 @@ describe('Selector light dismiss focus (spec:Popover AR4)', () => {
       container.focus();
     });
     fireEvent.click(container, {detail: 1});
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
 
     expect(container).toHaveFocus();
   });

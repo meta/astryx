@@ -11,7 +11,7 @@
  *   on (currentInputTarget), whether its click has run, whether a
  *   press is down or being released (afterRelease runs a callback once that
  *   release is handled), whether that release brings no click
- *   (isReleaseWithoutClick, afterPressEnd), a callback at the gesture's click
+ *   (isReleaseWithoutClick, afterPressEnd), a callback after the gesture's click
  *   (afterGestureClick), the press claims (claimPress,
  *   claimContextMenuPress), counting in another document (listenForGestures),
  *   and the touch tap recognizer (useTapRecognizer, TOUCH_POINTER_TYPES)
@@ -42,6 +42,13 @@ import {clearTouchEndMark, isTouchEndCancelled} from '../utils/touchEndMark';
 // gestureCounter.test.ts checks that the two agree.
 const TAP_ALLOWABLE_MOVEMENT_PX = 45;
 
+/** A callback that waits for the click of its gesture (see afterGestureClick). */
+interface ClickWaiter {
+  readonly gesture: number;
+  readonly run: () => void;
+  isCancelled: boolean;
+}
+
 const state = sharedState('layer/gesture-counter/state', 1, () => ({
   gesture: 0,
   clickedGesture: null as number | null,
@@ -60,8 +67,8 @@ const state = sharedState('layer/gesture-counter/state', 1, () => ({
   releaseTravel: 0,
   // Called once when the press in flight ends (see afterPressEnd).
   pressEndWaiters: new Set<(bringsNoClick: boolean) => void>(),
-  // Called once at the click of their gesture (see afterGestureClick).
-  clickWaiters: new Set<{readonly gesture: number; readonly run: () => void}>(),
+  // Called once after the click of their gesture (see afterGestureClick).
+  clickWaiters: new Set<ClickWaiter>(),
   claimedPress: null as {
     layer: HTMLElement;
     pointerId: number;
@@ -209,12 +216,32 @@ function markClicked(event: MouseEvent) {
   ) {
     state.releasingGesture = null;
   }
-  for (const waiter of [...state.clickWaiters]) {
-    if (waiter.gesture === state.gesture) {
-      state.clickWaiters.delete(waiter);
-      waiter.run();
-    }
+  // A click a script dispatches has `detail` 0 and ends no press.
+  if (event.detail > 0) {
+    runAfterClick(state.gesture);
   }
+}
+
+// Runs the gesture's waiters in the next task. The click's own handlers have
+// run by then, so focus that they move has moved. A press or keystroke in
+// between is a new gesture, and the waiters do not run for it.
+function runAfterClick(gesture: number) {
+  const due = [...state.clickWaiters].filter(
+    waiter => waiter.gesture === gesture,
+  );
+  if (due.length === 0) {
+    return;
+  }
+  for (const waiter of due) {
+    state.clickWaiters.delete(waiter);
+  }
+  setTimeout(() => {
+    for (const waiter of due) {
+      if (!waiter.isCancelled && state.gesture === gesture) {
+        waiter.run();
+      }
+    }
+  }, 0);
 }
 
 function endReleaseDispatch() {
@@ -377,21 +404,27 @@ export function isReleaseWithoutClick(): boolean {
 }
 
 /**
- * Calls `callback` once, at the click of the gesture in flight, as the click
- * begins: focus that the gesture's press moves has moved by then, also on a
- * touch, whose click follows the lift. The next press or keystroke drops it,
- * so a gesture that brings no click never calls it, and a later click does
- * not either. When the gesture's click has already run, nothing is called.
- * Returns the cancel.
+ * Calls `callback` once, in the task after the click of the gesture in
+ * flight. By then the press and the click's handlers have moved focus, also
+ * on a touch, whose click follows the lift. Only the browser's click for a
+ * press counts, not one a script dispatches (`detail` 0). The next press or
+ * keystroke drops it: a gesture that brings no click never calls it, and no
+ * click after that press or keystroke does. When the gesture's click has
+ * already run, nothing is called. Returns the cancel.
  */
 export function afterGestureClick(callback: () => void): () => void {
   listen();
   if (currentGestureHasClicked()) {
     return () => {};
   }
-  const waiter = {gesture: state.gesture, run: callback};
+  const waiter: ClickWaiter = {
+    gesture: state.gesture,
+    run: callback,
+    isCancelled: false,
+  };
   state.clickWaiters.add(waiter);
   return () => {
+    waiter.isCancelled = true;
     state.clickWaiters.delete(waiter);
   };
 }

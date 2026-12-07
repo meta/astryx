@@ -206,9 +206,9 @@ export function useSelectorPresentation({
     pressWatch.stop();
     const list = popoverContentRef.current?.current ?? null;
     returnFocusUnlessElsewhere(isPressInList, list);
-    // A touch closes the list as the finger lands, and its tap moves focus
-    // only at the lift, before its click. The same check then runs at that
-    // click, so where focus ends does not depend on which came first.
+    // A tap closes the list at its lift. Its compatibility mousedown can move
+    // focus after this check. So the same check runs again after the tap's
+    // click.
     if (
       !isPressInList &&
       lastPressGestureRef.current === currentGesture() &&
