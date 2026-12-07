@@ -30,6 +30,7 @@ const tree = memoryTree({
   }),
   'apps/sandbox/src/app/(sandbox)/layout.tsx': 'x\n',
   'CODE_OF_CONDUCT.md': '# x\n',
+  'docs/specs/components/AlertDialog/AlertDialog.spec.md': '# x\n',
 });
 
 describe('format drift', () => {
@@ -55,6 +56,39 @@ describe('format drift', () => {
     ]);
   });
 
+  it("warns on a record, which needs its owner's approval to change, instead of failing", () => {
+    expect(
+      splitDrift(
+        [
+          'docs/specs/components/AlertDialog/AlertDialog.spec.md',
+          'CODE_OF_CONDUCT.md',
+        ],
+        {tree},
+      ),
+    ).toEqual({
+      fail: [{file: 'CODE_OF_CONDUCT.md'}],
+      warn: [
+        {
+          file: 'docs/specs/components/AlertDialog/AlertDialog.spec.md',
+          record: true,
+        },
+      ],
+    });
+    expect(
+      renderDrift({
+        fail: [],
+        warn: [
+          {
+            file: 'docs/specs/components/AlertDialog/AlertDialog.spec.md',
+            record: true,
+          },
+        ],
+      }).summary,
+    ).toContain(
+      '`docs/specs/components/AlertDialog/AlertDialog.spec.md` (record)',
+    );
+  });
+
   it('names every failing file and the one command that fixes them, quoted for a shell', () => {
     const {summary, annotations} = renderDrift({
       fail: [
@@ -73,7 +107,7 @@ describe('format drift', () => {
     expect(summary).toContain('**2 file(s) are not formatted.**');
     expect(summary).toContain(fix);
     expect(annotations).toEqual([
-      `::error title=Format drift::2 unformatted file(s) that ship to no consumer. Fix: ${fix}`,
+      `::error title=Format drift::2 unformatted file(s) that ship to no consumer and are no record. Fix: ${fix}`,
     ]);
   });
 
@@ -88,7 +122,7 @@ describe('format drift', () => {
       '`packages/core/src/naming.ts` (@astryxdesign/core)',
     );
     expect(annotations).toEqual([
-      '::warning title=Format drift (shipped)::1 unformatted shipped file(s): packages/core/src/naming.ts',
+      '::warning title=Format drift (shipped or record)::1 unformatted shipped or record file(s): packages/core/src/naming.ts',
     ]);
   });
 
