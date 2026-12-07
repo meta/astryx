@@ -171,8 +171,8 @@ INV2), so the decision lives here and those records cite it.
 
 - **AR1 — The caller's control carries the disclosure.** The handed-back props
   MUST put `aria-haspopup` naming the overlay's kind, `aria-expanded` carrying
-  its open state, and `aria-controls` naming its element on the caller's
-  control. Where the overlay takes its accessible name from that control, the
+  its open state, and, while the overlay's element is in the document,
+  `aria-controls` naming that element on the caller's control. Where the overlay takes its accessible name from that control, the
   props MUST also carry the `id` the overlay's `aria-labelledby` points at; a
   component that names its overlay another way, such as its own `label`, states
   that in its own record instead.
@@ -239,7 +239,7 @@ INV2), so the decision lives here and those records cite it.
 | FR4, AR2      | Real-Chromium evidence beside the owning component's suites                                                                   | Keyboard focus on the caller's control; the overlay positioned against it                             | A focus ring with no box to paint on, or an overlay that loses its anchor rect, fails. Not provable in jsdom.                        |
 | FR5, FR6      | The same suites plus the component's consumer-doc checks                                                                      | Open and closed; a caller styling the open state from `aria-expanded`                                 | Component-written hover or pressed paint on the caller's element, or a prop documented without the `aria-expanded` route, fails.     |
 | FR7           | The same suites, both controls supplied, in every presentation the component supports                                         | Pointer presentation and touch presentation                                                           | Two rendered controls, a silently dropped prop, or a presentation that resolves the other way, fails.                                |
-| AR1, AR3      | The same suites                                                                                                               | Closed, open, named overlay; close by selection, Escape, light dismiss, and handle                    | A missing disclosure attribute, an unnamed overlay, or focus landing on `<body>` after close, fails.                                 |
+| AR1, AR3      | The same suites                                                                                                               | Closed, open, named overlay; close by selection, Escape, light dismiss, and handle                    | A missing disclosure attribute, an `aria-controls` missing while the overlay's element is in the document or present while it is not, an unnamed overlay, or focus landing on `<body>` after close, fails.                                 |
 | AR4           | The owning component's keyboard suite                                                                                         | A focusable caller control; a caller control that cannot take focus, where the component supports one | A configuration reachable only by pointer, or an undocumented alternative path, fails.                                               |
 | FR8           | Source inspection of the named hooks                                                                                          | `useLightbox`, `usePopover`, `useMenuHover`, `useHoverCard`                                           | A hook return renamed or reshaped to match a component prop fails: this record changes none of them.                                 |
 
