@@ -541,6 +541,42 @@ describe('the Indicator part (FR10)', () => {
     expect(screen.getByTestId('inline-b')).toHaveTextContent('2');
   });
 
+  it('hover and focus start over when renderIndicator goes away and comes back', () => {
+    const draw = ({
+      isHovered,
+      isFocused,
+    }: {
+      isHovered: boolean;
+      isFocused: boolean;
+    }) => (
+      <span data-testid="state">
+        {isHovered ? 'hovered' : 'rest'} {isFocused ? 'focused' : 'blurred'}
+      </span>
+    );
+    function Toggle({hasIndicator}: {hasIndicator: boolean}) {
+      return (
+        <SelectableCard
+          label="Toggle"
+          isSelected={false}
+          onChange={() => {}}
+          renderIndicator={hasIndicator ? draw : undefined}>
+          Toggle
+        </SelectableCard>
+      );
+    }
+    const {rerender} = render(<Toggle hasIndicator />);
+    const input = screen.getByRole('checkbox', {name: 'Toggle'});
+    const card = input.closest('.astryx-selectable-card');
+    fireEvent.pointerEnter(card!, {pointerType: 'mouse'});
+    fireEvent.focus(input);
+    expect(screen.getByTestId('state')).toHaveTextContent('hovered focused');
+    rerender(<Toggle hasIndicator={false} />);
+    fireEvent.pointerLeave(card!, {pointerType: 'mouse'});
+    fireEvent.blur(input);
+    rerender(<Toggle hasIndicator />);
+    expect(screen.getByTestId('state')).toHaveTextContent('rest blurred');
+  });
+
   it('a hover on a card with renderIndicator commits once, and an unknown pointer sets no hover', () => {
     let commits = 0;
     render(

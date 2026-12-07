@@ -200,9 +200,9 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
       setMemberOrder(next);
     }
   }, []);
-  // A keyed reorder moves the members' elements without a new registration,
-  // so the group watches its own element for moves, through Core's shared
-  // observer, while a member reads its index.
+  // A keyed reorder moves the members' elements without a new registration.
+  // So, while a member reads its index, the group watches its own element for
+  // moves through Core's shared observer.
   const watchMoves = useCallback(() => {
     const root = groupRootRef.current;
     if (
@@ -225,9 +225,8 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
     (element: HTMLDivElement | null) => {
       groupRootRef.current = element;
       watchMoves();
-      // A new group ref, as an inline caller ref gives on each render, can
-      // stop the watch in a commit that also moved members; sort here so
-      // those moves still count.
+      // An inline caller ref gives a new group ref on each render. That can
+      // stop the watch in a commit that also moved members, so sort here.
       orderMembers();
       return () => {
         stopWatching();

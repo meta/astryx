@@ -470,9 +470,9 @@ export interface SelectableCardRenderIndicatorProps {
   /** The card's input: a radio in a single-choice group, else a checkbox. */
   inputType: 'radio' | 'checkbox';
   /**
-   * Whether a mouse or pen has entered the card and not left it. A Tooltip
-   * or HoverCard surface the card's content opens counts as part of the
-   * card. Touch and an unknown pointer never set it, and a card that gains
+   * Whether a mouse or pen has entered the card and not left it. Any layer
+   * the card's content opens, such as a Tooltip, DropdownMenu or Selector
+   * surface, counts as part of the card. Touch and an unknown pointer never set it, and a card that gains
    * `renderIndicator` under a resting pointer reads `false` until the pointer
    * next enters.
    */
@@ -655,6 +655,12 @@ export function SelectableCard({
   // Hover and focus are tracked only for a caller's renderIndicator.
   const [isHovered, setIsHovered] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
+  // Hover and focus are tracked only while the card draws its own indicator,
+  // so they start over when it stops.
+  if (renderIndicator == null && (isHovered || isFocused)) {
+    setIsHovered(false);
+    setIsFocused(false);
+  }
   const memberIndex =
     memberValue == null ? -1 : (group?.memberOrder.indexOf(memberValue) ?? -1);
   const index = memberIndex < 0 ? undefined : memberIndex;

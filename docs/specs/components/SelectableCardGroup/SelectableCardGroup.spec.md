@@ -77,7 +77,8 @@ Consumer migration instructions belong in consumer docs and release notes.
 - The selection: which members are selected, and the next `value` a member's
   request produces (FR3, FR4).
 - What each member reads from it: its selection, input type, input name, and
-  disabled default (FR2, FR5).
+  disabled default, and, for a member that draws its own indicator, its
+  position among the members (FR2, FR5).
 - The name the group's value submits under (FR3, FR4).
 
 **Does not own / non-goals**
