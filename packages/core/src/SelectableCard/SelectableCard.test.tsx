@@ -499,6 +499,48 @@ describe('the Indicator part (FR10)', () => {
     expect(screen.getByTestId('kept-b')).toHaveTextContent('2');
   });
 
+  it('updates each index when kept cards move under an inline group ref', async () => {
+    const cards = Object.fromEntries(
+      ['a', 'b', 'c'].map(key => [
+        key,
+        <SelectableCard
+          key={key}
+          value={key}
+          label={key}
+          renderIndicator={({index}) => (
+            <span data-testid={`inline-${key}`}>{index}</span>
+          )}>
+          {key}
+        </SelectableCard>,
+      ]),
+    );
+    // A stable onChange keeps the group's context the same, so the kept
+    // cards do not re-render when they move.
+    const onChange = () => {};
+    function Kept({order}: {order: string[]}) {
+      return (
+        <SelectableCardGroup
+          label="Plan"
+          type="single"
+          value={null}
+          onChange={onChange}
+          ref={element => {
+            void element;
+          }}>
+          {order.map(key => cards[key])}
+        </SelectableCardGroup>
+      );
+    }
+    const {rerender} = render(<Kept order={['a', 'b', 'c']} />);
+    expect(screen.getByTestId('inline-c')).toHaveTextContent('2');
+    rerender(<Kept order={['c', 'a', 'b']} />);
+    await waitFor(() =>
+      expect(screen.getByTestId('inline-c')).toHaveTextContent('0'),
+    );
+    expect(screen.getByTestId('inline-a')).toHaveTextContent('1');
+    expect(screen.getByTestId('inline-b')).toHaveTextContent('2');
+  });
+
   it('a hover on a card with renderIndicator commits once, and an unknown pointer sets no hover', () => {
     let commits = 0;
     render(
