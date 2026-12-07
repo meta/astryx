@@ -739,7 +739,7 @@ export type SwitchLabelPosition = 'start' | 'end';
 export type SwitchLabelSpacing = 'hug' | 'spread';
 
 export interface SwitchProps extends Omit<BaseProps, 'onChange'> {
-  /** Ref forwarded to the root element */
+  /** Ref forwarded to the native switch input */
   ref?: React.Ref<HTMLInputElement>;
   /**
    * Label text for the switch (always rendered for accessibility).
@@ -922,6 +922,17 @@ export function Switch({
 }: SwitchProps) {
   const t = useComponentTranslator();
   const id = useId();
+  // Caller ARIA names and describes the switch, so it reaches the input. The
+  // other passthrough props reach the field root.
+  const inputAriaProps: Record<string, unknown> = {};
+  const fieldProps: Record<string, unknown> = {};
+  for (const [key, propValue] of Object.entries(rest)) {
+    if (key.startsWith('aria-')) {
+      inputAriaProps[key] = propValue;
+    } else {
+      fieldProps[key] = propValue;
+    }
+  }
   // The row is the pressable: the input, the track and the label all sit
   // inside it, and the pressed arms above read the row's scope marker.
   const pressable = usePressFeedback();
@@ -1053,6 +1064,9 @@ export function Switch({
         role="switch"
         // Withhold the name while disabled: the input stays focusable (not
         // natively disabled), and a disabled control must not submit.
+        // Before the owned ARIA below, so a caller cannot replace the
+        // switch's own state.
+        {...inputAriaProps}
         name={isDisabled ? undefined : htmlName}
         checked={isOn}
         // Focusable but detached from the form while disabled (spec:AST-085).
@@ -1147,7 +1161,7 @@ export function Switch({
         className,
         style,
       )}
-      {...rest}
+      {...fieldProps}
       // Native `disabled` suppressed clicks and key events on the switch; the
       // switch is no longer natively disabled, so withhold the caller's
       // handlers while disabled (spec:AST-085 FR2).

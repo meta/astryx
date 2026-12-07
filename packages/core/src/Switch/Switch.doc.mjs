@@ -108,7 +108,8 @@ export const docs = {
     {
       name: 'isDisabled',
       type: 'boolean',
-      description: 'Whether the switch is disabled.',
+      description:
+        'Whether the switch is disabled. A disabled switch blocks changes, stays focusable and is announced as disabled (aria-disabled), and does not submit with its form.',
       default: 'false',
     },
     {
@@ -128,7 +129,7 @@ export const docs = {
       name: 'disabledMessage',
       type: 'string',
       description:
-        'Explains why the switch is disabled. With isDisabled, shows a tooltip on hover/keyboard focus and keeps the switch focusable via aria-disabled (toggling stays blocked). Use this instead of wrapping a disabled Switch in Tooltip. Disabled controls swallow the hover events an external Tooltip needs.',
+        'Explains why the switch is disabled. With isDisabled, shows the reason in a tooltip on hover and keyboard focus and adds it to the switch description. Use this instead of wrapping a disabled Switch in Tooltip. Disabled controls swallow the hover events an external Tooltip needs.',
     },
     {
       name: 'isOptional',
@@ -337,7 +338,8 @@ export const docsZh = {
     {
       name: 'isDisabled',
       type: 'boolean',
-      description: '开关是否被禁用。',
+      description:
+        '开关是否被禁用。禁用的开关阻止更改，仍可获得焦点并被读作已禁用（aria-disabled），且不随表单提交。',
       default: 'false',
     },
     {
@@ -350,7 +352,7 @@ export const docsZh = {
       name: 'disabledMessage',
       type: 'string',
       description:
-        'Explains why the switch is disabled. With isDisabled, shows a tooltip on hover/keyboard focus and keeps the switch focusable via aria-disabled (toggling stays blocked). Use this instead of wrapping a disabled Switch in Tooltip. Disabled controls swallow the hover events an external Tooltip needs.',
+        'Explains why the switch is disabled. With isDisabled, shows the reason in a tooltip on hover and keyboard focus and adds it to the switch description. Use this instead of wrapping a disabled Switch in Tooltip. Disabled controls swallow the hover events an external Tooltip needs.',
     },
     {
       name: 'isOptional',
@@ -528,7 +530,8 @@ export const docsDense = {
     isLoading: 'Loading state; shows spinner in thumb.',
     isLabelHidden: 'Visually hides label; still accessible to screen readers.',
     description: 'Description text below label.',
-    isDisabled: 'Whether switch is disabled.',
+    isDisabled:
+      'Whether switch is disabled; blocks changes, stays focusable (aria-disabled), not submitted.',
     htmlName: 'HTML name attr for the checkbox; submits "on" when on.',
     isOptional: 'Whether field is optional; mutually exclusive w/ isRequired.',
     isRequired: 'Whether switch is required; mutually exclusive w/ isOptional.',
