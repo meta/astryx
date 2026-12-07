@@ -340,10 +340,6 @@ anatomy-theming map.
   icon; it overlays all content (FR8). The Chinese `isLoading` text says
   loading disables interaction, and its `icon` text says an icon without
   children renders a square button; icon-only depends on `isIconOnly` (FR2).
-- **End-content doc type (AV3).** `Button.doc.mjs` types `endContent` as
-  `ReactElement<IconProps> | ReactElement<BadgeProps>`, and its Chinese text says
-  it accepts only an Icon or a Badge, while `ButtonProps` types it `ReactNode`
-  and any caller content renders.
 - FR4 gap: an icon-only Button keeps its element height under a larger browser
   root font size, while its rem-sized icon slot grows, so at 310% an md
   icon-only Button stays 32 by 32 around a 49.6 px slot and its glyph
