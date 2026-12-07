@@ -37,15 +37,15 @@ references:
 
 ## Contract at a glance
 
-| Area                    | Contract                                                                                                                                                                                                                                                                                                                                               |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Public contract         | None. `LabelFieldHostContext` in `packages/core/src/SelectableCard/labelFieldHost.ts` is an internal context: a member provides it around its `labelField`, and TextInput and TextArea read it. It is not exported.                                                                                                                                    |
-| Behavior                | It carries the member's `label`, the control's id, the id of the hidden copy of the input's text that describes the control, whether the member is disabled and picked, a function that picks the member, and the member's control, so the input takes the shape `component:TextInput` FR1 and `component:TextArea` FR1 give it inside a `labelField`. |
-| End-user impact         | A "Something else" member's input is named by the member, picks it when focused or typed in, and is a Tab stop only while the member is picked.                                                                                                                                                                                                        |
-| Builder impact          | None.                                                                                                                                                                                                                                                                                                                                                  |
-| Compatibility/readiness | Internal; no API, default, or DOM change for a caller.                                                                                                                                                                                                                                                                                                 |
-| Review checks           | Reject a second way for an input to learn it is in a `labelField`, an input that reads the member's state from anywhere else, and a provider other than a member that takes `labelField`.                                                                                                                                                              |
-| Governing rules         | `architecture:knowledge-contracts` DEC-22; `spec:AST-144` FR7–FR12; `component:SelectableCard` FR7; `component:TextInput` FR1, AR1; `component:TextArea` FR1.                                                                                                                                                                                          |
+| Area                    | Contract                                                                                                                                                                                                                                                                                                                                                                            |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public contract         | None. `LabelFieldHostContext` in `packages/core/src/SelectableCard/labelFieldHost.ts` is an internal context: a member provides it around its `labelField`, and TextInput and TextArea read it. It is not exported.                                                                                                                                                                 |
+| Behavior                | It carries the member's `label`, the control's id, the id of the hidden copy of the input's text that describes the control (empty for a password field), whether the member is disabled and picked, a function that picks the member, and the member's control, so the input takes the shape `component:TextInput` FR1 and `component:TextArea` FR1 give it inside a `labelField`. |
+| End-user impact         | A "Something else" member's input is named by the member, picks it when focused or typed in, and is a Tab stop only while the member is picked.                                                                                                                                                                                                                                     |
+| Builder impact          | None.                                                                                                                                                                                                                                                                                                                                                                               |
+| Compatibility/readiness | Internal; no API, default, or DOM change for a caller.                                                                                                                                                                                                                                                                                                                              |
+| Review checks           | Reject a second way for an input to learn it is in a `labelField`, an input that reads the member's state from anywhere else, and a provider other than a member that takes `labelField`.                                                                                                                                                                                           |
+| Governing rules         | `architecture:knowledge-contracts` DEC-22; `spec:AST-144` FR7–FR12; `component:SelectableCard` FR7; `component:TextInput` FR1, AR1; `component:TextArea` FR1.                                                                                                                                                                                                                       |
 
 This table is a review projection; the body below is authoritative.
 
@@ -100,7 +100,8 @@ Consumer migration instructions belong in consumer docs and release notes.
 ## Accessibility contract
 
 - **AR1 — Named and described.** The input is named by the member's label, and
-  the member's control is described by the input's text (`spec:AST-144` FR11).
+  the member's control is described by the input's text, except in a password
+  field, whose text never describes it (`spec:AST-144` FR11).
 
 ## Design relationships
 
@@ -115,10 +116,10 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Verification map
 
-| Contract | Verification                                           | Representative states                              | Mutation or failure expectation                                                 |
-| -------- | ------------------------------------------------------ | -------------------------------------------------- | ------------------------------------------------------------------------------- |
-| FR1–FR3  | `SelectableCardLabelField.test.tsx`                    | TextInput and TextArea; picked, unpicked, disabled | An input outside a `labelField` that changes, or one that does not pick, fails. |
-| AR1      | `SelectableCardLabelField.interaction.browser.spec.ts` | Typed text; Chromium accessibility tree            | A control not described by the typed text fails.                                |
+| Contract | Verification                                                                                | Representative states                                     | Mutation or failure expectation                                                 |
+| -------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| FR1–FR3  | `SelectableCardLabelField.test.tsx`                                                         | TextInput and TextArea; picked, unpicked, disabled        | An input outside a `labelField` that changes, or one that does not pick, fails. |
+| AR1      | `SelectableCardLabelField.interaction.browser.spec.ts`; `SelectableCardLabelField.test.tsx` | Typed text; a password field; Chromium accessibility tree | A control not described by the typed text, or described by a password, fails.   |
 
 ## Decision log
 

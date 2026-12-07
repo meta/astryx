@@ -51,7 +51,14 @@ type FieldControl = HTMLInputElement | HTMLTextAreaElement;
 /** The field's box inside a labelField: a borderless line that keeps its focus ring. */
 export const labelFieldStyles = stylex.create({
   box: {
-    borderColor: 'transparent',
+    // Forced colors draw no focus ring, so the border shows focus there.
+    borderColor: {
+      default: 'transparent',
+      ':focus-within': {
+        default: 'transparent',
+        '@media (forced-colors: active)': 'Highlight',
+      },
+    },
     backgroundColor: 'transparent',
   },
 });

@@ -321,4 +321,52 @@ describe('SelectableCard labelField (FR7, spec:AST-144 FR7–FR12)', () => {
     );
     warn.mockRestore();
   });
+
+  it('warns for an explicit statusVariant="attached" inside a labelField', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(
+      <SelectableCard
+        label="Note"
+        isSelected
+        onChange={() => {}}
+        labelField={
+          <TextInput
+            label="Note"
+            value=""
+            onChange={() => {}}
+            statusVariant="attached"
+          />
+        }
+      />,
+    );
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('statusVariant is ignored inside a labelField'),
+    );
+    warn.mockRestore();
+  });
+
+  it('a description inside a labelField leaves no reference to an element that is not there', () => {
+    render(
+      <SelectableCard
+        label="Note"
+        isSelected
+        onChange={() => {}}
+        labelField={
+          <TextInput
+            label="Note"
+            description="Shown in the queue list"
+            value=""
+            onChange={() => {}}
+          />
+        }
+      />,
+    );
+    const input = screen.getByRole('textbox', {name: 'Note'});
+    const ids = (input.getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .filter(Boolean);
+    for (const id of ids) {
+      expect(document.getElementById(id)).not.toBeNull();
+    }
+  });
 });

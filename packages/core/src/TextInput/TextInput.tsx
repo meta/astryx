@@ -329,7 +329,7 @@ export function TextInput({
   disabledMessage,
   startIcon,
   status: statusProp,
-  statusVariant = 'attached',
+  statusVariant,
   size: sizeProp,
   onChange,
   changeAction,
@@ -435,13 +435,14 @@ export function TextInput({
     hasMessagelessError ||
       (process.env.NODE_ENV !== 'production' &&
         labelFieldHost != null &&
-        (statusProp != null || statusVariant !== 'attached')),
+        (statusProp != null || statusVariant != null)),
   );
 
   const {ariaLabelledBy, ariaDescribedBy} = getInputARIA(
     inputLabelID,
     [
-      description ? descriptionID : null,
+      // A labelField renders no Field, so no description to reference.
+      description && !labelFieldHost ? descriptionID : null,
       // The status message element is rendered by Field, which is skipped
       // inside an InputGroup — only reference it when it actually exists.
       !inputGroup &&

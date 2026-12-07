@@ -431,7 +431,7 @@ export function TextArea({
   isReadOnly = false,
   disabledMessage,
   status: statusProp,
-  statusVariant = 'attached',
+  statusVariant,
   labelTooltip,
   startIcon,
   hasSpellCheck = true,
@@ -536,12 +536,13 @@ export function TextArea({
     hasMessagelessError ||
       (process.env.NODE_ENV !== 'production' &&
         labelFieldHost != null &&
-        (statusProp != null || statusVariant !== 'attached')),
+        (statusProp != null || statusVariant != null)),
   );
 
   const ariaDescribedBy =
     [
-      description ? descriptionID : null,
+      // A labelField renders no Field, so no description to reference.
+      description && !labelFieldHost ? descriptionID : null,
       (statusVariant !== 'tooltip' && status?.message) || hasMessagelessError
         ? statusMessageID
         : null,

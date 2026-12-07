@@ -100,3 +100,26 @@ test('a press into the input picks its card and keeps the caret there', async ({
   await expect(field(page)).toHaveValue('a b');
   await expect(radio(page, 'Something else')).toBeChecked();
 });
+
+test('under forced colors, the input shows focus with its border', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(
+    browserName !== 'chromium',
+    'forced colors emulate only in Chromium',
+  );
+  await page.emulateMedia({forcedColors: 'active'});
+  await openSomethingElse(page);
+  const box = field(page).locator('xpath=..');
+  await radio(page, 'Kafka').focus();
+  const restBorder = await box.evaluate(
+    element => getComputedStyle(element).borderTopColor,
+  );
+  await field(page).click();
+  await expect(field(page)).toBeFocused();
+  const focusBorder = await box.evaluate(
+    element => getComputedStyle(element).borderTopColor,
+  );
+  expect(focusBorder).not.toBe(restBorder);
+});
