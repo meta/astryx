@@ -369,6 +369,31 @@ export function RadioList({
   // after that press, and also before the next press and when focus leaves
   // the group, so a second press never saves the temporary values.
   const pendingTabRestoreRef = useRef<(() => void) | null>(null);
+  // Chromium remembers which radio of a group with none checked had focus last.
+  // A later Tab into the group, in either direction, goes back to that radio.
+  // Setting the radios' name again clears that memory. Then the next entry
+  // lands where the browser normally puts it, and the entry rule above holds.
+  const clearRadioFocusMemory = useCallback(
+    (e: React.FocusEvent<HTMLDivElement>) => {
+      const next = e.relatedTarget;
+      if (value !== '' || (isElement(next) && e.currentTarget.contains(next))) {
+        return;
+      }
+      const radios = Array.from(
+        e.currentTarget.querySelectorAll<HTMLInputElement>(
+          'input[type="radio"]',
+        ),
+      ).filter(radio => radio.name === name);
+      if (radios.some(radio => radio.checked)) {
+        return;
+      }
+      for (const radio of radios) {
+        radio.name = name;
+      }
+    },
+    [name, value],
+  );
+
   const restoreTabIndexes = useCallback(() => {
     const restore = pendingTabRestoreRef.current;
     pendingTabRestoreRef.current = null;
@@ -473,7 +498,11 @@ export function RadioList({
         aria-labelledby={joinAriaIDs(labelID, ariaLabelledByProp)}
         onFocus={composeEventHandlers(handleFocus, onFocus)}
         onKeyDown={composeEventHandlers(handleKeyDown, rest.onKeyDown)}
-        onBlur={composeEventHandlers(restoreTabIndexes, rest.onBlur)}
+        onBlur={composeEventHandlers(
+          restoreTabIndexes,
+          clearRadioFocusMemory,
+          rest.onBlur,
+        )}
         aria-describedby={
           [
             ariaDescribedByProp,

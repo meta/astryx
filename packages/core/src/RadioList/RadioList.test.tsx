@@ -13,7 +13,7 @@
  */
 
 import {describe, it, expect, vi, beforeEach} from 'vitest';
-import {render, screen, fireEvent, waitFor} from '@testing-library/react';
+import {act, render, screen, fireEvent, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as stylex from '@stylexjs/stylex';
 import {
@@ -1781,5 +1781,44 @@ describe('RadioListItem record contract', () => {
     expect(row!.className).toContain(
       stylex.props(itemTestStyles.custom).className!.split(' ')[0],
     );
+  });
+});
+
+describe('RadioList clears the browser radio focus memory on leaving (FR4, PR1)', () => {
+  function renameCount(value: string) {
+    render(
+      <>
+        <RadioList label="Plan" value={value} onChange={() => {}}>
+          <RadioListItem label="Basic" value="basic" />
+          <RadioListItem label="Pro" value="pro" />
+        </RadioList>
+        <button type="button">After</button>
+      </>,
+    );
+    const group = screen.getByRole('radiogroup');
+    const records: MutationRecord[] = [];
+    const observer = new MutationObserver(found => records.push(...found));
+    observer.observe(group, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['name'],
+    });
+    act(() => screen.getByRole('radio', {name: 'Pro'}).focus());
+    act(() => screen.getByRole('button', {name: 'After'}).focus());
+    records.push(...observer.takeRecords());
+    observer.disconnect();
+    return records.length;
+  }
+
+  it('with an empty value, leaving the group writes the radios name again', () => {
+    expect(renameCount('')).toBe(2);
+  });
+
+  it('with a value, picked or matching no option, leaving changes nothing', () => {
+    expect(renameCount('pro')).toBe(0);
+  });
+
+  it('with a value no option carries, leaving changes nothing', () => {
+    expect(renameCount('none-of-these')).toBe(0);
   });
 });
