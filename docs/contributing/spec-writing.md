@@ -251,9 +251,15 @@ a Decider line that names no account (a quoted or `@`-prefixed login that is
 not a date or a record id, or a login an owners file names). A Decider label is
 a bold label whose last word is "decider" (a hyphenated word such as
 "Co-decider" counts) anywhere on a line or in a table cell, outside a code
-span, or a plain `Decider:` that starts a line or list item. The check reads one line at a
-time, so a reference or a Decider value split across lines is the reviewer's
-to catch. The other status phrases
+span, or a plain `Decider:` that starts a line or list item. A run-on "PR123"
+with three or more digits counts as a reference. What the check does not read:
+status phrases outside prose paragraphs (headings, block quotes, fenced code
+and code spans), references in fenced code (and a bare `#` number in a code
+span), a label written with underscores (`__Decider:__`), status on any
+Decider line, and a Decider line whose value is a placeholder (`pending`,
+`TBD`, `proposed …` or `<…>`), which the record template allows until the
+decision is made. It reads one line at a time, so a reference or a Decider
+value split across lines is the reviewer's to catch. The other status phrases
 are warnings. Lines that held a failing finding when the check arrived are in
 `scripts/knowledge-record-hygiene.baseline.json`; delete a line from it when you
 fix the record, and never add one. It fails on no other rubric item, by design:

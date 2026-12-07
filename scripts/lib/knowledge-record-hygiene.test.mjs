@@ -197,10 +197,12 @@ describe('recordHygieneProblems', () => {
       recordHygieneProblems(root, [
         file,
         'packages/themes/stone/stone.spec.md',
+        'packages/charts/specs/axis.md',
         'docs/specs/AST-900/plan.md',
       ]).problems,
     ).toEqual([
       expect.stringContaining('packages/themes/stone/stone.spec.md:5'),
+      expect.stringContaining('packages/charts/specs/axis.md:5'),
     ]);
   });
 
