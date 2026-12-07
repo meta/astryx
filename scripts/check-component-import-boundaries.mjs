@@ -659,10 +659,17 @@ export function compareDeferredLoads(
   const gone = [...listedCounts]
     .filter(([k, n]) => (foundCounts.get(k) ?? 0) < n)
     .map(([k]) => k);
-  const baseKeys = baseListed ? new Set(baseListed.map(key)) : null;
-  const added = baseKeys
-    ? [...listedCounts.keys()].filter(k => !baseKeys.has(k))
-    : [];
+  // Rows count too: a duplicated row beyond the base's count is reported.
+  const baseCounts = baseListed ? count(baseListed) : null;
+  const added = [];
+  if (baseCounts) {
+    for (const [k, n] of listedCounts) {
+      const before = baseCounts.get(k) ?? 0;
+      for (let row = before + 1; row <= n; row++) {
+        added.push(before === 0 && n === 1 ? k : `${k} (row ${row})`);
+      }
+    }
+  }
   return {
     unlisted,
     gone,

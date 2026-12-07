@@ -863,6 +863,23 @@ describe('the closed list of on-demand loads', () => {
         [['A/A.tsx', './Sheet']],
       ),
     ).toMatchObject({unlisted: ['A/A.tsx → ./Sheet (call 2)'], ok: false});
+    expect(
+      compareDeferredLoads(
+        [
+          ['A/A.tsx', './Sheet'],
+          ['A/A.tsx', './Sheet'],
+        ],
+        [
+          ['A/A.tsx', './Sheet'],
+          ['A/A.tsx', './Sheet'],
+        ],
+        [['A/A.tsx', './Sheet']],
+      ),
+    ).toMatchObject({
+      unlisted: [],
+      added: ['A/A.tsx → ./Sheet (row 2)'],
+      ok: true,
+    });
   });
 
   it("reads the base revision's list from its copy of the script", () => {
