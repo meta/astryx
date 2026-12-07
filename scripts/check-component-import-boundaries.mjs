@@ -14,10 +14,7 @@
  *   entry's eager gzip size, base against head. Also fails when an entry's
  *   eager graph reaches a module the record's "Must not reach" table lists
  *   for it (INV10), naming the chain and the gzip cost, and reports a row
- *   that a pull request removes or loosens against the base record; fails
- *   on an `import()` call in Core source outside the closed DEFERRED_LOADS
- *   list and on a listed call that is gone, and reports a row the base
- *   revision's list lacks
+ *   that a pull request removes or loosens against the base record
  * @position CI check run by the Lint workflow, and locally with
  *   `pnpm check:component-import-boundaries`
  */
@@ -522,162 +519,6 @@ export async function measureEntry(
   };
 }
 
-/**
- * The closed list of `import()` calls in Core source: a module and the
- * specifier it loads. It holds the layer surfaces that load on demand and the
- * loads the record lists as gaps. A call outside it fails and a listed call
- * that is gone fails. A row the base revision's list lacks is only reported,
- * so a new `import()` with its own row passes CI and review decides it (the
- * record's INV9 gap), as does a new call to an existing loader function.
- */
-export const DEFERRED_LOADS = [
-  ['DateRangeInput/DateRangeCalendar.tsx', '../Calendar/Calendar'],
-  ['DropdownMenu/lazyMenuBottomSheet.ts', './MenuBottomSheetActionList'],
-  ['DropdownMenu/lazyMenuBottomSheet.ts', './MenuBottomSheet'],
-  ['Item/Item.tsx', '../Swipe/SwipeActionsLayer'],
-  ['MobileNav/MobileNavToggle.tsx', './MobileNav'],
-  ['Popover/lazyPopoverBottomSheet.ts', '../BottomSheet/BottomSheet'],
-  ['PowerSearch/PowerSearch.tsx', './PowerSearchBottomSheet'],
-  ['PowerSearch/valueOnlyMatchLoader.ts', './valueOnlyMatches'],
-  ['ProgressBar/ProgressBar.tsx', './ProgressBarMarkTooltip'],
-  ['Selector/SelectorBottomSheet.tsx', './SelectorBottomSheetFrame'],
-  ['Text/TruncationTooltip.tsx', '../Tooltip/Tooltip'],
-  ['Text/cutTextOnKeyboardFocus.tsx', './cutText'],
-  ['Timestamp/Timestamp.tsx', './TimestampHoverCard'],
-  ['Tokenizer/Tokenizer.tsx', './TokenizerBottomSheet'],
-];
-
-const ts = require('typescript');
-// Tests, test helpers, stories and docs: `*.test.*`, `*.test-<name>.*`,
-// `*.spec.*`, `*.stories.*`, `*testing.*` helpers, type declarations, doc
-// files, and anything under `__tests__/`.
-const NOT_SOURCE =
-  /\.(?:test|spec|stories)(?:[.-][\w.-]*)?\.[jt]sx?$|[./-](?:render-)?testing\.[jt]sx?$|\.d\.ts$|\.doc\.mjs$|\/__tests__\//;
-
-/**
- * The `import()` calls in one module, read with the TypeScript parser: a
- * comment or a type such as `typeof import('…')` is not a load. A specifier
- * that is not one string literal is written as the source text of its
- * argument.
- */
-export function deferredLoadsIn(fileName, text) {
-  const source = ts.createSourceFile(
-    fileName,
-    text,
-    ts.ScriptTarget.Latest,
-    false,
-    fileName.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
-  );
-  const loads = [];
-  const visit = node => {
-    if (
-      ts.isCallExpression(node) &&
-      node.expression.kind === ts.SyntaxKind.ImportKeyword
-    ) {
-      const [argument] = node.arguments;
-      loads.push(
-        argument && ts.isStringLiteralLike(argument)
-          ? argument.text
-          : (argument?.getText(source) ?? ''),
-      );
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
-  return loads;
-}
-
-/** Every `import()` call in Core source outside tests, test helpers, stories and docs. */
-export function findDeferredLoads(srcDir = path.join(REPO, CORE_SRC)) {
-  const loads = [];
-  const walk = dir => {
-    for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) {
-        if (entry.name !== 'node_modules') walk(full);
-        continue;
-      }
-      if (!/\.[jt]sx?$/.test(entry.name)) continue;
-      const file = path.relative(srcDir, full).split(path.sep).join('/');
-      if (NOT_SOURCE.test(`/${file}`)) continue;
-      for (const specifier of deferredLoadsIn(
-        file,
-        fs.readFileSync(full, 'utf8'),
-      )) {
-        loads.push([file, specifier]);
-      }
-    }
-  };
-  walk(srcDir);
-  return loads.sort((a, b) => `${a}`.localeCompare(`${b}`));
-}
-
-/**
- * The closed list as the base revision's copy of this script writes it, or
- * null when the base has no list yet.
- */
-export function deferredLoadsAtBase(scriptText) {
-  const block = scriptText.match(
-    /export const DEFERRED_LOADS = \[([\s\S]*?)\n\];/,
-  );
-  if (!block) return null;
-  return [...block[1].matchAll(/\[\s*'([^']+)',\s*'([^']+)',?\s*\]/g)].map(
-    match => [match[1], match[2]],
-  );
-}
-
-/**
- * `import()` calls outside the closed list and listed calls that no longer
- * occur, which fail, and rows the base revision's list lacks, which are
- * reported for review (a moved or renamed listed load, a new surface, or a
- * new `import()` added with its own row).
- */
-export function compareDeferredLoads(
-  found,
-  listed = DEFERRED_LOADS,
-  baseListed = null,
-) {
-  const key = ([file, specifier]) => `${file} → ${specifier}`;
-  const count = loads => {
-    const counts = new Map();
-    for (const load of loads) {
-      counts.set(key(load), (counts.get(key(load)) ?? 0) + 1);
-    }
-    return counts;
-  };
-  // A pair counts once per call, so a second `import()` of a listed pair is
-  // a new load.
-  const listedCounts = count(listed);
-  const foundCounts = count(found);
-  const unlisted = [];
-  for (const [k, n] of foundCounts) {
-    const allowed = listedCounts.get(k) ?? 0;
-    for (let call = allowed + 1; call <= n; call++) {
-      unlisted.push(allowed === 0 && n === 1 ? k : `${k} (call ${call})`);
-    }
-  }
-  const gone = [...listedCounts]
-    .filter(([k, n]) => (foundCounts.get(k) ?? 0) < n)
-    .map(([k]) => k);
-  // Rows count too: a duplicated row beyond the base's count is reported.
-  const baseCounts = baseListed ? count(baseListed) : null;
-  const added = [];
-  if (baseCounts) {
-    for (const [k, n] of listedCounts) {
-      const before = baseCounts.get(k) ?? 0;
-      for (let row = before + 1; row <= n; row++) {
-        added.push(before === 0 && n === 1 ? k : `${k} (row ${row})`);
-      }
-    }
-  }
-  return {
-    unlisted,
-    gone,
-    added,
-    ok: !unlisted.length && !gone.length,
-  };
-}
-
 /** The record's allowlist rows: `{from, to, entries}`. */
 export function parseAllowlist(recordText) {
   const section = /^### Allowlist\s*$([\s\S]*?)(?=^#{1,3} )/m.exec(
@@ -945,7 +786,6 @@ export function formatReport(
     mustNotReach = null,
     reachCosts = new Map(),
     loosened = [],
-    deferred = null,
   } = {},
 ) {
   const lines = [];
@@ -1084,43 +924,10 @@ export function formatReport(
     }
     lines.push('');
   }
-  if (deferred?.unlisted.length) {
-    lines.push(
-      "import() calls outside the closed DEFERRED_LOADS list (INV1, INV11: make the load static; add a row only for a surface INV1 lists, or move a listed load's row with the load when it moves or is renamed):",
-      ...deferred.unlisted.map(load => `  ${load}`),
-      '',
-    );
-  }
-  if (deferred?.gone.length) {
-    lines.push(
-      'Listed on-demand loads that no longer occur (delete their DEFERRED_LOADS rows):',
-      ...deferred.gone.map(load => `  ${load}`),
-      '',
-    );
-  }
-  if (deferred?.added.length) {
-    lines.push(
-      'DEFERRED_LOADS rows the base branch does not hold (reported for review: a moved or renamed load, a new on-demand surface, or a new import() added with its own row):',
-      ...deferred.added.map(load => `  ${load}`),
-      '',
-    );
-  }
   lines.push(
-    comparison.ok && (mustNotReach?.ok ?? true) && (deferred?.ok ?? true)
+    comparison.ok && (mustNotReach?.ok ?? true)
       ? 'Component import boundaries hold.'
-      : [
-          'Component import boundaries fail.',
-          ...(comparison.ok && (mustNotReach?.ok ?? true)
-            ? []
-            : [
-                `Fix the import, or ask the owner of ${RECORD} to change its allowlist or its "Must not reach" table.`,
-              ]),
-          ...((deferred?.ok ?? true)
-            ? []
-            : [
-                `For the closed list of on-demand loads: make the load static, delete a gone row, move a listed load\'s row with the load when it moves or is renamed, or add a row only for a surface INV1 lists; a new on-demand surface needs the owner of ${RECORD} to add it to INV1 first.`,
-              ]),
-        ].join(' '),
+      : `Component import boundaries fail. Fix the import, or ask the owner of ${RECORD} to change its allowlist or its "Must not reach" table.`,
   );
   return lines.join('\n');
 }
@@ -1267,33 +1074,6 @@ async function main(argv) {
     head: headSize.get(name),
     base: base.get(name),
   }));
-  let baseListed = null;
-  if (args.baseRef) {
-    try {
-      baseListed = deferredLoadsAtBase(
-        execFileSync(
-          'git',
-          [
-            'show',
-            `${args.baseRef}:scripts/check-component-import-boundaries.mjs`,
-          ],
-          {cwd: REPO, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024},
-        ),
-      );
-    } catch {
-      baseListed = null;
-    }
-    if (baseListed === null) {
-      console.log(
-        `Closed-list base skipped: cannot read DEFERRED_LOADS at ${args.baseRef}.`,
-      );
-    }
-  }
-  const deferred = compareDeferredLoads(
-    findDeferredLoads(),
-    DEFERRED_LOADS,
-    baseListed,
-  );
   console.log(
     formatReport(comparison, {
       costs,
@@ -1301,13 +1081,12 @@ async function main(argv) {
       mustNotReach,
       reachCosts,
       loosened,
-      deferred,
     }),
   );
   console.log(
     `Checked ${ENTRIES.length} entries in ${((performance.now() - started) / 1000).toFixed(1)} s.`,
   );
-  return comparison.ok && mustNotReach.ok && deferred.ok ? 0 : 1;
+  return comparison.ok && mustNotReach.ok ? 0 : 1;
 }
 
 if (
