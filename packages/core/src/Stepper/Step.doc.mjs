@@ -28,7 +28,7 @@ export const docs = {
       {
         guidance: false,
         description:
-          'Do not rely on `status` color with `indicator="number"`, a custom indicator, or `indicator="none"`. Only the default \'auto\' indicator adds a status glyph; the other modes show status by color or only in the hidden status word.',
+          'Do not rely on `status` color with `indicator="number"`, a custom indicator, or `indicator="none"`. Only the default \'auto\' indicator adds a status glyph, and not on the current step, which keeps its ring; there and in the other modes status shows by color or only in the hidden status word.',
       },
       {
         guidance: false,

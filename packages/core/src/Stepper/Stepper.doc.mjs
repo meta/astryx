@@ -44,7 +44,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          "Use status for a step's outcome (accent/success/warning/error). With the default auto indicator, success, warning and error also show a status glyph and a hidden status word; pass a custom icon for richer indicators.",
+          "Use status for a step's outcome (accent/success/warning/error). With the default auto indicator, success, warning and error also show a status glyph on every step but the current one, which keeps its ring, and a hidden status word; pass a custom icon for richer indicators.",
       },
       {
         guidance: false,
@@ -299,7 +299,7 @@ export const docsDense = {
         label: 'step label text',
         description: 'supporting text below label',
         status:
-          'semantic status: accent/success/warning/error; auto mode adds a status glyph, success/warning/error add a hidden status word',
+          'semantic status: accent/success/warning/error; in auto mode success/warning/error add a status glyph except on the current step, which keeps its ring, and a hidden status word',
         indicator: "'auto' | 'number' | 'none' | custom node",
         isDisabled:
           'block activation; a clickable step stays focusable (aria-disabled)',
@@ -464,7 +464,7 @@ export const docsZh = {
           name: 'status',
           type: "'accent' | 'success' | 'warning' | 'error'",
           description:
-            '步骤的语义状态。在默认 auto 指示器下，success、warning 和 error 还会显示状态图标和隐藏的状态文字；accent 仅控制颜色。状态从不改变进度条颜色。',
+            '步骤的语义状态。在默认 auto 指示器下，success、warning 和 error 还会显示状态图标（当前步骤除外，它保留圆环）和隐藏的状态文字；accent 仅控制颜色。状态从不改变进度条颜色。',
         },
         {
           name: 'indicator',
