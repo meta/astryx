@@ -376,7 +376,10 @@ export function RadioList({
   const clearRadioFocusMemory = useCallback(
     (e: React.FocusEvent<HTMLDivElement>) => {
       const next = e.relatedTarget;
-      if (next instanceof Node && e.currentTarget.contains(next)) {
+      if (
+        value !== '' ||
+        (next instanceof Node && e.currentTarget.contains(next))
+      ) {
         return;
       }
       const radios = Array.from(
@@ -391,7 +394,7 @@ export function RadioList({
         radio.name = name;
       }
     },
-    [name],
+    [name, value],
   );
 
   const restoreTabIndexes = useCallback(() => {
