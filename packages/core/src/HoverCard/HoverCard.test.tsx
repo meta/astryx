@@ -2318,6 +2318,37 @@ describe('HoverCard timing, hold, and controlled state', () => {
     expect(onOpenChange).toHaveBeenCalledWith(true);
   });
 
+  it('opens on the next trigger focus after the caller closes a focused card while the trigger is disabled', () => {
+    const {trigger, onOpenChange, rerender} = renderCard({isOpen: true});
+    const action = screen.getByText('Card action');
+    act(() => {
+      action.focus();
+    });
+    const card = (isOpen: boolean | undefined, isBlocked: boolean) => (
+      <HoverCard
+        content={<button type="button">Card action</button>}
+        onOpenChange={onOpenChange}
+        isOpen={isOpen}>
+        <button type="button" disabled={isBlocked}>
+          Trigger
+        </button>
+      </HoverCard>
+    );
+    // The trigger cannot take focus when the caller closes the card.
+    rerender(card(true, true));
+    rerender(card(false, true));
+    advance(500);
+    expect(trigger).not.toHaveFocus();
+
+    rerender(card(undefined, false));
+    onOpenChange.mockClear();
+    act(() => {
+      trigger.focus();
+    });
+    advance(500);
+    expect(onOpenChange).toHaveBeenCalledWith(true);
+  });
+
   it('applies xstyle to the themed card surface', () => {
     const overrides = stylex.create({card: {minWidth: 240}});
     renderCard({isOpen: true, xstyle: overrides.card});

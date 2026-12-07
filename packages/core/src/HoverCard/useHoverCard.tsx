@@ -323,6 +323,22 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
   // Track when we're dismissing via Escape to prevent re-show on refocus
   const isEscapeDismissingRef = useRef(false);
 
+  // The re-show guard stays armed only if the focus lands: a trigger that
+  // cannot take focus (removed, natively disabled, or hidden) fires no focus
+  // event to clear it.
+  const returnFocusToTrigger = useCallback(() => {
+    const trigger = triggerRef.current;
+    // A removed trigger takes no focus, so the check below clears the guard.
+    if (trigger == null || trigger.ownerDocument.activeElement === trigger) {
+      return;
+    }
+    isEscapeDismissingRef.current = true;
+    trigger.focus();
+    if (trigger.ownerDocument.activeElement !== trigger) {
+      isEscapeDismissingRef.current = false;
+    }
+  }, []);
+
   // Clear all timeouts
   const clearTimeouts = useCallback(() => {
     if (showTimeoutRef.current) {
@@ -657,11 +673,17 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
       const hadFocus = card?.contains(doc?.activeElement ?? null) ?? false;
       hideLayer();
       if (hadFocus) {
-        isEscapeDismissingRef.current = true;
-        triggerRef.current?.focus();
+        returnFocusToTrigger();
       }
     }
-  }, [isOpen, clearTimeouts, showLayer, hideLayer, layerId]);
+  }, [
+    isOpen,
+    clearTimeouts,
+    showLayer,
+    hideLayer,
+    layerId,
+    returnFocusToTrigger,
+  ]);
 
   // Render function that wraps layer.render with hover card behavior
   const renderHoverCard = useCallback(
