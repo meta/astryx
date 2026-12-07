@@ -1169,13 +1169,16 @@ describe('Switch', () => {
           onChange={() => {}}
           isDisabled
           isLoading
+          isRequired
           status={{type: 'error', message: 'Required'}}
           aria-disabled={false}
           aria-busy={false}
           aria-invalid={false}
+          aria-required={false}
         />,
       );
       const control = screen.getByRole('switch');
+      expect(control).toHaveAttribute('aria-required', 'true');
       expect(control).toHaveAttribute('aria-disabled', 'true');
       expect(control).toHaveAttribute('aria-busy', 'true');
       expect(control).toHaveAttribute('aria-invalid', 'true');

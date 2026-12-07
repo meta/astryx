@@ -1063,11 +1063,11 @@ export function Switch({
         id={id}
         type="checkbox"
         role="switch"
-        // Withhold the name while disabled: the input stays focusable (not
-        // natively disabled), and a disabled control must not submit.
         // Before the owned ARIA below, so a caller cannot replace the
         // switch's own state.
         {...inputAriaProps}
+        // Withhold the name while disabled: the input stays focusable (not
+        // natively disabled), and a disabled control must not submit.
         name={isDisabled ? undefined : htmlName}
         checked={isOn}
         // Focusable but detached from the form while disabled (spec:AST-085).
@@ -1163,7 +1163,8 @@ export function Switch({
         style,
       )}
       // Native `disabled` ran no caller handler. The switch stays focusable
-      // instead, so a disabled switch drops the caller's handlers here.
+      // instead, so a disabled switch drops the caller's handlers here,
+      // except focus and blur.
       {...withholdCallerHandlers(fieldProps, isDisabled)}>
       <div
         ref={el => {

@@ -214,9 +214,9 @@ async function readTracks(page: Page): Promise<TrackReading[]> {
 }
 
 // States: off, on, disabled off and on, and described, in both directions
-// (FR1, FR4, FR7, FR10, FR16, AR1). The on track and its thumb hold 3:1; the
-// off track is the gray palette tint, recorded rather than checked (see the
-// pull request's Needs Review).
+// (FR1, FR4, FR7, FR10, FR16, AR1). The on track and its thumb hold 3:1. The
+// off track is the gray palette tint, which no border role yet lifts to 3:1
+// in every theme, so its ratio is recorded, not checked.
 add(
   'states',
   'all-variations',
@@ -253,9 +253,8 @@ add(
         inputs[index]?.checked === want.checked,
         `switch ${index}: input checked ${inputs[index]?.checked}`,
       );
-      // At rest the thumb sits at the inline end when on, the start when off,
-      // with the start gap equal to the thumb's distance from the track's top
-      // and bottom (FR10, FR14).
+      // At rest the thumb sits at the inline end when on, the start when off
+      // (FR10). The size cases check the gaps (FR14).
       const atEnd = track.endGap < track.startGap;
       check(
         atEnd === want.checked,

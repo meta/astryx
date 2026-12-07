@@ -109,7 +109,7 @@ export const docs = {
       name: 'isDisabled',
       type: 'boolean',
       description:
-        'Whether the switch is disabled. A disabled switch blocks changes, stays focusable and is announced as disabled (aria-disabled), and does not submit with its form.',
+        'Whether the switch is disabled. A disabled switch blocks changes, stays focusable and is announced as disabled (aria-disabled), and neither submits with its form nor blocks a required form.',
       default: 'false',
     },
     {
@@ -339,7 +339,7 @@ export const docsZh = {
       name: 'isDisabled',
       type: 'boolean',
       description:
-        '开关是否被禁用。禁用的开关阻止更改，仍可获得焦点并被读作已禁用（aria-disabled），且不随表单提交。',
+        '开关是否被禁用。禁用的开关阻止更改，仍可获得焦点并被读作已禁用（aria-disabled），既不随表单提交，也不会因必填而阻止提交。',
       default: 'false',
     },
     {
@@ -352,7 +352,7 @@ export const docsZh = {
       name: 'disabledMessage',
       type: 'string',
       description:
-        'Explains why the switch is disabled. With isDisabled, shows the reason in a tooltip on hover and keyboard focus and adds it to the switch description. Use this instead of wrapping a disabled Switch in Tooltip. Disabled controls swallow the hover events an external Tooltip needs.',
+        '说明开关被禁用的原因。与 isDisabled 一起使用时，在悬停和键盘聚焦时以提示框显示原因，并将其加入开关的描述。请使用此属性，而不是用 Tooltip 包裹禁用的 Switch。',
     },
     {
       name: 'isOptional',
