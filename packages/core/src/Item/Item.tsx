@@ -497,6 +497,13 @@ const styles = stylex.create({
   disabledContent: {
     opacity: 0.5,
   },
+  // App CSS can make the button or link taller than its content. Then center
+  // the text, so it stays level with a centered icon. A `start` or
+  // `first-line` row keeps its text at the top. An inline row with a
+  // description is a flex row that already centers its text.
+  centeredAction: {
+    justifyContent: 'center',
+  },
   invisibleButton: {
     cursor: {
       default: 'inherit',
@@ -986,6 +993,7 @@ export function Item({
           {...focusOwnerProps}
           {...stylex.props(
             styles.invisibleAnchor,
+            align === 'center' && !isInline && styles.centeredAction,
             isInline && styles.inlineContent,
             isDisabled && styles.disabledContent,
           )}>
@@ -1004,6 +1012,7 @@ export function Item({
           {...focusOwnerProps}
           {...stylex.props(
             styles.invisibleButton,
+            align === 'center' && !isInline && styles.centeredAction,
             isInline && styles.inlineContent,
             isDisabled && styles.disabledContent,
           )}>
