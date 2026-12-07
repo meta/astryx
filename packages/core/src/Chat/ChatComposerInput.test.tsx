@@ -1,6 +1,14 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-import {createRef, StrictMode, useLayoutEffect, useState} from 'react';
+import {
+  Activity,
+  createRef,
+  StrictMode,
+  Suspense,
+  use,
+  useLayoutEffect,
+  useState,
+} from 'react';
 import {describe, it, expect, vi, afterEach, beforeEach} from 'vitest';
 import {
   render,
@@ -570,6 +578,72 @@ describe('ChatComposerInput', () => {
   // of its own emission and restores the caret to the end of the new
   // content when the editable is focused.
   describe('controlled value sync', () => {
+    it('applies a value the parent sets back while an Activity hides the input', async () => {
+      const tree = (isHidden: boolean, value: string) => (
+        <Activity mode={isHidden ? 'hidden' : 'visible'}>
+          <ChatComposerInput value={value} onChange={() => {}} />
+        </Activity>
+      );
+      const {rerender} = render(tree(false, 'a'));
+      const textbox = screen.getByRole('textbox');
+      textbox.textContent = 'abc';
+      fireEvent.input(textbox);
+
+      // While hidden, the parent sets another value and then its own again.
+      for (const [isHidden, value] of [
+        [true, 'a'],
+        [true, 'b'],
+        [true, 'a'],
+        [false, 'a'],
+      ] as const) {
+        await act(async () => {
+          rerender(tree(isHidden, value));
+        });
+      }
+
+      expect((await screen.findByRole('textbox')).textContent).toBe('a');
+    });
+
+    it('keeps a draft the parent has not committed when a Suspense boundary shows the input again', async () => {
+      let resume: () => void = () => {};
+      let pause: Promise<void> | null = null;
+      function MaybeSuspend({tick}: {tick: number}) {
+        if (pause != null) {
+          use(pause);
+        }
+        return <span data-tick={tick} />;
+      }
+      const tree = (tick: number) => (
+        <Suspense fallback={null}>
+          <ChatComposerInput value="a" onChange={() => {}} />
+          <MaybeSuspend tick={tick} />
+        </Suspense>
+      );
+      const {rerender} = render(tree(0));
+      const textbox = screen.getByRole('textbox');
+      textbox.textContent = 'abc';
+      fireEvent.input(textbox);
+
+      // A sibling suspends, which hides the input, and then shows it again.
+      pause = new Promise<void>(resolve => {
+        resume = resolve;
+      });
+      await act(async () => {
+        rerender(tree(1));
+      });
+      await act(async () => {
+        const waiting = pause;
+        pause = null;
+        resume();
+        await waiting;
+        // React holds a revealed boundary for its fallback throttle.
+        await new Promise(resolve => setTimeout(resolve, 400));
+      });
+
+      // The boundary shows the input again once the sibling resumes.
+      expect((await screen.findByRole('textbox')).textContent).toBe('abc');
+    });
+
     it('places caret at end after a programmatic value change while focused', () => {
       const {rerender} = render(
         <ChatComposerInput value="/" onChange={() => {}} />,

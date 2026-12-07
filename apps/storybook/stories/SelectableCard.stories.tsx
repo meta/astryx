@@ -447,3 +447,38 @@ export const NarrowWidth: Story = {
     },
   },
 };
+
+export const ReadOnlyNestedControls: Story = {
+  name: 'Read-only controls inside',
+  render: () => {
+    const [isSelected, setIsSelected] = useState(false);
+    return (
+      <SelectableCard
+        label="Workspace"
+        isSelected={isSelected}
+        onChange={setIsSelected}
+        width={320}>
+        <VStack gap={2}>
+          <Text type="body" weight="bold">
+            Workspace
+          </Text>
+          <CheckboxInput label="Pinned" value isReadOnly onChange={() => {}} />
+          <input
+            aria-label="Plan code"
+            aria-readonly="true"
+            readOnly
+            value="PRO"
+          />
+        </VStack>
+      </SelectableCard>
+    );
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A read-only checkbox and a read-only text field inside a card keep their own presses: pressing them does not select the card.',
+      },
+    },
+  },
+};
