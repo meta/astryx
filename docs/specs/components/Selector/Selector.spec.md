@@ -477,9 +477,9 @@ pointer-sized anchored list unless the caller opts in.
 **Reference:** `component:Selector/DEC-3`
 **Decider:** pending owner confirmation
 
-A Selector with more than 40 options renders only the rows that cover the
-scrollport, an overscan of rows past each edge, and the active option, and fast
-scrolling never shows a blank or flashing row (PR4); a shorter list
+A Selector whose list holds more than 40 options after search filtering
+renders only the rows that cover the scrollport, an overscan of rows past each
+edge, and the active option, and fast scrolling never shows a blank or flashing row (PR4); a shorter list
 renders every option. The binding budget is a longest freeze under 100 ms on
 first open: a full render crosses it at about 50 options in Chromium with a 4×
 CPU slowdown, and 40 leaves margin for noise and slower devices. A windowed
