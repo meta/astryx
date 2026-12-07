@@ -10,29 +10,15 @@
  */
 
 const SHA_RE = /^[0-9a-f]{40}$/;
-const JOBS_PER_PAGE = 100;
 
 /** All jobs for a workflow run across every page. */
 async function listAllJobs({github, owner, repo, runId}) {
-  const jobs = [];
-  for (let page = 1; ; page += 1) {
-    const {data} = await github.rest.actions.listJobsForWorkflowRun({
-      owner,
-      repo,
-      run_id: runId,
-      per_page: JOBS_PER_PAGE,
-      page,
-    });
-    const batch = data.jobs ?? [];
-    jobs.push(...batch);
-    if (
-      batch.length < JOBS_PER_PAGE ||
-      (typeof data.total_count === 'number' && jobs.length >= data.total_count)
-    ) {
-      break;
-    }
-  }
-  return jobs;
+  return github.paginate(github.rest.actions.listJobsForWorkflowRun, {
+    owner,
+    repo,
+    run_id: runId,
+    per_page: 100,
+  });
 }
 
 /**

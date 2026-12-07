@@ -37,9 +37,33 @@ const unitRunFor = (id, headSha, conclusion = 'success') => ({
 /** `runs` are newest first; `jobs` maps a run id to its jobs. */
 function fake({runs = [], units, jobs = {}} = {}) {
   const listed = [];
+  const listJobsForWorkflowRun = async ({
+    run_id,
+    per_page = 100,
+    page = 1,
+  }) => {
+    const all = jobs[run_id] ?? [];
+    const start = (page - 1) * per_page;
+    return {
+      data: {
+        total_count: all.length,
+        jobs: all.slice(start, start + per_page),
+      },
+    };
+  };
   return {
     listed,
     github: {
+      paginate: async (endpoint, params) => {
+        const items = [];
+        for (let page = 1; ; page += 1) {
+          const {data} = await endpoint({...params, page});
+          const batch = data.jobs ?? [];
+          items.push(...batch);
+          if (batch.length < (params.per_page ?? 100)) break;
+        }
+        return items;
+      },
       rest: {
         actions: {
           listWorkflowRuns: async params => {
@@ -57,16 +81,7 @@ function fake({runs = [], units, jobs = {}} = {}) {
               },
             };
           },
-          listJobsForWorkflowRun: async ({run_id, per_page = 100, page = 1}) => {
-            const all = jobs[run_id] ?? [];
-            const start = (page - 1) * per_page;
-            return {
-              data: {
-                total_count: all.length,
-                jobs: all.slice(start, start + per_page),
-              },
-            };
-          },
+          listJobsForWorkflowRun,
         },
       },
     },
@@ -239,8 +254,8 @@ describe('the full unit run receipt for a cut commit (spec:AST-030 FR21)', () =>
       runs: [unitRunFor(6, CUT)],
       jobs: {
         6: [
-          ...filler,
           ...legs('success'),
+          ...filler,
           {name: 'test-node (5)', conclusion: 'failure'},
         ],
       },
