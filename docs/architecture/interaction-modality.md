@@ -166,8 +166,8 @@ work.
   `spec:AST-025` FR12 records: a tooltip never takes focus under the ARIA
   tooltip pattern, so content too tall for the viewport scrolls inside it with
   no keyboard path; its full content stays available to assistive technology
-  through the trigger's accessible description, and HoverCard and Popover take
-  focus, so their overflow scrolls from the keyboard. A tooltip that labels an action trigger
+  through the trigger's accessible description, and Popover takes focus, so
+  its overflow scrolls from the keyboard. A tooltip that labels an action trigger
   whose accessible name already carries its text is not a separate
   interaction, so a tap on that trigger performs the action and does not open
   the tooltip; a hint-only trigger that performs no action opens its tooltip
