@@ -28,4 +28,6 @@ export type {
   NavigationStackApi,
   NavigationStackProps,
   NavigationTransition,
+  NavigationTransitionCause,
+  NavigationTransitionEvent,
 } from './NavigationStack';

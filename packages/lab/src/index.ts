@@ -427,6 +427,8 @@ export {
   type NavigationStackApi,
   type NavigationStackProps,
   type NavigationTransition,
+  type NavigationTransitionCause,
+  type NavigationTransitionEvent,
 } from './NavigationStack';
 
 // PageControl: UIPageControl's row of page indicators.

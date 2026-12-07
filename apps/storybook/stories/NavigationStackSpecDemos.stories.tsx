@@ -7,8 +7,8 @@
  *   with, retained screens, a screen prepared at a press, content that owns
  *   its scroller, hidden screens that take no input, a root without the bar,
  *   a push that focuses an element of its screen, a bar-hidden screen that
- *   names its title's focus, and a deep link that the server renders and the
- *   page hydrates
+ *   names its title's focus, a deep link that the server renders and the page
+ *   hydrates, and the phases each change reports
  * @position Storybook; a preview of NavigationStack's draft record, for the
  *   decision on it
  */
@@ -21,6 +21,7 @@ import type {Meta, StoryObj} from '@storybook/react';
 import {
   NavigationScreen,
   NavigationStack,
+  type NavigationTransitionEvent,
   useNavigationLink,
   useNavigationScreen,
   useNavigationScroller,
@@ -736,3 +737,69 @@ function ServerRenderedStack() {
 export const ServerRenderedDeepLink: Story = {
   render: () => <ServerRenderedStack />,
 };
+
+// =============================================================================
+// (k) The phases each change reports, with its cause
+// =============================================================================
+
+function EventsStack() {
+  const [path, setPath] = useState<string[]>([]);
+  const [events, setEvents] = useState<string[]>([]);
+  const describe = (event: NavigationTransitionEvent) =>
+    `${event.phase}: ${event.kind} by ${event.cause}${event.isCut ? ', cut' : ''}, depth ${event.depth}`;
+  return (
+    <div
+      style={{height: '100vh', display: 'grid', gridTemplateRows: '1fr auto'}}>
+      <NavigationStack
+        label="Chats"
+        root={
+          <NavigationScreen
+            title="Chats"
+            endContent={
+              <Button
+                label="Open Chat 9"
+                variant="secondary"
+                size="sm"
+                onClick={() => setPath(['Chat 9'])}
+              />
+            }>
+            <ChatRows />
+          </NavigationScreen>
+        }
+        path={path}
+        onPathChange={setPath}
+        getKey={entry => entry}
+        onTransition={event =>
+          setEvents(current => [describe(event), ...current].slice(0, 8))
+        }
+        renderScreen={entry => (
+          <NavigationScreen title={entry}>
+            <ScreenState />
+          </NavigationScreen>
+        )}
+      />
+      <ol
+        aria-label="Reported phases"
+        data-testid="transition-events"
+        style={{
+          margin: 0,
+          padding: '8px 8px 8px 32px',
+          maxHeight: 180,
+          overflow: 'auto',
+        }}>
+        {events.map((line, index) => (
+          <li key={`${events.length - index}`}>{line}</li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+/**
+ * `onTransition` reports each change's start and settle, and a back swipe's
+ * begin, cancel and commit, each with its cause: a row (the stack's API),
+ * the bar's back button, a swipe from the leading edge or from the content,
+ * or "Open Chat 9", which sets `path` directly. The list shows the last
+ * eight, newest first.
+ */
+export const TransitionEvents: Story = {render: () => <EventsStack />};

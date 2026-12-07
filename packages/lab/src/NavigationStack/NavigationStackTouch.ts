@@ -36,8 +36,11 @@ export interface BackSwipeStack {
   direction(): 'ltr' | 'rtl';
   /** The screens a pop moves between, or null when there is nothing to pop. */
   screens(): {top: string; under: string} | null;
-  /** Stops whatever moves and returns the progress to continue from. */
-  grab(top: string, under: string): number;
+  /**
+   * Stops whatever moves and returns the progress to continue from. `source`
+   * names the swipe: from the leading edge, or from the content.
+   */
+  grab(top: string, under: string, source: BackSwipeSource): number;
   /** Puts both screens at a progress (0: the top at rest, 1: popped). */
   setProgress(progress: number, top: string, under: string): void;
   /** The progress the screens are at now. */
@@ -46,8 +49,17 @@ export interface BackSwipeStack {
    * The finger lifted (or the swipe was cancelled): commit the pop, or
    * spring back, at the release velocity in widths per second.
    */
-  release(top: string, under: string, finish: boolean, velocity: number): void;
+  release(
+    top: string,
+    under: string,
+    finish: boolean,
+    velocity: number,
+    source: BackSwipeSource,
+  ): void;
 }
+
+/** Which back swipe moves the stack. */
+export type BackSwipeSource = 'edge' | 'content';
 
 /** Whether the page runs as a home-screen web app never changes while it runs. */
 const subscribeToNothing = () => () => {};
@@ -98,6 +110,7 @@ export function useBackSwipes(
   {isEnabled}: {isEnabled: boolean},
 ): void {
   const swipeRef = useRef<{
+    source: BackSwipeSource;
     start: number;
     top: string;
     under: string;
@@ -106,7 +119,11 @@ export function useBackSwipes(
   } | null>(null);
 
   const onSwipe = useCallback(
-    (recognizer: PanGestureRecognizer, deadZone: number) => {
+    (
+      recognizer: PanGestureRecognizer,
+      deadZone: number,
+      source: BackSwipeSource,
+    ) => {
       const stack = stackRef.current;
       const screens = stack?.screens();
       if (stack == null || screens == null) {
@@ -116,8 +133,13 @@ export function useBackSwipes(
       const direction = stack.direction();
       switch (recognizer.state) {
         case 'began': {
-          const start = stack.grab(screens.top, screens.under);
-          swipeRef.current = {start, ...screens, isPastDeadZone: deadZone <= 0};
+          const start = stack.grab(screens.top, screens.under, source);
+          swipeRef.current = {
+            source,
+            start,
+            ...screens,
+            isPastDeadZone: deadZone <= 0,
+          };
           stack.setProgress(start, screens.top, screens.under);
           break;
         }
@@ -166,6 +188,7 @@ export function useBackSwipes(
             swipe.under,
             recognizer.state === 'ended' && shouldFinishPop(p, v),
             v,
+            swipe.source,
           );
           break;
         }
@@ -191,7 +214,7 @@ export function useBackSwipes(
         // Published, so app code can relate to it (gestureNamed).
         name: 'NavigationStack.backSwipe',
       }),
-    recognizer => onSwipe(recognizer, 0),
+    recognizer => onSwipe(recognizer, 0, 'edge'),
     {isEnabled: isEnabled && !browserOwnsEdge},
   );
   // iOS 26's back swipe from anywhere in the content. It waits for the edge
@@ -222,7 +245,7 @@ export function useBackSwipes(
       });
       return recognizer.requireToFail(edge);
     },
-    recognizer => onSwipe(recognizer, CONTENT_DEAD_ZONE_PX),
+    recognizer => onSwipe(recognizer, CONTENT_DEAD_ZONE_PX, 'content'),
     {isEnabled},
   );
 }

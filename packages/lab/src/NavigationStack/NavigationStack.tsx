@@ -160,6 +160,34 @@ export interface NavigationChangeOptions {
  */
 export type NavigationScreenState = 'top' | 'covered' | 'hidden' | 'prepared';
 
+/**
+ * What started a change: the bar's back button, a back swipe from the
+ * leading edge or from the content, a call to the stack's API (`push`,
+ * `pop`, `popToRoot`, or a `useNavigationLink` activation), or the app
+ * setting `path` directly.
+ */
+export type NavigationTransitionCause =
+  'back-button' | 'edge-swipe' | 'content-swipe' | 'api' | 'path';
+
+/** One phase of a change, as `onTransition` reports it. */
+export interface NavigationTransitionEvent {
+  /**
+   * `start` and `settle` bound a push or a pop. A back swipe reports
+   * `swipe-begin` as the finger takes the screen, then `swipe-cancel` when
+   * the screen springs back, or `swipe-commit` just before its pop's `start`.
+   * A change that a later change interrupts reports no `settle`; the later
+   * change's `settle` follows.
+   */
+  phase: 'start' | 'settle' | 'swipe-begin' | 'swipe-cancel' | 'swipe-commit';
+  /** Whether the change pushes or pops; a back swipe pops. */
+  kind: 'push' | 'pop';
+  cause: NavigationTransitionCause;
+  /** A cut: the change starts and settles in one commit. */
+  isCut: boolean;
+  /** How many screens are pushed on the root once the change lands. */
+  depth: number;
+}
+
 export interface NavigationStackProps<T> {
   /** The root screen: a NavigationScreen. */
   root: ReactElement<NavigationScreenProps>;
@@ -191,6 +219,12 @@ export interface NavigationStackProps<T> {
    * @default 'default'
    */
   pathTransition?: 'default' | 'cut';
+  /**
+   * Called at each phase of a change: its start and settle, and a back
+   * swipe's begin, cancel and commit, each with what caused it. It reports
+   * values only.
+   */
+  onTransition?: (event: NavigationTransitionEvent) => void;
   /** Accessible name of the navigator region. */
   label?: string;
   'data-testid'?: string;
@@ -977,6 +1011,8 @@ interface Transition {
   keepFocus?: boolean;
   /** The element the change focuses in the screen it puts on top. */
   focusTarget?: NavigationFocusTarget;
+  /** What started the change. */
+  cause?: NavigationTransitionCause;
 }
 
 /**
@@ -1236,6 +1272,7 @@ export function NavigationStack<T>({
   isInteractivePopEnabled = true,
   retainPopped = 0,
   pathTransition = 'default',
+  onTransition,
   label,
   'data-testid': testId,
 }: NavigationStackProps<T>) {
@@ -1323,6 +1360,11 @@ export function NavigationStack<T>({
   const [focusTargetPaths] = useState(
     () => new WeakMap<object, NavigationFocusTarget>(),
   );
+  // What started each path the stack itself asks for; any other path is the
+  // app setting it directly.
+  const [causePaths] = useState(
+    () => new WeakMap<object, NavigationTransitionCause>(),
+  );
   const [view, setView] = useState<ViewState>(() => ({
     keys,
     models,
@@ -1346,6 +1388,7 @@ export function NavigationStack<T>({
     const cut = cutPaths.has(path) || pathTransition === 'cut';
     const keepFocus = keepFocusPaths.has(path);
     const focusTarget = focusTargetPaths.get(path);
+    const cause = causePaths.get(path) ?? 'path';
     let transition: Transition;
     let leaving: ScreenModel | null = null;
     // A pop still leaving is popped all the same.
@@ -1368,6 +1411,7 @@ export function NavigationStack<T>({
         cut,
         keepFocus,
         focusTarget,
+        cause,
       };
     } else if (models.length < before.length && isPrefix(models, before)) {
       const popped = before.slice(models.length);
@@ -1381,6 +1425,7 @@ export function NavigationStack<T>({
         cut,
         keepFocus,
         focusTarget,
+        cause,
       };
       retained = keepRetained(
         retained,
@@ -1410,6 +1455,7 @@ export function NavigationStack<T>({
         cut,
         keepFocus,
         focusTarget,
+        cause,
       };
     } else {
       transition = {
@@ -1966,6 +2012,17 @@ export function NavigationStack<T>({
     [announce, layersOf, readModality, screenPropsOf],
   );
 
+  const onTransitionRef = useCommittedRef(onTransition);
+  const report = useCallback(
+    (
+      phase: NavigationTransitionEvent['phase'],
+      event: Omit<NavigationTransitionEvent, 'phase'>,
+    ) => {
+      onTransitionRef.current?.({phase, ...event});
+    },
+    [onTransitionRef],
+  );
+
   // The committed view, and the back fade that follows it, for the effect
   // below. They sync at each commit, so only a new transition restarts it.
   const transitionInputsRef = useRef({view, fadeBack});
@@ -1987,10 +2044,18 @@ export function NavigationStack<T>({
       backChevron.animator.set({opacity: 1});
       return;
     }
+    const event = {
+      kind: transition.kind,
+      cause: transition.cause ?? 'path',
+      isCut: transition.cut === true,
+      depth: view.models.length - 1,
+    };
     if (transition.cut === true) {
       // A cut lands at rest in this commit: nothing travels, dims or fades.
       runningRef.current = {id: transition.id, done: true};
       releaseRef.current = null;
+      report('start', event);
+      report('settle', event);
       view.models.forEach((model, index) => {
         settle(model.key, index === view.models.length - 1 ? 'top' : 'covered');
       });
@@ -2022,10 +2087,15 @@ export function NavigationStack<T>({
     const release = releaseRef.current;
     releaseRef.current = null;
     pendingFocusRef.current = null;
+    if (release != null) {
+      report('swipe-commit', event);
+    }
+    report('start', event);
     // The platform already animated this traversal: the stack applies it at
     // once, so the screen does not move twice.
     if (release == null && platformTraversal.take()) {
       runningRef.current = {id, done: true};
+      report('settle', event);
       if (transition.kind === 'pop') {
         setView(current =>
           current.transition.id === id ? {...current, leaving: null} : current,
@@ -2110,6 +2180,7 @@ export function NavigationStack<T>({
       if (!finished) {
         return;
       }
+      report('settle', event);
       if (transition.kind === 'pop') {
         setView(current =>
           current.transition.id === id
@@ -2155,6 +2226,7 @@ export function NavigationStack<T>({
     // imperatively.
   }, [
     view.transition.id,
+    report,
     animateProgress,
     focusAfter,
     focusIsIn,
@@ -2195,7 +2267,12 @@ export function NavigationStack<T>({
 
   // A change through the API: a cut marks its path for the derivation.
   const change = useCallback(
-    (next: T[], options?: NavigationChangeOptions) => {
+    (
+      next: T[],
+      options?: NavigationChangeOptions,
+      cause: NavigationTransitionCause = 'api',
+    ) => {
+      causePaths.set(next, cause);
       if (options?.transition === 'cut') {
         cutPaths.add(next);
       }
@@ -2207,7 +2284,7 @@ export function NavigationStack<T>({
       }
       onPathChangeRef.current(next);
     },
-    [cutPaths, keepFocusPaths, focusTargetPaths],
+    [cutPaths, keepFocusPaths, focusTargetPaths, causePaths],
   );
   // An entry's screen key, for retention and preparation (null without
   // `getKey`).
@@ -2298,6 +2375,13 @@ export function NavigationStack<T>({
     [depth, change, keyOf, renderScreenRef],
   );
 
+  // The bar's back button: a pop that reports its cause.
+  const back = useCallback(() => {
+    if (pathRef.current.length > 0) {
+      change(pathRef.current.slice(0, -1), undefined, 'back-button');
+    }
+  }, [change]);
+
   // Record the source of a push on the screen it pushed.
   useLayoutEffect(() => {
     if (view.transition.kind !== 'push') {
@@ -2354,7 +2438,13 @@ export function NavigationStack<T>({
       const under = view.models.at(-2)?.key;
       return top == null || under == null ? null : {top, under};
     },
-    grab: (top, under) => {
+    grab: (top, under, source) => {
+      report('swipe-begin', {
+        kind: 'pop',
+        cause: source === 'edge' ? 'edge-swipe' : 'content-swipe',
+        isCut: false,
+        depth: pathRef.current.length - 1,
+      });
       // Grab whatever is moving: the top card's presentation value is the
       // progress to continue from. A finger's move starts here.
       readClearBars();
@@ -2377,7 +2467,16 @@ export function NavigationStack<T>({
       setProgress(p, top, under);
     },
     progress: () => progressRef.current,
-    release: (top, under, finish, velocity) => {
+    release: (top, under, finish, velocity, source) => {
+      const swipeEvent = {
+        kind: 'pop' as const,
+        cause:
+          source === 'edge'
+            ? ('edge-swipe' as const)
+            : ('content-swipe' as const),
+        isCut: false,
+        depth: pathRef.current.length - 1,
+      };
       const springBack = (v: number) => {
         const id = (runningRef.current?.id ?? 0) + 0.5;
         runningRef.current = {id, done: false};
@@ -2405,6 +2504,7 @@ export function NavigationStack<T>({
         });
       };
       if (!finish) {
+        report('swipe-cancel', swipeEvent);
         springBack(velocity);
         return;
       }
@@ -2412,8 +2512,10 @@ export function NavigationStack<T>({
       // the finger's speed.
       const release = {velocity};
       const before = pathRef.current;
+      const next = before.slice(0, -1);
+      causePaths.set(next, swipeEvent.cause);
       releaseRef.current = release;
-      onPathChangeRef.current(before.slice(0, -1));
+      onPathChangeRef.current(next);
       // An app that keeps its path (guarding unsaved edits, say) gets no
       // pop. By the next frame the release is still waiting, so the cards
       // spring back where they came from.
@@ -2421,6 +2523,7 @@ export function NavigationStack<T>({
       win?.requestAnimationFrame(() => {
         if (releaseRef.current === release && pathRef.current === before) {
           releaseRef.current = null;
+          report('swipe-cancel', swipeEvent);
           springBack(0);
         }
       });
@@ -2492,7 +2595,7 @@ export function NavigationStack<T>({
           {topBackLabel != null ? (
             <BackControl
               label={topBackLabel}
-              onBack={api.pop}
+              onBack={back}
               isInert={view.leaving != null}
               control={backControl.ref}
               chevron={backChevron.ref}
