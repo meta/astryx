@@ -56,14 +56,15 @@ jobs:
         run: |
           set -eu
           # Prettier exits 1 when it lists a file and 2 when it cannot read
-          # one. Each batch maps a 2 to 255, which stops xargs with its own
-          # status (124), so a listed file can never hide a file Prettier
-          # failed on; xargs exits 123 for listed files alone.
+          # one. Each batch exits 0 for a 0 or a 1, and 255 for anything else,
+          # which stops xargs with its own status (124). So xargs exits 0 when
+          # Prettier only lists files, and a listed file never hides a file
+          # Prettier failed on.
           status=0
           git ls-files -z -- '*.ts' '*.tsx' '*.md' |
             xargs -0 -r sh -c '"$0" --list-different --ignore-unknown "$@"; s=$?; [ "$s" -le 1 ] || exit 255' \
               "$RUNNER_TEMP/prettier/node_modules/.bin/prettier" > "$RUNNER_TEMP/unformatted" || status=$?
-          if [ "$status" -ne 0 ] && [ "$status" -ne 123 ]; then
+          if [ "$status" -ne 0 ]; then
             echo "::error title=Prettier failed::Prettier could not read a file (xargs exited with $status); see the error above. Lint fails the next pull request that changes it."
             exit 1
           fi
