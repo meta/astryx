@@ -112,15 +112,16 @@ const styles = stylex.create({
     minWidth: 0,
     // The field's text lines up with the other members' labels.
     marginInlineStart: `calc(-1 * ${spacingVars['--spacing-2']} - ${borderVars['--border-width']})`,
-    // A one-line field is taller than a label line. Its box reaches up by half
-    // the difference, so its text centers beside the indicator.
+    // A one-line field of the default size is taller than a label line. Its
+    // box reaches up by half the difference, so its text centers beside the
+    // indicator. A small or large field sits a pixel or two off that line.
     marginBlockStart: {
       default: null,
       ':has(input)': `calc((1lh - ${sizeVars['--size-element-md']}) / 2)`,
     },
   },
-  // With no content under it, the box also gives back the lower half, so the
-  // card is as tall as a card with a label.
+  // With no content under it, a default-size field also gives back the lower
+  // half, so the card is as tall as a card with a label.
   labelFieldAlone: {
     marginBlockEnd: {
       default: null,
