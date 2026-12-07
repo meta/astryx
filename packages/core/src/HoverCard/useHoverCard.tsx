@@ -77,8 +77,8 @@ function ownerDocumentOf(el: HTMLElement | null): Document | null {
 }
 
 /**
- * The card, found where its trigger lives: a trigger in a shadow root has its
- * card in that root, and a card portaled out of it is in the document.
+ * A card in a shadow root is not in the document's id map, so look in the
+ * trigger's root first. A card rendered outside that root is in the document.
  */
 function findCard(
   trigger: HTMLElement | null,
