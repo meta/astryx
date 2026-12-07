@@ -51,6 +51,12 @@ type InteractionModalityStore = {
    * press, and in a store that an older bundle made.
    */
   lastPointerType?: string;
+  /**
+   * Whether this bundle stopped a second document's listeners in the current
+   * task. A hold that is released and taken again in one commit keeps the
+   * press; a real gap forgets it.
+   */
+  isStoppedThisTask?: boolean;
   isListening: boolean;
   /** Mounted consumers holding a second document's listeners. */
   consumers?: number;
@@ -191,6 +197,11 @@ function trackInteractionModalityIn(targetDocument: Document): () => void {
   }
   const store = getStore(targetDocument);
   store.consumers = (store.consumers ?? 0) + 1;
+  // A press kept while nothing listened is stale. Another bundle can stop the
+  // listeners without forgetting the press, so the check runs here too.
+  if (!store.isListening && store.isStoppedThisTask !== true) {
+    store.lastPointerType = undefined;
+  }
   setListening(targetDocument, store, true);
   let isReleased = false;
   return () => {
@@ -201,11 +212,30 @@ function trackInteractionModalityIn(targetDocument: Document): () => void {
     store.consumers = (store.consumers ?? 1) - 1;
     if (store.consumers === 0) {
       setListening(targetDocument, store, false);
-      // The document no longer records presses, so a press from before is
-      // stale. Without one, the caller falls back to the trigger's own press.
-      store.lastPointerType = undefined;
+      forgetPressUnlessHeldAgain(store);
     }
   };
+}
+
+/**
+ * Forget a second document's last press once its listeners stop, unless a
+ * consumer takes the document again in the same task. A re-render releases
+ * and takes the hold in one commit, and no input event can arrive before the
+ * microtask, so that press is still current. Without a press, the caller
+ * falls back to the trigger's own press.
+ */
+function forgetPressUnlessHeldAgain(store: InteractionModalityStore): void {
+  if (typeof queueMicrotask !== 'function') {
+    store.lastPointerType = undefined;
+    return;
+  }
+  store.isStoppedThisTask = true;
+  queueMicrotask(() => {
+    store.isStoppedThisTask = false;
+    if (!store.isListening) {
+      store.lastPointerType = undefined;
+    }
+  });
 }
 
 /** What a component gets from its one modality call. */

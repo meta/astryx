@@ -159,17 +159,83 @@ describe('interactionModality', () => {
     expect(tracker.getInteractionModality(secondDocument)).toBe('keyboard');
   });
 
-  it("forgets a second document's last press when its last consumer releases it", async () => {
-    const secondDocument = document.implementation.createHTMLDocument();
-    const tracker = await loadTracker();
-    const release = tracker.__trackInteractionModalityInForTest(secondDocument);
-    const event = new Event('pointerdown');
-    Object.defineProperty(event, 'pointerType', {value: 'touch'});
-    secondDocument.dispatchEvent(event);
-    expect(tracker.isLastPointerPressTouch(secondDocument)).toBe(true);
+  describe("a second document's last press", () => {
+    const pressWith = (targetDocument: Document, pointerType: string) => {
+      const event = new Event('pointerdown');
+      Object.defineProperty(event, 'pointerType', {value: pointerType});
+      targetDocument.dispatchEvent(event);
+    };
 
-    release();
-    expect(tracker.isLastPointerPressTouch(secondDocument)).toBeUndefined();
+    it('is forgotten when the last consumer releases the document', async () => {
+      const secondDocument = document.implementation.createHTMLDocument();
+      const tracker = await loadTracker();
+      const release =
+        tracker.__trackInteractionModalityInForTest(secondDocument);
+      pressWith(secondDocument, 'touch');
+      expect(tracker.isLastPointerPressTouch(secondDocument)).toBe(true);
+
+      release();
+      await Promise.resolve();
+      expect(tracker.isLastPointerPressTouch(secondDocument)).toBeUndefined();
+    });
+
+    it('is kept when a re-render releases and takes the document in one task', async () => {
+      const secondDocument = document.implementation.createHTMLDocument();
+      const tracker = await loadTracker();
+      const release =
+        tracker.__trackInteractionModalityInForTest(secondDocument);
+      pressWith(secondDocument, 'touch');
+
+      release();
+      const releaseAgain =
+        tracker.__trackInteractionModalityInForTest(secondDocument);
+      await Promise.resolve();
+      expect(tracker.isLastPointerPressTouch(secondDocument)).toBe(true);
+      releaseAgain();
+    });
+
+    it("is kept across a re-render of a hook consumer's object ref", async () => {
+      const secondDocument = document.implementation.createHTMLDocument();
+      const tracker = await loadTracker();
+      const elementRef = {current: secondDocument.createElement('input')};
+      const hook = renderHook(() =>
+        tracker.useInteractionModalityTrackingFor(elementRef),
+      );
+      pressWith(secondDocument, 'touch');
+
+      hook.rerender();
+      await Promise.resolve();
+      expect(tracker.isLastPointerPressTouch(secondDocument)).toBe(true);
+
+      hook.unmount();
+      await Promise.resolve();
+      expect(tracker.isLastPointerPressTouch(secondDocument)).toBeUndefined();
+    });
+
+    it('is forgotten when another bundle stopped the listeners and kept it', async () => {
+      const secondDocument = document.implementation.createHTMLDocument();
+      const tracker = await loadTracker();
+      const release =
+        tracker.__trackInteractionModalityInForTest(secondDocument);
+      pressWith(secondDocument, 'touch');
+      // An older bundle's release: it stops the shared store's listening and
+      // does not forget the press.
+      const store = (
+        secondDocument as unknown as Record<
+          symbol,
+          {consumers?: number; isListening: boolean}
+        >
+      )[Symbol.for('@astryxdesign/core/interaction-modality/v1')];
+      store.consumers = 0;
+      store.isListening = false;
+      await Promise.resolve();
+
+      const releaseAgain =
+        tracker.__trackInteractionModalityInForTest(secondDocument);
+      expect(tracker.isLastPointerPressTouch(secondDocument)).toBeUndefined();
+      releaseAgain();
+      release();
+    });
   });
 
   it("tracks a hook consumer's object-ref document until its last consumer unmounts", async () => {
