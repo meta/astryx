@@ -80,8 +80,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** A page control that opens a Drawer portaled into `doc`, a frame's document. */
-function PageOpensFrameDrawer({doc}: {doc: Document}) {
+/** A page control that opens a Drawer portaled into `doc`: the page's or a frame's. */
+function PageOpensDrawerIn({doc}: {doc: Document}) {
   const [isOpen, setIsOpen] = useState(false);
   return (
     <>
@@ -1257,7 +1257,7 @@ describe('Drawer', () => {
       view.matchMedia = window.matchMedia;
       vi.useFakeTimers();
       try {
-        const {unmount} = render(<PageOpensFrameDrawer doc={second} />);
+        const {unmount} = render(<PageOpensDrawerIn doc={second} />);
         const opener = screen.getByRole('button', {name: 'Open from the page'});
         act(() => opener.focus());
         fireEvent.click(opener);
@@ -1274,6 +1274,25 @@ describe('Drawer', () => {
       } finally {
         vi.useRealTimers();
         frame.remove();
+      }
+    });
+
+    it("returns focus to the opener when the drawer's autoFocus field took focus as it opened", () => {
+      vi.useFakeTimers();
+      try {
+        render(<PageOpensDrawerIn doc={document} />);
+        const opener = screen.getByRole('button', {name: 'Open from the page'});
+        act(() => opener.focus());
+        fireEvent.click(opener);
+        expect(screen.getByRole('textbox', {name: 'Search'})).toHaveFocus();
+
+        fireEvent.click(screen.getByRole('button', {name: 'Close inspector'}));
+        act(() => {
+          vi.advanceTimersByTime(300);
+        });
+        expect(opener).toHaveFocus();
+      } finally {
+        vi.useRealTimers();
       }
     });
 
