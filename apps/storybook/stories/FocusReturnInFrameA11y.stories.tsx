@@ -9,19 +9,13 @@
  *   iframe that a control in the page opens, a Dialog that mounts open in the
  *   frame, and a same-document switcher flow without its scrim whose step
  *   field focuses itself as the flow opens.
- * @position The reproduction path for the focus-return evidence on the
- *   overlay family (`docs/families/overlay-dismissal.md`): a browser claim is
- *   checked against a checked-in story, not a page a test builds and throws
- *   away.
+ * @position Storybook fixtures to open by hand; no test reads them.
  *
  * In each frame story, Open review in the page opens a layer in the iframe
  * whose Search field takes focus as it opens. Closing the layer with Escape
  * returns focus to Open review. In the same-document story, Start search
  * opens a flow whose Search field mounts as the flow opens; closing it with
  * Done returns focus to Start search.
- *
- * SYNC: Specs and card stills navigate to these story ids and find the frame
- *   and the controls by name. Nothing at compile time catches a rename.
  */
 
 import {
