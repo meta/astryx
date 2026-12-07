@@ -28,8 +28,15 @@ export interface SelectableCardInput {
   readonly onMemberChange: (value: string, isSelected: boolean) => void;
   /** The members' values in DOM order, for each card's `index`. */
   readonly memberOrder: ReadonlyArray<string>;
-  /** Adds a member's input element; the returned function removes it. */
-  readonly registerMember: (value: string, element: Element) => () => void;
+  /**
+   * Adds a member's input element, and whether the member reads its index;
+   * the returned function removes it.
+   */
+  readonly registerMember: (
+    value: string,
+    element: Element,
+    readsIndex: boolean,
+  ) => () => void;
 }
 
 /**

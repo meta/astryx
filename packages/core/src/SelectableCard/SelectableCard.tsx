@@ -632,20 +632,14 @@ export function SelectableCard({
     memberValue == null ? -1 : (group?.memberOrder.indexOf(memberValue) ?? -1);
   const index = memberIndex < 0 ? undefined : memberIndex;
   const registerWithGroup = group?.registerMember;
-  const registerOnce = useCallback(
+  const readsIndex = renderIndicator != null;
+  const registerMember = useCallback(
     (element: HTMLInputElement | null) =>
       element != null && registerWithGroup != null && memberValue != null
-        ? registerWithGroup(memberValue, element)
+        ? registerWithGroup(memberValue, element, readsIndex)
         : undefined,
-    [registerWithGroup, memberValue],
+    [registerWithGroup, memberValue, readsIndex],
   );
-  // A card that draws its own indicator registers again after each of its
-  // commits, so its index follows a reorder that mounts no card. Other cards
-  // register once and add no commit.
-  const registerMember =
-    renderIndicator == null
-      ? registerOnce
-      : (element: HTMLInputElement | null) => registerOnce(element);
   const indicator =
     renderIndicator == null
       ? defaultIndicator
@@ -786,7 +780,10 @@ export function SelectableCard({
         renderIndicator == null
           ? onPointerEnterProp
           : chainEventHandlers((event: PointerEvent<HTMLDivElement>) => {
-              if (event.pointerType !== 'touch') {
+              if (
+                event.pointerType === 'mouse' ||
+                event.pointerType === 'pen'
+              ) {
                 setIsHovered(true);
               }
             }, onPointerEnterProp)
