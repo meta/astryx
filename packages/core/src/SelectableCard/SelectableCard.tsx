@@ -37,6 +37,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
   useRef,
+  isValidElement,
   useCallback,
   useId,
   useMemo,
@@ -689,12 +690,13 @@ export function SelectableCard({
   }, [group, isRadio, isSelected, onChange, memberValue]);
 
   const labelFieldInputID = useId();
+  const labelFieldTextID = useId();
+  // The control is described by the typed text only. The input itself is
+  // named by the label, so an empty input would describe it by the label.
+  const labelFieldValue = isValidElement<{value?: unknown}>(labelField)
+    ? labelField.props.value
+    : undefined;
   const labelFieldControlID = useId();
-  const pick = useCallback(() => {
-    if (!isSelected && !isDisabled) {
-      requestChange();
-    }
-  }, [isSelected, isDisabled, requestChange]);
   const labelFieldHost = useMemo<LabelFieldHost>(
     () => ({
       label,
@@ -702,7 +704,11 @@ export function SelectableCard({
       controlID: labelFieldControlID,
       isDisabled,
       isPicked: isSelected,
-      pick,
+      pick: () => {
+        if (!isSelected && !isDisabled) {
+          requestChange();
+        }
+      },
       controlRef: interactiveRef,
     }),
     [
@@ -711,7 +717,7 @@ export function SelectableCard({
       labelFieldControlID,
       isDisabled,
       isSelected,
-      pick,
+      requestChange,
     ],
   );
   const content = !isRenderable(labelField) ? (
@@ -722,6 +728,9 @@ export function SelectableCard({
         <LabelFieldHostContext value={labelFieldHost}>
           {labelField}
         </LabelFieldHostContext>
+        <span id={labelFieldTextID} hidden>
+          {typeof labelFieldValue === 'string' ? labelFieldValue : null}
+        </span>
       </div>
       {children}
     </>
@@ -892,7 +901,7 @@ export function SelectableCard({
         aria-label={label}
         // The control is described by what was typed in its labelField.
         aria-describedby={
-          isRenderable(labelField) ? labelFieldInputID : undefined
+          isRenderable(labelField) ? labelFieldTextID : undefined
         }
         aria-disabled={isDisabled ? 'true' : undefined}
         onChange={() => {

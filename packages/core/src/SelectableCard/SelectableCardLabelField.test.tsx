@@ -95,6 +95,11 @@ describe('SelectableCard labelField (FR7, spec:AST-144 FR7–FR12)', () => {
     expect(data.get('queueOther')).toBe('Use Pulsar');
   });
 
+  it('an empty field leaves the control with no description', () => {
+    render(<Choice initial="other" />);
+    expect(control()).toHaveAccessibleDescription('');
+  });
+
   it('a click in the input never toggles the card, and ArrowUp at the start returns to the control', () => {
     const onChange = vi.fn();
     render(<Choice initial="other" onChange={onChange} />);
