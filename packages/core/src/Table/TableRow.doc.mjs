@@ -19,7 +19,7 @@ export const docs = {
       name: 'isHeaderRow',
       type: 'boolean',
       description:
-        'Whether this row is the header row. A header row skips the striped and hover row styles, which are for body rows.',
+        'Whether this row is the header row. A header row skips the striped and hover row styles, which apply to body and footer rows.',
     },
   ],
 };
@@ -40,7 +40,7 @@ export const docsZh = {
       name: 'isHeaderRow',
       type: 'boolean',
       description:
-        '此行是否为表头行。表头行不应用条纹和悬停行样式（这些样式用于正文行）。',
+        '此行是否为表头行。表头行不应用条纹和悬停行样式（这些样式用于正文行和表尾行）。',
     },
   ],
 };
