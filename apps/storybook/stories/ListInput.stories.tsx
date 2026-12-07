@@ -33,7 +33,11 @@ import {Theme} from '@astryxdesign/core';
 import {colorVars} from '@astryxdesign/core/theme/tokens.stylex';
 import {neutralTheme} from '@astryxdesign/theme-neutral';
 import {useAnimatedLayout} from '@astryxdesign/core/hooks';
-import {ListInput, type ListInputColumn} from '@astryxdesign/core/ListInput';
+import {
+  ListInput,
+  type ListInputChange,
+  type ListInputColumn,
+} from '@astryxdesign/core/ListInput';
 const storyStyles = stylex.create({
   canvas: {
     width: 680,
@@ -1200,4 +1204,79 @@ export const ThemeMatrix: Story = {
       },
     },
   },
+};
+
+type Note = {id: string; text: string};
+
+/**
+ * Probe for a decision card, not a shipped story: an owner that applies
+ * adds late and together. It appends the adds it got, in the order it got
+ * them, 800 ms after the last one.
+ */
+function LateBatchedOwnerProbe() {
+  const [notes, setNotes] = useState<Note[]>([
+    {id: 'n1', text: 'Existing note'},
+  ]);
+  const queueRef = useRef<Note[]>([]);
+  const timerRef = useRef<number | null>(null);
+  const countRef = useRef(0);
+  const columns = useMemo<ListInputColumn<Note>[]>(
+    () => [
+      {
+        key: 'text',
+        header: 'Note',
+        width: proportional(1, {minWidth: 200}),
+        renderInput: ({item, label, isLabelHidden, isDisabled, updateItem}) => (
+          <TextInput
+            label={label}
+            isLabelHidden={isLabelHidden}
+            value={item.text}
+            onChange={text => updateItem({...item, text}, 'text')}
+            isDisabled={isDisabled}
+          />
+        ),
+      },
+    ],
+    [],
+  );
+  const handleChange = useCallback(
+    (nextNotes: Note[], change: ListInputChange<Note>) => {
+      if (change.type !== 'add') {
+        setNotes(nextNotes);
+        return;
+      }
+      queueRef.current.push(change.item);
+      if (timerRef.current != null) {
+        window.clearTimeout(timerRef.current);
+      }
+      timerRef.current = window.setTimeout(() => {
+        timerRef.current = null;
+        const added = queueRef.current;
+        queueRef.current = [];
+        setNotes(current => [...current, ...added]);
+      }, 800);
+    },
+    [],
+  );
+  return (
+    <ListInput<Note>
+      label="Notes"
+      description="Press Add twice quickly. The owner applies both adds together after 800 ms."
+      itemName="note"
+      value={notes}
+      onChange={handleChange}
+      getItemKey={note => note.id}
+      createItem={() => {
+        countRef.current += 1;
+        return {id: crypto.randomUUID(), text: `Added ${countRef.current}`};
+      }}
+      columns={columns}
+    />
+  );
+}
+
+/** Probe: focus after two adds that the owner applies late and together. */
+export const LateBatchedOwnerProbeStory: Story = {
+  name: 'Probe: late, batched owner',
+  render: () => <LateBatchedOwnerProbe />,
 };
