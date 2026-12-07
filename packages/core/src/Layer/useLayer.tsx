@@ -1215,7 +1215,7 @@ function ContextLayerSlot({
   // Keep the marker mounted after resolving the layer. Apart from giving
   // us the real JSX parent on first show, this lets its ref report when a
   // persistent hook's render call moves to a different host.
-  const sentinel = <template ref={sentinelRef} />;
+  const sentinel = <template ref={sentinelRef} style={MARKER_STYLE} />;
   // The stand-in and the layer share this render, so the commit that mounts
   // the layer also removes the stand-in, and the reverse. Each child keeps
   // its own position, so the marker never remounts.
@@ -1230,6 +1230,11 @@ function ContextLayerSlot({
     </>
   );
 }
+
+// An inline style, because only it wins over an app rule that displays every
+// child of the marker's parent, such as `.row > * { display: inline-flex }`.
+// A displayed marker takes the row's spacing and moves the next item.
+const MARKER_STYLE: React.CSSProperties = {display: 'none'};
 
 function readPortalWritingContext(
   element: HTMLElement,
