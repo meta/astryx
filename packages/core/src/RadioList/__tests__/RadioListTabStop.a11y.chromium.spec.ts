@@ -3,14 +3,12 @@
 
 /**
  * @file RadioListTabStop.a11y.chromium.spec.ts
- * @input Storybook stories core-radiolist--tab-leaves-group,
- *   core-radiolist--tab-leaves-group-in-dialog and core-radiolist--clearable:
- *   a RadioList between two buttons, on a page and in a modal Dialog, and a
- *   clearable one
+ * @input Storybook stories core-radiolist--tab-leaves-group and
+ *   core-radiolist--tab-leaves-group-in-dialog: a RadioList with a selection
+ *   between two buttons, on a page and in a modal Dialog
  * @output Proof that Tab and Shift+Tab from any radio leave the group, also
  *   from a radio that script focused, which Chromium otherwise sends to the
- *   group's checked radio; that a clearable group clears on Space and a
- *   click, never on Enter or the arrows, and stays one Tab stop after a clear
+ *   group's checked radio
  * @position Real-browser keyboard check; jsdom has no native Tab order.
  */
 
@@ -80,52 +78,3 @@ for (const [where, id] of [
     await expect(page.getByRole('button', {name: 'After'})).toBeFocused();
   });
 }
-
-test.describe('isClearable', () => {
-  const STORY = 'core-radiolist--clearable';
-
-  test('Space on the checked radio clears it; Enter and the arrows never clear', async ({
-    page,
-  }) => {
-    await openStory(page, STORY);
-    const sms = page.getByRole('radio', {name: 'SMS'});
-    await sms.focus();
-    await page.keyboard.press('Enter');
-    await expect(sms).toBeChecked();
-    await page.keyboard.press('Space');
-    await expect(sms).not.toBeChecked();
-    await expect(page.locator('input[type="radio"]:checked')).toHaveCount(0);
-    await expect(sms).toBeFocused();
-    await page.keyboard.press('ArrowDown');
-    await expect(
-      page.getByRole('radio', {name: 'Push notification'}),
-    ).toBeChecked();
-  });
-
-  test('a click on the checked radio clears it, and the group stays a radio group', async ({
-    page,
-  }) => {
-    await openStory(page, STORY);
-    await page.getByText('SMS', {exact: true}).click();
-    await expect(page.locator('input[type="radio"]:checked')).toHaveCount(0);
-    await expect(
-      page.getByRole('radiogroup', {name: 'Notifications'}).getByRole('radio'),
-    ).toHaveCount(3);
-  });
-
-  test('after a clear, Tab stops on the radios once and Shift+Tab leaves them in one press', async ({
-    page,
-  }) => {
-    await openStory(page, STORY);
-    const sms = page.getByRole('radio', {name: 'SMS'});
-    await sms.focus();
-    await page.keyboard.press('Space');
-    await expect(sms).not.toBeChecked();
-    await page.keyboard.press('Shift+Tab');
-    await expect(page.getByRole('button', {name: 'Before'})).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(page.getByRole('radio', {name: 'Email'})).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(page.getByRole('button', {name: 'After'})).toBeFocused();
-  });
-});

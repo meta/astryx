@@ -14,6 +14,7 @@ export type {
   RadioListProps,
   RadioListSize,
   RadioListContextValue,
+  RadioListClearableProps,
 } from './RadioList';
 export {RadioListItem} from './RadioListItem';
 export type {RadioListItemProps} from './RadioListItem';

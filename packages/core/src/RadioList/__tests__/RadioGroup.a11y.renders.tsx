@@ -173,7 +173,7 @@ export const RADIO_GROUP_STATE_RENDERS: Record<
   'radio-list-group-none-selected': () => (
     <RadioListFixture initial="" orientation="vertical" />
   ),
-  'radio-list-group-cleared': () => (
+  'radio-list-group-clearable-none': () => (
     <RadioListFixture initial={null} isClearable orientation="vertical" />
   ),
   'radio-list-group-required-invalid-described': () => (

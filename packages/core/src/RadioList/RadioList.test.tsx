@@ -23,7 +23,11 @@ import {
   rulesDeclaredFor,
   rulesWithSelector,
 } from '../__tests__/pressState';
-import {RadioList} from './RadioList';
+import {
+  RadioList,
+  type RadioListContextValue,
+  type RadioListProps,
+} from './RadioList';
 import {RadioListItem} from './RadioListItem';
 import {FormLayout} from '../FormLayout/FormLayout';
 import {getForcedColorsRules} from '../__tests__/forcedColors';
@@ -1901,5 +1905,30 @@ describe('isClearable (FR10)', () => {
     screen.getByText('before').focus();
     screen.getByRole('radio', {name: 'SMS'}).focus();
     expect(screen.getByRole('radio', {name: 'Email'})).toHaveFocus();
+  });
+});
+
+describe('RadioList types without isClearable', () => {
+  it('keeps the string-only props and context a caller already uses', () => {
+    interface Wrapped extends RadioListProps {
+      hint?: string;
+    }
+    const handler: (value: string) => void = vi.fn();
+    const props: Wrapped = {
+      label: 'Plan',
+      value: 'a',
+      onChange: handler,
+      children: null,
+    };
+    const context: RadioListContextValue = {
+      name: 'plan',
+      value: 'a',
+      onChange: handler,
+      isDisabled: false,
+      hasDisabledMessage: false,
+      isRequired: false,
+      size: 'md',
+    };
+    expect(props.onChange).toBe(context.onChange);
   });
 });

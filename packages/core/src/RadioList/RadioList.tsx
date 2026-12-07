@@ -49,11 +49,12 @@ export type RadioListSize = 'sm' | 'md';
 
 export interface RadioListContextValue {
   name: string;
-  /** The chosen value; `''` or `null` while none is chosen. */
-  value: string | null;
-  onChange: (value: string | null) => void;
+  value: string;
+  onChange: (value: string) => void;
   /** Whether activating the checked radio clears the group. */
-  isClearable: boolean;
+  isClearable?: boolean;
+  /** Clears the group: its `onChange` receives `null`. */
+  clear?: () => void;
   isDisabled: boolean;
   /**
    * True when the whole group is disabled *and* a `disabledMessage` is set, so
@@ -123,7 +124,15 @@ interface RadioListClearableSelection {
   onChange: (value: string | null) => void;
 }
 
-export type RadioListProps = RadioListBaseProps &
+/** The props of a RadioList whose checked radio does not clear. */
+export interface RadioListProps
+  extends RadioListBaseProps, RadioListSelection {}
+
+/** The props of a RadioList whose checked radio clears on a second press. */
+export interface RadioListClearableProps
+  extends RadioListBaseProps, RadioListClearableSelection {}
+
+type RadioListAnyProps = RadioListBaseProps &
   (RadioListSelection | RadioListClearableSelection);
 
 interface RadioListBaseProps extends Omit<
@@ -260,7 +269,7 @@ export function RadioList({
   'aria-labelledby': ariaLabelledByProp,
   'aria-describedby': ariaDescribedByProp,
   ...restProps
-}: RadioListProps) {
+}: RadioListAnyProps) {
   const {rest, container} = useFieldInputStyling('RadioList', restProps, {
     containerXstyle,
     containerClassName,
@@ -296,11 +305,14 @@ export function RadioList({
   const contextValue = useMemo<RadioListContextValue>(
     () => ({
       name,
-      value,
-      // The two value shapes share one handler; only a clearable group ever
-      // passes it null.
-      onChange: onChange as (value: string | null) => void,
+      // The items read a cleared group as none, as they read ''.
+      value: value ?? '',
+      onChange,
       isClearable,
+      // Only a clearable group's handler takes null.
+      clear: isClearable
+        ? () => (onChange as (value: string | null) => void)(null)
+        : undefined,
       isDisabled,
       hasDisabledMessage: showsDisabledMessage,
       isRequired,

@@ -164,6 +164,19 @@ test.describe('type="singleClearable" (spec:AST-144 FR1–FR3)', () => {
     expect(await checkedName(page)).toBe('Pro');
   });
 
+  test('a held Space clears the chosen radio once and does not pick it back', async ({
+    page,
+  }) => {
+    await openClearable(page);
+    await page.getByRole('radio', {name: 'Basic'}).focus();
+    // A second keyboard.down() on a held key sends a trusted repeat keydown.
+    for (let press = 0; press < 6; press++) {
+      await page.keyboard.down(' ');
+    }
+    await page.keyboard.up(' ');
+    await expect(checked(page)).toHaveCount(0);
+  });
+
   test('Space on the chosen radio clears it and keeps focus there; Enter and the arrows never clear', async ({
     page,
   }) => {

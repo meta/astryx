@@ -45,6 +45,7 @@ import {colorVars, durationVars, easeVars} from '../theme/tokens.stylex';
 import type {Elevation, SizeValue, SpacingStep} from '../utils/types';
 import {isImeKeyEvent, mergeProps} from '../utils';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
+import {clearableRadioSpace} from '../utils/clearableRadioKey';
 import {Card} from '../Card/Card';
 import type {CardVariant} from '../Card/Card';
 import {useClickableContainer} from '../hooks/useClickableContainer';
@@ -586,8 +587,7 @@ export function SelectableCard({
   );
 
   // A native checkbox or radio reacts to Space but not to Enter. This handler
-  // adds Enter. On a checked radio that clears, the browser sends no click for
-  // Space, so this handler sends one, and the clear follows the click.
+  // adds Enter. In a clearable group, Space on the checked radio clears it.
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLInputElement>) => {
       if (isImeKeyEvent(event.nativeEvent)) {
@@ -605,12 +605,11 @@ export function SelectableCard({
         if (!clearsWhenChecked) {
           requestChange();
         }
-      } else if (event.key === ' ' && clearsWhenChecked) {
-        event.preventDefault();
-        event.currentTarget.click();
+      } else if (isRadio && group?.isClearable === true) {
+        clearableRadioSpace(event, clearsWhenChecked);
       }
     },
-    [isDisabled, requestChange, clearsWhenChecked],
+    [isDisabled, requestChange, clearsWhenChecked, isRadio, group],
   );
 
   const {onClick, onMouseUp, onPointerDown} = useClickableContainer({
