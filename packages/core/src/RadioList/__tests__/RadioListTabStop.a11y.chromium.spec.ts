@@ -78,3 +78,32 @@ for (const [where, id] of [
     await expect(page.getByRole('button', {name: 'After'})).toBeFocused();
   });
 }
+
+test('with nothing picked, a forward Tab enters on the first radio, also after a backward visit left focus on the last (FR4)', async ({
+  page,
+}) => {
+  await page.goto(
+    `${storybook.origin}/iframe.html?id=a11y-radio-group-pattern--radio-list-group-none-selected&viewMode=story`,
+    {waitUntil: 'load'},
+  );
+  const radios = page.locator('input[type="radio"]');
+  await expect(radios).toHaveCount(3);
+  // The state's story renders the group alone; a control on each side gives
+  // Tab and Shift+Tab somewhere to come from.
+  await page.evaluate(() => {
+    const root = document.querySelector('#storybook-root');
+    const before = document.createElement('button');
+    before.textContent = 'Before';
+    const after = document.createElement('button');
+    after.textContent = 'After';
+    root?.prepend(before);
+    root?.append(after);
+  });
+  await page.getByRole('button', {name: 'After'}).focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(radios.nth(2)).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.getByRole('button', {name: 'Before'})).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(radios.nth(0)).toBeFocused();
+});
