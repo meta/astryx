@@ -38,6 +38,10 @@ test.afterAll(async () => {
   await storybook?.close();
 });
 
+// The finger case has failed in CI with no way to replay it. A failing test
+// keeps its trace, so the event order behind a failure can be read.
+test.use({trace: 'retain-on-failure'});
+
 async function openStory(page: Page, story = 'inside-focusable-container') {
   await page.goto(
     `${storybook.origin}/iframe.html?id=core-multiselector--${story}&viewMode=story`,
