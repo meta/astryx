@@ -5,10 +5,12 @@
  * @file RadioListTabStop.a11y.chromium.spec.ts
  * @input Storybook stories core-radiolist--tab-leaves-group and
  *   core-radiolist--tab-leaves-group-in-dialog: a RadioList with a selection
- *   between two buttons, on a page and in a modal Dialog
+ *   between two buttons, on a page and in a modal Dialog; and the radio-group
+ *   suite's none-selected RadioList, with a button added on each side
  * @output Proof that Tab and Shift+Tab from any radio leave the group, also
  *   from a radio that script focused, which Chromium otherwise sends to the
- *   group's checked radio
+ *   group's checked radio; and that with an empty value Tab enters on the
+ *   first radio and Shift+Tab on the last after an earlier visit
  * @position Real-browser keyboard check; jsdom has no native Tab order.
  */
 
