@@ -25,27 +25,30 @@ import {
 /** The shrink-only list of findings that existed when the check arrived. */
 export const BASELINE_PATH = 'scripts/knowledge-record-hygiene.baseline.json';
 
-// Pull request and issue references, in these forms only: a pull or issue
-// URL or path of any repository (`github.com/o/r/pull/1`, `o/r/pull/1`),
-// `owner/astryx#12`, `astryx#12`, "pull request", "PR" or a plural, then a
-// number after spaces, `#`, `:`, `(` or a dash ("PR 12", "PR: 12", "PR (12)",
-// "PR#12", "PR-12"; a run-on "PR1" is a rubric id unless it has three or more
-// digits), "issue" or "issues" with `#` or a number of three or more digits
-// ("issue #12", "issue 1234"; "issues 2 requests" is a verb), the keyword and
-// its number on one line, and a bare `#1234` or `#12345` that does not start
-// with 0 (a color such as `#0008` does) outside a code span. A bare three-digit `#123` is not one, because colors such as
-// `#333` share that form; a heading anchor (`#inv3`) is not one either.
+// Pull request and issue references, in the spec-writing guide's forms only:
+// a GitHub-shaped pull or issue URL or path (`github.com/o/r/pull/1`,
+// `o/r/pull/1`), `owner/astryx#12`, `astryx#12`, "pull request", "PR" or a
+// plural and a number of up to six digits after spaces, `#`, `:`, `(` or a
+// dash (a run-on "PR1" is a rubric id unless it has three to six digits),
+// "issue" or "issues" with `#` or a number of three to six digits ("issues 2
+// requests" is a verb), the keyword and its number on one line, and a bare
+// `#1234` or `#12345` that does not start with 0 (a color such as `#0008` or
+// `#333` is not one, nor is a heading anchor such as `#inv3`), outside a code
+// span. An underscore is a boundary, not a letter, so an italic written as
+// `_…_` is read like any other text.
 const PR_PATH =
   /(?<![\w.-])(?:https?:\/\/)?(?:www\.)?(?:github\.com\/)?[\w.-]+\/[\w.-]+\/(?:pull|issues)\/\d+/i;
 const PR_NAMED =
-  /(?<![\w-])(?:[\w.-]+\/)?astryx#\d+\b|\b(?:pull requests?|PRs?)(?:[\s#:(\-\u2013\u2014]+\d{1,6}|\d{3,6})\b|\bissues?(?:[\s:(\-\u2013\u2014]*#\s*\d{1,6}|[\s:(\-\u2013\u2014]+\d{3,6}|\d{3,6})\b/i;
-const PR_BARE = /(?<![\w/&#-])#[1-9]\d{3,4}(?![\w-])/;
+  /(?<![A-Za-z0-9-])(?:[\w.-]+\/)?astryx#\d+(?![A-Za-z0-9])|(?<![A-Za-z0-9])(?:pull requests?|PRs?)(?:[\s#:(\-\u2013\u2014]+\d{1,6}|\d{3,6})(?![A-Za-z0-9])|(?<![A-Za-z0-9])issues?(?:[\s:(\-\u2013\u2014]*#\s*\d{1,6}|[\s:(\-\u2013\u2014]+\d{3,6}|\d{3,6})(?![A-Za-z0-9])/i;
+const PR_BARE = /(?<![A-Za-z0-9/&#-])#[1-9]\d{3,4}(?![A-Za-z0-9-])/;
 
-// A Decider label, in any letter case: bold with any words before "decider",
-// anywhere on the line outside a code span (`**Decider:**`, `**Co-decider:**`, `**Second
-// amendment decider:**`, after other text or in a table cell), or a plain `Decider:` as the first word of a line or list item.
-// Prose that says "The decider: …" is not a label. The value runs to the end of
-// the line or of its table cell; the check reads one line at a time.
+// A Decider label, in any letter case: Markdown bold whose words are letters,
+// digits or hyphens, with "decider" as its last word and the colon right after
+// it (`**Decider:**`, `**Co-decider:**`, `**Second amendment decider:**`),
+// anywhere on a line or in a table cell that also holds the value, outside a
+// code span; or a plain `Decider:` that starts a line or list item. Prose that
+// says "The decider: …" is not a label. The value runs to the end of the line
+// or of its table cell; the check reads one line at a time.
 const DECIDER_BOLD =
   /\*\*(?:[\w-]+\s)*?(?:\w+-)?deciders?(?::\*\*|\*\*:)([^|]*)/i;
 const DECIDER_PLAIN = /^\s*(?:[-*+]\s+|\d+[.)]\s+)?Deciders?:([^|]*)/i;

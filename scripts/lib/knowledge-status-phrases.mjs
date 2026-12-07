@@ -78,9 +78,10 @@ export const BEHAVIOR_CONTEXTS = [
 export const EXCLUDED_PATHS = [/^docs\/specs\/[^/]+\/plan\.md$/];
 
 const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// An underscore is a boundary, so an italic written as `_…_` is read.
 const wordPattern = phrase =>
   new RegExp(
-    `(?<![\\w-])${escape(phrase).replace(/ /g, '\\s+')}(?![\\w-])`,
+    `(?<![A-Za-z0-9-])${escape(phrase).replace(/ /g, '\\s+')}(?![A-Za-z0-9-])`,
     'gi',
   );
 const STATUS_PATTERNS = STATUS_PHRASES.map(p => [p, wordPattern(p)]);

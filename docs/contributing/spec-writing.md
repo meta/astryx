@@ -261,7 +261,7 @@ characters (an apostrophe, parentheses, a space before the colon), in HTML
 bold, or alone in a table cell with its value in the next cell;
 the front matter; status phrases outside prose paragraphs (headings, block
 quotes, fenced code, code spans and text in double quotes); references in fenced
-code (and a bare `#` number in a code span); a label written with underscores
+code (and a bare `#` number in a code span; an italic written as `_…_` is read); a label written with underscores
 (`__Decider:__`); anything in fenced code, Decider lines included; status on any
 Decider line; and a Decider line whose value is a placeholder: it starts with
 `pending`, `TBD` or `proposed`, or holds only `<…>` placeholders. Labels are

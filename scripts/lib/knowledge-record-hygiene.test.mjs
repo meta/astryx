@@ -26,6 +26,8 @@ describe('findPullRequestReferences', () => {
       'See issue: #12.',
       'See pull request: 14246.',
       'See PR \u2013 5555.',
+      '_See PR 1234_',
+      '_See #1234_',
       'See PR123.',
       'See \`https://github.com/meta/astryx/pull/14246\`.',
       'See "https://github.com/meta/astryx/pull/14246".',
@@ -119,7 +121,7 @@ describe('findRecordHygiene', () => {
 
   it('fails only the phrases in its failing list and warns on the rest', () => {
     const hits = findRecordHygiene(
-      `${FRONT}The exit animation lands before focus moves to the opener.\n\nIf the exit animation has not started, Escape removes the layer at once.\n\nThe module is not yet implemented.\n\nTable adopts it first.\n\nImplementation pending for FR2.\n\nThe rest waits on a follow-up pull request.\n`,
+      `${FRONT}The exit animation lands before focus moves to the opener.\n\nIf the exit animation has not started, Escape removes the layer at once.\n\nThe module is not yet implemented.\n\nTable adopts it first.\n\nImplementation pending for FR2.\n\nThe rest waits on a follow-up pull request.\n\nThe rest waits on _follow-up work_.\n\n_Implementation pending for FR2._\n`,
     ).map(hit => [hit.detail, hit.warning]);
     expect(hits).toEqual([
       ['lands before', true],
@@ -128,6 +130,8 @@ describe('findRecordHygiene', () => {
       ['adopts it first', true],
       ['implementation pending', false],
       ['follow-up pull request', false],
+      ['follow-up work', false],
+      ['implementation pending', false],
     ]);
   });
 });
