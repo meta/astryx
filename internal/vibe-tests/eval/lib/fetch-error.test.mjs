@@ -32,6 +32,7 @@ const INPUTS = [
   ['a value that is not an error', 'plain text http://u:p@h.example/p?q#f'],
   ['an address that does not parse, with credentials', new Error('page.goto: failed http://user:FAKE-PASS@[zz]/p?q=FAKE')],
   ['a request address over 200 characters', new Error(`page.goto: failed\nCall log:\n  - → GET http://a.example/${'x'.repeat(300)}`)],
+  ['a status with no request before it', new Error('apiRequestContext.get: failed\nCall log:\n  - ← 503 Service Unavailable')],
   [
     'a status before the last request and none after it',
     new Error('page.goto: failed\nCall log:\n  - → GET http://a.example/1\n  - ← 302 Found\n  - → GET http://a.example/2'),
