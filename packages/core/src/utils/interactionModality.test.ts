@@ -159,6 +159,19 @@ describe('interactionModality', () => {
     expect(tracker.getInteractionModality(secondDocument)).toBe('keyboard');
   });
 
+  it("forgets a second document's last press when its last consumer releases it", async () => {
+    const secondDocument = document.implementation.createHTMLDocument();
+    const tracker = await loadTracker();
+    const release = tracker.__trackInteractionModalityInForTest(secondDocument);
+    const event = new Event('pointerdown');
+    Object.defineProperty(event, 'pointerType', {value: 'touch'});
+    secondDocument.dispatchEvent(event);
+    expect(tracker.isLastPointerPressTouch(secondDocument)).toBe(true);
+
+    release();
+    expect(tracker.isLastPointerPressTouch(secondDocument)).toBeUndefined();
+  });
+
   it("tracks a hook consumer's object-ref document until its last consumer unmounts", async () => {
     const tracker = await loadTracker();
     const secondDocument = document.implementation.createHTMLDocument();

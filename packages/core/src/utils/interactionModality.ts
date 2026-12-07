@@ -201,6 +201,9 @@ function trackInteractionModalityIn(targetDocument: Document): () => void {
     store.consumers = (store.consumers ?? 1) - 1;
     if (store.consumers === 0) {
       setListening(targetDocument, store, false);
+      // The document no longer records presses, so a press from before is
+      // stale. Without one, the caller falls back to the trigger's own press.
+      store.lastPointerType = undefined;
     }
   };
 }
