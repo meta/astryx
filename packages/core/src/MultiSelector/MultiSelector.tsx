@@ -2560,8 +2560,8 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
 
   // `label` names the open popup in every presentation. A reference to the
   // trigger gives the popup the trigger's value text ("Select...") in
-  // Chromium and no name in WebKit, and a caller's anchor may carry no text
-  // of its own.
+  // Chromium and no name in WebKit. A caller's anchor may carry no text of
+  // its own.
   // The closed popup stays mounted but hidden, and carries no name, so a
   // label query for the field finds only the field's control.
   const listboxLabelProps = isSurfaceOpen ? {'aria-label': label} : {};
