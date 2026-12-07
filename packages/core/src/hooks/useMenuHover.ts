@@ -5,7 +5,7 @@
 /**
  * @file useMenuHover.ts
  * @input React hooks, useListFocus, useMediaQuery, the shared input stream
- *   (holdMouseMoves, getLastMousePoint, isMouseMove)
+ *   (createMouseMoveHold, getLastMousePoint, isMouseMove)
  * @output useMenuHover hook
  * @position Internal hook for nav heading components, TopNavMenu,
  *   TopNavMegaMenu and DropdownMenuSubMenu
@@ -29,14 +29,14 @@
 //   panel's invoker, which exempts it. jsdom has neither feature, so only a
 //   browser can test this.
 
-import {useCallback, useEffect, useRef} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 import {useIsomorphicLayoutEffect} from './useIsomorphicLayoutEffect';
 import {useListFocus} from './useListFocus';
 import {useMediaQuery} from './useMediaQuery';
 import {focusForLastInput} from '../utils/focusReturn';
 import {
+  createMouseMoveHold,
   getLastMousePoint,
-  holdMouseMoves,
   isMouseMove,
 } from '../utils/inputStream';
 import {isElement, isNode} from '../utils/nodeType';
@@ -223,18 +223,7 @@ export function useMenuHover<T extends HTMLElement = HTMLElement>(
   /** Removes the hover root's listeners that wait for a still mouse to move. */
   const stationaryCleanupRef = useRef<(() => void) | null>(null);
   /** Keeps the trigger's window hearing mouse moves while hover is enabled. */
-  const mouseMoveHoldRef = useRef<{view: Window; release: () => void} | null>(
-    null,
-  );
-  const holdMouseMovesIn = useCallback((view: Window | null) => {
-    const held = mouseMoveHoldRef.current;
-    if ((held?.view ?? null) === view) {
-      return;
-    }
-    held?.release();
-    mouseMoveHoldRef.current =
-      view == null ? null : {view, release: holdMouseMoves(view)};
-  }, []);
+  const [holdMouseMovesIn] = useState(() => createMouseMoveHold());
   /** Menu was hover-opened, so mouseleave may close it. */
   const hoverModeRef = useRef(false);
   const closedAtRef = useRef(0);
@@ -332,11 +321,11 @@ export function useMenuHover<T extends HTMLElement = HTMLElement>(
   // inert handlers below is not enough on its own: the open this hover already
   // scheduled would still fire, and it would open a surface whose handlers can
   // no longer close it.
-  // Syncs with the trigger window's input stream: while hover is enabled, the
-  // stream hears mouse moves, so the mouse's last point is known before the
-  // first mouseenter. Refs attach before this runs, so an attached trigger
-  // gives its own window; a consumer with no trigger ref holds the page's
-  // window until a mouse enters its trigger.
+  // Syncs with the input stream of the trigger's window. While hover is
+  // enabled, the stream hears mouse moves, so the hook knows the mouse's last
+  // point before the first mouseenter. Refs attach before this Effect runs.
+  // A consumer with no trigger ref holds the page's window until a mouse
+  // enters its trigger.
   useEffect(() => {
     if (!isEnabled) {
       clearTimeouts();

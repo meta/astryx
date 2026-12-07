@@ -7,8 +7,9 @@
  * @output subscribeInput. Its readers: getLastPointerType, the latest
  *   pointer's type; getLastMousePoint, the latest mouse point; getDownPresses,
  *   each finger and pen press that is down; getTouches, the fingers on the
- *   screen and how many touches started. holdMouseMoves and isMouseMove: a
- *   still mouse's repeated point told from a move.
+ *   screen and how many touches started. holdMouseMoves,
+ *   createMouseMoveHold and isMouseMove: a still mouse's repeated point told
+ *   from a move.
  * @position The one entry for document-wide input listeners in core: one
  *   native listener per event type on the window's capture phase, shared by
  *   every subscriber
@@ -171,6 +172,23 @@ export function holdMouseMoves(view?: Window | null): () => void {
       held.stop();
       mouseMoves.delete(view);
     }
+  };
+}
+
+/**
+ * A holdMouseMoves that follows one window. Called with a window, it holds
+ * that window's stream and releases the window it held before. Called with
+ * `null`, it releases the hold. A hover target whose window can change keeps
+ * one hold this way.
+ */
+export function createMouseMoveHold(): (view: Window | null) => void {
+  let held: {view: Window; release: () => void} | null = null;
+  return view => {
+    if ((held?.view ?? null) === view) {
+      return;
+    }
+    held?.release();
+    held = view == null ? null : {view, release: holdMouseMoves(view)};
   };
 }
 
