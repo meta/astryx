@@ -29,6 +29,7 @@ import {
 import * as stylex from '@stylexjs/stylex';
 import type {BaseProps} from '../BaseProps';
 import {Field} from '../Field/Field';
+import {useMergedRefs} from '../hooks/useMergedRefs';
 import {
   useFieldInputStyling,
   type FieldPartStyleProps,
@@ -176,37 +177,73 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
   const isMultiple = type === 'multiple';
   const membersRef = useRef(new Map<string, Element>());
   const [memberOrder, setMemberOrder] = useState<ReadonlyArray<string>>([]);
-  // The updater reads the members when React applies it, after every member
-  // of the commit has registered again, so an unchanged order keeps its array
-  // and renders nothing.
-  const orderMembers = useCallback(
-    () =>
-      setMemberOrder(previous => {
-        const next = [...membersRef.current]
-          .sort(([, a], [, b]) =>
-            a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
-              ? -1
-              : 1,
-          )
-          .map(([key]) => key);
-        return JSON.stringify(next) === JSON.stringify(previous)
-          ? previous
-          : next;
-      }),
-    [],
+  const orderRef = useRef<ReadonlyArray<string>>([]);
+  // How many members read their index. Only then does the group sort its
+  // members and watch them move.
+  const readersRef = useRef(0);
+  const observerRef = useRef<MutationObserver | null>(null);
+  const groupRootRef = useRef<HTMLDivElement | null>(null);
+  const orderMembers = useCallback(() => {
+    if (readersRef.current === 0) {
+      return;
+    }
+    const next = [...membersRef.current]
+      .sort(([, a], [, b]) =>
+        a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
+          ? -1
+          : 1,
+      )
+      .map(([key]) => key);
+    if (JSON.stringify(next) !== JSON.stringify(orderRef.current)) {
+      orderRef.current = next;
+      setMemberOrder(next);
+    }
+  }, []);
+  // A keyed reorder moves the members' elements without a new registration,
+  // so the group watches its own element for moves while a member reads its
+  // index.
+  const watchMoves = useCallback(() => {
+    const root = groupRootRef.current;
+    if (observerRef.current == null && root != null && readersRef.current > 0) {
+      observerRef.current = new MutationObserver(orderMembers);
+      observerRef.current.observe(root, {childList: true, subtree: true});
+    }
+  }, [orderMembers]);
+  const groupRoot = useCallback(
+    (element: HTMLDivElement | null) => {
+      groupRootRef.current = element;
+      watchMoves();
+      return () => {
+        observerRef.current?.disconnect();
+        observerRef.current = null;
+        groupRootRef.current = null;
+      };
+    },
+    [watchMoves],
   );
   const registerMember = useCallback(
-    (member: string, element: Element) => {
+    (member: string, element: Element, readsIndex: boolean) => {
       membersRef.current.set(member, element);
+      if (readsIndex) {
+        readersRef.current += 1;
+        watchMoves();
+      }
       orderMembers();
       return () => {
         if (membersRef.current.get(member) === element) {
           membersRef.current.delete(member);
-          orderMembers();
         }
+        if (readsIndex) {
+          readersRef.current -= 1;
+          if (readersRef.current === 0) {
+            observerRef.current?.disconnect();
+            observerRef.current = null;
+          }
+        }
+        orderMembers();
       };
     },
-    [orderMembers],
+    [orderMembers, watchMoves],
   );
 
   const membership = useMemo<SelectableCardInput>(() => {
@@ -267,7 +304,7 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
       {...container}>
       <div
         {...otherGroupProps}
-        ref={ref}
+        ref={useMergedRefs(ref, groupRoot)}
         role={isMultiple ? 'group' : 'radiogroup'}
         aria-labelledby={labelledBy}
         aria-describedby={describedBy}

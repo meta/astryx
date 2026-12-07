@@ -10,7 +10,7 @@
 
 import {Profiler, useState} from 'react';
 import {describe, it, expect, vi} from 'vitest';
-import {render, screen, fireEvent} from '@testing-library/react';
+import {render, screen, fireEvent, waitFor} from '@testing-library/react';
 import {SelectableCard} from './SelectableCard';
 import {SelectableCardGroup} from '../SelectableCardGroup/SelectableCardGroup';
 import {getForcedColorsRules} from '../__tests__/forcedColors';
@@ -433,7 +433,7 @@ describe('the Indicator part (FR10)', () => {
     expect(screen.getByText('Plain content').parentElement).toBe(card);
   });
 
-  it('a group without renderIndicator commits once per update', () => {
+  it('a group without renderIndicator mounts in one commit and commits once per update', () => {
     let commits = 0;
     function Plans() {
       const [value, setValue] = useState<string | null>(null);
@@ -454,12 +454,88 @@ describe('the Indicator part (FR10)', () => {
       );
     }
     render(<Plans />);
+    expect(commits).toBe(1);
     commits = 0;
     fireEvent.click(screen.getByRole('radio', {name: 'b'}));
     expect(commits).toBe(1);
   });
 
-  it('updates each index when the members move, and sets isHovered for a mouse or pen but not touch', () => {
+  it('updates each index when cards the parent keeps move without re-rendering', async () => {
+    const cards = Object.fromEntries(
+      ['a', 'b', 'c'].map(key => [
+        key,
+        <SelectableCard
+          key={key}
+          value={key}
+          label={key}
+          renderIndicator={({index}) => (
+            <span data-testid={`kept-${key}`}>{index}</span>
+          )}>
+          {key}
+        </SelectableCard>,
+      ]),
+    );
+    // A stable onChange keeps the group's context the same, so the kept
+    // cards do not re-render when they move.
+    const onChange = () => {};
+    function Kept({order}: {order: string[]}) {
+      return (
+        <SelectableCardGroup
+          label="Plan"
+          type="single"
+          value={null}
+          onChange={onChange}>
+          {order.map(key => cards[key])}
+        </SelectableCardGroup>
+      );
+    }
+    const {rerender} = render(<Kept order={['a', 'b', 'c']} />);
+    expect(screen.getByTestId('kept-c')).toHaveTextContent('2');
+    rerender(<Kept order={['c', 'a', 'b']} />);
+    await waitFor(() =>
+      expect(screen.getByTestId('kept-c')).toHaveTextContent('0'),
+    );
+    expect(screen.getByTestId('kept-a')).toHaveTextContent('1');
+    expect(screen.getByTestId('kept-b')).toHaveTextContent('2');
+  });
+
+  it('a hover on a card with renderIndicator commits once, and an unknown pointer sets no hover', () => {
+    let commits = 0;
+    render(
+      <Profiler id="hover" onRender={() => (commits += 1)}>
+        <SelectableCardGroup
+          label="Plan"
+          type="single"
+          value={null}
+          onChange={() => {}}>
+          {['a', 'b'].map(key => (
+            <SelectableCard
+              key={key}
+              value={key}
+              label={key}
+              renderIndicator={({isHovered}) => (
+                <span data-testid={`hover-${key}`}>
+                  {isHovered ? 'on' : 'off'}
+                </span>
+              )}>
+              {key}
+            </SelectableCard>
+          ))}
+        </SelectableCardGroup>
+      </Profiler>,
+    );
+    const card = screen
+      .getByRole('radio', {name: 'a'})
+      .closest('.astryx-selectable-card');
+    fireEvent.pointerEnter(card!, {pointerType: ''});
+    expect(screen.getByTestId('hover-a')).toHaveTextContent('off');
+    commits = 0;
+    fireEvent.pointerEnter(card!, {pointerType: 'mouse'});
+    expect(screen.getByTestId('hover-a')).toHaveTextContent('on');
+    expect(commits).toBe(1);
+  });
+
+  it('updates each index when the members move, and sets isHovered for a mouse or pen but not touch', async () => {
     function Reorder({order}: {order: string[]}) {
       return (
         <SelectableCardGroup
@@ -487,7 +563,9 @@ describe('the Indicator part (FR10)', () => {
     const {rerender} = render(<Reorder order={['a', 'b', 'c']} />);
     expect(screen.getByTestId('badge-a')).toHaveTextContent('0');
     rerender(<Reorder order={['c', 'a', 'b']} />);
-    expect(screen.getByTestId('badge-c')).toHaveTextContent('0');
+    await waitFor(() =>
+      expect(screen.getByTestId('badge-c')).toHaveTextContent('0'),
+    );
     expect(screen.getByTestId('badge-a')).toHaveTextContent('1');
     expect(screen.getByTestId('badge-b')).toHaveTextContent('2');
     const cardB = screen
