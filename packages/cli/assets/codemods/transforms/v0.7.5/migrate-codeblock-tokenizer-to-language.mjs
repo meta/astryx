@@ -7,9 +7,12 @@
  * becomes `language={createCodeLanguage({name: 'x', identifiers: ['x'],
  * tokenize: fn})}` (`component:CodeBlock` FR13). The custom language paints
  * with the same function, labels `x`, and reflects `data-language="x"`, so the
- * block looks the same. Reuse a `createCodeLanguage` value import visible at
- * every rewrite. Otherwise import it from `@astryxdesign/core/CodeBlock` under
- * a free name. A `tokenizer` name or property may be undefined at run time,
+ * block looks the same. The transform reserves enum names, enum member names
+ * and identifiers in TypeScript namespace declarations across the file. It
+ * reuses a value import when its local name is outside this set and the scope
+ * lookup proves the binding at every rewrite. Otherwise it imports
+ * `createCodeLanguage` from `@astryxdesign/core/CodeBlock` under a free name.
+ * A `tokenizer` name or property may be undefined at run time,
  * so the transform uses `fn ? createCodeLanguage({...}) : 'x'`.
  *
  * Built on the shared `transformProp` helper, so it does not follow
