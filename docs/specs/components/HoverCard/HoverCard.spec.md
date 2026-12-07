@@ -88,6 +88,10 @@ Consumer migration instructions belong in consumer docs and release notes.
   mounted there. When the tap that moves focus into a text-entry trigger also
   mounts the first such component, the press on the trigger itself decides,
   so the card can still open over the field (FR4, FR12).
+- **A trigger in a second document reads only its own press.** In a
+  same-origin iframe or a Picture-in-Picture window, the press is not read
+  from a shared record, so a tap elsewhere in that document that moves focus
+  into a text-entry trigger can still open the card over the field (FR4, FR12).
 
 - **FR2 gap: HoverCard takes no `renderTrigger`.** Element children sit
   inside a `display: contents` wrapper, which breaks a row whose children are
