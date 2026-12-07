@@ -30,6 +30,7 @@ import * as stylex from '@stylexjs/stylex';
 import type {BaseProps} from '../BaseProps';
 import {Field} from '../Field/Field';
 import {useMergedRefs} from '../hooks/useMergedRefs';
+import {observeMutations} from '../utils/sharedMutationObserver';
 import {
   useFieldInputStyling,
   type FieldPartStyleProps,
@@ -181,7 +182,7 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
   // How many members read their index. Only then does the group sort its
   // members and watch them move.
   const readersRef = useRef(0);
-  const observerRef = useRef<MutationObserver | null>(null);
+  const stopWatchingRef = useRef<(() => void) | null>(null);
   const groupRootRef = useRef<HTMLDivElement | null>(null);
   const orderMembers = useCallback(() => {
     if (readersRef.current === 0) {
@@ -200,26 +201,40 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
     }
   }, []);
   // A keyed reorder moves the members' elements without a new registration,
-  // so the group watches its own element for moves while a member reads its
-  // index.
+  // so the group watches its own element for moves, through Core's shared
+  // observer, while a member reads its index.
   const watchMoves = useCallback(() => {
     const root = groupRootRef.current;
-    if (observerRef.current == null && root != null && readersRef.current > 0) {
-      observerRef.current = new MutationObserver(orderMembers);
-      observerRef.current.observe(root, {childList: true, subtree: true});
+    if (
+      stopWatchingRef.current == null &&
+      root != null &&
+      readersRef.current > 0
+    ) {
+      stopWatchingRef.current = observeMutations(
+        root,
+        {childList: true, subtree: true},
+        orderMembers,
+      );
     }
   }, [orderMembers]);
+  const stopWatching = () => {
+    stopWatchingRef.current?.();
+    stopWatchingRef.current = null;
+  };
   const groupRoot = useCallback(
     (element: HTMLDivElement | null) => {
       groupRootRef.current = element;
       watchMoves();
+      // A new group ref, as an inline caller ref gives on each render, can
+      // stop the watch in a commit that also moved members; sort here so
+      // those moves still count.
+      orderMembers();
       return () => {
-        observerRef.current?.disconnect();
-        observerRef.current = null;
+        stopWatching();
         groupRootRef.current = null;
       };
     },
-    [watchMoves],
+    [watchMoves, orderMembers],
   );
   const registerMember = useCallback(
     (member: string, element: Element, readsIndex: boolean) => {
@@ -236,8 +251,7 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
         if (readsIndex) {
           readersRef.current -= 1;
           if (readersRef.current === 0) {
-            observerRef.current?.disconnect();
-            observerRef.current = null;
+            stopWatching();
           }
         }
         orderMembers();
