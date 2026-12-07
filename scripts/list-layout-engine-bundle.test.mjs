@@ -6,7 +6,8 @@
  *   (.github/scripts/lib/component-size.js)
  * @output Pins that a List given no `animatedLayout` handle loads no layout
  *   engine and no row tracker: an import of List or CheckboxList carries no
- *   `motion/animatedLayout` and at most a small row-update bridge, and an app
+ *   `motion/animatedLayout`, an import of List, CheckboxList or ListInput
+ *   carries no row tracker and at most a small row-update bridge, and an app
  *   that creates a handle with `useAnimatedLayout` carries both
  * @position Node test over source, so it needs no build
  */
@@ -131,6 +132,7 @@ describe('a List given no animatedLayout handle', () => {
   it.each([
     ['List', 'packages/core/src/List/List.tsx'],
     ['CheckboxList', 'packages/core/src/CheckboxList/CheckboxList.tsx'],
+    ['ListInput', 'packages/core/src/ListInput/ListInput.tsx'],
   ])('an import of %s carries no row tracker', (name, entry) => {
     const {eager, onDemand} = importOf([[name, entry]], `${name}Tracker`);
     expect(eager[TRACKER] ?? 0).toBe(0);

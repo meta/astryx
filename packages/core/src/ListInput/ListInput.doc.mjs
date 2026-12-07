@@ -292,7 +292,7 @@ export const docs = {
     targets: [
       {
         className: 'astryx-list-input',
-        visualProps: ['state', 'reorderable'],
+        visualProps: ['state'],
       },
     ],
   },
