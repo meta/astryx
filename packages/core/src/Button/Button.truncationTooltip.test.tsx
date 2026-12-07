@@ -190,6 +190,7 @@ describe('Button label truncation tooltip', () => {
     function withLabelLine(
       clientHeight: number,
       lineHeightOf: (element: Element) => string | undefined,
+      fontSizeOf: (element: Element) => string | undefined = () => undefined,
     ) {
       const proto = window.HTMLElement.prototype;
       Object.defineProperty(proto, 'clientHeight', {
@@ -203,6 +204,10 @@ describe('Button label truncation tooltip', () => {
           const lineHeight = lineHeightOf(element);
           if (lineHeight != null) {
             style.lineHeight = lineHeight;
+          }
+          const fontSize = fontSizeOf(element);
+          if (fontSize != null) {
+            style.fontSize = fontSize;
           }
           return style;
         },
@@ -293,6 +298,26 @@ describe('Button label truncation tooltip', () => {
           <span data-big="">{LABEL}</span>
         </Button>,
       );
+      await showByFocus(screen.getByRole('button', {name: LABEL}));
+      expect(screen.getByRole('tooltip', {hidden: true})).toHaveTextContent(
+        LABEL,
+      );
+    });
+
+    it('shows the full label when its font is larger than its line', async () => {
+      // A 40px font on a 20px line in a 20px box: the line fits, the letters
+      // are cut at their top and bottom.
+      const restoreWidth = withOverflow(false);
+      const restoreLine = withLabelLine(
+        20,
+        element => (isLabel(element) ? '20px' : undefined),
+        element => (isLabel(element) ? '40px' : undefined),
+      );
+      restore = () => {
+        restoreLine();
+        restoreWidth();
+      };
+      render(<Button label={LABEL} />);
       await showByFocus(screen.getByRole('button', {name: LABEL}));
       expect(screen.getByRole('tooltip', {hidden: true})).toHaveTextContent(
         LABEL,

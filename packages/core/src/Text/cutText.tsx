@@ -26,11 +26,12 @@ function overflows(element: Element): boolean {
 }
 
 /**
- * Whether a one-line box is shorter than its line, so the line is cut at its
- * top and bottom. The tallest line among the box and the text inside it
- * decides, not the glyphs: a glyph can pass a tight line and still show in
- * full. A `normal` line height has no length, so the box's content height
- * stands in for it. 1px more is not a cut.
+ * Whether a one-line box is shorter than its text, so the text is cut at its
+ * top and bottom. For the box and each box inside it, the larger of its line
+ * height and its font size counts, and the tallest decides. A glyph can pass
+ * a tight line by a pixel and still show in full, so 1px more is not a cut.
+ * A `normal` line height has no length, so the box's content height stands in
+ * for it.
  */
 function cutsItsLine(element: HTMLElement): boolean {
   const height = element.clientHeight;
@@ -38,25 +39,28 @@ function cutsItsLine(element: HTMLElement): boolean {
     return false;
   }
   const view = element.ownerDocument.defaultView;
-  let tallestLine = 0;
+  let tallestText = 0;
   let hasNormalLine = false;
   for (const box of [element, ...element.querySelectorAll('*')]) {
     if (box !== element && isLeftOut(box)) {
       continue;
     }
-    const lineHeight = Number.parseFloat(
-      view?.getComputedStyle(box).lineHeight ?? '',
-    );
+    const style = view?.getComputedStyle(box);
+    const lineHeight = Number.parseFloat(style?.lineHeight ?? '');
+    const fontSize = Number.parseFloat(style?.fontSize ?? '');
     if (Number.isNaN(lineHeight)) {
       hasNormalLine = true;
     } else {
-      tallestLine = Math.max(tallestLine, lineHeight);
+      tallestText = Math.max(tallestText, lineHeight);
+    }
+    if (!Number.isNaN(fontSize)) {
+      tallestText = Math.max(tallestText, fontSize);
     }
   }
-  const line = hasNormalLine
-    ? Math.max(tallestLine, element.scrollHeight)
-    : tallestLine;
-  return line > height + 1;
+  const text = hasNormalLine
+    ? Math.max(tallestText, element.scrollHeight)
+    : tallestText;
+  return text > height + 1;
 }
 
 /** Whether an element is visually hidden: a screen-reader-only label. */
