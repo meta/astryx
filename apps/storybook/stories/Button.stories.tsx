@@ -10,6 +10,8 @@ import {Heading} from '@astryxdesign/core/Heading';
 import {HStack} from '@astryxdesign/core/HStack';
 import {Icon} from '@astryxdesign/core/Icon';
 import {IconButton} from '@astryxdesign/core/IconButton';
+import {ButtonGroup} from '@astryxdesign/core/ButtonGroup';
+import {ToggleButton, ToggleButtonGroup} from '@astryxdesign/core/ToggleButton';
 import {StackItem} from '@astryxdesign/core/Stack';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {VStack} from '@astryxdesign/core/VStack';
@@ -115,6 +117,92 @@ export const SizeVariants: Story = {
       <Button label="Large" variant="primary" size="lg" />
     </div>
   ),
+};
+
+// A caller's own sizing: `minHeight` replaces the size token; `height`
+// alone does not.
+const callerSizeStyles = stylex.create({
+  tiny: {minHeight: 20, height: 20, paddingBlock: 0},
+  heightOnly: {height: 20},
+  minHeightOnly: {minHeight: 20},
+  taller: {minHeight: 40},
+  blockSizeOnly: {blockSize: 20},
+  blockSizePair: {blockSize: 20, minBlockSize: 20, paddingBlock: 0},
+  padded: {paddingBlock: 12},
+});
+
+/**
+ * Every Button-family member at each size: Button, IconButton, ToggleButton,
+ * and the members of a ButtonGroup and a ToggleButtonGroup. Each is its size's
+ * element-size token tall at every text size, zoom level and theme. The last
+ * row sizes itself: a caller's `minHeight` replaces the token, and its
+ * `height` alone does not.
+ */
+export const FamilyHeights: Story = {
+  render: function FamilyHeightsStory() {
+    const [isPressed, setIsPressed] = useState(false);
+    const [view, setView] = useState<string | null>('list');
+    return (
+      <VStack gap={4}>
+        {(['sm', 'md', 'lg'] as const).map(size => (
+          <div
+            key={size}
+            data-size-row={size}
+            style={{display: 'flex', gap: '12px', alignItems: 'center'}}>
+            <Button label="Save" size={size} />
+            <IconButton
+              label="Settings"
+              size={size}
+              icon={<Cog6ToothIcon style={{width: 16, height: 16}} />}
+            />
+            <ToggleButton
+              label="Bold"
+              size={size}
+              isPressed={isPressed}
+              onPressedChange={setIsPressed}
+            />
+            <ButtonGroup label={`Clipboard ${size}`} size={size}>
+              <Button label="Cut" />
+              <Button label="Copy" />
+            </ButtonGroup>
+            <ToggleButtonGroup
+              label={`View ${size}`}
+              size={size}
+              value={view}
+              onChange={setView}>
+              <ToggleButton value="list" label="List" />
+              <ToggleButton value="grid" label="Grid" />
+            </ToggleButtonGroup>
+          </div>
+        ))}
+        <div data-caller style={{display: 'flex', gap: '12px'}}>
+          <Button label="Tiny" size="sm" xstyle={callerSizeStyles.tiny} />
+          <Button
+            label="Height only"
+            size="sm"
+            xstyle={callerSizeStyles.heightOnly}
+          />
+          <Button
+            label="Min height only"
+            size="sm"
+            xstyle={callerSizeStyles.minHeightOnly}
+          />
+          <Button label="Taller" size="sm" xstyle={callerSizeStyles.taller} />
+          <Button
+            label="Block size only"
+            size="sm"
+            xstyle={callerSizeStyles.blockSizeOnly}
+          />
+          <Button
+            label="Block size pair"
+            size="sm"
+            xstyle={callerSizeStyles.blockSizePair}
+          />
+          <Button label="Padded" size="sm" xstyle={callerSizeStyles.padded} />
+        </div>
+      </VStack>
+    );
+  },
 };
 
 export const IconOnly: Story = {

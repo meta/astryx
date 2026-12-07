@@ -140,7 +140,6 @@ const styles = stylex.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacingVars['--spacing-2'],
-    paddingBlock: spacingVars['--spacing-2'],
     paddingInline: spacingVars['--spacing-3'],
     borderWidth: 0,
     borderStyle: 'none',
@@ -287,6 +286,15 @@ const styles = stylex.create({
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     minWidth: 0,
+    // The first term lets the box reach into the token's own padding, so a
+    // theme's border never cuts a line that fits. The second keeps a line
+    // that fits the token whole under a caller's larger padding; it is zero
+    // when the line is taller than the token. So a taller line is cut evenly
+    // at the member's own edges, or at its content box when a caller adds
+    // block padding or a border.
+    maxBlockSize:
+      'max(calc(100% + max(0px, var(--_button-size, 0px) - 1lh)), min(1lh, max(0px, (var(--_button-size, 0px) - 1lh + 0.05px) * 9999)))',
+    alignContent: 'unsafe center',
   },
   link: {
     textDecoration: 'none',
@@ -299,21 +307,28 @@ const dynamicStyles = stylex.create({
   width: (width: SizeValue | null) => ({width}),
 });
 
-// At the default text size one label line is shorter than the element size,
-// so a caller's height still replaces this one. A larger text size makes the
-// line taller, and the button grows with its label.
+// The token is the height and the floor. A caller lowers both with `minHeight`
+// and `height`. A theme's border or padding stays inside it; a caller's block
+// padding, block border or box sizing changes the height from it.
 const sizeStyles = stylex.create({
-  sm: {height: `max(${sizeVars['--size-element-sm']}, 1lh)`},
-  md: {height: `max(${sizeVars['--size-element-md']}, 1lh)`},
-  lg: {height: `max(${sizeVars['--size-element-lg']}, 1lh)`},
-});
-
-// An icon-only button holds its glyph, which does not grow with the text, so
-// it keeps a fixed square size.
-const iconOnlySizeStyles = stylex.create({
-  sm: {height: sizeVars['--size-element-sm']},
-  md: {height: sizeVars['--size-element-md']},
-  lg: {height: sizeVars['--size-element-lg']},
+  sm: {
+    height: sizeVars['--size-element-sm'],
+    minHeight: sizeVars['--size-element-sm'],
+    paddingBlock: `calc((${sizeVars['--size-element-sm']} - 1lh) / 2)`,
+    '--_button-size': sizeVars['--size-element-sm'],
+  },
+  md: {
+    height: sizeVars['--size-element-md'],
+    minHeight: sizeVars['--size-element-md'],
+    paddingBlock: `calc((${sizeVars['--size-element-md']} - 1lh) / 2)`,
+    '--_button-size': sizeVars['--size-element-md'],
+  },
+  lg: {
+    height: sizeVars['--size-element-lg'],
+    minHeight: sizeVars['--size-element-lg'],
+    paddingBlock: `calc((${sizeVars['--size-element-lg']} - 1lh) / 2)`,
+    '--_button-size': sizeVars['--size-element-lg'],
+  },
 });
 
 /**
@@ -941,7 +956,7 @@ export function Button({
   // Shared StyleX props for both button and link rendering
   const sharedStylexProps = focusOutlineProps.focusVisible(
     styles.base,
-    isIconOnly ? iconOnlySizeStyles[size] : sizeStyles[size],
+    sizeStyles[size],
     isIconOnly && styles.iconOnly,
     interactionOverlayStyles.backgroundImage,
     // The press the controller writes, on a layer under the label whose

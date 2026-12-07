@@ -293,6 +293,7 @@ const styles = stylex.create({
     '--_button-radius': `calc(${radiusVars['--radius-element']} - ${spacingVars['--spacing-1']})`,
     position: 'relative',
     height: 20,
+    minHeight: 20,
     minWidth: 20,
     // Fixed colors instead of luminance-adapting theme: a translucent scrim
     // (--color-overlay) plus an --color-on-dark icon reads on any image
