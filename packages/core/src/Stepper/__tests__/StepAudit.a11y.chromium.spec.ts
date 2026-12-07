@@ -493,6 +493,66 @@ add(
   {viewport: NARROW},
 );
 
+// Status under auto: success, warning and error steps show distinct glyphs
+// and a hidden status word; accent is color only (FR4, FR5, ORD1).
+add('status', 'status-all-states', async (page, check) => {
+  const observed = await page.evaluate(() =>
+    Array.from(
+      document.querySelectorAll('ol.astryx-stepper > li'),
+    ).map(li => {
+      const indicator = li.querySelector('.astryx-step-indicator');
+      return {
+        label: li.querySelector('.astryx-step-label')?.textContent,
+        status: indicator?.getAttribute('data-status') ?? null,
+        glyph: indicator?.querySelector('svg')?.innerHTML.length ?? 0,
+        color: indicator ? getComputedStyle(indicator).color : null,
+        name: li.querySelector('button')?.getAttribute('aria-label'),
+      };
+    }),
+  );
+  check(observed.length === 5, `five steps, saw ${observed.length}`);
+  const [accent, success, warning, error, plain] = observed;
+  const glyphs = new Set([success, warning, error].map(step => step.glyph));
+  check(glyphs.size === 3, 'success, warning and error glyphs differ');
+  check(
+    accent.glyph === plain.glyph,
+    'accent shows the plain completed check',
+  );
+  check(
+    /completed/.test(success.name ?? '') &&
+      /warning/.test(warning.name ?? '') &&
+      /error/.test(error.name ?? '') &&
+      /completed/.test(plain.name ?? ''),
+    `status words in the names: ${observed.map(s => s.name).join(' | ')}`,
+  );
+  const violations = await axe(page);
+  check(violations.length === 0, `axe: ${violations.join('; ')}`);
+  return {steps: observed, axe: violations};
+});
+
+// Hover paints the system overlay over the step's own base (FR9 surface).
+add(
+  'hover',
+  'default-horizontal',
+  async (page, check) => {
+    const target = page.locator('#storybook-root li button').nth(3);
+    const rest = await target.evaluate(
+      el => getComputedStyle(el).backgroundColor,
+    );
+    await target.hover();
+    await page.waitForTimeout(100);
+    const hovered = await target.evaluate(
+      el => getComputedStyle(el).backgroundColor,
+    );
+    check(
+      rest !== hovered && /rgba?\(.*,\s*0?\.\d+\)|\/ 0?\.\d+/.test(hovered),
+      `hover is a translucent overlay: ${rest} -> ${hovered}`,
+    );
+    return {rest, hovered};
+  },
+  {modes: ['light', 'dark']},
+);
+
 // Keyboard focus shows the shared focus outline on the step button (FR9).
 add('focus', 'default-horizontal', async (page, check) => {
   await page.keyboard.press('Tab');
