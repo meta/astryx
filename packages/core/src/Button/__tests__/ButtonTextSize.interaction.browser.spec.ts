@@ -326,3 +326,31 @@ test("at a set text size a caller's smaller member cuts its label at its own edg
   expect(tiny!.above).toBeLessThanOrEqual(0.5);
   expect(tiny!.below).toBeLessThanOrEqual(0.5);
 });
+
+test("a label line just over the token is cut at a caller-shrunk member's edges", async ({
+  page,
+}) => {
+  await openFamily(page);
+  await page.addStyleTag({
+    content: '#storybook-root [data-caller] button { line-height: 28.5px; }',
+  });
+  const tiny = await page.evaluate(() => {
+    const button = [
+      ...document.querySelectorAll<HTMLElement>(
+        '#storybook-root [data-caller] button',
+      ),
+    ].find(element => element.textContent?.trim() === 'Tiny');
+    const label = [
+      ...(button?.querySelectorAll<HTMLElement>('span') ?? []),
+    ].find(span => getComputedStyle(span).textOverflow === 'ellipsis');
+    if (button === undefined || label === undefined) {
+      return null;
+    }
+    const box = button.getBoundingClientRect();
+    const clip = label.getBoundingClientRect();
+    return {above: box.top - clip.top, below: clip.bottom - box.bottom};
+  });
+  expect(tiny).not.toBeNull();
+  expect(tiny!.above).toBeLessThanOrEqual(0.5);
+  expect(tiny!.below).toBeLessThanOrEqual(0.5);
+});

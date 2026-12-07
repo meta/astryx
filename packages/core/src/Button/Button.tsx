@@ -293,7 +293,7 @@ const styles = stylex.create({
     // at the member's own edges, or at its content box when a caller adds
     // block padding or a border.
     maxBlockSize:
-      'max(calc(100% + max(0px, var(--_button-size, 0px) - 1lh)), min(1lh, max(0px, (var(--_button-size, 0px) - 1lh + 1px) * 999)))',
+      'max(calc(100% + max(0px, var(--_button-size, 0px) - 1lh)), min(1lh, max(0px, (var(--_button-size, 0px) - 1lh + 0.05px) * 9999)))',
     alignContent: 'unsafe center',
   },
   link: {
