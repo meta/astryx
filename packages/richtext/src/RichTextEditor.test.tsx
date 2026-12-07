@@ -909,9 +909,11 @@ describe('RichTextEditor', () => {
     );
     await waitFor(() => expect(screen.getByText('11/5')).toBeInTheDocument());
     // The mounted value announces nothing; the first edit does.
+    // The shared live regions appear with the first announcement.
     expect(
-      document.querySelector('[data-astryx-live-region="assertive"]'),
-    ).not.toHaveTextContent('over the limit');
+      document.querySelector('[data-astryx-live-region="assertive"]')
+        ?.textContent ?? '',
+    ).not.toContain('over the limit');
   });
 
   it('counts an emoji as one character', async () => {
