@@ -44,7 +44,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Use status only to apply a semantic color (accent/success/warning/error); pass a custom icon for richer indicators.',
+          "Use status for a step's outcome (accent/success/warning/error). With the default auto indicator, success, warning and error also show a status glyph and a hidden status word; pass a custom icon for richer indicators.",
       },
       {
         guidance: false,
@@ -98,7 +98,7 @@ export const docs = {
         name: 'Indicator',
         required: false,
         description:
-          'A numbered badge, a check, or any custom icon. Controlled via the indicator prop.',
+          "A numbered badge, the current step's ring, a check, a status glyph, or any custom icon. Controlled via the indicator prop.",
       },
       {
         name: 'Label',
@@ -301,7 +301,8 @@ export const docsDense = {
         status:
           'semantic status: accent/success/warning/error; auto mode adds a status glyph, success/warning/error add a hidden status word',
         indicator: "'auto' | 'number' | 'none' | custom node",
-        isDisabled: 'disable interaction',
+        isDisabled:
+          'block activation; a clickable step stays focusable (aria-disabled)',
         isOptional: 'append Optional affordance',
         endContent: 'trailing content in label row',
         density: 'per-step padding override',
@@ -462,7 +463,8 @@ export const docsZh = {
         {
           name: 'status',
           type: "'accent' | 'success' | 'warning' | 'error'",
-          description: '步骤的语义颜色，仅控制颜色。',
+          description:
+            '步骤的语义状态。在默认 auto 指示器下，success、warning 和 error 还会显示状态图标和隐藏的状态文字；accent 仅控制颜色。状态从不改变进度条颜色。',
         },
         {
           name: 'indicator',
@@ -473,7 +475,8 @@ export const docsZh = {
         {
           name: 'isDisabled',
           type: 'boolean',
-          description: '禁用交互并使步骤指示器和标签变暗。',
+          description:
+            '阻止激活并使步骤指示器和标签变暗。可点击的步骤仍可获得焦点，并被读作已禁用（aria-disabled）。',
           default: 'false',
         },
         {
