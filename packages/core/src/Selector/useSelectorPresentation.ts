@@ -31,6 +31,11 @@ import type {InteractionModalityTracking} from '../utils/interactionModality';
 import {useFocusReturnVisibility} from '../hooks/useFocusReturnVisibility';
 import {useOutsidePress} from '../Layer/outsidePress';
 import {
+  afterGestureClick,
+  currentGesture,
+  currentGestureHasClicked,
+} from '../Layer/gestureCounter';
+import {
   containsAlongFlatTree,
   deepActiveElement,
   shadowRootsOutward,
@@ -143,62 +148,83 @@ export function useSelectorPresentation({
   // A press inside the list, such as a pick, can focus a container around it,
   // such as a dialog's content box. The person did not choose that focus.
   const isLastPressInListRef = useRef(false);
+  // The gesture of the last press while the list was open.
+  const lastPressGestureRef = useRef<number | null>(null);
   const pressWatch = useOutsidePress();
+  // Cancels the focus check that waits for the closing press's click.
+  const cancelClickFocusCheckRef = useRef<() => void>(() => {});
+
+  const returnFocusUnlessElsewhere = useCallback(
+    (isPressInList: boolean, list: HTMLElement | null) => {
+      const trigger = triggerRef.current;
+      // A light dismiss by a press on another control has already moved focus
+      // there. Taking it back would send the next key to this closed Selector.
+      // Escape, a press inside the list, or a press on nothing focusable returns
+      // focus to the trigger. So does a press on a container around the list
+      // that is no Tab stop, such as one with `tabIndex={-1}`.
+      // Read through open shadow roots: the document reports a root's host.
+      const active = deepActiveElement(document);
+      // The press inside the list explains focus only while that focus still
+      // holds the list. A later key can move focus to another field.
+      const isFocusFromPressInList =
+        isPressInList &&
+        active != null &&
+        list != null &&
+        containsAlongFlatTree(active, list);
+      // A closed shadow root hides which element inside it holds focus, so its
+      // host is not a container around the list: focus may be on another field.
+      const isClosedRootHost =
+        active != null &&
+        active.shadowRoot == null &&
+        list != null &&
+        shadowRootsOutward(list.getRootNode()).some(
+          ({host}) => host === active,
+        );
+      const focusLandedElsewhere =
+        !isFocusReturnAlways &&
+        !isFocusFromPressInList &&
+        active instanceof HTMLElement &&
+        active !== document.body &&
+        active !== trigger &&
+        list?.contains(active) !== true &&
+        (active.tabIndex >= 0 ||
+          isClosedRootHost ||
+          list == null ||
+          !containsAlongFlatTree(active, list));
+      if (focusLandedElsewhere) {
+        return;
+      }
+      prepareFocusReturn();
+      trigger?.focus();
+    },
+    [isFocusReturnAlways, prepareFocusReturn, triggerRef],
+  );
 
   const handlePopoverHide = useCallback(() => {
     onHideRef.current();
-    const trigger = triggerRef.current;
     const isPressInList = isLastPressInListRef.current;
     pressWatch.stop();
-    // A light dismiss by a press on another control has already moved focus
-    // there. Taking it back would send the next key to this closed Selector.
-    // Escape, a press inside the list, or a press on nothing focusable returns
-    // focus to the trigger. So does a press on a container around the list
-    // that is no Tab stop, such as one with `tabIndex={-1}`.
-    // Read through open shadow roots: the document reports a root's host.
-    const active = deepActiveElement(document);
     const list = popoverContentRef.current?.current ?? null;
-    // The press inside the list explains focus only while that focus still
-    // holds the list. A later key can move focus to another field.
-    const isFocusFromPressInList =
-      isPressInList &&
-      active != null &&
-      list != null &&
-      containsAlongFlatTree(active, list);
-    // A closed shadow root hides which element inside it holds focus, so its
-    // host is not a container around the list: focus may be on another field.
-    const isClosedRootHost =
-      active != null &&
-      active.shadowRoot == null &&
-      list != null &&
-      shadowRootsOutward(list.getRootNode()).some(({host}) => host === active);
-    const focusLandedElsewhere =
-      !isFocusReturnAlways &&
-      !isFocusFromPressInList &&
-      active instanceof HTMLElement &&
-      active !== document.body &&
-      active !== trigger &&
-      list?.contains(active) !== true &&
-      (active.tabIndex >= 0 ||
-        isClosedRootHost ||
-        list == null ||
-        !containsAlongFlatTree(active, list));
-    if (focusLandedElsewhere) {
-      return;
+    returnFocusUnlessElsewhere(isPressInList, list);
+    // A touch closes the list as the finger lands, and its tap moves focus
+    // only at the lift, before its click. The same check then runs at that
+    // click, so where focus ends does not depend on which came first.
+    if (
+      !isPressInList &&
+      lastPressGestureRef.current === currentGesture() &&
+      !currentGestureHasClicked()
+    ) {
+      cancelClickFocusCheckRef.current = afterGestureClick(() => {
+        returnFocusUnlessElsewhere(false, list);
+      });
     }
-    prepareFocusReturn();
-    trigger?.focus();
-  }, [
-    isFocusReturnAlways,
-    onHideRef,
-    prepareFocusReturn,
-    pressWatch,
-    triggerRef,
-  ]);
+  }, [onHideRef, pressWatch, returnFocusUnlessElsewhere]);
   const handlePopoverShow = useCallback(() => {
     didShowPopoverRef.current = true;
     resetFocusReturn();
     isLastPressInListRef.current = false;
+    lastPressGestureRef.current = null;
+    cancelClickFocusCheckRef.current();
     const trigger = triggerRef.current;
     if (trigger != null) {
       const root = trigger.getRootNode();
@@ -213,6 +239,7 @@ export function useSelectorPresentation({
           root: isShadowRoot(root) ? root : null,
           onPress: isInside => {
             isLastPressInListRef.current = isInside;
+            lastPressGestureRef.current = currentGesture();
           },
         },
       );

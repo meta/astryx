@@ -16,12 +16,15 @@
  *   afterRelease runs once, at that click or that task. A press mark names
  *   a pointer press, survives another pointer's press for its own pointer,
  *   and is null for a keystroke. The unclaimed mouse press in flight is its
- *   pointerdown, and null for a finger, after a keystroke or once claimed
+ *   pointerdown, and null for a finger, after a keystroke or once claimed.
+ *   afterGestureClick runs once at its own gesture's click, and the next press
+ *   or keystroke drops it, so no later click calls it
  * @position Unit test of packages/core/src/Layer/gestureCounter.ts
  */
 
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {
+  afterGestureClick,
   afterRelease,
   claimContextMenuPress,
   claimPress,
@@ -654,6 +657,80 @@ describe('the release in flight and afterRelease', () => {
     cancel();
     browserClick(button);
     vi.runOnlyPendingTimers();
+    expect(callback).not.toHaveBeenCalled();
+  });
+});
+
+describe('afterGestureClick', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  /** A touch press on a fresh element: down, then up, as the window sees them. */
+  function touchPress(pointerId = 7) {
+    const target = document.createElement('div');
+    document.body.append(target);
+    currentGesture();
+    target.dispatchEvent(touchPointerEvent('pointerdown', pointerId));
+    return {
+      target,
+      lift: () =>
+        target.dispatchEvent(touchPointerEvent('pointerup', pointerId)),
+    };
+  }
+
+  it("runs once at its own gesture's click, after the lift", () => {
+    const {target, lift} = touchPress();
+    const callback = vi.fn();
+    afterGestureClick(callback);
+    lift();
+    expect(callback).not.toHaveBeenCalled();
+    browserClick(target);
+    expect(callback).toHaveBeenCalledTimes(1);
+    browserClick(target);
+    expect(callback).toHaveBeenCalledTimes(1);
+  });
+
+  it('never runs for a press that brings no click, even at a later click', () => {
+    const {target} = touchPress(7);
+    const callback = vi.fn();
+    afterGestureClick(callback);
+    // The finger pans and the browser cancels the press: no click comes.
+    target.dispatchEvent(touchPointerEvent('pointercancel', 7));
+    // The next tap's press drops the waiter before that tap's click.
+    const next = touchPress(8);
+    next.lift();
+    browserClick(next.target);
+    expect(callback).not.toHaveBeenCalled();
+  });
+
+  it('is dropped by a keystroke before its click', () => {
+    const {target, lift} = touchPress();
+    const callback = vi.fn();
+    afterGestureClick(callback);
+    lift();
+    document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Tab'}));
+    browserClick(target);
+    expect(callback).not.toHaveBeenCalled();
+  });
+
+  it("calls nothing when the gesture's click has already run", () => {
+    const {target, lift} = touchPress();
+    lift();
+    browserClick(target);
+    const callback = vi.fn();
+    afterGestureClick(callback);
+    browserClick(target);
+    expect(callback).not.toHaveBeenCalled();
+  });
+
+  it('runs nothing once cancelled', () => {
+    const {target, lift} = touchPress();
+    const callback = vi.fn();
+    const cancel = afterGestureClick(callback);
+    lift();
+    cancel();
+    browserClick(target);
     expect(callback).not.toHaveBeenCalled();
   });
 });

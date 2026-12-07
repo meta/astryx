@@ -11,7 +11,8 @@
  *   on (currentInputTarget), whether its click has run, whether a
  *   press is down or being released (afterRelease runs a callback once that
  *   release is handled), whether that release brings no click
- *   (isReleaseWithoutClick, afterPressEnd), the press claims (claimPress,
+ *   (isReleaseWithoutClick, afterPressEnd), a callback at the gesture's click
+ *   (afterGestureClick), the press claims (claimPress,
  *   claimContextMenuPress), counting in another document (listenForGestures),
  *   and the touch tap recognizer (useTapRecognizer, TOUCH_POINTER_TYPES)
  * @position Internal to the package, not exported. useLayer reads it to tell
@@ -59,6 +60,8 @@ const state = sharedState('layer/gesture-counter/state', 1, () => ({
   releaseTravel: 0,
   // Called once when the press in flight ends (see afterPressEnd).
   pressEndWaiters: new Set<(bringsNoClick: boolean) => void>(),
+  // Called once at the click of their gesture (see afterGestureClick).
+  clickWaiters: new Set<{readonly gesture: number; readonly run: () => void}>(),
   claimedPress: null as {
     layer: HTMLElement;
     pointerId: number;
@@ -105,6 +108,9 @@ function ensureFields(): void {
   if (state.pressEndWaiters === undefined) {
     state.pressEndWaiters = new Set();
   }
+  if (state.clickWaiters === undefined) {
+    state.clickWaiters = new Set();
+  }
 }
 
 // The input in hand counts for as long as its own dispatch runs, which
@@ -116,7 +122,10 @@ function noteInputTarget(event: Event): void {
 }
 
 function advance(event?: Event) {
+  ensureFields();
   state.gesture += 1;
+  // A waiter for an earlier gesture's click never hears a later one.
+  state.clickWaiters.clear();
   if (event != null) {
     noteInputTarget(event);
   }
@@ -199,6 +208,12 @@ function markClicked(event: MouseEvent) {
     !(state.isDispatchingRelease && event.detail === 0)
   ) {
     state.releasingGesture = null;
+  }
+  for (const waiter of [...state.clickWaiters]) {
+    if (waiter.gesture === state.gesture) {
+      state.clickWaiters.delete(waiter);
+      waiter.run();
+    }
   }
 }
 
@@ -359,6 +374,26 @@ export function isReleaseWithoutClick(): boolean {
     state.releaseTravel > TAP_ALLOWABLE_MOVEMENT_PX ||
     (state.releasingPointerType === 'touch' && isTouchEndCancelled())
   );
+}
+
+/**
+ * Calls `callback` once, at the click of the gesture in flight, as the click
+ * begins: focus that the gesture's press moves has moved by then, also on a
+ * touch, whose click follows the lift. The next press or keystroke drops it,
+ * so a gesture that brings no click never calls it, and a later click does
+ * not either. When the gesture's click has already run, nothing is called.
+ * Returns the cancel.
+ */
+export function afterGestureClick(callback: () => void): () => void {
+  listen();
+  if (currentGestureHasClicked()) {
+    return () => {};
+  }
+  const waiter = {gesture: state.gesture, run: callback};
+  state.clickWaiters.add(waiter);
+  return () => {
+    state.clickWaiters.delete(waiter);
+  };
 }
 
 /**
