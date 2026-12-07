@@ -51,7 +51,7 @@ import {
 } from '@astryxdesign/core/internal/touch';
 import {useCommittedRef} from '@astryxdesign/core/internal/committed-ref';
 import {useTranslator} from '@astryxdesign/core/i18n';
-import {useScrollableArea} from '@astryxdesign/core/hooks';
+import {useAnnounce, useScrollableArea} from '@astryxdesign/core/hooks';
 import {focusOutlineStyles} from '@astryxdesign/core/utils';
 import {Icon} from '@astryxdesign/core/Icon';
 import {
@@ -114,12 +114,26 @@ export interface NavigationScreenProps {
    * @default false
    */
   isBarHidden?: boolean;
+  /**
+   * With `isBarHidden`, the element a change focuses where it would focus the
+   * hidden title, such as the first control of the screen's own header. A
+   * push that focuses it announces `title` once. A ref with no element falls
+   * back to the hidden title.
+   */
+  titleFocusRef?: {readonly current: HTMLElement | null};
   /** The screen's content; it scrolls on its own. */
   children?: ReactNode;
 }
 
 /** How one change moves: UIKit's motion, or a cut with none. */
 export type NavigationTransition = 'default' | 'cut';
+
+/**
+ * An element in the screen a change puts on top, or a ref that screen fills
+ * by the time the change lands.
+ */
+export type NavigationFocusTarget =
+  HTMLElement | {readonly current: HTMLElement | null};
 
 /** Options of one push, pop or popToRoot. */
 export interface NavigationChangeOptions {
@@ -130,11 +144,14 @@ export interface NavigationChangeOptions {
    */
   transition?: NavigationTransition;
   /**
-   * Where focus goes once the change lands: the new top screen's title, or
-   * nowhere new (`keep`), so a control the caller focused keeps it.
+   * Where focus goes once the change lands: the new top screen's title,
+   * nowhere new (`keep`), so a control the caller focused keeps it, or an
+   * element in the new top screen. A push that focuses an element announces
+   * the screen's `title` once. An element outside the new top screen falls
+   * back to the default.
    * @default 'title'
    */
-  focus?: 'title' | 'keep';
+  focus?: 'title' | 'keep' | NavigationFocusTarget;
 }
 
 /**
@@ -958,6 +975,8 @@ interface Transition {
   cut?: boolean;
   /** The change keeps focus where it is. */
   keepFocus?: boolean;
+  /** The element the change focuses in the screen it puts on top. */
+  focusTarget?: NavigationFocusTarget;
 }
 
 /**
@@ -1301,6 +1320,9 @@ export function NavigationStack<T>({
   // Paths a cut change made: the derivation below reads them.
   const [cutPaths] = useState(() => new WeakSet<object>());
   const [keepFocusPaths] = useState(() => new WeakSet<object>());
+  const [focusTargetPaths] = useState(
+    () => new WeakMap<object, NavigationFocusTarget>(),
+  );
   const [view, setView] = useState<ViewState>(() => ({
     keys,
     models,
@@ -1323,6 +1345,7 @@ export function NavigationStack<T>({
       shorter.every((model, i) => longer[i]?.key === model.key);
     const cut = cutPaths.has(path) || pathTransition === 'cut';
     const keepFocus = keepFocusPaths.has(path);
+    const focusTarget = focusTargetPaths.get(path);
     let transition: Transition;
     let leaving: ScreenModel | null = null;
     // A pop still leaving is popped all the same.
@@ -1344,6 +1367,7 @@ export function NavigationStack<T>({
         under: before[before.length - 1]?.key ?? null,
         cut,
         keepFocus,
+        focusTarget,
       };
     } else if (models.length < before.length && isPrefix(models, before)) {
       const popped = before.slice(models.length);
@@ -1356,6 +1380,7 @@ export function NavigationStack<T>({
         under: models[models.length - 1].key,
         cut,
         keepFocus,
+        focusTarget,
       };
       retained = keepRetained(
         retained,
@@ -1384,6 +1409,7 @@ export function NavigationStack<T>({
         under: models[models.length - 2].key,
         cut,
         keepFocus,
+        focusTarget,
       };
     } else {
       transition = {
@@ -1445,9 +1471,11 @@ export function NavigationStack<T>({
   const inputTaskRef = useRef(false);
   // A pop's focus return, waiting for the commit that drops the leaving
   // screen (until then every screen is `inert` and cannot take focus).
-  const pendingFocusRef = useRef<{popped: string; revealed: string} | null>(
-    null,
-  );
+  const pendingFocusRef = useRef<{
+    popped: string;
+    revealed: string;
+    focusTarget?: NavigationFocusTarget;
+  } | null>(null);
   const progressRef = useRef(0);
   // The back button's platter and chevron (one for the stack).
   const backControl = useMotionEngine();
@@ -1825,8 +1853,29 @@ export function NavigationStack<T>({
     return card != null && card.contains(active);
   }, []);
 
+  // The props of a mounted screen, read from the committed view.
+  const committedViewRef = useCommittedRef(view);
+  const screenPropsOf = useCallback(
+    (key: string): NavigationScreenProps | null => {
+      const current = committedViewRef.current;
+      const model = [
+        ...current.models,
+        ...(current.leaving == null ? [] : [current.leaving]),
+        ...current.retained,
+      ].find(screen => screen.key === key);
+      return model?.element.props ?? null;
+    },
+    [committedViewRef],
+  );
+  const announce = useAnnounce();
+
   const focusAfter = useCallback(
-    (kind: 'push' | 'pop', key: string, revealed?: string) => {
+    (
+      kind: 'push' | 'pop',
+      key: string,
+      revealed?: string,
+      focusTarget?: NavigationFocusTarget,
+    ) => {
       const container = containerRef.current;
       // Only move focus when it was in the stack or nowhere: never take it
       // from elsewhere on the page.
@@ -1849,6 +1898,38 @@ export function NavigationStack<T>({
       const modality = readModality();
       const focus = (element: HTMLElement) =>
         focusForLastInput(element, {preventScroll: true}, modality);
+      // Focus on an element other than the title, in a screen a push brings
+      // in. A screen reader reads only that element, so the screen's name is
+      // announced once with it.
+      const focusInTop = (element: HTMLElement | null | undefined) => {
+        if (
+          !isHTMLElement(element) ||
+          !element.isConnected ||
+          topCard == null ||
+          !topCard.contains(element)
+        ) {
+          return false;
+        }
+        focus(element);
+        if (element.ownerDocument.activeElement !== element) {
+          return false;
+        }
+        if (kind === 'push') {
+          const title = screenPropsOf(target)?.title;
+          if (title) {
+            announce(title);
+          }
+        }
+        return true;
+      };
+      if (
+        focusTarget != null &&
+        focusInTop(
+          isHTMLElement(focusTarget) ? focusTarget : focusTarget.current,
+        )
+      ) {
+        return;
+      }
       if (kind === 'pop') {
         const source = sourcesRef.current.get(key);
         sourcesRef.current.delete(key);
@@ -1860,6 +1941,15 @@ export function NavigationStack<T>({
             return;
           }
         }
+      }
+      // A screen with no bar can name the element that takes its title's focus.
+      const props = screenPropsOf(target);
+      if (
+        props?.isBarHidden === true &&
+        props.titleFocusRef != null &&
+        focusInTop(props.titleFocusRef.current)
+      ) {
+        return;
       }
       // Else the screen now on top (the one pushed, or the one revealed): its
       // visible title, the large title while it shows, else the bar's.
@@ -1873,7 +1963,7 @@ export function NavigationStack<T>({
         focus(title);
       }
     },
-    [layersOf, readModality],
+    [announce, layersOf, readModality, screenPropsOf],
   );
 
   // The committed view, and the back fade that follows it, for the effect
@@ -1913,11 +2003,12 @@ export function NavigationStack<T>({
         );
       if (!keepsCallerFocus) {
         if (transition.kind === 'push') {
-          focusAfter('push', transition.top);
+          focusAfter('push', transition.top, undefined, transition.focusTarget);
         } else if (transition.under != null) {
           pendingFocusRef.current = {
             popped: transition.top,
             revealed: transition.under,
+            focusTarget: transition.focusTarget,
           };
         }
       }
@@ -1941,14 +2032,18 @@ export function NavigationStack<T>({
         );
         if (under != null) {
           settle(under, 'top');
-          pendingFocusRef.current = {popped: top, revealed: under};
+          pendingFocusRef.current = {
+            popped: top,
+            revealed: under,
+            focusTarget: transition.focusTarget,
+          };
         }
       } else {
         if (under != null) {
           settle(under, 'covered');
         }
         settle(top, 'top');
-        focusAfter('push', top);
+        focusAfter('push', top, undefined, transition.focusTarget);
       }
       backControl.animator.set({opacity: 1});
       backChevron.animator.set({opacity: 1});
@@ -2039,7 +2134,11 @@ export function NavigationStack<T>({
         if (under != null) {
           settle(under, 'top');
           if (transition.keepFocus !== true || !focusIsIn(under)) {
-            pendingFocusRef.current = {popped: top, revealed: under};
+            pendingFocusRef.current = {
+              popped: top,
+              revealed: under,
+              focusTarget: transition.focusTarget,
+            };
           }
         }
       } else {
@@ -2048,7 +2147,7 @@ export function NavigationStack<T>({
           layersOf(under)?.card?.set({opacity: 1});
         }
         if (transition.keepFocus !== true || !focusIsIn(top)) {
-          focusAfter('push', top);
+          focusAfter('push', top, undefined, transition.focusTarget);
         }
       }
     });
@@ -2074,7 +2173,7 @@ export function NavigationStack<T>({
     const pending = pendingFocusRef.current;
     if (view.leaving == null && pending != null) {
       pendingFocusRef.current = null;
-      focusAfter('pop', pending.popped, pending.revealed);
+      focusAfter('pop', pending.popped, pending.revealed, pending.focusTarget);
     }
   }, [view.leaving, focusAfter]);
 
@@ -2100,12 +2199,15 @@ export function NavigationStack<T>({
       if (options?.transition === 'cut') {
         cutPaths.add(next);
       }
-      if (options?.focus === 'keep') {
+      const focus = options?.focus;
+      if (focus === 'keep') {
         keepFocusPaths.add(next);
+      } else if (focus != null && typeof focus === 'object') {
+        focusTargetPaths.set(next, focus);
       }
       onPathChangeRef.current(next);
     },
-    [cutPaths, keepFocusPaths],
+    [cutPaths, keepFocusPaths, focusTargetPaths],
   );
   // An entry's screen key, for retention and preparation (null without
   // `getKey`).

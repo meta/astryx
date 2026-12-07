@@ -5,13 +5,18 @@
  * @input Lab's NavigationStack with the options its draft record proposes
  * @output One demo per proposed behavior: a cut that a typing screen opens
  *   with, retained screens, a screen prepared at a press, content that owns
- *   its scroller, and hidden screens that take no input
+ *   its scroller, hidden screens that take no input, a root without the bar,
+ *   a push that focuses an element of its screen, a bar-hidden screen that
+ *   names its title's focus, and a deep link that the server renders and the
+ *   page hydrates
  * @position Storybook; a preview of NavigationStack's draft record, for the
  *   decision on it
  */
 
 import {useEffect, useRef, useState} from 'react';
 import {flushSync} from 'react-dom';
+import {hydrateRoot} from 'react-dom/client';
+import {renderToString} from 'react-dom/server';
 import type {Meta, StoryObj} from '@storybook/react';
 import {
   NavigationScreen,
@@ -494,3 +499,240 @@ function BarHiddenStack() {
  * screen readers.
  */
 export const BarHiddenRoot: Story = {render: () => <BarHiddenStack />};
+
+// =============================================================================
+// (h) A push that focuses an element of its screen
+// =============================================================================
+
+function ReplyStack() {
+  const [path, setPath] = useState<string[]>([]);
+  const composer = useRef<HTMLTextAreaElement>(null);
+  return (
+    <div style={{height: '100vh'}}>
+      <NavigationStack
+        label="Chats"
+        root={
+          <NavigationScreen title="Chats">
+            <ReplyRows composer={composer} />
+          </NavigationScreen>
+        }
+        path={path}
+        onPathChange={setPath}
+        getKey={entry => entry}
+        renderScreen={entry => (
+          <NavigationScreen title={entry}>
+            <div style={{padding: 16}}>
+              <textarea
+                ref={composer}
+                aria-label="Reply"
+                placeholder="Write a reply"
+                rows={4}
+                style={{width: '100%'}}
+              />
+              <ScreenState />
+            </div>
+          </NavigationScreen>
+        )}
+      />
+    </div>
+  );
+}
+
+function ReplyRows({
+  composer,
+}: {
+  composer: {readonly current: HTMLTextAreaElement | null};
+}) {
+  const nav = useNavigationStack<string>();
+  return (
+    <List>
+      {CHATS.map(chat => (
+        <ListItem
+          key={chat}
+          label={chat}
+          endContent={
+            <Button
+              label="Reply"
+              variant="secondary"
+              size="sm"
+              onClick={event => {
+                // The row pushes on its own click; Reply is its own push.
+                event.stopPropagation();
+                nav.push(chat, {focus: composer});
+              }}
+            />
+          }
+          onClick={() => nav.push(chat)}
+        />
+      ))}
+    </List>
+  );
+}
+
+/**
+ * Reply pushes the chat with `focus` set to its reply field: once the push
+ * lands, the field has focus, and a screen reader hears the chat's title
+ * once with it. A tap on the row itself focuses the chat's title, as any
+ * push does.
+ */
+export const PushFocusesAnElement: Story = {render: () => <ReplyStack />};
+
+// =============================================================================
+// (f) A screen with no bar names the element that takes its title's focus
+// =============================================================================
+
+function SearchScreenHeader({
+  field,
+}: {
+  field: {readonly current: HTMLInputElement | null};
+}) {
+  const nav = useNavigationStack<string>();
+  return (
+    <div style={{padding: 16, display: 'flex', gap: 8}}>
+      <input
+        ref={field}
+        aria-label="Search messages"
+        placeholder="Search"
+        style={{flex: 1}}
+      />
+      <Button
+        label="Cancel"
+        variant="secondary"
+        size="sm"
+        onClick={() => nav.pop()}
+      />
+    </div>
+  );
+}
+
+function OpenSearch() {
+  const nav = useNavigationStack<string>();
+  return (
+    <Button
+      label="Search"
+      variant="secondary"
+      size="sm"
+      onClick={() => nav.push('Search')}
+    />
+  );
+}
+
+function SearchStack() {
+  const [path, setPath] = useState<string[]>([]);
+  const field = useRef<HTMLInputElement>(null);
+  return (
+    <div style={{height: '100vh'}}>
+      <NavigationStack
+        label="Chats"
+        root={
+          <NavigationScreen title="Chats" endContent={<OpenSearch />}>
+            <ChatRows />
+          </NavigationScreen>
+        }
+        path={path}
+        onPathChange={setPath}
+        getKey={entry => entry}
+        renderScreen={entry =>
+          entry === 'Search' ? (
+            <NavigationScreen title="Search" isBarHidden titleFocusRef={field}>
+              <SearchScreenHeader field={field} />
+              <ScreenState />
+            </NavigationScreen>
+          ) : (
+            <NavigationScreen title={entry}>
+              <ScreenState />
+            </NavigationScreen>
+          )
+        }
+      />
+    </div>
+  );
+}
+
+/**
+ * Search pushes a screen with no bar: its own header holds the search field
+ * and Cancel. The screen names the field with `titleFocusRef`, so the push
+ * focuses the field where it would focus the hidden title, and a screen
+ * reader hears "Search" once with it.
+ */
+export const BarHiddenScreenFocus: Story = {render: () => <SearchStack />};
+
+// =============================================================================
+// (i) A deep link: the server's markup and the first render agree
+// =============================================================================
+
+const DEEP_LINK = ['Chat 3', 'Chat 3 details'];
+
+function DeepLinkStack() {
+  const [path, setPath] = useState<string[]>(DEEP_LINK);
+  return (
+    <div style={{height: '100%'}}>
+      <NavigationStack
+        label="Chats"
+        root={
+          <NavigationScreen title="Chats">
+            <ChatRows />
+          </NavigationScreen>
+        }
+        path={path}
+        onPathChange={setPath}
+        getKey={entry => entry}
+        renderScreen={entry => (
+          <NavigationScreen title={entry}>
+            <ScreenState />
+          </NavigationScreen>
+        )}
+      />
+    </div>
+  );
+}
+
+function ServerRenderedStack() {
+  const host = useRef<HTMLDivElement>(null);
+  const [report, setReport] = useState('Hydrating the server markup');
+  useEffect(() => {
+    const element = host.current;
+    if (element == null) {
+      return;
+    }
+    // The markup a server sends for the deep link, then the page's hydration of
+    // it in place. React reports a mismatch through onRecoverableError.
+    element.innerHTML = renderToString(<DeepLinkStack />);
+    const mismatches: string[] = [];
+    const root = hydrateRoot(element, <DeepLinkStack />, {
+      onRecoverableError: error => {
+        mismatches.push(error instanceof Error ? error.message : String(error));
+      },
+    });
+    const timer = setTimeout(() => {
+      setReport(
+        mismatches.length === 0
+          ? 'Hydrated with no mismatch'
+          : `Hydration mismatch: ${mismatches.join('; ')}`,
+      );
+    }, 500);
+    return () => {
+      clearTimeout(timer);
+      root.unmount();
+    };
+  }, []);
+  return (
+    <div
+      style={{height: '100vh', display: 'grid', gridTemplateRows: 'auto 1fr'}}>
+      <p role="status" data-testid="hydration" style={{margin: 8}}>
+        {report}
+      </p>
+      <div ref={host} style={{minHeight: 0}} />
+    </div>
+  );
+}
+
+/**
+ * A link opens two screens deep. The story renders the stack at that path to
+ * markup, as a server does, and hydrates the markup in place: the deep screen
+ * shows at rest, with no motion, and Back leads to Chat 3 and the list. The
+ * status line reports any hydration mismatch.
+ */
+export const ServerRenderedDeepLink: Story = {
+  render: () => <ServerRenderedStack />,
+};

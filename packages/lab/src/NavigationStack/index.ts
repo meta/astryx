@@ -21,6 +21,7 @@ export {useNavigationLink} from './useNavigationLink';
 export type {NavigationLinkProps} from './useNavigationLink';
 export type {
   NavigationChangeOptions,
+  NavigationFocusTarget,
   NavigationScreenProps,
   NavigationScreenState,
   NavigationScroller,

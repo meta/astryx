@@ -419,6 +419,7 @@ export {
   useNavigationScroller,
   useNavigationStack,
   type NavigationChangeOptions,
+  type NavigationFocusTarget,
   type NavigationLinkProps,
   type NavigationScreenProps,
   type NavigationScreenState,
