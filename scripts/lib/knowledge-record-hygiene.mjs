@@ -41,16 +41,20 @@ const PR_NAMED =
   /(?<![\w-])(?:[\w.-]+\/)?astryx#\d+\b|\b(?:pull requests?|PRs?)(?:[\s#:(\-\u2013\u2014]+\d{1,6}|\d{3,6})\b|\bissues?(?:[\s:(\-\u2013\u2014]*#\s*\d{1,6}|[\s:(\-\u2013\u2014]+\d{3,6}|\d{3,6})\b/i;
 const PR_BARE = /(?<![\w/&#-])#[1-9]\d{3,4}(?![\w-])/;
 
-// A Decider label: bold with any words before "decider", anywhere on the line
-// outside a code span (`**Decider:**`, `**Co-decider:**`, `**Second
+// A Decider label, in any letter case: bold with any words before "decider",
+// anywhere on the line outside a code span (`**Decider:**`, `**Co-decider:**`, `**Second
 // amendment decider:**`, after other text or in a table cell), or a plain `Decider:` as the first word of a line or list item.
 // Prose that says "The decider: …" is not a label. The value runs to the end of
 // the line or of its table cell; the check reads one line at a time.
 const DECIDER_BOLD =
-  /\*\*(?:[\w-]+\s)*?(?:\w+-)?[Dd]eciders?(?::\*\*|\*\*:)([^|]*)/;
-const DECIDER_PLAIN = /^\s*(?:[-*+]\s+|\d+[.)]\s+)?Deciders?:([^|]*)/;
+  /\*\*(?:[\w-]+\s)*?(?:\w+-)?deciders?(?::\*\*|\*\*:)([^|]*)/i;
+const DECIDER_PLAIN = /^\s*(?:[-*+]\s+|\d+[.)]\s+)?Deciders?:([^|]*)/i;
 const PROPOSED = /^proposed\b/i;
-const PLACEHOLDER = /^(?:pending|tbd)\b|<[^>]*>/i;
+const PLACEHOLDER = /^(?:pending|tbd)\b/i;
+// A value made only of template placeholders, such as `<login>`, `<date>`.
+const isTemplateValue = value =>
+  /<[^>]*>/.test(value) &&
+  value.replace(/`?<[^>]*>`?/g, '').replace(/[\s,;.]/g, '') === '';
 const DATE = /^\d{4}(?:-\d{2}){0,2}$/;
 // A record or claim id such as `DEC-18`, `AST-030`, `INV3`, `FR12` or `R7`.
 const RECORD_ID = /^[A-Z]+-?\d+[a-z]?$/;
@@ -114,7 +118,13 @@ export function findUnnamedDeciders(content, knownAccounts = new Set()) {
   for (const {line, text} of bodyLines(content)) {
     const value = deciderValue(text);
     if (value == null || value === '') continue;
-    if (PROPOSED.test(value) || PLACEHOLDER.test(value)) continue;
+    if (
+      PROPOSED.test(value) ||
+      PLACEHOLDER.test(value) ||
+      isTemplateValue(value)
+    ) {
+      continue;
+    }
     if (!namesAccount(value, knownAccounts)) {
       hits.push({line, text: text.trim()});
     }

@@ -93,6 +93,8 @@ describe('findUnnamedDeciders', () => {
       'The rule holds. **Decider:** Specs consistency ruling, 2026-12-07.',
       '| DEC-9 | **Decider:** maintainers | 2026-12-07 |',
       '**Co-decider:** the release owner, 2026-12-07',
+      '**Decider:** Specs consistency ruling, <2026-12-07>',
+      '**DECIDER:** maintainers, 2026-12-07',
     ];
     const hits = findUnnamedDeciders(`${FRONT}${lines.join('\n')}\n`, owners);
     expect(hits.map(hit => hit.text)).toEqual(lines);
@@ -100,7 +102,7 @@ describe('findUnnamedDeciders', () => {
 
   it('leaves pending and proposed lines and prose that mentions a decider alone', () => {
     const hits = findUnnamedDeciders(
-      `${FRONT}**Decider:** pending owner review\n**Decider:** proposed by \`vjeux\`\nThe original decider: the account the line names.\n- **the original decider** is the account the line names.\nEvery DEC ends with a \`**Decider:**\` line that names its account.\n`,
+      `${FRONT}**Decider:** pending owner review\n**Decider:** proposed by \`vjeux\`\nThe original decider: the account the line names.\n- **the original decider** is the account the line names.\nEvery DEC ends with a \`**Decider:**\` line that names its account.\n**Decider:** \`<login>\`, \`<date>\`\n`,
       owners,
     );
     expect(hits).toEqual([]);

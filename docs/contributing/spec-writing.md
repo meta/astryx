@@ -256,8 +256,10 @@ with three or more digits counts as a reference. What the check does not read:
 the front matter; status phrases outside prose paragraphs (headings, block
 quotes, fenced code, code spans and text in double quotes); references in fenced
 code (and a bare `#` number in a code span); a label written with underscores
-(`__Decider:__`); status on any Decider line; and a Decider line whose value is
-a placeholder (`pending`, `TBD`, `proposed …` or `<…>`). It reads one line at a time, so a reference or a Decider
+(`__Decider:__`); anything in fenced code, Decider lines included; status on any
+Decider line; and a Decider line whose value is a placeholder: it starts with
+`pending`, `TBD` or `proposed`, or holds only `<…>` placeholders. Labels are
+read in any letter case. It reads one line at a time, so a reference or a Decider
 value split across lines is the reviewer's to catch. The other status phrases
 are warnings. Lines that held a failing finding when the check arrived are in
 `scripts/knowledge-record-hygiene.baseline.json`; delete a line from it when you
