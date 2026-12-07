@@ -37,8 +37,8 @@ test.afterAll(async () => {
   await storybook?.close();
 });
 
-// The finger case has failed in CI with no way to replay it. A failing test
-// keeps its trace, so the event order behind a failure can be read.
+// A failing test keeps its trace. The finger cases depend on the order of
+// the browser's close and its focus move, and the trace records that order.
 test.use({trace: 'retain-on-failure'});
 
 async function openStory(page: Page, story = 'inside-focusable-container') {
