@@ -224,6 +224,15 @@ describe('Button label truncation tooltip', () => {
       };
       render(<Button label={LABEL} />);
       const button = screen.getByRole('button', {name: LABEL});
+      const realMatches = Element.prototype.matches;
+      vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
+        this: Element,
+        selector: string,
+      ) {
+        return selector === ':focus-visible'
+          ? true
+          : realMatches.call(this, selector);
+      });
       act(() => {
         button.focus();
       });
