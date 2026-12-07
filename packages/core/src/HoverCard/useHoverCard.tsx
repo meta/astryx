@@ -323,7 +323,7 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
   // Track when we're dismissing via Escape to prevent re-show on refocus
   const isEscapeDismissingRef = useRef(false);
 
-  // The re-show guard stays armed only if the focus lands: a trigger that
+  // The re-show guard stays armed only if the focus lands. A trigger that
   // cannot take focus (removed, natively disabled, or hidden) fires no focus
   // event to clear it.
   const returnFocusToTrigger = useCallback(() => {
