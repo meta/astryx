@@ -2011,6 +2011,20 @@ describe('isClearable (FR15)', () => {
     expect(onChange).toHaveBeenCalledWith(null);
   });
 
+  it('after an Enter press, a later click with no pointer on the selected segment clears it', async () => {
+    const onChange = vi.fn();
+    render(<Clearable onChange={onChange} />);
+    const list = screen.getByRole('radio', {name: 'List'});
+    fireEvent.keyDown(list, {key: 'Enter'});
+    fireEvent.click(list, {detail: 0});
+    expect(onChange).not.toHaveBeenCalled();
+    // A screen reader's browse-mode activation, or element.click(), comes in
+    // a later task.
+    await act(async () => new Promise(resolve => setTimeout(resolve)));
+    fireEvent.click(list, {detail: 0});
+    expect(onChange).toHaveBeenCalledWith(null);
+  });
+
   it('after a clear, a click picks a segment again, and the first segment is the Tab stop', () => {
     const onChange = vi.fn();
     render(<Clearable initial={null} onChange={onChange} />);

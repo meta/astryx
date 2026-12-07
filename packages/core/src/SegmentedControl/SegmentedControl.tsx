@@ -427,7 +427,12 @@ export function SegmentedControl({
 
   const handleContainerKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
+      // Enter clicks during its keydown, so the key is kept only until the
+      // next task: a later click with no pointer is not Enter's.
       lastKeyRef.current = e.key;
+      setTimeout(() => {
+        lastKeyRef.current = '';
+      });
       selection.keyPressed();
       if (!isDisabled) {
         onKeyDownProp?.(e);
