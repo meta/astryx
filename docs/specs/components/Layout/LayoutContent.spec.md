@@ -160,10 +160,10 @@ one inside a Dialog, Drawer, or BottomSheet, keeps its own block spacing (FR2).
   screen reader that reaches it, including as a browser-made Tab stop,
   announces it; Tab behavior is the browser's (owner decision, 2026-11-04).
   A caller's `role` takes only the caller's `label` (AR1), so a single main
-  landmark relies on its role (`spec:AST-025` FR12). Where the browser makes no Tab stop of it, a
-  scrolling region whose content holds nothing focusable can't be scrolled
-  from the keyboard. The caller then adds a focusable child or uses
-  ScrollableArea.
+  landmark relies on its role (`spec:AST-025` FR12). AR3 limit: where the browser makes no Tab
+  stop of a scroller (WebKit makes none; Chromium and Firefox do), a scrolling
+  region whose content holds nothing focusable can't be reached or scrolled
+  from the keyboard.
 
 ## Design relationships
 
