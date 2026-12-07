@@ -15,6 +15,8 @@ import fs from 'node:fs';
 import {createRequire} from 'node:module';
 import path from 'node:path';
 
+import {readDiff} from './review-diff.mjs';
+
 const ts = createRequire(import.meta.url)('typescript');
 
 const TEST_FILE = /(?:^|\/)__tests__\/|\.(?:test|spec)\.[cm]?[jt]sx?$/;
@@ -36,14 +38,13 @@ const ID_LIST_GLOBAL = new RegExp(ID_LIST, 'g');
 // as a call or a tagged template) and a condition (`.skipIf(…)`,
 // `.runIf(…)`); its title is its first argument when that is a string.
 const TEST_ROOTS = new Set(['it', 'test', 'describe']);
+// `.todo`, `.fails` and `.fixme` mark a placeholder or an expected failure,
+// which is no evidence, so those calls are not read.
 const TEST_MEMBERS = new Set([
   'skip',
   'only',
-  'todo',
   'concurrent',
   'sequential',
-  'fails',
-  'fixme',
   'slow',
   'serial',
   'parallel',
@@ -83,15 +84,13 @@ function titleText(node) {
 
 /** The test titles in `source`, each with its 1-based line. */
 export function testTitleNodes(source, fileName = 'test.tsx') {
-  const kind = /\.[cm]?jsx?$/.test(fileName)
-    ? ts.ScriptKind.JSX
-    : ts.ScriptKind.TSX;
+  // TypeScript picks the script kind from the file name, so a `.ts` file's
+  // generic arrow (`<T>(value: T) => value`) is not read as JSX.
   const file = ts.createSourceFile(
     fileName,
     source,
     ts.ScriptTarget.Latest,
     true,
-    kind,
   );
   const titles = [];
   const visit = node => {
@@ -188,6 +187,13 @@ export function claimsInTitle(line, defaultRecord = null) {
   return claims;
 }
 
+/** True when a first cell names claim ids only, with no part label. */
+function onlyIds(cell) {
+  return /^[\s,]*(?:and[\s,]*)*$/.test(
+    cell.replace(/`/g, '').replace(ID_LIST_GLOBAL, ' '),
+  );
+}
+
 /** Every claim id a verification row's first cell names, labels aside. */
 function idsInCell(cell) {
   return [...cell.replace(/`/g, '').matchAll(ID_LIST_GLOBAL)].flatMap(match =>
@@ -203,9 +209,11 @@ const SENTENCE_GAP = /[.;:]\s+(?:evidence )?gap:/i;
 /**
  * The lines that record `id` as unmet, with their line numbers: a requirement
  * gap (`<id> gap: …`) and a verification-map row whose first cell names `id`
- * and one of whose other cells records a gap. Only a row whose verification
- * cell (the second) starts with the gap is `strict`: there the claim names no
- * evidence at all, which a test that cites it changes. A gap that starts a later sentence often names one
+ * and one of whose other cells records a gap. A row is `strict` only when its
+ * first cell names claim ids with no part label, its verification cell (the
+ * second) starts with the gap, and no other row of the claim names evidence:
+ * then the row says the claim has no evidence, which a test that cites it
+ * changes. A gap that starts a later sentence often names one
  * part of the evidence, and a requirement gap names behavior the system lacks,
  * which a test of another part of the same claim does not change; neither is
  * strict.
@@ -218,30 +226,63 @@ export function gapLinesFor(content, id) {
     `(?:^|[\\s|(*])${escaped}(?:\\*\\*)?\\s+gap:`,
   );
   const out = [];
-  String(content ?? '')
-    .split(/\r?\n/)
-    .forEach((text, index) => {
-      const line = index + 1;
-      if (requirementGap.test(text)) {
-        out.push({line, text: text.trim(), strict: false});
-        return;
-      }
-      if (!/^\s*\|/.test(text)) return;
-      const cells = text
+  const rows = [];
+  const lines = String(content ?? '').split(/\r?\n/);
+  // The header of the table each row sits in: the row above its `| --- |` line.
+  let header = [];
+  lines.forEach((text, index) => {
+    const line = index + 1;
+    if (
+      /^\s*\|/.test(text) &&
+      /^\s*\|[\s:|-]+\|\s*$/.test(lines[index + 1] ?? '')
+    ) {
+      header = text
         .split('|')
         .slice(1, -1)
         .map(cell => cell.trim());
-      if (!idsInCell(cells[0] ?? '').includes(id)) return;
-      const rest = cells.slice(1);
-      if (CELL_START_GAP.test(rest[0] ?? '')) {
-        out.push({line, text: text.trim(), strict: true});
-      } else if (
-        rest.some(cell => CELL_START_GAP.test(cell) || SENTENCE_GAP.test(cell))
-      ) {
-        out.push({line, text: text.trim(), strict: false});
-      }
+    } else if (!/^\s*\|/.test(text)) {
+      header = [];
+    }
+    if (requirementGap.test(text)) {
+      out.push({line, text: text.trim(), strict: false});
+      return;
+    }
+    if (!/^\s*\|/.test(text)) return;
+    const cells = text
+      .split('|')
+      .slice(1, -1)
+      .map(cell => cell.trim());
+    if (!idsInCell(cells[0] ?? '').includes(id)) return;
+    rows.push({
+      line,
+      text: text.trim(),
+      cells,
+      isVerification: /verif|evidence/i.test(header[1] ?? ''),
     });
-  return out;
+  });
+  // A verification-map row of the claim (its table's second column reads
+  // Verification or Evidence) that names evidence: then a gap row of the same
+  // claim is about one part of it.
+  const evidenceElsewhere = rows.some(
+    ({cells, isVerification}) =>
+      isVerification &&
+      !CELL_START_GAP.test(cells[1] ?? '') &&
+      !/^(?:—|-|)$/.test(cells[1] ?? ''),
+  );
+  for (const {line, text, cells} of rows) {
+    const rest = cells.slice(1);
+    const startsWithGap = CELL_START_GAP.test(rest[0] ?? '');
+    if (
+      !startsWithGap &&
+      !rest.some(cell => CELL_START_GAP.test(cell) || SENTENCE_GAP.test(cell))
+    ) {
+      continue;
+    }
+    const strict =
+      startsWithGap && onlyIds(cells[0] ?? '') && !evidenceElsewhere;
+    out.push({line, text, strict});
+  }
+  return out.sort((a, b) => a.line - b.line);
 }
 
 function git(root, args) {
@@ -266,53 +307,6 @@ function componentRecordFor(file, byId) {
 
 // Table padding that Prettier changes when another row widens is not an edit.
 const collapseSpace = text => text.trim().replace(/\s+/g, ' ');
-
-/**
- * The files a unified diff touches: each file's old and new path (null when
- * it is added or deleted) and the new-side line numbers it adds.
- */
-function diffFiles(diff) {
-  const files = [];
-  let current = null;
-  let newLine = 0;
-  let inHunk = false;
-  for (const line of diff.split('\n')) {
-    if (line.startsWith('diff --git ')) {
-      current = {oldPath: null, newPath: null, added: new Set()};
-      files.push(current);
-      inHunk = false;
-      const simple = /^diff --git a\/(\S+) b\/(\S+)$/.exec(line);
-      if (simple) [, current.oldPath, current.newPath] = simple;
-      continue;
-    }
-    if (!current) continue;
-    const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
-    if (hunk) {
-      newLine = Number(hunk[1]);
-      inHunk = true;
-      continue;
-    }
-    if (!inHunk) {
-      if (line.startsWith('--- ')) {
-        current.oldPath = line === '--- /dev/null' ? null : line.slice(6);
-      } else if (line.startsWith('+++ ')) {
-        current.newPath = line === '+++ /dev/null' ? null : line.slice(6);
-      } else if (line.startsWith('new file mode')) {
-        current.oldPath = null;
-      } else if (line.startsWith('deleted file mode')) {
-        current.newPath = null;
-      }
-      continue;
-    }
-    if (line.startsWith('+')) {
-      current.added.add(newLine);
-      newLine += 1;
-    } else if (!line.startsWith('-') && !line.startsWith('\\')) {
-      newLine += 1;
-    }
-  }
-  return files;
-}
 
 /**
  * Gap lines this change leaves in place while its new test cases cite the
@@ -356,7 +350,13 @@ export function gapLinesLeftByTests(root, baseRevision, index, head = 'HEAD') {
   const baseCount = new Map();
   const headCount = new Map();
   const addedCite = new Map();
-  for (const {oldPath, newPath, added} of diffFiles(diff)) {
+  const {files, oldPathByFile, deletedFiles, everyAddedLine} = readDiff(diff);
+  for (const changed of files) {
+    const oldPath = oldPathByFile[changed] ?? null;
+    const newPath = deletedFiles.includes(changed) ? null : changed;
+    const added = new Set(
+      everyAddedLine.filter(row => row.file === changed).map(row => row.line),
+    );
     const sides = [
       [oldPath, baseRevision, baseCount, null],
       [newPath, head, headCount, added],

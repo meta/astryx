@@ -93,6 +93,16 @@ describe('testTitles', () => {
     ]);
   });
 
+  it('reads a .ts file as TypeScript, and skips placeholders and expected failures', () => {
+    const source = [
+      'const id = <T>(value: T) => value;',
+      "it('size (FR6)', () => {});",
+      "it.todo('later (FR7)');",
+      "it.fails('known bug (FR8)', () => {});",
+    ].join('\n');
+    expect(testTitles(source, 'Stack.test.ts')).toEqual(['size (FR6)']);
+  });
+
   it('reads Playwright suites and curried forms, and skips comments', () => {
     const source = [
       "test.describe('suite (FR1)', () => {});",
@@ -135,6 +145,32 @@ describe('gapLinesFor', () => {
     expect(
       gapLinesFor('| FR9 | `X.test.tsx` cases | Gap: no nested case |', 'FR9'),
     ).toEqual([expect.objectContaining({strict: false})]);
+    expect(
+      gapLinesFor(
+        '| FR9 | `X.test.tsx` cases (evidence gap: no nested case) |',
+        'FR9',
+      ),
+    ).toEqual([]);
+  });
+
+  it('warns, and does not fail, on a part-labelled row or beside a row with evidence', () => {
+    const content = [
+      '| Claim | Statement |',
+      '| ----- | --------- |',
+      '| FR9   | Size resolves from the prop. |',
+      '',
+      '| Contract             | Verification                 |',
+      '| -------------------- | ---------------------------- |',
+      '| FR8 (hide and delay) | Gap: no delay case           |',
+      '| FR8 (outer size)     | `Button.test.tsx` size cases |',
+      '| FR9                  | Gap: no case                 |',
+    ].join('\n');
+    expect(gapLinesFor(content, 'FR8')).toEqual([
+      expect.objectContaining({line: 7, strict: false}),
+    ]);
+    expect(gapLinesFor(content, 'FR9')).toEqual([
+      expect.objectContaining({line: 9, strict: true}),
+    ]);
     expect(
       gapLinesFor('| DEC-1 | Evidence gap: no test yet |', 'DEC1'),
     ).toHaveLength(1);
