@@ -8,10 +8,10 @@
  *   size, and hide distance in a compact and a wide player, of the size a
  *   tooltip from the compact bar keeps, of the timeline's track color on the
  *   bar and in the audio player, that the empty track keeps 3:1 against the
- *   bar in every shipped theme and with no theme, that the bar stays dark
- *   under its icons on a palette of plain values, and that the bar stays
- *   drawn before playback while a marker popover opened from the keyboard is
- *   open
+ *   bar in every shipped theme and with no theme, that the bar's icons,
+ *   time and empty track read against it on a palette of plain values, and
+ *   that the bar stays drawn before playback while a marker popover opened
+ *   from the keyboard is open
  * @position Run with `pnpm test:a11y-contract`. jsdom lays out nothing and
  *   matches no container query, so only a browser can measure the bar.
  */
@@ -328,32 +328,66 @@ function contrast(a: Rgba, b: Rgba): number {
 }
 
 for (const story of ['small-player', 'video']) {
-  test(`on a palette of plain light values, the bar stays dark under its on-media icons (${story})`, async ({
+  test(`on a palette of plain light values, the bar's icons, time and empty track read against it (${story})`, async ({
     page,
   }) => {
     await open(page, story);
-    const paint = await page.locator(PLAYER).evaluate((player, palette) => {
-      const bar = player.querySelector('[data-visible]') as HTMLElement;
-      // The player's media context declares the palette again inside the
-      // player, so the plain values go on each element down to the bar.
-      for (
-        let element = bar.parentElement;
-        element != null;
-        element = element === player ? null : element.parentElement
-      ) {
-        for (const [name, value] of Object.entries(palette)) {
-          element.style.setProperty(name, value);
+    const paint = await page
+      .locator(PLAYER)
+      .evaluate(async (player, palette) => {
+        const bar = player.querySelector('[data-visible]') as HTMLElement;
+        // The player's media context declares the palette again inside the
+        // player, so the plain values go on each element down to the bar.
+        for (
+          let element = bar.parentElement;
+          element != null;
+          element = element === player ? null : element.parentElement
+        ) {
+          for (const [name, value] of Object.entries(palette)) {
+            element.style.setProperty(name, value);
+          }
         }
-      }
-      const button = bar.querySelector('.astryx-button') as HTMLElement;
-      return {
-        bar: getComputedStyle(bar).backgroundColor,
-        icon: getComputedStyle(button).color,
-      };
-    }, PLAIN_LIGHT_PALETTE);
+        // The buttons fade their color, so read it after the fade ends.
+        void getComputedStyle(bar).color;
+        await Promise.all(
+          bar
+            .getAnimations({subtree: true})
+            .map(animation => animation.finished),
+        );
+        const timeline = bar.querySelector('[role="slider"]')?.closest('[dir]');
+        const layer = timeline?.querySelector(':scope > [aria-hidden="true"]');
+        const segment = Array.from(layer?.children ?? []).find(
+          child => child.children.length === 2,
+        );
+        const time = Array.from(bar.querySelectorAll('*')).find(
+          element =>
+            element.children.length === 0 &&
+            /\d:\d\d/.test(element.textContent ?? ''),
+        );
+        return {
+          bar: getComputedStyle(bar).backgroundColor,
+          icons: Array.from(bar.querySelectorAll('.astryx-button')).map(
+            button => getComputedStyle(button).color,
+          ),
+          time: time == null ? null : getComputedStyle(time).color,
+          track:
+            segment == null ? null : getComputedStyle(segment).backgroundColor,
+        };
+      }, PLAIN_LIGHT_PALETTE);
+    const ground = overWhite(parseColor(paint.bar));
+    expect(paint.icons.length).toBeGreaterThan(0);
+    for (const icon of paint.icons) {
+      expect(contrast(parseColor(icon), ground)).toBeGreaterThanOrEqual(4.5);
+    }
+    if (paint.time != null) {
+      expect(contrast(parseColor(paint.time), ground)).toBeGreaterThanOrEqual(
+        4.5,
+      );
+    }
+    expect(paint.track).not.toBeNull();
     expect(
-      contrast(parseColor(paint.icon), overWhite(parseColor(paint.bar))),
-    ).toBeGreaterThanOrEqual(4.5);
+      contrast(over(parseColor(paint.track as string), ground), ground),
+    ).toBeGreaterThanOrEqual(3);
   });
 }
 
