@@ -175,9 +175,9 @@ Membership follows public responsibility, not an import of Button or a rendered
   ToggleButtonGroup keeps distinct child surfaces separated by a gap; each child
   may own its own elevation, and the wrapper owns no shadow. A future connected
   toggle presentation MUST move elevation to the group and make members flat.
-- **FR13 — A held Enter is one press.** A member that is neither disabled nor
-  busy activates on the first Enter keydown and ignores the keydowns the
-  keyboard repeats while the key stays down, in link mode too. A caller's
+- **FR13 — A held Enter is one press.** While a member is neither disabled nor
+  busy-only, it activates on the first Enter keydown and ignores the keydowns
+  the keyboard repeats while the key stays down, in link mode too. A caller's
   `onKeyDown` still receives each of those keydowns, the repeats included.
 
 ## Allowed component variation
