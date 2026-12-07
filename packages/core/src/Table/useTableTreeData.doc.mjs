@@ -13,7 +13,7 @@ export const docs = {
       name: 'getRowMeta',
       type: '(item: T) => TableTreeRowMeta | undefined',
       description:
-        'Structural meta for a visible row: {id, level (0-based), hasChildren, isExpanded}.',
+        "Structural meta for a visible row: {id, level (0-based), hasChildren, isExpanded, posInSet?, setSize?}. posInSet and setSize are the 1-based position in, and size of, the row's complete sibling group; useTableTreeState supplies both.",
       required: true,
     },
     {
