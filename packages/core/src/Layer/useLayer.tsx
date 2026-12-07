@@ -308,9 +308,10 @@ const styles = stylex.create({
   // The position marker takes no layout, also when an app rule displays
   // every child of its row, such as `.row > * { display: inline-flex }`. A
   // displayed marker takes the row's spacing and moves the next item. StyleX
-  // emits this class inside a cascade layer, which an unlayered app rule
-  // beats; an important declaration in a layer beats every normal rule and an
-  // unlayered important one, so only `!important` holds here.
+  // emits this class in the `astryx-base` layer. An unlayered app rule beats
+  // a layered rule, but a layered `!important` rule beats every normal rule
+  // and every unlayered `!important` rule. An `!important` app rule in an
+  // earlier layer still wins.
   marker: {
     display: 'none !important',
   },
