@@ -60,6 +60,7 @@ import {createDevWarnings} from '../utils/devWarning';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
+import {useTabListSelectedReveal} from './useTabListSelectedReveal';
 import {
   registerEnglishFallback,
   useComponentTranslator,
@@ -523,28 +524,7 @@ export function TabList({
   // focus.
   const focusRevealedValueRef = useRef<string | null>(null);
 
-  // The tab you are on has to be visible. Selection can move without focus —
-  // on mount, or when the host sets `value` itself — and neither scrolls the
-  // strip the way clicking or arrowing to a tab does. The check is what makes
-  // a selection change the trigger, rather than the effect happening to run.
-  // The mount is not a change here: the observation below reveals the tab
-  // then, after the browser's layout.
-  const revealedValueRef = useRef<string | null>(value);
-  useEffect(() => {
-    if (revealedValueRef.current === value) {
-      return;
-    }
-    revealedValueRef.current = value;
-    if (value != null && focusRevealedValueRef.current === value) {
-      // A press or an arrow focused this tab first, and focusing it revealed
-      // it. Measuring now would force the new selection's style and layout
-      // inside the press, before it can paint. The next frame lays them out
-      // anyway, so finish there: the selected weight can still widen the tab.
-      const frame = requestAnimationFrame(() => revealSelectedTabRef.current());
-      return () => cancelAnimationFrame(frame);
-    }
-    revealSelectedTabRef.current();
-  }, [value, revealSelectedTabRef]);
+  useTabListSelectedReveal(value, revealSelectedTabRef, focusRevealedValueRef);
 
   // ...and it has to stay visible when the strip is what moved. A strip that
   // fitted at one width can hide the selected tab at a narrower one, and no

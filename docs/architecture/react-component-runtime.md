@@ -163,7 +163,9 @@ those contracts, and one user-facing rule that no component owns: how a
   State a component keeps from its props, a draft value edited before it is
   committed, goes through Core's one shared draft hook, never a copy written
   during render and never a per-component Effect. A concern Core already owns
-  is used from its owner (INV16) (DEC-5). Approved governing hooks: none. The
+  is used from its owner (INV16) (DEC-5). Approved governing hooks:
+  `TabList/useTabListSelectedReveal` (it reveals the selected tab when the
+  host sets `value`). The
   owner's approval of a hook adds it here. INV3a gap: about 330 Effects remain
   in Core and Lab component files and hook helper components, including the
   announcement Effect INV10 keeps in ChatTypingIndicator; about 230 Effects in
