@@ -4,7 +4,7 @@
 
 /**
  * @file SelectableCard.tsx
- * @input Uses Card, useClickableContainer, StyleX
+ * @input Uses Card, useClickableContainerProxy, StyleX
  * @output Exports SelectableCard, SelectableCardProps and SelectableCardMemberProps
  * @position Interactive card for toggle selection
  *
@@ -17,7 +17,7 @@
  * - /packages/cli/assets/templates/blocks/components/Card/SelectableCardElevated.tsx (block)
  *
  * Composes Card for all visual styling. Adds selection state with
- * an inset box-shadow (zero layout jitter) and useClickableContainer
+ * an inset box-shadow (zero layout jitter) and useClickableContainerProxy
  * for safe nested interactive elements.
  *
  * A hidden <input type="checkbox"> inside the card provides the accessible
