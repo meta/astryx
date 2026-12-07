@@ -41,7 +41,10 @@ import {
 } from '../Field/fieldParts';
 import type {SizeValue} from '../utils/types';
 import {themeProps} from '../utils/themeProps';
-import {useRadioGroupTabStop} from '../utils/radioGroupTabStop';
+import {
+  keepFirstRadioInTabOrder,
+  useRadioGroupTabStop,
+} from '../utils/radioGroupTabStop';
 
 /**
  * Size of the radio controls, matching CheckboxInput sizes.
@@ -395,17 +398,17 @@ export function RadioList({
         return;
       }
 
-      // Focus from an element after the group is a backward (Shift+Tab)
-      // entry: it stays on the *last* radio. Any other entry goes to the
-      // *first* enabled radio, the APG default. Chromium can land a forward
-      // Tab on the last radio after it had focus, so the end the browser
-      // chose tells the direction only when nothing lost focus.
+      // On a backward (Shift+Tab) entry, browsers focus the *last* radio;
+      // keep it. Any other entry goes to the *first* enabled radio, the APG
+      // default. Chromium can also land a forward Tab on the last radio after
+      // it had focus, so focus coming from an element before the group is a
+      // forward entry even there.
       const isBackwardEntry =
-        relatedTarget != null
-          ? (relatedTarget.compareDocumentPosition(group) &
-              Node.DOCUMENT_POSITION_PRECEDING) !==
-            0
-          : targetIndex === radios.length - 1;
+        targetIndex === radios.length - 1 &&
+        (relatedTarget == null ||
+          (relatedTarget.compareDocumentPosition(group) &
+            Node.DOCUMENT_POSITION_FOLLOWING) ===
+            0);
       const intended = isBackwardEntry ? radios[radios.length - 1] : radios[0];
 
       if (target !== intended) {
@@ -416,14 +419,20 @@ export function RadioList({
   );
 
   const tabStop = useRadioGroupTabStop(name);
+  const clearPendingRef = useRef(false);
+  const keptFirstRef = useRef(false);
   // Only a clearable group's handler takes null.
   const clear = useMemo(
     () =>
       isClearable
-        ? () => (onChange as (value: string | null) => void)(null)
+        ? () => {
+            clearPendingRef.current = true;
+            (onChange as (value: string | null) => void)(null);
+          }
         : null,
     [isClearable, onChange],
   );
+  const isCleared = value == null || value === '';
 
   return (
     <Field
@@ -454,6 +463,23 @@ export function RadioList({
         {...rest}
         ref={el => {
           groupRef.current = el;
+          // React calls this callback after every commit, also the one that
+          // clears the value. A parent that keeps its value commits no change.
+          if (el != null && isCleared && clearPendingRef.current) {
+            clearPendingRef.current = false;
+            keptFirstRef.current = true;
+            keepFirstRadioInTabOrder(el, name);
+          } else if (el != null && !isCleared && keptFirstRef.current) {
+            // A new pick: the radios take their own Tab order again.
+            keptFirstRef.current = false;
+            for (const radio of el.querySelectorAll<HTMLInputElement>(
+              'input[type="radio"]',
+            )) {
+              if (radio.name === name) {
+                radio.removeAttribute('tabindex');
+              }
+            }
+          }
           if (typeof ref === 'function') {
             ref(el);
           } else if (ref) {

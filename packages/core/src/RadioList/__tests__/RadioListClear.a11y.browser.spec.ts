@@ -99,8 +99,8 @@ test.describe('RadioList isClearable', () => {
     await expect(sms).not.toBeChecked();
     await expect(page.locator('input[type="radio"]:checked')).toHaveCount(0);
   });
-  for (const how of ['Space', 'a click'] as const) {
-    test(`after ${how} clears, re-entering forward lands on the first radio`, async ({
+  for (const how of ['Space', 'a click', 'a click on its label'] as const) {
+    test(`after ${how} clears, Tab and Shift+Tab enter on the first radio`, async ({
       page,
     }) => {
       await openStory(page, STORY);
@@ -108,21 +108,46 @@ test.describe('RadioList isClearable', () => {
       if (how === 'Space') {
         await sms.focus();
         await page.keyboard.press('Space');
-      } else {
+      } else if (how === 'a click') {
         await sms.click();
+      } else {
+        await page.getByText('SMS', {exact: true}).click();
       }
       await expect(page.locator('input[type="radio"]:checked')).toHaveCount(0);
       await page.keyboard.press('Tab');
       await expect(page.getByRole('button', {name: 'After'})).toBeFocused();
-      // A backward entry stays on the last radio.
       await page.keyboard.press('Shift+Tab');
-      await expect(
-        page.getByRole('radio', {name: 'Push notification'}),
-      ).toBeFocused();
+      await expect(page.getByRole('radio', {name: 'Email'})).toBeFocused();
       await page.keyboard.press('Shift+Tab');
       await expect(page.getByRole('button', {name: 'Before'})).toBeFocused();
       await page.keyboard.press('Tab');
       await expect(page.getByRole('radio', {name: 'Email'})).toBeFocused();
     });
   }
+
+  test('script focus on the first radio from a control below stays there', async ({
+    page,
+  }) => {
+    await openStory(page, STORY);
+    const sms = page.getByRole('radio', {name: 'SMS'});
+    await sms.focus();
+    await page.keyboard.press('Space');
+    await page.getByRole('button', {name: 'After'}).focus();
+    await page.getByRole('radio', {name: 'Email'}).focus();
+    await expect(page.getByRole('radio', {name: 'Email'})).toBeFocused();
+  });
+  test('after a clear, a new pick on another radio is the Tab stop again', async ({
+    page,
+  }) => {
+    await openStory(page, STORY);
+    const sms = page.getByRole('radio', {name: 'SMS'});
+    await sms.focus();
+    await page.keyboard.press('Space');
+    await page.getByRole('radio', {name: 'Push notification'}).click();
+    await page.getByRole('button', {name: 'Before'}).focus();
+    await page.keyboard.press('Tab');
+    await expect(
+      page.getByRole('radio', {name: 'Push notification'}),
+    ).toBeFocused();
+  });
 });
