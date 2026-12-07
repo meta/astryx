@@ -2,6 +2,6 @@
 '@astryxdesign/core': patch
 ---
 
-[fix] Tooltip and HoverCard: when a finger or pen taps elsewhere in the trigger's own document and that moves focus into the trigger's text field (a `<label>`, or an app button that calls `focus()`), the tooltip or card stays closed under the default `touchTrigger`, so it does not open over the field while the on-screen keyboard rises. A tap in another document, such as an iframe, still opens it.
+[fix] Tooltip and HoverCard: after a finger or pen press anywhere in the trigger's document, followed only by typing, focus that moves into the trigger's text field (from a `<label>`, or an app button that calls `focus()`) opens no tooltip or card under the default `touchTrigger`, so neither covers the field while the on-screen keyboard rises. The last press in the trigger's own document decides; a press in another document, such as an iframe, is not read. On a page where an older Astryx copy made the shared input store, the press on the trigger itself still decides, as before.
 
 @cixzhang
