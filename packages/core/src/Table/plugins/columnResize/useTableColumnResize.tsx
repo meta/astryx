@@ -38,7 +38,10 @@ import {
   DEFAULT_FLEXIBLE_COLUMN_MIN_WIDTH,
   DEFAULT_MIN_COLUMN_WIDTH,
 } from '../../columnUtils';
-import {observeResize} from '../../../utils/sharedResizeObserver';
+import {
+  observeResize,
+  observeResizeAfterLayout,
+} from '../../../utils/sharedResizeObserver';
 import {
   readNoWindowWidth,
   readWindowWidth,
@@ -370,9 +373,6 @@ const writtenSizes = new WeakMap<
   {replaced: InlineSizes; written: InlineSizes}
 >();
 
-/** Each header cell's last measured width, which a re-attached handle reuses. */
-const measuredWidths = new WeakMap<HTMLTableCellElement, number>();
-
 function readInlineSizes(th: HTMLTableCellElement): InlineSizes {
   return [th.style.width, th.style.minWidth, th.style.maxWidth];
 }
@@ -391,8 +391,8 @@ function writeResizeWidth(th: HTMLTableCellElement, px: string) {
 }
 
 /**
- * Ends a resize. The last column keeps the written sizes, as before: it is
- * not part of the update the app receives.
+ * Ends a resize. The last resizable column keeps the written sizes. It is not
+ * part of the update the app receives.
  */
 function finishResizeWrites(snapshots: ReadonlyArray<ColumnSnapshot>) {
   const last = snapshots[snapshots.length - 1];
@@ -473,25 +473,29 @@ function ResizeHandle({
   // The column's rendered width, which the handle announces. The shared
   // resize observer reports it after layout, so render never reads layout.
   // The handle's ref observes its header cell while the handle is attached.
-  // A controlled table re-attaches the handle on each new `columnWidths`; a
-  // re-attach takes the width last measured for the cell instead of reading
-  // layout between that commit's size writes.
+  // A controlled table re-attaches the handle on each new `columnWidths`, so
+  // the registration reads no layout between that commit's size writes.
+  // Without ResizeObserver, the handle measures the cell once.
   const [renderedWidth, setRenderedWidth] = useState<number | null>(null);
   const observeColumn = useCallback((handle: HTMLDivElement | null) => {
     const th = handle?.closest('th');
     if (th == null) {
       return undefined;
     }
-    return observeResize(th, entry => {
-      const width =
-        entry.borderBoxSize?.[0]?.inlineSize ??
-        measuredWidths.get(th) ??
-        th.getBoundingClientRect().width;
-      if (width > 0) {
-        measuredWidths.set(th, width);
+    const unobserve = observeResizeAfterLayout(th, entry => {
+      const width = entry?.borderBoxSize?.[0]?.inlineSize;
+      if (width != null && width > 0) {
         setRenderedWidth(Math.round(width));
       }
     });
+    if (unobserve == null) {
+      const width = th.getBoundingClientRect().width;
+      if (width > 0) {
+        setRenderedWidth(Math.round(width));
+      }
+      return undefined;
+    }
+    return unobserve;
   }, []);
   // A controlled table answers a resize with new `columnWidths`. In that
   // commit, a column the app did not save gets its replaced sizes back, so it
@@ -673,9 +677,9 @@ function ResizeHandle({
 
         // Don't clear inline styles — leave them in place so there's no flash
         // between clearing and React re-rendering with the new columnWidths.
-        // The plugin's transformHeaderCell will set the same pixel values on
-        // the next render for a saved column; the handle of a column the app
-        // does not save gives back its replaced sizes in that commit.
+        // A saved column gets the same pixel values from transformHeaderCell
+        // on the next render. A column the app does not save gets its
+        // replaced sizes back from its handle in that commit.
 
         if (Object.keys(updates).length > 0) {
           configRef.current.onColumnResizeEnd?.(updates);
