@@ -1,4 +1,5 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
+// @pr-a11y scope ^packages/core/src/(DropdownMenu|MoreMenu|ContextMenu|BottomSheet)/ ^apps/storybook/stories/(DropdownMenu|MoreMenu|ContextMenu)\.stories\.tsx$
 
 /**
  * @file MenuSheetElementBudget.a11y.chromium.spec.ts
