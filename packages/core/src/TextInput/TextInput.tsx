@@ -108,6 +108,7 @@ import {InputGroupInternalContext} from '../InputGroup/InputGroupInternalContext
 import {
   LabelFieldHostContext,
   labelFieldControlProps,
+  labelFieldLineStyles,
   labelFieldStyles,
 } from '../SelectableCard/labelFieldHost';
 import type {BaseProps} from '../BaseProps';
@@ -560,6 +561,7 @@ export function TextInput({
           status && inputStatusFocusWithinStyles[status.type],
           inputGroup && groupStyles.inGroup,
           labelFieldHost != null && labelFieldStyles.box,
+          labelFieldHost != null && labelFieldLineStyles[size],
           controlXstyle,
         ),
         controlClassName,

@@ -167,3 +167,34 @@ test("with content under it, the input's box stays above that content", async ({
   });
   expect(gap).toBeGreaterThanOrEqual(0);
 });
+
+test("at every field size, the input's text sits on the label line", async ({
+  page,
+}) => {
+  await page.goto(
+    `${storybook.origin}/iframe.html?id=core-selectablecardgroup--something-else-sizes&viewMode=story`,
+  );
+  await page.getByRole('radiogroup', {name: 'Queue (lg field)'}).waitFor();
+  const offsets = await page.evaluate(() =>
+    [...document.querySelectorAll('[role="radiogroup"]')].map(group => {
+      const [kafka, other] = [
+        ...group.querySelectorAll('.astryx-selectable-card'),
+      ];
+      const label = [...kafka.querySelectorAll('span')].find(
+        span => span.childElementCount === 0 && span.textContent?.trim(),
+      );
+      const input = other.querySelector('input[type="text"]');
+      const centerIn = (card: Element, element: Element | null | undefined) => {
+        const box = element?.getBoundingClientRect();
+        return box
+          ? box.top + box.height / 2 - card.getBoundingClientRect().top
+          : NaN;
+      };
+      return Math.abs(centerIn(other, input) - centerIn(kafka, label));
+    }),
+  );
+  expect(offsets).toHaveLength(3);
+  for (const offset of offsets) {
+    expect(offset).toBeLessThanOrEqual(1);
+  }
+});

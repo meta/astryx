@@ -15,6 +15,7 @@
 import type {FocusEvent, KeyboardEvent, RefObject} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {createLayerScopedContext} from '../Layer/layerScopedContext';
+import {sizeVars} from '../theme/tokens.stylex';
 
 /** The member around a `labelField` input. */
 export interface LabelFieldHost {
@@ -62,6 +63,20 @@ export const labelFieldStyles = stylex.create({
     },
     backgroundColor: 'transparent',
   },
+});
+
+const lineTrim = (height: string) => ({
+  // A one-line field is taller than a label line. Its box reaches up by half
+  // the difference, so its text centers on the line, beside the indicator.
+  marginBlockStart: `calc((1lh - ${height}) / 2)`,
+  marginBlockEnd: `calc(var(--_label-field-trim-end, 0) * (1lh - ${height}) / 2)`,
+});
+
+/** A one-line field's box inside a labelField, for each field size. */
+export const labelFieldLineStyles = stylex.create({
+  sm: lineTrim(sizeVars['--size-element-sm']),
+  md: lineTrim(sizeVars['--size-element-md']),
+  lg: lineTrim(sizeVars['--size-element-lg']),
 });
 
 /**

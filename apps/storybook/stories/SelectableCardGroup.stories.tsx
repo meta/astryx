@@ -181,6 +181,43 @@ export const SomethingElseWithDetails: Story = {
   },
 };
 
+/** A labelField at each field size: its text stays on the label line. */
+export const SomethingElseSizes: Story = {
+  name: 'Something else sizes (labelField)',
+  render: () => {
+    const [values, setValues] = useState<Record<string, string | null>>({});
+    return (
+      <VStack gap={6}>
+        {(['sm', 'md', 'lg'] as const).map(size => (
+          <SelectableCardGroup
+            key={size}
+            label={`Queue (${size} field)`}
+            orientation="vertical"
+            value={values[size] ?? null}
+            onChange={value => setValues(prev => ({...prev, [size]: value}))}>
+            <SelectableCard value="kafka" label="Kafka" maxWidth={360}>
+              <Text type="body">Kafka</Text>
+            </SelectableCard>
+            <SelectableCard
+              value="other"
+              label="Something else"
+              maxWidth={360}
+              labelField={
+                <TextInput
+                  label="Something else"
+                  size={size}
+                  value=""
+                  onChange={() => {}}
+                />
+              }
+            />
+          </SelectableCardGroup>
+        ))}
+      </VStack>
+    );
+  },
+};
+
 export const MultipleChoice: Story = {
   name: 'Multiple choice (checkboxes)',
   render: () => {

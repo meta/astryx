@@ -22,6 +22,7 @@ references:
     component:TextInput,
     component:TextArea,
     architecture:knowledge-contracts,
+    architecture:component-import-boundaries,
   ]
 ---
 
@@ -91,11 +92,12 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Behavioral contract
 
-| ID  | Candidate invariant                                                                                                                                                                                                                                                                                                                                                           | Basis              | Draft review state |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | ------------------ |
-| FR1 | A member that takes `labelField` provides the host around it, and only there: its `label`, its control's id (a caller's `aria-labelledby` on the input follows it), the id the field gives a hidden copy of its text (the control's description; empty text, or a password field's text, adds none), `isDisabled`, `isPicked` (its selection), `pick`, and its control's ref. | `spec:AST-144` FR7 | human decision     |
-| FR2 | `pick` selects a radio member or checks a checkbox member and never unpicks; on a disabled member it does nothing.                                                                                                                                                                                                                                                            | `spec:AST-144` FR9 | settled            |
-| FR3 | Without a host, TextInput and TextArea render as they do everywhere else.                                                                                                                                                                                                                                                                                                     | current behavior   | settled            |
+| ID  | Candidate invariant                                                                                                                                                                                                                                                                                                                                                           | Basis                                 | Draft review state |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ------------------ |
+| FR1 | A member that takes `labelField` provides the host around it, and only there: its `label`, its control's id (a caller's `aria-labelledby` on the input follows it), the id the field gives a hidden copy of its text (the control's description; empty text, or a password field's text, adds none), `isDisabled`, `isPicked` (its selection), `pick`, and its control's ref. | `spec:AST-144` FR7                    | human decision     |
+| FR2 | `pick` selects a radio member or checks a checkbox member and never unpicks; on a disabled member it does nothing.                                                                                                                                                                                                                                                            | `spec:AST-144` FR9                    | settled            |
+| FR3 | Without a host, TextInput and TextArea render as they do everywhere else.                                                                                                                                                                                                                                                                                                     | current behavior                      | settled            |
+| FR4 | A one-line field's text centers on the member's label line, beside the indicator, at every field size (`sm`, `md`, `lg`). With nothing under it, the member is as tall as a member with a label.                                                                                                                                                                              | `component:SelectableCard` FR7; DEC-1 | human decision     |
 
 ## Accessibility contract
 
@@ -116,14 +118,20 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Verification map
 
-| Contract | Verification                                                                                | Representative states                                     | Mutation or failure expectation                                                 |
-| -------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| FR1–FR3  | `SelectableCardLabelField.test.tsx`                                                         | TextInput and TextArea; picked, unpicked, disabled        | An input outside a `labelField` that changes, or one that does not pick, fails. |
-| AR1      | `SelectableCardLabelField.interaction.browser.spec.ts`; `SelectableCardLabelField.test.tsx` | Typed text; a password field; Chromium accessibility tree | A control not described by the typed text, or described by a password, fails.   |
+| Contract | Verification                                                                                                            | Representative states                                         | Mutation or failure expectation                                                 |
+| -------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| FR1–FR3  | `SelectableCardLabelField.test.tsx`                                                                                     | TextInput and TextArea; picked, unpicked, disabled            | An input outside a `labelField` that changes, or one that does not pick, fails. |
+| FR4      | `SelectableCardLabelField.interaction.browser.spec.ts` ("at every field size, the input's text sits on the label line") | A `sm`, `md` and `lg` TextInput field beside a labeled member | A field whose text center sits more than 1 px off the label's fails.            |
+| AR1      | `SelectableCardLabelField.interaction.browser.spec.ts`; `SelectableCardLabelField.test.tsx`                             | Typed text; a password field; Chromium accessibility tree     | A control not described by the typed text, or described by a password, fails.   |
 
 ## Decision log
 
-None.
+- **DEC-1 — A field at every size sits on the label line.** A one-line
+  field of each size takes its own trim, so its text centers on the label
+  line (FR4). An engineering owner accepts its first-load cost on a page that
+  renders TextInput without a `labelField`, over
+  `architecture:component-import-boundaries` INV10's allowance (that record's
+  named entry).
 
 ## Open questions
 

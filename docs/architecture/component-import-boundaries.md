@@ -270,6 +270,12 @@ one pending load per module, caches a success, and resets after a failure.
   Link and Avatar. It is an unused optional feature, and an engineering owner
   accepts its cost over the allowance (`component:Timestamp` DEC-1).
 
+  Named entry: TextInput's support for a SelectableCard `labelField` (the host
+  read and a one-line field's trim at each size) costs under 0.4 KB gzip on a
+  page that renders TextInput without a `labelField`. It is an unused optional
+  feature, and an engineering owner accepts its cost over the allowance
+  (`module:SelectableCard/labelField` DEC-1).
+
 - **INV11 — Core adds no deferred load.** Outside INV1's list, a Core
   module reaches every module it uses through a static import. Core has no
   `import()`, `React.lazy`, or shared module-loader call outside that list.
