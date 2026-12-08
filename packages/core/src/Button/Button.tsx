@@ -900,6 +900,7 @@ export function Button({
     measureRef: labelRef,
     isEnabled: canShowCutLabel,
     yieldsToCallerTooltip: true,
+    measuresLineHeight: true,
   });
 
   const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
