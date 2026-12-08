@@ -180,6 +180,13 @@ axis; a flip mirrors the insets, margins and self alignment together.
 Clearance is applied to both edges of the placement axis so a flip retains the
 gap.
 
+Known limitation (`firefox-fixed-anchor-scroll`): in Firefox, a fixed-position
+layer's `anchor()` insets resolve as if the page had not scrolled, so after a
+page scroll a layer placed from them, such as a tall Tooltip fitted to the room
+above its trigger, takes the wrong size and position. Chromium resolves them
+against the scrolled anchor. Desktop Firefox has generated Baseline coverage
+only (`spec:AST-013` FR3, FR4).
+
 Known limitation: a trigger inside SVG `<foreignObject>` cannot be a CSS
 anchor in Chromium, so an anchored surface for it opens at the viewport corner.
 Place the trigger in an HTML layer over the SVG, positioned at the node's

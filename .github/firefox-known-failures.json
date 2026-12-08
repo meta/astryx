@@ -14,7 +14,7 @@
     {
       "file": "packages/core/src/Tooltip/__tests__/TooltipTallContent.a11y.browser.spec.ts",
       "title": "phone: with no room beside, it opens above when above has more room",
-      "tracking": "firefox-hover-placement-anchor"
+      "tracking": "firefox-fixed-anchor-scroll"
     }
   ]
 }
