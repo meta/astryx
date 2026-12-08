@@ -215,12 +215,16 @@ from the icon registry, and the help surface is Tooltip's
 
 **Reference:** `component:InfoTip/DEC-1`
 **Decider:** `cixzhang`, `2026-10-31`; amended `2026-11-03`
+**Amended by:** `component:Tooltip` DEC-2 (Tooltip's hook gains a click
+toggle; InfoTip's design is unchanged)
 
 Help behind an "i" is the same job as a tooltip that pins on a press, so
 InfoTip supplies only the named button, its icon, its default, and the press
 that pins, and is built entirely on `useTooltip`'s public `show()` and `hide()`
-(`component:Tooltip` FR12). Tooltip has no toggle option of its own: InfoTip
-pins the way any app's toggle-style button does. A component built entirely
+(`component:Tooltip` FR12). `<Tooltip>` has no toggle prop of its own
+(`component:Tooltip` DEC-1). InfoTip pins through `show()` and `hide()`
+directly; an app's own toggle-style button gets the same pin from
+`useTooltip`'s `clickTrigger: 'toggle'` (`component:Tooltip` DEC-2, FR15). A component built entirely
 on another public API is one API with it
 (`architecture:public-component-api` INV21, the reasoning `spec:AST-107` DEC-2
 and DEC-3 apply to a component over a public factory), as `component:MoreMenu`
