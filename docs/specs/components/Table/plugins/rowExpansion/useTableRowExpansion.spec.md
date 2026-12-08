@@ -34,15 +34,15 @@ references:
 
 ## Contract at a glance
 
-| Area                    | Contract                                                                                                                                                                                                            |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public contract         | Optional `getRowLabel?: (item: T) => string` supplies row identity, not action wording.                                                                                                                             |
-| Behavior                | A nonblank trimmed label gives a localized named expansion control; omitted or blank labels retain generic names. Under `hasRowClickExpansion`, cells carry no expansion action (FR4).                              |
-| End-user impact         | The accessible name identifies the row controlled by an expand/collapse button. In a Table whose rows expand on click, a person selects cell text, opens the browser's menu and long-presses cell content natively. |
-| Builder impact          | Callers opt in only when they have a human-readable row identity.                                                                                                                                                   |
-| Compatibility/readiness | Additive optional API; existing expansion behavior and generic labels remain. Implementation release verification is separate.                                                                                      |
-| Review checks           | Reject hook-callsite locale capture, new visual content, selection semantics, or named context-menu copy.                                                                                                           |
-| Governing rules         | Table FR7 owns placement; internationalization owns catalogs and provider scope; this module owns the naming slice only.                                                                                            |
+| Area                    | Contract                                                                                                                                                                                                                                              |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public contract         | Optional `getRowLabel?: (item: T) => string` supplies row identity, not action wording.                                                                                                                                                               |
+| Behavior                | A nonblank trimmed label gives a localized named expansion control; omitted or blank labels retain generic names. Under `hasRowClickExpansion`, cells carry no expansion action (FR4).                                                                |
+| End-user impact         | The accessible name identifies the row controlled by an expand/collapse button. In a Table whose rows expand on click, a person selects cell text, opens the browser's menu and long-presses cell content natively.                                   |
+| Builder impact          | Callers opt in only when they have a human-readable row identity.                                                                                                                                                                                     |
+| Compatibility/readiness | Additive optional naming API with generic labels by default. Under `hasRowClickExpansion`, cells lose the expansion action, a breaking interaction change released in a declared minor (FR4, DEC-2). Implementation release verification is separate. |
+| Review checks           | Reject hook-callsite locale capture, new visual content, selection semantics, or named context-menu copy.                                                                                                                                             |
+| Governing rules         | Table FR7 owns placement; internationalization owns catalogs and provider scope; this module owns the naming slice and the cell context-menu action it contributes.                                                                                   |
 
 This table is a review projection; the body below is authoritative.
 
@@ -53,8 +53,16 @@ The detail-row expansion control names the row it acts on without making callers
 ## Compatibility and migration
 
 - Released default preserved: yes; omitting the option keeps localized generic expand/collapse names.
-- Compatibility class: additive optional callback, with no row-key, panel, motion or interaction change.
-- Row-click Tables (FR4, DEC-2): with `hasRowClickExpansion`, cells no longer carry the Expand/Collapse row context-menu action. Compatibility class: an intentional interaction change shipped as `[feat]` (`spec:AST-017` FR1, FR3): no caller changes source, and a person still expands a row by a click on the row or through the Expansion control. A Table that expands only through the Expansion control keeps the cell action. Migration: none required; a caller that wants a cell action under row-click expansion adds it through the cell's `contextMenuActions` (`component:TableCell` FR4).
+- Compatibility class: the row label is an additive optional callback, with no row-key, panel, motion or interaction change.
+- Row-click Tables (FR4, DEC-2): with `hasRowClickExpansion`, cells no longer
+  carry the Expand/Collapse row context-menu action. Compatibility class:
+  breaking (`spec:AST-017` FR1, FR7), released in a declared minor as
+  `[breaking]` (`spec:AST-017` FR31): a person who expanded a row from a
+  cell's context menu now expands it by a click on the row or through the
+  Expansion control. A Table that expands only through the Expansion control
+  keeps the cell action. Migration: a caller that keeps a cell action under
+  row-click expansion adds it through the cell's `contextMenuActions`
+  (`component:TableCell` FR4).
 - Migration decision: DEC-1. Consumer usage belongs in `useTableRowExpansion.doc.mjs`.
 
 ## Ownership boundary
@@ -135,8 +143,9 @@ text selection, a secondary click on a link opens the Astryx menu instead of the
 browser's, and a long press opens the menu. The Expansion control stays the
 keyboard and assistive-technology path, so no prop is added. Rejected: a
 row-only mode in which the row is the control and the Expansion control is an
-indicator, because a native table row cannot carry `aria-expanded`, so it needs
-the grid accessibility module. Rejected: keeping the cell action, which leaves
+indicator, because a row announces its expanded state only in a grid or tree
+grid (`module:Table/TableAccessibility`), so every row-click Table would need
+that module and its keyboard model. Rejected: keeping the cell action, which leaves
 every app that uses row-click expansion to remove it in its own cell plugin.
 
 ## Open questions
