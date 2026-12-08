@@ -24,6 +24,7 @@ import {
   TOGGLE_LINK_COMMAND,
 } from '@lexical/link';
 import {
+  $createLineBreakNode,
   $createParagraphNode,
   $createRangeSelection,
   $createTextNode,
@@ -625,6 +626,165 @@ describe('RichTextEditorToolbar link popover', () => {
     await waitFor(() =>
       expect(linksIn(editor).map(link => link.url)).toEqual([
         'https://valid.example/',
+      ]),
+    );
+  });
+
+  it('makes no link of only the space between two auto-links in a range', async () => {
+    const editor = await renderEditor();
+    act(() => editor.getRootElement()?.focus());
+    await act(async () => {});
+    act(() => {
+      editor.update(
+        () => {
+          const one = $createTextNode('https://one.example/');
+          const two = $createTextNode('https://two.example/');
+          $getRoot()
+            .clear()
+            .append(
+              $createParagraphNode().append(
+                $createAutoLinkNode('https://one.example/').append(one),
+                $createTextNode(' '),
+                $createAutoLinkNode('https://two.example/').append(two),
+              ),
+            );
+          const selection = $createRangeSelection();
+          selection.anchor.set(one.getKey(), 0, 'text');
+          selection.focus.set(two.getKey(), two.getTextContentSize(), 'text');
+          $setSelection(selection);
+        },
+        {discrete: true},
+      );
+    });
+    await act(async () => {});
+    const {button, field} = await openFromLinkButton();
+
+    fireEvent.change(field, {target: {value: 'https://valid.example/'}});
+    fireEvent.keyDown(field, {key: 'Enter'});
+
+    await waitFor(() =>
+      expect(button).toHaveAttribute('aria-expanded', 'false'),
+    );
+    expect(linksIn(editor)).toEqual([
+      {url: 'https://one.example/', target: null, text: 'https://one.example/'},
+      {url: 'https://two.example/', target: null, text: 'https://two.example/'},
+    ]);
+  });
+
+  it('still joins two links and the space between them into one link', async () => {
+    const editor = await renderEditor();
+    act(() => editor.getRootElement()?.focus());
+    await act(async () => {});
+    act(() => {
+      editor.update(
+        () => {
+          const alpha = $createTextNode('alpha');
+          const beta = $createTextNode('beta');
+          $getRoot()
+            .clear()
+            .append(
+              $createParagraphNode().append(
+                $createLinkNode('https://alpha.example/').append(alpha),
+                $createTextNode(' '),
+                $createLinkNode('https://beta.example/').append(beta),
+              ),
+            );
+          const selection = $createRangeSelection();
+          selection.anchor.set(alpha.getKey(), 0, 'text');
+          selection.focus.set(beta.getKey(), beta.getTextContentSize(), 'text');
+          $setSelection(selection);
+        },
+        {discrete: true},
+      );
+    });
+    await act(async () => {});
+    const {field} = await openFromLinkButton();
+
+    fireEvent.change(field, {target: {value: 'https://valid.example/'}});
+    fireEvent.keyDown(field, {key: 'Enter'});
+
+    await waitFor(() =>
+      expect(linksIn(editor)).toEqual([
+        {url: 'https://valid.example/', target: '_blank', text: 'alpha beta'},
+      ]),
+    );
+  });
+
+  it('makes no link of only the line break between two auto-links in a range', async () => {
+    const editor = await renderEditor();
+    act(() => editor.getRootElement()?.focus());
+    await act(async () => {});
+    act(() => {
+      editor.update(
+        () => {
+          const one = $createTextNode('https://one.example/');
+          const two = $createTextNode('https://two.example/');
+          $getRoot()
+            .clear()
+            .append(
+              $createParagraphNode().append(
+                $createAutoLinkNode('https://one.example/').append(one),
+                $createLineBreakNode(),
+                $createAutoLinkNode('https://two.example/').append(two),
+              ),
+            );
+          const selection = $createRangeSelection();
+          selection.anchor.set(one.getKey(), 0, 'text');
+          selection.focus.set(two.getKey(), two.getTextContentSize(), 'text');
+          $setSelection(selection);
+        },
+        {discrete: true},
+      );
+    });
+    await act(async () => {});
+    const {button, field} = await openFromLinkButton();
+
+    fireEvent.change(field, {target: {value: 'https://valid.example/'}});
+    fireEvent.keyDown(field, {key: 'Enter'});
+
+    await waitFor(() =>
+      expect(button).toHaveAttribute('aria-expanded', 'false'),
+    );
+    // Only auto-links hold text here, so both are edited (the range-Apply rule);
+    // the line break between them stays outside any link.
+    expect(linksIn(editor).map(link => link.text)).toEqual([
+      'https://one.example/',
+      'https://two.example/',
+    ]);
+    expect(editor.getRootElement()?.querySelector('a br')).toBeNull();
+  });
+
+  it('keeps a whitespace-only link a person made when a range over it is linked', async () => {
+    const editor = await renderEditor();
+    act(() => editor.getRootElement()?.focus());
+    await act(async () => {});
+    act(() => {
+      editor.update(
+        () => {
+          const space = $createTextNode(' ');
+          $getRoot()
+            .clear()
+            .append(
+              $createParagraphNode().append(
+                $createTextNode('See'),
+                $createLinkNode('https://space.example/').append(space),
+                $createTextNode('today.'),
+              ),
+            );
+          space.select(0, space.getTextContentSize());
+        },
+        {discrete: true},
+      );
+    });
+    await act(async () => {});
+    const {field} = await openFromLinkButton();
+
+    fireEvent.change(field, {target: {value: 'https://valid.example/'}});
+    fireEvent.keyDown(field, {key: 'Enter'});
+
+    await waitFor(() =>
+      expect(linksIn(editor)).toEqual([
+        {url: 'https://valid.example/', target: '_blank', text: ' '},
       ]),
     );
   });

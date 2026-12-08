@@ -19,7 +19,7 @@
  */
 
 import {useCallback, useEffect, useRef, useState, type RefObject} from 'react';
-import {mergeRegister} from '@lexical/utils';
+import {$dfs, mergeRegister} from '@lexical/utils';
 import {
   TOGGLE_LINK_COMMAND,
   $isAutoLinkNode,
@@ -36,6 +36,7 @@ import {
   isExactShortcutMatch,
   $createTextNode,
   $getSelection,
+  $isLineBreakNode,
   $isRangeSelection,
   $isTextNode,
   $setSelection,
@@ -94,6 +95,48 @@ export interface ToolbarLink {
   readonly apply: () => boolean;
   readonly remove: () => void;
   readonly cancel: () => void;
+}
+
+function $linkKeys(): Set<string> {
+  const keys = new Set<string>();
+  for (const {node} of $dfs()) {
+    if ($isLinkNode(node)) {
+      keys.add(node.getKey());
+    }
+  }
+  return keys;
+}
+
+/**
+ * A new link of only whitespace shows nothing. Tab still stops on it, and
+ * the Markdown export writes it. One that touches a link Lexical merges it
+ * into is kept, so the two become one link.
+ */
+function $unwrapNewBlankLinks(linksBefore: Set<string>): void {
+  for (const {node} of $dfs()) {
+    if (
+      !$isLinkNode(node) ||
+      linksBefore.has(node.getKey()) ||
+      !node
+        .getChildren()
+        .every(child => $isTextNode(child) || $isLineBreakNode(child)) ||
+      node.getTextContent().trim() !== ''
+    ) {
+      continue;
+    }
+    const previous = node.getPreviousSibling();
+    const next = node.getNextSibling();
+    const joinsLinks =
+      ($isLinkNode(previous) && previous.shouldMergeAdjacentLink(node)) ||
+      ($isLinkNode(next) && node.shouldMergeAdjacentLink(next));
+    if (joinsLinks) {
+      continue;
+    }
+    for (const child of node.getChildren()) {
+      node.insertBefore(child);
+    }
+    node.remove();
+  }
 }
 
 /**
@@ -298,6 +341,7 @@ export function useToolbarLink(
         const keptAutoLinks = $isRangeSelection(selection)
           ? $liveAutoLinksCrossedBy(selection)
           : [];
+        const linksBefore = $linkKeys();
         editor.dispatchCommand(TOGGLE_LINK_COMMAND, {
           url: href,
           ...linkAttributes,
@@ -307,6 +351,7 @@ export function useToolbarLink(
             autoLink.setURL(url).setTarget(target).setRel(rel);
           }
         }
+        $unwrapNewBlankLinks(linksBefore);
       });
       return true;
     },
