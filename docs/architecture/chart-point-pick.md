@@ -62,8 +62,7 @@ without changing its public surface.
 - **INV1 — Geometry capability.** A built-in dot factory registers, for the
   series definition object it returns, a capability that describes the series'
   dot geometry: painted centers from layout, painted radii and the paint surface
-  (the chart's SVG or its WebGL overlay). The registry is keyed by that object
-  and lives in realm-shared state under a versioned key, so a copied factory and
+  (the chart's SVG or its WebGL overlay). The registry is keyed by that object and lives in a realm slot that Charts' `chartsSlot` makes under a versioned key, so a copied factory and
   the package tooltip, or the reverse, read the same registry when their
   protocol versions match. The capability is never a public field, a `type` check or a global picker.
 - **INV2 — Private plumbing.** Chart supplies `ChartTooltip` its own series list and each move's input type and contact through package-private channels. The public
