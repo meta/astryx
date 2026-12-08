@@ -16,17 +16,27 @@ import {beforeAll, describe, expect, it, vi} from 'vitest';
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {useEffect, type ReactElement} from 'react';
 import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
-import {$createAutoLinkNode, $createLinkNode, $isLinkNode} from '@lexical/link';
+import {
+  $createAutoLinkNode,
+  $createLinkNode,
+  $isLinkNode,
+  createLinkMatcherWithRegExp,
+} from '@lexical/link';
 import {
   $createParagraphNode,
+  $createRangeSelection,
   $createTextNode,
   $getRoot,
   $getSelection,
   $isElementNode,
+  $setSelection,
+  type ElementNode,
   type LexicalEditor,
   type LexicalNode,
+  type TextNode,
 } from 'lexical';
 import {RichTextEditor} from './RichTextEditor';
+import {RichTextEditorAutoLinkPlugin} from './RichTextEditorAutoLinkPlugin';
 import {
   RICHTEXT_ICON_KEYS,
   RichTextEditorToolbar,
@@ -58,13 +68,19 @@ function CaptureEditor({onReady}: {onReady: (editor: LexicalEditor) => void}) {
 
 async function renderEditor(
   toolbar: ReactElement = <RichTextEditorToolbar />,
+  extraPlugins: ReactElement | null = null,
 ): Promise<LexicalEditor> {
   let captured: LexicalEditor | null = null;
   render(
     <RichTextEditor
       label="Notes"
       toolbar={toolbar}
-      plugins={<CaptureEditor onReady={editor => (captured = editor)} />}
+      plugins={
+        <>
+          {extraPlugins}
+          <CaptureEditor onReady={editor => (captured = editor)} />
+        </>
+      }
     />,
   );
   await waitFor(() => expect(captured).not.toBeNull());
@@ -337,6 +353,85 @@ describe('RichTextEditorToolbar link popover', () => {
         .getRootElement()
         ?.querySelector('a[href="https://valid.example/"]'),
     ).toHaveTextContent('the docs');
+  });
+
+  it('keeps a refused auto-link as text when Remove is pressed with the auto-link plugin on', async () => {
+    const noteMatcher = createLinkMatcherWithRegExp(
+      /\bnote-\d+\b/,
+      note => `data:text/plain,${note}`,
+    );
+    const editor = await renderEditor(
+      <RichTextEditorToolbar />,
+      <RichTextEditorAutoLinkPlugin matchers={[noteMatcher]} />,
+    );
+    act(() => editor.getRootElement()?.focus());
+    await act(async () => {});
+    act(() => {
+      editor.update(
+        () => {
+          const words = $createTextNode('note-1');
+          $getRoot()
+            .clear()
+            .append(
+              $createParagraphNode().append(
+                $createTextNode('See '),
+                $createAutoLinkNode('data:text/plain,note-1').append(words),
+                $createTextNode(' today.'),
+              ),
+            );
+          words.select(0, words.getTextContentSize());
+        },
+        {discrete: true},
+      );
+    });
+    await act(async () => {});
+    await openFromLinkButton();
+
+    fireEvent.click(screen.getByRole('button', {name: 'Remove link', ...h}));
+
+    await act(async () => {});
+    expect(editor.getRootElement()?.querySelector('a')).toBeNull();
+    expect(editor.read(() => $getRoot().getTextContent())).toBe(
+      'See note-1 today.',
+    );
+  });
+
+  it('links the whole selection when it runs past a refused auto-link', async () => {
+    const editor = await renderEditor();
+    await seed(editor, {autoLinkTo: 'data:text/plain,note'});
+    act(() => {
+      editor.update(
+        () => {
+          const paragraph = $getRoot().getFirstChildOrThrow<ElementNode>();
+          const first = paragraph.getFirstDescendant<TextNode>();
+          const last = paragraph.getLastDescendant<TextNode>();
+          if (first == null || last == null) {
+            throw new Error('The paragraph holds no text');
+          }
+          const selection = $createRangeSelection();
+          selection.anchor.set(first.getKey(), 0, 'text');
+          selection.focus.set(last.getKey(), last.getTextContentSize(), 'text');
+          $setSelection(selection);
+        },
+        {discrete: true},
+      );
+    });
+    const {field} = await openFromLinkButton();
+
+    fireEvent.change(field, {target: {value: 'https://valid.example/'}});
+    fireEvent.keyDown(field, {key: 'Enter'});
+
+    await waitFor(() =>
+      expect(
+        [
+          ...(editor
+            .getRootElement()
+            ?.querySelectorAll('a[href="https://valid.example/"]') ?? []),
+        ]
+          .map(anchor => anchor.textContent)
+          .join(''),
+      ).toBe('See the docs today.'),
+    );
   });
 
   it('keeps a refused auto-link as text when a refused URL is applied', async () => {

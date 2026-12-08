@@ -666,7 +666,11 @@ export function refusedLinksExtension(
     register(editor) {
       const unregister = linkClasses.map(klass =>
         editor.registerNodeTransform(klass, link => {
-          if (!coreRefusesUrl(link.getURL())) {
+          // An auto-link with no URL is one this transform cleared: it
+          // stays unlinked, also after the auto-link plugin toggles it.
+          const isClearedAutoLink =
+            $isAutoLinkNode(link) && link.getURL() === '';
+          if (!isClearedAutoLink && !coreRefusesUrl(link.getURL())) {
             return;
           }
           if ($isAutoLinkNode(link)) {
