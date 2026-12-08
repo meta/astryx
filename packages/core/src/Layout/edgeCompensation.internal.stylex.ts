@@ -19,16 +19,18 @@ import {spacingVars} from '../theme/tokens.stylex';
 //   or logical longhand in the base block of `tab` sets it, so the edge math
 //   follows that padding.
 // - `--_tab-reach-*`: how far the strip reaches past the TabList box.
-// The values are literals or functions, so a bundle keeps no constant for
-// them once StyleX has compiled the styles.
+// The values are string literals, because StyleX compiles this file under an
+// app's Babel config too, where it cannot evaluate a function.
 
 /**
  * The padding that the strip gives back: the part of the host inset that the
  * inset of the stops does not cover. It is zero under an outset value, whose
  * host inset never exceeds that inset.
  */
-const padBack = (side: 'start' | 'end') =>
-  `max(var(--_tab-host-inset-${side}) - var(--_tab-list-inset-${side}), 0px)`;
+const PAD_BACK_START =
+  'max(var(--_tab-host-inset-start) - var(--_tab-list-inset-start), 0px)';
+const PAD_BACK_END =
+  'max(var(--_tab-host-inset-end) - var(--_tab-list-inset-end), 0px)';
 
 /**
  * The inline margin of an edge stop: how far the strip moves the stops, less
@@ -37,8 +39,10 @@ const padBack = (side: 'start' | 'end') =>
  * whose own inset is larger moves out into the pad-back. Under an outset
  * value there is no pad-back, and such a stop stays where the strip puts it.
  */
-const edgeStop = (side: 'start' | 'end') =>
-  `calc(min(var(--_tab-list-inset-${side}), var(--_tab-host-inset-${side})) - min(var(--_tab-inset-inline-${side}), var(--_tab-host-inset-${side})))`;
+const EDGE_STOP_START =
+  'calc(min(var(--_tab-list-inset-start), var(--_tab-host-inset-start)) - min(var(--_tab-inset-inline-start), var(--_tab-host-inset-start)))';
+const EDGE_STOP_END =
+  'calc(min(var(--_tab-list-inset-end), var(--_tab-host-inset-end)) - min(var(--_tab-inset-inline-end), var(--_tab-host-inset-end)))';
 
 export const tabListEdge = stylex.create({
   // The root sets every variable for every edge value, so a strip in a
@@ -88,8 +92,8 @@ export const tabListEdge = stylex.create({
   // The strip's inline padding and margin: the focus-ring bleed that the
   // strip always has, plus the pad-back and the reach of the edge value.
   strip: {
-    paddingInlineStart: `calc(var(--_tab-strip-bleed, 0px) + ${padBack('start')})`,
-    paddingInlineEnd: `calc(var(--_tab-strip-bleed, 0px) + ${padBack('end')})`,
+    paddingInlineStart: `calc(var(--_tab-strip-bleed, 0px) + ${PAD_BACK_START})`,
+    paddingInlineEnd: `calc(var(--_tab-strip-bleed, 0px) + ${PAD_BACK_END})`,
     marginInlineStart:
       'calc(-1 * (var(--_tab-strip-bleed, 0px) + var(--_tab-reach-start)))',
     marginInlineEnd:
@@ -103,12 +107,11 @@ export const tabEdgeStop = stylex.create({
   stop: {
     marginInlineStart: {
       default: null,
-      ':first-child': edgeStop('start'),
+      ':first-child': EDGE_STOP_START,
     },
     marginInlineEnd: {
       default: null,
-      ':nth-last-child(1 of [data-tab-value], [data-tab-menu])':
-        edgeStop('end'),
+      ':nth-last-child(1 of [data-tab-value], [data-tab-menu])': EDGE_STOP_END,
     },
   },
 });
