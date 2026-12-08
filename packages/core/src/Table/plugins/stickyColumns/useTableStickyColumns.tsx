@@ -578,7 +578,8 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
   // listeners (synchronizing with the DOM) rather than React state, so
   // scrolling never triggers re-renders.
   const detachRef = useRef<(() => void) | null>(null);
-  // Re-reads the edge shadows and the pinned dividers; set while attached.
+  // After a commit: writes the edge shadows and reads the pinned dividers
+  // again. Set while attached.
   const refreshRef = useRef<(() => void) | null>(null);
   // The scroll container's merged ref, kept while the inner ref is the same.
   const mergedScrollWrapperRef = useRef<{
@@ -593,9 +594,10 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
       return;
     }
     // The last measured scroll extent and position. The commit-time refresh
-    // writes the shadows from these and reads no layout: a commit that
-    // changes the extent also resizes the wrapper or the table, and the
-    // observer's notification, after layout and before paint, measures again.
+    // writes the shadows from these and reads no layout. A commit that
+    // changes the extent also resizes the wrapper or the table. The
+    // observer's notification comes after layout and before paint, and it
+    // measures again.
     let maxScroll: number | null = null;
     let pos = 0;
     // Writes each edge's shadow from the last measurement. It skips an
@@ -636,7 +638,12 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
     // After a commit: the pinned dividers read styles only, and the shadows
     // follow a key change from the last measurement.
     const refresh = () => {
-      writeShadows();
+      observeTable();
+      if (resizeObserver == null) {
+        update();
+      } else {
+        writeShadows();
+      }
       syncPinnedDividers(el);
       hasRead = true;
     };
@@ -701,11 +708,24 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
         : null;
     resizeObserver?.observe(el);
     // The table too: columns added or widened change what scrolls without
-    // resizing the wrapper.
-    const table = el.querySelector('table');
-    if (table != null) {
-      resizeObserver?.observe(table);
-    }
+    // resizing the wrapper. A commit can mount a new table in the same
+    // wrapper (column windowing turned on or off). Its first notification
+    // measures the shadows.
+    let observedTable: HTMLTableElement | null = null;
+    const observeTable = () => {
+      const table = el.querySelector('table');
+      if (table === observedTable) {
+        return;
+      }
+      if (observedTable != null) {
+        resizeObserver?.unobserve(observedTable);
+      }
+      observedTable = table;
+      if (table != null) {
+        resizeObserver?.observe(table);
+      }
+    };
+    observeTable();
     // The pinned dividers are read after the commit that attached this
     // (the refresh layout effect below), not here as well. The observer's
     // first notification measures the shadows; without an observer they are

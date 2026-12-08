@@ -19,6 +19,7 @@ import {Table} from '../../Table';
 import {useTableStickyColumns} from './useTableStickyColumns';
 import {useTableColumnResize} from '../columnResize/useTableColumnResize';
 import {useTableRowIndex} from '../rowIndex/useTableRowIndex';
+import {useTableColumnsVirtualization} from '../virtualization/useTableColumnsVirtualization';
 import {pixel, proportional, resolveColumnFloorWidths} from '../../columnUtils';
 import type {TableColumn} from '../../types';
 import type * as ColumnUtils from '../../columnUtils';
@@ -392,6 +393,53 @@ describe('useTableStickyColumns', () => {
         expect(observers).toBe(attached);
       },
     );
+
+    it('observes a table that a commit mounts in the same scroll container', () => {
+      const observed = new Set<Element>();
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          observe(target: Element) {
+            observed.add(target);
+          }
+          unobserve(target: Element) {
+            observed.delete(target);
+          }
+          disconnect() {
+            observed.clear();
+          }
+        },
+      );
+      function Harness({isWindowed}: {isWindowed: boolean}) {
+        const sticky = useTableStickyColumns<Row>({startKeys: ['name']});
+        const windowing = useTableColumnsVirtualization({
+          initialViewportWidth: 500,
+        });
+        return (
+          <Table
+            data={data}
+            columns={columns}
+            idKey="id"
+            plugins={{stickyColumns: sticky}}
+            virtualization={isWindowed ? windowing : undefined}
+          />
+        );
+      }
+      const {container, rerender} = render(<Harness isWindowed={false} />);
+      const wrapper = container.querySelector('.astryx-table-scroll-wrapper');
+      const first = container.querySelector('table');
+      expect(first != null && observed.has(first)).toBe(true);
+
+      rerender(<Harness isWindowed />);
+      const second = container.querySelector('table');
+      // Windowing mounts a new table in the same scroll container.
+      expect(container.querySelector('.astryx-table-scroll-wrapper')).toBe(
+        wrapper,
+      );
+      expect(second).not.toBe(first);
+      expect(second != null && observed.has(second)).toBe(true);
+      expect(first != null && observed.has(first)).toBe(false);
+    });
   });
 });
 

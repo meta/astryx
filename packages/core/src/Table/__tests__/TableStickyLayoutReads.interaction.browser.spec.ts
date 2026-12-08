@@ -1,5 +1,4 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
-// @pr-a11y scope ^packages/core/src/Table/plugins/stickyColumns/ ^apps/storybook/stories/TableStickyColumns
 
 /**
  * @file TableStickyLayoutReads.interaction.browser.spec.ts
