@@ -215,15 +215,16 @@ decides (`architecture:knowledge-contracts` INV2).
   with no `scroll` where it is missing) on the window's input stream and on
   each shadow root along the anchor's flat-tree path, because `scroll` and
   `scrollend` are not composed; a `scroll` only cancels a pending check or
-  arms the timer. Today the re-placement takes the layer out of rendering for
-  one forced layout in the same task; `Layer/preserveAnimations.ts` restores
-  the CSS animations and transitions that reset cancels. Implementation gap:
-  DEC-11's non-measuring re-placement replaces the forced layout, the anchor
-  visibility observer, the held insets and the `unsafe` switch when it ships.
+  arms the timer. The re-placement takes the layer out of rendering for one
+  forced layout in the same task; `Layer/preserveAnimations.ts` restores the
+  CSS animations and transitions that reset cancels.
 - **Event-driven reads.** Anchor visibility is read in a layout effect before
-  first paint and observed while open; a keep-clear layer's cover check runs
-  in `show()`, the open-remount path, ResizeObserver callbacks and resize
-  events, all before paint, and its observers move to a replaced anchor.
+  first paint and observed while open, and a layer whose anchor is out of view
+  is held with held insets and an `unsafe` self-alignment switch; a
+  keep-clear layer's cover check runs in `show()`, the open-remount path,
+  ResizeObserver callbacks and resize events, all before paint, and its
+  observers move to a replaced anchor. INV21 states the gap these reads
+  leave against `spec:AST-059` DEC-11.
 
 ### Current browser support behavior
 
@@ -635,7 +636,11 @@ layers use Layer rendering without joining Escape/platform dismissal.
   Fixed mode's one-time coordinates, a one-time entrance or exit transform, the
   software keyboard's lift, and the reduced browser fallback do not follow an
   anchor (`spec:AST-059` DEC-9). The scroll-stop re-placement writes no
-  coordinates and reads no box (`spec:AST-059` DEC-11).
+  coordinates. INV21 gap: against `spec:AST-059` DEC-11, the scroll-stop
+  re-placement reads boxes and forces a layout (`placeAfresh` in
+  `Layer/useLayer.tsx`), and the runtime reads the anchor's visibility, holds
+  an out-of-view layer and runs the keep-clear cover check
+  (`keepAnchorClear`) instead of leaving them to CSS.
 
 - **INV22 — A layer never inherits its trigger's press transform.** Press
   feedback scales only the trigger's own visual; a layer renders outside that
