@@ -156,7 +156,8 @@ export interface StatusDotProps extends BaseProps<HTMLSpanElement> {
    * Astryx control, such as a Button, Link, tab, menu item, option, or tree
    * item, the dot adds no focus stop, the tooltip shows on hover, and its text
    * joins that control's accessible name. A control named by an `aria-label`
-   * takes no name from its content.
+   * or by other text, such as a TreeList row or a Selector trigger, takes no
+   * name from its content.
    */
   tooltip?: string;
   /**
@@ -267,8 +268,9 @@ export function StatusDot({
 
 /**
  * A dot with a tooltip inside a control. The tooltip previews on hover only,
- * because focus and a tap belong to the control. Its text joins the control's
- * accessible name, so a screen reader hears the status with the control.
+ * because focus and a tap belong to the control. Its text joins the name of a
+ * control named by its content, so a screen reader hears the status with the
+ * control.
  */
 function HostedStatusDot({
   label,

@@ -29,6 +29,7 @@ import {
   typeScaleVars,
 } from '../theme/tokens.stylex';
 import {useLinkComponent} from '../Link/useLinkComponent';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import type {LinkComponentType} from '../Link/types';
 import {useTopNavRenderMode} from './TopNavRenderContext';
 import {navItemStyles, type NavItemSize} from '../NavItem/navItemStyles.stylex';
@@ -320,8 +321,10 @@ export function TopNavItem({
         onClick={handleDrawerClick}
         {...actionKeyboardProps}
         {...disabledActionProps}>
-        {icon}
-        {!isIconOnly && (children ?? label)}
+        <InteractiveHostContext value={true}>
+          {icon}
+          {!isIconOnly && (children ?? label)}
+        </InteractiveHostContext>
       </Root>
     );
   }
@@ -361,8 +364,10 @@ export function TopNavItem({
       {...(isDisabled && !isAction ? disabledInteractionProps() : null)}
       {...actionKeyboardProps}
       {...disabledActionProps}>
-      {icon}
-      {!isIconOnly && (children ?? label)}
+      <InteractiveHostContext value={true}>
+        {icon}
+        {!isIconOnly && (children ?? label)}
+      </InteractiveHostContext>
     </Root>
   );
 }

@@ -26,6 +26,11 @@ import {CommandPaletteItem} from '../CommandPalette/CommandPaletteItem';
 import {Selector} from '../Selector/Selector';
 import {MultiSelector} from '../MultiSelector/MultiSelector';
 import {BaseTypeahead} from '../Typeahead/BaseTypeahead';
+import {TopNavItem} from '../TopNav/TopNavItem';
+import {TopNavMegaMenuItem} from '../TopNav/TopNavMegaMenuItem';
+import {SegmentedControl} from '../SegmentedControl/SegmentedControl';
+import {SegmentedControlItem} from '../SegmentedControl/SegmentedControlItem';
+import {Popover} from '../Popover/Popover';
 import {getForcedColorsRules} from '../__tests__/forcedColors';
 import {declaredValue} from '../__tests__/stylexDeclarations';
 import {rulesDeclaredFor} from '../__tests__/pressState';
@@ -656,6 +661,22 @@ describe('StatusDot tooltip placement', () => {
         ),
       ],
       [
+        'a TopNavItem link',
+        () => <TopNavItem label="Inbox" href="/inbox" icon={dot} />,
+      ],
+      [
+        'a TopNavMegaMenuItem link',
+        () => <TopNavMegaMenuItem title="Reports" href="#reports" icon={dot} />,
+      ],
+      [
+        'a SegmentedControl item',
+        () => (
+          <SegmentedControl value="busy" onChange={() => {}} label="Status">
+            <SegmentedControlItem value="busy" label="Busy room" icon={dot} />
+          </SegmentedControl>
+        ),
+      ],
+      [
         'a CommandPalette item',
         () => <CommandPaletteItem value="ana">Ana {dot}</CommandPaletteItem>,
       ],
@@ -687,6 +708,20 @@ describe('StatusDot tooltip placement', () => {
       expectNoStops();
       await user.click(screen.getByRole('combobox'));
       expectNoStops();
+    });
+
+    it('keeps the stop of a dot in a layer opened from inside a control', () => {
+      render(
+        <Link href="#ana">
+          Ana{' '}
+          <Popover isOpen content={dot} label="Status">
+            <span>status</span>
+          </Popover>
+        </Link>,
+      );
+      expect(
+        screen.getByRole('img', {name: 'Busy', hidden: true}),
+      ).toHaveAttribute('tabindex', '0');
     });
 
     it('inside a Typeahead option', async () => {
