@@ -1934,6 +1934,29 @@ describe('ListInput prop targets', () => {
     ).toBe(true);
   });
 
+  it('scopes cell fields to vertical layout inside a horizontal-labels FormLayout', () => {
+    const {container} = render(
+      <FormLayout direction="horizontal-labels">
+        <ListInput<Guest>
+          label="Guests"
+          itemName="guest"
+          value={guests}
+          onChange={() => {}}
+          getItemKey={guest => guest.id}
+          createItem={() => createdGuest}
+          columns={nativeStatusColumns}
+        />
+      </FormLayout>,
+    );
+    const group = screen.getByRole('group', {name: 'Guests'});
+    expect(
+      group.querySelectorAll('[data-layout="horizontal-labels"]'),
+    ).toHaveLength(0);
+    expect(
+      container.querySelectorAll('[data-layout="horizontal-labels"]').length,
+    ).toBeGreaterThan(0);
+  });
+
   it('types no root styling props', () => {
     const props: ListInputProps<Guest> = {
       label: 'Guests',

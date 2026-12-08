@@ -7,6 +7,7 @@ import {
   line,
   band,
   errorBar,
+  follow,
   referenceLine,
   trendLine,
   dot,
@@ -165,13 +166,18 @@ export const VerticalReferenceRange: StoryObj = {
 /**
  * Nested bands show forecast uncertainty: the inner band is the 80% interval
  * and the outer band is the 95% interval. Both widen as the forecast goes
- * further out. Check: the forecast starts where the actuals end (week 8), and
- * the inner band stays inside the outer band.
+ * further out. Both bands follow the forecast line (`series: follow(forecast)`),
+ * so they take its color. Check: the forecast starts where the actuals end
+ * (week 8), the inner band stays inside the outer band, and both bands are the
+ * forecast line's color.
  */
 export const ConfidenceBand: StoryObj = {
   render: () => {
-    // The forecast line and its interval bands share one token.
-    const forecastColor = dataVars['--color-data-categorical-orange'];
+    const forecast = line('forecast', {
+      color: dataVars['--color-data-categorical-orange'],
+      strokeWidth: 2,
+      label: 'Forecast',
+    });
     return (
       <Chart
         data={signupForecastData}
@@ -180,15 +186,15 @@ export const ConfidenceBand: StoryObj = {
         subtitle="Signups per week. Weeks 1–8 actual; weeks 9–20 forecast with 80% and 95% intervals"
         series={[
           band({
+            series: follow(forecast),
             upper: 'upper95',
             lower: 'lower95',
-            color: forecastColor,
             opacity: 0.12,
           }),
           band({
+            series: follow(forecast),
             upper: 'upper80',
             lower: 'lower80',
-            color: forecastColor,
             opacity: 0.22,
           }),
           line('actual', {
@@ -196,11 +202,7 @@ export const ConfidenceBand: StoryObj = {
             strokeWidth: 2,
             label: 'Actual',
           }),
-          line('forecast', {
-            color: forecastColor,
-            strokeWidth: 2,
-            label: 'Forecast',
-          }),
+          forecast,
         ]}
         legend
         grid={<ChartGrid />}
@@ -292,8 +294,11 @@ export const TrendLine: StoryObj = {
 /** Many marks at once: bars, reference range, confidence band, reference line, line, error bars. */
 export const Layering: StoryObj = {
   render: () => {
-    // The running average and its band share one token.
-    const averageColor = dataVars['--color-data-categorical-orange'];
+    const runningAverage = line('runAvg', {
+      color: dataVars['--color-data-categorical-orange'],
+      strokeWidth: 2,
+      label: 'Run avg',
+    });
     const data = salesData.map((d, i, arr) => {
       const avg =
         arr.slice(0, i + 1).reduce((s, v) => s + v.sales, 0) / (i + 1);
@@ -316,17 +321,13 @@ export const Layering: StoryObj = {
           }),
           referenceLine({y: 40, y2: 60, color: '#22c55e', bandOpacity: 0.08}),
           band({
+            series: follow(runningAverage),
             upper: 'upper',
             lower: 'lower',
-            color: averageColor,
             opacity: 0.15,
           }),
           referenceLine({y: 50, label: 'Target', color: '#ef4444'}),
-          line('runAvg', {
-            color: averageColor,
-            strokeWidth: 2,
-            label: 'Run avg',
-          }),
+          runningAverage,
           errorBar({high: 'errorHigh', low: 'errorLow'}),
         ]}
         grid={<ChartGrid />}

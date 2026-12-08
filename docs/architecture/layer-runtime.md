@@ -565,7 +565,23 @@ layers use Layer rendering without joining Escape/platform dismissal.
   shared input hold, `holdInput` (`Layer/inputHold.ts`), that keeps input away
   from a layer while its presentation runs under a finger. Layers that enter
   through CSS (Dialog, Drawer, MobileNav, DropdownMenu) take it through `holdEntranceInput`
-  (`Layer/holdEntranceInput.ts`). While a layer presents (`spec:AST-094`
+  (`Layer/holdEntranceInput.ts`). A presenting hold ends where its entrance
+  ends on screen. Only the entrance's own animations that end on their own on
+  the document's timeline give that end: a paused, idle or zero-rate
+  animation, one that never ends, a scroll-driven one, and the animations of
+  the layer's content do not. The motion animator publishes each run's curve
+  end in a shared map registered as `motion/curve-ends/curve-ends`, and the
+  hold reads that map by name and judges a press against it
+  (`spec:AST-094` FR35). A hold names its entrance through the internal
+  `entrance` option when the entrance is not the layer's own animations. The
+  option takes an element whose own animations are the entrance, such as a
+  menu's surface in its layer, or the entrance's animations themselves.
+  `holdEntranceInput` hands over its animations, so a finished CSS entrance
+  still gives its end after it leaves the element's animation list. The hold
+  keeps each presenting hold's entrance in a second shared map, registered as
+  `layer/input-hold/presentation-entrances`, so a press that another copy of
+  Core judges finds it. A hold from a copy of Core without it has none here:
+  its layer stands in. While a layer presents (`spec:AST-094`
   FR35), the hold takes pointer input only: a shield catches taps and presses,
   a pinch still zooms the page, and keys and assistive technology stay live.
   While a layer dismisses, the hold also makes the layer's content inert. A
