@@ -211,7 +211,8 @@ export type NavigationTraceEvent =
   | {type: 'looks-done'; at: number; startedAt: number; offsetMs: number}
   | {type: 'guard-off'; at: number}
   | {type: 'settle'; at: number}
-  | {type: 'focus'; at: number; target: 'region' | 'screen'};
+  | {type: 'focus'; at: number; target: 'region' | 'screen'}
+  | {type: 'visually-done'; at: number};
 
 export interface NavigationStackProps<T> {
   /** The root screen: a NavigationScreen. */
@@ -264,6 +265,13 @@ export interface NavigationStackProps<T> {
   awayStyle?: 'as-is' | 'inert-only';
   /** Prototype only: reports each moment of a change. */
   onTrace?: (event: NavigationTraceEvent) => void;
+  /**
+   * Prototype only: every spring a change starts runs k times slower, with
+   * the same damping ratio and its starting velocity divided by k, so the
+   * motion is its own curve stretched in time.
+   * @default 1
+   */
+  motionTimeScale?: number;
   /** Accessible name of the navigator region. */
   label?: string;
   'data-testid'?: string;
@@ -1164,6 +1172,29 @@ function writingDirection(element: HTMLElement | null): 'ltr' | 'rtl' {
 type TransitionClock = {at?: number; start?: 'next-frame'};
 
 /**
+ * Prototype only: a spring that runs `k` times slower with the same damping
+ * ratio, in the description's own form. The undamped period scales by k, so
+ * a physical spring keeps its mass and divides its stiffness by k² and its
+ * damping by k.
+ */
+function scaleSpringTime(
+  spring: SpringDescription,
+  k: number,
+): SpringDescription {
+  if ('stiffness' in spring) {
+    return {
+      mass: spring.mass ?? 1,
+      stiffness: spring.stiffness / (k * k),
+      damping: spring.damping / k,
+    };
+  }
+  if ('bounce' in spring) {
+    return {duration: spring.duration * k, bounce: spring.bounce};
+  }
+  return {response: spring.response * k, dampingRatio: spring.dampingRatio};
+}
+
+/**
  * The clock of a transition. A finger's release keeps its release time, so
  * the spring continues from the frame the finger left. A transition from rest
  * leaves its start to the animator. The browser's commit then dates it. So a
@@ -1337,6 +1368,7 @@ export function NavigationStack<T>({
   flipTiming = 'commit',
   awayStyle = 'as-is',
   onTrace,
+  motionTimeScale = 1,
   label,
   'data-testid': testId,
 }: NavigationStackProps<T>) {
@@ -1346,6 +1378,11 @@ export function NavigationStack<T>({
   // Prototype flip timings: the stack flips the screens' `inert` itself.
   const stackOwnsInert = flipTiming !== 'commit';
   const onTraceRef = useCommittedRef(onTrace);
+  const timeScaleRef = useCommittedRef(
+    Number.isFinite(motionTimeScale) && motionTimeScale > 0
+      ? motionTimeScale
+      : 1,
+  );
   const trace = useCallback(
     (event: NavigationTraceEvent) => onTraceRef.current?.(event),
     [onTraceRef],
@@ -1736,12 +1773,23 @@ export function NavigationStack<T>({
       to: 0 | 1,
       top: string,
       under: string | null,
-      spring: SpringDescription,
-      dp: number | undefined,
+      nativeSpring: SpringDescription,
+      nativeDp: number | undefined,
       release: boolean,
       underBar: 'rest' | 'ride',
       releasedAt?: number,
     ): Promise<boolean> => {
+      // Prototype only: a time scale stretches the motion's curve, with the
+      // spring resolved first so a theme's spring is the one stretched.
+      const timeScale = timeScaleRef.current;
+      const spring =
+        timeScale === 1
+          ? nativeSpring
+          : scaleSpringTime(
+              resolveMotion(containerRef.current, nativeSpring),
+              timeScale,
+            );
+      const dp = nativeDp == null ? nativeDp : nativeDp / timeScale;
       const width = cardsRef.current?.clientWidth ?? 0;
       const direction = writingDirection(containerRef.current);
       const values = layersAt(to, width, direction);
@@ -1882,7 +1930,7 @@ export function NavigationStack<T>({
         results => results.every(Boolean),
       );
     },
-    [layersOf, setClip, clipXFor],
+    [layersOf, setClip, clipXFor, timeScaleRef],
   );
 
   /**
@@ -1901,9 +1949,10 @@ export function NavigationStack<T>({
         return;
       }
       const delay =
-        kind === 'pop'
+        (kind === 'pop'
           ? 0
-          : resolveMotion(element, navigation, 'backChevronPushDelayMs');
+          : resolveMotion(element, navigation, 'backChevronPushDelayMs')) *
+        timeScaleRef.current;
       if (kind === 'push') {
         backControl.animator.set({opacity: 1});
         backChevron.animator.set({opacity: 0});
@@ -1914,10 +1963,15 @@ export function NavigationStack<T>({
       // wait for the main thread.
       const from = kind === 'push' ? 0 : 1;
       const to = kind === 'push' ? 1 : 0;
-      const fade = solveSpring(toSpring(resolveMotion(element, spring)), {
-        from,
-        to,
-      });
+      const resolved = resolveMotion(element, spring);
+      const fade = solveSpring(
+        toSpring(
+          timeScaleRef.current === 1
+            ? resolved
+            : scaleSpringTime(resolved, timeScaleRef.current),
+        ),
+        {from, to},
+      );
       const delayS = delay / 1000;
       backChevron.animator.play(
         {
@@ -1930,7 +1984,7 @@ export function NavigationStack<T>({
         {...startedRef.current, touchRelease: release},
       );
     },
-    [view.models, backControl.animator, backChevron.animator],
+    [view.models, backControl.animator, backChevron.animator, timeScaleRef],
   );
 
   /** Puts a screen's layers at rest: on top, covered, or off. */
@@ -2481,15 +2535,24 @@ export function NavigationStack<T>({
       const isCurrent = () =>
         runningRef.current?.id === id && runningRef.current.done !== true;
       const deadline = at + 3000;
-      const watchLooksDone = () => {
+      // The first frame in which the moving card is within one CSS pixel of
+      // its rest: the change is visually done. In A a pop's revealed screen
+      // takes input there; the trace follows that work, in the same frame.
+      const watchVisuallyDone = (time: number) => {
         if (!isCurrent()) {
           return;
         }
-        if (Math.abs(shownX() - toX) <= 1) {
-          releasePopInput();
+        if (Math.abs(shownX() - toX) > 1) {
+          win.requestAnimationFrame(watchVisuallyDone);
           return;
         }
-        win.requestAnimationFrame(watchLooksDone);
+        if (flipTiming === 'first-task') {
+          runFlips();
+          if (transition.kind === 'pop') {
+            releasePopInput();
+          }
+        }
+        trace({type: 'visually-done', at: time});
       };
       const watchFirstFrame = (time: number) => {
         if (!isCurrent()) {
@@ -2515,13 +2578,11 @@ export function NavigationStack<T>({
             channel.port1.close();
             if (isCurrent()) {
               runFlips();
-              if (transition.kind === 'pop') {
-                watchLooksDone();
-              }
             }
           };
           channel.port2.postMessage(null);
         }
+        win.requestAnimationFrame(watchVisuallyDone);
       };
       win.requestAnimationFrame(watchFirstFrame);
     }
