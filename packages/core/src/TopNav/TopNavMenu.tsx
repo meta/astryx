@@ -24,6 +24,7 @@ import React, {
   type ReactNode,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {usePopoverInternal} from '../Popover/usePopover';
 import {useMenuHover} from '../hooks/useMenuHover';
 import {useMenuPress} from '../hooks/useMenuPress';
@@ -571,7 +572,9 @@ export function TopNavMenu({
                   )}>
                   {isRenderable(item.icon) && (
                     <span {...stylex.props(drawerStyles.itemIcon)}>
-                      {item.icon}
+                      <InteractiveHostContext value={true}>
+                        {item.icon}
+                      </InteractiveHostContext>
                     </span>
                   )}
                   <span {...stylex.props(drawerStyles.itemText)}>
@@ -678,7 +681,11 @@ export function TopNavMenu({
                   }
                 }}
                 {...focusOutlineProps.focusVisible(styles.menuItem)}>
-                <div {...stylex.props(styles.menuItemIcon)}>{item.icon}</div>
+                <div {...stylex.props(styles.menuItemIcon)}>
+                  <InteractiveHostContext value={true}>
+                    {item.icon}
+                  </InteractiveHostContext>
+                </div>
                 <div {...stylex.props(styles.menuItemContent)}>
                   <span {...stylex.props(styles.menuItemTitle)}>
                     {item.title}

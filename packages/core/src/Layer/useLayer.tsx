@@ -31,7 +31,6 @@ import {
 } from '../hooks/focusableSelector';
 import {useCommittedRef, useCommittedRefInto} from '../hooks/useCommittedRef';
 import * as stylex from '@stylexjs/stylex';
-import {InteractiveHostContext} from '../internal/interactiveHost';
 import type {StyleXStyles} from '@stylexjs/stylex';
 import {createPortal} from 'react-dom';
 import {LayerContentBoundary} from './layerScopedContext';
@@ -1220,14 +1219,7 @@ function ContextLayerSlot({
   // The stand-in and the layer share this render, so the commit that mounts
   // the layer also removes the stand-in, and the reverse. Each child keeps
   // its own position, so the marker never remounts.
-  // A layer shows outside the element that renders it, so content in the
-  // layer is not inside that element's control.
-  const layer =
-    mount === null ? null : (
-      <InteractiveHostContext value={false}>
-        {renderLayer(mount)}
-      </InteractiveHostContext>
-    );
+  const layer = mount === null ? null : renderLayer(mount);
   return (
     <>
       {mount === null ? whileUnmounted : null}

@@ -22,6 +22,7 @@
 
 import {useMemo, useRef, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {
   colorVars,
   spacingVars,
@@ -493,7 +494,9 @@ export function TopNavHeading({
             href={headingHref}
             onClick={(e: React.MouseEvent) => e.stopPropagation()}
             {...stylex.props(styles.heading, styles.headingLink)}>
-            {heading}
+            <InteractiveHostContext value={true}>
+              {heading}
+            </InteractiveHostContext>
           </LinkComponent>
         ) : (
           <span {...stylex.props(styles.heading)}>{heading}</span>
@@ -599,12 +602,14 @@ export function TopNavHeading({
           style,
         )}
         {...(props as React.AnchorHTMLAttributes<HTMLAnchorElement>)}>
-        {isRenderable(logo) && (
-          <span {...stylex.props(styles.logo)}>{logo}</span>
-        )}
-        {renderTextContent()}
-        {headerEndContentElement}
-        {chevronElement}
+        <InteractiveHostContext value={true}>
+          {isRenderable(logo) && (
+            <span {...stylex.props(styles.logo)}>{logo}</span>
+          )}
+          {renderTextContent()}
+          {headerEndContentElement}
+          {chevronElement}
+        </InteractiveHostContext>
       </LinkComponent>
     );
   }
@@ -706,7 +711,9 @@ export function TopNavHeading({
                 aria-label={logoLinkLabel}
                 onClick={(e: React.MouseEvent) => e.stopPropagation()}
                 {...stylex.props(styles.logo)}>
-                {logo}
+                <InteractiveHostContext value={true}>
+                  {logo}
+                </InteractiveHostContext>
               </LinkComponent>
             ) : (
               <span {...stylex.props(styles.logo)}>{logo}</span>
@@ -795,7 +802,9 @@ export function TopNavHeading({
               href={headingHref}
               aria-label={logoLinkLabel}
               {...stylex.props(styles.logo)}>
-              {logo}
+              <InteractiveHostContext value={true}>
+                {logo}
+              </InteractiveHostContext>
             </LinkComponent>
           ) : (
             <span {...stylex.props(styles.logo)}>{logo}</span>

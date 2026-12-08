@@ -221,6 +221,9 @@ export function TopNavItem({
   // router LinkComponent, which can require a live href. The target goes with
   // the href.
   const Root = isDisabled && !isAction ? 'a' : LinkComponent;
+  // An item with no href, onClick or disabled state renders an inert anchor,
+  // which is not a control.
+  const isControl = href != null || onClick != null || isDisabled;
   // Space activates on release, like a native button. The key-up handler
   // checks the node and the disabled state, so no other code resets the press.
   const spacePressedRef = useRef<HTMLAnchorElement | null>(null);
@@ -321,7 +324,7 @@ export function TopNavItem({
         onClick={handleDrawerClick}
         {...actionKeyboardProps}
         {...disabledActionProps}>
-        <InteractiveHostContext value={true}>
+        <InteractiveHostContext value={isControl}>
           {icon}
           {!isIconOnly && (children ?? label)}
         </InteractiveHostContext>
@@ -364,7 +367,7 @@ export function TopNavItem({
       {...(isDisabled && !isAction ? disabledInteractionProps() : null)}
       {...actionKeyboardProps}
       {...disabledActionProps}>
-      <InteractiveHostContext value={true}>
+      <InteractiveHostContext value={isControl}>
         {icon}
         {!isIconOnly && (children ?? label)}
       </InteractiveHostContext>

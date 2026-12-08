@@ -31,6 +31,14 @@ import {TopNavMegaMenuItem} from '../TopNav/TopNavMegaMenuItem';
 import {SegmentedControl} from '../SegmentedControl/SegmentedControl';
 import {SegmentedControlItem} from '../SegmentedControl/SegmentedControlItem';
 import {Popover} from '../Popover/Popover';
+import {Avatar} from '../Avatar/Avatar';
+import {AvatarGroupOverflow} from '../AvatarGroup/AvatarGroupOverflow';
+import {ComplexSelector} from '../ComplexSelector/ComplexSelector';
+import {TopNavHeading} from '../TopNav/TopNavHeading';
+import {TopNavMenu} from '../TopNav/TopNavMenu';
+import {Stepper} from '../Stepper/Stepper';
+import {Step} from '../Stepper/Step';
+import {Dialog} from '../Dialog/Dialog';
 import {getForcedColorsRules} from '../__tests__/forcedColors';
 import {declaredValue} from '../__tests__/stylexDeclarations';
 import {rulesDeclaredFor} from '../__tests__/pressState';
@@ -677,6 +685,47 @@ describe('StatusDot tooltip placement', () => {
         ),
       ],
       [
+        'an Avatar link, in its status',
+        () => <Avatar name="Ana Lee" href="/ana" status={dot} />,
+      ],
+      [
+        'an AvatarGroup overflow button',
+        () => (
+          <AvatarGroupOverflow count={3} onClick={() => {}}>
+            {dot}
+          </AvatarGroupOverflow>
+        ),
+      ],
+      [
+        'a ComplexSelector trigger',
+        () => (
+          <ComplexSelector label="Owner" value={[]} triggerLabel={dot}>
+            {() => null}
+          </ComplexSelector>
+        ),
+      ],
+      [
+        'a TopNavHeading link, in its logo',
+        () => <TopNavHeading heading="Team" headingHref="/team" logo={dot} />,
+      ],
+      [
+        'a TopNavMenu item',
+        () => (
+          <TopNavMenu
+            label="Menu"
+            items={[{title: 'Reports', href: '#reports', icon: dot}]}
+          />
+        ),
+      ],
+      [
+        'a clickable Stepper step, in its indicator',
+        () => (
+          <Stepper activeStep={0} onStepClick={() => {}}>
+            <Step step={0} label="Shipping" indicator={dot} />
+          </Stepper>
+        ),
+      ],
+      [
         'a CommandPalette item',
         () => <CommandPaletteItem value="ana">Ana {dot}</CommandPaletteItem>,
       ],
@@ -719,6 +768,27 @@ describe('StatusDot tooltip placement', () => {
           </Popover>
         </Link>,
       );
+      expect(
+        screen.getByRole('img', {name: 'Busy', hidden: true}),
+      ).toHaveAttribute('tabindex', '0');
+    });
+
+    it('keeps the stop of a dot in a Dialog opened from inside a control', () => {
+      render(
+        <Link href="#ana">
+          Ana{' '}
+          <Dialog isOpen onOpenChange={() => {}} aria-label="Status">
+            {dot}
+          </Dialog>
+        </Link>,
+      );
+      expect(
+        screen.getByRole('img', {name: 'Busy', hidden: true}),
+      ).toHaveAttribute('tabindex', '0');
+    });
+
+    it('keeps the stop of a dot in a TopNavItem that is not a control', () => {
+      render(<TopNavItem label="Inbox" icon={dot} />);
       expect(
         screen.getByRole('img', {name: 'Busy', hidden: true}),
       ).toHaveAttribute('tabindex', '0');
