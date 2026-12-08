@@ -166,8 +166,8 @@ and its panels stay put, so no element is added to any row.
 - **Vertical swipes**, and a swipe whose only
   meaning is dismissal (Toast already has that in `useToastGesture`).
 - **Public out-of-flow slots on `Item`.** Deliberately not admitted: the
-  panel positions are internal, rendered from `swipe`. A second
-  consumer — an accent bar, a slide-in checkbox, a drag handle — is a
+  panel positions are internal, rendered from `swipe`. Any other out-of-flow
+  part — an accent bar, a slide-in checkbox, a drag handle — needs its own
   `component:Item` anatomy record with its own admission argument.
 - **Swipe actions on an element that is not an `Item`.** `createSwipe`
   configures `Item`; attaching its result to any other element is not

@@ -37,6 +37,7 @@ import {LayerContentBoundary} from './layerScopedContext';
 import {layerClickBoundary} from './layerClickBoundary';
 import {addAnchorName, readAnchorNames, removeAnchorName} from './anchorName';
 import {
+  afterPressEnd,
   afterRelease,
   claimContextMenuPress,
   currentGesture,
@@ -2353,14 +2354,30 @@ function useLayerImplementation(
     if (currentGestureHasClicked()) {
       return;
     }
-    dismissedByGestureRef.current = currentGesture();
+    const gesture = currentGesture();
+    dismissedByGestureRef.current = gesture;
     dismissedTriggerRef.current = triggerRef.current;
     const view = doc.defaultView;
     let forgetTimer: number | null = null;
+    // A dismissing press that composes no click (a cancelled touch, a touch
+    // that travels too far for a tap) never reaches scheduleForget. So its
+    // end forgets the dismissal. Any other release keeps it until its click,
+    // which can come later than the next task.
+    const forgetWithoutClick = () => {
+      if (
+        forgetDismissalRef.current === forget &&
+        currentGesture() === gesture &&
+        !currentGestureHasClicked()
+      ) {
+        forget();
+      }
+    };
+    let stopPressEnd = () => {};
     const forget = () => {
       dismissedByGestureRef.current = null;
       dismissedTriggerRef.current = null;
       doc.removeEventListener('click', scheduleForget, true);
+      stopPressEnd();
       if (forgetTimer !== null) {
         view?.clearTimeout(forgetTimer);
         forgetTimer = null;
@@ -2385,6 +2402,14 @@ function useLayerImplementation(
     };
     doc.addEventListener('click', scheduleForget, true);
     forgetDismissalRef.current = forget;
+    // A dismissal after the press ended, with its click not yet come (the
+    // engines that close before the click), stays until that click, unless
+    // the release brings none.
+    stopPressEnd = afterPressEnd(bringsNoClick => {
+      if (bringsNoClick) {
+        forgetWithoutClick();
+      }
+    });
   }, []);
   // A press outside is absorbed as the browser's own light dismiss is: the
   // click of that press must not reopen the layer it closed.

@@ -169,6 +169,25 @@ export const dailyVisitorsWithGapData = dailyVisitorsData.map(
   }),
 );
 
+/** The ISO date in 2025 for a day label such as "Jun 2". */
+function isoDate2025(dayLabel: string): string {
+  const [monthLabel, dayOfMonth] = dayLabel.split(' ');
+  const month = MONTHS.indexOf(monthLabel) + 1;
+  if (month === 0 || !dayOfMonth) {
+    throw new Error(`Not a day label: ${dayLabel}`);
+  }
+  return `2025-${String(month).padStart(2, '0')}-${dayOfMonth.padStart(2, '0')}`;
+}
+
+/**
+ * The same daily visitors with the outage, keyed by the ISO date of each day
+ * label in 2025 instead of by the label, for charts that format their x
+ * values as dates.
+ */
+export const dailyVisitorsByDateWithGapData = dailyVisitorsWithGapData.map(
+  ({day, visitors}) => ({date: isoDate2025(day), visitors}),
+);
+
 /** Page load time percentiles in milliseconds, by hour of day. */
 export const pageLoadTimeData = [
   {hour: '00:00', median: 820, p75: 1180, p95: 2100},

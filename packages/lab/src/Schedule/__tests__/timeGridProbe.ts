@@ -4,7 +4,8 @@
  * @file timeGridProbe.ts
  * @input A Playwright page showing a built Lab/Schedule week or day story
  * @output Geometry, block, and focus readings of the painted time grid, plus a
- *   receipt writer that pairs each reading with a screenshot
+ *   receipt writer that pairs each reading with a screenshot and attaches the
+ *   receipt to its test
  * @position Shared by the Schedule time-grid browser contracts. Every lookup
  *   works from text, computed style, and geometry rather than class names, so
  *   the same readings describe a build that predates a contract and one that
@@ -14,7 +15,7 @@
 import {execFileSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import type {Page} from '@playwright/test';
+import {test, type Page} from '@playwright/test';
 import {
   DEFAULT_STORYBOOK_DIR,
   serveStorybook,
@@ -75,6 +76,11 @@ export interface Receipt {
   readonly measured: unknown;
   readonly screenshot: string;
 }
+
+/** What record() reads from a page. */
+export type RecordPage = Pick<Page, 'viewportSize' | 'screenshot'> & {
+  context(): {browser(): {version(): string} | null};
+};
 
 export interface Evidence {
   readonly storybook: StaticServer;
@@ -340,7 +346,7 @@ export function setScrollTop(page: Page, value: number): Promise<void> {
 
 export async function record(
   evidence: Evidence,
-  page: Page,
+  page: RecordPage,
   name: string,
   story: string,
   direction: 'ltr' | 'rtl',
@@ -349,7 +355,7 @@ export async function record(
   const viewport = page.viewportSize() ?? WIDE;
   const file = `${name}.png`;
   await page.screenshot({path: path.join(OUTPUT, file), fullPage: false});
-  evidence.receipts.push({
+  const receipt: Receipt = {
     test: name,
     story,
     viewport,
@@ -359,10 +365,14 @@ export async function record(
     head: process.env.ASTRYX_HEAD_SHA ?? evidence.checkoutSha,
     measured,
     screenshot: file,
+  };
+  evidence.receipts.push(receipt);
+  // After a failure, Playwright runs the next test in a new worker, which
+  // rewrites the receipts file. The attachment keeps this test's reading.
+  await test.info().attach(`time-grid-${name}.json`, {
+    body: `${JSON.stringify(receipt, null, 2)}\n`,
+    contentType: 'application/json',
   });
-  // The job log is the durable copy of each measurement when artifacts expire.
-  // eslint-disable-next-line no-console
-  console.log(`[schedule-time-grid] ${name}: ${JSON.stringify(measured)}`);
 }
 
 export interface BlockReading {
