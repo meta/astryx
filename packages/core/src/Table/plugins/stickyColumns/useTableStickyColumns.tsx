@@ -331,7 +331,10 @@ const stickyStyles = stylex.create({
       backgroundOrigin: 'border-box',
       backgroundClip: 'border-box',
       transitionProperty: 'background-color',
-      transitionDuration: durationVars['--duration-fast'],
+      transitionDuration: {
+        default: durationVars['--duration-fast'],
+        '@media (prefers-reduced-motion: reduce)': '0s',
+      },
       transitionTimingFunction: easeVars['--ease-standard'],
     },
     // padding-box keeps the base off the cell's collapsed divider border.

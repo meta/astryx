@@ -210,7 +210,10 @@ const expansionStyles = stylex.create({
     // button is the hit target and carries the hover chip, and turning that
     // swings the rounded rectangle and its highlight around with the arrow.
     transitionProperty: 'color',
-    transitionDuration: durationVars['--duration-fast'],
+    transitionDuration: {
+      default: durationVars['--duration-fast'],
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
     padding: 0,
     // Match IconButton ghost hover: subtle overlay background.
