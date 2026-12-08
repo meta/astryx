@@ -629,8 +629,6 @@ export function RichTextEditorToolbar({
       return;
     }
 
-    // Link active state — a link is "active" when the caret/selection anchor
-    // sits inside a link that acts as one (or its immediate parent is one).
     const node = selection.anchor.getNode();
     setIsLink($isActingLink(node) || $isActingLink(node.getParent()));
     const anchorNode = selection.anchor.getNode();

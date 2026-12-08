@@ -5,7 +5,8 @@
 /**
  * @file ToolbarLinkPopover.tsx
  * @input Uses React, @lexical/link, the lexical selection API, core Popover,
- *   useTranslator, linkEditing's toLinkHref, and linkForm's LinkForm.
+ *   useTranslator, linkEditing's toLinkHref and $isActingLink, and
+ *   linkForm's LinkForm.
  * @output Exports useToolbarLink, the link popover's state and actions for an
  *   editor, ToolbarLinkPopover, the non-modal popover that holds the URL
  *   form, and isInsertLink, the Cmd/Ctrl+K test.
