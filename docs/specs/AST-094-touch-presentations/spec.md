@@ -798,7 +798,7 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
   text whose hold does nothing, such as a checkbox row's label, a long press
   selects natively, with the browser's handles; any other element follows its
   own record.
-  A finger held on a control's own box (its non-text part) starts no text selection; lifting it activates the control as a tap does. Text beside it keeps native selection.
+  A finger held on a control's own box, text inside it included, starts no text selection; lifting it activates the control as a tap does. Text beside it keeps native selection.
   Keyboard and assistive-technology selection are unchanged. A pen's hold
   acts as a finger's; a mouse makes the context request by a right click, not
   a long press (FR43), and otherwise keeps its released behavior

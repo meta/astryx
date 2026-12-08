@@ -158,6 +158,10 @@ const styles = stylex.create({
     // let a row shrink the button and cap it at its container.
     minWidth: 0,
     maxWidth: '100%',
+    // A finger held anywhere on the Button, its label included, starts no
+    // text selection, so its lift still activates it, as a native button's
+    // does. iOS Safari otherwise selects the label and drops the click.
+    userSelect: 'none',
     cursor: {
       default: 'pointer',
       ':is(:disabled,[aria-disabled="true"])': 'default',

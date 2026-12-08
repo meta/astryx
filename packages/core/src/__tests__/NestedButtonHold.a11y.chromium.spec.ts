@@ -7,8 +7,8 @@
  *   counts of the Button's runs and the row's) and real touch input through
  *   CDP
  * @output Real-engine proof of `spec:AST-094` FR41 for a control's own
- *   non-text box: a finger held 0.6 s or 0.9 s on the Button's icon or on
- *   its padding, then lifted still, runs the Button once, runs the row
+ *   own box: a finger held 0.6 s or 0.9 s on the Button's icon, its padding
+ *   or its label, then lifted still, runs the Button once, runs the row
  *   never, and starts no text selection
  * @position Accessibility spec. Mobile Safari on an iOS simulator is the
  *   other half of FR41's box row; it runs outside CI.
@@ -46,12 +46,15 @@ const PHONE = {
 type Point = {x: number; y: number};
 
 /** Where a finger lands on the Button: its icon, or its leading padding. */
-async function targets(page: Page): Promise<Record<'icon' | 'padding', Point>> {
+async function targets(
+  page: Page,
+): Promise<Record<'icon' | 'padding' | 'label', Point>> {
   const button = page.getByRole('button', {name: 'Archive'});
   const box = await button.boundingBox();
   const icon = await button.locator('svg').boundingBox();
-  if (box == null || icon == null) {
-    throw new Error('The Button or its icon has no box');
+  const label = await button.getByText('Archive').boundingBox();
+  if (box == null || icon == null || label == null) {
+    throw new Error('The Button, its icon or its label has no box');
   }
   const paddingStart = await button.evaluate(
     element => parseFloat(getComputedStyle(element).paddingInlineStart) || 0,
@@ -60,6 +63,7 @@ async function targets(page: Page): Promise<Record<'icon' | 'padding', Point>> {
   return {
     icon: {x: icon.x + icon.width / 2, y: icon.y + icon.height / 2},
     padding: {x: box.x + paddingStart / 2, y: box.y + box.height / 2},
+    label: {x: label.x + label.width / 2, y: label.y + label.height / 2},
   };
 }
 
@@ -68,7 +72,7 @@ async function runs(page: Page, id: string): Promise<number> {
   return Number(/(\d+)/.exec(text ?? '')?.[1] ?? NaN);
 }
 
-for (const target of ['icon', 'padding'] as const) {
+for (const target of ['icon', 'padding', 'label'] as const) {
   for (const holdMs of [600, 900]) {
     test(`a finger held ${holdMs} ms on the Button's ${target} runs the Button once and selects nothing`, async ({
       browser,
