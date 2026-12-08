@@ -6,9 +6,9 @@
  *   stories in real Chromium, with reduced motion on a fine and a touch
  *   pointer, and without it
  * @output Browser evidence that a row's hover fill (data-driven, striped, and
- *   children mode), a pinned cell's copy of it (its `::before`), and the
- *   expansion toggle's color change at once under reduced motion, and keep
- *   their fade without it
+ *   children mode), a pinned cell's copy of it (its `::before`), the pinned
+ *   edge shadow (its `::after`) and the expansion toggle's color change at
+ *   once under reduced motion, and keep their fade without it
  * @position Real-engine proof for design:reduced-motion DR2 and DR3 on the
  *   Table family; jsdom does not evaluate media queries
  */
@@ -93,6 +93,12 @@ async function durations(page: Page) {
       0,
       '::before',
     ),
+    pinnedEdgeShadow: await read(
+      'core-tablestickycolumns--pin-start',
+      'tbody td[style*="inset-inline-start"]',
+      0,
+      '::after',
+    ),
     expansionToggle: await read(
       'core-tablerowexpansion--detail-panel',
       '[data-expansion-toggle]',
@@ -103,7 +109,7 @@ async function durations(page: Page) {
 for (const [name, options] of Object.entries(motions)) {
   test.describe(name, () => {
     test.use(options);
-    test('row fills, pinned cells and the expansion toggle change at once', async ({
+    test('row fills, pinned cells, the edge shadow and the expansion toggle change at once', async ({
       page,
     }) => {
       expect(await durations(page)).toEqual({
@@ -111,6 +117,7 @@ for (const [name, options] of Object.entries(motions)) {
         stripedHoverRow: '0s',
         childrenModeRow: '0s',
         pinnedCell: '0s',
+        pinnedEdgeShadow: '0s',
         expansionToggle: '0s',
       });
     });
@@ -119,7 +126,7 @@ for (const [name, options] of Object.entries(motions)) {
 
 test.describe('without reduced motion', () => {
   test.use({contextOptions: {reducedMotion: 'no-preference'}});
-  test('row fills, pinned cells and the expansion toggle keep their fade', async ({
+  test('row fills, pinned cells, the edge shadow and the expansion toggle keep their fade', async ({
     page,
   }) => {
     for (const [part, duration] of Object.entries(await durations(page))) {

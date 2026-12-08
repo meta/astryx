@@ -377,7 +377,12 @@ const shadowStyles = stylex.create({
         ':is([dir="rtl"] *)': 'translateX(-100%)',
       },
       pointerEvents: 'none',
-      transition: 'opacity 150ms ease',
+      transitionProperty: 'opacity',
+      transitionDuration: {
+        default: '150ms',
+        '@media (prefers-reduced-motion: reduce)': '0s',
+      },
+      transitionTimingFunction: 'ease',
       opacity: `var(${SHADOW_VAR_START}, 0)`,
       backgroundImage: {
         default: `linear-gradient(to right, ${SHADOW_TINT}, transparent)`,
@@ -403,7 +408,12 @@ const shadowStyles = stylex.create({
         ':is([dir="rtl"] *)': 'translateX(100%)',
       },
       pointerEvents: 'none',
-      transition: 'opacity 150ms ease',
+      transitionProperty: 'opacity',
+      transitionDuration: {
+        default: '150ms',
+        '@media (prefers-reduced-motion: reduce)': '0s',
+      },
+      transitionTimingFunction: 'ease',
       opacity: `var(${SHADOW_VAR_END}, 0)`,
       backgroundImage: {
         default: `linear-gradient(to left, ${SHADOW_TINT}, transparent)`,
