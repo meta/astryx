@@ -6,8 +6,8 @@
  *   that hold links, and a caller link class registered through `nodes`
  * @output Proof that a loaded link whose destination core Markdown refuses
  *   becomes its text in the editor and in the view alike, also when the
- *   view's value changes and for a caller's LinkNode subclass, while an
- *   accepted link stays a link
+ *   view's value changes and for a caller's LinkNode subclass, that a stored
+ *   refused auto-link renders as text, and that an accepted link stays a link
  * @position Colocated tests for refusedLinksExtension
  *   (markdownCharacterReferences.ts)
  */
@@ -48,6 +48,7 @@ class NoteLinkNode extends LinkNode {
 
 function linkJson(type: string, url: string) {
   return {
+    ...(type === 'autolink' ? {isUnlinked: false} : {}),
     type,
     version: 1,
     direction: null,
@@ -172,6 +173,31 @@ describe('refusedLinksExtension', () => {
     expect(
       [...container.querySelectorAll('a')].map(anchor =>
         anchor.getAttribute('href'),
+      ),
+    ).toEqual([ACCEPTED_TARGET]);
+  });
+
+  it('renders a stored refused auto-link as text in RichTextView and the editor', async () => {
+    const {container} = render(<RichTextView value={stateWith('autolink')} />);
+    expect(
+      [...container.querySelectorAll('a')].map(anchor =>
+        anchor.getAttribute('href'),
+      ),
+    ).toEqual([ACCEPTED_TARGET]);
+
+    const holder: {editor?: LexicalEditor} = {};
+    const Capture = captureInto(holder);
+    const editor = render(
+      <RichTextEditor
+        label="Notes"
+        defaultValue={stateWith('autolink')}
+        plugins={<Capture />}
+      />,
+    );
+    await waitFor(() => expect(holder.editor).toBeDefined());
+    expect(
+      [...editor.container.querySelectorAll('[contenteditable] a')].map(
+        anchor => anchor.getAttribute('href'),
       ),
     ).toEqual([ACCEPTED_TARGET]);
   });

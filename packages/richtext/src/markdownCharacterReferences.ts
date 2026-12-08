@@ -5,7 +5,8 @@
  * @input Uses lexical, @lexical/link, @lexical/code, and core Markdown's
  *   decodeMarkdownCharacterReferences.
  * @output Exports refusedLinksExtension, which keeps every link core refuses
- *   out of a RichTextEditor or RichTextView document however it arrives, and
+ *   from acting as a link in a RichTextEditor or RichTextView document
+ *   however it arrives, and
  *   protectRefusedLinks, protectBackslashEscapes,
  *   protectLinkDestinationParentheses, and protectCharacterReferences, which
  *   swap every link core refuses, every backslash escape, every parenthesis
@@ -30,7 +31,7 @@
  */
 
 import {$isCodeNode} from '@lexical/code';
-import {$isLinkNode, AutoLinkNode, LinkNode} from '@lexical/link';
+import {$isAutoLinkNode, $isLinkNode, LinkNode} from '@lexical/link';
 import {$isTableCellNode} from '@lexical/table';
 import {$dfs, $findMatchingParent} from '@lexical/utils';
 import {
@@ -644,38 +645,41 @@ export function $unwrapRefusedLinks(node: ElementNode): void {
 
 /**
  * Returns an extension that keeps every link whose URL core Markdown refuses
- * out of the document, however it got there: a loaded or synced state, a
- * paste, a typed shortcut or a script. It registers a transform on each link
- * class in `nodes` (LinkNode and its subclasses, a caller's own included),
- * which replaces such a link with its own children. Auto-links are not
- * included. RichTextEditor and
- * RichTextView both pass the node list they give the editor, so the editor
- * and the view hold the same links.
+ * from acting as a link, however it got there: a loaded or synced state, a
+ * paste, a typed shortcut, an auto-link match or a script. It registers a
+ * transform on each link class in `nodes` (LinkNode and its subclasses, a
+ * caller's own included). A link becomes its own children. An auto-link is
+ * marked unlinked instead, because its plugin would link the same text
+ * again: it then renders as plain text and the plugin leaves it alone.
+ * RichTextEditor and RichTextView both pass the node list they give the
+ * editor, so the editor and the view show the same links.
  */
 export function refusedLinksExtension(
   nodes: ReadonlyArray<Klass<LexicalNode>>,
 ): AnyLexicalExtensionArgument {
-  // An auto-link is left out: its plugin makes the link again from the
-  // same text, so unwrapping it would loop. The plugin's own target check
-  // decides auto-links.
   const linkClasses = nodes.filter(
     (klass): klass is Klass<LinkNode> =>
       typeof klass === 'function' &&
-      (klass === LinkNode || klass.prototype instanceof LinkNode) &&
-      klass !== AutoLinkNode &&
-      !(klass.prototype instanceof AutoLinkNode),
+      (klass === LinkNode || klass.prototype instanceof LinkNode),
   );
   return defineExtension({
     name: '@astryxdesign/richtext/RefusedLinks',
     register(editor) {
       const unregister = linkClasses.map(klass =>
         editor.registerNodeTransform(klass, link => {
-          if (coreRefusesUrl(link.getURL())) {
-            for (const child of link.getChildren()) {
-              link.insertBefore(child);
-            }
-            link.remove();
+          if (!coreRefusesUrl(link.getURL())) {
+            return;
           }
+          if ($isAutoLinkNode(link)) {
+            if (!link.getIsUnlinked()) {
+              link.setIsUnlinked(true);
+            }
+            return;
+          }
+          for (const child of link.getChildren()) {
+            link.insertBefore(child);
+          }
+          link.remove();
         }),
       );
       return () => {

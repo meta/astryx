@@ -5,7 +5,8 @@
  * @input Uses @lexical/link, @lexical/markdown (LINK), and
  *   coreRefusesDestination from markdownCharacterReferences.
  * @output Exports LINK_KEEPING_DESTINATIONS, Lexical's link transformer with
- *   one change on export. Import is Lexical's own, which reads every
+ *   two changes: one on export, and a typed link whose destination core
+ *   Markdown refuses stays as typed. Import is Lexical's own, which reads every
  *   CommonMark destination and title shape, an angle-bracket destination
  *   (`<https://e.com/a b>`) included, and decodes backslash escapes and
  *   character references in both. A destination that needs no escape is
@@ -16,9 +17,8 @@
  *   unbalanced parentheses with those escaped; both escape a
  *   reference-starting `&` as Lexical does, so every link reads back as
  *   the same link, whether it was imported or made in the editor
- *   (spec:AST-062 FR3).
- *   A typed link whose destination core Markdown refuses stays as typed, as
- *   a Markdown import keeps its source.
+ *   (spec:AST-062 FR3). A refused typed link stays as typed, as a Markdown
+ *   import keeps its source.
  * @position Replaces Lexical's LINK in DEFAULT_TRANSFORMERS and in table
  *   cells (markdownTable.ts).
  */
