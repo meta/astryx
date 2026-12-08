@@ -26,6 +26,7 @@ import {mergeProps} from '../utils/mergeProps';
 import {mergeRefs} from '../utils/mergeRefs';
 import {useAnnounceRenderedText} from '../hooks/useAnnounceRenderedText';
 import {themeProps} from '../utils/themeProps';
+import {isRenderable} from '../utils/isRenderable';
 import {
   registerEnglishFallback,
   useComponentTranslator,
@@ -454,7 +455,7 @@ export function Spinner({
   // An empty or blank string label has nothing to show, so it renders as no
   // label.
   const hasLabel =
-    label != null && (typeof label !== 'string' || hasText(label));
+    isRenderable(label) && (typeof label !== 'string' || hasText(label));
   const t = useComponentTranslator();
   const spinnerRef = useRef<HTMLSpanElement>(null);
   const rootRef = useMemo(() => mergeRefs(spinnerRef, ref), [ref]);
@@ -479,6 +480,7 @@ export function Spinner({
   const isHidden =
     restProps['aria-hidden'] === true || restProps['aria-hidden'] === 'true';
   const callerRole = restProps.role;
+  const callerAriaLabelledBy = restProps['aria-labelledby'];
   const hasShippedSilentRole =
     callerRole != null && callerRole !== 'progressbar';
   useAnnounceRenderedText(
@@ -488,6 +490,9 @@ export function Spinner({
     {
       skipFirstRender: true,
       fallbackText: resolvedAriaLabel,
+      // With a label, the caller's aria-labelledby names the indicator, not
+      // the root this hook reads.
+      fallbackLabelledBy: hasLabel ? callerAriaLabelledBy : undefined,
     },
   );
 

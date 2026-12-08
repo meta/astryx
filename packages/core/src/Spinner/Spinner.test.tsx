@@ -841,6 +841,25 @@ describe('shared announcement lifecycle', () => {
     ]);
   });
 
+  it('announces a caller aria-labelledby name beside a label that renders no text', () => {
+    render(
+      <>
+        <Spinner
+          aria-labelledby="upload-label"
+          label={<span aria-hidden="true">•••</span>}
+        />
+        <span id="upload-label">Uploading files</span>
+      </>,
+    );
+    expect(screen.getByRole('progressbar')).toHaveAccessibleName(
+      'Uploading files',
+    );
+    expect(announce).toHaveBeenCalledExactlyOnceWith(
+      'Uploading files',
+      'polite',
+    );
+  });
+
   it('announces the translated default for an empty aria-label', () => {
     render(<Spinner aria-label="" />);
     expect(announce).toHaveBeenCalledExactlyOnceWith('Loading', 'polite');
@@ -901,9 +920,11 @@ describe('Spinner accessible name', () => {
   });
 
   it.each([
-    ['an empty', ''],
-    ['a blank', '   '],
-  ])('renders no label text for %s string label', (_, label) => {
+    ['an empty string', ''],
+    ['a blank string', '   '],
+    ['false', false],
+    ['true', true],
+  ])('renders no label for %s as label', (_, label) => {
     render(<Spinner label={label} data-testid="spinner" />);
     const indicator = screen.getByRole('progressbar', {name: 'Loading'});
     // Without a label to show, the indicator is the root, as without `label`.
