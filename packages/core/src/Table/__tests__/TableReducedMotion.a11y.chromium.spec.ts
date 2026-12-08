@@ -2,13 +2,15 @@
 
 /**
  * @file TableReducedMotion.a11y.chromium.spec.ts
- * @input Built Core/Table, Core/TableStickyColumns and Core/TableRowExpansion
- *   stories in real Chromium, with reduced motion on a fine and a touch
- *   pointer, and without it
- * @output Browser evidence that a row's hover fill (data-driven, striped, and
- *   children mode), a pinned cell's copy of it (its `::before`), the pinned
- *   edge shadow (its `::after`) and the expansion toggle's color change at
- *   once under reduced motion, and keep their fade without it
+ * @input Built Core/Table, Core/Table virtualization, Core/TableStickyColumns
+ *   and Core/TableRowExpansion stories in real Chromium, with reduced motion
+ *   on a fine and a touch pointer, and without it
+ * @output Browser evidence that each of a row's hover fills (hover only,
+ *   striped, a windowed striped row, children mode), a pinned cell's copy of
+ *   it (its `::before`) and the expansion toggle's color change at once under
+ *   reduced motion; that the pinned edge shadow (its `::after`) changes at
+ *   once on a fine pointer and keeps its short fade on touch; and that all
+ *   keep their fade without reduced motion
  * @position Real-engine proof for design:reduced-motion DR2 and DR3 on the
  *   Table family; jsdom does not evaluate media queries
  */
@@ -38,16 +40,27 @@ test.afterAll(async () => {
 const motions: Record<
   string,
   {
-    contextOptions: BrowserContextOptions;
-    hasTouch?: boolean;
-    isMobile?: boolean;
+    options: {
+      contextOptions: BrowserContextOptions;
+      hasTouch?: boolean;
+      isMobile?: boolean;
+    };
+    // The edge shadow is not a hover color: on a coarse pointer it keeps
+    // its short cross-fade (design:reduced-motion DR2).
+    shadow: string;
   }
 > = {
-  'reduced motion, fine pointer': {contextOptions: {reducedMotion: 'reduce'}},
+  'reduced motion, fine pointer': {
+    options: {contextOptions: {reducedMotion: 'reduce'}},
+    shadow: '0s',
+  },
   'reduced motion, touch pointer': {
-    contextOptions: {reducedMotion: 'reduce'},
-    hasTouch: true,
-    isMobile: true,
+    options: {
+      contextOptions: {reducedMotion: 'reduce'},
+      hasTouch: true,
+      isMobile: true,
+    },
+    shadow: '0.15s',
   },
 };
 
@@ -82,10 +95,15 @@ async function durations(page: Page) {
   };
   const row = 'tbody tr.astryx-table-row';
   return {
-    // Data-driven rows: the first row's hover fill, then the second (striped)
-    // row's.
-    hoverRow: await read('core-table--striped-with-hover', row, 0),
+    // One row of each of TableRow's three hover styles: hover only; striped
+    // (a striped table's rows when its rows do not window); and an odd row
+    // of a striped table whose rows window.
+    hoverRow: await read('core-table--custom-cell-renderer', row, 0),
     stripedHoverRow: await read('core-table--striped-with-hover', row, 1),
+    windowedStripedHoverRow: await read(
+      'core-table-virtualization--striped-hover-windowing',
+      'tbody tr[data-table-logical-index="1"]',
+    ),
     childrenModeRow: await read('core-table--children-mode', row, 0),
     pinnedCell: await read(
       'core-tablestickycolumns--pin-start',
@@ -106,18 +124,19 @@ async function durations(page: Page) {
   };
 }
 
-for (const [name, options] of Object.entries(motions)) {
+for (const [name, {options, shadow}] of Object.entries(motions)) {
   test.describe(name, () => {
     test.use(options);
-    test('row fills, pinned cells, the edge shadow and the expansion toggle change at once', async ({
+    test('row fills, pinned cells and the expansion toggle change at once, and the edge shadow follows the pointer', async ({
       page,
     }) => {
       expect(await durations(page)).toEqual({
         hoverRow: '0s',
         stripedHoverRow: '0s',
+        windowedStripedHoverRow: '0s',
         childrenModeRow: '0s',
         pinnedCell: '0s',
-        pinnedEdgeShadow: '0s',
+        pinnedEdgeShadow: shadow,
         expansionToggle: '0s',
       });
     });

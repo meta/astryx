@@ -378,9 +378,11 @@ const shadowStyles = stylex.create({
       },
       pointerEvents: 'none',
       transitionProperty: 'opacity',
+      // On a coarse pointer the shadow keeps its short cross-fade.
       transitionDuration: {
         default: '150ms',
-        '@media (prefers-reduced-motion: reduce)': '0s',
+        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
+          '0s',
       },
       transitionTimingFunction: 'ease',
       opacity: `var(${SHADOW_VAR_START}, 0)`,
@@ -409,9 +411,11 @@ const shadowStyles = stylex.create({
       },
       pointerEvents: 'none',
       transitionProperty: 'opacity',
+      // On a coarse pointer the shadow keeps its short cross-fade.
       transitionDuration: {
         default: '150ms',
-        '@media (prefers-reduced-motion: reduce)': '0s',
+        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
+          '0s',
       },
       transitionTimingFunction: 'ease',
       opacity: `var(${SHADOW_VAR_END}, 0)`,
