@@ -15,6 +15,7 @@ import {
   beforeEach,
   afterEach,
 } from 'vitest';
+import * as stylex from '@stylexjs/stylex';
 import {createRef, useState} from 'react';
 import {render, screen, waitFor, fireEvent, act} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -27,6 +28,7 @@ import {RadioList, RadioListItem} from '../RadioList';
 import {COMPACT_TOUCH_PRESENTATION_QUERY} from '../hooks/useAdaptivePresentation';
 import {Theme, defineTheme} from '../theme';
 import {TOUCH_QUERY} from '../utils/touchPresentation';
+import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
 
 beforeEach(() => {
   HTMLElement.prototype.showPopover = vi.fn(function (this: HTMLElement) {
@@ -1671,6 +1673,28 @@ describe('DropdownMenuSubMenu drill-in on a phone', () => {
 
     await user.click(shownRow('Back to Actions'));
     await waitFor(() => expect(shownMenu('Actions')).toBeDefined());
+  });
+
+  it('gives the Back row the coarse-pointer hit band, as other touch targets have, without growing its box (AST-094 FR42)', async () => {
+    stubCompactTouch(true);
+    const user = userEvent.setup();
+    render(<PhoneMenu />);
+    await user.click(screen.getByRole('button', {name: /Actions/}));
+    await user.click(shownRow('Move to'));
+    const back = await waitFor(() => shownRow('Back to Actions'));
+    const band = (stylex.props(touchHitAreaStyles.layer).className ?? '')
+      .split(/\s+/)
+      .filter(Boolean);
+    expect(band.length).toBeGreaterThan(0);
+    for (const name of band) {
+      expect(back.classList.contains(name)).toBe(true);
+    }
+    // The band is an invisible layer: the row draws at the size of the
+    // caller's rows, with the same classes apart from the band.
+    const folder = shownRow('Folder A');
+    const withoutBand = (el: HTMLElement) =>
+      [...el.classList].filter(name => !band.includes(name)).sort();
+    expect(withoutBand(back)).toEqual(withoutBand(folder));
   });
 
   it('drills in from a menu that mounts open, as from one opened by its trigger (FR11)', async () => {
