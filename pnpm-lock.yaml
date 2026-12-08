@@ -33,6 +33,9 @@ catalogs:
     '@testing-library/react':
       specifier: ^16.3.3
       version: 16.3.3
+    esbuild-wasm:
+      specifier: ^0.28.2
+      version: 0.28.2
     prettier:
       specifier: ^3.9.10
       version: 3.9.10
@@ -761,7 +764,7 @@ importers:
   packages/charts:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.20
+        specifier: 0.7.21
         version: link:../core
       '@stylexjs/stylex':
         specifier: '>=0.10.0'
@@ -845,8 +848,8 @@ importers:
       css-tree:
         specifier: 3.2.1
         version: 3.2.1
-      esbuild:
-        specifier: '>=0.28.1'
+      esbuild-wasm:
+        specifier: 'catalog:'
         version: 0.28.2
       globals:
         specifier: 17.14.0
@@ -977,7 +980,7 @@ importers:
   packages/lab:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.20
+        specifier: 0.7.21
         version: link:../core
       '@stylexjs/stylex':
         specifier: '>=0.10.0'
@@ -1050,7 +1053,7 @@ importers:
   packages/richtext:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.20
+        specifier: 0.7.21
         version: link:../core
       '@stylexjs/stylex':
         specifier: '>=0.10.0'
@@ -1141,7 +1144,7 @@ importers:
   packages/themes/butter:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.20
+        specifier: 0.7.21
         version: link:../../core
       lucide-react:
         specifier: ^1.66.0
@@ -1151,13 +1154,13 @@ importers:
         version: 19.3.1
     devDependencies:
       '@astryxdesign/cli':
-        specifier: 0.7.20
+        specifier: 0.7.21
         version: link:../../cli
 
   packages/themes/chocolate:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.20
+        specifier: 0.7.21
         version: link:../../core
       lucide-react:
         specifier: ^1.66.0
@@ -1167,13 +1170,13 @@ importers:
         version: 19.3.1
     devDependencies:
       '@astryxdesign/cli':
-        specifier: 0.7.20
+        specifier: 0.7.21
         version: link:../../cli
 
   packages/themes/gothic:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.20
+        specifier: 0.7.21
         version: link:../../core
       lucide-react:
         specifier: ^1.66.0
@@ -1183,13 +1186,13 @@ importers:
         version: 19.3.1
     devDependencies:
       '@astryxdesign/cli':
-        specifier: 0.7.20
+        specifier: 0.7.21
         version: link:../../cli
 
   packages/themes/matcha:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.20
+        specifier: 0.7.21
         version: link:../../core
       lucide-react:
         specifier: ^1.66.0
@@ -1199,13 +1202,13 @@ importers:
         version: 19.3.1
     devDependencies:
       '@astryxdesign/cli':
-        specifier: 0.7.20
+        specifier: 0.7.21
         version: link:../../cli
 
   packages/themes/neutral:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.20
+        specifier: 0.7.21
         version: link:../../core
       lucide-react:
         specifier: ^1.66.0
@@ -1215,20 +1218,20 @@ importers:
         version: 19.3.1
     devDependencies:
       '@astryxdesign/cli':
-        specifier: 0.7.20
+        specifier: 0.7.21
         version: link:../../cli
 
   packages/themes/probe:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.20
+        specifier: 0.7.21
         version: link:../../core
       react:
         specifier: '>=19'
         version: 19.3.1
     devDependencies:
       '@astryxdesign/cli':
-        specifier: 0.7.20
+        specifier: 0.7.21
         version: link:../../cli
       tsup:
         specifier: ^8.3.0
@@ -1237,7 +1240,7 @@ importers:
   packages/themes/stone:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.20
+        specifier: 0.7.21
         version: link:../../core
       lucide-react:
         specifier: ^1.66.0
@@ -1247,13 +1250,13 @@ importers:
         version: 19.3.1
     devDependencies:
       '@astryxdesign/cli':
-        specifier: 0.7.20
+        specifier: 0.7.21
         version: link:../../cli
 
   packages/themes/y2k:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.20
+        specifier: 0.7.21
         version: link:../../core
       lucide-react:
         specifier: ^1.66.0
@@ -1263,7 +1266,7 @@ importers:
         version: 19.3.1
     devDependencies:
       '@astryxdesign/cli':
-        specifier: 0.7.20
+        specifier: 0.7.21
         version: link:../../cli
 
   packages/vega:
@@ -1272,7 +1275,7 @@ importers:
         specifier: 0.1.9
         version: link:../charts
       '@astryxdesign/core':
-        specifier: 0.7.20
+        specifier: 0.7.21
         version: link:../core
       react:
         specifier: '>=19.2.0'
@@ -4490,8 +4493,8 @@ packages:
       typescript:
         optional: true
 
-  cross-spawn@7.1.0:
-    resolution: {integrity: sha512-/PHUIV1x/hZLpJN8KmyV2aYkT8pll4RjQ59TmhwkL/9B4HdOtlBQ2pos6iB2cfVRzpGHk3HXlRa8sdVYrPjIYw==}
+  cross-spawn@7.1.1:
+    resolution: {integrity: sha512-5C1f5EJPk6MZcJQRmWrfv8T5Vo+9H/OIZTOJdrTAZlmQDeMdmZxMQD6IHJMkvmF253SajbDvJ8UHJy3xjj9tyA==}
     engines: {node: '>= 8'}
 
   css-mediaquery@0.1.2:
@@ -4833,6 +4836,11 @@ packages:
 
   es-toolkit@1.49.0:
     resolution: {integrity: sha512-G5iZ6Pc/FNRY/soKZHC+TxGDD83rHUDXxzaWhGCX44vAv/tMs56WMusnm/KMNK+luUPsgA9U28cGr4RDlSzL2g==}
+
+  esbuild-wasm@0.28.2:
+    resolution: {integrity: sha512-GccVwhv3mmOUVQHCQm2Ox/rby8n/EqUwvZxE6Pjfikrq/lWw9g9WX/u9EykWnpot3Ko6j426DgQdea2xWKIAQA==}
+    engines: {node: '>=18'}
+    hasBin: true
 
   esbuild@0.28.2:
     resolution: {integrity: sha512-HKVLS8dvII+xoKW9kmqxbRKrnWEXfJJr/FZhhJmiqIB0e053QNYFqOBouTMO/k5sID4MvCiUCvv8b9M4h32wIA==}
@@ -8703,7 +8711,7 @@ snapshots:
       ajv-formats: 3.0.1(ajv@8.20.0)
       content-type: 1.0.5
       cors: 2.8.6
-      cross-spawn: 7.1.0
+      cross-spawn: 7.1.1
       eventsource: 3.0.7
       eventsource-parser: 3.1.0
       express: 5.2.1
@@ -10572,7 +10580,7 @@ snapshots:
     optionalDependencies:
       typescript: 6.0.3
 
-  cross-spawn@7.1.0:
+  cross-spawn@7.1.1:
     dependencies:
       path-key: 3.1.1
       shebang-command: 2.0.0
@@ -10862,6 +10870,8 @@ snapshots:
 
   es-toolkit@1.49.0: {}
 
+  esbuild-wasm@0.28.2: {}
+
   esbuild@0.28.2:
     optionalDependencies:
       '@esbuild/aix-ppc64': 0.28.2
@@ -11029,7 +11039,7 @@ snapshots:
       '@humanwhocodes/retry': 0.4.3
       '@types/estree': 1.0.9
       ajv: 6.15.0
-      cross-spawn: 7.1.0
+      cross-spawn: 7.1.1
       debug: 4.4.3
       escape-string-regexp: 4.0.0
       eslint-scope: 9.1.2
@@ -11093,7 +11103,7 @@ snapshots:
 
   execa@5.1.1:
     dependencies:
-      cross-spawn: 7.1.0
+      cross-spawn: 7.1.1
       get-stream: 6.0.1
       human-signals: 2.1.0
       is-stream: 2.0.1
@@ -11106,7 +11116,7 @@ snapshots:
   execa@9.6.1:
     dependencies:
       '@sindresorhus/merge-streams': 4.0.0
-      cross-spawn: 7.1.0
+      cross-spawn: 7.1.1
       figures: 6.1.0
       get-stream: 9.0.1
       human-signals: 8.0.1
@@ -12816,7 +12826,7 @@ snapshots:
 
   spawndamnit@3.0.1:
     dependencies:
-      cross-spawn: 7.1.0
+      cross-spawn: 7.1.1
       signal-exit: 4.1.0
 
   stackback@0.0.2: {}

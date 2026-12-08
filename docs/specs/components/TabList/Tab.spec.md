@@ -168,7 +168,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 `Tab.doc.mjs` declares no anatomy of its own, so no anatomy-theming map is
 recorded. Edge and indicator geometry across the strip is `component:TabList`
-FR1–FR2.
+FR1–FR2, FR7, and FR8.
 
 ## Family and system relationships
 
