@@ -21,12 +21,14 @@ export {useNavigationLink} from './useNavigationLink';
 export type {NavigationLinkProps} from './useNavigationLink';
 export type {
   NavigationChangeOptions,
+  NavigationFlipTiming,
   NavigationFocusTarget,
   NavigationScreenProps,
   NavigationScreenState,
   NavigationScroller,
   NavigationStackApi,
   NavigationStackProps,
+  NavigationTraceEvent,
   NavigationTransition,
   NavigationTransitionCause,
   NavigationTransitionEvent,

@@ -33,6 +33,7 @@ import {
   startTransition,
   type ReactElement,
   type ReactNode,
+  type KeyboardEvent as ReactKeyboardEvent,
   type SyntheticEvent,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
@@ -188,6 +189,30 @@ export interface NavigationTransitionEvent {
   depth: number;
 }
 
+/**
+ * Prototype only, for filming when a change flips `inert`; not part of the
+ * stack's contract. `'commit'` flips in React's commits, as the stack ships.
+ * `'first-task'` and `'settle'` guard the screens from the change's first
+ * commit, then run all of the change's flips in one task: the first task
+ * after the first moved frame, or the settle.
+ */
+export type NavigationFlipTiming = 'commit' | 'first-task' | 'settle';
+
+/** Prototype only: one moment of a change on the page clock, in ms. */
+export type NavigationTraceEvent =
+  | {type: 'commit'; at: number; layoutMs: number; kind: 'push' | 'pop'}
+  | {type: 'first-frame'; at: number; travel: number}
+  | {
+      type: 'flip';
+      at: number;
+      end: number;
+      screens: ReadonlyArray<{key: string; inert: boolean}>;
+    }
+  | {type: 'looks-done'; at: number; startedAt: number; offsetMs: number}
+  | {type: 'guard-off'; at: number}
+  | {type: 'settle'; at: number}
+  | {type: 'focus'; at: number; target: 'region' | 'screen'};
+
 export interface NavigationStackProps<T> {
   /** The root screen: a NavigationScreen. */
   root: ReactElement<NavigationScreenProps>;
@@ -225,6 +250,20 @@ export interface NavigationStackProps<T> {
    * values only.
    */
   onTransition?: (event: NavigationTransitionEvent) => void;
+  /**
+   * Prototype only: when a change flips its screens' `inert`.
+   * @default 'commit'
+   */
+  flipTiming?: NavigationFlipTiming;
+  /**
+   * Prototype only: a retained or prepared screen's away style. `'as-is'`
+   * hides it and turns off its hit testing. `'inert-only'` only hides it,
+   * because `inert` already stops its hit testing.
+   * @default 'as-is'
+   */
+  awayStyle?: 'as-is' | 'inert-only';
+  /** Prototype only: reports each moment of a change. */
+  onTrace?: (event: NavigationTraceEvent) => void;
   /** Accessible name of the navigator region. */
   label?: string;
   'data-testid'?: string;
@@ -533,6 +572,17 @@ const styles = stylex.create({
     visibility: 'hidden',
     pointerEvents: 'none',
   },
+  // Prototype only: the away style with no hit-testing toggle of its own.
+  cardAwayInertOnly: {
+    visibility: 'hidden',
+  },
+  // Prototype only: the layer that keeps input off the screens while a
+  // change runs, until their `inert` flips.
+  guard: {
+    position: 'absolute',
+    inset: 0,
+    zIndex: 1000,
+  },
   // The scroll edge sentinel stays at its static position, just above the
   // content. The scroller is its containing block, so it scrolls with the
   // content with no positioned wrapper. On an inline screen it sits outside
@@ -620,6 +670,8 @@ function CardLayer({
   isTop,
   isCovered,
   isHidden,
+  stackOwnsInert,
+  awayStyle,
   onLargeTitleCollapse,
 }: {
   model: ScreenModel;
@@ -631,6 +683,9 @@ function CardLayer({
   isTop: boolean;
   isCovered: boolean;
   isHidden: boolean;
+  /** The stack flips this card's `inert` itself (a prototype flip timing). */
+  stackOwnsInert: boolean;
+  awayStyle: 'as-is' | 'inert-only';
   onLargeTitleCollapse: (key: string, isCollapsed: boolean) => void;
 }) {
   const props = model.element.props;
@@ -751,13 +806,16 @@ function CardLayer({
       ref={cardRef}
       data-navigation-screen={model.key}
       data-navigation-top={isTop || undefined}
-      inert={isCovered || undefined}
+      inert={stackOwnsInert ? undefined : isCovered || undefined}
       data-navigation-screen-state={state}
       {...stylex.props(
         styles.card,
         dynamicStyles.layer(layer),
         isHidden && onPath && styles.cardHidden,
-        !onPath && styles.cardAway,
+        !onPath &&
+          (awayStyle === 'inert-only'
+            ? styles.cardAwayInertOnly
+            : styles.cardAway),
       )}>
       {isContentScroll ? (
         <div data-navigation-content-box {...stylex.props(styles.contentBox)}>
@@ -829,11 +887,14 @@ function BarLayer({
   model,
   registry,
   isCovered,
+  stackOwnsInert,
   isLargeTitleShown,
 }: {
   model: ScreenModel;
   registry: Registry;
   isCovered: boolean;
+  /** The stack flips this bar's `inert` itself (a prototype flip timing). */
+  stackOwnsInert: boolean;
   isLargeTitleShown: boolean;
 }) {
   const bar = useMotionEngine();
@@ -898,7 +959,7 @@ function BarLayer({
     <div
       ref={barRef}
       data-navigation-bar={model.key}
-      inert={isCovered || undefined}
+      inert={stackOwnsInert ? undefined : isCovered || undefined}
       {...stylex.props(styles.barLayer, isCovered && styles.barLayerCovered)}>
       <div ref={clip.ref} {...stylex.props(styles.barClip)}>
         <div ref={clipContent.ref} {...stylex.props(styles.barRow)}>
@@ -1273,12 +1334,22 @@ export function NavigationStack<T>({
   retainPopped = 0,
   pathTransition = 'default',
   onTransition,
+  flipTiming = 'commit',
+  awayStyle = 'as-is',
+  onTrace,
   label,
   'data-testid': testId,
 }: NavigationStackProps<T>) {
   const t = useTranslator();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const cardsRef = useRef<HTMLDivElement>(null);
+  // Prototype flip timings: the stack flips the screens' `inert` itself.
+  const stackOwnsInert = flipTiming !== 'commit';
+  const onTraceRef = useCommittedRef(onTrace);
+  const trace = useCallback(
+    (event: NavigationTraceEvent) => onTraceRef.current?.(event),
+    [onTraceRef],
+  );
   const platformTraversal = usePlatformAnimatedTraversal();
   const [registry] = useState<Registry>(() => new Map());
   // The last input decides whether a moved focus shows its ring.
@@ -1523,6 +1594,11 @@ export function NavigationStack<T>({
     focusTarget?: NavigationFocusTarget;
   } | null>(null);
   const progressRef = useRef(0);
+  // The top card's motion in the last change the driver started.
+  const topHandleRef = useRef<ReturnType<MotionEngine['animate']> | null>(null);
+  // Prototype flip timings: the guard over the cards, and whether it is up.
+  const guardRef = useRef<HTMLDivElement | null>(null);
+  const guardActiveRef = useRef(false);
   // The back button's platter and chevron (one for the stack).
   const backControl = useMotionEngine();
   const backChevron = useMotionEngine();
@@ -1683,17 +1759,17 @@ export function NavigationStack<T>({
       // enters (fades in where it lands) and which leaves (fades out in
       // place). A finger's release fades on any pointer (`touchRelease`).
       if (topLayers?.card) {
-        handles.push(
-          topLayers.card.animate(
-            {x: values.topX},
-            {spring, velocity: velocity ? {x: velocity.topX} : undefined},
-            {
-              ...clock,
-              touchRelease: release,
-              crossfadeAs: to === 0 ? 'entrance' : 'exit',
-            },
-          ),
+        const topHandle = topLayers.card.animate(
+          {x: values.topX},
+          {spring, velocity: velocity ? {x: velocity.topX} : undefined},
+          {
+            ...clock,
+            touchRelease: release,
+            crossfadeAs: to === 0 ? 'entrance' : 'exit',
+          },
         );
+        topHandleRef.current = topHandle;
+        handles.push(topHandle);
         startedRef.current = clock;
       }
       // The bars move with their cards (each screen's bar is part of it in
@@ -2023,6 +2099,101 @@ export function NavigationStack<T>({
     [onTransitionRef],
   );
 
+  // ---------------------------------------------------------------------------
+  // Prototype flip timings
+  // ---------------------------------------------------------------------------
+
+  /** This stack's own card for `key` (a stack nested in a screen has cards too). */
+  const cardElementOf = useCallback(
+    (key: string): Element | null =>
+      [...(cardsRef.current?.children ?? [])].find(
+        card => card.getAttribute('data-navigation-screen') === key,
+      ) ?? null,
+    [],
+  );
+  /** This stack's own bar layer for `key`, when one renders. */
+  const barElementOf = useCallback(
+    (key: string): Element | null =>
+      [...(containerRef.current?.firstElementChild?.children ?? [])].find(
+        bar => bar.getAttribute('data-navigation-bar') === key,
+      ) ?? null,
+    [],
+  );
+  /** Pays the pending style and layout work now, in this task. */
+  const forceStyleAndLayout = useCallback(() => {
+    const root = containerRef.current?.ownerDocument.documentElement;
+    root?.getBoundingClientRect();
+    void root?.offsetHeight;
+  }, []);
+  /**
+   * The one flip of every prototype timing: it sets or removes `inert` on
+   * each screen's card and bar, then pays the style and layout work, so
+   * the flip's whole cost falls, and is timed, in this task.
+   */
+  const flipScreens = useCallback(
+    (screens: ReadonlyArray<{key: string; inert: boolean}>) => {
+      const start = performance.now();
+      for (const {key, inert} of screens) {
+        cardElementOf(key)?.toggleAttribute('inert', inert);
+        barElementOf(key)?.toggleAttribute('inert', inert);
+      }
+      forceStyleAndLayout();
+      trace({type: 'flip', at: start, end: performance.now(), screens});
+    },
+    [cardElementOf, barElementOf, forceStyleAndLayout, trace],
+  );
+  const setGuard = useCallback(
+    (on: boolean) => {
+      const wasOn = guardActiveRef.current;
+      guardActiveRef.current = on;
+      if (guardRef.current != null) {
+        guardRef.current.hidden = !on;
+      }
+      if (wasOn && !on) {
+        trace({type: 'guard-off', at: performance.now()});
+      }
+    },
+    [trace],
+  );
+  const setAriaHidden = useCallback(
+    (key: string, hidden: boolean) => {
+      const card = cardElementOf(key);
+      if (hidden) {
+        card?.setAttribute('aria-hidden', 'true');
+      } else {
+        card?.removeAttribute('aria-hidden');
+      }
+    },
+    [cardElementOf],
+  );
+  /**
+   * Each screen's `inert` by its place, as the cards' own `inert` does as
+   * shipped, except the screens of `busy`, a running change.
+   */
+  const syncInertAtRest = useCallback(
+    (current: ViewState, busy: Transition | null) => {
+      const restTop =
+        current.leaving == null ? (current.models.at(-1)?.key ?? 'root') : null;
+      const sync = (element: Element, key: string | null) => {
+        if (
+          key == null ||
+          (busy != null && (key === busy.top || key === busy.under))
+        ) {
+          return;
+        }
+        element.toggleAttribute('inert', key !== restTop);
+      };
+      for (const card of cardsRef.current?.children ?? []) {
+        sync(card, card.getAttribute('data-navigation-screen'));
+      }
+      for (const bar of containerRef.current?.firstElementChild?.children ??
+        []) {
+        sync(bar, bar.getAttribute('data-navigation-bar'));
+      }
+    },
+    [],
+  );
+
   // The committed view, and the back fade that follows it, for the effect
   // below. They sync at each commit, so only a new transition restarts it.
   const transitionInputsRef = useRef({view, fadeBack});
@@ -2054,6 +2225,9 @@ export function NavigationStack<T>({
       // A cut lands at rest in this commit: nothing travels, dims or fades.
       runningRef.current = {id: transition.id, done: true};
       releaseRef.current = null;
+      if (stackOwnsInert) {
+        syncInertAtRest(view, null);
+      }
       report('start', event);
       report('settle', event);
       view.models.forEach((model, index) => {
@@ -2095,6 +2269,9 @@ export function NavigationStack<T>({
     // once, so the screen does not move twice.
     if (release == null && platformTraversal.take()) {
       runningRef.current = {id, done: true};
+      if (stackOwnsInert) {
+        syncInertAtRest(view, null);
+      }
       report('settle', event);
       if (transition.kind === 'pop') {
         setView(current =>
@@ -2118,6 +2295,58 @@ export function NavigationStack<T>({
       backControl.animator.set({opacity: 1});
       backChevron.animator.set({opacity: 1});
       return;
+    }
+    // Prototype flip timings: from the change's first commit a guard keeps
+    // input off both screens, the screen going away leaves the
+    // accessibility tree, and focus rests on the stack's region.
+    const goingAway = transition.kind === 'push' ? under : top;
+    if (stackOwnsInert) {
+      if (goingAway != null) {
+        setAriaHidden(goingAway, true);
+      }
+      // A retained or prepared new top keeps its bar `inert` with it.
+      if (
+        transition.kind === 'push' &&
+        cardElementOf(top)?.hasAttribute('inert') === true
+      ) {
+        barElementOf(top)?.toggleAttribute('inert', true);
+      }
+      setGuard(true);
+      const container = containerRef.current;
+      if (
+        container != null &&
+        transition.keepFocus !== true &&
+        isFocusLost(container)
+      ) {
+        container.focus({preventScroll: true});
+        trace({type: 'focus', at: performance.now(), target: 'region'});
+      }
+    }
+    if (onTraceRef.current != null) {
+      const start = performance.now();
+      forceStyleAndLayout();
+      const end = performance.now();
+      trace({
+        type: 'commit',
+        at: start,
+        layoutMs: end - start,
+        kind: event.kind,
+      });
+      if (!stackOwnsInert) {
+        // As shipped, this commit's own style work carries its flips.
+        trace({
+          type: 'flip',
+          at: start,
+          end,
+          screens:
+            transition.kind === 'push'
+              ? [
+                  ...(under == null ? [] : [{key: under, inert: true}]),
+                  {key: top, inert: false},
+                ]
+              : [{key: top, inert: true}],
+        });
+      }
     }
     const at = performance.now();
     let promise: Promise<boolean>;
@@ -2172,6 +2401,130 @@ export function NavigationStack<T>({
       );
       fadeBack('pop', under);
     }
+    // Prototype flip timings: all of the change's flips, in one task. A pop
+    // lifts the screen it reveals; the leaving one unmounts with no flip.
+    let flipped = !stackOwnsInert;
+    const runFlips = () => {
+      if (flipped) {
+        return;
+      }
+      flipped = true;
+      if (transition.kind === 'push') {
+        flipScreens([
+          ...(under == null ? [] : [{key: under, inert: true}]),
+          {key: top, inert: false},
+        ]);
+        setAriaHidden(top, false);
+        setGuard(false);
+        if (transition.keepFocus !== true || !focusIsIn(top)) {
+          focusAfter('push', top, undefined, transition.focusTarget);
+          trace({type: 'focus', at: performance.now(), target: 'screen'});
+        }
+      } else if (under != null) {
+        flipScreens([{key: under, inert: false}]);
+      }
+    };
+    // A pop's revealed screen takes input once the pop looks done: the
+    // leaving card within one CSS pixel of its rest.
+    const releasePopInput = () => {
+      if (!guardActiveRef.current || under == null) {
+        return;
+      }
+      setAriaHidden(under, false);
+      setGuard(false);
+      if (transition.keepFocus !== true || !focusIsIn(under)) {
+        focusAfter('pop', top, under, transition.focusTarget);
+        trace({type: 'focus', at: performance.now(), target: 'screen'});
+      }
+    };
+    const handle = topHandleRef.current;
+    const curve = handle?.curve('x') ?? null;
+    if (handle != null && curve != null && onTraceRef.current != null) {
+      // The planned moment the moving card comes within one CSS pixel of
+      // its rest, on the curve the animator plays.
+      const end = curve.at(curve.duration);
+      let doneS = 0;
+      while (doneS < curve.duration && Math.abs(curve.at(doneS) - end) > 1) {
+        doneS += 0.001;
+      }
+      void handle.started.then(startedAt => {
+        if (runningRef.current?.id === id) {
+          trace({
+            type: 'looks-done',
+            at: startedAt + doneS * 1000,
+            startedAt,
+            offsetMs: doneS * 1000,
+          });
+        }
+      });
+    }
+    const movingCard = cardElementOf(top);
+    const win = containerRef.current?.ownerDocument.defaultView;
+    if (
+      movingCard != null &&
+      win != null &&
+      !wasRunning &&
+      release == null &&
+      (onTraceRef.current != null || stackOwnsInert)
+    ) {
+      const width = cardsRef.current?.clientWidth ?? 0;
+      const direction = writingDirection(containerRef.current);
+      const restP = transition.kind === 'push' ? 0 : 1;
+      const fromX = layersAt(1 - restP, width, direction).topX;
+      const toX = layersAt(restP, width, direction).topX;
+      const shownX = () => {
+        const translate = win.getComputedStyle(movingCard).translate;
+        return translate === 'none' || translate === ''
+          ? 0
+          : Number.parseFloat(translate);
+      };
+      const isCurrent = () =>
+        runningRef.current?.id === id && runningRef.current.done !== true;
+      const deadline = at + 3000;
+      const watchLooksDone = () => {
+        if (!isCurrent()) {
+          return;
+        }
+        if (Math.abs(shownX() - toX) <= 1) {
+          releasePopInput();
+          return;
+        }
+        win.requestAnimationFrame(watchLooksDone);
+      };
+      const watchFirstFrame = (time: number) => {
+        if (!isCurrent()) {
+          return;
+        }
+        const x = shownX();
+        if (Math.abs(x - fromX) <= 0.5) {
+          if (time < deadline) {
+            win.requestAnimationFrame(watchFirstFrame);
+          }
+          return;
+        }
+        trace({
+          type: 'first-frame',
+          at: time,
+          travel: toX === fromX ? 1 : (x - fromX) / (toX - fromX),
+        });
+        if (flipTiming === 'first-task') {
+          // A message from this frame callback runs as a task after the
+          // frame's rendering.
+          const channel = new MessageChannel();
+          channel.port1.onmessage = () => {
+            channel.port1.close();
+            if (isCurrent()) {
+              runFlips();
+              if (transition.kind === 'pop') {
+                watchLooksDone();
+              }
+            }
+          };
+          channel.port2.postMessage(null);
+        }
+      };
+      win.requestAnimationFrame(watchFirstFrame);
+    }
     void promise.then(finished => {
       if (runningRef.current?.id !== id) {
         return;
@@ -2179,6 +2532,13 @@ export function NavigationStack<T>({
       runningRef.current = {id, done: true};
       if (!finished) {
         return;
+      }
+      trace({type: 'settle', at: performance.now()});
+      // Prototype flip timings: the settle's flips, and any that a missed
+      // first frame left for it.
+      runFlips();
+      if (transition.kind === 'pop') {
+        releasePopInput();
       }
       report('settle', event);
       if (transition.kind === 'pop') {
@@ -2237,6 +2597,63 @@ export function NavigationStack<T>({
     settle,
     backControl.animator,
     backChevron.animator,
+    trace,
+    onTraceRef,
+    setGuard,
+    setAriaHidden,
+    forceStyleAndLayout,
+    flipScreens,
+    cardElementOf,
+    barElementOf,
+    syncInertAtRest,
+    flipTiming,
+    stackOwnsInert,
+  ]);
+
+  // Prototype flip timings: outside a running change, each screen's `inert`
+  // follows its place, as the cards' own `inert` does as shipped. The
+  // screens of a running change are its own to flip.
+  useLayoutEffect(() => {
+    if (!stackOwnsInert) {
+      return;
+    }
+    const running = runningRef.current;
+    syncInertAtRest(
+      view,
+      running != null && !running.done ? view.transition : null,
+    );
+  });
+
+  // As shipped, a pop lifts the screen it reveals in the commit that drops
+  // the leaving one: the trace times that commit's style work.
+  const leavingSeenRef = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const was = leavingSeenRef.current;
+    leavingSeenRef.current = view.leaving?.key ?? null;
+    if (
+      stackOwnsInert ||
+      onTraceRef.current == null ||
+      was == null ||
+      view.leaving != null
+    ) {
+      return;
+    }
+    const revealed = view.models.at(-1)?.key;
+    const start = performance.now();
+    forceStyleAndLayout();
+    trace({
+      type: 'flip',
+      at: start,
+      end: performance.now(),
+      screens: revealed == null ? [] : [{key: revealed, inert: false}],
+    });
+  }, [
+    view.leaving,
+    view.models,
+    stackOwnsInert,
+    onTraceRef,
+    forceStyleAndLayout,
+    trace,
   ]);
 
   // The pop's focus return, after the commit that dropped the leaving screen
@@ -2420,6 +2837,17 @@ export function NavigationStack<T>({
       };
     }
   }, []);
+  // Prototype flip timings: Tab from the region enters neither screen while
+  // the guard is up.
+  const onKeyDownCapture = useCallback(
+    (event: ReactKeyboardEvent<HTMLDivElement>) => {
+      if (guardActiveRef.current && event.key === 'Tab') {
+        event.preventDefault();
+      }
+      rememberActivation(event);
+    },
+    [rememberActivation],
+  );
 
   // ---------------------------------------------------------------------------
   // Back swipes
@@ -2569,8 +2997,9 @@ export function NavigationStack<T>({
         role="region"
         aria-label={label}
         data-testid={testId}
+        tabIndex={stackOwnsInert ? -1 : undefined}
         onClickCapture={rememberActivation}
-        onKeyDownCapture={rememberActivation}
+        onKeyDownCapture={onKeyDownCapture}
         {...stylex.props(styles.stack)}>
         <div {...stylex.props(styles.bar)}>
           {rendered.find(model => model.key === topKey)?.element.props
@@ -2585,6 +3014,7 @@ export function NavigationStack<T>({
                 model={model}
                 registry={registry}
                 isCovered={model.key !== topKey || view.leaving != null}
+                stackOwnsInert={stackOwnsInert}
                 isLargeTitleShown={
                   model.element.props.titleDisplayMode === 'large' &&
                   !collapsedTitles.has(model.key)
@@ -2625,6 +3055,8 @@ export function NavigationStack<T>({
                   isTop={isTop}
                   isCovered={model.key !== topKey || view.leaving != null}
                   isHidden={model.key !== topKey && model.key !== underKey}
+                  stackOwnsInert={stackOwnsInert}
+                  awayStyle={awayStyle}
                   onLargeTitleCollapse={onLargeTitleCollapse}
                 />
               );
@@ -2644,10 +3076,20 @@ export function NavigationStack<T>({
                 isTop={false}
                 isCovered
                 isHidden
+                stackOwnsInert={stackOwnsInert}
+                awayStyle={awayStyle}
                 onLargeTitleCollapse={onLargeTitleCollapse}
               />
             );
           })}
+          {stackOwnsInert ? (
+            <div
+              ref={guardRef}
+              aria-hidden
+              hidden
+              {...stylex.props(styles.guard)}
+            />
+          ) : null}
         </div>
       </div>
     </NavigationStackContext.Provider>

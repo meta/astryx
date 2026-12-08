@@ -25,6 +25,7 @@ const QUERY_RENDERED_PAGES = new Set([
   '/pages/navstack-inert-cost/',
   '/pages/navstack-kept-layout/',
   '/pages/navstack-heavy-commit/',
+  '/pages/navstack-lift-timing/',
   '/pages/motion-start-clock/',
 ]);
 

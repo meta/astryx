@@ -154,6 +154,12 @@ export const categories: SandboxCategory[] = [
           'A push and a pop with extra work in the commit or from the first frame, under a ruler of travel marks, for filming the first frame on a phone',
       },
       {
+        name: 'NavigationStack Lift Timing',
+        href: '/pages/navstack-lift-timing/',
+        description:
+          'A pop over a long list, or a push of a long prepared screen, whose inert flips land in the commit, in the first task after the first moved frame, or at the settle, with a tap probe and film instruments, to film on a phone',
+      },
+      {
         name: 'Motion Start Clock',
         href: '/pages/motion-start-clock/',
         description:
