@@ -694,7 +694,7 @@ describe('StatusDot tooltip placement', () => {
       const items = [{id: 'busy', label: 'Busy'}];
       render(
         <BaseTypeahead
-          label="Status"
+          aria-label="Status"
           searchSource={{search: () => items, bootstrap: () => items}}
           value={null}
           onChange={() => {}}
