@@ -133,7 +133,7 @@ export const docs = {
     },
     {
       name: 'status',
-      type: "{ type: 'error' | 'warning' | 'success', message: string }",
+      type: "{ type: 'error' | 'warning' | 'success', message?: string }",
       description:
         'Status indicator. Displays a colored message box below the checkbox and sets aria-invalid for errors.',
     },
@@ -402,7 +402,7 @@ export const docsZh = {
     },
     {
       name: 'status',
-      type: "{ type: 'error' | 'warning' | 'success', message: string }",
+      type: "{ type: 'error' | 'warning' | 'success', message?: string }",
       description:
         '状态指示器。在复选框下方显示彩色消息框，错误时设置 aria-invalid。',
     },

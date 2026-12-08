@@ -182,9 +182,9 @@ export const docs = {
     },
     {
       name: 'endContent',
-      type: 'ReactElement<IconProps> | ReactElement<BadgeProps>',
+      type: 'ReactNode',
       description:
-        'Trailing icon or badge rendered after the label. Ignored when isIconOnly is true. Color is inherited from the button variant.',
+        'Content rendered after the label, such as an icon, a badge or a chevron. Ignored when isIconOnly is true. Color is inherited from the button variant.',
       slotElements: [
         {__element: 'Icon', props: {icon: 'chevronDown', size: 'sm'}},
         {__element: 'Badge', props: {label: '3'}},
@@ -366,9 +366,9 @@ export const docsZh = {
     {name: 'children', type: 'ReactNode', description: '可选的可见内容覆盖；label 仍然是必需的（用于无障碍名称）。大多数情况使用 <Button label="Save" />。'},
     {
       name: 'endContent',
-      type: 'ReactElement<IconProps> | ReactElement<BadgeProps>',
+      type: 'ReactNode',
       description:
-        '标签后方渲染的尾部图标或徽章。仅接受 <Icon> 或 <Badge>。纯图标按钮时忽略。颜色继承自按钮变体。',
+        '标签后方渲染的内容，例如图标、徽章或下拉箭头。纯图标按钮时忽略。颜色继承自按钮变体。',
     },
     {
       name: 'tooltip',
@@ -438,7 +438,7 @@ export const docsDense = {
     isIconOnly: 'when true, renders square icon-only button; label becomes aria-label',
     width: "Width of button. Numbers=pixels, strings=as-is (e.g. '100%' for full-width). Default: content width, capped at the container; label truncates w/ ellipsis in a narrow row (full label in a tooltip); icon-only stays square.",
     children: 'optional visible override; label is still required for a11y. Prefer <Button label="Save" /> over using children',
-    endContent: 'trailing icon/badge after label; ignored when isIconOnly; color inherited',
+    endContent: 'content after label, such as an icon, badge or chevron; ignored when isIconOnly; color inherited',
     tooltip:
       'tooltip text on hover, shown above; other side, rich content or open control: wrap in Tooltip instead, without this prop (placement, content, isOpen)',
     onClick: 'standard click handler; fires before clickAction',

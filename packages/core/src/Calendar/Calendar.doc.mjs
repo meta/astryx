@@ -124,8 +124,9 @@ export const docs = {
     },
     {
       name: 'onChange',
-      type: 'Function',
-      description: 'Selection callback.',
+      type: '((value: ISODateString, valueAsDate: Date) => void) | ((value: DateRange) => void)',
+      description:
+        'Selection callback: (value, valueAsDate) in single mode, (range) in range mode.',
     },
     {
       name: 'numberOfMonths',
@@ -328,7 +329,12 @@ export const docsZh = {
       type: 'ISODateString | DateRange',
       description: '非受控默认值。',
     },
-    {name: 'onChange', type: 'Function', description: '选择回调函数。'},
+    {
+      name: 'onChange',
+      type: '((value: ISODateString, valueAsDate: Date) => void) | ((value: DateRange) => void)',
+      description:
+        '选择回调函数：单选模式为 (value, valueAsDate)，范围模式为 (range)。',
+    },
     {
       name: 'numberOfMonths',
       type: '1 | 2',
