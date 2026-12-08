@@ -212,7 +212,6 @@ const styles = stylex.create({
     borderRadius: radiusVars['--radius-full'],
     pointerEvents: 'none',
     transitionProperty: 'opacity, background-color',
-    // Under reduced motion the selected indicator shows and hides at once.
     transitionDuration: {
       default: durationVars['--duration-fast'],
       '@media (prefers-reduced-motion: reduce)': '0s',

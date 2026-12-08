@@ -187,6 +187,7 @@ async function observe(page: Page) {
       reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
       coarse: matchMedia('(pointer: coarse)').matches,
       fonts: document.fonts.status,
+      dpr: devicePixelRatio,
       storybookError: document.body.classList.contains('sb-show-errordisplay'),
       active: document.activeElement?.getAttribute('data-tab-value') ?? null,
       tabs: tabs.map(tab => {
@@ -347,6 +348,7 @@ for (const item of cases) {
     check(!rest.storybookError, 'storybook error display');
     check(rest.theme === 'neutral', `theme ${rest.theme}`);
     check(rest.fonts === 'loaded', `fonts ${rest.fonts}`);
+    check(rest.dpr === 2, `dpr ${rest.dpr}`);
     check(
       rest.reducedMotion === (item.motion !== 'no-preference'),
       `reduced motion ${rest.reducedMotion}`,
@@ -357,7 +359,7 @@ for (const item of cases) {
     );
 
     // Every tab: one target on the root, one indicator target, one tab stop
-    // on the selected tab (FR3, FR7).
+    // on the selected tab.
     const selected = rest.tabs.filter(
       tab => tab.ariaCurrent === 'true' || tab.ariaSelected === 'true',
     );
@@ -407,8 +409,8 @@ for (const item of cases) {
 
     if (item.kind === 'matrix') {
       for (const tab of rest.tabs) {
-        // FR1: a navigation tab is a button that submits nothing, selected
-        // with the generic aria-current.
+        // A navigation tab is a button that submits nothing, selected with
+        // the generic aria-current.
         check(
           tab.tag === 'button' && tab.type === 'button' && tab.role == null,
           `tab ${tab.value} is ${tab.tag} type ${tab.type} role ${tab.role}`,
@@ -444,7 +446,7 @@ for (const item of cases) {
           home.outlineContrast >= 3,
         `home focus ${home.focusVisible} outline ${home.outline.style} ${home.outline.width} contrast ${home.outlineContrast}`,
       );
-      // FR3: an arrow key moves the stop and does not select.
+      // An arrow key moves the stop and does not select.
       await page.keyboard.press(
         item.direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight',
       );
@@ -482,7 +484,7 @@ for (const item of cases) {
       await page.mouse.up();
       await page.mouse.move(1, 1);
       await settle(page);
-      // FR6: selecting a tab moves no tab.
+      // Selecting a tab moves no tab.
       const after = await capture('selected-settings');
       check(
         byValue(after, 'settings').ariaCurrent === 'true',
@@ -497,7 +499,8 @@ for (const item of cases) {
 
     if (item.kind === 'disabled') {
       const disabled = byValue(rest, 'unavailable');
-      // FR5 and architecture:component-theming-surface INV6.
+      // A disabled tab reflects its state on its target and paints nothing
+      // under the pointer.
       check(
         disabled.ariaDisabled === 'true' &&
           disabled.dataDisabled === 'disabled',
@@ -567,9 +570,8 @@ for (const item of cases) {
     }
 
     if (item.kind === 'motion') {
-      // design:reduced-motion DR2, DR3: under reduced motion a hover or
-      // selection colour, the press onset, and the indicator change at once
-      // with any pointer.
+      // Under reduced motion a hover or selection colour, the press onset, and
+      // the indicator change at once with any pointer.
       for (const tab of rest.tabs) {
         const {label, layer, indicator} = tab.transitions;
         if (item.motion === 'no-preference') {
