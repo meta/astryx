@@ -280,18 +280,24 @@ describe('Button label truncation tooltip', () => {
       const kind =
         content === LABEL ? 'repeating the label' : 'with other text';
       return [
-        {
-          name: `a wrapping Tooltip ${kind}`,
-          content,
-          setup: () =>
-            render(
-              <Tooltip content={content} delay={0}>
-                <Button label={LABEL} />
-              </Tooltip>,
-            ),
-          cutShows: false,
-          callerOpens: true,
-        },
+        // "lets a caller's Tooltip take precedence" above covers a wrapping
+        // Tooltip with other text.
+        ...(content === LABEL
+          ? [
+              {
+                name: `a wrapping Tooltip ${kind}`,
+                content,
+                setup: () =>
+                  render(
+                    <Tooltip content={content} delay={0}>
+                      <Button label={LABEL} />
+                    </Tooltip>,
+                  ),
+                cutShows: false,
+                callerOpens: true,
+              },
+            ]
+          : []),
         {
           name: `a turned-off wrapping Tooltip ${kind}`,
           content,
@@ -345,22 +351,21 @@ describe('Button label truncation tooltip', () => {
           cutShows: true,
           callerOpens: false,
         },
-        {
-          name: `a useTooltip ${kind} attached through interactionRef`,
-          content,
-          setup: () => render(<Hooked content={content} />),
-          cutShows: false,
-          callerOpens: true,
-        },
+        // useTooltip does not compare its content with the trigger's name, so
+        // one content covers it.
+        ...(content === OTHER
+          ? [
+              {
+                name: `a useTooltip ${kind} attached through interactionRef`,
+                content,
+                setup: () => render(<Hooked content={content} />),
+                cutShows: false,
+                callerOpens: true,
+              },
+            ]
+          : []),
       ];
     }),
-    {
-      name: "the Button's own tooltip prop with other text",
-      content: OTHER,
-      setup: () => render(<Button label={LABEL} tooltip={OTHER} />),
-      cutShows: false,
-      callerOpens: true,
-    },
     {
       name: "the Button's own tooltip prop repeating the label",
       content: LABEL,

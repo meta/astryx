@@ -75,8 +75,8 @@ link mode, and resting elevation. Consumer usage lives in `Button.doc.mjs`.
   height, for every icon-only Button and so every `component:IconButton`; no
   public prop, default, export, or DOM change at rest, and no change at the
   default root size and the default text size
-- Builder choice: a caller `tooltip` or a wrapping `Tooltip` wins; there is no
-  opt-out otherwise
+- Builder choice: a caller tooltip that opens on keyboard focus wins (FR18);
+  there is no opt-out otherwise
 - Decider: josephfarina, 2026-11-16: keyboard focus opens the cut-label
   tooltip at once, only when the label is cut; a mouse or pen hover and a
   touch tap open nothing
