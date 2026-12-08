@@ -583,6 +583,52 @@ describe('RichTextEditorToolbar link popover', () => {
     );
   });
 
+  it('edits a live auto-link whose line a selection from the end of the line above covers', async () => {
+    const editor = await renderEditor();
+    act(() => editor.getRootElement()?.focus());
+    await act(async () => {});
+    act(() => {
+      editor.update(
+        () => {
+          const above = $createTextNode('Notes');
+          const words = $createTextNode('https://one.example/');
+          $getRoot()
+            .clear()
+            .append(
+              $createParagraphNode().append(above),
+              $createParagraphNode().append(
+                $createAutoLinkNode('https://one.example/').append(words),
+              ),
+            );
+          const selection = $createRangeSelection();
+          selection.anchor.set(
+            above.getKey(),
+            above.getTextContentSize(),
+            'text',
+          );
+          selection.focus.set(
+            words.getKey(),
+            words.getTextContentSize(),
+            'text',
+          );
+          $setSelection(selection);
+        },
+        {discrete: true},
+      );
+    });
+    await act(async () => {});
+    const {field} = await openFromLinkButton();
+
+    fireEvent.change(field, {target: {value: 'https://valid.example/'}});
+    fireEvent.keyDown(field, {key: 'Enter'});
+
+    await waitFor(() =>
+      expect(linksIn(editor).map(link => link.url)).toEqual([
+        'https://valid.example/',
+      ]),
+    );
+  });
+
   it('edits a live auto-link the selection is inside', async () => {
     const editor = await renderEditor();
     act(() => editor.getRootElement()?.focus());

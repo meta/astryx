@@ -39,6 +39,7 @@ import {
   $isRangeSelection,
   $isTextNode,
   $setSelection,
+  type TextNode,
   type LexicalEditor,
   type RangeSelection,
 } from 'lexical';
@@ -107,13 +108,25 @@ function $liveAutoLinksCrossedBy(selection: RangeSelection): Array<{
   rel: string | null;
 }> {
   const nodes = selection.getNodes();
+  const [start, end] = selection.isBackward()
+    ? [selection.focus, selection.anchor]
+    : [selection.anchor, selection.focus];
+  // getNodes() also returns a text node the range only touches at a paragraph
+  // edge. Count text only when the range covers at least one of its
+  // characters.
+  const coversText = (node: TextNode): boolean => {
+    const from = node.getKey() === start.key ? start.offset : 0;
+    const to =
+      node.getKey() === end.key ? end.offset : node.getTextContentSize();
+    return to > from;
+  };
   const autoLinks = new Set<AutoLinkNode>();
   let isOutsideAutoLink = false;
   for (const node of nodes) {
     const autoLink = $isAutoLinkNode(node) ? node : node.getParent();
     if ($isAutoLinkNode(autoLink) && !autoLink.getIsUnlinked()) {
       autoLinks.add(autoLink);
-    } else if ($isTextNode(node)) {
+    } else if ($isTextNode(node) && coversText(node)) {
       // Only text counts: a range also enters the paragraphs and line breaks
       // between auto-links.
       isOutsideAutoLink = true;
