@@ -21,7 +21,6 @@ import {
   type Page,
 } from '@astryxdesign/a11y-spec/playwright';
 import {
-  advanceFrozenPage,
   animationStoryboard,
   armHold,
   armInputRun,
@@ -35,7 +34,6 @@ import {
   flick,
   FRAME_STARVATION_MS,
   FrameStarvationError,
-  freezePageOn,
   freezePageWhen,
   installPageFreeze,
   installTimerGate,
@@ -1292,10 +1290,12 @@ test('a push from rest after a heavy commit never skips into its curve', async (
   const travelled = frames.map(frame => 1 - frame.offset / width);
   const firstMoving = travelled.findIndex(share => share > 0.005);
   expect(firstMoving).toBeGreaterThanOrEqual(0);
-  // The push starts on the first frame after the task. Chromium can run the
-  // first two frames after a long task on one frame time, so the card can
-  // still read at rest on the second read.
-  expect(firstMoving).toBeLessThanOrEqual(2);
+  // The push starts once the screen has presented the card at rest: the
+  // animator creates its animations in the second frame after the task, and
+  // they start at their commit. Chromium can run the first two frames after
+  // a long task on one frame time, so the card can still read at rest on the
+  // third read.
+  expect(firstMoving).toBeLessThanOrEqual(3);
   // The spring's share after `ms` from rest (OMEGA, starting at
   // PUSH_VELOCITY), and the most the first moving frame may show: the time
   // since the frame before it (or since the block ended), plus one frame.
@@ -2488,20 +2488,23 @@ test.describe('with Reduce Motion', () => {
 
   test('a push cross-fades in place instead of sliding', async ({page}) => {
     await page.emulateMedia({reducedMotion: 'reduce'});
-    await installPageFreeze(page);
-    const {driver} = await openStack(page, 'settings');
-    await installTimerGate(page);
+    const {driver, stack} = await openStack(page, 'settings');
     const top = card(page, 'screen-General');
-    // Frozen in the tap's own task, the fade starts held at its start. The
-    // scene then moves halfway into the 200 ms fade on its own clock.
-    await freezePageOn(page, 'touchend');
+    // Held once it runs, the fade is read halfway into its 200 ms on its own
+    // clock. A tapped push starts once the screen has presented it at rest,
+    // so the read does not depend on the frame the fade starts in.
+    const hold = await armHold(page, stack, {
+      judges: {target: top, property: 'opacity'},
+      newOnly: true,
+    });
     await driver.tap(await rowCenter(page, 'General'));
-    await advanceFrozenPage(page, 100);
+    await hold.held();
+    await seekAnimations(page, 100);
     const midway = await top.evaluate(element => ({
       x: getComputedStyle(element).translate,
       opacity: Number(getComputedStyle(element).opacity),
     }));
-    await thawPage(page);
+    await releaseAnimations(page, {finish: true});
     await waitForRest(top);
     // No travel: the incoming screen is already where it lands, halfway
     // faded in.
