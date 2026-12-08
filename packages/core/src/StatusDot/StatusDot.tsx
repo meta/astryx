@@ -153,10 +153,10 @@ export interface StatusDotProps extends BaseProps<HTMLSpanElement> {
    *
    * A standalone dot with a tooltip is a focus stop: hover, keyboard focus,
    * or a tap shows the tooltip, and a click passes to the container. Inside an
-   * Astryx Button, Link, or Collapsible trigger, or an Item row with a control
-   * role such as a menu item, option, or tree item, the dot adds no focus stop,
-   * the tooltip shows on hover, and its text joins that control's accessible
-   * name.
+   * Astryx control, such as a Button, Link, tab, menu item, option, or tree
+   * item, the dot adds no focus stop, the tooltip shows on hover, and its text
+   * joins that control's accessible name. A control named by an `aria-label`
+   * takes no name from its content.
    */
   tooltip?: string;
   /**

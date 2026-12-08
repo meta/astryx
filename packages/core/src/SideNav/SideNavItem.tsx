@@ -55,6 +55,7 @@ import {
 } from '../theme/tokens.stylex';
 import {Icon, renderIconSlot, type IconType} from '../Icon';
 import {useLinkComponent} from '../Link/useLinkComponent';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import type {LinkComponentType} from '../Link/types';
 import {usePopover} from '../Popover/usePopover';
 import {useMenuHover} from '../hooks/useMenuHover';
@@ -399,7 +400,7 @@ function NavItemElement({
         href={href}
         onClick={onClick}
         {...rest}>
-        {children}
+        <InteractiveHostContext value={true}>{children}</InteractiveHostContext>
       </LinkComponent>
     );
   }
@@ -417,7 +418,7 @@ function NavItemElement({
             ...disabledInteractionProps<HTMLButtonElement>(),
           }
         : null)}>
-      {children}
+      <InteractiveHostContext value={true}>{children}</InteractiveHostContext>
     </button>
   );
 }

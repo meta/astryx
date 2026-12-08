@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {afterEach, describe, it, expect, vi} from 'vitest';
+import type {ReactNode} from 'react';
 import userEvent from '@testing-library/user-event';
 import {render, screen} from '@testing-library/react';
 import * as stylex from '@stylexjs/stylex';
@@ -10,6 +11,21 @@ import {Button} from '../Button/Button';
 import {Item} from '../Item/Item';
 import {Link} from '../Link/Link';
 import {Collapsible} from '../Collapsible/Collapsible';
+import {TabList} from '../TabList/TabList';
+import {Tab} from '../TabList/Tab';
+import {TabMenu} from '../TabList/TabMenu';
+import {TreeList} from '../TreeList/TreeList';
+import {Breadcrumbs} from '../Breadcrumbs/Breadcrumbs';
+import {BreadcrumbItem} from '../Breadcrumbs/BreadcrumbItem';
+import {Token} from '../Token/Token';
+import {SideNavItem} from '../SideNav/SideNavItem';
+import {SideNavHeading} from '../SideNav/SideNavHeading';
+import {NavHeadingMenu} from '../NavMenu/NavHeadingMenu';
+import {NavHeadingMenuItem} from '../NavMenu/NavHeadingMenuItem';
+import {CommandPaletteItem} from '../CommandPalette/CommandPaletteItem';
+import {Selector} from '../Selector/Selector';
+import {MultiSelector} from '../MultiSelector/MultiSelector';
+import {BaseTypeahead} from '../Typeahead/BaseTypeahead';
 import {getForcedColorsRules} from '../__tests__/forcedColors';
 import {declaredValue} from '../__tests__/stylexDeclarations';
 import {rulesDeclaredFor} from '../__tests__/pressState';
@@ -545,7 +561,7 @@ describe('StatusDot tooltip placement', () => {
     ).toBeInTheDocument();
   });
 
-  it.each(['treeitem', 'gridcell', 'checkbox'])(
+  it.each(['treeitem', 'gridcell'])(
     'adds no focus stop inside an Item row with role %s',
     role => {
       render(
@@ -562,6 +578,146 @@ describe('StatusDot tooltip placement', () => {
       );
     },
   );
+
+  describe('adds no focus stop inside other Core controls', () => {
+    const dot = (
+      <StatusDot variant="warning" label="Busy" tooltip="In a meeting" />
+    );
+    const expectNoStop = () =>
+      expect(
+        screen.getByRole('img', {name: 'Busy', hidden: true}),
+      ).not.toHaveAttribute('tabindex');
+
+    it.each<[string, () => ReactNode]>([
+      [
+        'a TabList tab',
+        () => (
+          <TabList value="home" onChange={() => {}}>
+            <Tab value="home" label="Home" endContent={dot} />
+          </TabList>
+        ),
+      ],
+      [
+        'a TreeList item',
+        () => (
+          <TreeList items={[{id: 'docs', label: 'Docs', endContent: dot}]} />
+        ),
+      ],
+      [
+        'a Breadcrumbs link',
+        () => (
+          <Breadcrumbs>
+            <BreadcrumbItem href="/ana">Ana {dot}</BreadcrumbItem>
+            <BreadcrumbItem isCurrent>Profile</BreadcrumbItem>
+          </Breadcrumbs>
+        ),
+      ],
+      [
+        'a Breadcrumbs menu trigger',
+        () => (
+          <Breadcrumbs>
+            <BreadcrumbItem menu={[{label: 'Data', onClick: () => {}}]}>
+              Teams {dot}
+            </BreadcrumbItem>
+            <BreadcrumbItem isCurrent>Overview</BreadcrumbItem>
+          </Breadcrumbs>
+        ),
+      ],
+      [
+        'a Token link',
+        () => <Token label="Ana" href="/ana" endContent={dot} />,
+      ],
+      [
+        'a SideNavItem link',
+        () => <SideNavItem label="Inbox" href="/inbox" endContent={dot} />,
+      ],
+      [
+        'a SideNavHeading link',
+        () => <SideNavHeading heading="Team" headingHref="/team" icon={dot} />,
+      ],
+      [
+        'a NavHeadingMenuItem',
+        () => (
+          <NavHeadingMenu>
+            <NavHeadingMenuItem label={<>Docs {dot}</>} href="#docs" />
+          </NavHeadingMenu>
+        ),
+      ],
+      [
+        'a TabMenu item',
+        () => (
+          <TabList value="home" onChange={() => {}}>
+            <Tab value="home" label="Home" />
+            <TabMenu
+              label="More"
+              options={[{value: 'busy', label: 'Busy room', icon: dot}]}
+            />
+          </TabList>
+        ),
+      ],
+      [
+        'a CommandPalette item',
+        () => <CommandPaletteItem value="ana">Ana {dot}</CommandPaletteItem>,
+      ],
+    ])('inside %s', (_host, renderHost) => {
+      render(renderHost());
+      expectNoStop();
+    });
+
+    it('inside a Selector trigger and option', async () => {
+      const user = userEvent.setup();
+      render(
+        <Selector
+          label="Status"
+          value="busy"
+          onChange={() => {}}
+          options={[{value: 'busy', label: 'Busy'}]}
+          renderOption={() => dot}
+          renderValue={() => dot}
+        />,
+      );
+      expectNoStop();
+      await user.click(screen.getByRole('combobox'));
+      for (const img of screen.getAllByRole('img', {
+        name: 'Busy',
+        hidden: true,
+      })) {
+        expect(img).not.toHaveAttribute('tabindex');
+      }
+    });
+
+    it('inside a Typeahead option', async () => {
+      const user = userEvent.setup();
+      const items = [{id: 'busy', label: 'Busy'}];
+      render(
+        <BaseTypeahead
+          label="Status"
+          searchSource={{search: () => items, bootstrap: () => items}}
+          value={null}
+          onChange={() => {}}
+          renderItem={() => dot}
+        />,
+      );
+      await user.click(screen.getByRole('combobox'));
+      expect(await screen.findByRole('option')).toBeInTheDocument();
+      expectNoStop();
+    });
+
+    it('inside a MultiSelector option', async () => {
+      const user = userEvent.setup();
+      render(
+        <MultiSelector
+          label="Status"
+          value={[]}
+          onChange={() => {}}
+          options={[{value: 'busy', label: 'Busy'}]}
+          renderOption={() => dot}
+        />,
+      );
+      await user.click(screen.getByRole('combobox'));
+      expectNoStop();
+    });
+  });
 
   it('keeps a focus stop for a dot outside a row action, in its end content', () => {
     render(

@@ -36,6 +36,7 @@ import {tabScope} from './tab.markers.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 import {useLinkComponent} from '../Link/useLinkComponent';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import type {LinkComponentType} from '../Link/types';
 import {mergeProps} from '../utils';
 import {useDevWarning} from '../hooks/useDevWarning';
@@ -473,22 +474,26 @@ export function Tab({
         href={isDisabled ? undefined : href}
         onClick={handleSelect}
         {...sharedProps}>
-        {hoverBgElement}
-        {iconElement}
-        {labelElement}
-        {endContentElement}
-        {indicatorElement}
+        <InteractiveHostContext value={true}>
+          {hoverBgElement}
+          {iconElement}
+          {labelElement}
+          {endContentElement}
+          {indicatorElement}
+        </InteractiveHostContext>
       </LinkRoot>
     );
   }
 
   return (
     <button ref={ref} type="button" onClick={handleSelect} {...sharedProps}>
-      {hoverBgElement}
-      {iconElement}
-      {labelElement}
-      {endContentElement}
-      {indicatorElement}
+      <InteractiveHostContext value={true}>
+        {hoverBgElement}
+        {iconElement}
+        {labelElement}
+        {endContentElement}
+        {indicatorElement}
+      </InteractiveHostContext>
     </button>
   );
 }

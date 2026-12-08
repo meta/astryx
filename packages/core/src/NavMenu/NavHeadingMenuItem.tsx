@@ -30,6 +30,7 @@ import {useFocusAcrossSwap} from '../utils/useFocusAcrossSwap';
 import type {BaseProps} from '../BaseProps';
 import {useNavHeadingMenuContext} from './NavMenuContext';
 import {useLinkComponent} from '../Link/useLinkComponent';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {themeProps} from '../utils/themeProps';
 import {isRenderable} from '../utils/isRenderable';
 import {keepDisabledRowUnfocused} from '../DropdownMenu/menuItemRoles';
@@ -204,21 +205,23 @@ export function NavHeadingMenuItem({
         className,
         style,
       )}>
-      {icon && renderIconSlot(icon, {size: 'sm', color: 'secondary'})}
-      <span ref={contentRef} {...stylex.props(styles.content)}>
-        {typeof label === 'string' ? (
-          <Text type="body" maxLines={1}>
-            {label}
-          </Text>
-        ) : (
-          label
-        )}
-        {isRenderable(description) && (
-          <Text type="supporting" maxLines={1}>
-            {description}
-          </Text>
-        )}
-      </span>
+      <InteractiveHostContext value={true}>
+        {icon && renderIconSlot(icon, {size: 'sm', color: 'secondary'})}
+        <span ref={contentRef} {...stylex.props(styles.content)}>
+          {typeof label === 'string' ? (
+            <Text type="body" maxLines={1}>
+              {label}
+            </Text>
+          ) : (
+            label
+          )}
+          {isRenderable(description) && (
+            <Text type="supporting" maxLines={1}>
+              {description}
+            </Text>
+          )}
+        </span>
+      </InteractiveHostContext>
     </Element>
   );
 }

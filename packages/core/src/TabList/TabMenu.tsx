@@ -18,6 +18,7 @@
 
 import React, {useCallback, useId, useRef, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {Icon} from '../Icon';
 import {renderIconSlot, type IconType} from '../Icon';
 import {
@@ -474,12 +475,14 @@ export function TabMenu({
                   ),
                 )}>
                 <span {...stylex.props(styles.menuItemContent)}>
-                  {option.icon &&
-                    renderIconSlot(option.icon, {
-                      size: 'sm',
-                      color: 'secondary',
-                    })}
-                  {option.label}
+                  <InteractiveHostContext value={true}>
+                    {option.icon &&
+                      renderIconSlot(option.icon, {
+                        size: 'sm',
+                        color: 'secondary',
+                      })}
+                    {option.label}
+                  </InteractiveHostContext>
                 </span>
                 {isSelected && <Icon icon="check" size="sm" color="accent" />}
               </div>
