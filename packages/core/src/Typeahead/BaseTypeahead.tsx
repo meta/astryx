@@ -742,8 +742,11 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // than source results; they display after every group.
   const [queryEntryCount, setQueryEntryCount] = useState(0);
   const replaceResults = useCallback((next: T[], entryCount = 0) => {
+    // eslint-disable-next-line @eslint-react/set-state-in-effect -- the query-sync layout effect drops a stale list in the same commit
     setResults(next);
+    // eslint-disable-next-line @eslint-react/set-state-in-effect -- the entry count goes with the replaced rows
     setQueryEntryCount(entryCount);
+    // eslint-disable-next-line @eslint-react/set-state-in-effect -- a replaced list gets a new key in the same commit
     setListKey(key => key + 1);
   }, []);
   // Highlight indexes count rows in displayed order (ungrouped first, then
@@ -1760,10 +1763,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         searchGenRef.current++;
         resultsGenRef.current = searchGenRef.current;
         listQueryRef.current = null;
-        setResults([]);
-        setQueryEntryCount(0);
-        setListKey(key => key + 1);
-        setHighlightedIndex(-1);
+        replaceResults([]);
         setHasSearched(false);
         setLastSearchedQuery('');
         hideListRef.current();
@@ -1771,7 +1771,14 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       return;
     }
     handleQueryChange(queryProp);
-  }, [query, queryProp, listKey, isDisabled, handleQueryChange]);
+  }, [
+    query,
+    queryProp,
+    listKey,
+    isDisabled,
+    handleQueryChange,
+    replaceResults,
+  ]);
 
   // Controlled fields report keystrokes without starting a search. The focused
   // layout effect searches the value the app keeps in `query`.
