@@ -1311,6 +1311,134 @@ test('a push from rest after a heavy commit never skips into its curve', async (
   );
 });
 
+/** The middle of the bar's Back button. */
+async function backCenter(page: Page) {
+  const box = await page.locator('[data-navigation-back]').boundingBox();
+  if (box == null) {
+    throw new Error('no Back button');
+  }
+  return {x: box.x + box.width / 2, y: box.y + box.height / 2};
+}
+
+/**
+ * Where a change a tap starts takes its start on the document timeline, with
+ * HEAVY_COMMIT_MS of work in its commit or in the tap's own task. The start
+ * is the moving card's travel animation's: what the animator's `started`
+ * reports for a change from rest. Each case prints the tap's `timeStamp`,
+ * the end of the work and that start. The travel never starts before the
+ * work ends: a start dated inside the work would show the change skipped
+ * into its curve, and a pop at its end.
+ */
+for (const change of ['push', 'pop'] as const) {
+  for (const work of ['commit', 'tap task'] as const) {
+    test(`a ${change} a tap starts, with ${HEAVY_COMMIT_MS} ms of work in its ${work}, starts once that work is done`, async ({
+      page,
+    }, testInfo) => {
+      const {driver} = await openStack(
+        page,
+        change === 'push' ? 'settings' : 'pushed',
+      );
+      const key = change === 'push' ? 'screen-General' : 'screen-About';
+      await page.evaluate(
+        ({blockMs, work, key, change}) => {
+          const trace = {tapAt: 0, workEnd: 0};
+          (window as Window & {startTrace?: typeof trace}).startTrace = trace;
+          const hold = () => {
+            const until = performance.now() + blockMs;
+            while (performance.now() < until) {
+              // Hold the main thread.
+            }
+            trace.workEnd = performance.now();
+          };
+          // A listener after the stack's own: the change has started when it
+          // runs, in the same task.
+          document.addEventListener(
+            'click',
+            event => {
+              trace.tapAt = event.timeStamp;
+              if (work === 'tap task') {
+                hold();
+              }
+            },
+            {once: true},
+          );
+          if (work === 'commit') {
+            // The commit that starts the change: the pushed card mounts, or
+            // the popped card turns inert.
+            const observer = new MutationObserver(() => {
+              const card = document.querySelector(
+                `[data-navigation-screen="${key}"]`,
+              );
+              const started =
+                change === 'push'
+                  ? card != null
+                  : card?.hasAttribute('inert') === true;
+              if (started) {
+                observer.disconnect();
+                hold();
+              }
+            });
+            observer.observe(document.body, {
+              childList: true,
+              subtree: true,
+              attributes: true,
+              attributeFilter: ['inert'],
+            });
+          }
+        },
+        {blockMs: HEAVY_COMMIT_MS, work, key, change},
+      );
+      await driver.tap(
+        change === 'push'
+          ? await rowCenter(page, 'General')
+          : await backCenter(page),
+      );
+      const read = await page.evaluate(async key => {
+        const deadline = performance.now() + 2000;
+        // The card's travel, once the browser or the animator dated it.
+        for (;;) {
+          const card = document.querySelector(
+            `[data-navigation-screen="${key}"]`,
+          );
+          const travel = card
+            ?.getAnimations()
+            .find(animation =>
+              (animation.effect as KeyframeEffect | null)
+                ?.getKeyframes()
+                .some(keyframe => 'translate' in keyframe),
+            );
+          if (travel != null) {
+            await travel.ready;
+            if (travel.startTime != null) {
+              const trace = (
+                window as Window & {
+                  startTrace?: {tapAt: number; workEnd: number};
+                }
+              ).startTrace;
+              return trace == null
+                ? null
+                : {...trace, start: Number(travel.startTime)};
+            }
+          }
+          if (performance.now() > deadline) {
+            return null;
+          }
+          await new Promise(resolve => requestAnimationFrame(resolve));
+        }
+      }, key);
+      if (read == null) {
+        throw new Error(`the ${change}'s card did not travel`);
+      }
+      const {tapAt, workEnd, start} = read;
+      testInfo.annotations.push({
+        type: 'travel start',
+        description: `[${testInfo.project.name}] ${change}, work in its ${work}: tap ${tapAt.toFixed(1)} ms, work ends ${workEnd.toFixed(1)} ms, travel starts ${start.toFixed(1)} ms (${(start - workEnd).toFixed(1)} ms after the work, ${(start - tapAt).toFixed(1)} ms after the tap)`,
+      });
+      expect(start).toBeGreaterThanOrEqual(workEnd - 1);
+    });
+  }
+}
+
 test('a push keeps advancing every frame while the main thread is blocked', async ({
   page,
   browserName,
