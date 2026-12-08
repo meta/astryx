@@ -4,7 +4,7 @@
  * @file privateAttributes/tooltipDescription.stylex.ts
  * @input radius and border tokens
  * @output tooltipDescriptionProps, which mark a tooltip's hidden description,
- *   and groupEndStyles, the trailing-edge styles of ButtonGroup and InputGroup
+ *   isTooltipDescription, which reads the mark, and groupEndStyles, the trailing-edge styles of ButtonGroup and InputGroup
  *   members, which skip that description when they find the last member.
  *   The forced-colors outer edge also skips elements with the `hidden`
  *   attribute.
@@ -21,6 +21,15 @@ import {radiusVars} from '../theme/tokens.stylex';
 export const tooltipDescriptionProps = {
   'data-astryx-tooltip-description': '',
 } as const;
+
+/**
+ * Whether `element` is a tooltip's description copy, the hidden element a
+ * trigger's `aria-describedby` names before the tooltip first shows. A
+ * caller's own element is never one, whatever its id.
+ */
+export function isTooltipDescription(element: Element): boolean {
+  return element.hasAttribute('data-astryx-tooltip-description');
+}
 
 // The siblings that are not members: layer infrastructure (a popover, a
 // layer's inert template, a native dialog) and a tooltip's hidden

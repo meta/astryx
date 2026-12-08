@@ -203,21 +203,6 @@ describe('Button label truncation tooltip', () => {
     );
   });
 
-  it("yields to an app's own tooltip that the Button's aria-describedby names", async () => {
-    restore = withOverflow(true);
-    render(
-      <>
-        <Button label={LABEL} aria-describedby="app-tip" />
-        <div id="app-tip" role="tooltip">
-          {LABEL}
-        </div>
-      </>,
-    );
-    const button = screen.getByRole('button', {name: LABEL});
-    await showByFocus(button);
-    expect(screen.getAllByRole('tooltip', {hidden: true})).toHaveLength(1);
-  });
-
   it('measures nothing for an icon-only button', () => {
     restore = withOverflow(true);
     render(<Button label="Settings" icon={<span>⚙</span>} isIconOnly />);
@@ -324,6 +309,21 @@ describe('Button label truncation tooltip', () => {
             ),
           cutShows: true,
           callerOpens: false,
+        },
+        {
+          name: `an app's own tooltip ${kind} that the Button's aria-describedby names`,
+          content,
+          setup: () =>
+            render(
+              <>
+                <Button label={LABEL} aria-describedby="app-tip" />
+                <div id="app-tip" role="tooltip">
+                  {content}
+                </div>
+              </>,
+            ),
+          cutShows: false,
+          callerOpens: true,
         },
         {
           name: `a wrapping Tooltip ${kind} held closed`,
