@@ -16,7 +16,7 @@ import {describe, expect, it} from 'vitest';
 import {render, waitFor} from '@testing-library/react';
 import {useEffect} from 'react';
 import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
-import {$isLinkNode, LinkNode} from '@lexical/link';
+import {$isLinkNode, LinkNode, type SerializedLinkNode} from '@lexical/link';
 import {
   $getRoot,
   $isElementNode,
@@ -38,10 +38,10 @@ class NoteLinkNode extends LinkNode {
   static clone(node: NoteLinkNode): NoteLinkNode {
     return new NoteLinkNode(node.__url, {}, node.__key);
   }
-  static importJSON(json: {url: string}): NoteLinkNode {
-    return new NoteLinkNode(json.url);
+  static importJSON(json: SerializedLinkNode): NoteLinkNode {
+    return new NoteLinkNode(json.url).updateFromJSON(json);
   }
-  exportJSON() {
+  exportJSON(): SerializedLinkNode {
     return {...super.exportJSON(), type: 'note-link'};
   }
 }
