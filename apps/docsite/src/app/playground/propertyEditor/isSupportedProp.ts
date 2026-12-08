@@ -35,9 +35,10 @@ export function isEditable(
 // editable here; StyleXStyles/AriaRole have no control at all).
 //
 // Matched as an exact type string. A union that holds one of these falls
-// through to the parse below: with `slotElements` it gets an element control,
-// which the editor does not show (AppShell's `mobileNav`); without them a
-// union such as `ReactNode | IconType` keeps the string control it parses to.
+// through to the parse below. A prop with `slotElements` (AppShell's
+// `mobileNav`) or an icon prop name gets an element control, which the editor
+// does not show; another union such as `labelIcon: ReactNode | IconType`
+// keeps the string control it parses to.
 const UNSUPPORTED_PROP_TYPES = new Set([
   'ReactNode',
   'StyleXStyles',
