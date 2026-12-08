@@ -64,7 +64,6 @@ import {
   INSERT_UNORDERED_LIST_COMMAND,
 } from '@lexical/list';
 import {$getNearestNodeOfType, mergeRegister} from '@lexical/utils';
-import {$isLinkNode} from '@lexical/link';
 import type {BaseProps} from '@astryxdesign/core';
 import {Toolbar} from '@astryxdesign/core/Toolbar';
 import {IconButton} from '@astryxdesign/core/IconButton';
@@ -99,6 +98,7 @@ import {
   $isRangeSelection,
   $createParagraphNode,
 } from 'lexical';
+import {$isActingLink} from './linkEditing';
 import {
   ToolbarLinkPopover,
   isInsertLink,
@@ -630,10 +630,9 @@ export function RichTextEditorToolbar({
     }
 
     // Link active state — a link is "active" when the caret/selection anchor
-    // sits inside a LinkNode (or its immediate parent is one):
-    // `$isLinkNode(parent) || $isLinkNode(node)`.
+    // sits inside a link that acts as one (or its immediate parent is one).
     const node = selection.anchor.getNode();
-    setIsLink($isLinkNode(node) || $isLinkNode(node.getParent()));
+    setIsLink($isActingLink(node) || $isActingLink(node.getParent()));
     const anchorNode = selection.anchor.getNode();
     const element =
       anchorNode.getKey() === 'root'

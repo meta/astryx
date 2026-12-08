@@ -21,6 +21,7 @@ import {
   $createLinkNode,
   $isLinkNode,
   createLinkMatcherWithRegExp,
+  TOGGLE_LINK_COMMAND,
 } from '@lexical/link';
 import {
   $createParagraphNode,
@@ -322,6 +323,25 @@ describe('RichTextEditorToolbar link popover', () => {
     expect(editor.getRootElement()).toHaveFocus();
   });
 
+  it('treats a refused auto-link as plain text: the Link button is not pressed and the form adds a link', async () => {
+    const editor = await renderEditor();
+    await seed(editor, {autoLinkTo: 'data:text/plain,note'});
+    await waitFor(() =>
+      expect(screen.getByRole('button', {name: 'Link'})).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      ),
+    );
+    await openFromLinkButton();
+
+    expect(
+      screen.getByRole('dialog', {name: 'Insert link', ...h}),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', {name: 'Remove link', ...h}),
+    ).toBeNull();
+  });
+
   it('offers no refused auto-link destination to edit, and stores none', async () => {
     // A destination core Markdown refuses as a link.
     const refused = 'data:text/plain,note';
@@ -355,7 +375,7 @@ describe('RichTextEditorToolbar link popover', () => {
     ).toHaveTextContent('the docs');
   });
 
-  it('keeps a refused auto-link as text when Remove is pressed with the auto-link plugin on', async () => {
+  it('keeps a refused auto-link as text when a link toggle runs with the auto-link plugin on', async () => {
     const noteMatcher = createLinkMatcherWithRegExp(
       /\bnote-\d+\b/,
       note => `data:text/plain,${note}`,
@@ -385,9 +405,11 @@ describe('RichTextEditorToolbar link popover', () => {
       );
     });
     await act(async () => {});
-    await openFromLinkButton();
-
-    fireEvent.click(screen.getByRole('button', {name: 'Remove link', ...h}));
+    // What Remove sends; the auto-link plugin answers it by toggling the
+    // auto-link's unlinked state.
+    act(() => {
+      editor.dispatchCommand(TOGGLE_LINK_COMMAND, null);
+    });
 
     await act(async () => {});
     expect(editor.getRootElement()?.querySelector('a')).toBeNull();

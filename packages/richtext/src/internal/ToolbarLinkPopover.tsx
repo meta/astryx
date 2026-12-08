@@ -41,7 +41,7 @@ import {
   type LexicalEditor,
   type RangeSelection,
 } from 'lexical';
-import {toLinkHref} from '../linkEditing';
+import {$isActingLink, toLinkHref} from '../linkEditing';
 import {LinkForm} from '../linkForm';
 
 /**
@@ -134,9 +134,9 @@ export function useToolbarLink(
     }
     const node = selection.anchor.getNode();
     const parent = node.getParent();
-    const linkNode = $isLinkNode(node)
+    const linkNode = $isActingLink(node)
       ? node
-      : $isLinkNode(parent)
+      : $isActingLink(parent)
         ? parent
         : null;
     savedSelectionRef.current = selection.clone();
