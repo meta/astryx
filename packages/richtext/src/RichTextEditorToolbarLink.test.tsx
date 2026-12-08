@@ -31,12 +31,17 @@ import {
   $getRoot,
   $getSelection,
   $isElementNode,
+  $isRangeSelection,
   $setSelection,
   type ElementNode,
   type LexicalEditor,
   type LexicalNode,
   type TextNode,
 } from 'lexical';
+import {
+  editorStateJSONToMarkdown,
+  markdownToEditorStateJSON,
+} from './markdownSerializers';
 import {RichTextEditor} from './RichTextEditor';
 import {RichTextEditorAutoLinkPlugin} from './RichTextEditorAutoLinkPlugin';
 import {
@@ -535,10 +540,14 @@ describe('RichTextEditorToolbar link popover', () => {
     fireEvent.change(field, {target: {value: 'https://valid.example/'}});
     fireEvent.keyDown(field, {key: 'Enter'});
 
+    // Both become regular links to the new address, which Lexical joins.
     await waitFor(() =>
-      expect(linksIn(editor).map(link => link.url)).toEqual([
-        'https://valid.example/',
-        'https://valid.example/',
+      expect(linksIn(editor)).toEqual([
+        {
+          url: 'https://valid.example/',
+          target: '_blank',
+          text: 'https://one.example/https://two.example/',
+        },
       ]),
     );
   });
@@ -822,6 +831,114 @@ describe('RichTextEditorToolbar link popover', () => {
         'https://valid.example/',
       ]),
     );
+  });
+
+  it('makes a re-pointed auto-link a regular link, so the Markdown export keeps its new address', async () => {
+    const editor = await renderEditor();
+    act(() => editor.getRootElement()?.focus());
+    await act(async () => {});
+    act(() => {
+      editor.update(
+        () => {
+          const words = $createTextNode('https://example.com/');
+          $getRoot()
+            .clear()
+            .append(
+              $createParagraphNode().append(
+                $createTextNode('See '),
+                $createAutoLinkNode('https://example.com/').append(words),
+                $createTextNode(' today.'),
+              ),
+            );
+          words.select(0, 0);
+        },
+        {discrete: true},
+      );
+    });
+    await act(async () => {});
+    const {field} = await openFromLinkButton();
+
+    fireEvent.change(field, {target: {value: 'https://valid.example/'}});
+    fireEvent.keyDown(field, {key: 'Enter'});
+
+    await waitFor(() =>
+      expect(
+        editor.read(() =>
+          $getRoot()
+            .getFirstChildOrThrow<ElementNode>()
+            .getChildren()
+            .map(node => node.getType()),
+        ),
+      ).toEqual(['text', 'link', 'text']),
+    );
+    const markdown = editorStateJSONToMarkdown(
+      JSON.stringify(editor.getEditorState().toJSON()),
+    );
+    expect(markdown).toContain(
+      '[https://example.com/](https://valid.example/)',
+    );
+    const reloaded = markdownToEditorStateJSON(markdown);
+    expect(reloaded).toContain('https://valid.example/');
+  });
+
+  it('leaves the regular link alone when the auto-link plugin runs and typing goes on', async () => {
+    const editor = await renderEditor(
+      <RichTextEditorToolbar />,
+      <RichTextEditorAutoLinkPlugin />,
+    );
+    act(() => editor.getRootElement()?.focus());
+    await act(async () => {});
+    act(() => {
+      editor.update(
+        () => {
+          const words = $createTextNode('https://example.com/');
+          $getRoot()
+            .clear()
+            .append(
+              $createParagraphNode().append(
+                $createTextNode('See '),
+                $createAutoLinkNode('https://example.com/').append(words),
+              ),
+            );
+          words.select(0, 0);
+        },
+        {discrete: true},
+      );
+    });
+    await act(async () => {});
+    const {field} = await openFromLinkButton();
+
+    fireEvent.change(field, {target: {value: 'https://valid.example/'}});
+    fireEvent.keyDown(field, {key: 'Enter'});
+    await waitFor(() =>
+      expect(linksIn(editor).map(link => link.url)).toEqual([
+        'https://valid.example/',
+      ]),
+    );
+    act(() => {
+      editor.update(
+        () => {
+          $getRoot().selectEnd();
+          const selection = $getSelection();
+          if ($isRangeSelection(selection)) {
+            selection.insertText(' and more');
+          }
+        },
+        {discrete: true},
+      );
+    });
+
+    expect(
+      editor.read(() =>
+        $getRoot()
+          .getFirstChildOrThrow<ElementNode>()
+          .getChildren()
+          .map(node => node.getType()),
+      ),
+    ).toEqual(['text', 'link', 'text']);
+    expect(linksIn(editor).map(link => link.url)).toEqual([
+      'https://valid.example/',
+    ]);
   });
 
   it('keeps a refused auto-link as text when a refused URL is applied', async () => {

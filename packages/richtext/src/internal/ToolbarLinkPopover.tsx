@@ -97,6 +97,42 @@ export interface ToolbarLink {
   readonly cancel: () => void;
 }
 
+/** The URL of every live auto-link in the document, by node key. */
+function $liveAutoLinkUrls(): Map<string, string> {
+  const urls = new Map<string, string>();
+  for (const {node} of $dfs()) {
+    if ($isAutoLinkNode(node) && !node.getIsUnlinked()) {
+      urls.set(node.getKey(), node.getURL());
+    }
+  }
+  return urls;
+}
+
+/**
+ * The Markdown export writes an auto-link as its text, so an auto-link the
+ * Apply points at a new address would lose that address on export. Each one
+ * becomes a regular link with the same fields and children.
+ */
+function $makeRepointedAutoLinksLinks(urlsBefore: Map<string, string>): void {
+  for (const {node} of $dfs()) {
+    if (
+      $isAutoLinkNode(node) &&
+      !node.getIsUnlinked() &&
+      urlsBefore.has(node.getKey()) &&
+      urlsBefore.get(node.getKey()) !== node.getURL()
+    ) {
+      node.replace(
+        $createLinkNode(node.getURL(), {
+          target: node.getTarget(),
+          rel: node.getRel(),
+          title: node.getTitle(),
+        }),
+        true,
+      );
+    }
+  }
+}
+
 function $linkKeys(): Set<string> {
   const keys = new Set<string>();
   for (const {node} of $dfs()) {
@@ -342,6 +378,7 @@ export function useToolbarLink(
           ? $liveAutoLinksCrossedBy(selection)
           : [];
         const linksBefore = $linkKeys();
+        const autoLinkUrlsBefore = $liveAutoLinkUrls();
         editor.dispatchCommand(TOGGLE_LINK_COMMAND, {
           url: href,
           ...linkAttributes,
@@ -352,6 +389,7 @@ export function useToolbarLink(
           }
         }
         $unwrapNewBlankLinks(linksBefore);
+        $makeRepointedAutoLinksLinks(autoLinkUrlsBefore);
       });
       return true;
     },
