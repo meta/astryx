@@ -653,6 +653,7 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
     // so the dividers are read here then.
     let hasObserved = false;
     const onResize = () => {
+      observeTable();
       if (hasObserved || !hasRead) {
         hasObserved = true;
         resize();
@@ -709,7 +710,10 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
     resizeObserver?.observe(el);
     // The table too: columns added or widened change what scrolls without
     // resizing the wrapper. A commit can mount a new table in the same
-    // wrapper (column windowing turned on or off). Its first notification
+    // wrapper (column windowing turned on or off). The refresh after the
+    // owner's commit and each resize notification check which table the
+    // wrapper holds. A table that leaves sends a notification, so a remount
+    // below the owner is also seen. The new table's first notification
     // measures the shadows.
     let observedTable: HTMLTableElement | null = null;
     const observeTable = () => {

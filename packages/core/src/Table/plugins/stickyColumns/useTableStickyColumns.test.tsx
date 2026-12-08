@@ -13,8 +13,9 @@
  * jsdom-visible, plugin-owned signal that a column is pinned and at what offset.
  */
 
+import {useState} from 'react';
 import {afterEach, describe, it, expect, vi} from 'vitest';
-import {render, screen} from '@testing-library/react';
+import {act, render, screen} from '@testing-library/react';
 import {Table} from '../../Table';
 import {useTableStickyColumns} from './useTableStickyColumns';
 import {useTableColumnResize} from '../columnResize/useTableColumnResize';
@@ -437,6 +438,69 @@ describe('useTableStickyColumns', () => {
         wrapper,
       );
       expect(second).not.toBe(first);
+      expect(second != null && observed.has(second)).toBe(true);
+      expect(first != null && observed.has(first)).toBe(false);
+    });
+
+    it('observes a table that a component below the owner mounts, at the next resize notification', () => {
+      const observed = new Set<Element>();
+      const callbacks: ((entries: ResizeObserverEntry[]) => void)[] = [];
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(callback: (entries: ResizeObserverEntry[]) => void) {
+            callbacks.push(callback);
+          }
+          observe(target: Element) {
+            observed.add(target);
+          }
+          unobserve(target: Element) {
+            observed.delete(target);
+          }
+          disconnect() {
+            observed.clear();
+          }
+        },
+      );
+      let setWindowed: (isWindowed: boolean) => void = () => {};
+      function WindowedTable({
+        sticky,
+      }: {
+        sticky: ReturnType<typeof useTableStickyColumns<Row>>;
+      }) {
+        const [isWindowed, setIsWindowed] = useState(false);
+        setWindowed = setIsWindowed;
+        const windowing = useTableColumnsVirtualization({
+          initialViewportWidth: 500,
+        });
+        return (
+          <Table
+            data={data}
+            columns={columns}
+            idKey="id"
+            plugins={{stickyColumns: sticky}}
+            virtualization={isWindowed ? windowing : undefined}
+          />
+        );
+      }
+      function Owner() {
+        const sticky = useTableStickyColumns<Row>({startKeys: ['name']});
+        return <WindowedTable sticky={sticky} />;
+      }
+      const {container} = render(<Owner />);
+      const first = container.querySelector('table');
+
+      // Only the component below the owner commits: no refresh runs.
+      act(() => {
+        setWindowed(true);
+      });
+      const second = container.querySelector('table');
+      expect(second).not.toBe(first);
+
+      // The old table leaves, and the browser sends a notification.
+      for (const callback of callbacks) {
+        callback([]);
+      }
       expect(second != null && observed.has(second)).toBe(true);
       expect(first != null && observed.has(first)).toBe(false);
     });
