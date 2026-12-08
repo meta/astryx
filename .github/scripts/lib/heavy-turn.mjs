@@ -35,6 +35,14 @@ export const CI_WORKFLOW = 'ci.yml';
 export const DEFERRED_STEP = 'Heavy CI deferred';
 
 /**
+ * The oldest deferred run the heavy turn starts again. A re-run replays the
+ * run's own merge commit, so an older run merges the head with a main that has
+ * moved on: it can fail on a contract main has since changed, and finish after
+ * a fresh run. The schedule's sweep looks back as far.
+ */
+export const RERUN_MAX_AGE_MS = 6 * 60 * 60_000;
+
+/**
  * Whether a run's jobs show that it deferred its heavy suites: a required
  * check failed at the deferral step.
  * @param {Array<{steps?: Array<{name: string, conclusion: string | null}>}>} jobs
@@ -63,6 +71,42 @@ export async function reviewStatus({github, owner, repo, sha}) {
 }
 
 /**
+ * The commit status a maintainer tool sets on a head that a push is about to
+ * replace. Heavy suites at that head would be thrown away, so they wait for
+ * the new head. The status is per commit, so the new head starts without it.
+ */
+export const PUSH_PENDING_STATUS = 'astryx/push-pending';
+
+/** A push-pending status older than this no longer holds the heavy suites back. */
+export const PUSH_PENDING_TTL_MS = 30 * 60_000;
+
+/**
+ * The newest PUSH_PENDING_STATUS on a commit when it is `pending` and younger
+ * than PUSH_PENDING_TTL_MS, or null. A status that cannot be read is null, so
+ * the heavy suites start as before.
+ * @param {{github: any, owner: string, repo: string, sha: string}} input
+ */
+export async function pushPending({github, owner, repo, sha}) {
+  try {
+    const {data} = await github.rest.repos.listCommitStatusesForRef({
+      owner,
+      repo,
+      ref: sha,
+      per_page: 100,
+    });
+    // GitHub lists a commit's statuses newest first.
+    const status = data.find(s => s.context === PUSH_PENDING_STATUS);
+    if (status?.state !== 'pending') return null;
+    const at = Date.parse(status.created_at ?? status.updated_at ?? '');
+    if (!Number.isFinite(at) || Date.now() - at > PUSH_PENDING_TTL_MS)
+      return null;
+    return status;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * The pull requests a CI run belongs to, by the shared lookup. A fork's run
  * names none, so a fork's open pull request is taken by the run's head
  * repository and branch, and only at the run's head.
@@ -76,6 +120,52 @@ export async function pullsForRun({github, owner, repo, run}) {
   return candidates
     .filter(pull => named || pull.head?.sha === run.head_sha)
     .map(pull => pull.number);
+}
+
+/**
+ * A checked-in roster's names as one line: `#` comments out the rest of a line,
+ * as the spec-owner gate reads `.github/ENGOWNERS`.
+ * @param {string | undefined} text
+ * @returns {string}
+ */
+export function rosterText(text) {
+  return String(text ?? '')
+    .split('\n')
+    .map(line => line.replace(/#.*/, '').trim())
+    .filter(Boolean)
+    .join(' ');
+}
+
+/**
+ * A checked-in roster (`.github/ENGOWNERS`, `.github/REVIEW_APP`) at a commit,
+ * for a run without repository variables: a fork's pull-request run gets none.
+ * Read on the pull request's base branch, the pull request cannot change it. A
+ * file that cannot be read is empty, so nothing counts from it.
+ * @param {{github: any, owner: string, repo: string, ref: string, path: string}} input
+ * @returns {Promise<string>}
+ */
+export async function baseRoster({github, owner, repo, ref, path}) {
+  try {
+    const {data} = await github.rest.repos.getContent({owner, repo, path, ref});
+    return rosterText(Buffer.from(data.content, 'base64').toString('utf8'));
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Whether a pull request comes from a fork. A head with no repository (a
+ * deleted fork) is a fork too.
+ * @param {{head?: {repo?: {full_name?: string} | null}}} pull
+ * @param {string} owner
+ * @param {string} repo
+ * @returns {boolean}
+ */
+export function isForkPull(pull, owner, repo) {
+  return (
+    pull?.head?.repo?.full_name?.toLowerCase() !==
+    `${owner}/${repo}`.toLowerCase()
+  );
 }
 
 /**
@@ -193,6 +283,16 @@ export async function maintainerAdmitted({github, owner, repo, number}) {
 }
 
 /**
+ * Whether a review-app value turns the app on: exactly one `name[bot]` login,
+ * read the way the review decision reads it.
+ * @param {string | undefined} value
+ * @returns {boolean}
+ */
+export function reviewAppOn(value) {
+  return reviewDecision.normalizeReviewApp(value) !== '';
+}
+
+/**
  * Whether a pull request's head may start its heavy suites (the heavy turn
  * only, spec:AST-030 FR20 and DEC-32). It clears no gate: merging still reads
  * `review-required`. The spec half of the review gate passes at the head, and a
@@ -213,6 +313,7 @@ export async function maintainerAdmitted({github, owner, repo, number}) {
  *   },
  *   engOwners: string[],
  *   reviewApp?: string,
+ *   onReason?: (text: string) => void,
  * }} input
  */
 export async function heavyReviewPasses({
@@ -222,6 +323,7 @@ export async function heavyReviewPasses({
   pull,
   engOwners,
   reviewApp = '',
+  onReason = () => {},
 }) {
   const sha = pull.head.sha;
   const {data: statuses} = await github.rest.repos.listCommitStatusesForRef({
@@ -230,7 +332,10 @@ export async function heavyReviewPasses({
     ref: sha,
     per_page: 100,
   });
-  if (!reviewDecision.readSpecGate(statuses).satisfied) return false;
+  if (!reviewDecision.readSpecGate(statuses).satisfied) {
+    onReason('the spec gate is not satisfied at this head');
+    return false;
+  }
   const author = pull.user?.login?.toLowerCase() ?? '';
   const reviews = (
     await github.paginate(github.rest.pulls.listReviews, {
@@ -253,11 +358,7 @@ export async function heavyReviewPasses({
     } catch {
       // An unreadable permission leaves the app's verdict to the fork rule.
     }
-    // A head with no repository (a deleted fork) is a fork too.
-    const fork =
-      pull.head.repo?.full_name?.toLowerCase() !==
-      `${owner}/${repo}`.toLowerCase();
-    if (!appCounts && fork)
+    if (!appCounts && isForkPull(pull, owner, repo))
       appCounts = await maintainerAdmitted({
         github,
         owner,
@@ -265,27 +366,35 @@ export async function heavyReviewPasses({
         number: pull.number,
       });
   }
-  return reviewDecision.resolveReviewApprovals({
+  const headPushedAt = await reviewDecision.readHeadPushedAt({
+    github,
+    owner,
+    repo,
+    sha,
+  });
+  const approved = reviewDecision.resolveReviewApprovals({
     reviews,
     headSha: sha,
-    headPushedAt: await reviewDecision.readHeadPushedAt({
-      github,
-      owner,
-      repo,
-      sha,
-    }),
+    headPushedAt,
     engOwners,
     designOwners: [],
     reviewApp: app,
     authorHasWrite: appCounts,
   }).codeApproved;
+  onReason(
+    approved
+      ? 'an approval of this head counts'
+      : `no approval of this head since its push (${headPushedAt ?? 'unknown'}) counts; ${app ? `the review app's verdict ${appCounts ? 'counts' : 'does not count'} for this author` : 'the review app is off'}`,
+  );
+  return approved;
 }
 
 /**
  * Starts the heavy suites for a pull request whose review passes at its head:
  * re-runs its newest CI run there in full while that run's latest attempt
- * still defers them (a failed-jobs re-run keeps the deferral). Returns what
- * it did, in words.
+ * still defers them (a failed-jobs re-run keeps the deferral), unless a push
+ * is about to replace that head (`pushPending`). Returns what it did, in
+ * words.
  * @param {{
  *   github: any,
  *   owner: string,
@@ -316,6 +425,9 @@ export async function startHeavy({
     }))
   )
     return `${at}: review has not passed`;
+  const waiting = await pushPending({github, owner, repo, sha});
+  if (waiting)
+    return `${at}: a push is pending (${waiting.description || 'no reason given'}), so its heavy suites wait for the new head`;
   const {data} = await github.rest.actions.listWorkflowRuns({
     owner,
     repo,
@@ -330,6 +442,8 @@ export async function startHeavy({
   )[0];
   if (run == null) return `${at}: no CI run`;
   if (run.status !== 'completed') return `${at}: run ${run.id} still runs`;
+  if (Date.now() - Date.parse(run.created_at) > RERUN_MAX_AGE_MS)
+    return `${at}: run ${run.id} is from ${run.created_at}, more than ${RERUN_MAX_AGE_MS / 3_600_000} hours ago, so its merge with main is stale. Mark the pull request draft, then ready, to start a fresh run on today's main (no new head, so no new review; a fork head needs its ci:run label first); a push or a main merge also works.`;
   const {
     data: {jobs},
   } = await github.rest.actions.listJobsForWorkflowRun({

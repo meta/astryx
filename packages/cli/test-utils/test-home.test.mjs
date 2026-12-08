@@ -18,6 +18,10 @@ import {
   gitGlobalConfig,
   moveUserHome,
   playwrightBrowsersFolder,
+  noAutoMaintenance,
+  pointUserFolders,
+  restoreUserFolders,
+  useTestCacheHome,
 } from './test-home.mjs';
 
 afterEach(() => {
@@ -150,4 +154,116 @@ describe("the developer's git configuration", () => {
       fs.rmSync(home, {recursive: true, force: true});
     }
   });
+});
+
+describe('git automatic maintenance in a test run', () => {
+  it('is off for git that inherits the run environment, after the settings the environment already has', () => {
+    /** @type {Record<string, string | undefined>} */
+    const env = {
+      GIT_CONFIG_COUNT: '1',
+      GIT_CONFIG_KEY_0: 'safe.directory',
+      GIT_CONFIG_VALUE_0: '*',
+    };
+    noAutoMaintenance(env);
+    noAutoMaintenance(env);
+    expect(env).toEqual({
+      GIT_CONFIG_COUNT: '3',
+      GIT_CONFIG_KEY_0: 'safe.directory',
+      GIT_CONFIG_VALUE_0: '*',
+      GIT_CONFIG_KEY_1: 'maintenance.auto',
+      GIT_CONFIG_VALUE_1: 'false',
+      GIT_CONFIG_KEY_2: 'gc.auto',
+      GIT_CONFIG_VALUE_2: '0',
+    });
+  });
+
+  it('overrides an earlier setting that turns automatic maintenance on', () => {
+    /** @type {Record<string, string | undefined>} */
+    const env = {
+      GIT_CONFIG_COUNT: '2',
+      GIT_CONFIG_KEY_0: 'maintenance.auto',
+      GIT_CONFIG_VALUE_0: 'true',
+      GIT_CONFIG_KEY_1: 'gc.auto',
+      GIT_CONFIG_VALUE_1: '0',
+    };
+    noAutoMaintenance(env);
+    expect(env).toEqual({
+      GIT_CONFIG_COUNT: '3',
+      GIT_CONFIG_KEY_0: 'maintenance.auto',
+      GIT_CONFIG_VALUE_0: 'true',
+      GIT_CONFIG_KEY_1: 'gc.auto',
+      GIT_CONFIG_VALUE_1: '0',
+      GIT_CONFIG_KEY_2: 'maintenance.auto',
+      GIT_CONFIG_VALUE_2: 'false',
+    });
+  });
+
+  it('leaves no detached git maintenance writing into a repository a test commits to', () => {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'git-maintenance-'));
+    try {
+      const git = (/** @type {string[]} */ args, extra = {}) =>
+        execFileSync('git', ['-C', repo, ...args], {
+          env: {
+            ...process.env,
+            ...extra,
+            GIT_AUTHOR_NAME: 't',
+            GIT_AUTHOR_EMAIL: 't@example.com',
+            GIT_COMMITTER_NAME: 't',
+            GIT_COMMITTER_EMAIL: 't@example.com',
+          },
+        });
+      fs.writeFileSync(path.join(repo, 'a.txt'), 'a\n');
+      git(['init', '-q']);
+      git(['add', '-A']);
+      const trace = path.join(repo, '.git', 'trace2.json');
+      git(['commit', '-qm', 'one'], {GIT_TRACE2_EVENT: trace});
+      const maintenance = fs
+        .readFileSync(trace, 'utf8')
+        .split('\n')
+        .filter(
+          line =>
+            line.includes('"event":"child_start"') &&
+            line.includes('"maintenance"'),
+        );
+      expect(maintenance).toEqual([]);
+    } finally {
+      fs.rmSync(repo, {recursive: true, force: true});
+    }
+  });
+});
+
+describe('pointUserFolders', () => {
+  it('points every per-user folder at a home, and restoreUserFolders puts each back or unsets it', () => {
+    /** @type {Record<string, string | undefined>} */
+    const env = {HOME: '/before', XDG_CONFIG_HOME: '/before/config'};
+    const home = path.join(os.tmpdir(), 'own-home');
+    const replaced = pointUserFolders(home, env);
+    expect(env.HOME).toBe(home);
+    expect(env.XDG_CONFIG_HOME).toBe(path.join(home, '.config'));
+    expect(env.APPDATA).toBe(path.join(home, 'AppData', 'Roaming'));
+    restoreUserFolders(replaced, env);
+    expect(env).toEqual({HOME: '/before', XDG_CONFIG_HOME: '/before/config'});
+  });
+});
+
+const homeBeforeOwnCacheHome = process.env.HOME;
+
+describe('useTestCacheHome', () => {
+  const root = path.join(os.tmpdir(), 'own-cache-home');
+  const store = useTestCacheHome(root);
+
+  it("points the user folders at a home in the test's folder, and gives the store where the CLI finds it", () => {
+    expect(process.env.HOME).toBe(path.join(root, 'home'));
+    expect(store).toBe(path.join(userCacheDir(), 'catalogs'));
+    expect(path.relative(root, store).startsWith('..')).toBe(false);
+  });
+
+  it('keeps the same home for every test of the file', () => {
+    expect(process.env.HOME).not.toBe(homeBeforeOwnCacheHome);
+    expect(process.env.HOME).toBe(path.join(root, 'home'));
+  });
+});
+
+it('puts the user folders back after the suite that used useTestCacheHome', () => {
+  expect(process.env.HOME).toBe(homeBeforeOwnCacheHome);
 });

@@ -740,6 +740,202 @@ describe('generateThemeRules', () => {
   });
 });
 
+describe("Text size overrides and a theme's own size rule", () => {
+  // The font size of the last rule on `selector` that sets one: within one
+  // layer and specificity, the last such rule is the one that applies.
+  const lastFontSize = (css: string, selector: string) =>
+    [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter(
+        ([, sel, body]) =>
+          (sel.trim().endsWith(selector) ||
+            sel.trim().endsWith(`:is(${selector})`)) &&
+          body.includes('font-size:'),
+      )
+      .at(-1)?.[2]
+      .match(/font-size:\s*([^;]+);/)?.[1]
+      .trim();
+  const XSM = '.astryx-text[data-size="xsm"]';
+  const SM = '.astryx-text[data-size="sm"]';
+
+  it("keeps a theme's own size rule over Core's size token", () => {
+    const css = generateThemeRules(
+      defineTheme({
+        name: 'size-own',
+        components: {
+          text: {
+            'type:supporting': {fontSize: '20px'},
+            'size:xsm': {fontSize: '9px'},
+          },
+        },
+      }),
+    ).join('\n');
+    expect(lastFontSize(css, XSM)).toBe('9px');
+    // A size the theme does not style keeps Core's token.
+    expect(lastFontSize(css, SM)).toBe('var(--font-size-sm)');
+  });
+
+  it('lets a size rule win over a type rule in whatever order the theme writes them', () => {
+    const css = generateThemeRules(
+      defineTheme({
+        name: 'size-first',
+        components: {
+          text: {
+            'size:xsm': {fontSize: '9px'},
+            'type:supporting': {fontSize: '20px'},
+          },
+        },
+      }),
+    ).join('\n');
+    expect(css.lastIndexOf(XSM)).toBeGreaterThan(
+      css.indexOf('.astryx-text[data-type="supporting"]'),
+    );
+    expect(lastFontSize(css, XSM)).toBe('9px');
+  });
+
+  it("falls back to Core's token for a size font size the boundary check refuses", () => {
+    const css = generateThemeRules(
+      defineTheme({
+        name: 'size-refused',
+        components: {
+          text: {
+            'type:supporting': {fontSize: '20px'},
+            'size:xsm': {fontSize: '9px; color: red'},
+          },
+        },
+      }),
+      [],
+    ).join('\n');
+    expect(lastFontSize(css, XSM)).toBe('var(--font-size-xs)');
+  });
+
+  it("keeps Core's token under a size font size the browser drops", () => {
+    const css = generateThemeRules(
+      defineTheme({
+        name: 'size-not-css',
+        components: {
+          text: {
+            'type:supporting': {fontSize: '20px'},
+            'size:xsm': {fontSize: '9xp'},
+          },
+        },
+      }),
+    ).join('\n');
+    const typeAt = css.indexOf('.astryx-text[data-type="supporting"]');
+    // The token rule follows the type rule, so when the browser drops the
+    // authored value, the size still beats the type.
+    expect(
+      css.lastIndexOf(`${XSM} { font-size: var(--font-size-xs); }`),
+    ).toBeGreaterThan(typeAt);
+    expect(lastFontSize(css, XSM)).toBe('9xp');
+  });
+
+  it("re-emits only a size rule's font size, so the type keeps its line height", () => {
+    const css = generateThemeRules(
+      defineTheme({
+        name: 'size-shorthand',
+        components: {
+          text: {
+            'type:supporting': {fontSize: '20px', lineHeight: '30px'},
+            'size:xsm': {font: '9px serif'},
+          },
+        },
+      }),
+    ).join('\n');
+    // The last xsm rule, the override, sets only a font size: no shorthand
+    // that would reset the type's line height after the type rule.
+    const lastXsm = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter(([, sel]) => sel.trim().endsWith(XSM))
+      .at(-1)?.[2];
+    expect(lastXsm).not.toMatch(/\bfont:/);
+    expect(lastFontSize(css, XSM)).toBe('var(--font-size-xs)');
+  });
+
+  it("keeps a size rule's color-mode font size after the type rule", () => {
+    const css = generateThemeRules(
+      defineTheme({
+        name: 'size-modes',
+        components: {
+          // Size rules first: only the override can place them after the type.
+          text: {
+            'size:xsm': {fontSize: '9px', '@dark': {fontSize: '11px'}},
+            'size:sm': {'@dark': {fontSize: '13px'}},
+            'type:supporting': {fontSize: '20px'},
+          },
+        },
+      }),
+    ).join('\n');
+    const typeAt = css.indexOf('.astryx-text[data-type="supporting"]');
+    expect(css.lastIndexOf('font-size: 11px')).toBeGreaterThan(typeAt);
+    expect(css.lastIndexOf('font-size: 13px')).toBeGreaterThan(typeAt);
+    // A size whose rule sets a font size only in dark keeps Core's token in
+    // light, after the type rule.
+    expect(lastFontSize(css, SM)).toBe('var(--font-size-sm)');
+    expect(css.lastIndexOf(SM)).toBeGreaterThan(typeAt);
+  });
+
+  it("keeps the theme's size rule on a media surface that restyles the type", () => {
+    const css = generateOnMediaCSS(
+      defineTheme({
+        name: 'size-surface',
+        components: {text: {'size:xsm': {fontSize: '9px'}}},
+        onDark: {
+          components: {text: {'type:supporting': {fontSize: '22px'}}},
+        },
+      }),
+    );
+    expect(lastFontSize(css, XSM)).toBe('9px');
+    expect(lastFontSize(css, SM)).toBe('var(--font-size-sm)');
+  });
+
+  it("keeps the root theme's size font size in the other mode when an adaptation sets one only in dark", () => {
+    const css = generateAdaptationCSS(
+      defineTheme({
+        name: 'size-adapt-mode',
+        components: {text: {'size:xsm': {fontSize: '9px'}}},
+        adaptations: {
+          rules: [
+            {
+              when: {motion: 'reduce'},
+              value: {
+                components: {
+                  text: {'size:xsm': {'@dark': {fontSize: '11px'}}},
+                },
+              },
+            },
+          ],
+        },
+      }),
+    ).component;
+    // The adaptation's base is the root theme's 9px, which follows Core's
+    // token, not the token alone.
+    expect(css.lastIndexOf('font-size: 9px')).toBeGreaterThan(
+      css.lastIndexOf('var(--font-size-xs)'),
+    );
+    expect(css).toContain('font-size: 11px');
+  });
+
+  it("keeps the theme's size rule in an adaptation that restyles the type", () => {
+    const css = generateAdaptationCSS(
+      defineTheme({
+        name: 'size-adapt',
+        components: {text: {'size:xsm': {fontSize: '9px'}}},
+        adaptations: {
+          rules: [
+            {
+              when: {motion: 'reduce'},
+              value: {
+                components: {text: {'type:supporting': {fontSize: '22px'}}},
+              },
+            },
+          ],
+        },
+      }),
+    ).component;
+    expect(lastFontSize(css, XSM)).toBe('9px');
+    expect(lastFontSize(css, SM)).toBe('var(--font-size-sm)');
+  });
+});
+
 describe('generateThemeRules with weight overrides', () => {
   const theme = defineTheme({
     name: 'custom-weights',
@@ -1240,15 +1436,15 @@ describe('derived var expansion', () => {
         defineTheme({name, components: {card: {base: card}}}),
       ).find(r => r.includes('.astryx-card')) ?? '';
 
-    it('writes each corner of a card radius to its corner variable, and no logical corner', () => {
+    it('writes each corner of a card radius to the container corner variables, and no logical corner', () => {
       const css = rule('test-corners', {borderRadius: '12px 12px 0 0'});
       expect(css).toContain('border-radius: 12px 12px 0 0');
-      expect(css).toContain('--_card-radius-top-left: 12px');
-      expect(css).toContain('--_card-radius-top-right: 12px');
-      expect(css).toContain('--_card-radius-bottom-right: 0');
-      expect(css).toContain('--_card-radius-bottom-left: 0');
-      expect(css).toContain('--_card-radius-start-start: initial');
-      expect(css).toContain('--_card-radius-end-end: initial');
+      expect(css).toContain('--_container-radius-top-left: 12px');
+      expect(css).toContain('--_container-radius-top-right: 12px');
+      expect(css).toContain('--_container-radius-bottom-right: 0');
+      expect(css).toContain('--_container-radius-bottom-left: 0');
+      expect(css).toContain('--_container-radius-start-start: initial');
+      expect(css).toContain('--_container-radius-end-end: initial');
     });
 
     it('writes the same corner everywhere for one radius, so a rule it overrides leaves no corner behind', () => {
@@ -1260,7 +1456,7 @@ describe('derived var expansion', () => {
         'bottom-right',
         'bottom-left',
       ]) {
-        expect(css).toContain(`--_card-radius-${corner}: 32px`);
+        expect(css).toContain(`--_container-radius-${corner}: 32px`);
       }
     });
 
@@ -1270,10 +1466,42 @@ describe('derived var expansion', () => {
         borderStartStartRadius: '20px',
         borderBottomRightRadius: '6px',
       });
-      expect(css).toContain('--_card-radius-start-start: 20px');
-      expect(css).not.toContain('--_card-radius-start-start: initial');
-      expect(css).toContain('--_card-radius-bottom-right: 6px');
-      expect(css).not.toContain('--_card-radius-bottom-right: 0');
+      expect(css).toContain('--_container-radius-start-start: 20px');
+      expect(css).not.toContain('--_container-radius-start-start: initial');
+      expect(css).toContain('--_container-radius-bottom-right: 6px');
+      expect(css).not.toContain('--_container-radius-bottom-right: 0');
+    });
+
+    it('writes a dialog radius to the same container corner variables', () => {
+      const css =
+        generateThemeRules(
+          defineTheme({
+            name: 'test-corners-dialog',
+            components: {dialog: {base: {borderRadius: '0 0 16px 16px'}}},
+          }),
+        ).find(r => r.includes('.astryx-dialog')) ?? '';
+      expect(css).toContain('--_container-radius-bottom-left: 16px');
+      expect(css).not.toContain('--_dialog-radius-');
+    });
+
+    it('writes no corner variable for a menu, whose rows keep their own corners', () => {
+      const css =
+        generateThemeRules(
+          defineTheme({
+            name: 'test-corners-menu',
+            components: {
+              'dropdown-menu': {base: {borderRadius: '0 0 12px 12px'}},
+            },
+          }),
+        ).find(r => r.includes('.astryx-dropdown-menu')) ?? '';
+      expect(css).toContain('--_dropdown-menu-radius: 0 0 12px 12px');
+      expect(css).not.toContain('--_container-radius');
+      expect(css).not.toContain('--_dropdown-menu-radius-');
+    });
+
+    it('writes no card-specific corner variable', () => {
+      const css = rule('test-corners-no-host', {borderRadius: '12px 12px 0 0'});
+      expect(css).not.toContain('--_card-radius-');
     });
 
     it('a radius after a corner longhand replaces that corner', () => {
@@ -1281,11 +1509,11 @@ describe('derived var expansion', () => {
         borderStartStartRadius: '20px',
         borderRadius: '4px',
       });
-      expect(css).not.toContain('--_card-radius-start-start: 20px');
-      expect(css).toContain('--_card-radius-start-start: initial');
+      expect(css).not.toContain('--_container-radius-start-start: 20px');
+      expect(css).toContain('--_container-radius-start-start: initial');
     });
 
-    it('writes no corner variable for a component that reads one radius', () => {
+    it('writes no container corner variable for a component that reads one radius', () => {
       const css =
         generateThemeRules(
           defineTheme({
@@ -1294,7 +1522,7 @@ describe('derived var expansion', () => {
           }),
         ).find(r => r.includes('.astryx-button')) ?? '';
       expect(css).toContain('--_button-radius: 4px 4px 0 0');
-      expect(css).not.toContain('--_button-radius-top-left');
+      expect(css).not.toContain('--_container-radius');
     });
   });
 
@@ -2566,10 +2794,11 @@ describe('a media surface that flips with the page', () => {
     );
     expect(fill.length).toBeGreaterThan(0);
     // Each dark-side fill rule leaves out a surface a dark page flips light.
-    for (const rule of fill)
+    for (const rule of fill) {
       expect(rule).toContain(
         ':where(:not(:scope[data-theme="dark"] [data-astryx-media-dark-page="light"]',
       );
+    }
   });
 
   it('writes no dark-page rules when every inverted surface keeps its side', () => {
@@ -2580,5 +2809,288 @@ describe('a media surface that flips with the page', () => {
       '--color-on-light': ['#111111', '#111111'],
     });
     expect(css).not.toContain('data-astryx-media-dark-page');
+  });
+});
+
+describe('Text size font sizes in later adaptation and media-surface blocks', () => {
+  const REDUCE = '(prefers-reduced-motion: reduce)';
+  const MORE = '(prefers-contrast: more)';
+
+  /**
+   * The font size the cascade gives `<Text type size>` in a model of the
+   * theme's component CSS: the media queries that match, and whether the text
+   * sits in a dark media surface, on a light page. A media-surface rule
+   * outweighs a rule without one; between equal weights the later rule wins.
+   * Color-mode blocks and dark-page copies are out of the model.
+   */
+  function textFontSize(
+    css: string,
+    {
+      type,
+      size,
+      media,
+      inDarkSurface = false,
+    }: {type: string; size: string; media: string[]; inDarkSurface?: boolean},
+  ): string | undefined {
+    const active = new Set([
+      'not all and (prefers-color-scheme: dark)',
+      ...media,
+    ]);
+    const heads: string[] = [];
+    let best: {weight: number; value: string} | undefined;
+    let i = 0;
+    while (i < css.length) {
+      const open = css.indexOf('{', i);
+      const close = css.indexOf('}', i);
+      if (close !== -1 && (open === -1 || close < open)) {
+        heads.pop();
+        i = close + 1;
+        continue;
+      }
+      if (open === -1) {
+        break;
+      }
+      const head = css.slice(i, open).trim();
+      if (head.startsWith('@')) {
+        heads.push(head);
+        i = open + 1;
+        continue;
+      }
+      const end = css.indexOf('}', open);
+      const body = css.slice(open + 1, end);
+      i = end + 1;
+      const applies = heads
+        .filter(h => h.startsWith('@media '))
+        .every(h => active.has(h.slice('@media '.length).trim()));
+      const value = [...body.matchAll(/font-size:\s*([^;]+);/g)].at(-1)?.[1];
+      if (!applies || value === undefined) {
+        continue;
+      }
+      for (const selector of splitSelectorList(head)) {
+        // A dark surface's rule on a light page starts with that surface (its
+        // dark-page guard sits in a :where). Any other selector that names a
+        // surface, a color mode or the scheme is out of the model.
+        const inSurface = selector.startsWith(':is([data-astryx-media="dark"]');
+        if (
+          !inSurface &&
+          /data-astryx-media|data-theme|scheme/.test(selector)
+        ) {
+          continue;
+        }
+        if (inSurface && !inDarkSurface) {
+          continue;
+        }
+        const target = [`[data-size="${size}"]`, `[data-type="${type}"]`];
+        const tail = selector.replace(/\)+$/, '');
+        if (
+          !selector.includes('.astryx-text') ||
+          !target.some(t => tail.endsWith(t))
+        ) {
+          continue;
+        }
+        const weight = inSurface ? 1 : 0;
+        if (best === undefined || weight >= best.weight) {
+          best = {weight, value: value.trim()};
+        }
+      }
+    }
+    return best?.value;
+  }
+
+  function splitSelectorList(list: string): string[] {
+    const out: string[] = [];
+    let depth = 0;
+    let start = 0;
+    for (let k = 0; k < list.length; k += 1) {
+      const c = list[k];
+      if (c === '(') {
+        depth += 1;
+      } else if (c === ')') {
+        depth -= 1;
+      } else if (c === ',' && depth === 0) {
+        out.push(list.slice(start, k).trim());
+        start = k + 1;
+      }
+    }
+    out.push(list.slice(start).trim());
+    return out;
+  }
+
+  const supportingXsm = (css: string, media: string[], inDarkSurface = false) =>
+    textFontSize(css, {type: 'supporting', size: 'xsm', media, inDarkSurface});
+
+  it("keeps an adaptation's size font size when a later adaptation restyles the type", () => {
+    const css = generateThemeCSS(
+      defineTheme({
+        name: 'size-later-adapt',
+        components: {text: {'size:xsm': {fontSize: '9px'}}},
+        adaptations: {
+          rules: [
+            {
+              when: {motion: 'reduce'},
+              value: {components: {text: {'size:xsm': {fontSize: '11px'}}}},
+            },
+            {
+              when: {contrast: 'more'},
+              value: {
+                components: {text: {'type:supporting': {fontSize: '20px'}}},
+              },
+            },
+          ],
+        },
+      }),
+    ).component;
+    expect(supportingXsm(css, [REDUCE, MORE])).toBe('11px');
+    expect(supportingXsm(css, [MORE])).toBe('9px');
+    expect(supportingXsm(css, [REDUCE])).toBe('11px');
+    expect(supportingXsm(css, [])).toBe('9px');
+  });
+
+  it('lets the later of two adaptations that set a size font size win', () => {
+    const css = generateThemeCSS(
+      defineTheme({
+        name: 'size-two-adapt',
+        components: {text: {'type:supporting': {fontSize: '20px'}}},
+        adaptations: {
+          rules: [
+            {
+              when: {motion: 'reduce'},
+              value: {components: {text: {'size:xsm': {fontSize: '11px'}}}},
+            },
+            {
+              when: {contrast: 'more'},
+              value: {components: {text: {'size:xsm': {fontSize: '13px'}}}},
+            },
+          ],
+        },
+      }),
+    ).component;
+    expect(supportingXsm(css, [REDUCE, MORE])).toBe('13px');
+    expect(supportingXsm(css, [REDUCE])).toBe('11px');
+    expect(supportingXsm(css, [MORE])).toBe('13px');
+    expect(supportingXsm(css, [])).toBe('var(--font-size-xs)');
+  });
+
+  it("keeps an adaptation's size font size inside a media surface that restyles the type", () => {
+    const css = generateThemeCSS(
+      defineTheme({
+        name: 'size-surface-adapt',
+        components: {text: {'size:xsm': {fontSize: '9px'}}},
+        onDark: {
+          components: {text: {'type:supporting': {fontSize: '20px'}}},
+        },
+        adaptations: {
+          rules: [
+            {
+              when: {motion: 'reduce'},
+              value: {components: {text: {'size:xsm': {fontSize: '11px'}}}},
+            },
+          ],
+        },
+      }),
+    ).component;
+    expect(supportingXsm(css, [REDUCE], true)).toBe('11px');
+    expect(supportingXsm(css, [], true)).toBe('9px');
+    expect(supportingXsm(css, [REDUCE])).toBe('11px');
+  });
+
+  it("keeps an adaptation's dark-only size font size inside a dark surface that restyles the type", () => {
+    const css = generateThemeCSS(
+      defineTheme({
+        name: 'size-surface-adapt-mode',
+        components: {text: {'size:xsm': {fontSize: '9px'}}},
+        onDark: {
+          components: {text: {'type:supporting': {fontSize: '20px'}}},
+        },
+        adaptations: {
+          rules: [
+            {
+              when: {motion: 'reduce'},
+              value: {
+                components: {
+                  text: {'size:xsm': {'@dark': {fontSize: '13px'}}},
+                },
+              },
+            },
+          ],
+        },
+      }),
+    ).component;
+    // A dark surface fixes the mode, so the adaptation's dark size applies.
+    expect(supportingXsm(css, [REDUCE], true)).toBe('13px');
+    expect(supportingXsm(css, [], true)).toBe('9px');
+  });
+
+  it("keeps an adaptation's size font size inside a dark surface whose size rule sets only a light size", () => {
+    const css = generateThemeCSS(
+      defineTheme({
+        name: 'size-surface-other-mode',
+        components: {text: {'size:xsm': {fontSize: '9px'}}},
+        onDark: {
+          components: {
+            text: {
+              'type:supporting': {fontSize: '20px'},
+              // A dark surface never writes its @light block.
+              'size:xsm': {'@light': {fontSize: '15px'}},
+            },
+          },
+        },
+        adaptations: {
+          rules: [
+            {
+              when: {motion: 'reduce'},
+              value: {components: {text: {'size:xsm': {fontSize: '11px'}}}},
+            },
+          ],
+        },
+      }),
+    ).component;
+    expect(supportingXsm(css, [REDUCE], true)).toBe('11px');
+  });
+
+  it("lets a media surface's own size font size win over an adaptation's", () => {
+    const css = generateThemeCSS(
+      defineTheme({
+        name: 'size-surface-own',
+        components: {text: {'size:xsm': {fontSize: '9px'}}},
+        onDark: {
+          components: {
+            text: {
+              'type:supporting': {fontSize: '20px'},
+              'size:xsm': {fontSize: '15px'},
+            },
+          },
+        },
+        adaptations: {
+          rules: [
+            {
+              when: {motion: 'reduce'},
+              value: {components: {text: {'size:xsm': {fontSize: '11px'}}}},
+            },
+          ],
+        },
+      }),
+    ).component;
+    expect(supportingXsm(css, [REDUCE], true)).toBe('15px');
+    expect(supportingXsm(css, [], true)).toBe('15px');
+  });
+
+  it("gives a size no layer styles Core's token over an adaptation that restyles the type", () => {
+    const css = generateThemeCSS(
+      defineTheme({
+        name: 'size-token-adapt',
+        adaptations: {
+          rules: [
+            {
+              when: {motion: 'reduce'},
+              value: {
+                components: {text: {'type:supporting': {fontSize: '20px'}}},
+              },
+            },
+          ],
+        },
+      }),
+    ).component;
+    expect(supportingXsm(css, [REDUCE])).toBe('var(--font-size-xs)');
   });
 });

@@ -21,18 +21,6 @@ export {
   type SyntaxToken,
 } from '@astryxdesign/core/CodeBlock';
 
-// InfoTip — accessible info-icon help affordance (RFC meta/astryx#3349)
-export {InfoTip, type InfoTipProps, type InfoTipSize} from './InfoTip';
-
-// SelectableCardGroup — a set of selectable cards with the semantics of its
-// selection: one choice is a radio group, several a group of checkboxes
-export {
-  SelectableCardGroup,
-  SelectableCardGroupItem,
-  type SelectableCardGroupProps,
-  type SelectableCardGroupItemProps,
-} from './SelectableCardGroup';
-
 // CircleCheckIndicator — the iOS multiple-selection circle, a checkbox-family
 // indicator a theme can map to `checkbox`
 export {CircleCheckIndicator} from './CircleCheckIndicator';
@@ -45,13 +33,6 @@ export {
   type EmojiOption,
   type EmojiCategory,
 } from './EmojiPicker';
-
-// CommentPin — avatar-first anchor for one or grouped annotation threads
-export {
-  CommentPin,
-  type CommentPinParticipant,
-  type CommentPinProps,
-} from './CommentPin';
 
 // Comments family — a panel, standalone thread, and controlled composer
 export {
@@ -83,17 +64,6 @@ export {
   type CommentActivityEvent,
 } from './Comments';
 
-// TransferList — controlled dual-panel collection input
-export {
-  TransferList,
-  TransferListSelector,
-  transferListVars,
-  type TransferListOption,
-  type TransferListProps,
-  type TransferListSelectorCommitBehavior,
-  type TransferListSelectorProps,
-} from './TransferList';
-
 // LineClamp — clamp arbitrary content to N lines (facebook/astryx#4180)
 export {LineClamp, type LineClampProps} from './LineClamp';
 
@@ -104,6 +74,13 @@ export {
 } from './ChatReasoning/ChatReasoning';
 export * from './Chat';
 
+// Table row expansion data source: load detail content when a row opens
+export {
+  useTableRowExpansionDataSource,
+  type UseTableRowExpansionDataSourceConfig,
+  type UseTableRowExpansionDataSourceResult,
+} from './TableRowExpansionDataSource/useTableRowExpansionDataSource';
+
 // DialogHeroHeader — hero-style Dialog header (meta/astryx#4182)
 export {
   DialogHeroHeader,
@@ -111,15 +88,13 @@ export {
   type DialogHeroHeaderMediaMode,
 } from './DialogHeroHeader';
 
-// Tour — guided product-tour / NUX walkthrough (meta/astryx#4239)
+// Tour — guided product tour with steps as data (meta/astryx#4239)
 export {
   Tour,
   type TourProps,
-  TourStep,
-  type TourStepProps,
-  useTour,
-  type UseTourReturn,
-  type TourDismissSource,
+  type TourStep,
+  type TourEndReason,
+  type TourMissingAnchorBehavior,
 } from './Tour';
 
 // Stat — experimental KPI/metric display
@@ -341,6 +316,12 @@ export * from './CircularProgress';
 // ListInput — compact editor for short collections of simple records
 export * from './ListInput';
 
+export {useTableInfinityVirtualization} from './TableInfinity/useTableInfinityVirtualization';
+export {
+  useTableInfinityMeasuredRows,
+  type TableInfinityMeasuredRows,
+} from './TableInfinity/useTableInfinityMeasuredRows';
+
 // LogStream — experimental streaming log viewer
 export {
   LogStream,
@@ -367,6 +348,13 @@ export {
   type DiffViewerLineRef,
   type DiffViewerSide,
 } from './DiffViewer';
+
+// Table tree data source: load the children of a tree row when it expands
+export {
+  useTableTreeDataSource,
+  type UseTableTreeDataSourceConfig,
+  type UseTableTreeDataSourceResult,
+} from './TableTreeDataSource/useTableTreeDataSource';
 
 // MediaPlayer — video and audio players with themed controls over the native media element
 export {
@@ -446,3 +434,12 @@ export {
   type UseRefreshControlOptions,
   type UseRefreshControlResult,
 } from './RefreshControl';
+
+// Table server pagination: load numbered pages and a total with core Pagination controls
+export {
+  useTableServerPagination,
+  type TableServerPage,
+  type TableServerPageRequest,
+  type UseTableServerPaginationConfig,
+  type UseTableServerPaginationResult,
+} from './TableServerPagination/useTableServerPagination';

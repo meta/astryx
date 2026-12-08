@@ -322,7 +322,7 @@ describe('Heading long unbroken tokens', () => {
     expect(wrapOf(screen.getByText(token))).toBe(DEFAULT_WRAP);
   });
 
-  it('leaves single-line truncation clipping on one line', () => {
+  it('keeps single-line truncation on one line by default', () => {
     render(
       <Heading level={1} maxLines={1}>
         {token}
@@ -331,7 +331,33 @@ describe('Heading long unbroken tokens', () => {
     const style = getComputedStyle(screen.getByText(token));
     expect(style.whiteSpace).toBe('nowrap');
     expect(style.textOverflow).toBe('ellipsis');
-    expect(style.overflowWrap).not.toBe('break-word');
+    expect(style.wordBreak).toBe('normal');
+    expect(style.overflowWrap).toBe('break-word');
+  });
+
+  it('breaks between words when a caller allows the line to wrap', () => {
+    const sentence =
+      'Understanding accessibility requirements for design systems';
+    render(
+      <Heading level={1} maxLines={1} style={{whiteSpace: 'normal'}}>
+        {sentence}
+      </Heading>,
+    );
+    const style = getComputedStyle(screen.getByText(sentence));
+    expect(style.whiteSpace).toBe('normal');
+    expect(style.wordBreak).toBe('normal');
+    expect(style.overflowWrap).toBe('break-word');
+  });
+
+  it('splits inside words when a caller passes wordBreak="break-all"', () => {
+    render(
+      <Heading level={1} maxLines={1} wordBreak="break-all">
+        {token}
+      </Heading>,
+    );
+    expect(getComputedStyle(screen.getByText(token)).wordBreak).toBe(
+      'break-all',
+    );
   });
 });
 
@@ -503,6 +529,41 @@ describe('the truncation tooltip mounts on the first interaction', () => {
     };
   }
 
+  it('runs a caller\u2019s onPointerEnter and onPointerMove, and mounts the tooltip on the first move', async () => {
+    const {showPopover, restore} = withOverflowAndPopover();
+    try {
+      const onPointerEnter = vi.fn();
+      const onPointerMove = vi.fn();
+      render(
+        <Heading
+          level={2}
+          maxLines={1}
+          onPointerEnter={onPointerEnter}
+          onPointerMove={onPointerMove}>
+          {TITLE}
+        </Heading>,
+      );
+      const heading = screen.getByText(TITLE);
+      fireEvent.pointerEnter(heading, {pointerType: 'mouse'});
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 300));
+      });
+      // An arrival with no move is not a hover.
+      expect(screen.queryByRole('tooltip', {hidden: true})).toBeNull();
+      fireEvent.pointerMove(heading, {pointerType: 'mouse'});
+      expect(onPointerEnter).toHaveBeenCalledTimes(1);
+      expect(onPointerMove).toHaveBeenCalledTimes(1);
+      await waitFor(
+        () => {
+          expect(showPopover).toHaveBeenCalled();
+        },
+        {timeout: 3000},
+      );
+    } finally {
+      restore();
+    }
+  });
+
   it('mounts no tooltip layer before any interaction, and one on the first hover', async () => {
     const {showPopover, restore} = withOverflowAndPopover();
     try {
@@ -516,7 +577,9 @@ describe('the truncation tooltip mounts on the first interaction', () => {
       });
       expect(screen.queryByRole('tooltip', {hidden: true})).toBeNull();
 
-      fireEvent.pointerEnter(screen.getByText(TITLE), {pointerType: 'mouse'});
+      const heading = screen.getByText(TITLE);
+      fireEvent.pointerEnter(heading, {pointerType: 'mouse'});
+      fireEvent.pointerMove(heading, {pointerType: 'mouse'});
       await waitFor(
         () => {
           expect(showPopover).toHaveBeenCalled();

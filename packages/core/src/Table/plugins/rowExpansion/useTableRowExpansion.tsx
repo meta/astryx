@@ -83,6 +83,7 @@ import {
   useComponentTranslator,
 } from '../../../i18n/useComponentTranslator';
 import english from '../../../i18n/generated-english/Table/plugins/rowExpansion/useTableRowExpansion.generated';
+import {reducedMotionTransform} from '../../../motion/reducedMotion.stylex';
 
 registerEnglishFallback(english);
 
@@ -244,7 +245,10 @@ const expansionStyles = stylex.create({
   },
   chevron: {
     transitionProperty: 'transform',
-    transitionDuration: durationVars['--duration-fast'],
+    transitionDuration: {
+      default: `calc(${durationVars['--duration-fast']} * ${reducedMotionTransform.factor})`,
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
   // The RTL mirror is folded into each state's transform rather than living
@@ -1286,19 +1290,6 @@ export function useTableRowExpansion<T extends Record<string, unknown>>(
                     return;
                   }
                   if (target !== row && hasInteractiveAncestor(target, row)) {
-                    return;
-                  }
-                  // A click inside a contenteditable region is an edit
-                  // action, not a row toggle. The shared guard does not
-                  // include contenteditable (it would change ClickableCard
-                  // and other consumers), so the Table row-click path
-                  // checks it separately.
-                  if (
-                    target !== row &&
-                    target.closest(
-                      '[contenteditable]:not([contenteditable="false"])',
-                    )
-                  ) {
                     return;
                   }
                   if (hasTextSelection(row)) {

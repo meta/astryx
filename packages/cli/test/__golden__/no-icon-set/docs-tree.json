@@ -1110,6 +1110,7 @@
       "movement-principles",
       "respecting-user-preferences",
       "usage",
+      "own-css",
       "theme-motion",
       "best-practices"
     ],
@@ -1256,7 +1257,6 @@
       "look-after-each-change",
       "denser-or-roomier",
       "one-kind-of-part",
-      "values-a-part-shows",
       "no-app-yet",
       "share-with-other-teams",
       "quick-start",
