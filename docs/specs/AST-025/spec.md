@@ -136,8 +136,12 @@ the behavior.
   `position: sticky` MAY be used when the browser's nearest CSS scroll container
   is also the system's effective owner on the requested axis. The implementation
   MUST NOT rely on native ancestor selection where CSS overflow-axis coupling makes
-  those owners disagree. This spec does not choose the fallback positioning
-  mechanism.
+  those owners disagree. One case is exempt: an ancestor that the participant
+  does not own, whose own overflow makes it the browser's nearest CSS scroll
+  container but that does not scroll on the requested axis. A participant cannot
+  know that without reading the ancestor, so its owning component MAY leave
+  native sticky bound there and MUST record that case as a limit. This spec does
+  not choose the fallback positioning mechanism.
 - **FR12 — Keyboard access follows effective scrolling.** Effective scroll content
   MUST remain keyboard reachable as required by WCAG 2.1.1. A delivery surface that
   assigns keyboard scrolling to the viewport MUST add it to the tab order only

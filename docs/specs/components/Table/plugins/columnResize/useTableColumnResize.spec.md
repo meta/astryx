@@ -38,9 +38,8 @@ capabilities see it, and what else on the header may change while it is shown.
 
 It also owns one part of width resolution: every resizable column, including the
 last, keeps the width a person sets, and `onColumnResizeEnd` reports the last
-column's width with the other widths a drag or keyboard resize commits (FR11). Other width resolution, per-column minimums, proportional-neighbor
-behavior, the rest of the commit callback, and the module's configuration remain
-uncontracted; this record is their canonical owner when they are recorded.
+column's width with the other widths a drag or keyboard resize commits (FR11). Other width resolution, per-column minimums, the rest of the commit
+callback, and the module's configuration remain uncontracted; this record is their canonical owner when they are recorded.
 
 A drag or keyboard resize commits every column to its rendered pixel width, the
 last column included, and keeps the columns it did not resize at those widths
@@ -102,8 +101,9 @@ pull request owns runtime code, tests, and its Changeset.
   pointer, on visible focus, and during drag, and the precedence between them.
 - The vertical extent of the drawn indicator and the requirement that it never
   adds block scrolling to the Table scroll region.
-- FR11's part of width resolution: a drag or keyboard resize commits and reports the last column's
-  width with the others.
+- FR11's part of width resolution: a drag or keyboard resize commits every
+  column, the last included, at its rendered pixel width, keeps the columns it
+  did not resize at those widths, and reports them all.
 - Which pointer capabilities receive the affordance at all, and which receive its
   hover reveal.
 - The bound on what else header hover may change.
