@@ -4,7 +4,9 @@
  * @file markdownCharacterReferences.ts
  * @input Uses lexical, @lexical/link, @lexical/code, and core Markdown's
  *   decodeMarkdownCharacterReferences.
- * @output Exports protectRefusedLinks, protectBackslashEscapes,
+ * @output Exports RefusedLinksExtension, which keeps every link core refuses
+ *   out of a RichTextEditor or RichTextView document however it arrives, and
+ *   protectRefusedLinks, protectBackslashEscapes,
  *   protectLinkDestinationParentheses, and protectCharacterReferences, which
  *   swap every link core refuses, every backslash escape, every parenthesis
  *   inside a link destination, and every character reference in Markdown
@@ -28,7 +30,7 @@
  */
 
 import {$isCodeNode} from '@lexical/code';
-import {$isLinkNode} from '@lexical/link';
+import {$isLinkNode, LinkNode} from '@lexical/link';
 import {$isTableCellNode} from '@lexical/table';
 import {$dfs, $findMatchingParent} from '@lexical/utils';
 import {
@@ -37,6 +39,8 @@ import {
   $isTextNode,
   $setState,
   createState,
+  defineExtension,
+  type AnyLexicalExtensionArgument,
   type ElementNode,
   type LexicalNode,
 } from 'lexical';
@@ -636,6 +640,41 @@ export function $unwrapRefusedLinks(node: ElementNode): void {
     }
   }
 }
+
+/**
+ * Keeps every link whose URL core Markdown refuses out of the document,
+ * however it got there: a loaded or synced state, a paste, a typed shortcut
+ * or a script. A transform on each registered link class, LinkNode and its
+ * subclasses, replaces such a link with its own children. RichTextEditor and
+ * RichTextView both depend on it, so the editor and the view hold the same
+ * links.
+ */
+export const RefusedLinksExtension: AnyLexicalExtensionArgument =
+  defineExtension({
+    name: '@astryxdesign/richtext/RefusedLinks',
+    register(editor) {
+      const unregister: Array<() => void> = [];
+      for (const {klass} of editor._nodes.values()) {
+        if (klass === LinkNode || klass.prototype instanceof LinkNode) {
+          unregister.push(
+            editor.registerNodeTransform(klass as typeof LinkNode, link => {
+              if (coreRefusesUrl(link.getURL())) {
+                for (const child of link.getChildren()) {
+                  link.insertBefore(child);
+                }
+                link.remove();
+              }
+            }),
+          );
+        }
+      }
+      return () => {
+        for (const stop of unregister) {
+          stop();
+        }
+      };
+    },
+  });
 
 /**
  * Returns `markdown` with every parenthesis inside an inline link
