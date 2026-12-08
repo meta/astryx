@@ -160,8 +160,10 @@ const styles = stylex.create({
     maxWidth: '100%',
     // A finger held anywhere on the Button, its label included, starts no
     // text selection, so its lift still activates it, as a native button's
-    // does. iOS Safari otherwise selects the label and drops the click.
-    userSelect: 'none',
+    // does. iOS Safari otherwise selects the label and drops the click, and it
+    // reads only the prefixed property. A mouse keeps its selection.
+    userSelect: {default: null, '@media (pointer: coarse)': 'none'},
+    WebkitUserSelect: {default: null, '@media (pointer: coarse)': 'none'},
     cursor: {
       default: 'pointer',
       ':is(:disabled,[aria-disabled="true"])': 'default',
