@@ -63,7 +63,7 @@ The detail-row expansion control names the row it acts on without making callers
   keeps the cell action. Migration: a caller that keeps a cell action under
   row-click expansion adds it through the cell's `contextMenuActions`
   (`component:TableCell` FR4).
-- Migration decision: DEC-1. Consumer usage belongs in `useTableRowExpansion.doc.mjs`.
+- Migration decision: DEC-1 for row labels; DEC-2 for a row-click Table, whose callers add the cell action back through `contextMenuActions`. Consumer usage belongs in `useTableRowExpansion.doc.mjs`.
 
 ## Ownership boundary
 
