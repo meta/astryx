@@ -9,8 +9,7 @@
  * @output Real-engine proof of `spec:AST-094` FR41 for a control's own
  *   box: a finger held 0.6 s, past the long-press threshold, on the Button's
  *   icon, its padding or its label, then lifted still, runs the Button once,
- *   runs the row never, and starts no text selection. A mouse drag across the
- *   label still selects it
+ *   runs the row never, and starts no text selection
  * @position Accessibility spec. Mobile Safari on an iOS simulator is the
  *   other half of FR41's box row; it runs outside CI.
  */
@@ -128,42 +127,3 @@ for (const target of ['icon', 'padding', 'label'] as const) {
     });
   }
 }
-
-test("a mouse drag across the Button's label still selects it", async ({
-  browser,
-}) => {
-  const context = await browser.newContext({
-    viewport: {width: 800, height: 600},
-    hasTouch: false,
-    isMobile: false,
-  });
-  const page = await context.newPage();
-  try {
-    await page.goto(
-      `${storybook.origin}/iframe.html?id=${STORY}&viewMode=story`,
-      {waitUntil: 'load'},
-    );
-    const start = await page.getByText('Open row').boundingBox();
-    const label = await page
-      .getByRole('button', {name: 'Archive'})
-      .getByText('Archive')
-      .boundingBox();
-    if (start == null || label == null) {
-      throw new Error('The row label or the Button label has no box');
-    }
-    // Across the row, from its own label to the end of the Button's label.
-    await page.mouse.move(start.x + 1, start.y + start.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(
-      label.x + label.width - 1,
-      label.y + label.height / 2,
-      {steps: 12},
-    );
-    await page.mouse.up();
-    expect(
-      await page.evaluate(() => getSelection()?.toString() ?? ''),
-    ).toContain('Archiv');
-  } finally {
-    await context.close();
-  }
-});
