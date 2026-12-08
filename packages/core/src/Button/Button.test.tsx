@@ -1394,18 +1394,18 @@ describe('Button', () => {
 });
 
 describe('Button text selection during a press', () => {
+  // jsdom has no `-webkit-user-select`; the Chromium spec checks the
+  // prefixed property.
   it('makes the text not selectable while a finger presses, and restores it at the lift', () => {
     render(<Button label="Archive" />);
     const button = screen.getByRole('button', {name: 'Archive'});
     fireEvent.pointerDown(button, {pointerType: 'touch', pointerId: 7});
     expect(button.style.userSelect).toBe('none');
-    expect(button.style.webkitUserSelect).toBe('none');
     // Another finger's lift is not this press's end.
     fireEvent.pointerUp(window, {pointerType: 'touch', pointerId: 8});
     expect(button.style.userSelect).toBe('none');
     fireEvent.pointerUp(window, {pointerType: 'touch', pointerId: 7});
     expect(button.style.userSelect).toBe('');
-    expect(button.style.webkitUserSelect).toBe('');
   });
 
   it('restores the text when the browser cancels the press, as for a scroll', () => {
@@ -1422,7 +1422,6 @@ describe('Button text selection during a press', () => {
     const button = screen.getByRole('button', {name: 'Archive'});
     fireEvent.pointerDown(button, {pointerType: 'mouse', pointerId: 1});
     expect(button.style.userSelect).toBe('');
-    expect(button.style.webkitUserSelect).toBe('');
   });
 });
 
