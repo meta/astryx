@@ -490,7 +490,10 @@ those contracts, and one user-facing rule that no component owns: how a
   `observeResize` without the registration-time call, so a caller's first read
   comes from the browser's own first notification after layout (Lightbox's
   caption). (Known implementation gaps include: the
-  chat stream scroll hook reads scroll geometry on every scroll event, and
+  chat stream scroll hook reads scroll geometry on every scroll event, the
+  Table's pinned-column divider sync reads each pinned cell's and row's
+  computed style once after every commit of the table's owner, not only after
+  a change that can move a border, and
   about 49 Core source files that call `getBoundingClientRect` are not yet
   checked against this rule.)
 

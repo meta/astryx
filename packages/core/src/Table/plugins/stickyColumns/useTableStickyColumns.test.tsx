@@ -395,6 +395,46 @@ describe('useTableStickyColumns', () => {
   });
 });
 
+describe('useTableStickyColumns divider reads', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('reads each table element computed style at most once in one divider sync', () => {
+    const rows: Row[] = Array.from({length: 6}, (_, index) => ({
+      id: String(index),
+      name: `Name ${index}`,
+      email: `${index}@x.com`,
+      team: 'DS',
+      status: 'Active',
+    }));
+    function Harness({tick}: {tick: number}) {
+      const sticky = useTableStickyColumns<Row>({
+        startKeys: ['name', 'email'],
+        endKeys: ['status'],
+      });
+      return (
+        <Table
+          data={rows}
+          columns={columns}
+          idKey="id"
+          aria-describedby={`tick-${tick}`}
+          plugins={{stickyColumns: sticky}}
+        />
+      );
+    }
+    const {rerender} = render(<Harness tick={0} />);
+    const spy = vi.spyOn(window, 'getComputedStyle');
+    // A plain re-render syncs the pinned dividers once, after the commit.
+    rerender(<Harness tick={1} />);
+    const tableReads = spy.mock.calls
+      .map(([element]) => element)
+      .filter(element => element.closest('table') != null);
+    expect(tableReads.length).toBeGreaterThan(0);
+    expect(tableReads.length).toBe(new Set(tableReads).size);
+  });
+});
+
 describe('useTableStickyColumns key changes', () => {
   const pinColumns: TableColumn<Record<string, string>>[] = Array.from(
     {length: 6},

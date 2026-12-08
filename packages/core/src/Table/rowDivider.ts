@@ -4,8 +4,9 @@
  * @file rowDivider.ts
  * @input Table cells and rows, their computed borders
  * @output Exports `collapsedBottom` (the border the table paints under a
- *   cell, by the collapsing rules) and `panelDividerFor` (the divider a
- *   detail panel takes from its row)
+ *   cell, by the collapsing rules), `cachedComputedStyle` (a reader that
+ *   reads each element once in one pass) and `panelDividerFor` (the divider
+ *   a detail panel takes from its row)
  * @position Table internals, shared by the sticky-columns and row-expansion
  *   plugins: a divider drawn somewhere else than the table paints it (a
  *   pinned cell's, a detail panel's) reads here which border the table would
@@ -32,11 +33,36 @@ export interface BottomEdge {
   color: string;
 }
 
-function edgeOf(element: Element | null, side: 'Bottom' | 'Top'): BottomEdge {
+/** Reads an element's computed style. A caller that reads many cells passes
+ * one that reads each element once (`cachedComputedStyle`). */
+export type ComputedStyleReader = (element: Element) => CSSStyleDeclaration;
+
+/**
+ * A reader that reads each element's computed style once. It is for one pass
+ * of reads with no writes between them: a computed style is live, so a write
+ * would make a later read pay for a style recalculation anyway.
+ */
+export function cachedComputedStyle(): ComputedStyleReader {
+  const styles = new Map<Element, CSSStyleDeclaration>();
+  return element => {
+    let style = styles.get(element);
+    if (style == null) {
+      style = getComputedStyle(element);
+      styles.set(element, style);
+    }
+    return style;
+  };
+}
+
+function edgeOf(
+  element: Element | null,
+  side: 'Bottom' | 'Top',
+  styleOf: ComputedStyleReader,
+): BottomEdge {
   if (element == null) {
     return {width: 0, style: 'none', color: ''};
   }
-  const style = getComputedStyle(element);
+  const style = styleOf(element);
   return {
     width:
       parseFloat(
@@ -68,7 +94,10 @@ function rowBelow(row: Element | null): Element | null {
  * one. `isOwn` says the cell's own border won; `isRow` says a row's or a
  * row group's won, which the table paints along the whole row.
  */
-export function collapsedBottom(cell: HTMLTableCellElement): BottomEdge & {
+export function collapsedBottom(
+  cell: HTMLTableCellElement,
+  styleOf: ComputedStyleReader = getComputedStyle,
+): BottomEdge & {
   isOwn: boolean;
   isRow: boolean;
 } {
@@ -78,12 +107,20 @@ export function collapsedBottom(cell: HTMLTableCellElement): BottomEdge & {
   const isSectionEdge = row != null && row.nextElementSibling == null;
   // In tie order.
   const candidates = [
-    edgeOf(cell, 'Bottom'),
-    edgeOf(nextCell, 'Top'),
-    edgeOf(row, 'Bottom'),
-    edgeOf(nextRow, 'Top'),
-    edgeOf(isSectionEdge ? (row?.parentElement ?? null) : null, 'Bottom'),
-    edgeOf(isSectionEdge ? (nextRow?.parentElement ?? null) : null, 'Top'),
+    edgeOf(cell, 'Bottom', styleOf),
+    edgeOf(nextCell, 'Top', styleOf),
+    edgeOf(row, 'Bottom', styleOf),
+    edgeOf(nextRow, 'Top', styleOf),
+    edgeOf(
+      isSectionEdge ? (row?.parentElement ?? null) : null,
+      'Bottom',
+      styleOf,
+    ),
+    edgeOf(
+      isSectionEdge ? (nextRow?.parentElement ?? null) : null,
+      'Top',
+      styleOf,
+    ),
   ];
   const own = candidates[0];
   if (candidates.some(edge => edge.style === 'hidden')) {

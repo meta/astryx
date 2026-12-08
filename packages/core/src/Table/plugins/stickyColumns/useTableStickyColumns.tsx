@@ -43,7 +43,7 @@ import {
   registerPinnedColumnRuns,
   type PinnedColumnRuns,
 } from '../../tablePinnedColumnRuns';
-import {collapsedBottom} from '../../rowDivider';
+import {cachedComputedStyle, collapsedBottom} from '../../rowDivider';
 import {GLIDING_ATTRIBUTE, PINNED_ATTRIBUTE} from '../../glidingDivider';
 import {useTheme, useThemeName} from '../../../theme/useTheme';
 
@@ -429,6 +429,9 @@ function syncPinnedDividers(
   rows?: ReadonlySet<Element>,
 ): void {
   const changes: [HTMLTableCellElement, string, string[] | null][] = [];
+  // Neighbouring cells share their row and the row below. All reads come
+  // before the writes below, so each element is read once.
+  const styleOf = cachedComputedStyle();
   const cells =
     rows == null
       ? root.querySelectorAll<HTMLTableCellElement>(`[${PINNED_ATTRIBUTE}]`)
@@ -443,10 +446,10 @@ function syncPinnedDividers(
     if (cell.parentElement?.hasAttribute(GLIDING_ATTRIBUTE) === true) {
       continue;
     }
-    const edge = collapsedBottom(cell);
+    const edge = collapsedBottom(cell, styleOf);
     const dividerWidth =
       parseFloat(
-        getComputedStyle(cell).getPropertyValue('--_table-row-divider-width'),
+        styleOf(cell).getPropertyValue('--_table-row-divider-width'),
       ) || 0;
     const carried = cell.getAttribute(PINNED_ATTRIBUTE);
     if (edge.isOwn && edge.width === dividerWidth) {
