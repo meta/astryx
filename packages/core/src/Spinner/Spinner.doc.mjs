@@ -35,7 +35,7 @@ export const docs = {
       name: 'label',
       type: 'ReactNode',
       description:
-        'Visible content below the spinner. A string label with text also names the indicator, unless an aria-labelledby or an aria-label with text is set. A label that renders nothing, such as an empty or blank string, renders as no label.',
+        'Visible content below the spinner. A string label with text also names the indicator, unless an aria-labelledby or an aria-label with text is set. A label of null, undefined, true, false, or an empty or blank string renders as no label.',
     },
     {
       name: 'aria-label',
@@ -142,7 +142,7 @@ export const docsZh = {
       name: 'label',
       type: 'ReactNode',
       description:
-        '旋转器下方的可见内容。未设置 aria-labelledby 或含文本的 aria-label 时，含文本的字符串标签也为指示器提供名称。不渲染任何内容的标签（如空字符串或仅含空白的字符串）视为未传入 label。',
+        '旋转器下方的可见内容。未设置 aria-labelledby 或含文本的 aria-label 时，含文本的字符串标签也为指示器提供名称。值为 null、undefined、true、false、空字符串或仅含空白的字符串的标签视为未传入 label。',
     },
     {
       name: 'aria-label',
@@ -265,7 +265,7 @@ export const docsDense = {
     size: 'Spinner size: ring diameter (10px, 14px, 18px, 28px).',
     shade: 'Color shade for light or dark backgrounds.',
     label:
-      'Visible content below spinner. A string with text also names it unless aria-labelledby or aria-label is set. A label that renders nothing renders as no label.',
+      'Visible content below spinner. A string with text also names it unless aria-labelledby or aria-label is set. null, undefined, true, false, empty or blank renders as no label.',
     'aria-label':
       'A11y name for screen readers. Empty or blank counts as unset. Name order: a caller aria-labelledby that references text, with or without a label; then an aria-label with text; then a string label with text; then a translated "Loading". Default: `\'Loading\'`.',
     xstyle:
