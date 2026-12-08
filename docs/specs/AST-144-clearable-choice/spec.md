@@ -3,12 +3,12 @@ schema_version: 4
 template_version: 2
 kind: system-spec
 id: spec:AST-144
-authority: draft
+authority: current
 archive_reason: null
 superseded_by: null
-approved_by: null
-approved_at: null
-phase: proposed
+approved_by: cixzhang
+approved_at: 2026-12-06
+phase: accepted
 owners: [cixzhang]
 affects_architecture: []
 affects_families: [family:action-groups, family:buttons, family:input-fields]
