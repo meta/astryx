@@ -590,15 +590,24 @@ function startsWithRows<T extends SearchableItem>(
   );
 }
 
+function clearSearchTimeout(timer: {
+  current: ReturnType<typeof setTimeout> | null;
+}) {
+  if (timer.current != null) {
+    clearTimeout(timer.current);
+    timer.current = null;
+  }
+}
+
+function preventOptionFocus(event: React.MouseEvent) {
+  event.preventDefault();
+}
+
 /**
  * A query that has been typed but is still shorter than the caller's
  * threshold. An empty query is not "below the minimum" — it is the
  * untouched state, and `hasEntriesOnFocus` owns what happens there.
  */
-function preventOptionFocus(event: React.MouseEvent) {
-  event.preventDefault();
-}
-
 function isBelowMinQueryLength(query: string, minQueryLength: number): boolean {
   const length = characterCount(query);
   return length > 0 && length < minQueryLength;
@@ -715,7 +724,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   );
   const isQueryControlled = queryProp !== undefined;
   const [uncontrolledQuery, setUncontrolledQuery] = useState(
-    () => defaultQuery ?? openingQuery,
+    defaultQuery ?? openingQuery,
   );
   const query = queryProp ?? uncontrolledQuery;
   const [results, setResults] = useState<T[]>([]);
@@ -939,9 +948,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // Previous `query` prop, so the sync effect reacts only when the prop changes.
   const prevQueryPropRef = useRef(queryProp);
   // App-supplied text waiting for focus to search it.
-  const unsearchedAppQueryRef = useRef<string | null>(
-    (queryProp ?? defaultQuery) || null,
-  );
+  const unsearchedAppQueryRef = useRef(queryProp ?? defaultQuery);
   // True only for the commit right after a controlled pick reports `''`.
   const pickClearedRef = useRef(false);
   // The search still awaiting its answer, if any.
@@ -1206,10 +1213,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     // dropped: a later answer lists, announces and spins nothing
     // (spec:AST-085 FR2). Bumping the generation fails its checks.
     searchGenRef.current++;
-    if (searchTimeoutRef.current) {
-      clearTimeout(searchTimeoutRef.current);
-      searchTimeoutRef.current = null;
-    }
+    clearSearchTimeout(searchTimeoutRef);
     prevSearchSourceRef.current.cancel?.();
     // The busy state itself cleared in the render that disabled the field.
     if (loadingRef.current) {
@@ -1558,10 +1562,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     // A search waiting for its debounce would use the source from before the
     // commit, so the reload replaces it.
     const hadPendingSearch = searchTimeoutRef.current != null;
-    if (searchTimeoutRef.current != null) {
-      clearTimeout(searchTimeoutRef.current);
-      searchTimeoutRef.current = null;
-    }
+    clearSearchTimeout(searchTimeoutRef);
     if (isDisabled || !isMountedRef.current) {
       return;
     }
@@ -1644,12 +1645,9 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       keptCountRef.current = null;
       keptAnswerRef.current = false;
       droppedQueryRef.current = null;
-      unsearchedAppQueryRef.current = null;
+      unsearchedAppQueryRef.current = undefined;
 
-      if (searchTimeoutRef.current) {
-        clearTimeout(searchTimeoutRef.current);
-        searchTimeoutRef.current = null;
-      }
+      clearSearchTimeout(searchTimeoutRef);
 
       // Nothing to search: either the field was emptied, or the query is
       // still shorter than `minQueryLength`. Both drop stale results and
@@ -1742,7 +1740,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       return;
     }
     if (wasPickClear && queryProp === '') {
-      unsearchedAppQueryRef.current = null;
+      unsearchedAppQueryRef.current = undefined;
       return;
     }
     const input = inputRef.current;
@@ -1750,7 +1748,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       isFocusedRef.current ||
       (input != null && input.ownerDocument.activeElement === input);
     if (isDisabled || !isInputFocused) {
-      unsearchedAppQueryRef.current = queryProp || null;
+      unsearchedAppQueryRef.current = queryProp;
       // A list left open when the field became disabled answers a query that
       // is no longer current once the app changes `query`. Its rows drop and
       // the layer closes, without a search or an announcement.
@@ -1771,14 +1769,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       return;
     }
     handleQueryChange(queryProp);
-  }, [
-    query,
-    queryProp,
-    listKey,
-    isDisabled,
-    handleQueryChange,
-    replaceResults,
-  ]);
+  });
 
   // Controlled fields report keystrokes without starting a search. The focused
   // layout effect searches the value the app keeps in `query`.
@@ -1843,10 +1834,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       keptFocusListPicksRef.current = null;
       // Bump generation to invalidate any in-flight async searches
       searchGenRef.current++;
-      if (searchTimeoutRef.current) {
-        clearTimeout(searchTimeoutRef.current);
-        searchTimeoutRef.current = null;
-      }
+      clearSearchTimeout(searchTimeoutRef);
       searchSource.cancel?.();
       // A caller that opens the menu from `onChange` (to switch it to a
       // dialog, say) keeps it open through the pick, so it does not flicker.
@@ -1990,7 +1978,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       return;
     }
     if (openWithKeptAnswer(false)) {
-      unsearchedAppQueryRef.current = null;
+      unsearchedAppQueryRef.current = undefined;
       return;
     }
     const hasBootstrapResults =
@@ -2151,10 +2139,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
             query.length > 0 &&
             !isBelowMinQueryLength(query, minQueryLength)
           ) {
-            if (searchTimeoutRef.current) {
-              clearTimeout(searchTimeoutRef.current);
-              searchTimeoutRef.current = null;
-            }
+            clearSearchTimeout(searchTimeoutRef);
             void performSearch(query);
           } else if (query.length === 0 && hasEntriesOnFocus) {
             // Only an empty field falls back to the bootstrap entries; for
@@ -2426,9 +2411,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
-      if (searchTimeoutRef.current) {
-        clearTimeout(searchTimeoutRef.current);
-      }
+      clearSearchTimeout(searchTimeoutRef);
       prevSearchSourceRef.current.cancel?.();
     };
   }, []);
