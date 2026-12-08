@@ -36,6 +36,7 @@ import {
   isExactShortcutMatch,
   $createTextNode,
   $getSelection,
+  $isLineBreakNode,
   $isRangeSelection,
   $isTextNode,
   $setSelection,
@@ -96,7 +97,6 @@ export interface ToolbarLink {
   readonly cancel: () => void;
 }
 
-/** The keys of every link node in the document. */
 function $linkKeys(): Set<string> {
   const keys = new Set<string>();
   for (const {node} of $dfs()) {
@@ -108,25 +108,34 @@ function $linkKeys(): Set<string> {
 }
 
 /**
- * Replaces each link that is not in `linksBefore` and holds only whitespace
- * text with its own children. A link around other nodes, such as an inline
- * decorator, is kept. Such a link shows nothing, but a keyboard still
- * stops on it and the Markdown export writes it. A link a person made before
- * the Apply is kept.
+ * A new link of only whitespace shows nothing. Tab still stops on it, and
+ * the Markdown export writes it. One that joins two links Lexical merges is
+ * kept, so they become one link.
  */
 function $unwrapNewBlankLinks(linksBefore: Set<string>): void {
   for (const {node} of $dfs()) {
     if (
-      $isLinkNode(node) &&
-      !linksBefore.has(node.getKey()) &&
-      node.getChildren().every($isTextNode) &&
-      node.getTextContent().trim() === ''
+      !$isLinkNode(node) ||
+      linksBefore.has(node.getKey()) ||
+      !node
+        .getChildren()
+        .every(child => $isTextNode(child) || $isLineBreakNode(child)) ||
+      node.getTextContent().trim() !== ''
     ) {
-      for (const child of node.getChildren()) {
-        node.insertBefore(child);
-      }
-      node.remove();
+      continue;
     }
+    const previous = node.getPreviousSibling();
+    const next = node.getNextSibling();
+    const joinsLinks =
+      ($isLinkNode(previous) && previous.shouldMergeAdjacentLink(node)) ||
+      ($isLinkNode(next) && node.shouldMergeAdjacentLink(next));
+    if (joinsLinks) {
+      continue;
+    }
+    for (const child of node.getChildren()) {
+      node.insertBefore(child);
+    }
+    node.remove();
   }
 }
 
