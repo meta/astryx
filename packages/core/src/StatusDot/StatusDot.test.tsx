@@ -39,6 +39,7 @@ import {TopNavMenu} from '../TopNav/TopNavMenu';
 import {Stepper} from '../Stepper/Stepper';
 import {Step} from '../Stepper/Step';
 import {Dialog} from '../Dialog/Dialog';
+import {createSwipe} from '../Swipe/createSwipe';
 import {getForcedColorsRules} from '../__tests__/forcedColors';
 import {declaredValue} from '../__tests__/stylexDeclarations';
 import {rulesDeclaredFor} from '../__tests__/pressState';
@@ -738,6 +739,19 @@ describe('StatusDot tooltip placement', () => {
             subheading="Overview"
             subheadingHref="/team/overview"
             icon={dot}
+          />
+        ),
+      ],
+      [
+        "an Item's swipe action button",
+        () => (
+          <Item
+            label="Docs"
+            swipe={createSwipe({
+              leading: [
+                {id: 'busy', label: 'Busy', icon: dot, onActivate: () => {}},
+              ],
+            })}
           />
         ),
       ],
