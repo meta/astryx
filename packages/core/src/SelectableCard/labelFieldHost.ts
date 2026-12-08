@@ -6,8 +6,9 @@
  * @file labelFieldHost.ts
  * @input The member that hosts a `labelField`: its label, state and control
  * @output LabelFieldHostContext: what a TextInput or TextArea in a member's
- *   `labelField` reads; labelFieldControlProps, the props it puts on its
- *   native control there
+ *   `labelField` reads; labelFieldStyles and labelFieldLineStyles, its box
+ *   and a one-line field's trim at each size; labelFieldControlProps, the
+ *   props it puts on its native control there
  * @position Private: SelectableCard provides it around its `labelField`;
  *   TextInput and TextArea read it. It is not public API.
  */

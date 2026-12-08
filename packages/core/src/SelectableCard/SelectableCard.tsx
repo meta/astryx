@@ -113,7 +113,7 @@ const styles = stylex.create({
     marginInlineStart: `calc(-1 * ${spacingVars['--spacing-2']} - ${borderVars['--border-width']})`,
   },
   // With no content under it, a one-line field also gives back the lower half
-  // of its extra height (labelFieldLineStyles), so the card is as tall as a
+  // of its extra height (labelFieldLineStyles). So the card is as tall as a
   // card with a label.
   labelFieldAlone: {
     '--_label-field-trim-end': '1',
