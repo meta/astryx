@@ -30,7 +30,7 @@
  */
 
 import {$isCodeNode} from '@lexical/code';
-import {$isLinkNode, LinkNode} from '@lexical/link';
+import {$isLinkNode, AutoLinkNode, LinkNode} from '@lexical/link';
 import {$isTableCellNode} from '@lexical/table';
 import {$dfs, $findMatchingParent} from '@lexical/utils';
 import {
@@ -394,7 +394,7 @@ function angleDestinationEnd(
  * source: its own parser decides, so both surfaces refuse the same
  * destinations by one policy.
  */
-function coreRefusesDestination(destination: string): boolean {
+export function coreRefusesDestination(destination: string): boolean {
   const probe = `[x](${destination})`;
   const [only, ...rest] = parseInlineAst(probe);
   return rest.length === 0 && only?.type === 'text' && only.value === probe;
@@ -647,17 +647,23 @@ export function $unwrapRefusedLinks(node: ElementNode): void {
  * out of the document, however it got there: a loaded or synced state, a
  * paste, a typed shortcut or a script. It registers a transform on each link
  * class in `nodes` (LinkNode and its subclasses, a caller's own included),
- * which replaces such a link with its own children. RichTextEditor and
+ * which replaces such a link with its own children. Auto-links are not
+ * included. RichTextEditor and
  * RichTextView both pass the node list they give the editor, so the editor
  * and the view hold the same links.
  */
 export function refusedLinksExtension(
   nodes: ReadonlyArray<Klass<LexicalNode>>,
 ): AnyLexicalExtensionArgument {
+  // An auto-link is left out: its plugin makes the link again from the
+  // same text, so unwrapping it would loop. The plugin's own target check
+  // decides auto-links.
   const linkClasses = nodes.filter(
     (klass): klass is Klass<LinkNode> =>
       typeof klass === 'function' &&
-      (klass === LinkNode || klass.prototype instanceof LinkNode),
+      (klass === LinkNode || klass.prototype instanceof LinkNode) &&
+      klass !== AutoLinkNode &&
+      !(klass.prototype instanceof AutoLinkNode),
   );
   return defineExtension({
     name: '@astryxdesign/richtext/RefusedLinks',

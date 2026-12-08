@@ -2,7 +2,8 @@
 
 /**
  * @file markdownLink.ts
- * @input Uses @lexical/link and @lexical/markdown (LINK).
+ * @input Uses @lexical/link, @lexical/markdown (LINK), and
+ *   coreRefusesDestination from markdownCharacterReferences.
  * @output Exports LINK_KEEPING_DESTINATIONS, Lexical's link transformer with
  *   one change on export. Import is Lexical's own, which reads every
  *   CommonMark destination and title shape, an angle-bracket destination
@@ -16,12 +17,15 @@
  *   reference-starting `&` as Lexical does, so every link reads back as
  *   the same link, whether it was imported or made in the editor
  *   (spec:AST-062 FR3).
+ *   A typed link whose destination core Markdown refuses stays as typed, as
+ *   a Markdown import keeps its source.
  * @position Replaces Lexical's LINK in DEFAULT_TRANSFORMERS and in table
  *   cells (markdownTable.ts).
  */
 
 import {$isAutoLinkNode, $isLinkNode} from '@lexical/link';
 import {LINK, type TextMatchTransformer} from '@lexical/markdown';
+import {coreRefusesDestination} from './markdownCharacterReferences';
 
 /** Whether every `)` in `url` closes an earlier `(` and every `(` closes. */
 function isBalanced(url: string): boolean {
@@ -67,6 +71,17 @@ export const LINK_KEEPING_DESTINATIONS: TextMatchTransformer = {
   // Lexical's own import reads every CommonMark destination and title shape,
   // an angle-bracket destination included.
   ...LINK,
+  // A link whose destination core Markdown refuses stays as its source
+  // text, typed or imported.
+  replace: (textNode, match) => {
+    const [, , angleDestination, plainDestination] = match;
+    const destination =
+      angleDestination != null ? `<${angleDestination}>` : plainDestination;
+    if (destination != null && coreRefusesDestination(destination)) {
+      return;
+    }
+    return LINK.replace?.(textNode, match);
+  },
   export: (node, exportChildren, exportFormat) => {
     if (!$isLinkNode(node) || $isAutoLinkNode(node)) {
       return null;

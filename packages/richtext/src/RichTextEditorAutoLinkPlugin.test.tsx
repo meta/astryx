@@ -203,6 +203,24 @@ describe('RichTextEditorAutoLinkPlugin props', () => {
     ]);
   });
 
+  it('makes a caller match with a refused target without a transform loop', async () => {
+    const noteMatcher = createLinkMatcherWithRegExp(
+      /\bnote-\d+\b/,
+      note => `data:text/plain,${note}`,
+    );
+    const editor = await renderEditor(
+      'Start\n',
+      <RichTextEditorAutoLinkPlugin matchers={[noteMatcher, ticketMatcher]} />,
+    );
+    typeAtEnd(editor, ' see note-1 and T123 today');
+    expect(editor.read(() => $getRoot().getTextContent())).toContain(
+      'see note-1 and T123 today',
+    );
+    expect(editor.read(() => $linkUrls($getRoot()))).toContain(
+      'https://tasks.example.com/T123',
+    );
+  });
+
   it('keeps the default links when the caller spreads DEFAULT_LINK_MATCHERS', async () => {
     const editor = await renderEditor(
       'Start\n',
