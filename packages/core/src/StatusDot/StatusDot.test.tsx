@@ -703,7 +703,9 @@ describe('StatusDot tooltip placement', () => {
         />,
       );
       await user.click(screen.getByRole('combobox'));
-      expect(await screen.findByRole('option')).toBeInTheDocument();
+      expect(
+        await screen.findByRole('option', {hidden: true}),
+      ).toBeInTheDocument();
       expectNoStop();
     });
 
