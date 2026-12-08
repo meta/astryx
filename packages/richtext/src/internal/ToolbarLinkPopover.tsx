@@ -5,7 +5,8 @@
 /**
  * @file ToolbarLinkPopover.tsx
  * @input Uses React, @lexical/link, the lexical selection API, core Popover,
- *   useTranslator, linkEditing's toLinkHref, and linkForm's LinkForm.
+ *   useTranslator, linkEditing's toLinkHref and $isActingLink, and
+ *   linkForm's LinkForm.
  * @output Exports useToolbarLink, the link popover's state and actions for an
  *   editor, ToolbarLinkPopover, the non-modal popover that holds the URL
  *   form, and isInsertLink, the Cmd/Ctrl+K test.
@@ -41,7 +42,7 @@ import {
   type LexicalEditor,
   type RangeSelection,
 } from 'lexical';
-import {toLinkHref} from '../linkEditing';
+import {$isActingLink, toLinkHref} from '../linkEditing';
 import {LinkForm} from '../linkForm';
 
 /**
@@ -134,9 +135,9 @@ export function useToolbarLink(
     }
     const node = selection.anchor.getNode();
     const parent = node.getParent();
-    const linkNode = $isLinkNode(node)
+    const linkNode = $isActingLink(node)
       ? node
-      : $isLinkNode(parent)
+      : $isActingLink(parent)
         ? parent
         : null;
     savedSelectionRef.current = selection.clone();
