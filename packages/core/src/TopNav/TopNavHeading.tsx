@@ -548,15 +548,23 @@ export function TopNavHeading({
           closeMenu();
         }
       }}>
-      {isRenderable(logo) && <span {...stylex.props(styles.logo)}>{logo}</span>}
-      {renderTextContent(
-        <Icon
-          icon="chevronDown"
-          size="sm"
-          color="secondary"
-          xstyle={[styles.chevron, styles.chevronGlyph, styles.popoverChevron]}
-        />,
-      )}
+      <InteractiveHostContext value={true}>
+        {isRenderable(logo) && (
+          <span {...stylex.props(styles.logo)}>{logo}</span>
+        )}
+        {renderTextContent(
+          <Icon
+            icon="chevronDown"
+            size="sm"
+            color="secondary"
+            xstyle={[
+              styles.chevron,
+              styles.chevronGlyph,
+              styles.popoverChevron,
+            ]}
+          />,
+        )}
+      </InteractiveHostContext>
     </button>
   );
 
@@ -581,9 +589,11 @@ export function TopNavHeading({
           style,
         )}
         {...props}>
-        {isRenderable(logo) && (
-          <span {...stylex.props(styles.logo)}>{logo}</span>
-        )}
+        <InteractiveHostContext value={Element !== 'div'}>
+          {isRenderable(logo) && (
+            <span {...stylex.props(styles.logo)}>{logo}</span>
+          )}
+        </InteractiveHostContext>
       </Element>
     );
   }

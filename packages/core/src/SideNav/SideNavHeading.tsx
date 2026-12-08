@@ -1131,7 +1131,9 @@ export function SideNavHeading({
               href={headingHref}
               aria-label={heading}
               {...focusOutlineProps.focusVisible(styles.icon)}>
-              {icon}
+              <InteractiveHostContext value={true}>
+                {icon}
+              </InteractiveHostContext>
             </LinkComponent>
           ) : (
             <span {...stylex.props(styles.icon)}>{icon}</span>

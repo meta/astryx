@@ -726,6 +726,22 @@ describe('StatusDot tooltip placement', () => {
         ),
       ],
       [
+        'a logo-only TopNavHeading link',
+        () => <TopNavHeading headingHref="/team" logo={dot} />,
+      ],
+      [
+        'a SideNavHeading icon link beside its own heading links',
+        () => (
+          <SideNavHeading
+            heading="Team"
+            headingHref="/team"
+            subheading="Overview"
+            subheadingHref="/team/overview"
+            icon={dot}
+          />
+        ),
+      ],
+      [
         'a CommandPalette item',
         () => <CommandPaletteItem value="ana">Ana {dot}</CommandPaletteItem>,
       ],

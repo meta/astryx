@@ -804,7 +804,9 @@ export function SideNavItem({
               rest.onBlur?.(event);
               setIsGroupLabelShown(false);
             }}>
-            {collapsedIcon}
+            <InteractiveHostContext value={true}>
+              {collapsedIcon}
+            </InteractiveHostContext>
           </button>
           {railTooltip.renderTooltip(label)}
           {popover.render(
