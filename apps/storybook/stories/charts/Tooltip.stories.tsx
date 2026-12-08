@@ -59,10 +59,22 @@ const meta: Meta<typeof Chart> = {
   title: 'Charts/Chrome/Tooltip',
   component: Chart,
   tags: ['autodocs'],
+  parameters: {controls: {disable: true}},
 };
 export default meta;
 
-function TooltipChart({showLineDots = false}: {showLineDots?: boolean}) {
+type TooltipOptions = Pick<
+  ChartTooltipProps,
+  'placement' | 'hoverIndicator' | 'showHoverDots'
+>;
+
+function TooltipChart({
+  showLineDots = false,
+  tooltip = true,
+}: {
+  showLineDots?: boolean;
+  tooltip?: true | TooltipOptions;
+}) {
   const locale = useLocale();
   return (
     <Chart
@@ -85,7 +97,7 @@ function TooltipChart({showLineDots = false}: {showLineDots?: boolean}) {
           dots: showLineDots,
         }),
       ]}
-      tooltip
+      tooltip={tooltip}
       grid={<ChartGrid />}
       axes={
         <>
@@ -105,8 +117,23 @@ function TooltipChart({showLineDots = false}: {showLineDots?: boolean}) {
  *  that side, and `'top'` centers it on the hovered x above the plot's top
  *  edge. Every value keeps the card inside the viewport. What placement should
  *  mean is ChartTooltip open question OQ1. */
-export const Default: StoryObj = {
-  render: () => <TooltipChart />,
+export const Default: StoryObj<Required<TooltipOptions>> = {
+  args: {placement: 'auto', hoverIndicator: true, showHoverDots: true},
+  argTypes: {
+    placement: {
+      control: 'inline-radio',
+      options: ['auto', 'right', 'left', 'top'],
+    },
+    hoverIndicator: {control: 'boolean'},
+    showHoverDots: {control: 'boolean'},
+  },
+  parameters: {
+    controls: {
+      disable: false,
+      include: ['placement', 'hoverIndicator', 'showHoverDots'],
+    },
+  },
+  render: args => <TooltipChart tooltip={args} />,
   play: async ({canvasElement}) => {
     const hoveredMonth = 'Apr';
     const datum = monthlyData.find(row => row.month === hoveredMonth);
