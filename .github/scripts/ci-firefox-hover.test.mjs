@@ -49,6 +49,8 @@ describe("a pull request's Firefox hover scope", () => {
       'packages/core/src/Layer/layerInset.ts',
       'packages/core/src/Layer/useLayerKeyboardClearance.ts',
       'packages/core/src/Layer/LayerTouch.ts',
+      'packages/core/src/Layer/layerKeyboardClearance.ts',
+      'packages/core/src/Layer/LayerProvider.tsx',
       'packages/core/src/Popover/Popover.tsx',
       'apps/storybook/stories/useKeyboardHint.stories.tsx',
       'packages/core/src/Layer/useLayerDismissal.ts',
