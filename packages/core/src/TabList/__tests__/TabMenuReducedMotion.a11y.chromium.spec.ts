@@ -1,0 +1,114 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * @file TabMenuReducedMotion.a11y.chromium.spec.ts
+ * @input The built TabList Menu With Selected Child story in real Chromium,
+ *   with reduced motion on a fine and a touch pointer, and without it
+ * @output Browser evidence that a TabMenu's label color, selected indicator,
+ *   hover fill and option fill change at once under reduced motion, and keep
+ *   their fade without it
+ * @position Real-engine proof for design:reduced-motion DR2 and DR3 on
+ *   TabMenu; jsdom does not evaluate media queries
+ */
+
+import {
+  expect,
+  test,
+  type BrowserContextOptions,
+  type Page,
+} from '@astryxdesign/a11y-spec/playwright';
+import {
+  DEFAULT_STORYBOOK_DIR,
+  serveStorybook,
+  type StaticServer,
+} from '@astryxdesign/a11y-spec/storybook';
+
+let storybook: StaticServer;
+test.beforeAll(async () => {
+  storybook = await serveStorybook(
+    process.env.ASTRYX_STORYBOOK_DIR ?? DEFAULT_STORYBOOK_DIR,
+  );
+});
+test.afterAll(async () => {
+  await storybook?.close();
+});
+
+const STORY = 'core-tablist--menu-with-selected-child';
+
+const motions: Record<
+  string,
+  {
+    contextOptions: BrowserContextOptions;
+    hasTouch?: boolean;
+    isMobile?: boolean;
+  }
+> = {
+  'reduced motion, fine pointer': {contextOptions: {reducedMotion: 'reduce'}},
+  'reduced motion, touch pointer': {
+    contextOptions: {reducedMotion: 'reduce'},
+    hasTouch: true,
+    isMobile: true,
+  },
+};
+
+/** The transition durations of the trigger's parts and of an option. */
+async function durations(page: Page) {
+  await page.setViewportSize({width: 720, height: 360});
+  await page.goto(
+    `${storybook.origin}/iframe.html?id=${STORY}&viewMode=story&globals=astryxTheme:neutral`,
+  );
+  const trigger = page.locator('.astryx-tab-menu');
+  await expect(trigger).toBeVisible();
+  const parts = await trigger.evaluate(element => {
+    const hoverFill = Array.from(element.children).find(
+      child =>
+        child.getAttribute('aria-hidden') === 'true' &&
+        getComputedStyle(child).position === 'absolute',
+    );
+    const indicator = element.querySelector('.astryx-tab-indicator');
+    return {
+      label: getComputedStyle(element).transitionDuration,
+      hoverFill:
+        hoverFill == null
+          ? null
+          : getComputedStyle(hoverFill).transitionDuration,
+      indicator:
+        indicator == null
+          ? null
+          : getComputedStyle(indicator).transitionDuration,
+    };
+  });
+  await trigger.click();
+  const item = page.locator('.astryx-tab-menu-item').first();
+  await expect(item).toBeVisible();
+  const option = await item.evaluate(
+    element => getComputedStyle(element).transitionDuration,
+  );
+  return {...parts, option};
+}
+
+for (const [name, options] of Object.entries(motions)) {
+  test.describe(name, () => {
+    test.use(options);
+    test("the trigger's colors and fills and an option's fill change at once", async ({
+      page,
+    }) => {
+      expect(await durations(page)).toEqual({
+        label: '0s',
+        hoverFill: '0s',
+        indicator: '0s',
+        option: '0s',
+      });
+    });
+  });
+}
+
+test.describe('without reduced motion', () => {
+  test.use({contextOptions: {reducedMotion: 'no-preference'}});
+  test('the trigger and an option keep their fade', async ({page}) => {
+    for (const [part, duration] of Object.entries(await durations(page))) {
+      expect(duration, part).not.toBeNull();
+      expect(duration, part).not.toBe('0s');
+    }
+  });
+});
