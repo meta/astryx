@@ -120,7 +120,7 @@ const selectionPlugin = useTableSelection({
       setExcluded(new Set());
     },
   }}
-  // The app owns this copy. Localize it, with plural rules for the counts.
+  // The app owns this label. Localize it, with plural rules for the counts.
   renderSelectionLabel={count =>
     !isAllMatching
       ? count + ' selected'
