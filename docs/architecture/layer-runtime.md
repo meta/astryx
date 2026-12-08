@@ -180,6 +180,14 @@ axis; a flip mirrors the insets, margins and self alignment together.
 Clearance is applied to both edges of the placement axis so a flip retains the
 gap.
 
+Known limitation (`firefox-hover-placement-anchor`): in Firefox, an anchored
+layer whose direction differs from the document root's can land at the far
+edge of the viewport on the inline axis instead of beside its anchor. A
+side-placed layer shows it, such as a right-to-left submenu flyout under a
+left-to-right root. A page that sets `dir` on its root element is unaffected,
+and Chromium places the layer beside its anchor in both cases. Desktop Firefox
+has generated Baseline coverage only (`spec:AST-013` FR3, FR4).
+
 Known limitation (`firefox-fixed-anchor-scroll`): in Firefox, a fixed-position
 layer's `anchor()` insets resolve as if the page had not scrolled, so after a
 page scroll a layer placed from them, such as a tall Tooltip fitted to the room
