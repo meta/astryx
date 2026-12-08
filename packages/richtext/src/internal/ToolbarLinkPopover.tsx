@@ -101,6 +101,39 @@ export interface ToolbarLink {
  * focus back to the editor. `buttonRef` is the Link button, which opening the
  * popover scrolls into view.
  */
+/**
+ * The live auto-links a range touches when the range also holds text outside
+ * them, with their link fields as they are now. A range inside one auto-link
+ * edits that auto-link, so it gives none.
+ */
+function $liveAutoLinksCrossedBy(selection: RangeSelection): Array<{
+  autoLink: AutoLinkNode;
+  url: string;
+  target: string | null;
+  rel: string | null;
+}> {
+  const nodes = selection.getNodes();
+  const autoLinks = new Set<AutoLinkNode>();
+  let isOutsideAutoLink = false;
+  for (const node of nodes) {
+    const autoLink = $isAutoLinkNode(node) ? node : node.getParent();
+    if ($isAutoLinkNode(autoLink) && !autoLink.getIsUnlinked()) {
+      autoLinks.add(autoLink);
+    } else {
+      isOutsideAutoLink = true;
+    }
+  }
+  if (!isOutsideAutoLink && autoLinks.size <= 1) {
+    return [];
+  }
+  return [...autoLinks].map(autoLink => ({
+    autoLink,
+    url: autoLink.getURL(),
+    target: autoLink.getTarget(),
+    rel: autoLink.getRel(),
+  }));
+}
+
 export function useToolbarLink(
   editor: LexicalEditor,
   {
@@ -243,10 +276,21 @@ export function useToolbarLink(
             return;
           }
         }
+        // An auto-link shows its own address. A range that runs past one
+        // links the rest of the range and leaves the auto-link's address as
+        // it was, so the text and the destination still match.
+        const keptAutoLinks = $isRangeSelection(selection)
+          ? $liveAutoLinksCrossedBy(selection)
+          : [];
         editor.dispatchCommand(TOGGLE_LINK_COMMAND, {
           url: href,
           ...linkAttributes,
         });
+        for (const {autoLink, url, target, rel} of keptAutoLinks) {
+          if (autoLink.isAttached()) {
+            autoLink.setURL(url).setTarget(target).setRel(rel);
+          }
+        }
       });
       return true;
     },
