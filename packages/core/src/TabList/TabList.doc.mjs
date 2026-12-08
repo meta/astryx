@@ -22,7 +22,7 @@ export const docs = {
       {className: 'astryx-tab-list', visualProps: ['size']},
       {className: 'astryx-tab-strip'},
       {className: 'astryx-tab-scroll-button'},
-      {className: 'astryx-tab', states: ['selected']},
+      {className: 'astryx-tab', states: ['selected', 'disabled']},
       {className: 'astryx-tab-indicator', states: ['selected']},
       {className: 'astryx-tab-menu'},
       {className: 'astryx-tab-menu-dropdown'},

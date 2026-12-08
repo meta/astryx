@@ -5084,6 +5084,12 @@ export const probeTheme = defineTheme({
         borderColor: 'hsl(273.5 79% 25%)',
         outlineColor: 'hsl(162.5 77% 25%)',
       },
+      disabled: {
+        backgroundColor: 'hsl(12.7 89% 63%)',
+        color: 'hsl(69.1 81% 12%)',
+        borderColor: 'hsl(65.9 72% 25%)',
+        outlineColor: 'hsl(267.4 93% 25%)',
+      },
     },
     'tab-indicator': {
       base: {

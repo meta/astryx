@@ -135,7 +135,12 @@ const styles = stylex.create({
     textDecoration: 'none',
     whiteSpace: 'nowrap',
     transitionProperty: 'color',
-    transitionDuration: durationVars['--duration-fast'],
+    // Under reduced motion a hover or selection colour changes at once, with
+    // any pointer.
+    transitionDuration: {
+      default: durationVars['--duration-fast'],
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
   hoverBg: {
@@ -181,7 +186,13 @@ const styles = stylex.create({
       },
     },
     transitionProperty: 'background-color',
-    transitionDuration: durationVars['--duration-fast'],
+    // Under reduced motion the hover colour and the onset of the press colour
+    // change at once. The touch press's release fade is the image above, which
+    // this transition does not animate.
+    transitionDuration: {
+      default: durationVars['--duration-fast'],
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
   selected: {
@@ -201,7 +212,11 @@ const styles = stylex.create({
     borderRadius: radiusVars['--radius-full'],
     pointerEvents: 'none',
     transitionProperty: 'opacity, background-color',
-    transitionDuration: durationVars['--duration-fast'],
+    // Under reduced motion the selected indicator shows and hides at once.
+    transitionDuration: {
+      default: durationVars['--duration-fast'],
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
   indicatorSelected: {
@@ -411,6 +426,7 @@ export function Tab({
     ...mergeProps(
       themeProps('tab', {
         selected: isSelected ? 'selected' : null,
+        disabled: isDisabled ? 'disabled' : null,
       }),
       focusOutlineProps.focusVisible(
         styles.base,
