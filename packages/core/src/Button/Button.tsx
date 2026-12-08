@@ -34,6 +34,7 @@ import {useTooltip} from '../Tooltip/useTooltip';
 import {TooltipDescribesContext} from '../Tooltip/tooltipPresentInterest';
 import {useCutTextOnKeyboardFocus} from '../Text/cutTextOnKeyboardFocus';
 import {composeEventHandlers} from '../utils/composeEventHandlers';
+import {subscribeInput} from '../utils/inputStream';
 import {
   colorVars,
   sizeVars,
@@ -158,12 +159,6 @@ const styles = stylex.create({
     // let a row shrink the button and cap it at its container.
     minWidth: 0,
     maxWidth: '100%',
-    // A finger held anywhere on the Button, its label included, starts no
-    // text selection, so its lift still activates it, as a native button's
-    // does. iOS Safari otherwise selects the label and drops the click, and it
-    // reads only the prefixed property. A mouse keeps its selection.
-    userSelect: {default: null, '@media (pointer: coarse)': 'none'},
-    WebkitUserSelect: {default: null, '@media (pointer: coarse)': 'none'},
     cursor: {
       default: 'pointer',
       ':is(:disabled,[aria-disabled="true"])': 'default',
@@ -716,6 +711,34 @@ const forcedColorsEdgeColor = stylex.create({
  * Whether `node` adds nothing to a content name: nothing renders, or an Icon
  * with no label. Any other node can add text.
  */
+/**
+ * Makes the Button's text not selectable while a finger or a pen presses it.
+ * iOS Safari otherwise selects the label after a long hold and drops the
+ * click. It reads only the prefixed property. A mouse keeps its selection.
+ */
+function holdWithoutSelection(event: React.PointerEvent<HTMLElement>): void {
+  const view = event.currentTarget.ownerDocument.defaultView;
+  if (event.pointerType === 'mouse' || view == null) {
+    return;
+  }
+  const {style} = event.currentTarget;
+  const kept = [style.userSelect, style.webkitUserSelect] as const;
+  style.userSelect = 'none';
+  style.webkitUserSelect = 'none';
+  const {pointerId} = event;
+  const end = (ended: PointerEvent) => {
+    if (ended.pointerId !== pointerId) {
+      return;
+    }
+    stops.forEach(stop => stop());
+    [style.userSelect, style.webkitUserSelect] = kept;
+  };
+  const stops = [
+    subscribeInput(view, 'pointerup', end),
+    subscribeInput(view, 'pointercancel', end),
+  ];
+}
+
 function addsNoName(node: ReactNode): boolean {
   if (!isRenderable(node)) {
     return true;
@@ -1195,6 +1218,7 @@ export function Button({
         onPointerDown={composeEventHandlers(
           callerProps.onPointerDown,
           cutLabel.onPointerDown,
+          holdWithoutSelection,
         )}
         onFocus={composeEventHandlers(props.onFocus, cutLabel.onFocus)}
         onBlur={composeEventHandlers(props.onBlur, cutLabel.onBlur)}

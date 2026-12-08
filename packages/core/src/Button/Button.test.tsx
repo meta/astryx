@@ -1393,6 +1393,39 @@ describe('Button', () => {
   });
 });
 
+describe('Button text selection during a press', () => {
+  it('makes the text not selectable while a finger presses, and restores it at the lift', () => {
+    render(<Button label="Archive" />);
+    const button = screen.getByRole('button', {name: 'Archive'});
+    fireEvent.pointerDown(button, {pointerType: 'touch', pointerId: 7});
+    expect(button.style.userSelect).toBe('none');
+    expect(button.style.webkitUserSelect).toBe('none');
+    // Another finger's lift is not this press's end.
+    fireEvent.pointerUp(window, {pointerType: 'touch', pointerId: 8});
+    expect(button.style.userSelect).toBe('none');
+    fireEvent.pointerUp(window, {pointerType: 'touch', pointerId: 7});
+    expect(button.style.userSelect).toBe('');
+    expect(button.style.webkitUserSelect).toBe('');
+  });
+
+  it('restores the text when the browser cancels the press, as for a scroll', () => {
+    render(<Button label="Archive" />);
+    const button = screen.getByRole('button', {name: 'Archive'});
+    fireEvent.pointerDown(button, {pointerType: 'pen', pointerId: 3});
+    expect(button.style.userSelect).toBe('none');
+    fireEvent.pointerCancel(window, {pointerType: 'pen', pointerId: 3});
+    expect(button.style.userSelect).toBe('');
+  });
+
+  it('leaves the text selectable for a mouse press', () => {
+    render(<Button label="Archive" />);
+    const button = screen.getByRole('button', {name: 'Archive'});
+    fireEvent.pointerDown(button, {pointerType: 'mouse', pointerId: 1});
+    expect(button.style.userSelect).toBe('');
+    expect(button.style.webkitUserSelect).toBe('');
+  });
+});
+
 describe('Button pressed state (touch)', () => {
   it('paints the touch press on a compositor layer and releases it on the press clock', () => {
     render(<Button label="Save" />);
