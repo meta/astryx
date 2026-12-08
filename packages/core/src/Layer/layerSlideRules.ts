@@ -121,11 +121,16 @@ function placementGeometry(placement: LayerPlacement): string {
 }
 
 /**
- * An alignment-axis inset of the span: the viewport edge while part of the
- * anchor is in view, and the anchor's far edge, less the gutter margin, once
- * the anchor is fully out past that edge. So a sliding layer goes with an
- * anchor that has left the viewport instead of staying at the edge.
+ * An alignment-axis inset of the span: the viewport edge while any part of
+ * the anchor is in view, and the anchor's far edge, less the gutter margin,
+ * once the anchor is fully out past that edge. So a sliding layer goes with
+ * an anchor that has left the viewport instead of staying at the edge. The
+ * anchor's far edge, scaled by `IN_VIEW_STEP`, keeps the inset at the viewport
+ * edge until the last px of the anchor leaves.
  */
+/** See `spanEdge`: any px of the anchor in view gives a large positive length. */
+const IN_VIEW_STEP = 1000;
+
 function spanEdge(
   property: string,
   fallback: string,
@@ -134,8 +139,8 @@ function spanEdge(
 ): string {
   const edge = (gutter: string) =>
     lift
-      ? `calc(min(0px, anchor(outside) - ${gutter}) ${lift})`
-      : `min(0px, calc(anchor(outside) - ${gutter}))`;
+      ? `calc(min(0px, max(anchor(outside) * ${IN_VIEW_STEP}, anchor(outside) - ${gutter})) ${lift})`
+      : `min(0px, max(calc(anchor(outside) * ${IN_VIEW_STEP}), calc(anchor(outside) - ${gutter})))`;
   return pair(property, edge(fallback), edge(value));
 }
 

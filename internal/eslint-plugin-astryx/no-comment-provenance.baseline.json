@@ -507,11 +507,6 @@
     "spec quote",
     "spec:AST-003"
   ],
-  "packages/core/src/Layer/preserveAnimations.ts": [
-    "FR4",
-    "spec quote",
-    "spec:AST-059"
-  ],
   "packages/core/src/Layer/useLayer.tsx": [
     "#4803",
     "FR1",

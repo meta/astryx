@@ -71,24 +71,28 @@ import {
   observeBrowserHide,
   runPopoverOperation,
 } from './popoverOperations';
-import {preserveAnimations} from './preserveAnimations';
 import {useLayerContext} from './LayerContext';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {overlayPaddingReset} from '../Layout/overlayPaddingReset.stylex';
 import {observeResize} from '../utils/sharedResizeObserver';
 import {observeMutations} from '../utils/sharedMutationObserver';
-import {containsAlongFlatTree, parentAcrossShadow} from '../utils/flatTree';
 import {
   isDialogShown,
   isNode,
   isShadowRoot,
   isShownAsPopover,
 } from '../utils/nodeType';
-import {subscribeInput} from '../utils/inputStream';
 
 // The keyboard lift every block inset reads (`LAYER_LIFT_PROPERTY` in
 // layerSlideRules.ts). StyleX resolves only constants defined in this file.
 const LIFT = 'var(--_astryx-layer-lift, 0px)';
+
+/**
+ * Scales an anchor edge so that `min()` with it is a step at 0: any px of the
+ * anchor in view gives a large positive length, and none gives a large
+ * negative one.
+ */
+const IN_VIEW_STEP = 1000;
 
 const styles = stylex.create({
   // The software keyboard's block-size cap, on the layer's own element. Every
@@ -217,13 +221,15 @@ const styles = stylex.create({
   // Alignment axis of an aligned layer: the aligned inset meets the anchor's
   // edge, held off the viewport edge by the gutter, and the far inset meets
   // the viewport edge with the gutter as its margin. A margin on the aligned
-  // edge would push the layer off its anchor. The gutter holds only while part
-  // of the anchor is in view: `min()` with the anchor's far edge lets the inset
-  // follow an anchor that is fully out of view, so the layer goes with it.
+  // edge would push the layer off its anchor. The gutter holds while any part
+  // of the anchor is in view. The anchor's far edge, scaled by
+  // `IN_VIEW_STEP`, makes `min()` a step at the viewport edge: once the anchor
+  // is fully out of view, the inset is the anchor's own edge, so the layer
+  // keeps the position its flips give it.
   alignInlineStart: {
     insetInlineStart: stylex.firstThatWorks(
-      `max(anchor(inside), min(${layerViewportInset.gutterInline}, anchor(outside)))`,
-      `max(anchor(inside), min(${layerViewportInset.gutterInlineFallback}, anchor(outside)))`,
+      `max(anchor(inside), min(${layerViewportInset.gutterInline}, calc(anchor(outside) * ${IN_VIEW_STEP})))`,
+      `max(anchor(inside), min(${layerViewportInset.gutterInlineFallback}, calc(anchor(outside) * ${IN_VIEW_STEP})))`,
     ),
     insetInlineEnd: 0,
     marginInlineEnd: stylex.firstThatWorks(
@@ -234,8 +240,8 @@ const styles = stylex.create({
   alignInlineEnd: {
     insetInlineStart: 0,
     insetInlineEnd: stylex.firstThatWorks(
-      `max(anchor(inside), min(${layerViewportInset.gutterInline}, anchor(outside)))`,
-      `max(anchor(inside), min(${layerViewportInset.gutterInlineFallback}, anchor(outside)))`,
+      `max(anchor(inside), min(${layerViewportInset.gutterInline}, calc(anchor(outside) * ${IN_VIEW_STEP})))`,
+      `max(anchor(inside), min(${layerViewportInset.gutterInlineFallback}, calc(anchor(outside) * ${IN_VIEW_STEP})))`,
     ),
     marginInlineStart: stylex.firstThatWorks(
       `calc(${layerViewportInset.gutterInline})`,
@@ -244,8 +250,8 @@ const styles = stylex.create({
   },
   alignBlockStart: {
     insetBlockStart: stylex.firstThatWorks(
-      `calc(max(anchor(inside), min(${layerViewportInset.gutterBlock}, anchor(outside))) - ${LIFT})`,
-      `calc(max(anchor(inside), min(${layerViewportInset.gutterBlockFallback}, anchor(outside))) - ${LIFT})`,
+      `calc(max(anchor(inside), min(${layerViewportInset.gutterBlock}, calc(anchor(outside) * ${IN_VIEW_STEP}))) - ${LIFT})`,
+      `calc(max(anchor(inside), min(${layerViewportInset.gutterBlockFallback}, calc(anchor(outside) * ${IN_VIEW_STEP}))) - ${LIFT})`,
     ),
     insetBlockEnd: `calc(${LIFT})`,
     marginBlockEnd: stylex.firstThatWorks(
@@ -256,8 +262,8 @@ const styles = stylex.create({
   alignBlockEnd: {
     insetBlockStart: `calc(0px - ${LIFT})`,
     insetBlockEnd: stylex.firstThatWorks(
-      `calc(max(anchor(inside), min(${layerViewportInset.gutterBlock}, anchor(outside))) + ${LIFT})`,
-      `calc(max(anchor(inside), min(${layerViewportInset.gutterBlockFallback}, anchor(outside))) + ${LIFT})`,
+      `calc(max(anchor(inside), min(${layerViewportInset.gutterBlock}, calc(anchor(outside) * ${IN_VIEW_STEP}))) + ${LIFT})`,
+      `calc(max(anchor(inside), min(${layerViewportInset.gutterBlockFallback}, calc(anchor(outside) * ${IN_VIEW_STEP}))) + ${LIFT})`,
     ),
     marginBlockStart: stylex.firstThatWorks(
       `calc(${layerViewportInset.gutterBlock})`,
@@ -646,13 +652,6 @@ interface InternalContextLayerOptions extends ContextLayerOptions {
    */
   writesEntranceSide?: boolean;
   /**
-   * Called after a scroll stop places the open layer afresh, so the browser
-   * may have picked another option. A component that measures the layer
-   * against its anchor (a Selector's list over its selected option) measures
-   * again here.
-   */
-  onPlacedAfresh?: () => void;
-  /**
    * The element whose place in the sequential focus order the open layer
    * takes, passed to `showPopover({source})`. Defaults to the trigger. Return
    * null for a layer that takes its own DOM place.
@@ -669,28 +668,6 @@ export const noInvoker = (): null => null;
 
 function toCssLength(value: number | string): string {
   return typeof value === 'number' ? `${value}px` : value;
-}
-
-/**
- * Make the engine resolve a shown layer's `anchor()` insets again. During a
- * scroll, Chromium moves an open layer with the scroll and does not resolve
- * its clamped insets again. The layer is taken out of rendering for one style
- * resolution and restored, in the same task. It reads no box and writes no
- * position. No frame paints in between and the popover stays open, so no
- * toggle event fires and focus and hover are untouched. The engine keeps the
- * position option it last used, so a flipped layer stays flipped. Every CSS
- * animation and transition of the layer and its content is put back in the
- * state it was in (`preserveAnimations`).
- */
-function placeAfresh(layer: HTMLElement): void {
-  preserveAnimations(layer, () => {
-    const display = layer.style.display;
-    layer.style.display = 'none';
-    layer.ownerDocument.defaultView
-      ?.getComputedStyle(layer)
-      .getPropertyValue('display');
-    layer.style.display = display;
-  });
 }
 
 /**
@@ -767,119 +744,6 @@ function writeEntranceSide(
     return;
   }
   writeLayerEntranceSide(layer, readLayerEntranceSide(layer, trigger));
-}
-
-/**
- * How long a scroll must stay still, in ms, to count as stopped where the
- * browser does not fire `scrollend`.
- */
-const SCROLL_STILL_MS = 150;
-
-/**
- * The shadow roots along `node`'s flat-tree path. `scroll` and `scrollend`
- * are not composed, so a scroll inside a shadow tree reaches its shadow root
- * but not the window.
- */
-function shadowRootsAbove(node: Node): ShadowRoot[] {
-  const roots: ShadowRoot[] = [];
-  for (
-    let current: Node | null = node;
-    current;
-    current = parentAcrossShadow(current)
-  ) {
-    const root = current.getRootNode();
-    if (isShadowRoot(root) && !roots.includes(root)) {
-      roots.push(root);
-    }
-  }
-  return roots;
-}
-
-/**
- * Calls `onStop` once each time a scroll of the page or of an ancestor of
- * `anchor` stops, in the first frame painted after it stops. During a scroll,
- * Chromium moves a layer with the scroll and does not resolve its `anchor()`
- * insets again, so the layer is placed afresh once the scroll stops. A scroll stops at `scrollend`; where the
- * browser does not fire it, a scroll stops after `SCROLL_STILL_MS` with no
- * `scroll` event. A scroll that starts again before the check cancels it. No
- * handler reads layout.
- */
-function observeScrollStop(
-  view: Window,
-  anchor: HTMLElement,
-  onStop: () => void,
-): () => void {
-  let frame: number | null = null;
-  let timer: number | null = null;
-  const cancel = () => {
-    if (frame !== null) {
-      view.cancelAnimationFrame(frame);
-      frame = null;
-    }
-    if (timer !== null) {
-      view.clearTimeout(timer);
-      timer = null;
-    }
-  };
-  // At `scrollend`, and in the frame after it, Chromium still reads the
-  // anchored layer at its position before the scroll. After one painted
-  // frame it reads the position the scroll gave it.
-  const callAfterNextPaint = () => {
-    cancel();
-    frame = view.requestAnimationFrame(() => {
-      frame = null;
-      timer = view.setTimeout(() => {
-        timer = null;
-        frame = view.requestAnimationFrame(() => {
-          frame = null;
-          onStop();
-        });
-      });
-    });
-  };
-  const firesScrollEnd =
-    (view as {onscrollend?: unknown}).onscrollend !== undefined;
-  const isAnchorScroll = (event: Event) =>
-    containsAlongFlatTree(event.target as Node, anchor);
-  const onScroll = (event: Event) => {
-    if (!isAnchorScroll(event)) {
-      return;
-    }
-    cancel();
-    if (!firesScrollEnd) {
-      timer = view.setTimeout(() => {
-        timer = null;
-        callAfterNextPaint();
-      }, SCROLL_STILL_MS);
-    }
-  };
-  const onScrollEnd = (event: Event) => {
-    if (isAnchorScroll(event)) {
-      callAfterNextPaint();
-    }
-  };
-  const unsubscribes = [subscribeInput(view, 'scroll', onScroll)];
-  if (firesScrollEnd) {
-    unsubscribes.push(subscribeInput(view, 'scrollend', onScrollEnd));
-  }
-  const listening = {capture: true, passive: true};
-  const shadowRoots = shadowRootsAbove(anchor);
-  for (const shadowRoot of shadowRoots) {
-    shadowRoot.addEventListener('scroll', onScroll, listening);
-    if (firesScrollEnd) {
-      shadowRoot.addEventListener('scrollend', onScrollEnd, listening);
-    }
-  }
-  return () => {
-    for (const unsubscribe of unsubscribes) {
-      unsubscribe();
-    }
-    for (const shadowRoot of shadowRoots) {
-      shadowRoot.removeEventListener('scroll', onScroll, listening);
-      shadowRoot.removeEventListener('scrollend', onScrollEnd, listening);
-    }
-    cancel();
-  };
 }
 
 /**
@@ -1288,9 +1152,6 @@ function useLayerImplementation(
     mode === 'context' ? options.watchesOutside : undefined;
   const writesEntranceSide =
     mode === 'context' ? (options.writesEntranceSide ?? false) : false;
-  const onPlacedAfreshRef = useCommittedRef(
-    mode === 'context' ? options.onPlacedAfresh : undefined,
-  );
   const onCloseStart = mode === 'context' ? options.onCloseStart : undefined;
   const onOpenPendingChange =
     mode === 'context' ? options.onOpenPendingChange : undefined;
@@ -1329,12 +1190,8 @@ function useLayerImplementation(
   const sentinelRef = useRef<HTMLTemplateElement | null>(null);
   const contextMountRef = useRef<ContextLayerMount | null>(null);
   // The resolved mount reaches the slot through this store, never through
-  // state on this hook, so placing the layer renders the slot alone. The
-  // generation counts mounts that REPLACE a resolved one (a render call that
-  // moved to another host): the layer element is recreated then, and the
-  // effects below that bind to it re-run.
+  // state on this hook, so placing the layer renders the slot alone.
   const [mountStore] = useState(createContextLayerMountStore);
-  const [mountGeneration, setMountGeneration] = useState(0);
   // A show() that cannot run yet is remembered here and replayed: one that
   // arrives before the final layer mounts runs when its popover ref attaches;
   // one that arrives while another popover is mid show/hide runs once that
@@ -1537,12 +1394,8 @@ function useLayerImplementation(
             ? readPortalWritingContext(sentinel, portalTarget)
             : null,
     };
-    const replaced = contextMountRef.current !== null;
     contextMountRef.current = mount;
     mountStore.set(mount);
-    if (replaced) {
-      setMountGeneration(generation => generation + 1);
-    }
   }, [mode, mountStore]);
 
   // Reads the writing context a closed layer's mount deferred, before the
@@ -2408,36 +2261,6 @@ function useLayerImplementation(
       }
     };
   }, [handleToggle, bindToggleListener, handleBeforeToggle]);
-
-  // A scroll only moves an anchored layer by the scroll distance: the browser
-  // keeps the `anchor()` insets it resolved at the last placement, so a
-  // clamped inset does not follow the scroll. At each scroll stop the layer
-  // is placed afresh (`placeAfresh`), which reads no box and writes no
-  // position. Nothing reads or forces layout during the scroll.
-  // Effect: syncs the browser's last placement of the layer with the scroll
-  // position at each scroll stop. The scroll-stop listeners are bound while
-  // the layer is open and removed when it closes, unmounts or is remounted by
-  // a moved render call (`mountGeneration`).
-  useIsomorphicLayoutEffect(() => {
-    if (!isOpen || mode !== 'context') {
-      return;
-    }
-    const layer = popoverRef.current;
-    const anchor = triggerRef.current;
-    const view = anchor?.ownerDocument.defaultView;
-    if (!layer || !anchor || !view) {
-      return;
-    }
-    return observeScrollStop(view, anchor, () => {
-      if (
-        popoverRef.current === layer &&
-        layer.hasAttribute(LAYER_ANCHORED_ATTRIBUTE)
-      ) {
-        placeAfresh(layer);
-        onPlacedAfreshRef.current?.();
-      }
-    });
-  }, [isOpen, mode, mountGeneration, onPlacedAfreshRef]);
 
   // Render function for context mode
   const renderContext = useCallback(
