@@ -5,8 +5,9 @@
  * @input Timed scroll steps from the column release proof, split into series
  * @output The p95 of one series, and the p95 the proof holds to its target:
  *   the median of the series' p95s
- * @position Pure helpers for TableVirtualization.release.a11y.chromium.spec.ts
- *   and its unit test; no browser and no clock
+ * @position Pure helpers for TableColumnVirtualization.release.a11y.chromium.spec.ts,
+ *   TableVirtualization.release.receipt.ts and its unit test; no browser and no
+ *   clock
  */
 
 /**

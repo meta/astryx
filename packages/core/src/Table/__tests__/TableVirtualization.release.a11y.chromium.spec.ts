@@ -4,71 +4,34 @@
 /**
  * @file TableVirtualization.release.a11y.chromium.spec.ts
  * @input Production row fixture, isolated Chromium, synthetic 1k/10k/100k row
- *   corpora and a 1,000-column by 20-row column corpus
+ *   corpora
  * @output Raw samples, percentile/count/heap receipts and strict budget
- *   assertions; the column scenario holds its median series p95 to budget
- * @position Release evidence on the actual public Table path, not unit timing
+ *   assertions
+ * @position Release evidence on the actual public Table path, not unit timing.
+ *   The column proof is TableColumnVirtualization.release.a11y.chromium.spec.ts
  */
 import {
   expect,
   test,
   type CDPSession,
 } from '@astryxdesign/a11y-spec/playwright';
-import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
-import path from 'node:path';
 import {
   startRowFixture,
   scrollRows,
 } from './TableVirtualization.release.harness';
 import {frames} from '@astryxdesign/interaction-harness';
 import type {Combination} from './TableVirtualization.release.fixture';
-import {medianSeriesP95, p95} from './TableVirtualization.release.timing';
-/** The checked-out commit, or `unknown` outside a Git checkout. */
-function readHeadCommit(): string {
-  try {
-    return execFileSync('git', ['rev-parse', 'HEAD'], {
-      encoding: 'utf8',
-    }).trim();
-  } catch {
-    return 'unknown';
-  }
-}
-/** The installed version of `name` that the fixture build resolves. */
-function readPackageVersion(name: string): string {
-  for (const root of ['packages/core', '.']) {
-    const file = path.resolve(root, 'node_modules', name, 'package.json');
-    if (fs.existsSync(file)) {
-      const manifest = JSON.parse(fs.readFileSync(file, 'utf8')) as {
-        version: string;
-      };
-      return manifest.version;
-    }
-  }
-  return 'unresolved';
-}
+import {
+  GATES_TIMING,
+  TIMING_BUDGETS,
+  distribution,
+  expectTiming,
+  readHeadCommit,
+  readPackageVersion,
+} from './TableVirtualization.release.receipt';
 const SAMPLES = 100;
-/**
- * Timing budgets for the release runner (4-core-ubuntu), with this proof alone
- * in its leg. They are the module record's PR5 targets: five isolated runs
- * there stay inside them, and worst-run-plus-25% is never looser.
- */
-const TIMING_BUDGETS = {
-  rangeCommitP95Ms: 4,
-  noopP95Ms: 2,
-  frameWorkP95Ms: 16.7,
-  missedFraction: 0.01,
-  supportedIncrementP95Ms: 2,
-  coldMountMaxMs: 250,
-};
-// Timing gates only on the release runner. Elsewhere the receipt reports it.
-const GATES_TIMING = process.env.ASTRYX_TABLE_TIMING_GATE === '1';
-function expectTiming(value: number, budget: number, label: string) {
-  if (GATES_TIMING) {
-    expect.soft(value, label).toBeLessThanOrEqual(budget);
-  }
-}
 // Measure 30 seconds at 60 Hz; a 1% rate is unstable over only 100 intervals.
 const CADENCE_SAMPLES = 60 * 30;
 const SIZES = [1000, 10000, 100000];
@@ -79,17 +42,6 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await fixture?.close();
 });
-function distribution(values: number[]) {
-  const sorted = [...values].sort((a, b) => a - b);
-  return {
-    samples: sorted.length,
-    p50: sorted[Math.ceil(sorted.length * 0.5) - 1],
-    // An empty probe still writes its receipt (its p95 shows as null) and
-    // fails on its count.
-    p95: p95(sorted) ?? Number.NaN,
-    max: sorted[sorted.length - 1],
-  };
-}
 async function taskMilliseconds(cdp: CDPSession) {
   const {metrics} = await cdp.send('Performance.getMetrics');
   const task = metrics.find(
@@ -106,190 +58,6 @@ async function heap(cdp: CDPSession) {
   const dom = await cdp.send('Memory.getDOMCounters');
   return {bytes: memory.usedSize, ...dom};
 }
-
-const COLUMN_PITCH = 120;
-// The column proof's 4 ms target sits close to one runner's scheduling noise,
-// so it times each probe as several series of the same steps and holds the
-// median series p95 to the target. One series that a busy moment slowed
-// cannot fail the proof on its own, and work that every series repeats
-// slows the median. Each range series steps over the same 300 columns, so
-// work a column does only on its first render falls in the first series. It
-// can fail the median only in a run where exactly three later series are over
-// budget as well.
-const COLUMN_SERIES = 7;
-const COLUMN_SERIES_STEPS = 300;
-const COLUMN_SAMPLES = COLUMN_SERIES * COLUMN_SERIES_STEPS;
-// Steps run before each probe starts. The first steps pay for JIT compilation
-// and first layout of the scroll path, which the targets do not measure.
-const WARMUP_STEPS = 30;
-
-test('records column-windowing range-plus-commit and no-op scroll timing at 1,000 columns by 20 rows', async ({
-  browser,
-}, info) => {
-  test.setTimeout(600000);
-  const context = await browser.newContext({
-    viewport: {width: 1280, height: 800},
-  });
-  try {
-    const page = await context.newPage();
-    await page.goto(`${fixture.origin}/TableVirtualization.release.html`);
-    await page.waitForFunction(() => !!window.__rowRelease);
-    await page.evaluate(() => window.__rowRelease.prepareColumns(1000, 20));
-    const coldMountMs = await page.evaluate(() =>
-      window.__rowRelease.mountColumns(),
-    );
-    await page.evaluate(async () => document.fonts.ready);
-    await frames(page, 3);
-    const region = page.getByRole('group', {name: 'Release columns'});
-    await expect(region).toHaveCount(1);
-    const table = page.getByRole('table', {name: 'Release columns'});
-    // The header row's mounted cells, by full-table position.
-    async function mountedColumns() {
-      return table.evaluate(node =>
-        Array.from((node as HTMLTableElement).rows[0].cells)
-          .filter(cell => cell.getAttribute('aria-hidden') !== 'true')
-          .map(cell => Number(cell.getAttribute('aria-colindex'))),
-      );
-    }
-    async function scrollColumns(left: number) {
-      await region.evaluate((node, left) => {
-        node.scrollLeft = left;
-      }, left);
-      await frames(page, 3);
-    }
-    // The proof times a column-windowed Table: all 1,001 columns are counted,
-    // and only a bounded run of them mounts (module PR1: the pinned column and
-    // at most ceil(740 / 120) + 1 + 4 + 1 windowed columns).
-    await expect(table).toHaveAttribute('aria-colcount', '1001');
-    const mountedAtStart = await mountedColumns();
-    expect(mountedAtStart.length).toBeGreaterThan(1);
-    expect(mountedAtStart.length).toBeLessThanOrEqual(14);
-    for (let step = 0; step < WARMUP_STEPS; step++) {
-      await scrollColumns((10 + step) * COLUMN_PITCH);
-    }
-    // Each range step moves one column pitch, so one column enters and one
-    // leaves. Each series starts one pitch before its first sample.
-    const rangeSeries: number[][] = [];
-    // Per series: the column before the first step, then one per step, so the
-    // check covers every step.
-    const firstWindowedBySeries: number[][] = [];
-    for (let run = 0; run < COLUMN_SERIES; run++) {
-      await scrollColumns(9 * COLUMN_PITCH);
-      const firstWindowed = [
-        Math.min(...(await mountedColumns()).filter(index => index > 1)),
-      ];
-      await page.evaluate(() => window.__rowRelease.startRangeProbe());
-      for (let step = 0; step < COLUMN_SERIES_STEPS; step++) {
-        await scrollColumns((10 + step) * COLUMN_PITCH);
-        firstWindowed.push(
-          Math.min(...(await mountedColumns()).filter(index => index > 1)),
-        );
-      }
-      rangeSeries.push(
-        await page.evaluate(() => window.__rowRelease.stopRangeProbe()),
-      );
-      firstWindowedBySeries.push(firstWindowed);
-    }
-    const rangeCommit = rangeSeries.flat();
-    // Each no-op step moves 10px inside the mounted columns.
-    const rest = (10 + COLUMN_SERIES_STEPS) * COLUMN_PITCH;
-    await scrollColumns(rest);
-    for (let step = 0; step < WARMUP_STEPS; step++) {
-      await scrollColumns(rest + 10 + (step % 2) * 10);
-    }
-    await scrollColumns(rest);
-    const noopSeries: number[][] = [];
-    for (let run = 0; run < COLUMN_SERIES; run++) {
-      await page.evaluate(() => window.__rowRelease.startRangeProbe());
-      for (let step = 0; step < COLUMN_SERIES_STEPS; step++) {
-        await scrollColumns(rest + 10 + (step % 2) * 10);
-      }
-      noopSeries.push(
-        await page.evaluate(() => window.__rowRelease.stopRangeProbe()),
-      );
-    }
-    const noopScroll = noopSeries.flat();
-    const receipt = {
-      environment: {
-        platform: os.platform(),
-        arch: os.arch(),
-        cpu: os.cpus()[0]?.model,
-        node: process.version,
-        browser: browser.version(),
-        commit: readHeadCommit(),
-        viewport: {width: 1280, height: 800},
-        tableViewportWidth: 900,
-        corpus:
-          'One pinned 160px name column, 1,000 metric columns of 120px, 20 rows',
-        samplesPerProbe: COLUMN_SAMPLES,
-        seriesPerProbe: COLUMN_SERIES,
-        stepsPerSeries: COLUMN_SERIES_STEPS,
-        warmupStepsPerProbe: WARMUP_STEPS,
-      },
-      timingGate: {
-        gates: GATES_TIMING,
-        runner: GATES_TIMING ? '4-core-ubuntu' : 'reported only',
-        budgets: {
-          rangeCommitP95Ms: TIMING_BUDGETS.rangeCommitP95Ms,
-          noopScrollP95Ms: TIMING_BUDGETS.noopP95Ms,
-        },
-        gatedOn: 'the median of the per-series p95s',
-      },
-      limitations: [
-        'Range-plus-commit spans run from the viewport scroll event to the end of the React commit that it causes, including layout effects; they exclude style, layout and paint after the commit.',
-        'A no-op step scrolls 10px inside the mounted columns; its span ends after the Table scroll listeners, with or without a commit.',
-      ],
-      coldMountMs,
-      rangeCommitMs: distribution(rangeCommit),
-      noopScrollMs: distribution(noopScroll),
-      rangeCommitSeriesMs: rangeSeries.map(distribution),
-      noopScrollSeriesMs: noopSeries.map(distribution),
-      rangeCommitMedianSeriesP95Ms: medianSeriesP95(rangeSeries),
-      noopScrollMedianSeriesP95Ms: medianSeriesP95(noopSeries),
-      rangeCommit,
-      noopScroll,
-    };
-    fs.writeFileSync(
-      info.outputPath('table-column-release.json'),
-      JSON.stringify(receipt, null, 2),
-    );
-    await info.attach('table-column-release.json', {
-      body: JSON.stringify(receipt, null, 2),
-      contentType: 'application/json',
-    });
-    expect
-      .soft(rangeCommit.length, 'column range-plus-commit samples')
-      .toBeGreaterThanOrEqual(COLUMN_SAMPLES);
-    // Every range step moved the window by exactly one column.
-    expect
-      .soft(
-        firstWindowedBySeries.map(series =>
-          series.slice(1).map((index, step) => index - series[step]),
-        ),
-        'first windowed column per range step',
-      )
-      .toEqual(
-        Array.from({length: COLUMN_SERIES}, () =>
-          Array.from({length: COLUMN_SERIES_STEPS}, () => 1),
-        ),
-      );
-    expect
-      .soft(noopScroll.length, 'column no-op scroll samples')
-      .toBeGreaterThanOrEqual(COLUMN_SAMPLES);
-    expectTiming(
-      receipt.rangeCommitMedianSeriesP95Ms,
-      TIMING_BUDGETS.rangeCommitP95Ms,
-      'columns range-plus-commit',
-    );
-    expectTiming(
-      receipt.noopScrollMedianSeriesP95Ms,
-      TIMING_BUDGETS.noopP95Ms,
-      'columns no-op scroll',
-    );
-  } finally {
-    await context.close();
-  }
-});
 
 test('records release timing, bounded work and controlled-GC lifetime without relaxing budgets', async ({
   browser,
