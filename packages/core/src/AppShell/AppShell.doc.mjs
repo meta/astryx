@@ -304,6 +304,7 @@ export const docsZh = {
       type: 'false | MobileNavConfig | ReactNode',
       description:
         "移动端导航配置。接受 false（禁用）、配置对象（调整自动行为）或 ReactNode（完全自定义抽屉）。配置对象为 {hasToggle?, isOpen?, onOpenChange?, content?, breakpoint?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'none', defaultIsMobile?}；breakpoint 默认为 'md'，从最近 Theme 的 widthBreakpoints 解析，并在等于断点时切换到较宽布局；'none' 始终使用非移动端布局并忽略 defaultIsMobile。",
+      slotElements: [{__element: 'MobileNav', props: {}}],
     },
     {
       name: 'banner',
