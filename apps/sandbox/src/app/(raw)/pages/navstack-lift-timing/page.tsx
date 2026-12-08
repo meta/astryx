@@ -11,7 +11,8 @@
  *   slower (the stack's prototype time scale), for a real tap inside the
  *   window between visually done and the settle. `?synthetic=1` (at k = 1
  *   only) presses the probe row from script in the frame the change is
- *   visually done
+ *   visually done. `?take=<id>` names one take; the readout's take links
+ *   reload the cell with a new one
  * @output A full-page NavigationStack whose change flips `inert` at one of
  *   three moments: A in the first task after the first moved frame, B at the
  *   settle, C in the commits, as the stack ships. A film reads its
@@ -508,6 +509,10 @@ function LiftTimingCell() {
   // The screen whose lift the take compares with visually done.
   const liftKey = scenario === 'pop' ? 'root' : 'screen-Transcript';
   const cellKey = `navstack-lift-timing|${scenario}|${mode}${scenario === 'push' ? `|${entering}` : ''}`;
+  // The take links reload this cell, so a rig starts each take with one tap
+  // on the page.
+  const cellQuery = `scenario=${scenario}&mode=${mode}${scenario === 'push' && entering === 'retained' ? '&entering=retained' : ''}`;
+  const takeId = params.get('take');
   const square = useRef<HTMLDivElement | null>(null);
   const badge = useRef<HTMLDivElement | null>(null);
   const trigger = useRef<HTMLDivElement | null>(null);
@@ -523,6 +528,8 @@ function LiftTimingCell() {
   // Whether the probe row's own click handler ran for the synthetic press.
   const syntheticClickRef = useRef(false);
   const [calibration, setCalibration] = useState<ReadonlyArray<string>>([]);
+  const [loadedAt] = useState(() => Date.now());
+  const [suggestedK, setSuggestedK] = useState<number | null>(null);
   // A take runs with Reduce Motion off: a cross-fade has no travel to
   // time, so the page shows no DONE badge then.
   const [isReducedMotion, setReducedMotion] = useState(false);
@@ -968,6 +975,23 @@ function LiftTimingCell() {
     return () => window.clearTimeout(timer);
   }, [take.settle, liftKey, cellKey, sha, isSlowed, slow, isReducedMotion]);
 
+  // The slowed take's k: the one this cell's stored ×1 take suggests, read
+  // again once a ×1 take stores its calibration.
+  useEffect(() => {
+    const raw = window.localStorage.getItem(`${cellKey}|${sha}`);
+    const stored =
+      raw == null
+        ? null
+        : (JSON.parse(raw) as {t0: number; visuallyDone: number});
+    setSuggestedK(
+      stored == null
+        ? null
+        : Math.round(
+            ((2600 - stored.t0) / (stored.visuallyDone - stored.t0)) * 2,
+          ) / 2,
+    );
+  }, [cellKey, sha, calibration]);
+
   const onTrigger = useCallback(() => {
     // The press's own time comes from its pointerdown.
   }, []);
@@ -1051,8 +1075,10 @@ function LiftTimingCell() {
       ? null
       : `synthetic at visually done ${fromTouch(synthetic.at)} ms (${take.looksDone == null ? '–' : round1(synthetic.at - take.looksDone.at)} ms after the planned looks-done): ${synthetic.verdict} (hit: ${synthetic.hit}; probe screen inert at dispatch: ${synthetic.screenInert ? 'yes' : 'no'})`;
   const caption = `prototype #12002 at ${sha}, choice ${mode}, ${isSlowed ? `spring slowed ×${slow} (response 0.3 s → ${round1(0.3 * slow * 1000) / 1000} s, same damping)` : 'spring at native speed (response 0.3 s)'}${nativeOffset == null ? '' : `; probe ${nativeOffset < 0 ? '−' : '+'}${round1(Math.abs(nativeOffset))} ms after visually done at native speed`}`;
+  // A take's id: a counter carried in the URL, and the load time.
+  const nextTake = `${(Number.parseInt(takeId ?? '', 10) || 0) + 1}-${loadedAt}`;
   const lines = [
-    `${isReady ? 'ready' : 'setting up…'} · ${scenario}, mode ${mode} (${FLIP_TIMING[mode]}), awayStyle ${AWAY_STYLE[mode]}${scenario === 'push' ? `, entering ${entering}` : ''}${isSlowed ? `, slow ×${slow}` : ''}${isSynthetic ? ', synthetic' : ''} · prototype at ${sha}`,
+    `${isReady ? 'ready' : 'setting up…'} · ${scenario}, mode ${mode} (${FLIP_TIMING[mode]}), awayStyle ${AWAY_STYLE[mode]}${scenario === 'push' ? `, entering ${entering}` : ''}${isSlowed ? `, slow ×${slow}` : ''}${isSynthetic ? ', synthetic' : ''} · prototype at ${sha}${takeId == null ? '' : ` · take ${takeId}`}`,
     ...(isReducedMotion ? ['Reduce Motion on: take invalid'] : []),
     ...(isSlowed
       ? [`SLOWED ×${slow}: tap verdict only, not for frame drops`]
@@ -1092,6 +1118,11 @@ function LiftTimingCell() {
     ...(syntheticLine == null ? [] : [syntheticLine]),
     ...(slowedLine == null ? [] : [slowedLine]),
     ...calibration,
+    ...(suggestedK == null
+      ? [
+          'take slowed: its link appears once this cell has a ×1 take at this sha',
+        ]
+      : []),
     caption,
     ...(take.probe == null
       ? []
@@ -1172,12 +1203,26 @@ function LiftTimingCell() {
         </>
       ) : null}
       <Readout
-        links={(['pop', 'push'] as const).flatMap(each =>
-          (['A', 'B', 'C'] as const).map(letter => ({
-            label: `${each} ${letter}`,
-            href: `${PAGE}?scenario=${each}&mode=${letter}`,
-          })),
-        )}
+        links={[
+          {
+            label: 'take ×1 synthetic',
+            href: `${PAGE}?${cellQuery}&slow=1&synthetic=1&take=${nextTake}`,
+          },
+          ...(suggestedK == null
+            ? []
+            : [
+                {
+                  label: `take slowed ×${suggestedK}`,
+                  href: `${PAGE}?${cellQuery}&slow=${suggestedK}&take=${nextTake}`,
+                },
+              ]),
+          ...(['pop', 'push'] as const).flatMap(each =>
+            (['A', 'B', 'C'] as const).map(letter => ({
+              label: `${each} ${letter}`,
+              href: `${PAGE}?scenario=${each}&mode=${letter}`,
+            })),
+          ),
+        ]}
         lines={lines}
       />
     </>
