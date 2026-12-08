@@ -126,12 +126,18 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Decision log
 
-- **DEC-1 — A field at every size sits on the label line.** A one-line
-  field of each size takes its own trim, so its text centers on the label
-  line (FR4). An engineering owner accepts its first-load cost on a page that
-  renders TextInput without a `labelField`, over
-  `architecture:component-import-boundaries` INV10's allowance (that record's
-  named entry).
+### DEC-1 — A field at every size sits on the label line
+
+**Reference:** `module:SelectableCard/labelField/DEC-1`
+
+A one-line field of each size takes its own trim, so its text centers on the
+label line (FR4). An engineering owner accepts its first-load cost on a page
+that renders TextInput without a `labelField`, over
+`architecture:component-import-boundaries` INV10's allowance (that record's
+named entry).
+
+Rejected: a trim for the default size only, which leaves a small field's text
+above the label line and a large field's below it.
 
 ## Open questions
 

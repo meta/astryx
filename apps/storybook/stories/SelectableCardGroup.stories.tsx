@@ -186,6 +186,7 @@ export const SomethingElseSizes: Story = {
   name: 'Something else sizes (labelField)',
   render: () => {
     const [values, setValues] = useState<Record<string, string | null>>({});
+    const [texts, setTexts] = useState<Record<string, string>>({});
     return (
       <VStack gap={6}>
         {(['sm', 'md', 'lg'] as const).map(size => (
@@ -206,8 +207,8 @@ export const SomethingElseSizes: Story = {
                 <TextInput
                   label="Something else"
                   size={size}
-                  value=""
-                  onChange={() => {}}
+                  value={texts[size] ?? ''}
+                  onChange={text => setTexts(prev => ({...prev, [size]: text}))}
                 />
               }
             />

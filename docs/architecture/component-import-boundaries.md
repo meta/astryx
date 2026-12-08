@@ -18,7 +18,12 @@ verified_by:
     scripts/check-component-import-boundaries.mjs,
     scripts/check-component-import-boundaries.test.mjs,
   ]
-deciding_specs: [spec:AST-116/DEC-12, component:Timestamp/DEC-1]
+deciding_specs:
+  [
+    spec:AST-116/DEC-12,
+    component:Timestamp/DEC-1,
+    module:SelectableCard/labelField/DEC-1,
+  ]
 ---
 
 # Component import boundaries architecture
@@ -509,6 +514,9 @@ allowance, `usePopover`'s `tabBehavior: 'pageOrder'`. INV10 names it.
 
 Amended: `component:Timestamp` DEC-1 accepts Timestamp's link (`href`) over
 this allowance. INV10 names it.
+
+Amended: `module:SelectableCard/labelField` DEC-1 accepts TextInput's support
+for a SelectableCard `labelField` over this allowance. INV10 names it.
 
 ### DEC-6 — Core loads statically; only the existing layer surfaces load on demand
 
