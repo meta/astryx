@@ -272,6 +272,28 @@ export interface NavigationStackProps<T> {
    * @default 1
    */
   motionTimeScale?: number;
+  /**
+   * Prototype only: how a change of the top entry at the same depth lands.
+   * `'in-place'` shows the new top at once, as the stack ships; `'push'`
+   * moves it in as one push over the old top, which leaves once it settles.
+   * @default 'in-place'
+   */
+  replaceMotion?: 'in-place' | 'push';
+  /**
+   * Prototype only: `'insets'` keeps the bar and its controls clear of the
+   * top safe-area inset and of the side insets, for a home-screen web app
+   * with `viewport-fit=cover`.
+   * @default 'none'
+   */
+  barSafeArea?: 'none' | 'insets';
+  /**
+   * Prototype only: what of a clear bar takes taps. `'box'` is the whole
+   * bar, as the stack ships; `'controls'` is its controls and title, so a
+   * tap where the bar paints nothing reaches the content under it. A bar
+   * that paints its surface (under a mouse) takes taps either way.
+   * @default 'box'
+   */
+  barHits?: 'box' | 'controls';
   /** Accessible name of the navigator region. */
   label?: string;
   'data-testid'?: string;
@@ -454,6 +476,40 @@ const styles = stylex.create({
   },
   barLayerCovered: {
     pointerEvents: 'none',
+  },
+  // Prototype only (barHits 'controls'): a clear bar takes no taps where it
+  // paints nothing, and its title and controls still take them. A mouse
+  // keeps the painted bar taking them.
+  barHitsControlsOnly: {
+    pointerEvents: {
+      default: 'auto',
+      '@media (pointer: coarse)': 'none',
+    },
+  },
+  barHitsControl: {
+    pointerEvents: 'auto',
+  },
+  barHitsContents: {
+    display: 'contents',
+    pointerEvents: 'auto',
+  },
+  // Prototype only (barSafeArea 'insets'): the bar and its controls keep
+  // clear of the top inset and, in landscape, of the side insets, which iOS
+  // gives as one width on both sides.
+  barSafe: {
+    height: `calc(${BAR_HEIGHT}px + env(safe-area-inset-top))`,
+  },
+  barRowSafe: {
+    top: 'env(safe-area-inset-top)',
+    paddingInline: `calc(${spacingVars['--spacing-4']} + max(env(safe-area-inset-left), env(safe-area-inset-right)))`,
+  },
+  backControlSafe: {
+    top: 'env(safe-area-inset-top)',
+    insetInlineStart: `calc(${spacingVars['--spacing-4']} + max(env(safe-area-inset-left), env(safe-area-inset-right)))`,
+  },
+  scrollerSafe: {
+    paddingTop: `calc(${BAR_HEIGHT}px + env(safe-area-inset-top))`,
+    scrollPaddingTop: `calc(${BAR_HEIGHT}px + env(safe-area-inset-top))`,
   },
   barStart: {
     display: 'flex',
@@ -680,6 +736,7 @@ function CardLayer({
   isHidden,
   stackOwnsInert,
   awayStyle,
+  barSafeArea,
   onLargeTitleCollapse,
 }: {
   model: ScreenModel;
@@ -694,6 +751,7 @@ function CardLayer({
   /** The stack flips this card's `inert` itself (a prototype flip timing). */
   stackOwnsInert: boolean;
   awayStyle: 'as-is' | 'inert-only';
+  barSafeArea: 'none' | 'insets';
   onLargeTitleCollapse: (key: string, isCollapsed: boolean) => void;
 }) {
   const props = model.element.props;
@@ -840,6 +898,7 @@ function CardLayer({
             xstyle: [
               focusOutlineStyles.focusVisible,
               styles.scroller,
+              barSafeArea === 'insets' && styles.scrollerSafe,
               isBarHidden && styles.scrollerNoBar,
             ],
           })}>
@@ -897,6 +956,8 @@ function BarLayer({
   isCovered,
   stackOwnsInert,
   isLargeTitleShown,
+  barSafeArea,
+  barHits,
 }: {
   model: ScreenModel;
   registry: Registry;
@@ -904,6 +965,8 @@ function BarLayer({
   /** The stack flips this bar's `inert` itself (a prototype flip timing). */
   stackOwnsInert: boolean;
   isLargeTitleShown: boolean;
+  barSafeArea: 'none' | 'insets';
+  barHits: 'box' | 'controls';
 }) {
   const bar = useMotionEngine();
   const barDim = useMotionEngine();
@@ -968,9 +1031,18 @@ function BarLayer({
       ref={barRef}
       data-navigation-bar={model.key}
       inert={stackOwnsInert ? undefined : isCovered || undefined}
-      {...stylex.props(styles.barLayer, isCovered && styles.barLayerCovered)}>
+      {...stylex.props(
+        styles.barLayer,
+        barHits === 'controls' && styles.barHitsControlsOnly,
+        isCovered && styles.barLayerCovered,
+      )}>
       <div ref={clip.ref} {...stylex.props(styles.barClip)}>
-        <div ref={clipContent.ref} {...stylex.props(styles.barRow)}>
+        <div
+          ref={clipContent.ref}
+          {...stylex.props(
+            styles.barRow,
+            barSafeArea === 'insets' && styles.barRowSafe,
+          )}>
           <div
             aria-hidden
             data-navigation-bar-background
@@ -982,10 +1054,22 @@ function BarLayer({
             tabIndex={-1}
             aria-hidden={isLargeTitleShown || undefined}
             aria-label={props.titleContent != null ? props.title : undefined}
-            {...stylex.props(styles.barTitle, focusOutlineStyles.focusVisible)}>
+            {...stylex.props(
+              styles.barTitle,
+              focusOutlineStyles.focusVisible,
+              barHits === 'controls' && styles.barHitsControl,
+            )}>
             {props.titleContent ?? props.title}
           </h2>
-          <div {...stylex.props(styles.barEnd)}>{props.endContent}</div>
+          <div {...stylex.props(styles.barEnd)}>
+            {barHits === 'controls' ? (
+              <div {...stylex.props(styles.barHitsContents)}>
+                {props.endContent}
+              </div>
+            ) : (
+              props.endContent
+            )}
+          </div>
           <div
             ref={barDim.ref}
             aria-hidden
@@ -1013,10 +1097,12 @@ function BackControl({
   isInert,
   control,
   chevron,
+  barSafeArea,
 }: {
   label: string;
   onBack: () => void;
   isInert: boolean;
+  barSafeArea: 'none' | 'insets';
   control: (element: HTMLElement | null) => void;
   chevron: (element: HTMLElement | null) => void;
 }) {
@@ -1034,7 +1120,10 @@ function BackControl({
     <div
       ref={control}
       inert={isInert || undefined}
-      {...stylex.props(styles.backControl)}>
+      {...stylex.props(
+        styles.backControl,
+        barSafeArea === 'insets' && styles.backControlSafe,
+      )}>
       <button
         ref={buttonRef}
         type="button"
@@ -1108,6 +1197,11 @@ interface ViewState {
   keys: string;
   models: ScreenModel[];
   leaving: ScreenModel | null;
+  /**
+   * Prototype only (replaceMotion `push`): the old top a same-depth push
+   * moves over, until it settles.
+   */
+  replaced: ScreenModel | null;
   transition: Transition;
   retained: ScreenModel[];
   prepared: ScreenModel | null;
@@ -1128,6 +1222,7 @@ function withOrder(next: ViewState): ViewState {
   const mounted = [
     ...next.models,
     ...(next.leaving == null ? [] : [next.leaving]),
+    ...(next.replaced == null ? [] : [next.replaced]),
     ...next.retained,
     ...(next.prepared == null ? [] : [next.prepared]),
   ].map(model => model.key);
@@ -1369,6 +1464,9 @@ export function NavigationStack<T>({
   awayStyle = 'as-is',
   onTrace,
   motionTimeScale = 1,
+  replaceMotion = 'in-place',
+  barSafeArea = 'none',
+  barHits = 'box',
   label,
   'data-testid': testId,
 }: NavigationStackProps<T>) {
@@ -1477,6 +1575,7 @@ export function NavigationStack<T>({
     keys,
     models,
     leaving: null,
+    replaced: null,
     retained: [],
     prepared: null,
     evicted: [],
@@ -1510,6 +1609,16 @@ export function NavigationStack<T>({
             view.evicted,
           );
     let prepared = view.prepared;
+    // A same-depth push still under way drops its old top all the same.
+    if (view.replaced != null) {
+      retained = keepRetained(
+        retained,
+        [view.replaced],
+        retainLimit,
+        view.evicted,
+      );
+    }
+    let replaced: ScreenModel | null = null;
     if (models.length === before.length + 1 && isPrefix(before, models)) {
       transition = {
         id: view.transition.id + 1,
@@ -1565,6 +1674,24 @@ export function NavigationStack<T>({
         focusTarget,
         cause,
       };
+    } else if (
+      replaceMotion === 'push' &&
+      models.length === before.length &&
+      models.length > 1 &&
+      isPrefix(models.slice(0, -1), before)
+    ) {
+      // Prototype: a same-depth change of the top moves as one push over the
+      // old top, which stays mounted under it until the push settles.
+      replaced = before[before.length - 1];
+      transition = {
+        id: view.transition.id + 1,
+        kind: 'push',
+        top: models[models.length - 1].key,
+        under: replaced.key,
+        keepFocus,
+        focusTarget,
+        cause,
+      };
     } else {
       transition = {
         id: view.transition.id + 1,
@@ -1581,13 +1708,14 @@ export function NavigationStack<T>({
     }
     // An eviction holds until its screen has left the path and the pop.
     const evicted = view.evicted.filter(
-      key => onPath.has(key) || leaving?.key === key,
+      key => onPath.has(key) || leaving?.key === key || replaced?.key === key,
     );
     setView(
       withOrder({
         keys,
         models,
         leaving,
+        replaced,
         transition,
         retained,
         prepared,
@@ -1601,7 +1729,12 @@ export function NavigationStack<T>({
   }
 
   const depth = models.length - 1;
-  const rendered = view.leaving ? [...view.models, view.leaving] : view.models;
+  // A same-depth push's old top stays under the new one until it settles.
+  const rendered = view.leaving
+    ? [...view.models, view.leaving]
+    : view.replaced != null
+      ? [...view.models.slice(0, -1), view.replaced, ...view.models.slice(-1)]
+      : view.models;
   const topKey = view.leaving
     ? view.leaving.key
     : (view.models.at(-1)?.key ?? 'root');
@@ -1610,7 +1743,9 @@ export function NavigationStack<T>({
   const underKey =
     view.leaving != null
       ? view.transition.under
-      : (view.models.at(-2)?.key ?? null);
+      : view.replaced != null
+        ? view.replaced.key
+        : (view.models.at(-2)?.key ?? null);
 
   // ---------------------------------------------------------------------------
   // Transition driver
@@ -2037,6 +2172,7 @@ export function NavigationStack<T>({
       const model = [
         ...current.models,
         ...(current.leaving == null ? [] : [current.leaving]),
+        ...(current.replaced == null ? [] : [current.replaced]),
         ...current.retained,
       ].find(screen => screen.key === key);
       return model?.element.props ?? null;
@@ -2344,6 +2480,21 @@ export function NavigationStack<T>({
           settle(under, 'covered');
         }
         settle(top, 'top');
+        // A same-depth push drops its old top: retained, or unmounted.
+        setView(current =>
+          current.transition.id === id && current.replaced != null
+            ? withOrder({
+                ...current,
+                replaced: null,
+                retained: keepRetained(
+                  current.retained,
+                  [current.replaced],
+                  retainLimitRef.current,
+                  current.evicted,
+                ),
+              })
+            : current,
+        );
         focusAfter('push', top, undefined, transition.focusTarget);
       }
       backControl.animator.set({opacity: 1});
@@ -2638,6 +2789,21 @@ export function NavigationStack<T>({
           // The covered screen keeps its place under the top one.
           layersOf(under)?.card?.set({opacity: 1});
         }
+        // A same-depth push drops its old top: retained, or unmounted.
+        setView(current =>
+          current.transition.id === id && current.replaced != null
+            ? withOrder({
+                ...current,
+                replaced: null,
+                retained: keepRetained(
+                  current.retained,
+                  [current.replaced],
+                  retainLimitRef.current,
+                  current.evicted,
+                ),
+              })
+            : current,
+        );
         if (transition.keepFocus !== true || !focusIsIn(top)) {
           focusAfter('push', top, undefined, transition.focusTarget);
         }
@@ -3033,11 +3199,13 @@ export function NavigationStack<T>({
   // scroll; the stack layers the cards itself.
   const cardOrder = view.order;
 
+  // A same-depth push's old top is not the new top's back target.
+  const labelled = view.replaced == null ? rendered : view.models;
   const backLabelFor = (index: number) => {
     if (index === 0) {
       return null;
     }
-    const previous = rendered[index - 1]?.element.props;
+    const previous = labelled[index - 1]?.element.props;
     // An empty title names nothing: the catalog's "Back" covers that too.
     return (
       previous?.backTitle ||
@@ -3048,7 +3216,7 @@ export function NavigationStack<T>({
   // The top screen's back target; while a pop to the root runs, the leaving
   // screen's (its button fades out with it).
   const topBackLabel = backLabelFor(
-    rendered.findIndex(model => model.key === topKey),
+    labelled.findIndex(model => model.key === topKey),
   );
 
   return (
@@ -3062,10 +3230,20 @@ export function NavigationStack<T>({
         onClickCapture={rememberActivation}
         onKeyDownCapture={onKeyDownCapture}
         {...stylex.props(styles.stack)}>
-        <div {...stylex.props(styles.bar)}>
+        <div
+          {...stylex.props(
+            styles.bar,
+            barSafeArea === 'insets' && styles.barSafe,
+          )}>
           {rendered.find(model => model.key === topKey)?.element.props
             .isBarHidden === true ? null : (
-            <div aria-hidden {...stylex.props(styles.barBackground)} />
+            <div
+              aria-hidden
+              {...stylex.props(
+                styles.barBackground,
+                barHits === 'controls' && styles.barHitsControlsOnly,
+              )}
+            />
           )}
           {rendered.map(model =>
             (model.key === topKey || model.key === underKey) &&
@@ -3076,6 +3254,8 @@ export function NavigationStack<T>({
                 registry={registry}
                 isCovered={model.key !== topKey || view.leaving != null}
                 stackOwnsInert={stackOwnsInert}
+                barSafeArea={barSafeArea}
+                barHits={barHits}
                 isLargeTitleShown={
                   model.element.props.titleDisplayMode === 'large' &&
                   !collapsedTitles.has(model.key)
@@ -3090,6 +3270,7 @@ export function NavigationStack<T>({
               isInert={view.leaving != null}
               control={backControl.ref}
               chevron={backChevron.ref}
+              barSafeArea={barSafeArea}
             />
           ) : null}
         </div>
@@ -3118,6 +3299,7 @@ export function NavigationStack<T>({
                   isHidden={model.key !== topKey && model.key !== underKey}
                   stackOwnsInert={stackOwnsInert}
                   awayStyle={awayStyle}
+                  barSafeArea={barSafeArea}
                   onLargeTitleCollapse={onLargeTitleCollapse}
                 />
               );
@@ -3139,6 +3321,7 @@ export function NavigationStack<T>({
                 isHidden
                 stackOwnsInert={stackOwnsInert}
                 awayStyle={awayStyle}
+                barSafeArea={barSafeArea}
                 onLargeTitleCollapse={onLargeTitleCollapse}
               />
             );

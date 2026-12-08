@@ -3,7 +3,8 @@
 /**
  * @file Prerender every exported Sandbox route into its physical HTML file.
  * @input Vite client build, generated route modules, checked Next path contract.
- * @output Visible route-specific content before JS, hydratable by src/main.tsx.
+ * @output Visible route-specific content before JS, hydratable by src/main.tsx,
+ *   and the head tags a route adds (ROUTE_HEAD).
  * @position Build-time static generation; no server runs in deployment.
  */
 
@@ -24,6 +25,34 @@ if (!index.includes(marker))
 const {routes} = JSON.parse(
   fs.readFileSync(path.join(appDir, 'scripts/next-export-routes.json'), 'utf8'),
 );
+// The head a route needs beyond the shared one: the safe-area page draws
+// under the status bar and asks for a standalone Home Screen web app.
+const ROUTE_HEAD = {
+  '/pages/navstack-safe-area/': {
+    viewport: 'width=device-width, initial-scale=1, viewport-fit=cover',
+    tags: [
+      '<meta name="apple-mobile-web-app-capable" content="yes" />',
+      '<meta name="mobile-web-app-capable" content="yes" />',
+      '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />',
+      '<meta name="apple-mobile-web-app-title" content="Safe area" />',
+    ],
+  },
+};
+const viewportTag = /<meta name="viewport" content="[^"]*"\s*\/?>/;
+if (!viewportTag.test(index))
+  throw new Error('Vite index is missing its viewport tag');
+/** The shared document with a route's own head. */
+function documentFor(route) {
+  const head = ROUTE_HEAD[route];
+  return head == null
+    ? index
+    : index
+        .replace(
+          viewportTag,
+          `<meta name="viewport" content="${head.viewport}" />`,
+        )
+        .replace('</head>', `${head.tags.join('')}</head>`);
+}
 const sample = process.argv.find(arg => arg.startsWith('--sample='))?.slice(9);
 const basePath = (process.env.SANDBOX_BASE_PATH || '').replace(/\/$/, '');
 const server = await createServer({
@@ -66,7 +95,7 @@ try {
     const file = path.join(out, route.slice(1), 'index.html');
     fs.writeFileSync(
       file,
-      index.replace(
+      documentFor(route).replace(
         marker,
         `<div id="root" data-route="${route}">${content}</div>`,
       ),

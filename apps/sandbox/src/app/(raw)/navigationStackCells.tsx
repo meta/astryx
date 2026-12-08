@@ -8,13 +8,14 @@
  * @output What the NavigationStack phone pages share: a busy loop, the x a
  *   screen's card shows, a watch for a change's first moved frame, a readout
  *   fixed at the page's bottom, a heavy screen and a windowed list in a
- *   screen's own scroller
+ *   screen's own scroller, and a film's clocks, card tab and press dot
  * @position Sandbox; imported by the raw navstack-* pages, which a physical
  *   phone loads from a pull request's preview
  */
 
 import {
   useCallback,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -364,4 +365,186 @@ export function Ruler() {
       ))}
     </div>
   );
+}
+
+const LANE_PX = 120;
+
+const filmStyles = stylex.create({
+  lanes: {
+    position: 'fixed',
+    top: 60,
+    insetInlineEnd: 8,
+    zIndex: 12,
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'flex-end',
+    gap: 4,
+    pointerEvents: 'none',
+  },
+  row: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 6,
+  },
+  lane: {
+    position: 'relative',
+    width: LANE_PX + 14,
+    height: 14,
+    backgroundColor: 'gainsboro',
+  },
+  block: {
+    position: 'absolute',
+    top: 0,
+    insetInlineStart: 0,
+    width: 14,
+    height: 14,
+  },
+  frameBlock: {
+    backgroundColor: 'crimson',
+  },
+  compositorBlock: {
+    backgroundColor: 'black',
+  },
+  counter: {
+    minWidth: 44,
+    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+    fontSize: 12,
+    textAlign: 'end',
+    color: 'black',
+    backgroundColor: 'white',
+  },
+  tab: {
+    position: 'absolute',
+    insetInlineStart: 0,
+    top: 360,
+    width: 6,
+    height: 48,
+    backgroundColor: 'magenta',
+    pointerEvents: 'none',
+  },
+  dot: {
+    position: 'fixed',
+    zIndex: 13,
+    width: 16,
+    height: 16,
+    marginInlineStart: -8,
+    marginTop: -8,
+    borderRadius: '50%',
+    backgroundColor: 'orange',
+    opacity: 0,
+    pointerEvents: 'none',
+  },
+});
+
+/**
+ * A film's clocks, top right: a lane the compositor moves at a constant
+ * speed, and a lane and a counter that each frame callback moves. The second
+ * pair stops while the main thread is held.
+ */
+export function Lanes() {
+  const frameBlock = useRef<HTMLDivElement | null>(null);
+  const compositorBlock = useRef<HTMLDivElement | null>(null);
+  const counter = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    let frame = 0;
+    let x = 0;
+    let count = 0;
+    const tick = () => {
+      x = (x + 4) % LANE_PX;
+      count += 1;
+      if (frameBlock.current != null) {
+        frameBlock.current.style.transform = `translateX(${x}px)`;
+      }
+      if (counter.current != null) {
+        counter.current.textContent = String(count);
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    const animation = compositorBlock.current?.animate(
+      [{transform: 'translateX(0)'}, {transform: `translateX(${LANE_PX}px)`}],
+      {duration: 1000, iterations: Infinity, direction: 'alternate'},
+    );
+    return () => {
+      cancelAnimationFrame(frame);
+      animation?.cancel();
+    };
+  }, []);
+  return (
+    <div aria-hidden {...stylex.props(filmStyles.lanes)}>
+      <div {...stylex.props(filmStyles.lane)}>
+        <div
+          ref={compositorBlock}
+          {...stylex.props(filmStyles.block, filmStyles.compositorBlock)}
+        />
+      </div>
+      <div {...stylex.props(filmStyles.row)}>
+        <div ref={counter} {...stylex.props(filmStyles.counter)}>
+          0
+        </div>
+        <div {...stylex.props(filmStyles.lane)}>
+          <div
+            ref={frameBlock}
+            {...stylex.props(filmStyles.block, filmStyles.frameBlock)}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** A tab on the leading edge of the card it is in, for the ruler. */
+export function CardTab() {
+  return <div aria-hidden {...stylex.props(filmStyles.tab)} />;
+}
+
+/**
+ * A dot the page paints where a press lands, in the press's own pointerdown
+ * handler, so a film shows the handler's moment. It marks a press inside
+ * `[data-trigger]`, or any press with `isAnyPress`.
+ */
+export function PressDot({isAnyPress = false}: {isAnyPress?: boolean}) {
+  const dot = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const onPointerDown = (event: PointerEvent) => {
+      const element = dot.current;
+      const target = event.target instanceof Element ? event.target : null;
+      if (
+        element == null ||
+        (!isAnyPress && target?.closest('[data-trigger]') == null)
+      ) {
+        return;
+      }
+      element.style.left = `${event.clientX}px`;
+      element.style.top = `${event.clientY}px`;
+      element.style.opacity = '1';
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () =>
+      document.removeEventListener('pointerdown', onPointerDown, true);
+  }, [isAnyPress]);
+  return <div ref={dot} aria-hidden {...stylex.props(filmStyles.dot)} />;
+}
+
+/** The page's build, from the deployment's version file. */
+export function useBuildSha(): string {
+  const [sha, setSha] = useState('…');
+  useEffect(() => {
+    void fetch('/version.json', {cache: 'no-store'})
+      .then(response => (response.ok ? response.json() : null))
+      .then((version: {commit?: string} | null) =>
+        setSha(version?.commit?.slice(0, 12) ?? 'no version.json'),
+      )
+      .catch(() => setSha('no version.json'));
+  }, []);
+  return sha;
+}
+
+/**
+ * The next take's id for a page's take links: one more than this load's, and
+ * this load's time, so each take loads a URL of its own.
+ */
+export function useNextTake(take: string | null): string {
+  const [loadedAt] = useState(() => Date.now());
+  return `${(Number.parseInt(take ?? '', 10) || 0) + 1}-${loadedAt}`;
 }

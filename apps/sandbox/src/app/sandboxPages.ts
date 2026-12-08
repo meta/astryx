@@ -160,6 +160,24 @@ export const categories: SandboxCategory[] = [
           'A pop over a long list, or a push of a long prepared screen, whose inert flips land in the commit, in the first task after the first moved frame, or at the settle, with a tap probe and film instruments, to film on a phone',
       },
       {
+        name: 'NavigationStack Replace',
+        href: '/pages/navstack-replace/',
+        description:
+          'A change of the top entry at the same depth, shown at once as the stack ships or moved in as one push, with film instruments, to film on a phone',
+      },
+      {
+        name: 'NavigationStack Clear Bar',
+        href: '/pages/navstack-clear-bar/',
+        description:
+          "A row under the clear bar's empty trailing end, where today the bar takes a tap and proposed the row does, to film on a phone and check with a mouse",
+      },
+      {
+        name: 'NavigationStack Safe Area',
+        href: '/pages/navstack-safe-area/',
+        description:
+          "A home-screen web app whose bar runs under the status bar today, or keeps clear of the safe area proposed, with each control's box, to film on a phone",
+      },
+      {
         name: 'Motion Start Clock',
         href: '/pages/motion-start-clock/',
         description:
