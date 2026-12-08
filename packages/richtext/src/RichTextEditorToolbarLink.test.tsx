@@ -677,23 +677,17 @@ describe('RichTextEditorToolbar link popover', () => {
     act(() => {
       editor.update(
         () => {
-          const first = $createTextNode('See');
-          const last = $createTextNode('today.');
+          const space = $createTextNode(' ');
           $getRoot()
             .clear()
             .append(
               $createParagraphNode().append(
-                first,
-                $createLinkNode('https://space.example/').append(
-                  $createTextNode(' '),
-                ),
-                last,
+                $createTextNode('See'),
+                $createLinkNode('https://space.example/').append(space),
+                $createTextNode('today.'),
               ),
             );
-          const selection = $createRangeSelection();
-          selection.anchor.set(first.getKey(), 0, 'text');
-          selection.focus.set(last.getKey(), last.getTextContentSize(), 'text');
-          $setSelection(selection);
+          space.select(0, space.getTextContentSize());
         },
         {discrete: true},
       );
@@ -705,7 +699,9 @@ describe('RichTextEditorToolbar link popover', () => {
     fireEvent.keyDown(field, {key: 'Enter'});
 
     await waitFor(() =>
-      expect(linksIn(editor).map(link => link.text)).toContain(' '),
+      expect(linksIn(editor)).toEqual([
+        {url: 'https://valid.example/', target: '_blank', text: ' '},
+      ]),
     );
   });
 

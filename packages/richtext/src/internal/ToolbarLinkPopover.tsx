@@ -109,7 +109,8 @@ function $linkKeys(): Set<string> {
 
 /**
  * Replaces each link that is not in `linksBefore` and holds only whitespace
- * with its own children. Such a link shows nothing, but a keyboard still
+ * text with its own children. A link around other nodes, such as an inline
+ * decorator, is kept. Such a link shows nothing, but a keyboard still
  * stops on it and the Markdown export writes it. A link a person made before
  * the Apply is kept.
  */
@@ -118,6 +119,7 @@ function $unwrapNewBlankLinks(linksBefore: Set<string>): void {
     if (
       $isLinkNode(node) &&
       !linksBefore.has(node.getKey()) &&
+      node.getChildren().every($isTextNode) &&
       node.getTextContent().trim() === ''
     ) {
       for (const child of node.getChildren()) {
