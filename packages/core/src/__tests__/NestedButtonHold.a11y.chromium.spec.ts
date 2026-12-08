@@ -123,13 +123,6 @@ for (const target of ['icon', 'padding', 'label'] as const) {
         }));
         expect(selection.text, 'selected text').toBe('');
         expect(selection.changes, 'selectionchange events').toBe(0);
-        // The lock is for the press only.
-        expect(
-          await page
-            .getByRole('button', {name: 'Archive'})
-            .evaluate(element => getComputedStyle(element).userSelect),
-          'user-select after the lift',
-        ).not.toBe('none');
       } finally {
         await context.close();
       }

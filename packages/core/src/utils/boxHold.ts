@@ -103,11 +103,10 @@ function holdBox(
 /**
  * Some engines send no click after a long hold, such as Chromium's own long
  * press, as on Android. So a still lift waits for the browser's own click,
- * and the control clicks its input only if none comes. Nothing clicks for a
- * lift that another element took: its handler cancelled the touchend. Nor
- * does anything click once a handler cancels the hold's contextmenu. A box
- * that is itself a button clicks itself. A link clicks nothing: its long
- * press is the browser's own link menu.
+ * and the control clicks its input, or the Button itself, only if none comes.
+ * Nothing clicks for a lift that another element took: its handler cancelled
+ * the touchend. Nor does anything click once a handler cancels the hold's
+ * contextmenu.
  */
 function waitForClick(
   box: HTMLElement,

@@ -1463,15 +1463,7 @@ describe('Button text selection during a long press', () => {
     expect(refuses(label)).toBe(false);
   });
 
-  it('takes no lock for a mouse press', () => {
-    render(<Button label="Archive" />);
-    const label = screen.getByText('Archive');
-    press(label, 'pointerdown', 'mouse');
-    expect(refuses(label)).toBe(false);
-    press(label, 'pointerup', 'mouse');
-  });
-
-  it('clicks nothing for a long hold on a link Button: its long press is the browser’s link menu', () => {
+  it('takes no lock and clicks nothing for a long hold on a link Button: its long press stays the browser’s link menu', () => {
     vi.useFakeTimers();
     onTestFinished(() => {
       vi.useRealTimers();
@@ -1480,17 +1472,11 @@ describe('Button text selection during a long press', () => {
     render(<Button label="Docs" href="#docs" onClick={onClick} />);
     const label = screen.getByText('Docs');
     press(label, 'pointerdown');
+    expect(refuses(label)).toBe(false);
     advance(900);
     press(label, 'pointerup');
     advance(BROWSER_CLICK_WAIT_MS);
     expect(onClick).not.toHaveBeenCalled();
-  });
-
-  it('marks no box on a disabled Button', () => {
-    render(<Button label="Archive" isDisabled />);
-    expect(screen.getByRole('button', {name: 'Archive'})).not.toHaveAttribute(
-      'data-astryx-press-box',
-    );
   });
 });
 

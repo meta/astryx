@@ -1151,7 +1151,6 @@ export function Button({
           : undefined)}
         {...sharedMergedProps}
         {...pressFeedback}
-        {...(buttonDisabled ? undefined : pressBoxProps)}
         {...groupItemProps}
         {...props}
         {...ariaLabelProp}

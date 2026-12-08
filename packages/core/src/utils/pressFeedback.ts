@@ -183,8 +183,8 @@ export interface BoxHold {
 let boxHold: BoxHold | null = null;
 
 /**
- * @internal Installs the box hold. Only a page with a box component loads
- * it, so a page of buttons and links carries none of its code.
+ * @internal Installs the box hold. Only a page with a box component, Button
+ * included, loads it, so a page of links alone carries none of its code.
  */
 export function installBoxHold(hold: BoxHold): void {
   boxHold = hold;
