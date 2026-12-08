@@ -414,16 +414,24 @@ describe('Button label truncation tooltip', () => {
           cutShows: false,
           callerOpens: true,
         },
-        {
-          name: `an anchored Tooltip ${kind} that unmounted`,
-          content,
-          setup: () => {
-            const {rerender} = render(<Anchored content={content} mounted />);
-            rerender(<Anchored content={content} mounted={false} />);
-          },
-          cutShows: true,
-          callerOpens: false,
-        },
+        // An unmounted Tooltip leaves no record and no description, so one
+        // content covers it.
+        ...(content === LABEL
+          ? [
+              {
+                name: `an anchored Tooltip ${kind} that unmounted`,
+                content,
+                setup: () => {
+                  const {rerender} = render(
+                    <Anchored content={content} mounted />,
+                  );
+                  rerender(<Anchored content={content} mounted={false} />);
+                },
+                cutShows: true,
+                callerOpens: false,
+              },
+            ]
+          : []),
         // useTooltip does not compare its content with the trigger's name, so
         // one content covers it.
         ...(content === OTHER
