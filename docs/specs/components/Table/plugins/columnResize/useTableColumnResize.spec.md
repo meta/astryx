@@ -43,9 +43,10 @@ behavior, the rest of the commit callback, and the module's configuration remain
 uncontracted; this record is their canonical owner when they are recorded.
 
 A drag or keyboard resize commits every column to its rendered pixel width, the
-last column included (FR11). Whether a proportional column keeps its proportion
-through a resize, and whether a trailing proportional column absorbs the delta,
-are part of that later width contract.
+last column included, and keeps the columns it did not resize at those widths
+(FR11). So a proportional column becomes a pixel width at a resize, and no
+column, a trailing one included, absorbs the delta: leftover space goes to the
+filler track (`component:Table` FR34).
 
 ## Compatibility and migration
 
