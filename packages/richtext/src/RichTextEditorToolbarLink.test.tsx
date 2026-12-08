@@ -629,6 +629,86 @@ describe('RichTextEditorToolbar link popover', () => {
     );
   });
 
+  it('makes no link of only the space between two auto-links in a range', async () => {
+    const editor = await renderEditor();
+    act(() => editor.getRootElement()?.focus());
+    await act(async () => {});
+    act(() => {
+      editor.update(
+        () => {
+          const one = $createTextNode('https://one.example/');
+          const two = $createTextNode('https://two.example/');
+          $getRoot()
+            .clear()
+            .append(
+              $createParagraphNode().append(
+                $createAutoLinkNode('https://one.example/').append(one),
+                $createTextNode(' '),
+                $createAutoLinkNode('https://two.example/').append(two),
+              ),
+            );
+          const selection = $createRangeSelection();
+          selection.anchor.set(one.getKey(), 0, 'text');
+          selection.focus.set(two.getKey(), two.getTextContentSize(), 'text');
+          $setSelection(selection);
+        },
+        {discrete: true},
+      );
+    });
+    await act(async () => {});
+    const {button, field} = await openFromLinkButton();
+
+    fireEvent.change(field, {target: {value: 'https://valid.example/'}});
+    fireEvent.keyDown(field, {key: 'Enter'});
+
+    await waitFor(() =>
+      expect(button).toHaveAttribute('aria-expanded', 'false'),
+    );
+    expect(linksIn(editor)).toEqual([
+      {url: 'https://one.example/', target: null, text: 'https://one.example/'},
+      {url: 'https://two.example/', target: null, text: 'https://two.example/'},
+    ]);
+  });
+
+  it('keeps a whitespace-only link a person made when a range over it is linked', async () => {
+    const editor = await renderEditor();
+    act(() => editor.getRootElement()?.focus());
+    await act(async () => {});
+    act(() => {
+      editor.update(
+        () => {
+          const first = $createTextNode('See');
+          const last = $createTextNode('today.');
+          $getRoot()
+            .clear()
+            .append(
+              $createParagraphNode().append(
+                first,
+                $createLinkNode('https://space.example/').append(
+                  $createTextNode(' '),
+                ),
+                last,
+              ),
+            );
+          const selection = $createRangeSelection();
+          selection.anchor.set(first.getKey(), 0, 'text');
+          selection.focus.set(last.getKey(), last.getTextContentSize(), 'text');
+          $setSelection(selection);
+        },
+        {discrete: true},
+      );
+    });
+    await act(async () => {});
+    const {field} = await openFromLinkButton();
+
+    fireEvent.change(field, {target: {value: 'https://valid.example/'}});
+    fireEvent.keyDown(field, {key: 'Enter'});
+
+    await waitFor(() =>
+      expect(linksIn(editor).map(link => link.text)).toContain(' '),
+    );
+  });
+
   it('edits a live auto-link the selection is inside', async () => {
     const editor = await renderEditor();
     act(() => editor.getRootElement()?.focus());
