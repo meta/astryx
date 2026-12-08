@@ -38,15 +38,15 @@ system_specs: []
 
 ## Contract at a glance
 
-| Area                    | Contract                                                                                                                                                                           |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public contract         | `children`, `scope`, `headers`, `colSpan`, `rowSpan`, `contextMenuActions`, `xstyle` (one style or a list), root `BaseProps`, and a `ref`.                                         |
-| Behavior                | A native `td` carrying the `table-cell` target that takes the enclosing Table's density, overflow, alignment, and divider treatment, optionally inside a context menu.             |
-| End-user impact         | People read cell content with consistent spacing that lines up with the surrounding container, and can open row or cell actions from the cell.                                     |
-| Builder impact          | None; the record describes shipped behavior.                                                                                                                                       |
-| Compatibility/readiness | Released behavior recorded as current; no API, default, or output changes. One implementation gap is listed under Current-state impact.                                            |
-| Review checks           | Reject a lost target or density reflection, edge padding that ignores the container inset, a context menu trigger that does not fill the cell, or caller props that miss the cell. |
-| Governing rules         | `architecture:container-padding`; `architecture:public-component-api` INV5–INV8; `architecture:component-theming-surface`.                                                         |
+| Area                    | Contract                                                                                                                                                                                                                                       |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public contract         | `children`, `scope`, `headers`, `colSpan`, `rowSpan`, `contextMenuActions`, `xstyle` (one style or a list), root `BaseProps`, and a `ref`.                                                                                                     |
+| Behavior                | A native `td` carrying the `table-cell` target that takes the enclosing Table's density, overflow, alignment, and divider treatment, optionally inside a context menu.                                                                         |
+| End-user impact         | People read cell content with consistent spacing that lines up with the surrounding container, and can open row or cell actions from the cell.                                                                                                 |
+| Builder impact          | None; the record describes shipped behavior.                                                                                                                                                                                                   |
+| Compatibility/readiness | Released behavior recorded as current; no API, default, or output changes. Two implementation gaps are listed under Current-state impact: the edge padding outside the trigger (FR3, FR4) and the cell action under row-click expansion (FR4). |
+| Review checks           | Reject a lost target or density reflection, edge padding that ignores the container inset, a context menu trigger that does not fill the cell, or caller props that miss the cell.                                                             |
+| Governing rules         | `architecture:container-padding`; `architecture:public-component-api` INV5–INV8; `architecture:component-theming-surface`.                                                                                                                     |
 
 This table is a review projection; the body below is authoritative.
 
@@ -75,6 +75,11 @@ Consumer migration instructions belong in consumer docs and release notes.
   stays on the `td` while the context menu trigger carries its own density
   padding, so a secondary click on that strip opens the browser's menu and the
   content sits one density padding inside the inset.
+- **FR4 gap: a cell of a row-click-expandable row still renders a trigger.**
+  The row-expansion hook gives every cell of an expandable row its action,
+  `hasRowClickExpansion` included, so the cell's content keeps no native text
+  selection, browser menu or long press (`module:Table/useTableRowExpansion`
+  FR4).
 
 ## Ownership boundary
 
