@@ -87,12 +87,19 @@ export function tooltipIdOf(describedBy: string): string {
     : describedBy;
 }
 
+/** One Astryx tooltip's record on its trigger. */
+interface TooltipTriggerEntry {
+  /** Whether the tooltip can open on keyboard focus now. */
+  opensOnFocus: () => boolean;
+  /** The id the trigger's `aria-describedby` names for this tooltip. */
+  descriptionId: string;
+}
+
 /**
- * The elements a caller's tooltip opens from. Each entry says whether that
- * tooltip can open on keyboard focus now. A Core component's own tooltip of
- * its text (under `TooltipDescribesContext` `false`) is not recorded.
+ * The elements a caller's tooltip opens from. A Core component's own tooltip
+ * of its text (under `TooltipDescribesContext` `false`) is not recorded.
  */
-const tooltipTriggers = sharedWeakMap<Element, Set<() => boolean>>(
+const tooltipTriggers = sharedWeakMap<Element, Set<TooltipTriggerEntry>>(
   'tooltip/tooltip-present-interest/tooltip-triggers',
   1,
 );
@@ -101,22 +108,18 @@ const tooltipTriggers = sharedWeakMap<Element, Set<() => boolean>>(
 export function registerTooltipTrigger(
   element: Element,
   opensOnFocus: () => boolean,
+  descriptionId: string,
 ): () => void {
   let entries = tooltipTriggers.get(element);
   if (entries == null) {
     entries = new Set();
     tooltipTriggers.set(element, entries);
   }
-  entries.add(opensOnFocus);
+  const entry = {opensOnFocus, descriptionId};
+  entries.add(entry);
   return () => {
-    entries.delete(opensOnFocus);
+    entries.delete(entry);
   };
-}
-
-/** Whether any Astryx tooltip records `element` as its trigger. */
-export function hasRecordedTooltipTrigger(element: Element): boolean {
-  const entries = tooltipTriggers.get(element);
-  return entries != null && entries.size > 0;
 }
 
 /**
@@ -126,5 +129,11 @@ export function hasRecordedTooltipTrigger(element: Element): boolean {
  */
 export function hasTooltipTrigger(element: Element): boolean {
   const entries = tooltipTriggers.get(element);
-  return entries != null && [...entries].some(opensOnFocus => opensOnFocus());
+  return entries != null && [...entries].some(entry => entry.opensOnFocus());
+}
+
+/** The description ids of the Astryx tooltips recorded on `element`. */
+export function recordedTooltipDescriptionIds(element: Element): Set<string> {
+  const entries = tooltipTriggers.get(element);
+  return new Set(entries == null ? [] : [...entries].map(e => e.descriptionId));
 }

@@ -17,8 +17,8 @@ import type {RefObject} from 'react';
 import {UndescribedTooltip} from '../Tooltip/Tooltip';
 import {isTooltipDescription} from '../privateAttributes/tooltipDescription.stylex';
 import {
-  hasRecordedTooltipTrigger,
   hasTooltipTrigger,
+  recordedTooltipDescriptionIds,
 } from '../Tooltip/tooltipPresentInterest';
 
 /** Whether a box clips its content. */
@@ -85,14 +85,18 @@ function visibleText(root: HTMLElement): string {
 }
 
 /**
- * Whether the anchor's `aria-describedby` names a tooltip. This finds a
- * caller's tooltip that Astryx does not record, such as the app's own.
+ * Whether the anchor's `aria-describedby` names a tooltip that Astryx does not
+ * record on it, such as the app's own. Ids of recorded Astryx tooltips are
+ * skipped: their record decides.
  */
-function isDescribedByTooltip(anchor: HTMLElement): boolean {
+function isDescribedByOtherTooltip(anchor: HTMLElement): boolean {
+  const recorded = recordedTooltipDescriptionIds(anchor);
   const ids = anchor.getAttribute('aria-describedby')?.split(/\s+/) ?? [];
   return ids.some(id => {
-    const described =
-      id === '' ? null : anchor.ownerDocument.getElementById(id);
+    if (id === '' || recorded.has(id)) {
+      return false;
+    }
+    const described = anchor.ownerDocument.getElementById(id);
     // A tooltip's description is a hidden copy of its text after the
     // trigger until its layer mounts, then the content inside the layer.
     return (
@@ -104,14 +108,12 @@ function isDescribedByTooltip(anchor: HTMLElement): boolean {
 }
 
 /**
- * Whether a caller tooltip opens from the anchor on keyboard focus. An Astryx
- * tooltip records its trigger, with whether it can open on keyboard focus now.
- * Any other tooltip counts when the anchor's `aria-describedby` names it.
+ * Whether a caller tooltip opens from the anchor on keyboard focus: an Astryx
+ * tooltip whose record says it can, or another tooltip that the anchor's
+ * `aria-describedby` names.
  */
 function hasCallerTooltip(anchor: HTMLElement): boolean {
-  return hasRecordedTooltipTrigger(anchor)
-    ? hasTooltipTrigger(anchor)
-    : isDescribedByTooltip(anchor);
+  return hasTooltipTrigger(anchor) || isDescribedByOtherTooltip(anchor);
 }
 
 /**

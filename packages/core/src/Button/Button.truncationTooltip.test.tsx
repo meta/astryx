@@ -14,7 +14,7 @@
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {Button} from './Button';
-import {useRef} from 'react';
+import {useRef, useState} from 'react';
 import {Tooltip} from '../Tooltip/Tooltip';
 import {useTooltip} from '../Tooltip/useTooltip';
 import {ToggleButton} from '../ToggleButton/ToggleButton';
@@ -23,6 +23,20 @@ import {ToggleButton} from '../ToggleButton/ToggleButton';
 const LABEL = 'Save and continue to the next step';
 
 /** Makes every element report content wider than its box, as a cut label is. */
+/** A Tooltip the app controls: it opens when the Tooltip asks to open. */
+function ControlledTooltip({content}: {content: string}) {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <Tooltip
+      content={content}
+      delay={0}
+      isOpen={isOpen}
+      onOpenChange={setIsOpen}>
+      <Button label={LABEL} />
+    </Tooltip>
+  );
+}
+
 function withOverflow(
   isOverflowing: boolean | ((element: HTMLElement) => boolean),
 ) {
@@ -310,21 +324,53 @@ describe('Button label truncation tooltip', () => {
           cutShows: true,
           callerOpens: false,
         },
-        {
-          name: `an app's own tooltip ${kind} that the Button's aria-describedby names`,
-          content,
-          setup: () =>
-            render(
-              <>
-                <Button label={LABEL} aria-describedby="app-tip" />
-                <div id="app-tip" role="tooltip">
-                  {content}
-                </div>
-              </>,
-            ),
-          cutShows: false,
-          callerOpens: true,
-        },
+        // The aria-describedby scan does not read the tooltip's text, so one
+        // content covers an app's own tooltip, and a controlled Tooltip's
+        // record does not read it either.
+        ...(content === OTHER
+          ? [
+              {
+                name: `an app's own tooltip ${kind} that the Button's aria-describedby names`,
+                content,
+                setup: () =>
+                  render(
+                    <>
+                      <Button label={LABEL} aria-describedby="app-tip" />
+                      <div id="app-tip" role="tooltip">
+                        {content}
+                      </div>
+                    </>,
+                  ),
+                cutShows: false,
+                callerOpens: true,
+              },
+              {
+                name: `an app's own tooltip ${kind} beside a turned-off wrapping Tooltip`,
+                content,
+                setup: () =>
+                  render(
+                    <>
+                      <Tooltip content="Turned off" isEnabled={false}>
+                        <Button label={LABEL} aria-describedby="app-tip" />
+                      </Tooltip>
+                      <div id="app-tip" role="tooltip">
+                        {content}
+                      </div>
+                    </>,
+                  ),
+                cutShows: false,
+                callerOpens: true,
+              },
+            ]
+          : [
+              {
+                name: `a controlled wrapping Tooltip ${kind} that opens through onOpenChange`,
+                content,
+                setup: () => render(<ControlledTooltip content={content} />),
+                cutShows: false,
+                callerOpens: true,
+              },
+            ]),
         {
           name: `a wrapping Tooltip ${kind} held closed`,
           content,

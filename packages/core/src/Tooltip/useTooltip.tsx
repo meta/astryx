@@ -949,14 +949,19 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       // A describing tooltip records its trigger. The cut-label check reads
       // that record, because a tooltip that repeats the name sets no
       // aria-describedby. It counts only while it can open on keyboard focus:
-      // not turned off, not `focusTrigger="never"`, and not held closed.
+      // not turned off, not `focusTrigger="never"`, and not held closed. A
+      // controlled tooltip that can ask to open (`onShow`) still counts.
       const unregisterTrigger = describes
         ? registerTooltipTrigger(
             el,
             () =>
               handlersRef.current.isEnabled &&
               handlersRef.current.focusTrigger !== 'never' &&
-              handlersRef.current.isOpen !== false,
+              !(
+                latestRef.current.isOpen === false &&
+                latestRef.current.onShow == null
+              ),
+            descriptionId,
           )
         : null;
       // `pointerenter` runs before the synthesized `mouseenter` a tap produces,
@@ -1072,7 +1077,14 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       detachTriggerRef.current = detach;
       return detach;
     },
-    [handlersRef, settleDetach, syncMouseMoveHold, describes],
+    [
+      handlersRef,
+      latestRef,
+      settleDetach,
+      syncMouseMoveHold,
+      describes,
+      descriptionId,
+    ],
   );
 
   // Combined ref - shorthand for calling both positionRef and interactionRef
