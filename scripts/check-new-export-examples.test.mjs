@@ -158,6 +158,29 @@ describe('new public components and hooks need a docsite example', () => {
     ]);
   });
 
+  it('does not count a doc under a utils folder as a page', async () => {
+    expect(
+      await gapsFor({
+        ...CHIP,
+        'packages/core/src/Chip/Chip.doc.mjs': null,
+        'packages/core/src/utils/Chip.doc.mjs':
+          "export const docs = {name: 'Chip', props: []};\n",
+      }),
+    ).toEqual(['component Chip: no docsite page']);
+  });
+
+  it('counts an unlabelled setup example for a component', async () => {
+    expect(
+      await gapsFor({
+        ...CHIP,
+        'packages/core/src/Chip/Chip.doc.mjs':
+          "export const docs = {name: 'Chip', props: [], examples: [{kind: 'setup', code: 'x'}]};\n",
+        [`${BLOCKS}/Chip/ChipBasic.doc.mjs`]: null,
+        [`${BLOCKS}/Chip/ChipBasic.tsx`]: null,
+      }),
+    ).toEqual([]);
+  });
+
   it('ignores a new name for an existing export and an existing gap', async () => {
     expect(
       await gapsFor({

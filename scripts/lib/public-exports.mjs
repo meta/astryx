@@ -41,7 +41,8 @@ const EXTENSIONS = ['.ts', '.tsx', '/index.ts', '/index.tsx'];
  */
 
 /**
- * A component is a PascalCase value declared in a `.tsx` file as a function,
+ * A component is a PascalCase value declared in a `.tsx` file as a function or
+ * class,
  * as the result of a call such as `forwardRef(...)`, `memo(...)` or
  * `Object.assign(Root, {...})`, or as another component under a new name or
  * type. A context's `Provider` is a component too. A context object is not.
@@ -54,11 +55,14 @@ const EXTENSIONS = ['.ts', '.tsx', '/index.ts', '/index.tsx'];
  */
 function classify(name, binding, lookup, depth = 0) {
   if (/^use[A-Z0-9]/.test(name)) return 'hook';
-  if (!/^[A-Z][a-z0-9]/.test(name) || /Context$/.test(name)) return 'value';
+  if (!/^[A-Z]/.test(name) || /^[A-Z0-9_]+$/.test(name)) return 'value';
+  if (/Context$/.test(name)) return 'value';
   const node = binding.node;
   if (node == null || depth > 5) return 'value';
   const inTsx = binding.file.endsWith('.tsx');
-  if (ts.isFunctionDeclaration(node)) return inTsx ? 'component' : 'value';
+  if (ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node)) {
+    return inTsx ? 'component' : 'value';
+  }
   if (!ts.isVariableDeclaration(node) || !node.initializer) return 'value';
   let init = node.initializer;
   while (

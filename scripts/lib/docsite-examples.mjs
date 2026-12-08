@@ -19,21 +19,25 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 
-const SKIP_DIRS = new Set(['node_modules', '__tests__', 'dist', 'lib']);
+/** The docsite reads no component doc under these folders. */
+const DOC_SKIP_DIRS = new Set(['utils', '__tests__', 'node_modules']);
 
 /**
  * @param {string} dir
  * @param {(name: string) => boolean} matches
+ * @param {Set<string>} [skipDirs]
  * @returns {string[]}
  */
-function walk(dir, matches) {
+function walk(dir, matches, skipDirs = new Set()) {
   /** @type {string[]} */
   const out = [];
   if (!fs.existsSync(dir)) return out;
   for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      if (!SKIP_DIRS.has(entry.name)) out.push(...walk(full, matches));
+      if (!skipDirs.has(entry.name)) {
+        out.push(...walk(full, matches, skipDirs));
+      }
     } else if (matches(entry.name)) {
       out.push(full);
     }
@@ -65,7 +69,11 @@ const pageName = value =>
 export async function readDocsitePages(repoRoot, srcDir) {
   /** @type {Map<string, DocsitePage>} */
   const pages = new Map();
-  for (const file of walk(srcDir, name => name.endsWith('.doc.mjs'))) {
+  for (const file of walk(
+    srcDir,
+    name => name.endsWith('.doc.mjs'),
+    DOC_SKIP_DIRS,
+  )) {
     const rel = path.relative(repoRoot, file);
     const module = await import(pathToFileURL(file).href);
     const doc = module.docs ?? module.default;
@@ -79,8 +87,8 @@ export async function readDocsitePages(repoRoot, srcDir) {
         file: rel,
         isHook: name.startsWith('use') || Array.isArray(entry.params),
         setupLabels: examples
-          .filter(e => e?.kind === 'setup' && typeof e.label === 'string')
-          .map(e => e.label),
+          .filter(e => e?.kind === 'setup')
+          .map(e => (typeof e.label === 'string' ? e.label : 'Setup')),
       });
     };
     const own = pageName(doc.name) || path.basename(file, '.doc.mjs');

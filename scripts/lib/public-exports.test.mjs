@@ -67,6 +67,24 @@ describe('readPublicExports', () => {
     });
   });
 
+  it('counts a two-capital name and a class as components', () => {
+    expect(
+      kinds({
+        'pkg/src/index.ts':
+          "export {HStack, Boundary, ICON_SIZES} from './Stack';",
+        'pkg/src/Stack.tsx': [
+          'export const HStack = forwardRef(() => null);',
+          'export class Boundary extends Component {}',
+          'export const ICON_SIZES = {sm: 1};',
+        ].join('\n'),
+      }),
+    ).toEqual({
+      Boundary: 'component',
+      HStack: 'component',
+      ICON_SIZES: 'value',
+    });
+  });
+
   it('leaves out type-only exports and a module it cannot find', () => {
     expect(
       kinds({

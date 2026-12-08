@@ -398,7 +398,8 @@ Every record is either:
   How a docs page selects and orders its example blocks belongs to
   `architecture:template-authoring`. A public hook without a conforming example
   is a docs gap, tracked as an issue in the repository's issue queue (DEC-16).
-  A pull request that adds a hook export without an example fails CI (INV34).
+  A pull request that adds a hook export to Core or Lab without an example fails
+  CI (INV34).
 
 ### Source comments
 
@@ -1398,7 +1399,7 @@ demonstrates the hook. Ideally it should appear fairly minimal".
 The example-coverage report checks hook examples the way it checks
 component-doc examples: it reports missing and non-conforming examples and never
 gates a merge or release (owner decision, 2026-09-30). A new public component or
-hook export is the one exception: CI fails the pull request that adds it without
+hook export from Core or Lab is the one exception: CI fails the pull request that adds it without
 an example (INV34, DEC-25).
 
 Rejected: an example that renders a component which calls the hook internally,
