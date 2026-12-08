@@ -198,9 +198,10 @@ describe('Button label truncation tooltip', () => {
       const realRects = proto.getClientRects;
       proto.getClientRects = function (this: HTMLElement) {
         const rects = [new DOMRect(0, 0, 10, clientHeight)];
-        return (this.style.display === 'none'
-          ? []
-          : rects) as unknown as DOMRectList;
+        // A `display: contents` box has no box of its own either.
+        const isBoxless =
+          this.style.display === 'none' || this.style.display === 'contents';
+        return (isBoxless ? [] : rects) as unknown as DOMRectList;
       };
       Object.defineProperty(proto, 'clientHeight', {
         configurable: true,
@@ -357,6 +358,35 @@ describe('Button label truncation tooltip', () => {
       );
       await focusAndWait(screen.getByRole('button', {name: LABEL}));
       expect(screen.queryByRole('tooltip', {hidden: true})).toBeNull();
+    });
+
+    it('shows the full label when its text sits in a display: contents box with a larger font', async () => {
+      // The wrapper has no box of its own, but its 40px text renders in the
+      // 20px box.
+      const restoreWidth = withOverflow(false);
+      const restoreLine = withLabelLine(
+        20,
+        element => (isLabel(element) ? '20px' : undefined),
+        element =>
+          element instanceof HTMLElement && element.dataset.contents != null
+            ? '40px'
+            : undefined,
+      );
+      restore = () => {
+        restoreLine();
+        restoreWidth();
+      };
+      render(
+        <Button label={LABEL}>
+          <span data-contents="" style={{display: 'contents'}}>
+            {LABEL}
+          </span>
+        </Button>,
+      );
+      await showByFocus(screen.getByRole('button', {name: LABEL}));
+      expect(screen.getByRole('tooltip', {hidden: true})).toHaveTextContent(
+        LABEL,
+      );
     });
 
     it('shows nothing when the line passes its box by one pixel', async () => {
