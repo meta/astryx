@@ -1188,9 +1188,8 @@ export function DropdownMenuSubMenu(
       <DropdownMenuSurfaceContext value={rootSurface}>
         {isDrillIn && (
           <DropdownMenuItem
-            // Under a finger the Back row's target grows toward 44 px where
-            // its neighbours leave room. Its box keeps the row size. Its band
-            // is the row's ::after, which a caller's xstyle type cannot name.
+            // The band is the row's `::after`. A caller's `xstyle` type cannot
+            // name a pseudo-element, so the style is cast.
             ref={backRowHitAreaRef}
             xstyle={touchHitAreaStyles.layer as unknown as StyleXStyles}
             icon={
