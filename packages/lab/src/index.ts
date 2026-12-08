@@ -21,13 +21,6 @@ export {
   type SyntaxToken,
 } from '@astryxdesign/core/CodeBlock';
 
-// SelectableCardGroup — a set of selectable cards with the semantics of its
-// selection: one choice is a radio group, several a group of checkboxes
-export {
-  SelectableCardGroup,
-  type SelectableCardGroupProps,
-} from './SelectableCardGroup';
-
 // CircleCheckIndicator — the iOS multiple-selection circle, a checkbox-family
 // indicator a theme can map to `checkbox`
 export {CircleCheckIndicator} from './CircleCheckIndicator';
@@ -40,9 +33,6 @@ export {
   type EmojiOption,
   type EmojiCategory,
 } from './EmojiPicker';
-
-// CommentPin — avatar-first anchor for one or grouped annotation threads
-export {CommentPin, type CommentPinProps} from './CommentPin';
 
 // Comments family — a panel, standalone thread, and controlled composer
 export {
@@ -73,17 +63,6 @@ export {
   type CommentVersion,
   type CommentActivityEvent,
 } from './Comments';
-
-// TransferList — controlled dual-panel collection input
-export {
-  TransferList,
-  TransferListSelector,
-  transferListVars,
-  type TransferListOption,
-  type TransferListProps,
-  type TransferListSelectorCommitBehavior,
-  type TransferListSelectorProps,
-} from './TransferList';
 
 // LineClamp — clamp arbitrary content to N lines (facebook/astryx#4180)
 export {LineClamp, type LineClampProps} from './LineClamp';

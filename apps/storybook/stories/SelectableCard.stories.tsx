@@ -5,6 +5,7 @@ import {useState} from 'react';
 import {SelectableCard} from '@astryxdesign/core/SelectableCard';
 import {Text} from '@astryxdesign/core/Text';
 import {Button} from '@astryxdesign/core/Button';
+import {CheckboxInput} from '@astryxdesign/core/CheckboxInput';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
 
 const meta: Meta<typeof SelectableCard> = {
@@ -382,6 +383,41 @@ export const NarrowWidth: Story = {
       description: {
         story:
           'Cards at a narrow width, as in a side panel: text wraps to more lines, and the ring and padding keep their size.',
+      },
+    },
+  },
+};
+
+export const ReadOnlyNestedControls: Story = {
+  name: 'Read-only controls inside',
+  render: () => {
+    const [isSelected, setIsSelected] = useState(false);
+    return (
+      <SelectableCard
+        label="Workspace"
+        isSelected={isSelected}
+        onChange={setIsSelected}
+        width={320}>
+        <VStack gap={2}>
+          <Text type="body" weight="bold">
+            Workspace
+          </Text>
+          <CheckboxInput label="Pinned" value isReadOnly onChange={() => {}} />
+          <input
+            aria-label="Plan code"
+            aria-readonly="true"
+            readOnly
+            value="PRO"
+          />
+        </VStack>
+      </SelectableCard>
+    );
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A read-only checkbox and a read-only text field inside a card keep their own presses: pressing them does not select the card.',
       },
     },
   },

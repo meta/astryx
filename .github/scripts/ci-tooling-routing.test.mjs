@@ -502,6 +502,9 @@ describe('Node-tooling CI routing', () => {
       'pr-component-a11y-contracts',
       'a11y-dependent-audits-plan',
       'pr-a11y-dependent-audits',
+      // Read for its visual_blocks and visual_block_reason outputs and its
+      // result when it ends undecided (spec:AST-030 FR12).
+      'pr-visual',
     ]);
     expect(ci.jobs.build.needs).toEqual([
       'room',

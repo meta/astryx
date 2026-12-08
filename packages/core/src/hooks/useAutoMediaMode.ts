@@ -25,7 +25,7 @@ import type {RefObject} from 'react';
 import type {RGBA} from '../utils/color';
 import {parseColor, formatColor} from '../utils/color';
 import {compositeOver} from '../theme/contrast';
-import {useTheme} from '../theme/useTheme';
+import {useThemeIdentity} from '../theme/useTheme';
 import {useIsomorphicLayoutEffect} from './useIsomorphicLayoutEffect';
 import {
   pickMediaMode,
@@ -140,9 +140,14 @@ function useMeasuredMediaMode(
   pick: MediaSidePicker,
 ): DetectedMediaMode | null {
   const [detected, setDetected] = useState<DetectedMediaMode | null>(null);
-  // `tokens` is a stable reference unless the theme or color mode changes.
-  const {tokens} = useTheme();
-  const lastRef = useRef<{background: string; tokens: unknown} | null>(null);
+  // The painted colors change only with the backdrop, the theme, or the
+  // color mode.
+  const {theme, mode} = useThemeIdentity();
+  const lastRef = useRef<{
+    background: string;
+    theme: unknown;
+    mode: string;
+  } | null>(null);
 
   // Syncs the media mode with the painted color behind the element.
   // No dependency array. A surface color is a painted value, and it changes
@@ -168,11 +173,12 @@ function useMeasuredMediaMode(
     if (
       last !== null &&
       last.background === backgroundKey &&
-      last.tokens === tokens
+      last.theme === theme &&
+      last.mode === mode
     ) {
       return;
     }
-    lastRef.current = {background: backgroundKey, tokens};
+    lastRef.current = {background: backgroundKey, theme, mode};
 
     const [ambient, onDark, onLight] = resolvePaintedColors(surface, [
       '--color-text-primary',
