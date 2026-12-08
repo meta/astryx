@@ -385,8 +385,9 @@ const PRIVATE_SYSTEM_VARS = new Set([
   '--_tab-host-inset-end',
   '--_tab-reach-start',
   '--_tab-reach-end',
-  // The inset of the stops, which TabList's edge math reads. A theme's padding
-  // on the base tab target sets it (inlineSideVars).
+  // The inset of the stops, which TabList's edge math reads. A theme's
+  // `paddingInline` or logical longhand in the base block of `tab` sets it
+  // (inlineSideVars).
   '--_tab-list-inset-start',
   '--_tab-list-inset-end',
 ]);

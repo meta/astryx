@@ -15,8 +15,9 @@ import {spacingVars} from '../theme/tokens.stylex';
 // TabList's edge values set these variables on its root, per logical side:
 // - `--_tab-host-inset-*`: the host inset that the edge stops move into.
 //   Under an outset value it is capped at the inset of the stops.
-// - `--_tab-list-inset-*`: the inset of the stops. A theme's padding on the
-//   base `tab` target sets it, so the edge math follows that padding.
+// - `--_tab-list-inset-*`: the inset of the stops. A theme's `paddingInline`
+//   or logical longhand in the base block of `tab` sets it, so the edge math
+//   follows that padding.
 // - `--_tab-reach-*`: how far the strip reaches past the TabList box.
 // The values are literals or functions, so a bundle keeps no constant for
 // them once StyleX has compiled the styles.
