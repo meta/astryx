@@ -11,7 +11,7 @@
 
 import {readFileSync} from 'node:fs';
 import {createRef, type ComponentPropsWithRef} from 'react';
-import {describe, it, expect, vi} from 'vitest';
+import {describe, it, expect, onTestFinished, vi} from 'vitest';
 import {
   render,
   screen,
@@ -32,6 +32,7 @@ import {
   showsLayerPress,
 } from '../__tests__/pressState';
 import {PRESS_FADE_MS} from '../utils/pressGesture';
+import {BROWSER_CLICK_WAIT_MS} from '../utils/browserClickWait';
 import {Badge} from '../Badge/Badge';
 import {ButtonGroup} from '../ButtonGroup';
 import {InputGroup} from '../InputGroup';
@@ -1393,35 +1394,103 @@ describe('Button', () => {
   });
 });
 
-describe('Button text selection during a press', () => {
-  // jsdom has no `-webkit-user-select`; the Chromium spec checks the
-  // prefixed property.
-  it('makes the text not selectable while a finger presses, and restores it at the lift', () => {
+describe('Button text selection during a long press', () => {
+  /** Dispatches a pointer event as a finger, a pen or a mouse sends it. */
+  function press(
+    target: Element,
+    type: 'pointerdown' | 'pointerup',
+    pointerType = 'touch',
+    pointerId = 1,
+  ): void {
+    const event = new Event(type, {bubbles: true, cancelable: true});
+    Object.assign(event, {
+      button: 0,
+      clientX: 1,
+      clientY: 1,
+      pointerId,
+      pointerType,
+    });
+    target.dispatchEvent(event);
+  }
+
+  /** Whether a selection that starts on `target` is refused. */
+  function refuses(target: Element): boolean {
+    const event = new Event('selectstart', {bubbles: true, cancelable: true});
+    target.dispatchEvent(event);
+    return event.defaultPrevented;
+  }
+
+  function advance(ms: number): void {
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
+  }
+
+  it('refuses a selection of the label while a finger holds the Button, until the lift', () => {
     render(<Button label="Archive" />);
-    const button = screen.getByRole('button', {name: 'Archive'});
-    fireEvent.pointerDown(button, {pointerType: 'touch', pointerId: 7});
-    expect(button.style.userSelect).toBe('none');
-    // Another finger's lift is not this press's end.
-    fireEvent.pointerUp(window, {pointerType: 'touch', pointerId: 8});
-    expect(button.style.userSelect).toBe('none');
-    fireEvent.pointerUp(window, {pointerType: 'touch', pointerId: 7});
-    expect(button.style.userSelect).toBe('');
+    const label = screen.getByText('Archive');
+    expect(refuses(label)).toBe(false);
+    press(label, 'pointerdown');
+    expect(refuses(label)).toBe(true);
+    press(label, 'pointerup');
+    expect(refuses(label)).toBe(false);
   });
 
-  it('restores the text when the browser cancels the press, as for a scroll', () => {
-    render(<Button label="Archive" />);
-    const button = screen.getByRole('button', {name: 'Archive'});
-    fireEvent.pointerDown(button, {pointerType: 'pen', pointerId: 3});
-    expect(button.style.userSelect).toBe('none');
-    fireEvent.pointerCancel(window, {pointerType: 'pen', pointerId: 3});
-    expect(button.style.userSelect).toBe('');
+  it('clicks the Button once when a long hold gets no browser click, as on Android', () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const onClick = vi.fn();
+    render(<Button label="Archive" onClick={onClick} />);
+    const label = screen.getByText('Archive');
+    press(label, 'pointerdown');
+    advance(900);
+    press(label, 'pointerup');
+    advance(BROWSER_CLICK_WAIT_MS);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    advance(BROWSER_CLICK_WAIT_MS);
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it('leaves the text selectable for a mouse press', () => {
+  it('leaves the label selectable after two overlapping fingers lift', () => {
     render(<Button label="Archive" />);
-    const button = screen.getByRole('button', {name: 'Archive'});
-    fireEvent.pointerDown(button, {pointerType: 'mouse', pointerId: 1});
-    expect(button.style.userSelect).toBe('');
+    const label = screen.getByText('Archive');
+    press(label, 'pointerdown', 'touch', 1);
+    press(label, 'pointerdown', 'touch', 2);
+    press(label, 'pointerup', 'touch', 1);
+    press(label, 'pointerup', 'touch', 2);
+    expect(refuses(label)).toBe(false);
+  });
+
+  it('takes no lock for a mouse press', () => {
+    render(<Button label="Archive" />);
+    const label = screen.getByText('Archive');
+    press(label, 'pointerdown', 'mouse');
+    expect(refuses(label)).toBe(false);
+    press(label, 'pointerup', 'mouse');
+  });
+
+  it('clicks nothing for a long hold on a link Button: its long press is the browser’s link menu', () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const onClick = vi.fn();
+    render(<Button label="Docs" href="#docs" onClick={onClick} />);
+    const label = screen.getByText('Docs');
+    press(label, 'pointerdown');
+    advance(900);
+    press(label, 'pointerup');
+    advance(BROWSER_CLICK_WAIT_MS);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('marks no box on a disabled Button', () => {
+    render(<Button label="Archive" isDisabled />);
+    expect(screen.getByRole('button', {name: 'Archive'})).not.toHaveAttribute(
+      'data-astryx-press-box',
+    );
   });
 });
 

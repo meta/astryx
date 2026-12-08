@@ -8,8 +8,8 @@
  *   that a handler cancels stops its stand-in click.
  * @output registerBoxHold, which installs the box hold into the controller,
  *   and lockPressedRow
- * @position CheckboxInput and RadioListItem call registerBoxHold as they
- *   load and mark their boxes with pressBoxProps; Switch's tracker takes
+ * @position Button, CheckboxInput and RadioListItem call registerBoxHold as
+ *   they load and mark their boxes with pressBoxProps; Switch's tracker takes
  *   lockPressedRow. Builds on utils/selectionLock.ts,
  *   utils/browserClickWait.ts and utils/clickGuard.ts.
  */
@@ -105,7 +105,9 @@ function holdBox(
  * press, as on Android. So a still lift waits for the browser's own click,
  * and the control clicks its input only if none comes. Nothing clicks for a
  * lift that another element took: its handler cancelled the touchend. Nor
- * does anything click once a handler cancels the hold's contextmenu.
+ * does anything click once a handler cancels the hold's contextmenu. A box
+ * that is itself a button clicks itself. A link clicks nothing: its long
+ * press is the browser's own link menu.
  */
 function waitForClick(
   box: HTMLElement,
@@ -156,9 +158,10 @@ function waitForClick(
       if (lift?.defaultPrevented === true || openedMenu()) {
         return;
       }
-      const input = box.querySelector('input');
-      if (input != null && input.isConnected) {
-        clickForLift(input);
+      const control =
+        box instanceof HTMLButtonElement ? box : box.querySelector('input');
+      if (control != null && control.isConnected) {
+        clickForLift(control);
       }
     },
   });

@@ -34,7 +34,6 @@ import {useTooltip} from '../Tooltip/useTooltip';
 import {TooltipDescribesContext} from '../Tooltip/tooltipPresentInterest';
 import {useCutTextOnKeyboardFocus} from '../Text/cutTextOnKeyboardFocus';
 import {composeEventHandlers} from '../utils/composeEventHandlers';
-import {subscribeInput} from '../utils/inputStream';
 import {
   colorVars,
   sizeVars,
@@ -91,6 +90,8 @@ import {
 } from '../privateAttributes/press.stylex';
 import {groupEndStyles} from '../privateAttributes/tooltipDescription.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
+import {pressBoxProps} from '../privateAttributes/pressBox.stylex';
+import {registerBoxHold} from '../utils/boxHold';
 import type {ButtonVariantMap} from './index';
 import {
   registerEnglishFallback,
@@ -102,6 +103,10 @@ import {isApplePlatform} from '../utils/isApplePlatform';
 import {cutTextDirection, truncatedTextStyles} from '../utils/textDirection';
 
 registerEnglishFallback(english);
+// A finger held on a Button, its label included, starts no text selection, so
+// the lift still activates it. iOS Safari otherwise selects the label and
+// drops the click.
+registerBoxHold();
 
 /**
  * Written by the press controller or a group's tracker while a press is
@@ -711,34 +716,6 @@ const forcedColorsEdgeColor = stylex.create({
  * Whether `node` adds nothing to a content name: nothing renders, or an Icon
  * with no label. Any other node can add text.
  */
-/**
- * Makes the Button's text not selectable while a finger or a pen presses it.
- * iOS Safari otherwise selects the label after a long hold and drops the
- * click. It reads only the prefixed property. A mouse keeps its selection.
- */
-function holdWithoutSelection(event: React.PointerEvent<HTMLElement>): void {
-  const view = event.currentTarget.ownerDocument.defaultView;
-  if (event.pointerType === 'mouse' || view == null) {
-    return;
-  }
-  const {style} = event.currentTarget;
-  const kept = [style.userSelect, style.webkitUserSelect] as const;
-  style.userSelect = 'none';
-  style.webkitUserSelect = 'none';
-  const {pointerId} = event;
-  const end = (ended: PointerEvent) => {
-    if (ended.pointerId !== pointerId) {
-      return;
-    }
-    stops.forEach(stop => stop());
-    [style.userSelect, style.webkitUserSelect] = kept;
-  };
-  const stops = [
-    subscribeInput(view, 'pointerup', end),
-    subscribeInput(view, 'pointercancel', end),
-  ];
-}
-
 function addsNoName(node: ReactNode): boolean {
   if (!isRenderable(node)) {
     return true;
@@ -1174,6 +1151,7 @@ export function Button({
           : undefined)}
         {...sharedMergedProps}
         {...pressFeedback}
+        {...(buttonDisabled ? undefined : pressBoxProps)}
         {...groupItemProps}
         {...props}
         {...ariaLabelProp}
@@ -1205,6 +1183,7 @@ export function Button({
           : undefined)}
         {...sharedMergedProps}
         {...pressFeedback}
+        {...(buttonDisabled ? undefined : pressBoxProps)}
         {...groupItemProps}
         {...callerProps}
         {...(isTrueDisabled ? {name: undefined} : null)}
@@ -1218,7 +1197,6 @@ export function Button({
         onPointerDown={composeEventHandlers(
           callerProps.onPointerDown,
           cutLabel.onPointerDown,
-          holdWithoutSelection,
         )}
         onFocus={composeEventHandlers(props.onFocus, cutLabel.onFocus)}
         onBlur={composeEventHandlers(props.onBlur, cutLabel.onBlur)}
