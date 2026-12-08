@@ -291,7 +291,19 @@ test.afterAll(async () => {
         schemaVersion: 1,
         component: 'core/Tab',
         build: checkoutSha,
-        receipts: cases.map(item => `${item.key}.sensors.json`),
+        // Only receipts this run wrote for this build.
+        receipts: cases
+          .map(item => `${item.key}.sensors.json`)
+          .filter(file => {
+            const receipt = path.join(OUTPUT, file);
+            if (!fs.existsSync(receipt)) {
+              return false;
+            }
+            const {expected} = JSON.parse(fs.readFileSync(receipt, 'utf8')) as {
+              expected: {build: string};
+            };
+            return expected.build === checkoutSha;
+          }),
       },
       null,
       2,
