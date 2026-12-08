@@ -2298,8 +2298,7 @@ export function Selector<T extends SelectorOptionType>(
             status: status?.type ?? null,
             disabled: isDisabled ? 'disabled' : null,
             readonly: isEffectivelyReadOnly ? 'readonly' : null,
-            expanded:
-              !isEffectivelyReadOnly && surface.isOpen ? 'expanded' : null,
+            expanded: isExpanded ? 'expanded' : null,
           }),
           stylex.props(
             inputWrapperStyles.base,

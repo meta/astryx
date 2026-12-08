@@ -1247,7 +1247,7 @@ describe('usePopover anchor', () => {
       expect(factorOf(control)).toBe('');
     });
 
-    it('is the factor that Button and the selector triggers scale by on a press', () => {
+    it('is the factor that Button scales by on a press', () => {
       render(
         <>
           <Button label="Save" />
@@ -1294,7 +1294,7 @@ describe('usePopover anchor', () => {
       ]) {
         const scaled = document.querySelector(`.${className}`);
         expect(scaled, className).not.toBeNull();
-        // The element that scales is the one the hold finds.
+        // The hold finds each control's own pressable box.
         expect(scaled?.closest('[data-astryx-pressable]'), className).toBe(
           scaled,
         );

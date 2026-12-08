@@ -131,8 +131,7 @@ for (const input of ['mouse', 'finger'] as const) {
   }
 }
 
-// The rule a theme builds for `--state expanded --on selector`
-// (theme-states-core-paints-aria.test.mjs checks the built selector).
+// A theme rule on the selector box's open state.
 const OPEN_SELECTOR_RULE =
   '.astryx-selector[data-expanded="expanded"] { background-color: rgb(220, 38, 38); }';
 
