@@ -1147,3 +1147,124 @@ describe('useTableColumnResize after a render React discards', () => {
     expect(committed).toEqual([{name: 210}]);
   });
 });
+
+// A flexible column between two pixel columns, like a report list whose app
+// saves dragged widths for its pixel columns only.
+interface ReportItem extends Record<string, unknown> {
+  id: string;
+  name: string;
+  report: string;
+  role: string;
+}
+
+const reportData: ReportItem[] = [
+  {id: '1', name: 'Alice', report: 'A long report title', role: 'engineer'},
+];
+
+const reportColumns: TableColumn<ReportItem>[] = [
+  {key: 'name', header: 'Name', width: pixel(200)},
+  {key: 'report', header: 'Report', width: proportional(3, {minWidth: 200})},
+  {key: 'role', header: 'Role', width: pixel(150)},
+];
+
+const PIXEL_KEYS = new Set(['name', 'role']);
+// jsdom lays out nothing, so a drag starts from the saved width.
+const SAVED_WIDTHS: Record<string, number> = {name: 200};
+
+function ReportTable({
+  columns,
+}: {
+  columns?: TableColumn<Record<string, unknown>>[];
+}) {
+  const [columnWidths, setColumnWidths] =
+    useState<Record<string, number>>(SAVED_WIDTHS);
+  const resize = useTableColumnResize<ReportItem>({
+    columnWidths,
+    onColumnResizeEnd: updates => {
+      setColumnWidths(prev => {
+        const next = {...prev};
+        for (const [key, width] of Object.entries(updates)) {
+          if (PIXEL_KEYS.has(key)) {
+            next[key] = width;
+          }
+        }
+        return next;
+      });
+    },
+    columns:
+      columns ?? (reportColumns as TableColumn<Record<string, unknown>>[]),
+  });
+  return (
+    <>
+      <button type="button" onClick={() => setColumnWidths({})}>
+        Reset widths
+      </button>
+      <Table
+        data={reportData}
+        columns={reportColumns}
+        idKey="id"
+        plugins={{resize}}
+      />
+    </>
+  );
+}
+
+function reportHeader(name: string) {
+  return within(screen.getAllByRole('row')[0]).getByRole('columnheader', {
+    name: new RegExp(name),
+  });
+}
+
+describe('a flexible column the app does not save', () => {
+  it('keeps its declared sizing after a pointer drag on another column', () => {
+    render(<ReportTable />);
+    const declared = reportHeader('Report').style.width;
+    const declaredMin = reportHeader('Report').style.minWidth;
+    const handle = within(reportHeader('Name')).getByRole('separator');
+
+    fireEvent.pointerDown(handle, {clientX: 200, pointerId: 1});
+    window.dispatchEvent(
+      new PointerEvent('pointermove', {clientX: 260, pointerId: 1}),
+    );
+    act(() => {
+      window.dispatchEvent(
+        new PointerEvent('pointerup', {clientX: 260, pointerId: 1}),
+      );
+    });
+
+    expect(reportHeader('Name').style.width).toBe('260px');
+    const report = reportHeader('Report');
+    expect(report.style.width).toBe(declared);
+    expect(report.style.minWidth).toBe(declaredMin);
+    expect(report.style.maxWidth).toBe('');
+  });
+
+  it('keeps its declared sizing after a keyboard resize on another column', () => {
+    render(<ReportTable />);
+    const declared = reportHeader('Report').style.width;
+    const handle = within(reportHeader('Name')).getByRole('separator');
+
+    act(() => {
+      fireEvent.keyDown(handle, {key: 'ArrowRight'});
+    });
+
+    expect(reportHeader('Name').style.width).toBe('210px');
+    expect(reportHeader('Report').style.width).toBe(declared);
+    expect(reportHeader('Report').style.maxWidth).toBe('');
+  });
+
+  it('returns a saved column to its declared sizing on a reset', async () => {
+    const user = userEvent.setup();
+    render(<ReportTable />);
+    const declared = reportHeader('Report').style.width;
+    const handle = within(reportHeader('Name')).getByRole('separator');
+    act(() => {
+      fireEvent.keyDown(handle, {key: 'ArrowRight'});
+    });
+
+    await user.click(screen.getByRole('button', {name: 'Reset widths'}));
+
+    expect(reportHeader('Name').style.width).not.toBe('210px');
+    expect(reportHeader('Report').style.width).toBe(declared);
+  });
+});
