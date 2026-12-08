@@ -55,8 +55,9 @@ follows the same rules, so they live once, here.
   `spec:AST-112/FR5` and `spec:AST-112/FR7`.
 - Which capabilities link by default and which an app opts in, and how
   linking relates to the app's build settings: `spec:AST-112/FR3`.
-- Packages outside the core that carry native code, their roles, the host
-  interface, and the version pin: `spec:AST-112/FR4`.
+- Where the package's native code lives and the host entry each app shell
+  calls: `spec:AST-112/FR4`; native modules in a module package of their own:
+  `spec:AST-112/FR20`.
 
 ## Non-goals
 
@@ -172,18 +173,19 @@ follows the same rules, so they live once, here.
     `<Contract>.<feature>`. Each contract's named features live in one list,
     the contract's own; the binary's report, the typed names below, and the
     documentation all come from it.
-  - The binary reports the features it has through the platform info module,
-    on both platforms with the same name, with
-    `isSupported` false and a note on a platform that lacks one.
+  - The binary lists the features it has in the platform info module's
+    constants, under the same name on both platforms; a binary on a platform
+    that lacks a feature leaves it out of the list.
   - The package's public API reads the features a binary implements:
-    `contractFeatures(contract)`, exported from the package's main entry `.`,
-    answers the sorted list of the contract's
-    named features that the binary implements, or `null` when the binary does
-    not carry the contract. Feature names are of a generated, typed
-    `ContractFeature` union, so type checking catches an unknown or misspelt
-    feature. `contractFeatures` is the package-wide read; each capability's
-    `supports(feature)` (`spec:AST-112/FR7`) is the per-capability check, and
-    both read the same feature list.
+    `AstryxPlatformInfo.contractFeatures`, exported from the package's main
+    entry `.`, answers the sorted list of the named features that the binary
+    implements, each as `<Contract>.<feature>`, or `null` on a binary without
+    the platform info module or without the list. Feature names are of a
+    generated, typed `ContractFeature` union, so type checking catches an
+    unknown or misspelt feature. `AstryxPlatformInfo.contractFeatures` is the
+    package-wide read; each capability's `supports(feature)`
+    (`spec:AST-112/FR7`) is the per-capability check, and both read the same
+    feature list.
   - JavaScript checks a feature through that read before it uses the
     behavior, and sends the values the binary reports. On a binary without
     the feature, JavaScript keeps the baseline behavior, draws its fallback,
@@ -201,10 +203,8 @@ follows the same rules, so they live once, here.
     whose JavaScript updates apart from its native binary relies on that
     pairing (DEC-3).
 
-  FR5 gap: modules report their growth as a behavior revision number
-  (`getConstants().version`) rather than as named features, several
-  contracts report revisions above 1, and some report different revisions on
-  iOS and Android.
+  FR5 gap: a capability's `supports(feature)` answers from the binary's
+  methods, platform, and constants rather than from the named-feature list.
 
 - **FR6 — UI work and motion run on the UI thread; long work runs in the
   background.**
@@ -338,8 +338,17 @@ follows the same rules, so they live once, here.
     capability: an app that did not opt in has no Astryx subscriber, and an
     app that did has exactly one (DEC-10).
 
-  FR9 gap: on iOS, VideoView's full-screen presentation uses React Native's
-  `Modal` instead of the presentation host.
+  FR9 gap: on iOS, a library modal surface opens in React Native's `Modal`
+  when no presentation host is mounted or the binary predates the native modal
+  host.
+
+  FR9 gap: no compatibility test runs Astryx components beside the listed
+  libraries, so no release waits for one, and nothing checks Astryx's insets
+  against another inset provider.
+
+  FR9 gap: on iOS the app opts in to the MetricKit subscriber with an
+  app-owned setting in its configuration rather than its capability list, and
+  an app that also opts in to crash reports has a second Astryx subscriber.
 
 - **FR11 — Native seam.** Astryx's native views and modules are exposed
   through a seam generated from the contracts; React Native's glue and other
@@ -438,6 +447,16 @@ follows the same rules, so they live once, here.
   FR11 gap: some native implementations send fields their spec does not
   declare, and those fields reach JavaScript outside the seam.
 
+  FR11 gap: on iOS, `AstryxDragSnap`, `AstryxGestureOwnerView`,
+  `AstryxGestureRootView`, `AstryxPanZoomView`, `AstryxPinchScaleView`,
+  `AstryxSwipeRow`, `AstryxZoomPager`, `AstryxSafeAreaProvider`,
+  `AstryxSafeAreaView`, `AstryxTouchShieldView`, `AstryxPhotoThumbnailView`,
+  `AstryxCrashReports`, `AstryxFrameRecorder`, and `AstryxPageSnapshots` do
+  not adopt their seam, and on Android `AstryxPhotoThumbnailView` does not.
+
+  FR11 gap: on Android, an optional spec method's default body throws instead
+  of resolving `error` with reason `unsupported`.
+
 ### Platform support
 
 - Supported feature/engine floor: the floor of `spec:AST-112`: iOS at React
@@ -466,7 +485,7 @@ follows the same rules, so they live once, here.
 | FR2      | Unit tests through `./testing` doubles of an absent module; an app that does not opt a capability in                                                                                                                                                                                                                                     | every entry imported with no native side; an opted-out capability; a missing view                                                                                                                                                                          | An import that throws, a call that answers a reason other than `not-linked` or `no-module`, or a missing view that mounts                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | FR3      | Unit tests of every asynchronous call through `./testing` doubles; native tests that throw inside a method                                                                                                                                                                                                                               | absent, older, and current module; a missing option; a native throw; a cancel; an unmount that resolves `cancelled`; a time bound                                                                                                                          | A call rejects, resolves twice, answers a reason outside its set, a native throw crosses the binding, or a `message` carries a query, cookie, key, or token                                                                                                                                                                                                                                                                                                                                                                                                    |
 | FR4      | Spec rules check of value types; conformance cases of bytes, ids, and subscriptions                                                                                                                                                                                                                                                      | bytes sent from JavaScript as an `ArrayBuffer`; a byte result; a large byte value in each direction; a released id; an unknown id; a removed subscription                                                                                                  | A non-plain value in a spec, an `ArrayBuffer` anywhere but a method's own argument after its request object, bytes native code produces that cross other than as a file URI or a short base64 value, bytes refused or cut by size, a crash on an unknown id, or an event after removal                                                                                                                                                                                                                                                                         |
-| FR5      | An interface check of each contract against the interface every earlier release carries; a check that every spec change states its added features or kept behavior; type checks of feature names; unit tests of `contractFeatures` and of each named feature with an older double; the current JavaScript on the oldest supported binary | a new method; a new prop; a new union value; a binary without a feature; a binary without the contract; a misspelt feature name; a canary build                                                                                                            | A changed or removed shipped member, a new member without a named feature, a second feature list, a feature name that type-checks without being in the list, a `contractFeatures` that is unsorted or not `null` for a missing contract, a spec change that states neither, JavaScript that uses a feature or value the binary does not report, or a crash on an older binary                                                                                                                                                                                  |
+| FR5      | An interface check of each contract against the interface every earlier release carries; a check that every spec change states its added features or kept behavior; type checks of feature names; unit tests of `contractFeatures` and of each named feature with an older double; the current JavaScript on the oldest supported binary | a new method; a new prop; a new union value; a binary without a feature; a binary without the contract; a misspelt feature name; a canary build                                                                                                            | A changed or removed shipped member, a new member without a named feature, a second feature list, a feature name that type-checks without being in the list, a `contractFeatures` that is unsorted or not `null` on a binary without the list, a spec change that states neither, JavaScript that uses a feature or value the binary does not report, or a crash on an older binary                                                                                                                                                                            |
 | FR6      | Gesture and transition runs on the Simulator, the emulator, and devices with a busy JavaScript thread; main-thread checker runs                                                                                                                                                                                                          | a drag; a sheet; a navigation transition; a file read from the main thread                                                                                                                                                                                 | A dropped frame while JavaScript is busy, JavaScript per frame, a view change off the main thread, or main-thread file or network work                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | FR7      | The conformance suites on iOS, Android, and the JavaScript double; the frame recorder's behavior cases on the Simulator and unit tests of `recordFrames`                                                                                                                                                                                 | each contract; a binary with and without each feature; a push; a large title's collapse; an off-screen `testID`; a second recording; a step that never settles; a Release binary; VoiceOver on during a recording                                          | An implementation that fails its suite, a double that passes a case the device fails, a native behavior change without cases, a sample at a resting position during an animation, an off-screen `testID` that slows the recorded frames, two recordings at once, a recording past 60 seconds, a recorder in a Release binary, a `recordFrames` that passes without recording, or a recording that changes an element's label, value, or order                                                                                                                  |
 | FR8      | Check of each codegen spec against its engine-neutral description; source check of contract names and types                                                                                                                                                                                                                              | each contract                                                                                                                                                                                                                                              | A spec that differs from its description, a description without its owner, platforms, first version, stability, members, or named features, or a binding-layer name in a contract or an app-facing type                                                                                                                                                                                                                                                                                                                                                        |
