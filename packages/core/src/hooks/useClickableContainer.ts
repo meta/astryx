@@ -547,7 +547,6 @@ export function useClickableContainerProxy({
         }
       }
 
-      // Proxy click to the interactive ref if no explicit handler
       if (href == null && onClickProp == null && interactiveRef?.current) {
         const clickEvent = new MouseEvent('click', {
           bubbles: event.bubbles,

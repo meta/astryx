@@ -281,7 +281,6 @@ export function useFocusRegionContainment(
   isActive: boolean,
 ): void {
   const lastFocusRef = useRef<Element | null>(null);
-  // Track if focus change was triggered by keyboard (Tab key)
   const isKeyboardNavigationRef = useRef(false);
 
   // Syncs the shared registry of region containers. It runs after each
@@ -333,10 +332,8 @@ export function useFocusRegionContainment(
       const target = event.target as Node;
 
       if (container.contains(target)) {
-        // Focus is inside the container - track it
         lastFocusRef.current = target as Element;
       } else if (isKeyboardNavigationRef.current) {
-        // Focus escaped via keyboard - redirect it back
         const tabStops = getTabStops(container);
         const focusedFirst = focusFirstDescendant(container, tabStops);
 
@@ -359,7 +356,6 @@ export function useFocusRegionContainment(
       }
       // If focus escaped via mouse click, don't redirect - let light dismiss handle it
 
-      // Reset keyboard navigation flag
       isKeyboardNavigationRef.current = false;
     };
 
@@ -469,7 +465,6 @@ export function useFocusRegionContainment(
         // With no tab stop before it, Shift+Tab is leaving the region. With
         // none after it, Tab is.
         if (event.shiftKey) {
-          // Shift+Tab: if on (or before) the first element, wrap to last
           if (
             active === first ||
             (isProgrammaticStop && order.indexOf(active) < order.indexOf(first))
@@ -477,7 +472,6 @@ export function useFocusRegionContainment(
             wrapFocus(event, last);
           }
         } else {
-          // Tab: if on (or after) the last element, wrap to first
           if (
             active === last ||
             (isProgrammaticStop && order.indexOf(active) > order.indexOf(last))

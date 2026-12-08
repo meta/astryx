@@ -147,7 +147,6 @@ const channel = sharedState('hooks/use-announce/channel', 1, () => {
     // The pending message the latest announce joined, until its announcer
     // takes it.
     lastJoined: null as PendingMessage | null,
-    // The live regions are created once and stay mounted (see getRegions).
     regions: null as LiveRegions | null,
     modalRoute: null as ModalRoute | null,
   };
