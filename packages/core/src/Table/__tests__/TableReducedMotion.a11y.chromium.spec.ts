@@ -6,8 +6,9 @@
  *   stories in real Chromium, with reduced motion on a fine and a touch
  *   pointer, and without it
  * @output Browser evidence that a row's hover fill (data-driven, striped, and
- *   children mode), a pinned cell's replay of it, and the expansion toggle's
- *   color change at once under reduced motion, and keep their fade without it
+ *   children mode), a pinned cell's copy of it (its `::before`), and the
+ *   expansion toggle's color change at once under reduced motion, and keep
+ *   their fade without it
  * @position Real-engine proof for design:reduced-motion DR2 and DR3 on the
  *   Table family; jsdom does not evaluate media queries
  */
@@ -58,29 +59,39 @@ async function open(page: Page, story: string) {
   await expect(page.locator('#storybook-root table').first()).toBeVisible();
 }
 
-/** The transition durations of each part that fades on its own. */
+/**
+ * The transition durations of each part that fades on its own. A row is a
+ * `table-row` target; the story can render other rows (a measuring table)
+ * before it. A pinned cell's fill is its `::before`.
+ */
 async function durations(page: Page) {
-  const read = async (story: string, selector: string) => {
+  const read = async (
+    story: string,
+    selector: string,
+    index = 0,
+    pseudo?: string,
+  ) => {
     await open(page, story);
     return page
       .locator(selector)
-      .first()
-      .evaluate(element => getComputedStyle(element).transitionDuration);
+      .nth(index)
+      .evaluate(
+        (element, part) => getComputedStyle(element, part).transitionDuration,
+        pseudo,
+      );
   };
+  const row = 'tbody tr.astryx-table-row';
   return {
-    // Data-driven rows: an even row's hover fill, then an odd striped row's.
-    hoverRow: await read(
-      'core-table--striped-with-hover',
-      'tbody tr:nth-child(2)',
-    ),
-    stripedHoverRow: await read(
-      'core-table--striped-with-hover',
-      'tbody tr:nth-child(1)',
-    ),
-    childrenModeRow: await read('core-table--children-mode', 'tbody tr'),
+    // Data-driven rows: the first row's hover fill, then the second (striped)
+    // row's.
+    hoverRow: await read('core-table--striped-with-hover', row, 0),
+    stripedHoverRow: await read('core-table--striped-with-hover', row, 1),
+    childrenModeRow: await read('core-table--children-mode', row, 0),
     pinnedCell: await read(
       'core-tablestickycolumns--pin-start',
       'tbody td[style*="inset-inline-start"]',
+      0,
+      '::before',
     ),
     expansionToggle: await read(
       'core-tablerowexpansion--detail-panel',
