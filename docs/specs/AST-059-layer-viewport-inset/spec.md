@@ -243,9 +243,9 @@ the app reaches every layer instead of the components that happen to read it.
   keeps its flipped side while that side still fits, and once that side loses
   its room the browser moves it, as at any scroll position, to the side that
   is now roomier. In older Chromium, a layer that the clamp holds at the
-  gutter when a scroll starts can stay partly past the viewport edge until it
-  reopens (KL1). FR4 gap: at each scroll stop the runtime places the layer
-  again. On `scrollend` on any scrolling ancestor of the anchor, the page
+  gutter when a scroll starts can stay partly past the viewport edge, or off
+  its anchor, until it reopens (KL1). FR4 gap: at each scroll stop the runtime
+  places the layer again. On `scrollend` on any scrolling ancestor of the anchor, the page
   included, or after 150 ms with no `scroll` event where `scrollend` is not
   supported, it takes the layer out of rendering for one forced layout in the
   first painted frame after the stop, keeps the CSS animations and
@@ -516,14 +516,15 @@ does not re-run the slide when the off-screen pin is withdrawn. The "anchor
 leaves the viewport" story asserts the return only where the layer fit beside
 its trigger. FR5's hold is verified; the return after a slide is not.
 
-**Known limitation — KL1.** Chromium 149 does not resolve a clamped
-`anchor()` inset again during or after a scroll. There, a layer that the
-clamp holds at the gutter when a scroll starts moves with the scroll and can
-stay partly past the viewport edge, its edge content cut off, until it
-reopens. Nothing corrects it, because nothing runs on scroll (DEC-11). Chrome
-159 keeps the clamp during the scroll. Versions between them were not
-measured. Chromium 149 is in `spec:AST-013`'s reduced-fallback tier, not its explicit
-Chrome row.
+**Known limitation — KL1.** Chromium 149 does not resolve a clamped `anchor()`
+inset again during or after a scroll. There, a layer that the clamp holds at
+the gutter when a scroll starts moves with the scroll by the whole scroll
+distance. It can stay partly past the viewport edge, its edge content cut off,
+or, once its anchor scrolls back, sit off its anchor by the distance the clamp
+held it, until it reopens. Nothing corrects it, because nothing runs on scroll
+(DEC-11). Chrome 159 keeps the clamp during the scroll. Versions between them
+were not measured. Chromium 149 is in `spec:AST-013`'s reduced-fallback tier,
+not its explicit Chrome row.
 
 The first-frame assertion observes style and layout after the commit and
 before any animation frame; it cannot observe compositor-only effects, and a
