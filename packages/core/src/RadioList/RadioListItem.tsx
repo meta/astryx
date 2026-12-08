@@ -35,6 +35,7 @@ import {RadioListReasonContext} from './RadioListReasonContext';
 import {joinAriaIDs} from '../utils/inputAria';
 import {isRenderable} from '../utils/isRenderable';
 import {isImeKeyEvent} from '../utils/ime';
+import {handleClearableRadioSpace} from '../utils/clearableRadioSpace';
 import {mergeProps} from '../utils/mergeProps';
 import {rtlStyles} from '../utils/rtlStyles';
 import {indicatorScope} from '../Indicator/indicator.markers.stylex';
@@ -361,22 +362,14 @@ export function RadioListItem({
                 }
               : onClick
         }
-        // The browser sends no click for Space on a checked radio, so Space
-        // on it sends one, and the clear follows the click. A held Space
-        // repeats its keydown, and its keyup would click again and pick the
-        // radio back, so the repeats are taken. Enter never clears.
+        // Space on the checked radio clears; Enter never clears.
         onKeyDown={
           clear != null && !isDisabled
             ? (event: KeyboardEvent<HTMLInputElement>) => {
                 if (event.key !== ' ' || isImeKeyEvent(event.nativeEvent)) {
                   return;
                 }
-                if (event.repeat) {
-                  event.preventDefault();
-                } else if (clearsWhenChecked) {
-                  event.preventDefault();
-                  event.currentTarget.click();
-                }
+                handleClearableRadioSpace(event, clearsWhenChecked);
               }
             : undefined
         }
