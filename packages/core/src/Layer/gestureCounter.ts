@@ -388,6 +388,24 @@ export function isPressInFlight(): boolean {
 }
 
 /**
+ * The pointerdown of the mouse press in flight, when no layer claimed that
+ * press and no other input came after it; otherwise null. A menu that shows
+ * under that press can take it as its own.
+ */
+export function unclaimedMousePressInFlight(): PointerEvent | null {
+  ensureFields();
+  const {pressPointerId, inputEvent, claimedPress, gesture} = state;
+  if (pressPointerId === null || inputEvent?.type !== 'pointerdown') {
+    return null;
+  }
+  const down = inputEvent as PointerEvent;
+  if (down.pointerId !== pressPointerId || down.pointerType !== 'mouse') {
+    return null;
+  }
+  return claimedPress?.gesture === gesture ? null : down;
+}
+
+/**
  * Keeps the release of the press in flight from dismissing `layer`. The
  * browser's light dismiss reads a release outside every open popover as a
  * dismissal, also the release of the press that opened the popover. While the
@@ -398,8 +416,9 @@ export function isPressInFlight(): boolean {
  * press dismisses as usual. A second claim of the same press for the same
  * layer does nothing.
  *
- * `releaseTarget` is the control the press began on, which the caller keeps
- * as the popover's invoker. It holds the pointer while the pointer is over
+ * `releaseTarget` is the control the caller keeps as the popover's invoker:
+ * the trigger the press began on, or the trigger of a menu that took a press
+ * already down at its show. It holds the pointer while the pointer is over
  * it, so its own pointerup and click still reach it. It still gets them when
  * it moves away under a pointer that stays still.
  *
@@ -445,7 +464,9 @@ export function claimPress(
       // page), so no release can dismiss the layer.
     }
   };
-  // The press began on the release target, so the pointer is over it now.
+  // The release target holds the pointer first, as the press began on it.
+  // After a menu took a press already down at its show, the pointer can be
+  // elsewhere; its first move then gives the pointer to the right holder.
   holdCapture(releaseTarget ?? layer);
   // A move of the pointer reads no layout. The claim reads the layer's box,
   // and the box of each popover open in it (a sub-menu), once. It reads them

@@ -380,6 +380,60 @@ export const DisabledItem: Story = {
 };
 
 // =============================================================================
+// Disabled Parents
+// =============================================================================
+
+/**
+ * A disabled item disables only its own link or action. Its children stay
+ * reachable: the expand control still takes a click, Enter and Space.
+ */
+export const DisabledParents: Story = {
+  name: 'Disabled Parents',
+  render: () => (
+    <SideNav aria-label="Main">
+      <SideNavSection title="Main">
+        <SideNavItem
+          label="Reports"
+          icon={ChartBarIcon}
+          href="#reports"
+          collapsible
+          isDisabled>
+          <SideNavItem label="Weekly" href="#weekly" />
+          <SideNavItem label="Archived" href="#archived" isDisabled />
+        </SideNavItem>
+        <SideNavItem label="Projects" icon={FolderIcon} collapsible isDisabled>
+          <SideNavItem label="Website" href="#website" />
+          <SideNavItem label="Mobile app" href="#mobile" />
+        </SideNavItem>
+      </SideNavSection>
+    </SideNav>
+  ),
+};
+
+/** The same disabled parents in a collapsed rail: each opens its flyout. */
+export const DisabledParentsCollapsed: Story = {
+  name: 'Disabled Parents (Collapsed Rail)',
+  render: () => (
+    <SideNav
+      aria-label="Main"
+      collapsible={{isCollapsed: true, hasButton: false}}>
+      <SideNavSection title="Main">
+        <SideNavItem
+          label="Reports"
+          icon={ChartBarIcon}
+          href="#reports"
+          isDisabled>
+          <SideNavItem label="Weekly" href="#weekly" />
+        </SideNavItem>
+        <SideNavItem label="Projects" icon={FolderIcon} isDisabled>
+          <SideNavItem label="Website" href="#website" />
+        </SideNavItem>
+      </SideNavSection>
+    </SideNav>
+  ),
+};
+
+// =============================================================================
 // Hidden Section Header
 // =============================================================================
 

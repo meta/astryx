@@ -57,7 +57,6 @@ PowerSearchFilterEditor PowerSearchFilterEditor PowerSearch/PowerSearch.doc.mjs 
 PowerSearchToken PowerSearchToken PowerSearch/PowerSearch.doc.mjs PowerSearch/PowerSearchToken.tsx
 PowerSearchValueEditor PowerSearchValueEditor PowerSearch/PowerSearch.doc.mjs PowerSearch/PowerSearchValueEditor.tsx
 ProgressBarMarkTooltip ProgressBarMarkTooltip ProgressBar/ProgressBar.doc.mjs ProgressBar/ProgressBarMarkTooltip.tsx
-ProgressBarTouch ProgressBarTouch ProgressBar/ProgressBar.doc.mjs ProgressBar/ProgressBarTouch.ts
 RadioIndicator RadioIndicator Indicator/Indicator.doc.mjs Indicator/RadioIndicator.tsx
 RadioListReasonContext RadioListReasonContext RadioList/RadioList.doc.mjs RadioList/RadioListReasonContext.ts
 ResizeHandle ResizeHandle Resizable/Resizable.doc.mjs Resizable/ResizeHandle.tsx
