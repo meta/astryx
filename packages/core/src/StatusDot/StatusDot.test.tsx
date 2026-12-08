@@ -676,14 +676,17 @@ describe('StatusDot tooltip placement', () => {
           renderValue={() => dot}
         />,
       );
-      expectNoStop();
+      const expectNoStops = () => {
+        for (const img of screen.getAllByRole('img', {
+          name: 'Busy',
+          hidden: true,
+        })) {
+          expect(img).not.toHaveAttribute('tabindex');
+        }
+      };
+      expectNoStops();
       await user.click(screen.getByRole('combobox'));
-      for (const img of screen.getAllByRole('img', {
-        name: 'Busy',
-        hidden: true,
-      })) {
-        expect(img).not.toHaveAttribute('tabindex');
-      }
+      expectNoStops();
     });
 
     it('inside a Typeahead option', async () => {
@@ -695,6 +698,7 @@ describe('StatusDot tooltip placement', () => {
           searchSource={{search: () => items, bootstrap: () => items}}
           value={null}
           onChange={() => {}}
+          hasEntriesOnFocus
           renderItem={() => dot}
         />,
       );
