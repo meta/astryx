@@ -8,7 +8,7 @@
  *   becomes its text in the editor and in the view alike, also when the
  *   view's value changes and for a caller's LinkNode subclass, while an
  *   accepted link stays a link
- * @position Colocated tests for RefusedLinksExtension
+ * @position Colocated tests for refusedLinksExtension
  *   (markdownCharacterReferences.ts)
  */
 
@@ -123,7 +123,7 @@ async function editorLinks(holder: {
   return holder.editor!.read(() => $linkUrls($getRoot()));
 }
 
-describe('RefusedLinksExtension', () => {
+describe('refusedLinksExtension', () => {
   it('loads a refused link in defaultValue as its text, and keeps an accepted one', async () => {
     const holder: {editor?: LexicalEditor} = {};
     const Capture = captureInto(holder);

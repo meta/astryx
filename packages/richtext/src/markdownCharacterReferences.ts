@@ -4,7 +4,7 @@
  * @file markdownCharacterReferences.ts
  * @input Uses lexical, @lexical/link, @lexical/code, and core Markdown's
  *   decodeMarkdownCharacterReferences.
- * @output Exports RefusedLinksExtension, which keeps every link core refuses
+ * @output Exports refusedLinksExtension, which keeps every link core refuses
  *   out of a RichTextEditor or RichTextView document however it arrives, and
  *   protectRefusedLinks, protectBackslashEscapes,
  *   protectLinkDestinationParentheses, and protectCharacterReferences, which
@@ -42,6 +42,7 @@ import {
   defineExtension,
   type AnyLexicalExtensionArgument,
   type ElementNode,
+  type Klass,
   type LexicalNode,
 } from 'lexical';
 import {
@@ -642,32 +643,35 @@ export function $unwrapRefusedLinks(node: ElementNode): void {
 }
 
 /**
- * Keeps every link whose URL core Markdown refuses out of the document,
- * however it got there: a loaded or synced state, a paste, a typed shortcut
- * or a script. A transform on each registered link class, LinkNode and its
- * subclasses, replaces such a link with its own children. RichTextEditor and
- * RichTextView both depend on it, so the editor and the view hold the same
- * links.
+ * Returns an extension that keeps every link whose URL core Markdown refuses
+ * out of the document, however it got there: a loaded or synced state, a
+ * paste, a typed shortcut or a script. It registers a transform on each link
+ * class in `nodes` (LinkNode and its subclasses, a caller's own included),
+ * which replaces such a link with its own children. RichTextEditor and
+ * RichTextView both pass the node list they give the editor, so the editor
+ * and the view hold the same links.
  */
-export const RefusedLinksExtension: AnyLexicalExtensionArgument =
-  defineExtension({
+export function refusedLinksExtension(
+  nodes: ReadonlyArray<Klass<LexicalNode>>,
+): AnyLexicalExtensionArgument {
+  const linkClasses = nodes.filter(
+    (klass): klass is Klass<LinkNode> =>
+      typeof klass === 'function' &&
+      (klass === LinkNode || klass.prototype instanceof LinkNode),
+  );
+  return defineExtension({
     name: '@astryxdesign/richtext/RefusedLinks',
     register(editor) {
-      const unregister: Array<() => void> = [];
-      for (const {klass} of editor._nodes.values()) {
-        if (klass === LinkNode || klass.prototype instanceof LinkNode) {
-          unregister.push(
-            editor.registerNodeTransform(klass as typeof LinkNode, link => {
-              if (coreRefusesUrl(link.getURL())) {
-                for (const child of link.getChildren()) {
-                  link.insertBefore(child);
-                }
-                link.remove();
-              }
-            }),
-          );
-        }
-      }
+      const unregister = linkClasses.map(klass =>
+        editor.registerNodeTransform(klass, link => {
+          if (coreRefusesUrl(link.getURL())) {
+            for (const child of link.getChildren()) {
+              link.insertBefore(child);
+            }
+            link.remove();
+          }
+        }),
+      );
       return () => {
         for (const stop of unregister) {
           stop();
@@ -675,6 +679,7 @@ export const RefusedLinksExtension: AnyLexicalExtensionArgument =
       };
     },
   });
+}
 
 /**
  * Returns `markdown` with every parenthesis inside an inline link
