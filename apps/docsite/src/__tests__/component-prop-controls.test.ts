@@ -221,11 +221,17 @@ describe('component detail prop controls', () => {
     it('hides AppShell.mobileNav through its slotElements, with its full type', () => {
       // PropertyEditor passes the type, the name and the slotElements, so
       // assert on the gate the editor uses.
+      if (!('props' in appShellDocs)) {
+        throw new Error('AppShell docs have no props');
+      }
       const prop = appShellDocs.props.find(
-        (candidate: {name: string}) => candidate.name === 'mobileNav',
+        candidate => candidate.name === 'mobileNav',
       );
+      if (prop == null) {
+        throw new Error('AppShell docs have no mobileNav prop');
+      }
 
-      expect(prop?.type).toBe('false | MobileNavConfig | ReactNode');
+      expect(prop.type).toBe('false | MobileNavConfig | ReactNode');
       expect(
         parsePropType(prop.type, prop.name, prop.slotElements),
       ).toMatchObject({kind: 'element'});
