@@ -258,7 +258,6 @@ function TableBodyCell<T extends Record<string, unknown>>({
   hasLogicalPosition,
   hasColumnPosition,
 }: TableBodyCellProps<T>): ReactElement {
-  // Apply column alignment to body cells
   const initialCellHtmlProps: Record<string, unknown> = hasColumnPosition
     ? {'aria-colindex': columnIndex + 1}
     : {};
@@ -580,7 +579,6 @@ function areRowPropsEqual<T extends Record<string, unknown>>(
     return false;
   }
 
-  // Shallow compare the item - if same reference, skip re-render
   if (prevProps.item === nextProps.item) {
     return true;
   }
@@ -606,7 +604,6 @@ function areRowPropsEqual<T extends Record<string, unknown>>(
   return true;
 }
 
-// Create the memoized component
 const MemoizedTableRow = memo(TableRowInner, areRowPropsEqual) as <
   T extends Record<string, unknown>,
 >(
@@ -653,7 +650,6 @@ function BaseTableInner<T extends Record<string, unknown>>({
   ...rest
 }: BaseTableProps<T> & {ref?: Ref<HTMLTableElement>}): ReactElement {
   const t = useComponentTranslator();
-  // Use stable empty array when no plugins provided
   const plugins = pluginsProp ?? (EMPTY_PLUGINS as TablePlugin<T>[]);
 
   // Admission is resolved before any section renders.
@@ -694,7 +690,6 @@ function BaseTableInner<T extends Record<string, unknown>>({
   const HeaderCellComponent =
     TableHeaderCell as React.ComponentType<TableHeaderCellComponentProps>;
 
-  // Resolve columns: explicit > auto-generated from data.
   const baseColumns: TableColumn<T>[] =
     columnsProp ?? (data ? generateColumns(data) : []);
 
@@ -885,7 +880,6 @@ function BaseTableInner<T extends Record<string, unknown>>({
     });
   }
 
-  // --- Plugin pipeline: table ---
   const tableRenderProps = applyPlugins(plugins, p => p.transformTable, {
     htmlProps: {},
     xstyle: children ? [styles.table, styles.tableAutoLayout] : [styles.table],
@@ -910,7 +904,6 @@ function BaseTableInner<T extends Record<string, unknown>>({
     columnLayout: TableColumnLayout | undefined,
     columnFocusProps?: TableColumnFocusProps,
   ): ReactNode => {
-    // --- Plugin pipeline: header cells ---
     const renderHeaderCell = (col: TableColumn<T>, columnIndex: number) => {
       const headerContent = col.header ?? col.key;
 
@@ -1064,7 +1057,6 @@ function BaseTableInner<T extends Record<string, unknown>>({
         ? resolvedColumns.map(renderHeaderCell)
         : columnLayout.mapColumns(resolvedColumns, renderHeaderCell);
 
-    // --- Plugin pipeline: header row ---
     const headerRowRenderProps = applyPlugins(
       plugins,
       p => p.transformHeaderRow,

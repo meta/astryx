@@ -268,7 +268,6 @@ function applySortPress<TSortKey extends string>(
     if (idx >= 0) {
       const nextDir = getNextDirection(cfg.sort[idx].direction, allowUnsorted);
       if (nextDir == null) {
-        // Remove from array
         const newSort = [...cfg.sort];
         newSort.splice(idx, 1);
         cfg.onSortChange(newSort);
@@ -278,7 +277,6 @@ function applySortPress<TSortKey extends string>(
         cfg.onSortChange(newSort);
       }
     } else {
-      // Append new entry
       cfg.onSortChange([...cfg.sort, {sortKey, direction: 'ascending'}]);
     }
   } else {

@@ -369,7 +369,6 @@ function TableInner<T extends Record<string, unknown>>({
   const tablePlugin = useMemo(() => buildTableStylePlugin<T>(), []);
   const basePlugins = useMemo(() => [tablePlugin], [tablePlugin]);
 
-  // Convert named plugin record to stable memoized array
   const mergedPlugins = useBaseTablePlugins<T>(basePlugins, userPlugins);
 
   const contextValue = useMemo(

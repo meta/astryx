@@ -131,7 +131,6 @@ function validatePlugin<T extends Record<string, unknown>>(
     }
   }
 
-  // Warn about non-function values on known transform keys
   for (const key of keys) {
     if (VALID_TRANSFORM_KEYS.has(key)) {
       const value = (plugin as Record<string, unknown>)[key];
