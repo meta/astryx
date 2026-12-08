@@ -372,6 +372,23 @@ filled selected tab, aligns that box, not the label.
 
 Rejected: `outset` as the omitted default.
 
+### DEC-9 — TabList's tab reveal is shared with DateRangeInput's preset chips
+
+**Reference:** `component:TabList/DEC-9`
+
+**Decider:** imdreamrunner, 2026-12-04
+
+TabList brings a focused or selected tab inside its strip's scroll padding by
+scrolling the strip alone, at once. `utils/revealInScrollport.ts` holds that
+reveal inside Core; it is not public API. Usage:
+`revealInScrollport(scroller, element)` scrolls only `scroller`, so `element`
+shows inside its inline scroll padding, or shows its reading start when it is
+wider than that space. DateRangeInput's sheet needs the same reveal for a
+focused preset chip (`component:DateRangeInput` FR13), because a browser
+scrolls a focused element into view only when it is fully hidden. No existing
+module serves: `scrollIntoView` also scrolls the element's ancestors. Rejected:
+a copy of the reveal in each component.
+
 ## Open questions
 
 None.

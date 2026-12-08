@@ -844,7 +844,9 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
   `presentation`, released as `'popover'`, which `presentation="popover"`
   keeps without the lift (FR33); and `module:DropdownMenu/useMenuPress`'s
   released 500 ms `longPressDelayMs`, which a caller keeps by passing it
-  (FR29).
+  (FR29). `component:DateRangeInput` FR7 moves one more: under a coarse
+  pointer its omitted `presentation` opens a bottom sheet in place of the
+  released Popover, which `presentation="popover"` keeps.
   This replaces `component:Selector` DEC-1's width-and-pointer query with the
   FR13 rule for `adaptive`.
 

@@ -113,12 +113,10 @@ one pending load per module, caches a success, and resets after a failure.
 ## Boundaries and invariants
 
 - **INV1 — Only the listed layer surfaces load on demand.** These surfaces load on demand. In Core: Timestamp's
-  details card; ProgressBar's mark tooltips; the date range picker's popover
-  Calendar; MobileNav's drawer; the touch sheets of DropdownMenu and
+  details card; ProgressBar's mark tooltips; the date range picker's popover Calendar and its touch counterpart, DateRangeInput's touch sheet (DEC-6); MobileNav's drawer; the touch sheets of DropdownMenu and
   ContextMenu, which share one menu sheet; the sheets of Selector and
   MultiSelector, which share one selector sheet; and the sheet presentations
-  of Popover, Tokenizer, and PowerSearch. In Lab: MediaPlayer's marker popover. These are the long-standing layer
-  surfaces. Every other Core module loads statically, Tooltip and HoverCard code
+  of Popover, Tokenizer, and PowerSearch. In Lab: MediaPlayer's marker popover. These are the long-standing layer surfaces, and the touch sheet that DEC-6's third amendment adds beside the popover Calendar. Every other Core module loads statically, Tooltip and HoverCard code
   included, and so does Text's truncation tooltip path: the truncation
   tooltip of Text and Heading, the cut-text tooltip of Button and
   TableHeaderCell, and Lab's LineClamp (DEC-6). The one exception is
@@ -134,7 +132,7 @@ one pending load per module, caches a success, and resets after a failure.
   the trigger contract: the ARIA attributes and ids INV3 requires, the intent
   listeners, and the loader call. A module inside a lazily loaded graph
   imports Core modules directly, never through a barrel
-  (`scripts/core-single-bundle.test.mjs`). The list does not grow (INV11).
+  (`scripts/core-single-bundle.test.mjs`). The list grows only by an owner decision recorded in DEC-6 (INV11).
   Every other surface, apart from Item's deprecated swipe layer above, loads
   statically with its trigger, and INV10 holds its cost where it is unused.
 - **INV2 — Intent starts the load.** For a surface INV1 lists, the load
@@ -541,7 +539,8 @@ lists load on demand, and the list does not grow (INV1); Item's deprecated
 swipe `import()` stays until CLN-0025 (INV11). Core adds no new deferred load: no load that waits for the first paint, no load at
 idle time, and no load on intent outside that list (INV11). An app that
 wants to split its code wraps Core components in `React.lazy` and
-`Suspense` itself.
+`Suspense` itself. Narrowed by the third amendment below: the list grows
+only by an owner decision recorded in DEC-6.
 
 This supersedes DEC-4 and the INV2 and INV4 clauses DEC-4 added for tooltip
 and hover-card surfaces; INV10's deferred-load route for a larger feature;
@@ -587,7 +586,21 @@ Only the long-standing layer surfaces INV1 lists load on demand, and
 `Item`'s deprecated swipe path keeps its one `import()` until CLN-0025
 removes it in 0.8.0 (INV1, INV11). Every other Core module loads
 statically, Text's truncation tooltip path included, and a load-timing problem is
-solved by cutting cost, never by deferring (INV1, INV11).
+solved by cutting cost, never by deferring (INV1, INV11). Narrowed by the
+third amendment below, which adds DateRangeInput's touch sheet to the list.
+
+**Third amendment decider:** `imdreamrunner`, `2026-12-08`
+
+DateRangeInput's touch sheet joins INV1's list as the touch counterpart of
+the date range picker's popover Calendar, which the list already holds.
+Under a coarse pointer the sheet takes the popover Calendar's place, so the
+field keeps one surface that loads on demand for each pointer, and the
+field's first load keeps only the wiring the popover Calendar already needs
+(`component:DateRangeInput` FR15, PR2). The sheet loads as every listed
+surface does (INV2–INV6). The list grows only by an owner decision recorded
+in DEC-6. Rejected: loading the sheet with the field, which adds its months,
+its list windows, and BottomSheet's touch runtime to the first load of every
+page that renders the field.
 
 ## Open questions
 
