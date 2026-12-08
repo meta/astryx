@@ -223,8 +223,8 @@ const styles = stylex.create({
   // Firefox aligns from the wrong edge when both inline insets are set and
   // the layer and viewport directions differ. The auto inset makes the
   // anchor edge the only reference. Keep the far margin for overflow checks.
-  // Remove both auto insets and their fallbacks when all supported Firefox
-  // versions pass the RTL-on-LTR placement tests with both inline insets set.
+  // Remove both auto insets and their fallbacks once supported Firefox
+  // versions pass the RTL-on-LTR placement tests with both insets set.
   alignInlineStart: {
     insetInlineStart: stylex.firstThatWorks(
       `max(${layerViewportInset.gutterInline}, anchor(inside))`,
