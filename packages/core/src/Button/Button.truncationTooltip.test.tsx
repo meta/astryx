@@ -326,6 +326,18 @@ describe('Button label truncation tooltip', () => {
           callerOpens: false,
         },
         {
+          name: `a wrapping Tooltip ${kind} held closed`,
+          content,
+          setup: () =>
+            render(
+              <Tooltip content={content} isOpen={false}>
+                <Button label={LABEL} />
+              </Tooltip>,
+            ),
+          cutShows: true,
+          callerOpens: false,
+        },
+        {
           name: `a wrapping Tooltip ${kind} that never opens on focus`,
           content,
           setup: () =>
