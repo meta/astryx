@@ -370,6 +370,9 @@ const writtenSizes = new WeakMap<
   {replaced: InlineSizes; written: InlineSizes}
 >();
 
+/** Each header cell's last measured width, which a re-attached handle reuses. */
+const measuredWidths = new WeakMap<HTMLTableCellElement, number>();
+
 function readInlineSizes(th: HTMLTableCellElement): InlineSizes {
   return [th.style.width, th.style.minWidth, th.style.maxWidth];
 }
@@ -470,6 +473,9 @@ function ResizeHandle({
   // The column's rendered width, which the handle announces. The shared
   // resize observer reports it after layout, so render never reads layout.
   // The handle's ref observes its header cell while the handle is attached.
+  // A controlled table re-attaches the handle on each new `columnWidths`; a
+  // re-attach takes the width last measured for the cell instead of reading
+  // layout between that commit's size writes.
   const [renderedWidth, setRenderedWidth] = useState<number | null>(null);
   const observeColumn = useCallback((handle: HTMLDivElement | null) => {
     const th = handle?.closest('th');
@@ -479,8 +485,10 @@ function ResizeHandle({
     return observeResize(th, entry => {
       const width =
         entry.borderBoxSize?.[0]?.inlineSize ??
+        measuredWidths.get(th) ??
         th.getBoundingClientRect().width;
       if (width > 0) {
+        measuredWidths.set(th, width);
         setRenderedWidth(Math.round(width));
       }
     });
