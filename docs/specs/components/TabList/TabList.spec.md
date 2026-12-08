@@ -175,9 +175,10 @@ inset lands short of the content line.
 
 FR8 gap: a theme's `padding` shorthand, `paddingLeft` or `paddingRight` on
 `tab` or `tab-menu` reaches neither TabList's edge treatment nor the selected
-indicator, which then follow the default tab inset. A `paddingInline` in a
-color-mode block of the base `tab` target sets that tab's own inset and
-selected indicator but not the TabList root's inset, so under the outset
+indicator, which then follow the default tab inset. A `paddingInline`,
+`paddingInlineStart` or `paddingInlineEnd` in a color-mode block of the base
+`tab` target sets that tab's own inset and selected indicator but not the
+TabList root's inset, so under the outset
 values a color-mode padding wider than the root's inset lands its edge label
 the difference inside the content line, as FR7's gap does for a wider state
 padding.
