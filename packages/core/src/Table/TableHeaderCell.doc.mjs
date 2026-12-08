@@ -14,6 +14,17 @@ export const docs = {
       type: 'ReactNode',
       description: 'Header cell content.',
     },
+    {
+      name: 'scope',
+      type: "'col' | 'row' | 'colgroup' | 'rowgroup'",
+      description: 'Which cells this header cell is a header for.',
+    },
+    {
+      name: 'contextMenuActions',
+      type: 'TableContextAction[] | (() => TableContextAction[])',
+      description:
+        'Right-click actions shown as a context menu around the cell content. Empty or unset renders no menu.',
+    },
   ],
 };
 
@@ -28,6 +39,17 @@ export const docsZh = {
       type: 'ReactNode',
       description: '表头单元格内容。',
     },
+    {
+      name: 'scope',
+      type: "'col' | 'row' | 'colgroup' | 'rowgroup'",
+      description: '此表头单元格作为表头所对应的单元格。',
+    },
+    {
+      name: 'contextMenuActions',
+      type: 'TableContextAction[] | (() => TableContextAction[])',
+      description:
+        '在单元格内容周围以右键菜单显示的操作。为空或未设置时不渲染菜单。',
+    },
   ],
 };
 
@@ -38,5 +60,7 @@ export const docsDense = {
   description: '<th> wrapper; reads TableContext for density padding, semibold weight, secondary color, dividers.',
   propDescriptions: {
     children: 'Header cell content.',
+    scope: 'Header scope.',
+    contextMenuActions: 'Right-click menu actions.',
   },
 };
