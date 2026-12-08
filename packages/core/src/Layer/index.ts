@@ -14,7 +14,6 @@
  * or @astryxdesign/core/Tooltip directly.
  */
 
-// Core layer hook (remains in Layer)
 export {useLayer} from './useLayer';
 export type {
   LayerAlignment,
@@ -36,7 +35,6 @@ export type {
 } from './useLayerDismissal';
 export {LayerDepthProvider} from './LayerDepthContext';
 
-// Shared touch behavior for the hover layers
 export {useTouchTrigger, isActionTrigger} from './useTouchTrigger';
 export type {
   LayerTouchTrigger,
@@ -44,7 +42,6 @@ export type {
   UseTouchTriggerReturn,
 } from './useTouchTrigger';
 
-// Layer provider
 export {LayerProvider} from './LayerProvider';
 export type {LayerProviderProps} from './LayerProvider';
 export {LayerContext, useLayerContext} from './LayerContext';
@@ -54,7 +51,6 @@ export type {
   LayerToastConfig,
 } from './LayerContext';
 
-// Shared entry animation styles for layer-based components
 export {layerAnimations} from './layerAnimations.stylex';
 
 // Re-export Popover from new location (backward compat)

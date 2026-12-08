@@ -762,7 +762,6 @@ function waitForTransition(
   };
 }
 
-// Whether a CSS transition of `propertyName` still runs on `element`.
 function hasRunningTransition(
   element: HTMLElement,
   propertyName: string,
