@@ -415,8 +415,13 @@ export function registerComponent(program) {
                   ? item
                   : {...item, import: `${item.import}  [${item.package}]`},
               );
+              // A description that names an `astryx` command gets the
+              // project's command, as a component read prints it.
               out.push(
-                records(named, {fields: ['name', 'import', 'description']}),
+                records(named, {
+                  fields: ['name', 'import', 'description'],
+                  format: {description: docText},
+                }),
               );
             }
             out.push(listFooter);

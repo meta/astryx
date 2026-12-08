@@ -75,3 +75,34 @@ describe('component read default', () => {
     expect(body.data.theming).toBeDefined();
   });
 });
+
+describe('component --list --detail compact', () => {
+  // A description can name an `astryx …` command (Collapsible's names
+  // `astryx hook useCollapsible`). A read of the component prints it with the
+  // project's command; the compact list printed it bare, which does not run
+  // without a global `astryx`. JSON keeps the bare command.
+  it('names the commands in descriptions with the project command', async () => {
+    const json = await runCli(
+      ['component', '--list', '--detail', 'compact', '--json'],
+      {cwd},
+    );
+    expect(json.status, json.stderr).toBe(0);
+    /** @type {{description?: string}[]} */
+    const rows = Object.values(JSON.parse(json.stdout).data.components).flat();
+    const bare = rows
+      .flatMap(row => [
+        ...(row.description ?? '').matchAll(/`astryx ([^`]+)`/g),
+      ])
+      .map(match => match[1]);
+    expect(bare.length).toBeGreaterThan(0);
+
+    const text = await runCli(['component', '--list', '--detail', 'compact'], {
+      cwd,
+    });
+    expect(text.status, text.stderr).toBe(0);
+    expect(text.stdout).not.toMatch(/`astryx /);
+    for (const command of bare) {
+      expect(text.stdout).toContain(` ${command}\``);
+    }
+  });
+});
