@@ -37,6 +37,7 @@ import {
   $createTextNode,
   $getSelection,
   $isRangeSelection,
+  $isTextNode,
   $setSelection,
   type LexicalEditor,
   type RangeSelection,
@@ -96,7 +97,7 @@ export interface ToolbarLink {
 
 /**
  * The live auto-links a range touches when the range also holds text outside
- * them, with their link fields as they are now. A range made only of
+ * them, with their link fields as they are now. A range whose only text is in
  * auto-links edits them, so it gives none.
  */
 function $liveAutoLinksCrossedBy(selection: RangeSelection): Array<{
@@ -112,7 +113,9 @@ function $liveAutoLinksCrossedBy(selection: RangeSelection): Array<{
     const autoLink = $isAutoLinkNode(node) ? node : node.getParent();
     if ($isAutoLinkNode(autoLink) && !autoLink.getIsUnlinked()) {
       autoLinks.add(autoLink);
-    } else {
+    } else if ($isTextNode(node)) {
+      // Only text counts: a range also enters the paragraphs and line breaks
+      // between auto-links.
       isOutsideAutoLink = true;
     }
   }
