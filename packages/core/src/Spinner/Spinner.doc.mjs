@@ -35,13 +35,13 @@ export const docs = {
       name: 'label',
       type: 'ReactNode',
       description:
-        'Visible content below the spinner. A string label names the indicator through aria-labelledby, unless an aria-label is set. An empty or blank value gives no name, though it still renders the labelled layout.',
+        'Visible content below the spinner. A string label with text also names the indicator, unless an aria-label is set. An empty or blank string renders as no label.',
     },
     {
       name: 'aria-label',
       type: 'string',
       description:
-        'Accessible name for screen readers. An empty or blank value counts as unset. The name comes from, in order: when no label is passed (an empty or blank label still renders the labelled layout), a caller aria-labelledby that references text; then an aria-label with text; then a string label with text; then a translated "Loading" from the i18n catalog. Default: `\'Loading\'`.',
+        'Accessible name for screen readers. An empty or blank value counts as unset. The name comes from, in order: a caller aria-labelledby that references text, with or without a label; then an aria-label with text; then a string label with text; then a translated "Loading" from the i18n catalog. Other aria-* props also reach the indicator. Default: `\'Loading\'`.',
       default: "'Loading'",
     },
     {
@@ -142,13 +142,13 @@ export const docsZh = {
       name: 'label',
       type: 'ReactNode',
       description:
-        '旋转器下方的可见内容。未设置 aria-label 时，字符串标签提供无障碍名称。空值或仅含空白的值不提供名称，但仍会渲染带标签的布局。',
+        '旋转器下方的可见内容。未设置 aria-label 时，含文本的字符串标签也为指示器提供名称。空字符串或仅含空白的字符串视为未传入 label。',
     },
     {
       name: 'aria-label',
       type: 'string',
       description:
-        '屏幕阅读器的无障碍名称。空值或仅含空白的值视为未设置。名称按以下顺序确定：未传入 label 时（空或仅含空白的 label 仍会渲染带标签的布局），先取引用了文本的调用方 aria-labelledby；然后是含文本的 aria-label；然后是含文本的字符串 label；最后是来自 i18n 词条的已翻译 "Loading"。',
+        '屏幕阅读器的无障碍名称。空值或仅含空白的值视为未设置。名称按以下顺序确定：先取引用了文本的调用方 aria-labelledby（无论是否传入 label）；然后是含文本的 aria-label；然后是含文本的字符串 label；最后是来自 i18n 词条的已翻译 "Loading"。其他 aria-* 属性也会作用于指示器。',
       default: "'Loading'",
     },
     {
@@ -265,9 +265,9 @@ export const docsDense = {
     size: 'Spinner size: ring diameter (10px, 14px, 18px, 28px).',
     shade: 'Color shade for light or dark backgrounds.',
     label:
-      'Visible content below spinner. A string provides its accessible name unless aria-label is set. Empty or blank gives no name but keeps the labelled layout.',
+      'Visible content below spinner. A string with text also names it unless aria-label is set. Empty or blank renders as no label.',
     'aria-label':
-      'A11y name for screen readers. Empty or blank counts as unset. Name order: with no label passed (empty or blank still uses the labelled layout), a caller aria-labelledby that references text; then an aria-label with text; then a string label with text; then a translated "Loading". Default: `\'Loading\'`.',
+      'A11y name for screen readers. Empty or blank counts as unset. Name order: a caller aria-labelledby that references text, with or without a label; then an aria-label with text; then a string label with text; then a translated "Loading". Default: `\'Loading\'`.',
     xstyle:
       'StyleX styles for layout customization. Must be stylex.create() value, not inline style.',
   },
