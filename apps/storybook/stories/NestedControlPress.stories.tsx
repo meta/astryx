@@ -14,9 +14,12 @@
  *   container's own surface, or on the control a row delegates to, paints the
  *   container. A second story holds an Item row per nested control kind (a
  *   disclosure summary, a menu checkbox, a menu radio, an editable text box)
- *   with a count of the row's own runs
- * @position Fixture for __tests__/NestedControlPress.a11y.chromium.spec.ts
- *   and __tests__/NestedControlKinds.a11y.chromium.spec.ts
+ *   with a count of the row's own runs. A third holds an Item row with an
+ *   end-content Button that has an icon, with counts of the Button's runs
+ *   and the row's
+ * @position Fixture for __tests__/NestedControlPress.a11y.chromium.spec.ts,
+ *   __tests__/NestedControlKinds.a11y.chromium.spec.ts and
+ *   __tests__/NestedButtonHold.a11y.chromium.spec.ts
  */
 
 import {useRef, useState, type ReactNode} from 'react';
@@ -33,6 +36,7 @@ import {SideNav, SideNavItem} from '@astryxdesign/core/SideNav';
 import {Button} from '@astryxdesign/core/Button';
 import {Text} from '@astryxdesign/core/Text';
 import {VStack} from '@astryxdesign/core/Layout';
+import {ArchiveBoxIcon} from '@heroicons/react/24/outline';
 
 const meta: Meta = {
   title: 'Core/Nested Control Press',
@@ -199,4 +203,35 @@ export const ControlKinds: Story = {
       />
     </VStack>
   ),
+};
+
+function HoldRow() {
+  const [buttonRuns, setButtonRuns] = useState(0);
+  const [rowRuns, setRowRuns] = useState(0);
+  return (
+    <Case id="hold-row">
+      <Item
+        label="Open row"
+        description="A finger held on the Button's icon or padding"
+        onClick={() => setRowRuns(count => count + 1)}
+        endContent={
+          <Button
+            label="Archive"
+            icon={<ArchiveBoxIcon style={{width: 16, height: 16}} />}
+            onClick={() => setButtonRuns(count => count + 1)}
+          />
+        }
+      />
+      <Text type="body" data-testid="hold-row-button-runs">
+        {`Button ran ${buttonRuns}`}
+      </Text>
+      <Text type="body" data-testid="hold-row-row-runs">
+        {`Row ran ${rowRuns}`}
+      </Text>
+    </Case>
+  );
+}
+
+export const ButtonHoldInRow: Story = {
+  render: () => <HoldRow />,
 };
