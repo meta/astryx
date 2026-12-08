@@ -308,15 +308,12 @@ Consumer data, columns, props, module signatures and usage remain documented in
 
 ### Current evidence and gaps
 
-- The `table`, `table-scroll-wrapper`, `table-row`, `table-cell`, and
-  `table-header-cell` placements have focused runtime assertions. The
-  `table-header`, `table-body`, and `table-footer` placements are source-inspected;
-  existing section tests assert element structure and prop forwarding but not the
-  target classes.
-- Sort tests assert the Sort control, labels, state, and conditional priority, but
-  the test named `renders sort icon for sortable columns` checks only the buttons.
-  Sort indicator glyph presence is source-inspected and lacks focused regression
-  evidence. Selection and expansion suites assert their stable controls, states,
+- All eight target placements have focused runtime assertions; `Table.test.tsx`
+  checks `table-header`, `table-body`, and `table-footer` on their sections in
+  data-driven and children mode.
+- Sort tests assert the Sort control, labels, state, conditional priority, and the
+  Sort indicator glyph for each direction and slot value
+  (`useTableSortable.test.tsx`). Selection and expansion suites assert their stable controls, states,
   and panel structure; delegated Icon and CheckboxInput target classes also remain
   source-inspected.
 - The Expanded detail panel uses raw `tr` and `td` elements rather than TableRow
