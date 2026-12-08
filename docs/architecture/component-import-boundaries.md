@@ -18,7 +18,8 @@ verified_by:
     scripts/check-component-import-boundaries.mjs,
     scripts/check-component-import-boundaries.test.mjs,
   ]
-deciding_specs: [spec:AST-116/DEC-12, component:Timestamp/DEC-1]
+deciding_specs:
+  [spec:AST-116/DEC-12, component:Timestamp/DEC-1, component:BottomSheet/DEC-5]
 ---
 
 # Component import boundaries architecture
@@ -270,6 +271,13 @@ one pending load per module, caches a success, and resets after a failure.
   Link and Avatar. It is an unused optional feature, and an engineering owner
   accepts its cost over the allowance (`component:Timestamp` DEC-1).
 
+  Named entry: BottomSheet's asking before a close (`renderConfirmation`, its
+  wait at the peek and its confirmation layer) costs under 1.6 KB gzip on a
+  page that renders only BottomSheet. It is a core BottomSheet capability that
+  every sheet that edits a draft needs, so it ships with the sheet; the
+  engineering owner accepts its cost, 2026-12-07 (`component:BottomSheet`
+  DEC-5).
+
 - **INV11 — Core adds no deferred load.** Outside INV1's list, a Core
   module reaches every module it uses through a static import. Core has no
   `import()`, `React.lazy`, or shared module-loader call outside that list.
@@ -505,6 +513,9 @@ allowance, `usePopover`'s `tabBehavior: 'pageOrder'`. INV10 names it.
 
 Amended: `component:Timestamp` DEC-1 accepts Timestamp's link (`href`) over
 this allowance. INV10 names it.
+
+Amended: `component:BottomSheet` DEC-5 accepts BottomSheet's asking before a
+close over this allowance. INV10 names it.
 
 ### DEC-6 — Core loads statically; only the existing layer surfaces load on demand
 
