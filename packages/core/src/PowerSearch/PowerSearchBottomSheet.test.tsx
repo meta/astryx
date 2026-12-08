@@ -3696,6 +3696,37 @@ describe('PowerSearch sheet draft, Done and dismissal (FR15, FR15b, FR15c, FR22)
     }
   });
 
+  it('Escape and a press on the backdrop of the discard confirmation take Keep editing, focus on Add filter (FR15c)', async () => {
+    const spy = mockModalDialogs();
+    try {
+      setup({filters: [openFilter, authorFilter]});
+      openSheet();
+      fireEvent.click(removeButton('Author'));
+      for (const dismiss of ['escape', 'backdrop'] as const) {
+        fireEvent.keyDown(sheet(), {key: 'Escape'});
+        const confirmation = await screen.findByRole('alertdialog', {
+          name: 'Discard changes?',
+        });
+        if (dismiss === 'escape') {
+          fireEvent.keyDown(confirmation, {key: 'Escape'});
+        } else {
+          fireEvent.pointerDown(confirmation);
+          fireEvent.pointerUp(confirmation);
+          fireEvent.click(confirmation);
+        }
+        await waitFor(() =>
+          expect(screen.queryByRole('alertdialog')).toBeNull(),
+        );
+        expect(isSheetOpen()).toBe(true);
+        expect(
+          within(sheet()).getByRole('button', {name: 'Add filter'}),
+        ).toHaveFocus();
+      }
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('dismissing Add filter opened as the entry point with a changed draft asks the same way (FR15c)', async () => {
     const spy = mockModalDialogs();
     try {

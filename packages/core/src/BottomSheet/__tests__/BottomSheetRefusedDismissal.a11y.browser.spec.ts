@@ -1,15 +1,20 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
-// @pr-a11y scope core/Tokenizer core/PowerSearch ^packages/core/src/internal/SheetConfirmation ^apps/storybook/stories/(Tokenizer|PowerSearch)
+// @pr-a11y scope core/BottomSheet core/Tokenizer core/PowerSearch ^packages/core/src/internal/SheetConfirmation ^apps/storybook/stories/(BottomSheet|Tokenizer|PowerSearch)
 
 /**
  * @file BottomSheetRefusedDismissal.a11y.browser.spec.ts
- * @input The Tokenizer and PowerSearch sheet stories in a built Storybook, on
- *   a phone viewport with touch; the swipe is real touch input through the
- *   interaction harness.
- * @output Real-engine proof that a sheet whose dismissal its host refuses — a
- *   swipe, a scrim tap or Escape on a changed draft opens the discard
- *   confirmation — keeps its scrim while the confirmation is open, keeps it
- *   after Keep editing, and leaves with it on Discard.
+ * @input The "Discard confirmation" BottomSheet story and the Tokenizer and
+ *   PowerSearch sheet stories in a built Storybook, on a phone viewport with
+ *   touch; the swipe is real touch input through the interaction harness.
+ * @output Real-engine proof that a sheet that asks before a close
+ *   (`renderConfirmation`) — a swipe, a scrim tap or Escape on a changed
+ *   draft shows the discard confirmation — keeps its scrim while the
+ *   confirmation asks and it waits at its peek, keeps it after Keep editing
+ *   returns it to rest, and leaves with it on Discard; Escape on the
+ *   confirmation keeps editing as Keep editing does; and that the
+ *   confirmation layer is a modal alertdialog named by its heading and
+ *   described by its paragraph, which Escape and a press on its backdrop
+ *   dismiss, and a press that crosses its edge does not.
  * @position Chromium and WebKit. The scrim is the sheet dialog's `::backdrop`,
  *   whose opacity the drag thins on the compositor and the host restores; only
  *   a shipping engine computes the pseudo-element's style.
@@ -89,6 +94,8 @@ interface ScrimReading {
   readonly opacity: number;
   /** The panel's transform at rest is the identity. */
   readonly panelAtRest: boolean;
+  /** The panel waits below its detent, on its own `translate`. */
+  readonly waits: boolean;
 }
 
 function sheetDialog(page: Page, fixture: SheetFixture) {
@@ -104,12 +111,15 @@ async function readScrim(
     const panel = dialog.querySelector<HTMLElement>('[tabindex="-1"]');
     const transform =
       panel == null ? 'none' : getComputedStyle(panel).transform;
+    const translate =
+      panel == null ? 'none' : getComputedStyle(panel).translate;
     return {
       open: dialog.open,
       modal: dialog.matches(':modal'),
       opacity: Number(getComputedStyle(dialog, '::backdrop').opacity),
       panelAtRest:
         transform === 'none' || transform === 'matrix(1, 0, 0, 1, 0, 0)',
+      waits: /^\S+ [1-9]/.test(translate),
     };
   });
 }
@@ -150,6 +160,7 @@ async function openDirtySheet(page: Page, fixture: SheetFixture) {
     modal: true,
     opacity: 1,
     panelAtRest: true,
+    waits: false,
   });
 }
 
@@ -200,15 +211,22 @@ for (const fixture of FIXTURES) {
         page.getByRole('button', {name: 'Keep editing'}),
       ).toBeFocused();
 
-      // The sheet stayed presented and modal, with its backdrop painting.
-      // After a swipe the panel returns to rest and the scrim with it, over
-      // the sheet's own motion, so the reading waits for that rest.
+      // The sheet stayed presented and modal, with its backdrop painting,
+      // and waits at its peek below the detent it left. After a swipe the
+      // scrim returns to its resting opacity over the sheet's own motion, so
+      // the reading waits for that rest.
       await waitForSheetRest(page, fixture);
       await expect
         .poll(async () => readScrim(page, fixture), {
           message: `the ${fixture.name} sheet's scrim while the confirmation is open`,
         })
-        .toEqual({open: true, modal: true, opacity: 1, panelAtRest: true});
+        .toEqual({
+          open: true,
+          modal: true,
+          opacity: 1,
+          panelAtRest: true,
+          waits: true,
+        });
 
       await page.getByRole('button', {name: 'Keep editing'}).tap();
       await expect(confirmation(page)).toHaveCount(0);
@@ -220,15 +238,37 @@ for (const fixture of FIXTURES) {
           name: fixture.focusAfterKeepEditing,
         }),
       ).toBeFocused();
-      // Keep editing changes nothing of the sheet's own presentation.
+      // Keep editing returns the sheet to its detent with its scrim.
+      await waitForSheetRest(page, fixture);
       expect(await readScrim(page, fixture)).toEqual({
         open: true,
         modal: true,
         opacity: 1,
         panelAtRest: true,
+        waits: false,
       });
     });
   }
+
+  test(`${fixture.name}: Escape on the confirmation keeps editing, with focus where Keep editing puts it`, async ({
+    page,
+  }) => {
+    await openDirtySheet(page, fixture);
+    await requestClose(page, fixture, 'escape');
+    await expect(
+      page.getByRole('button', {name: 'Keep editing'}),
+    ).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(confirmation(page)).toHaveCount(0);
+    await expect(
+      page.getByRole('dialog', {name: fixture.sheetLabel}),
+    ).toBeVisible();
+    await expect(
+      page.getByRole(fixture.name === 'Tokenizer' ? 'textbox' : 'button', {
+        name: fixture.focusAfterKeepEditing,
+      }),
+    ).toBeFocused();
+  });
 
   test(`${fixture.name}: Discard after a swipe closes the sheet with its exit, and focus returns to the trigger`, async ({
     page,
@@ -247,3 +287,98 @@ for (const fixture of FIXTURES) {
     await expect(fixture.trigger(page)).toBeFocused();
   });
 }
+
+test.describe('BottomSheet: the confirmation layer', () => {
+  const STORY = 'core-bottomsheet--discard-confirmation';
+  const sheet = (page: Page) => page.locator('dialog[aria-label="New note"]');
+  const layer = (page: Page) =>
+    sheet(page).locator('dialog[role="alertdialog"]');
+  const note = (page: Page) => page.getByRole('textbox', {name: 'Note'});
+
+  async function openChangedNote(page: Page) {
+    await page.goto(
+      `${storybook.origin}/iframe.html?id=${STORY}&viewMode=story`,
+      {waitUntil: 'load'},
+    );
+    await page.getByRole('button', {name: 'Write a note'}).tap();
+    await expect(page.getByRole('dialog', {name: 'New note'})).toBeVisible();
+    await note(page).fill('Milk');
+    await note(page).focus();
+  }
+
+  async function askWithEscape(page: Page) {
+    await page.keyboard.press('Escape');
+    await expect(confirmation(page)).toBeVisible();
+  }
+
+  test('a modal alertdialog above the sheet, named by its heading and described by its paragraph', async ({
+    page,
+  }) => {
+    await openChangedNote(page);
+    await askWithEscape(page);
+    await expect(confirmation(page)).toHaveAccessibleDescription(
+      "Your note hasn't been saved.",
+    );
+    // The safe action takes focus; the layer is modal and above the sheet,
+    // so the sheet takes no press or focus.
+    await expect(
+      page.getByRole('button', {name: 'Keep editing'}),
+    ).toBeFocused();
+    expect(await layer(page).evaluate(node => node.matches(':modal'))).toBe(
+      true,
+    );
+    const box = await sheet(page)
+      .locator('.astryx-bottom-sheet')
+      .first()
+      .boundingBox();
+    if (box == null) {
+      throw new Error('the sheet panel has no box');
+    }
+    const atPeek = await page.evaluate(
+      ({x, y}) =>
+        document
+          .elementFromPoint(x, y)
+          ?.closest('dialog')
+          ?.getAttribute('role'),
+      {x: Math.round(box.x + box.width / 2), y: Math.round(box.y + 40)},
+    );
+    expect(atPeek).toBe('alertdialog');
+  });
+
+  test('Escape and a backdrop press keep editing, with focus back where it was', async ({
+    page,
+  }) => {
+    await openChangedNote(page);
+    await askWithEscape(page);
+    await page.keyboard.press('Escape');
+    await expect(confirmation(page)).toHaveCount(0);
+    await expect(page.getByRole('dialog', {name: 'New note'})).toBeVisible();
+    await expect(note(page)).toBeFocused();
+
+    await askWithEscape(page);
+    // The layer's backdrop, above the centered confirmation.
+    await page.touchscreen.tap(195, 12);
+    await expect(confirmation(page)).toHaveCount(0);
+    await expect(page.getByRole('dialog', {name: 'New note'})).toBeVisible();
+    await expect(note(page)).toBeFocused();
+  });
+
+  test('a press that crosses the backdrop edge dismisses nothing', async ({
+    page,
+  }) => {
+    await openChangedNote(page);
+    await askWithEscape(page);
+    const dialogBox = await confirmation(page).boundingBox();
+    if (dialogBox == null) {
+      throw new Error('the confirmation has no box');
+    }
+    await page.mouse.move(195, 12);
+    await page.mouse.down();
+    await page.mouse.move(
+      Math.round(dialogBox.x + dialogBox.width / 2),
+      Math.round(dialogBox.y + 12),
+    );
+    await page.mouse.up();
+    await expect(confirmation(page)).toBeVisible();
+  });
+});
