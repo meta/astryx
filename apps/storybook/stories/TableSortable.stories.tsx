@@ -11,6 +11,8 @@ import {
 } from '@astryxdesign/core/Table';
 import type {TableColumn, TableSortState} from '@astryxdesign/core/Table';
 import {useCollator} from '@astryxdesign/core';
+import {Button} from '@astryxdesign/core/Button';
+import {Icon} from '@astryxdesign/core/Icon';
 import {defineTheme, Theme} from '@astryxdesign/core/theme';
 
 // =============================================================================
@@ -335,7 +337,7 @@ const hiddenIndicatorTheme = defineTheme({
  * The same sorted table with the default indicator, with a theme that asks
  * the `table-sort-indicator` slot for a large glyph, and with a theme that
  * hides it. The large glyph grows while the Sort control and the header row
- * keep their height; the hidden glyph leaves no gap beside the label.
+ * keep their height; the hidden glyph keeps the Sort control at its size.
  */
 export const IndicatorSlotSize: Story = {
   render: () => {
@@ -374,4 +376,98 @@ export const IndicatorSlotSize: Story = {
       </div>
     );
   },
+};
+
+// =============================================================================
+// Sort header states (one rendered state per story, for screenshots)
+// =============================================================================
+
+function SortHeaderState({
+  initialSort = [],
+  hasHeaderControl = false,
+  focusesSortButton = false,
+}: {
+  initialSort?: TableSortState;
+  hasHeaderControl?: boolean;
+  focusesSortButton?: boolean;
+}) {
+  const [sort, setSort] = useState<TableSortState>(initialSort);
+  const sortPlugin = useTableSortable<Employee>({sort, onSortChange: setSort});
+  const stateColumns: TableColumn<Employee>[] = [
+    {key: 'name', header: 'Name', sortable: true},
+    {
+      key: 'role',
+      header: hasHeaderControl ? (
+        <span>
+          Role{' '}
+          <Button
+            label="About the role column"
+            icon={<Icon icon="info" />}
+            isIconOnly
+            variant="ghost"
+            size="sm"
+          />
+        </span>
+      ) : (
+        'Role'
+      ),
+      sortable: true,
+    },
+    {key: 'age', header: 'Age', sortable: true, align: 'end'},
+  ];
+  return (
+    <div
+      ref={
+        focusesSortButton
+          ? (wrapper: HTMLDivElement | null) => {
+              wrapper
+                ?.querySelector<HTMLButtonElement>('th button')
+                ?.focus({focusVisible: true});
+            }
+          : undefined
+      }>
+      <Table
+        data={employees}
+        columns={stateColumns}
+        idKey="id"
+        plugins={{sort: sortPlugin}}
+      />
+    </div>
+  );
+}
+
+/** Every column unsorted. */
+export const SortHeaderUnsorted: Story = {
+  render: () => <SortHeaderState />,
+};
+
+/** Name sorted ascending. */
+export const SortHeaderAscending: Story = {
+  render: () => (
+    <SortHeaderState
+      initialSort={[{sortKey: 'name', direction: 'ascending'}]}
+    />
+  ),
+};
+
+/** Name sorted descending. */
+export const SortHeaderDescending: Story = {
+  render: () => (
+    <SortHeaderState
+      initialSort={[{sortKey: 'name', direction: 'descending'}]}
+    />
+  ),
+};
+
+/**
+ * A sortable header that holds its own control, an info button, beside the
+ * Sort button. A click on the info button does not sort.
+ */
+export const SortHeaderWithControl: Story = {
+  render: () => <SortHeaderState hasHeaderControl />,
+};
+
+/** Keyboard focus on the Name column's Sort button. */
+export const SortHeaderKeyboardFocus: Story = {
+  render: () => <SortHeaderState focusesSortButton />,
 };

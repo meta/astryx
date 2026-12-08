@@ -439,6 +439,63 @@ describe('starting the heavy suites', () => {
     );
   });
 
+  describe('a head a push is about to replace (astryx/push-pending)', () => {
+    const pendingPush = (createdAt, state = 'pending') => ({
+      context: 'astryx/push-pending',
+      state,
+      description: 'ci-slot: a push is queued',
+      created_at: createdAt,
+    });
+    const start = async statuses => {
+      const stub = stubGithub({
+        pulls: [pull(1, 'h1')],
+        runs: [ciRun(11, 'h1')],
+        jobs: {11: deferredJobs},
+        statuses,
+      });
+      const said = await turn.startHeavy({
+        ...REVIEW,
+        ...stub,
+        owner: 'o',
+        repo: 'r',
+        pull: pull(1, 'h1'),
+      });
+      return {said, reruns: stub.calls.reRunWorkflow};
+    };
+
+    it('waits at an approved head with a fresh push-pending status', async () => {
+      const {said, reruns} = await start({
+        h1: [pendingPush('2026-11-17T13:50:00Z'), ...passed],
+      });
+      expect(reruns).toEqual([]);
+      expect(said).toContain(
+        'a push is pending (ci-slot: a push is queued), so its heavy suites wait for the new head',
+      );
+    });
+
+    it('re-runs when the push-pending status is older than 30 minutes', async () => {
+      const {reruns} = await start({
+        h1: [pendingPush('2026-11-17T13:20:00Z'), ...passed],
+      });
+      expect(reruns).toEqual([11]);
+    });
+
+    it('re-runs when the push-pending status is no longer pending', async () => {
+      const {reruns} = await start({
+        h1: [pendingPush('2026-11-17T13:55:00Z', 'success'), ...passed],
+      });
+      expect(reruns).toEqual([11]);
+    });
+
+    it("re-runs a new head: an older commit's status does not carry over", async () => {
+      const {reruns} = await start({
+        old: [pendingPush('2026-11-17T13:55:00Z')],
+        h1: passed,
+      });
+      expect(reruns).toEqual([11]);
+    });
+  });
+
   it("reads the newest run at the head, not an older head's", async () => {
     const stub = stubGithub({
       pulls: [pull(1, 'h1')],
@@ -487,6 +544,58 @@ describe('reviews GitHub re-binds to a new head', () => {
     expect(
       await both([appApproval('h1', BEFORE), appApproval('h1', AFTER)]),
     ).toEqual([true, true]);
+  });
+
+  it('says why the heavy turn passes or not', async () => {
+    const reasonForApp = async reviewApp => {
+      const pr = pull(1, 'h1');
+      const stub = stubGithub({
+        pulls: [pr],
+        statuses: {h1: passed},
+        reviews: {1: [appApproval('h1', BEFORE)]},
+      });
+      let reason = null;
+      await turn.heavyReviewPasses({
+        ...REVIEW,
+        ...stub,
+        reviewApp,
+        owner: 'o',
+        repo: 'r',
+        pull: pr,
+        onReason: text => (reason = text),
+      });
+      return reason;
+    };
+    const reasonFor = async (reviews, statuses = passed) => {
+      const pr = pull(1, 'h1');
+      const stub = stubGithub({
+        pulls: [pr],
+        statuses: {h1: statuses},
+        reviews: {1: reviews},
+      });
+      let reason = null;
+      await turn.heavyReviewPasses({
+        ...REVIEW,
+        ...stub,
+        owner: 'o',
+        repo: 'r',
+        pull: pr,
+        onReason: text => (reason = text),
+      });
+      return reason;
+    };
+    expect(await reasonFor([appApproval('h1', AFTER)])).toBe(
+      'an approval of this head counts',
+    );
+    expect(await reasonFor([appApproval('h1', BEFORE)])).toMatch(
+      /^no approval of this head since its push \(.+\) counts; the review app's verdict counts for this author$/,
+    );
+    await expect(reasonForApp('astracat-bot')).resolves.toMatch(
+      /; the review app is off$/,
+    );
+    expect(turn.reviewAppOn('astracat-bot[bot]')).toBe(true);
+    expect(turn.reviewAppOn('astracat-bot')).toBe(false);
+    expect(turn.reviewAppOn('a[bot], b[bot]')).toBe(false);
   });
 
   it('counts no review when the push time cannot be read', async () => {

@@ -599,9 +599,11 @@ export function useComboboxInternal<
   ]);
 
   // The scroll effect lives here, the highlight owner, so every consumer
-  // (Selector, CommandPalette) shares one hover/keyboard split (#6077).
+  // (Selector, CommandPalette) shares one hover/keyboard split (#6077). It
+  // follows the shown list. A held open's options mount later, so the opening
+  // option scrolls into view then.
   const highlightOnHover = useHighlightedOptionScroll({
-    isOpen,
+    isOpen: isListShown,
     highlightedIndex,
     setHighlightedIndex,
     getOptionId: getItemId,
