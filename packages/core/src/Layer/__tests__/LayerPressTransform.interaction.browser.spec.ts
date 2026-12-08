@@ -40,6 +40,9 @@ const desktop = {
 // quarter pixel or more.
 const TOLERANCE_PX = 0.02;
 
+// The press scale of Button.
+const PRESS_SCALE = 0.98;
+
 interface LayerBox {
   /** The rendered rectangle, transforms included. */
   readonly rect: ReadonlyArray<number>;
@@ -153,6 +156,15 @@ async function expectPressedUnscaled(
     await scaleOf(scaled),
     'the press does not scale the trigger',
   ).toBeCloseTo(1, 4);
+}
+
+/** Waits until the press scale on `scaled` has fully applied. */
+async function expectPressed(scaled: Locator) {
+  await expect
+    .poll(async () => scaleOf(scaled), {
+      message: 'the press scales the trigger',
+    })
+    .toBeCloseTo(PRESS_SCALE, 4);
 }
 
 /**
