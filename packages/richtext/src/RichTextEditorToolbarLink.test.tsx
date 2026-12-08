@@ -456,6 +456,214 @@ describe('RichTextEditorToolbar link popover', () => {
     );
   });
 
+  it('keeps a live auto-link at its own address when a range that runs past it is linked', async () => {
+    const editor = await renderEditor();
+    act(() => editor.getRootElement()?.focus());
+    await act(async () => {});
+    act(() => {
+      editor.update(
+        () => {
+          const paragraph = $createParagraphNode().append(
+            $createTextNode('See '),
+            $createAutoLinkNode('https://example.com/').append(
+              $createTextNode('https://example.com/'),
+            ),
+            $createTextNode(' today.'),
+          );
+          $getRoot().clear().append(paragraph);
+          const first = paragraph.getFirstDescendant<TextNode>();
+          const last = paragraph.getLastDescendant<TextNode>();
+          if (first == null || last == null) {
+            throw new Error('The paragraph holds no text');
+          }
+          const selection = $createRangeSelection();
+          selection.anchor.set(first.getKey(), 0, 'text');
+          selection.focus.set(last.getKey(), last.getTextContentSize(), 'text');
+          $setSelection(selection);
+        },
+        {discrete: true},
+      );
+    });
+    await act(async () => {});
+    const {field} = await openFromLinkButton();
+
+    fireEvent.change(field, {target: {value: 'https://valid.example/'}});
+    fireEvent.keyDown(field, {key: 'Enter'});
+
+    await waitFor(() =>
+      expect(linksIn(editor)).toEqual([
+        {url: 'https://valid.example/', target: '_blank', text: 'See '},
+        {
+          url: 'https://example.com/',
+          target: null,
+          text: 'https://example.com/',
+        },
+        {url: 'https://valid.example/', target: '_blank', text: ' today.'},
+      ]),
+    );
+  });
+
+  it('edits the live auto-links a selection made only of auto-links covers', async () => {
+    const editor = await renderEditor();
+    act(() => editor.getRootElement()?.focus());
+    await act(async () => {});
+    act(() => {
+      editor.update(
+        () => {
+          const one = $createTextNode('https://one.example/');
+          const two = $createTextNode('https://two.example/');
+          $getRoot()
+            .clear()
+            .append(
+              $createParagraphNode().append(
+                $createAutoLinkNode('https://one.example/').append(one),
+                $createAutoLinkNode('https://two.example/').append(two),
+              ),
+            );
+          const selection = $createRangeSelection();
+          selection.anchor.set(one.getKey(), 0, 'text');
+          selection.focus.set(two.getKey(), two.getTextContentSize(), 'text');
+          $setSelection(selection);
+        },
+        {discrete: true},
+      );
+    });
+    await act(async () => {});
+    const {field} = await openFromLinkButton();
+
+    fireEvent.change(field, {target: {value: 'https://valid.example/'}});
+    fireEvent.keyDown(field, {key: 'Enter'});
+
+    await waitFor(() =>
+      expect(linksIn(editor).map(link => link.url)).toEqual([
+        'https://valid.example/',
+        'https://valid.example/',
+      ]),
+    );
+  });
+
+  it('edits the live auto-links a selection covers across paragraphs', async () => {
+    const editor = await renderEditor();
+    act(() => editor.getRootElement()?.focus());
+    await act(async () => {});
+    act(() => {
+      editor.update(
+        () => {
+          const one = $createTextNode('https://one.example/');
+          const two = $createTextNode('https://two.example/');
+          $getRoot()
+            .clear()
+            .append(
+              $createParagraphNode().append(
+                $createAutoLinkNode('https://one.example/').append(one),
+              ),
+              $createParagraphNode().append(
+                $createAutoLinkNode('https://two.example/').append(two),
+              ),
+            );
+          const selection = $createRangeSelection();
+          selection.anchor.set(one.getKey(), 0, 'text');
+          selection.focus.set(two.getKey(), two.getTextContentSize(), 'text');
+          $setSelection(selection);
+        },
+        {discrete: true},
+      );
+    });
+    await act(async () => {});
+    const {field} = await openFromLinkButton();
+
+    fireEvent.change(field, {target: {value: 'https://valid.example/'}});
+    fireEvent.keyDown(field, {key: 'Enter'});
+
+    await waitFor(() =>
+      expect(linksIn(editor).map(link => link.url)).toEqual([
+        'https://valid.example/',
+        'https://valid.example/',
+      ]),
+    );
+  });
+
+  it('edits a live auto-link whose line a selection from the end of the line above covers', async () => {
+    const editor = await renderEditor();
+    act(() => editor.getRootElement()?.focus());
+    await act(async () => {});
+    act(() => {
+      editor.update(
+        () => {
+          const above = $createTextNode('Notes');
+          const words = $createTextNode('https://one.example/');
+          $getRoot()
+            .clear()
+            .append(
+              $createParagraphNode().append(above),
+              $createParagraphNode().append(
+                $createAutoLinkNode('https://one.example/').append(words),
+              ),
+            );
+          const selection = $createRangeSelection();
+          selection.anchor.set(
+            above.getKey(),
+            above.getTextContentSize(),
+            'text',
+          );
+          selection.focus.set(
+            words.getKey(),
+            words.getTextContentSize(),
+            'text',
+          );
+          $setSelection(selection);
+        },
+        {discrete: true},
+      );
+    });
+    await act(async () => {});
+    const {field} = await openFromLinkButton();
+
+    fireEvent.change(field, {target: {value: 'https://valid.example/'}});
+    fireEvent.keyDown(field, {key: 'Enter'});
+
+    await waitFor(() =>
+      expect(linksIn(editor).map(link => link.url)).toEqual([
+        'https://valid.example/',
+      ]),
+    );
+  });
+
+  it('edits a live auto-link the selection is inside', async () => {
+    const editor = await renderEditor();
+    act(() => editor.getRootElement()?.focus());
+    await act(async () => {});
+    act(() => {
+      editor.update(
+        () => {
+          const words = $createTextNode('https://example.com/');
+          $getRoot()
+            .clear()
+            .append(
+              $createParagraphNode().append(
+                $createTextNode('See '),
+                $createAutoLinkNode('https://example.com/').append(words),
+                $createTextNode(' today.'),
+              ),
+            );
+          words.select(0, words.getTextContentSize());
+        },
+        {discrete: true},
+      );
+    });
+    await act(async () => {});
+    const {field} = await openFromLinkButton();
+
+    fireEvent.change(field, {target: {value: 'https://valid.example/'}});
+    fireEvent.keyDown(field, {key: 'Enter'});
+
+    await waitFor(() =>
+      expect(linksIn(editor).map(link => link.url)).toEqual([
+        'https://valid.example/',
+      ]),
+    );
+  });
+
   it('keeps a refused auto-link as text when a refused URL is applied', async () => {
     const refused = 'data:text/plain,note';
     const editor = await renderEditor();

@@ -38,7 +38,9 @@ import {
   $createTextNode,
   $getSelection,
   $isRangeSelection,
+  $isTextNode,
   $setSelection,
+  type TextNode,
   type LexicalEditor,
   type RangeSelection,
 } from 'lexical';
@@ -93,6 +95,53 @@ export interface ToolbarLink {
   readonly apply: () => boolean;
   readonly remove: () => void;
   readonly cancel: () => void;
+}
+
+/**
+ * The live auto-links a range touches when the range also holds text outside
+ * them, with their link fields as they are now. A range whose only text is in
+ * auto-links edits them, so it gives none.
+ */
+function $liveAutoLinksCrossedBy(selection: RangeSelection): Array<{
+  autoLink: AutoLinkNode;
+  url: string;
+  target: string | null;
+  rel: string | null;
+}> {
+  const nodes = selection.getNodes();
+  const [start, end] = selection.isBackward()
+    ? [selection.focus, selection.anchor]
+    : [selection.anchor, selection.focus];
+  // getNodes() also returns a text node the range only touches at a paragraph
+  // edge. Count text only when the range covers at least one of its
+  // characters.
+  const coversText = (node: TextNode): boolean => {
+    const from = node.getKey() === start.key ? start.offset : 0;
+    const to =
+      node.getKey() === end.key ? end.offset : node.getTextContentSize();
+    return to > from;
+  };
+  const autoLinks = new Set<AutoLinkNode>();
+  let isOutsideAutoLink = false;
+  for (const node of nodes) {
+    const autoLink = $isAutoLinkNode(node) ? node : node.getParent();
+    if ($isAutoLinkNode(autoLink) && !autoLink.getIsUnlinked()) {
+      autoLinks.add(autoLink);
+    } else if ($isTextNode(node) && coversText(node)) {
+      // Only text counts: a range also enters the paragraphs and line breaks
+      // between auto-links.
+      isOutsideAutoLink = true;
+    }
+  }
+  if (!isOutsideAutoLink) {
+    return [];
+  }
+  return [...autoLinks].map(autoLink => ({
+    autoLink,
+    url: autoLink.getURL(),
+    target: autoLink.getTarget(),
+    rel: autoLink.getRel(),
+  }));
 }
 
 /**
@@ -244,10 +293,21 @@ export function useToolbarLink(
             return;
           }
         }
+        // An auto-link's text is its address. The toggle sets the new
+        // address on every link in the range. Put back the fields of each
+        // auto-link it crosses.
+        const keptAutoLinks = $isRangeSelection(selection)
+          ? $liveAutoLinksCrossedBy(selection)
+          : [];
         editor.dispatchCommand(TOGGLE_LINK_COMMAND, {
           url: href,
           ...linkAttributes,
         });
+        for (const {autoLink, url, target, rel} of keptAutoLinks) {
+          if (autoLink.isAttached()) {
+            autoLink.setURL(url).setTarget(target).setRel(rel);
+          }
+        }
       });
       return true;
     },
