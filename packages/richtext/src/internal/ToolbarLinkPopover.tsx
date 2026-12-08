@@ -109,8 +109,8 @@ function $linkKeys(): Set<string> {
 
 /**
  * A new link of only whitespace shows nothing. Tab still stops on it, and
- * the Markdown export writes it. One that joins two links Lexical merges is
- * kept, so they become one link.
+ * the Markdown export writes it. One that touches a link Lexical merges it
+ * into is kept, so the two become one link.
  */
 function $unwrapNewBlankLinks(linksBefore: Set<string>): void {
   for (const {node} of $dfs()) {
