@@ -42,7 +42,12 @@ function cutsItsLine(element: HTMLElement): boolean {
   let tallestText = 0;
   let hasNormalLine = false;
   for (const box of [element, ...element.querySelectorAll('*')]) {
-    if (box !== element && isLeftOut(box)) {
+    // A box that renders nothing, such as a `display: none` one, holds no
+    // text a reader sees.
+    if (
+      box !== element &&
+      (isLeftOut(box) || box.getClientRects().length === 0)
+    ) {
       continue;
     }
     const style = view?.getComputedStyle(box);

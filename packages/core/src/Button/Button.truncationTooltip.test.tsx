@@ -193,6 +193,15 @@ describe('Button label truncation tooltip', () => {
       fontSizeOf: (element: Element) => string | undefined = () => undefined,
     ) {
       const proto = window.HTMLElement.prototype;
+      // jsdom lays nothing out, so every box reports no client rects; a box
+      // a reader sees reports one here, and a `display: none` box none.
+      const realRects = proto.getClientRects;
+      proto.getClientRects = function (this: HTMLElement) {
+        const rects = [new DOMRect(0, 0, 10, clientHeight)];
+        return (this.style.display === 'none'
+          ? []
+          : rects) as unknown as DOMRectList;
+      };
       Object.defineProperty(proto, 'clientHeight', {
         configurable: true,
         get: () => clientHeight,
@@ -215,6 +224,7 @@ describe('Button label truncation tooltip', () => {
       // Removing the own property restores the Element getter.
       return () => {
         Reflect.deleteProperty(proto, 'clientHeight');
+        proto.getClientRects = realRects;
       };
     }
 
@@ -322,6 +332,31 @@ describe('Button label truncation tooltip', () => {
       expect(screen.getByRole('tooltip', {hidden: true})).toHaveTextContent(
         LABEL,
       );
+    });
+
+    it('shows nothing for a box inside the label that renders nothing', async () => {
+      // An empty `display: none` span with a 40px font in a fitting label.
+      const restoreWidth = withOverflow(false);
+      const restoreLine = withLabelLine(
+        20,
+        element => (isLabel(element) ? '20px' : undefined),
+        element =>
+          element instanceof HTMLElement && element.dataset.empty != null
+            ? '40px'
+            : undefined,
+      );
+      restore = () => {
+        restoreLine();
+        restoreWidth();
+      };
+      render(
+        <Button label={LABEL}>
+          {LABEL}
+          <span data-empty="" style={{display: 'none'}} />
+        </Button>,
+      );
+      await focusAndWait(screen.getByRole('button', {name: LABEL}));
+      expect(screen.queryByRole('tooltip', {hidden: true})).toBeNull();
     });
 
     it('shows nothing when the line passes its box by one pixel', async () => {
