@@ -6,7 +6,8 @@
  * @file useSheetGestures.ts
  * @input React hooks
  * @output useSheetGestures hook, its option/result types, and the height and
- *   end-inset formats a host renders for the layout split
+ *   end-inset formats a host renders for the layout split; for a sheet that
+ *   asks before a close, the wait at the peek (sheetCloseWait.ts)
  * @position Internal to BottomSheet; not exported from the core entry point.
  *   A dismiss edge and detents on a bottom-anchored surface are sheet
  *   concepts, so this is not a general primitive.
@@ -48,6 +49,9 @@
 // 1.4.4). The surfaces declare `pinch-zoom` in `touch-action`, and a second
 // finger ends any drag (yieldToPinch). There is no module-scope DOM access,
 // so the hook is SSR-safe. Reduced motion skips the settle transition.
+//
+// While the sheet asks before a close (`renderConfirmation`), it waits at its
+// peek. The hook hands the wait its own refs, in one list (SheetWaitParts).
 
 import {
   useCallback,
@@ -79,6 +83,11 @@ import {
   scrimOpacityForOffset,
 } from './snapOffsets';
 import {reducesMotion} from '../privateAttributes/reducedMotion.stylex';
+import {
+  createSheetCloseWait,
+  type SheetCloseWait,
+  type SheetRelease,
+} from './sheetCloseWait';
 
 /**
  * The stops a sheet of a given height rests at: offsets from fully-open in px,
@@ -434,6 +443,13 @@ export interface UseSheetGesturesOptions {
    * @default false
    */
   hasFixedHeight?: boolean;
+  /**
+   * Whether a standalone sheet asks before a close (`renderConfirmation`),
+   * false while another sheet covers it: while it is true and the sheet is
+   * open, the sheet waits at its peek. Undefined for a sheet that never asks,
+   * which creates no wait.
+   */
+  isAsking?: boolean;
 }
 
 /** A drag's close: the distance left to the closed position and the speed. */
@@ -581,6 +597,7 @@ export function useSheetGestures({
   onTravelStart,
   onScrimOpacity,
   hasFixedHeight = false,
+  isAsking,
 }: UseSheetGesturesOptions): UseSheetGesturesResult {
   const [dragOffset, setDragOffset] = useState(0);
   const [settledOffset, setSettledOffset] = useState(0);
@@ -831,8 +848,16 @@ export function useSheetGestures({
       previousHeight === renderedHeight ? previousHeight : renderedHeight,
     );
   }, []);
+  const closeWaitRef = useRef<SheetCloseWait | null>(null);
+  // The release of the swipe that last asked to close the sheet, for the
+  // wait at the peek to continue.
+  const releaseRef = useRef<SheetRelease | null>(null);
   const sheetRef = useCallback(
     (node: HTMLElement | null) => {
+      // A sheet that is hidden or unmounted keeps no wait.
+      if (node == null) {
+        closeWaitRef.current?.clear();
+      }
       observerRef.current?.disconnect();
       observerRef.current = null;
       sheetElRef.current = node;
@@ -863,7 +888,13 @@ export function useSheetGestures({
     [recordSheetHeight],
   );
   // Releases the height observer on unmount.
-  useEffect(() => () => observerRef.current?.disconnect(), []);
+  useEffect(
+    () => () => {
+      observerRef.current?.disconnect();
+      closeWaitRef.current?.clear();
+    },
+    [],
+  );
 
   // Reset to the tallest detent each time the sheet re-opens.
   useEffect(() => {
@@ -1257,6 +1288,7 @@ export function useSheetGestures({
           peekOffset,
         );
         setTouchDragDismissal({isTouch, pending: true, exit});
+        releaseRef.current = {offset, velocity, isTouch};
         onDismissRef.current();
       };
       if (isTouch) {
@@ -2112,6 +2144,42 @@ export function useSheetGestures({
       handleLostPointerCapture,
     ],
   );
+
+  // Syncs the wait at the peek with the asking after each commit that can
+  // move it. The commit that starts asking is one: the wait spends the
+  // release that asked. The end of a drag is one: asking that starts during
+  // the drag waits for it. A new sheet height, from a resize or a rotation,
+  // and new snap points are others: the waiting sheet follows its peek.
+  // Effect: synchronizes the panel's animator with the sheet's asking. Not a
+  // callback, ref callback or CSS because the asking starts in the sheet's own
+  // update, and the move continues the release on a spring.
+  useLayoutEffect(() => {
+    if (closeWaitRef.current == null) {
+      if (!isOpenRequested || isAsking == null) {
+        return;
+      }
+      closeWaitRef.current = createSheetCloseWait([
+        sheetElRef,
+        measureHeight,
+        resolveDetents,
+        offscreenBlockEndInsetRef,
+        activeOffsetRef,
+        dragStateRef,
+        releaseRef,
+      ]);
+    }
+    closeWaitRef.current.sync(isOpenRequested, isOpen && !!isAsking);
+  }, [
+    isAsking,
+    isDragging,
+    isOpen,
+    isOpenRequested,
+    measureHeight,
+    refusedDismissalCount,
+    resolveDetents,
+    sheetHeight,
+    snapHeights,
+  ]);
 
   return {
     sheetRef,

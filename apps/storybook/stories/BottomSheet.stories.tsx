@@ -3,8 +3,8 @@
 /**
  * @file BottomSheet.stories.tsx
  * @input BottomSheet, content primitives, and controlled story state
- * @output BottomSheet examples plus keyboard delegation, nested-layer
- *   Escape, and exit-focus browser fixtures
+ * @output BottomSheet examples, including a discard confirmation, plus
+ *   keyboard delegation, nested-layer Escape, and exit-focus browser fixtures
  * @position Storybook coverage for BottomSheet presentation and interaction
  */
 
@@ -20,7 +20,7 @@ import {Button} from '@astryxdesign/core/Button';
 import {Divider} from '@astryxdesign/core/Divider';
 import {Heading} from '@astryxdesign/core/Heading';
 import {Section} from '@astryxdesign/core/Section';
-import {VStack} from '@astryxdesign/core/Stack';
+import {HStack, VStack} from '@astryxdesign/core/Stack';
 import {Text} from '@astryxdesign/core/Text';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {TextArea} from '@astryxdesign/core/TextArea';
@@ -394,6 +394,218 @@ export const FormPurpose: Story = {
               <Button label="Save changes" onClick={() => setIsOpen(false)} />
             </VStack>
           </Section>
+        </BottomSheet>
+      </>
+    );
+  },
+};
+
+/** The confirmation a note sheet asks with before it discards a changed note. */
+function DiscardNoteConfirmation({
+  onConfirm,
+  onDismiss,
+}: {
+  onConfirm: () => void;
+  onDismiss: () => void;
+}) {
+  return (
+    <VStack gap={4}>
+      <Heading level={2}>Discard changes?</Heading>
+      <Text as="p" color="secondary">
+        Your note hasn&apos;t been saved.
+      </Text>
+      <Button
+        label="Discard changes"
+        variant="destructive"
+        onClick={onConfirm}
+      />
+      <Button label="Keep editing" onClick={onDismiss} data-autofocus />
+    </VStack>
+  );
+}
+
+/**
+ * A sheet that edits a draft asks before a dismissal discards it. Its
+ * `renderConfirmation` returns the confirmation while the note is changed,
+ * so the sheet shows it above itself and waits low, at its peek. Keep
+ * editing brings it back; Discard changes lets it leave from there. With no
+ * changes, the sheet just closes.
+ */
+export const DiscardConfirmation: Story = {
+  name: 'Discard confirmation',
+  render: function DiscardConfirmationRender() {
+    const [isOpen, setIsOpen] = useState(false);
+    const [note, setNote] = useState('');
+    const close = () => {
+      setIsOpen(false);
+      setNote('');
+    };
+    return (
+      <>
+        <Button label="Write a note" onClick={() => setIsOpen(true)} />
+        <BottomSheet
+          isOpen={isOpen}
+          onOpenChange={next => (next ? setIsOpen(true) : close())}
+          renderConfirmation={answers =>
+            note === '' ? null : <DiscardNoteConfirmation {...answers} />
+          }
+          label="New note"
+          height="tall">
+          <Section padding={4}>
+            <VStack gap={4}>
+              <Heading level={3}>New note</Heading>
+              <TextArea label="Note" rows={4} value={note} onChange={setNote} />
+              <Button label="Save" variant="primary" onClick={close} />
+            </VStack>
+          </Section>
+        </BottomSheet>
+      </>
+    );
+  },
+};
+
+/** The sheet layouts the snap-point discard fixture offers. */
+const DISCARD_LAYOUTS = {
+  'Peek and half': {height: 'tall', snapPoints: ['96px', '50%']},
+  'Peek only': {height: 'tall', snapPoints: ['96px']},
+  Half: {height: 'tall', snapPoints: [0.5]},
+  Hug: {height: 'hug'},
+} as const satisfies Record<
+  string,
+  Pick<ComponentProps<typeof BottomSheet>, 'snapPoints' | 'height'>
+>;
+
+/**
+ * The discard confirmation on tall sheets with snap points and on a short
+ * sheet, for the browser proofs of where a sheet waits: at a peek detent, a
+ * quarter in view when its shortest stop is a working height, and its grab
+ * handle on a sheet shorter than a 96px peek. "Use a 120px peek" in the confirmation
+ * gives the sheet new snap points while it waits.
+ */
+export const DiscardConfirmationSnapPoints: Story = {
+  name: 'Discard confirmation: snap points',
+  render: function DiscardConfirmationSnapPointsRender() {
+    const [layout, setLayout] =
+      useState<keyof typeof DISCARD_LAYOUTS>('Peek and half');
+    const [snapPoints, setSnapPoints] = useState<
+      ComponentProps<typeof BottomSheet>['snapPoints'] | null
+    >(null);
+    const [isOpen, setIsOpen] = useState(false);
+    const [note, setNote] = useState('');
+    const close = () => {
+      setIsOpen(false);
+      setNote('');
+      setSnapPoints(null);
+    };
+    const sheetLayout = DISCARD_LAYOUTS[layout];
+    return (
+      <VStack gap={4}>
+        <HStack gap={2}>
+          {Object.keys(DISCARD_LAYOUTS).map(name => (
+            <Button
+              key={name}
+              label={name}
+              variant={name === layout ? 'primary' : 'secondary'}
+              onClick={() => setLayout(name as keyof typeof DISCARD_LAYOUTS)}
+            />
+          ))}
+        </HStack>
+        <Button label="Write a note" onClick={() => setIsOpen(true)} />
+        <BottomSheet
+          isOpen={isOpen}
+          onOpenChange={next => (next ? setIsOpen(true) : close())}
+          renderConfirmation={({onConfirm, onDismiss}) =>
+            note === '' ? null : (
+              <VStack gap={4}>
+                <DiscardNoteConfirmation
+                  onConfirm={onConfirm}
+                  onDismiss={onDismiss}
+                />
+                {'snapPoints' in sheetLayout && (
+                  <Button
+                    label="Use a 120px peek"
+                    onClick={() => setSnapPoints(['120px', '50%'])}
+                  />
+                )}
+              </VStack>
+            )
+          }
+          label="New note"
+          {...sheetLayout}
+          {...(snapPoints != null && {snapPoints})}>
+          <Section padding={4}>
+            {layout === 'Hug' ? (
+              // Short enough that the sheet is under a 96px peek.
+              <CheckboxInput
+                label="Pinned"
+                value={note !== ''}
+                onChange={isPinned => setNote(isPinned ? 'Pinned' : '')}
+              />
+            ) : (
+              <TextInput label="Note" value={note} onChange={setNote} />
+            )}
+          </Section>
+        </BottomSheet>
+      </VStack>
+    );
+  },
+};
+
+/**
+ * Two stacked sheets: Project opens Edit note above it, and Project recedes.
+ * Edit note edits a draft. A pull past its close point, Escape or a scrim
+ * tap with a changed note asks first, through its `renderConfirmation`. Only
+ * the top sheet waits at its peek; Project stays covered and receded beneath
+ * it. Keep editing brings Edit note back; Discard changes lets it leave from
+ * the peek, and Project comes back to the top. With no changes, Edit note
+ * just closes.
+ */
+export const StackedDiscardConfirmation: Story = {
+  name: 'Stacked sheets: discard confirmation',
+  render: function StackedDiscardConfirmationRender() {
+    const [isProjectOpen, setIsProjectOpen] = useState(false);
+    const [isNoteOpen, setIsNoteOpen] = useState(false);
+    const [note, setNote] = useState('');
+    const closeNote = () => {
+      setIsNoteOpen(false);
+      setNote('');
+    };
+    return (
+      <>
+        <Button label="Open project" onClick={() => setIsProjectOpen(true)} />
+        <BottomSheet
+          isOpen={isProjectOpen}
+          onOpenChange={setIsProjectOpen}
+          label="Project"
+          height="tall">
+          <Section padding={4}>
+            <VStack gap={4}>
+              <Heading level={3}>Project</Heading>
+              <Text>Notes, tasks and files for the launch.</Text>
+              <Button label="Edit note" onClick={() => setIsNoteOpen(true)} />
+            </VStack>
+          </Section>
+          <BottomSheet
+            isOpen={isNoteOpen}
+            onOpenChange={next => (next ? setIsNoteOpen(true) : closeNote())}
+            renderConfirmation={answers =>
+              note === '' ? null : <DiscardNoteConfirmation {...answers} />
+            }
+            label="Edit note"
+            height="tall">
+            <Section padding={4}>
+              <VStack gap={4}>
+                <Heading level={3}>Edit note</Heading>
+                <TextArea
+                  label="Note"
+                  rows={4}
+                  value={note}
+                  onChange={setNote}
+                />
+                <Button label="Save" variant="primary" onClick={closeNote} />
+              </VStack>
+            </Section>
+          </BottomSheet>
         </BottomSheet>
       </>
     );

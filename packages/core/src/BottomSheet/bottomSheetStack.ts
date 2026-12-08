@@ -1844,7 +1844,9 @@ function flushPendingDrops(): void {
 /**
  * The open sheet directly beneath `key`: its dialog, and a way to move focus
  * into it. Null when nothing open is beneath. A closing top sheet asks this
- * to return focus into the sheet it reveals.
+ * to return focus into the sheet it reveals. While that sheet asks before a
+ * close, the dialog is its confirmation layer, the one dialog that is a
+ * child of its own: focus goes back nowhere else.
  */
 export function getBottomSheetBeneath(
   key: object,
@@ -1858,7 +1860,12 @@ export function getBottomSheetBeneath(
     const entry = order[below];
     const element = entry.getElement();
     if (entry.isOpen && element != null) {
-      return {element, focus: () => entry.focus('reveal')};
+      return {
+        element:
+          element.querySelector<HTMLDialogElement>(':scope > dialog') ??
+          element,
+        focus: () => entry.focus('reveal'),
+      };
     }
   }
   return null;
@@ -1869,7 +1876,7 @@ export function getBottomSheetBeneath(
 // keyboard's, and it moves the document under a fixed sheet. useMobileKeyboard
 // brings the field into view within the sheet instead.
 /** A field in a sheet nested in this content belongs to that sheet. */
-function focusFirstEligibleAutofocus(panel: HTMLElement): boolean {
+export function focusFirstEligibleAutofocus(panel: HTMLElement): boolean {
   const dialog = panel.closest('dialog');
   for (const candidate of panel.querySelectorAll<HTMLElement>(
     '[data-autofocus]',

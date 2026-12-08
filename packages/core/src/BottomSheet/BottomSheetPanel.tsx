@@ -629,6 +629,12 @@ interface BottomSheetPanelProps extends BaseProps<HTMLDivElement> {
    * panel and carries no other ref.
    */
   handleRef?: Ref<HTMLDivElement>;
+  /**
+   * Whether a standalone sheet that asks before a close is asking, false
+   * while another sheet covers it (useSheetGestures). Undefined for a sheet
+   * that never asks.
+   */
+  isAsking?: boolean;
   onMotionStart?: (motion: BottomSheetPanelMotion) => void;
   onMotionComplete?: (motion: BottomSheetPanelMotion) => void;
 }
@@ -808,6 +814,7 @@ export function BottomSheetPanel({
   onScrimFade,
   onElementChange,
   handleRef,
+  isAsking,
   onMotionStart,
   onMotionComplete,
   ...props
@@ -939,6 +946,7 @@ export function BottomSheetPanel({
     },
     onScrimOpacity,
     hasFixedHeight: consumerHeight != null,
+    isAsking,
   });
 
   const {getViewportProps, getContentProps} = useScrollableArea({

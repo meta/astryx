@@ -49,7 +49,10 @@ import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {useAnnounce} from '../hooks/useAnnounce';
 import {useAnnounceRenderedText} from '../hooks/useAnnounceRenderedText';
 import {Text} from '../Text/Text';
-import {SheetConfirmation} from '../internal/SheetConfirmation';
+import {
+  SheetConfirmation,
+  SheetConfirmationContent,
+} from '../internal/SheetConfirmation';
 import {
   hasSameSelection,
   nameSheetDraftChange,
@@ -263,7 +266,8 @@ export interface TokenizerBottomSheetProps<T extends SearchableItem> {
  * person made (Save, swipe, scrim, Escape) clears the query so the next open
  * lists the bootstrap set, while a close the field forced (becoming disabled
  * while open) keeps it. A swipe, scrim or Escape close of a changed draft is
- * routed to the content first, which asks before discarding.
+ * asked first through the sheet's `renderConfirmation`, which answers with
+ * the discard confirmation while the draft the content reports is changed.
  */
 export function TokenizerBottomSheet<T extends SearchableItem>({
   isOpen,
@@ -276,10 +280,16 @@ export function TokenizerBottomSheet<T extends SearchableItem>({
   // this handle, from the closing event, so a close the field forces by
   // becoming disabled (which never comes through here) keeps it.
   const clearQueryRef = useRef<(() => void) | null>(null);
-  // Set by the content: a dismissal asks first while the draft is changed.
-  const requestDismissRef = useRef<(() => void) | null>(null);
+  // Set by the content: moves focus to its search field.
+  const focusSearchRef = useRef<(() => void) | null>(null);
+  // Whether the draft differs from the selection at open, which the content
+  // reports from each handler that changes the draft. The sheet mounts with
+  // each open, and a close the person makes ends the draft.
+  const [isDraftDirty, setIsDraftDirty] = useState(false);
+  const t = useComponentTranslator();
   const closeSheet = () => {
     clearQueryRef.current?.();
+    setIsDraftDirty(false);
     onOpenChange(false);
   };
   return (
@@ -288,12 +298,29 @@ export function TokenizerBottomSheet<T extends SearchableItem>({
       onOpenChange={next => {
         if (next) {
           onOpenChange(true);
-        } else if (requestDismissRef.current != null) {
-          requestDismissRef.current();
         } else {
           closeSheet();
         }
       }}
+      // A swipe, scrim or Escape close asks first while the draft is changed.
+      // Discard changes closes the sheet; every other way out of the
+      // confirmation returns focus to the search field, where the sheet's own
+      // reading order starts.
+      renderConfirmation={({onConfirm, onDismiss}) =>
+        isDraftDirty ? (
+          <SheetConfirmationContent
+            title={t('@astryx.tokenizer.discardChangesTitle')}
+            description={t('@astryx.tokenizer.discardChangesDescription', {
+              label,
+            })}
+            cancelLabel={t('@astryx.tokenizer.keepEditing')}
+            actionLabel={t('@astryx.tokenizer.discardChanges')}
+            onConfirm={onConfirm}
+            onDismiss={onDismiss}
+            onKeepEditing={() => focusSearchRef.current?.()}
+          />
+        ) : null
+      }
       finalFocusRef={finalFocusRef}
       label={label}
       height="tall"
@@ -303,7 +330,8 @@ export function TokenizerBottomSheet<T extends SearchableItem>({
         isOpen={isOpen}
         label={label}
         clearQueryRef={clearQueryRef}
-        requestDismissRef={requestDismissRef}
+        focusSearchRef={focusSearchRef}
+        onDraftDirtyChange={setIsDraftDirty}
         onCloseSheet={closeSheet}
       />
     </BottomSheet>
@@ -318,8 +346,10 @@ type TokenizerSheetContentProps<T extends SearchableItem> = Omit<
 > & {
   /** Set by the content: clears and reports its query; called on a user close. */
   clearQueryRef: RefObject<(() => void) | null>;
-  /** Set by the content: a swipe, scrim or Escape close, which asks first while the draft is changed. */
-  requestDismissRef: RefObject<(() => void) | null>;
+  /** Set by the content: moves focus to its search field. */
+  focusSearchRef: RefObject<(() => void) | null>;
+  /** Reports whether the draft differs from the selection at open. */
+  onDraftDirtyChange: (isDirty: boolean) => void;
   /** Close the sheet as the person's own act. */
   onCloseSheet: () => void;
 };
@@ -328,7 +358,8 @@ function TokenizerSheetContent<T extends SearchableItem>({
   isOpen,
   initialQuery,
   clearQueryRef,
-  requestDismissRef,
+  focusSearchRef,
+  onDraftDirtyChange,
   onCloseSheet,
   label,
   searchSource,
@@ -367,8 +398,6 @@ function TokenizerSheetContent<T extends SearchableItem>({
   // sheet makes goes through `useAnnounce`, called inside the sheet's
   // dialog, so FR14 routes the words into it while the sheet is open.
   const [isClearConfirmationOpen, setIsClearConfirmationOpen] = useState(false);
-  const [isDiscardConfirmationOpen, setIsDiscardConfirmationOpen] =
-    useState(false);
   const clearAllRef = useRef<HTMLButtonElement>(null);
   const announce = useAnnounce();
   const closeClearConfirmation = (confirmed: boolean) => {
@@ -379,13 +408,6 @@ function TokenizerSheetContent<T extends SearchableItem>({
       announce(t('@astryx.tokenizer.allRemoved'));
     }
   };
-  // Keep editing: the confirmation is gone, and focus returns to the search
-  // field, where the sheet's own reading order starts.
-  const closeDiscardConfirmation = () => {
-    // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- the confirmation must be gone before focus moves back into the sheet
-    flushSync(() => setIsDiscardConfirmationOpen(false));
-    searchRef.current?.focus({preventScroll: true});
-  };
 
   // ---- draft ----
   // One open sheet edits one draft. The caller's `value` is unchanged until
@@ -395,6 +417,12 @@ function TokenizerSheetContent<T extends SearchableItem>({
   const [draftValue, setDraftValue] = useState<T[]>(() => [...value]);
   const lastDraftChangeRef = useRef<SheetDraftChange<T> | null>(null);
   const isDraftDirty = !hasSameSelection(valueAtOpen, draftValue);
+  // The draft changes only through this, from the handlers below; each change
+  // reports whether the draft now differs from the selection at open.
+  const changeDraft = (next: T[]) => {
+    setDraftValue(next);
+    onDraftDirtyChange(!hasSameSelection(valueAtOpen, next));
+  };
   const selectedIds = useMemo(
     () => new Set(draftValue.map(v => v.id)),
     [draftValue],
@@ -476,7 +504,6 @@ function TokenizerSheetContent<T extends SearchableItem>({
       setDraftValue([...value]);
       setRenderedItemCount(LIST_RENDER_BATCH_SIZE);
       setIsClearConfirmationOpen(false);
-      setIsDiscardConfirmationOpen(false);
       // An open lists the bootstrap set, or searches a query kept across a
       // close the field forced (FR18), and that load is pending; a kept
       // query below the threshold leaves nothing pending, since no search
@@ -719,17 +746,10 @@ function TokenizerSheetContent<T extends SearchableItem>({
     onChangeQuery?.(next);
   };
 
-  // A swipe, scrim or Escape close: asks first while the draft is changed.
   useImperativeHandle(
-    requestDismissRef,
-    () => () => {
-      if (isDraftDirty) {
-        setIsDiscardConfirmationOpen(true);
-      } else {
-        onCloseSheet();
-      }
-    },
-    [isDraftDirty, onCloseSheet],
+    focusSearchRef,
+    () => () => searchRef.current?.focus({preventScroll: true}),
+    [],
   );
 
   const handleSave = () => {
@@ -909,7 +929,7 @@ function TokenizerSheetContent<T extends SearchableItem>({
               onClick={() => {
                 const base = {id: trimmedQuery, label: trimmedQuery};
                 const createdItem = base as T;
-                setDraftValue(current => [...current, createdItem]);
+                changeDraft([...draftValue, createdItem]);
                 lastDraftChangeRef.current = {
                   item: createdItem,
                   type: 'create',
@@ -1000,8 +1020,10 @@ function TokenizerSheetContent<T extends SearchableItem>({
                         return;
                       }
                       if (isSelected) {
-                        setDraftValue(current =>
-                          current.filter(selected => selected.id !== item.id),
+                        changeDraft(
+                          draftValue.filter(
+                            selected => selected.id !== item.id,
+                          ),
                         );
                         lastDraftChangeRef.current = {item, type: 'remove'};
                         announce(
@@ -1010,7 +1032,7 @@ function TokenizerSheetContent<T extends SearchableItem>({
                           }),
                         );
                       } else {
-                        setDraftValue(current => [...current, item]);
+                        changeDraft([...draftValue, item]);
                         lastDraftChangeRef.current = {item, type: 'add'};
                         announce(
                           t('@astryx.tokenizer.tokenAdded', {
@@ -1095,30 +1117,10 @@ function TokenizerSheetContent<T extends SearchableItem>({
             // `remove` when it is the last edit that holds.
             const lastItem = draftValue[draftValue.length - 1];
             if (lastItem != null) {
-              setDraftValue([]);
+              changeDraft([]);
               lastDraftChangeRef.current = {item: lastItem, type: 'remove'};
             }
             closeClearConfirmation(true);
-          }}
-        />
-      )}
-      {isDiscardConfirmationOpen && (
-        <SheetConfirmation
-          isOpen
-          onOpenChange={next => {
-            if (!next) {
-              closeDiscardConfirmation();
-            }
-          }}
-          title={t('@astryx.tokenizer.discardChangesTitle')}
-          description={t('@astryx.tokenizer.discardChangesDescription', {
-            label,
-          })}
-          cancelLabel={t('@astryx.tokenizer.keepEditing')}
-          actionLabel={t('@astryx.tokenizer.discardChanges')}
-          onAction={() => {
-            setIsDiscardConfirmationOpen(false);
-            onCloseSheet();
           }}
         />
       )}
