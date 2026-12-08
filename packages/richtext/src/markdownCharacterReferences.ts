@@ -647,9 +647,9 @@ export function $unwrapRefusedLinks(node: ElementNode): void {
  * typed shortcut, an auto-link match or a script. It registers a transform on
  * each link class in `nodes` (LinkNode and its subclasses, a caller's own
  * included). A link becomes its own children. An auto-link is marked
- * unlinked instead, because its plugin would link the same text again: it
- * renders as plain text, and the plugin leaves it alone. The node stays an
- * unlinked auto-link with its URL, which the toolbar still reads as a link.
+ * unlinked and loses its URL instead, because its plugin would link the same
+ * text again: it renders as plain text, the plugin leaves it alone, and no
+ * reader of the node gets the refused URL.
  * RichTextEditor and RichTextView both pass the node list they give the
  * editor, so the editor and the view show the same links.
  */
@@ -670,8 +670,13 @@ export function refusedLinksExtension(
             return;
           }
           if ($isAutoLinkNode(link)) {
+            // Write only on a change, so the transform does not mark the
+            // node dirty again and run forever.
             if (!link.getIsUnlinked()) {
               link.setIsUnlinked(true);
+            }
+            if (link.getURL() !== '') {
+              link.setURL('');
             }
             return;
           }

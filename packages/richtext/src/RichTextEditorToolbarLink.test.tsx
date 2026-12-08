@@ -16,7 +16,7 @@ import {beforeAll, describe, expect, it, vi} from 'vitest';
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {useEffect, type ReactElement} from 'react';
 import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
-import {$createLinkNode, $isLinkNode} from '@lexical/link';
+import {$createAutoLinkNode, $createLinkNode, $isLinkNode} from '@lexical/link';
 import {
   $createParagraphNode,
   $createTextNode,
@@ -77,7 +77,10 @@ async function renderEditor(
  * selected. With `link`: "See the docs today.", "the docs" linked to
  * https://example.com/docs and selected.
  */
-async function seed(editor: LexicalEditor, {link = false} = {}) {
+async function seed(
+  editor: LexicalEditor,
+  {link = false, autoLinkTo = null as string | null} = {},
+) {
   // jsdom collapses the page's selection into an element that takes focus
   // and reports it a task later: let that land before selecting.
   act(() => editor.getRootElement()?.focus());
@@ -89,7 +92,15 @@ async function seed(editor: LexicalEditor, {link = false} = {}) {
         root.clear();
         const paragraph = $createParagraphNode();
         root.append(paragraph);
-        if (link) {
+        if (autoLinkTo != null) {
+          const words = $createTextNode('the docs');
+          paragraph.append(
+            $createTextNode('See '),
+            $createAutoLinkNode(autoLinkTo).append(words),
+            $createTextNode(' today.'),
+          );
+          words.select(0, words.getTextContentSize());
+        } else if (link) {
           const words = $createTextNode('the docs');
           paragraph.append(
             $createTextNode('See '),
@@ -108,7 +119,9 @@ async function seed(editor: LexicalEditor, {link = false} = {}) {
   });
   await act(async () => {});
   expect(editor.getRootElement()).toHaveFocus();
-  expect(document.getSelection()?.toString()).toBe(link ? 'the docs' : 'Ship');
+  expect(document.getSelection()?.toString()).toBe(
+    link || autoLinkTo != null ? 'the docs' : 'Ship',
+  );
 }
 
 function selectedText(editor: LexicalEditor): string {
@@ -291,6 +304,19 @@ describe('RichTextEditorToolbar link popover', () => {
       expect(button).toHaveAttribute('aria-expanded', 'false'),
     );
     expect(editor.getRootElement()).toHaveFocus();
+  });
+
+  it('offers no refused auto-link destination to edit, and stores none', async () => {
+    // A destination core Markdown refuses as a link.
+    const refused = 'data:text/plain,note';
+    const editor = await renderEditor();
+    await seed(editor, {autoLinkTo: refused});
+    const {field} = await openFromLinkButton();
+
+    expect(field).not.toHaveValue(refused);
+    expect(JSON.stringify(editor.getEditorState().toJSON())).not.toContain(
+      refused,
+    );
   });
 
   it('applies the URL on Enter and gives the editor back its focus', async () => {
