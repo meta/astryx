@@ -1495,6 +1495,18 @@ jobs:
           git fetch origin "${{ github.event.pull_request.base.sha }}" --depth=1
           node scripts/check-knowledge.mjs --base "${{ github.event.pull_request.base.sha }}"
 
+      # A new public component or hook in Core or Lab ships an example on the
+      # docsite (architecture:knowledge-contracts INV34). The step reads
+      # source at the base and the head; it needs no build.
+      - name: Check new exports have docsite examples
+        if: >-
+          matrix.shard == 1 &&
+          github.event_name == 'pull_request' &&
+          steps.scope.outputs.docsite_only != 'true' &&
+          steps.scope.outputs.spec_only != 'true' &&
+          steps.scope.outputs.tooling_only != 'true'
+        run: node scripts/check-new-export-examples.mjs --base "${{ github.event.pull_request.base.sha }}"
+
       - name: Check copyright headers
         if: matrix.shard == 1 && steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
         run: ./scripts/add-copyright.sh --check

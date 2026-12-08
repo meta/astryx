@@ -233,14 +233,19 @@ each finding at its file and line.
 - **d. Public boundary.** No internal or private context in source, tests,
   fixtures, Changesets, commit messages, branch names, or pull request text
   ([Public repository boundary](#public-repository-boundary)).
-- **e. New public hook.** Each public hook has a minimal, runnable example: a
-  live template block that names the hook in `exampleFor` or `alsoExampleFor`.
-  A public hook is a hook that a package exports from a published entry point,
-  so a new hook export makes one. Motion and gesture
-  hooks count. A public hook without a conforming example is a docs gap that an
+- **e. New public component or hook.** Each component or hook that a pull
+  request adds to the Core or Lab entry point has a docs entry and an example on
+  its docsite page: a live template block that names it in `exampleFor` or
+  `alsoExampleFor`. A component's page may instead show a `kind: 'setup'` doc
+  example; a hook needs the live block. CI's
+  `node scripts/check-new-export-examples.mjs --base <base>` step fails the pull
+  request otherwise. The owner's direction (2026-12-08): "can we make sure all
+  new components and hooks get examples that show up on the docsite". A hook's
+  example is minimal and demonstrates the hook. Motion and gesture hooks count. A
+  public component or hook that already has no example is a docs gap that an
   issue tracks
   ([`architecture:knowledge-contracts`](../architecture/knowledge-contracts.md#consumer-docs)
-  INV28 and DEC-16).
+  INV28, INV34, DEC-16 and DEC-25).
 - **f. Comments.** New or changed comments in `packages/*/src/**`, Lab
   included, explain only a reason, a constraint, an invariant, or a platform
   quirk. They do not narrate the code, restate names, or cite pull requests,

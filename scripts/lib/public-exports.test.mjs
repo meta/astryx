@@ -1,0 +1,101 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+import {describe, expect, it} from 'vitest';
+import {readPublicExports} from './public-exports.mjs';
+
+/** @param {Record<string, string>} files */
+const reader = files => ({
+  /** @param {string} file */
+  read: file => files[file] ?? null,
+});
+
+/** @param {Record<string, string>} files */
+const kinds = files =>
+  Object.fromEntries(
+    readPublicExports(reader(files), 'pkg/src/index.ts').map(e => [
+      e.name,
+      e.kind,
+    ]),
+  );
+
+describe('readPublicExports', () => {
+  it('follows star and named re-exports to each declaration', () => {
+    expect(
+      kinds({
+        'pkg/src/index.ts':
+          "export * from './Chip';\nexport {Row as TableRow} from './Table/Row';",
+        'pkg/src/Chip/index.ts':
+          "export {Chip} from './Chip';\nexport type {ChipProps} from './Chip';",
+        'pkg/src/Chip/Chip.tsx':
+          'export function Chip() { return null; }\nexport interface ChipProps {}',
+        'pkg/src/Table/Row.tsx': 'export const Row = () => null;',
+      }),
+    ).toEqual({Chip: 'component', TableRow: 'component'});
+  });
+
+  it('classifies hooks, wrapped components, providers and plain values', () => {
+    expect(
+      kinds({
+        'pkg/src/index.ts': [
+          "export {Card, CardContext, CardProvider, CARD_SIZES, Grid, useCard, Table} from './Card';",
+          "export {Elevation} from './tokens';",
+        ].join('\n'),
+        'pkg/src/Card.tsx': [
+          "import {GridInner} from './GridInner';",
+          'export const Card = forwardRef(function Card() { return null; });',
+          'export const CardContext = createContext(null);',
+          'export const CardProvider = CardContext.Provider;',
+          "export const CARD_SIZES = ['sm', 'md'];",
+          'export const Grid = GridInner as typeof GridInner;',
+          'export function useCard() {}',
+          'const TableInner = () => null;',
+          'export const Table = TableInner as () => null;',
+        ].join('\n'),
+        'pkg/src/GridInner.tsx': 'export const GridInner = memo(() => null);',
+        'pkg/src/tokens.ts':
+          "export const Elevation = stylex.defineVars({low: '1'});",
+      }),
+    ).toEqual({
+      CARD_SIZES: 'value',
+      Card: 'component',
+      CardContext: 'value',
+      CardProvider: 'component',
+      Elevation: 'value',
+      Grid: 'component',
+      Table: 'component',
+      useCard: 'hook',
+    });
+  });
+
+  it('leaves out type-only exports and a module it cannot find', () => {
+    expect(
+      kinds({
+        'pkg/src/index.ts': [
+          "export type {Size} from './types';",
+          "export {type Mode, useMode} from './mode';",
+          "export * from 'react';",
+          "export * from './missing';",
+        ].join('\n'),
+        'pkg/src/types.ts': 'export type Size = 1;',
+        'pkg/src/mode.ts':
+          'export type Mode = 1;\nexport function useMode() {}',
+      }),
+    ).toEqual({useMode: 'hook'});
+  });
+
+  it('records the declaring file and local name of an alias', () => {
+    const [item] = readPublicExports(
+      reader({
+        'pkg/src/index.ts': "export {Button as LegacyButton} from './Button';",
+        'pkg/src/Button.tsx': 'export function Button() { return null; }',
+      }),
+      'pkg/src/index.ts',
+    );
+    expect(item).toEqual({
+      name: 'LegacyButton',
+      kind: 'component',
+      file: 'pkg/src/Button.tsx',
+      local: 'Button',
+    });
+  });
+});
