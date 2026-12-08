@@ -1,5 +1,7 @@
 {
-  "packages/charts/src/getChartColors.ts": ["#3739"],
+  "packages/charts/src/getChartColors.ts": [
+    "#3739"
+  ],
   "packages/core/src/AppShell/AppShell.tsx": [
     "#5701",
     "#5701",
@@ -32,7 +34,9 @@
     "spec quote",
     "spec:AST-025"
   ],
-  "packages/core/src/Avatar/Avatar.tsx": ["OQ-4"],
+  "packages/core/src/Avatar/Avatar.tsx": [
+    "OQ-4"
+  ],
   "packages/core/src/Badge/Badge.tsx": [
     "#5585",
     "FR1",
@@ -68,7 +72,10 @@
     "FR13",
     "spec:AST-013"
   ],
-  "packages/core/src/BottomSheet/BottomSheetSwitcher.tsx": ["AST-013", "FR13"],
+  "packages/core/src/BottomSheet/BottomSheetSwitcher.tsx": [
+    "AST-013",
+    "FR13"
+  ],
   "packages/core/src/BottomSheet/BottomSheetSwitcherContext.ts": [
     "FR13",
     "spec:AST-013"
@@ -92,7 +99,9 @@
     "architecture:theme-tokens",
     "spec:AST-086"
   ],
-  "packages/core/src/ButtonGroup/ButtonGroup.tsx": ["#2508"],
+  "packages/core/src/ButtonGroup/ButtonGroup.tsx": [
+    "#2508"
+  ],
   "packages/core/src/Calendar/Calendar.tsx": [
     "#2715",
     "#2715",
@@ -102,7 +111,10 @@
     "FR5",
     "spec:AST-085"
   ],
-  "packages/core/src/Calendar/dayCellUtils.ts": ["#2715", "#2715"],
+  "packages/core/src/Calendar/dayCellUtils.ts": [
+    "#2715",
+    "#2715"
+  ],
   "packages/core/src/Carousel/Carousel.tsx": [
     "2026-08-27",
     "AST-025",
@@ -122,16 +134,30 @@
     "INV10",
     "spec:AST-086"
   ],
-  "packages/core/src/Chat/ChatComposerDrawer.tsx": ["#1182"],
-  "packages/core/src/Chat/ChatComposerInput.tsx": ["FR1", "spec:AST-056"],
-  "packages/core/src/Chat/ChatLayout.tsx": ["#2573", "#2573"],
+  "packages/core/src/Chat/ChatComposerDrawer.tsx": [
+    "#1182"
+  ],
+  "packages/core/src/Chat/ChatComposerInput.tsx": [
+    "FR1",
+    "spec:AST-056"
+  ],
+  "packages/core/src/Chat/ChatLayout.tsx": [
+    "#2573",
+    "#2573"
+  ],
   "packages/core/src/Chat/ChatLayoutScrollButton.tsx": [
     "INV4",
     "architecture:component-theming-surface",
     "spec quote"
   ],
-  "packages/core/src/Chat/ChatMessageBubble.tsx": ["#2574"],
-  "packages/core/src/Chat/ChatMessageList.tsx": ["FR4", "FR8", "spec:AST-086"],
+  "packages/core/src/Chat/ChatMessageBubble.tsx": [
+    "#2574"
+  ],
+  "packages/core/src/Chat/ChatMessageList.tsx": [
+    "FR4",
+    "FR8",
+    "spec:AST-086"
+  ],
   "packages/core/src/Chat/ChatSystemMessage.tsx": [
     "FR4",
     "spec quote",
@@ -163,7 +189,10 @@
     "spec:AST-085",
     "spec:AST-086"
   ],
-  "packages/core/src/CheckboxList/CheckboxListContext.tsx": ["FR1", "FR9"],
+  "packages/core/src/CheckboxList/CheckboxListContext.tsx": [
+    "FR1",
+    "FR9"
+  ],
   "packages/core/src/CheckboxList/CheckboxListItem.tsx": [
     "FR9",
     "spec quote",
@@ -184,7 +213,10 @@
     "FR13",
     "design:bidirectionality"
   ],
-  "packages/core/src/CodeBlock/tokenizer.ts": ["FR12", "FR13"],
+  "packages/core/src/CodeBlock/tokenizer.ts": [
+    "FR12",
+    "FR13"
+  ],
   "packages/core/src/Collapsible/Collapsible.tsx": [
     "AR4",
     "FR1",
@@ -211,7 +243,9 @@
     "spec:AST-086",
     "spec:AST-086"
   ],
-  "packages/core/src/CommandPalette/CommandPaletteEmpty.tsx": ["FR3"],
+  "packages/core/src/CommandPalette/CommandPaletteEmpty.tsx": [
+    "FR3"
+  ],
   "packages/core/src/CommandPalette/CommandPaletteInput.tsx": [
     "AR2",
     "AST-056",
@@ -221,7 +255,9 @@
     "spec:AST-086",
     "spec:AST-086"
   ],
-  "packages/core/src/CommandPalette/CommandPaletteItem.tsx": ["#6077"],
+  "packages/core/src/CommandPalette/CommandPaletteItem.tsx": [
+    "#6077"
+  ],
   "packages/core/src/CommandPalette/busyStartSettle.ts": [
     "FR8",
     "spec quote",
@@ -389,7 +425,9 @@
     "spec:AST-059",
     "spec:AST-059"
   ],
-  "packages/core/src/DropdownMenu/DropdownMenuContext.tsx": ["#6893"],
+  "packages/core/src/DropdownMenu/DropdownMenuContext.tsx": [
+    "#6893"
+  ],
   "packages/core/src/DropdownMenu/DropdownMenuSubMenu.tsx": [
     "#3121",
     "#6893",
@@ -411,10 +449,22 @@
     "architecture:interaction-modality",
     "spec quote"
   ],
-  "packages/core/src/DropdownMenu/menuWidth.ts": ["FR7", "spec:AST-059"],
-  "packages/core/src/DropdownMenu/useMenuDrillIn.tsx": ["FR9", "spec:AST-012"],
-  "packages/core/src/EmptyState/EmptyState.tsx": ["FR2", "spec:AST-086"],
-  "packages/core/src/Field/Field.tsx": ["#5689", "AST-027"],
+  "packages/core/src/DropdownMenu/menuWidth.ts": [
+    "FR7",
+    "spec:AST-059"
+  ],
+  "packages/core/src/DropdownMenu/useMenuDrillIn.tsx": [
+    "FR9",
+    "spec:AST-012"
+  ],
+  "packages/core/src/EmptyState/EmptyState.tsx": [
+    "FR2",
+    "spec:AST-086"
+  ],
+  "packages/core/src/Field/Field.tsx": [
+    "#5689",
+    "AST-027"
+  ],
   "packages/core/src/Field/fieldParts.ts": [
     "FR10",
     "FR10",
@@ -427,8 +477,14 @@
     "component:FieldStatus",
     "spec quote"
   ],
-  "packages/core/src/Field/inputDisabledFocus.ts": ["FR6", "spec:AST-085"],
-  "packages/core/src/Field/inputStyles.stylex.ts": ["FR1", "spec:AST-020"],
+  "packages/core/src/Field/inputDisabledFocus.ts": [
+    "FR6",
+    "spec:AST-085"
+  ],
+  "packages/core/src/Field/inputStyles.stylex.ts": [
+    "FR1",
+    "spec:AST-020"
+  ],
   "packages/core/src/FieldStatus/FieldStatus.tsx": [
     "FR3",
     "FR7",
@@ -439,7 +495,10 @@
     "component:FieldStatus",
     "spec quote"
   ],
-  "packages/core/src/FieldStatus/index.ts": ["FR7", "component:FieldStatus"],
+  "packages/core/src/FieldStatus/index.ts": [
+    "FR7",
+    "component:FieldStatus"
+  ],
   "packages/core/src/FileInput/FileInput.tsx": [
     "FR1",
     "FR10",
@@ -458,25 +517,52 @@
     "spec:AST-085",
     "spec:AST-086"
   ],
-  "packages/core/src/HoverCard/HoverCard.tsx": ["#5049"],
-  "packages/core/src/HoverCard/useHoverCard.tsx": ["FR11"],
-  "packages/core/src/Icon/Icon.tsx": ["ORD1", "spec quote"],
-  "packages/core/src/Indicator/CheckIndicator.tsx": ["#4838", "#4893"],
-  "packages/core/src/Indicator/indicatorRegistry.ts": ["#4712"],
-  "packages/core/src/Indicator/types.ts": ["#4831", "#4918"],
-  "packages/core/src/Item/Item.tsx": ["FR2", "FR4", "spec:AST-085"],
+  "packages/core/src/HoverCard/HoverCard.tsx": [
+    "#5049"
+  ],
+  "packages/core/src/HoverCard/useHoverCard.tsx": [
+    "FR11"
+  ],
+  "packages/core/src/Icon/Icon.tsx": [
+    "ORD1",
+    "spec quote"
+  ],
+  "packages/core/src/Indicator/CheckIndicator.tsx": [
+    "#4838",
+    "#4893"
+  ],
+  "packages/core/src/Indicator/indicatorRegistry.ts": [
+    "#4712"
+  ],
+  "packages/core/src/Indicator/types.ts": [
+    "#4831",
+    "#4918"
+  ],
+  "packages/core/src/Item/Item.tsx": [
+    "FR2",
+    "FR4",
+    "spec:AST-085"
+  ],
   "packages/core/src/Item/ItemDescriptionContext.tsx": [
     "spec quote",
     "spec:AST-002/DEC-1"
   ],
-  "packages/core/src/Layer/LayerProvider.tsx": ["FR6", "spec:AST-059"],
-  "packages/core/src/Layer/clampInlineSize.ts": ["FR7", "spec:AST-059"],
+  "packages/core/src/Layer/LayerProvider.tsx": [
+    "FR6",
+    "spec:AST-059"
+  ],
+  "packages/core/src/Layer/clampInlineSize.ts": [
+    "FR7",
+    "spec:AST-059"
+  ],
   "packages/core/src/Layer/layerInset.ts": [
     "FR6",
     "spec quote",
     "spec:AST-059"
   ],
-  "packages/core/src/Layer/layerScopedContext.tsx": ["AST-038"],
+  "packages/core/src/Layer/layerScopedContext.tsx": [
+    "AST-038"
+  ],
   "packages/core/src/Layer/layerSlideRules.ts": [
     "FR3",
     "FR4",
@@ -495,7 +581,9 @@
     "FR7",
     "spec quote"
   ],
-  "packages/core/src/Layer/layerTextReset.stylex.ts": ["AST-038"],
+  "packages/core/src/Layer/layerTextReset.stylex.ts": [
+    "AST-038"
+  ],
   "packages/core/src/Layer/layerViewportInset.stylex.ts": [
     "FR1",
     "FR7",
@@ -554,14 +642,19 @@
     "component:Link",
     "component:Text"
   ],
-  "packages/core/src/List/ListContext.tsx": ["DEC-6", "spec:AST-061"],
+  "packages/core/src/List/ListContext.tsx": [
+    "DEC-6",
+    "spec:AST-061"
+  ],
   "packages/core/src/Markdown/Markdown.fr23.bench.ts": [
     "AST-036",
     "FR23",
     "spec quote",
     "spec:AST-036"
   ],
-  "packages/core/src/Markdown/Markdown.fr23.sampling.ts": ["FR23"],
+  "packages/core/src/Markdown/Markdown.fr23.sampling.ts": [
+    "FR23"
+  ],
   "packages/core/src/Markdown/Markdown.tsx": [
     "DEC-6",
     "DEC-6",
@@ -623,7 +716,10 @@
   "packages/core/src/Markdown/plugins/sourceLines.ts": [
     "module:Markdown/sourceLines"
   ],
-  "packages/core/src/MobileNav/MobileNav.tsx": ["#4290", "#4290"],
+  "packages/core/src/MobileNav/MobileNav.tsx": [
+    "#4290",
+    "#4290"
+  ],
   "packages/core/src/MultiSelector/MultiSelector.tsx": [
     "AR1",
     "AR2",
@@ -684,7 +780,9 @@
     "spec:AST-085",
     "spec:AST-085"
   ],
-  "packages/core/src/NavMenu/NavMenuContext.tsx": ["FR7"],
+  "packages/core/src/NavMenu/NavMenuContext.tsx": [
+    "FR7"
+  ],
   "packages/core/src/NumberInput/NumberInput.tsx": [
     "FR2",
     "FR2",
@@ -702,7 +800,10 @@
     "INV7",
     "architecture:public-component-api"
   ],
-  "packages/core/src/Pagination/Pagination.tsx": ["FR1", "spec:AST-085"],
+  "packages/core/src/Pagination/Pagination.tsx": [
+    "FR1",
+    "spec:AST-085"
+  ],
   "packages/core/src/Popover/Popover.tsx": [
     "AR4",
     "DEC-8",
@@ -773,8 +874,14 @@
     "FR5",
     "spec quote"
   ],
-  "packages/core/src/Resizable/resizableModel.ts": ["#4790"],
-  "packages/core/src/Resizable/useResizable.ts": ["#5297", "AST-010", "FR11"],
+  "packages/core/src/Resizable/resizableModel.ts": [
+    "#4790"
+  ],
+  "packages/core/src/Resizable/useResizable.ts": [
+    "#5297",
+    "AST-010",
+    "FR11"
+  ],
   "packages/core/src/SegmentedControl/SegmentedControl.tsx": [
     "FR1",
     "FR2",
@@ -825,7 +932,10 @@
     "spec:AST-075",
     "spec:AST-075"
   ],
-  "packages/core/src/Selector/types.ts": ["spec quote", "spec:AST-058"],
+  "packages/core/src/Selector/types.ts": [
+    "spec quote",
+    "spec:AST-058"
+  ],
   "packages/core/src/Selector/useSelectorPresentation.ts": [
     "AR3",
     "AR4",
@@ -885,7 +995,10 @@
     "design:reduced-motion",
     "spec quote"
   ],
-  "packages/core/src/Skeleton/Skeleton.tsx": ["FR4", "spec:AST-108"],
+  "packages/core/src/Skeleton/Skeleton.tsx": [
+    "FR4",
+    "spec:AST-108"
+  ],
   "packages/core/src/Slider/Slider.tsx": [
     "#5050",
     "FR1",
@@ -920,7 +1033,11 @@
     "FR5",
     "family:action-groups"
   ],
-  "packages/core/src/Table/Table.tsx": ["FR1", "FR12", "spec:AST-025"],
+  "packages/core/src/Table/Table.tsx": [
+    "FR1",
+    "FR12",
+    "spec:AST-025"
+  ],
   "packages/core/src/Table/plugins/columnResize/useTableColumnResize.tsx": [
     "AR1",
     "AR6",
@@ -938,12 +1055,6 @@
     "spec quote",
     "spec quote"
   ],
-  "packages/core/src/Table/plugins/groupedRows/useTableGroupedRows.tsx": [
-    "#1",
-    "#1",
-    "#2",
-    "#3"
-  ],
   "packages/core/src/Table/plugins/rowExpansion/useTableRowExpansion.tsx": [
     "FR15",
     "FR15",
@@ -955,7 +1066,10 @@
     "spec:AST-105",
     "spec:AST-105"
   ],
-  "packages/core/src/Text/text.stylex.ts": ["FR3", "spec quote"],
+  "packages/core/src/Text/text.stylex.ts": [
+    "FR3",
+    "spec quote"
+  ],
   "packages/core/src/TextArea/TextArea.tsx": [
     "FR2",
     "FR8",
@@ -1018,7 +1132,9 @@
     "FR8",
     "spec:AST-086"
   ],
-  "packages/core/src/Toast/Toast.tsx": ["FR3"],
+  "packages/core/src/Toast/Toast.tsx": [
+    "FR3"
+  ],
   "packages/core/src/Toast/ToastViewport.tsx": [
     "FR10",
     "FR10",
@@ -1030,7 +1146,9 @@
     "spec:AST-059",
     "spec:AST-059"
   ],
-  "packages/core/src/Toast/useToast.tsx": ["#3658"],
+  "packages/core/src/Toast/useToast.tsx": [
+    "#3658"
+  ],
   "packages/core/src/ToggleButton/ToggleButton.tsx": [
     "FR11",
     "FR3",
@@ -1199,7 +1317,11 @@
     "component:Tokenizer",
     "spec quote"
   ],
-  "packages/core/src/Tooltip/useTooltip.tsx": ["FR11", "FR4", "spec:AST-059"],
+  "packages/core/src/Tooltip/useTooltip.tsx": [
+    "FR11",
+    "FR4",
+    "spec:AST-059"
+  ],
   "packages/core/src/TopNav/TopNavHeading.tsx": [
     "FR1",
     "FR5",
@@ -1216,7 +1338,10 @@
     "DR4",
     "design:bidirectionality"
   ],
-  "packages/core/src/TopNav/TopNavMenu.tsx": ["FR1", "family:action-groups"],
+  "packages/core/src/TopNav/TopNavMenu.tsx": [
+    "FR1",
+    "family:action-groups"
+  ],
   "packages/core/src/TreeList/TreeList.tsx": [
     "AR1",
     "AR1",
@@ -1360,7 +1485,10 @@
     "family:input-fields",
     "spec quote"
   ],
-  "packages/core/src/Typeahead/types.ts": ["spec:AST-058", "spec:AST-092"],
+  "packages/core/src/Typeahead/types.ts": [
+    "spec:AST-058",
+    "spec:AST-092"
+  ],
   "packages/core/src/VisuallyHidden/VisuallyHidden.tsx": [
     "spec quote",
     "spec:AST-017/FR28",
@@ -1645,7 +1773,11 @@
     "FR24",
     "spec:AST-094"
   ],
-  "packages/core/src/gestures/gestureSync.ts": ["INV2", "INV3", "spec quote"],
+  "packages/core/src/gestures/gestureSync.ts": [
+    "INV2",
+    "INV3",
+    "spec quote"
+  ],
   "packages/core/src/gestures/haptics.ts": [
     "FR23",
     "spec quote",
@@ -1719,7 +1851,10 @@
     "spec quote",
     "spec:AST-086"
   ],
-  "packages/core/src/hooks/modalAnnounce.ts": ["AST-086", "FR14"],
+  "packages/core/src/hooks/modalAnnounce.ts": [
+    "AST-086",
+    "FR14"
+  ],
   "packages/core/src/hooks/useAdaptivePresentation.ts": [
     "FR9",
     "FR9",
@@ -1741,23 +1876,38 @@
     "spec quote",
     "spec quote"
   ],
-  "packages/core/src/hooks/useAttachment.ts": ["INV3"],
-  "packages/core/src/hooks/useBusyAnnouncement.ts": ["AST-086", "spec quote"],
+  "packages/core/src/hooks/useAttachment.ts": [
+    "INV3"
+  ],
+  "packages/core/src/hooks/useBusyAnnouncement.ts": [
+    "AST-086",
+    "spec quote"
+  ],
   "packages/core/src/hooks/useEntryAnimation.ts": [
     "FR13",
     "spec quote",
     "spec:AST-013"
   ],
-  "packages/core/src/hooks/useHotkeys.ts": ["spec quote"],
+  "packages/core/src/hooks/useHotkeys.ts": [
+    "spec quote"
+  ],
   "packages/core/src/hooks/useIsHydrating.ts": [
     "FR13",
     "FR9",
     "spec quote",
     "spec:AST-013"
   ],
-  "packages/core/src/hooks/useLongPress.ts": ["AST-094", "spec quote"],
-  "packages/core/src/hooks/useRenamedProp.ts": ["AST-002", "AST-017"],
-  "packages/core/src/hooks/useScrollableArea.ts": ["AST-025"],
+  "packages/core/src/hooks/useLongPress.ts": [
+    "AST-094",
+    "spec quote"
+  ],
+  "packages/core/src/hooks/useRenamedProp.ts": [
+    "AST-002",
+    "AST-017"
+  ],
+  "packages/core/src/hooks/useScrollableArea.ts": [
+    "AST-025"
+  ],
   "packages/core/src/hooks/useSettledOpen.ts": [
     "FR13",
     "spec quote",
@@ -1959,7 +2109,11 @@
     "spec quote",
     "spec:AST-094"
   ],
-  "packages/core/src/motion/roles.ts": ["FR4", "spec quote", "spec:AST-094"],
+  "packages/core/src/motion/roles.ts": [
+    "FR4",
+    "spec quote",
+    "spec:AST-094"
+  ],
   "packages/core/src/motion/rubberBand.ts": [
     "FR6",
     "spec quote",
@@ -1992,7 +2146,10 @@
     "spec quote",
     "spec:AST-094"
   ],
-  "packages/core/src/motion/uikit/navigation.ts": ["FR4", "spec:AST-094"],
+  "packages/core/src/motion/uikit/navigation.ts": [
+    "FR4",
+    "spec:AST-094"
+  ],
   "packages/core/src/motion/uikit/scroll.ts": [
     "2026-10-06",
     "DEC-2",
@@ -2129,7 +2286,10 @@
     "#5386",
     "https://github.com/meta/astryx/issues/1148"
   ],
-  "packages/core/src/theme/themeAdaptations.ts": ["FR5", "spec:AST-108"],
+  "packages/core/src/theme/themeAdaptations.ts": [
+    "FR5",
+    "spec:AST-108"
+  ],
   "packages/core/src/theme/themeMotion.ts": [
     "FR1",
     "FR15",
@@ -2168,8 +2328,15 @@
     "component:SideNav",
     "spec quote"
   ],
-  "packages/core/src/utils/clickGuard.ts": ["AST-057", "AST-094", "spec quote"],
-  "packages/core/src/utils/coarsePointer.ts": ["AST-094", "spec quote"],
+  "packages/core/src/utils/clickGuard.ts": [
+    "AST-057",
+    "AST-094",
+    "spec quote"
+  ],
+  "packages/core/src/utils/coarsePointer.ts": [
+    "AST-094",
+    "spec quote"
+  ],
   "packages/core/src/utils/disabledInteraction.ts": [
     "FR1",
     "FR2",
@@ -2181,7 +2348,9 @@
     "FR5",
     "spec quote"
   ],
-  "packages/core/src/utils/inputPresentation.ts": ["AST-043"],
+  "packages/core/src/utils/inputPresentation.ts": [
+    "AST-043"
+  ],
   "packages/core/src/utils/plainDate.ts": [
     "AST-067",
     "FR1",
@@ -2208,20 +2377,29 @@
     "AST-108",
     "spec quote"
   ],
-  "packages/core/src/utils/primaryClick.ts": ["FR43", "spec:AST-094"],
+  "packages/core/src/utils/primaryClick.ts": [
+    "FR43",
+    "spec:AST-094"
+  ],
   "packages/core/src/utils/selectionLock.ts": [
     "AST-017",
     "AST-094",
     "spec quote"
   ],
-  "packages/core/src/utils/touchPresentation.stylex.ts": ["AST-012", "AST-094"],
+  "packages/core/src/utils/touchPresentation.stylex.ts": [
+    "AST-012",
+    "AST-094"
+  ],
   "packages/core/src/utils/touchPresentation.ts": [
     "AST-012",
     "AST-012",
     "FR9",
     "spec quote"
   ],
-  "packages/core/src/utils/touchQueries.ts": ["FR6", "spec:AST-013"],
+  "packages/core/src/utils/touchQueries.ts": [
+    "FR6",
+    "spec:AST-013"
+  ],
   "packages/core/src/utils/useFocusAcrossSwap.ts": [
     "FR4",
     "spec quote",
@@ -2234,7 +2412,9 @@
     "component:SideNav",
     "spec quote"
   ],
-  "packages/lab/src/Chart/getChartColors.ts": ["#3739"],
+  "packages/lab/src/Chart/getChartColors.ts": [
+    "#3739"
+  ],
   "packages/lab/src/Chat/ChatTypingIndicator.tsx": [
     "FR2",
     "FR4",
@@ -2256,7 +2436,10 @@
   "packages/lab/src/Comments/CommentActions.tsx": [
     "architecture:react-component-runtime/INV2"
   ],
-  "packages/lab/src/Comments/CommentComposer.tsx": ["AST-086", "FR6"],
+  "packages/lab/src/Comments/CommentComposer.tsx": [
+    "AST-086",
+    "FR6"
+  ],
   "packages/lab/src/Comments/CommentParts.tsx": [
     "FR1",
     "FR2",
@@ -2271,8 +2454,14 @@
     "spec:AST-086",
     "spec:AST-086"
   ],
-  "packages/lab/src/Comments/CommentRow.tsx": ["INV1"],
-  "packages/lab/src/Comments/Comments.tsx": ["FR2", "FR5", "spec:AST-086"],
+  "packages/lab/src/Comments/CommentRow.tsx": [
+    "INV1"
+  ],
+  "packages/lab/src/Comments/Comments.tsx": [
+    "FR2",
+    "FR5",
+    "spec:AST-086"
+  ],
   "packages/lab/src/Comments/CommentsContext.tsx": [
     "AST-086",
     "FR1",
@@ -2281,9 +2470,18 @@
     "INV2",
     "INV3"
   ],
-  "packages/lab/src/DiffViewer/DiffViewer.tsx": ["FR13", "FR3", "FR3"],
-  "packages/lab/src/LogStream/LogStream.tsx": ["FR3"],
-  "packages/lab/src/Sankey/SankeyLabel.tsx": ["#0", "#1"],
+  "packages/lab/src/DiffViewer/DiffViewer.tsx": [
+    "FR13",
+    "FR3",
+    "FR3"
+  ],
+  "packages/lab/src/LogStream/LogStream.tsx": [
+    "FR3"
+  ],
+  "packages/lab/src/Sankey/SankeyLabel.tsx": [
+    "#0",
+    "#1"
+  ],
   "packages/lab/src/Schedule/MonthlyView.tsx": [
     "AR7",
     "AR7",
@@ -2325,7 +2523,10 @@
     "component:Schedule",
     "spec quote"
   ],
-  "packages/lab/src/Schedule/dateMath.ts": ["FR21", "component:Schedule"],
+  "packages/lab/src/Schedule/dateMath.ts": [
+    "FR21",
+    "component:Schedule"
+  ],
   "packages/lab/src/Schedule/monthLayout.ts": [
     "FR15",
     "FR16",
@@ -2349,8 +2550,13 @@
     "component:Schedule",
     "spec quote"
   ],
-  "packages/native/src/components/Icon.ts": ["AST-082", "FR17"],
-  "packages/native/src/components/TextInput.ts": ["family:input-fields"],
+  "packages/native/src/components/Icon.ts": [
+    "AST-082",
+    "FR17"
+  ],
+  "packages/native/src/components/TextInput.ts": [
+    "family:input-fields"
+  ],
   "packages/native/src/contract/fromComponentDoc.ts": [
     "AST-082",
     "AST-082",
@@ -2378,9 +2584,21 @@
     "FR5",
     "FR6"
   ],
-  "packages/native/src/contract/names.ts": ["AST-082", "AST-082", "FR8", "FR8"],
-  "packages/native/src/contract/parseDocType.ts": ["AST-082", "FR4"],
-  "packages/native/src/contract/rules.ts": ["AST-082", "FR4", "FR8"],
+  "packages/native/src/contract/names.ts": [
+    "AST-082",
+    "AST-082",
+    "FR8",
+    "FR8"
+  ],
+  "packages/native/src/contract/parseDocType.ts": [
+    "AST-082",
+    "FR4"
+  ],
+  "packages/native/src/contract/rules.ts": [
+    "AST-082",
+    "FR4",
+    "FR8"
+  ],
   "packages/native/src/contract/types.ts": [
     "AST-082",
     "AST-082",
@@ -2401,13 +2619,20 @@
     "FR17",
     "FR17"
   ],
-  "packages/native/src/index.ts": ["AST-082", "FR15"],
+  "packages/native/src/index.ts": [
+    "AST-082",
+    "FR15"
+  ],
   "packages/native/src/logic/createLogicCore.ts": [
     "AST-082",
     "FR12",
     "spec quote"
   ],
-  "packages/native/src/platforms.ts": ["AST-082", "AST-082", "FR6"],
+  "packages/native/src/platforms.ts": [
+    "AST-082",
+    "AST-082",
+    "FR6"
+  ],
   "packages/native/src/theme/defineNativeTheme.ts": [
     "AST-082",
     "AST-082",
@@ -2429,9 +2654,17 @@
     "spec quote",
     "spec:AST-061/DEC-8"
   ],
-  "packages/richtext/src/RichTextView.tsx": ["FR2", "spec:AST-061"],
-  "packages/richtext/src/codeLanguages.ts": ["FR30", "component:Markdown"],
-  "packages/richtext/src/editorNodes.ts": ["spec:AST-064"],
+  "packages/richtext/src/RichTextView.tsx": [
+    "FR2",
+    "spec:AST-061"
+  ],
+  "packages/richtext/src/codeLanguages.ts": [
+    "FR30",
+    "component:Markdown"
+  ],
+  "packages/richtext/src/editorNodes.ts": [
+    "spec:AST-064"
+  ],
   "packages/richtext/src/editorTheme.ts": [
     "DEC-6",
     "DEC-6",
@@ -2452,7 +2685,10 @@
     "spec:AST-061",
     "spec:AST-061"
   ],
-  "packages/richtext/src/index.ts": ["spec quote", "spec:AST-061/DEC-8"],
+  "packages/richtext/src/index.ts": [
+    "spec quote",
+    "spec:AST-061/DEC-8"
+  ],
   "packages/richtext/src/internal/CodeBlockHeaderPlugin.tsx": [
     "DEC-4",
     "FR8",
@@ -2568,7 +2804,9 @@
     "spec quote",
     "spec:AST-061"
   ],
-  "packages/richtext/src/markdownSerializers.ts": ["spec:AST-064"],
+  "packages/richtext/src/markdownSerializers.ts": [
+    "spec:AST-064"
+  ],
   "packages/richtext/src/markdownSource.ts": [
     "FR2",
     "FR3",

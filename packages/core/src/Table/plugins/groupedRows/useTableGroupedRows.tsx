@@ -144,8 +144,6 @@ const styles = stylex.create({
     display: 'flex',
     alignItems: 'center',
     gap: spacingVars['--spacing-1'],
-    // No inline start padding on the cell, so the chevron aligns with the
-    // table's leading edge.
     paddingInlineStart: spacingVars['--spacing-1'],
   },
   // The built-in heading moves with its chevron and can safely shrink-wrap.
@@ -162,8 +160,8 @@ const styles = stylex.create({
     zIndex: 1,
   },
   // Standalone chevron button with no heavy chrome (transparent, borderless,
-  // zero padding) so the icon sits flush with the start of the table
-  // (Ernest review #1) while staying keyboard-operable.
+  // zero padding) so the icon sits flush with the start of the table while
+  // staying keyboard-operable.
   chevron: {
     display: 'inline-flex',
     alignItems: 'center',
