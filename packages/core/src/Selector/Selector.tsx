@@ -34,7 +34,11 @@ import React, {
 } from 'react';
 import {useCommittedRefInto} from '../hooks/useCommittedRef';
 import * as stylex from '@stylexjs/stylex';
-import {withTextDirection} from '../utils/textDirection';
+import {
+  cutTextDirection,
+  truncatedTextStyles,
+  withTextDirection,
+} from '../utils/textDirection';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {useTooltip} from '../Tooltip';
 import {Icon, renderIconSlot, type IconType} from '../Icon';
@@ -186,6 +190,10 @@ const styles = stylex.create({
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
+    // A button centres its text. The trigger text matches this alignment
+    // (`match-parent`) when it takes its own direction, so it stays at the
+    // page's start edge.
+    textAlign: 'start',
     gap: spacingVars['--spacing-2'],
     flexGrow: 1,
     flexShrink: 1,
@@ -2135,6 +2143,12 @@ export function Selector<T extends SelectorOptionType>(
   // What the closed trigger shows for the current selection: the option's icon
   // and label. `startIcon` wins over the option's own icon so a caller who
   // pins a field icon does not get two.
+  // The trigger cuts its text with an ellipsis. Text in one script takes its
+  // own direction, so a Latin placeholder keeps its order and its start on a
+  // right-to-left page.
+  const triggerTextDirection = cutTextDirection(
+    selectedItem?.label ?? placeholder,
+  );
   const valueContent =
     selectedItem && renderValue ? (
       <SelectorRowLayoutContext value={rowLayout}>
@@ -2152,7 +2166,13 @@ export function Selector<T extends SelectorOptionType>(
         {!startIcon &&
           selectedItem?.icon != null &&
           renderIconSlot(selectedItem.icon, {size: 'sm', color: 'secondary'})}
-        <span id={valueTextId} {...stylex.props(styles.triggerLabel)}>
+        <span
+          id={valueTextId}
+          {...triggerTextDirection}
+          {...stylex.props(
+            styles.triggerLabel,
+            triggerTextDirection.dir != null && truncatedTextStyles.pageAlign,
+          )}>
           {selectedItem?.label ?? placeholder}
         </span>
       </>
