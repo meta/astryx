@@ -109,7 +109,9 @@ jobs:
             core.setOutput('run_id', String(identity.sourceRunId));
             core.setOutput('run_attempt', String(identity.sourceRunAttempt));
             core.setOutput('source_conclusion', identity.sourceConclusion);
-            core.setOutput('spec_only', String(changeScope.specOnly));
+            // CI's spec-only lane; a base classifier from before specLane
+            // reports specOnly alone.
+            core.setOutput('spec_only', String(changeScope.specLane ?? changeScope.specOnly));
             core.setOutput('tooling_only', String(changeScope.toolingOnly));
 
   spec-only-reconcile:
@@ -199,12 +201,15 @@ jobs:
     concurrency:
       group: pr-frames-${{ needs.resolve.outputs.pr_number }}
       cancel-in-progress: false
+    # A skipped CI run (a draft) has no visual artifacts, so nothing to publish;
+    # its report still moves to the current head.
     if: >-
       always() &&
       github.event.action == 'completed' &&
       needs.resolve.outputs.valid == 'true' &&
       needs.resolve.outputs.spec_only != 'true' &&
-      needs.resolve.outputs.tooling_only != 'true'
+      needs.resolve.outputs.tooling_only != 'true' &&
+      github.event.workflow_run.conclusion != 'skipped'
     runs-on: ubuntu-24.04-arm
     permissions:
       actions: read

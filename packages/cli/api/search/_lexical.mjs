@@ -113,7 +113,7 @@ const SPELLED_NAME_WORDS = 3;
  * @property {string} [_topic] - A doc result's topic or docs-tree route.
  * @property {string} [_section] - A doc result's section key, when it is one section.
  * @property {boolean} [_experimentalGuide] - An experimental guide search returns (spec:AST-017 FR27): only where its folder may see it.
- * @property {string} [_command] - The command that reads exactly this doc part.
+ * @property {string} [_command] - The follow-up command shown on the search result.
  * @property {string} [_parent] - The command that opens the level above a doc
  *   part: its topic's section list, or the docs-tree namespace it sits in.
  * @property {string} [_category] - The category its own doc files it under.

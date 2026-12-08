@@ -13,7 +13,13 @@
  * @position Internal parts of a comment row in the Comments family
  */
 
-import {useCallback, useRef, useState, type ReactNode} from 'react';
+import {
+  useCallback,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefCallback,
+} from 'react';
 import {flushSync} from 'react-dom';
 import * as stylex from '@stylexjs/stylex';
 import {Button} from '@astryxdesign/core/Button';
@@ -57,7 +63,12 @@ const styles = stylex.create({
 export type CommentActionId = 'resolve' | 'reopen' | 'react' | 'reply' | 'link';
 
 /** Mark as resolved on an open thread, Reopen on a resolved one. */
-export type ResolveAction = {kind: 'resolve' | 'reopen'; onClick: () => void};
+export type ResolveAction = {
+  kind: 'resolve' | 'reopen';
+  onClick: () => void;
+  /** Carries focus to the control that replaces a pressed one. */
+  controlRef?: RefCallback<HTMLElement>;
+};
 
 /** One of a comment's action buttons, as it shows. OverflowList renders a
  *  hidden copy of every item to measure it; only the copy in the visible list
@@ -270,6 +281,7 @@ export function CommentActions({
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(NO_COLLAPSED_ACTIONS);
   const clusterRef = useRef<HTMLElement | null>(null);
+  const resolveControlRef = resolveAction?.controlRef;
   const href = `#${commentAnchorId(comment.id)}`;
   const linkLabel = isLinkCopyFailed
     ? linkCopyFailedLabel
@@ -307,16 +319,14 @@ export function CommentActions({
     )?.focus();
   };
   const changeOverflow = useCallback((items: OverflowItem[]) => {
-    setCollapsed(
-      new Set(
-        items.flatMap(item => {
-          const action = commentActionOf(item);
-          return action == null ? [] : [action];
-        }),
-      ),
+    const next = new Set(
+      items.flatMap(item => {
+        const action = commentActionOf(item);
+        return action == null ? [] : [action];
+      }),
     );
+    setCollapsed(next);
   }, []);
-
   const collapsedItems: DropdownMenuOption[] = [];
   if (resolveAction != null && collapsed.has(resolveAction.kind)) {
     collapsedItems.push({
@@ -401,6 +411,7 @@ export function CommentActions({
         {resolveAction?.kind === 'resolve' ? (
           <IconButton
             key="resolve"
+            ref={resolveControlRef}
             label={resolveLabel}
             tooltip={resolveLabel}
             variant="ghost"
@@ -413,6 +424,7 @@ export function CommentActions({
         ) : resolveAction?.kind === 'reopen' ? (
           <Button
             key="reopen"
+            ref={resolveControlRef}
             label={reopenLabel}
             variant="ghost"
             size="sm"
@@ -477,7 +489,9 @@ export function CommentActions({
       </OverflowList>
       {additionalActions}
       {items.length > 0 && (
-        <HStack data-comment-more-menu="true">
+        // The more menu joins the resolve control's focus swap, so a first
+        // collapse that mounts it hands focus to its trigger.
+        <HStack ref={resolveControlRef} data-comment-more-menu="true">
           <DropdownMenu
             items={items}
             menuWidth={MORE_MENU_MIN_WIDTH}

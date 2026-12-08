@@ -395,11 +395,26 @@ describe('Node-tooling CI routing', () => {
     // No size-base job: Main keeps the merge base's sizes, and build-storybook
     // builds the base only when Main kept no record.
     expect(ci.jobs['size-base']).toBeUndefined();
+    // The contract reuses the Core build the job made in an earlier step: it
+    // builds Core only when that build is missing or older than its sources.
     expect(rootScripts['test:theme-family'].split(' && ')).toEqual([
-      'pnpm -F @astryxdesign/core build',
+      'node scripts/core-build-if-stale.mjs',
       'pnpm -F @astryxdesign/sandbox generate:theme-family',
       'node .github/scripts/theme-family-cascade.js',
     ]);
+    expect(rootScripts['test:theme-family']).not.toMatch(
+      /@astryxdesign\/core build|clean-dist/,
+    );
+    expect(read('scripts/core-build-if-stale.mjs')).toContain(
+      'await ensureCoreBuiltForRun();',
+    );
+    const contractSteps = ci.jobs['node-browser-contracts'].steps.map(
+      each => each.name,
+    );
+    expect(contractSteps.indexOf('Build core package')).toBeGreaterThan(-1);
+    expect(contractSteps.indexOf('Build core package')).toBeLessThan(
+      contractSteps.indexOf('Run the theme-family contract'),
+    );
     const familyCommands = new Map([
       [
         'Install Playwright for theme-family contract',
@@ -487,6 +502,9 @@ describe('Node-tooling CI routing', () => {
       'pr-component-a11y-contracts',
       'a11y-dependent-audits-plan',
       'pr-a11y-dependent-audits',
+      // Read for its visual_blocks and visual_block_reason outputs and its
+      // result when it ends undecided (spec:AST-030 FR12).
+      'pr-visual',
     ]);
     expect(ci.jobs.build.needs).toEqual([
       'room',
@@ -505,7 +523,7 @@ describe('Node-tooling CI routing', () => {
     // require the release bump's own validation; so does a change only to the
     // recorded Node test times, which the Node leg plan's check gates.
     expect(testJoin.if).toBe(
-      "steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true'",
+      "steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true'",
     );
     expect(testJoin.env).toMatchObject({
       RELEASE_BUMP: '${{ steps.scope.outputs.release_bump }}',
