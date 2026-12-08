@@ -20,6 +20,7 @@ import {
   runWithDocPackageManager,
 } from '../../foundation/env/package-manager.mjs';
 import {ERROR_CODES} from '../../foundation/response/error-codes.mjs';
+import {SEARCH_DOMAINS} from '../search/_query.mjs';
 import {buildHelp} from './help/help.mjs';
 import {buildKit} from './kit/kit.mjs';
 import {
@@ -35,6 +36,20 @@ import {BUILD_TREE} from './tree.mjs';
 export {buildHelp, buildKit};
 
 /**
+ * Refuse a limit that is not a positive integer.
+ * @param {number | undefined} limit
+ */
+function checkLimit(limit) {
+  if (limit != null && (!Number.isInteger(limit) || limit <= 0)) {
+    throw new AstryxError(
+      `Invalid limit "${limit}". Must be a positive integer.`,
+      undefined,
+      ERROR_CODES.ERR_INVALID_ARGUMENT,
+    );
+  }
+}
+
+/**
  * The page-building assistant. No query → the playbook signal; a query → the
  * grouped composition kit.
  *
@@ -44,18 +59,19 @@ export {buildHelp, buildKit};
  */
 export async function build(query, options = {}) {
   if (!query || !String(query).trim()) {
+    // The playbook takes no type or limit, but a bad one is still an error,
+    // as it is with a query (where search checks the type).
+    if (options.type && !SEARCH_DOMAINS.includes(options.type)) {
+      throw new AstryxError(
+        `Unknown --type "${options.type}"`,
+        SEARCH_DOMAINS.map(d => ({name: d, reason: 'valid type'})),
+        ERROR_CODES.ERR_INVALID_ARGUMENT,
+      );
+    }
+    checkLimit(options.limit);
     return buildHelp({cwd: options.cwd});
   }
-  if (
-    options.limit != null &&
-    (!Number.isInteger(options.limit) || options.limit <= 0)
-  ) {
-    throw new AstryxError(
-      `Invalid limit "${options.limit}". Must be a positive integer.`,
-      undefined,
-      ERROR_CODES.ERR_INVALID_ARGUMENT,
-    );
-  }
+  checkLimit(options.limit);
   // The kit resolves every candidate's source and docs by walking the same
   // tree; read each directory once for this call. Doc `{@pm}` steps render
   // for the project the call names, as search's do.
