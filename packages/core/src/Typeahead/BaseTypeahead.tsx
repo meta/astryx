@@ -948,7 +948,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // Previous `query` prop, so the sync effect reacts only when the prop changes.
   const prevQueryPropRef = useRef(queryProp);
   // App-supplied text waiting for focus to search it.
-  const unsearchedAppQueryRef = useRef(queryProp ?? defaultQuery);
+  const unsearchedAppQueryRef = useRef((queryProp ?? defaultQuery) || null);
   // True only for the commit right after a controlled pick reports `''`.
   const pickClearedRef = useRef(false);
   // The search still awaiting its answer, if any.
@@ -1645,7 +1645,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       keptCountRef.current = null;
       keptAnswerRef.current = false;
       droppedQueryRef.current = null;
-      unsearchedAppQueryRef.current = undefined;
+      unsearchedAppQueryRef.current = null;
 
       clearSearchTimeout(searchTimeoutRef);
 
@@ -1740,7 +1740,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       return;
     }
     if (wasPickClear && queryProp === '') {
-      unsearchedAppQueryRef.current = undefined;
+      unsearchedAppQueryRef.current = null;
       return;
     }
     const input = inputRef.current;
@@ -1748,7 +1748,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       isFocusedRef.current ||
       (input != null && input.ownerDocument.activeElement === input);
     if (isDisabled || !isInputFocused) {
-      unsearchedAppQueryRef.current = queryProp;
+      unsearchedAppQueryRef.current = queryProp || null;
       // A list left open when the field became disabled answers a query that
       // is no longer current once the app changes `query`. Its rows drop and
       // the layer closes, without a search or an announcement.
@@ -1758,8 +1758,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         !isDialogMenuRef.current &&
         listQueryRef.current !== queryProp
       ) {
-        searchGenRef.current++;
-        resultsGenRef.current = searchGenRef.current;
+        resultsGenRef.current = ++searchGenRef.current;
         listQueryRef.current = null;
         replaceResults([]);
         setHasSearched(false);
@@ -1769,7 +1768,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       return;
     }
     handleQueryChange(queryProp);
-  });
+  }, [query, queryProp, listKey, isDisabled, handleQueryChange, replaceResults]);
 
   // Controlled fields report keystrokes without starting a search. The focused
   // layout effect searches the value the app keeps in `query`.
@@ -1978,7 +1977,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       return;
     }
     if (openWithKeptAnswer(false)) {
-      unsearchedAppQueryRef.current = undefined;
+      unsearchedAppQueryRef.current = null;
       return;
     }
     const hasBootstrapResults =
@@ -1987,7 +1986,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       listQueryRef.current === '';
     if (hasEntriesOnFocus && !hasBootstrapResults && query.length === 0) {
       void performBootstrap();
-    } else if (query.length > 0 && unsearchedAppQueryRef.current === query) {
+    } else if (unsearchedAppQueryRef.current === query) {
       handleQueryChange(query);
     }
   }, [
