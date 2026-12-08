@@ -9,6 +9,9 @@ import {
 } from '../components/component-detail/parsePropType';
 import {isSupportedProp} from '../app/playground/propertyEditor/isSupportedProp';
 
+// The real AppShell table, so the doc and this check cannot drift apart.
+import {docs as appShellDocs} from '../../../../packages/core/src/AppShell/AppShell.doc.mjs';
+
 describe('component detail prop controls', () => {
   it('treats InputStatus as an editable status object control', () => {
     expect(parsePropType('InputStatus', 'status')).toEqual({
@@ -215,32 +218,18 @@ describe('component detail prop controls', () => {
       }
     });
 
-    it('hides AppShell.mobileNav, and the gate is the exact type string', () => {
-      // Production never asks parsePropType about this prop without its
-      // slotElements (PropertyEditor passes all three arguments), so assert on
-      // the gate the editor actually uses rather than on a call shape it never
-      // makes.
-      const slotElements = [{__element: 'MobileNav', props: {}}];
-      const prop = (type: string) => ({
-        name: 'mobileNav',
-        type,
-        description: '',
-        slotElements,
-      });
+    it('hides AppShell.mobileNav through its slotElements, with its full type', () => {
+      // PropertyEditor passes the type, the name and the slotElements, so
+      // assert on the gate the editor uses.
+      const prop = appShellDocs.props.find(
+        (candidate: {name: string}) => candidate.name === 'mobileNav',
+      );
 
-      expect(isSupportedProp(prop('ReactNode'))).toBe(false);
-
-      // Widening to the true union drops the UNSUPPORTED_PROP_TYPES
-      // exact-string match. The prop survives that only because slotElements
-      // independently resolves it to a non-editable `element` control — a
-      // second gate, not the one the doc leans on. Keep the bare `ReactNode`
-      // so the hide never depends on that coincidence.
-      const widened =
-        "false | {hasToggle?: boolean, breakpoint?: 'sm' | 'md' | 'lg' | 'none'} | ReactNode";
-      expect(parsePropType(widened, 'mobileNav', slotElements)).toMatchObject({
-        kind: 'element',
-      });
-      expect(isSupportedProp(prop(widened))).toBe(false);
+      expect(prop?.type).toBe('false | MobileNavConfig | ReactNode');
+      expect(
+        parsePropType(prop.type, prop.name, prop.slotElements),
+      ).toMatchObject({kind: 'element'});
+      expect(isSupportedProp(prop)).toBe(false);
     });
 
     it('keeps Lightbox.media naming its type, because the real shape yields a string control', () => {

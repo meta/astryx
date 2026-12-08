@@ -138,13 +138,9 @@ export const docs = {
     },
     {
       name: 'mobileNav',
-      // Kept as the bare `ReactNode`, not widened to the true
-      // `false | MobileNavConfig | ReactNode`: the docsite playground hides a
-      // prop by exact-matching the type string against UNSUPPORTED_PROP_TYPES,
-      // and widening drops that match. This prop's slotElements happen to hide
-      // it a second way today, but the hide should not rest on that
-      // coincidence. The legal values live in the description instead (#1645).
-      type: 'ReactNode',
+      // The docsite playground hides this prop through its slotElements,
+      // which give it an element control the editor does not show.
+      type: 'false | MobileNavConfig | ReactNode',
       description:
         "Mobile navigation configuration. Accepts false (disable), a config object (tune auto behavior), or ReactNode (full custom drawer). The config object is {hasToggle?: boolean, isOpen?: boolean, onOpenChange?: (isOpen: boolean) => void, content?: ReactNode, breakpoint?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'none', defaultIsMobile?: boolean}; breakpoint defaults to 'md', resolves through the nearest Theme's widthBreakpoints, and switches to the wider layout at equality. 'none' is always non-mobile and ignores defaultIsMobile.",
       slotElements: [{__element: 'MobileNav', props: {}}],
@@ -305,7 +301,7 @@ export const docsZh = {
     },
     {
       name: 'mobileNav',
-      type: 'ReactNode',
+      type: 'false | MobileNavConfig | ReactNode',
       description:
         "移动端导航配置。接受 false（禁用）、配置对象（调整自动行为）或 ReactNode（完全自定义抽屉）。配置对象为 {hasToggle?, isOpen?, onOpenChange?, content?, breakpoint?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'none', defaultIsMobile?}；breakpoint 默认为 'md'，从最近 Theme 的 widthBreakpoints 解析，并在等于断点时切换到较宽布局；'none' 始终使用非移动端布局并忽略 defaultIsMobile。",
     },
