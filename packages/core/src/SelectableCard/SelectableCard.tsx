@@ -4,7 +4,7 @@
 
 /**
  * @file SelectableCard.tsx
- * @input Uses Card, useClickableContainer, StyleX
+ * @input Uses Card, useClickableContainerProxy, StyleX
  * @output Exports SelectableCard, SelectableCardProps and SelectableCardMemberProps
  * @position Interactive card for toggle selection
  *
@@ -17,7 +17,7 @@
  * - /packages/cli/assets/templates/blocks/components/Card/SelectableCardElevated.tsx (block)
  *
  * Composes Card for all visual styling. Adds selection state with
- * an inset box-shadow (zero layout jitter) and useClickableContainer
+ * an inset box-shadow (zero layout jitter) and useClickableContainerProxy
  * for safe nested interactive elements.
  *
  * A hidden <input type="checkbox"> inside the card provides the accessible
@@ -47,7 +47,13 @@ import {isImeKeyEvent, mergeProps} from '../utils';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {Card} from '../Card/Card';
 import type {CardVariant} from '../Card/Card';
-import {useClickableContainer} from '../hooks/useClickableContainer';
+import {
+  INTERACTIVE_SELECTORS,
+  PRESSABLE_CONTAINER_ATTRIBUTE,
+  hasInteractiveAncestor,
+  innermostInteractive,
+  useClickableContainerProxy,
+} from '../hooks/useClickableContainer';
 import {closestLayerRoot} from '../privateAttributes/layerRoot.stylex';
 import type {BaseProps} from '../BaseProps';
 import {themeProps} from '../utils/themeProps';
@@ -73,6 +79,17 @@ const pressedOverlayImage = 'var(--_press-paint-image)';
 const PRESSED_ON = '[data-astryx-press="on"]';
 /** Written by the press controller for the press's release. */
 const PRESSED_FADING = '[data-astryx-press="fading"]';
+
+// The shared walk skips a read-only control, but in a card it still keeps its
+// own clicks and keys.
+function belongsToCardControl(target: Element, card: Element): boolean {
+  return (
+    hasInteractiveAncestor(target, card) ||
+    innermostInteractive(target, card, element =>
+      element.matches(INTERACTIVE_SELECTORS),
+    ) != null
+  );
+}
 
 const styles = stylex.create({
   interactive: {
@@ -601,11 +618,12 @@ export function SelectableCard({
     [isDisabled, requestChange],
   );
 
-  const {onClick, onMouseUp, onPointerDown} = useClickableContainer({
+  const {onClick, onMouseUp, onPointerDown} = useClickableContainerProxy({
     containerRef,
     interactiveRef,
     onClick: handleClick,
     disabled: isDisabled,
+    belongsToControl: belongsToCardControl,
   });
 
   const composedOnClick = onClickProp
@@ -642,6 +660,7 @@ export function SelectableCard({
 
   return (
     <Card
+      {...{[PRESSABLE_CONTAINER_ATTRIBUTE]: 'true'}}
       ref={useMergedRefs(ref, containerRef)}
       {...(isDisabled ? undefined : pressable)}
       width={width}
