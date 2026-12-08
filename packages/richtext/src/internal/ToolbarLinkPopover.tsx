@@ -95,16 +95,9 @@ export interface ToolbarLink {
 }
 
 /**
- * The link popover's state for `editor`. It remembers the selection the
- * popover opened for, because focus in the field takes the page's selection
- * from the editor, and puts it back before linking, unlinking, or giving
- * focus back to the editor. `buttonRef` is the Link button, which opening the
- * popover scrolls into view.
- */
-/**
  * The live auto-links a range touches when the range also holds text outside
- * them, with their link fields as they are now. A range inside one auto-link
- * edits that auto-link, so it gives none.
+ * them, with their link fields as they are now. A range made only of
+ * auto-links edits them, so it gives none.
  */
 function $liveAutoLinksCrossedBy(selection: RangeSelection): Array<{
   autoLink: AutoLinkNode;
@@ -123,7 +116,7 @@ function $liveAutoLinksCrossedBy(selection: RangeSelection): Array<{
       isOutsideAutoLink = true;
     }
   }
-  if (!isOutsideAutoLink && autoLinks.size <= 1) {
+  if (!isOutsideAutoLink) {
     return [];
   }
   return [...autoLinks].map(autoLink => ({
@@ -134,6 +127,13 @@ function $liveAutoLinksCrossedBy(selection: RangeSelection): Array<{
   }));
 }
 
+/**
+ * The link popover's state for `editor`. It remembers the selection the
+ * popover opened for, because focus in the field takes the page's selection
+ * from the editor, and puts it back before linking, unlinking, or giving
+ * focus back to the editor. `buttonRef` is the Link button, which opening the
+ * popover scrolls into view.
+ */
 export function useToolbarLink(
   editor: LexicalEditor,
   {
@@ -276,9 +276,9 @@ export function useToolbarLink(
             return;
           }
         }
-        // An auto-link shows its own address. A range that runs past one
-        // links the rest of the range and leaves the auto-link's address as
-        // it was, so the text and the destination still match.
+        // An auto-link's text is its address. The toggle sets the new
+        // address on every link in the range. Put back the fields of each
+        // auto-link it crosses.
         const keptAutoLinks = $isRangeSelection(selection)
           ? $liveAutoLinksCrossedBy(selection)
           : [];
