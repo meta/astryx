@@ -707,7 +707,9 @@ trigger. It drops the sheet once the sheet's dialog has closed.
 `BottomSheet/useSheetPresence.ts` holds that rule inside Core; it is not public
 API. Usage: `const {isMounted, panelRef} = useSheetPresence(isOpen)`. The host
 renders nothing while `isMounted` is false and passes `panelRef` to
-BottomSheet's `ref`. MenuBottomSheet, for DropdownMenu and ContextMenu, and
+BottomSheet's `ref`. The hook holds no Effect: `panelRef` is a ref callback
+that listens for the dialog's `close` event
+(`architecture:react-component-runtime` INV3a). MenuBottomSheet, for DropdownMenu and ContextMenu, and
 DateRangeInput's range sheet both need it, because each mounts its sheet only
 when it opens (`architecture:component-style-authoring` INV7). No existing
 BottomSheet export serves: BottomSheet stays mounted while closed, and the end
