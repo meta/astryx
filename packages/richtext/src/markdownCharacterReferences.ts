@@ -4,9 +4,7 @@
  * @file markdownCharacterReferences.ts
  * @input Uses lexical, @lexical/link, @lexical/code, and core Markdown's
  *   decodeMarkdownCharacterReferences.
- * @output Exports refusedLinksExtension, which keeps every link core refuses
- *   from acting as a link in a RichTextEditor or RichTextView document
- *   however it arrives, and
+ * @output Exports refusedLinksExtension (see its JSDoc), and
  *   protectRefusedLinks, protectBackslashEscapes,
  *   protectLinkDestinationParentheses, and protectCharacterReferences, which
  *   swap every link core refuses, every backslash escape, every parenthesis
@@ -644,13 +642,14 @@ export function $unwrapRefusedLinks(node: ElementNode): void {
 }
 
 /**
- * Returns an extension that keeps every link whose URL core Markdown refuses
- * from acting as a link, however it got there: a loaded or synced state, a
- * paste, a typed shortcut, an auto-link match or a script. It registers a
- * transform on each link class in `nodes` (LinkNode and its subclasses, a
- * caller's own included). A link becomes its own children. An auto-link is
- * marked unlinked instead, because its plugin would link the same text
- * again: it then renders as plain text and the plugin leaves it alone.
+ * Returns an extension that makes every link whose URL core Markdown refuses
+ * render as text, however it got there: a loaded or synced state, a paste, a
+ * typed shortcut, an auto-link match or a script. It registers a transform on
+ * each link class in `nodes` (LinkNode and its subclasses, a caller's own
+ * included). A link becomes its own children. An auto-link is marked
+ * unlinked instead, because its plugin would link the same text again: it
+ * renders as plain text, and the plugin leaves it alone. The node stays an
+ * unlinked auto-link with its URL, which the toolbar still reads as a link.
  * RichTextEditor and RichTextView both pass the node list they give the
  * editor, so the editor and the view show the same links.
  */
