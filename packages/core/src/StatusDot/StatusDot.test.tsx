@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-import {afterEach, describe, it, expect, vi} from 'vitest';
+import {afterEach, describe, it, expect, onTestFinished, vi} from 'vitest';
 import type {ReactNode} from 'react';
 import userEvent from '@testing-library/user-event';
 import {render, screen} from '@testing-library/react';
@@ -774,6 +774,22 @@ describe('StatusDot tooltip placement', () => {
     });
 
     it('keeps the stop of a dot in a Dialog opened from inside a control', () => {
+      // jsdom has no modal dialog methods.
+      const {showModal, close} = HTMLDialogElement.prototype;
+      HTMLDialogElement.prototype.showModal = vi.fn(function (
+        this: HTMLDialogElement,
+      ) {
+        this.setAttribute('open', '');
+      });
+      HTMLDialogElement.prototype.close = vi.fn(function (
+        this: HTMLDialogElement,
+      ) {
+        this.removeAttribute('open');
+      });
+      onTestFinished(() => {
+        HTMLDialogElement.prototype.showModal = showModal;
+        HTMLDialogElement.prototype.close = close;
+      });
       render(
         <Link href="#ana">
           Ana{' '}
