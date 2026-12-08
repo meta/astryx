@@ -136,8 +136,8 @@ public behavior and evidence, without privately replacing the Table renderer.
   region when it scrolls on the block axis (FR19), else a scrolling container
   or the page. There a person keeps the column headings in view while the rows
   scroll. In the FR35 limits, a Table whose Scroll region scrolls inline only,
-  a Table inside a registered viewport that scrolls inline only, with or
-  without an unregistered block scroller between them, and a Table inside an
+  a Table whose nearest registered ancestor viewport scrolls inline only, with
+  or without an unregistered block scroller between them, and a Table inside an
   ancestor whose overflow makes it a
   scroll container that does not scroll on the block axis, the header scrolls
   away with the rows as released. Header semantics and roles are unchanged, and the header leaves
@@ -363,8 +363,8 @@ Consumer data, columns, props, module signatures and usage remain documented in
   system has no CSS-only mechanism that scrolls the region inline and lets the
   header stick to an ancestor on the block axis.
 - FR35 limit: a Table whose own Scroll region does not scroll on the block
-  axis, inside a registered viewport that scrolls on the inline axis only,
-  keeps its header in flow, so the header scrolls away while a container or the
+  axis, and whose nearest registered ancestor viewport scrolls on the inline
+  axis only, keeps its header in flow, so the header scrolls away while a container or the
   page scrolls. With nothing between them, CSS makes that viewport the header's
   scroller, as for an inline-only region; with a block scroller between them
   that does not register, such as a fixed-height Card, that scroller is the
