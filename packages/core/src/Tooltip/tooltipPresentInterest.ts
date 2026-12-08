@@ -113,6 +113,12 @@ export function registerTooltipTrigger(
   };
 }
 
+/** Whether any Astryx tooltip records `element` as its trigger. */
+export function hasRecordedTooltipTrigger(element: Element): boolean {
+  const entries = tooltipTriggers.get(element);
+  return entries != null && entries.size > 0;
+}
+
 /**
  * Whether a caller's tooltip that can open on keyboard focus opens from
  * `element`, also one that repeats the element's name and so adds no

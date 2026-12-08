@@ -15,7 +15,11 @@
 
 import type {RefObject} from 'react';
 import {UndescribedTooltip} from '../Tooltip/Tooltip';
-import {hasTooltipTrigger} from '../Tooltip/tooltipPresentInterest';
+import {isTooltipDescription} from '../privateAttributes/tooltipDescription.stylex';
+import {
+  hasRecordedTooltipTrigger,
+  hasTooltipTrigger,
+} from '../Tooltip/tooltipPresentInterest';
 
 /** Whether a box clips its content. */
 function overflows(element: Element): boolean {
@@ -81,6 +85,36 @@ function visibleText(root: HTMLElement): string {
 }
 
 /**
+ * Whether the anchor's `aria-describedby` names a tooltip. This finds a
+ * caller's tooltip that Astryx does not record, such as the app's own.
+ */
+function isDescribedByTooltip(anchor: HTMLElement): boolean {
+  const ids = anchor.getAttribute('aria-describedby')?.split(/\s+/) ?? [];
+  return ids.some(id => {
+    const described =
+      id === '' ? null : anchor.ownerDocument.getElementById(id);
+    // A tooltip's description is a hidden copy of its text after the
+    // trigger until its layer mounts, then the content inside the layer.
+    return (
+      described != null &&
+      (described.closest('[role="tooltip"]') != null ||
+        isTooltipDescription(described))
+    );
+  });
+}
+
+/**
+ * Whether a caller tooltip opens from the anchor on keyboard focus. An Astryx
+ * tooltip records its trigger, with whether it can open on keyboard focus now.
+ * Any other tooltip counts when the anchor's `aria-describedby` names it.
+ */
+function hasCallerTooltip(anchor: HTMLElement): boolean {
+  return hasRecordedTooltipTrigger(anchor)
+    ? hasTooltipTrigger(anchor)
+    : isDescribedByTooltip(anchor);
+}
+
+/**
  * The text keyboard focus on `target` should show for the anchor: the
  * measured element's text (the anchor's own without `measureRef`) when a box
  * cuts it short and focus is inside the anchor; otherwise `null`. With
@@ -102,7 +136,7 @@ export function cutTextFor(
     anchor == null ||
     measured == null ||
     !anchor.contains(target) ||
-    (yieldsToCallerTooltip && hasTooltipTrigger(anchor))
+    (yieldsToCallerTooltip && hasCallerTooltip(anchor))
   ) {
     return null;
   }
