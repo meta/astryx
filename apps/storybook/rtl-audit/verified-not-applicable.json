@@ -470,5 +470,41 @@
       "packages/core/src/Skeleton/Skeleton.tsx": "sha256:da844f0bd2eb3de8361fc272c26427c09a2fb53b314415fa8c78e4257694e279",
       "packages/core/src/Skeleton/index.ts": "sha256:151b4088a3a984893e2a9b23cf37dfb3e8081cbc4a7824925d9186701e87f44f"
     }
+  },
+  {
+    "component": "core/TableHeader",
+    "reason": "TableHeader is the `<thead>` section wrapper: it renders its header rows as given and adds only the `table-header` theme target and caller styles. It draws no glyph, separator, inset, border or background of its own and positions, orders, scrolls or animates nothing on the inline axis; cell direction, sticky columns and sort or filter controls belong to TableHeaderCell, TableCell and the plugins, which carry their own RTL coverage.",
+    "evidence": {
+      "apps/storybook/stories/Table.stories.tsx": "sha256:0c27112a74983a805d61fb0b1e8d75db65eb80ea56c469cb380ed914b9dcb9a2",
+      "packages/core/src/Table/TableHeader.tsx": "sha256:f562c6be0214fda2df43b85a0ece9a4fbd8b507900a5cf33041c5869f3c81783",
+      "packages/core/src/Table/index.ts": "sha256:038238105c99dc5a60c349429954f172bd3b639798b20ac836a55b868dcd3824"
+    }
+  },
+  {
+    "component": "core/TableBody",
+    "reason": "TableBody is the `<tbody>` section wrapper: it renders its rows as given, adds the `table-body` theme target and caller styles, and marks its rows as body rows for striping through context. It draws no glyph, separator, inset or border and positions, orders, scrolls or animates nothing on the inline axis; cell direction, pinned columns and row controls belong to TableCell, the row plugins and BaseTable, which carry their own RTL coverage.",
+    "evidence": {
+      "apps/storybook/stories/Table.stories.tsx": "sha256:0c27112a74983a805d61fb0b1e8d75db65eb80ea56c469cb380ed914b9dcb9a2",
+      "packages/core/src/Table/TableBody.tsx": "sha256:803961d1bf1230a5a851275b95d21b853007b646e2c1a81b823758f031671b41",
+      "packages/core/src/Table/index.ts": "sha256:038238105c99dc5a60c349429954f172bd3b639798b20ac836a55b868dcd3824"
+    }
+  },
+  {
+    "component": "core/TableFooter",
+    "reason": "TableFooter is the `<tfoot>` section wrapper: it renders its rows as given and adds only the `table-footer` theme target and caller styles. It draws no glyph, separator, inset, border or background of its own and positions, orders, scrolls or animates nothing on the inline axis; footer cell direction belongs to TableCell, which carries its own RTL coverage.",
+    "evidence": {
+      "apps/storybook/stories/Table.stories.tsx": "sha256:0c27112a74983a805d61fb0b1e8d75db65eb80ea56c469cb380ed914b9dcb9a2",
+      "packages/core/src/Table/TableFooter.tsx": "sha256:0abc867b21322b2a85b998372977d6c1ac33d04595e5f8e9b7d3d3ca93b146b5",
+      "packages/core/src/Table/index.ts": "sha256:038238105c99dc5a60c349429954f172bd3b639798b20ac836a55b868dcd3824"
+    }
+  },
+  {
+    "component": "core/TableRow",
+    "reason": "TableRow paints only whole-row state: a stripe on even body rows (skipping expansion panels), a hover tint under a hover-capable pointer, the inheritable `--table-row-overlay` that pinned cells replay, and a private divider variable for row expansion. Every one of these is a background color or a variable on the `<tr>`, the same on both inline edges. It draws no glyph or separator and positions, orders, scrolls or drags nothing on the inline axis; cell order follows the table's direction, and cell content, pinned columns and row controls belong to TableCell and the plugins, which carry their own RTL coverage.",
+    "evidence": {
+      "apps/storybook/stories/Table.stories.tsx": "sha256:0c27112a74983a805d61fb0b1e8d75db65eb80ea56c469cb380ed914b9dcb9a2",
+      "packages/core/src/Table/TableRow.tsx": "sha256:48e75f947944192307f39b4637b00f146d63176d4f3fa871fe95c21f9bb20dd3",
+      "packages/core/src/Table/index.ts": "sha256:038238105c99dc5a60c349429954f172bd3b639798b20ac836a55b868dcd3824"
+    }
   }
 ]
