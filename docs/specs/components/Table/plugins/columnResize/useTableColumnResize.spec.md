@@ -42,13 +42,10 @@ column's width with the other widths a drag or keyboard resize commits (FR11). O
 behavior, the rest of the commit callback, and the module's configuration remain
 uncontracted; this record is their canonical owner when they are recorded.
 
-Current width behavior is on record as the starting point for that later contract,
-and two parts of it are already known to be wrong: a drag snapshots every column to
-pixel widths, so proportional columns stop being proportional, and a trailing
-proportional column does not absorb the delta when the column before it is resized.
-Both are defects to correct there, not variations this record allows. FR11 leaves
-both as they are: a drag or keyboard resize still commits every column to its rendered pixel width,
-and FR11 adds only the last column to what it commits and reports.
+A drag or keyboard resize commits every column to its rendered pixel width, the
+last column included (FR11). Whether a proportional column keeps its proportion
+through a resize, and whether a trailing proportional column absorbs the delta,
+are part of that later width contract.
 
 ## Compatibility and migration
 
