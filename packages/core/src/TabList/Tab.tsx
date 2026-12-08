@@ -135,8 +135,6 @@ const styles = stylex.create({
     textDecoration: 'none',
     whiteSpace: 'nowrap',
     transitionProperty: 'color',
-    // Under reduced motion a hover or selection colour changes at once, with
-    // any pointer.
     transitionDuration: {
       default: durationVars['--duration-fast'],
       '@media (prefers-reduced-motion: reduce)': '0s',
@@ -186,9 +184,7 @@ const styles = stylex.create({
       },
     },
     transitionProperty: 'background-color',
-    // Under reduced motion the hover colour and the onset of the press colour
-    // change at once. The touch press's release fade is the image above, which
-    // this transition does not animate.
+    // The touch press fades out through the image above, not this transition.
     transitionDuration: {
       default: durationVars['--duration-fast'],
       '@media (prefers-reduced-motion: reduce)': '0s',
