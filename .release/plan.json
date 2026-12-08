@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 2,
+  "version": "0.7.21",
+  "branch": "release/v0.7.21",
+  "cutSha": "e42a8a06676473ec8f0a9bd0173cec3e3e299788",
+  "changesets": [
+    {
+      "path": ".changeset/richtext-autolink-allowed-targets.md",
+      "sha256": "3846a8b785d16140ddf9df01237160256c88cc7ba614bf0eb2b50bd9d035eaf9",
+      "packages": [
+        {
+          "name": "@astryxdesign/richtext",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "RichTextEditorAutoLinkPlugin links a caller's matcher only to a relative URL or one with the http, https, mailto or tel scheme, the same schemes a link entered by hand may use. Text whose URL uses another scheme, `sms:` included, stays text.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/selectablecardgroup-tab-stop-rerender.md",
+      "sha256": "937386c721442c673b4e9cf961fae6a387740c5bd657f37d38fce47fc02f3216",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "A single-choice `SelectableCardGroup` with nothing chosen stays one Tab stop when it re-renders while a card has focus. In Chromium, each re-render rewrote the radios' `name`, so Tab stopped on the next card instead of leaving the group. The group now takes its other radios out of the Tab order for each Tab press, as `RadioList` already did; `RadioList` shares the same handler.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    }
+  ]
+}
