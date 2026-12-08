@@ -37,9 +37,9 @@ test.afterAll(async () => {
   await storybook?.close();
 });
 
-async function mount(page: Page) {
+async function mount(page: Page, direction: 'ltr' | 'rtl' = 'ltr') {
   await page.goto(
-    `${storybook.origin}/iframe.html?id=${storyId}&viewMode=story`,
+    `${storybook.origin}/iframe.html?id=${storyId}&viewMode=story&globals=direction:${direction}`,
   );
   await expect(page.getByTestId('drill-in-fixture')).toBeVisible();
 }
@@ -161,6 +161,35 @@ test.describe('on a phone (coarse pointer)', () => {
     await moveTo.tap();
     await page.getByRole('menuitem', {name: 'Folder A'}).tap();
     await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('in right-to-left, ArrowRight pops a drilled-in view and ArrowLeft does not', async ({
+    page,
+  }) => {
+    await mount(page, 'rtl');
+    await page.getByRole('button', {name: 'Actions'}).tap();
+    await page.getByRole('menuitem', {name: 'Move to'}).tap();
+    const drilled = page.getByRole('menu', {name: 'Move to'});
+    await expect(drilled).toBeVisible();
+    expect(await drilled.evaluate(el => getComputedStyle(el).direction)).toBe(
+      'rtl',
+    );
+    const archive = page.getByRole('menuitem', {name: 'Archive'});
+    await archive.focus();
+    await page.keyboard.press('Enter');
+    const archiveMenu = page.getByRole('menu', {name: 'Archive'});
+    await expect(archiveMenu).toBeVisible();
+    await expect(page.getByRole('menuitem', {name: '2025'})).toBeFocused();
+
+    // ArrowLeft points into the view in right-to-left, so it pops nothing.
+    await page.keyboard.press('ArrowLeft');
+    await expect(archiveMenu).toBeVisible();
+    await expect(page.getByRole('menuitem', {name: '2025'})).toBeFocused();
+
+    // ArrowRight is the close arrow: it pops the view and returns to the row.
+    await page.keyboard.press('ArrowRight');
+    await expect(archive).toBeFocused();
+    await expect(archiveMenu).toHaveCount(0);
   });
 
   test("a drill-in tap's touch sends no click and no mouse event to the page (spec:AST-094 FR21)", async ({

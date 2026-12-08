@@ -32,13 +32,9 @@
  *   Enter / Space opens the flyout and focuses its first item; Left (Right in
  *   RTL) / Escape closes it and returns focus to the trigger row.
  *
- * Drill-in (the phone presentation): the root menu keeps a view stack
- * (useMenuDrillIn) and this row pushes its view onto it; the root shows the
- * view — a Back row named "Back to <parent>", then these rows — in place of
- * its own, portalled into the root's host so the row stays mounted and its
- * rows stay live. Back, Escape and ArrowLeft pop the view and return focus to
- * the row. The list keeps this level's own roving focus, typeahead and press
- * model, so nothing beside the row needs to know.
+ * Drill-in (the phone presentation): this row pushes its view onto the root
+ * menu's view stack (useMenuDrillIn). The root shows the view in place of its
+ * own rows. The row stays mounted, so its rows stay live.
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/DropdownMenu/DropdownMenuSubMenu.doc.mjs
