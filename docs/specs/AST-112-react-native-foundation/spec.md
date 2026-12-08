@@ -410,14 +410,6 @@ shared icon names under FR17.
     (FR4). The build
     generates a size table per capability, and a check fails when the table is
     missing a capability.
-- **FR23 — NavigationStack starts in the lab.** The React Native
-  `NavigationStack`, with `Screen`, `useScreenScrollProps()`, and the stack
-  navigator, starts in the package's lab folder, `packages/react-native/lab/`,
-  exported only under `./unstable/*` (FR5), and moves to `./navigation` when
-  web's `NavigationStack` leaves Lab (DEC-20). It follows the web's Lab-to-Core
-  lifecycle (`spec:AST-017` FR27), as amended in Current-state impact. A pull
-  request that changes the lab folder runs CI as any mixed pull request does
-  (`spec:AST-030` FR13).
 
 ### Platform support
 
@@ -439,10 +431,6 @@ shared icon names under FR17.
 
 - Two new packages under `packages/`: `@astryxdesign/react-native` and
   `@astryxdesign/react-native-expo`, canary-only (FR1, FR14).
-- `spec:AST-017` FR27 keeps the React Native `NavigationStack`, with `Screen`,
-  `useScreenScrollProps()`, and the stack navigator, in the lab folder of
-  `@astryxdesign/react-native` instead of the Lab package until web's
-  `NavigationStack` leaves Lab (FR23, DEC-20).
 - While canary-only, `@astryxdesign/react-native` and
   `@astryxdesign/react-native-expo` version on their own, outside the fixed
   package group of `spec:AST-017` FR46, and the repository's canary release
@@ -495,7 +483,6 @@ shared icon names under FR17.
 | FR15     | Review of each native change's evidence; documentation drift check                                                                                                                                                                                                                                                                                                                                 | a native behavior change; a renamed API                                                                                                                                                                                                              | A native claim backed only by a build or by anything other than the Simulator, the emulator, or a device, or documentation that no longer matches                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | FR19     | VoiceOver and TalkBack checks on devices; runs at the largest text size and with reduced motion                                                                                                                                                                                                                                                                                                    | each native host and control                                                                                                                                                                                                                         | A missing name, role, state, or announcement, a wrong focus order, a target below the platform minimum, text that ignores the text-size setting, or motion that ignores reduced motion                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | FR20     | Dependency check of every Astryx component and `create` template; a generated app, an Expo app, and an app with its own native projects built with the core only; the build's size table                                                                                                                                                                                                           | each component and template; each of the three kinds of app; each capability                                                                                                                                                                         | A component or template that needs a third-party library, a native capability in the package that no Astryx component or template uses, app-shell pieces in an app with its own native projects or missing from a generated app, or a size table that lacks a capability                                                                                                                                                                                                                                                                                                                                                                                        |
-| FR23     | Review of where `NavigationStack`, `Screen`, `useScreenScrollProps()`, and the stack navigator are exported; the CI lane of a pull request that changes the lab folder                                                                                                                                                                                                                             | each of the four names; a pull request that changes only `packages/react-native/lab/`; web's `NavigationStack` leaving Lab                                                                                                                           | One of the four names in a stable entry while web's `NavigationStack` is in Lab, one outside `./unstable/*` while in the lab, or a lab pull request on the Lab-only lane                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | DEC-10   | A source check that every `Intl` read has a fallback; Avatar initials rendered under a runtime without `Intl`                                                                                                                                                                                                                                                                                      | each `Intl` read in the package's own code; a name with combining marks and an emoji; a number and a plural formatted without `Intl`                                                                                                                 | An `Intl` read without a fallback, a component that does not render or work without `Intl`, initials without `Intl` that differ from `component:Avatar` FR3's, or a global `Intl` polyfill                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | FR11     | A development-warning test under an unsupported `Platform.OS`                                                                                                                                                                                                                                                                                                                                      | `Platform.OS` set to `macos` and to `windows`                                                                                                                                                                                                        | No warning, more than one warning, a warning that does not name the platform, or an icon or chart that draws empty without a warning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
@@ -690,16 +677,6 @@ never published: Core's and React Native's types build them in, and the
 generated Swift and Kotlin are committed with a CI drift check, so no published
 package depends on it and web pages gain 0 bytes. `@astryxdesign/native` is
 deprecated, since the shared contracts replace it.
-
-### DEC-20 — NavigationStack starts in the React Native lab
-
-**Reference:** `spec:AST-112/DEC-20`
-**Decider:** cixzhang, 2026-11-18 13:06:03 PT
-
-Web's `NavigationStack` is still in Lab, so the React Native `NavigationStack`,
-with `Screen`, `useScreenScrollProps()`, and the stack navigator, starts in the
-React Native lab under `./unstable/*` and moves to `./navigation` when web's
-`NavigationStack` leaves Lab.
 
 ## Open questions
 
