@@ -2,6 +2,6 @@
 '@astryxdesign/core': patch
 ---
 
-[fix] Button: keyboard focus on a Button with a cut-off label, wrapped in a Tooltip that repeats the label and opens on focus, now opens one tooltip instead of two identical ones. A cut label inside a Tooltip whose content differs from the label, and that is turned off or never opens on focus, now shows its full-label tooltip on keyboard focus.
+[fix] Button: keyboard focus on a Button with a cut-off label, when a Tooltip on the Button itself repeats the label and opens on focus, now opens one tooltip instead of two identical ones. A cut label under a Tooltip on the Button that is turned off or has `focusTrigger="never"` now shows its full-label tooltip on keyboard focus.
 
 @cixzhang
