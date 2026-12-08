@@ -36,6 +36,8 @@ import {spacingVars} from '../theme/tokens.stylex';
 import {themeProps} from '../utils/themeProps';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
+import {measureCopyProps} from '../privateAttributes/measureCopy.stylex';
+
 const styles = stylex.create({
   container: {
     display: 'flex',
@@ -417,6 +419,7 @@ export function OverflowList({
         ref={measureRef}
         aria-hidden="true"
         inert
+        {...measureCopyProps}
         {...stylex.props(styles.measureContainer, gapStyles[gap])}>
         {childArray.map(child => (
           <div key={child.key} {...stylex.props(styles.measureItem)}>

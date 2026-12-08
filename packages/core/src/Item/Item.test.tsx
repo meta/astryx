@@ -4157,3 +4157,62 @@ describe('Item row onClick: clicks that belong to something else', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 });
+
+describe("Item — a form control's label inside a row", () => {
+  it('toggles the control and does not run the row', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    render(
+      <Item
+        label="Notifications"
+        onClick={onClick}
+        endContent={
+          <label>
+            <input type="checkbox" /> Mute
+          </label>
+        }
+      />,
+    );
+    await user.click(screen.getByText('Mute'));
+    expect(screen.getByRole('checkbox', {name: 'Mute'})).toBeChecked();
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('leaves a label click to its control in a row rendered in another window', () => {
+    const frame = document.createElement('iframe');
+    document.body.appendChild(frame);
+    const frameDocument = frame.contentDocument as Document;
+    const host = frameDocument.createElement('div');
+    frameDocument.body.appendChild(host);
+    const onClick = vi.fn();
+    try {
+      const {unmount} = render(
+        <Item
+          label="Notifications"
+          description="Daily summary"
+          onClick={onClick}
+          endContent={
+            <span>
+              <input type="checkbox" id="frame-mute" />
+              <label htmlFor="frame-mute">Mute</label>
+            </span>
+          }
+        />,
+        {container: host},
+      );
+      const label = frameDocument.querySelector('label') as HTMLLabelElement;
+      // Its window's HTMLLabelElement, not this one.
+      expect(label instanceof HTMLLabelElement).toBe(false);
+      fireEvent.click(label);
+      expect(onClick).not.toHaveBeenCalled();
+      const description = Array.from(
+        frameDocument.querySelectorAll('span'),
+      ).find(element => element.textContent === 'Daily summary') as HTMLElement;
+      fireEvent.click(description);
+      expect(onClick).toHaveBeenCalledTimes(1);
+      unmount();
+    } finally {
+      frame.remove();
+    }
+  });
+});
