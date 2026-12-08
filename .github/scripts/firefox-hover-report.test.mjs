@@ -19,7 +19,7 @@ import {fileURLToPath} from 'node:url';
 import {describe, expect, it} from 'vitest';
 
 import {buildReport} from './firefox-hover-report.mjs';
-import {FIREFOX_HOVER_SPECS} from './lib/a11y-spec-files.mjs';
+import {FIREFOX_A11Y_SPECS} from './lib/a11y-spec-files.mjs';
 
 const ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -143,10 +143,10 @@ describe('the Firefox report', () => {
 });
 
 describe('the known Firefox failures', () => {
-  it('each names a listed hover spec, a test title and a cause label, once, in order', () => {
+  it('each names a listed Firefox spec, a test title and a cause label, once, in order', () => {
     expect(known.length).toBeGreaterThan(0);
     for (const failure of known) {
-      expect(FIREFOX_HOVER_SPECS, failure.file).toContain(failure.file);
+      expect(FIREFOX_A11Y_SPECS, failure.file).toContain(failure.file);
       expect(failure.title, failure.file).not.toBe('');
       expect(failure.tracking, failure.title).toMatch(/^[a-z0-9][a-z0-9-]*$/);
     }

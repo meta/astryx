@@ -1,10 +1,15 @@
 {
-  "$comment": "The Firefox hover specs' known failures (FIREFOX_HOVER_SPECS in .github/scripts/lib/a11y-spec-files.mjs). Each one passes in Chromium on the same build. `tracking` is a short cause label: failures that look like one cause share it, and no issue is filed under it in this repository. The Firefox report (.github/scripts/firefox-hover-report.mjs) counts these as known and every other failure as new. Remove an entry when its fix lands; the report names each known failure that now passes.",
+  "$comment": "The Firefox specs' known failures (FIREFOX_A11Y_SPECS in .github/scripts/lib/a11y-spec-files.mjs). Each one passes in Chromium on the same build. `tracking` is a short cause label: failures that look like one cause share it, and no issue is filed under it in this repository. The Firefox report (.github/scripts/firefox-hover-report.mjs) counts these as known and every other failure as new. Remove an entry when its fix lands; the report names each known failure that now passes.",
   "failures": [
     {
       "file": "packages/core/src/DropdownMenu/__tests__/DropdownMenuSubMenuAudit.a11y.chromium.spec.ts",
       "title": "rtl-light-open",
       "tracking": "firefox-hover-placement-anchor"
+    },
+    {
+      "file": "packages/core/src/hooks/__tests__/useKeyboardHintPlacement.a11y.browser.spec.ts",
+      "title": "the keyboard hint aligns with the focused item’s right edge in RTL",
+      "tracking": "firefox-custom-anchored-both-insets"
     },
     {
       "file": "packages/core/src/HoverCard/__tests__/HoverCardAudit.a11y.chromium.spec.ts",
