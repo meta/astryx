@@ -281,6 +281,22 @@ describe('useInputMask', () => {
     expect(event.target.value).toBe('(+1) 555 123 4567');
   });
 
+  it('moves the caret before a literal digit that Backspace removes', () => {
+    const onChange = vi.fn();
+    const {result} = renderHook(() =>
+      useInputMask({mask: '##-0##', value: '1200', onChange}),
+    );
+
+    // The caret sat after the literal '0'; Backspace removed it from the
+    // display only, and the next Backspace must reach the digit before it.
+    const event = changeEvent('12-00', 3);
+    act(() => result.current.inputProps.onChange(event.target.value, event));
+
+    expect(onChange).toHaveBeenCalledWith('1200', event);
+    expect(event.target.value).toBe('12-000');
+    expect(event.target.selectionStart).toBe(2);
+  });
+
   it('keeps the digits and moves the caret before a separator that Backspace removes', () => {
     const onChange = vi.fn();
     const {result} = renderHook(() =>

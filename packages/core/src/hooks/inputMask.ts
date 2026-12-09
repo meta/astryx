@@ -252,13 +252,18 @@ function removedLiteralRange(
   nextDisplay: string,
   previousDisplay: string,
   mask: string,
+  caret: number | null,
 ): {start: number; end: number} | null {
   if (nextDisplay.length >= previousDisplay.length) {
     return null;
   }
+  // The removed range starts at the caret, so the shared prefix cannot run
+  // past it into a typed digit equal to the literal.
+  const prefixLimit = caret == null ? Infinity : Math.max(caret, 0);
   let prefixLength = 0;
   while (
     prefixLength < nextDisplay.length &&
+    prefixLength < prefixLimit &&
     nextDisplay[prefixLength] === previousDisplay[prefixLength]
   ) {
     prefixLength += 1;
@@ -314,19 +319,20 @@ export function applyMaskedEdit(
 ): string {
   const nextDisplay = input.value;
   const previousDisplay = formatMaskedValue(previousRaw, mask);
+  const caret = input.selectionStart;
   const {raw, caretCount} = readChangeValue(
     nextDisplay,
     previousDisplay,
     previousRaw,
     mask,
     inputType,
-    input.selectionStart,
+    caret,
   );
   const display = formatMaskedValue(raw, mask);
   input.value = display;
   const literals =
     raw === previousRaw
-      ? removedLiteralRange(nextDisplay, previousDisplay, mask)
+      ? removedLiteralRange(nextDisplay, previousDisplay, mask, caret)
       : null;
   let position = displayIndexForRawCount(caretCount, mask);
   if (literals != null) {
