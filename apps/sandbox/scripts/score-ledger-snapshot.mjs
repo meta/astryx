@@ -10,10 +10,12 @@
  * @position Imported by generate-score-ledger.mjs. score-ledger-snapshot.test.mjs
  *   pins each case.
  *
- *   The ledger is wiki content that no pull request reviews, so a bad row
- *   never stops the build. An item that repairs without loss is repaired. Any
- *   other item that the snapshot cannot carry is skipped, and the skip is
- *   recorded, so the generated file shows it, not only the build log.
+ *   The ledger is wiki content that no pull request reviews. This module reads
+ *   its rows, each row's section ids and each section's blocks. There, an item
+ *   that repairs without loss is repaired, and any other item that the
+ *   snapshot cannot carry is skipped and recorded, so the generated file shows
+ *   it. Other fields keep the shape the wiki wrote; a wrong shape fails
+ *   typecheck.
  */
 
 /**
@@ -27,10 +29,32 @@
 const isObject = value =>
   value != null && typeof value === 'object' && !Array.isArray(value);
 
+/** The optional string fields of `LedgerBlock` in the generated file. */
+const OPTIONAL_BLOCK_STRINGS = ['section', 'evidence', 'severity', 'fix'];
+
+/**
+ * Whether an object has the field types `LedgerBlock` declares. A key that
+ * `LedgerBlock` does not declare is not checked here: it still fails
+ * typecheck, so a new ledger field is seen.
+ * @param {Record<string, unknown>} block an object from the ledger
+ * @returns {boolean} true when the generated file can carry it as a BLOCK
+ */
+function isLedgerBlock(block) {
+  return (
+    typeof block.id === 'string' &&
+    typeof block.summary === 'string' &&
+    (block.issue === null || typeof block.issue === 'number') &&
+    OPTIONAL_BLOCK_STRINGS.every(
+      key => !(key in block) || typeof block[key] === 'string',
+    )
+  );
+}
+
 /**
  * Reads one section's `blocks`. They are BLOCK objects, the shape of the
  * entry's `blocks.open`. A bare id string is repaired from the entry's BLOCK
- * with that id. Any other item is skipped, and `skip` records it.
+ * with that id. An object whose fields do not have the types `LedgerBlock`
+ * declares is skipped, and so is any other item; `skip` records each one.
  * @param {unknown} blocks the section's `blocks`, as the wiki wrote them
  * @param {unknown[]} openBlocks the entry's `blocks.open`
  * @param {string} where the section's `blocks`, e.g.
@@ -50,16 +74,26 @@ export function readSectionBlocks(blocks, openBlocks, where, skip) {
       const match = openBlocks.find(
         block => isObject(block) && block.id === item,
       );
-      if (match) read.push(match);
+      if (match && isLedgerBlock(match)) read.push(match);
       else {
         skip({
           where: at,
           item: JSON.stringify(item),
-          reason: 'blocks.open lists no BLOCK with this id',
+          reason: match
+            ? 'the BLOCK with this id in blocks.open is not a valid BLOCK'
+            : 'blocks.open lists no BLOCK with this id',
         });
       }
     } else if (isObject(item)) {
-      read.push(item);
+      if (isLedgerBlock(item)) read.push(item);
+      else {
+        skip({
+          where: at,
+          item: JSON.stringify(item),
+          reason:
+            'not a valid BLOCK: id and summary must be strings, issue a number or null',
+        });
+      }
     } else {
       skip({where: at, item: JSON.stringify(item), reason: 'not a BLOCK'});
     }

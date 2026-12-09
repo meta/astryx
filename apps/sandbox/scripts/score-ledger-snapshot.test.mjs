@@ -64,6 +64,47 @@ describe('readSectionBlocks', () => {
     });
   });
 
+  it('skips and records an object whose fields are not the types a BLOCK declares', () => {
+    const reason =
+      'not a valid BLOCK: id and summary must be strings, issue a number or null';
+    const blocks = [
+      {},
+      {id: 'B3', summary: 'No issue field'},
+      {id: 3, summary: 'A numeric id', issue: null},
+      {id: 'B4', summary: 'A text issue', issue: '12'},
+      {id: 'B5', summary: 'A numeric fix', issue: null, fix: 1},
+      {id: 'B6', summary: 'Valid', issue: 7, severity: 'BLOCK', fix: 'Do X'},
+    ];
+    expect(read(blocks)).toEqual({
+      kept: [blocks[5]],
+      skipped: blocks.slice(0, 5).map((item, index) => ({
+        where: `${WHERE}[${index}]`,
+        item: JSON.stringify(item),
+        reason,
+      })),
+    });
+  });
+
+  it('skips and records a bare id whose BLOCK in blocks.open is not valid', () => {
+    const skipped = [];
+    const kept = readSectionBlocks(
+      ['B7'],
+      [{id: 'B7', summary: 42, issue: null}],
+      WHERE,
+      item => skipped.push(item),
+    );
+    expect({kept, skipped}).toEqual({
+      kept: [],
+      skipped: [
+        {
+          where: `${WHERE}[0]`,
+          item: '"B7"',
+          reason: 'the BLOCK with this id in blocks.open is not a valid BLOCK',
+        },
+      ],
+    });
+  });
+
   it('skips and records blocks that are not a list', () => {
     expect(read({id: 'B1'})).toEqual({
       kept: [],
