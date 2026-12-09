@@ -140,13 +140,13 @@ test('in children mode, a configured sticky edge fades as with no plugin', async
   // In the middle both edges hide content, so both fade; nothing is pinned.
   await scrollTo(viewport, 'middle');
   await expect.poll(async () => maskOf(viewport)).toContain('linear-gradient');
-  const fadeLength = (edge: 'start' | 'end') =>
+  const fadeLength = async (edge: 'start' | 'end') =>
     viewport.evaluate(
       (element: HTMLElement, name) =>
         getComputedStyle(element).getPropertyValue(name).trim(),
       `--_scroll-fade-${edge}-1`,
     );
-  await expect.poll(() => fadeLength('start')).not.toBe('0px');
-  await expect.poll(() => fadeLength('end')).not.toBe('0px');
+  await expect.poll(async () => fadeLength('start')).not.toBe('0px');
+  await expect.poll(async () => fadeLength('end')).not.toBe('0px');
   await expect(page.locator('[data-astryx-table-pinned]')).toHaveCount(0);
 });
