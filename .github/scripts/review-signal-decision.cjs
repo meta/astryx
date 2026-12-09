@@ -12,6 +12,27 @@ function isSafeSpace(filePath) {
   );
 }
 
+/**
+ * Whether a path is in a package whose changes only an engineering owner's
+ * approval clears: the React Native packages. The review app's approval never
+ * clears such a change.
+ */
+function isEngineeringOwnerOnlyPath(filePath) {
+  return /^packages\/react-native(?:-expo)?\//.test(filePath);
+}
+
+/**
+ * Whether any of `paths` (both sides of every rename included) needs an
+ * engineering owner's approval rather than the review app's.
+ * @param {string[]} paths
+ */
+function needsEngineeringOwner(paths) {
+  return paths.some(
+    filePath =>
+      typeof filePath === 'string' && isEngineeringOwnerOnlyPath(filePath),
+  );
+}
+
 function classifyReviewSignalPaths(changedFiles) {
   let hasSafeBoundaryRename = false;
   const files = changedFiles.filter(file => {
@@ -95,6 +116,8 @@ async function readHeadPushedAt({github, owner, repo, sha}) {
  * The code and design review state of a head from its reviews. A review
  * counts only when it names the head and was submitted at or after
  * `headPushedAt` (readHeadPushedAt); without a push time no review counts.
+ * `engineeringOwnerOnly` marks a change only an engineering owner clears
+ * (needsEngineeringOwner): the review app's verdict then has no effect.
  */
 function resolveReviewApprovals({
   reviews,
@@ -104,6 +127,7 @@ function resolveReviewApprovals({
   designOwners,
   reviewApp = '',
   authorHasWrite = false,
+  engineeringOwnerOnly = false,
 }) {
   const app = normalizeReviewApp(reviewApp);
   const pushedAt = Date.parse(headPushedAt ?? '');
@@ -150,9 +174,11 @@ function resolveReviewApprovals({
   }
 
   // The review app decides the engineering gate only for a write-access
-  // author, only by its latest exact-head verdict, and never over an
-  // engineering owner's exact-head request for changes.
-  const appCounts = Boolean(app) && authorHasWrite === true;
+  // author, only by its latest exact-head verdict, never over an engineering
+  // owner's exact-head request for changes, and never for a change only an
+  // engineering owner clears.
+  const appCounts =
+    Boolean(app) && authorHasWrite === true && engineeringOwnerOnly !== true;
   const appApproved = appCounts && appState === 'APPROVED' && !ownerWithdrawn;
   const appWithdrawn =
     appCounts && (appState === 'CHANGES_REQUESTED' || appState === 'DISMISSED');
@@ -493,7 +519,9 @@ module.exports = {
   readCodeGate,
   readSpecGate,
   hasWritePermission,
+  isEngineeringOwnerOnlyPath,
   isSafeSpace,
+  needsEngineeringOwner,
   needsTrainerPass,
   normalizeReviewApp,
   ownerRemovedLabelAtHead,

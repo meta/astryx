@@ -88,6 +88,9 @@ function harness(
     reviewApp = '',
     permission = 'write',
     author = {login: 'author', type: 'User'},
+    // The pull request's changed files; an Error makes the list read fail.
+    files = [{filename: 'README.md', status: 'modified'}],
+    changedFiles = files instanceof Error ? 1 : files.length,
   } = {},
 ) {
   const calls = [];
@@ -98,6 +101,7 @@ function harness(
     base: {sha: oldBaseSha},
     user: author,
     labels: labels.map(name => ({name})),
+    changed_files: changedFiles,
   };
   const methods = {
     listCommitStatusesForRef: async () => ({data: [...statuses, specOk]}),
@@ -117,6 +121,11 @@ function harness(
           };
         },
         list: async () => ({data: []}),
+        listFiles: async () => {
+          calls.push('files');
+          if (files instanceof Error) throw files;
+          return {data: files};
+        },
         listReviews: methods.listReviews,
       },
       repos: {
@@ -566,6 +575,114 @@ describe('review-clear review-app approval for write-access authors', () => {
   it("keeps an engineering owner's exact-head request for changes over an app approval", async () => {
     const h = harness([review('CHANGES_REQUESTED'), appReview('APPROVED')], {
       reviewApp: APP,
+    });
+
+    await run(h);
+
+    expect(statusesOf(h.calls)).toEqual([
+      expect.objectContaining({state: 'pending'}),
+    ]);
+  });
+});
+
+describe('review-clear: only an engineering owner clears a React Native change', () => {
+  const statusesOf = calls =>
+    calls.filter(call => call?.type === 'status').map(call => call.input);
+  const nativeFile = {
+    filename: 'packages/react-native/src/Button/Button.tsx',
+    status: 'modified',
+  };
+
+  it("does not clear a write-access author's pull request on the review app's approval", async () => {
+    const h = harness([appReview('APPROVED')], {
+      reviewApp: APP,
+      files: [nativeFile],
+    });
+
+    await run(h);
+
+    expect(h.calls).toContain('files');
+    expect(mutations(h.calls)).toEqual([]);
+  });
+
+  it("does not clear a mixed-path pull request on the review app's approval", async () => {
+    const h = harness([appReview('APPROVED')], {
+      reviewApp: APP,
+      files: [{filename: 'README.md', status: 'modified'}, nativeFile],
+    });
+
+    await run(h);
+
+    expect(mutations(h.calls)).toEqual([]);
+  });
+
+  it('reads a rename out of a React Native package as a change there', async () => {
+    const h = harness([appReview('APPROVED')], {
+      reviewApp: APP,
+      files: [
+        {
+          filename: 'packages/core/src/Toast/Toast.tsx',
+          previous_filename: 'packages/react-native/src/Toast/Toast.tsx',
+          status: 'renamed',
+        },
+      ],
+    });
+
+    await run(h);
+
+    expect(mutations(h.calls)).toEqual([]);
+  });
+
+  it("clears it on an engineering owner's exact-head approval", async () => {
+    const h = harness([appReview('APPROVED'), review('APPROVED')], {
+      reviewApp: APP,
+      files: [nativeFile],
+    });
+
+    await run(h);
+
+    expect(statusesOf(h.calls)).toEqual([
+      expect.objectContaining({
+        state: 'success',
+        description: 'Cleared by code-owner approval.',
+      }),
+    ]);
+  });
+
+  it('fails closed when the file list cannot be read', async () => {
+    const h = harness([appReview('APPROVED')], {
+      reviewApp: APP,
+      files: new Error('503'),
+    });
+
+    await run(h);
+
+    expect(mutations(h.calls)).toEqual([]);
+    expect(h.calls).toContainEqual(
+      expect.stringContaining('warning:Could not read the changed files'),
+    );
+  });
+
+  it('fails closed when GitHub returns only part of the file list', async () => {
+    const h = harness([appReview('APPROVED')], {
+      reviewApp: APP,
+      changedFiles: 2,
+    });
+
+    await run(h);
+
+    expect(mutations(h.calls)).toEqual([]);
+    expect(h.calls).toContainEqual(
+      expect.stringContaining('GitHub returned 1 of 2 changed files'),
+    );
+  });
+
+  it('restores an app-cleared gate once the pull request changes a React Native package', async () => {
+    const h = harness([appReview('APPROVED')], {
+      reviewApp: APP,
+      files: [nativeFile],
+      labels: [],
+      statuses: [appClearedGate],
     });
 
     await run(h);

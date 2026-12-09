@@ -39,7 +39,9 @@ neutral yellow "waiting" signal, not a red failure).
   author has write or admin permission on the repository (internal
   contributors, including designers and partners who are not owners), the
   latest approval from the review app named in the `REVIEW_APP` repository
-  variable on the exact current head clears the gate. A later request for
+  variable on the exact current head clears the gate, except on a PR that
+  changes `packages/react-native/**` or `packages/react-native-expo/**`, which
+  only an engineering owner's approval clears. A later request for
   changes or dismissal from the app, a new commit, or an engineering owner's
   request for changes on that head makes it pending again. Authors without write
   access, including fork contributors, still need an engineering owner's
@@ -117,6 +119,8 @@ canary staging, so new components there are expected and never gate.
   tests/docs/stories) — core has high blast radius
 - a public API surface change (a `src/**/index.ts(x)` barrel or a
   `package.json`)
+- any change under `packages/react-native/**` or `packages/react-native-expo/**`:
+  only an engineering owner's approval clears it, never the review app's
 - **plus:** _any_ PR from a contributor (see policy note below)
 
 **Design-affecting** (drives the advisory design label):

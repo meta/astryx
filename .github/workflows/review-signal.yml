@@ -8,7 +8,8 @@
 #   needs:code-review   — HIGH-RISK code areas: a new package, a new
 #                         component/module (in core — NOT lab, which is the
 #                         canary staging area), any runtime change under
-#                         core/src, or public API surface, NOT confined to
+#                         core/src, public API surface, or any change to the
+#                         React Native packages, NOT confined to
 #                         low-risk areas (themes, templates, sandbox, storybook,
 #                         docsite). Requests review from CODEOWNERS. ENGOWNERS
 #                         self-serve code. A DESIGNOWNER author also self-serves
@@ -33,7 +34,8 @@
 # owner approves (code → CODEOWNER; design → DESIGNOWNER
 # or CODEOWNER). For an author with write or admin permission, the review
 # app named in vars.REVIEW_APP also clears the code gate with its latest
-# approval on the exact head. Code detection is path-based and deterministic; design adds a
+# approval on the exact head, except on a change to the React Native packages,
+# which only an engineering owner's approval clears. Code detection is path-based and deterministic; design adds a
 # content-based diff score (deterministic too — same diff, same score).
 #
 # HARD GATE (code review only): this emits a "review-required" COMMIT STATUS.
@@ -500,6 +502,10 @@ jobs:
             if (apiSurface && !newPackage && !newComponent) {
               codeReasons.push('public API surface change');
             }
+            // Only an engineering owner clears a change to the React Native
+            // packages, so it is high-risk whatever it changes.
+            const engineeringOwnerOnly = reviewDecision.needsEngineeringOwner(paths);
+            if (engineeringOwnerOnly) codeReasons.push('React Native package');
             const coreChange = paths.some(isCoreRuntime);
 
             // ============ DESIGN-AFFECTING ============
@@ -674,7 +680,9 @@ jobs:
             // as satisfied when an entitled owner has approved:
             //   code gate   → an ENGOWNER approval, or — for an author with
             //                 write or admin permission — the review app's
-            //                 (vars.REVIEW_APP) latest verdict, when it approves
+            //                 (vars.REVIEW_APP) latest verdict, when it approves,
+            //                 except on a change to the React Native packages,
+            //                 which only an ENGOWNER approval clears
             //   design gate → a DESIGNOWNER approval
             // Only reviews whose commit_id equals this current PR head count.
             // Within that head, each reviewer's latest APPROVED /
@@ -716,6 +724,7 @@ jobs:
                   designOwners,
                   reviewApp,
                   authorHasWrite,
+                  engineeringOwnerOnly,
                 }));
             } catch (e) {
               core.warning(`Could not resolve exact-head reviews: ${e.message}`);

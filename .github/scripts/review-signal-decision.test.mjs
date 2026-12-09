@@ -10,6 +10,8 @@ const {
   classifyReviewSignalPaths,
   composeReviewGate,
   hasWritePermission,
+  isEngineeringOwnerOnlyPath,
+  needsEngineeringOwner,
   normalizeReviewApp,
   readCodeGate,
   readHeadPushedAt,
@@ -463,6 +465,76 @@ describe('review-app approval for write-access authors', () => {
     expect(normalizeReviewApp(' Review-App[bot] ')).toBe('review-app[bot]');
     expect(normalizeReviewApp('review-app')).toBe('');
     expect(normalizeReviewApp(undefined)).toBe('');
+  });
+});
+
+describe('changes only an engineering owner clears', () => {
+  it('names the two React Native packages and nothing else', () => {
+    for (const filePath of [
+      'packages/react-native/package.json',
+      'packages/react-native/src/Button/Button.tsx',
+      'packages/react-native-expo/app.plugin.js',
+    ]) {
+      expect(isEngineeringOwnerOnlyPath(filePath)).toBe(true);
+    }
+    for (const filePath of [
+      'packages/react-native-maps/package.json',
+      'packages/native/package.json',
+      'packages/lab/src/Button/Button.tsx',
+      'apps/react-native/App.tsx',
+      'docs/specs/AST-112-react-native-foundation/spec.md',
+    ]) {
+      expect(isEngineeringOwnerOnlyPath(filePath)).toBe(false);
+    }
+  });
+
+  it('reads a mixed-path pull request as needing an engineering owner', () => {
+    expect(
+      needsEngineeringOwner([
+        'packages/core/src/Button/Button.tsx',
+        'packages/react-native/src/Button/Button.tsx',
+      ]),
+    ).toBe(true);
+    expect(needsEngineeringOwner(['README.md', undefined])).toBe(false);
+    expect(needsEngineeringOwner([])).toBe(false);
+  });
+
+  it('reads both sides of a rename out of a React Native package', () => {
+    const {paths} = classifyReviewSignalPaths([
+      {
+        filename: 'packages/core/src/Toast/Toast.tsx',
+        previous_filename: 'packages/react-native/src/Toast/Toast.tsx',
+        status: 'renamed',
+      },
+    ]);
+    expect(needsEngineeringOwner(paths)).toBe(true);
+  });
+
+  it("gives the review app's approval no effect", () => {
+    expect(
+      resolveWithApp([appReview(head2)], {engineeringOwnerOnly: true}),
+    ).toEqual({
+      codeApproved: false,
+      codeApprovedBy: null,
+      codeWithdrawn: false,
+      designApproved: false,
+    });
+  });
+
+  it("gives the review app's request for changes no effect either", () => {
+    expect(
+      resolveWithApp([appReview(head2, 'CHANGES_REQUESTED')], {
+        engineeringOwnerOnly: true,
+      }).codeWithdrawn,
+    ).toBe(false);
+  });
+
+  it("clears with an engineering owner's exact-head approval", () => {
+    expect(
+      resolveWithApp([appReview(head2), approval('engineer', head2)], {
+        engineeringOwnerOnly: true,
+      }),
+    ).toMatchObject({codeApproved: true, codeApprovedBy: 'owner'});
   });
 });
 
