@@ -209,7 +209,7 @@ export const docsZh = {
     {
       name: 'onIndexChange',
       type: '(index: number) => void',
-      description: '通过上一张/下一张导航更改画廊索引时的回调。',
+      description: '画廊索引变化时的回调：上一张/下一张、方向键或滑动。',
     },
     {
       name: 'hasZoom',

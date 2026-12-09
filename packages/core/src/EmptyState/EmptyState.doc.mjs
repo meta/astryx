@@ -46,7 +46,7 @@ export const docs = {
       name: 'isCompact',
       type: 'boolean',
       description:
-        'Enables the compact variant with reduced spacing for constrained content areas.',
+        'Compact variant for constrained content areas: tighter spacing, smaller title and description text, and vertically stacked actions.',
       default: 'false',
     },
     {
@@ -79,6 +79,9 @@ export const docs = {
       { guidance: false, description: 'Leave an empty state without guidance; always explain what happened and what the user can do next.' },
       { guidance: false, description: 'Use a generic message like "No data"; be specific about what is empty and why.' },
       { guidance: false, description: 'Use an EmptyState for error messages that require immediate action; use a Banner instead.' },
+    ],
+    accessibility: [
+      {name: 'Announcement', category: 'Semantics', description: 'EmptyState is not a live region you manage. When its title or description appears or changes after the page has loaded, it is announced once, politely. Text that is present when the page first renders is not announced. Do not wrap it in your own aria-live region, or screen readers announce it twice.'},
     ],
     anatomy: [
       {name: 'Container', required: true, description: 'The centered root that owns spacing, reading order, and the compact layout variant.'},
@@ -131,7 +134,7 @@ export const docsZh = {
       name: 'isCompact',
       type: 'boolean',
       description:
-        '启用紧凑变体，减少间距，适用于空间受限的内容区域。',
+        '紧凑变体，适用于空间受限的内容区域：间距更小，标题和描述文字更小，操作按钮垂直堆叠。',
       default: 'false',
     },
     {
@@ -149,14 +152,24 @@ export const docsZh = {
     ],
   },
   usage: {
-    description: 'EmptyState shows a placeholder when a content area has no data. Use it for empty lists, zero search results, first-time setups, or cleared inboxes. Always include a title and a next step so the user is not stuck.',
+    description: 'EmptyState 在内容区域没有数据时显示占位内容。用于空列表、零搜索结果、首次设置或已清空的收件箱。始终包含标题和下一步操作，避免用户无从下手。',
     bestPractices: [
-      { guidance: true, description: 'Include a clear title and a call-to-action button so users know how to proceed.' },
-      { guidance: true, description: 'Use an illustration or icon that reinforces the context of the empty state.' },
-      { guidance: true, description: 'Use the compact variant inside cards or sidebars where space is limited.' },
-      { guidance: false, description: 'Leave an empty state without guidance; always explain what happened and what the user can do next.' },
-      { guidance: false, description: 'Use a generic message like "No data"; be specific about what is empty and why.' },
-      { guidance: false, description: 'Use an EmptyState for error messages that require immediate action; use a Banner instead.' },
+      { guidance: true, description: '包含清晰的标题和行动号召按钮，让用户知道如何继续。' },
+      { guidance: true, description: '使用能强化空状态上下文的插图或图标。' },
+      { guidance: true, description: '在空间有限的卡片或侧边栏中使用紧凑变体。' },
+      { guidance: false, description: '让空状态缺少指引；始终说明发生了什么以及用户接下来可以做什么。' },
+      { guidance: false, description: '使用“无数据”这类笼统信息；具体说明什么是空的以及原因。' },
+      { guidance: false, description: '将 EmptyState 用于需要立即处理的错误信息；请改用 Banner。' },
+    ],
+    accessibility: [
+      {name: '播报', category: 'Semantics', description: 'EmptyState 不是需要你管理的实时区域。标题或描述在页面加载后出现或变化时，会以礼貌方式播报一次。页面首次渲染时已有的文本不会播报。不要再用你自己的 aria-live 区域包裹它，否则屏幕阅读器会播报两次。'},
+    ],
+    anatomy: [
+      {name: 'Container', required: true, description: '居中的根元素，负责间距、阅读顺序和紧凑布局变体。'},
+      {name: 'Icon', required: false, description: '标题上方用于强化上下文的视觉提示，例如无结果时的搜索图标。'},
+      {name: 'Title', required: true, description: '说明什么是空的主要信息：写“还没有项目”，而不是“无数据”。'},
+      {name: 'Description', required: false, description: '补充说明为什么为空或用户可以做什么。'},
+      {name: 'Actions', required: false, description: '一到两个引导用户进行下一步的按钮，例如“创建项目”或“清除筛选”。'},
     ],
   },
 };
@@ -182,7 +195,7 @@ export const docsDense = {
     description: 'Optional secondary text w/ additional context below title.',
     icon: 'Optional icon/illustration above title; rendered decorative (aria-hidden="true").',
     actions: 'Optional action buttons below description; horizontal by default, vertical when isCompact.',
-    isCompact: 'Enables compact variant w/ reduced spacing for constrained areas.',
+    isCompact: 'Compact variant: tighter spacing, smaller title/description text, vertically stacked actions.',
     xstyle: 'StyleX styles for layout customization. Must be stylex.create() value.',
   },
 };

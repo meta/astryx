@@ -187,15 +187,14 @@ export const docs = {
       name: 'renderTrigger',
       type: '(props: DropdownMenuTriggerProps) => ReactNode',
       description:
-        'Render the control the menu hangs off — an IconButton, a chip, an avatar, a list row — instead of the built-in Button. Spread the given props onto it: they carry the press model (a mouse opens on press-down, a finger or a pen opens as it presses), the keyboard opens, the toggle click, and `aria-haspopup`/`aria-expanded`/`aria-controls`/`id`; the menu is then named by that control through `aria-labelledby`. Mutually exclusive with `button`.',
+        'Render the control the menu hangs off — an IconButton, a chip, an avatar, a list row — instead of the built-in Button. Spread the given props onto it: they carry the press model (in the anchored popover a mouse opens on press-down and a finger or a pen opens as it presses), the keyboard opens (Enter, Space, ArrowDown or ArrowUp open the popover), the toggle click (the bottom sheet opens only on this click, which Enter or Space fires on a native button), and `aria-haspopup`/`aria-expanded`/`aria-controls`/`id`; the menu is then named by that control through `aria-labelledby`. Mutually exclusive with `button`.',
     },
 
     {
       name: 'items',
       type: 'DropdownMenuOption[]',
       description:
-        'Array of menu entries. Each entry is one of: an action item `{label, onClick?, href?, target?, rel?, icon?, description?, endContent?, isDisabled?, variant?, hasCloseOnSelect?, id?}` (`href` makes the row a real link, so a modified click keeps the browser\'s meaning; variant `"destructive"` renders it in the error color; `endContent` holds trailing content such as a keyboard-shortcut hint; `id` is the row\'s stable React key, needed only when the array reorders or filters), a divider `{type: "divider"}`, or a section `{type: "section", title?, id?, items: [...action items]}`.',
-      required: true,
+        'Array of menu entries. Each entry is one of: an action item `{label, onClick?, href?, target?, rel?, icon?, description?, endContent?, isDisabled?, variant?, hasCloseOnSelect?, id?, items?}` (`items`, nested entries, turns the row into a submenu: a flyout in the popover, a drilled-in view with a Back row in the bottom sheet; `href` makes the row a real link, so a modified click keeps the browser\'s meaning; variant `"destructive"` renders it in the error color; `endContent` holds trailing content such as a keyboard-shortcut hint; `id` is the row\'s stable React key, needed only when the array reorders or filters), a divider `{type: "divider"}`, or a section `{type: "section", title?, id?, items: [...action items]}`. Required unless you pass compound `children`.',
     },
     {
       name: 'presentation',
@@ -262,7 +261,7 @@ export const docs = {
       name: 'hasChevron',
       type: 'boolean',
       description:
-        'Whether to show a chevron icon on the trigger button. Set to false for icon-only triggers.',
+        'Shows a trailing chevron on a labeled trigger button. An icon-only trigger (`button.isIconOnly`) never shows it, and `button.endContent` replaces it.',
       default: 'true',
     },
     {
@@ -272,11 +271,33 @@ export const docs = {
         'Compound-mode menu content: DropdownMenuItem, DropdownMenuDivider, DropdownMenuSubMenu (a flyout on a laptop, a drilled-in view with a Back row on a phone), and the selectable items. Mutually exclusive with `items`.',
     },
   ],
-  components: [{name: 'DropdownMenuItem'}],
+  components: [
+    {name: 'DropdownMenuItem'},
+    {name: 'DropdownMenuDivider'},
+    {name: 'DropdownMenuGroup'},
+    {name: 'DropdownMenuCheckboxItem'},
+    {name: 'DropdownMenuRadioGroup'},
+    {name: 'DropdownMenuRadioItem'},
+    {name: 'DropdownMenuSubMenu'},
+  ],
   usage: {
     anatomy,
+    accessibility: [
+      {
+        name: 'Opening from the keyboard',
+        category: 'Keyboard',
+        description:
+          'On the anchored popover trigger, Enter, Space or ArrowDown opens the menu with the first enabled row focused, and ArrowUp opens it with the last row focused. A bottom sheet opens on Enter or Space.',
+      },
+      {
+        name: 'Moving and closing',
+        category: 'Keyboard',
+        description:
+          'Inside the menu, the arrow keys move between rows and typing a letter jumps to the next row that starts with it. Escape closes the menu and returns focus to the trigger. Tab closes the menu and moves on from the trigger; with a `header` or `footer`, Tab and Shift+Tab move through the header, the rows and the footer instead.',
+      },
+    ],
     description:
-      'A dropdown menu that displays a list of actionable items in a popup triggered by a button. Use to present action options as a next step in a process, or to offer contextual actions without cluttering the interface. Like the menus of macOS and iOS, the row under the pointer when it is released is the row that acts, the highlight follows a held mouse or finger, a mouse opens it on press and can drag straight into it, and a finger held on the trigger opens it with the finger down.',
+      'A dropdown menu that displays a list of actionable items in a popup triggered by a button. Use to present action options as a next step in a process, or to offer contextual actions without cluttering the interface. Like the menus of macOS and iOS, the row under the pointer when it is released is the row that acts, the highlight follows a held mouse or finger, in the anchored popover a mouse opens it on press and can drag straight into it, and a finger held on the trigger opens it with the finger down. The bottom-sheet presentation opens on a click (Enter or Space on the trigger).',
     bestPractices: [
       {
         guidance: true,
@@ -292,6 +313,11 @@ export const docs = {
         guidance: true,
         description:
           'Use sections and dividers to group related actions when the menu has many items.',
+      },
+      {
+        guidance: true,
+        description:
+          'Theme rows, section headings and dividers through `astryx-dropdown-menu-item`, `astryx-dropdown-menu-section-heading` and `astryx-dropdown-menu-divider` for the anchored popover only. The bottom sheet renders its own list rows, headings and dividers without these classes; style it through `astryx-dropdown-menu[data-presentation="bottom-sheet"]`.',
       },
       {
         guidance: true,
@@ -335,13 +361,26 @@ export const docs = {
 /** @type {import('@astryxdesign/cli/authoring').ComponentTranslationDoc} */
 export const docsZh = {
   usage: {
+    accessibility: [
+      {
+        name: '键盘打开',
+        category: 'Keyboard',
+        description:
+          '在锚定弹出菜单的触发器上，按 Enter、Space 或 ArrowDown 打开菜单并聚焦第一个可用行，按 ArrowUp 打开菜单并聚焦最后一行。底部面板在按 Enter 或 Space 时打开。',
+      },
+      {
+        name: '移动与关闭',
+        category: 'Keyboard',
+        description:
+          '在菜单内，方向键在行之间移动，输入字母会跳到下一个以该字母开头的行。Escape 关闭菜单并将焦点返回触发器。Tab 关闭菜单并从触发器继续移动焦点；设置了 `header` 或 `footer` 时，Tab 和 Shift+Tab 改为在头部、各行和底部之间移动。',
+      },
+    ],
     description:
-      'A dropdown menu that displays a list of actionable items in a popup triggered by a button. Use to present action options as a next step in a process, or to offer contextual actions without cluttering the interface.',
+      '下拉菜单在由按钮触发的弹出层中显示一组可执行的操作项。用于在流程中提供下一步操作，或在不占用界面空间的情况下提供上下文操作。与 macOS 和 iOS 的菜单一样，松开指针时位于其下方的行就是执行操作的行，高亮会跟随按住的鼠标或手指；在锚定弹出菜单中，鼠标按下即打开菜单并可直接拖入菜单，手指按住触发器时菜单会在手指按下的状态下打开。底部面板呈现方式在点击时打开（在触发器上按 Enter 或 Space）。',
     bestPractices: [
       {
         guidance: true,
-        description:
-          'Keep menu items concise and action-oriented so users can scan options quickly.',
+        description: '菜单项保持简洁、以操作为导向，便于用户快速浏览。',
       },
       {
         guidance: true,
@@ -350,43 +389,45 @@ export const docsZh = {
       },
       {
         guidance: true,
-        description:
-          'Use sections and dividers to group related actions when the menu has many items.',
+        description: '菜单项较多时，使用分组和分隔线将相关操作归类。',
       },
       {
         guidance: true,
         description:
-          'For a short, flat action set, use presentation="bottom-sheet" when product policy calls for a modal touch surface.',
+          '`astryx-dropdown-menu-item`、`astryx-dropdown-menu-section-heading` 和 `astryx-dropdown-menu-divider` 只为锚定弹出菜单的行、分组标题和分隔线设置主题。底部面板渲染自己的列表行、标题和分隔线，不带这些类名；请通过 `astryx-dropdown-menu[data-presentation="bottom-sheet"]` 为其设置样式。',
       },
       {
         guidance: true,
         description:
-          'Use presentation="adaptive" when the same short action set should remain anchored on pointer layouts and become a BottomSheet on compact coarse-pointer layouts.',
+          '对于简短、扁平的操作集，当产品策略要求模态触控界面时，使用 presentation="bottom-sheet"。',
       },
       {
         guidance: true,
         description:
-          'For a hierarchy that cannot fit as adjacent flyouts on a compact touch surface, a product may explicitly use a drill-in interaction with a Back action.',
+          '当同一组简短操作需要在指针布局中保持锚定、在紧凑的粗指针布局中变为 BottomSheet 时，使用 presentation="adaptive"。',
       },
       {
         guidance: true,
         description:
-          'Choose presentation explicitly in product code. A compact, coarse-pointer, hover-free media query is one useful policy, but DropdownMenu does not impose a universal device breakpoint.',
+          '对于在紧凑触控界面上无法以相邻浮出菜单容纳的层级结构，产品可以明确使用带“返回”操作的逐级进入交互。',
       },
       {
         guidance: true,
         description:
-          'When the content is no longer a short list of immediate actions, reevaluate the interaction and choose a component that matches the actual task; content traits alone do not determine the component.',
+          '在产品代码中明确选择 presentation。紧凑、粗指针、无悬停的媒体查询是一种可用的策略，但 DropdownMenu 不强制统一的设备断点。',
+      },
+      {
+        guidance: true,
+        description:
+          '当内容不再是一组简短的即时操作时，重新评估交互方式，选择与实际任务相符的组件；仅凭内容特征并不能决定使用哪个组件。',
       },
       {
         guidance: false,
-        description:
-          'Use a DropdownMenu for navigation; use a navigation component instead.',
+        description: '用 DropdownMenu 做导航；请改用导航组件。',
       },
       {
         guidance: false,
-        description:
-          'Place more than 10–12 items in a single menu without grouping them into sections.',
+        description: '在一个菜单中放置超过 10–12 个项目而不分组。',
       },
     ],
   },
@@ -414,6 +455,11 @@ export const docsDense = {
         guidance: true,
         description:
           'Use sections and dividers to group related actions when the menu has many items.',
+      },
+      {
+        guidance: true,
+        description:
+          'item/section-heading/divider theme targets style the popover only; the sheet has none: target astryx-dropdown-menu[data-presentation="bottom-sheet"].',
       },
       {
         guidance: true,

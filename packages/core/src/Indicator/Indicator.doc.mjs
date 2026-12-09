@@ -52,7 +52,7 @@ export const docs = {
           name: 'children',
           type: 'ReactNode',
           description:
-            'Rendered inside the chrome INSTEAD of the state mark when the shallow `isRenderable(children)` check accepts the value. The helper excludes `null`, `undefined`, booleans, and the empty string; React elements and containers take the replacement path even when their descendants render nothing. CheckboxInput passes its loading Spinner through as `children={isBusy && <Spinner/>}`, so replacements should use the same helper rather than a nullish check.',
+            'Rendered inside the chrome INSTEAD of the state mark when the shallow `isRenderable(children)` check accepts the value. The helper excludes `null`, `undefined`, booleans, and the empty string; React elements and containers take the replacement path even when their descendants render nothing. A host may pass its content as `children={isBusy && <Spinner/>}`, which is `false` when idle, so replacements should use the same helper rather than a nullish check.',
         },
       ],
     },
@@ -169,7 +169,9 @@ defineTheme({
     {
       label: 'Replace an indicator with your own component',
       code: `// When the shape itself is wrong, hand the theme a component. It receives
-// {state, size, isDisabled, children} and nothing else.
+// {state, size, isDisabled, children}. A host may also pass className (its
+// own theme target, such as astryx-selector-check), style or ref: forward
+// them to your root, or that host's theme target is lost.
 //
 // Use theme tokens, never raw values — run \`astryx docs tokens\` for the
 // full set. Color: --color-accent, --color-on-accent, --color-border,
@@ -178,9 +180,11 @@ defineTheme({
 // Border width: --border-width.
 import {isRenderable} from '@astryxdesign/core/utils';
 
-function BrandCheckbox({state, size = 'md', isDisabled, children}) {
+function BrandCheckbox({state, size = 'md', isDisabled, children, className, ref}) {
   return (
     <span
+      ref={ref}
+      className={className}
       aria-hidden="true"
       style={{
         width: size === 'sm' ? 20 : 24,
@@ -190,7 +194,7 @@ function BrandCheckbox({state, size = 'md', isDisabled, children}) {
         color: 'var(--color-accent)',
         opacity: isDisabled ? 0.5 : 1,
       }}>
-      {/* children first: the owner passes a loading Spinner through it.
+      {/* children first: a host passes a loading Spinner through it.
           isRenderable, NOT \`children ??\` — a host writes
           children={isBusy && <Spinner/>}, and \`false\` is neither null nor
           caught by ??, so a nullish check takes the children branch, renders
@@ -226,7 +230,7 @@ defineTheme({name: 'brand', indicators: {check: RadioIndicator}});`,
       {
         guidance: true,
         description:
-          'Match the shipped replacement-content branch with `isRenderable(children)`, not `children != null` or `children ?? mark`. The helper is deliberately shallow: it excludes nullish values, booleans, and the empty string, while React elements and containers take the replacement path even when their descendants render nothing. The owning control passes `children={isBusy && <Spinner/>}`, so a nullish check deletes the state mark whenever that value is `false` (#4893).',
+          'Match the shipped replacement-content branch with `isRenderable(children)`, not `children != null` or `children ?? mark`. The helper is deliberately shallow: it excludes nullish values, booleans, and the empty string, while React elements and containers take the replacement path even when their descendants render nothing. A host may pass `children={isBusy && <Spinner/>}`, so a nullish check deletes the state mark whenever that value is `false` (#4893).',
       },
       {
         guidance: true,
@@ -287,7 +291,7 @@ export const docsDense = {
       {
         guidance: true,
         description:
-          'Match the shipped replacement-content branch with `isRenderable(children)`, not `children != null` or `children ?? mark`. The helper is shallow: it excludes nullish values, booleans, and the empty string, while React elements and containers take the replacement path even when their descendants render nothing. The owner passes `children={isBusy && <Spinner/>}`, so a nullish check deletes the state mark whenever the value is `false` (#4893).',
+          'Match the shipped replacement-content branch with `isRenderable(children)`, not `children != null` or `children ?? mark`. The helper is shallow: it excludes nullish values, booleans, and the empty string, while React elements and containers take the replacement path even when their descendants render nothing. A host may pass `children={isBusy && <Spinner/>}`, so a nullish check deletes the state mark whenever the value is `false` (#4893).',
       },
       {
         guidance: true,

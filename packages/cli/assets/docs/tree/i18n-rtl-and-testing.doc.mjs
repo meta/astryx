@@ -33,7 +33,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: "You don't wire anything per component. Once the direction is set, astryx components mirror on their own: layout and spacing flip via CSS logical properties, directional icons (chevrons, carets) flip in place, keyboard arrow keys swap left/right, and overlays position on the correct side. Set the direction once and the whole component tree follows.",
+          text: "You don't wire anything per component. Astryx components read direction from the DOM `dir` attribute, so set `dir` on the page (see below) with the same value as the provider. Once the DOM direction is set, astryx components mirror on their own: layout and spacing flip via CSS logical properties, directional icons (chevrons, carets) flip in place, keyboard arrow keys swap left/right, and overlays position on the correct side. Set it once and the whole component tree follows.",
         },
         {
           type: 'code',
@@ -41,7 +41,8 @@ export const docs = {
           label: 'Direction derived from locale',
           code: `import {InternationalizationProvider} from '@astryxdesign/core/i18n';
 
-// direction resolves to 'rtl' automatically from the Arabic locale
+// direction resolves to 'rtl' automatically from the Arabic locale;
+// components mirror once <html dir="rtl"> (or a wrapper's dir) matches
 <InternationalizationProvider locale="ar">
   <App />
 </InternationalizationProvider>;`,
@@ -61,7 +62,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: "There's one more step: tell the browser about the direction too. Add a `dir` attribute to your page; usually on the `<html>` tag. This is what makes text align to the correct side, punctuation and mixed-language text flow correctly, and layouts mirror. The provider handles astryx components; the `dir` attribute handles everything else on the page.",
+          text: "There's one more step: tell the browser about the direction too. Add a `dir` attribute to your page; usually on the `<html>` tag. This is what makes text align to the correct side, punctuation and mixed-language text flow correctly, and layouts mirror. Astryx components mirror from this `dir` attribute too, not from the provider: without it they stay left-to-right. The provider's direction only feeds `useDirection()` and the few components that read it at render time.",
         },
         {
           type: 'prose',
@@ -122,7 +123,7 @@ import pseudo from '@astryxdesign/core/locales/pseudo.generated.js';
         },
         {
           type: 'prose',
-          text: 'Astryx component authors read strings with `useTranslator()` rather than hardcoding user-facing text.',
+          text: 'Astryx components never hardcode user-facing text: they read their strings through an internal component translator. In your own components, `useTranslator()` reads any astryx string.',
         },
         {
           type: 'code',
@@ -130,14 +131,14 @@ import pseudo from '@astryxdesign/core/locales/pseudo.generated.js';
           label: 'Read an astryx string',
           code: `import {useTranslator} from '@astryxdesign/core/i18n';
 
-function SaveButton() {
+function NextButton() {
   const t = useTranslator();
-  return <button>{t('@astryx.actions.save')}</button>;
+  return <button>{t('@astryx.pagination.next')}</button>;
 }`,
         },
         {
           type: 'prose',
-          text: "Astryx's own strings live in `packages/core/locales/en.json`. New user-facing strings must go through `useTranslator`; this is enforced by the `@astryx/no-hardcoded-i18n-string` ESLint rule. See the AI contribution guide for the alias-and-resolve pattern used when adding new keys.",
+          text: "Astryx's own strings live in `packages/core/locales/en.json`. New user-facing strings in astryx components must go through the translator; this is enforced by the `@astryx/no-hardcoded-i18n-string` ESLint rule. See the AI contribution guide for the alias-and-resolve pattern used when adding new keys.",
         },
         {
           type: 'prose',
@@ -193,7 +194,7 @@ function NextButton() {
         },
         {
           type: 'prose',
-          text: "Reach for it only when you genuinely need the direction value during render and none of the above fit. It's SSR-safe and returns `'ltr'` outside a provider (matching `useTranslator`'s silent fallback), but it's the one path that can mismatch on hydration if the provider's `direction` disagrees with `<html dir>`; so prefer the options above, which resolve purely from the DOM. As of the CSS-mirror migration, no astryx component reads direction from context at render time.",
+          text: "Reach for it only when you genuinely need the direction value during render and none of the above fit. It's SSR-safe and returns `'ltr'` outside a provider (matching `useTranslator`'s silent fallback), but it's the one path that can mismatch on hydration if the provider's `direction` disagrees with `<html dir>`; so prefer the options above, which resolve purely from the DOM. The DateInput and DateRangeInput month lists and Markdown still read it at render time.",
         },
         {
           type: 'heading',

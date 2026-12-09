@@ -245,6 +245,11 @@ export const docsDense = {
           'Set `dir` on `<html>` (or a wrapper) yourself; the provider does not. Astryx mirrors layout and directional icons from the DOM `dir`, so an RTL locale will not mirror without it. Use `getLocaleDirection(locale)` for both the provider and the DOM.',
       },
       {
+        guidance: true,
+        description:
+          'Set `calendar` for a non-Gregorian calendar (e.g. `calendar="persian"`); a locale or a `-u-ca-` keyword never selects it. Dates stay Gregorian ISO strings.',
+      },
+      {
         guidance: false,
         description:
           'Cast custom catalog maps to `any`; the i18n package exports `ProviderMessagesByLocale`, `MessagesByLocale`, `Catalog`, and `RuntimeCatalog` for local catalog typing.',
@@ -258,6 +263,7 @@ export const docsDense = {
       'map of BCP 47 tag to a rich Catalog or generated RuntimeCatalog; "en" is always available',
     overrides:
       'sparse per-locale key overrides applied on top of shipped defaults',
+    dir: "context direction override (default: from locale); does NOT set the DOM dir: set dir on <html>/a wrapper too, since components mirror from the DOM",
     calendar:
       'calendar system for Calendar, DateInput, DateRangeInput, DateTimeInput, Timestamp, PowerSearch, and Schedule dates (default: gregory; a -u-ca- keyword in locale does not select it); values stay Gregorian ISO; non-Gregorian-aligned calendars need Temporal',
   },
