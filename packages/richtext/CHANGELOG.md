@@ -1,5 +1,19 @@
 # @astryxdesign/richtext
 
+# 0.7.21
+
+#### Fixes
+
+- RichTextEditorAutoLinkPlugin links a caller's matcher only to a relative URL or one with the http, https, mailto or tel scheme, the same schemes a link entered by hand may use. Text whose URL uses another scheme, `sms:` included, stays text.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+
+---
+
 # 0.7.20
 
 #### New Features
