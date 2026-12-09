@@ -337,6 +337,29 @@ describe('useChatDictation', () => {
     ).toBeNull();
   });
 
+  it('shows no partial transcript in a disabled composer behind inputRef', () => {
+    const handle = createRef<ChatComposerInputHandle>();
+    const {container} = render(
+      <ChatComposerInput handleRef={handle} isDisabled />,
+    );
+    const {result} = renderHook(() => useChatDictation({inputRef: handle}));
+    act(() => {
+      result.current.start();
+    });
+    act(() => {
+      lastInstance?.onresult?.({
+        resultIndex: 0,
+        results: {
+          length: 1,
+          0: {isFinal: false, length: 1, 0: {transcript: 'hel'}},
+        },
+      });
+    });
+    expect(
+      container.querySelector('[data-astryx-dictation-interim]'),
+    ).toBeNull();
+  });
+
   it('includes volume, bands, rawBands in return', () => {
     const {result} = renderHook(() => useChatDictation());
     expect(result.current.volume).toBe(0);

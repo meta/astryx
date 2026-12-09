@@ -12,11 +12,12 @@
  */
 
 import type {ChatComposerInputHandle} from './ChatComposerInput';
+import {sharedWeakMap} from '../utils/sharedRealm';
 
-const editableByHandle = new WeakMap<
+const editableByHandle = sharedWeakMap<
   ChatComposerInputHandle,
   () => HTMLDivElement | null
->();
+>('chat/composer-input-editable/editable-by-handle', 1);
 
 export function linkComposerInputEditable(
   handle: ChatComposerInputHandle,

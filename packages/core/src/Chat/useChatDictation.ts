@@ -353,7 +353,9 @@ export function useChatDictation(
     const handle = inputRef?.current;
     const linked = handle ? getComposerInputEditable(handle) : undefined;
     if (linked !== undefined) {
-      return linked;
+      // A disabled composer takes no final transcript, so it shows no
+      // partial one.
+      return linked?.getAttribute('contenteditable') === 'true' ? linked : null;
     }
     // For a handle that ChatComposerInput did not make, use the focused
     // editor, else the first composer on the page.
