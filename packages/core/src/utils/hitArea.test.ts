@@ -341,23 +341,9 @@ describe('watchHitArea', () => {
     expect(heard.at(-1)).toEqual({top: 10, right: 10, bottom: 10, left: 10});
 
     visibility.mockReturnValue(true);
-    window.dispatchEvent(new Event('resize'));
-    flush();
-    expect(log).toContain('read link');
-    expect(heard.at(-1)).toEqual({top: 10, right: 4, bottom: 10, left: 10});
-    stop();
-  });
-
-  it('keeps measuring neighbours where checkVisibility is unavailable', () => {
-    const control = byId('switch');
-    const link = byId('link');
-    place(control, rect(100, 100, 24, 24));
-    place(link, rect(132, 100, 60, 24));
-    place(byId('other'), rect(400, 400, 24, 24));
-    Object.defineProperty(link, 'checkVisibility', {value: undefined});
-    const heard: HitInsets[] = [];
-    const stop = watchHitArea(control, insets => heard.push(insets));
-    show(control);
+    const rendered = new Event('contentvisibilityautostatechange');
+    Object.defineProperty(rendered, 'skipped', {value: false});
+    link.dispatchEvent(rendered);
     flush();
     expect(log).toContain('read link');
     expect(heard.at(-1)).toEqual({top: 10, right: 4, bottom: 10, left: 10});

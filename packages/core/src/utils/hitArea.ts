@@ -1299,6 +1299,16 @@ function observe(element: Element, entry: Watched): void {
 }
 
 /**
+ * A `content-visibility: auto` section that starts to render brings its
+ * controls into the measuring pass, so every watched control measures again.
+ */
+function onSkipChange(event: Event): void {
+  if ('skipped' in event && event.skipped === false) {
+    scheduleAll();
+  }
+}
+
+/**
  * Everything that watches the page for hit areas is on only while the
  * primary pointer is coarse, so a mouse page runs no observer, timer or
  * listener for them.
@@ -1320,6 +1330,11 @@ function startObserving(): void {
   scrollGate.onEnd.add(resumeAfterScroll);
   pressDocument = view.document;
   pressDocument.addEventListener('pointerdown', onPress, PASSIVE_CAPTURE);
+  pressDocument.addEventListener(
+    'contentvisibilityautostatechange',
+    onSkipChange,
+    PASSIVE_CAPTURE,
+  );
   if (typeof IntersectionObserver === 'function') {
     visibility = new IntersectionObserver(entries => {
       for (const entry of entries) {
@@ -1389,6 +1404,11 @@ function stopObserving(): void {
   // The listener leaves the document it went on. A window can close first, as
   // a removed iframe's, and then it has no document to read.
   pressDocument?.removeEventListener('pointerdown', onPress, PASSIVE_CAPTURE);
+  pressDocument?.removeEventListener(
+    'contentvisibilityautostatechange',
+    onSkipChange,
+    PASSIVE_CAPTURE,
+  );
   pressDocument = null;
   visibility?.disconnect();
   resize?.disconnect();
