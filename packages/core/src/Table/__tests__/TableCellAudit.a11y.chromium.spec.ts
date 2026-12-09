@@ -147,26 +147,33 @@ const checkVerticalAlign: Check = (tables, fail) => {
   });
 };
 
-// The second card has padding 0, so the outer edge cells fall back to the
-// smallest inset, --spacing-2 (8px), and the inner sides keep the density.
+// In both cards the outer edge cells pad to the container's edge rule and the
+// inner sides keep the balanced density padding. The edge value itself is the
+// container-padding record's to set, so this checks alignment, not a pixel
+// value: first-column text starts under its header in every row.
 const checkContainerEdges: Check = (tables, fail) => {
-  const table = tables[1];
-  const row = table?.rows[0] ?? [];
-  if (row.length < 3) {
-    return fail('padding-0 card: fewer than 3 cells');
+  if (tables.length !== 2) {
+    fail(`${tables.length} tables, expected 2`);
   }
-  const first = row[0];
-  const last = row[row.length - 1];
-  if (first.padding.start !== 8 || first.padding.end !== 12) {
-    fail(`first cell inline ${first.padding.start}/${first.padding.end}`);
-  }
-  if (last.padding.start !== 12 || last.padding.end !== 8) {
-    fail(`last cell inline ${last.padding.start}/${last.padding.end}`);
-  }
-  table.rows.forEach((cells, r) => {
-    if (!near(cells[0]?.textStart ?? null, table.headerTextStart[0])) {
-      fail(`row ${r}: first column text is not under its header`);
+  tables.forEach((table, index) => {
+    const row = table.rows[0] ?? [];
+    if (row.length < 3) {
+      return fail(`card ${index}: fewer than 3 cells`);
     }
+    const first = row[0];
+    const last = row[row.length - 1];
+    if (first.padding.end !== 12 || last.padding.start !== 12) {
+      fail(
+        `card ${index}: inner sides ${first.padding.end}/${last.padding.start}`,
+      );
+    }
+    table.rows.forEach((cells, r) => {
+      if (!near(cells[0]?.textStart ?? null, table.headerTextStart[0])) {
+        fail(
+          `card ${index} row ${r}: first column text is not under its header`,
+        );
+      }
+    });
   });
 };
 
