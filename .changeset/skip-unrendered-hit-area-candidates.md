@@ -2,5 +2,5 @@
 '@astryxdesign/core': patch
 ---
 
-[perf] Touch hit-area measurement no longer reads the bounds of controls that `content-visibility: auto` skips, unless a control there is also hidden another way, so measuring a visible control does not lay out that deferred content (one style check per skipped control still runs). A skipped section that holds a control hidden another way is still laid out, as before. It measures again when such a section starts to render. Content hidden another way, such as `content-visibility: hidden`, is still measured as before.
+[perf] Touch hit-area measurement no longer reads the bounds of a control inside a section that `content-visibility: auto` skips, so measuring a visible control does not lay out that deferred content. One style check per skipped control still runs. Two kinds of control there are still read, and their section is laid out as before: a control that `display: none` hides, on itself or an ancestor, and a control inside an ancestor with `content-visibility: hidden`. A control there that only `visibility: hidden` or `opacity: 0` hides is not read. Controls outside skipped sections are read as before, and browsers without `checkVisibility()` read every control. The pass measures again when a skipped section starts to render.
 @sunven
