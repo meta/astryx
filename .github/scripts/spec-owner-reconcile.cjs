@@ -17,6 +17,7 @@ const {
   describeOwnerCommandProblem,
   newestGateRun,
   parseOwnerCommandIntent,
+  parseCanonicalRunId,
   leadingAuthority,
   recordApprovalGroups,
   parseOwnerFile,
@@ -31,6 +32,7 @@ const {
   SPEC_WAITING_TEXT,
   composeReviewGate,
   readCodeGate,
+  readHeadPushedAt,
   readSpecGate,
 } = require('./review-signal-decision.cjs');
 /* eslint-enable @typescript-eslint/no-require-imports */
@@ -392,6 +394,53 @@ async function reconcileWithinBudget({
     core.info(
       `Run ${context.runId} yielded to newer run ${newest.runId.toString()}.`,
     );
+    return true;
+  }
+
+  /**
+   * For an `/approve-spec` run that cannot decide: when the newest other run
+   * for this head decided success after the head was pushed, write that
+   * decision again over this run's own claim, and return true. A
+   * `/revoke-spec` command or a review event can take an approval back, so
+   * it never restores a success. Without a push time nothing is restored.
+   */
+  async function restoreEarlierApproval(headSha) {
+    const intent = isCommandComment(context.eventName, context.payload)
+      ? parseOwnerCommandIntent(context.payload.comment?.body)
+      : null;
+    if (context.eventName !== 'issue_comment' || intent?.verb !== 'approve') {
+      return false;
+    }
+    const others = (await listStatuses(headSha)).filter(
+      status => parseCanonicalRunId(status.target_url, repository) !== runId,
+    );
+    const earlier = newestGateRun(others, repository);
+    if (earlier === null || earlier.status.state !== 'success') return false;
+    const pushedAt = await readHeadPushedAt({
+      github,
+      owner,
+      repo,
+      sha: headSha,
+    });
+    if (
+      pushedAt === null ||
+      Date.parse(earlier.status.created_at) < Date.parse(pushedAt)
+    ) {
+      return false;
+    }
+    if (!(await isLiveHeadWritable(headSha))) return true;
+    await createStatus({
+      sha: headSha,
+      context: GATE_STATUS_CONTEXT,
+      state: earlier.status.state,
+      description: earlier.status.description,
+      targetUrl: earlier.status.target_url,
+    });
+    await publishReviewGate(headSha, readSpecGate([earlier.status]));
+    core.info(
+      `Run ${context.runId} is too large to decide; it restored the success of run ${earlier.runId.toString()} for this head.`,
+    );
+    await restoreNewerStatus(headSha);
     return true;
   }
 
@@ -969,6 +1018,7 @@ async function reconcileWithinBudget({
       `Stopped after ${requestCount()} GitHub API requests: this pull request is too large to reconcile automatically. Run the Review signal workflow with pr=${pullNumber} to decide it.`,
     );
     if (!(await isPublishable(initialHead))) return;
+    if (await restoreEarlierApproval(initialHead)) return;
     await createStatus({
       sha: initialHead,
       context: GATE_STATUS_CONTEXT,
