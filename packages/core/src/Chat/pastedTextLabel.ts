@@ -13,6 +13,7 @@
 import {registerEnglishFallback} from '../i18n/englishFallback';
 import english from '../i18n/generated-english/Chat/pastedTextLabel.generated';
 import type {TranslatorFn} from '../i18n/useTranslator';
+import {sharedWeakSet} from '../utils/sharedRealm';
 import type {ChatComposerToken} from './ChatComposerInput';
 
 registerEnglishFallback(english);
@@ -25,7 +26,10 @@ export function formatPastedTextLabel(text: string, t: TranslatorFn): string {
   });
 }
 
-const pastedTextTokens = new WeakSet<ChatComposerToken>();
+const pastedTextTokens = sharedWeakSet<ChatComposerToken>(
+  'chat/pasted-text-label/pasted-text-tokens',
+  1,
+);
 
 /**
  * Marks the default paste-as-token token. Only a marked token renders as the

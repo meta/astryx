@@ -25,7 +25,7 @@ export const docs = {
       name: 'toToken',
       type: '(text: string) => ChatComposerToken',
       description:
-        'Builds the token from the pasted text. The composer renders the token you return, at any length. Without toToken, the default token renders as the expandable pasted-text chip, labeled with the size of the paste.',
+        'Builds the token from the pasted text. At any length, the composer renders a badge token you return with its label, variant and icon, and a custom token with its render. Without toToken, the default token renders as the expandable pasted-text chip, labeled with the size of the paste.',
       required: false,
     },
   ],
@@ -70,7 +70,7 @@ export const docsDense = {
   paramDescriptions: {
     inputRef: 'composer handle that receives the token.',
     threshold: 'character count above which a paste becomes a token.',
-    toToken: 'builds the token; the composer renders it as returned. Default: expandable pasted-text chip labeled with the paste size.',
+    toToken: 'builds the token; a badge keeps its label, variant, icon at any length. Default: expandable pasted-text chip labeled with the paste size.',
   },
   returnDescriptions: {
     onPaste:
