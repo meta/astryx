@@ -304,16 +304,14 @@ describe('import hint correctness', () => {
 
   describe('every Core doc prints an Import line whose names its subpath exports', () => {
     const srcDir = path.join(coreDir, 'src');
-    /** @type {string[]} */
-    const docFiles = [];
-    for (const dir of fs.readdirSync(srcDir, {withFileTypes: true})) {
-      if (!dir.isDirectory()) continue;
-      for (const file of fs.readdirSync(path.join(srcDir, dir.name))) {
-        if (file.endsWith('.doc.mjs')) {
-          docFiles.push(path.join(srcDir, dir.name, file));
-        }
-      }
-    }
+    const docFiles = fs
+      .readdirSync(srcDir, {recursive: true, encoding: 'utf8'})
+      .filter(file => file.endsWith('.doc.mjs'))
+      .map(file => path.join(srcDir, file))
+      .sort();
+    // `astryx component` does not read this hook doc, so it prints no
+    // Import line to check.
+    const unread = new Set([path.join('theme', 'syntax', 'useSyntaxTheme.doc.mjs')]);
 
     /**
      * The source module a Core import specifier resolves to.
@@ -347,11 +345,11 @@ describe('import hint correctness', () => {
       expect(docFiles.length).toBeGreaterThan(100);
     });
 
-    for (const file of docFiles) {
+    for (const file of docFiles.filter(f => !unread.has(path.relative(srcDir, f)))) {
       it(`${path.relative(srcDir, file)} imports names its subpath exports`, async () => {
         const mod = await import(pathToFileURL(file).href);
         const doc = mod.default ?? mod.docs;
-        if (!doc || (doc.type && doc.type !== 'component')) return;
+        if (!doc) return;
         const result = await component(doc.name);
         expect(result.type).toBe('component.detail');
         const specifier = result.data.import;
