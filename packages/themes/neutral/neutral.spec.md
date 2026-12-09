@@ -397,7 +397,7 @@ used, which `--color-text-<status>` now carries for status text on the page.
 Rejected: keeping the nine as deprecated aliases, which would preserve names
 that were never promised and that Neutral no longer reads.
 
-### DEC-7 — In native apps, Neutral takes the platform's control and text sizes outside the bars
+### DEC-7 — In native apps, Neutral's control sizes and its text roles below the display roles follow the platform, outside the bars
 
 **Reference:** `theme:neutral/DEC-7`
 
