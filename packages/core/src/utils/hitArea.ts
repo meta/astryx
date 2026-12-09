@@ -733,9 +733,9 @@ function readCandidates(doc: Document): Candidate[] {
   }
   // Reading the bounds of an element that `content-visibility: auto` skips
   // makes its subtree render. Such an element cannot block a visible target
-  // until it renders. The pass still reads an element that `display: none`
-  // hides, on itself or an ancestor, or that sits in an ancestor with
-  // `content-visibility: hidden`, because no event tells when it shows.
+  // until it renders. The pass still reads an element that the default
+  // `checkVisibility()` reports as not rendered, because no event tells when
+  // it shows.
   return [...elements]
     .filter(
       element =>
