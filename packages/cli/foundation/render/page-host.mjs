@@ -27,7 +27,7 @@ import {Worker} from 'node:worker_threads';
 import {HOST_EXIT} from './host-exit.mjs';
 import {makeAnswer} from './host-answer.mjs';
 
-/** @type {{entry: string, root: string, scope: string, served: {dir: string, integrations: string[]} | null, withoutSegmenter: boolean, timeoutMs: number, stateFile?: string}} */
+/** @type {{entry: string, root: string, scope: string, served: import('./served-packages.mjs').ServedSet | null, withoutSegmenter: boolean, timeoutMs: number, stateFile?: string}} */
 const input = JSON.parse(process.argv[2] ?? '{}');
 const started = Date.now();
 let stage = 'starting';

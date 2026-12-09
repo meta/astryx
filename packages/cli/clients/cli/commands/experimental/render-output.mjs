@@ -99,6 +99,11 @@ export function printRendered(d, run) {
       ...(d.notCarried?.length ? {notCarried: fileList(d.notCarried)} : {}),
       stylesheets: d.stylesheets.join(', ') || 'none',
       scriptModules: d.scriptModules,
+      ...(d.fetched?.length
+        ? {
+            fetched: `${d.fetched.join(', ')} (nothing here installs ${d.fetched.length === 1 ? 'it, so it comes' : 'them, so they come'} from the CLI's cache)`,
+          }
+        : {}),
       // Which esbuild built the script, and why, on one line: esbuild-wasm
       // builds about twice as slowly, so a slow export says so here. The
       // label is the JSON's own leaf, `esbuild.build`: a text record key is

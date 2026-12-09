@@ -48,7 +48,7 @@ import {createJiti} from 'jiti';
 import {assetDataUri, isAssetPath} from './assets.mjs';
 import {NOT_AN_IMAGE, showsImage} from './image-attributes.mjs';
 import {parseSrcset} from './srcset.mjs';
-import {SINGLE_COPY, isServedPackage, packageOf, resolveServed, servedImportTarget} from './served-packages.mjs';
+import {SINGLE_COPY, packageOf, resolveServed, servedDirOf, servedImportTarget, servesPackage} from './served-packages.mjs';
 import {noteLinkedFolder, packageLookups, packageResolveHooks} from './package-resolve-hooks.mjs';
 import {findNodeModulesPackage} from '../fs/paths.mjs';
 import {importSpecifiers, moduleImports} from './embedded-imports.mjs';
@@ -63,7 +63,7 @@ import {LAYER_GLOBAL, LAYER_PLACEHOLDER, countQueuedImmediates, layerDocument, l
 
 /** @typedef {{level: string, text: string}} PageLog */
 
-/** @type {{entry: string, root: string, scope: string, served: {dir: string, integrations: string[]} | null, withoutSegmenter?: boolean}} */
+/** @type {{entry: string, root: string, scope: string, served: import('./served-packages.mjs').ServedSet | null, withoutSegmenter?: boolean}} */
 const {entry, root, scope} = workerData;
 
 // Before React loads: a read of the overlays waits for React's queued tasks.
@@ -1574,11 +1574,28 @@ function packageDirOf(file, name) {
 const moduleApi = /** @type {any} */ (Module);
 
 
+/**
+ * A module in `dir`: what resolves from there.
+ * @param {string} dir
+ */
+function parentAt(dir) {
+  const parent = new moduleApi(path.join(dir, 'package.json'));
+  parent.filename = parent.id;
+  parent.paths = moduleApi._nodeModulePaths(dir);
+  return parent;
+}
+
 /** A module at the served Core's folder: what resolves as the Core would. */
-const servedParent = served ? new moduleApi(path.join(served.dir, 'package.json')) : null;
-if (servedParent && served) {
-  servedParent.filename = servedParent.id;
-  servedParent.paths = moduleApi._nodeModulePaths(served.dir);
+const servedParent = served ? parentAt(served.dir) : null;
+/** A module at the fetched packages' folder, for the packages fetched for the page. */
+const fetchedParent = served?.fetched ? parentAt(served.fetched.dir) : null;
+
+/**
+ * The module the set resolves `name` from.
+ * @param {string} name
+ */
+function setParentOf(name) {
+  return fetchedParent && served && servedDirOf(name, served) !== served.dir ? fetchedParent : servedParent;
 }
 
 /**
@@ -1604,8 +1621,8 @@ function serveFromSet() {
       const name = /** @type {any} */ (e)?.code === 'MODULE_NOT_FOUND' && !request.startsWith('.') && !path.isAbsolute(request)
         ? packageOf(request)
         : null;
-      if (!name || !isServedPackage(name, served.integrations)) throw e;
-      const file = servedFile(request, () => resolveFilename.call(this, request, servedParent, false));
+      if (!name || !servesPackage(name, served)) throw e;
+      const file = servedFile(request, () => resolveFilename.call(this, request, setParentOf(name), false));
       if (!fromSet.has(name)) fromSet.set(name, packageDirOf(file, name));
       return file;
     }
@@ -1625,7 +1642,9 @@ function servedFile(request, resolveAsRequire) {
     return resolveAsRequire();
   } catch (e) {
     const file =
-      /** @type {any} */ (e)?.code === 'ERR_PACKAGE_PATH_NOT_EXPORTED' && served ? servedImportTarget(request, served.dir) : null;
+      /** @type {any} */ (e)?.code === 'ERR_PACKAGE_PATH_NOT_EXPORTED' && served
+        ? servedImportTarget(request, servedDirOf(packageOf(request), served))
+        : null;
     if (!file) throw e;
     return file;
   }
@@ -2031,8 +2050,8 @@ function notExportedSubpath(spec, file) {
   if (spec.startsWith('.') || path.isAbsolute(spec)) return null;
   const pkg = packageOf(spec);
   const attempts = [() => createRequire(file).resolve(spec)];
-  if (served && isServedPackage(pkg, served.integrations)) {
-    const servedDir = served.dir;
+  if (served && servesPackage(pkg, served)) {
+    const servedDir = servedDirOf(pkg, served);
     attempts.push(() =>
       servedFile(spec, () => createRequire(path.join(servedDir, 'package.json')).resolve(spec, {paths: [servedDir]})),
     );
@@ -2167,7 +2186,7 @@ function browserPackageDir(name, importerDir) {
   if (!served) return null;
   const pkg = packageOf(name);
   if (pkg in SINGLE_COPY_ALIASES) return served.dir;
-  if (!findNodeModulesPackage(importerDir, pkg) && isServedPackage(pkg, served.integrations)) return served.dir;
+  if (!findNodeModulesPackage(importerDir, pkg) && servesPackage(pkg, served)) return servedDirOf(pkg, served);
   return null;
 }
 
@@ -2182,7 +2201,7 @@ function packageResolves(spec, file) {
   if (findNodeModulesPackage(path.dirname(file), pkg)) return true;
   // A package the set serves counts only when the set holds it.
   if (served && pkg in SINGLE_COPY_ALIASES) return true;
-  if (served && isServedPackage(pkg, served.integrations) && resolveServed(spec, file, served)) return true;
+  if (served && servesPackage(pkg, served) && resolveServed(spec, file, served)) return true;
   const require = createRequire(file);
   for (const request of [spec, `${pkg}/package.json`]) {
     try {

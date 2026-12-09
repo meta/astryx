@@ -524,7 +524,7 @@ function expandImports(file, css, ctx) {
   return root.toString();
 }
 
-/** @typedef {{dir: string, integrations: readonly string[]}} ServedSet */
+/** @typedef {import('./served-packages.mjs').ServedSet} ServedSet */
 
 /** Signals that Node itself or a native module raises when it fails. */
 const CRASH_SIGNALS = new Set([
@@ -745,7 +745,13 @@ function runWorker(input, timeoutMs) {
     const data = {
       ...input,
       served: input.served
-        ? {dir: input.served.dir, integrations: [...input.served.integrations]}
+        ? {
+            dir: input.served.dir,
+            integrations: [...input.served.integrations],
+            ...(input.served.fetched
+              ? {fetched: {dir: input.served.fetched.dir, packages: [...input.served.fetched.packages]}}
+              : {}),
+          }
         : null,
       timeoutMs,
       stateFile,

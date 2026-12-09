@@ -8,10 +8,8 @@
  */
 
 import * as fs from 'node:fs';
-import * as os from 'node:os';
 import * as path from 'node:path';
 import {freeRestoreFolder} from '../../foundation/render/restore-folder.mjs';
-import {randomUUID} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {AstryxError} from '../error.mjs';
 import {ERROR_CODES} from '../../foundation/response/error-codes.mjs';
@@ -53,11 +51,12 @@ import {assertWithin, PathSafetyError, tempFolders} from '../../foundation/fs/pa
 import {climbsOut, findCoreDir, findPackageRoot, isInside as liesInside, requireCoreDir} from '../../foundation/fs/paths.mjs';
 import {judgeCoreProps, projectTypeScript, propNamesOf, readCoreDocs} from '../../foundation/discovery/unknown-core-props.mjs';
 import {runChoice} from '../../foundation/release/run-context.mjs';
-import {isAlive, pidSpace} from '../../foundation/release/cache.mjs';
-import {isServedPackage} from '../../foundation/render/served-packages.mjs';
+import {removeStaleTemporaries, settleSignals, temporaryIn} from '../../foundation/release/cache.mjs';
+import {isServedPackage, servesPackage} from '../../foundation/render/served-packages.mjs';
+import {fetchPackages, isFetchableName} from '../../foundation/render/fetched-packages.mjs';
 import {outsideRequests, roundTrip} from '../../foundation/render/share-checks.mjs';
 import {hostedPagePackages, recordResolved} from '../../foundation/runtime/package-root.mjs';
-import {installCommandFor} from '../../foundation/discovery/template-needs.mjs';
+import {cliPackageRanges, installCommandFor} from '../../foundation/discovery/template-needs.mjs';
 import {COMPONENT_BATCH_SELECTOR_LIMIT, component} from '../component/component.mjs';
 import {projectAugmentations, propValueKinds, propWideningInterfaces, unacceptedKind} from '../../foundation/discovery/core-augmentation-points.mjs';
 
@@ -229,50 +228,25 @@ function refuseProtected(files, cwd, newFolder = null) {
 }
 
 /**
- * The process space runs here share: this computer's name and its process-ID
- * namespace (a container or sandbox on one computer has its own), in which a
- * process id names one process.
- */
-const PROCESS_SPACE = `${os.hostname()}-${/\[(\d+)\]/.exec(pidSpace() ?? '')?.[1] ?? 'x'}`;
-
-/**
- * The start of the hidden temporary names a run in this process space gives
- * a file or folder beside its target, before the run's process id.
+ * The start of the hidden temporary names a run gives a file or folder beside
+ * its target, before its process space and id ({@link temporaryIn}).
  * @param {string} target absolute
  */
-const temporaryPrefix = target => `.${path.basename(target)}.tmp-${PROCESS_SPACE}-`;
+const temporaryPrefix = target => `.${path.basename(target)}.tmp-`;
 
 /**
  * A hidden temporary name beside a file or folder, as the CLI's other writers
- * name theirs, with this process space and this process's id, so a later run
- * can tell when the run that made it is gone.
+ * name theirs.
  * @param {string} target absolute
  */
-const temporaryBeside = target => path.join(path.dirname(target), `${temporaryPrefix(target)}${process.pid}-${randomUUID()}`);
+const temporaryBeside = target => temporaryIn(path.dirname(target), temporaryPrefix(target));
 
 /**
  * Remove the temporaries that runs in this process space left beside a
- * target when they stopped between their write and their rename: those whose
- * process no longer runs. A temporary of a run that still runs, or of a run
- * in another process space (another computer, container or sandbox, whose
- * processes cannot be seen from here), stays.
+ * target when they stopped between their write and their rename.
  * @param {string} target absolute
  */
-function removeStaleTemporaries(target) {
-  const prefix = temporaryPrefix(target);
-  let names;
-  try {
-    names = fs.readdirSync(path.dirname(target));
-  } catch {
-    return;
-  }
-  for (const name of names) {
-    if (!name.startsWith(prefix)) continue;
-    const pid = /^(\d+)-[0-9a-f-]{36}$/.exec(name.slice(prefix.length))?.[1];
-    if (pid === undefined || isAlive(Number(pid))) continue;
-    fs.rmSync(path.join(path.dirname(target), name), {recursive: true, force: true});
-  }
-}
+const removeStaleTemporariesBeside = target => removeStaleTemporaries(path.dirname(target), temporaryPrefix(target));
 
 /**
  * The topmost folder on the way to `file` that does not exist yet, or null
@@ -333,7 +307,7 @@ function writeOutput(file, content, cwd, {replace, mode}) {
     if (existing?.isDirectory()) {
       throw Object.assign(new Error(`EISDIR: illegal operation on a directory, open '${file}'`), {code: 'EISDIR'});
     }
-    removeStaleTemporaries(file);
+    removeStaleTemporariesBeside(file);
     temporary = temporaryBeside(file);
     fs.writeFileSync(temporary, content, {flag: 'wx'});
     if (mode !== undefined) fs.chmodSync(temporary, mode);
@@ -370,7 +344,7 @@ function writeOutput(file, content, cwd, {replace, mode}) {
  * @returns {boolean} false when the folder appeared before this run could take its name
  */
 function writeFolder(folder, writes, cwd) {
-  removeStaleTemporaries(folder);
+  removeStaleTemporariesBeside(folder);
   const staging = temporaryBeside(folder);
   let current = folder;
   try {
@@ -421,6 +395,7 @@ function writeRestore(writes, folder, cwd, overwrite) {
  * @param {string} [cwd] the folder the render runs from
  */
 function asAstryxError(e, pageDir, cwd = process.cwd()) {
+  if (e instanceof AstryxError) return e;
   if (e instanceof RenderError) {
     const code = /** @type {import('../../foundation/response/error-codes.mjs').ErrorCode} */ (e.code);
     /** @type {{name: string, reason: string}[]} */
@@ -473,6 +448,63 @@ function asAstryxError(e, pageDir, cwd = process.cwd()) {
     return new AstryxError(err.message, [], err.code);
   }
   return e;
+}
+
+/**
+ * The packages a render refused because they are not installed, or none.
+ * @param {unknown} e
+ * @returns {string[]}
+ */
+function missingPackagesOf(e) {
+  const err = /** @type {any} */ (e);
+  if (err?.code !== 'ERR_RENDER_MISSING_DEPENDENCY') return [];
+  /** @type {unknown[]} */
+  const named = Array.isArray(err.detail?.packages) ? err.detail.packages : [err.detail?.package];
+  return named.filter(name => typeof name === 'string');
+}
+
+/**
+ * The export command that renders this page again as this run asked: its
+ * `--out` when it is not the page's own name, its `--title` and `--pictures`.
+ * Bare, as every command a result carries; text output adds the caller's
+ * command name.
+ * @param {{cwd: string, input: string, output: string, title?: string, pictures?: boolean, absolute?: boolean}} run
+ * @returns {string}
+ */
+function exportAgain({cwd, input, output, title, pictures, absolute}) {
+  const own = input.replace(/\.[^.]+$/, '.html');
+  return [
+    `astryx experimental export ${shellArg(shown(cwd, input))}`,
+    ...(path.resolve(output) === path.resolve(own) ? [] : [`--out ${shellArg(absolute ? output : shown(cwd, output))}`]),
+    ...(title ? [`--title ${shellArg(title)}`] : []),
+    ...(pictures ? ['--pictures'] : []),
+  ].join(' ');
+}
+
+/**
+ * The refusal for packages that the CLI could not fetch for a page in a
+ * folder no package.json holds: why, and the export to run again once npm
+ * can install them. An install there would make the folder a project
+ * (spec AST-081 FR3), so the packages it does not fetch are named for the
+ * project that uses the page, as before.
+ * @param {RenderError} e the render's refusal
+ * @param {string[]} packages the packages the CLI tried to fetch
+ * @param {string} reason why the fetch failed
+ * @param {string[]} missing every package the render refused
+ * @param {string} again the export command to run again ({@link exportAgain})
+ * @returns {AstryxError}
+ */
+function notFetched(e, packages, reason, missing, again) {
+  /** @param {string[]} names */
+  const listed = names => (names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+  const others = missing.filter(name => !packages.includes(name));
+  const them = packages.length === 1 ? 'it' : 'them';
+  const rest = others.length === 0 ? '' : ` Install ${listed(others)} in the project that uses this page.`;
+  return new AstryxError(
+    `${e.message}. The CLI could not fetch ${listed(packages)} into its cache: ${reason}. Export again once npm can install ${them}.${rest}`,
+    [{name: again, reason: `export again once npm can install ${packages.join(', ')}`}],
+    /** @type {any} */ (e.code),
+  );
 }
 
 /**
@@ -755,20 +787,44 @@ export async function renderToFile({cwd, input, output, title, keepClassNames = 
   if (!elsewhere) confined(output, cwd, 'The output', 'Write inside the folder you run the command from, or name an absolute path.');
   /** @type {import('../../foundation/render/render-page.mjs').RenderedPage} */
   let page;
+  /** @type {{name: string, version: string}[]} */
+  let fetched = [];
   try {
     const set = servedSet(input);
-    try {
-      page = await renderPage(input, {title, version: cliVersion(), served: set && 'dir' in set ? set : null, output, cwd, cutFontFaces: true, keepClassNames});
-    } catch (e) {
-      // A page that needs the Core the CLI could not obtain says why.
-      const detail = /** @type {any} */ (e)?.code === 'ERR_RENDER_MISSING_DEPENDENCY' ? /** @type {any} */ (e).detail : null;
-      /** @type {unknown[]} */
-      const missing = Array.isArray(detail?.packages) ? detail.packages : [detail?.package];
-      const served = hostedPagePackages();
-      if (set && 'unavailable' in set && missing.some(name => typeof name === 'string' && isServedPackage(name, served))) {
-        throw new AstryxError(set.unavailable.message, [], ERROR_CODES.ERR_VERSIONS_UNAVAILABLE);
+    /** @type {import('../../foundation/render/served-packages.mjs').ServedSet | null} */
+    let served = set && 'dir' in set ? set : null;
+    const pageOutsidePackages = findPackageRoot(path.dirname(input)) === null;
+    for (;;) {
+      try {
+        page = await renderPage(input, {title, version: cliVersion(), served, output, cwd, cutFontFaces: true, keepClassNames});
+        break;
+      } catch (e) {
+        const missing = missingPackagesOf(e);
+        // A page that needs the Core the CLI could not obtain says why.
+        const hosted = hostedPagePackages();
+        if (set && 'unavailable' in set && missing.some(name => isServedPackage(name, hosted))) {
+          throw new AstryxError(set.unavailable.message, [], ERROR_CODES.ERR_VERSIONS_UNAVAILABLE);
+        }
+        // In a folder no package.json holds, the packages the page imports
+        // that nothing installs and the set does not serve are fetched into
+        // the CLI's cache, and the page renders again with them (spec
+        // AST-081 FR3). The others keep the refusal. A package fetched
+        // already that still does not resolve ends it.
+        const wanted =
+          served && pageOutsidePackages
+            ? missing.filter(name => isFetchableName(name) && !servesPackage(name, /** @type {any} */ (served)))
+            : [];
+        if (!served || wanted.length === 0) throw e;
+        const names = [...(served.fetched?.packages ?? []), ...wanted];
+        const got = fetchPackages(names, {cliVersion: cliVersion(), ranges: cliPackageRanges()});
+        // npm ran synchronously: a stop signal sent meanwhile, or the one
+        // that stopped npm, ends the run here, before anything renders.
+        if ('signal' in got && got.signal) process.kill(process.pid, got.signal);
+        await settleSignals();
+        if ('reason' in got) throw notFetched(/** @type {RenderError} */ (e), names, got.reason, missing, exportAgain({cwd, input, output, title, pictures, absolute}));
+        served = {...served, fetched: {dir: got.dir, packages: got.packages.map(p => p.name)}};
+        fetched = got.packages;
       }
-      throw e;
     }
   } catch (e) {
     throw asAstryxError(e, path.dirname(input), cwd);
@@ -794,7 +850,9 @@ export async function renderToFile({cwd, input, output, title, keepClassNames = 
   page.warnings = page.warnings.filter(warning => warning.code !== 'page-output');
   page.warnings.splice(at === -1 ? page.warnings.length : at, 0, ...pageOutputWarnings(kept));
   page.warnings.push(...(await propValueWarnings(page.propValues ?? [], input, docsOf)), ...named.warnings);
-  for (const {name, dir} of page.fromSet) {
+  // A fetched package comes from the CLI's cache, not from a package set, so
+  // it is named in `fetched` and not recorded as the set's (INV30).
+  for (const {name, dir} of page.fromSet.filter(p => !fetched.some(f => f.name === p.name))) {
     let version = null;
     try {
       version = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).version;
@@ -861,6 +919,7 @@ export async function renderToFile({cwd, input, output, title, keepClassNames = 
     ...(page.esbuild ? {esbuild: page.esbuild} : {}),
     checks: {outside: outsideRequests(written), roundTrip: roundTrip(written, input, page.files)},
     ...(page.remoteImages ? {remoteImages: page.remoteImages} : {}),
+    ...(fetched.length > 0 ? {fetched: fetched.map(p => `${p.name}@${p.version}`)} : {}),
     ...(pictures ? {pictures: await pagePictures(output, cwd, input)} : {}),
   };
 }
@@ -1032,7 +1091,7 @@ function aliasedResult(unaliased, page, cwd) {
  * @param {string} input absolute
  */
 function restoreFolder(input) {
-  return freeRestoreFolder(path.dirname(input), path.basename(input), removeStaleTemporaries);
+  return freeRestoreFolder(path.dirname(input), path.basename(input), removeStaleTemporariesBeside);
 }
 
 /**

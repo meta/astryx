@@ -1,0 +1,7 @@
+---
+'@astryxdesign/cli': patch
+---
+
+[experimental] `astryx experimental export` now fetches, for a page outside a project in a folder that no `package.json` holds, the packages the page imports that nothing installs or serves, when each has a plain lowercase npm name outside `@astryxdesign` and npm can install them. Before, a page that imported `lucide-react`, `recharts` or `@heroicons/react` there was refused with "The page imports lucide-react and recharts, which are not installed. Install them in the project that uses this page.", though there was no project. Now the export installs exactly those packages into the CLI's per-user cache with your own npm and its registry and proxy settings, with no install scripts, at the CLI's own version range for each where it has one, renders with them, and names each one with its version in `fetched` (`data.fetched` in JSON). A later export by the same CLI release that needs the same packages reuses them, offline too. Nothing is written beside the page, and React, React DOM and StyleX still come from the CLI's own set. When npm cannot install them (offline, no npm, a package the registry does not have), the export still refuses, now saying why and naming the export to run again once npm can. An `@astryxdesign` package the CLI does not carry is not fetched and is named for the project that uses the page, as before. In a project, or in an app folder a `package.json` holds, nothing changes: the page uses the folder's own packages.
+
+@josephfarina

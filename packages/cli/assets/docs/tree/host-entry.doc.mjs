@@ -100,7 +100,7 @@ export const docs = {
           type: 'list',
           style: 'unordered',
           items: [
-            "It resolves with `{status, packages}`: the exit status the CLI's own command would exit with, and each package the run used, with its version and whether it came from the project or a package set.",
+            "It resolves with `{status, packages}`: the exit status the CLI's own command would exit with, and each package the run resolved from the project or a package set, with its version and which of the two it came from. A package the CLI fetched into its own cache is not listed.",
             'When another release answers from one of your package sets through its own host entry, that entry runs in the same process with the same inputs, and the call resolves with its result.',
             'It rejects with a `TypeError`, before anything runs, for an unknown option or an invalid value, and with an `Error` when a run already started in the process. Start each run in a new process.',
           ],

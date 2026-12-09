@@ -7,7 +7,10 @@
  * the host approves, and the other packages the host's set declares. Inside a
  * project the set is never used.
  *
- * @input A specifier, the file that imports it, and the served Core's folder.
+ * Outside a project, a set may also hold the packages an export fetched into
+ * the CLI's cache because nothing installed them (fetched-packages.mjs).
+ *
+ * @input A specifier, the file that imports it, and the served set.
  * @output The file it resolves to, or null; for a subpath a package exports
  *   to ES module imports only, the file an import loads.
  * @position foundation/render — read by render-page.mjs and page-worker.mjs.
@@ -55,28 +58,61 @@ export function isServedPackage(name, integrations) {
 }
 
 /**
+ * The package set a render outside a project takes packages from: the served
+ * Core's folder, the names besides Astryx, React and StyleX it serves, and
+ * the packages fetched into the CLI's cache for the page, with their folder.
+ * @typedef {{dir: string, integrations: readonly string[], fetched?: {dir: string, packages: readonly string[]}}} ServedSet
+ */
+
+/**
+ * Whether the set serves `name`: a package {@link isServedPackage} names, or
+ * one fetched for the page.
+ * @param {string} name
+ * @param {ServedSet} served
+ * @returns {boolean}
+ */
+export function servesPackage(name, served) {
+  return (
+    isServedPackage(name, served.integrations) ||
+    Boolean(served.fetched?.packages.includes(name))
+  );
+}
+
+/**
+ * The folder the set resolves `name` from: the fetched packages' folder for
+ * a fetched package, else the served Core's folder.
+ * @param {string} name
+ * @param {ServedSet} served
+ * @returns {string}
+ */
+export function servedDirOf(name, served) {
+  return served.fetched?.packages.includes(name)
+    ? served.fetched.dir
+    : served.dir;
+}
+
+/**
  * Resolve `spec` the way `from` sees it; when that fails and the package is
- * one the set serves, the way the served Core's folder sees it.
+ * one the set serves, the way the set's folder for it sees it.
  * @param {string} spec
  * @param {string} from the importing file
- * @param {{dir: string, integrations: readonly string[]} | null} served
+ * @param {ServedSet | null} served
  * @returns {string | null}
  */
 export function resolveServed(spec, from, served) {
   try {
     return createRequire(from).resolve(spec);
   } catch {
-    if (!served || !isServedPackage(packageOf(spec), served.integrations)) {
-      return null;
-    }
+    const name = packageOf(spec);
+    if (!served || !servesPackage(name, served)) return null;
+    const dir = servedDirOf(name, served);
     try {
-      return createRequire(path.join(served.dir, 'package.json')).resolve(
-        spec,
-        {paths: [served.dir]},
-      );
+      return createRequire(path.join(dir, 'package.json')).resolve(spec, {
+        paths: [dir],
+      });
     } catch (e) {
       return /** @type {any} */ (e)?.code === 'ERR_PACKAGE_PATH_NOT_EXPORTED'
-        ? servedImportTarget(spec, served.dir)
+        ? servedImportTarget(spec, dir)
         : null;
     }
   }
@@ -93,7 +129,7 @@ const IMPORT_CONDITIONS = ['import', 'node'];
  * exported: a theme package often exports a subpath under `import` only.
  * Null when the package exports no such subpath to an import either.
  * @param {string} spec a bare specifier
- * @param {string} servedDir the served Core's folder
+ * @param {string} servedDir the set's folder for the package ({@link servedDirOf})
  * @returns {string | null}
  */
 export function servedImportTarget(spec, servedDir) {
