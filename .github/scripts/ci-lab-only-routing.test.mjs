@@ -164,6 +164,7 @@ describe('Lab-only lane (spec:AST-030 FR26)', () => {
       'Verify the published CLI ./api type surface',
       'Check token docs are in sync',
       'Check lab readiness manifest is current',
+      'Check new exports have docsite examples',
     ]) {
       expect(step('test-ui', name).if, name).not.toContain('lab_only');
     }

@@ -127,17 +127,25 @@ describe('readPublicExports', () => {
           'export class ParseError extends Error {}',
           'export const Sizes = {sm: 1};',
           'export const Theme = createTheme({});',
+          "export const Chart = lazy(() => import('./Chart'));",
+          'export const ThemedPill = withTheme(Pill);',
+          'export class FancyBoundary extends Boundary {}',
+          'export const Labels = makeLabels(Sizes);',
         ].join('\n'),
       }),
     ).toEqual({
       Boundary: 'component',
+      Chart: 'component',
+      FancyBoundary: 'component',
       Field: 'component',
+      Labels: 'value',
       ParseError: 'value',
       Pill: 'component',
       Portal: 'component',
       Sizes: 'value',
       Slot: 'component',
       Theme: 'value',
+      ThemedPill: 'component',
     });
   });
 

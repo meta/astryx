@@ -63,11 +63,24 @@ function classify(name, binding, lookup, depth = 0) {
   if (node == null || depth > 5) return 'value';
   const inTsx = binding.file.endsWith('.tsx');
   if (ts.isFunctionDeclaration(node)) return 'component';
+  /** @param {ts.Expression} expression */
+  const isComponentReference = expression =>
+    ts.isIdentifier(expression) &&
+    /^[A-Z]/.test(expression.text) &&
+    (() => {
+      const target = lookup(binding, expression.text);
+      return (
+        target != null &&
+        classify(expression.text, target, lookup, depth + 1) === 'component'
+      );
+    })();
   if (ts.isClassDeclaration(node)) {
-    const base = node.heritageClauses
-      ?.find(clause => clause.token === ts.SyntaxKind.ExtendsKeyword)
-      ?.types[0]?.expression.getText(node.getSourceFile());
-    return inTsx || /(^|\.)(Pure)?Component$/.test(base ?? '')
+    const base = node.heritageClauses?.find(
+      clause => clause.token === ts.SyntaxKind.ExtendsKeyword,
+    )?.types[0]?.expression;
+    if (inTsx || base == null) return inTsx ? 'component' : 'value';
+    return /(^|\.)(Pure)?Component$/.test(base.getText(node.getSourceFile())) ||
+      isComponentReference(base)
       ? 'component'
       : 'value';
   }
@@ -100,9 +113,14 @@ function classify(name, binding, lookup, depth = 0) {
   }
   if (ts.isCallExpression(init)) {
     const callee = init.expression.getText(init.getSourceFile());
-    if (/(^|\.)(forwardRef|memo)$/.test(callee) || callee === 'Object.assign') {
+    if (
+      /(^|\.)(forwardRef|memo|lazy)$/.test(callee) ||
+      callee === 'Object.assign'
+    ) {
       return 'component';
     }
+    // A higher-order component: a call that wraps a component.
+    if (init.arguments.some(isComponentReference)) return 'component';
     if (/(^|\.)(createContext|create|defineVars|createTheme)$/.test(callee)) {
       return 'value';
     }
