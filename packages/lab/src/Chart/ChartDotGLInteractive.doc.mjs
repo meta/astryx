@@ -43,4 +43,22 @@ export const docs = {
         'Renders the tooltip for the hovered point. Without it, a default tooltip lists the point’s values.',
     },
   ],
+  examples: [
+    {
+      label: 'Scatter with hover',
+      code: `<Chart
+  data={[
+    {x: 1, y: 4},
+    {x: 2, y: 7},
+    {x: 3, y: 5},
+  ]}
+  xKey="x"
+  yKeys={['y']}
+  interactive>
+  <ChartAxis position="bottom" />
+  <ChartAxis position="left" />
+  <ChartDotGLInteractive dataKey="y" color="#0171E3" />
+</Chart>`,
+    },
+  ],
 };

@@ -5,7 +5,7 @@
 export const docs = {
   name: 'ThreeDChart',
   displayName: '3D Chart',
-  group: 'ThreeD',
+  group: '3D',
   category: 'Data Visualization',
   keywords: ['3d', 'three', 'scatter', 'surface', 'chart'],
   usage: {

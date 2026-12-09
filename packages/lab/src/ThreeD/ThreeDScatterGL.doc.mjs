@@ -5,7 +5,7 @@
 export const docs = {
   name: 'ThreeDScatterGL',
   displayName: '3D Scatter GL',
-  group: 'ThreeD',
+  group: '3D',
   category: 'Data Visualization',
   usage: {
     description:
@@ -29,6 +29,24 @@ export const docs = {
       type: 'number',
       description: 'Point opacity, from 0 to 1.',
       default: '0.85',
+    },
+  ],
+  examples: [
+    {
+      label: 'WebGL 3D scatter',
+      code: `<ThreeDChart
+  data={[
+    {x: 1, y: 3, z: 1},
+    {x: 2, y: 5, z: 2},
+    {x: 3, y: 2, z: 3},
+  ]}
+  xKey="x"
+  yKey="y"
+  zKey="z">
+  <ThreeDGrid />
+  <ThreeDAxis />
+  <ThreeDScatterGL color="#0171E3" />
+</ThreeDChart>`,
     },
   ],
 };

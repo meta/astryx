@@ -21,7 +21,7 @@ export const docs = {
       {
         name: 'Leaving the editor',
         description:
-          'Press Escape, then Tab or Shift+Tab, to move focus out of the editor. Escape arms this for the next key only: any other key returns Tab to indenting. The editor describes this with a visually hidden hint (escapeHint); translate the hint for your app.',
+          'Press Escape, then Tab or Shift+Tab, to move focus out of the editor. Escape arms this for the next key only: any other key except Shift, Control, Alt, Meta and Caps Lock returns Tab to indenting. The editor describes this with a visually hidden hint (escapeHint); translate the hint for your app.',
       },
       {
         name: 'Auto-close',

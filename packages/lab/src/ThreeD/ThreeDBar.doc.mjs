@@ -5,7 +5,7 @@
 export const docs = {
   name: 'ThreeDBar',
   displayName: '3D Bar',
-  group: 'ThreeD',
+  group: '3D',
   category: 'Data Visualization',
   usage: {
     description:
@@ -29,6 +29,24 @@ export const docs = {
       type: 'number',
       description: 'Bar depth along z, as a fraction of the z axis.',
       default: '0.06',
+    },
+  ],
+  examples: [
+    {
+      label: '3D bars',
+      code: `<ThreeDChart
+  data={[
+    {x: 1, y: 3, z: 1},
+    {x: 2, y: 5, z: 2},
+    {x: 3, y: 2, z: 3},
+  ]}
+  xKey="x"
+  yKey="y"
+  zKey="z">
+  <ThreeDGrid />
+  <ThreeDAxis />
+  <ThreeDBar color="#0171E3" />
+</ThreeDChart>`,
     },
   ],
 };

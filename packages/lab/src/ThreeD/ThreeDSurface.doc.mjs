@@ -5,7 +5,7 @@
 export const docs = {
   name: 'ThreeDSurface',
   displayName: '3D Surface',
-  group: 'ThreeD',
+  group: '3D',
   category: 'Data Visualization',
   usage: {
     description:
@@ -30,6 +30,24 @@ export const docs = {
       type: 'boolean',
       description: 'Draws only the face outlines.',
       default: 'false',
+    },
+  ],
+  examples: [
+    {
+      label: 'Surface',
+      code: `<ThreeDChart
+  data={[
+    {x: 0, z: 0, y: 1},
+    {x: 1, z: 0, y: 2},
+    {x: 0, z: 1, y: 2},
+    {x: 1, z: 1, y: 4},
+  ]}
+  xKey="x"
+  yKey="y"
+  zKey="z">
+  <ThreeDAxis />
+  <ThreeDSurface colorRange={['#E8F1FD', '#0171E3']} />
+</ThreeDChart>`,
     },
   ],
 };

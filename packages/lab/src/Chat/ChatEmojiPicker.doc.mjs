@@ -42,7 +42,12 @@ export const docs = {
     },
   ],
   theming: {
-    targets: [{className: 'astryx-chat-emoji-picker'}],
+    targets: [
+      {className: 'astryx-chat-emoji-picker'},
+      {className: 'astryx-chat-reaction-bar'},
+      {className: 'astryx-chat-typing-indicator'},
+      {className: 'astryx-chat-unread-divider'},
+    ],
   },
 };
 

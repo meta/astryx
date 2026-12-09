@@ -37,4 +37,21 @@ export const docs = {
       default: '0.8',
     },
   ],
+  examples: [
+    {
+      label: 'WebGL scatter',
+      code: `<Chart
+  data={[
+    {x: 1, y: 4},
+    {x: 2, y: 7},
+    {x: 3, y: 5},
+  ]}
+  xKey="x"
+  yKeys={['y']}>
+  <ChartAxis position="bottom" />
+  <ChartAxis position="left" />
+  <ChartDotGL dataKey="y" color="#0171E3" />
+</Chart>`,
+    },
+  ],
 };
