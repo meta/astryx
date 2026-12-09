@@ -308,6 +308,16 @@ export function render(
 const WEIGHTS = [300, 400, 500, 600, 700] as const;
 const PIXEL_GRIDS = [0, 8, 10, 12, 16, 24] as const;
 
+/** The base variant of a coloring (duotone) style, or null for a master style. */
+function coloringBase(glyph: SetGlyph, style: string): string | null {
+  const variant = glyph.variants[style] as {base?: unknown} | undefined;
+  return variant !== undefined &&
+    typeof variant.base === 'string' &&
+    variant.base in glyph.variants
+    ? variant.base
+    : null;
+}
+
 /**
  * The default set. Weight follows the font-matched stroke and uses the
  * glyph's drawn masters where they exist; filled glyphs use the filled
@@ -321,6 +331,16 @@ export const standard: StandardSet = define({
       values: WEIGHTS,
       default: 500,
       apply(w, glyph, ctx) {
+        const base = coloringBase(glyph, ctx.style);
+        if (base !== null) {
+          // A coloring has no drawn masters of its own: it follows its base
+          // anchor by an offset, so the wash stays on the same geometry.
+          const anchor = resolveMaster(
+            {variants: {[base]: glyph.variants[base]}},
+            {style: base, weight: w, size: 24},
+          );
+          return {transforms: [{name: 'offset', delta: anchor.weight}]};
+        }
         const pick = resolveMaster(glyph, {
           style: ctx.style,
           weight: w,
