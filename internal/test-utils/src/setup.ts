@@ -17,7 +17,6 @@ import '@testing-library/jest-dom/vitest';
 import {configure} from '@testing-library/react';
 import {afterAll, afterEach, beforeAll, vi} from 'vitest';
 import {__resetClickGuardForTest} from '../../../packages/core/src/utils/clickGuard';
-import {loadTooltipLayer} from '../../../packages/core/src/Tooltip/tooltipTrigger';
 import {GROUP_LAST_MEMBER} from './jsdomRefusedRules';
 
 // Text queries (getByText/findByText/…) target VISIBLE text. Astryx's
@@ -52,7 +51,11 @@ afterEach(() => {
 // does after its first tooltip, so each tooltip's own listeners answer every
 // interaction. Tests of the first load itself import a fresh module
 // (`vi.resetModules`).
+// The import runs here, not at the top of this file, so the tooltip's styles
+// load after the jsdom rule filter below is in place.
 beforeAll(async () => {
+  const {loadTooltipLayer} =
+    await import('../../../packages/core/src/Tooltip/tooltipTrigger');
   await loadTooltipLayer();
 }, 180_000);
 
