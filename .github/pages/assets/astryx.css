@@ -23,6 +23,7 @@
   @property --x-animationDelay { syntax: "*"; inherits: false;}
   @property --x-aspectRatio { syntax: "*"; inherits: false;}
   @property --x-backgroundColor { syntax: "*"; inherits: false;}
+  @property --x-blockSize { syntax: "*"; inherits: false;}
   @property --x-borderWidth { syntax: "*"; inherits: false;}
   @property --x-bottom { syntax: "*"; inherits: false;}
   @property --x-bzn8up { syntax: "*"; inherits: false;}
@@ -1167,6 +1168,7 @@
   .x108lcm5:not(#\#):not(#\#):not(#\#){color-scheme:light dark}
   .x19aimcq:not(#\#):not(#\#):not(#\#){color-scheme:light}
   .x1o1pmfc:not(#\#):not(#\#):not(#\#){column-gap:0}
+  .x1qgv0r9:not(#\#):not(#\#):not(#\#){column-gap:24px}
   .xf5zn4v:not(#\#):not(#\#):not(#\#){column-gap:calc(var(--spacing-3) + var(--border-width) + var(--spacing-4))}
   .x1kihgfc:not(#\#):not(#\#):not(#\#){column-gap:var(--spacing-0-5)}
   .x1o57wo1:not(#\#):not(#\#):not(#\#){column-gap:var(--spacing-0)}
@@ -1415,6 +1417,7 @@
   .xf74fhv:not(#\#):not(#\#):not(#\#){line-height:var(--text-large-leading)}
   .x1ltkj2j:not(#\#):not(#\#):not(#\#){line-height:var(--text-supporting-leading)}
   .x3ct3a4:not(#\#):not(#\#):not(#\#){list-style-type:none}
+  .xule2z1:not(#\#):not(#\#):not(#\#){margin-inline-end:-24px}
   .x14z9mp:not(#\#):not(#\#):not(#\#){margin-inline-end:0}
   .x11t971q:not(#\#):not(#\#):not(#\#){margin-inline-end:auto}
   .x1yet40c:not(#\#):not(#\#):not(#\#){margin-inline-end:calc(-1 * calc(1rem + max(4px, (24px - 1rem) / 2)))}
@@ -2375,6 +2378,7 @@
   .x18to7ep:not(#\#):not(#\#):not(#\#):not(#\#){height:var(--spacing-8)}
   .x1seg80s:not(#\#):not(#\#):not(#\#):not(#\#){height:var(--text-large-size)}
   .x15rwvks:not(#\#):not(#\#):not(#\#):not(#\#){height:var(--text-supporting-size)}
+  .xyq6l7l:not(#\#):not(#\#):not(#\#):not(#\#){height:var(--x-blockSize)}
   .x16ye13r:not(#\#):not(#\#):not(#\#):not(#\#){height:var(--x-height)}
   .x1nrll8i:not(#\#):not(#\#):not(#\#):not(#\#){left:50%}
   .x1jyxor1:not(#\#):not(#\#):not(#\#):not(#\#){margin-bottom:-1px}
