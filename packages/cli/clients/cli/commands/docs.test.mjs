@@ -497,7 +497,7 @@ describe('text width in every language', () => {
 });
 
 describe('docs <topic> <section> with part of more than one title', () => {
-  it('prints the first match, and help and the docs() reference say so', async () => {
+  it('prints the first match; the docs() reference says so, and help no longer lists it as a failure', async () => {
     const read = await runCli(['docs', 'theme', 'a', '--json']);
     expect(read.status).toBe(0);
     expect(JSON.parse(read.stdout).type).toBe('docs.detail.section');
