@@ -3,10 +3,11 @@
 /**
  * @file inputStyles.stylex.ts
  * @input Uses theme tokens (color, spacing, radius, shadow, transition)
- * @output Exports shared input wrapper appearance styles, and the text field
- *   timing that shows the focus look at once under a coarse pointer
+ * @output Exports shared input wrapper appearance styles, the text field
+ *   timing that shows the focus look at once under a coarse pointer, and the
+ *   trigger line box and row that Selector and MultiSelector share
  * @position Shared styles consumed by TextInput, TextArea, NumberInput, DateInput,
- *   TimeInput, Selector, Typeahead, and Tokenizer
+ *   TimeInput, Selector, MultiSelector, Typeahead, and Tokenizer
  *
  * Centralizes the input wrapper appearance (borders, focus outlines, hover shadows,
  * disabled state, status variants) so all input components stay in sync.
@@ -23,6 +24,8 @@ import {
   durationVars,
   easeVars,
   borderVars,
+  sizeVars,
+  typeScaleVars,
 } from '../theme/tokens.stylex';
 
 /**
@@ -47,7 +50,7 @@ export const inputWrapperStyles = stylex.create({
     // there. A focused field's border takes the system Highlight color instead
     // (`spec:AST-020` FR1).
     borderColor: {
-      default: colorVars['--color-border-emphasized'],
+      default: colorVars['--color-border-control'],
       ':focus-within': {
         default: colorVars['--color-accent'],
         '@media (forced-colors: active)': 'Highlight',
@@ -66,7 +69,7 @@ export const inputWrapperStyles = stylex.create({
       default: 'none',
       ':hover:not(:focus-within):where(:not(:disabled,[aria-disabled="true"]))':
         {
-          '@media (hover: hover)': `inset 0px 0px 0px 2px color-mix(in srgb, ${colorVars['--color-border-emphasized']} 30%, transparent)`,
+          '@media (hover: hover)': `inset 0px 0px 0px 2px color-mix(in srgb, ${colorVars['--color-border-control']} 30%, transparent)`,
         },
       ':focus-within': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
     },
@@ -75,7 +78,7 @@ export const inputWrapperStyles = stylex.create({
   disabled: {
     cursor: 'default',
     opacity: 0.5,
-    borderColor: colorVars['--color-border-emphasized'],
+    borderColor: colorVars['--color-border-control'],
     // Suppress the base hover ring — a disabled control must not react to hover.
     boxShadow: 'none',
   },
@@ -86,6 +89,89 @@ export const inputWrapperStyles = stylex.create({
       default: durationVars['--duration-fast'],
       '@media (prefers-reduced-motion: reduce)': '0s',
       '@media (pointer: coarse)': '0s',
+    },
+  },
+});
+
+// One bordered body text line, as the input's own font sets it: on the iOS
+// touch path the font has a 16px floor.
+const BORDERS = `2 * ${borderVars['--border-width']}`;
+const LINE_ROW = `calc(${typeScaleVars['--text-body-size']} * ${typeScaleVars['--text-body-leading']} + ${BORDERS})`;
+const IOS_LINE_ROW = `calc(max(1rem, ${typeScaleVars['--text-body-size']}) * ${typeScaleVars['--text-body-leading']} + ${BORDERS})`;
+// A NumberInput stepper column: two Icon `xsm` glyphs (0.75rem each, so they
+// grow with the text) and the divider between them, inside the borders.
+const STEPPER_ROW = `calc(2 * 0.75rem + ${borderVars['--border-width']} + ${BORDERS})`;
+const SM = sizeVars['--size-element-sm'];
+const MD = sizeVars['--size-element-md'];
+const LG = sizeVars['--size-element-lg'];
+
+/**
+ * The row height of a one-line text field, by size: the larger of the size
+ * and one bordered body text line. At the theme's default text size that is
+ * the size, as before; larger text grows the row to hold its line inside the
+ * borders. The height stays definite, so a theme's block padding cannot grow
+ * the row at the default text size, and group members can still fill a row.
+ * The coarse-pointer line follows the iOS 16px floor the input's own font
+ * size has.
+ */
+export const inputRowSizeStyles = stylex.create({
+  sm: {
+    height: {
+      default: `max(${SM}, ${LINE_ROW})`,
+      '@media (pointer: coarse)': {
+        '@supports (-webkit-touch-callout: none)': `max(${SM}, ${IOS_LINE_ROW})`,
+      },
+    },
+  },
+  md: {
+    height: {
+      default: `max(${MD}, ${LINE_ROW})`,
+      '@media (pointer: coarse)': {
+        '@supports (-webkit-touch-callout: none)': `max(${MD}, ${IOS_LINE_ROW})`,
+      },
+    },
+  },
+  lg: {
+    height: {
+      default: `max(${LG}, ${LINE_ROW})`,
+      '@media (pointer: coarse)': {
+        '@supports (-webkit-touch-callout: none)': `max(${LG}, ${IOS_LINE_ROW})`,
+      },
+    },
+  },
+});
+
+/**
+ * The same row for a field with a stepper column, which is at least the
+ * column's height, so stepper glyphs that grow with the text are not cut.
+ * Under a coarse pointer the steppers are hidden and the row is the plain one.
+ */
+export const inputRowStepperSizeStyles = stylex.create({
+  sm: {
+    height: {
+      default: `max(${SM}, ${LINE_ROW}, ${STEPPER_ROW})`,
+      '@media (pointer: coarse)': {
+        default: `max(${SM}, ${LINE_ROW})`,
+        '@supports (-webkit-touch-callout: none)': `max(${SM}, ${IOS_LINE_ROW})`,
+      },
+    },
+  },
+  md: {
+    height: {
+      default: `max(${MD}, ${LINE_ROW}, ${STEPPER_ROW})`,
+      '@media (pointer: coarse)': {
+        default: `max(${MD}, ${LINE_ROW})`,
+        '@supports (-webkit-touch-callout: none)': `max(${MD}, ${IOS_LINE_ROW})`,
+      },
+    },
+  },
+  lg: {
+    height: {
+      default: `max(${LG}, ${LINE_ROW}, ${STEPPER_ROW})`,
+      '@media (pointer: coarse)': {
+        default: `max(${LG}, ${LINE_ROW})`,
+        '@supports (-webkit-touch-callout: none)': `max(${LG}, ${IOS_LINE_ROW})`,
+      },
     },
   },
 });
@@ -127,7 +213,8 @@ export const inputStatusBorderStyles = stylex.create({
 });
 
 /**
- * Status hover shadow styles for input wrappers.
+ * Status hover shadow styles for input wrappers. Each keeps the base focus
+ * ring.
  * Keyed by InputStatusType.
  */
 export const inputStatusHoverShadowStyles = stylex.create({
@@ -138,6 +225,10 @@ export const inputStatusHoverShadowStyles = stylex.create({
         {
           '@media (hover: hover)': shadowVars['--shadow-inset-warning'],
         },
+      // This boxShadow replaces the base one whole, so it keeps the base
+      // focus ring: the status border does not change on focus, and the ring
+      // is the only sign of keyboard focus.
+      ':focus-within': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
     },
   },
   error: {
@@ -147,6 +238,10 @@ export const inputStatusHoverShadowStyles = stylex.create({
         {
           '@media (hover: hover)': shadowVars['--shadow-inset-error'],
         },
+      // This boxShadow replaces the base one whole, so it keeps the base
+      // focus ring: the status border does not change on focus, and the ring
+      // is the only sign of keyboard focus.
+      ':focus-within': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
     },
   },
   success: {
@@ -156,6 +251,10 @@ export const inputStatusHoverShadowStyles = stylex.create({
         {
           '@media (hover: hover)': shadowVars['--shadow-inset-success'],
         },
+      // This boxShadow replaces the base one whole, so it keeps the base
+      // focus ring: the status border does not change on focus, and the ring
+      // is the only sign of keyboard focus.
+      ':focus-within': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
     },
   },
 });
@@ -219,5 +318,56 @@ export const inputStatusFocusStyles = stylex.create({
       default: colorVars['--color-border-success'],
       ':focus': colorVars['--color-border-success'],
     },
+  },
+});
+
+// The Selector and MultiSelector trigger's line box and block padding, by
+// size. The line box is `--spacing-5`, with a floor of 20px for the clear
+// control and 1rem for icons. A line box that does not fit inside the size
+// token's borders is capped at what the token holds. The cap never goes below
+// 1.5em of the trigger's own font, so large label text keeps room. The padding
+// is what is left of the token, so a one-line trigger is the token and its
+// line box is centred.
+// Keep these calculations inline. A consumer's Babel preset can lower a
+// module-scope helper to a function expression before StyleX evaluates this
+// object, and StyleX cannot evaluate that helper as a constant.
+// The Field index is a public entry point, so it does not re-export these.
+export const selectorTriggerLineBoxStyles = stylex.create({
+  sm: {
+    lineHeight: `max(min(${spacingVars['--spacing-5']}, max(${sizeVars['--size-element-sm']} - 2 * ${borderVars['--border-width']}, 1.5em)), 20px, 1rem)`,
+    paddingBlock: `calc((${sizeVars['--size-element-sm']} - max(min(${spacingVars['--spacing-5']}, max(${sizeVars['--size-element-sm']} - 2 * ${borderVars['--border-width']}, 1.5em)), 20px, 1rem) - 2 * ${borderVars['--border-width']}) / 2)`,
+  },
+  md: {
+    lineHeight: `max(min(${spacingVars['--spacing-5']}, max(${sizeVars['--size-element-md']} - 2 * ${borderVars['--border-width']}, 1.5em)), 20px, 1rem)`,
+    paddingBlock: `calc((${sizeVars['--size-element-md']} - max(min(${spacingVars['--spacing-5']}, max(${sizeVars['--size-element-md']} - 2 * ${borderVars['--border-width']}, 1.5em)), 20px, 1rem) - 2 * ${borderVars['--border-width']}) / 2)`,
+  },
+  lg: {
+    lineHeight: `max(min(${spacingVars['--spacing-5']}, max(${sizeVars['--size-element-lg']} - 2 * ${borderVars['--border-width']}, 1.5em)), 20px, 1rem)`,
+    paddingBlock: `calc((${sizeVars['--size-element-lg']} - max(min(${spacingVars['--spacing-5']}, max(${sizeVars['--size-element-lg']} - 2 * ${borderVars['--border-width']}, 1.5em)), 20px, 1rem) - 2 * ${borderVars['--border-width']}) / 2)`,
+  },
+});
+
+// The line box of a trigger with no border (ghost, secondary) or inside an
+// InputGroup, where the group sets the row. The size token does not cap it.
+export const selectorTriggerUncappedLineBoxStyles = stylex.create({
+  base: {
+    lineHeight: `max(${spacingVars['--spacing-5']}, 20px, 1rem)`,
+  },
+});
+
+// The MultiSelector trigger's height is the size token. When one line box and
+// the borders are taller, for example at a larger text size, the height is
+// that sum. Content never sets it. The text field row (`inputRowSizeStyles`)
+// measures the body text, which is taller on a mobile type scale. With it, the
+// trigger would grow past its token at the theme's text size.
+export const selectorTriggerRowStyles = stylex.create({
+  sm: {
+    height: `max(${sizeVars['--size-element-sm']}, max(min(${spacingVars['--spacing-5']}, max(${sizeVars['--size-element-sm']} - 2 * ${borderVars['--border-width']}, 1.5em)), 20px, 1rem) + 2 * ${borderVars['--border-width']})`,
+  },
+  md: {
+    height: `max(${sizeVars['--size-element-md']}, max(min(${spacingVars['--spacing-5']}, max(${sizeVars['--size-element-md']} - 2 * ${borderVars['--border-width']}, 1.5em)), 20px, 1rem) + 2 * ${borderVars['--border-width']})`,
+  },
+  lg: {
+    height: `max(${sizeVars['--size-element-lg']}, max(min(${spacingVars['--spacing-5']}, max(${sizeVars['--size-element-lg']} - 2 * ${borderVars['--border-width']}, 1.5em)), 20px, 1rem) + 2 * ${borderVars['--border-width']})`,
   },
 });

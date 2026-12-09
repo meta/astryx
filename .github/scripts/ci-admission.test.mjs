@@ -28,6 +28,7 @@ import {
   readDurations,
   stepOutputs,
 } from '../../scripts/vitest-node-legs.mjs';
+import {withoutCheckoutRetries} from './lib/checkout-retries.mjs';
 
 const require = createRequire(import.meta.url);
 const root = path.resolve(import.meta.dirname, '../..');
@@ -41,19 +42,38 @@ const COUNT_MODULE = path.join(root, '.github/actions/ci-admission/count.mjs');
 const counter = fs.readFileSync(COUNT_MODULE, 'utf8');
 // Loaded once: under fake timers a fresh import inside the script would
 // resolve after the timers have run.
+// The release-critical label check, run for real against a stub GitHub.
+const RUN_LABELS_MODULE = path.join(root, '.github/scripts/run-labels.cjs');
 const preloaded = {
   'node:url': await import('node:url'),
   count: await import(COUNT_MODULE),
+  runLabels: await import(RUN_LABELS_MODULE),
 };
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
 const STEP = 'Wait for room under the CI ceiling';
-const {WIDE_STEP, WIDEN_STEP, legWidth, widenOf} = preloaded.count;
+const {
+  AT_ONCE_STEP,
+  SWIZZLE_STEP,
+  WIDE_STEP,
+  WIDEN_STEP,
+  legWidth,
+  liveJobs,
+  swizzleOf,
+  widenOf,
+} = preloaded.count;
+// The step each leg of a matrix with `max-parallel` runs first.
+const AT_ONCE_MARKER = 'Run at most ${{ strategy.max-parallel }} legs at once';
 // Room's step that names the jobs its run adds at full width.
 const WIDEN_MARKER =
   'Hold ${{ steps.node-legs.outputs.widen }} more jobs at full width';
 // The Node leg plan room makes, from the record and files at this commit.
 const nodePlan = planNodeLegs(nodeLegFiles(), readDurations());
 const CEILING = Number(/const CI_CEILING = (\d+);/.exec(counter)[1]);
+// The ceiling the incident replays below were recorded and calibrated at
+// (the 11/01 ceiling). Each replay's load just fits or just misses it, so the
+// action script runs those replays against it; the tests that name
+// `ceiling: CEILING` run against the shipped ceiling.
+const REPLAY_CEILING = 90;
 const needsOf = job => [job.needs ?? []].flat();
 const stepOf = job => job.steps.find(step => step.name === STEP);
 const estimateOf = workflow =>
@@ -117,9 +137,12 @@ describe('where runs wait', () => {
     // Every job but the Storybook build reaches admission, directly or through
     // the jobs it needs, never only through the build.
     // heavy-ci, the agent-push deferral decision (spec:AST-030 FR20), is one
-    // slim job beside admission that the build needs.
+    // slim job beside admission that the build needs. superseded-runs, one
+    // slim job, starts with the run so that a waiting run still cancels its
+    // older heads' runs (superseded-runs.test.mjs); `peak` counts it (below).
     const BESIDE = 'build-storybook';
     const DEFERRAL = 'heavy-ci';
+    const SWEEP = 'superseded-runs';
     expect(needsOf(ci.jobs[BESIDE])).toEqual(['room', DEFERRAL]);
     expect(needsOf(ci.jobs[DEFERRAL])).toEqual(['room']);
     const reaches = id =>
@@ -129,7 +152,9 @@ describe('where runs wait', () => {
           (need !== BESIDE && need !== DEFERRAL && reaches(need)),
       );
     for (const id of Object.keys(ci.jobs)) {
-      if (!['room', 'admission', 'ci-full', BESIDE, DEFERRAL].includes(id))
+      if (
+        !['room', 'admission', 'ci-full', BESIDE, DEFERRAL, SWEEP].includes(id)
+      )
         expect(reaches(id), id).toBe(true);
     }
   });
@@ -150,7 +175,12 @@ describe('where runs wait', () => {
     // It cancels the run when its token can, and fails either way.
     expect(stop.run).toContain('gh run cancel "$GITHUB_RUN_ID"');
     expect(stop.run.trim().split('\n').at(-1)).toBe('exit 1');
-    expect(admission.permissions).toEqual({actions: 'read', contents: 'read'});
+    // It reads who applied a release-critical label.
+    expect(admission.permissions).toEqual({
+      actions: 'read',
+      contents: 'read',
+      'pull-requests': 'read',
+    });
     expect(String(ci.jobs['build-storybook'].if)).toContain(
       "needs.room.outputs.full != 'true'",
     );
@@ -245,6 +275,7 @@ describe('where runs wait', () => {
       'interaction-legs',
       'pr-a11y-dependent-audits',
       'pr-component-a11y-contracts',
+      'pr-firefox-hover',
       'pr-interaction',
       'pr-interaction-webkit',
       'pr-touched-components',
@@ -320,7 +351,9 @@ describe('where runs wait', () => {
     // A pull request looks twice; the rare main run about every four minutes.
     expect(limit(wait.with['max-looks'], 'pull_request')).toBe(2);
     expect(limit(wait.with['max-looks'], 'workflow_dispatch')).toBe(30);
-    expect(admission.steps.filter(step => step !== wait)).toEqual([
+    expect(
+      withoutCheckoutRetries(admission.steps).filter(step => step !== wait),
+    ).toEqual([
       expect.objectContaining({name: 'Stop when CI is full'}),
       expect.objectContaining({uses: 'actions/checkout@v7'}),
       expect.objectContaining({name: WIDE_STEP}),
@@ -329,10 +362,14 @@ describe('where runs wait', () => {
       }),
     ]);
     // Room's only other steps: its checkout, its head check and stop for a
-    // superseded head (superseded-runs.test.mjs), the Node leg plan, which
-    // never fails the job, and its name for other runs' count (below), and
-    // its stop when it found no room (above).
-    expect(ci.jobs.room.steps.filter(step => step.name !== STEP)).toEqual([
+    // superseded head (superseded-runs.test.mjs), the Node leg plan and the
+    // swizzle leg plan, which never fail the job, and their names for other
+    // runs' count (below), and its stop when it found no room (above).
+    expect(
+      withoutCheckoutRetries(ci.jobs.room.steps).filter(
+        step => step.name !== STEP,
+      ),
+    ).toEqual([
       expect.objectContaining({uses: 'actions/checkout@v7'}),
       expect.objectContaining({name: "Check the pull request's head"}),
       expect.objectContaining({name: 'Stop for a superseded head'}),
@@ -341,6 +378,13 @@ describe('where runs wait', () => {
         'continue-on-error': true,
       }),
       expect.objectContaining({name: WIDEN_MARKER}),
+      expect.objectContaining({
+        name: 'Plan the swizzle legs',
+        'continue-on-error': true,
+      }),
+      expect.objectContaining({
+        name: expect.stringMatching(/ more jobs for the swizzle proof$/),
+      }),
       expect.objectContaining({name: 'Stop when CI is full'}),
     ]);
   });
@@ -562,10 +606,14 @@ describe('peaks', () => {
     expect(stepOf(ci.jobs.admission).with['leg-widths']).toBe(
       "${{ github.event_name == 'workflow_dispatch' && '{}' || needs.room.outputs.leg-widths }}",
     );
-    const other = JSON.parse(/--other-widths '([^']*)'/.exec(planStep.run)[1]);
+    // Room plans the Node legs alone (no other widening matrix).
+    const other = JSON.parse(
+      /--other-widths '([^']*)'/.exec(planStep.run)?.[1] ?? '{}',
+    );
     const outputs = stepOutputs(nodePlan, other);
     const widths = JSON.parse(outputs['leg-widths']);
-    expect(Object.keys(widths).sort()).toEqual(['swizzle-proof', 'test-node']);
+    // The swizzle proof's legs run only with their label (label-legs).
+    expect(Object.keys(widths).sort()).toEqual(['test-node']);
     expect(widths['test-node'].full).toBe(nodePlan.legs);
     expect(ci.jobs['test-node'].strategy.matrix.shard).toBe(
       `\${{ fromJSON(needs.room.outputs.node-shards || '${JSON.stringify(Array.from({length: MAX_NODE_LEGS}, (_, i) => i + 1)).replaceAll(',', ', ')}') }}`,
@@ -614,11 +662,15 @@ describe('peaks', () => {
         condition,
       );
     });
+    // The superseded-runs sweep needs no job: it starts before the waits and
+    // counts here with the first jobs.
+    expect(onPullRequest).toContain('superseded-runs');
     const others = onPullRequest
       .map(name => legs(ci.jobs[name], 'pull_request'))
       .reduce((sum, count) => sum + count, 0);
-    // The widening matrices start with the first jobs: test-node needs only
-    // the waits, and swizzle-proof one slim scope job.
+    // The widening matrix counts with the first jobs: test-node needs only
+    // the waits and build-core, one short job, so counting its legs from the
+    // start covers it.
     const startedAt = mode =>
       Object.values(widths).reduce((sum, width) => sum + width[mode], others);
     const widen = Object.values(widths).reduce(
@@ -638,7 +690,7 @@ describe('peaks', () => {
     // full width while that is unknown; at full width it adds the jobs room
     // planned, read from the name of room's step.
     expect(estimateOf('ci.yml')).toContain(
-      `legWidth(jobs) === 'tight' ? ${peak} : ${peak} + widenOf(jobs)),`,
+      `(legWidth(jobs) === 'tight' ? ${peak} : ${peak} + widenOf(jobs)) + swizzleOf(jobs)),`,
     );
     expect(Number(outputs.widen)).toBe(widen);
     const named = WIDEN_MARKER.replace(
@@ -656,6 +708,21 @@ describe('peaks', () => {
     expect(marker.if).toBe("steps.rest.outputs.wide == 'true'");
   });
 
+  it("counts an unlabelled pull request's swizzle legs, read from the name of room's step", () => {
+    const room = ci.jobs.room;
+    const hold = room.steps.find(step =>
+      step.name?.endsWith('more jobs for the swizzle proof'),
+    );
+    const named = hold.name.replace(/\$\{\{[^}]*\}\}/, '8');
+    expect(SWIZZLE_STEP.test(named)).toBe(true);
+    expect(swizzleOf([{steps: [{name: named}]}])).toBe(8);
+    expect(
+      swizzleOf([{steps: [{name: 'Hold 3 more jobs at full width'}]}]),
+    ).toBe(0);
+    // A run with no swizzle legs runs no such step and counts none.
+    expect(swizzleOf([{steps: []}])).toBe(0);
+  });
+
   it('adds the jobs each opt-in label brings to a pull request', () => {
     const pull = job => legs(ci.jobs[job], 'pull_request');
     expect(JSON.parse(stepOf(ci.jobs.admission).with['label-legs'])).toEqual({
@@ -669,7 +736,77 @@ describe('peaks', () => {
         pull('pr-a11y-plan') +
         planLegsMax() +
         pull('pr-a11y'),
+      // Every swizzle-proof leg at once: the matrix holds none back.
+      'ci:run-swizzle': pull('swizzle-proof'),
     });
+    expect(ci.jobs['swizzle-proof'].strategy['max-parallel']).toBeUndefined();
+  });
+});
+
+describe('matrix legs held back', () => {
+  it('names its max-parallel in the first step of every leg of each matrix that has one', () => {
+    const limited = Object.entries(ci.jobs).filter(
+      ([, job]) => job.strategy?.['max-parallel'] != null,
+    );
+    expect(limited.map(([id]) => id).sort()).toEqual(
+      expect.arrayContaining(['test-node', 'test-ui']),
+    );
+    for (const [id, job] of limited) {
+      const [first] = job.steps;
+      expect(first.name, id).toBe(AT_ONCE_MARKER);
+      expect(first.if, id).toBeUndefined();
+      // Each leg is named `<job> (<index>/<total>)`, which ties it to its
+      // matrix in the count.
+      expect(job.name, id).toMatch(
+        new RegExp(
+          `^${id} \\(\\$\\{\\{ matrix\\.\\w+ \\}\\}/\\$\\{\\{ strategy\\.job-total \\}\\}\\)$`,
+        ),
+      );
+    }
+    expect(
+      AT_ONCE_STEP.test(
+        AT_ONCE_MARKER.replace('${{ strategy.max-parallel }}', '2'),
+      ),
+    ).toBe(true);
+  });
+
+  const leg = (matrix, index, total, status, atOnce) => ({
+    name: `${matrix} (${index}/${total})`,
+    status,
+    steps:
+      status === 'in_progress' && atOnce != null
+        ? [{name: `Run at most ${atOnce} legs at once`, status: 'completed'}]
+        : [],
+  });
+  const matrix = (name, total, running, atOnce) =>
+    Array.from({length: total}, (_, i) =>
+      leg(name, i + 1, total, i < running ? 'in_progress' : 'queued', atOnce),
+    );
+
+  it('counts no more live legs of a matrix than its max-parallel', () => {
+    // Two legs run, six wait for them: the run holds two runners.
+    expect(liveJobs(matrix('test-node', 8, 2, 2))).toBe(2);
+    // At full width every leg runs, and every leg counts.
+    expect(liveJobs(matrix('test-node', 8, 8, 8))).toBe(8);
+    // Fewer live legs than the limit count as they are.
+    expect(liveJobs(matrix('test-ui', 4, 1, 2).slice(0, 1))).toBe(1);
+    // Each matrix by its own limit, beside jobs that are no leg.
+    expect(
+      liveJobs([
+        ...matrix('test-node', 8, 2, 2),
+        ...matrix('test-ui', 4, 2, 2),
+        {name: 'docsite-build', status: 'in_progress', steps: []},
+        {name: 'typecheck', status: 'queued', steps: []},
+        {name: 'build', status: 'completed', steps: []},
+      ]),
+    ).toBe(6);
+  });
+
+  it('counts every live leg of a matrix whose running legs name no limit', () => {
+    // A matrix without max-parallel, or legs not yet past their first step.
+    expect(liveJobs(matrix('pr-interaction', 6, 6))).toBe(6);
+    expect(liveJobs(matrix('test-node', 8, 0, 2))).toBe(8);
+    expect(liveJobs(matrix('test-node', 8, 2))).toBe(8);
   });
 });
 
@@ -772,17 +909,41 @@ describe('ci admission', () => {
     next = '',
     legWidths = '{}',
     wide = '',
+    labelers = {},
+    permissions = {},
+    ceiling = REPLAY_CEILING,
   } = {}) {
     vi.useFakeTimers({now: NOW});
     vi.spyOn(Math, 'random').mockReturnValue(random);
     const lookTimes = [];
     let looks = 0;
     let calls = 0;
-    const logs = {info: [], warning: []};
+    const logs = {info: [], warning: [], notice: []};
     const outputs = {};
     const runs = () => (typeof active === 'function' ? active(looks) : active);
     const github = {
+      // Who applied each label, newest last, as the pull request's timeline
+      // reads it.
+      graphql: async () => ({
+        repository: {
+          pullRequest: {
+            timelineItems: {
+              nodes: Object.entries(labelers).map(([name, login]) => ({
+                actor: {login},
+                label: {name},
+              })),
+            },
+          },
+        },
+      }),
       rest: {
+        repos: {
+          getCollaboratorPermissionLevel: async ({username}) => {
+            const permission = permissions[username];
+            if (permission instanceof Error) throw permission;
+            return {data: {permission: permission ?? 'none'}};
+          },
+        },
         actions: {
           listWorkflowRunsForRepo: async ({status, event, per_page}) => {
             if (error) throw error;
@@ -805,11 +966,13 @@ describe('ci admission', () => {
               },
             };
           },
-          listJobsForWorkflowRun: async ({run_id, per_page}) => {
-            expect(per_page).toBe(100);
+          listJobsForWorkflowRun: async ({run_id, per_page, page}) => {
+            // Pages of 100; after a 502 or 504, 30, 15 and 1 (count.mjs readAllJobs).
+            expect([100, 30, 15, 1]).toContain(per_page);
             calls += 1;
+            const jobs = runs().find(run => run.id === run_id)?.jobs ?? [];
             return {
-              data: {jobs: runs().find(run => run.id === run_id)?.jobs ?? []},
+              data: {jobs: jobs.slice((page - 1) * per_page, page * per_page)},
             };
           },
         },
@@ -818,9 +981,11 @@ describe('ci admission', () => {
     const core = {
       info: message => logs.info.push(message),
       warning: message => logs.warning.push(message),
+      notice: message => logs.notice.push(message),
       setOutput: (name, value) => (outputs[name] = value),
     };
     const context = {
+      eventName: isMain || merge ? 'workflow_dispatch' : 'pull_request',
       repo: {owner: 'o', repo: 'r'},
       runId: OWN,
       payload:
@@ -837,6 +1002,7 @@ describe('ci admission', () => {
     };
     Object.assign(process.env, {
       COUNT_MODULE,
+      RUN_LABELS_MODULE,
       PEAK: String(peak),
       MAIN: String(isMain),
       LABEL_LEGS: '{"ci:run-visual": 6}',
@@ -858,9 +1024,14 @@ describe('ci admission', () => {
       'core',
       'importModule',
       script.replaceAll('await import(', 'await importModule('),
-    )(github, context, core, async specifier =>
-      specifier === 'node:url' ? preloaded['node:url'] : preloaded.count,
-    );
+    )(github, context, core, async specifier => {
+      if (specifier === 'node:url') return preloaded['node:url'];
+      if (specifier.includes('run-labels')) return preloaded.runLabels;
+      // Incident replays calibrated at the 11/01 ceiling run at it.
+      return ceiling === CEILING
+        ? preloaded.count
+        : {...preloaded.count, CI_CEILING: ceiling};
+    });
     // Observed here; `await done` below still rethrows a failure.
     done.catch(() => {});
     await vi.advanceTimersByTimeAsync(20 * 60_000);
@@ -868,10 +1039,35 @@ describe('ci admission', () => {
     return {...logs, looks, calls, lookTimes, outputs};
   }
 
+  it('holds CI to 120 concurrent jobs', async () => {
+    expect(CEILING).toBe(120);
+    expect(preloaded.count.CI_CEILING).toBe(120);
+    // Small workflows at their floor (18) and 82 live jobs: 100 other jobs.
+    // A run of 20 fits exactly at the ceiling.
+    const fits = await admit({
+      active: [admittedRun(10, 82)],
+      peak: 20,
+      ceiling: CEILING,
+    });
+    expect(fits.looks).toBe(1);
+    expect(fits.info.at(-2)).toContain('about 100 other jobs + 20 <= 120');
+    // One more job leaves no room: 101 + 20 = 121 waits.
+    const over = await admit({
+      active: [admittedRun(10, 83)],
+      peak: 20,
+      ceiling: CEILING,
+      maxWait: 12,
+      maxLooks: 2,
+    });
+    expect(over.looks).toBeGreaterThan(1);
+    expect(over.info).toContain('Waiting for room: about 101 other jobs + 20.');
+  });
+
   it('agrees with a capacity tool on a full queue: the same count, and no room for either', async () => {
-    // Six pull-request runs at 12 live jobs, one waiting, and small
-    // workflows: 72 + 1 + 18 = 91 other jobs, no room for a run of 16.
-    const active = [...prs(6, 12), waitingRun(40), ...slims(3)];
+    // Six pull-request runs at 15 live jobs, one waiting, and small
+    // workflows: 90 + 1 + 18 = 109 other jobs, no room for a run of 16 under
+    // the shipped ceiling, which both readings use.
+    const active = [...prs(6, 15), waitingRun(40), ...slims(3)];
     // The tool's reading: the shared count as a command, through a stub `gh`
     // that answers from the same runs.
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-agree-'));
@@ -913,7 +1109,13 @@ describe('ci admission', () => {
       expect(tool.status, tool.stderr).toBe(0);
       const reading = JSON.parse(tool.stdout);
       // Admission's first look on the same runs.
-      const result = await admit({active, peak: 16, maxWait: 12, maxLooks: 2});
+      const result = await admit({
+        active,
+        peak: 16,
+        maxWait: 12,
+        maxLooks: 2,
+        ceiling: CEILING,
+      });
       const look = result.info.find(line =>
         line.startsWith('Waiting for room: about '),
       );
@@ -1005,6 +1207,34 @@ describe('ci admission', () => {
     expect((await admit({active: [...prs(4), settled], peak: 13})).looks).toBe(
       1,
     );
+  });
+
+  it('counts the matrix legs max-parallel holds back as holding no runner', async () => {
+    // 4 x 12 live + 18 small = 66. A run with two Node legs running and six
+    // held back holds 2 (88 with a peak of 20: room); counted as 8 live jobs
+    // it would leave none (94).
+    const legs = (atOnce, running) =>
+      Array.from({length: 8}, (_, i) => ({
+        name: `test-node (${i + 1}/8)`,
+        status: i < running ? 'in_progress' : 'queued',
+        steps:
+          i < running
+            ? [
+                {
+                  name: `Run at most ${atOnce} legs at once`,
+                  status: 'completed',
+                },
+              ]
+            : [],
+      }));
+    const tight = admittedRun(70, 0);
+    tight.jobs.push(...legs(2, 2));
+    expect((await admit({active: [...prs(4), tight], peak: 20})).looks).toBe(1);
+    const full = admittedRun(70, 0);
+    full.jobs.push(...legs(8, 8));
+    expect(
+      (await admit({active: [...prs(4), full], peak: 20})).looks,
+    ).toBeGreaterThan(1);
   });
 
   it("admits at once at tonight's load, which the three-minute floor and stale runs counted far over ninety", async () => {
@@ -1340,6 +1570,124 @@ describe('ci admission', () => {
         phase: 'room',
       });
       expect(mainRun.outputs.full).toBeUndefined();
+    });
+  });
+
+  describe('release-critical', () => {
+    const waiting = count =>
+      Array.from({length: count}, (_, i) => waitingRun(400 + i));
+    // CI over its ceiling (7 x 12 + 10 waiting + 18 = 112), ten pull-request
+    // runs and a main check waiting: no room for a run of 16 on any look.
+    const full = () => [
+      ...prs(7),
+      ...waiting(10),
+      waitingRun(499, {event: 'push', path: '.github/workflows/deploy.yml'}),
+    ];
+
+    it('starts a pull request labelled by someone with write access at once, on a full CI', async () => {
+      for (const phase of ['room', 'rest', 'whole']) {
+        const result = await admit({
+          active: full(),
+          peak: 16,
+          phase,
+          fits: phase === 'rest' ? 'false' : '',
+          maxWait: 12,
+          maxLooks: 2,
+          labels: ['release-critical'],
+          labelers: {'release-critical': 'maintainer'},
+          permissions: {maintainer: 'write'},
+        });
+        expect(result.outputs).toMatchObject({
+          fits: 'true',
+          looks: '1',
+          wide: 'false',
+        });
+        expect(result.outputs.full).toBeUndefined();
+        // One look, to pick its legs' width; no wait.
+        expect(result.looks).toBe(1);
+        expect(result.lookTimes[0]).toBeLessThan(60_000);
+        expect(result.notice.join('\n')).toContain(
+          'release-critical: this run starts at once',
+        );
+      }
+    });
+
+    it('runs its legs at full width when its look finds room for them, and at tight width when CI is full', async () => {
+      const trusted = {
+        peak: 16,
+        phase: 'room',
+        maxWait: 12,
+        maxLooks: 2,
+        labels: ['release-critical'],
+        labelers: {'release-critical': 'maintainer'},
+        permissions: {maintainer: 'write'},
+        legWidths: '{"test-node": {"tight": 2, "full": 8}}',
+      };
+      const empty = await admit({...trusted, active: []});
+      expect(empty.outputs).toMatchObject({fits: 'true', wide: 'true'});
+      expect(empty.notice.join('\n')).toContain('legs at full width');
+      // An unlabelled run on the same empty CI gets the same width.
+      const unlabelled = await admit({
+        ...trusted,
+        active: [],
+        labels: [],
+        labelers: {},
+      });
+      expect(unlabelled.outputs).toMatchObject({fits: 'true', wide: 'true'});
+      const busy = await admit({...trusted, active: full()});
+      expect(busy.outputs).toMatchObject({fits: 'true', wide: 'false'});
+      expect(busy.notice.join('\n')).toContain('legs at tight width');
+    });
+
+    it('ignores the label when someone without write access applied it last, or the lookup fails', async () => {
+      const unlabelled = await admit({
+        active: full(),
+        peak: 16,
+        phase: 'room',
+        maxWait: 12,
+        maxLooks: 2,
+      });
+      // Without the label the run waits for room: it looks.
+      expect(unlabelled.looks).toBeGreaterThan(0);
+      const cases = [
+        {
+          labelers: {'release-critical': 'reader'},
+          permissions: {reader: 'read'},
+        },
+        {labelers: {}, permissions: {}},
+        {
+          labelers: {'release-critical': 'maintainer'},
+          permissions: {maintainer: new Error('lookup failed')},
+        },
+      ];
+      for (const trust of cases) {
+        const result = await admit({
+          active: full(),
+          peak: 16,
+          phase: 'room',
+          maxWait: 12,
+          maxLooks: 2,
+          labels: ['release-critical'],
+          ...trust,
+        });
+        expect(result.outputs).toEqual(unlabelled.outputs);
+        expect(result.looks).toBe(unlabelled.looks);
+      }
+    });
+
+    it('changes nothing for a pull request without the label', async () => {
+      const result = await admit({
+        active: full(),
+        peak: 16,
+        phase: 'room',
+        maxWait: 12,
+        maxLooks: 2,
+        labels: ['ci:run-visual'],
+        labelers: {'ci:run-visual': 'maintainer'},
+        permissions: {maintainer: 'write'},
+      });
+      expect(result.looks).toBeGreaterThan(0);
+      expect(result.notice).toEqual([]);
     });
   });
 
@@ -1720,7 +2068,7 @@ describe('ci admission', () => {
 
   it('queues waiting main runs by when they began, so two never block each other', async () => {
     // Two main dispatches waiting at once each counted the other's whole peak
-    // (39), so neither fit beside a quiet CI and both waited their two hours.
+    // (48), so neither fit beside a quiet CI and both waited their two hours.
     const mainSince = (id, minutes) => {
       const run = waitingRun(id, {event: 'workflow_dispatch'});
       run.jobs[0].steps[0].started_at = new Date(
@@ -1743,7 +2091,7 @@ describe('ci admission', () => {
       'ci 70 workflow_dispatch: 1 waiting',
     );
     // A main run that began waiting earlier still goes first: its whole peak
-    // counts. 2 x 12 + 39 + 18 + 37 = 118 does not fit.
+    // counts. 2 x 12 + 48 + 18 + 37 = 127 does not fit.
     const younger = await admit({
       active: look =>
         look < 2
@@ -1756,7 +2104,7 @@ describe('ci admission', () => {
     });
     expect(younger.looks).toBeGreaterThan(1);
     expect(younger.info.find(line => line.startsWith('Look 1:'))).toContain(
-      'ci 70 workflow_dispatch: 39 waiting',
+      'ci 70 workflow_dispatch: 48 waiting',
     );
   });
 
@@ -1796,7 +2144,7 @@ describe('ci admission', () => {
       maxLooks: 30,
     });
     expect(second.info.find(line => line.startsWith('Look 1:'))).toContain(
-      'ci 0 workflow_dispatch: 39 waiting',
+      'ci 0 workflow_dispatch: 48 waiting',
     );
   });
 
@@ -1810,7 +2158,7 @@ describe('ci admission', () => {
       maxLooks: 2,
     });
     expect(result.info.find(line => line.startsWith('Look 1:'))).toContain(
-      'ci 70 workflow_dispatch: 39 waiting',
+      'ci 70 workflow_dispatch: 48 waiting',
     );
   });
 

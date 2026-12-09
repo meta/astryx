@@ -4,7 +4,7 @@
  * @file TransferList.stories.tsx
  * @input TransferList option data plus advanced Core selector and table primitives
  * @output Storybook examples for the TransferList composition primitive
- * @position Lab Storybook documentation and visual validation
+ * @position Core Storybook documentation and visual validation
  *
  * Covers the primitive directly rather than through TransferListSelector. The
  * two surfaces are documented separately because a Storybook title maps to one
@@ -19,12 +19,15 @@
 import {useEffect, useMemo, useRef, useState, type SVGProps} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
 import * as stylex from '@stylexjs/stylex';
-import {TransferList} from '@astryxdesign/lab';
-import type {TransferListOption} from '@astryxdesign/lab';
+import {TransferList} from '@astryxdesign/core/TransferList';
+import type {TransferListOption} from '@astryxdesign/core/TransferList';
 import {Theme} from '@astryxdesign/core';
 import {Button} from '@astryxdesign/core/Button';
 import {ComplexSelector} from '@astryxdesign/core/ComplexSelector';
-import {createReorderable} from '@astryxdesign/core';
+import {
+  createReorderable,
+  type ReorderHandleOptions as ReorderHandle,
+} from '@astryxdesign/core';
 import {Divider} from '@astryxdesign/core/Divider';
 import {Heading} from '@astryxdesign/core/Heading';
 import {Icon} from '@astryxdesign/core/Icon';
@@ -130,7 +133,7 @@ const styles = stylex.create({
 });
 
 const meta: Meta<typeof TransferList> = {
-  title: 'Lab/TransferList',
+  title: 'Core/TransferList',
   component: TransferList,
   tags: ['autodocs'],
   parameters: {
@@ -174,10 +177,14 @@ const BASIC_OPTIONS: ReadonlyArray<TransferListOption<string>> = [
 function useMoveReorderable<T extends string>(
   setValue: (update: (value: readonly T[]) => readonly T[]) => void,
   isReorderable?: (value: T) => boolean,
+  handle?: ReorderHandle,
 ) {
+  const revealBehavior = handle?.revealBehavior;
+  const placement = handle?.placement;
   return useMemo(
     () =>
       createReorderable<T>({
+        handle: {revealBehavior, placement},
         onReorder: ({key, to}) =>
           setValue(current => {
             const next = current.filter(item => item !== key);
@@ -186,17 +193,17 @@ function useMoveReorderable<T extends string>(
           }),
         isReorderable,
       }),
-    [setValue, isReorderable],
+    [setValue, isReorderable, revealBehavior, placement],
   );
 }
 
-function DefaultExample() {
+function DefaultExample({handle}: {handle?: ReorderHandle}) {
   const [value, setValue] = useState<readonly string[]>([
     'name',
     'owner',
     'status',
   ]);
-  const reorderable = useMoveReorderable(setValue);
+  const reorderable = useMoveReorderable(setValue, undefined, handle);
   return (
     <TransferList
       label="Visible fields"
@@ -216,6 +223,23 @@ function DefaultExample() {
 /** The primitive rendered inline, without the selector's popover. */
 export const Default: Story = {
   render: () => <DefaultExample />,
+};
+
+type ReorderHandleArgs = {
+  placement: 'start' | 'end';
+  revealBehavior: 'always' | 'adaptive';
+};
+
+/** The reorderable's `handle` option: the handle's edge and how it reveals. */
+export const ReorderHandleOptions: StoryObj<ReorderHandleArgs> = {
+  args: {placement: 'end', revealBehavior: 'always'},
+  argTypes: {
+    placement: {control: 'inline-radio', options: ['end', 'start']},
+    revealBehavior: {control: 'inline-radio', options: ['always', 'adaptive']},
+  },
+  render: ({revealBehavior, placement}) => (
+    <DefaultExample handle={{revealBehavior, placement}} />
+  ),
 };
 
 const LOCKED_OPTIONS: ReadonlyArray<TransferListOption<string>> = [
@@ -259,7 +283,9 @@ const LOCKED_OPTIONS: ReadonlyArray<TransferListOption<string>> = [
 /** The fields that keep their place in the selected list. */
 const FIXED_FIELDS = new Set(['name', 'status']);
 
-function LockedExample() {
+function LockedExample({handle}: {handle?: ReorderHandle}) {
+  const placement = handle?.placement;
+  const revealBehavior = handle?.revealBehavior;
   const [value, setValue] = useState<readonly string[]>([
     'name',
     'owner',
@@ -278,8 +304,9 @@ function LockedExample() {
             return next;
           }),
         isReorderable: key => !FIXED_FIELDS.has(key),
+        handle: {placement, revealBehavior},
       }),
-    [],
+    [placement, revealBehavior],
   );
   return (
     <TransferList
@@ -304,8 +331,15 @@ function LockedExample() {
  * away its reorder handle, and at either end of the selected list it also
  * bounds the others.
  */
-export const Locked: Story = {
-  render: () => <LockedExample />,
+export const Locked: StoryObj<ReorderHandleArgs> = {
+  args: {placement: 'end', revealBehavior: 'always'},
+  argTypes: {
+    placement: {control: 'inline-radio', options: ['end', 'start']},
+    revealBehavior: {control: 'inline-radio', options: ['always', 'adaptive']},
+  },
+  render: ({placement, revealBehavior}) => (
+    <LockedExample handle={{placement, revealBehavior}} />
+  ),
 };
 
 function UnorderedExample() {
@@ -406,7 +440,7 @@ function NoResultsExample() {
       hasSearch
       searchLabel="Search report fields"
       searchPlaceholder="Try a term that matches nothing"
-      noResultsText="No field matches that search."
+      emptySearchText="No field matches that search."
     />
   );
 }
