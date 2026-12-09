@@ -16,6 +16,11 @@
 import {afterEach, describe, it, expect, vi} from 'vitest';
 import {render, screen} from '@testing-library/react';
 import {Table} from '../../Table';
+import {TableBody} from '../../TableBody';
+import {TableCell} from '../../TableCell';
+import {TableHeader} from '../../TableHeader';
+import {TableHeaderCell} from '../../TableHeaderCell';
+import {TableRow} from '../../TableRow';
 import {useTableStickyColumns} from './useTableStickyColumns';
 import {useTableColumnResize} from '../columnResize/useTableColumnResize';
 import {useTableRowIndex} from '../rowIndex/useTableRowIndex';
@@ -238,6 +243,36 @@ describe('useTableStickyColumns', () => {
     const firstBodyCell = screen.getByText('Alice').closest('td');
     expect(firstBodyCell).not.toBeNull();
     expect(firstBodyCell!.style.insetInlineStart).toBe('0px');
+  });
+
+  it('leaves the scroll region as with no plugin in children mode', () => {
+    function ChildrenTable({sticky}: {sticky: boolean}) {
+      const plugin = useTableStickyColumns<Row>({
+        startKeys: ['name'],
+        endKeys: ['status'],
+      });
+      return (
+        <Table plugins={sticky ? {stickyColumns: plugin} : undefined}>
+          <TableHeader>
+            <TableRow>
+              <TableHeaderCell>Name</TableHeaderCell>
+              <TableHeaderCell>Status</TableHeaderCell>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            <TableRow>
+              <TableCell>Alice</TableCell>
+              <TableCell>Active</TableCell>
+            </TableRow>
+          </TableBody>
+        </Table>
+      );
+    }
+    const scrollRegionOf = () => screen.getByRole('table').parentElement!;
+    const {rerender} = render(<ChildrenTable sticky={false} />);
+    const plain = scrollRegionOf().className;
+    rerender(<ChildrenTable sticky />);
+    expect(scrollRegionOf().className).toBe(plain);
   });
 
   it('is a no-op with an empty config — no cell gets an offset', () => {

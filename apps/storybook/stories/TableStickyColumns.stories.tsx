@@ -4,6 +4,11 @@ import React, {useState} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
 import {
   Table,
+  TableBody,
+  TableCell,
+  TableHeader,
+  TableHeaderCell,
+  TableRow,
   useTableStickyColumns,
   useTableColumnResize,
   pixel,
@@ -439,6 +444,46 @@ export const NoOpEmptyConfig: Story = {
           idKey="id"
           plugins={{stickyColumns: sticky}}
         />
+      </div>
+    );
+  },
+};
+
+/**
+ * A children-mode Table writes its own rows, so the hook pins no cell. The
+ * table scrolls and its edges fade exactly as with no plugin.
+ */
+export const ChildrenModeNoPin: Story = {
+  render: () => {
+    const sticky = useTableStickyColumns<Employee>({startKeys: ['name']});
+    return (
+      <div style={{maxWidth: 480}}>
+        <p style={note}>
+          <code>startKeys: ['name']</code> on a children-mode Table — nothing
+          pins, and both edges fade while they hide columns.
+        </p>
+        <Table plugins={{stickyColumns: sticky}}>
+          <TableHeader>
+            <TableRow>
+              {columns.map(column => (
+                <TableHeaderCell key={column.key}>
+                  {column.header}
+                </TableHeaderCell>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {employees.map(employee => (
+              <TableRow key={employee.id}>
+                {columns.map(column => (
+                  <TableCell key={column.key}>
+                    {String(employee[column.key])}
+                  </TableCell>
+                ))}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       </div>
     );
   },
