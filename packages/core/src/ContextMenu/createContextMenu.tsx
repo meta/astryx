@@ -35,7 +35,7 @@ import {
   type ContextMenuAttachment,
   type ContextMenuOption,
 } from './ContextMenu';
-import {attachedAnchorOffset} from './attachedAnchor';
+import {placeAttachedAnchor} from './attachedAnchor';
 import {
   attachContextMenuRequests,
   type ContextMenuForwarded,
@@ -426,7 +426,7 @@ export function createContextMenu(
   const attachment: Attachment = {
     element,
     handleRef: {current: null},
-    anchorOffset: attachedAnchorOffset,
+    placeAnchor: (anchor, point) => placeAttachedAnchor(anchor, element, point),
   };
 
   const onOpenChange = (next: boolean) => {
@@ -502,7 +502,14 @@ export function createContextMenu(
     if (isDestroyed) {
       return;
     }
-    const hadFocus = host.contains(doc.activeElement);
+    // A shadow root reports its own focused element; the document reports
+    // only the root's host.
+    const hostRoot = host.getRootNode();
+    const activeElement =
+      hostRoot instanceof (doc.defaultView?.ShadowRoot ?? ShadowRoot)
+        ? hostRoot.activeElement
+        : doc.activeElement;
+    const hadFocus = host.contains(activeElement);
     isDestroyed = true;
     requests.destroy();
     if (isInReact) {

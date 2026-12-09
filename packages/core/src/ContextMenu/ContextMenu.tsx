@@ -349,9 +349,8 @@ export interface ContextMenuAttachedHandle {
 export interface ContextMenuAttachment {
   readonly element: HTMLElement;
   readonly handleRef: React.Ref<ContextMenuAttachedHandle | null>;
-  readonly anchorOffset: (
+  readonly placeAnchor: (
     anchor: HTMLElement | null,
-    element: HTMLElement,
     point: ContextMenuAttachedRequest['point'],
   ) => {x: number; y: number};
 }
@@ -750,22 +749,18 @@ export function ContextMenu({
       if (attachment == null || isDisabled) {
         return;
       }
-      const {element} = attachment;
-      const anchorEl = cursorAnchorRef.current;
       // One measurement pass per open, before the one write. The factory's
-      // own module reads the boxes, so a page with no headless menu loads
-      // none of that code.
-      const offset = attachment.anchorOffset(anchorEl, element, request.point);
-      positionRef.current = offset;
-      if (anchorEl != null) {
-        anchorEl.style.left = `${offset.x}px`;
-        anchorEl.style.top = `${offset.y}px`;
-      }
+      // own module reads the boxes and moves the anchor, so a page with no
+      // headless menu loads none of that code.
+      positionRef.current = attachment.placeAnchor(
+        cursorAnchorRef.current,
+        request.point,
+      );
       // A held finger is still down: its compatibility mousedown belongs to
       // the press that opened the menu.
       openingGestureRef.current =
         request.kind === 'hold' ? currentGesture() : null;
-      triggerFocusRef.current = element;
+      triggerFocusRef.current = attachment.element;
       if (usesBottomSheet) {
         updateOpenState(true);
       } else {
@@ -808,6 +803,9 @@ export function ContextMenu({
         return;
       }
       e.preventDefault();
+      // An attached menu around the trigger reads this, since a closed
+      // shadow root hides the trigger from its walk.
+      contextMenuClaims.add(e.nativeEvent);
       const rect = getAnchorBaseRect();
       // A keyboard-initiated contextmenu (Shift+F10 / the Menu key) fires a
       // `contextmenu` event whose coordinates are (0, 0) in several browsers.

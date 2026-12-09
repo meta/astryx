@@ -140,16 +140,23 @@ export function lockSelectionWhileHeld(
     held.get(event.pointerId)?.();
     held.delete(event.pointerId);
   };
+  // A listener on the window sees only the host of a shadow root that holds
+  // the element, and a closed root hides the rest. So inside a shadow root
+  // the touch-down is read on that root, in the capture phase.
+  const onDown = (event: PointerEvent) => {
+    if (locksSelectionFor(event.pointerType) && takesPress(event)) {
+      release(event);
+      held.set(
+        event.pointerId,
+        lockSelection([element], event.composedPath()[0] ?? event.target),
+      );
+    }
+  };
+  const root = element.getRootNode();
   const unsubscribe = [
-    subscribeInput(view, 'pointerdown', event => {
-      if (locksSelectionFor(event.pointerType) && takesPress(event)) {
-        release(event);
-        held.set(
-          event.pointerId,
-          lockSelection([element], event.composedPath()[0] ?? event.target),
-        );
-      }
-    }),
+    root instanceof view.ShadowRoot
+      ? listenOn(root, 'pointerdown', onDown)
+      : subscribeInput(view, 'pointerdown', onDown),
     subscribeInput(view, 'pointerup', release),
     subscribeInput(view, 'pointercancel', release),
   ];
@@ -162,6 +169,17 @@ export function lockSelectionWhileHeld(
     }
     held.clear();
   };
+}
+
+/** A capture listener on `target`; call the result to remove it. */
+function listenOn(
+  target: EventTarget,
+  type: 'pointerdown',
+  listener: (event: PointerEvent) => void,
+): () => void {
+  const handle = (event: Event) => listener(event as PointerEvent);
+  target.addEventListener(type, handle, true);
+  return () => target.removeEventListener(type, handle, true);
 }
 
 /** How a drag's selection hold ends: at a lift, or at a cancel. */

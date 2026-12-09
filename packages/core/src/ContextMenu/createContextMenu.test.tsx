@@ -16,6 +16,7 @@
 
 import {act, render, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {createRoot} from 'react-dom/client';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {LONG_PRESS_DURATION_MS} from '../motion/uikit/longPress';
 import {stableClassName} from '../naming';
@@ -1201,6 +1202,123 @@ describe('createContextMenu: a finger\u2019s press outside (spec:AST-107 FR8)', 
     } finally {
       vi.unstubAllGlobals();
       host.remove();
+    }
+  });
+
+  it('in a browser that reports Android, a held finger on an element inside a closed shadow root starts no text selection until it lifts', () => {
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      userAgentData: {platform: 'Android'},
+    });
+    const {host, row} = closedRootRow();
+    try {
+      attach({label: 'Row actions', items: [{label: 'Archive'}]}, row);
+      const selectionStarts = () => {
+        const event = new Event('selectstart', {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+        });
+        row.dispatchEvent(event);
+        return !event.defaultPrevented;
+      };
+      expect(selectionStarts()).toBe(true);
+      act(() => {
+        fingerDown(row, 1);
+      });
+      expect(selectionStarts()).toBe(false);
+      // A real lift is composed, so it leaves the closed root.
+      act(() => {
+        row.dispatchEvent(
+          new PointerEvent('pointerup', {
+            bubbles: true,
+            composed: true,
+            pointerId: 1,
+            pointerType: 'touch',
+            isPrimary: true,
+          }),
+        );
+      });
+      expect(selectionStarts()).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+      host.remove();
+    }
+  });
+
+  it('destroy returns focus to an element inside a closed shadow root when the menu had it', () => {
+    const {host, shadow, row} = closedRootRow();
+    row.tabIndex = 0;
+    try {
+      const controller = attach(
+        {label: 'Row actions', items: [{label: 'Archive'}]},
+        row,
+      );
+      act(() => {
+        controller.open();
+      });
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(shadow.activeElement?.getAttribute('role')).toBe('menuitem');
+      act(() => {
+        controller.destroy();
+      });
+      expect(shadow.activeElement).toBe(row);
+    } finally {
+      host.remove();
+    }
+  });
+
+  it('a ContextMenu inside a closed shadow root inside an attached element answers its right click alone', () => {
+    const outer = document.createElement('div');
+    document.body.append(outer);
+    const host = document.createElement('div');
+    outer.append(host);
+    const shadow = host.attachShadow({mode: 'closed'});
+    const container = document.createElement('div');
+    shadow.append(container);
+    const innerRoot = createRoot(container);
+    act(() => {
+      innerRoot.render(
+        <ContextMenu items={[{label: 'Inner action'}]} label="Inner menu">
+          <div data-testid="inner-trigger">Inner</div>
+        </ContextMenu>,
+      );
+    });
+    const menuOpen = (label: string) =>
+      [document, shadow].some(
+        root =>
+          root
+            .querySelector(`[role="menu"][aria-label="${label}"]`)
+            ?.closest('[popover]')
+            ?.hasAttribute('popover-open') === true,
+      );
+    try {
+      attach({label: 'Outer menu', items: [{label: 'Outer action'}]}, outer);
+      const trigger = shadow.querySelector('[data-testid="inner-trigger"]');
+      if (trigger == null) {
+        throw new Error('the inner trigger did not render');
+      }
+      act(() => {
+        trigger.dispatchEvent(
+          new MouseEvent('contextmenu', {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+            clientX: 10,
+            clientY: 10,
+            button: 2,
+          }),
+        );
+      });
+      expect(menuOpen('Inner menu')).toBe(true);
+      expect(menuOpen('Outer menu')).toBe(false);
+    } finally {
+      act(() => {
+        innerRoot.unmount();
+      });
+      outer.remove();
     }
   });
 
