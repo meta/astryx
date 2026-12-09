@@ -365,7 +365,7 @@ function ThemeActions({selectedPkgName, customizeHref}: ThemeActionsProps) {
         content={
           <VStack gap={2}>
             <Text type="body">
-              Run these in a terminal in your project to install {displayName}
+              Run these in a terminal in your project to install {displayName}{' '}
               and add it to your app&apos;s themes.
             </Text>
             <CodeBlock
