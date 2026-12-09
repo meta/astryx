@@ -98,6 +98,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 | FR2 | `pick` selects a radio member or checks a checkbox member and never unpicks; on a disabled member it does nothing.                                                                                                                                                                                                                                                            | `spec:AST-144` FR9                    | settled            |
 | FR3 | Without a host, TextInput and TextArea render as they do everywhere else.                                                                                                                                                                                                                                                                                                     | current behavior                      | settled            |
 | FR4 | A one-line field's text centers on the member's label line, beside the indicator, at every field size (`sm`, `md`, `lg`). With nothing under it, the member is as tall as a member with a label.                                                                                                                                                                              | `component:SelectableCard` FR7; DEC-1 | human decision     |
+| FR5 | ↑ in the input returns focus to the member's control only with the caret at the very start. An email field reports no caret, so there ↑ returns only while the field is empty, where the caret can only be at the start; with text in it, ↑ does what the browser does.                                                                                                       | `spec:AST-144` FR10                   | human decision     |
 
 ## Accessibility contract
 
@@ -118,11 +119,12 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Verification map
 
-| Contract | Verification                                                                                                            | Representative states                                         | Mutation or failure expectation                                                 |
-| -------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| FR1–FR3  | `SelectableCardLabelField.test.tsx`                                                                                     | TextInput and TextArea; picked, unpicked, disabled            | An input outside a `labelField` that changes, or one that does not pick, fails. |
-| FR4      | `SelectableCardLabelField.interaction.browser.spec.ts` ("at every field size, the input's text sits on the label line") | A `sm`, `md` and `lg` TextInput field beside a labeled member | A field whose text center sits more than 1 px off the label's fails.            |
-| AR1      | `SelectableCardLabelField.interaction.browser.spec.ts`; `SelectableCardLabelField.test.tsx`                             | Typed text; a password field; Chromium accessibility tree     | A control not described by the typed text, or described by a password, fails.   |
+| Contract | Verification                                                                                                                  | Representative states                                         | Mutation or failure expectation                                                 |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| FR1–FR3  | `SelectableCardLabelField.test.tsx`                                                                                           | TextInput and TextArea; picked, unpicked, disabled            | An input outside a `labelField` that changes, or one that does not pick, fails. |
+| FR4      | `SelectableCardLabelField.interaction.browser.spec.ts` ("at every field size, the input's text sits on the label line")       | A `sm`, `md` and `lg` TextInput field beside a labeled member | A field whose text center sits more than 1 px off the label's fails.            |
+| FR5      | `SelectableCardLabelField.test.tsx` ("↑ leaves an email field only while it is empty, since an email field reports no caret") | An email field, empty and with text                           | ↑ leaving an email field that holds text, or staying in an empty one, fails.    |
+| AR1      | `SelectableCardLabelField.interaction.browser.spec.ts`; `SelectableCardLabelField.test.tsx`                                   | Typed text; a password field; Chromium accessibility tree     | A control not described by the typed text, or described by a password, fails.   |
 
 ## Decision log
 
