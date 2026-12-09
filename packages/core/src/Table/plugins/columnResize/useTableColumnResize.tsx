@@ -57,7 +57,9 @@ registerEnglishFallback(english);
 // Config Type
 // =============================================================================
 
-export interface UseTableColumnResizeConfig {
+export interface UseTableColumnResizeConfig<
+  T extends Record<string, unknown> = Record<string, unknown>,
+> {
   /**
    * Column width overrides from resize operations.
    * Keys are column `key` strings. Values are pixel widths.
@@ -105,7 +107,7 @@ export interface UseTableColumnResizeConfig {
    * When not provided, all columns are treated as pixel columns
    * and the global minWidth fallback (50px) is used.
    */
-  columns?: TableColumn<Record<string, unknown>>[];
+  columns?: ReadonlyArray<TableColumn<T>>;
 }
 
 // =============================================================================
@@ -395,7 +397,7 @@ function useWindowInlineExtent(): number | null {
   );
 }
 
-interface ResizeHandleProps {
+interface ResizeHandleProps<T extends Record<string, unknown>> {
   columnKey: string;
   columnHeader: ReactNode;
   currentWidth: number | undefined;
@@ -403,13 +405,13 @@ interface ResizeHandleProps {
   maxWidth: number;
   /** For proportional-preserving: the neighbor column to resize instead */
   neighborKey: string | null;
-  configRef: React.RefObject<UseTableColumnResizeConfig>;
+  configRef: React.RefObject<UseTableColumnResizeConfig<T>>;
   dragStateRef: React.RefObject<DragState | null>;
   isDraggingRef: React.RefObject<boolean>;
   tableRef: React.RefObject<HTMLTableElement | null>;
 }
 
-function ResizeHandle({
+function ResizeHandle<T extends Record<string, unknown>>({
   columnKey,
   columnHeader,
   currentWidth,
@@ -420,7 +422,7 @@ function ResizeHandle({
   dragStateRef,
   isDraggingRef,
   tableRef,
-}: ResizeHandleProps) {
+}: ResizeHandleProps<T>) {
   const t = useComponentTranslator();
   // The column's rendered width, which the handle announces. The shared
   // resize observer reports it after layout, so render never reads layout.
@@ -851,7 +853,7 @@ function ResizeHandle({
 // =============================================================================
 
 export function useTableColumnResize<T extends Record<string, unknown>>(
-  config: UseTableColumnResizeConfig,
+  config: UseTableColumnResizeConfig<T>,
 ): TablePlugin<T> {
   const configRef = useRef(config);
   // Syncs configRef with the committed render. A render that React discards,

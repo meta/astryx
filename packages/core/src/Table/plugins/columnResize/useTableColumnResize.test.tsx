@@ -7,7 +7,7 @@
  * @position Test file; validates resize behavior (handle, drag, keyboard, aria)
  */
 
-import {describe, it, expect, vi, beforeAll} from 'vitest';
+import {describe, it, expect, expectTypeOf, vi, beforeAll} from 'vitest';
 import {Suspense, startTransition, use, useState} from 'react';
 import {act, render, screen, within, fireEvent} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -19,7 +19,7 @@ import {
   proportional,
   pixel,
 } from '../../columnUtils';
-import type {TableColumn} from '../../types';
+import type {TableColumn, TablePlugin} from '../../types';
 
 // JSDOM doesn't implement pointer capture
 beforeAll(() => {
@@ -85,7 +85,7 @@ function ResizeTable({
     },
     minWidth,
     maxWidth,
-    columns: columnsProp as TableColumn<Record<string, unknown>>[],
+    columns: columnsProp,
   });
 
   return (
@@ -747,6 +747,48 @@ describe('useTableColumnResize', () => {
   // 6.6 Edge Cases
   // ===========================================================================
 
+  describe('typed columns', () => {
+    it('accepts columns typed with the row type and infers it', () => {
+      const typedColumns: TableColumn<TestItem>[] = [
+        {
+          key: 'name',
+          header: 'Name',
+          width: pixel(200),
+          renderCell: item => item.name.toUpperCase(),
+        },
+        {key: 'role', header: 'Role', width: pixel(200)},
+      ];
+
+      function TypedTable() {
+        const explicit = useTableColumnResize<TestItem>({
+          columns: typedColumns,
+        });
+        const inferred = useTableColumnResize({columns: typedColumns});
+        expectTypeOf(inferred).toEqualTypeOf<TablePlugin<TestItem>>();
+        return (
+          <>
+            <Table
+              data={testData}
+              columns={typedColumns}
+              idKey="id"
+              plugins={{resize: explicit}}
+            />
+            <Table
+              data={testData}
+              columns={typedColumns}
+              idKey="id"
+              plugins={{resize: inferred}}
+            />
+          </>
+        );
+      }
+
+      render(<TypedTable />);
+      expect(screen.getAllByText('ALICE')).toHaveLength(2);
+      expect(getResizeHandles().length).toBeGreaterThan(0);
+    });
+  });
+
   describe('edge cases', () => {
     it('no columns → no crash', () => {
       function EmptyTable() {
@@ -1034,7 +1076,7 @@ describe('useTableColumnResize', () => {
       function CountingResizeTable() {
         renderSpy();
         const resizePlugin = useTableColumnResize<TestItem>({
-          columns: pixelColumns as TableColumn<Record<string, unknown>>[],
+          columns: pixelColumns,
         });
         return (
           <Table
@@ -1090,7 +1132,7 @@ function PixelResizeTable({columnWidths, onColumnResizeEnd}: ResizeState) {
   const resize = useTableColumnResize<TestItem>({
     columnWidths,
     onColumnResizeEnd,
-    columns: pixelColumns as TableColumn<Record<string, unknown>>[],
+    columns: pixelColumns,
   });
   return (
     <Table
