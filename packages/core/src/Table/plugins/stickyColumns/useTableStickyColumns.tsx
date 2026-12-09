@@ -43,7 +43,7 @@ import {
   registerPinnedColumnRuns,
   type PinnedColumnRuns,
 } from '../../tablePinnedColumnRuns';
-import {collapsedBottom} from '../../rowDivider';
+import {collapsedBottom, createStyleReader} from '../../rowDivider';
 import {GLIDING_ATTRIBUTE, PINNED_ATTRIBUTE} from '../../glidingDivider';
 import {useTheme, useThemeName} from '../../../theme/useTheme';
 
@@ -437,16 +437,17 @@ function syncPinnedDividers(
             `:scope > [${PINNED_ATTRIBUTE}]`,
           ),
         ]);
+  const readStyle = createStyleReader();
   for (const cell of cells) {
     // A row a glide is moving carries its own divider for the glide (its
     // cells' borders are transparent until it ends): leave it be.
     if (cell.parentElement?.hasAttribute(GLIDING_ATTRIBUTE) === true) {
       continue;
     }
-    const edge = collapsedBottom(cell);
+    const edge = collapsedBottom(cell, readStyle);
     const dividerWidth =
       parseFloat(
-        getComputedStyle(cell).getPropertyValue('--_table-row-divider-width'),
+        readStyle(cell).getPropertyValue('--_table-row-divider-width'),
       ) || 0;
     const carried = cell.getAttribute(PINNED_ATTRIBUTE);
     if (edge.isOwn && edge.width === dividerWidth) {

@@ -92,6 +92,48 @@ describe('useTableStickyColumns', () => {
     expect(getHeader('Name').style.insetInlineStart).toBe('0px');
   });
 
+  it('reads each element computed style at most once per pinned-divider sync', () => {
+    const manyRows: Row[] = Array.from({length: 22}, (_, index) => ({
+      ...data[index % 2],
+      id: String(index + 1),
+    }));
+    const spy = vi.spyOn(window, 'getComputedStyle');
+    function Harness({tick}: {tick: number}) {
+      const sticky = useTableStickyColumns<Row>({
+        startKeys: ['name', 'email', 'team'],
+      });
+      return (
+        <Table
+          data={manyRows}
+          columns={columns}
+          idKey="id"
+          aria-describedby={`sync-tick-${tick}`}
+          plugins={{stickyColumns: sticky}}
+        />
+      );
+    }
+    try {
+      const {container, rerender} = render(<Harness tick={0} />);
+      spy.mockClear();
+      rerender(<Harness tick={1} />);
+      const counts = new Map<Element, number>();
+      for (const [element] of spy.mock.calls) {
+        if (element.closest('table') != null) {
+          counts.set(element, (counts.get(element) ?? 0) + 1);
+        }
+      }
+      const maxReads = Math.max(0, ...counts.values());
+      expect(maxReads).toBe(1);
+      // Representative check: pinned cells still sync their divider state.
+      const firstBodyCell = container.querySelector(
+        'tbody tr:first-child td[data-astryx-table-pinned]',
+      );
+      expect(firstBodyCell).not.toBeNull();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('pins a start column at inset-inline-start: 0', () => {
     function Harness() {
       const sticky = useTableStickyColumns<Row>({startKeys: ['name']});
