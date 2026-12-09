@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+  <!-- Test fixture, hand-made: a rounded square ring, sharp master (roundness 0).
+       Each corner has 9 points in both files, so the two masters are
+       point-compatible. -->
+  <path fill-rule="evenodd" d="M16 3 17.25 3 18.5 3 19.75 3 21 3 21 4.25 21 5.5 21 6.75 21 8 21 16 21 17.25 21 18.5 21 19.75 21 21 19.75 21 18.5 21 17.25 21 16 21 8 21 6.75 21 5.5 21 4.25 21 3 21 3 19.75 3 18.5 3 17.25 3 16 3 8 3 6.75 3 5.5 3 4.25 3 3 4.25 3 5.5 3 6.75 3 8 3Z M8 5 7.25 5 6.5 5 5.75 5 5 5 5 5.75 5 6.5 5 7.25 5 8 5 16 5 16.75 5 17.5 5 18.25 5 19 5.75 19 6.5 19 7.25 19 8 19 16 19 16.75 19 17.5 19 18.25 19 19 19 19 18.25 19 17.5 19 16.75 19 16 19 8 19 7.25 19 6.5 19 5.75 19 5 18.25 5 17.5 5 16.75 5 16 5Z"/>
+</svg>

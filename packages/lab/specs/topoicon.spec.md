@@ -1,0 +1,225 @@
+---
+schema_version: 1
+template_version: 3
+kind: architecture
+id: architecture:lab-topoicon
+authority: draft
+archive_reason: null
+superseded_by: null
+approved_by: null
+approved_at: null
+owners: [cixzhang]
+applies_to: [packages/lab/src/topoicon/]
+verified_by: [packages/lab/src/topoicon/]
+deciding_specs: []
+---
+
+# Topoicon architecture
+
+<!-- Describe the system, not the project: present tense, what it does. No proposals, history, pull requests, research, or project status (what is built so far, what goes first) in the record. A requirement gap reads `<FR or INV id> gap: <observable mismatch>`; one line such as `Status: in progress` may say the record is still in progress. See docs/contributing/spec-writing.md and report its rubric results in the pull request. -->
+
+Status: in progress.
+
+## Contract at a glance
+
+| Area                    | Contract                                                                                                                                                                                                               |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Governing contract      | None. Lab only; no Core, theme or CLI contract changes.                                                                                                                                                                |
+| System behavior         | A glyph is a base topology plus ordered transforms and stored deltas. A generated variant replaces a drawn master only at overlap ≥ 0.97 with a matching structure (INV5); otherwise the drawing ships exactly (INV4). |
+| End-user impact         | People see icons that follow the theme's weight, roundness, fill, size, colour roles and motion, never clip or lose a part, and show the designer's drawing wherever generation would differ.                          |
+| Builder impact          | A builder passes glyph data and axis values; the icon set owns the axes (INV8). No file per weight, style or modifier.                                                                                                 |
+| Compatibility/readiness | Additive, Lab only (canary). Draft. `spec:AST-087` lists weight and appearance axes as non-goals for Core; INV8–INV11 apply inside Lab only.                                                                           |
+| Review checks           | Reject a transform that closes a hole or gap, a generated variant shipped below the gate, an exact master re-encoded, an unnamed tuned number, per-frame script animation, or geometry that leaves the frame.          |
+| Governing rules         | None current; this record is the Lab draft.                                                                                                                                                                            |
+
+This table is a review projection; the body below is authoritative.
+
+## Purpose
+
+A theme changes how every icon looks — weight, roundness, fill, size, colour
+roles, pixel style, motion — without a separate drawing for each
+combination. A designer draws only what the transforms cannot derive. The
+library also keeps the cost low: shipping every variant of an icon costs
+about what one default SVG of it costs.
+
+## System model
+
+- **Glyph data.** `{base, variants: {<name>: {morphs: [[transform, params], …], deltas, base?}}}`.
+  Set defaults live once in the icon set; a glyph stores only overrides. A
+  variant without a record is generated from the set defaults.
+- **Packed model.** A binary container holds a string table, a shared loop
+  table of Bézier segments, and per-icon variant records. A record is a
+  master (surfaces, critical values, optional exact paths, colour roles,
+  morphs and a point delta) or a duotone coloring of another variant. The
+  decoder reads only the loops an icon uses.
+- **Topology.** Every master is a set of exclusive surfaces with holes. Its
+  critical values give the largest offset before the topology changes, what
+  binds it (gap, hole or notch), and the pixel size below which each feature
+  is no longer visible.
+- **Stage order** (fixed): (1) style, (2) weight, (3) shape by role
+  (roundness, pixel grid), (4) optical size and live area, (5) modifiers,
+  (6) frame containment, (7) grid fit, (8) colour roles and animation. A
+  transform is a pure function of a master and its parameters.
+- **Where transforms run.** Emitting a stored or cached path runs on every
+  render. Weight, size, roundness, filled weight and badges run once per
+  glyph and theme through a shared cache. Slash placement, disc corners, the
+  pixel grid and morph preparation run at build time and ship as paths.
+
+## Boundaries and invariants
+
+### Generate or draw
+
+- **INV1 — Exact masters.** A request at a drawn master's coordinate (style,
+  weight, size, roundness) returns that master's path data with the same
+  commands and number values. A caller transform such as a mirror wraps the
+  master and does not edit it.
+- **INV2 — Generate gate.** A generated variant replaces its drawn master only
+  when the overlap (intersection over union of the filled outlines) is at
+  least 0.97, the feature structure matches (the same bodies, holes and dots
+  at the same nesting depth, none missing, extra, merged or split), and the
+  ink stays inside the frame. Otherwise the drawn master ships exactly.
+- **INV3 — Near-exact deltas.** A drawn master that misses the gate ships as a
+  point delta against the generated output when the delta is smaller than
+  80% of the full path, else as the full path. A point delta moves the
+  outline at most `deltaTolerance` (default 0.02u) from the drawing; a delta
+  with any error passes the gate in INV2. A full path stays exact.
+- **INV4 — Build manifest.** A build records, per variant, its source
+  (`anchor`, `generated`, `delta` or `drawn`), its score, and why a variant
+  did not generate.
+
+### Axes
+
+- **INV5 — The icon set owns its axes.** An axis is a typed function
+  `apply(value, glyph, ctx) → {transforms, deltas}`. The set declares each
+  axis's name, value type (an enum or a number range), default and function.
+  A glyph may add its own value axes, for example a battery `level`.
+- **INV6 — Typed props.** An icon's props are the base props, the set's axes
+  and the glyph's own axes. A value outside an enum axis, or an axis the
+  glyph does not declare, is a type error. For a union of glyphs, only the
+  axes every member declares are allowed.
+- **INV7 — Themes supply values or swap axes.** A theme supplies axis values
+  through tokens or CSS custom properties, and can replace one axis
+  implementation, with its value type, without a change to any glyph.
+- **INV8 — Named parameters.** Every tuned number of a transform is a named,
+  typed parameter with a default and a declared range. Set, glyph and theme
+  override parameters in that order. Unknown names are refused; values are
+  clamped to their range.
+
+### Transforms
+
+Each transform leaves dots, protected parts and parts tagged `round: false`
+unchanged unless its invariant says otherwise.
+
+- **INV9 — Weight moves points.** A weight change moves each boundary point
+  along its normal by the per-side delta, and the output keeps the source's
+  commands and point count. Holes and gaps never close: the offset stops so
+  every counter and gap stays at least one stroke wide, and a limited weight
+  is reported. Dots keep their size. A sliver (a loop of at most 0.1 square
+  units) moves rigidly with its anchor point.
+- **INV10 — Font-matched stroke.** The stroke at weight W, text size T and
+  icon size S is `k × stem(W) × T × f(S)`, where `stem` is the reference
+  font's stem width and `f` makes small icons slightly heavier. The stroke
+  increases with weight at every size.
+- **INV11 — Filled from outline.** The fill transform fills holes whose
+  average width is at least `fillMinWidth` (1.6u); thinner holes stay open as
+  knockouts. A part inside a filled hole becomes a knockout. A glyph can
+  override which holes fill. In a filled variant, knockouts widen with weight
+  like strokes, dot knockouts keep their size, and counters keep their
+  minimum aperture.
+- **INV12 — Roundness.** Roundness is 0 (sharp) to 1 (round). At an authored
+  anchor's value, that anchor renders exactly. Between two anchors,
+  point-compatible masters blend; otherwise the nearer anchor renders. Above
+  the authored value, hard corners get fillets that change no surface or
+  hole count and cross no loop. A sharp shape is never synthesized: below
+  the authored value with no sharp anchor, the drawn master renders and is
+  flagged.
+- **INV13 — Small sizes keep every part.** Below 24px the drawing grows about
+  its centre (×1.2 at 12px, ×1.143 at 16px, ×1.111 at 20px, linear between)
+  and stops at the frame on its long axis. Every part is kept; a part
+  narrower than `minFeaturePx` at the target size is reported.
+- **INV14 — Containment is the last geometric stage.** Ink larger than the
+  safe area scales uniformly to fit, then moves inside. Below 24px the outer
+  edge lands on a whole pixel, and the far edge moves at most a quarter
+  pixel so it does not end in a sliver. A fit below 0.92 is reported so the
+  drawn master ships instead. No generated variant leaves the frame.
+- **INV15 — Modifiers.** Slash, badge, plus, minus, check, x and level apply to
+  any glyph. Slash is a stroke-wide bar on the 45° diagonal with a knockout
+  band one base stroke wide on each side; it uses the other diagonal when
+  the first cut removes at least 2.4× more ink. A badge is a disc in a corner
+  with the mark knocked out of it. Marks and gaps land on whole pixels at the
+  target size, and the gap follows the base stroke, not the weight. No ink
+  thinner than 0.5px or smaller than 0.25px² remains next to a knockout.
+  Level fills the largest hole and follows `--icon-level`.
+- **INV16 — Value axes.** A value at an anchor renders that anchor's master
+  exactly; a value between anchors is generated; `snap: 'anchors'` rounds to
+  the nearest step. A meaningful value icon has `role="img"` and a label that
+  carries the value.
+- **INV17 — Pixel grid.** The pixel-grid axis draws the glyph on 8, 10, 12, 16
+  or 24 square cells across the frame. Every part keeps at least one
+  connected cell, every counter of at least one cell stays open, and a
+  mirror-symmetric glyph stays symmetric.
+- **INV18 — Colour roles.** Each part is `primary` or `secondary`. An authored
+  role wins; otherwise interior detail, corner modifiers and small marks are
+  secondary, and an ambiguous glyph stays one colour. Secondary parts paint
+  with `var(--icon-secondary, currentColor)`. A role never changes geometry.
+- **INV19 — Frame animation in CSS.** An icon animates between its own states
+  with the cheapest motion that keeps every part whole: rigid transforms, a
+  `d` tween between point-compatible states, holes that shrink evenly for a
+  fill change, or a mask reveal. Script runs when the theme changes, never
+  per frame. With `prefers-reduced-motion: reduce`, a two-state animation
+  becomes a cross-fade and a one-state motion becomes static.
+- **INV20 — Lottie import.** A Lottie file compiles to a static SVG at its rest
+  frame plus CSS keyframes, with no player. Colours map to colour roles and
+  stroke widths follow the weight axis. Unsupported features (expressions,
+  images, precomps, text, masks, mattes, time remap, 3D and others) are
+  reported, never dropped silently.
+
+### Output and cost
+
+- **INV21 — Accessible output.** Ink defaults to `currentColor`. A decorative
+  icon is hidden from assistive technology; an icon with a title has
+  `role="img"` and that accessible name.
+- **INV22 — Render cost.** At 4× CPU throttle, a stored or cached path renders
+  within 0.1 ms per icon, a per-glyph build fits 8 ms, and a theme switch on a
+  page of 100 icons (25 distinct) never blocks the main thread longer than
+  one frame.
+
+## Change coupling
+
+A change under `packages/lab/src/topoicon/` reviews this record. A change to
+a transform reviews its invariant and its tests; a change to the binary
+layout reviews INV1 and the decoder tests.
+
+## Owning code
+
+- `packages/lab/src/topoicon/core.ts`, `decoder.ts` — the packed model and
+  exact paths
+- `packages/lab/src/topoicon/renderer.ts` — the transform pipeline and SVG
+  emit
+- `packages/lab/src/topoicon/modulate.ts`, `pointDelta.ts`, `fillMorph.ts`,
+  `variantBuild.ts` — weight modulation, point deltas and the fill morph
+- `packages/lab/src/topoicon/iconSet.ts`, `axes.ts`, `glyphTypes.ts` — icon
+  sets and typed axes
+- `packages/lab/src/topoicon/roles.ts`, `colorRoles.ts`, `sharpDraft.ts`,
+  `pixel.ts`, `modifiers.ts`, `modifierRaster.ts` — roles, pixel grid and
+  modifiers
+- `packages/lab/src/topoicon/animator.ts`, `frameAnimations.ts`,
+  `cssAxis.ts`, `lottieImport.ts` — animation and Lottie import
+
+## Deciding specs
+
+- None current. The owner decided the generate gate (INV2), near-exact deltas
+  (INV3), set-owned axes (INV5) and weight as point movement (INV9) for this
+  library; a Core record takes them over if the library leaves Lab.
+
+## Verification
+
+| Invariant  | Evidence                                                              | Failure signal                                |
+| ---------- | --------------------------------------------------------------------- | --------------------------------------------- |
+| INV1–INV3  | `core.test.ts`, `decoder.test.ts`, `pointDelta` tests                 | A re-encoded exact path or a delta over 0.02u |
+| INV5–INV8  | `iconSet.test.ts`, `glyphTypes.test.ts`                               | An undeclared axis type-checks                |
+| INV9–INV14 | `renderer.test.ts`, `modulate.test.ts`, `invariants.test.ts`          | A closed hole or a clipped variant            |
+| INV15      | `modifiers.test.ts`                                                   | A sliver next to a knockout                   |
+| INV17      | `pixel.test.ts`                                                       | A lost part or a closed counter               |
+| INV18      | `colorRoles.test.ts`                                                  | An authored role overridden                   |
+| INV19–20   | `animator.test.ts`, `frameAnimations.test.ts`, `lottieImport.test.ts` | A part that fuses mid-tween                   |
