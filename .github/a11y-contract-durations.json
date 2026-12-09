@@ -1,6 +1,6 @@
 {
   "$comment": "Seconds of test time per accessibility contract spec file and per test (file and title path), from a release check's contract legs (four workers). They balance the release shards, where a missing or stale entry never drops or repeats a test. They also plan the pull-request contract job: a file starts there only when its recorded time fits the job's budget, and a file that does not fit is reported as not run. A missing entry counts as the median file. Regenerate one release check's legs with: node .github/scripts/a11y-contract-shard.mjs record <leg logs>…. That writes one run's times and drops every entry its logs miss; across release checks, keep the larger time per test and every entry no log has, drop the entries of tests the suite no longer lists, and put each file at the sum of its tests.",
-  "source": "recorded contract leg logs (the larger time per test of two release checks, every leg that succeeded; entries of tests the suite no longer lists dropped; each file at the sum of its tests; an entry neither recorded keeps its earlier time)",
+  "source": "recorded contract leg logs (the larger time per test of two release checks, every leg that succeeded; entries of tests the suite no longer lists dropped; each file at the sum of its tests; an entry neither recorded keeps its earlier time; a spec neither check ran takes the latest main CI run that ran it)",
   "seconds": {
     "internal/a11y-spec/src/harness/chromium.chromium.spec.ts": 20.5,
     "internal/a11y-spec/src/harness/hermetic.chromium.spec.ts": 0.4,
@@ -311,6 +311,7 @@
     "packages/core/src/SelectableCard/__tests__/SelectableCardAudit.a11y.chromium.spec.ts": 42.7,
     "packages/core/src/SelectableCard/__tests__/SelectableCardForcedColors.a11y.chromium.spec.ts": 17.5,
     "packages/core/src/SelectableCard/__tests__/SelectableCardReadOnlyNested.a11y.chromium.spec.ts": 2,
+    "packages/core/src/SelectableCardGroup/__tests__/SelectableCardGroupClear.a11y.browser.spec.ts": 3.3,
     "packages/core/src/SelectableCardGroup/__tests__/SelectableCardGroupRadio.a11y.chromium.spec.ts": 10.8,
     "packages/core/src/Selector/__tests__/ComboboxField.a11y.chromium.spec.ts": 29.2,
     "packages/core/src/Selector/__tests__/EmptyStateAnnouncement.a11y.chromium.spec.ts": 3.3,
@@ -3527,6 +3528,9 @@
     "packages/core/src/SelectableCard/__tests__/SelectableCardForcedColors.a11y.chromium.spec.ts › in forced colors the selected card paints Highlight inside its edge": 1.9,
     "packages/core/src/SelectableCard/__tests__/SelectableCardForcedColors.a11y.chromium.spec.ts › outside forced colors the layer paints no ring": 4.7,
     "packages/core/src/SelectableCard/__tests__/SelectableCardReadOnlyNested.a11y.chromium.spec.ts › a press on a read-only checkbox or text field leaves the card unselected": 2,
+    "packages/core/src/SelectableCardGroup/__tests__/SelectableCardGroupClear.a11y.browser.spec.ts › type=\"singleClearable\" (spec:AST-144 FR1–FR3) › a click on the chosen card clears it; a click on another picks it": 1.2,
+    "packages/core/src/SelectableCardGroup/__tests__/SelectableCardGroupClear.a11y.browser.spec.ts › type=\"singleClearable\" (spec:AST-144 FR1–FR3) › after a clear the radios are one Tab stop, and Shift+Tab leaves them in one press": 1,
+    "packages/core/src/SelectableCardGroup/__tests__/SelectableCardGroupClear.a11y.browser.spec.ts › type=\"singleClearable\" (spec:AST-144 FR1–FR3) › Space on the chosen radio clears it and keeps focus there; Enter and the arrows never clear": 1.1,
     "packages/core/src/SelectableCardGroup/__tests__/SelectableCardGroupRadio.a11y.chromium.spec.ts › SelectableCardGroup, single choice › is a named radio group of native radios": 1.8,
     "packages/core/src/SelectableCardGroup/__tests__/SelectableCardGroupRadio.a11y.chromium.spec.ts › SelectableCardGroup, single choice › one tab stop on the checked card; arrows move and select, wrapping": 2.1,
     "packages/core/src/SelectableCardGroup/__tests__/SelectableCardGroupRadio.a11y.chromium.spec.ts › SelectableCardGroup, single choice › Space selects the focused card; a click on the chosen card keeps it": 2.1,
