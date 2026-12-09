@@ -541,8 +541,8 @@ the rest:
 - **INV33 — Every public API row a pull request adds or changes is named in its scope.** A pull request names the components and modules it changes, and lists its public API rows by component. A row outside that named scope that no current owner-approved record decides is sent to an owner with the row listed, and the pull request doesn't merge until the row is named and owner-approved, or split into its own pull request. A row outside the scope that a current record decides needs no further step (INV25), but the status still lists it as outside the scope, so a reviewer sees it. A behavior handler (a public event or callback prop, such as `onClick`, that makes a component act on input) added outside the scope warns.
 
 - **INV34 — A new public component or hook ships with an example on the
-  docsite.** A pull request that adds a component or hook export to the Core or
-  Lab package entry point adds the docs entry for it and at least one example
+  docsite.** A pull request that adds a component or hook export to a Core or
+  Lab package entry point (each `exports` entry except `./internal/*`) adds the docs entry for it and at least one example
   that the docsite shows on that entry's page. A live example is a template
   block that names the export in `exampleFor` or `alsoExampleFor`, has its
   same-name source file, and imports only packages the docsite installs. A

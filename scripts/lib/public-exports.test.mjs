@@ -209,6 +209,32 @@ describe('readPublicExports', () => {
     });
   });
 
+  it('reads several entries and follows type imports and export-import aliases', () => {
+    const items = readPublicExports(
+      reader({
+        'pkg/src/index.ts': [
+          "import {type ButtonProps, Button} from '@astryxdesign/core';",
+          "import type {Size} from './types';",
+          'export {ButtonProps, Size, Button as LabButton};',
+          "import * as Impl from './impl';",
+          'export import Peek = Impl.Peek;',
+        ].join('\n'),
+        'pkg/src/types.ts': 'export type Size = 1;',
+        'pkg/src/impl.ts': 'export const Peek = () => null;',
+        'pkg/src/Layer/index.ts':
+          "export {useLayerDismissal} from './useLayerDismissal';",
+        'pkg/src/Layer/useLayerDismissal.ts':
+          'export function useLayerDismissal() {}',
+      }),
+      ['pkg/src/index.ts', 'pkg/src/Layer/index.ts'],
+    );
+    expect(Object.fromEntries(items.map(e => [e.name, e.kind]))).toEqual({
+      LabButton: 'component',
+      Peek: 'component',
+      useLayerDismissal: 'hook',
+    });
+  });
+
   it('leaves out type-only exports and a module it cannot find', () => {
     expect(
       kinds({

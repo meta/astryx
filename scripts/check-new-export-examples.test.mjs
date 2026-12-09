@@ -150,6 +150,28 @@ describe('new public components and hooks need a docsite example', () => {
     ).toEqual([]);
   });
 
+  it('reads every exports entry with a source except ./internal/*', () => {
+    expect(
+      gapsFor(
+        {
+          'packages/core/package.json': JSON.stringify({
+            name: '@astryxdesign/core',
+            exports: {
+              '.': {source: './src/index.ts'},
+              './Layer': {source: './src/Layer/index.ts'},
+              './internal/touch': {source: './src/internal/touch.ts'},
+            },
+          }),
+          'packages/core/src/Layer/index.ts':
+            'export function useLayerDismissal() {}\n',
+          'packages/core/src/internal/touch.ts':
+            'export function useTouchInternal() {}\n',
+        },
+        {},
+      ),
+    ).toEqual(['hook useLayerDismissal: no docsite page']);
+  });
+
   it('lists every public component and hook with no example', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'new-export-examples-'));
     roots.push(root);

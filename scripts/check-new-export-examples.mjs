@@ -10,7 +10,8 @@
  *   `--base` lists every public component and hook with no example (`--json`
  *   for JSON).
  * @output With `--base`, a failure for each component or hook that Core's or
- *   Lab's entry point exports at the head but not at the base and that has no
+ *   Lab's entry points (each `exports` entry with a source, except
+ *   `./internal/*`) export at the head but not at the base and that has no
  *   docsite page or no example on its page. Exit 1 when one fails.
  * @position CI runs it after the docsite generator
  *   (`architecture:knowledge-contracts` INV34). The docsite's own index
@@ -29,17 +30,24 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /** The packages whose entry points this check reads. */
 export const CHECKED_PACKAGES = ['packages/core', 'packages/lab'];
 
-/** @param {string} root @param {string} packageDir */
-function entryOf(root, packageDir) {
-  const manifest = JSON.parse(
-    fs.readFileSync(path.join(root, packageDir, 'package.json'), 'utf8'),
-  );
-  const dot = manifest.exports?.['.'];
-  const source = typeof dot === 'object' ? dot?.source : null;
-  return {
-    name: manifest.name,
-    entry: path.posix.join(packageDir, source ?? './src/index.ts'),
-  };
+/**
+ * The package's name and the source file of each entry point in its
+ * `exports`, except `./internal/*` and wildcard entries.
+ * @param {string | null | undefined} manifestText package.json text
+ * @param {string} packageDir
+ * @returns {{name: string, entries: string[]} | null}
+ */
+export function entriesOf(manifestText, packageDir) {
+  if (!manifestText) return null;
+  const manifest = JSON.parse(manifestText);
+  const entries = Object.entries(manifest.exports ?? {})
+    .filter(([key]) => !key.startsWith('./internal/') && !key.includes('*'))
+    .map(([, target]) =>
+      target && typeof target === 'object' ? target.source : null,
+    )
+    .filter(source => typeof source === 'string' && /\.tsx?$/.test(source))
+    .map(source => path.posix.join(packageDir, source));
+  return {name: manifest.name, entries};
 }
 
 /** @param {string} root */
@@ -69,7 +77,9 @@ function commitReader(root, commit, packageDir) {
     {encoding: 'utf8', maxBuffer: 256 * 1024 * 1024},
   )
     .split('\n')
-    .filter(file => /\.tsx?$/.test(file));
+    .filter(
+      file => /\.tsx?$/.test(file) || file === `${packageDir}/package.json`,
+    );
   const objects = readObjects(
     root,
     files.map(file => `${commit}:${file}`),
@@ -180,13 +190,22 @@ export function findNewExportGaps(root, base, index) {
   /** @type {Gap[]} */
   const gaps = [];
   for (const packageDir of CHECKED_PACKAGES) {
-    if (!fs.existsSync(path.join(root, packageDir, 'package.json'))) continue;
-    const {name: pkg, entry} = entryOf(root, packageDir);
-    const head = readPublicExports(workingTreeReader(root), entry);
-    const before = readPublicExports(
-      commitReader(root, base, packageDir),
-      entry,
+    const headReader = workingTreeReader(root);
+    const headPackage = entriesOf(
+      headReader.read(`${packageDir}/package.json`),
+      packageDir,
     );
+    if (!headPackage) continue;
+    const pkg = headPackage.name;
+    const head = readPublicExports(headReader, headPackage.entries);
+    const baseReader = commitReader(root, base, packageDir);
+    const basePackage = entriesOf(
+      baseReader.read(`${packageDir}/package.json`),
+      packageDir,
+    );
+    const before = basePackage
+      ? readPublicExports(baseReader, basePackage.entries)
+      : [];
     const baseNames = new Set(before.map(item => item.name));
     const baseDeclarations = new Set(
       before.map(item => `${item.file}#${item.local}`),
@@ -211,9 +230,14 @@ export function findAllExportGaps(root, index) {
   /** @type {Gap[]} */
   const gaps = [];
   for (const packageDir of CHECKED_PACKAGES) {
-    if (!fs.existsSync(path.join(root, packageDir, 'package.json'))) continue;
-    const {name: pkg, entry} = entryOf(root, packageDir);
-    for (const item of readPublicExports(workingTreeReader(root), entry)) {
+    const reader = workingTreeReader(root);
+    const found = entriesOf(
+      reader.read(`${packageDir}/package.json`),
+      packageDir,
+    );
+    if (!found) continue;
+    const pkg = found.name;
+    for (const item of readPublicExports(reader, found.entries)) {
       if (item.kind === 'value') continue;
       const problem = exampleProblem(item, pkg, packageDir, index, root);
       if (problem) gaps.push({pkg, name: item.name, kind: item.kind, problem});

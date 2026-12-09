@@ -51,8 +51,8 @@ const VALUE_FACTORY =
  * expression and the result of a value factory such as `createContext` or
  * `stylex.defineVars`. Another name for a declaration takes that
  * declaration's kind. An export whose declaration this reader cannot see,
- * such as another package's export, a namespace or a destructured name, is
- * judged by its name.
+ * such as another package's export, a namespace, a destructured name or an
+ * `export import` alias, is judged by its name.
  * @param {string} name
  * @param {Binding} binding
  * @param {(binding: Binding, local: string) => Binding | undefined} lookup
@@ -67,7 +67,13 @@ function classify(name, binding, lookup, depth = 0) {
   const node = binding.node;
   // An export with no declaration to read (another package's, a namespace, a
   // destructured name) is judged by its name alone.
-  if (node == null || ts.isBindingElement(node)) return 'component';
+  if (
+    node == null ||
+    ts.isBindingElement(node) ||
+    ts.isImportEqualsDeclaration(node)
+  ) {
+    return 'component';
+  }
   if (depth > 5) return 'value';
   if (ts.isEnumDeclaration(node)) return 'value';
   if (ts.isClassDeclaration(node) || ts.isClassExpression(node)) {
@@ -157,12 +163,13 @@ function hasExportModifier(node) {
 }
 
 /**
- * Reads the value exports of `entry` and of every module it re-exports.
+ * Reads the value exports of the entry files and of every module they
+ * re-export. A name that several entries export is listed once.
  * @param {SourceReader} reader
- * @param {string} entry repo-relative entry file
+ * @param {string | string[]} entries repo-relative entry files
  * @returns {ExportedValue[]} sorted by name
  */
-export function readPublicExports(reader, entry) {
+export function readPublicExports(reader, entries) {
   /** @type {Map<string, string | null>} */
   const texts = new Map();
   /** @param {string} file */
@@ -170,7 +177,7 @@ export function readPublicExports(reader, entry) {
     if (!texts.has(file)) texts.set(file, reader.read(file));
     return texts.get(file) ?? null;
   };
-  /** @type {Map<string, {exports: Map<string, Binding>, locals: Map<string, Binding>, imports: Map<string, {from: string | null, name: string}>, stars: string[], named: Array<{from: string | null, external: boolean, name: string, exported: string, typeOnly: boolean}>, defaultExpression: ts.Expression | null}>} */
+  /** @type {Map<string, {exports: Map<string, Binding>, locals: Map<string, Binding>, imports: Map<string, {from: string | null, name: string, typeOnly: boolean}>, stars: string[], named: Array<{from: string | null, external: boolean, name: string, exported: string, typeOnly: boolean}>, defaultExpression: ts.Expression | null}>} */
   const modules = new Map();
   /** @type {Map<string, Map<string, Binding>>} */
   const resolved = new Map();
@@ -250,6 +257,13 @@ export function readPublicExports(reader, entry) {
           local: 'default',
           node: statement,
         });
+      } else if (ts.isImportEqualsDeclaration(statement)) {
+        declare(
+          statement.name.text,
+          statement.isTypeOnly ? 'type' : 'value',
+          statement,
+          exported,
+        );
       } else if (
         ts.isExportAssignment(statement) &&
         !statement.isExportEquals
@@ -272,6 +286,7 @@ export function readPublicExports(reader, entry) {
           info.imports.set(statement.importClause.name.text, {
             from,
             name: 'default',
+            typeOnly: statement.importClause.isTypeOnly,
           });
         }
         if (bindings && ts.isNamedImports(bindings)) {
@@ -279,6 +294,7 @@ export function readPublicExports(reader, entry) {
             info.imports.set(el.name.text, {
               from,
               name: (el.propertyName ?? el.name).text,
+              typeOnly: statement.importClause.isTypeOnly || el.isTypeOnly,
             });
           }
         }
@@ -354,7 +370,9 @@ export function readPublicExports(reader, entry) {
       } else if (!item.external) {
         binding = info.locals.get(item.name);
         const imported = info.imports.get(item.name);
-        if (!binding && imported?.from) {
+        if (!binding && imported?.typeOnly) {
+          binding = {space: 'type', file, local: item.name, node: null};
+        } else if (!binding && imported?.from) {
           binding = exportsOf(imported.from, visiting).get(imported.name);
         }
       }
@@ -385,9 +403,16 @@ export function readPublicExports(reader, entry) {
       : undefined;
   };
 
+  /** @type {Map<string, Binding>} */
+  const all = new Map();
+  for (const entry of Array.isArray(entries) ? entries : [entries]) {
+    for (const [name, binding] of exportsOf(entry)) {
+      if (!all.has(name)) all.set(name, binding);
+    }
+  }
   /** @type {ExportedValue[]} */
   const values = [];
-  for (const [name, binding] of exportsOf(entry)) {
+  for (const [name, binding] of all) {
     if (binding.space === 'type') continue;
     values.push({
       name,

@@ -234,7 +234,7 @@ each finding at its file and line.
   fixtures, Changesets, commit messages, branch names, or pull request text
   ([Public repository boundary](#public-repository-boundary)).
 - **e. New public component or hook.** Each component or hook that a pull
-  request adds to the Core or Lab entry point has a docs entry and an example on
+  request adds to a Core or Lab entry point has a docs entry and an example on
   its docsite page: a live template block that names it in `exampleFor` or
   `alsoExampleFor`. A component's page may instead show a `kind: 'setup'` doc
   example; a hook needs the live block. CI's
