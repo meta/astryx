@@ -399,7 +399,7 @@ Every record is either:
   `architecture:template-authoring`. A public hook without a conforming example
   is a docs gap, tracked as an issue in the repository's issue queue (DEC-16).
   A pull request that adds a hook export to Core or Lab without an example fails
-  CI (INV34).
+  CI, within INV34's limit (INV34).
 
 ### Source comments
 
@@ -542,7 +542,7 @@ the rest:
 
 - **INV34 — A new public component or hook ships with an example on the
   docsite.** A pull request that adds a component or hook export to a Core or
-  Lab package entry point (each `exports` entry that names a source file, except `./internal/*` and wildcard entries) adds the docs entry for it and at least one example
+  Lab package entry point (any `exports` entry except `./internal/*`) adds the docs entry for it and at least one example
   that the docsite shows on that entry's page. A live example is a template
   block that names the export in `exampleFor` or `alsoExampleFor`, has its
   same-name source file, and imports only packages the docsite installs. A
@@ -552,11 +552,11 @@ the rest:
   or no example there (DEC-25). An export under a new name for a
   declaration the base already exported is not new. A public component or hook
   that already has no example is a docs gap (DEC-16). INV34 limit: the check
-  reads the `exports` entries that name a source file, except `./internal/*`
-  and wildcard entries, and follows named, default, star and namespace
-  re-exports, destructured names and `export import` aliases. It does not
-  list the names behind `export * from` another package or behind a wildcard
-  entry; review checks those exports and any other export form.
+  reads the entries whose target is an object with a `source` naming a `.ts` or
+  `.tsx` file, except wildcard entries, and follows named, default, star and
+  namespace re-exports, destructured names and `export import` aliases. It does
+  not list exports of any other entry or the names behind `export * from`
+  another package; review checks those exports and any other export form.
 
 ## Path applicability
 

@@ -10,8 +10,9 @@
  *   `--base` lists every public component and hook with no example (`--json`
  *   for JSON).
  * @output With `--base`, a failure for each component or hook that Core's or
- *   Lab's entry points (each `exports` entry with a source, except
- *   `./internal/*`) export at the head but not at the base and that has no
+ *   Lab's entry points (each `exports` entry whose target names a `.ts` or
+ *   `.tsx` source, except `./internal/*` and wildcard entries) export at the
+ *   head but not at the base and that has no
  *   docsite page or no example on its page. Exit 1 when one fails.
  * @position CI runs it after the docsite generator
  *   (`architecture:knowledge-contracts` INV34). The docsite's own index
