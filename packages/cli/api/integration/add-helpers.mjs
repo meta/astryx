@@ -543,8 +543,8 @@ export function receipt(
  * The note for a public import the package does not export. Without an
  * `exports` map, add writes no export entry, and the extensionless import
  * does not resolve from the packed package, so `integration verify` fails.
- * A map makes every path it does not list private, so the note keeps the
- * package's `main` and says to list its other entry points.
+ * A map makes every path it does not list private, so the note says to list
+ * the package's other entry points too.
  * @param {string} packageFile
  * @param {PackageExportEntry} entry
  * @returns {string[]} one note, or none when package.json has an `exports` map
@@ -559,17 +559,9 @@ export function missingExportNotes(packageFile, entry) {
   }
   if (pkg == null || typeof pkg !== 'object' || pkg.exports !== undefined)
     return [];
-  const pairs = [
-    ...(typeof pkg.main === 'string'
-      ? [['.', `./${projectPath(pkg.main).replace(/^\.\//u, '')}`]]
-      : []),
-    exportEntryPair(entry),
-  ];
-  const map = pairs
-    .map(([key, value]) => `${JSON.stringify(key)}: ${JSON.stringify(value)}`)
-    .join(', ');
+  const [key, value] = exportEntryPair(entry);
   return [
-    `package.json has no "exports" map, so the import does not resolve and integration verify fails. Add "exports": {${map}} to package.json. The map makes every path it does not list private, so also list each other path apps import from the package.`,
+    `package.json has no "exports" map, so the import does not resolve and integration verify fails. Add "exports": {${JSON.stringify(key)}: ${JSON.stringify(value)}} to package.json. The map makes every path it does not list private, so also list each other path apps import from the package, such as "." with the full file name of its entry.`,
   ];
 }
 

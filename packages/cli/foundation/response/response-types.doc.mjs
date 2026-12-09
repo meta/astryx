@@ -431,7 +431,7 @@ export const doc = {
     {
       value: 'integration.add',
       description:
-        'A contribution-writer receipt: kind, name, optional root {path, created}, integration-manifest path, every affected project-relative path, written, and dryRun.',
+        'A contribution-writer receipt: kind, name, optional root {path, created}, integration-manifest path, every affected project-relative path, written, dryRun, and notes (what the author does next, as text to copy, such as the `exports` entry a package without an `exports` map needs; absent when nothing).',
     },
     {
       value: 'integration.pack-check',
