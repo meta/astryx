@@ -59,9 +59,11 @@ exception: a family's root can move directly before a part of its own family
 when the part adds nothing the query asked for (`code sample` lists CodeBlock
 before Code). Inside a
 band, fixed weights order the matches, so a description match can lead a
-keyword match in the same band. Each result is a record: its name, domain,
-package, import path when it has one, description when it has one, and the
-follow-up command to run on its `command:` line:
+keyword match in the same band. Each result is a record of `field: value`
+lines. Every record has its name, domain and package, and the follow-up command
+to run on its `command:` line; the other lines depend on the result, such as
+an import path, a description, a doc's title and parent, or a template's
+display name and kind:
 
 ```bash
 $ astryx search button
@@ -135,7 +137,7 @@ Every run reads one base: Core, or an installed integration whose manifest decla
 `--json` works with every command listed in `jsonSupported` (`astryx manifest --json`), which is every command except the bare groups such as `astryx theme`, and `astryx mcp`, which fails with `ERR_INVALID_OPTION`. The other five change only what each one names here; other commands ignore them:
 
 - `--json`: Output as typed JSON envelope: `{ apiVersion, type, package?, data, meta? }` (errors: `{ apiVersion, error, code, suggestions? }`)
-- `--detail <level>`: Detail level for `component`, `hook`, and docs tree reads (such as `astryx docs cli/commands/build`), and for `astryx theme build` reports. For component and hook lists the levels increase in size: `brief` (each entry's name, plus its import for components; default for lists) < `compact` (plus each entry's whole description) < `full` (full docs per entry). A docs read that has levels, such as `astryx docs cli/commands/build`, also grows from `brief` to `full`; a section index such as bare `astryx docs` or `astryx docs authoring` prints the same text at every level. A component read (`astryx component <Name>`) defaults to `compact`, a short answer that ends with the `--detail full` command; hook and docs reads default to `full`. `theme build` prints one line per built theme unless `full`, which adds the install example and font recipe.
+- `--detail <level>`: Detail level for `component`, `hook`, and docs tree reads (such as `astryx docs cli/commands/build`), and for `astryx theme build` reports. For component and hook lists each level carries more per entry: `brief` (the default for lists) < `compact` < `full`; the text and `--json` forms differ in what each level carries, so read `astryx component --list --detail <level>` to see one. A docs read that has levels, such as `astryx docs cli/commands/build`, also grows from `brief` to `full`; a section index such as bare `astryx docs` or `astryx docs authoring` prints the same text at every level. A component read (`astryx component <Name>`) defaults to `compact`, a short answer that ends with the `--detail full` command; hook and docs reads default to `full`. `theme build` prints one line per built theme unless `full`, which adds the install example and font recipe.
 - `--zh`: Simplified Chinese for component reads and for docs topics that have a translation (English otherwise)
 - `--dense`: The dense text of `astryx component <Name>` and `astryx docs <topic>` reads, for a doc that has a dense variant; a doc without one prints its default text. Dense text is not always shorter than the default read.
 - `--lang <locale>`: Language or format for component and docs reads: `en` (default), `zh` (as `--zh`), or `dense` (as `--dense`)
@@ -165,7 +167,7 @@ Errors:
 }
 ```
 
-Each suggestion's `name` is either a value for the same argument (a component name, as above) or a whole command to run (for example `astryx theme add matcha --json`). Its `reason` is human-readable text that can change between releases: show it, never branch on it.
+Each suggestion's `name` is the text to try in place of what you gave: a value (a component name, as above), a package name, an option, or a whole command or usage line (for example `astryx theme add matcha --json`). Its `reason` is human-readable text that can change between releases: show it, never branch on it.
 
 The `code` field is a **stable, machine-readable identifier**. Branch on it,
 never on the human-readable `error` string, which changes freely as we improve
@@ -678,13 +680,11 @@ type-checking, annotate it with the `AstryxConfig` type exported from
 | `gapReport`                   | `GapReportHandler`             | Routes `astryx gap-report` through a project-owned handler.                                                                                                                                             |
 | `discover`                    | `DiscoverSource`               | Tells `astryx discover` about integrations this project could add.                                                                                                                                      |
 | `skills.to`                   | `string \| string[]`           | Where the Astryx skill goes: `'agents-md'` (the default), `'skills'`, or a project folder written as `'./<path>'`. `astryx init --to` writes it.                                                        |
-| `experimental.iconSet`        | `string \| string[]`           | Experimental: the project's main icon set, then backup sets in order. `astryx experimental icon use` writes it.                                                                                         |
-| `experimental.iconVariant`    | `string`                       | Experimental: the icon variant every set draws when it declares one. Needs `experimental.iconSet`; `astryx experimental icon use` writes it.                                                            |
 
 The config is validated against a strict schema when the CLI loads it, so an
 unknown field is a hard error rather than a silent no-op. `astryx doctor`
 reports whether the config loads cleanly. `astryx docs
-authoring/field-reference config` has every field, field by field.
+authoring/field-reference config` describes these fields, field by field.
 
 ## Core codemod authoring
 
@@ -747,28 +747,27 @@ export default {
 };
 ```
 
-| Field                   | Type                                    | Purpose                                                                                                                             |
-| ----------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `components`            | `string`                                | Directory holding the package's components and their `.doc.*` files.                                                                |
-| `templates`             | `string`                                | Directory holding the package's page/block templates.                                                                               |
-| `codemods`              | `string`                                | Directory holding upgrade codemods run by `astryx upgrade`.                                                                         |
-| `docs`                  | `string`                                | Directory of reference docs; each `{topic}.doc.*` becomes a topic the CLI serves.                                                   |
-| `issuesUrl`             | `string`                                | Where "report an issue" links for this package's contributions point.                                                               |
-| `cliCommand`            | `string`                                | The command its users run the CLI with, such as `acme astryx`; every command the CLI prints starts with it.                         |
-| `providerId`            | `string`                                | A stable provider ID. Omit it to use the package name; set it only when a package rename must keep existing artifact IDs.           |
-| `themes`                | `string`                                | Directory of source themes, one folder per theme, each with its `.doc.mjs` descriptor. `astryx integration add theme` writes it.    |
-| `themeProvider`         | `{export, from, themeProp?, modeProp?}` | The one provider component that wires every theme under `themes` into an app, when the package does not use Astryx's `Theme`.       |
-| `agentDocs.append`      | `string[]`                              | Package guidance appended to the agent block the CLI writes. `astryx integration add agent-doc` writes it.                          |
-| `docsiteUrl`            | `string`                                | A link to the package's docs site, for catalogs that list it.                                                                       |
-| `logo`                  | `{light, dark?}`                        | Paths to the square logo images catalogs show beside the package name.                                                              |
-| `installGuidance`       | `string`                                | How an app adds a dependency, when its package manager's add command is the wrong step there; `{packages}` stands for the packages. |
-| `base`                  | `{adapters?}`                           | Makes the package a base: a component library that stands in for Core. See `astryx docs authoring`.                                 |
-| `experimental.iconSets` | `string`                                | Experimental: directory of icon sets.                                                                                               |
+| Field              | Type                                    | Purpose                                                                                                                             |
+| ------------------ | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `components`       | `string`                                | Directory holding the package's components and their `.doc.*` files.                                                                |
+| `templates`        | `string`                                | Directory holding the package's page/block templates.                                                                               |
+| `codemods`         | `string`                                | Directory holding upgrade codemods run by `astryx upgrade`.                                                                         |
+| `docs`             | `string`                                | Directory of reference docs; each `{topic}.doc.*` becomes a topic the CLI serves.                                                   |
+| `issuesUrl`        | `string`                                | Where "report an issue" links for this package's contributions point.                                                               |
+| `cliCommand`       | `string`                                | The command its users run the CLI with, such as `acme astryx`; every command the CLI prints starts with it.                         |
+| `providerId`       | `string`                                | A stable provider ID. Omit it to use the package name; set it only when a package rename must keep existing artifact IDs.           |
+| `themes`           | `string`                                | Directory of source themes, one folder per theme, each with its `.doc.mjs` descriptor. `astryx integration add theme` writes it.    |
+| `themeProvider`    | `{export, from, themeProp?, modeProp?}` | The one provider component that wires every theme under `themes` into an app, when the package does not use Astryx's `Theme`.       |
+| `agentDocs.append` | `string[]`                              | Package guidance appended to the agent block the CLI writes. `astryx integration add agent-doc` writes it.                          |
+| `docsiteUrl`       | `string`                                | A link to the package's docs site, for catalogs that list it.                                                                       |
+| `logo`             | `{light, dark?}`                        | Paths to the square logo images catalogs show beside the package name.                                                              |
+| `installGuidance`  | `string`                                | How an app adds a dependency, when its package manager's add command is the wrong step there; `{packages}` stands for the packages. |
+| `base`             | `{adapters?}`                           | Makes the package a base: a component library that stands in for Core. See `astryx docs authoring`.                                 |
 
 Every field is optional; declare only the roots the package ships. There is no
 factory: write a plain object, and annotate it with the `AstryxIntegration` type
 from `@astryxdesign/cli/authoring` for editor autocomplete and type-checking.
-`astryx docs authoring/field-reference integration` has every field, field by
+`astryx docs authoring/field-reference integration` describes these fields, field by
 field. Beside its default export, the manifest module can export `debug`,
 `gapReport` and `discover` handlers, the same kinds `astryx.config` takes.
 
