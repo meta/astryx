@@ -946,6 +946,39 @@ describe('DateInput — calendar surface', () => {
     ).toHaveAttribute('aria-selected', 'true');
   });
 
+  it("reopens on the value's month after browsing away, the value unchanged", () => {
+    withLayout(() => {
+      render(
+        <DateInput
+          nativePicker="never"
+          label="Ship date"
+          presentation="bottom-sheet"
+          min="2026-01-01"
+          max="2026-12-31"
+          value="2026-03-21"
+          onChange={() => {}}
+        />,
+      );
+      fireEvent.click(field());
+      fireEvent.click(screen.getByRole('button', {name: 'Next month'}));
+      fireEvent.click(screen.getByRole('button', {name: 'Next month'}));
+      expect(
+        document.querySelector('[data-title="month-year"]'),
+      ).toHaveTextContent('May 2026');
+      fireEvent.keyDown(screen.getByRole('dialog'), {key: 'Escape'});
+      fireEvent.click(field());
+      expect(
+        document.querySelector('[data-title="month-year"]'),
+      ).toHaveTextContent('March 2026');
+      const tabStops = [
+        ...document.querySelectorAll<HTMLElement>(
+          '[data-scroller="months"] [data-date]',
+        ),
+      ].filter(day => day.tabIndex === 0);
+      expect(tabStops.map(day => day.dataset.date)).toEqual(['2026-03-21']);
+    });
+  });
+
   it('repositions the grid when the selected day changes after browsing away', () => {
     withLayout(() => {
       const props = {

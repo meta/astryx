@@ -643,7 +643,8 @@ export function TouchDateTimeField({
       ? null
       : clampIndex(anchoredMonthIndex, minMonthIndex, maxMonthIndex),
   );
-  const [anchoredDate, setAnchoredDate] = useState(valueParts.date);
+  // Counts the opens, so each open mounts the month grid on its anchor.
+  const [openCount, setOpenCount] = useState(0);
   // min/max can narrow underneath the mounted sheet. Keep the visible month in
   // range during render, so no commit shows an out-of-range month; the month
   // scroller is keyed on the range and remounts at the clamped month.
@@ -738,27 +739,21 @@ export function TouchDateTimeField({
   const openSheet = useCallback(
     (panel: TouchDateTimePanel) => {
       if (!isEffectivelyDisabled) {
-        // A value that arrives while the sheet is closed sets the month it
-        // opens on. The open sheet keeps its month.
-        if (valueParts.date !== anchoredDate) {
-          setAnchoredDate(valueParts.date);
-          if (selectedDate != null) {
-            setAnchoredMonthIndex(monthModel.indexOf(selectedDate));
-            setMonthIndex(null);
-          }
+        // Every open starts on the value's month, or on today's month without
+        // a value, as the pointer field's popover does. The open sheet keeps
+        // its month.
+        const opening = selectedDate ?? today;
+        if (opening != null) {
+          setAnchoredMonthIndex(monthModel.indexOf(opening));
         }
+        setMonthIndex(null);
+        setOpenCount(count => count + 1);
         setIsWheelOpen(false);
         setActivePanel(panel);
         setIsSheetOpen(true);
       }
     },
-    [
-      isEffectivelyDisabled,
-      valueParts.date,
-      anchoredDate,
-      selectedDate,
-      monthModel,
-    ],
+    [isEffectivelyDisabled, selectedDate, today, monthModel],
   );
 
   const closeSheet = useCallback(() => {
@@ -1123,7 +1118,7 @@ export function TouchDateTimeField({
                 ))}
               </div>
               <MonthGrid
-                key={`${minMonthIndex}:${maxMonthIndex}:${anchorMonthIndex}:${anchoredDate}`}
+                key={`${minMonthIndex}:${maxMonthIndex}:${anchorMonthIndex}:${openCount}`}
                 handleRef={scrollerHandleRef}
                 monthModel={monthModel}
                 minMonthIndex={minMonthIndex}

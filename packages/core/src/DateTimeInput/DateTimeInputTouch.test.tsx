@@ -383,6 +383,38 @@ describe('DateTimeInput touch surface', () => {
     ).toHaveAttribute('aria-selected', 'true');
   });
 
+  it("reopens on the value's month after browsing away, the value unchanged", () => {
+    withMonthLayout(() => {
+      render(
+        <DateTimeInput
+          label="Meeting"
+          presentation="bottom-sheet"
+          min={'2026-01-01T00:00' as ISODateTimeString}
+          max={'2026-12-31T23:59' as ISODateTimeString}
+          value={'2026-03-21T09:30' as ISODateTimeString}
+          onChange={() => {}}
+        />,
+      );
+      openDateSheet();
+      fireEvent.click(screen.getByRole('button', {name: 'Next month'}));
+      fireEvent.click(screen.getByRole('button', {name: 'Next month'}));
+      expect(
+        document.querySelector('[data-panel="date"] button[aria-expanded]'),
+      ).toHaveTextContent('May 2026');
+      fireEvent.keyDown(screen.getByRole('dialog'), {key: 'Escape'});
+      openDateSheet();
+      expect(
+        document.querySelector('[data-panel="date"] button[aria-expanded]'),
+      ).toHaveTextContent('March 2026');
+      const tabStops = [
+        ...document.querySelectorAll<HTMLElement>(
+          '[data-scroller="months"] [data-date]',
+        ),
+      ].filter(day => day.tabIndex === 0);
+      expect(tabStops.map(day => day.dataset.date)).toEqual(['2026-03-21']);
+    });
+  });
+
   it('repositions the date grid when the selected day changes after browsing away', () => {
     withMonthLayout(() => {
       const props = {

@@ -761,7 +761,8 @@ export function TouchDateField({
       ? null
       : clampIndex(anchoredMonthIndex, minMonthIndex, maxMonthIndex),
   );
-  const [anchoredValue, setAnchoredValue] = useState(value);
+  // Counts the opens, so each open mounts the month grid on its anchor.
+  const [openCount, setOpenCount] = useState(0);
   const monthIndex =
     chosenMonthIndex ??
     clampIndex(anchorMonthIndex, minMonthIndex, maxMonthIndex);
@@ -820,15 +821,18 @@ export function TouchDateField({
 
   const openSheet = useCallback(() => {
     if (!isEffectivelyDisabled) {
-      // A value that arrives while the sheet is closed sets the month it opens
-      // on. The open sheet keeps its month.
-      if (value !== anchoredValue) {
-        setAnchoredValue(value);
-        if (value != null && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
-          setAnchoredMonthIndex(monthModel.indexOf(plainDateFromISO(value)));
-          setMonthIndex(null);
-        }
+      // Every open starts on the value's month, or on today's month without a
+      // value, as the pointer field's popover does. The open sheet keeps its
+      // month.
+      const opening =
+        value != null && /^\d{4}-\d{2}-\d{2}$/.test(value)
+          ? plainDateFromISO(value)
+          : today;
+      if (opening != null) {
+        setAnchoredMonthIndex(monthModel.indexOf(opening));
       }
+      setMonthIndex(null);
+      setOpenCount(count => count + 1);
       // Always onto the calendar, whatever was showing last time. The wheels
       // are a detour taken to reach a far month, not a mode to be left in:
       // reopening into them would answer a question the user has not asked
@@ -836,7 +840,7 @@ export function TouchDateField({
       setIsWheelOpen(false);
       setIsSheetOpen(true);
     }
-  }, [isEffectivelyDisabled, value, anchoredValue, monthModel]);
+  }, [isEffectivelyDisabled, value, today, monthModel]);
 
   const handleClear = useCallback(() => {
     fireChange(undefined);
@@ -1246,7 +1250,7 @@ export function TouchDateField({
             isWheelOpen && styles.panelBeneathHidden,
           )}>
           <MonthGrid
-            key={`${minMonthIndex}:${maxMonthIndex}:${anchorMonthIndex}:${anchoredValue}`}
+            key={`${minMonthIndex}:${maxMonthIndex}:${anchorMonthIndex}:${openCount}`}
             handleRef={scrollerHandleRef}
             monthModel={monthModel}
             minMonthIndex={minMonthIndex}
