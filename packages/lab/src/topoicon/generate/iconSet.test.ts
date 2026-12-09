@@ -140,6 +140,23 @@ describe('icon sets', () => {
     expect(inked).not.toContain('aria-hidden');
   });
 
+  it('a duotone glyph keeps its wash and follows the weight, even with a drawn base master', () => {
+    const paths = (svg: string) => svg.match(/<path /g)?.length ?? 0;
+    const light = S.render(S.standard, bellWithMaster, {
+      variant: 'duotone',
+      weight: 300,
+    });
+    const bold = S.render(S.standard, bellWithMaster, {
+      variant: 'duotone',
+      weight: 700,
+    });
+    expect(light.variant).toBe('duotone');
+    expect(bold.variant).toBe('duotone');
+    expect(paths(bold.svg)).toBeGreaterThan(1);
+    expect(bold.svg).not.toBe(light.svg);
+    expect(weightStep(bold).deltas).toEqual([]);
+  });
+
   it('a glyph can add its own deltas at given axis values', () => {
     const g: SetGlyph = {
       ...bellWithMaster,
