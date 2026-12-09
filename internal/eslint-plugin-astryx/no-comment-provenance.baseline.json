@@ -1802,7 +1802,6 @@
     "DR2",
     "DR3",
     "DR3",
-    "DR3",
     "FR2",
     "FR4",
     "FR4",
@@ -1882,8 +1881,6 @@
     "DR2",
     "DR2",
     "DR2",
-    "DR2",
-    "DR3",
     "DR3",
     "DR3",
     "DR4",
@@ -1894,7 +1891,6 @@
     "FR6",
     "INV5",
     "architecture:react-component-runtime",
-    "design:reduced-motion",
     "design:reduced-motion",
     "design:reduced-motion",
     "design:reduced-motion",
@@ -1937,7 +1933,6 @@
     "spec quote"
   ],
   "packages/core/src/motion/reducedMotion.ts": [
-    "DR2",
     "DR2",
     "DR3",
     "DR4",
