@@ -566,7 +566,7 @@
   .xlimi1b:has(> [data-container-corner]:first-child){--_container-bleed-block-start:var(--container-padding-block-start,0px)}
   .x1qs65gq:has(> [data-size="lg"]){--_field-status-overlap:calc(var(--size-element-lg) / 2)}
   .xlumz0n:has(> [data-size="sm"]){--_field-status-overlap:calc(var(--size-element-sm) / 2)}
-  .x158n88w:has(:focus-visible){--_tab-strip-bleed:calc(var(--focus-outline-width) + var(--focus-outline-offset))}
+  .x1gmew6y:has(:focus-visible:not([data-tab-value], [data-tab-menu])){--_tab-strip-bleed:calc(var(--focus-outline-width) + var(--focus-outline-offset))}
   .x1jkigeo:has(> [data-container-corner]:last-child){--container-corner-end-end:var(--_container-corner-end-end,0px)}
   .xcwbja2:has(> [data-container-corner]:last-child){--container-corner-end-start:var(--_container-corner-end-start,0px)}
   .x18wmv1g:has(> [data-container-corner]:first-child){--container-corner-start-end:var(--_container-corner-start-end,0px)}
@@ -1893,6 +1893,7 @@
   .x7s97pk:focus-visible:not(#\#):not(#\#):not(#\#){outline-offset:2px}
   .xyk55c9:focus-visible:not(#\#):not(#\#):not(#\#){outline-offset:calc(-1 * (var(--focus-outline-width) + var(--border-width)))}
   .x1nw7mhf:focus-visible:not(#\#):not(#\#):not(#\#){outline-offset:calc(-1 * var(--focus-outline-width))}
+  .x1c7hlbz:focus-visible:not(#\#):not(#\#):not(#\#){outline-offset:calc(0px - var(--focus-outline-width) - 2px)}
   .x1l5jwag:focus-visible:not(#\#):not(#\#):not(#\#){outline-offset:calc(0px - var(--focus-outline-width))}
   .x176cner:focus-visible:not(#\#):not(#\#):not(#\#){outline-offset:calc(max(4px, (24px - 1rem) / 2) - var(--focus-outline-width))}
   .x13aywxo:focus-visible:not(#\#):not(#\#):not(#\#){outline-offset:var(--button-focus-offset)}

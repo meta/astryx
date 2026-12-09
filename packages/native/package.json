@@ -80,7 +80,7 @@
     "typecheck:types": "tsc --project tsconfig.types.json"
   },
   "peerDependencies": {
-    "@astryxdesign/core": "0.7.21"
+    "@astryxdesign/core": "0.7.22"
   },
   "devDependencies": {
     "@astryxdesign/core": "workspace:*"
