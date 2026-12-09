@@ -104,7 +104,7 @@ export const docsDense = {
     'Headless tree plugin: indent + expander chevron on the tree column (first column by default), disclosure pattern: aria-expanded + aria-controls (child rows) on each expander button, no aria-level. Canonical plugin order puts tree before selection (checkbox column lands left of tree column). Consume treeConfig from useTableTreeState, or construct directly for server-driven trees. hasExpandableRows=false => full no-op (flat-data migration).',
   propDescriptions: {
     getRowMeta:
-      'structural meta per visible row: {id, level (0-based), hasChildren, isExpanded}',
+      'structural meta per visible row: {id, level (0-based), hasChildren, isExpanded, posInSet?, setSize?}; posInSet/setSize = 1-based position in, and size of, the full sibling group',
     onToggleItem: 'toggle row expansion',
     getRowLabel:
       'derive a row identity for the localized expand/collapse accessible name. Blank or omitted values keep the generic row label.',
