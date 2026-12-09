@@ -346,18 +346,20 @@ describe('useChatDictation', () => {
     act(() => {
       result.current.start();
     });
-    act(() => {
-      lastInstance?.onresult?.({
-        resultIndex: 0,
-        results: {
-          length: 1,
-          0: {isFinal: false, length: 1, 0: {transcript: 'hel'}},
-        },
+    for (const transcript of ['hel', 'hello']) {
+      act(() => {
+        lastInstance?.onresult?.({
+          resultIndex: 0,
+          results: {
+            length: 1,
+            0: {isFinal: false, length: 1, 0: {transcript}},
+          },
+        });
       });
-    });
-    expect(
-      container.querySelector('[data-astryx-dictation-interim]'),
-    ).toBeNull();
+      expect(
+        container.querySelector('[data-astryx-dictation-interim]'),
+      ).toBeNull();
+    }
   });
 
   it('drops the partial transcript when the composer behind inputRef becomes disabled', () => {
