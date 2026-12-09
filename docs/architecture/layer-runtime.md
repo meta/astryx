@@ -535,8 +535,9 @@ layers use Layer rendering without joining Escape/platform dismissal.
   The scroll-stop re-placement measures nothing: it runs once when scrolling
   stops and reads no box (FR4, DEC-8, DEC-11). No scroll handler reads or
   forces layout, and the runtime polls nothing. INV12 gap: at each
-  scroll stop the runtime reads the layer's and its anchor's boxes
-  (`placeAfresh` in `Layer/useLayer.tsx`).
+  scroll stop with the anchor in view the runtime makes the engine choose the
+  layer's position option afresh, with a forced layout that reads the layer's
+  box (`placeAfresh` in `Layer/useLayer.tsx`).
 - **INV13 — One exit copy per closing layer.** A layer's close plays on at most
   one exit copy, made by `placeLayerExitCopy`: drawn where the layer was drawn,
   inert, hidden from assistive technology, without ids, form names, or form
@@ -641,7 +642,7 @@ layers use Layer rendering without joining Escape/platform dismissal.
   software keyboard's lift, and the reduced browser fallback do not follow an
   anchor (`spec:AST-059` DEC-9). The scroll-stop re-placement writes no
   coordinates. INV21 gap: against `spec:AST-059` DEC-11, the scroll-stop
-  re-placement reads boxes and forces a layout (`placeAfresh` in
+  re-placement reads the layer's box and forces a layout (`placeAfresh` in
   `Layer/useLayer.tsx`), and the runtime reads the anchor's visibility, holds
   an out-of-view layer and runs the keep-clear cover check
   (`keepAnchorClear`) instead of leaving them to CSS.
