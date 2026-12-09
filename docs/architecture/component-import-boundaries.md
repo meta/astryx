@@ -122,9 +122,10 @@ one pending load per module, caches a success, and resets after a failure.
   tooltip's first hover, focus, completed tap, `show()` or open request. The
   trigger's ids, intent listeners and hidden description load with the
   trigger (`component:Tooltip` AR1, PR2). In Lab: MediaPlayer's marker popover. These are the long-standing layer surfaces, the touch sheet that DEC-6's third amendment adds beside the popover Calendar, and the tooltip layer that its fourth amendment admits. Every other Core module loads statically, HoverCard code
-  included, and so does Text's truncation tooltip path: the truncation
-  tooltip of Text and Heading, the cut-text tooltip of Button and
-  TableHeaderCell, and Lab's LineClamp (DEC-6). The one exception is
+  included. Text's truncation tooltip path loads statically too: the
+  truncation tooltip of Text and Heading, the cut-text tooltip of Button and
+  TableHeaderCell, and Lab's LineClamp (DEC-6). Only its tooltip's layer
+  loads on demand, as every Core tooltip's layer does. The one exception is
   `Item`'s deprecated swipe path, which keeps one `import()` until CLN-0025
   removes it in 0.8.0; see INV11. A load-timing problem
   is solved by cutting cost first (INV11). A tooltip, or a layer that is not

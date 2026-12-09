@@ -41,6 +41,11 @@ export interface TooltipPresentInterestState {
    * yet, so the tooltip's next move over the trigger starts a hover.
    */
   isArrivalUnmoved?: boolean;
+  /**
+   * When the recorded hover started (`performance.now()`), so the tooltip's
+   * show delay counts from the pointer's first move over the trigger.
+   */
+  hoverStartedAt?: number;
 }
 
 export const TooltipPresentInterestContext =

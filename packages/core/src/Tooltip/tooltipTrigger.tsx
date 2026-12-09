@@ -21,14 +21,13 @@ import {
   useCallback,
   useId,
   useRef,
-  useState,
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
 import type {ContextRenderProps} from '../Layer/useLayer';
 import {useTapRecognizer} from '../Layer/gestureCounter';
 import {useCommittedRef} from '../hooks/useCommittedRef';
-import {holdMouseMoves, isMouseMove} from '../utils/inputStream';
+import {holdMouseMoves, subscribeInput} from '../utils/inputStream';
 import {createModuleLoader} from '../utils/moduleLoader';
 import {
   DESCRIPTION_SUFFIX,
@@ -38,9 +37,12 @@ import {
   type TooltipPresentInterestState,
 } from './tooltipPresentInterest';
 import {TooltipDescription} from './tooltipDescription';
+import {
+  createTooltipIntentRecorder,
+  type TooltipIntent,
+} from './tooltipIntentRecorder';
 import type * as TooltipLayerModule from './useTooltip';
 import type {
-  TooltipLayerConnection,
   TooltipLayerReturn,
   TooltipOptions,
   TooltipReturn,
@@ -119,15 +121,16 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     tooltipLayer.loaded,
     readNoLayer,
   );
+  const isLayerLoaded = layerModule != null;
   // Until the layer module loads, the trigger refs change when these change,
-  // so the ref callback that attaches the trigger applies them. Once it has
-  // loaded, the layer applies them and the refs stay stable.
+  // so the ref callback that attaches the trigger applies them. When it has
+  // loaded, the refs change once more and hand the trigger to the layer.
   const recorderHoldsMouseMoves =
-    layerModule == null && isEnabled && isOpen === undefined;
+    !isLayerLoaded && isEnabled && isOpen === undefined;
   // A Core component passes an interaction only to a tooltip it mounts for
   // that interaction.
   const recorderStartsLoad =
-    layerModule == null &&
+    !isLayerLoaded &&
     (isOpen === true || isDefaultOpen || givenInterest != null);
 
   // The interaction that wanted the tooltip, until the layer reads it.
@@ -136,19 +139,11 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     tapEvent: null,
     isRead: false,
   });
-  // A show() before the layer loaded, run once the layer mounts.
+  // A show() before the layer loaded, run once the layer has the trigger.
   const isShowPendingRef = useRef(false);
-  // The layer's trigger API once it has mounted.
+  // The layer's trigger API. The layer writes it in the commit that mounts it,
+  // before the ref callbacks of that commit run.
   const layerRef = useRef<TooltipLayerReturn | null>(null);
-  // The trigger elements, for the layer to attach once it mounts.
-  const interactionElementRef = useRef<HTMLElement | null>(null);
-  const positionElementRef = useRef<HTMLElement | null>(null);
-  // The detach of each element's attachment: the recorder's, then the layer's.
-  const layerDetachRef = useRef<{
-    interaction: (() => void) | null;
-    position: (() => void) | null;
-  }>({interaction: null, position: null});
-
   const latestRef = useCommittedRef({isEnabled, isOpen, focusTrigger});
   const tapRecognizer = useTapRecognizer();
 
@@ -159,8 +154,14 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       void tooltipLayer.tryLoad();
     }
   }, [latestRef]);
+  const forget = useCallback((interest: 'hover' | 'focus') => {
+    const state = interestRef.current;
+    if (!state.isRead && state.interest === interest) {
+      state.interest = null;
+    }
+  }, []);
   const want = useCallback(
-    (interest: 'hover' | 'tap' | 'focus' | null, tapEvent: Event | null) => {
+    (interest: TooltipIntent | null, tapEvent: Event | null) => {
       if (!latestRef.current.isEnabled) {
         return;
       }
@@ -168,11 +169,16 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       if (interest != null) {
         state.interest = interest;
         state.tapEvent = tapEvent;
+        state.isArrivalUnmoved = false;
+        if (interest === 'hover') {
+          state.hoverStartedAt = performance.now();
+        }
       }
       const layer = layerRef.current;
       if (layer != null) {
-        // The layer mounted while this interaction was in progress, so its
-        // own listeners missed its start: a tap whose press came first.
+        // The layer took the trigger while this interaction was in progress,
+        // so its own listeners missed its start: a tap whose press came
+        // first.
         if (interest === 'tap') {
           state.isRead = false;
           layer.answerPresentInterest();
@@ -183,95 +189,71 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     },
     [latestRef],
   );
-  const forget = useCallback((interest: 'hover' | 'focus') => {
-    const state = interestRef.current;
-    if (!state.isRead && state.interest === interest) {
-      state.interest = null;
-    }
-  }, []);
 
   const interactionRef = useCallback(
     (el: HTMLElement | null) => {
       if (el == null) {
-        layerDetachRef.current.interaction?.();
-        layerDetachRef.current.interaction = null;
-        interactionElementRef.current = null;
         return;
       }
-      interactionElementRef.current = el;
-      const layer = layerRef.current;
+      const layer = isLayerLoaded ? layerRef.current : null;
       if (layer != null) {
-        const detach = layer.interactionRef(el) ?? null;
-        layerDetachRef.current.interaction = detach;
-        return () => {
-          detach?.();
-          if (interactionElementRef.current === el) {
-            interactionElementRef.current = null;
-          }
-        };
+        const detach = layer.interactionRef(el);
+        if (isShowPendingRef.current) {
+          isShowPendingRef.current = false;
+          layer.show();
+        }
+        return detach;
       }
       if (recorderStartsLoad) {
         startLoad();
       }
-      // Until the layer mounts, these listeners record the interaction that
-      // wants the tooltip, by the rules the layer's own listeners use: a
-      // hover starts at the first move after the pointer arrives, a tap at
-      // its click, and focus at its arrival on the trigger.
-      let isArrivalUnmoved = false;
+      const view = el.ownerDocument.defaultView;
+      // A held hover or focus ends with a scroll, as the layer's dismissal
+      // ends an open tooltip.
+      let stopScrollWatch: (() => void) | null = null;
+      const onScroll = () => {
+        forget('hover');
+        forget('focus');
+      };
+      // Until the layer has the trigger, these listeners record the
+      // interaction that wants the tooltip (tooltipIntentRecorder).
+      const recorder = createTooltipIntentRecorder({
+        canPress: () =>
+          latestRef.current.isEnabled && latestRef.current.isOpen === undefined,
+        isFocusIntent: () =>
+          latestRef.current.focusTrigger !== 'never' &&
+          latestRef.current.isOpen !== true,
+        want: (interest, tapEvent) => {
+          want(interest, tapEvent);
+          if (interest !== 'tap' && view != null) {
+            stopScrollWatch ??= subscribeInput(view, 'scroll', onScroll);
+          }
+        },
+        forget,
+        tapRecognizer,
+      });
+      // The layer starts a hover only at a move after the pointer's arrival.
+      // An arrival the layer did not see is handed to it with the interaction.
       const onMouseEnter = (event: MouseEvent) => {
-        isArrivalUnmoved =
+        const isArrival =
           (event as Partial<PointerEvent>).pointerType !== 'touch';
-        interestRef.current.isArrivalUnmoved = isArrivalUnmoved;
-        if (isArrivalUnmoved) {
+        interestRef.current.isArrivalUnmoved = isArrival;
+        if (isArrival) {
           startLoad();
         }
       };
-      const onPointerMove = (event: MouseEvent) => {
-        if (
-          !isArrivalUnmoved ||
-          (event as Partial<PointerEvent>).pointerType === 'touch' ||
-          !isMouseMove(event)
-        ) {
-          return;
-        }
-        isArrivalUnmoved = false;
-        interestRef.current.isArrivalUnmoved = false;
-        if (latestRef.current.isOpen === undefined) {
-          want('hover', null);
-        }
-      };
+      const onPointerMove = (event: MouseEvent) => recorder.move(event);
       const onMouseLeave = () => {
-        isArrivalUnmoved = false;
         interestRef.current.isArrivalUnmoved = false;
-        forget('hover');
+        recorder.leave();
       };
       const onPointerDown = (event: PointerEvent) => {
         startLoad();
-        if (latestRef.current.isOpen !== undefined) {
-          tapRecognizer.forget();
-          return;
-        }
-        const isTouch = tapRecognizer.press(event, el, tapEvent =>
-          want('tap', tapEvent),
-        );
-        // A mouse press ends a hover, as it does once the layer mounts.
-        if (!isTouch) {
-          isArrivalUnmoved = false;
-          interestRef.current.isArrivalUnmoved = false;
-          forget('hover');
-        }
+        interestRef.current.isArrivalUnmoved = false;
+        recorder.press(event, el);
       };
-      const onFocusIn = () => {
-        // A tapped trigger's focus belongs to the tap.
-        if (
-          latestRef.current.focusTrigger !== 'never' &&
-          latestRef.current.isOpen !== true &&
-          !tapRecognizer.isTouchPressCurrent()
-        ) {
-          want('focus', null);
-        }
-      };
-      const onFocusOut = () => forget('focus');
+      const onFocusIn = (event: FocusEvent) => recorder.focus(event.target);
+      const onFocusOut = () => recorder.blur();
       el.addEventListener('mouseenter', onMouseEnter);
       el.addEventListener('pointermove', onPointerMove);
       el.addEventListener('mousemove', onPointerMove);
@@ -282,9 +264,9 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       // isMouseMove tells a still mouse's repeated move from a real move only
       // while the window holds its mouse moves.
       const releaseMouseMoves = recorderHoldsMouseMoves
-        ? holdMouseMoves(el.ownerDocument.defaultView)
+        ? holdMouseMoves(view)
         : null;
-      const detachRecorder = () => {
+      return () => {
         el.removeEventListener('mouseenter', onMouseEnter);
         el.removeEventListener('pointermove', onPointerMove);
         el.removeEventListener('mousemove', onPointerMove);
@@ -292,19 +274,12 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
         el.removeEventListener('pointerdown', onPointerDown);
         el.removeEventListener('focusin', onFocusIn);
         el.removeEventListener('focusout', onFocusOut);
+        stopScrollWatch?.();
         releaseMouseMoves?.();
-      };
-      // The layer takes over from the recorder when it mounts.
-      layerDetachRef.current.interaction = detachRecorder;
-      return () => {
-        layerDetachRef.current.interaction?.();
-        layerDetachRef.current.interaction = null;
-        if (interactionElementRef.current === el) {
-          interactionElementRef.current = null;
-        }
       };
     },
     [
+      isLayerLoaded,
       latestRef,
       want,
       forget,
@@ -315,24 +290,16 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     ],
   );
 
-  const positionRef = useCallback((el: HTMLElement | null) => {
-    if (el == null) {
-      layerDetachRef.current.position?.();
-      layerDetachRef.current.position = null;
-      positionElementRef.current = null;
-      return;
-    }
-    positionElementRef.current = el;
-    const detach = layerRef.current?.positionRef(el) ?? null;
-    layerDetachRef.current.position = detach;
-    return () => {
-      layerDetachRef.current.position?.();
-      layerDetachRef.current.position = null;
-      if (positionElementRef.current === el) {
-        positionElementRef.current = null;
+  const positionRef = useCallback(
+    (el: HTMLElement | null) => {
+      const layer = isLayerLoaded ? layerRef.current : null;
+      if (el == null || layer == null) {
+        return;
       }
-    };
-  }, []);
+      return layer.positionRef(el);
+    },
+    [isLayerLoaded],
+  );
 
   const ref = useCallback(
     (el: HTMLElement | null) => {
@@ -348,50 +315,6 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     },
     [positionRef, interactionRef],
   );
-
-  // The layer attaches the trigger elements this hook holds, and answers a
-  // pending show().
-  const [connection] = useState<TooltipLayerConnection>(() => ({
-    connect(layer) {
-      const previous = layerRef.current;
-      if (layer === previous) {
-        return;
-      }
-      layerRef.current = layer;
-      const detach = layerDetachRef.current;
-      if (layer == null) {
-        detach.interaction?.();
-        detach.position?.();
-        detach.interaction = null;
-        detach.position = null;
-        return;
-      }
-      if (
-        previous != null &&
-        previous.interactionRef === layer.interactionRef &&
-        previous.positionRef === layer.positionRef
-      ) {
-        return;
-      }
-      // The layer attaches before the recorder detaches, so the window's
-      // mouse-move hold never lapses between them.
-      const position = positionElementRef.current;
-      const interaction = interactionElementRef.current;
-      const previousDetach = {...detach};
-      detach.position =
-        position == null ? null : (layer.positionRef(position) ?? null);
-      detach.interaction =
-        interaction == null
-          ? null
-          : (layer.interactionRef(interaction) ?? null);
-      previousDetach.interaction?.();
-      previousDetach.position?.();
-      if (isShowPendingRef.current) {
-        isShowPendingRef.current = false;
-        layer.show();
-      }
-    },
-  }));
 
   const show = useCallback(() => {
     const layer = layerRef.current;
@@ -425,7 +348,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
             describes,
             descriptionId,
             presentInterest: givenInterest ?? interestRef,
-            connection,
+            layerRef,
           }}
           renderProps={props}>
           {children}

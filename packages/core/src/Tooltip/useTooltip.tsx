@@ -27,7 +27,7 @@ import {
   type RefCallback,
   type RefObject,
 } from 'react';
-import {useCommittedRef} from '../hooks/useCommittedRef';
+import {useCommittedRef, useCommittedRefInto} from '../hooks/useCommittedRef';
 import {holdMouseMoves, isMouseMove} from '../utils/inputStream';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {
@@ -301,14 +301,21 @@ function takePresentInterest(
   interest: TooltipPresentInterestState['interest'];
   tapEvent: Event | null;
   isArrivalUnmoved: boolean;
+  hoverStartedAt: number | null;
 } {
   if (state == null) {
-    return {interest: null, tapEvent: null, isArrivalUnmoved: false};
+    return {
+      interest: null,
+      tapEvent: null,
+      isArrivalUnmoved: false,
+      hoverStartedAt: null,
+    };
   }
   const taken = {
     interest: state.isRead ? null : state.interest,
     tapEvent: state.tapEvent,
     isArrivalUnmoved: state.isArrivalUnmoved === true,
+    hoverStartedAt: state.hoverStartedAt ?? null,
   };
   state.isRead = true;
   state.isArrivalUnmoved = false;
@@ -329,8 +336,11 @@ export interface TooltipLayerInternals {
   descriptionId?: string;
   /** The interaction that loaded the layer, until the layer reads it. */
   presentInterest?: RefObject<TooltipPresentInterestState> | null;
-  /** Hands the layer's trigger API to `useTooltip`'s trigger part. */
-  connection?: TooltipLayerConnection;
+  /**
+   * Where the layer writes its trigger API for the trigger part, which
+   * attaches the trigger elements through it.
+   */
+  layerRef?: RefObject<TooltipLayerReturn | null>;
 }
 
 /**
@@ -573,20 +583,29 @@ function useTooltip(
   );
 
   // Schedule show with delay (suppressed when isOpen is false)
-  const scheduleShow = useCallback(() => {
-    if (!isEnabled || isOpen === false) {
-      return;
-    }
-    clearTimeouts();
-    const disabledRenders = disabledRendersRef.current;
-    showTimeoutRef.current = setTimeout(() => {
-      // A show runs only if the tooltip stayed enabled since it was
-      // scheduled: nothing would close a tooltip that opens after a disable.
-      if (disabledRendersRef.current === disabledRenders) {
-        showLayer();
+  // `elapsedMs` is how long the hover has already lasted: a hover the
+  // trigger part recorded before this layer loaded counts its delay from the
+  // pointer's first move, not from the replay.
+  const scheduleShow = useCallback(
+    (elapsedMs = 0) => {
+      if (!isEnabled || isOpen === false) {
+        return;
       }
-    }, delay);
-  }, [isEnabled, isOpen, clearTimeouts, showLayer, delay]);
+      clearTimeouts();
+      const disabledRenders = disabledRendersRef.current;
+      showTimeoutRef.current = setTimeout(
+        () => {
+          // A show runs only if the tooltip stayed enabled since it was
+          // scheduled: nothing would close a tooltip that opens after a disable.
+          if (disabledRendersRef.current === disabledRenders) {
+            showLayer();
+          }
+        },
+        Math.max(0, delay - elapsedMs),
+      );
+    },
+    [isEnabled, isOpen, clearTimeouts, showLayer, delay],
+  );
 
   // Schedule hide with delay (suppressed when isOpen is true).
   // A small hover bridge (when hideDelay is 0) lets the pointer travel from the
@@ -612,15 +631,18 @@ function useTooltip(
   }, []);
 
   // Event handlers
-  const handleHover = useCallback(() => {
-    // A tap synthesizes mouseenter. On touch the tap path owns the decision,
-    // so hover must not also fire — including the tap that just opened the
-    // tooltip, which would otherwise be double-handled.
-    if (isTouchPointerRef.current) {
-      return;
-    }
-    scheduleShow();
-  }, [isTouchPointerRef, scheduleShow]);
+  const handleHover = useCallback(
+    (elapsedMs = 0) => {
+      // A tap synthesizes mouseenter. On touch the tap path owns the decision,
+      // so hover must not also fire — including the tap that just opened the
+      // tooltip, which would otherwise be double-handled.
+      if (isTouchPointerRef.current) {
+        return;
+      }
+      scheduleShow(elapsedMs);
+    },
+    [isTouchPointerRef, scheduleShow],
+  );
 
   // Set from a mouse or pen's arrival on the trigger until it first moves
   // there. A browser also sends the arrival when the trigger appears or
@@ -918,9 +940,8 @@ function useTooltip(
     (el: HTMLElement) => {
       const focused = el.ownerDocument.activeElement;
       const latest = handlersRef.current;
-      const {interest, tapEvent, isArrivalUnmoved} = takePresentInterest(
-        latest.presentInterest?.current,
-      );
+      const {interest, tapEvent, isArrivalUnmoved, hoverStartedAt} =
+        takePresentInterest(latest.presentInterest?.current);
       if (isArrivalUnmoved && interest == null) {
         // The pointer arrived before this tooltip mounted and has not moved
         // over the trigger since: its next move starts the hover.
@@ -942,7 +963,9 @@ function useTooltip(
       if (latest.isEnabled && latest.isOpen === undefined) {
         if (interest === 'hover') {
           // The anchor saw the hover before this tooltip mounted.
-          latest.handleHover();
+          latest.handleHover(
+            hoverStartedAt == null ? 0 : performance.now() - hoverStartedAt,
+          );
         } else if (interest === 'tap') {
           latest.answerTap(tapEvent);
         } else if (
@@ -1273,30 +1296,7 @@ function useTooltip(
     }
   }, [answerPresentInterest]);
 
-  const {connection} = internals;
-  // Effect: synchronizes the trigger elements that the trigger part attached
-  // before this layer existed. Not a callback, ref callback or CSS because
-  // those elements' ref callbacks ran in an earlier commit, and none runs for
-  // them when this layer mounts.
-  useIsomorphicLayoutEffect(() => {
-    if (connection == null) {
-      return;
-    }
-    connection.connect({
-      ref,
-      positionRef: layerRef,
-      interactionRef,
-      anchorId: layerAnchorId,
-      describedBy: describes ? descriptionId : '',
-      renderTooltip,
-      show,
-      hide,
-      answerPresentInterest: answerTriggerInterest,
-    });
-    return () => connection.connect(null);
-  }, [connection, interactionRef, layerRef, show, hide, answerTriggerInterest]);
-
-  return {
+  const api: TooltipLayerReturn = {
     ref,
     positionRef: layerRef,
     interactionRef,
@@ -1307,6 +1307,12 @@ function useTooltip(
     hide,
     answerPresentInterest: answerTriggerInterest,
   };
+  // The trigger part reads the committed layer when it attaches its trigger
+  // elements. This write runs before any ref callback in the same commit.
+  const fallbackLayerRef = useRef<TooltipLayerReturn | null>(null);
+  useCommittedRefInto(internals.layerRef ?? fallbackLayerRef, api);
+
+  return api;
 }
 
 /** The layer's trigger API, with the call the trigger part makes on it. */
@@ -1318,17 +1324,10 @@ export interface TooltipLayerReturn extends TooltipReturn {
   answerPresentInterest: () => void;
 }
 
-/** How the layer reaches the trigger part. */
-export interface TooltipLayerConnection {
-  /** Gives the trigger part the layer's trigger API, or null when it unmounts. */
-  connect: (layer: TooltipLayerReturn | null) => void;
-}
-
 /**
  * Mounts a tooltip's layer for the trigger part (`tooltipTrigger`) once the
- * tooltip is wanted, and renders the layer in place of the hidden
- * description. The layer hands its trigger API to the trigger part through
- * `internals.connection`.
+ * layer module has loaded, and renders the layer in place of the hidden
+ * description. The layer writes its trigger API to `internals.layerRef`.
  */
 export function TooltipLayerHost({
   options,

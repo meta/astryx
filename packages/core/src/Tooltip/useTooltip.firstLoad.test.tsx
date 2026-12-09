@@ -120,6 +120,42 @@ describe('useTooltip — first load', () => {
     expect(trigger()).toHaveAccessibleDescription('Helpful text');
   });
 
+  it('counts the show delay from the first move, not from the load', async () => {
+    vi.useFakeTimers({
+      toFake: [
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+        'Date',
+        'performance',
+      ],
+    });
+    const onShow = vi.fn();
+    rtl.render(<Harness onShow={onShow} />);
+    rtl.fireEvent.mouseEnter(trigger());
+    rtl.fireEvent.pointerMove(trigger(), {pointerType: 'mouse'});
+    // The layer module takes 150 ms to arrive.
+    tick(150);
+    await settleLoad();
+    tick(49);
+    expect(onShow).not.toHaveBeenCalled();
+    tick(1);
+    expect(onShow).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops a held hover or focus when the page scrolls before the layer loads', async () => {
+    const onShow = vi.fn();
+    rtl.render(<Harness onShow={onShow} />);
+    rtl.fireEvent.mouseEnter(trigger());
+    rtl.fireEvent.pointerMove(trigger(), {pointerType: 'mouse'});
+    rtl.fireEvent.scroll(window);
+    await settleLoad();
+    tick(1000);
+    expect(onShow).not.toHaveBeenCalled();
+    expect(openTooltip()).toBeNull();
+  });
+
   it('shows nothing when the pointer leaves before the layer code loads', async () => {
     const onShow = vi.fn();
     rtl.render(<Harness onShow={onShow} />);
