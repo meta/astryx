@@ -173,11 +173,18 @@ describe('the accessibility contract record refresh workflow', () => {
   });
 
   it('pushes only its fixed branch, never main, and fails on nothing it finds', () => {
-    // The workflow's only push targets the refresh branch.
+    // The workflow's only push targets the refresh branch: every line that
+    // runs `git … push` is that one, and no step writes main's ref or any
+    // ref through the API.
     const pushes = workflowText
       .split('\n')
-      .filter(line => /\bgit\s+push\b/.test(line))
+      .filter(line => /\bgit\b.*\bpush\b/.test(line))
       .map(line => line.trim());
+    // The job's `if` reads `github.ref`; no step script names main's ref.
+    for (const step of job.steps.filter(each => each.run))
+      expect(step.run, step.name).not.toMatch(
+        /(?:HEAD:|refs\/heads\/)main\b|git\/refs/,
+      );
     expect(pushes).toEqual([
       `git push --force origin HEAD:refs/heads/${BRANCH}`,
     ]);
@@ -341,6 +348,58 @@ describe('the check command', () => {
       else process.env.GITHUB_OUTPUT = saved;
       if (savedSummary === undefined) delete process.env.GITHUB_STEP_SUMMARY;
       else process.env.GITHUB_STEP_SUMMARY = savedSummary;
+      console.log = log;
+      fs.rmSync(dir, {recursive: true, force: true});
+    }
+  });
+});
+
+describe('the check command on a drifted record', () => {
+  it('exits 0 and writes refresh=true when a recorded file drifted', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'a11y-refresh-'));
+    const names = Array.from({length: 20}, (_, i) => `C${i}`);
+    const seconds = Object.fromEntries(names.map(name => [spec(name), 10]));
+    const durations = path.join(dir, 'durations.json');
+    fs.writeFileSync(durations, JSON.stringify({seconds, tests: {}}));
+    fs.writeFileSync(
+      path.join(dir, 'run.log'),
+      [run(names.slice(1)), line(1, spec('C0'), 'renders', 80)].join('\n'),
+    );
+    const output = path.join(dir, 'output');
+    const summary = path.join(dir, 'summary');
+    fs.writeFileSync(output, '');
+    fs.writeFileSync(summary, '');
+    const saved = [process.env.GITHUB_OUTPUT, process.env.GITHUB_STEP_SUMMARY];
+    const log = console.log;
+    process.env.GITHUB_OUTPUT = output;
+    process.env.GITHUB_STEP_SUMMARY = summary;
+    console.log = () => {};
+    try {
+      const code = main(
+        [
+          'check',
+          '--log',
+          path.join(dir, 'run.log'),
+          '--reasons',
+          path.join(dir, 'reasons.json'),
+          '--github-output',
+        ],
+        {durations},
+      );
+      expect(code).toBe(0);
+      expect(fs.readFileSync(output, 'utf8')).toBe('refresh=true\n');
+      expect(
+        JSON.parse(fs.readFileSync(path.join(dir, 'reasons.json'), 'utf8'))
+          .drifted,
+      ).toEqual([{file: spec('C0'), recorded: 10, measured: 80}]);
+    } finally {
+      for (const [name, value] of [
+        ['GITHUB_OUTPUT', saved[0]],
+        ['GITHUB_STEP_SUMMARY', saved[1]],
+      ]) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
       console.log = log;
       fs.rmSync(dir, {recursive: true, force: true});
     }
