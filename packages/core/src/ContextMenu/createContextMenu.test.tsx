@@ -1475,6 +1475,38 @@ describe('createContextMenu on a row inside a ContextMenu', () => {
     unmount();
   });
 
+  it('a ContextMenu trigger removes its key listener when the menu is disabled and when it unmounts', () => {
+    const view = render(
+      <ContextMenu items={[{label: 'Region action'}]} label="Region menu">
+        <div data-testid="region-content">Region</div>
+      </ContextMenu>,
+    );
+    const trigger = view.getByTestId('region-content').parentElement;
+    if (trigger == null) {
+      throw new Error('the trigger did not render');
+    }
+    const remove = vi.spyOn(trigger, 'removeEventListener');
+    const keyRemovals = () =>
+      remove.mock.calls.filter(([type]) => type === 'keydown').length;
+    view.rerender(
+      <ContextMenu
+        items={[{label: 'Region action'}]}
+        label="Region menu"
+        isDisabled>
+        <div data-testid="region-content">Region</div>
+      </ContextMenu>,
+    );
+    expect(keyRemovals()).toBe(1);
+    view.rerender(
+      <ContextMenu items={[{label: 'Region action'}]} label="Region menu">
+        <div data-testid="region-content">Region</div>
+      </ContextMenu>,
+    );
+    view.unmount();
+    expect(keyRemovals()).toBe(2);
+    remove.mockRestore();
+  });
+
   it('Shift+F10 on the row opens the row menu from the key alone, with no echo menu event', () => {
     const {row, unmount} = renderRowInContextMenu();
     row.focus();

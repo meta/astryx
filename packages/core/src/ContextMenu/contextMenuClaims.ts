@@ -47,9 +47,7 @@ export function hasInnerContextMenuTrigger(
   return false;
 }
 
-/** A ContextMenu trigger's key listener: records the key while it claims. */
+/** A ContextMenu trigger's key listener: records each key as answered. */
 export function claimEvent(event: Event): void {
-  if (contextMenuClaims.has(event.currentTarget as object)) {
-    contextMenuClaims.add(event);
-  }
+  contextMenuClaims.add(event);
 }

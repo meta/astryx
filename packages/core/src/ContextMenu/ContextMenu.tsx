@@ -768,11 +768,11 @@ export function ContextMenu({
     [openAttached, closeMenu],
   );
 
-  // The trigger answers context requests, so an attached menu around it
-  // leaves the requests that start on the trigger to this menu. The claim
-  // rides the cursor anchor, which this menu owns inside its trigger: a
-  // replaced trigger element claims at once, a disabled one never does, and
-  // a caller's own ref on the trigger runs only for the element. A detached
+  // The trigger answers context requests. An attached menu around it leaves
+  // the requests that start on the trigger to this menu. The claim rides the
+  // cursor anchor, which this menu owns inside its trigger. So a replaced
+  // trigger element claims at once, and a disabled one never does. A
+  // caller's own ref on the trigger runs only for the element. A detached
   // element left in the set is never an event's target again.
   const claimTrigger = useCallback(
     (anchor: HTMLElement | null) => {
@@ -785,12 +785,11 @@ export function ContextMenu({
         return;
       }
       contextMenuClaims.add(trigger);
-      // Its keys are claimed too, as they bubble: a closed shadow root hides
+      // Its keys are claimed too, as they bubble. A closed shadow root hides
       // the trigger from an attached menu's walk, and Shift+F10 would reach
-      // that menu. An attached menu inside the trigger answers first. The
-      // listener is added once per element, and claims only while the
-      // trigger does.
+      // that menu. An attached menu inside the trigger answers first.
       trigger.addEventListener('keydown', claimEvent);
+      return () => trigger.removeEventListener('keydown', claimEvent);
     },
     [attachment, isDisabled],
   );

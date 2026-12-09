@@ -23,7 +23,7 @@ export function attachedAnchorOffset(
   point: {readonly x: number; readonly y: number} | null,
 ): {x: number; y: number} {
   const at = point ?? bottomLeftOf(element);
-  return anchor != null ? fixedOffsetOfClientPoint(anchor, at) : {...at};
+  return anchor != null ? offsetOfClientPoint(anchor, at) : {...at};
 }
 
 /** The client point of an element's bottom-left corner. */
@@ -33,14 +33,16 @@ function bottomLeftOf(element: HTMLElement): {x: number; y: number} {
 }
 
 /**
- * The `left` and `top` that put a fixed box's corner at a client point. A
- * fixed box's containing block is the viewport unless an ancestor sets one
- * up (a transform, a filter, `contain: paint`), as a Drawer's dialog does
- * while it is open. The box's drawn rect at its current inline offsets, which
- * its render always sets, gives the block's origin, and its drawn size
- * against its layout size gives the block's scale.
+ * The `left` and `top` that put the anchor's corner at a client point. The
+ * anchor sits absolutely inside the factory's container, a fixed box at the
+ * viewport's corner. So the anchor's origin is the viewport's corner, unless
+ * an ancestor makes a containing block for fixed boxes (a transform, a
+ * filter, `contain: paint`), as a Drawer's dialog does while it is open. The
+ * anchor's drawn rect at its current inline offsets, which its render always
+ * sets, gives that origin. Its drawn size against its layout size gives the
+ * scale.
  */
-function fixedOffsetOfClientPoint(
+function offsetOfClientPoint(
   box: HTMLElement,
   point: {readonly x: number; readonly y: number},
 ): {x: number; y: number} {
