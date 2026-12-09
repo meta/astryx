@@ -84,13 +84,13 @@ export const docs = {
       name: 'changeAction',
       type: '(checked: boolean, e: ChangeEvent<HTMLInputElement>) => void | Promise<void>',
       description:
-        'Async action fired after onChange. Triggers optimistic UI and shows a loading spinner until the promise resolves; while it is pending the switch is busy, as with isLoading. Skipped when onChange calls e.preventDefault().',
+        'Async action fired after onChange. The switch shows the new state at once (optimistic UI). While the shown state differs from value, the switch is busy, as with isLoading: until value takes the new state, or until the action settles. When onChange stores the new value, the switch is not busy. Skipped when onChange calls e.preventDefault().',
     },
     {
       name: 'isLoading',
       type: 'boolean',
       description:
-        'Whether the switch is in a loading state, showing a spinner inside the thumb. While busy (isLoading, or a changeAction is pending) the switch ignores toggles, sets aria-busy, and announces "Loading" once.',
+        'Whether the switch is in a loading state, showing a spinner inside the thumb. While busy (isLoading, or a pending changeAction whose new state value does not show yet) the switch ignores toggles, sets aria-busy, and announces "Loading" once.',
       default: 'false',
     },
     {
@@ -316,13 +316,13 @@ export const docsZh = {
       name: 'changeAction',
       type: '(checked: boolean, e: ChangeEvent<HTMLInputElement>) => void | Promise<void>',
       description:
-        '在 onChange 之后触发的异步操作。触发乐观 UI 并显示加载旋转器直到 Promise 完成；等待期间开关处于忙碌状态，与 isLoading 相同。onChange 调用 e.preventDefault() 时不会执行。',
+        '在 onChange 之后触发的异步操作。开关立即显示新状态（乐观 UI）。显示的状态与 value 不同时，开关处于忙碌状态，与 isLoading 相同：直到 value 变为新状态，或操作完成。onChange 保存新值时，开关不会进入忙碌状态。onChange 调用 e.preventDefault() 时不会执行。',
     },
     {
       name: 'isLoading',
       type: 'boolean',
       description:
-        '开关是否处于加载状态，在滑块内显示旋转器。忙碌期间（isLoading 或 changeAction 尚未完成）开关忽略切换、设置 aria-busy，并播报一次“加载中”。',
+        '开关是否处于加载状态，在滑块内显示旋转器。忙碌期间（isLoading，或 changeAction 尚未完成且 value 还未显示新状态）开关忽略切换、设置 aria-busy，并播报一次“加载中”。',
       default: 'false',
     },
     {
@@ -527,9 +527,9 @@ export const docsDense = {
     value: 'Whether switch is on or off.',
     onChange: 'Fired when switch state changes.',
     changeAction:
-      'Async action after onChange; optimistic UI + loading spinner until resolved; skipped when onChange calls e.preventDefault().',
+      'Async action after onChange; optimistic UI; busy (spinner) while the shown state differs from value, so not busy when onChange stores the value; skipped when onChange calls e.preventDefault().',
     isLoading:
-      'Loading state; spinner in thumb. While busy (or changeAction pending) ignores toggles, sets aria-busy, announces Loading once.',
+      'Loading state; spinner in thumb. While busy (or a pending changeAction whose state value does not show yet) ignores toggles, sets aria-busy, announces Loading once.',
     isLabelHidden: 'Visually hides label; still accessible to screen readers.',
     description: 'Description text below label.',
     isDisabled:

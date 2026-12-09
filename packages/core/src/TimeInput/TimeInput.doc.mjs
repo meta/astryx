@@ -103,7 +103,7 @@ export const docs = {
         name: 'Spinner',
         required: false,
         description:
-          'Shown before the clear button and status icon while isLoading is set or a changeAction is pending, to show an async action is in progress.',
+          'Shown before the clear button and status icon while isLoading is set, or while a pending changeAction shows a time that value does not have yet, to show an async action is in progress.',
       },
     ],
   },
@@ -170,7 +170,7 @@ export const docs = {
       name: 'changeAction',
       type: '(value: ISOTimeString | undefined) => void | Promise<void>',
       description:
-        'Async action fired after onChange. Wrapped in a React transition to provide optimistic UI; triggers the loading spinner while pending.',
+        'Async action fired after onChange. Wrapped in a React transition to provide optimistic UI; while it is pending, the spinner shows only if the shown time differs from value, so not when onChange stores the value.',
     },
     {
       name: 'isLoading',
@@ -403,7 +403,7 @@ export const docsZh = {
       name: 'changeAction',
       type: '(value: ISOTimeString | undefined) => void | Promise<void>',
       description:
-        '在 onChange 之后触发的异步操作。包装在 React transition 中以提供乐观 UI；挂起时触发加载旋转器。',
+        '在 onChange 之后触发的异步操作。包装在 React transition 中以提供乐观 UI；挂起期间，只有显示的时间与 value 不同时才显示加载旋转器，因此 onChange 保存新值时不会显示。',
     },
     {
       name: 'isLoading',
@@ -636,7 +636,7 @@ export const docsZh = {
         name: 'Spinner',
         required: false,
         description:
-          '在设置 isLoading 或 changeAction 尚未完成时，显示在清除按钮和状态图标之前，表示异步操作正在进行。',
+          '在设置 isLoading 时，或 changeAction 尚未完成且显示的时间与 value 不同时，显示在清除按钮和状态图标之前，表示异步操作正在进行。',
       },
     ],
   },
@@ -711,7 +711,7 @@ export const docsDense = {
       "Controlled time in ISO format (HH:MM or HH:MM:SS); branded ISOTimeString, build with createISOTimeString('09:00') (null if invalid).",
     onChange: 'Fired on time change. Receives undefined when cleared.',
     changeAction:
-      'Async action after onChange in React transition; triggers spinner while pending.',
+      'Async action after onChange in React transition; spinner while pending only if the shown time differs from value (none when onChange stores it).',
     isLoading:
       'Loading state w/ spinner. Typed field stays editable; bottom-sheet surface locks (aria-disabled, no sheet, no clear button).',
     min: 'Min selectable time in ISO format. Out-of-range rejected.',
