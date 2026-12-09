@@ -3,8 +3,27 @@
 'use client';
 
 import {useState} from 'react';
+import * as stylex from '@stylexjs/stylex';
 import {Field} from '@astryxdesign/core/Field';
 import {Stack} from '@astryxdesign/core/Layout';
+import {
+  colorVars,
+  radiusVars,
+  spacingVars,
+} from '@astryxdesign/core/theme/tokens.stylex';
+
+const styles = stylex.create({
+  input: {
+    borderWidth: 1,
+    borderStyle: 'solid',
+    borderColor: colorVars['--color-border-emphasized'],
+    borderRadius: radiusVars['--radius-element'],
+    paddingBlock: spacingVars['--spacing-2'],
+    paddingInline: spacingVars['--spacing-3'],
+    backgroundColor: 'transparent',
+    color: 'inherit',
+  },
+});
 
 // Field labels, describes and shows status for a control that has no field
 // shell of its own. The control takes Field's ids: inputID for the label,
@@ -24,7 +43,8 @@ export default function FieldShowcase() {
         inputID="field-email"
         description="We will never share your email."
         isRequired
-        status={status}>
+        status={status}
+        statusVariant="detached">
         <input
           id="field-email"
           type="email"
@@ -38,6 +58,7 @@ export default function FieldShowcase() {
           value={email}
           onChange={event => setEmail(event.target.value)}
           placeholder="you@example.com"
+          {...stylex.props(styles.input)}
         />
       </Field>
     </Stack>
