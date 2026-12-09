@@ -247,14 +247,15 @@ runtime reads and writes.
   the layer's block-start edge, or null; it reads nothing and writes nothing.
   The runtime writes that distance and the layer's block size as private
   custom properties on the layer. When `adjust` returns null, or the target
-  is missing or outside the layer, the runtime removes the distance and the
-  clamp reads 0. The read at the show waits for the commit's other layout
+  is missing or outside the layer, the runtime removes those properties and
+  the post-adjusted placement, so the layer keeps its own placement. The read
+  at the show waits for the commit's other layout
   effects, such as a list that scrolls its selected row into view, and still
   runs before the first paint. The block-size read comes from the runtime's
   own resize observation, which watches only the open layer and stops when it
   closes. `usePopover` passes the option through.
-- **Post-adjusted placement.** CSS places a post-adjusted layer on its block
-  axis: `inset-block-start` is `clamp(<block gutter>, calc(anchor(center) -
+- **Post-adjusted placement.** While `adjust` returns a distance, CSS places
+  the post-adjusted layer on its block axis: `inset-block-start` is `clamp(<block gutter>, calc(anchor(center) -
 <distance>), calc(100% - <layer block size> - max(<block gutter>,
 <keyboard inset>)))`, with `inset-block-end: auto`, both block margins 0 and
   `position-try-fallbacks: none`. The distance's point sits on the anchor's
