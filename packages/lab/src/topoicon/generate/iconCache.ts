@@ -13,8 +13,12 @@
  */
 
 import {type RenderOptions, type RenderResult, renderIcon} from './renderer';
+import type {IconColors} from '../format/types';
 
-/** A render request. `cache: false` skips the cache (for per-frame renders). */
+/**
+ * A render request. `cache: false` skips the cache (for per-frame renders).
+ * A request with an option the key does not know also skips the cache.
+ */
 export type CacheRequest = RenderOptions & {cache?: boolean};
 
 /** The renderer a cache calls. */
@@ -62,20 +66,60 @@ export interface IconCache<Result> {
   setTheme(version: unknown): void;
   clear(): void;
   stats(): CacheStats;
-  key(opts: CacheRequest): string;
+  /** The cache key of a request, or null when the request is not cacheable. */
+  key(opts: CacheRequest): string | null;
 }
 
 let nextId = 1;
 const ids = new WeakMap<object, number>();
 
-/** Keys use the icon object's identity, so two models never collide. */
-function iconId(icon: object): number {
-  let id = ids.get(icon);
+/** Keys use an object's identity, so two models or icons never collide. */
+function objectId(value: object | null | undefined): number {
+  if (!value) {
+    return 0;
+  }
+  let id = ids.get(value);
   if (!id) {
     id = nextId++;
-    ids.set(icon, id);
+    ids.set(value, id);
   }
   return id;
+}
+
+/**
+ * Every render option and colour. The types make each list complete, so a
+ * new option does not compile until the key includes it.
+ */
+const KEYED_OPTIONS: Record<keyof RenderOptions | 'cache', true> = {
+  variant: true,
+  icon: true,
+  weight: true,
+  size: true,
+  smallSizeTopology: true,
+  minFeaturePx: true,
+  transform: true,
+  protectDots: true,
+  colors: true,
+  title: true,
+  model: true,
+  loops: true,
+  quant: true,
+  filledRule: true,
+  liveArea: true,
+  safeMargin: true,
+  containment: true,
+  pixelSnap: true,
+  cache: true,
+};
+const KEYED_COLORS: Record<keyof IconColors, true> = {
+  ink: true,
+  secondary: true,
+  wash: true,
+  washOpacity: true,
+};
+
+function onlyKnownKeys(value: object, known: object): boolean {
+  return Object.keys(value).every(name => Object.hasOwn(known, name));
 }
 
 /**
@@ -102,22 +146,41 @@ function round(x: number | null | undefined, step: number): number {
   return Math.round((x || 0) / step) * step;
 }
 
-/** Weight and size are rounded so that animation frames between theme values do not flood the cache. */
-function keyOf(opts: CacheRequest): string {
+/**
+ * Weight and size are rounded so that animation frames between theme values
+ * do not flood the cache. Every other option enters the key as given. An
+ * object option (model, loops, filled rule) enters by identity. A request
+ * with an unknown option or colour gets no key, because the cache cannot
+ * know whether that option changes the output.
+ */
+function keyOf(opts: CacheRequest): string | null {
   const c = opts.colors || {};
-  return [
-    iconId(opts.icon),
+  if (!onlyKnownKeys(opts, KEYED_OPTIONS) || !onlyKnownKeys(c, KEYED_COLORS)) {
+    return null;
+  }
+  return JSON.stringify([
+    objectId(opts.icon),
     opts.variant || 'outline',
     round(opts.weight, 0.001).toFixed(3),
     Math.round(opts.size || 24),
+    opts.smallSizeTopology ?? null,
+    opts.minFeaturePx ?? null,
     opts.protectDots === false ? 0 : 1,
-    opts.transform ? opts.transform.join(',') : '',
-    c.ink || '',
-    c.wash || '',
-    c.washOpacity === undefined ? '' : c.washOpacity,
-    c.secondary || '',
+    opts.transform ?? null,
+    c.ink ?? null,
+    c.wash ?? null,
+    c.washOpacity ?? null,
+    c.secondary ?? null,
     opts.title || '',
-  ].join('|');
+    objectId(opts.model),
+    objectId(opts.loops),
+    opts.quant ?? null,
+    opts.filledRule === undefined ? -1 : objectId(opts.filledRule),
+    opts.liveArea ?? null,
+    opts.safeMargin ?? null,
+    opts.containment ?? null,
+    opts.pixelSnap ?? null,
+  ]);
 }
 
 /** Creates a bounded cache. Without a renderer it calls renderIcon. */
@@ -140,10 +203,10 @@ export function create<Result>(
   let evictions = 0;
 
   function render(opts: CacheRequest): Result | RenderResult {
-    if (opts.cache === false) {
+    const key = opts.cache === false ? null : keyOf(opts);
+    if (key === null) {
       return renderer.renderIcon(opts);
     }
-    const key = keyOf(opts);
     const found = map.get(key);
     if (found) {
       hits++;
@@ -175,8 +238,9 @@ export function create<Result>(
     const queue: CacheRequest[] = [];
     const seen = new Set<string>();
     for (const request of requests) {
-      const key = keyOf(request);
-      if (map.has(key) || seen.has(key)) {
+      const key = request.cache === false ? null : keyOf(request);
+      // Warming builds entries; a request with no key has no entry to build.
+      if (key === null || map.has(key) || seen.has(key)) {
         continue;
       }
       seen.add(key);

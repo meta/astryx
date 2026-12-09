@@ -14,6 +14,7 @@
  */
 
 import {type RenderMaster, GRID, loopArea, signedArea} from './geometry';
+import {escapeXml} from '../format/svgEscape';
 import type {Loop, LoopRef} from '../format/types';
 
 export const DEFAULT_INK = 'currentColor';
@@ -116,17 +117,6 @@ export function loopsToD(loops: Array<Loop | null | undefined>): string {
   return d;
 }
 
-export function escAttr(s: unknown): string {
-  return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
-}
-
-function escapeText(text: unknown): string {
-  return String(text)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-}
-
 /** The inner `<path>` elements: the wash under the ink. */
 export function emitPaths(
   master: Pick<RenderMaster, 'surfaces'>,
@@ -144,7 +134,7 @@ export function emitPaths(
         '<path d="' +
           wd +
           '" fill="' +
-          escAttr(wash) +
+          escapeXml(wash) +
           '" fill-opacity="' +
           washOpacity +
           '" fill-rule="nonzero"/>',
@@ -181,7 +171,7 @@ export function emitPaths(
       '<path d="' +
         d +
         '" fill="' +
-        escAttr(fill) +
+        escapeXml(fill) +
         '"' +
         extra +
         ' fill-rule="evenodd"/>',
@@ -202,7 +192,7 @@ export function svgOpen(
 ): string {
   const a11y =
     typeof opts.title === 'string' && opts.title
-      ? ' role="img">' + '<title>' + escapeText(opts.title) + '</title>'
+      ? ' role="img">' + '<title>' + escapeXml(opts.title) + '</title>'
       : ' aria-hidden="true" focusable="false">';
   const g = grid || GRID;
   return (

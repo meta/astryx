@@ -27,10 +27,10 @@ import {
   type LoopSource,
   type WashGeometry,
   emitPaths,
-  escAttr,
   normalizeWashGeometry,
   svgOpen,
 } from './emit';
+import {escapeXml} from '../format/svgEscape';
 import {
   type Bounds,
   type MasterAxes,
@@ -815,9 +815,9 @@ function exactResult(
       const fill = p.role === 'secondary' ? secondary : ink;
       return (
         '<path d="' +
-        escAttr(p.d) +
+        escapeXml(p.d) +
         '" fill="' +
-        escAttr(fill) +
+        escapeXml(fill) +
         '"' +
         (p.rule === 'evenodd' ? ' fill-rule="evenodd"' : '') +
         '/>'

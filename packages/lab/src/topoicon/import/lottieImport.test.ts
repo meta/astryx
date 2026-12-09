@@ -3,7 +3,8 @@
 /**
  * @file lottieImport.test.ts
  * @input The Lottie fixtures in ../__fixtures__/lottie
- * @output Tests the CSS, SVG, morph tracks, sampling and feature report of compile
+ * @output Tests the CSS, SVG, morph frames, sampling and feature report of
+ *   compile, and the segment timer of controls
  * @position Internal to Lab; colocated test for lottieImport.ts
  *
  * A compiled animation uses native CSS keyframes and never animates `d`.
@@ -11,15 +12,9 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import {describe, expect, it} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 
-import {
-  compile,
-  morphPathAt,
-  sample,
-  type LottieAnimation,
-  type MorphTrack,
-} from './lottieImport';
+import {compile, controls, sample, type LottieAnimation} from './lottieImport';
 
 const FIX = path.join(__dirname, '..', '__fixtures__', 'lottie');
 // Fixture JSON is untyped; the tests read nested fields directly.
@@ -29,19 +24,48 @@ const load = (n: string): LottieAnimation =>
   ) as LottieAnimation;
 const NAMES = ['checkCircle', 'heart', 'loading', 'menu', 'playPause'];
 
-function frameTrack(m: MorphTrack): Extract<MorphTrack, {mode: 'frames'}> {
-  if (m.mode !== 'frames') {
-    throw new Error('expected a frames track');
+/** A stand-in for a Web Animations Animation: time moves only on advance(). */
+class FakeAnimation {
+  currentTime = 0;
+  playbackRate = 1;
+  playing = false;
+  play(): void {
+    this.playing = true;
   }
-  return m;
+  pause(): void {
+    this.playing = false;
+  }
+  reverse(): void {
+    this.playbackRate = -this.playbackRate;
+    this.playing = true;
+  }
+  advance(ms: number): void {
+    if (this.playing) {
+      this.currentTime += ms * this.playbackRate;
+    }
+  }
 }
 
-function runtimeTrack(m: MorphTrack): Extract<MorphTrack, {mode: 'runtime'}> {
-  if (m.mode !== 'runtime') {
-    throw new Error('expected a runtime track');
-  }
-  return m;
+function fakeElement(): {
+  el: Element;
+  anim: FakeAnimation;
+  tick: (ms: number) => void;
+} {
+  const anim = new FakeAnimation();
+  const el = {getAnimations: () => [anim]} as unknown as Element;
+  return {
+    el,
+    anim,
+    tick: ms => {
+      anim.advance(ms);
+      vi.advanceTimersByTime(ms);
+    },
+  };
 }
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('Lottie import', () => {
   it('every fixture compiles with nothing unsupported', () => {
@@ -63,24 +87,12 @@ describe('Lottie import', () => {
     expect(o.css).toMatch(/stroke-dashoffset:/);
   });
 
-  it('path morphs are topology frames or runtime keys, never CSS d', () => {
-    const frames = compile(load('menu'), {name: 'm', morph: 'frames'});
+  it('path morphs are precomputed frames that CSS steps through, never CSS d', () => {
+    const frames = compile(load('menu'), {name: 'm'});
     expect(frames.report.morphTracks).toBe(2);
-    expect(frames.morphs.every(m => frameTrack(m).frames.length >= 2)).toBe(
-      true,
-    );
+    expect(frames.morphs.every(m => m.frames.length >= 2)).toBe(true);
     expect(frames.css).toMatch(/@property --f/);
-    const runtime = compile(load('menu'), {name: 'm', morph: 'runtime'});
-    expect(runtime.morphs.every(m => runtimeTrack(m).keys.length >= 2)).toBe(
-      true,
-    );
-    const cache: Record<number, string> = {};
-    const track = runtimeTrack(runtime.morphs[0]);
-    const d1 = morphPathAt(track, 5, cache);
-    expect(morphPathAt(track, 5, cache), 'cached').toBe(d1);
-    expect(d1, 'both modes produce the same path').toBe(
-      frameTrack(frames.morphs[0]).frames[5],
-    );
+    expect(frames.svg).toContain(frames.morphs[0].frames[5]);
   });
 
   it('reduced motion holds the rest frame; loop and duration are tokens', () => {
@@ -111,6 +123,65 @@ describe('Lottie import', () => {
     expect(compile(load('heart'), {name: 'h'}).svg).toMatch(
       /aria-hidden="true"/,
     );
+  });
+
+  it('escapes the title in the label and the title element', () => {
+    const svg = compile(load('heart'), {name: 'h', title: 'R&D "<like>"'}).svg;
+    const escaped = 'R&amp;D &quot;&lt;like&gt;&quot;';
+    expect(svg).toContain(
+      'role="img" aria-label="' + escaped + '"><title>' + escaped + '</title>',
+    );
+    // An already escaped title keeps its text: the name is "R&amp;D", not "R&D".
+    expect(compile(load('heart'), {name: 'h', title: 'R&amp;D'}).svg).toContain(
+      'aria-label="R&amp;amp;D"',
+    );
+  });
+
+  it('a segment stops at its end, at the current speed', () => {
+    vi.useFakeTimers();
+    const {el, anim, tick} = fakeElement();
+    const c = controls(el);
+    c.speed(2);
+    c.segment(0, 400);
+    tick(150);
+    expect(anim.playing, 'not yet at 400 ms of animation time').toBe(true);
+    tick(60);
+    expect(anim.playing).toBe(false);
+    expect(anim.currentTime).toBe(400);
+  });
+
+  it('a speed change during a segment moves its end timer', () => {
+    vi.useFakeTimers();
+    const {el, anim, tick} = fakeElement();
+    const c = controls(el);
+    c.segment(0, 400);
+    tick(100);
+    c.speed(0.5);
+    expect(anim.playbackRate).toBe(0.5);
+    tick(500);
+    expect(anim.playing, '300 ms of animation time left at half speed').toBe(
+      true,
+    );
+    tick(110);
+    expect(anim.playing).toBe(false);
+    expect(anim.currentTime).toBe(400);
+  });
+
+  it('a new segment or a reverse cancels the earlier segment timer', () => {
+    vi.useFakeTimers();
+    const {el, anim, tick} = fakeElement();
+    const c = controls(el);
+    c.segment(0, 100);
+    tick(50);
+    c.segment(0, 1000);
+    tick(200);
+    expect(anim.playing, 'the first segment does not stop the second').toBe(
+      true,
+    );
+    c.reverse();
+    tick(2000);
+    expect(anim.playing, 'no segment timer pauses a reverse').toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('a hold key and keys past the out point are sampled exactly', () => {

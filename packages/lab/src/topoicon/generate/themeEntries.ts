@@ -38,6 +38,8 @@ export interface ThemeVariant {
 export interface IconRequest {
   size?: string;
   variant?: string;
+  /** Accessible name. Without it the icon is decorative. */
+  title?: string;
 }
 
 export interface EntryInfo {
@@ -133,6 +135,7 @@ export function createIconEntries<Art>(
         size: s.px,
         weight: (v.weight || 0) + (s.weight || 0),
         colors: v.colors || s.colors || opts.colors,
+        title: request.title,
       });
       return render(result.svg, {name, size: sizeName, variant: vName, result});
     };

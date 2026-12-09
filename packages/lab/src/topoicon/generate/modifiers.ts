@@ -19,6 +19,8 @@ import {
   slivers,
 } from './modifierRaster';
 import type {Rect} from './modifierRaster';
+import {svgOpen} from './emit';
+import {escapeXml} from '../format/svgEscape';
 import type {IconColors, Loop, Point} from '../format/types';
 
 const GRID = 24;
@@ -62,7 +64,47 @@ const MAX_SLIVER_RECTS = 256;
 /** The default margin of a mark to the frame, in units. */
 export const MARGIN = DEFAULT_MARGIN;
 
-let idCounter = 0;
+interface MaskIdCounter {
+  next: number;
+}
+
+function isMaskIdCounter(value: unknown): value is MaskIdCounter {
+  return isRecord(value) && typeof value.next === 'number';
+}
+
+/**
+ * The value under `key` in this JavaScript realm, created on first use. A
+ * value that `accepts` rejects stays in place, and this copy keeps its own.
+ */
+function realmValue<T>(
+  key: symbol,
+  create: () => T,
+  accepts: (value: unknown) => value is T,
+): T {
+  const realm = globalThis as typeof globalThis & {[key: symbol]: unknown};
+  if (Object.hasOwn(realm, key)) {
+    const existing = realm[key];
+    return accepts(existing) ? existing : create();
+  }
+  const value = create();
+  realm[key] = value;
+  return value;
+}
+
+/**
+ * Mask ids must be unique in a document. Every copy of this module in the
+ * page, such as a swizzled copy and the package, shares one counter.
+ */
+const maskIds = realmValue(
+  Symbol.for('@astryxdesign/lab/topoicon/mask-ids/v1'),
+  (): MaskIdCounter => ({next: 0}),
+  isMaskIdCounter,
+);
+
+function nextMaskId(prefix: string | undefined): string {
+  maskIds.next += 1;
+  return (prefix || 'topo-mod') + '-' + maskIds.next;
+}
 
 type DiscCorner = 'br' | 'tr' | 'bl' | 'tl';
 
@@ -205,6 +247,8 @@ export interface ComposeOnSvgOptions extends GeometryOptions {
   markStroke?: number;
   baseStroke?: number;
   colors?: ModifierColors;
+  /** Accessible name. Without it the icon is decorative. */
+  title?: string;
 }
 
 /** The result of a modifier render. */
@@ -229,13 +273,6 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 function round2(v: number): number {
   const r = Math.round(v * 100) / 100;
   return Object.is(r, -0) ? 0 : r;
-}
-
-function escAttr(s: string): string {
-  return String(s)
-    .replace(/&/g, '&amp;')
-    .replace(/"/g, '&quot;')
-    .replace(/</g, '&lt;');
 }
 
 function numbersOf(t: string): number[] {
@@ -735,7 +772,7 @@ export function render(options: RenderOptions): ModifierResult {
     baseInner = baseInner.slice(title.length);
   }
   const loops = loopsOfD(pathDataOf(baseInner));
-  const id = (opts.idPrefix || 'topo-mod') + '-' + ++idCounter;
+  const id = escapeXml(nextMaskId(opts.idPrefix));
   // The outline decides the slash direction for every style, so that
   // outline and filled agree.
   if (
@@ -825,23 +862,20 @@ export function render(options: RenderOptions): ModifierResult {
       '" rx="' +
       round2(rx) +
       '" fill="';
-    // The clip reads --icon-level; the style attribute on <svg> sets a default.
+    // The clip reads --icon-level from the page or a theme. The option value
+    // is only the fallback, so an inherited value wins.
     const levelRect =
       rectAttrs +
-      escAttr(ink) +
+      escapeXml(ink) +
       '" class="topo-level" style="clip-path: inset(0 ' +
-      'calc((1 - clamp(0, var(--icon-level), 1)) * 100%) 0 0)"/>';
+      'calc((1 - clamp(0, var(--icon-level, ' +
+      lv +
+      '), 1)) * 100%) 0 0)"/>';
     // The optional track is the empty part of the level, without the clip.
     const track = colors.levelTrack
-      ? rectAttrs + escAttr(colors.levelTrack) + '"/>'
+      ? rectAttrs + escapeXml(colors.levelTrack) + '"/>'
       : '';
-    out.svg =
-      parts.open.replace(/^<svg/, '<svg style="--icon-level: ' + lv + '"') +
-      title +
-      baseInner +
-      track +
-      levelRect +
-      '</svg>';
+    out.svg = parts.open + title + baseInner + track + levelRect + '</svg>';
     return out;
   }
 
@@ -1020,7 +1054,7 @@ function composeMark(ctx: MarkContext): ModifierResult {
       circle +
       round2(g.r) +
       '" fill="' +
-      escAttr(colors.badge || ink) +
+      escapeXml(colors.badge || ink) +
       '" mask="url(#' +
       id +
       '-d)"/>';
@@ -1029,7 +1063,11 @@ function composeMark(ctx: MarkContext): ModifierResult {
       '<circle cx="' + round2(g.cx) + '" cy="' + round2(g.cy) + '" r="';
     knock = circle + round2(g.knockoutR) + '" fill="black"/>' + rectsSVG(extra);
     mark =
-      circle + round2(g.r) + '" fill="' + escAttr(colors.badge || ink) + '"/>';
+      circle +
+      round2(g.r) +
+      '" fill="' +
+      escapeXml(colors.badge || ink) +
+      '"/>';
   } else {
     const lineAttrs = 'stroke-linecap="' + g.cap + '" stroke-linejoin="round"';
     knock =
@@ -1038,7 +1076,7 @@ function composeMark(ctx: MarkContext): ModifierResult {
     mark = lineSVG(
       g.strokes,
       g.width,
-      'stroke="' + escAttr(ink) + '" ' + lineAttrs,
+      'stroke="' + escapeXml(ink) + '" ' + lineAttrs,
     );
   }
   out.svg =
@@ -1078,12 +1116,7 @@ export function composeOnSVG(o: ComposeOnSvgOptions): ModifierResult {
     svg: '',
   };
   const colors = o.colors ?? {};
-  const open =
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="' +
-    size +
-    '" height="' +
-    size +
-    '" aria-hidden="true" focusable="false">';
+  const open = svgOpen(size, {title: o.title});
   return composeMark({
     modifier: o.modifier,
     opts: o,
@@ -1096,7 +1129,7 @@ export function composeOnSVG(o: ComposeOnSvgOptions): ModifierResult {
     baseInner: o.inner,
     colors,
     ink: colors.ink || 'currentColor',
-    id: (o.idPrefix || 'topo-mod') + '-' + ++idCounter,
+    id: escapeXml(nextMaskId(o.idPrefix)),
     out,
   });
 }

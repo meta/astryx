@@ -8,7 +8,7 @@
  * @position Internal to Lab; colocated test for iconSet.ts
  */
 
-import {describe, expect, it} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 
 import {lucideModel} from '../__tests__/harness';
 import type {SetGlyph} from './glyphTypes';
@@ -94,6 +94,50 @@ describe('icon sets', () => {
     const r = S.render(S.standard, bell, {pixelGrid: 12, level: 0.5});
     expect(r.svg).toMatch(/crispEdges/);
     expect(r.warnings.some(w => /no "level" axis/.test(w))).toBe(true);
+  });
+
+  it('passes the title through and is decorative without one', () => {
+    const named = S.render(S.standard, bell, {title: 'R&D alerts'}).svg;
+    expect(named).toContain('role="img"><title>R&amp;D alerts</title>');
+    expect(named).not.toContain('aria-hidden');
+    const plain = S.render(S.standard, bell, {}).svg;
+    expect(plain).toContain('aria-hidden="true"');
+    expect(plain).not.toContain('role="img"');
+  });
+
+  it('adds the value-axis label to the accessible name', () => {
+    const battery: SetGlyph = {
+      ...bell,
+      name: 'battery',
+      axes: {level: {min: 0, max: 1, default: 1, label: 'Battery {percent}'}},
+    };
+    const labelled = S.render(S.standard, battery, {level: 0.6}).svg;
+    expect(labelled).toContain('role="img"><title>Battery 60%</title>');
+    const both = S.render(S.standard, battery, {level: 0.6, title: 'Phone'});
+    expect(both.svg).toContain('<title>Phone, Battery 60%</title>');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const pixel = S.render(S.standard, battery, {level: 0.6, pixelGrid: 12});
+    expect(pixel.svg).toContain('role="img"><title>Battery 60%</title>');
+    expect(
+      warn,
+      'a set axis is not an unknown glyph axis',
+    ).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('the pixel grid paints with the ink colour and has the same accessible output', () => {
+    const plain = S.render(S.standard, bell, {pixelGrid: 12}).svg;
+    expect(plain).toMatch(/<path d="[^"]+" fill="currentColor"\/>/);
+    expect(plain).toContain('aria-hidden="true" focusable="false"');
+    expect(plain).not.toContain('role="img"');
+    const inked = S.render(S.standard, bell, {
+      pixelGrid: 12,
+      colors: {ink: 'red'},
+      title: 'Bell',
+    }).svg;
+    expect(inked).toContain('fill="red"');
+    expect(inked).toContain('role="img"><title>Bell</title>');
+    expect(inked).not.toContain('aria-hidden');
   });
 
   it('a glyph can add its own deltas at given axis values', () => {

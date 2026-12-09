@@ -25,10 +25,10 @@ Status: in progress.
 | Area                    | Contract                                                                                                                                                                                                               |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Governing contract      | None. Lab only; no Core, theme or CLI contract changes.                                                                                                                                                                |
-| System behavior         | A glyph is a base topology plus ordered transforms and stored deltas. A generated variant replaces a drawn master only at overlap ≥ 0.97 with a matching structure (INV5); otherwise the drawing ships exactly (INV4). |
+| System behavior         | A glyph is a base topology plus ordered transforms and stored deltas. A generated variant replaces a drawn master only at overlap ≥ 0.97 with a matching structure (INV2); otherwise the drawing ships exactly (INV1). |
 | End-user impact         | People see icons that follow the theme's weight, fill, size, colour roles and motion, never clip or lose a part, and show the designer's drawing wherever generation would differ.                                     |
-| Builder impact          | A builder passes glyph data and axis values; the icon set owns the axes (INV8). No file per weight, style or modifier.                                                                                                 |
-| Compatibility/readiness | Additive, Lab only (canary). Draft. `spec:AST-087` lists weight and appearance axes as non-goals for Core; INV8–INV11 apply inside Lab only.                                                                           |
+| Builder impact          | A builder passes glyph data and axis values; the icon set owns the axes (INV5). No file per weight, style or modifier.                                                                                                 |
+| Compatibility/readiness | Additive, Lab only (canary). Draft. `spec:AST-087` lists weight and appearance axes as non-goals for Core; INV5–INV11 apply inside Lab only.                                                                           |
 | Review checks           | Reject a transform that closes a hole or gap, a generated variant shipped below the gate, an exact master re-encoded, an unnamed tuned number, per-frame script animation, or geometry that leaves the frame.          |
 | Governing rules         | None current; this record is the Lab draft.                                                                                                                                                                            |
 
@@ -61,9 +61,11 @@ about what one default SVG of it costs.
   (6) frame containment, (7) grid fit, (8) colour roles and animation. A
   transform is a pure function of a master and its parameters.
 - **Where transforms run.** Emitting a stored or cached path runs on every
-  render. Weight, size, filled weight and badges run once per
-  glyph and theme through a shared cache. Slash placement, disc corners, the
-  pixel grid and morph preparation run at build time and ship as paths.
+  render. Weight, size, filled weight and badges run once per glyph and
+  theme through a shared cache. The cache key holds every render option; a
+  request with an option the key does not know renders without the cache.
+  Slash placement, disc corners, the pixel grid and morph preparation run
+  at build time and ship as paths.
 
 ## Boundaries and invariants
 
@@ -144,7 +146,8 @@ invariant says otherwise.
   with the mark knocked out of it. Marks and gaps land on whole pixels at the
   target size, and the gap follows the base stroke, not the weight. No ink
   thinner than 0.5px or smaller than 0.25px² remains next to a knockout.
-  Level fills the largest hole and follows `--icon-level`.
+  Level fills the largest hole and follows an inherited `--icon-level`; the
+  level value of the render is only its fallback.
 - **INV16 — Value axes.** A value at an anchor renders that anchor's master
   exactly; a value between anchors is generated; `snap: 'anchors'` rounds to
   the nearest step. A meaningful value icon has `role="img"` and a label that
@@ -164,8 +167,10 @@ invariant says otherwise.
   per frame. With `prefers-reduced-motion: reduce`, a two-state animation
   becomes a cross-fade and a one-state motion becomes static.
 - **INV20 — Lottie import.** A Lottie file compiles to a static SVG at its rest
-  frame plus CSS keyframes, with no player. Colours map to colour roles and
-  stroke widths follow the weight axis. Unsupported features (expressions,
+  frame plus CSS keyframes, with no player. A path morph becomes
+  precomputed frames that CSS steps through. The imperative controls use
+  the Web Animations API and run no script per frame. Colours map to colour
+  roles and stroke widths follow the weight axis. Unsupported features (expressions,
   images, precomps, text, masks, mattes, time remap, 3D and others) are
   reported, never dropped silently.
 
@@ -173,7 +178,9 @@ invariant says otherwise.
 
 - **INV21 — Accessible output.** Ink defaults to `currentColor`. A decorative
   icon is hidden from assistive technology; an icon with a title has
-  `role="img"` and that accessible name.
+  `role="img"` and that accessible name. Every output path follows this
+  rule: the renderer, icon sets (the pixel grid too), modifiers, theme
+  entries and the Lottie import. Text in the markup is escaped.
 - **INV22 — Render cost.** At 4× CPU throttle, a stored or cached path renders
   within 0.1 ms per icon, a per-glyph build fits 8 ms, and a theme switch on a
   page of 100 icons (25 distinct) never blocks the main thread longer than
@@ -189,9 +196,10 @@ layout reviews INV1 and the decoder tests.
 
 Paths are under `packages/lab/src/topoicon/`.
 
-- `format/` — `types.ts`, `core.ts` and `decoder.ts`: the shared types, the
-  packed model container, exact-path emit and the loop decoder. It imports
-  nothing from the other folders.
+- `format/` — `types.ts`, `core.ts`, `decoder.ts` and `svgEscape.ts`: the
+  shared types, the packed model container, exact-path emit, the loop decoder
+  and the one SVG escape every module uses. It imports nothing from the
+  other folders.
 - `generate/` — `renderer.ts`, `offset.ts`, `geometry.ts` and `emit.ts`: the
   transform pipeline and SVG emit; `modulate.ts`, `pointDelta.ts`,
   `pointDeltaEncode.ts`, `fillMorph.ts` and `variantBuild.ts`: weight
@@ -219,10 +227,11 @@ Paths are under `packages/lab/src/topoicon/`.
 
 | Invariant  | Evidence                                                              | Failure signal                                |
 | ---------- | --------------------------------------------------------------------- | --------------------------------------------- |
-| INV1–INV3  | `core.test.ts`, `decoder.test.ts`, `pointDelta` tests                 | A re-encoded exact path or a delta over 0.02u |
+| INV1–INV3  | `core.test.ts`, `exactMasters.test.ts`, `modulate.test.ts`            | A re-encoded exact path or a delta over 0.02u |
 | INV5–INV8  | `iconSet.test.ts`, `glyphTypes.test.ts`                               | An undeclared axis type-checks                |
 | INV9–INV14 | `renderer.test.ts`, `modulate.test.ts`, `invariants.test.ts`          | A closed hole or a clipped variant            |
 | INV15      | `modifiers.test.ts`                                                   | A sliver next to a knockout                   |
 | INV17      | `pixel.test.ts`                                                       | A lost part or a closed counter               |
 | INV18      | `colorRoles.test.ts`                                                  | An authored role overridden                   |
 | INV19–20   | `animator.test.ts`, `frameAnimations.test.ts`, `lottieImport.test.ts` | A part that fuses mid-tween                   |
+| INV21      | `rendererA11y.test.ts`, `iconSet.test.ts`, `modifiers.test.ts`        | A titled icon without a name                  |

@@ -3,12 +3,11 @@
 /**
  * @file decoder.test.ts
  * @input Lucide, Heroicons and exact-path model fixtures
- * @output Tests the loop decode, the compact path writer round trip and
- *   the exact masters of a decoded model
+ * @output Tests the loop decode and the compact path writer round trip
  * @position Internal to Lab; colocated test for decoder.ts
  *
  * The compact path data must describe the same 0.01u points as the
- * decoded master, and exact masters must keep their source path data.
+ * decoded master.
  */
 
 import fs from 'node:fs';
@@ -17,13 +16,12 @@ import {fileURLToPath} from 'node:url';
 import {describe, expect, it} from 'vitest';
 
 import * as V3 from './decoder';
-import type {DecodedIcon, DecodedModel} from './decoder';
-import {loopArea, resolveMaster, renderIcon} from '../generate/renderer';
+import type {DecodedIcon} from './decoder';
+import {loopArea, renderIcon} from '../generate/renderer';
 import type {Master} from './types';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURES = path.join(HERE, '..', '__fixtures__');
-const EXACT = path.join(FIXTURES, 'exact');
 
 const readModel = (file: string): Uint8Array =>
   new Uint8Array(fs.readFileSync(file));
@@ -153,89 +151,5 @@ describe('decoder', () => {
         [50, 2010],
       ],
     ]);
-  });
-});
-
-interface FamilyFile {
-  weight: number;
-  style: string;
-  source: 'exact' | 'generated';
-  svg: string;
-}
-
-/** Writes each icon as one file per style and weight, as an asset export does. */
-function exportFamily(
-  model: DecodedModel,
-  opts: {styles: string; weights: string; names: string},
-): FamilyFile[] {
-  const styles = opts.styles.split(',');
-  const weights = opts.weights.split(',').map(Number);
-  const size = 24;
-  const stroke = (w: number): number => 2 + ((w - 500) / 100) * 0.25;
-  const files: FamilyFile[] = [];
-  for (const name of opts.names.split(',')) {
-    const icon = model.icons[name];
-    for (const style of styles) {
-      for (const weight of weights) {
-        const pick = resolveMaster(icon, {style, weight, size}, stroke);
-        if (
-          !icon.variants[pick.variant] ||
-          pick.variant.split(/[@/]/)[0] !== style
-        ) {
-          continue;
-        }
-        const r = renderIcon({
-          icon,
-          variant: pick.variant,
-          weight: pick.weight,
-          size,
-        });
-        files.push({
-          weight,
-          style,
-          source: r.exact ? 'exact' : 'generated',
-          svg: r.svg,
-        });
-      }
-    }
-  }
-  return files;
-}
-
-describe('decoded exact masters', () => {
-  const model = V3.decodeModel(
-    V3.parse(readModel(path.join(EXACT, 'exact-v4.bin'))),
-  );
-  const nums = (d: string): Array<string | number> =>
-    (d.match(/[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)/g) || []).map(t =>
-      /[A-Za-z]/.test(t) ? t : Number(t),
-    );
-  const allD = (svg: string): string[] =>
-    [...svg.matchAll(/ d="([^"]+)"/g)].map(m => m[1]);
-
-  it('exact masters are written unchanged; other weights are generated', () => {
-    const files = exportFamily(model, {
-      styles: 'filled',
-      weights: '500,600,700',
-      names: 'house',
-    });
-    const by = Object.fromEntries(files.map(f => [f.weight, f]));
-    expect(by[500].source).toBe('exact');
-    // The house icon has a 700 master.
-    expect(by[700].source).toBe('exact');
-    expect(by[600].source).toBe('generated');
-    const src = allD(
-      fs.readFileSync(path.join(EXACT, 'house-filled.svg'), 'utf8'),
-    ).map(nums);
-    expect(allD(by[500].svg).map(nums)).toEqual(src);
-  });
-
-  it('a style the icon does not have is skipped, not faked', () => {
-    const files = exportFamily(model, {
-      styles: 'outline,filled',
-      weights: '500',
-      names: 'heart',
-    });
-    expect(files.map(f => f.style)).toEqual(['filled']);
   });
 });

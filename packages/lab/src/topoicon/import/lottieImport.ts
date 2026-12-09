@@ -3,15 +3,17 @@
 /**
  * @file lottieImport.ts
  * @input A Lottie animation (parsed JSON) and compile options
- * @output Exports compile, controls, play, pauseOffscreen, sample, pathD, morphPathAt
+ * @output Exports compile, controls, pauseOffscreen, sample and pathD
  * @position Internal to Lab; converts Lottie icon animations to SVG plus native CSS
  *
  * Compiles a Lottie animation to static SVG markup and CSS @keyframes, so the
- * browser animates the icon with no player. Path morphs never animate the CSS
- * `d` property: they become precomputed frames that CSS steps through, or
- * vertex keys for the small runtime in this file. Unsupported features are
- * reported with a handling note.
+ * browser animates the icon with no player and no per-frame script. Path
+ * morphs never animate the CSS `d` property: they become precomputed frames
+ * that CSS steps through. Unsupported features are reported with a handling
+ * note.
  */
+
+import {escapeXml} from '../format/svgEscape';
 
 /** A cubic-bezier handle of a keyframe. */
 export interface LottieEase {
@@ -437,8 +439,6 @@ function transformCSS(tr: LottieTransform, t: number): string {
 export interface CompileOptions {
   /** Class name stem; default the animation name. */
   name?: string;
-  /** Path morphs as precomputed CSS frames (default) or runtime vertex keys. */
-  morph?: 'frames' | 'runtime';
   /** Frame for the static SVG and for reduced motion; default the in point. */
   rest?: number;
   /** Rendered width and height in pixels; default 24. */
@@ -466,19 +466,13 @@ export interface CompileReport {
   morphTracks: number;
 }
 
-/** One vertex key of a runtime morph track. */
-export interface MorphKey {
-  t: number;
-  s: LottiePath | null;
-  o?: LottieEase;
-  i?: LottieEase;
-  h?: number;
+/** A path morph as CSS flipbook frames: one path per frame from t0 to t1. */
+export interface MorphTrack {
+  pid: string;
+  t0: number;
+  t1: number;
+  frames: string[];
 }
-
-/** A path morph: CSS flipbook frames or runtime vertex keys. */
-export type MorphTrack =
-  | {pid: string; mode: 'frames'; t0: number; t1: number; frames: string[]}
-  | {pid: string; mode: 'runtime'; t0: number; t1: number; keys: MorphKey[]};
 
 /** The compiled animation. */
 export interface CompileResult {
@@ -511,7 +505,6 @@ export function compile(
   const op = json.op || ip + 1;
   const dur = (op - ip) / fr;
   const rest = o.rest === undefined ? ip : o.rest;
-  const morphMode = o.morph || 'frames';
   const report: CompileReport = {
     name,
     frames: op - ip,
@@ -654,25 +647,15 @@ export function compile(
     return r3(first(sample(p, t)) / 100);
   }
 
-  /** Path morph: precomputed frames (CSS flipbook) or runtime vertex keys. */
+  /** Path morph: precomputed frames for a CSS flipbook. */
   function morphTrack(ks: AnimatedProp, pid: string): MorphTrack {
     const t0 = ks.k[0].t;
     const t1 = ks.k[ks.k.length - 1].t;
-    if (morphMode === 'runtime') {
-      const keys = ks.k.map(kf => ({
-        t: kf.t,
-        s: kf.s ? pathOf(kf.s) : null,
-        o: kf.o,
-        i: kf.i,
-        h: kf.h,
-      }));
-      return {pid, mode: 'runtime', t0, t1, keys};
-    }
     const frames: string[] = [];
     for (let t = t0; t <= t1 + 1e-9; t += 1) {
       frames.push(pathD(pathOf(sample(ks, t))));
     }
-    return {pid, mode: 'frames', t0, t1, frames};
+    return {pid, t0, t1, frames};
   }
 
   /** A group: collects geometry, then paints it with the group's fill and stroke. */
@@ -1061,9 +1044,6 @@ export function compile(
 
   // Morph flipbooks: each precomputed frame is a path, and CSS shows one at a time.
   for (const m of morphs) {
-    if (m.mode !== 'frames') {
-      continue;
-    }
     const n = m.frames.length;
     const fb = m.pid + 'f';
     const kname = cls + '-' + uid++;
@@ -1131,9 +1111,9 @@ export function compile(
   const size = o.size || 24;
   const a11y = o.title
     ? ' role="img" aria-label="' +
-      String(o.title).replace(/"/g, '&quot;') +
+      escapeXml(o.title) +
       '"><title>' +
-      String(o.title).replace(/</g, '&lt;') +
+      escapeXml(o.title) +
       '</title'
     : ' aria-hidden="true" focusable="false"';
   const svg =
@@ -1155,9 +1135,6 @@ export function compile(
   const style = keyframes
     .concat(css.filter((x, i, a) => a.indexOf(x) === i))
     .join('\n');
-  if (morphs.some(m => m.mode === 'runtime')) {
-    report.supported.push('runtime morph tracks: call play(svg, out.morphs)');
-  }
   return {svg, css: style, morphs, report, duration: dur};
 }
 
@@ -1176,40 +1153,91 @@ export interface LottieControls {
   finished: () => Promise<Animation[]>;
 }
 
-/** Imperative controls through the Web Animations API (no player). */
+/**
+ * Imperative controls through the Web Animations API (no player). The
+ * controls own the one timer that ends a segment. Every other control
+ * cancels it, and `speed` moves it to the new rate.
+ */
 export function controls(el: Element): LottieControls {
   const anims = (): Animation[] =>
     typeof el.getAnimations === 'function'
       ? el.getAnimations({subtree: true})
       : [];
-  return {
-    play: () => anims().forEach(a => a.play()),
-    pause: () => anims().forEach(a => a.pause()),
-    seek: ms =>
-      anims().forEach(a => {
-        a.currentTime = ms;
-      }),
-    speed: r =>
-      anims().forEach(a => {
-        a.playbackRate = r;
-      }),
-    reverse: () => anims().forEach(a => a.reverse()),
-    segment: (fromMs, toMs) => {
-      for (const a of anims()) {
-        a.currentTime = fromMs;
-        a.playbackRate =
-          toMs >= fromMs
-            ? Math.abs(a.playbackRate || 1)
-            : -Math.abs(a.playbackRate || 1);
-        a.play();
-      }
-      const stop = (): void => {
+  let segmentEnd: number | null = null;
+  let segmentDirection = 1;
+  let segmentTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function cancelSegment(): void {
+    clearTimeout(segmentTimer);
+    segmentTimer = undefined;
+    segmentEnd = null;
+  }
+
+  /** Ends the segment when the animations reach its end at their rate. */
+  function scheduleSegmentEnd(): void {
+    clearTimeout(segmentTimer);
+    segmentTimer = undefined;
+    const end = segmentEnd;
+    const lead = anims()[0];
+    if (end === null || !lead) {
+      segmentEnd = null;
+      return;
+    }
+    const rate = Math.abs(lead.playbackRate);
+    if (!rate) {
+      // At speed 0 nothing moves; the next speed() schedules the end.
+      return;
+    }
+    const now = typeof lead.currentTime === 'number' ? lead.currentTime : end;
+    segmentTimer = setTimeout(
+      () => {
+        segmentTimer = undefined;
+        segmentEnd = null;
         for (const a of anims()) {
           a.pause();
-          a.currentTime = toMs;
+          a.currentTime = end;
         }
-      };
-      setTimeout(stop, Math.abs(toMs - fromMs));
+      },
+      Math.abs(end - now) / rate,
+    );
+  }
+
+  return {
+    play: () => {
+      cancelSegment();
+      anims().forEach(a => a.play());
+    },
+    pause: () => {
+      cancelSegment();
+      anims().forEach(a => a.pause());
+    },
+    seek: ms => {
+      cancelSegment();
+      anims().forEach(a => {
+        a.currentTime = ms;
+      });
+    },
+    speed: r => {
+      // During a segment the rate keeps the segment's direction.
+      const rate = segmentEnd === null ? r : segmentDirection * Math.abs(r);
+      anims().forEach(a => {
+        a.playbackRate = rate;
+      });
+      scheduleSegmentEnd();
+    },
+    reverse: () => {
+      cancelSegment();
+      anims().forEach(a => a.reverse());
+    },
+    segment: (fromMs, toMs) => {
+      segmentDirection = toMs >= fromMs ? 1 : -1;
+      segmentEnd = toMs;
+      for (const a of anims()) {
+        a.currentTime = fromMs;
+        a.playbackRate = segmentDirection * Math.abs(a.playbackRate || 1);
+        a.play();
+      }
+      scheduleSegmentEnd();
     },
     finished: () => Promise.all(anims().map(a => a.finished)),
   };
@@ -1236,73 +1264,4 @@ export function pauseOffscreen(el: Element): {disconnect: () => void} {
   });
   io.observe(el);
   return io;
-}
-
-/**
- * Path data of a runtime morph track at frame `t` (rounded). Each frame is
- * computed once and kept in `cache`.
- */
-export function morphPathAt(
-  track: {t0: number; t1: number; keys: MorphKey[]},
-  t: number,
-  cache?: Record<number, string>,
-): string {
-  const f = Math.round(t);
-  if (cache && cache[f]) {
-    return cache[f];
-  }
-  const ks: AnimatedProp = {a: 1, k: track.keys};
-  const d = pathD(
-    pathOf(sample(ks, Math.max(track.t0, Math.min(track.t1, f)))),
-  );
-  if (cache) {
-    cache[f] = d;
-  }
-  return d;
-}
-
-/**
- * Small runtime for morph tracks compiled with `morph: 'runtime'`. It sets
- * the `d` attribute of each morph path once per animation frame.
- */
-export function play(
-  svgEl: Element,
-  morphs: MorphTrack[],
-  fps: number,
-  durationS: number,
-): {stop: () => void} {
-  const caches = morphs.map((): Record<number, string> => ({}));
-  let start: number | null = null;
-  let stopped = false;
-  const reduce =
-    typeof matchMedia === 'function' &&
-    matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (reduce || typeof requestAnimationFrame !== 'function') {
-    return {stop: () => {}};
-  }
-  function tick(now: number): void {
-    if (stopped) {
-      return;
-    }
-    if (start === null) {
-      start = now;
-    }
-    const t = (((now - start) / 1000) % durationS) * fps;
-    morphs.forEach((m, i) => {
-      if (m.mode !== 'runtime') {
-        return;
-      }
-      const p = svgEl.querySelector('.' + m.pid);
-      if (p) {
-        p.setAttribute('d', morphPathAt(m, t, caches[i]));
-      }
-    });
-    requestAnimationFrame(tick);
-  }
-  requestAnimationFrame(tick);
-  return {
-    stop: () => {
-      stopped = true;
-    },
-  };
 }

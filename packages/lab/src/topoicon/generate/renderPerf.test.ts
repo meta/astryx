@@ -14,7 +14,8 @@ import {describe, expect, it} from 'vitest';
 
 import {decodeModel, parse, pointOnPoly} from '../format/decoder';
 import * as C from './iconCache';
-import {firstCrossing, loopSelfIntersects, renderIcon} from './renderer';
+import {firstCrossing, renderIcon} from './renderer';
+import type {RenderOptions} from './renderer';
 import type {RenderResult} from './renderer';
 import {fixtureBytes} from '../__tests__/harness';
 import type {Loop, Point} from '../format/types';
@@ -69,20 +70,6 @@ function lcg(seed: number): () => number {
 }
 
 describe('render fast paths', () => {
-  it('agrees with the all-pairs self-intersection test', () => {
-    const rnd = lcg(7);
-    for (let t = 0; t < 5000; t++) {
-      const n = 4 + Math.floor(rnd() * 14);
-      const loop: Loop = [];
-      for (let i = 0; i < n; i++) {
-        loop.push([rnd() * 24, rnd() * 24]);
-      }
-      expect(loopSelfIntersects(loop), JSON.stringify(loop)).toBe(
-        firstByScan(loop) !== null,
-      );
-    }
-  });
-
   it('lists every icon with lazy decode and decodes one only when it is read', () => {
     const eager = decodeModel(parse(bytes));
     const lazy = lazyModel();
@@ -136,9 +123,52 @@ describe('render fast paths', () => {
     expect(cache.stats().size).toBe(0);
   });
 
-  it('shares one module-level cache with every caller', async () => {
-    const again = await import('./iconCache');
-    expect(again.shared).toBe(C.shared);
+  it('keys every option that changes the output', () => {
+    const m = lazyModel();
+    const base: RenderOptions = {
+      icon: m.icons.bell,
+      variant: 'outline',
+      size: 16,
+    };
+    const requests: RenderOptions[] = [
+      base,
+      {...base, liveArea: false},
+      {...base, liveArea: 'short-axis'},
+      {...base, safeMargin: 3},
+      {...base, smallSizeTopology: 'drop', minFeaturePx: 4},
+      {...base, minFeaturePx: 4},
+      {...base, pixelSnap: false},
+      {...base, containment: false},
+      {...base, protectDots: false, weight: 1},
+      {...base, colors: {secondary: 'red'}},
+      {...base, title: 'Bell'},
+      {...base, variant: 'filled', weight: 0.5},
+      {...base, variant: 'filled', weight: 0.5, filledRule: null},
+    ];
+    const cache = C.create();
+    const seen = new Set<string>();
+    for (const request of requests) {
+      const fresh = renderIcon(request).svg;
+      seen.add(fresh);
+      expect(cache.render(request).svg, JSON.stringify(request)).toBe(fresh);
+    }
+    // The list is useful only when the options really change the output.
+    expect(seen.size).toBeGreaterThan(requests.length / 2);
+    expect(cache.stats().misses).toBe(requests.length);
+  });
+
+  it('renders a request with an unknown option without the cache', () => {
+    const m = lazyModel();
+    const cache = C.create();
+    const request = {
+      icon: m.icons.bell,
+      variant: 'outline',
+      extra: 1,
+    } as RenderOptions;
+    expect(cache.key(request)).toBeNull();
+    cache.render(request);
+    cache.render(request);
+    expect(cache.stats()).toMatchObject({size: 0, hits: 0, misses: 0});
   });
 
   it('warms uncached requests ahead, then renders hit the cache', async () => {

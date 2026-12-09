@@ -10,6 +10,7 @@
  * Bezier records) and emits the stored exact paths of a variant as SVG.
  */
 
+import {escapeXml} from './svgEscape';
 import type {
   ColorRole,
   Coloring,
@@ -519,17 +520,6 @@ export function parse(input: Uint8Array | ArrayBuffer): Model {
 const DEFAULT_INK = 'currentColor';
 const DEFAULT_SECONDARY = 'var(--icon-secondary, currentColor)';
 
-function escAttr(s: unknown): string {
-  return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
-}
-
-function escapeText(text: unknown): string {
-  return String(text)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-}
-
 /** Options for {@link svg}. */
 export interface CoreSvgOptions {
   /** Rendered width and height in pixels. Default: the master's own grid. */
@@ -561,7 +551,7 @@ export function svg(
   const size = o.size === undefined ? grid : o.size;
   const a11y =
     typeof o.title === 'string' && o.title
-      ? ' role="img"><title>' + escapeText(o.title) + '</title>'
+      ? ' role="img"><title>' + escapeXml(o.title) + '</title>'
       : ' aria-hidden="true" focusable="false">';
   let out =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' +
@@ -578,9 +568,9 @@ export function svg(
   for (const p of exact) {
     out +=
       '<path d="' +
-      escAttr(p.d) +
+      escapeXml(p.d) +
       '" fill="' +
-      escAttr(p.role === 'secondary' ? secondary : ink) +
+      escapeXml(p.role === 'secondary' ? secondary : ink) +
       '"' +
       (p.rule === 'evenodd' ? ' fill-rule="evenodd"' : '') +
       '/>';

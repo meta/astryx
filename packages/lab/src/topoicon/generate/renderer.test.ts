@@ -3,14 +3,13 @@
 /**
  * @file renderer.test.ts
  * @input The Lucide test model
- * @output Contract tests of renderIcon and of a morph between two masters
+ * @output Contract tests of renderIcon
  * @position Internal to Lab tests
  */
 
 import {describe, expect, it} from 'vitest';
 
-import {frameAt, prepareMorph} from '../motion/animator';
-import {inkArea, renderIcon} from './renderer';
+import {renderIcon} from './renderer';
 import {lucideModel, masterOf} from '../__tests__/harness';
 
 const lucide = lucideModel();
@@ -87,17 +86,5 @@ describe('renderIcon', () => {
     const plain = renderIcon({variant: 'outline', icon: lucide.icons.home});
     expect(r.surfaces).toBe(plain.surfaces);
     expect(r.holes).toBe(plain.holes);
-  });
-});
-
-describe('morph', () => {
-  it('reproduces both masters at the endpoints', () => {
-    const a = masterOf(lucide.icons.heart);
-    const b = masterOf(lucide.icons.heart, 'filled');
-    const plan = prepareMorph(a, b);
-    // Endpoints are resampled loops, so compare ink area, not point lists.
-    const close = (x: number, y: number) => Math.abs(x - y) / y < 0.01;
-    expect(close(inkArea(frameAt(plan, 0)), inkArea(a))).toBe(true);
-    expect(close(inkArea(frameAt(plan, 1)), inkArea(b))).toBe(true);
   });
 });

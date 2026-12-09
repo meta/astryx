@@ -4,7 +4,7 @@
  * @file animator.ts
  * @input Two masters (`{surfaces}`) and a time `t` in [0, 1]
  * @output Exports morphFrame, prepareMorph, frameAt, switchFrame,
- *   animateSwitch, signature, sameSignature and the alignment internals
+ *   signature, sameSignature and the alignment internals
  * @position Internal to Lab; the renderer draws the frames it returns
  *
  * Morphs one icon structure into another. Matched loops are resampled to a
@@ -790,7 +790,7 @@ export function frameAt(plan: MorphPlan, time: number): MorphFrame {
   };
 }
 
-// Per-frame calls reuse the alignment plan of each (A, B) pair.
+// Repeat calls reuse the alignment plan of each (A, B) pair.
 const planCache = new WeakMap<MorphMaster, WeakMap<MorphMaster, MorphPlan>>();
 
 function cachedPlan(masterA: MorphMaster, masterB: MorphMaster): MorphPlan {
@@ -857,83 +857,5 @@ export function switchFrame(
     t,
     switched: t >= keyT,
     keyT,
-  };
-}
-
-/** Options for {@link animateSwitch}. */
-export interface AnimateSwitchOptions {
-  /** Duration in milliseconds. Default 600. */
-  duration?: number;
-  onFrame?: (frame: MorphFrame, t: number) => void;
-  onDone?: (frame: MorphFrame) => void;
-  /** Maps raw progress to eased progress. Default smootherstep; `null` is linear. */
-  easing?: ((x: number) => number) | null;
-}
-
-/** The handle that {@link animateSwitch} returns. */
-export interface AnimationHandle {
-  /** Stops the loop. `onDone` is not called. */
-  cancel: () => void;
-  plan: MorphPlan;
-}
-
-/**
- * Animates from one master to another with requestAnimationFrame, or with
- * a 16 ms timer where requestAnimationFrame does not exist.
- */
-export function animateSwitch(
-  from: MorphMaster,
-  to: MorphMaster,
-  opts: AnimateSwitchOptions = {},
-): AnimationHandle {
-  const duration = opts.duration ?? 600;
-  const onFrame = opts.onFrame ?? (() => {});
-  const onDone = opts.onDone ?? (() => {});
-  const easing = opts.easing === undefined ? smootherstep : opts.easing;
-  const plan = cachedPlan(from, to);
-  let cancelled = false;
-  const hasRaf = typeof requestAnimationFrame !== 'undefined';
-  const schedule = (cb: () => void): unknown =>
-    hasRaf ? requestAnimationFrame(cb) : setTimeout(cb, 16);
-  const unschedule = (handle: unknown): void => {
-    if (hasRaf && typeof cancelAnimationFrame !== 'undefined') {
-      cancelAnimationFrame(handle as number);
-    } else {
-      clearTimeout(handle as ReturnType<typeof setTimeout>);
-    }
-  };
-  // The timer fallback gives no timestamp, so the tick reads its own clock.
-  const now =
-    typeof performance !== 'undefined' && typeof performance.now === 'function'
-      ? () => performance.now()
-      : Date.now;
-  let start: number | null = null;
-  let handle: unknown = null;
-  function tick(): void {
-    if (cancelled) {
-      return;
-    }
-    const current = now();
-    if (start === null) {
-      start = current;
-    }
-    const raw = duration <= 0 ? 1 : Math.min(1, (current - start) / duration);
-    const t = easing ? easing(raw) : raw;
-    onFrame(frameAt(plan, t), t);
-    if (raw < 1) {
-      handle = schedule(tick);
-    } else {
-      onDone(frameAt(plan, 1));
-    }
-  }
-  handle = schedule(tick);
-  return {
-    cancel: () => {
-      cancelled = true;
-      if (handle !== null) {
-        unschedule(handle);
-      }
-    },
-    plan,
   };
 }

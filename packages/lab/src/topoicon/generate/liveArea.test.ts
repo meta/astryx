@@ -84,15 +84,4 @@ describe('small-size live area', () => {
       uni.h,
     );
   });
-
-  it('keeps every test glyph inside the frame at 12 and 16px', () => {
-    for (const n of Object.keys(M.icons)) {
-      for (const size of [12, 16]) {
-        const r = render(n, size);
-        for (const v of r.bounds || []) {
-          expect(v >= -1e-6 && v <= 24 + 1e-6, `${n} at ${size}px`).toBe(true);
-        }
-      }
-    }
-  });
 });

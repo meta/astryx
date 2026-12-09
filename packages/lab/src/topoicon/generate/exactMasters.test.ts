@@ -110,6 +110,18 @@ describe('exact masters', () => {
     expect(Math.abs(mid.weight - 0.125)).toBeLessThan(1e-9);
   });
 
+  it('resolveMaster never answers a style the icon does not have with another style', () => {
+    const heart = model.icons.heart;
+    expect(Object.keys(heart.variants)).not.toContain('outline');
+    const pick = resolveMaster(heart, {
+      style: 'outline',
+      weight: 500,
+      size: 24,
+    });
+    expect(pick).toEqual({variant: 'outline', weight: 0, exact: false});
+    expect(heart.variants[pick.variant]).toBeUndefined();
+  });
+
   it('shipped models decode unchanged (no exact data)', () => {
     const lucide = lucideModel();
     const outline = lucide.icons.heart.variants.outline;

@@ -25,8 +25,10 @@ import type {
   StandardSet,
   Transform,
 } from './glyphTypes';
+import {DEFAULT_INK, svgOpen} from './emit';
 import {pixelate} from './pixel';
 import {renderIcon, resolveMaster, type RenderOptions} from './renderer';
+import {escapeXml} from '../format/svgEscape';
 import type {IconColors} from '../format/types';
 
 /** Props that are not axes. */
@@ -45,6 +47,11 @@ export interface SetRenderProps {
   variant?: string;
   size?: number;
   colors?: IconColors;
+  /**
+   * Accessible name. A glyph value axis with a label adds the value to the
+   * name. Without a title or a value label the icon is decorative.
+   */
+  title?: string;
   [axis: string]: unknown;
 }
 
@@ -247,11 +254,25 @@ export function render(
   opts.variant = variant;
   opts.weight = delta;
   // The glyph's own value axes: CSS custom properties; the values reach assistive technology through the label.
+  let valueLabel: string | null = null;
   if (glyphAxes) {
-    const res = resolveAxes(glyph, p, {dev: true});
+    // The set's own axes are not glyph axes, so they must not warn here.
+    const glyphProps: Record<string, unknown> = {};
+    Object.keys(p).forEach(k => {
+      if (!hasKey(set.axes, k)) {
+        glyphProps[k] = p[k];
+      }
+    });
+    const res = resolveAxes(glyph, glyphProps, {dev: true});
     Object.keys(res.style).forEach(k => {
       cssVars[k] = res.style[k];
     });
+    valueLabel = res.label;
+  }
+  const title =
+    [p.title, valueLabel].filter(part => !!part).join(', ') || undefined;
+  if (title) {
+    opts.title = title;
   }
   let svg: string;
   if (pixelGrid) {
@@ -261,12 +282,14 @@ export function render(
       stroke: 2 + 2 * delta,
     });
     svg =
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="' +
-      ctx.size +
-      '" height="' +
-      ctx.size +
-      '" shape-rendering="crispEdges" aria-hidden="true"><path d="' +
-      px.d +
+      svgOpen(ctx.size, {title}).replace(
+        /^<svg /,
+        '<svg shape-rendering="crispEdges" ',
+      ) +
+      '<path d="' +
+      escapeXml(px.d) +
+      '" fill="' +
+      escapeXml((p.colors && p.colors.ink) || DEFAULT_INK) +
       '"/></svg>';
   } else {
     const r = renderIcon(opts);

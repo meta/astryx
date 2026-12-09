@@ -210,13 +210,44 @@ describe('modifiers', () => {
     expect(run('message-circle', 'badge').flags).toEqual([]);
   });
 
-  it('level is a CSS clip driven by --icon-level', () => {
+  it('level is a CSS clip driven by --icon-level, with the option value as its fallback', () => {
     const out = run('battery', 'level', {level: 0.4});
-    expect(out.svg).toMatch(/style="--icon-level: 0\.4"/);
     expect(out.svg).toMatch(
-      /clip-path: inset\(0 calc\(\(1 - clamp\(0, var\(--icon-level\), 1\)\) \* 100%\) 0 0\)/,
+      /clip-path: inset\(0 calc\(\(1 - clamp\(0, var\(--icon-level, 0\.4\), 1\)\) \* 100%\) 0 0\)/,
     );
+    // No inline value on the <svg>, so a value from a theme or a wrapper wins.
+    expect(out.svg.slice(0, out.svg.indexOf('>'))).not.toMatch(/icon-level/);
     expect(() => run('minus', 'level')).toThrow(/hole/);
+  });
+
+  it('mask ids continue the counter that another copy of the module shares', () => {
+    const shared = (globalThis as unknown as Record<symbol, {next: number}>)[
+      Symbol.for('@astryxdesign/lab/topoicon/mask-ids/v1')
+    ];
+    shared.next = 1000;
+    const out = run('bell', 'slash');
+    expect(out.svg).toContain('<mask id="topo-mod-1001"');
+    expect(shared.next).toBe(1001);
+  });
+
+  it('escapes a title and an id prefix, and composeOnSVG names the icon only with a title', () => {
+    const named = run('bell', 'slash', {
+      title: 'R&D <alerts>',
+      idPrefix: 'a"b',
+    });
+    expect(named.svg).toContain('<title>R&amp;D &lt;alerts&gt;</title>');
+    expect(named.svg).toMatch(/<mask id="a&quot;b-\d+"/);
+    const drawn = {
+      modifier: 'slash',
+      inner: '<path d="M4 4h16v16H4z"/>',
+      loops: [sq(4, 4, 20, 20)],
+    };
+    const decorative = composeOnSVG(drawn).svg;
+    expect(decorative).toContain('aria-hidden="true"');
+    expect(decorative).not.toContain('role="img"');
+    const titled = composeOnSVG({...drawn, title: 'R&D'}).svg;
+    expect(titled).toContain('role="img"><title>R&amp;D</title>');
+    expect(titled).not.toContain('aria-hidden');
   });
 
   it('the level fill is at least one stroke thick; its gap is the base stroke unless clamped and flagged', () => {

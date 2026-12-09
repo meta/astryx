@@ -65,6 +65,12 @@ describe('theme entries', () => {
     );
   });
 
+  it('passes the title through, and is decorative without one', () => {
+    const named = theme.icons.heart({size: 'md', title: 'Like'});
+    expect(named).toContain('role="img"><title>Like</title>');
+    expect(theme.icons.heart({size: 'md'})).toContain('aria-hidden="true"');
+  });
+
   it('is pure: the same request returns the same artwork', () => {
     expect(theme.icons.bell({size: 'xsm', variant: 'filled'})).toBe(
       theme.icons.bell({size: 'xsm', variant: 'filled'}),
