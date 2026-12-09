@@ -194,8 +194,8 @@ CI's checks; it does not reproduce a reviewer's judgment.
 
 First apply the protocol above: one primary intent, no tagalongs, and
 specifications last. Then check each item that the report lists. Item d applies
-to every pull request. The report checks items i to l automatically and lists
-each finding at its file and line.
+to every pull request. The report checks items i to l automatically (item j
+in part, as it says) and lists each finding at its file and line.
 
 - **a. API delta.** A current record decides each added or changed row of the
   pull request's API delta, which the review bot posts at the start of its
@@ -270,8 +270,7 @@ each finding at its file and line.
   `subscribeInput`, `useDevWarning`, or `parentAcrossShadow`
   ([`architecture:react-component-runtime`](../architecture/react-component-runtime.md#boundaries-and-invariants)
   INV16).
-- **j. Effects (automatic).** Interaction logic lives in callbacks, and no
-  Effect reacts to interaction state. These are findings: in Core and Lab source, an
+- **j. Every Effect the change adds.** For each `useEffect`, `useLayoutEffect`, `useInsertionEffect` or `useIsomorphicLayoutEffect` that a pull request adds in a Core or Lab source file, suggest the callback, ref callback or CSS route that removes it, and allow it only when no other way works (`architecture:react-component-runtime` INV2, INV3, INV3a, INV16). The owner, 2026-12-05 22:04 PT: "Tell codebunny it needs to review against all effects find suggestions that don’t need it and only allow it if there’s no other way read the spec"; and 23:40 PT: "Thats fine then the check should only cover new ones" The report lists this item for each Core or Lab source file whose diff adds a line that calls one of those four hooks by name and is not a `//` or `*` comment line; the reviewer finds an Effect called through an alias. Interaction logic lives in callbacks, and no Effect reacts to interaction state, so the report also finds these automatically: in Core and Lab source, an
   added Effect in a component (a component file, a hook file's helper
   component, or code outside every hook) and an added hook Effect without its
   reason comment, as the `no-new-effects` CI check
