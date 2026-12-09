@@ -378,7 +378,7 @@ export const docs = {
         name: 'Time input',
         required: true,
         description:
-          'A real input type=time on native surfaces (always under presentation="native"); a text/combobox time field on a fine pointer, and under presentation="adaptive-native" on a coarse pointer when seconds, a custom increment, or preset options are requested; or a read-only segment opening accessible time wheels under presentation="adaptive-bottom-sheet" on a coarse pointer.',
+          'The time segment, by surface. On the native surface (presentation="native", and "adaptive-native" on a coarse pointer), a real input type=time; "adaptive-native" and the deprecated nativePicker "always" keep the typed time field instead when seconds, a custom increment, or preset options are requested. On the popover surface (a fine pointer under "adaptive-native", "popover" and "adaptive-bottom-sheet"), a typed text/combobox time field. On the bottom sheet ("bottom-sheet" on every pointer, "adaptive-bottom-sheet" on a coarse pointer), a read-only segment that opens accessible time wheels. A calendar other than gregory or iso8601 never uses the native surface.',
       },
       {
         name: 'Clock icon',
