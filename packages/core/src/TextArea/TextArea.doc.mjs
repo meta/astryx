@@ -216,13 +216,12 @@ export const docs = {
       name: 'startIcon',
       type: 'ReactNode | IconType',
       description:
-        'Icon rendered inside the leading edge of the textarea wrapper; pass a built-in meaning such as \'search\' (see `astryx docs icons`), an icon component, or an icon element.',
+        "Icon rendered inside the leading edge of the textarea wrapper; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element.",
     },
     {
       name: 'hasSpellCheck',
       type: 'boolean',
-      description:
-        'Enables or disables browser spell checking.',
+      description: 'Enables or disables browser spell checking.',
       default: 'true',
     },
     {
@@ -304,12 +303,14 @@ export const docs = {
     {
       name: 'containerClassName',
       type: 'string',
-      description: 'Class name for the field container. Same targeting as `containerXstyle`.',
+      description:
+        'Class name for the field container. Same targeting as `containerXstyle`.',
     },
     {
       name: 'containerStyle',
       type: 'CSSProperties',
-      description: 'Inline styles for the field container. Same targeting as `containerXstyle`.',
+      description:
+        'Inline styles for the field container. Same targeting as `containerXstyle`.',
     },
     {
       name: 'controlXstyle',
@@ -360,6 +361,11 @@ export const docs = {
     description:
       'TextArea is a multi-line text input for collecting longer-form content like comments, descriptions, or messages. Use it when the expected input spans multiple lines. For shorter, single-line values, use TextInput.',
     bestPractices: [
+      {
+        guidance: true,
+        description:
+          "Inside a SelectableCard's `labelField`, the field takes the card's `label` as its name and placeholder and shows no character counter and no status of its own; show the choice's status beside the group.",
+      },
       {
         guidance: true,
         description:
@@ -535,7 +541,8 @@ export const docsZh = {
     {
       name: 'startIcon',
       type: 'ReactNode | IconType',
-      description: '在文本域包装器前端内部渲染的图标；可传内置含义（如 \'search\'，见 `astryx docs icons`）、图标组件或图标元素。',
+      description:
+        "在文本域包装器前端内部渲染的图标；可传内置含义（如 'search'，见 `astryx docs icons`）、图标组件或图标元素。",
     },
     {
       name: 'hasSpellCheck',
@@ -671,6 +678,11 @@ export const docsZh = {
       {
         guidance: true,
         description:
+          '在 SelectableCard 的 `labelField` 中，字段以卡片的 `label` 作为名称和占位文本，不显示字数计数和自己的状态；请在卡片组旁显示该选择的状态。',
+      },
+      {
+        guidance: true,
+        description:
           'Provide a visible label so users know what to enter. If the label must be hidden, set isLabelHidden with a descriptive label for screen readers.',
       },
       {
@@ -770,10 +782,12 @@ export const docsDense = {
     ],
   },
   propDescriptions: {
-    containerXstyle: 'StyleX styles for the field container; no effect in InputGroup or horizontal-labels FormLayout. No root xstyle/className/style.',
+    containerXstyle:
+      'StyleX styles for the field container; no effect in InputGroup or horizontal-labels FormLayout. No root xstyle/className/style.',
     containerClassName: 'Class name for the field container.',
     containerStyle: 'Inline styles for the field container.',
-    controlXstyle: 'StyleX styles for the visual control box (border, background, icons); not the native input.',
+    controlXstyle:
+      'StyleX styles for the visual control box (border, background, icons); not the native input.',
     controlClassName: 'Class name for the visual control box.',
     controlStyle: 'Inline styles for the visual control box.',
     ref: 'ref forwarded to underlying <textarea>.',
@@ -802,7 +816,8 @@ export const docsDense = {
     statusVariant:
       'How status message is placed: attached overlaps below input; detached floats below w/ spacing; tooltip hides the box and shows it on the status icon.',
     labelTooltip: 'Tooltip in info icon at label end.',
-    startIcon: 'Icon inside leading edge of textarea wrapper; built-in meaning OK, e.g. \'search\' (`astryx docs icons`), or icon component/element.',
+    startIcon:
+      "Icon inside leading edge of textarea wrapper; built-in meaning OK, e.g. 'search' (`astryx docs icons`), or icon component/element.",
     hasSpellCheck: 'Enables/disables browser spell checking.',
     hasAutoFocus: 'Auto-focus textarea on mount.',
     size: 'Textarea size; affects internal padding. Height controlled by rows.',

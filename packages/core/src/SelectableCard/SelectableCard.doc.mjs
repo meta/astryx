@@ -48,6 +48,12 @@ export const docs = {
           "The theme's radio or checkbox at the card's start, before the content, hidden from assistive technology. `renderIndicator` draws another one, or none.",
       },
       {
+        name: 'Label field',
+        required: false,
+        description:
+          "With `labelField`, its TextInput or TextArea in the label's place, after the indicator and before the content.",
+      },
+      {
         name: 'Content',
         required: true,
         description: 'Children rendered inside the card.',
@@ -88,6 +94,12 @@ export const docs = {
       default: 'false',
     },
     {name: 'children', type: 'ReactNode', description: 'Card content.'},
+    {
+      name: 'labelField',
+      type: 'ReactElement',
+      description:
+        "A TextInput or TextArea that takes the label's place, as in a \"Something else\" option. The card's `label` names it and is its placeholder, and the field shows no status of its own: show the choice's status beside the group. Focusing it or typing in it picks the card; it is reachable by Tab only while the card is picked, and the card's radio or checkbox is described by what was typed, except in a password field. A printable key on the card's control moves into it, and ↑ at its start moves back. Both the card's value and the field's text submit.",
+    },
     {
       name: 'renderIndicator',
       type: '(props: SelectableCardRenderIndicatorProps) => ReactNode',
@@ -210,6 +222,8 @@ export const docsDense = {
     value:
       'joins the card group around it: the group owns selection, input type, disabled default',
     isDisabled: 'disables card; a disabled group disables every member card',
+    labelField:
+      'TextInput|TextArea in the label place; named by label; focus/typing picks the card; Tab only while picked; no own status',
     renderIndicator:
       'draws the start indicator from {state, inputType, isHovered, isFocused, isDisabled, index, defaultIndicator}; default the theme radio/checkbox; () => null for none',
     padding: 'inner padding',

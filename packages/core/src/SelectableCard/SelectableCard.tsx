@@ -38,6 +38,8 @@ import {
   type PointerEvent,
   useRef,
   useCallback,
+  useId,
+  useMemo,
   useState,
   use,
   type Ref,
@@ -45,6 +47,7 @@ import {
 import * as stylex from '@stylexjs/stylex';
 import type {StyleXStyles} from '@stylexjs/stylex';
 import {
+  borderVars,
   colorVars,
   durationVars,
   easeVars,
@@ -69,6 +72,7 @@ import {usePressFeedback} from '../hooks/usePressFeedback';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useIndicator} from '../Indicator/useIndicator';
 import {SelectableCardInputContext} from './selectableCardInput';
+import {LabelFieldHostContext, type LabelFieldHost} from './labelFieldHost';
 // =============================================================================
 // Styles — selection + interaction; Card handles the rest
 // =============================================================================
@@ -100,6 +104,19 @@ const styles = stylex.create({
   content: {
     flexGrow: 1,
     minWidth: 0,
+  },
+  // The Label field part: a labelField input in the label's place.
+  labelField: {
+    display: 'grid',
+    minWidth: 0,
+    // The field's text lines up with the other members' labels.
+    marginInlineStart: `calc(-1 * ${spacingVars['--spacing-2']} - ${borderVars['--border-width']})`,
+  },
+  // With no content under it, a one-line field also gives back the lower half
+  // of its extra height (labelFieldLineStyles). So the card is as tall as a
+  // card with a label.
+  labelFieldAlone: {
+    '--_label-field-trim-end': '1',
   },
   interactive: {
     // Declared here, on the element that carries the `astryx-selectable-card`
@@ -406,6 +423,15 @@ export interface SelectableCardProps extends Omit<BaseProps, 'onChange'> {
   children?: ReactNode;
 
   /**
+   * A TextInput or TextArea that takes the label's place, as in a "Something
+   * else" option. The card's `label` names it and is its placeholder.
+   * Focusing it or typing in it picks the card; it is reachable by Tab only
+   * while the card is picked. It renders after the indicator, before
+   * `children`.
+   */
+  labelField?: ReactElement;
+
+  /**
    * Draws the card's Indicator part, at its start before the content. Without
    * it, the card draws `defaultIndicator`: the theme's radio for a radio input
    * or checkbox for a checkbox input. `() => null` draws none. The part is
@@ -588,6 +614,7 @@ export function SelectableCard({
   onPointerLeave: onPointerLeaveProp,
   isDisabled: isDisabledProp = false,
   children,
+  labelField,
   renderIndicator,
   padding,
   variant = 'default',
@@ -675,6 +702,50 @@ export function SelectableCard({
     }
   }, [group, isRadio, isSelected, onChange, memberValue]);
 
+  const labelFieldTextID = useId();
+  const labelFieldRef = useRef<HTMLDivElement | null>(null);
+  const labelFieldControlID = useId();
+  const labelFieldHost = useMemo<LabelFieldHost>(
+    () => ({
+      label,
+      textID: labelFieldTextID,
+      controlID: labelFieldControlID,
+      isDisabled,
+      isPicked: isSelected,
+      pick: () => {
+        if (!isSelected && !isDisabled) {
+          requestChange();
+        }
+      },
+      controlRef: interactiveRef,
+    }),
+    [
+      label,
+      labelFieldTextID,
+      labelFieldControlID,
+      isDisabled,
+      isSelected,
+      requestChange,
+    ],
+  );
+  const content = !isRenderable(labelField) ? (
+    children
+  ) : (
+    <>
+      <div
+        ref={labelFieldRef}
+        {...stylex.props(
+          styles.labelField,
+          !isRenderable(children) && styles.labelFieldAlone,
+        )}>
+        <LabelFieldHostContext value={labelFieldHost}>
+          {labelField}
+        </LabelFieldHostContext>
+      </div>
+      {children}
+    </>
+  );
+
   const handleClick = useCallback(
     (_event: MouseEvent<HTMLElement>) => {
       if (!isDisabled) {
@@ -697,12 +768,27 @@ export function SelectableCard({
         }
         return;
       }
+      if (
+        isRenderable(labelField) &&
+        event.key.length === 1 &&
+        event.key !== ' ' &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey
+      ) {
+        // A printable character moves focus into the labelField input, and
+        // the browser enters the character there.
+        labelFieldRef.current
+          ?.querySelector<HTMLElement>('input, textarea')
+          ?.focus();
+        return;
+      }
       if (event.key === 'Enter') {
         event.preventDefault();
         requestChange();
       }
     },
-    [isDisabled, requestChange],
+    [isDisabled, requestChange, labelField],
   );
 
   const {onClick, onMouseUp, onPointerDown} = useClickableContainer({
@@ -829,7 +915,13 @@ export function SelectableCard({
         form={group != null && (isRadio || isDisabled) ? '' : undefined}
         checked={isSelected}
         {...focusOwnerProps}
+        id={isRenderable(labelField) ? labelFieldControlID : undefined}
         aria-label={label}
+        // The control is described by what was typed in its labelField, except
+        // in a password field.
+        aria-describedby={
+          isRenderable(labelField) ? labelFieldTextID : undefined
+        }
         aria-disabled={isDisabled ? 'true' : undefined}
         onChange={() => {
           if (isDisabled) {
@@ -846,13 +938,13 @@ export function SelectableCard({
         <input type="hidden" name={group.submitName} value={memberValue} />
       ) : null}
       {!isRenderable(indicator) ? (
-        children
+        content
       ) : (
         <div {...stylex.props(styles.withIndicator)}>
           <span aria-hidden="true" {...stylex.props(styles.indicator)}>
             {indicator}
           </span>
-          <div {...stylex.props(styles.content)}>{children}</div>
+          <div {...stylex.props(styles.content)}>{content}</div>
         </div>
       )}
     </Card>
