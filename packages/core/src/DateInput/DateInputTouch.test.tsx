@@ -44,6 +44,7 @@ import type {ISODateString} from '../utils';
 import {InputGroup} from '../InputGroup';
 import {InternationalizationProvider} from '../i18n';
 import {DateInput} from './DateInput';
+import {ClickableCard} from '../ClickableCard/ClickableCard';
 import {
   toMonthIndex,
   monthIndexOf,
@@ -419,6 +420,21 @@ describe('DateInput — the whole control box opens the sheet', () => {
       fireEvent.pointerDown(part as Element);
       fireEvent.click(part as Element);
       expect(field()).toHaveAttribute('aria-expanded', 'true');
+    });
+  });
+
+  it('opens from a press on the box inside a ClickableCard without running the card', () => {
+    const onCardClick = vi.fn();
+    withLayout(() => {
+      render(
+        <ClickableCard onClick={onCardClick} label="Trip">
+          <Controlled initial="2026-02-21" />
+        </ClickableCard>,
+      );
+      fireEvent.pointerDown(controlBox());
+      fireEvent.click(controlBox());
+      expect(field()).toHaveAttribute('aria-expanded', 'true');
+      expect(onCardClick).not.toHaveBeenCalled();
     });
   });
 

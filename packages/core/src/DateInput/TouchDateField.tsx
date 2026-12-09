@@ -76,7 +76,10 @@ import {
   inputStatusFocusWithinStyles,
 } from '../Field';
 import {useInputStatusIcon, useMergedRefs} from '../hooks';
-import {useClickableContainerProxy} from '../hooks/useClickableContainer';
+import {
+  PRESSABLE_CONTAINER_ATTRIBUTE,
+  useClickableContainerProxy,
+} from '../hooks/useClickableContainer';
 import {useResolvedRequired} from '../hooks/useResolvedRequired';
 import {useToday} from '../hooks/useToday';
 import {useBusyAnnouncement} from '../hooks/useBusyAnnouncement';
@@ -832,7 +835,9 @@ export function TouchDateField({
   // The whole control box opens the sheet, its border and padding included,
   // so a tap anywhere on the closed field reaches the picker. A press on a
   // control inside it (the input, the calendar button, the clear button)
-  // keeps its own action. While the sheet is open the box opens nothing.
+  // keeps its own action. While the sheet is open the box opens nothing. The
+  // box is marked as a pressable container, so a clickable container around
+  // the field (a ClickableCard or a clickable row) does not also act.
   const controlBoxRef = useRef<HTMLDivElement | null>(null);
   const {
     onClick: handleControlBoxClick,
@@ -1357,6 +1362,7 @@ export function TouchDateField({
         // Gated internally by isEnabled, so attaching unconditionally is safe.
         disabledMessageTooltip.ref(el);
       }}
+      {...{[PRESSABLE_CONTAINER_ATTRIBUTE]: 'true'}}
       onClick={handleControlBoxClick}
       onPointerDownCapture={handleControlBoxPointerDownCapture}
       {...(inputGroup ? inputGroupItemProps : undefined)}
