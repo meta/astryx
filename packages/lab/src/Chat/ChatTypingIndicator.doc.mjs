@@ -16,6 +16,9 @@ export const docs = {
       description: 'Names of people currently typing. One name renders "is typing", two render both names, more collapse to "and N others". The sentence comes from the i18n catalog and the names are joined with Intl.ListFormat, so the wording and conjunction follow the active locale. When omitted or empty, only the animated dots render.',
     },
   ],
+  theming: {
+    targets: [{className: 'astryx-chat-typing-indicator'}],
+  },
 };
 
 export const docsZh = {

@@ -41,6 +41,9 @@ export const docs = {
       required: true,
     },
   ],
+  theming: {
+    targets: [{className: 'astryx-chat-emoji-picker'}],
+  },
 };
 
 export const docsZh = {

@@ -44,6 +44,9 @@ export const docs = {
       default: "'Reactions'",
     },
   ],
+  theming: {
+    targets: [{className: 'astryx-chat-reaction-bar'}],
+  },
 };
 
 export const docsZh = {

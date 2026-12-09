@@ -120,6 +120,11 @@ export const docs = {
         description:
           'Assume `selectedThreadId` moves focus or opens a composer. It reveals and scrolls the controlled thread without interrupting the viewer; only their Reply action opens the reply composer.',
       },
+      {
+        guidance: true,
+        description:
+          "Replace a Comments glyph through the theme's icon registry by its key, for example `defineTheme({icons: {'comment:reply': <MyReplyIcon />}})`. The keys are comment:addReaction, comment:reply, comment:copyLink, comment:resolve, comment:edit, comment:delete, comment:attach, comment:emoji and comment:event; the exported COMMENT_ICON_KEYS maps each name to its key.",
+      },
     ],
     accessibility: [
       {

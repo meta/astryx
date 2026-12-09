@@ -17,6 +17,9 @@ export const docs = {
       default: "'New'",
     },
   ],
+  theming: {
+    targets: [{className: 'astryx-chat-unread-divider'}],
+  },
 };
 
 export const docsZh = {
