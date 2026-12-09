@@ -20,6 +20,9 @@ import {
   getAllHookNames,
 } from '../../foundation/discovery/hook-discovery.mjs';
 import {loadDocs} from '../../foundation/discovery/component-loader.mjs';
+import {findIntegrationComponentDoc} from '../../foundation/discovery/component-discovery.mjs';
+import {Project} from '../../foundation/config/project.mjs';
+import {CORE_PROVIDER_ID} from '../../foundation/identity/providers.mjs';
 import {levenshteinDistance} from '../../foundation/text/string-utils.mjs';
 import {AstryxError, coreDirOrThrow} from '../error.mjs';
 import {ERROR_CODES} from '../../foundation/response/error-codes.mjs';
@@ -52,12 +55,28 @@ export function resolveCoreDir(cwd) {
  * @param {{zh?: boolean, lang?: string|null, cwd?: string}} [opts]
  * @returns {Promise<import('./hook.type.mjs').HookDoc>}
  */
-export async function resolveHookDoc(
+export async function resolveHookDoc(coreDir, name, options = {}) {
+  return (await resolveHook(coreDir, name, options)).docs;
+}
+
+/**
+ * {@link resolveHookDoc}, with the package that owns the hook: Core's hook
+ * first, then a hook doc an installed integration documents under `name`.
+ * @param {string | null} coreDir
+ * @param {string} name
+ * @param {{zh?: boolean, lang?: string|null, cwd?: string}} [opts]
+ * @returns {Promise<{docs: import('./hook.type.mjs').HookDoc, package: string}>}
+ */
+export async function resolveHook(
   coreDir,
   name,
   {zh = false, lang = null, cwd = process.cwd()} = {},
 ) {
   const docPath = findHookDoc(coreDir, name);
+  const integrationHook = docPath
+    ? null
+    : await findIntegrationHook(name, {zh, lang, cwd});
+  if (integrationHook) return integrationHook;
 
   if (!docPath) {
     // Fuzzy search for suggestions
@@ -83,7 +102,35 @@ export async function resolveHookDoc(
     );
   }
 
-  return loadDocs(docPath, {zh, lang, root: 'hooks'});
+  return {
+    docs: await loadDocs(docPath, {zh, lang, root: 'hooks'}),
+    package: CORE_PROVIDER_ID,
+  };
+}
+
+/**
+ * The hook doc (`type: 'function'`) an installed integration documents under
+ * `name`, with the integration's package, or null.
+ * @param {string} name
+ * @param {{zh: boolean, lang: string|null, cwd: string}} opts
+ * @returns {Promise<{docs: import('./hook.type.mjs').HookDoc, package: string} | null>}
+ */
+async function findIntegrationHook(name, {zh, lang, cwd}) {
+  let integrations;
+  try {
+    integrations = (await Project.load(cwd)).loadedIntegrations;
+  } catch {
+    return null;
+  }
+  for (const integration of integrations) {
+    const docPath = findIntegrationComponentDoc(integration, name);
+    if (!docPath) continue;
+    const docs = await loadDocs(docPath, {zh, lang, root: 'hooks'});
+    if (docs?.type === 'function' && docs.name === name) {
+      return {docs, package: integration.name};
+    }
+  }
+  return null;
 }
 
 /**
