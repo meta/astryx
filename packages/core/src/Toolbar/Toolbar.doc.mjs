@@ -127,7 +127,7 @@ export const docs = {
           name: 'size',
           type: "'sm' | 'md' | 'lg'",
           description:
-            'Size of the toolbar. Controls minimum height and coordinates with Button, TextInput, TabList, and Selector; a child control takes this size as its default only when it reads the surrounding size through SizeContext, as its own size doc says. Others, such as ToggleButton, ToggleButtonGroup, ComplexSelector, Pagination, Switch and CheckboxInput, keep their own default; set their size explicitly.',
+            'Size of the toolbar. Controls minimum height and coordinates with Button, TextInput, TabList, and Selector; child controls that read SizeContext, such as Button, IconButton, TextInput and Selector, take this size as their default. Others, such as ToggleButton, ToggleButtonGroup, ComplexSelector, Pagination, Switch and CheckboxInput, keep their own default; set their size explicitly.',
           default: "'md'",
         },
         {
@@ -165,14 +165,14 @@ export const docs = {
   usage: {
     anatomy,
     description:
-      'Toolbar is a horizontal bar with left, center, and right areas. Use it for contextual actions within a content area (above a table, inside a card, or in a panel), not as a page-level header. Set the size once on the toolbar and the controls that read the surrounding size (Button, TextInput, TabList, Selector) match automatically; other controls, such as ToggleButton and ComplexSelector, need their own size prop.',
+      'Toolbar is a horizontal bar with left, center, and right areas. Use it for contextual actions within a content area (above a table, inside a card, or in a panel), not as a page-level header. Set the size once on the toolbar and the controls that read the surrounding size, such as Button, IconButton, TextInput, TabList and Selector, match automatically; other controls, such as ToggleButton and ComplexSelector, need their own size prop.',
     bestPractices: [
       {guidance: true, description: 'Put secondary actions like "Back" on the left, and primary actions like "Save" on the right.'},
       {guidance: true, description: 'Make temporary toolbars like bulk selection visually distinct so users can tell they\'re contextual, for example with a background color or border.'},
       {guidance: true, description: 'Visually separate the toolbar from the content below it, with a divider, a background variant, or both.'},
       {guidance: true, description: 'Use Toolbar as a card header when the header has interactive actions like filter or add; it gives you slot layout, keyboard navigation, and size cascading. If the header is just a title with no actions, a LayoutHeader or Section is enough.'},
       {guidance: false, description: 'Put too many actions in one toolbar; move less common items into a MoreMenu.'},
-      {guidance: false, description: 'Set size on individual child buttons; set it once on the toolbar and it cascades to the controls that read the surrounding size. Give other controls, such as ToggleButton, ToggleButtonGroup, ComplexSelector and Pagination, the same size prop as the toolbar.'},
+      {guidance: false, description: 'Set size on individual child buttons; set it once on the toolbar and it cascades to the controls that read the surrounding size. Give other controls, such as ToggleButton, ToggleButtonGroup, ComplexSelector and Pagination, the same size prop as the toolbar (Pagination goes up to md).'},
       {guidance: false, description: 'Use Toolbar for app-wide navigation like main menu links or sign out; use TopNav or LayoutHeader for that.'},
     ],
   },
@@ -190,7 +190,7 @@ export const docsZh = {
         startContent: '起始内容（LTR 中靠左对齐）。',
         centerContent: '居中内容。切换为三栏布局：两侧各栏都能放进中间栏剩余宽度的一半时居中；各栏放不下时换行。',
         endContent: '结束内容（LTR 中靠右对齐）。',
-        size: '工具栏尺寸。控制最小高度，子组件通过 SizeContext 继承此尺寸作为默认值。仅当子控件的 size 文档说明它通过 SizeContext 读取外层尺寸时才会继承。ToggleButton、ToggleButtonGroup、ComplexSelector、Pagination、Switch 和 CheckboxInput 等控件保持自身默认值，请显式设置其 size。',
+        size: '工具栏尺寸。控制最小高度。读取 SizeContext 的子控件（如 Button、IconButton、TextInput 和 Selector）会以此尺寸作为默认值。ToggleButton、ToggleButtonGroup、ComplexSelector、Pagination、Switch 和 CheckboxInput 等控件保持自身默认值，请显式设置其 size。',
         gap: '插槽内项目间距。',
         orientation: '键盘导航方向。控制方向键方向。',
         variant: '传递给 Section 的视觉变体。',
@@ -201,14 +201,14 @@ export const docsZh = {
   usage: {
     anatomy,
     description:
-      'Toolbar is a horizontal bar with left, center, and right areas. Use it for contextual actions within a content area (above a table, inside a card, or in a panel), not as a page-level header. Set the size once on the toolbar and the controls that read the surrounding size (Button, TextInput, TabList, Selector) match automatically; other controls, such as ToggleButton and ComplexSelector, need their own size prop.',
+      'Toolbar is a horizontal bar with left, center, and right areas. Use it for contextual actions within a content area (above a table, inside a card, or in a panel), not as a page-level header. Set the size once on the toolbar and the controls that read the surrounding size, such as Button, IconButton, TextInput, TabList and Selector, match automatically; other controls, such as ToggleButton and ComplexSelector, need their own size prop.',
     bestPractices: [
       {guidance: true, description: 'Put secondary actions like "Back" on the left, and primary actions like "Save" on the right.'},
       {guidance: true, description: 'Make temporary toolbars like bulk selection visually distinct so users can tell they\'re contextual, for example with a background color or border.'},
       {guidance: true, description: 'Visually separate the toolbar from the content below it, with a divider, a background variant, or both.'},
       {guidance: true, description: 'Use Toolbar as a card header when the header has interactive actions like filter or add; it gives you slot layout, keyboard navigation, and size cascading. If the header is just a title with no actions, a LayoutHeader or Section is enough.'},
       {guidance: false, description: 'Put too many actions in one toolbar; move less common items into a MoreMenu.'},
-      {guidance: false, description: 'Set size on individual child buttons; set it once on the toolbar and it cascades to the controls that read the surrounding size. Give other controls, such as ToggleButton, ToggleButtonGroup, ComplexSelector and Pagination, the same size prop as the toolbar.'},
+      {guidance: false, description: 'Set size on individual child buttons; set it once on the toolbar and it cascades to the controls that read the surrounding size. Give other controls, such as ToggleButton, ToggleButtonGroup, ComplexSelector and Pagination, the same size prop as the toolbar (Pagination goes up to md).'},
       {guidance: false, description: 'Use Toolbar for app-wide navigation like main menu links or sign out; use TopNav or LayoutHeader for that.'},
     ],
   },
