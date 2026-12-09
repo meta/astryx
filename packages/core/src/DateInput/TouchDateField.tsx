@@ -821,9 +821,8 @@ export function TouchDateField({
 
   const openSheet = useCallback(() => {
     if (!isEffectivelyDisabled) {
-      // Every open starts on the value's month, or on today's month without a
-      // value, as the pointer field's popover does. The open sheet keeps its
-      // month.
+      // Each open starts on the value's month, else today's, clamped to min
+      // and max. A value change does not move the open sheet.
       const opening =
         value != null && /^\d{4}-\d{2}-\d{2}$/.test(value)
           ? plainDateFromISO(value)

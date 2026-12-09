@@ -739,9 +739,8 @@ export function TouchDateTimeField({
   const openSheet = useCallback(
     (panel: TouchDateTimePanel) => {
       if (!isEffectivelyDisabled) {
-        // Every open starts on the value's month, or on today's month without
-        // a value, as the pointer field's popover does. The open sheet keeps
-        // its month.
+        // Each open starts on the value's month, else today's, clamped to min
+        // and max. A value change does not move the open sheet.
         const opening = selectedDate ?? today;
         if (opening != null) {
           setAnchoredMonthIndex(monthModel.indexOf(opening));
