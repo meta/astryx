@@ -85,11 +85,8 @@ registerEnglishFallback(english);
 const COUNTER_WARNING_THRESHOLD = 0.8;
 
 const styles = stylex.create({
-  // The wrapper is a bare positioning context. The <textarea> spans the
-  // container's width and carries its own internal padding; icons and the
-  // status/spinner are absolutely-positioned overlays at the top corners. The
-  // character counter takes its own row below the textarea, so overflowing
-  // text never paints under it at any scroll position.
+  // The counter has its own row below the textarea: a textarea paints its
+  // overflowing lines into its padding, so an overlay there covers text.
   wrapper: {
     zIndex: 1,
     display: 'block',
@@ -102,7 +99,7 @@ const styles = stylex.create({
     paddingBlock: 0,
     paddingInline: 0,
     // Internal inline padding for the textarea's text. Defined on the wrapper
-    // so the counter (a sibling overlay) inherits the same value and stays
+    // so the counter (a sibling row) inherits the same value and stays
     // aligned with the text edge. Kept as an internal var so it can later be
     // driven by a theme "padding" translation without touching either child.
     '--_textarea-inline-padding': spacingVars['--spacing-2'],
