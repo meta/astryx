@@ -835,6 +835,8 @@ export function SelectableCard({
         renderIndicator == null
           ? onPointerEnterProp
           : chainEventHandlers((event: PointerEvent<HTMLDivElement>) => {
+              // A finger cannot hover, so only a mouse or a pen sets hover.
+              // This is an input reason for a difference by input.
               if (
                 event.pointerType === 'mouse' ||
                 event.pointerType === 'pen'
