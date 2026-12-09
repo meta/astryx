@@ -165,6 +165,22 @@ describe('the record check', () => {
     expect(reasons.refresh).toBe(true);
   });
 
+  it('judges a file the split cut across two legs on its summed time', () => {
+    // C0's entry is 100 s; it runs 90 s in each of two legs, 180 s in all.
+    const recorded = {...all, [spec('C0')]: 100};
+    const log = [
+      run(names.slice(1, 10), {leg: 1}),
+      line(1, spec('C0'), 'part one', 90),
+      run(names.slice(10), {leg: 2}),
+      line(2, spec('C0'), 'part two', 90),
+    ].join('\n');
+    const reasons = refreshReasons({recorded: {seconds: recorded}, log});
+    expect(reasons.drifted).toEqual([
+      {file: spec('C0'), recorded: 100, measured: 180},
+    ]);
+    expect(reasons.refresh).toBe(true);
+  });
+
   it('takes a slow leg\u2019s slowdown out before it judges drift', () => {
     // A runner that runs everything twice as slow raises nothing: 240 s
     // against 120 s would cross the minute margin without the division.

@@ -119,19 +119,16 @@ export function refreshReasons({recorded, log}) {
     .map(file => ({file, measured: files[file]}))
     .sort((a, b) => b.measured - a.measured || a.file.localeCompare(b.file))
     .slice(0, HEAVIEST_SHOWN);
-  // The Node drift rule, judged per leg with every file in scope.
-  /** @type {Map<string, {file: string, recorded: number, measured: number}>} */
-  const late = new Map();
-  for (const text of legLogs(log).values())
-    for (const {file, recorded: before, measured} of drifted(
-      recordDurations(text),
-      seconds,
-      [],
-      {all: true, margin: MARGIN_S},
-    ))
-      if (!late.has(file) || measured > late.get(file).measured)
-        late.set(file, {file, recorded: before, measured});
-  const drift = [...late.values()].sort((a, b) => a.file.localeCompare(b.file));
+  // The Node drift rule (`drifted`, every file judged) over each file's time
+  // summed across the legs it ran in, each leg's slowdown already taken out,
+  // so a file the release split cut across legs is judged whole.
+  const drift = drifted(files, seconds, [], {all: true, margin: MARGIN_S})
+    .map(({file, recorded: before, measured}) => ({
+      file,
+      recorded: before,
+      measured,
+    }))
+    .sort((a, b) => a.file.localeCompare(b.file));
   return {
     coverage: {total, recorded: total - missing.length, share, fresh},
     unrecorded: fresh ? [] : unrecorded,
