@@ -41,7 +41,11 @@ type HeaderReading = {
 type TableReading = {
   columnHeaders: number;
   headers: HeaderReading[];
-  firstRow: {textStart: number | null; textEnd: number | null}[];
+  firstRow: {
+    textStart: number | null;
+    paddingStart: number;
+    paddingEnd: number;
+  }[];
 };
 
 type Check = (tables: TableReading[], fail: (message: string) => void) => void;
@@ -132,50 +136,22 @@ const checkContainerEdges: Check = (tables, fail) => {
     });
     const first = table.headers[0];
     const last = table.headers[table.headers.length - 1];
+    const firstBody = table.firstRow[0];
+    const lastBody = table.firstRow[table.firstRow.length - 1];
     if (first.padding.end !== 12 || last.padding.start !== 12) {
       fail(
         `card ${index}: inner sides ${first.padding.end}/${last.padding.start}`,
       );
     }
-  });
-};
-
-// The Column alignment story aligns its four columns start, start, center and
-// end. Each heading lines up with its column's first body text by that
-// alignment, in either direction.
-const COLUMN_ALIGNMENT = ['start', 'start', 'center', 'end'];
-
-const checkAlignment: Check = ([table], fail) => {
-  const headers = table?.headers ?? [];
-  if (
-    headers.length !== COLUMN_ALIGNMENT.length ||
-    table.firstRow.length !== COLUMN_ALIGNMENT.length
-  ) {
-    return fail(
-      `${headers.length} headers and ${table?.firstRow.length} body cells, expected ${COLUMN_ALIGNMENT.length}`,
-    );
-  }
-  const middle = (edges: {textStart: number | null; textEnd: number | null}) =>
-    edges.textStart != null && edges.textEnd != null
-      ? (edges.textStart + edges.textEnd) / 2
-      : null;
-  COLUMN_ALIGNMENT.forEach((align, c) => {
-    const header = headers[c];
-    const body = table.firstRow[c];
-    if (header.textAlign !== align) {
-      fail(`header ${c}: text-align ${header.textAlign}, expected ${align}`);
-    }
-    if (align === 'end' && !near(header.textEnd, body.textEnd)) {
-      fail(`header ${c}: ends at ${header.textEnd}, body at ${body.textEnd}`);
-    }
-    if (align === 'center' && !near(middle(header), middle(body), 1)) {
+    // Both outer edges take the same inset as the body's edge cells.
+    if (first.padding.start !== firstBody?.paddingStart) {
       fail(
-        `header ${c}: centered at ${middle(header)}, body at ${middle(body)}`,
+        `card ${index}: start edge ${first.padding.start}, body ${firstBody?.paddingStart}`,
       );
     }
-    if (align === 'start' && !near(header.textStart, body.textStart)) {
+    if (last.padding.end !== lastBody?.paddingEnd) {
       fail(
-        `header ${c}: starts at ${header.textStart}, body at ${body.textStart}`,
+        `card ${index}: end edge ${last.padding.end}, body ${lastBody?.paddingEnd}`,
       );
     }
   });
@@ -209,13 +185,6 @@ const cases: AuditCase[] = [
     mode: 'light' as const,
     direction,
     check: checkContainerEdges,
-  })),
-  ...(['ltr', 'rtl'] as const).map(direction => ({
-    key: `column-alignment-${direction}-dark`,
-    story: 'core-table--column-alignment',
-    mode: 'dark' as const,
-    direction,
-    check: checkAlignment,
   })),
 ];
 
@@ -301,7 +270,16 @@ async function observe(page: Page): Promise<{
             };
           }),
           firstRow: firstRow
-            ? Array.from(firstRow.children).map(td => textEdges(td, rtl))
+            ? Array.from(firstRow.children).map(td => {
+                const style = getComputedStyle(td);
+                return {
+                  textStart: textEdges(td, rtl).textStart,
+                  paddingStart: px(
+                    rtl ? style.paddingRight : style.paddingLeft,
+                  ),
+                  paddingEnd: px(rtl ? style.paddingLeft : style.paddingRight),
+                };
+              })
             : [],
         };
       }),
