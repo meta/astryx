@@ -8,7 +8,7 @@ export default {
   importPath: '@astryxdesign/charts',
   signature: 'bar(dataKey: string, options?: BarOptions): SeriesDef',
   description:
-    'Creates a bar series: one bar per row, from the baseline to the value. Bars with the same stack name stack; bars with the same group name sit side by side.',
+    'Creates a bar series: on a categorical x axis, one bar per row, from the baseline to the value. On a numeric x axis it draws nothing. Bars with the same stack name stack; bars with the same group name sit side by side.',
   params: [
     {
       name: 'dataKey',
@@ -49,7 +49,8 @@ export default {
     {
       name: 'label',
       type: 'string',
-      description: 'Series name in the legend, the tooltip and the data table.',
+      description:
+        'Series name in the legend and the tooltip. Chart also builds its default accessible name from the series labels.',
       default: 'the dataKey',
     },
     {

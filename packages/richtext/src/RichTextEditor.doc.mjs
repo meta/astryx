@@ -296,7 +296,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          "Your own link UI: check and clean a user-entered URL with the helpers the toolbar uses, imported from @astryxdesign/richtext. validateUrl(url: string): boolean returns true when the trimmed URL parses and its scheme is http, https, mailto or tel. sanitizeUrl(url: string): string returns that URL's normalized href, or 'about:blank' when the URL is empty, does not parse, or has another scheme, such as javascript: or data:. Both read a URL with no scheme, such as example.com, as https://example.com.",
+          "Your own link UI: check and clean a user-entered URL with the rules the toolbar applies, using helpers imported from @astryxdesign/richtext. validateUrl(url: string): boolean returns true when the trimmed URL parses and its scheme is http, https, mailto or tel. sanitizeUrl(url: string): string returns that URL's normalized href, or 'about:blank' when the URL is empty, does not parse, or has another scheme, such as javascript: or data:. Both read a URL with no scheme, such as example.com, as https://example.com.",
       },
       {
         guidance: true,

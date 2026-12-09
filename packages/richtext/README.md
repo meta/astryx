@@ -18,8 +18,8 @@ convert Markdown to and from serialized editor state headlessly (no mounted
 editor required). The server-safe serializers are also available from
 `@astryxdesign/richtext/markdown`.
 
-`validateUrl` and `sanitizeUrl` check and clean a user-entered link URL the
-way the toolbar does, for your own link UI: only `http`, `https`, `mailto` and
+`validateUrl` and `sanitizeUrl` check and clean a user-entered link URL with
+the rules the toolbar applies, for your own link UI: only `http`, `https`, `mailto` and
 `tel` URLs pass, and `sanitizeUrl` returns `about:blank` for any other.
 
 `RichTextView` and core `Markdown` render the same document the same way, and

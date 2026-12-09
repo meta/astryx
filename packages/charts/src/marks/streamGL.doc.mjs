@@ -8,7 +8,7 @@ export default {
   importPath: '@astryxdesign/charts',
   signature: 'streamGL(options: StreamGLOptions): SeriesDef',
   description:
-    "Creates a streaming line drawn with WebGL. You push points through a handle instead of the chart's data, and the line keeps the most recent points. Set xDomain and yDomain on the Chart so the window does not move with each push.",
+    "Creates a streaming line drawn with WebGL. You push points through a handle instead of the chart's data, and the line keeps the most recent points. The line maps each pushed point through the chart's scales, and a push does not change them: set xDomain and yDomain on the Chart, and move xDomain to scroll the window. Without them, and with empty data, the line draws nothing.",
   params: [
     {
       name: 'color',
@@ -26,7 +26,8 @@ export default {
     {
       name: 'lineWidth',
       type: 'number',
-      description: 'Line width in CSS pixels.',
+      description:
+        'Line width passed to WebGL, in drawing-buffer pixels. Most browsers draw only width 1.',
       default: '2',
     },
     {

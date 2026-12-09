@@ -8,7 +8,7 @@ export default {
   importPath: '@astryxdesign/charts',
   signature: 'dotGL(dataKey: string, options: DotGLOptions): SeriesDef',
   description:
-    'Creates a scatter series drawn with WebGL in one draw call, for datasets too large for SVG dots. Rows with a non-finite value are skipped.',
+    'Creates a scatter series drawn with WebGL in one draw call, for datasets too large for SVG dots. A missing, null or non-numeric value is drawn at y = 0, unlike dot().',
   params: [
     {
       name: 'dataKey',

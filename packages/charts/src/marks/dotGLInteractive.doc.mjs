@@ -9,7 +9,7 @@ export default {
   signature:
     'dotGLInteractive(dataKey: string, options: DotGLInteractiveOptions): SeriesDef',
   description:
-    'Creates a WebGL scatter series like dotGL() that also finds the dot under the pointer and shows a tooltip for it.',
+    'Creates a WebGL scatter series like dotGL() that also finds the dot under the pointer and shows a tooltip for it. Like dotGL(), it draws a missing, null or non-numeric value at y = 0.',
   params: [
     {
       name: 'dataKey',
