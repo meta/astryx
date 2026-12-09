@@ -247,13 +247,15 @@ const styles = stylex.create({
 });
 
 /**
- * Initials font size: a share of the rendered box (`cqw` is 1% of the content's
- * width). A theme's `.astryx-avatar-fallback.<size>` rule overrides it per
- * size, because StyleX applies it through a class.
+ * Initials font size: a share of the rendered box (`cqi` is 1% of the content's
+ * inline size, so it follows the box in vertical writing modes too, where `cqw`
+ * would resolve against an outer container). A theme's
+ * `.astryx-avatar-fallback.<size>` rule overrides it per size, because StyleX
+ * applies it through a class.
  */
 const initialsSizeStyles = stylex.create({
   proportional: {
-    fontSize: `${INITIALS_FONT_SIZE_RATIO * 100}cqw`,
+    fontSize: `${INITIALS_FONT_SIZE_RATIO * 100}cqi`,
   },
 });
 

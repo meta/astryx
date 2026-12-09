@@ -88,6 +88,7 @@ describe('Avatar', () => {
   }
 
   it.each([
+    ['xsm', 'xsm'],
     ['sm', 'sm'],
     ['md', 'md'],
     ['lg', 'lg'],
@@ -98,7 +99,7 @@ describe('Avatar', () => {
     (_label, size) => {
       render(<Avatar name="Ada Lovelace" size={size} />);
       const initials = initialsElement('AL');
-      expect(declaredValue(initials, 'font-size')).toBe('40cqw');
+      expect(declaredValue(initials, 'font-size')).toBe('40cqi');
       expect(initials.getAttribute('style') ?? '').not.toMatch(/font-size/);
     },
   );
