@@ -731,11 +731,10 @@ function readCandidates(doc: Document): Candidate[] {
       elements.add(watchedOwner(frame) ?? frame);
     }
   }
-  // Reading the bounds of a descendant that `content-visibility: auto` skips
-  // forces its subtree to render, and it cannot obstruct a visible target
-  // until it renders. Content hidden another way, such as
-  // `content-visibility: hidden`, is still read, because no render-state
-  // event says when it shows again.
+  // Reading the bounds of an element that `content-visibility: auto` skips
+  // makes its subtree render. Such an element cannot block a visible target
+  // until it renders. The pass still reads an element that another rule
+  // hides, because no event tells when it shows.
   return [...elements]
     .filter(
       element =>
@@ -749,10 +748,10 @@ function readCandidates(doc: Document): Candidate[] {
 /**
  * Whether a tap can reach `element`. A touch nearer a neighbour that no tap
  * reaches is still the control's. Only the touch check asks. The measuring
- * pass reads no style, so such a neighbour still stops a hit area halfway.
- * That strip takes no tap from anyone. Opacity does not count: a control
- * drawn at opacity 0, such as a native input over its own drawn box, takes
- * the tap.
+ * pass does not ask whether a tap reaches a neighbour, so such a neighbour
+ * still stops a hit area halfway. That strip takes no tap from anyone.
+ * Opacity does not count: a control drawn at opacity 0, such as a native
+ * input over its own drawn box, takes the tap.
  */
 function takesTaps(element: Element): boolean {
   if (element.matches(':disabled') || element.closest('[inert]') != null) {
@@ -1500,9 +1499,10 @@ export function resetHitAreaForTests(): void {
  * Where the primary pointer is not coarse, the insets are 0, and only the
  * pointer query is listened to. Where it is, the shared per-frame pass
  * measures the element while it is on screen. It measures again on a resize
- * of the element, its parent or the window, and once its parent's text and
- * children settle after a change. The click of a touch that lands on the
- * element measures it again.
+ * of the element, its parent or the window, once its parent's text and
+ * children settle after a change, and when a `content-visibility: auto`
+ * section starts to render. The click of a touch that lands on the element
+ * measures it again.
  */
 export function watchHitArea(
   element: Element,
