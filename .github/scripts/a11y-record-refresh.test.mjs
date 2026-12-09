@@ -66,6 +66,15 @@ describe('the accessibility contract record refresh workflow', () => {
     expect(job.if).toContain("github.event.workflow_run.head_branch == 'main'");
   });
 
+  it('grants write access to its one job only, and only for contents and pull requests', () => {
+    expect(Object.keys(workflow.jobs)).toEqual(['refresh']);
+    expect(job.permissions).toEqual({
+      actions: 'read',
+      contents: 'write',
+      'pull-requests': 'write',
+    });
+  });
+
   it('runs one refresh at a time and never cancels one', () => {
     expect(workflow.concurrency).toEqual({
       group: 'a11y-record-refresh',
@@ -96,6 +105,22 @@ describe('the accessibility contract record refresh workflow', () => {
     expect(setup).toHaveLength(2);
     for (const step of setup)
       expect(step.if).toBe("steps.legs.outputs.count != '0'");
+  });
+
+  it('appends every leg to one run log', () => {
+    const read = job.steps.find(step => step.id === 'run').run;
+    expect(read).toMatch(/^\s*: > "\$RUNNER_TEMP\/release-run\.log"$/m);
+    expect(read).toContain('>> "$RUNNER_TEMP/release-run.log"');
+    // Only the reset line writes the run log with a single `>`.
+    const writes = read
+      .split('\n')
+      .filter(line => line.includes('"$RUNNER_TEMP/release-run.log"'))
+      .map(line => line.trim());
+    expect(
+      writes.filter(
+        line => !line.includes('>> "$RUNNER_TEMP/release-run.log"'),
+      ),
+    ).toEqual([': > "$RUNNER_TEMP/release-run.log"']);
   });
 
   it('prefixes each log line with a leg name that holds a slash', () => {
@@ -135,6 +160,11 @@ describe('the accessibility contract record refresh workflow', () => {
     );
     expect(push.if).toBe("steps.record.outputs.changed == 'true'");
     expect(push.run).toContain('git add .github/a11y-contract-durations.json');
+    // A branch that already carries the record is not pushed again; any
+    // other record is committed as the Actions bot and force-pushed.
+    expect(push.run).toMatch(
+      /if git fetch --quiet origin refs\/heads\/ci\/a11y-contract-durations-refresh &&\s+git diff --quiet FETCH_HEAD -- \.github\/a11y-contract-durations\.json; then\s+echo "The refresh branch already carries this record\."\s+else\s+git add \.github\/a11y-contract-durations\.json\s+git -c user\.name='github-actions\[bot\]' -c user\.email='[^']+' commit --quiet -m '[^']+'\s+git push --force origin HEAD:refs\/heads\/ci\/a11y-contract-durations-refresh\s+fi/,
+    );
     expect(push.run).toContain(
       'node .github/scripts/a11y-record-refresh.mjs pr --run-url "$RUN_URL" --reasons "$RUNNER_TEMP/refresh-reasons.json"',
     );

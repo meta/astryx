@@ -602,7 +602,7 @@ they are separately named.
   packages. A contract spec file longer than one leg's share is cut into
   consecutive runs of its tests in different legs, and every listed test runs in
   exactly one leg. The contract legs split by recorded test time
-  (`.github/a11y-contract-durations.json`); which tests a release-check runs never depends on it, and no check fails on its coverage or on a recorded time's drift. After each completed release-check of `main`,
+  (`.github/a11y-contract-durations.json`); which tests the contract legs run never depends on it, and no check fails on its coverage or on a recorded time's drift. After each completed release-check of `main`,
   and weekly as a backstop, a job compares that record with the times the
   check's contract legs that succeeded measured: when more than one in twenty
   of the contract spec files the legs ran have no recorded time (an early
