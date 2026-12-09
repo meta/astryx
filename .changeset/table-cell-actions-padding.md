@@ -2,6 +2,6 @@
 '@astryxdesign/core': patch
 ---
 
-[fix] TableCell: a cell with context actions, such as every cell in an expandable row, no longer adds the browser's default 1px cell padding around its content. Its text now lines up with the column header and with rows that have no actions, and the right-click area spans the cell's full width.
+[fix] TableCell: a cell with context actions, such as every cell in an expandable row, no longer adds the browser's default 1px cell padding around its content. Its text now lines up with the column header and with rows that have no actions, and in inner cells the right-click area spans the cell's full width.
 
 @cixzhang

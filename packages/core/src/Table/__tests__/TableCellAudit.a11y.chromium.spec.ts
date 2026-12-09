@@ -100,6 +100,9 @@ function checkDividers(rowLine: boolean, columnLine: boolean): Check {
       return fail('fewer than two body rows');
     }
     rows.forEach((row, r) => {
+      if (row.length === 0) {
+        fail(`row ${r}: no table-cell cells`);
+      }
       const lastRow = r === rows.length - 1;
       row.forEach((cell, c) => {
         const lastCell = c === row.length - 1;
@@ -128,8 +131,8 @@ const checkOverflow: Check = (tables, fail) => {
       fail(`truncate: ${cell.whiteSpace} ${cell.textOverflow}`);
     }
   }
-  if (!wrap?.rows.length || !truncate?.rows.length) {
-    fail('missing table');
+  if (!wrap?.rows.flat().length || !truncate?.rows.flat().length) {
+    fail('a table has no table-cell cells');
   }
 };
 
@@ -216,6 +219,21 @@ const checkActionRows: Check = ([table], fail) => {
         fail(
           `row ${r}: cell with actions keeps padding ${top}/${end}/${bottom}/${start}`,
         );
+      }
+      // The chevron cell drops its start inset, and the last cell keeps only
+      // its end inset, at least the --spacing-2 floor (8px).
+      const chevron = row[0];
+      const last = row[row.length - 1];
+      if (chevron.padding.start !== 0) {
+        fail(`row ${r}: chevron cell start padding ${chevron.padding.start}`);
+      }
+      if (
+        last.padding.top !== 0 ||
+        last.padding.bottom !== 0 ||
+        last.padding.start !== 0 ||
+        last.padding.end < 8
+      ) {
+        fail(`row ${r}: last cell padding ${JSON.stringify(last.padding)}`);
       }
     }
   }
