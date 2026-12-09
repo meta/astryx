@@ -540,6 +540,11 @@
       "aliases": []
     },
     {
+      "name": "component-lab-chart-error-bar",
+      "path": "components/lab/chart-error-bar",
+      "aliases": []
+    },
+    {
       "name": "component-lab-chart-heatmap-gl",
       "path": "components/lab/chart-heatmap-gl",
       "aliases": []
@@ -710,13 +715,58 @@
       "aliases": []
     },
     {
+      "name": "component-lab-radial-area",
+      "path": "components/lab/radial-area",
+      "aliases": []
+    },
+    {
+      "name": "component-lab-radial-axis",
+      "path": "components/lab/radial-axis",
+      "aliases": []
+    },
+    {
       "name": "component-lab-radial-chart",
       "path": "components/lab/radial-chart",
       "aliases": []
     },
     {
+      "name": "component-lab-radial-grid",
+      "path": "components/lab/radial-grid",
+      "aliases": []
+    },
+    {
+      "name": "component-lab-radial-slice",
+      "path": "components/lab/radial-slice",
+      "aliases": []
+    },
+    {
+      "name": "component-lab-radial-tooltip",
+      "path": "components/lab/radial-tooltip",
+      "aliases": []
+    },
+    {
       "name": "component-lab-sankey-chart",
       "path": "components/lab/sankey-chart",
+      "aliases": []
+    },
+    {
+      "name": "component-lab-sankey-grid",
+      "path": "components/lab/sankey-grid",
+      "aliases": []
+    },
+    {
+      "name": "component-lab-sankey-label",
+      "path": "components/lab/sankey-label",
+      "aliases": []
+    },
+    {
+      "name": "component-lab-sankey-link",
+      "path": "components/lab/sankey-link",
+      "aliases": []
+    },
+    {
+      "name": "component-lab-sankey-node",
+      "path": "components/lab/sankey-node",
       "aliases": []
     },
     {
@@ -750,6 +800,11 @@
       "aliases": []
     },
     {
+      "name": "component-lab-three-d-axis",
+      "path": "components/lab/three-d-axis",
+      "aliases": []
+    },
+    {
       "name": "component-lab-three-d-bar",
       "path": "components/lab/three-d-bar",
       "aliases": []
@@ -757,6 +812,11 @@
     {
       "name": "component-lab-three-d-chart",
       "path": "components/lab/three-d-chart",
+      "aliases": []
+    },
+    {
+      "name": "component-lab-three-d-grid",
+      "path": "components/lab/three-d-grid",
       "aliases": []
     },
     {
@@ -784,6 +844,11 @@
     {
       "name": "component-lab-video-player",
       "path": "components/lab/video-player",
+      "aliases": []
+    },
+    {
+      "name": "component-lab-weighted-icon-sprite",
+      "path": "components/lab/weighted-icon-sprite",
       "aliases": []
     },
     {
@@ -4243,6 +4308,21 @@
       "aliases": []
     },
     {
+      "name": "hook-lab-create-event-from-iso",
+      "path": "hooks/lab/create-event-from-iso",
+      "aliases": []
+    },
+    {
+      "name": "hook-lab-use-chart-colors",
+      "path": "hooks/lab/use-chart-colors",
+      "aliases": []
+    },
+    {
+      "name": "hook-lab-use-chart-range",
+      "path": "hooks/lab/use-chart-range",
+      "aliases": []
+    },
+    {
       "name": "hook-lab-use-media-playback-time",
       "path": "hooks/lab/use-media-playback-time",
       "aliases": []
@@ -4250,6 +4330,36 @@
     {
       "name": "hook-lab-use-media-player",
       "path": "hooks/lab/use-media-player",
+      "aliases": []
+    },
+    {
+      "name": "hook-lab-use-navigation-stack",
+      "path": "hooks/lab/use-navigation-stack",
+      "aliases": []
+    },
+    {
+      "name": "hook-lab-use-radial",
+      "path": "hooks/lab/use-radial",
+      "aliases": []
+    },
+    {
+      "name": "hook-lab-use-sankey",
+      "path": "hooks/lab/use-sankey",
+      "aliases": []
+    },
+    {
+      "name": "hook-lab-use-schedule-pagination-plugin",
+      "path": "hooks/lab/use-schedule-pagination-plugin",
+      "aliases": []
+    },
+    {
+      "name": "hook-lab-use-schedule-view-selector-plugin",
+      "path": "hooks/lab/use-schedule-view-selector-plugin",
+      "aliases": []
+    },
+    {
+      "name": "hook-lab-use3-d",
+      "path": "hooks/lab/use3-d",
       "aliases": []
     },
     {
