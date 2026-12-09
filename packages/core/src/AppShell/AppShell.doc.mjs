@@ -116,6 +116,7 @@ export const docs = {
       name: 'children',
       type: 'ReactNode',
       description: 'Main content area, rendered inside a <main> element.',
+      required: true,
     },
     {
       name: 'contentPadding',

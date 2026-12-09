@@ -221,6 +221,13 @@ export default function InvoicePreviewSplit() {
           default: "'horizontal'",
         },
         {
+          name: 'position',
+          type: "'inline' | 'overlay'",
+          description:
+            "Positioning mode. 'inline' puts the handle in the flex flow between siblings. 'overlay' positions it absolutely inside the parent panel's bounds, for a parent with overflow: clip.",
+          default: "'inline'",
+        },
+        {
           name: 'isReversed',
           type: 'boolean',
           description:
@@ -267,8 +274,7 @@ export default function InvoicePreviewSplit() {
           name: 'resizable',
           type: 'ResizableRegion | ResizableProps',
           description:
-            "The output of useResizable, or its props: connects handle to panel. Carries the region's axis ('horizontal' | 'vertical'), which must match this handle's direction.",
-          required: true,
+            "The output of useResizable, or its props: connects handle to panel. Carries the region's axis ('horizontal' | 'vertical'), which must match this handle's direction. Without it, the handle is not connected to a panel and resizes nothing.",
         },
         {
           name: 'children',
