@@ -29,13 +29,12 @@
 
 import {
   createElement,
-  lazy,
-  Suspense,
   useState,
   type ComponentProps,
   type ReactElement,
 } from 'react';
 import {useIsHydrating} from '../hooks/useIsHydrating';
+import {lazySurface, LazySurfaceBoundary} from '../utils/lazySurface';
 import {createModuleLoader} from '../utils/moduleLoader';
 import type {MenuBottomSheet as EagerMenuBottomSheet} from './MenuBottomSheet';
 import type {MenuBottomSheetActionList as EagerMenuBottomSheetActionList} from './MenuBottomSheetActionList';
@@ -76,7 +75,7 @@ const loadSheet = async () => import('./MenuBottomSheet');
 // A sheet that shows the action list waits for the rows' module too. A press
 // right after mount then shows the sheet and its actions together. A failed
 // row load does not hold the sheet; the rows then fail through lazy().
-const LazyMenuBottomSheet = lazy(async () => {
+const LazyMenuBottomSheet = lazySurface(async () => {
   const [module] = await Promise.all([
     loadSheet(),
     loadActionList().catch(() => undefined),
@@ -86,11 +85,11 @@ const LazyMenuBottomSheet = lazy(async () => {
 
 // A sheet with caller content (ContextMenu `menuContent`) shows no action
 // list, so it never loads or waits for the rows.
-const LazyMenuBottomSheetWithoutActionList = lazy(async () =>
+const LazyMenuBottomSheetWithoutActionList = lazySurface(async () =>
   loadSheet().then(module => ({default: module.MenuBottomSheet})),
 );
 
-const LazyMenuBottomSheetActionList = lazy(async () =>
+const LazyMenuBottomSheetActionList = lazySurface(async () =>
   loadActionList().then(module => ({
     default: module.MenuBottomSheetActionList,
   })),
@@ -103,8 +102,8 @@ export function MenuBottomSheet(
     return null;
   }
   return createElement(
-    Suspense,
-    {fallback: null},
+    LazySurfaceBoundary,
+    {component: 'DropdownMenu', resetKey: props.isOpen},
     createElement(LazyMenuBottomSheet, props),
   );
 }
@@ -117,8 +116,8 @@ export function MenuBottomSheetWithoutActionList(
     return null;
   }
   return createElement(
-    Suspense,
-    {fallback: null},
+    LazySurfaceBoundary,
+    {component: 'DropdownMenu', resetKey: props.isOpen},
     createElement(LazyMenuBottomSheetWithoutActionList, props),
   );
 }
@@ -135,8 +134,8 @@ export function MenuBottomSheetActionList(
     return null;
   }
   return createElement(
-    Suspense,
-    {fallback: null},
+    LazySurfaceBoundary,
+    {component: 'DropdownMenu'},
     createElement(LoadedActionList ?? LazyMenuBottomSheetActionList, props),
   );
 }

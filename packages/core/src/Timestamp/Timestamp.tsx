@@ -19,14 +19,7 @@
  * - /packages/cli/assets/templates/blocks/components/Timestamp/ (showcase blocks)
  */
 
-import {
-  lazy,
-  Suspense,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {Text} from '../Text';
 import type {TextType, TextSize, TextColor, TextWeight} from '../theme/types';
@@ -36,6 +29,7 @@ import {useLocale} from '../i18n/useLocale';
 import {useCalendarSystem} from '../i18n/useCalendarSystem';
 import type {BaseProps} from '../BaseProps';
 import {themeProps} from '../utils/themeProps';
+import {lazySurface, LazySurfaceBoundary} from '../utils/lazySurface';
 import {
   LINK_TRIGGER,
   ROLELESS_TRIGGER,
@@ -65,7 +59,9 @@ registerEnglishFallback(english);
 // Load the overlay lazily so a card-less Timestamp — the default — never
 // bundles HoverCard or the copy affordance's Icon/IconButton. Mirrors the code
 // split the read-only Tooltip path used before it.
-const LazyTimestampHoverCard = lazy(async () => import('./TimestampHoverCard'));
+const LazyTimestampHoverCard = lazySurface(
+  async () => import('./TimestampHoverCard'),
+);
 
 // =============================================================================
 // Types
@@ -676,7 +672,7 @@ export function Timestamp({
         {content}
       </Text>
       {showTooltip && (
-        <Suspense fallback={null}>
+        <LazySurfaceBoundary component="Timestamp" resetKey={trigger.count}>
           <LazyTimestampHoverCard
             key={trigger.count}
             getLines={getLines}
@@ -684,7 +680,7 @@ export function Timestamp({
             triggerRef={isLinked ? linkRef : timeRef}
             onCardOpenChange={setOpenCardId}
           />
-        </Suspense>
+        </LazySurfaceBoundary>
       )}
     </>
   );

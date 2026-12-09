@@ -17,19 +17,14 @@
  * (spec:AST-013 FR9); the closed sheet has no visible markup.
  */
 
-import {
-  createElement,
-  lazy,
-  Suspense,
-  type ComponentProps,
-  type ReactElement,
-} from 'react';
+import {createElement, type ComponentProps, type ReactElement} from 'react';
 import type {BottomSheet as EagerBottomSheet} from '../BottomSheet/BottomSheet';
 import {useIsHydrating} from '../hooks/useIsHydrating';
+import {lazySurface, LazySurfaceBoundary} from '../utils/lazySurface';
 
 const loadBottomSheet = async () => import('../BottomSheet/BottomSheet');
 
-const LazyBottomSheet = lazy(async () =>
+const LazyBottomSheet = lazySurface(async () =>
   loadBottomSheet().then(module => ({
     default: module.BottomSheet,
   })),
@@ -50,8 +45,8 @@ export function PopoverBottomSheet(
     return null;
   }
   return createElement(
-    Suspense,
-    {fallback: null},
+    LazySurfaceBoundary,
+    {component: 'Popover', resetKey: props.isOpen},
     createElement(LazyBottomSheet, props),
   );
 }

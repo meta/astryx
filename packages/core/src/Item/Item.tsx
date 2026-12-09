@@ -32,15 +32,7 @@
  * - /packages/cli/assets/templates/blocks/components/Item/ (showcase blocks)
  */
 
-import {
-  lazy,
-  Suspense,
-  use,
-  useCallback,
-  useId,
-  useRef,
-  type ReactNode,
-} from 'react';
+import {use, useCallback, useId, useRef, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {
   colorVars,
@@ -52,6 +44,7 @@ import {
 } from '../theme/tokens.stylex';
 import type {BaseProps} from '../BaseProps';
 import {isRenderable} from '../utils/isRenderable';
+import {lazySurface, LazySurfaceBoundary} from '../utils/lazySurface';
 import {mergeProps} from '../utils/mergeProps';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {useFocusAcrossSwap} from '../utils/useFocusAcrossSwap';
@@ -99,7 +92,7 @@ import {swipeHostStyles} from '../Swipe/swipeHost.stylex';
 // panels the first time a row has them. While the chunk loads the row is
 // already painted and at rest. The panels show nothing at rest, so nothing
 // appears or moves when the layer mounts.
-const DeprecatedSwipeLayer = lazy(
+const DeprecatedSwipeLayer = lazySurface(
   async () => import('../Swipe/SwipeActionsLayer'),
 );
 
@@ -1166,18 +1159,18 @@ export function Item({
         </ItemDescriptionContext>
       </ItemTrailingContext>
       {/* The panels: out-of-flow children of this root, so the row gains no
-          element. Suspense and lazy add none either, and the fallback is
+          element. The lazy boundary adds none either, and its fallback is
           nothing; at rest a panel shows nothing. */}
       {swipeAttachment?.layer}
       {hasDeprecatedSwipe && (
-        <Suspense fallback={null}>
+        <LazySurfaceBoundary component="Item">
           <DeprecatedSwipeLayer
             onBridge={setSwipeBridge}
             leading={deprecatedLeading}
             trailing={deprecatedTrailing}
             behavior={swipeBehavior ?? 'reveal'}
           />
-        </Suspense>
+        </LazySurfaceBoundary>
       )}
     </Component>
   );

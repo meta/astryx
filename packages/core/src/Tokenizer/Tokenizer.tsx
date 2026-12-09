@@ -27,8 +27,6 @@
  */
 
 import React, {
-  lazy,
-  Suspense,
   use,
   useCallback,
   useEffect,
@@ -77,6 +75,7 @@ import {useInputStatusIcon} from '../hooks/useInputStatusIcon';
 import {isStatusButtonPress} from '../hooks/statusButtonPress';
 import {VisuallyHidden} from '../VisuallyHidden';
 import {devPropError, warnOnce} from '../utils/devWarning';
+import {lazySurface, LazySurfaceBoundary} from '../utils/lazySurface';
 import {FOCUSABLE_SELECTOR} from '../hooks/focusableSelector';
 import {useInteractionModalityTracking} from '../utils/interactionModality';
 import type {SizeValue} from '../utils/types';
@@ -779,7 +778,7 @@ const CREATABLE_ID_PREFIX = '__xds_create__';
 // does not wait for the network, while nothing of the sheet is rendered until
 // a press (`architecture:component-style-authoring` INV7).
 const loadTokenizerBottomSheet = async () => import('./TokenizerBottomSheet');
-const LazyTokenizerBottomSheet = lazy(async () =>
+const LazyTokenizerBottomSheet = lazySurface(async () =>
   loadTokenizerBottomSheet().then(module => ({
     default: module.TokenizerBottomSheet,
   })),
@@ -804,9 +803,9 @@ function TokenizerSheetHost<T extends SearchableItem>(
     TokenizerBottomSheetProps<T>
   >;
   return (
-    <Suspense fallback={null}>
+    <LazySurfaceBoundary component="Tokenizer" resetKey={props.isOpen}>
       <Sheet {...props} />
-    </Suspense>
+    </LazySurfaceBoundary>
   );
 }
 

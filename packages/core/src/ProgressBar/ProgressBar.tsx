@@ -18,7 +18,7 @@
  * - /packages/cli/assets/templates/blocks/components/ProgressBar/ (showcase blocks)
  */
 
-import {lazy, Suspense, useId, type CSSProperties} from 'react';
+import {useId, type CSSProperties} from 'react';
 import * as stylex from '@stylexjs/stylex';
 
 import {
@@ -34,6 +34,7 @@ import {mergeProps} from '../utils';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import type {BaseProps} from '../BaseProps';
 import {themeProps} from '../utils/themeProps';
+import {lazySurface, LazySurfaceBoundary} from '../utils/lazySurface';
 import {VisuallyHidden} from '../VisuallyHidden';
 import type {ProgressBarVariantMap} from './index';
 import {formatMotionRoleValue} from '../motion/roles';
@@ -48,7 +49,7 @@ import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 // lazily: a ProgressBar with no marks never bundles the Tooltip chunk. While it
 // loads, the Suspense fallback shows the bare mark, so nothing disappears; the
 // tooltip simply attaches once the chunk is ready.
-const LazyProgressBarMarkTooltip = lazy(
+const LazyProgressBarMarkTooltip = lazySurface(
   async () => import('./ProgressBarMarkTooltip'),
 );
 
@@ -728,11 +729,14 @@ export function ProgressBar({
             />
           );
           return (
-            <Suspense key={`${mark.value}:${mark.label}`} fallback={markEl}>
+            <LazySurfaceBoundary
+              key={`${mark.value}:${mark.label}`}
+              component="ProgressBar"
+              fallback={markEl}>
               <LazyProgressBarMarkTooltip content={mark.label}>
                 {markEl}
               </LazyProgressBarMarkTooltip>
-            </Suspense>
+            </LazySurfaceBoundary>
           );
         })}
       </div>

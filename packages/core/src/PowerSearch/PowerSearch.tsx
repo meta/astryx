@@ -18,8 +18,6 @@
  */
 
 import React, {
-  lazy,
-  Suspense,
   useCallback,
   useEffect,
   useId,
@@ -74,6 +72,7 @@ import {
 } from '../theme/tokens.stylex';
 import {useSize} from '../SizeContext/SizeContext';
 import {isFocusDetached} from '../utils/isFocusDetached';
+import {lazySurface, LazySurfaceBoundary} from '../utils/lazySurface';
 import {isRenderable} from '../utils/isRenderable';
 import {useInternalConfig} from './useInternalConfig';
 import {usePowerSearchSource} from './usePowerSearchSource';
@@ -300,7 +299,7 @@ const sheetTriggerStyles = stylex.create({
 // until a press.
 const loadPowerSearchBottomSheet = async () =>
   import('./PowerSearchBottomSheet');
-const LazyPowerSearchBottomSheet = lazy(async () =>
+const LazyPowerSearchBottomSheet = lazySurface(async () =>
   loadPowerSearchBottomSheet().then(module => ({
     default: module.PowerSearchBottomSheet,
   })),
@@ -326,9 +325,9 @@ function PowerSearchSheetHost(
     return null;
   }
   return (
-    <Suspense fallback={null}>
+    <LazySurfaceBoundary component="PowerSearch" resetKey={props.isOpen}>
       <LazyPowerSearchBottomSheet {...props} editors={SHEET_EDITORS} />
-    </Suspense>
+    </LazySurfaceBoundary>
   );
 }
 
