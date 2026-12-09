@@ -258,7 +258,6 @@ export function referenceLine(options: ReferenceLineOptions): SeriesDef {
           0,
           height - BADGE_H,
         );
-        // Pixel ends of the drawn span, and the ends that get an edge line.
         let start: number;
         let end: number;
         let edges: number[];
@@ -268,10 +267,9 @@ export function referenceLine(options: ReferenceLineOptions): SeriesDef {
           end = to != null ? Math.max(from[1], to[1]) : center;
           edges = [start, end];
         } else {
-          // A finite number placed, so the values are finite numbers. The x
-          // scale's domain holds every counted value on an automatic axis, so
-          // this only removes values outside a fixed one; the inset that a
-          // fixed axis leaves for overhanging marks does not count as inside.
+          // The x scale's domain holds every counted value on an automatic
+          // axis. So this test removes only values outside a fixed domain.
+          // A value in the inset for overhanging marks stays outside.
           const xBounds = domainBounds(xScale.domain());
           const a = options.x as number;
           const b = to != null ? (options.x2 as number) : a;

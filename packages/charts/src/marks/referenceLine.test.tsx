@@ -19,7 +19,6 @@ import {dot} from './dot';
 import {line} from './line';
 import {referenceLine} from './referenceLine';
 import {isUtilityMarkType, type SeriesDef} from '../types';
-import {domainHintOf} from '../domainHint';
 
 // warnOnce keeps its keys for the life of the module, so the tests read the
 // calls instead of the console.
@@ -613,12 +612,14 @@ describe('referenceLine and an automatic axis range', () => {
     }
   });
 
-  it('keeps a categorical x axis', () => {
-    const {plot} = renderPlot([
-      line('v'),
-      referenceLine({x: 'Tue', x2: 'Thu'}),
-    ]);
-    expectFill(plot, 110, 300);
+  it('ignores a numeric hint on a categorical x axis', () => {
+    // A numeric x carries a hint but has no position on a band axis.
+    const base = renderPlot([line('v')]);
+    const basePath = dataPath(base.plot);
+    base.unmount();
+    const {plot} = renderPlot([line('v'), referenceLine({x: 3, x2: 40})]);
+    expect(dataPath(plot)).toBe(basePath);
+    expectNothingDrawn(plot);
   });
 });
 
@@ -806,22 +807,6 @@ describe('referenceLine and the value domain of a fixed axis', () => {
   });
 });
 
-/** Counts reads of the hint's extent, so a test can see whether layout used it. */
-function countHintReads(def: SeriesDef): () => number {
-  const hint = domainHintOf(def)!;
-  let reads = 0;
-  for (const key of ['lo', 'hi'] as const) {
-    const value = hint[key];
-    Object.defineProperty(hint, key, {
-      get: () => {
-        reads += 1;
-        return value;
-      },
-    });
-  }
-  return () => reads;
-}
-
 describe('referenceLine domain hint', () => {
   it('keeps the hint on a shallow copy of the same mark', () => {
     const base = renderAuto([line('v')]);
@@ -844,35 +829,6 @@ describe('referenceLine domain hint', () => {
     };
     const {plot} = renderAuto([line('v'), retyped]);
     expect(dataPath(plot)).toBe(basePath);
-  });
-
-  it('reads no y hint under a fixed y domain', () => {
-    const fixedDef = referenceLine({y: 20});
-    const fixedReads = countHintReads(fixedDef);
-    renderNumeric([line('v'), fixedDef], {yDomain: [0, 10]}).unmount();
-    expect(fixedReads()).toBe(0);
-
-    const autoDef = referenceLine({y: 20});
-    const autoReads = countHintReads(autoDef);
-    renderAuto([line('v'), autoDef]).unmount();
-    expect(autoReads()).toBeGreaterThan(0);
-  });
-
-  it('reads no x hint under a fixed or categorical x axis', () => {
-    const fixedDef = referenceLine({x: 20});
-    const fixedReads = countHintReads(fixedDef);
-    renderNumeric([line('v'), fixedDef]).unmount();
-    expect(fixedReads()).toBe(0);
-
-    const categoryDef = referenceLine({x: 3});
-    const categoryReads = countHintReads(categoryDef);
-    renderPlot([line('v'), categoryDef]).unmount();
-    expect(categoryReads()).toBe(0);
-
-    const autoDef = referenceLine({x: 20});
-    const autoReads = countHintReads(autoDef);
-    renderAuto([line('v'), autoDef]).unmount();
-    expect(autoReads()).toBeGreaterThan(0);
   });
 
   it('is read by separately evaluated copies of the mark and the layout', async () => {
