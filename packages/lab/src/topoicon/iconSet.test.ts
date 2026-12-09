@@ -69,25 +69,25 @@ describe('icon sets', () => {
   });
 
   it('a theme can swap one axis implementation with withAxis', () => {
-    const heavyRound = S.withAxis(
+    const coarse = S.withAxis(
       S.standard,
-      'roundness',
+      'pixelGrid',
       {
         type: 'number',
         min: 0,
-        max: 1,
-        default: 1,
-        apply: r => ({transforms: [{name: 'round', roundness: r}]}),
+        max: 24,
+        default: 12,
+        apply: g => (g ? {transforms: [{name: 'pixel', grid: g}]} : {}),
       },
       'brand',
     );
-    const r = S.render(heavyRound, bell, {});
-    expect(r.plan.find(p => p.axis === 'roundness')!.value).toBe(1);
-    expect(heavyRound.name).toBe('brand');
+    const r = S.render(coarse, bell, {});
+    expect(r.plan.find(p => p.axis === 'pixelGrid')!.value).toBe(12);
+    expect(coarse.name).toBe('brand');
     expect(
-      S.standard.axes.roundness.default,
+      S.standard.axes.pixelGrid.default,
       'the original set is unchanged',
-    ).toBe(0.5);
+    ).toBe(0);
   });
 
   it('pixel grid is an axis too; unknown props are ignored with a warning', () => {

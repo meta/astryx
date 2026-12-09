@@ -7,8 +7,7 @@ sets:
 - `heroicons-tests.bin`: Heroicons (MIT License), encoded as a topoicon model.
 - `exact/`: Lucide-based models with exact masters and value axes, and the
   drawn source of one exact master.
-- `gr10/`, `check-filled-outline.svg`: hand-made test shapes for roundness and
-  frame animation.
+- `check-filled-outline.svg`: a hand-made test shape for frame animation.
 - `lottie/`: icon animations from useAnimations, under the MIT License in
   `lottie/LICENSE`.
 

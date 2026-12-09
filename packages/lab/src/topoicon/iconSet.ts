@@ -206,8 +206,6 @@ export function render(
         if (t.protectDots !== undefined) {
           opts.protectDots = t.protectDots;
         }
-      } else if (t.name === 'round') {
-        opts.roundness = t.roundness;
       } else if (t.name === 'scale') {
         opts.transform = [t.k, 0, 0, t.k, 12 * (1 - t.k), 12 * (1 - t.k)];
       } else if (t.name === 'pixel') {
@@ -290,7 +288,7 @@ const PIXEL_GRIDS = [0, 8, 10, 12, 16, 24] as const;
 /**
  * The default set. Weight follows the font-matched stroke and uses the
  * glyph's drawn masters where they exist; filled glyphs use the filled
- * rule; roundness and the pixel grid are axes too.
+ * rule; the pixel grid is an axis too.
  */
 export const standard: StandardSet = define({
   name: 'standard',
@@ -309,15 +307,6 @@ export const standard: StandardSet = define({
           return {deltas: [{variant: pick.variant}]};
         }
         return {transforms: [{name: 'offset', delta: pick.weight}]};
-      },
-    },
-    roundness: {
-      type: 'number',
-      min: 0,
-      max: 1,
-      default: 0.5,
-      apply(r) {
-        return r === 0.5 ? {} : {transforms: [{name: 'round', roundness: r}]};
       },
     },
     pixelGrid: {

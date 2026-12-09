@@ -102,7 +102,7 @@ function round(x: number | null | undefined, step: number): number {
   return Math.round((x || 0) / step) * step;
 }
 
-/** Weight, roundness and size are rounded so that animation frames between theme values do not flood the cache. */
+/** Weight and size are rounded so that animation frames between theme values do not flood the cache. */
 function keyOf(opts: CacheRequest): string {
   const c = opts.colors || {};
   return [
@@ -110,7 +110,6 @@ function keyOf(opts: CacheRequest): string {
     opts.variant || 'outline',
     round(opts.weight, 0.001).toFixed(3),
     Math.round(opts.size || 24),
-    opts.roundness === undefined ? '' : round(opts.roundness, 0.01).toFixed(2),
     opts.protectDots === false ? 0 : 1,
     opts.transform ? opts.transform.join(',') : '',
     c.ink || '',

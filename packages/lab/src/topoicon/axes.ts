@@ -24,7 +24,6 @@ const BASE_PROPS: ReadonlySet<string> = new Set([
   'className',
   'style',
   'weight',
-  'roundness',
   'colors',
   'transform',
 ]);

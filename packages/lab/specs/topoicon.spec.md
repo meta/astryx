@@ -26,7 +26,7 @@ Status: in progress.
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Governing contract      | None. Lab only; no Core, theme or CLI contract changes.                                                                                                                                                                |
 | System behavior         | A glyph is a base topology plus ordered transforms and stored deltas. A generated variant replaces a drawn master only at overlap ≥ 0.97 with a matching structure (INV5); otherwise the drawing ships exactly (INV4). |
-| End-user impact         | People see icons that follow the theme's weight, roundness, fill, size, colour roles and motion, never clip or lose a part, and show the designer's drawing wherever generation would differ.                          |
+| End-user impact         | People see icons that follow the theme's weight, fill, size, colour roles and motion, never clip or lose a part, and show the designer's drawing wherever generation would differ.                                     |
 | Builder impact          | A builder passes glyph data and axis values; the icon set owns the axes (INV8). No file per weight, style or modifier.                                                                                                 |
 | Compatibility/readiness | Additive, Lab only (canary). Draft. `spec:AST-087` lists weight and appearance axes as non-goals for Core; INV8–INV11 apply inside Lab only.                                                                           |
 | Review checks           | Reject a transform that closes a hole or gap, a generated variant shipped below the gate, an exact master re-encoded, an unnamed tuned number, per-frame script animation, or geometry that leaves the frame.          |
@@ -36,8 +36,8 @@ This table is a review projection; the body below is authoritative.
 
 ## Purpose
 
-A theme changes how every icon looks — weight, roundness, fill, size, colour
-roles, pixel style, motion — without a separate drawing for each
+A theme changes how every icon looks — weight, fill, size, colour roles,
+pixel style, motion — without a separate drawing for each
 combination. A designer draws only what the transforms cannot derive. The
 library also keeps the cost low: shipping every variant of an icon costs
 about what one default SVG of it costs.
@@ -57,11 +57,11 @@ about what one default SVG of it costs.
   binds it (gap, hole or notch), and the pixel size below which each feature
   is no longer visible.
 - **Stage order** (fixed): (1) style, (2) weight, (3) shape by role
-  (roundness, pixel grid), (4) optical size and live area, (5) modifiers,
+  (pixel grid), (4) optical size and live area, (5) modifiers,
   (6) frame containment, (7) grid fit, (8) colour roles and animation. A
   transform is a pure function of a master and its parameters.
 - **Where transforms run.** Emitting a stored or cached path runs on every
-  render. Weight, size, roundness, filled weight and badges run once per
+  render. Weight, size, filled weight and badges run once per
   glyph and theme through a shared cache. Slash placement, disc corners, the
   pixel grid and morph preparation run at build time and ship as paths.
 
@@ -70,7 +70,7 @@ about what one default SVG of it costs.
 ### Generate or draw
 
 - **INV1 — Exact masters.** A request at a drawn master's coordinate (style,
-  weight, size, roundness) returns that master's path data with the same
+  weight, size) returns that master's path data with the same
   commands and number values. A caller transform such as a mirror wraps the
   master and does not edit it.
 - **INV2 — Generate gate.** A generated variant replaces its drawn master only
@@ -107,8 +107,8 @@ about what one default SVG of it costs.
 
 ### Transforms
 
-Each transform leaves dots, protected parts and parts tagged `round: false`
-unchanged unless its invariant says otherwise.
+Each transform leaves dots and protected parts unchanged unless its
+invariant says otherwise.
 
 - **INV9 — Weight moves points.** A weight change moves each boundary point
   along its normal by the per-side delta, and the output keeps the source's
@@ -126,13 +126,8 @@ unchanged unless its invariant says otherwise.
   override which holes fill. In a filled variant, knockouts widen with weight
   like strokes, dot knockouts keep their size, and counters keep their
   minimum aperture.
-- **INV12 — Roundness.** Roundness is 0 (sharp) to 1 (round). At an authored
-  anchor's value, that anchor renders exactly. Between two anchors,
-  point-compatible masters blend; otherwise the nearer anchor renders. Above
-  the authored value, hard corners get fillets that change no surface or
-  hole count and cross no loop. A sharp shape is never synthesized: below
-  the authored value with no sharp anchor, the drawn master renders and is
-  flagged.
+- **INV12 — No roundness.** Roundness is not supported: the renderer draws
+  every glyph at its authored corners.
 - **INV13 — Small sizes keep every part.** Below 24px the drawing grows about
   its centre (×1.2 at 12px, ×1.143 at 16px, ×1.111 at 20px, linear between)
   and stops at the frame on its long axis. Every part is kept; a part
@@ -200,7 +195,7 @@ layout reviews INV1 and the decoder tests.
   `variantBuild.ts` — weight modulation, point deltas and the fill morph
 - `packages/lab/src/topoicon/iconSet.ts`, `axes.ts`, `glyphTypes.ts` — icon
   sets and typed axes
-- `packages/lab/src/topoicon/roles.ts`, `colorRoles.ts`, `sharpDraft.ts`,
+- `packages/lab/src/topoicon/roles.ts`, `colorRoles.ts`,
   `pixel.ts`, `modifiers.ts`, `modifierRaster.ts` — roles, pixel grid and
   modifiers
 - `packages/lab/src/topoicon/animator.ts`, `frameAnimations.ts`,

@@ -3,13 +3,13 @@
 /**
  * @file renderer.ts
  * @input One icon of a decoded model, plus variant, weight, size,
- *   roundness, transform and colours
+ *   transform and colours
  * @output Exports renderIcon, resolveMaster, the point-loop decoders
  *   (decodeModel, decodeIcon, decodeMaster, ...) and the stage internals
  * @position Internal to Lab; the single render path of topoicon
  *
  * renderIcon treats weight and size as data transforms, in this order:
- * select the master, offset for weight, round, drop features that die at
+ * select the master, offset for weight, drop features that die at
  * the size, apply the matrix, grow the live area, contain, then emit SVG.
  */
 
@@ -46,12 +46,6 @@ import {
   masterBounds,
 } from './geometry';
 import {type FilledRule, FILLED_RULE, offsetMaster} from './offset';
-import {
-  authoredRoundness,
-  roundKeepFlags,
-  roundMaster,
-  sharpAnchorFor,
-} from './roundness';
 import type {
   Critical,
   Death,
@@ -81,14 +75,6 @@ export {loopsToD, normalizeWashGeometry} from './emit';
 export type {LoopSource, WashGeometry} from './emit';
 export {FILLED_RULE, holeRole, isDot, offsetLoop, offsetMaster} from './offset';
 export type {FilledRule, HoleRole, OffsetResult} from './offset';
-export {
-  cornerCurve,
-  roundKeepFlags,
-  roundMaster,
-  roundnessFromCSS,
-  sharpAnchorFor,
-  sharpFeatures,
-} from './roundness';
 
 /** Stay 2% inside the topology cap. */
 const CAP_MARGIN = 0.98;
@@ -123,8 +109,6 @@ export interface SourceMaster {
   critical?: SourceCritical | null;
   exact?: ExactPath[];
   axes?: MasterAxes;
-  anchors?: SourceMaster[];
-  round?: boolean;
   role?: string;
 }
 
@@ -260,26 +244,6 @@ export function decodeCritical(
   };
 }
 
-/** Roundness tags: an authored roundness, an opt-out and a role. */
-interface RoundTags {
-  axes?: unknown;
-  round?: unknown;
-  role?: string;
-}
-
-function copyRoundTags(from: RoundTags, to: RoundTags): void {
-  const axes = from.axes as {roundness?: unknown} | null | undefined;
-  if (axes && typeof axes.roundness === 'number') {
-    to.axes = {roundness: axes.roundness};
-  }
-  if (from.round === false) {
-    to.round = false;
-  }
-  if (from.role !== undefined) {
-    to.role = from.role;
-  }
-}
-
 /**
  * A point-loop master for a stored master. It always returns a fresh object
  * that is safe to change.
@@ -297,14 +261,12 @@ export function decodeMaster(
         holes: s.holes.map(h => resolveLoop(h, loops, quant)),
       };
       copyPaint(s, c);
-      copyRoundTags(s, c);
       return c;
     }),
     critical: decodeCritical(master.critical || null),
   };
-  copyRoundTags(master, out);
-  if (Array.isArray(master.anchors)) {
-    out.anchors = master.anchors.map(a => decodeMaster(a, loops, quant));
+  if (master.role !== undefined) {
+    out.role = master.role;
   }
   return out;
 }
@@ -790,11 +752,6 @@ export interface RenderOptions {
   transform?: readonly number[] | null;
   /** Keep dots the same size when the weight changes. Default true. */
   protectDots?: boolean;
-  /**
-   * From 0 (sharp) to 1 (round). The default is the authored roundness of
-   * the master (0.5 when it has none), which changes nothing.
-   */
-  roundness?: number | null;
   colors?: IconColors;
   /** Accessible name. Without a title the svg is decorative. */
   title?: string;
@@ -814,8 +771,6 @@ export interface RenderOptions {
   /** Snap the outer edges to the pixel grid. Default: below 24px. */
   pixelSnap?: boolean;
 }
-
-export type RoundMode = 'anchor' | 'blend' | 'snap' | 'none' | 'generated';
 
 /** The result of {@link renderIcon}. */
 export interface RenderResult {
@@ -841,11 +796,6 @@ export interface RenderResult {
   keptParts?: Death[];
   surfaces: number;
   holes: number;
-  roundness?: number;
-  roundMode?: RoundMode | null;
-  roundFlag?: string | null;
-  roundChanged?: number;
-  roundHeld?: number;
 }
 
 function exactResult(
@@ -915,7 +865,7 @@ function holeCount(master: Pick<RenderMaster, 'surfaces'>): number {
  *
  * A master without critical values gets no weight or size transform: the
  * full master renders, and the matrix still applies.
- * @throws {TypeError} for an invalid size, weight, roundness or icon
+ * @throws {TypeError} for an invalid size, weight or icon
  * @throws {RangeError} for a degenerate transform matrix
  * @throws {Error} when the icon has no usable master
  */
@@ -1033,37 +983,7 @@ export function renderIcon(opts: RenderOptions): RenderResult {
   if (coloring) {
     coloring = decodeColoring(coloring, loops, quant);
   }
-  const drawnRoundness = authoredRoundness(master);
-  let roundness: unknown =
-    opts.roundness === undefined || opts.roundness === null
-      ? drawnRoundness
-      : opts.roundness;
-  if (typeof roundness !== 'number' || !isFinite(roundness)) {
-    throw new TypeError(
-      'roundness must be a finite number from 0 (sharp) to 1 (round)',
-    );
-  }
-  if (roundness < 0 || roundness > 1) {
-    warnings.push('roundness ' + roundness + ' clamped to 0..1');
-    roundness = Math.min(1, Math.max(0, roundness));
-  }
-  const round = roundness as number;
-  // (a2) Sharper than drawn: an authored anchor, a blend of two, or the
-  // as-drawn master with a flag.
-  let roundMode: RoundMode | null = null;
-  let roundFlag: string | null = null;
-  if (round < drawnRoundness && master.round !== false) {
-    const pick = sharpAnchorFor(master, round);
-    master = pick.master;
-    roundMode = pick.mode;
-    roundFlag = pick.flag || null;
-    if (roundFlag) {
-      warnings.push('roundness ' + round + ': ' + roundFlag);
-    }
-  }
   const critical = master.critical || null;
-  const roundKeep = roundKeepFlags(master, opts.protectDots);
-  const roundOptOut = master.round === false;
 
   // (b) Weight: total delta = weight + size compensation, capped by the
   // critical values.
@@ -1181,19 +1101,6 @@ export function renderIcon(opts: RenderOptions): RenderResult {
     warnings.push(
       'no critical data for this variant: weight/size transforms skipped, full master rendered',
     );
-  }
-
-  // (b2) Rounder than drawn. It runs after the weight, so a heavier weight
-  // is rounded at its own corners, and before the wash selection, so the
-  // wash uses the rounded holes.
-  let roundChanged = 0;
-  let roundHeld = 0;
-  if (round > drawnRoundness && !roundOptOut) {
-    roundMode = 'generated';
-    const rr = roundMaster(master, round, drawnRoundness, roundKeep, delta);
-    master = rr.master;
-    roundChanged = rr.changed;
-    roundHeld = rr.held;
   }
 
   // The wash bits index the original holes, so the wash is selected after
@@ -1332,10 +1239,5 @@ export function renderIcon(opts: RenderOptions): RenderResult {
     keptParts,
     surfaces: master.surfaces.length,
     holes: holeCount(master),
-    roundness: round,
-    roundMode,
-    roundFlag,
-    roundChanged,
-    roundHeld,
   };
 }

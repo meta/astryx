@@ -372,7 +372,7 @@ interface FlatSide {
 /**
  * Finds the curved runs of a loop. A `corner` arc joins two straight runs
  * with a turn of about a right angle and a small radius for its part (a
- * rounded-rectangle corner): a sharper style can square it. An `intrinsic`
+ * rounded-rectangle corner). An `intrinsic`
  * arc is the shape itself (a ring, a shackle, a dial) and keeps its curve.
  */
 export function arcsOf(loop: Loop, ccw: boolean, partMin: number): Arc[] {

@@ -4,7 +4,7 @@
  * @file frameAnimations.test.ts
  * @input The Lucide test model and the filled-outline check fixture
  * @output Tests the frame-animation geometry: play/pause pairing, heart fill,
- *   menu bars, bell pivot, renamed glyphs, roundness hook and check centerline
+ *   menu bars, bell pivot, renamed glyphs and check centerline
  * @position Internal to Lab tests; covers frameAnimations.ts
  *
  * No animation frame may self-cross, and no part may fuse or split.
@@ -26,7 +26,6 @@ import {
   parseD,
   type BuildAnimationsOptions,
   type FrameAnimations,
-  type FrameRenderer,
   type FrameTheme,
 } from './frameAnimations';
 import type {DecodedIcon} from './decoder';
@@ -270,30 +269,6 @@ describe('frame animation', () => {
       wiped.check?.centerline,
       'centerline false forces the wipe',
     ).toBeNull();
-  });
-
-  it('roundness reaches the renderer only when the theme sets it', () => {
-    const seen: Array<number | undefined> = [];
-    const spy: FrameRenderer<DecodedIcon> = {
-      renderIcon: o => {
-        seen.push(o.roundness);
-        return R.renderIcon(o);
-      },
-    };
-    buildAnimations({
-      renderer: spy,
-      animator: A,
-      model: lucideModel(),
-      theme: {weight: 0},
-    });
-    buildAnimations({
-      renderer: spy,
-      animator: A,
-      model: lucideModel(),
-      theme: {weight: 0, roundness: 0.5},
-    });
-    expect(seen.slice(0, 7).every(r => r === undefined)).toBe(true);
-    expect(seen.slice(7).every(r => r === 0.5)).toBe(true);
   });
 
   it('reduced motion swaps every two-state tile to a cross-fade', () => {

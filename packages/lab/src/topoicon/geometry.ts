@@ -5,7 +5,7 @@
  * @input Loops and masters in grid units
  * @output Exports the render master shapes and the polygon helpers of the
  *   renderer: area, bounds, crossings, loop cleanup and affine transforms
- * @position Internal to Lab; used by renderer.ts, offset.ts and roundness.ts
+ * @position Internal to Lab; used by renderer.ts and offset.ts
  *
  * Loops are closed point lists on the 24u grid, y-down. The helpers accept
  * a duplicated closing point.
@@ -18,11 +18,10 @@ export const GRID = 24;
 /** A matrix with `|det|` below this value is degenerate. */
 export const DET_EPS = 1e-6;
 
-/** The coordinate of a master on the weight, size and roundness axes. */
+/** The coordinate of a master on the weight and size axes. */
 export interface MasterAxes {
   weight?: number | null;
   size?: number | null;
-  roundness?: number;
 }
 
 /** A master with decoded loops, as the render stages read it. */
@@ -31,10 +30,6 @@ export interface RenderMaster {
   critical?: Critical | null;
   exact?: ExactPath[];
   axes?: MasterAxes;
-  /** Masters drawn at other roundness values. */
-  anchors?: RenderMaster[];
-  /** `false` keeps the whole master out of the roundness axis. */
-  round?: boolean;
   role?: string;
 }
 

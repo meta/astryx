@@ -104,7 +104,6 @@ export type Transform =
       filledRule?: Readonly<FilledRule> | null;
       protectDots?: boolean;
     }
-  | {name: 'round'; roundness: number}
   | {name: 'scale'; k: number}
   | {name: 'pixel'; grid: number}
   | {name: 'css'; property: string; value: string | number};
@@ -149,7 +148,7 @@ export interface AxisDecl<T extends number> {
   ): AxisResult | null | undefined;
 }
 
-/** The axis value types of a set, e.g. `{weight: 300 | 400 | 500 | 600 | 700; roundness: number}`. */
+/** The axis value types of a set, e.g. `{weight: 300 | 400 | 500 | 600 | 700; pixelGrid: 0 | 8}`. */
 export type AxisTypes = {[axis: string]: number};
 
 export interface IconSet<A extends AxisTypes> {
@@ -193,11 +192,9 @@ export type PixelGrid = 0 | 8 | 10 | 12 | 16 | 24;
 export type StandardWeight = 300 | 400 | 500 | 600 | 700;
 export type StandardSet = IconSet<{
   weight: StandardWeight;
-  roundness: number;
   pixelGrid: PixelGrid;
 }>;
 export type MonoSet = IconSet<{
   weight: number;
-  roundness: number;
   pixelGrid: PixelGrid;
 }>;

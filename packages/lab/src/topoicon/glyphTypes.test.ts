@@ -94,7 +94,6 @@ describe('set axes in the type system', () => {
     expectTypeOf<{
       icon: Bell;
       weight: 500;
-      roundness: number;
       pixelGrid: 12;
     }>().toExtend<SetIconProps<StandardSet, Bell>>();
     expectTypeOf<{icon: Bell; weight: 650}>().not.toExtend<

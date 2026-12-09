@@ -2,7 +2,7 @@
 
 /**
  * @file frameAnimations.ts
- * @input A renderer, a decoded model and a theme (weight, roundness)
+ * @input A renderer, a decoded model and a theme (weight)
  * @output Exports buildAnimations, BASE_CSS, PERIOD, DEFAULT_NAMES and the
  *   geometry helpers (parseD, groupSurfaces, clipX, fillFrames, deriveCenterline ...)
  * @position Internal to Lab; builds the geometry of single-icon CSS animations
@@ -252,7 +252,6 @@ export interface FrameRenderOptions<I extends FrameIcon = FrameIcon> {
   icon: I;
   size: number;
   weight: number;
-  roundness?: number;
 }
 
 /** The part of the renderer that this module uses. */
@@ -270,8 +269,6 @@ export interface FrameAnimator {
 export interface FrameTheme {
   /** Outline offset, in grid units. */
   weight?: number;
-  /** Sent to the renderer only when set. */
-  roundness?: number | null;
   ink?: string;
   wash?: string;
 }
@@ -287,9 +284,6 @@ function renderLoops<I extends FrameIcon>(
     size: 24,
     weight: theme.weight || 0,
   };
-  if (theme.roundness !== undefined && theme.roundness !== null) {
-    opts.roundness = theme.roundness;
-  }
   const r = renderer.renderIcon(opts);
   const re = /<path d="([^"]+)"[^>]*fill-rule="evenodd"/g;
   let m: RegExpExecArray | null;

@@ -57,7 +57,7 @@ export interface Surface<L = Loop> {
   depth?: number;
   opacity?: number;
   role?: ColorRole | string;
-  /** Per-surface roundness tags, written by the roundness stage. */
+  /** Other per-surface tags that a stage writes. */
   [tag: string]: unknown;
 }
 

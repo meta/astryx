@@ -95,7 +95,7 @@ export interface StrokeGeometry extends MarkCommon {
   direction?: 'tl-br' | 'tr-bl';
   width: number;
   knockoutWidth: number;
-  cap: 'round' | 'square';
+  cap: 'round';
   centre?: [number, number];
   arm?: number;
 }
@@ -140,7 +140,6 @@ export interface ModifierColors extends IconColors {
 
 /** Options that shape the mark geometry. */
 export interface GeometryOptions {
-  roundness?: number;
   margin?: number;
   /** Inset of the slash cap centre from the frame, in units. Default 2. */
   slashInset?: number;
@@ -454,8 +453,6 @@ export function geometry(
   size: number,
   opts: GeometryOptions,
 ): MarkGeometry | null {
-  const cap =
-    opts.roundness === undefined || opts.roundness >= 0.5 ? 'round' : 'square';
   const px = size / GRID;
   let margin = typeof opts.margin === 'number' ? opts.margin : DEFAULT_MARGIN;
   const w = fitStrokeWidth(markStroke, size);
@@ -467,7 +464,7 @@ export function geometry(
     // The bar runs corner to corner on a diagonal. The cap centre sits
     // `slashInset` from the frame; a heavy stroke moves the ends inward so
     // that the cap keeps the margin. Ends are on half pixels.
-    const capReach = cap === 'round' ? w / 2 : (w * Math.SQRT2) / 2;
+    const capReach = w / 2;
     const inset = typeof opts.slashInset === 'number' ? opts.slashInset : 2;
     const e =
       Math.ceil(Math.max(inset, margin + capReach) * px * 2 - 1e-9) / (px * 2);
@@ -492,7 +489,7 @@ export function geometry(
       width: w,
       gap,
       knockoutWidth: w + 2 * gap,
-      cap,
+      cap: 'round',
       flags,
     };
   } else if (modifier === 'badge') {
@@ -540,7 +537,7 @@ export function geometry(
         width: w,
         gap,
         knockoutWidth: w + 2 * gap,
-        cap,
+        cap: 'round',
         centre: [c, c],
         arm,
         strokes: glyph.map(line =>
@@ -603,10 +600,7 @@ export function markBounds(g: MarkGeometry): Rect {
     return [g.cx - g.r, g.cy - g.r, g.cx + g.r, g.cy + g.r];
   }
   const b = bbox(g.strokes.flat());
-  let h = g.width / 2;
-  if (g.cap === 'square') {
-    h = h * Math.SQRT2;
-  }
+  const h = g.width / 2;
   return [b[0] - h, b[1] - h, b[2] + h, b[3] + h];
 }
 
