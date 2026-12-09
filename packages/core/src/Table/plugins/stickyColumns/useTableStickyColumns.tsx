@@ -531,6 +531,14 @@ function PinnedDividerModeWatch({
 // (and bust the memo) on every render.
 const EMPTY: string[] = [];
 
+/** Sets an edge's shadow variable on the scroll container when it changes. */
+function writeShadow(el: HTMLElement, name: string, isShown: boolean): void {
+  const value = isShown ? '1' : '0';
+  if (el.style.getPropertyValue(name) !== value) {
+    el.style.setProperty(name, value);
+  }
+}
+
 // =============================================================================
 // Hook
 // =============================================================================
@@ -570,7 +578,8 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
   // listeners (synchronizing with the DOM) rather than React state, so
   // scrolling never triggers re-renders.
   const detachRef = useRef<(() => void) | null>(null);
-  // Re-reads the edge shadows and the pinned dividers; set while attached.
+  // After a commit: writes the edge shadows and reads the pinned dividers
+  // again. Set while attached.
   const refreshRef = useRef<(() => void) | null>(null);
   // The scroll container's merged ref, kept while the inner ref is the same.
   const mergedScrollWrapperRef = useRef<{
@@ -584,10 +593,31 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
     if (!el) {
       return;
     }
-    const update = () => {
+    // The last measured scroll extent and position. The commit-time refresh
+    // writes the shadows from these and reads no layout. A commit that
+    // changes the extent also resizes the wrapper or the table. The
+    // observer's notification comes after layout and before paint, and it
+    // measures again.
+    let maxScroll: number | null = null;
+    let pos = 0;
+    // Writes each edge's shadow from the last measurement. It skips an
+    // unchanged value, so the styles of the container's descendants stay
+    // valid.
+    const writeShadows = () => {
+      if (maxScroll == null) {
+        return;
+      }
       const {hasStart: hs, hasEnd: he} = stateRef.current;
-      const maxScroll = el.scrollWidth - el.clientWidth;
       const hasOverflow = maxScroll > 1;
+      if (hs) {
+        writeShadow(el, SHADOW_VAR_START, hasOverflow && pos > 1);
+      }
+      if (he) {
+        writeShadow(el, SHADOW_VAR_END, hasOverflow && pos < maxScroll - 1);
+      }
+    };
+    const update = () => {
+      maxScroll = el.scrollWidth - el.clientWidth;
       // RTL-safe scroll position. Spec-compliant browsers report a NEGATIVE
       // scrollLeft under RTL (0 at the inline-start edge, decreasing toward the
       // inline-end edge), so a raw `scrollLeft > 1` start test would never fire
@@ -595,24 +625,25 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
       // conventions to a distance-from-inline-start, matching the repo's own
       // useScrollOverflow (overflowStart/overflowEnd use Math.abs, tolerance 1).
       // No-op under LTR where scrollLeft is already >= 0.
-      const pos = Math.abs(el.scrollLeft);
-      if (hs) {
-        el.style.setProperty(
-          SHADOW_VAR_START,
-          hasOverflow && pos > 1 ? '1' : '0',
-        );
-      }
-      if (he) {
-        el.style.setProperty(
-          SHADOW_VAR_END,
-          hasOverflow && pos < maxScroll - 1 ? '1' : '0',
-        );
-      }
+      pos = Math.abs(el.scrollLeft);
+      writeShadows();
     };
     // Whether the pinned dividers were read since this attach.
     let hasRead = false;
     const resize = () => {
       update();
+      syncPinnedDividers(el);
+      hasRead = true;
+    };
+    // After a commit: the pinned dividers read styles only, and the shadows
+    // follow a key change from the last measurement.
+    const refresh = () => {
+      observeTable();
+      if (resizeObserver == null) {
+        update();
+      } else {
+        writeShadows();
+      }
       syncPinnedDividers(el);
       hasRead = true;
     };
@@ -622,6 +653,7 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
     // so the dividers are read here then.
     let hasObserved = false;
     const onResize = () => {
+      observeTable();
       if (hasObserved || !hasRead) {
         hasObserved = true;
         resize();
@@ -677,15 +709,35 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
         : null;
     resizeObserver?.observe(el);
     // The table too: columns added or widened change what scrolls without
-    // resizing the wrapper.
-    const table = el.querySelector('table');
-    if (table != null) {
-      resizeObserver?.observe(table);
-    }
+    // resizing the wrapper. A commit can mount a new table in the same
+    // wrapper (column windowing turned on or off). The refresh after the
+    // owner's commit and each resize notification check which table the
+    // wrapper holds. A table that leaves sends a notification, so a remount
+    // below the owner is also seen. The new table's first notification
+    // measures the shadows.
+    let observedTable: HTMLTableElement | null = null;
+    const observeTable = () => {
+      const table = el.querySelector('table');
+      if (table === observedTable) {
+        return;
+      }
+      if (observedTable != null) {
+        resizeObserver?.unobserve(observedTable);
+      }
+      observedTable = table;
+      if (table != null) {
+        resizeObserver?.observe(table);
+      }
+    };
+    observeTable();
     // The pinned dividers are read after the commit that attached this
-    // (the refresh layout effect below), not here as well.
-    update();
-    refreshRef.current = resize;
+    // (the refresh layout effect below), not here as well. The observer's
+    // first notification measures the shadows; without an observer they are
+    // measured here.
+    if (resizeObserver == null) {
+      update();
+    }
+    refreshRef.current = refresh;
     detachRef.current = () => {
       el.removeEventListener('scroll', update);
       for (const type of stateEvents) {
@@ -698,7 +750,7 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
 
   // After each commit: a border that changed with the render (a row
   // highlighted on click) reaches the pinned divider, and the edge shadows
-  // follow content that changed without a resize.
+  // follow a change of the pinned keys.
   useLayoutEffect(() => {
     refreshRef.current?.();
   });
