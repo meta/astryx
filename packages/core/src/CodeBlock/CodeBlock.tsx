@@ -309,8 +309,10 @@ const styles = stylex.create({
     // Wrapped lines never overflow, and max-content would stop them wrapping.
     minWidth: 'auto',
     whiteSpace: 'pre-wrap',
-    wordBreak: 'break-all',
-    overflowWrap: 'break-word',
+    // A line wraps at a space; it breaks inside a word only when that word
+    // alone is wider than the line.
+    wordBreak: 'normal',
+    overflowWrap: 'anywhere',
   },
   // With line numbers on, the <code> element hosts the full-height divider
   // between the number gutter and the code. It spans the code's block padding
@@ -344,7 +346,10 @@ const styles = stylex.create({
     gridTemplateColumns: 'var(--_codeblock-gutter-width) 1fr',
     columnGap: `calc(${spacingVars['--spacing-3']} + ${borderVars['--border-width']} + ${spacingVars['--spacing-4']})`,
     '::before': {
-      content: 'attr(data-line)',
+      // The alternative text "" keeps the number out of the accessibility
+      // tree, so a screen reader reads the code alone. An engine without it
+      // takes the plain value.
+      content: stylex.firstThatWorks('attr(data-line) / ""', 'attr(data-line)'),
       gridColumn: '1',
       alignSelf: 'start',
       textAlign: 'end',
