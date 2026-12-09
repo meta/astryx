@@ -1,0 +1,107 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * @file useToast.deferredViewport.test.tsx
+ * @input useToast under LayerProvider, with the ToastViewport module loaded
+ *   through useToast's own loader and, in one test, failing to load twice
+ * @output Proves the viewport loads once the page is idle with no toast, and
+ *   that no toast is lost when its load fails: a toast waits in the queue, the
+ *   next toast asks for the viewport again, and both show.
+ * @position Unit tests for useToast.tsx's deferred viewport. Each test
+ *   reloads the modules, so the loader and the registered viewport are fresh.
+ */
+
+import {act, render, screen, waitFor} from '@testing-library/react';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
+// The modules load once while the file is collected, so a cold transform
+// never runs inside a timed test.
+await import('../Layer/LayerProvider');
+await import('./useToast');
+await import('./ToastViewport');
+
+beforeEach(async () => {
+  vi.resetModules();
+  const {__resetToastHostForTest} = await import('../Layer/toastHost');
+  __resetToastHostForTest();
+});
+
+afterEach(() => {
+  vi.doUnmock('./ToastViewport');
+});
+
+async function renderApp() {
+  const {LayerProvider} = await import('../Layer/LayerProvider');
+  const {useToast} = await import('./useToast');
+  let show: ReturnType<typeof useToast> | null = null;
+  function App() {
+    show = useToast();
+    return <p>App</p>;
+  }
+  render(
+    <LayerProvider>
+      <App />
+    </LayerProvider>,
+  );
+  return {
+    showToast: (body: string) => {
+      act(() => {
+        show?.({body, isAutoHide: false});
+      });
+    },
+  };
+}
+
+describe('useToast deferred viewport', () => {
+  it('loads the viewport once the page is idle, before any toast', async () => {
+    await renderApp();
+    expect(screen.getByText('App')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(document.querySelector('[popover="manual"]')).not.toBeNull();
+    });
+  });
+
+  it('shows a first toast without a LayerProvider once the fallback viewport loads', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const {useToast} = await import('./useToast');
+    let show: ReturnType<typeof useToast> | null = null;
+    function App() {
+      show = useToast();
+      return <p>Bare app</p>;
+    }
+    render(<App />);
+    act(() => {
+      show?.({body: 'Fallback toast', isAutoHide: false});
+    });
+    expect(await screen.findByText('Fallback toast')).toBeInTheDocument();
+    warn.mockRestore();
+  });
+
+  it('loses no toast when the viewport fails to load: the next toast loads it, and both show', async () => {
+    let failures = 2;
+    vi.doMock('./ToastViewport', async importOriginal => {
+      if (failures > 0) {
+        failures -= 1;
+        throw new Error('Failed to fetch dynamically imported module');
+      }
+      return importOriginal();
+    });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const {showToast} = await renderApp();
+    // The idle preload fails silently.
+    await waitFor(() => {
+      expect(failures).toBe(1);
+    });
+    // The first toast's load fails too, so the toast waits.
+    showToast('First');
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 20));
+    });
+    expect(screen.queryByText('First')).toBeNull();
+    showToast('Second');
+    expect(await screen.findByText('First')).toBeInTheDocument();
+    expect(await screen.findByText('Second')).toBeInTheDocument();
+    expect(failures).toBe(0);
+    warn.mockRestore();
+  });
+});

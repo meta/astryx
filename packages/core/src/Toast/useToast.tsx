@@ -6,11 +6,16 @@ import {useCallback, use} from 'react';
 import {createRoot, type Root} from 'react-dom/client';
 import {dataAttr} from '../naming';
 import {ToastContext, type ToastContextValue} from './ToastContext';
-import {ToastViewport} from './ToastViewport';
-import {createToastQueue, ToastQueueConnector} from '../Layer/toastHost';
+import type {ToastViewport as ToastViewportComponent} from './ToastViewport';
+import {
+  createToastQueue,
+  ToastQueueConnector,
+  type ToastQueue,
+} from '../Layer/toastHost';
 import {ThemeNestingContext} from '../theme/Theme';
 import {ThemeSourceContext} from '../theme/useTheme';
 import {warnOnce} from '../utils/devWarning';
+import {createModuleLoader} from '../utils/moduleLoader';
 import type {
   ToastOptions,
   ToastDismissFn,
@@ -23,10 +28,87 @@ import {sharedSequence} from '../utils/sharedRealm';
 // One fallback viewport per React for every copy of Core, so toasts from a
 // swizzled copy and from the package show in one stack. It holds a React
 // root, so a second React keeps its own.
-const fallback = sharedForReact('toast/use-toast/fallback', 1, () => ({
+// A copy of Core that predates the deferred viewport renders its viewport at
+// once and never sets `queue`, so the two optional fields stay optional.
+const fallback: {
+  context: ToastContextValue | null;
+  root: Root | null;
+  queue?: ToastQueue;
+  isRendered?: boolean;
+} = sharedForReact('toast/use-toast/fallback', 1, () => ({
   context: null as ToastContextValue | null,
   root: null as Root | null,
 }));
+
+// The viewport, its cards and the swipe load with the first toast or once the
+// page is idle, not with the page: the viewport shows nothing until a toast
+// comes. A toast waits in its queue until the viewport connects. A failed
+// load is not kept, so the next toast asks again.
+const viewportModule = createModuleLoader(
+  async () => import('./ToastViewport'),
+  {
+    onLoadFailure: () =>
+      warnOnce(
+        'toast-viewport-load-failed',
+        'useToast',
+        'The toast viewport did not load. The next toast tries again.',
+      ),
+  },
+);
+
+function renderFallbackViewport(
+  ToastViewport: typeof ToastViewportComponent,
+): void {
+  const {root, queue} = fallback;
+  if (root == null || queue == null || fallback.isRendered === true) {
+    return;
+  }
+  fallback.isRendered = true;
+  // This root sits inside the app, so a <Theme> in toast content is nested:
+  // it themes its own subtree and leaves the app's <html> sync alone.
+  root.render(
+    <ThemeNestingContext value={true}>
+      <ToastViewport>
+        <ToastQueueConnector queue={queue} />
+      </ToastViewport>
+    </ThemeNestingContext>,
+  );
+}
+
+// A page that imports useToast loads the viewport once it has loaded and the
+// browser is idle, so a first toast usually shows at once. A failed preload
+// is silent: the first toast asks again.
+function preloadViewportWhenIdle(): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  const preload = () => {
+    viewportModule.load().catch(() => {});
+  };
+  const whenIdle = () => {
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(preload, {timeout: 5000});
+    } else {
+      window.setTimeout(preload, 1);
+    }
+  };
+  if (document.readyState === 'complete') {
+    whenIdle();
+  } else {
+    window.addEventListener('load', whenIdle, {once: true});
+  }
+}
+preloadViewportWhenIdle();
+
+/** Loads the viewport for a toast; LayerProvider's outlet shows it once loaded. */
+function requestViewport(): void {
+  void viewportModule.tryLoad().then(isLoaded => {
+    const loaded = viewportModule.loaded();
+    if (isLoaded && loaded != null) {
+      renderFallbackViewport(loaded.ToastViewport);
+    }
+  });
+}
 
 const ROOT_THEME_ATTRS = ['data-theme', dataAttr('theme')] as const;
 
@@ -94,15 +176,7 @@ function getFallbackContext(): ToastContextValue {
   // Toasts wait in the queue until the fallback viewport's context connects.
   const queue = createToastQueue();
   fallback.root = createRoot(container);
-  // This root sits inside the app, so a <Theme> in toast content is nested:
-  // it themes its own subtree and leaves the app's <html> sync alone.
-  fallback.root.render(
-    <ThemeNestingContext value={true}>
-      <ToastViewport>
-        <ToastQueueConnector queue={queue} />
-      </ToastViewport>
-    </ThemeNestingContext>,
-  );
+  fallback.queue = queue;
 
   fallback.context = queue.context;
   return queue.context;
@@ -156,6 +230,7 @@ export function useToast(): ShowToastFn {
           : null),
       };
       ctx.addToast(entry);
+      requestViewport();
       return () => ctx.removeToast(id, 'manual');
     },
     [contextFromProvider, callerTheme],
