@@ -1,0 +1,137 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+
+# Keeps the recorded accessibility contract times
+# (.github/a11y-contract-durations.json) fresh from main's release checks. A
+# missing or low entry overfills a release contract leg until the next
+# refresh; no check fails on the record. After each completed release check of
+# main, and weekly as a backstop, this compares the record with the times that
+# check's contract legs measured. When more than one in twenty of the contract
+# spec files the legs ran have no recorded time (an early warning, named in
+# the job summary and the pull request), or a recorded file ran far past its
+# entry, it regenerates the record from the legs that succeeded (each leg's
+# slowdown taken out; new and far-off entries only) and opens one
+# durations-only pull request on a fixed branch, or force-updates that branch
+# and refreshes the open one (.github/scripts/a11y-record-refresh.mjs). It
+# never pushes to main.
+#
+# A push or pull request made with the workflow token starts no workflow, so
+# CI on the refresh pull request starts when someone with write access
+# reopens it.
+name: Accessibility contract record refresh
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  schedule:
+    # A backstop for a completed release check this workflow missed: weekly,
+    # it reads main's latest release check that has contract legs.
+    - cron: '23 7 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+# One refresh at a time, so two runs never race on the branch.
+concurrency:
+  group: a11y-record-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    # A completed CI run counts only when it is a dispatch (a release check
+    # is one) of this repository's main; the read step then needs its
+    # contract legs.
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'workflow_dispatch' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository))
+    # The script shares the Node refresh's pull-request helper, which needs
+    # the workspace's packages, so the job installs them as that one does.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      # Reads main's runs and their logs.
+      actions: read
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup
+
+      # The completed run that started this one, else main's latest release
+      # check with contract legs. Only the contract legs that succeeded are
+      # read: a leg that timed out or failed ran on a runner whose times
+      # would raise the record.
+      - name: Read the contract leg logs of the release check
+        id: run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMPLETED_RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          legs() {
+            gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$1/jobs?filter=latest&per_page=100" \
+              --jq '.jobs[] | select((.name | test("^Accessibility spec-test contracts \\([0-9]+/[0-9]+\\)$")) and .conclusion == "success") | "\(.id)\t\(.name)"'
+          }
+          run="$COMPLETED_RUN"
+          if [ -n "$run" ]; then
+            legs "$run" > "$RUNNER_TEMP/contract-legs.tsv"
+          else
+            : > "$RUNNER_TEMP/contract-legs.tsv"
+            for candidate in $(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event workflow_dispatch --limit 20 --json databaseId --jq '.[].databaseId'); do
+              legs "$candidate" > "$RUNNER_TEMP/contract-legs.tsv"
+              if [ -s "$RUNNER_TEMP/contract-legs.tsv" ]; then run=$candidate; break; fi
+            done
+          fi
+          if [ ! -s "$RUNNER_TEMP/contract-legs.tsv" ]; then
+            echo "Run ${run:-none} has no contract leg that succeeded: not a release check to record from."
+            echo "legs=0" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Each leg's complete job log, each line led by the leg's name and a
+          # step column, the shape the reader expects. `gh run view --log`
+          # stops at a job log's first line over 64 KiB, so the API is read.
+          : > "$RUNNER_TEMP/release-run.log"
+          while IFS=$'\t' read -r job name; do
+            gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/jobs/$job/logs" > "$RUNNER_TEMP/leg.log"
+            sed "s/^/${name}\tlog\t/" "$RUNNER_TEMP/leg.log" >> "$RUNNER_TEMP/release-run.log"
+          done < "$RUNNER_TEMP/contract-legs.tsv"
+          echo "legs=$(wc -l < "$RUNNER_TEMP/contract-legs.tsv" | tr -d ' ')" >> "$GITHUB_OUTPUT"
+          echo "url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run" >> "$GITHUB_OUTPUT"
+
+      - name: Check the record's coverage and drift against that release check
+        id: check
+        if: steps.run.outputs.legs != '0'
+        run: node .github/scripts/a11y-record-refresh.mjs check --log "$RUNNER_TEMP/release-run.log" --reasons "$RUNNER_TEMP/refresh-reasons.json" --github-output
+
+      - name: Regenerate the record from that release check
+        id: record
+        if: steps.check.outputs.refresh == 'true'
+        run: |
+          node .github/scripts/a11y-record-refresh.mjs regenerate --log "$RUNNER_TEMP/release-run.log"
+          if git diff --quiet -- .github/a11y-contract-durations.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Push the record to the refresh branch and open or refresh its pull request
+        if: steps.record.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ steps.run.outputs.url }}
+        run: |
+          # A branch that already carries this record keeps its commit, so a
+          # CI run on the open pull request stays current.
+          if git fetch --quiet origin refs/heads/ci/a11y-contract-durations-refresh &&
+            git diff --quiet FETCH_HEAD -- .github/a11y-contract-durations.json; then
+            echo "The refresh branch already carries this record."
+          else
+            git add .github/a11y-contract-durations.json
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit --quiet -m 'ci: refresh the recorded accessibility contract times'
+            git push --force origin HEAD:refs/heads/ci/a11y-contract-durations-refresh
+          fi
+          node .github/scripts/a11y-record-refresh.mjs pr --run-url "$RUN_URL" --reasons "$RUNNER_TEMP/refresh-reasons.json"
