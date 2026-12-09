@@ -35,7 +35,7 @@ export const docs = {
     },
     {
       name: 'columns',
-      type: 'ReadonlyArray<TableColumn<T>>',
+      type: 'TableColumn<T>[]',
       description:
         'Column definitions, needed to derive per-column min widths and detect proportional vs pixel columns for neighbor/last-column resize behavior.',
     },
@@ -72,7 +72,7 @@ export const docsZh = {
     },
     {
       name: 'columns',
-      type: 'ReadonlyArray<TableColumn<T>>',
+      type: 'TableColumn<T>[]',
       description:
         '列定义——用于推导每列最小宽度，并区分比例列与像素列以确定相邻列/末列的调整行为。',
     },

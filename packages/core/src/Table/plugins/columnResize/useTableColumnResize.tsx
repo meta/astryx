@@ -107,7 +107,7 @@ export interface UseTableColumnResizeConfig<
    * When not provided, all columns are treated as pixel columns
    * and the global minWidth fallback (50px) is used.
    */
-  columns?: ReadonlyArray<TableColumn<T>>;
+  columns?: TableColumn<T>[];
 }
 
 // =============================================================================
