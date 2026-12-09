@@ -80,7 +80,7 @@ import {
   ThemeReducesMotionContext,
 } from '../privateAttributes/reducedMotion.stylex';
 import {setRootScheme} from '../privateAttributes/scheme';
-import {createSharedContext} from '../utils/sharedContext';
+import {ThemeNestingContext} from './themeNestingContext';
 
 /**
  * Theme provider props
@@ -182,21 +182,6 @@ const wrapperStyles = stylex.create({
 // Nesting context — detect root vs nested Theme
 // =============================================================================
 
-/**
- * True below a Theme; the root Theme (no parent context) syncs data-theme
- * to <html>. A detached React root that conceptually sits inside the app
- * (useToast's fallback viewport) provides it as `true` itself, so a Theme
- * rendered in toast content themes its subtree without claiming <html> as
- * if it were the app's root Theme.
- * @internal Not exported from the theme barrel; useToast imports it from
- * './theme/Theme' directly.
- */
-export const ThemeNestingContext = createSharedContext(
-  'ThemeNestingContext',
-  1,
-  false,
-);
-ThemeNestingContext.displayName = 'ThemeNestingContext';
 
 // =============================================================================
 // Style injection for unbuilt themes
