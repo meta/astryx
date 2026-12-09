@@ -43,6 +43,7 @@ verified_by:
     packages/core/src/Layer/presentationHold.test.tsx,
     packages/core/src/Layer/__tests__/layerExitCopy.interaction.browser.spec.ts,
     packages/core/src/Layer/layerEntranceSide.test.ts,
+    packages/core/src/Layer/alignItemWithAnchor.test.ts,
     packages/core/src/Popover/popoverSurfaceMotion.test.ts,
     packages/core/src/Layer/__tests__/LayerEntranceSide.interaction.browser.spec.ts,
     packages/core/src/Popover/__tests__/PopoverTouchMotion.interaction.browser.spec.ts,
@@ -87,9 +88,10 @@ deciding_specs: [spec:AST-038, spec:AST-059]
       "INV16",
       "INV17",
       "INV18",
-      "INV20"
+      "INV20",
+      "INV23"
     ],
-    "layout": ["INV3", "INV11", "INV12"]
+    "layout": ["INV3", "INV11", "INV12", "INV23"]
   }
 }
 ```
@@ -176,7 +178,8 @@ On the placement axis, the inset on the anchor side meets the anchor's far
 edge and the other inset meets the viewport edge. On the alignment axis, an
 aligned layer's inset meets its anchor's edge and a centered layer spans the
 viewport with `anchor-center`. Every anchored placement can flip across either
-axis; a flip mirrors the insets, margins and self alignment together.
+axis, except a post-adjusted one (Post-adjust, below), which takes no
+fallback; a flip mirrors the insets, margins and self alignment together.
 Clearance is applied to both edges of the placement axis so a flip retains the
 gap.
 
@@ -220,9 +223,53 @@ decides (`architecture:knowledge-contracts` INV2).
   same task; `Layer/preserveAnimations.ts` restores the
   CSS animations and transitions that reset cancels.
 - **Event-driven reads.** The runtime reads a layer's box for the entrance
-  side, once after a show or an open remount, for the software keyboard's cap
-  and for the exit copy. Nothing observes the layer or its anchor to place it
-  while it is open.
+  side, once after a show or an open remount, for the software keyboard's cap,
+  for a post-adjust (below) and for the exit copy. Nothing observes the layer
+  or its anchor to place it while it is open, except a post-adjusted layer's
+  own block size.
+
+#### Post-adjust
+
+A layer owns its placement, its scroll-stop re-placement and every adjustment
+of its layout (DEC-1). A caller that needs one further adjustment of an
+anchored layer, such as lining up an inner item with the trigger, asks the
+runtime for it through the post-adjust signal; the caller computes, the
+runtime reads and writes.
+
+- **Post-adjust signal.** `useLayer`'s internal `postAdjust` option takes
+  `getTarget`, which names one element inside the layer, and `adjust`. Once
+  after the layer shows, and again each time the layer's block size changes
+  while it is open, the runtime reads the layer's block size and the target's
+  block-start edge and block size inside the layer. It reads layout offsets,
+  so no transform changes them, and it subtracts every scroll between the
+  target and the layer. It passes them to `adjust` as `layerBlockSize`,
+  `targetBlockStart` and `targetBlockSize`. `adjust` returns a distance from
+  the layer's block-start edge, or null; it reads nothing and writes nothing.
+  The runtime writes that distance and the layer's block size as private
+  custom properties on the layer. When `adjust` returns null, or the target
+  is missing or outside the layer, the runtime removes the distance and the
+  clamp reads 0. The read at the show waits for the commit's other layout
+  effects, such as a list that scrolls its selected row into view, and still
+  runs before the first paint. The block-size read comes from the runtime's
+  own resize observation, which watches only the open layer and stops when it
+  closes. `usePopover` passes the option through.
+- **Post-adjusted placement.** CSS places a post-adjusted layer on its block
+  axis: `inset-block-start` is `clamp(<block gutter>, calc(anchor(center) -
+<distance>), calc(100% - <layer block size> - max(<block gutter>,
+<keyboard inset>)))`, with `inset-block-end: auto`, both block margins 0 and
+  `position-try-fallbacks: none`. The distance's point sits on the anchor's
+  block centre where the room allows it. The layer's block-start edge stays at
+  or below the block gutter, and its block-end edge stays at or above the
+  block-end gutter or the software keyboard's block-end inset, whichever is
+  larger (`spec:AST-059` FR1, FR9). The layer does not flip; where the room is
+  short it slides inside it. The distance is a length inside the layer, not a
+  coordinate, so CSS anchor positioning alone keeps the layer on its anchor
+  (INV21). The entrance takes its side after the first post-adjust write.
+- **Adjustment notification.** `useLayer`'s internal `onAdjusted` option is
+  called after each scroll-stop re-placement of the open anchored layer. It is
+  a notification only: it carries no value, the runtime reads nothing for it,
+  and the placement is already done. A post-adjusted layer is not read again
+  at a scroll stop; the re-placement resolves the same clamp again.
 
 ### Current browser support behavior
 
@@ -643,6 +690,22 @@ layers use Layer rendering without joining Escape/platform dismissal.
   scaled subtree and anchors to its anchor's untransformed box, the trigger's
   unless a separate anchor is named (`spec:AST-059` DEC-10).
 
+- **INV23 — A component adjusts its layer only through the post-adjust
+  signal.** The layer runtime owns every layer's placement, its scroll-stop
+  re-placement and every adjustment of its layout. No component measures its
+  own layer, or anything inside it, to place or correct the layer, and no
+  component writes a margin, inset or transform from a measurement to move
+  its layer. No
+  component adjusts its layer after the runtime's scroll adjustment: the
+  adjustment notification reports only that one occurred. A component's only
+  route to an adjustment is the post-adjust signal, where the component
+  computes one distance from the inputs the runtime passes and the runtime
+  reads, writes and owns the result. A component-specific post-adjustment
+  lives in a shared opt-in module that any layer caller can adopt
+  (`module:Selector/alignItemWithAnchor`). When a component needs a placement
+  the runtime does not give, the runtime's behavior changes for every layer;
+  a component does not add its own (DEC-1).
+
 This record does not make future eligible-owner, branch-association, global-host,
 or browser-support requirements current. It does not own component focus entry or
 return, modal semantics, channel admission policy, public controlled/uncontrolled
@@ -687,6 +750,12 @@ constants' values, and the build reads each constant as a variable that
 nothing defines. A build that compiles the published source entry defines
 them. No record decides the fix, and `spec:AST-003` does not cover it.
 `layerViewportInset.consumer-build.test.mjs` shows the gap.
+
+INV23 gap: when a later list arrives for the same query, BaseTypeahead
+measures its popup's list, its layer and its field, and holds the list's
+height so the layer does not flip to the other side of the field
+(`spec:AST-092` FR6). The component measures its own layer for a placement
+outcome that the runtime does not give.
 
 INV14 and INV15 are not met yet, and `spec:AST-003` does not cover them. The
 runtime owns the shared exit copy (INV13, `placeLayerExitCopy`) and the shared
@@ -741,6 +810,12 @@ it on the surface inside the layer and run no layout while it plays.
   where neither side fits, a layer wider than the viewport, an anchor that
   leaves the viewport or is already out of view, an app-declared inset arriving
   or changing, and the first painted frame against the settled one.
+- A post-adjust change verifies the read once after the show and again on a
+  block-size change, never on scroll; the read before the first paint after
+  the commit's other layout effects; the clamp at the block gutter and above
+  a software keyboard, with no position fallback; a page scroll followed by a
+  scroll stop, in real Chromium, with the layer on screen at the gutter; and
+  that the adjustment notification fires once per scroll stop with no read.
 - A software keyboard cap change verifies the cap's timing (a rising keyboard
   that arrives, a falling one, one that changes at once, and a press in
   progress inside the layer), a layer opened with the keyboard up in its first
@@ -793,6 +868,10 @@ it on the surface inside the layer and run no layout while it plays.
   its entrance transform, for the entrance side, the keyboard's cap and the
   exit copy. The touch grow reads its source the same way, without the press
   transform (INV22).
+- `Layer/useLayer.tsx` owns the post-adjust read, the private properties it
+  writes, the post-adjusted placement and the adjustment notification;
+  `Layer/alignItemWithAnchor.ts` (`module:Selector/alignItemWithAnchor`) owns
+  the shared adjustment that lines up an inner item with the anchor.
 - `Layer/preserveAnimations.ts` owns carrying the CSS animations and
   transitions of a layer and its content across the re-placement's display
   reset.
@@ -875,6 +954,41 @@ transform.
 runtime and must move to `shipped` before its requirements are incorporated into
 this current architecture record.
 
+### DEC-1 — The layer owns placement and adjustment; a component only computes through the post-adjust signal
+
+**Reference:** `architecture:layer-runtime/DEC-1`
+**Decider:** `cixzhang`, `2026-12-09`
+
+The layer runtime owns a layer's scroll stop and every layout adjustment. A
+component that needs a further adjustment receives the inputs from the
+runtime, computes one distance, and returns it; the runtime writes and owns
+the result (Post-adjust, INV23). After a scroll the runtime only tells its
+caller that an adjustment occurred, and no component adjusts after it. An
+adjustment one component needs, such as lining up an inner item with the
+trigger, is a shared opt-in module, so any layer caller can adopt it. The
+scroll-stop step stays the one style-only re-placement of `spec:AST-059`
+DEC-11. The owner's words, 2026-12-09:
+
+- 11:11 PT: "Why is selector doing any measurement? Shouldn't this be a layer
+  governed behavior?"
+- 11:12 PT: "layer owns scroll stop and layout adjustment behavior no
+  selector-specific logic should exist, but if we need to refine layers
+  behavior we should do so"
+- 11:14 PT: "'line up an inner item with the trigger' — This part belongs to
+  selector as a post-adjustment feature, but the layer should just need to
+  signal to selector post layer adjust any further adjustment that are needed
+  and how to calculate that. That said, I think if we needed to make post
+  scroll adjustments for layer we shouldn't do any component-specific
+  adjustments afterwards and the layer system just needs to tell it's caller
+  that some adjustment occured"
+- 11:14 PT: "I think dropdowns might have this feature too? Or is it specific
+  to selectors? If it's an additional behavior we could modularize it and
+  share it"
+
+Rejected: a component that measures its own list and writes a margin to line
+up an item, because its correction then fights the layer's own placement and
+scroll-stop step.
+
 ## Verification
 
 | Invariant    | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Failure signal                                                                                                                                                                                                                                                                                                                                                                                                               |
@@ -900,6 +1014,7 @@ this current architecture record.
 | INV20        | `layerEntranceSide.test.ts` and `popoverSurfaceMotion.test.ts`, which read one fixture table, for the side and the meeting point; `layerEntranceSide.test.ts` also for a step that stops at the room to a sized trigger, with no step for a layer flush against or over it; `LayerEntranceSide.interaction.browser.spec.ts` in Chromium and WebKit for the first frame of each anchored layer that flips, and `PopoverTouchMotion.interaction.browser.spec.ts` in Chromium and WebKit; `useLayer.test.tsx`                                                                                                                                                                                                                                                                                                                                                                                |
 | INV21        | A source check over Core for a scroll, resize, observer or animation-frame handler that writes a layer's `top`, `left`, `inset`, `translate` or `transform` from a measured rectangle, excluding the keyboard lift; a performance trace of a page scroll with an open Popover, counting script position writes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | A script write of a layer's position during a scroll, or a handler outside DEC-9's four uses that moves a layer toward its anchor                                                                                                                                                                                                                                                                                            |
 | INV22        | `LayerPressTransform.interaction.browser.spec.ts`: a browser case per layer that opens from a pressable trigger (Popover, DropdownMenu, Selector, MultiSelector, ComplexSelector, ContextMenu), by mouse and by finger: during and after a press, the layer's rectangle, layout box and computed transform match an unpressed open, a layer that opens on the press is placed from the untransformed box in its first frame, and a press on a trigger whose own layer is open leaves the trigger unscaled.                                                                                                                                                                                                                                                                                                                                                                                | A layer whose rectangle, size or computed transform changes while its trigger is pressed                                                                                                                                                                                                                                                                                                                                     |
+| INV23        | `useLayer.test.tsx` "reads a postAdjust once as the layer shows and, at a scroll stop, only notifies" (one read, `position-try-fallbacks: none`, one style-only re-placement and one notification at `scrollend`, no second read); `alignItemWithAnchor.test.ts` for the computed distance; `Selector.test.tsx` "places the default selected-item overlay by CSS, clamped to the gutter and the room above a keyboard, with no position fallback"; real-Chromium geometry of Selector's list at open and after a page scroll and its stop; a source check over Core for a component that reads its own layer's box, or a box inside it, to write a margin, inset or transform on that layer                                                                                                                                                                                               | A component's own measurement, resize observer or margin that moves its layer; a post-adjust read on scroll or at a scroll stop; an adjustment applied after the notification; a post-adjusted layer that flips, ends inside a block gutter or under a keyboard, or paints before the first write                                                                                                                            |
 
 Current unit coverage proves emitted styles, reducers, state transitions, and DOM
 placement. Native Popover, `<dialog>`, focus, top-layer ordering, and rendered
