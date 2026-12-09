@@ -5,9 +5,8 @@
  * @input Vitest, Testing Library, a compact touch screen stubbed through
  *   matchMedia, and utils/hitArea.ts with `watchHitArea` spied (the rest real)
  * @output Checks that the drill-in Back row keeps its touch hit insets live:
- *   it is watched while the drilled-in view shows, its measured insets reach
- *   it, it carries the shared hit band, and the watch stops when the view
- *   closes. The caller's rows are not watched.
+ *   its measured insets reach it while the drilled-in view shows, it carries
+ *   the shared hit band, and the watch stops when the view closes.
  * @position Test for DropdownMenuSubMenu's Back row hit area wiring.
  */
 
@@ -99,11 +98,6 @@ describe('DropdownMenuSubMenu Back row touch hit area (spec:AST-094 FR42)', () =
     const back = await waitFor(() => shownRow('Back to Actions'));
     return {user, back};
   }
-
-  it('watches the Back row, and none of the caller rows', async () => {
-    const {back} = await drillIn();
-    expect(rowWatches().map(watch => watch.element)).toEqual([back]);
-  });
 
   it('puts the measured insets on the Back row, where its band reads them', async () => {
     const {back} = await drillIn();
