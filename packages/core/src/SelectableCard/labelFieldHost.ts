@@ -105,8 +105,12 @@ export function labelFieldControlProps<T extends FieldControl>(
     },
     onKeyDown: (event: KeyboardEvent<T>) => {
       host.pick();
-      // An email field reports no caret, so ↑ always returns from it.
-      if (event.key === 'ArrowUp' && !event.currentTarget.selectionEnd) {
+      // An email field reports no caret, so ↑ returns from it only when it is
+      // empty, where the caret can only be at the start.
+      if (
+        event.key === 'ArrowUp' &&
+        !(event.currentTarget.selectionEnd ?? event.currentTarget.value)
+      ) {
         event.preventDefault();
         host.controlRef.current?.focus();
         return;

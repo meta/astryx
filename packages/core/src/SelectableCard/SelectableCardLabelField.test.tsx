@@ -183,7 +183,7 @@ describe('SelectableCard labelField (FR7, spec:AST-144 FR7–FR12)', () => {
     expect(onChange).toHaveBeenCalledWith(true);
   });
 
-  it("keeps the card label in the input's name beside a caller aria-labelledby, chains a caller onInput, and ↑ returns from an email field", () => {
+  it("keeps the card label in the input's name beside a caller aria-labelledby, chains a caller onInput, and ↑ returns from an empty email field", () => {
     const onInput = vi.fn();
     const onChange = vi.fn();
     render(
@@ -212,6 +212,38 @@ describe('SelectableCard labelField (FR7, spec:AST-144 FR7–FR12)', () => {
     act(() => {
       input.focus();
     });
+    fireEvent.keyDown(input, {key: 'ArrowUp'});
+    expect(document.activeElement).toBe(
+      screen.getByRole('checkbox', {name: 'Other address'}),
+    );
+  });
+
+  it('↑ leaves an email field only while it is empty, since an email field reports no caret', () => {
+    function Address({value}: {value: string}) {
+      return (
+        <SelectableCard
+          label="Other address"
+          isSelected
+          onChange={() => {}}
+          labelField={
+            <TextInput
+              label="Other address"
+              type="email"
+              value={value}
+              onChange={() => {}}
+            />
+          }
+        />
+      );
+    }
+    const {rerender} = render(<Address value="a@b.c" />);
+    const input = screen.getByRole('textbox', {name: 'Other address'});
+    act(() => {
+      input.focus();
+    });
+    fireEvent.keyDown(input, {key: 'ArrowUp'});
+    expect(document.activeElement).toBe(input);
+    rerender(<Address value="" />);
     fireEvent.keyDown(input, {key: 'ArrowUp'});
     expect(document.activeElement).toBe(
       screen.getByRole('checkbox', {name: 'Other address'}),

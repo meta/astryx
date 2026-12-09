@@ -528,15 +528,14 @@ export function TextArea({
   // labelField check runs only in development.
   useDevWarning(
     'TextArea',
-    hasMessagelessError
+    hasMessagelessError || process.env.NODE_ENV === 'production'
       ? WARN_MESSAGELESS_ERROR
-      : process.env.NODE_ENV !== 'production'
-        ? `${statusProp != null ? 'status' : 'statusVariant'} is ignored inside a labelField; the choice's group shows a status.`
-        : '',
-    hasMessagelessError ||
-      (process.env.NODE_ENV !== 'production' &&
-        labelFieldHost != null &&
-        (statusProp != null || statusVariant != null)),
+      : `${statusProp != null ? 'status' : 'statusVariant'} is ignored inside a labelField; the choice's group shows a status.`,
+    process.env.NODE_ENV === 'production'
+      ? hasMessagelessError
+      : hasMessagelessError ||
+          (labelFieldHost != null &&
+            (statusProp != null || statusVariant != null)),
   );
 
   const ariaDescribedBy =
