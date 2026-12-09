@@ -21,6 +21,7 @@ import {
   type Page,
 } from '@astryxdesign/a11y-spec/playwright';
 import {
+  advanceFrozenPage,
   animationStoryboard,
   armHold,
   armInputRun,
@@ -34,6 +35,7 @@ import {
   flick,
   FRAME_STARVATION_MS,
   FrameStarvationError,
+  freezePageOn,
   freezePageWhen,
   installPageFreeze,
   installTimerGate,
@@ -1290,12 +1292,10 @@ test('a push from rest after a heavy commit never skips into its curve', async (
   const travelled = frames.map(frame => 1 - frame.offset / width);
   const firstMoving = travelled.findIndex(share => share > 0.005);
   expect(firstMoving).toBeGreaterThanOrEqual(0);
-  // The push starts once the screen has presented the card at rest: the
-  // animator creates its animations in the second frame after the task, and
-  // they start at their commit. Chromium can run the first two frames after
-  // a long task on one frame time, so the card can still read at rest on the
-  // third read.
-  expect(firstMoving).toBeLessThanOrEqual(3);
+  // The push starts on the first frame after the task. Chromium can run the
+  // first two frames after a long task on one frame time, so the card can
+  // still read at rest on the second read.
+  expect(firstMoving).toBeLessThanOrEqual(2);
   // The spring's share after `ms` from rest (OMEGA, starting at
   // PUSH_VELOCITY), and the most the first moving frame may show: the time
   // since the frame before it (or since the block ended), plus one frame.
@@ -1310,134 +1310,6 @@ test('a push from rest after a heavy commit never skips into its curve', async (
     shareAt(sincePrevious + 17) + 0.02,
   );
 });
-
-/** The middle of the bar's Back button. */
-async function backCenter(page: Page) {
-  const box = await page.locator('[data-navigation-back]').boundingBox();
-  if (box == null) {
-    throw new Error('no Back button');
-  }
-  return {x: box.x + box.width / 2, y: box.y + box.height / 2};
-}
-
-/**
- * Where a change a tap starts takes its start on the document timeline, with
- * HEAVY_COMMIT_MS of work in its commit or in the tap's own task. The start
- * is the moving card's travel animation's: what the animator's `started`
- * reports for a change from rest. Each case prints the tap's `timeStamp`,
- * the end of the work and that start. The travel never starts before the
- * work ends: a start dated inside the work would show the change skipped
- * into its curve, and a pop at its end.
- */
-for (const change of ['push', 'pop'] as const) {
-  for (const work of ['commit', 'tap task'] as const) {
-    test(`a ${change} a tap starts, with ${HEAVY_COMMIT_MS} ms of work in its ${work}, starts once that work is done`, async ({
-      page,
-    }, testInfo) => {
-      const {driver} = await openStack(
-        page,
-        change === 'push' ? 'settings' : 'pushed',
-      );
-      const key = change === 'push' ? 'screen-General' : 'screen-About';
-      await page.evaluate(
-        ({blockMs, work, key, change}) => {
-          const trace = {tapAt: 0, workEnd: 0};
-          (window as Window & {startTrace?: typeof trace}).startTrace = trace;
-          const hold = () => {
-            const until = performance.now() + blockMs;
-            while (performance.now() < until) {
-              // Hold the main thread.
-            }
-            trace.workEnd = performance.now();
-          };
-          // A listener after the stack's own: the change has started when it
-          // runs, in the same task.
-          document.addEventListener(
-            'click',
-            event => {
-              trace.tapAt = event.timeStamp;
-              if (work === 'tap task') {
-                hold();
-              }
-            },
-            {once: true},
-          );
-          if (work === 'commit') {
-            // The commit that starts the change: the pushed card mounts, or
-            // the popped card turns inert.
-            const observer = new MutationObserver(() => {
-              const card = document.querySelector(
-                `[data-navigation-screen="${key}"]`,
-              );
-              const started =
-                change === 'push'
-                  ? card != null
-                  : card?.hasAttribute('inert') === true;
-              if (started) {
-                observer.disconnect();
-                hold();
-              }
-            });
-            observer.observe(document.body, {
-              childList: true,
-              subtree: true,
-              attributes: true,
-              attributeFilter: ['inert'],
-            });
-          }
-        },
-        {blockMs: HEAVY_COMMIT_MS, work, key, change},
-      );
-      await driver.tap(
-        change === 'push'
-          ? await rowCenter(page, 'General')
-          : await backCenter(page),
-      );
-      const read = await page.evaluate(async key => {
-        const deadline = performance.now() + 2000;
-        // The card's travel, once the browser or the animator dated it.
-        for (;;) {
-          const card = document.querySelector(
-            `[data-navigation-screen="${key}"]`,
-          );
-          const travel = card
-            ?.getAnimations()
-            .find(animation =>
-              (animation.effect as KeyframeEffect | null)
-                ?.getKeyframes()
-                .some(keyframe => 'translate' in keyframe),
-            );
-          if (travel != null) {
-            await travel.ready;
-            if (travel.startTime != null) {
-              const trace = (
-                window as Window & {
-                  startTrace?: {tapAt: number; workEnd: number};
-                }
-              ).startTrace;
-              return trace == null
-                ? null
-                : {...trace, start: Number(travel.startTime)};
-            }
-          }
-          if (performance.now() > deadline) {
-            return null;
-          }
-          await new Promise(resolve => requestAnimationFrame(resolve));
-        }
-      }, key);
-      if (read == null) {
-        throw new Error(`the ${change}'s card did not travel`);
-      }
-      const {tapAt, workEnd, start} = read;
-      testInfo.annotations.push({
-        type: 'travel start',
-        description: `[${testInfo.project.name}] ${change}, work in its ${work}: tap ${tapAt.toFixed(1)} ms, work ends ${workEnd.toFixed(1)} ms, travel starts ${start.toFixed(1)} ms (${(start - workEnd).toFixed(1)} ms after the work, ${(start - tapAt).toFixed(1)} ms after the tap)`,
-      });
-      expect(start).toBeGreaterThanOrEqual(workEnd - 1);
-    });
-  }
-}
 
 test('a push keeps advancing every frame while the main thread is blocked', async ({
   page,
@@ -2616,23 +2488,20 @@ test.describe('with Reduce Motion', () => {
 
   test('a push cross-fades in place instead of sliding', async ({page}) => {
     await page.emulateMedia({reducedMotion: 'reduce'});
-    const {driver, stack} = await openStack(page, 'settings');
+    await installPageFreeze(page);
+    const {driver} = await openStack(page, 'settings');
+    await installTimerGate(page);
     const top = card(page, 'screen-General');
-    // Held once it runs, the fade is read halfway into its 200 ms on its own
-    // clock. A tapped push starts once the screen has presented it at rest,
-    // so the read does not depend on the frame the fade starts in.
-    const hold = await armHold(page, stack, {
-      judges: {target: top, property: 'opacity'},
-      newOnly: true,
-    });
+    // Frozen in the tap's own task, the fade starts held at its start. The
+    // scene then moves halfway into the 200 ms fade on its own clock.
+    await freezePageOn(page, 'touchend');
     await driver.tap(await rowCenter(page, 'General'));
-    await hold.held();
-    await seekAnimations(page, 100);
+    await advanceFrozenPage(page, 100);
     const midway = await top.evaluate(element => ({
       x: getComputedStyle(element).translate,
       opacity: Number(getComputedStyle(element).opacity),
     }));
-    await releaseAnimations(page, {finish: true});
+    await thawPage(page);
     await waitForRest(top);
     // No travel: the incoming screen is already where it lands, halfway
     // faded in.

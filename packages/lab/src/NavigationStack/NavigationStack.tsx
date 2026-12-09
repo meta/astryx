@@ -767,18 +767,15 @@ function writingDirection(element: HTMLElement | null): 'ltr' | 'rtl' {
 }
 
 /** When a transition's animations start, as the animator's call options. */
-type TransitionClock = {at?: number; start?: 'presented'};
+type TransitionClock = {at?: number; start?: 'next-frame'};
 
 /**
  * The clock of a transition. A finger's release keeps its release time, so
  * the spring continues from the frame the finger left. A transition from rest
  * leaves its start to the animator. The browser's commit then dates it. So a
  * heavy commit or a later listener's block delays the motion. It never skips
- * ahead. In an input event's own task (a tap on a row, a key), the screens
- * stay at rest until the screen has presented them at rest, then start at
- * their commit. A phone presents a frame later than the page runs it, so a
- * start dated at the page's first frame after the task shows its first
- * frame well into the curve.
+ * ahead. In an input event's own task (a tap on a row, a key), the motion
+ * starts at the first frame after that task.
  */
 function transitionClock(
   releasedAt: number | undefined,
@@ -787,7 +784,7 @@ function transitionClock(
   if (releasedAt != null) {
     return {at: releasedAt};
   }
-  return isInputTask ? {start: 'presented'} : {};
+  return isInputTask ? {start: 'next-frame'} : {};
 }
 
 /** The pointer, key and touch events a person's press dispatches. */
