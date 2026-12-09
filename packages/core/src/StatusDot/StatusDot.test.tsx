@@ -40,6 +40,9 @@ import {Stepper} from '../Stepper/Stepper';
 import {Step} from '../Stepper/Step';
 import {Dialog} from '../Dialog/Dialog';
 import {createSwipe} from '../Swipe/createSwipe';
+import {Citation} from '../Citation/Citation';
+import {ChatComposerInput} from '../Chat/ChatComposerInput';
+import {createStaticSource} from '../Typeahead/createStaticSource';
 import {getForcedColorsRules} from '../__tests__/forcedColors';
 import {declaredValue} from '../__tests__/stylexDeclarations';
 import {rulesDeclaredFor} from '../__tests__/pressState';
@@ -756,6 +759,19 @@ describe('StatusDot tooltip placement', () => {
         ),
       ],
       [
+        'a Citation link, in its icon',
+        () => (
+          <Citation
+            source={{
+              title: 'Status report',
+              url: 'https://example.com',
+              icon: dot,
+            }}
+            number={1}
+          />
+        ),
+      ],
+      [
         'a CommandPalette item',
         () => <CommandPaletteItem value="ana">Ana {dot}</CommandPaletteItem>,
       ],
@@ -854,6 +870,28 @@ describe('StatusDot tooltip placement', () => {
         />,
       );
       await user.click(screen.getByRole('combobox'));
+      expect(
+        await screen.findByRole('option', {hidden: true}),
+      ).toBeInTheDocument();
+      expectNoStop();
+    });
+
+    it('inside a chat trigger-menu option', async () => {
+      const user = userEvent.setup();
+      render(
+        <ChatComposerInput
+          debounceMs={0}
+          triggers={[
+            {
+              character: '@',
+              searchSource: createStaticSource([{id: 'ana', label: 'Ana'}]),
+              renderItem: () => dot,
+              onSelect: item => ({value: `@${item.id}`, label: item.label}),
+            },
+          ]}
+        />,
+      );
+      await user.type(screen.getByRole('combobox'), '@an');
       expect(
         await screen.findByRole('option', {hidden: true}),
       ).toBeInTheDocument();

@@ -19,6 +19,7 @@
 import type React from 'react';
 import type {ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {
   colorVars,
   spacingVars,
@@ -296,11 +297,13 @@ export function Citation({
       )}>
       {hasIcon && (
         <span aria-hidden="true" {...stylex.props(styles.iconWrap)}>
-          {iconNode != null ? (
-            renderIconSlot(iconNode, {size: 'sm'})
-          ) : (
-            <img src={imageSrc} alt="" {...stylex.props(styles.icon)} />
-          )}
+          <InteractiveHostContext value={href != null}>
+            {iconNode != null ? (
+              renderIconSlot(iconNode, {size: 'sm'})
+            ) : (
+              <img src={imageSrc} alt="" {...stylex.props(styles.icon)} />
+            )}
+          </InteractiveHostContext>
         </span>
       )}
       <span {...stylex.props(styles.labelText)}>{title}</span>

@@ -31,6 +31,7 @@ import {
   type ReactNode,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {cutText} from '../utils/textDirection';
 import {usePopover} from '../Popover/usePopover';
 import {isPressInsideOwnedLayer, useOutsidePress} from '../Layer/outsidePress';
@@ -963,9 +964,11 @@ export function useTriggerMenu(
                 styles.item,
                 idx === state.highlightedIndex && styles.itemHighlighted,
               )}>
-              {activeTrigger.renderItem
-                ? activeTrigger.renderItem(item)
-                : cutText(item.label, styles.itemLabel)}
+              <InteractiveHostContext value={true}>
+                {activeTrigger.renderItem
+                  ? activeTrigger.renderItem(item)
+                  : cutText(item.label, styles.itemLabel)}
+              </InteractiveHostContext>
             </div>
           );
         });
