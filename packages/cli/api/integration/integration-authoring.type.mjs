@@ -79,6 +79,9 @@
  * @property {boolean} written
  * @property {boolean} dryRun
  * @property {string} [from]
+ * @property {string[]} [notes] What the author does next: each change the
+ *   package needs that add does not make, such as an `exports` entry, as text
+ *   to copy.
  */
 
 export {};
