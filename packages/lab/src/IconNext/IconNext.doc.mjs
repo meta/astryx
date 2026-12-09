@@ -60,7 +60,7 @@ export const docs = {
       name: 'color',
       type: 'IconColor',
       description:
-        'Colour role, as in Icon. Glyphs paint with currentColor; duotone secondary parts use --icon-secondary.',
+        'Colour role, as in Icon. Glyphs paint with currentColor; a duotone glyph washes its counters with --icon-wash (currentColor by default) at 45% opacity.',
       default: "'inherit'",
     },
     {
@@ -96,7 +96,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Set --icon-secondary in CSS to colour duotone glyphs; no new render is needed.',
+          'Set --icon-wash in CSS to colour the second tone of duotone glyphs; no new render is needed.',
       },
       {
         guidance: false,
@@ -155,7 +155,7 @@ export const docsZh = {
       name: 'color',
       type: 'IconColor',
       description:
-        '颜色角色，与 Icon 相同。字形使用 currentColor 绘制；双色的次要部分使用 --icon-secondary。',
+        '颜色角色，与 Icon 相同。字形使用 currentColor 绘制；双色字形以 --icon-wash（默认 currentColor）按 45% 不透明度填充内部空白。',
       default: "'inherit'",
     },
     {
@@ -190,7 +190,7 @@ export const docsZh = {
       {
         guidance: true,
         description:
-          '在 CSS 中设置 --icon-secondary 来为双色字形着色，无需重新渲染。',
+          '在 CSS 中设置 --icon-wash 来为双色字形的第二色着色，无需重新渲染。',
       },
       {
         guidance: false,

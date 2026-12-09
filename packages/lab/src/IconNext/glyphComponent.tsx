@@ -3,7 +3,7 @@
 /**
  * @file glyphComponent.tsx
  * @input A topoicon glyph and a render request (set, variant, pixel size, axis values)
- * @output Exports glyphComponent and GlyphRenderRequest
+ * @output Exports glyphDrawing, GlyphDrawing and GlyphRenderRequest
  * @position Internal to IconNext; builds and caches one SVG component per
  *   glyph and request
  *
@@ -26,39 +26,67 @@ export interface GlyphRenderRequest {
   axisValues: Readonly<Record<string, number | undefined>>;
 }
 
-const cache = new WeakMap<TopoiconGlyph, Map<string, IconType>>();
-
-/** The SVG component for a glyph and request, built once and then reused. */
-export function glyphComponent(
-  glyph: TopoiconGlyph,
-  request: GlyphRenderRequest,
-): IconType {
-  let byRequest = cache.get(glyph);
-  if (byRequest === undefined) {
-    byRequest = new Map();
-    cache.set(glyph, byRequest);
-  }
-  const key = requestKey(request);
-  let component = byRequest.get(key);
-  if (component === undefined) {
-    component = buildComponent(glyph, request);
-    byRequest.set(key, component);
-  }
-  return component;
+/** A glyph drawn for one request: its SVG component and its value label. */
+export interface GlyphDrawing {
+  component: IconType;
+  /** The accessible name the glyph's own axes give, such as "Battery 60%". */
+  label: string | undefined;
 }
 
-function requestKey({set, variant, sizePx, axisValues}: GlyphRenderRequest) {
+/** Drawings kept per glyph and set. Past this count the oldest is dropped. */
+const MAX_DRAWINGS = 64;
+
+const cache = new WeakMap<
+  TopoiconGlyph,
+  WeakMap<IconSet<AxisTypes>, Map<string, GlyphDrawing>>
+>();
+
+/** The drawing for a glyph and request, built once and then reused. */
+export function glyphDrawing(
+  glyph: TopoiconGlyph,
+  request: GlyphRenderRequest,
+): GlyphDrawing {
+  let bySet = cache.get(glyph);
+  if (bySet === undefined) {
+    bySet = new WeakMap();
+    cache.set(glyph, bySet);
+  }
+  let byRequest = bySet.get(request.set);
+  if (byRequest === undefined) {
+    byRequest = new Map();
+    bySet.set(request.set, byRequest);
+  }
+  const key = requestKey(request);
+  const found = byRequest.get(key);
+  if (found !== undefined) {
+    // Move the hit to the end, so the least recently used drawing goes first.
+    byRequest.delete(key);
+    byRequest.set(key, found);
+    return found;
+  }
+  const drawing = buildDrawing(glyph, request);
+  byRequest.set(key, drawing);
+  if (byRequest.size > MAX_DRAWINGS) {
+    const oldest = byRequest.keys().next();
+    if (!oldest.done) {
+      byRequest.delete(oldest.value);
+    }
+  }
+  return drawing;
+}
+
+function requestKey({variant, sizePx, axisValues}: GlyphRenderRequest) {
   const axes = Object.keys(axisValues)
     .filter(name => axisValues[name] !== undefined)
     .sort()
-    .map(name => `${name}=${axisValues[name]}`);
-  return [set.name, variant, sizePx, ...axes].join('|');
+    .map(name => [name, axisValues[name]]);
+  return JSON.stringify([variant, sizePx, axes]);
 }
 
-function buildComponent(
+function buildDrawing(
   glyph: TopoiconGlyph,
   {set, variant, sizePx, axisValues}: GlyphRenderRequest,
-): IconType {
+): GlyphDrawing {
   const props: Record<string, unknown> = {variant, size: sizePx};
   for (const name of Object.keys(axisValues)) {
     if (axisValues[name] !== undefined) {
@@ -84,7 +112,7 @@ function buildComponent(
     );
   }
   TopoiconSvg.displayName = `Topoicon(${glyph.name})`;
-  return TopoiconSvg;
+  return {component: TopoiconSvg, label: markup.title};
 }
 
 /** The `<svg>` attributes IconNext keeps; size and a11y come from core Icon. */
@@ -93,18 +121,27 @@ const KEPT_SVG_ATTRIBUTES = new Set(['viewBox', 'shapeRendering', 'fill']);
 interface SvgMarkup {
   attributes: Record<string, string>;
   children: ReactElement[];
+  /** The text of the `<title>`, which core Icon renders as `label`. */
+  title: string | undefined;
 }
 
 const TAG = /<(\/?)([a-zA-Z]+)((?:\s+[a-zA-Z:-]+="[^"]*")*)\s*(\/?)>/g;
 const ATTRIBUTE = /([a-zA-Z:-]+)="([^"]*)"/g;
+const TITLE = /<title>([^<]*)<\/title>/;
 
 /**
  * Reads renderer markup into React elements. The renderer writes only
  * `<svg>`, `<g>`, `<path>` and `<title>` with quoted attributes, so a small
- * tag reader is enough. `<title>` is dropped: core Icon owns the label.
+ * tag reader is enough. The `<title>` text is returned, not rendered: core
+ * Icon owns the label.
  */
 export function readSvgMarkup(svg: string): SvgMarkup {
-  const root: SvgMarkup = {attributes: {}, children: []};
+  const titleText = TITLE.exec(svg)?.[1];
+  const root: SvgMarkup = {
+    attributes: {},
+    children: [],
+    title: titleText === undefined ? undefined : unescapeAttribute(titleText),
+  };
   const stack: Array<{
     tag: string;
     attributes: Record<string, string>;

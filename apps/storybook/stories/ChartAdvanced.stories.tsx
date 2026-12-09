@@ -199,9 +199,7 @@ function ZeroCenteredDemo() {
   const colors = useChartColors();
   return (
     <Stack direction="vertical" gap={4}>
-      <Heading level={3}>
-        Zero-Centered (yBaseline=&quot;zero&quot;)
-      </Heading>
+      <Heading level={3}>Zero-Centered (yBaseline=&quot;zero&quot;)</Heading>
       <Chart
         data={plData}
         xKey="month"

@@ -94,11 +94,10 @@ describe('render fast paths', () => {
       weight: 0.25,
       size: 16,
     });
-    // The same 0.001u bucket.
     const b = cache.render({
       icon: m.icons.bell,
       variant: 'outline',
-      weight: 0.2504,
+      weight: 0.25,
       size: 16,
     });
     expect(a).toBe(b);
@@ -155,6 +154,17 @@ describe('render fast paths', () => {
     // The list is useful only when the options really change the output.
     expect(seen.size).toBeGreaterThan(requests.length / 2);
     expect(cache.stats().misses).toBe(requests.length);
+  });
+
+  it('keys exact weight and size, so a nearby value gets its own render', () => {
+    const m = lazyModel();
+    const cache = C.create();
+    const base = {icon: m.icons.bell, variant: 'outline', weight: 0.25};
+    const whole = cache.render({...base, size: 16});
+    const fractional = cache.render({...base, size: 16.4});
+    expect(fractional).not.toBe(whole);
+    expect(fractional.svg).toContain('width="16.4"');
+    expect(cache.render({...base, weight: 0.2504, size: 16})).not.toBe(whole);
   });
 
   it('renders a request with an unknown option without the cache', () => {

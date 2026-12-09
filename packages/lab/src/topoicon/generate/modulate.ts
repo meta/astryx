@@ -1488,26 +1488,3 @@ export function sizeBoost(px: number, params?: ModulateParams): number {
   const p = params ?? resolveParams();
   return ((24 - px) / 8) * p.sizeBoostPer8px;
 }
-
-/** Wraps paths in a standalone SVG document string. */
-export function toSvg(paths: readonly ExactPath[], size?: number): string {
-  const s = size || 24;
-  return (
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' +
-    s +
-    ' ' +
-    s +
-    '">' +
-    paths
-      .map(
-        p =>
-          '<path d="' +
-          p.d +
-          '"' +
-          (p.rule === 'evenodd' ? ' fill-rule="evenodd"' : '') +
-          '/>',
-      )
-      .join('') +
-    '</svg>'
-  );
-}

@@ -139,16 +139,11 @@ function defaultNow(): number {
     : Date.now();
 }
 
-function round(x: number | null | undefined, step: number): number {
-  return Math.round((x || 0) / step) * step;
-}
-
 /**
- * Weight and size are rounded so that animation frames between theme values
- * do not flood the cache. Every other option enters the key as given. An
- * object option (the filled rule) enters by identity. A request
- * with an unknown option or colour gets no key, because the cache cannot
- * know whether that option changes the output.
+ * Every option enters the key as given, so a hit returns exactly the render
+ * the request asks for. An object option (the filled rule) enters by
+ * identity. A request with an unknown option or colour gets no key, because
+ * the cache cannot know whether that option changes the output.
  */
 function keyOf(opts: CacheRequest): string | null {
   const c = opts.colors || {};
@@ -158,8 +153,8 @@ function keyOf(opts: CacheRequest): string | null {
   return JSON.stringify([
     objectId(opts.icon),
     opts.variant || 'outline',
-    round(opts.weight, 0.001).toFixed(3),
-    Math.round(opts.size || 24),
+    opts.weight ?? 0,
+    opts.size ?? 24,
     opts.smallSizeTopology ?? null,
     opts.minFeaturePx ?? null,
     opts.protectDots === false ? 0 : 1,

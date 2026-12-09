@@ -250,6 +250,15 @@ describe('modifiers', () => {
     expect(titled).not.toContain('aria-hidden');
   });
 
+  it('a level fill with a title is named, and without one is decorative', () => {
+    const named = run('battery', 'level', {level: 0.5, title: 'Battery'}).svg;
+    expect(named).toContain('role="img"><title>Battery</title>');
+    expect(named).not.toContain('aria-hidden');
+    expect(run('battery', 'level', {level: 0.5}).svg).toContain(
+      'aria-hidden="true"',
+    );
+  });
+
   it('the level fill is at least one stroke thick; its gap is the base stroke unless clamped and flagged', () => {
     expect(run('battery', 'level', {weight: 0}).flags).toEqual([]);
     for (const size of [16, 20, 24]) {
