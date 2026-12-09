@@ -606,6 +606,12 @@ interface InternalContextLayerReturn extends Omit<
  */
 interface InternalContextLayerOptions extends ContextLayerOptions {
   /**
+   * The layer's id, when a caller that renders before this hook runs has
+   * already named the layer (a tooltip whose trigger mounts before its layer
+   * code loads). Defaults to an id this hook generates.
+   */
+  id?: string;
+  /**
    * The layer must never settle over its anchor (spec:AST-059 FR4). When the
    * standard fallback list settles it over its anchor, it switches to its
    * anchor-clear list: beside the trigger, then whichever block side is
@@ -1457,7 +1463,8 @@ function useLayerImplementation(
   const getInvokerRef = useCommittedRef(
     mode === 'context' ? options.getInvoker : undefined,
   );
-  const id = useId();
+  const generatedId = useId();
+  const id = (mode === 'context' ? options.id : undefined) ?? generatedId;
   const anchorId = `--astryx-layer-${id.replace(/:/g, '')}`;
 
   const [isOpen, setIsOpen] = useState(false);

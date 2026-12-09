@@ -36,6 +36,11 @@ export interface TooltipPresentInterestState {
   /** The `click` that completed the tap, for the touch trigger's rules. */
   tapEvent: Event | null;
   isRead: boolean;
+  /**
+   * Whether a mouse or pen arrived on the trigger and has not moved over it
+   * yet, so the tooltip's next move over the trigger starts a hover.
+   */
+  isArrivalUnmoved?: boolean;
 }
 
 export const TooltipPresentInterestContext =

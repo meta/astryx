@@ -1,0 +1,244 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * @file useTooltip.firstLoad.test.tsx
+ * @input Uses vitest, @testing-library/react, and fresh copies of useTooltip
+ * @output Tests of a tooltip's first load: the trigger's description before
+ *   the layer code loads, and the first hover, focus, tap, show() and open
+ *   request that load it and are then answered
+ * @position Testing. The shared test setup loads the layer code before each
+ *   file; this file imports fresh modules so the code starts unloaded. Tap
+ *   cases use `touchTrigger="tap"`: a tap on an action button runs its action
+ *   and opens no tooltip by default.
+ */
+
+import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
+import type {TooltipOptions, TooltipReturn} from './useTooltip';
+
+type Rtl = typeof import('@testing-library/react');
+let rtl: Rtl;
+let useTooltip: (options?: TooltipOptions) => TooltipReturn;
+let isTooltipLayerLoaded: () => boolean;
+
+// jsdom implements neither the Popover API nor `:popover-open`.
+const originalMatches = HTMLElement.prototype.matches;
+const popoverOpenState = new WeakMap<HTMLElement, boolean>();
+
+beforeEach(async () => {
+  HTMLElement.prototype.showPopover = vi.fn(function (this: HTMLElement) {
+    popoverOpenState.set(this, true);
+  });
+  HTMLElement.prototype.hidePopover = vi.fn(function (this: HTMLElement) {
+    popoverOpenState.set(this, false);
+  });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  (HTMLElement.prototype as any).matches = function (selector: string) {
+    if (selector === ':popover-open') {
+      return popoverOpenState.get(this) ?? false;
+    }
+    return originalMatches.call(this, selector);
+  };
+  vi.resetModules();
+  rtl = await import('@testing-library/react');
+  ({useTooltip, isTooltipLayerLoaded} = await import('./useTooltip'));
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  rtl.cleanup();
+  vi.useRealTimers();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  (HTMLElement.prototype as any).matches = originalMatches;
+});
+
+function Harness({
+  onReady,
+  ...options
+}: TooltipOptions & {onReady?: (tooltip: TooltipReturn) => void}) {
+  const tooltip = useTooltip(options);
+  onReady?.(tooltip);
+  return (
+    <div>
+      <button
+        type="button"
+        ref={tooltip.ref}
+        aria-describedby={tooltip.describedBy || undefined}>
+        Trigger
+      </button>
+      {tooltip.renderTooltip('Helpful text')}
+    </div>
+  );
+}
+
+function trigger(): HTMLElement {
+  return rtl.screen.getByRole('button', {name: 'Trigger'});
+}
+
+/** The open tooltip layer, or null. */
+function openTooltip(): HTMLElement | null {
+  const layer = rtl.screen.queryByRole('tooltip', {hidden: true});
+  return layer != null && popoverOpenState.get(layer) === true ? layer : null;
+}
+
+/** Lets the layer code load and the tooltip mount from it. */
+async function settleLoad(): Promise<void> {
+  await rtl.act(async () => {
+    await vi.dynamicImportSettled();
+  });
+}
+
+function tick(ms: number): void {
+  rtl.act(() => {
+    vi.advanceTimersByTime(ms);
+  });
+}
+
+describe('useTooltip — first load', () => {
+  it('describes its trigger and loads no layer code until a tooltip is wanted', async () => {
+    rtl.render(<Harness />);
+    await settleLoad();
+    expect(isTooltipLayerLoaded()).toBe(false);
+    expect(rtl.screen.queryByRole('tooltip', {hidden: true})).toBeNull();
+    // The hidden copy describes the trigger before the layer code loads
+    // (component:Tooltip AR1).
+    expect(trigger()).toHaveAccessibleDescription('Helpful text');
+  });
+
+  it('loads on the first hover and shows after the delay, keeping the description', async () => {
+    const onShow = vi.fn();
+    rtl.render(<Harness onShow={onShow} />);
+    rtl.fireEvent.pointerEnter(trigger(), {pointerType: 'mouse'});
+    rtl.fireEvent.mouseEnter(trigger());
+    rtl.fireEvent.pointerMove(trigger(), {pointerType: 'mouse'});
+    await settleLoad();
+    expect(isTooltipLayerLoaded()).toBe(true);
+    expect(openTooltip()).toBeNull();
+    tick(200);
+    expect(onShow).toHaveBeenCalledTimes(1);
+    expect(openTooltip()).toHaveTextContent('Helpful text');
+    expect(trigger()).toHaveAccessibleDescription('Helpful text');
+  });
+
+  it('shows nothing when the pointer leaves before the layer code loads', async () => {
+    const onShow = vi.fn();
+    rtl.render(<Harness onShow={onShow} />);
+    rtl.fireEvent.mouseEnter(trigger());
+    rtl.fireEvent.pointerMove(trigger(), {pointerType: 'mouse'});
+    rtl.fireEvent.mouseLeave(trigger());
+    await settleLoad();
+    tick(1000);
+    expect(onShow).not.toHaveBeenCalled();
+    expect(openTooltip()).toBeNull();
+  });
+
+  it("starts the load at a pointer's arrival and shows only after a move over the trigger", async () => {
+    const onShow = vi.fn();
+    rtl.render(<Harness onShow={onShow} />);
+    rtl.fireEvent.pointerEnter(trigger(), {pointerType: 'mouse'});
+    rtl.fireEvent.mouseEnter(trigger());
+    await settleLoad();
+    // The arrival loads the layer code (architecture:component-import-boundaries
+    // INV2), but a pointer that has not moved over the trigger opens nothing.
+    expect(isTooltipLayerLoaded()).toBe(true);
+    tick(1000);
+    expect(onShow).not.toHaveBeenCalled();
+    rtl.fireEvent.pointerMove(trigger(), {pointerType: 'mouse'});
+    tick(199);
+    expect(onShow).not.toHaveBeenCalled();
+    tick(1);
+    expect(onShow).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads on the first keyboard focus and shows in answer to it', async () => {
+    rtl.render(<Harness />);
+    const button = trigger();
+    vi.spyOn(button, 'matches').mockImplementation((selector: string) =>
+      selector === ':focus-visible'
+        ? true
+        : HTMLElement.prototype.matches.call(button, selector),
+    );
+    rtl.act(() => {
+      button.focus();
+    });
+    await settleLoad();
+    expect(openTooltip()).toHaveTextContent('Helpful text');
+    expect(button).toHaveAccessibleDescription('Helpful text');
+  });
+
+  it('loads on the first tap and shows in answer to it', async () => {
+    rtl.render(<Harness touchTrigger="tap" />);
+    rtl.fireEvent.pointerDown(trigger(), {pointerType: 'touch'});
+    rtl.fireEvent.pointerUp(trigger(), {pointerType: 'touch'});
+    rtl.fireEvent.click(trigger());
+    await settleLoad();
+    expect(openTooltip()).toHaveTextContent('Helpful text');
+  });
+
+  it('answers a tap whose press came before the layer mounted', async () => {
+    rtl.render(<Harness touchTrigger="tap" />);
+    rtl.fireEvent.pointerDown(trigger(), {pointerType: 'touch'});
+    await settleLoad();
+    expect(isTooltipLayerLoaded()).toBe(true);
+    expect(openTooltip()).toBeNull();
+    rtl.fireEvent.pointerUp(trigger(), {pointerType: 'touch'});
+    rtl.fireEvent.click(trigger());
+    expect(openTooltip()).toHaveTextContent('Helpful text');
+  });
+
+  it('runs a show() called before the layer code loads once it has loaded', async () => {
+    let tooltip: TooltipReturn | null = null;
+    rtl.render(<Harness onReady={t => (tooltip = t)} />);
+    rtl.act(() => {
+      tooltip?.show();
+    });
+    await settleLoad();
+    expect(openTooltip()).toHaveTextContent('Helpful text');
+    rtl.act(() => {
+      tooltip?.hide();
+    });
+    expect(openTooltip()).toBeNull();
+  });
+
+  it('loads at once for isDefaultOpen and for a controlled open', async () => {
+    rtl.render(<Harness isDefaultOpen />);
+    await settleLoad();
+    expect(openTooltip()).toHaveTextContent('Helpful text');
+    rtl.cleanup();
+    rtl.render(<Harness isOpen />);
+    await settleLoad();
+    expect(openTooltip()).toHaveTextContent('Helpful text');
+  });
+
+  it('records nothing while disabled', async () => {
+    rtl.render(<Harness isEnabled={false} />);
+    rtl.fireEvent.mouseEnter(trigger());
+    rtl.fireEvent.pointerMove(trigger(), {pointerType: 'mouse'});
+    rtl.fireEvent.pointerDown(trigger(), {pointerType: 'touch'});
+    rtl.fireEvent.click(trigger());
+    await settleLoad();
+    expect(isTooltipLayerLoaded()).toBe(false);
+  });
+
+  it('mounts every tooltip on the page from the loaded code, so later tooltips answer their own events', async () => {
+    rtl.render(
+      <>
+        <Harness />
+        <Harness />
+      </>,
+    );
+    const [first, second] = rtl.screen.getAllByRole('button', {
+      name: 'Trigger',
+    });
+    rtl.fireEvent.mouseEnter(first);
+    rtl.fireEvent.pointerMove(first, {pointerType: 'mouse'});
+    await settleLoad();
+    rtl.fireEvent.mouseLeave(first);
+    tick(1000);
+    rtl.fireEvent.mouseEnter(second);
+    rtl.fireEvent.pointerMove(second, {pointerType: 'mouse'});
+    tick(200);
+    expect(isTooltipLayerLoaded()).toBe(true);
+    expect(second).toHaveAccessibleDescription('Helpful text');
+    expect(openTooltip()).toHaveTextContent('Helpful text');
+  });
+});
