@@ -13,6 +13,19 @@ import {VStack} from '@astryxdesign/core/Layout';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {Theme, defineTheme} from '@astryxdesign/core/theme';
 
+/**
+ * The height `--size-element-<data-size>` resolves to beside `trigger`, in
+ * px. The token is a rem length, so a probe box measures it.
+ */
+function tokenHeight(trigger: HTMLElement): number {
+  const probe = document.createElement('div');
+  probe.style.height = `var(--size-element-${trigger.dataset.size})`;
+  trigger.parentElement?.append(probe);
+  const height = probe.getBoundingClientRect().height;
+  probe.remove();
+  return height;
+}
+
 const meta: Meta<typeof MultiSelector> = {
   title: 'Core/MultiSelector',
   component: MultiSelector,
@@ -674,11 +687,7 @@ export const Sizes: Story = {
     );
     expect(triggers).toHaveLength(27);
     for (const trigger of triggers) {
-      const size = Number.parseFloat(
-        getComputedStyle(trigger).getPropertyValue(
-          `--size-element-${trigger.dataset.size}`,
-        ),
-      );
+      const size = tokenHeight(trigger);
       expect(
         trigger.getBoundingClientRect().height,
         trigger.textContent ?? '',

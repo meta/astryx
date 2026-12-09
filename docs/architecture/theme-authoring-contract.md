@@ -23,6 +23,8 @@ applies_to:
     packages/core/src/theme/motionKnobs.ts,
     packages/core/src/theme/mergeComponents.ts,
     packages/core/src/theme/onMediaTokens.ts,
+    packages/core/src/theme/remSizeTokens.ts,
+    packages/core/src/theme/resolveThemeValues.ts,
     packages/core/src/theme/localTokens.ts,
     packages/themes/,
     packages/cli/assets/theme.template.ts,
@@ -77,7 +79,8 @@ deciding_specs:
       "INV11",
       "INV12",
       "INV13",
-      "INV14"
+      "INV14",
+      "INV17"
     ]
   }
 }
@@ -243,6 +246,15 @@ __componentIcons as public" (`cixzhang`, 2026-11-11).
   as the style key takes them, that applies only where the element's color mode
   is that mode (`architecture:theme-compilation` INV18). It is optional and
   additive: a style key without one applies in both modes, as written.
+- **INV17 — Size steps a theme writes in `px` compile to `rem`.** A theme
+  writes `--size-element-sm`, `--size-element-md`, `--size-element-lg`,
+  `--radius-inner`, `--radius-element`, `--radius-container`, `--radius-page`
+  and `--radius-chat` in `px` (any case, sign, decimal or exponent form), in
+  its `tokens`, its adaptation rules, or its `onDark` and `onLight` token
+  overrides, and the theme build converts each to `rem` at a 16px root, the
+  exact quotient of the `px` value and 16; `expandRadiusScale` emits `rem` steps. `--border-width`, `--focus-outline-width`, `--focus-outline-offset`,
+  `--radius-none`, `--radius-full` and the `--shadow-*` tokens stay as written
+  (`architecture:theme-tokens` INV16, DEC-6).
 
 This record does not own:
 
@@ -371,18 +383,19 @@ reachable and return the theme's slot functions and function icon entries.
 
 ## Verification
 
-| Invariant                | Evidence                                                                                                          | Failure signal                                                                                                            |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| INV1, INV2, INV5         | `defineTheme.test.ts` plus representative runtime/build parity                                                    | Runtime and build interpret one input differently, or generated values beat explicit tokens                               |
-| INV3, INV4               | extension and invalid-base tests                                                                                  | Child themes require a base stylesheet or silently accept a non-theme base                                                |
-| INV6                     | component merge tests across base/generated/explicit rules                                                        | Restating one property drops inherited component styles                                                                   |
-| INV16                    | `colorModeBlocks.test.ts` merge tests through `extends`, generated type-scale rules, and inherited media surfaces | A color-mode block is dropped by a merge, or changes a theme without one                                                  |
-| INV7                     | `onMediaTokens.test.ts` and generated surface-rule tests                                                          | A child loses inherited surface customization or surface precedence changes                                               |
-| INV8                     | AST-006 runtime/static validator and source/built inheritance tests                                               | A valid name fails because of its prefix, ownership follows spelling, or lineage/reference/collision/cycle checks diverge |
-| INV10                    | `themeAdaptations.test.ts` and CLI build fixtures                                                                 | Width metadata, rule order, or child re-resolution diverges across source and built themes                                |
-| INV11                    | `DefineThemeInput`/output diff plus runtime/build fixtures                                                        | Validation-only data enters the normalized theme, or productive input loses construction validation                       |
-| INV12                    | Core theme export diff, constructed-value evidence, and current-consumer callsite                                 | A theme `define*` helper only checks input and returns that exact input unchanged                                         |
-| INV13, INV14             | `defineTheme.test.ts` type and normalization tests for function entries, slot functions, and the list             | A public read returns a function, a child merges variant lists, or an entry sees another theme's names                    |
-| INV15                    | `themeMotion.test.ts` over tempo bounds, characters, a duration scale, explicit tokens, and extension             | A token off its knob, a knob beating a scale or explicit token, a lost inherited knob, or a loop following `tempo`        |
-| Theme/Core compatibility | Maintained theme source/build against the minimum Core in its currently supported peer/dependency range           | A theme update silently requires newer in-range Core or bypasses the `spec:AST-017` path                                  |
-| Authoring projection     | `scripts/check-theme-template.test.mjs`                                                                           | A supported authoring concept is missing or misstated in the template                                                     |
+| Invariant                | Evidence                                                                                                                                                          | Failure signal                                                                                                            |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| INV1, INV2, INV5         | `defineTheme.test.ts` plus representative runtime/build parity                                                                                                    | Runtime and build interpret one input differently, or generated values beat explicit tokens                               |
+| INV3, INV4               | extension and invalid-base tests                                                                                                                                  | Child themes require a base stylesheet or silently accept a non-theme base                                                |
+| INV6                     | component merge tests across base/generated/explicit rules                                                                                                        | Restating one property drops inherited component styles                                                                   |
+| INV16                    | `colorModeBlocks.test.ts` merge tests through `extends`, generated type-scale rules, and inherited media surfaces                                                 | A color-mode block is dropped by a merge, or changes a theme without one                                                  |
+| INV17                    | `defineTheme.test.ts` radius and token cases, `expandRadiusScale.test.ts`, `resolveThemeValues` through `themeAdaptations.test.ts`, and the CLI theme build tests | A theme's `px` size or radius step compiles as `px`, or a listed exception compiles as `rem`                              |
+| INV7                     | `onMediaTokens.test.ts` and generated surface-rule tests                                                                                                          | A child loses inherited surface customization or surface precedence changes                                               |
+| INV8                     | AST-006 runtime/static validator and source/built inheritance tests                                                                                               | A valid name fails because of its prefix, ownership follows spelling, or lineage/reference/collision/cycle checks diverge |
+| INV10                    | `themeAdaptations.test.ts` and CLI build fixtures                                                                                                                 | Width metadata, rule order, or child re-resolution diverges across source and built themes                                |
+| INV11                    | `DefineThemeInput`/output diff plus runtime/build fixtures                                                                                                        | Validation-only data enters the normalized theme, or productive input loses construction validation                       |
+| INV12                    | Core theme export diff, constructed-value evidence, and current-consumer callsite                                                                                 | A theme `define*` helper only checks input and returns that exact input unchanged                                         |
+| INV13, INV14             | `defineTheme.test.ts` type and normalization tests for function entries, slot functions, and the list                                                             | A public read returns a function, a child merges variant lists, or an entry sees another theme's names                    |
+| INV15                    | `themeMotion.test.ts` over tempo bounds, characters, a duration scale, explicit tokens, and extension                                                             | A token off its knob, a knob beating a scale or explicit token, a lost inherited knob, or a loop following `tempo`        |
+| Theme/Core compatibility | Maintained theme source/build against the minimum Core in its currently supported peer/dependency range                                                           | A theme update silently requires newer in-range Core or bypasses the `spec:AST-017` path                                  |
+| Authoring projection     | `scripts/check-theme-template.test.mjs`                                                                                                                           | A supported authoring concept is missing or misstated in the template                                                     |

@@ -229,7 +229,7 @@ function computeSize(base: number, ratio: number, step: number): number {
 }
 
 /** Convert px to rem based on the standard 16px root font size. */
-function pxToRem(px: number): string {
+export function pxToRem(px: number): string {
   const rem = Math.round((px / 16) * 10000) / 10000;
   return `${rem}rem`;
 }

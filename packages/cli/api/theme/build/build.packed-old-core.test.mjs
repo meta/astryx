@@ -1594,7 +1594,7 @@ describe('the same themes once core supports adaptations', () => {
 
     const css = fs.readFileSync(path.join(consumer, 'adaptive.css'), 'utf8');
     expect(css).toContain('pointer: coarse');
-    expect(css).toContain('--size-element-md: 44px;');
+    expect(css).toContain('--size-element-md: 2.75rem;');
   });
 });
 
@@ -1633,8 +1633,8 @@ describe('old-Core generative-axis round trip', () => {
       error: undefined,
     });
     expect(roundTripCss).toBe(bodyOf('axis-child.css'));
-    expect(roundTripCss).toContain('--radius-inner: 12px;');
-    expect(roundTripCss).toContain('--radius-container: 36px;');
+    expect(roundTripCss).toContain('--radius-inner: 0.75rem;');
+    expect(roundTripCss).toContain('--radius-container: 2.25rem;');
   });
 });
 

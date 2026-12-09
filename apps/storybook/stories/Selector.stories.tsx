@@ -20,6 +20,19 @@ import {
   GlobeAltIcon,
 } from '@heroicons/react/24/outline';
 
+/**
+ * The height `--size-element-<data-size>` resolves to beside `trigger`, in
+ * px. The token is a rem length, so a probe box measures it.
+ */
+function tokenHeight(trigger: HTMLElement): number {
+  const probe = document.createElement('div');
+  probe.style.height = `var(--size-element-${trigger.dataset.size})`;
+  trigger.parentElement?.append(probe);
+  const height = probe.getBoundingClientRect().height;
+  probe.remove();
+  return height;
+}
+
 const meta: Meta<typeof Selector> = {
   title: 'Core/Selector',
   component: Selector,
@@ -836,9 +849,7 @@ export const SizeVariants: Story = {
     expect(triggers).toHaveLength(45);
     for (const trigger of triggers) {
       const styles = getComputedStyle(trigger);
-      const size = Number.parseFloat(
-        styles.getPropertyValue(`--size-element-${trigger.dataset.size}`),
-      );
+      const size = tokenHeight(trigger);
       const height = trigger.getBoundingClientRect().height;
       // `data-testid` lands on the trigger button inside the control box.
       const testId =
