@@ -1904,9 +1904,9 @@ export function Tokenizer<T extends SearchableItem>({
   // disabled reason is input-local and stays.
   const localStatus = inputGroup ? undefined : status;
   // A grouped Tokenizer has no local status, so a group error marks it invalid
-  // whatever `status` it was given. Only the inline combobox carries it: in
-  // the bottom-sheet presentation the control is a button, which WAI-ARIA 1.2
-  // gives no `aria-invalid`, so a grouped sheet Tokenizer stays unmarked.
+  // whatever `status` it was given. Only the inline combobox carries it. In
+  // the bottom-sheet presentation the control is a button, and WAI-ARIA 1.2
+  // gives a button no `aria-invalid`.
   const isMemberInvalid = useIsMemberInvalid(localStatus);
 
   const {ariaLabelledBy: groupLabelledBy, ariaDescribedBy} = getInputARIA(
