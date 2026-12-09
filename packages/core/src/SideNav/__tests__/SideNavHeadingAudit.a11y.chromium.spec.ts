@@ -103,6 +103,21 @@ interface StorybookPreviewWindow extends Window {
 
 async function settle(page: Page) {
   await holdMotionStill(page);
+  // holdMotionStill stops CSS motion only. The Reduce Motion cross-fade runs
+  // on the Web Animations API with a copy of the part, so wait until each
+  // finite animation ends and its copy is gone.
+  await page.evaluate(async () =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter(animation =>
+          Number.isFinite(
+            Number(animation.effect?.getComputedTiming().endTime),
+          ),
+        )
+        .map(async animation => animation.finished.catch(() => undefined)),
+    ),
+  );
   await page.evaluate(async () => document.fonts.ready);
   await page.evaluate(
     async () =>
