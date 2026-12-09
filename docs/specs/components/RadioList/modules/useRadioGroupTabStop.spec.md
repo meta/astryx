@@ -16,7 +16,6 @@ verified_by:
     packages/core/src/RadioList/__tests__/RadioListTabStop.a11y.chromium.spec.ts,
     packages/core/src/SelectableCardGroup/SelectableCardGroup.test.tsx,
     packages/core/src/SelectableCardGroup/__tests__/SelectableCardGroupRadio.a11y.chromium.spec.ts,
-    packages/core/src/SelectableCardGroup/__tests__/SelectableCardGroupClear.a11y.browser.spec.ts,
   ]
 parent_component: component:RadioList
 references: [component:SelectableCardGroup, architecture:knowledge-contracts]
@@ -119,11 +118,11 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Verification map
 
-| Contract      | Verification                                                                                                                | Representative states                                                      | Mutation or failure expectation                                                                       |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| FR1, FR2, FR3 | `RadioList.test.tsx` Tab-order cases; `SelectableCardGroup.test.tsx` Tab-press cases                                        | One Tab press; a second press before the restore; a nested group; Ctrl+Tab | A radio left out of the Tab order, a nested group's radios changed, or another key acting fails.      |
-| FR4           | `SelectableCardGroup.test.tsx` kept-value and transition cases; `SelectableCardGroupClear.a11y.browser.spec.ts` clear cases | A clear the parent applies; a clear the parent keeps                       | A first radio left out of the Tab order after a clear, or a kept chosen radio taken out of it, fails. |
-| AR1           | `RadioListTabStop.a11y.chromium.spec.ts`; `SelectableCardGroupRadio.a11y.chromium.spec.ts` re-render case                   | Script-focused radio; a re-render with none chosen, then Tab               | A second Tab stop inside the group fails.                                                             |
+| Contract      | Verification                                                                                                                 | Representative states                                                      | Mutation or failure expectation                                                                       |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| FR1, FR2, FR3 | `RadioList.test.tsx` Tab-order cases; `SelectableCardGroup.test.tsx` Tab-press cases                                         | One Tab press; a second press before the restore; a nested group; Ctrl+Tab | A radio left out of the Tab order, a nested group's radios changed, or another key acting fails.      |
+| FR4           | `SelectableCardGroup.test.tsx` kept-value and transition cases; `SelectableCardGroupRadio.a11y.chromium.spec.ts` clear cases | A clear the parent applies; a clear the parent keeps                       | A first radio left out of the Tab order after a clear, or a kept chosen radio taken out of it, fails. |
+| AR1           | `RadioListTabStop.a11y.chromium.spec.ts`; `SelectableCardGroupRadio.a11y.chromium.spec.ts` re-render case                    | Script-focused radio; a re-render with none chosen, then Tab               | A second Tab stop inside the group fails.                                                             |
 
 ## Decision log
 
