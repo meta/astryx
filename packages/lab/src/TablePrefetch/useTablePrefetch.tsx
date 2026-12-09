@@ -370,8 +370,10 @@ export function useTablePrefetch<T extends Record<string, unknown>>({
     };
   }, [scope]);
 
-  // Syncs the browser timers of pending waits with the runtime and
-  // `isEnabled`: unmount, a new scope or a change of `isEnabled` clears them.
+  // Effect: synchronizes the browser timers of pending waits with the runtime
+  // and `isEnabled`: unmount, a new scope or a change of `isEnabled` clears
+  // them. Not a callback, ref callback or CSS because the timers outlive the
+  // event that started them, and unmounting or a new option fires no event.
   useEffect(() => runtime.dispose, [runtime, isEnabled]);
 
   return useMemo((): TablePlugin<T> => {
