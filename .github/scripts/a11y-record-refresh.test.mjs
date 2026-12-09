@@ -173,8 +173,14 @@ describe('the accessibility contract record refresh workflow', () => {
   });
 
   it('pushes only its fixed branch, never main, and fails on nothing it finds', () => {
-    expect(workflowText).toContain(`HEAD:refs/heads/${BRANCH}`);
-    expect(workflowText).not.toMatch(/HEAD:(refs\/heads\/)?main\b/);
+    // The workflow's only push targets the refresh branch.
+    const pushes = workflowText
+      .split('\n')
+      .filter(line => /\bgit\s+push\b/.test(line))
+      .map(line => line.trim());
+    expect(pushes).toEqual([
+      `git push --force origin HEAD:refs/heads/${BRANCH}`,
+    ]);
     const check = job.steps.find(step => step.id === 'check');
     expect(check.run).toContain('--github-output');
     expect(check['continue-on-error']).toBeUndefined();
