@@ -848,9 +848,31 @@ describe('TextArea', () => {
       );
       const textarea = screen.getByRole('textbox');
       const counter = screen.getByText('5/50');
-      // The counter now lives inside the bordered input container as a sibling
-      // overlay of the textarea, not below it as an out-of-container element.
+      // The counter lives inside the bordered input container as a sibling of
+      // the textarea, not below it as an out-of-container element.
       expect(textarea.parentElement).toBe(counter.parentElement);
+    });
+
+    it('lays the counter out as a row under the textarea, never over its text', () => {
+      render(
+        <TextArea
+          label="Description"
+          rows={3}
+          value={'A line of text. '.repeat(40)}
+          onChange={() => {}}
+          maxLength={2000}
+        />,
+      );
+      const textarea = screen.getByRole('textbox');
+      const counter = screen.getByText(/\/2,000$/);
+      // Text scrolls under anything painted over the scroll area, and bottom
+      // padding only clears it at the scroll end, so the counter takes its
+      // own space after the textarea instead of overlaying it.
+      expect(getComputedStyle(counter).position).not.toBe('absolute');
+      expect(
+        textarea.compareDocumentPosition(counter) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
     });
   });
 
