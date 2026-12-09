@@ -30,9 +30,11 @@ import {
   type SelectableCardInput,
 } from '../SelectableCard/selectableCardInput';
 import {spacingVars} from '../theme/tokens.stylex';
+import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {joinAriaIDs} from '../utils/inputAria';
 import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
+import {useRadioGroupTabStop} from '../utils/radioGroupTabStop';
 
 const styles = stylex.create({
   group: {
@@ -166,6 +168,7 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
     callerDescribedBy,
   );
   const isMultiple = type === 'multiple';
+  const tabStop = useRadioGroupTabStop(generatedName);
 
   const membership = useMemo<SelectableCardInput>(() => {
     if (type === 'multiple') {
@@ -217,6 +220,19 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
         aria-labelledby={labelledBy}
         aria-describedby={describedBy}
         aria-disabled={isDisabled || undefined}
+        // A re-render writes each radio's `name`; with none checked, Chromium
+        // then stops Tab on the next radio. A caller's handlers run even when
+        // a card prevents the key's default.
+        onKeyDown={
+          isMultiple
+            ? otherGroupProps.onKeyDown
+            : chainEventHandlers(tabStop.onKeyDown, otherGroupProps.onKeyDown)
+        }
+        onBlur={
+          isMultiple
+            ? otherGroupProps.onBlur
+            : chainEventHandlers(tabStop.onBlur, otherGroupProps.onBlur)
+        }
         {...mergeProps(
           themeProps('selectable-card-group', {
             orientation,

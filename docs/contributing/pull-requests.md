@@ -270,7 +270,12 @@ in part, as it says) and lists each finding at its file and line.
   `subscribeInput`, `useDevWarning`, or `parentAcrossShadow`
   ([`architecture:react-component-runtime`](../architecture/react-component-runtime.md#boundaries-and-invariants)
   INV16).
-- **j. Every Effect the change adds.** For each `useEffect`, `useLayoutEffect`, `useInsertionEffect` or `useIsomorphicLayoutEffect` that a pull request adds in a Core or Lab source file, suggest the callback, ref callback or CSS route that removes it, and allow it only when no other way works (`architecture:react-component-runtime` INV2, INV3, INV3a, INV16). The owner, 2026-12-05 22:04 PT: "Tell codebunny it needs to review against all effects find suggestions that don’t need it and only allow it if there’s no other way read the spec"; and 23:40 PT: "Thats fine then the check should only cover new ones" The report lists this item for every Core or Lab source file whose diff adds an Effect. Interaction logic lives in callbacks, and no Effect reacts to interaction state, so the report also finds these automatically: an added Effect with no comment that names the system it syncs; an Effect that only copies props
+- **j. Every Effect the change adds.** For each `useEffect`, `useLayoutEffect`, `useInsertionEffect` or `useIsomorphicLayoutEffect` that a pull request adds in a Core or Lab source file, suggest the callback, ref callback or CSS route that removes it, and allow it only when no other way works (`architecture:react-component-runtime` INV2, INV3, INV3a, INV16). The owner, 2026-12-05 22:04 PT: "Tell codebunny it needs to review against all effects find suggestions that don’t need it and only allow it if there’s no other way read the spec"; and 23:40 PT: "Thats fine then the check should only cover new ones" The report lists this item for every Core or Lab source file whose diff adds an Effect. Interaction logic lives in callbacks, and no Effect reacts to interaction state, so the report also finds these automatically: in Core and Lab source, an
+  added Effect in a component (a component file, a hook file's helper
+  component, or code outside every hook) and an added hook Effect without its
+  reason comment, as the `no-new-effects` CI check
+  (`.github/scripts/no-new-effects.mjs`) judges them; elsewhere, an added
+  Effect with no comment that names the system it syncs; an Effect that only copies props
   or state into other state; an Effect that only copies a value into a ref
   (keep a latest prop or callback with `useCommittedRef` or
   `useCommittedRefInto` from `packages/core/src/hooks/useCommittedRef.ts`); a
