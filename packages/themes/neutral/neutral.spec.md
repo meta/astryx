@@ -179,7 +179,7 @@ rules: [
 - **FR4 — The bars keep Neutral's shared values.** Inside the navigation
   header, the tab bar, and the tab bar's bottom accessory, rules 2 and 3 do not
   apply, on every width. The element sizes there are Neutral's root values, 28 /
-  32 / 36, and the text roles take rule 1's touch values: heading 1 to 6 at 26 /
+  32 / 36, and the text roles take the touch values: heading 1 to 6 at 26 /
   36, 22 / 32, 19 / 28, 16 / 24, 14 / 20, and 12 / 20; large 19 / 28; body,
   label, and code 16 / 24; supporting 14 / 20; display 1 to 3 at 42 / 52, 36 /
   44, and 30 / 44.
@@ -187,8 +187,12 @@ rules: [
   never match and emit no CSS (`spec:AST-012` FR2), so on every device
   Neutral's web values are its root values and rule 1.
 
-FR1 gap: the Swift Neutral theme that `@astryxdesign/native` generates carries
-Neutral's root values; rule 2 does not reach it.
+FR1 gap: Neutral's source declares rule 1 only, and `defineTheme` accepts no
+`platform` field, so no Neutral output carries rules 2 and 3.
+
+FR4 gap: no current record defines how a native bar leaves rules 2 and 3 out
+or takes the touch values on every width; the rules alone give a native bar
+Neutral's root values, such as body 14 / 20.
 
 ## Theme-local role definitions
 
