@@ -185,6 +185,30 @@ describe('readPublicExports', () => {
     });
   });
 
+  it('judges an export with no readable declaration by its name', () => {
+    expect(
+      kinds({
+        'pkg/src/index.ts': [
+          'export const {ToastProvider, useToast, toastTone} = createToastSystem();',
+          "export {useInternalThing, Field as LabField} from '@astryxdesign/core';",
+          "import {Button} from '@astryxdesign/core';",
+          'export {Button as LabButton};',
+          "export * as Charts from './charts';",
+          "export type {ButtonProps} from '@astryxdesign/core';",
+        ].join('\n'),
+        'pkg/src/charts.ts': 'export const x = 1;',
+      }),
+    ).toEqual({
+      Charts: 'component',
+      LabButton: 'component',
+      LabField: 'component',
+      ToastProvider: 'component',
+      toastTone: 'value',
+      useInternalThing: 'hook',
+      useToast: 'hook',
+    });
+  });
+
   it('leaves out type-only exports and a module it cannot find', () => {
     expect(
       kinds({

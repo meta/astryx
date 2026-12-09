@@ -50,7 +50,9 @@ const VALUE_FACTORY =
  * array, string, number, template, boolean or regular expression), a `new`
  * expression and the result of a value factory such as `createContext` or
  * `stylex.defineVars`. Another name for a declaration takes that
- * declaration's kind.
+ * declaration's kind. An export whose declaration this reader cannot see,
+ * such as another package's export, a namespace or a destructured name, is
+ * judged by its name.
  * @param {string} name
  * @param {Binding} binding
  * @param {(binding: Binding, local: string) => Binding | undefined} lookup
@@ -63,7 +65,10 @@ function classify(name, binding, lookup, depth = 0) {
   if (!/^[A-Z]/.test(name) || /^[A-Z0-9_]+$/.test(name)) return 'value';
   if (/Context$/.test(name)) return 'value';
   const node = binding.node;
-  if (node == null || depth > 5) return 'value';
+  // An export with no declaration to read (another package's, a namespace, a
+  // destructured name) is judged by its name alone.
+  if (node == null || ts.isBindingElement(node)) return 'component';
+  if (depth > 5) return 'value';
   if (ts.isEnumDeclaration(node)) return 'value';
   if (ts.isClassDeclaration(node) || ts.isClassExpression(node)) {
     const base = node.heritageClauses
@@ -125,6 +130,22 @@ function hasDefaultModifier(node) {
   );
 }
 
+/**
+ * Every name a destructuring pattern declares.
+ * @param {ts.BindingName} pattern
+ * @returns {Array<ts.BindingElement & {name: ts.Identifier}>}
+ */
+function bindingElements(pattern) {
+  if (ts.isIdentifier(pattern)) return [];
+  return pattern.elements.flatMap(element =>
+    ts.isOmittedExpression(element)
+      ? []
+      : ts.isIdentifier(element.name)
+        ? [/** @type {ts.BindingElement & {name: ts.Identifier}} */ (element)]
+        : bindingElements(element.name),
+  );
+}
+
 /** @param {ts.Node} node */
 function hasExportModifier(node) {
   return (
@@ -149,7 +170,7 @@ export function readPublicExports(reader, entry) {
     if (!texts.has(file)) texts.set(file, reader.read(file));
     return texts.get(file) ?? null;
   };
-  /** @type {Map<string, {exports: Map<string, Binding>, locals: Map<string, Binding>, imports: Map<string, {from: string, name: string}>, stars: string[], named: Array<{from: string | null, name: string, exported: string, typeOnly: boolean}>, defaultExpression: ts.Expression | null}>} */
+  /** @type {Map<string, {exports: Map<string, Binding>, locals: Map<string, Binding>, imports: Map<string, {from: string | null, name: string}>, stars: string[], named: Array<{from: string | null, external: boolean, name: string, exported: string, typeOnly: boolean}>, defaultExpression: ts.Expression | null}>} */
   const modules = new Map();
   /** @type {Map<string, Map<string, Binding>>} */
   const resolved = new Map();
@@ -201,6 +222,10 @@ export function readPublicExports(reader, entry) {
         for (const d of statement.declarationList.declarations) {
           if (ts.isIdentifier(d.name)) {
             declare(d.name.text, 'value', d, exported);
+          } else {
+            for (const element of bindingElements(d.name)) {
+              declare(element.name.text, 'value', element, exported);
+            }
           }
         }
       } else if (
@@ -243,13 +268,13 @@ export function readPublicExports(reader, entry) {
       ) {
         const from = resolveSpecifier(file, statement.moduleSpecifier.text);
         const bindings = statement.importClause.namedBindings;
-        if (from && statement.importClause.name) {
+        if (statement.importClause.name) {
           info.imports.set(statement.importClause.name.text, {
             from,
             name: 'default',
           });
         }
-        if (from && bindings && ts.isNamedImports(bindings)) {
+        if (bindings && ts.isNamedImports(bindings)) {
           for (const el of bindings.elements) {
             info.imports.set(el.name.text, {
               from,
@@ -264,14 +289,18 @@ export function readPublicExports(reader, entry) {
             ? statement.moduleSpecifier.text
             : null;
         const from = spec == null ? null : resolveSpecifier(file, spec);
-        if (spec != null && from == null) continue;
         const clause = statement.exportClause;
         if (clause == null) {
           if (from) info.stars.push(from);
+        } else if (ts.isNamespaceExport(clause)) {
+          if (!statement.isTypeOnly) {
+            declare(clause.name.text, 'value', null, true);
+          }
         } else if (ts.isNamedExports(clause)) {
           for (const el of clause.elements) {
             info.named.push({
               from,
+              external: spec != null && from == null,
               name: (el.propertyName ?? el.name).text,
               exported: el.name.text,
               typeOnly: statement.isTypeOnly || el.isTypeOnly,
@@ -306,7 +335,7 @@ export function readPublicExports(reader, entry) {
     if (expression) {
       const named = ts.isIdentifier(expression)
         ? (info.locals.get(expression.text) ??
-          (info.imports.has(expression.text)
+          (info.imports.get(expression.text)?.from
             ? exportsOf(info.imports.get(expression.text).from, visiting).get(
                 info.imports.get(expression.text).name,
               )
@@ -322,10 +351,10 @@ export function readPublicExports(reader, entry) {
       let binding;
       if (item.from) {
         binding = exportsOf(item.from, visiting).get(item.name);
-      } else {
+      } else if (!item.external) {
         binding = info.locals.get(item.name);
         const imported = info.imports.get(item.name);
-        if (!binding && imported) {
+        if (!binding && imported?.from) {
           binding = exportsOf(imported.from, visiting).get(imported.name);
         }
       }
@@ -351,7 +380,9 @@ export function readPublicExports(reader, entry) {
     const own = info.locals.get(local);
     if (own) return own;
     const imported = info.imports.get(local);
-    return imported ? exportsOf(imported.from).get(imported.name) : undefined;
+    return imported?.from
+      ? exportsOf(imported.from).get(imported.name)
+      : undefined;
   };
 
   /** @type {ExportedValue[]} */

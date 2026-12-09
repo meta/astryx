@@ -551,7 +551,9 @@ the rest:
   page shows, and CI fails the pull request when a new export has no docs entry
   or no example there (DEC-25). An export under a new name for a
   declaration the base already exported is not new. A public component or hook
-  that already has no example is a docs gap (DEC-16).
+  that already has no example is a docs gap (DEC-16). INV34 limit: the check
+  does not list the names behind `export * from` another package, so review
+  checks such an export.
 
 ## Path applicability
 
