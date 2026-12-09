@@ -12,6 +12,7 @@
 import {warnOnce} from '@astryxdesign/core/utils';
 import type {ChartScale, SeriesDef} from '../types';
 import {isBandScale} from '../utils';
+import {withDomainHint, type DomainHint} from '../domainHint';
 import {AnnotationLabel, BADGE_H, clamp, labelWidth} from './annotationLabel';
 
 // Bundlers replace this value at build time, so production drops the warning
@@ -64,6 +65,34 @@ interface VerticalReferenceLineOptions extends ReferenceLineStyle {
 export type ReferenceLineOptions =
   HorizontalReferenceLineOptions | VerticalReferenceLineOptions;
 
+/** The [low, high] of a scale domain, whichever order it runs in. */
+function domainBounds(domain: readonly number[]): [number, number] {
+  const [a, b] = [domain[0], domain[domain.length - 1]];
+  return a <= b ? [a, b] : [b, a];
+}
+
+const inDomain = (v: number, [lo, hi]: [number, number]): boolean =>
+  v >= lo && v <= hi;
+
+const finite = (v: unknown): v is number =>
+  typeof v === 'number' && Number.isFinite(v);
+
+/**
+ * The extent an automatic axis range includes for these options: only values
+ * the mark can draw, with `y` read before `x` as the render does.
+ */
+function domainHintFor(options: ReferenceLineOptions): DomainHint | undefined {
+  const [axis, a, b] =
+    options.y != null
+      ? (['y', options.y, options.y2] as const)
+      : (['x', options.x, options.x2] as const);
+  if (!finite(a)) {
+    return undefined;
+  }
+  const end = finite(b) ? b : a;
+  return {axis, lo: Math.min(a, end), hi: Math.max(a, end)};
+}
+
 /**
  * The pixel span a value owns on the x axis, or null when it has no position.
  * A number on a numeric axis owns one point. A category owns its step: its
@@ -108,7 +137,7 @@ export function referenceLine(options: ReferenceLineOptions): SeriesDef {
 
   const textW = labelWidth(label);
 
-  return {
+  const def: SeriesDef = {
     type: 'referenceLine',
     key: `ref-${options.y ?? options.x ?? 'none'}`,
     dataKeys: [],
@@ -133,77 +162,73 @@ export function referenceLine(options: ReferenceLineOptions): SeriesDef {
         if (!Number.isFinite(py)) {
           return null;
         }
+        // The y scale's domain holds every counted reference value on an
+        // automatic axis, so this test only removes values outside a fixed one.
+        const yBounds = domainBounds(yScale.domain());
         const desiredBx = labelPosition === 'end' ? bxMax : 2;
         const bx = clamp(desiredBx, 2, bxMax);
         const labelTopY = clamp(py - BADGE_H / 2, 0, height - BADGE_H);
+        const badge = label && (
+          <AnnotationLabel
+            x={bx}
+            topY={labelTopY}
+            width={textW}
+            color={color}
+            text={label}
+          />
+        );
+        const yLine = (y: number, key = 0) => (
+          <line
+            key={key}
+            x1={0}
+            x2={width}
+            y1={y}
+            y2={y}
+            stroke={color}
+            strokeWidth={strokeWidth}
+            strokeDasharray={strokeDasharray}
+          />
+        );
 
         // Band mode: shaded region between y and y2
         if (options.y2 != null && Number.isFinite(options.y2)) {
-          const py2 = yScale(options.y2);
-          const top = Math.min(py, py2);
-          const bandHeight = Math.abs(py2 - py);
+          const lo = Math.min(options.y, options.y2);
+          const hi = Math.max(options.y, options.y2);
+          const visibleLo = Math.max(lo, yBounds[0]);
+          const visibleHi = Math.min(hi, yBounds[1]);
+          // Equal values keep their two coincident lines; a range the fixed
+          // domain cuts to nothing, or only touches, draws nothing.
+          if (visibleHi < visibleLo || (lo < hi && visibleHi === visibleLo)) {
+            return null;
+          }
+          const top = Math.min(yScale(visibleLo), yScale(visibleHi));
+          const bottom = Math.max(yScale(visibleLo), yScale(visibleHi));
+          const edges = [options.y, options.y2].filter(v =>
+            inDomain(v, yBounds),
+          );
           return (
             <g>
               <rect
                 x={0}
                 y={top}
                 width={width}
-                height={bandHeight}
+                height={bottom - top}
                 fill={color}
                 opacity={bandOpacity}
               />
-              <line
-                x1={0}
-                x2={width}
-                y1={py}
-                y2={py}
-                stroke={color}
-                strokeWidth={strokeWidth}
-                strokeDasharray={strokeDasharray}
-              />
-              <line
-                x1={0}
-                x2={width}
-                y1={py2}
-                y2={py2}
-                stroke={color}
-                strokeWidth={strokeWidth}
-                strokeDasharray={strokeDasharray}
-              />
-              {label && (
-                <AnnotationLabel
-                  x={bx}
-                  topY={labelTopY}
-                  width={textW}
-                  color={color}
-                  text={label}
-                />
-              )}
+              {edges.map((v, i) => yLine(yScale(v), i))}
+              {badge}
             </g>
           );
         }
 
-        // Single horizontal line
+        if (!inDomain(options.y, yBounds)) {
+          return null;
+        }
         return (
           <g>
-            <line
-              x1={0}
-              x2={width}
-              y1={py}
-              y2={py}
-              stroke={color}
-              strokeWidth={strokeWidth}
-              strokeDasharray={strokeDasharray}
-            />
-            {label && (
-              <AnnotationLabel
-                x={bx}
-                topY={labelTopY}
-                width={textW}
-                color={color}
-                text={label}
-              />
-            )}
+            {yLine(py)}
+            {badge}
           </g>
         );
       }
@@ -233,19 +258,43 @@ export function referenceLine(options: ReferenceLineOptions): SeriesDef {
           0,
           height - BADGE_H,
         );
-        const center = (from[0] + from[1]) / 2;
-        const start = to != null ? Math.min(from[0], to[0]) : center;
-        const end = to != null ? Math.max(from[1], to[1]) : center;
+        // Pixel ends of the drawn span, and the ends that get an edge line.
+        let start: number;
+        let end: number;
+        let edges: number[];
+        if (isBandScale(xScale)) {
+          const center = (from[0] + from[1]) / 2;
+          start = to != null ? Math.min(from[0], to[0]) : center;
+          end = to != null ? Math.max(from[1], to[1]) : center;
+          edges = [start, end];
+        } else {
+          // A finite number placed, so the values are finite numbers. The x
+          // scale's domain holds every counted value on an automatic axis, so
+          // this only removes values outside a fixed one; the inset that a
+          // fixed axis leaves for overhanging marks does not count as inside.
+          const xBounds = domainBounds(xScale.domain());
+          const a = options.x as number;
+          const b = to != null ? (options.x2 as number) : a;
+          const lo = Math.min(a, b);
+          const hi = Math.max(a, b);
+          const visibleLo = Math.max(lo, xBounds[0]);
+          const visibleHi = Math.min(hi, xBounds[1]);
+          if (visibleHi < visibleLo || (lo < hi && visibleHi === visibleLo)) {
+            return null;
+          }
+          start = Math.min(xScale(visibleLo), xScale(visibleHi));
+          end = Math.max(xScale(visibleLo), xScale(visibleHi));
+          edges = [lo, hi].filter(v => inDomain(v, xBounds)).map(xScale);
+        }
 
-        // Equal numeric ends fall through to the single line.
+        // Equal ends fall through to the single line.
         if (end > start) {
           const visibleStart = Math.max(start, 0);
           const visibleEnd = Math.min(end, width);
-          // A range that only touches the plot edge has no fill to show.
           if (visibleEnd <= visibleStart) {
             return null;
           }
-          const edges = [start, end].filter(e => e >= 0 && e <= width);
+          edges = edges.filter(e => e >= 0 && e <= width);
           // The badge needs its width plus a 2px inset on each side, and its
           // full height; when the plot is smaller, the range draws no badge.
           const badgeFits = bxMax >= 2 && height >= BADGE_H;
@@ -318,4 +367,5 @@ export function referenceLine(options: ReferenceLineOptions): SeriesDef {
       return null;
     },
   };
+  return withDomainHint(def, domainHintFor(options));
 }

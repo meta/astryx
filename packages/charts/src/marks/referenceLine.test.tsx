@@ -14,9 +14,12 @@ import {render, act} from '@testing-library/react';
 import {warnOnce} from '@astryxdesign/core/utils';
 import type * as CoreUtils from '@astryxdesign/core/utils';
 import {Chart} from '../Chart';
+import {bar} from './bar';
+import {dot} from './dot';
 import {line} from './line';
 import {referenceLine} from './referenceLine';
 import {isUtilityMarkType, type SeriesDef} from '../types';
+import {domainHintOf} from '../domainHint';
 
 // warnOnce keeps its keys for the life of the module, so the tests read the
 // calls instead of the console.
@@ -430,7 +433,7 @@ describe('referenceLine x range badge fit', () => {
 });
 
 describe('referenceLine x range and the rest of the chart', () => {
-  it('leaves the x domain, the legend and the data table unchanged', () => {
+  it('adds no legend item or data-table column', () => {
     const auto = (series: SeriesDef[]) =>
       renderPlot(series, {data: NUMERIC, xKey: 'x', legend: true});
     const base = auto([line('v', {label: 'Value'})]);
@@ -442,21 +445,22 @@ describe('referenceLine x range and the rest of the chart', () => {
     const baseLegend = base.container.textContent;
     base.unmount();
 
-    // A range past the data's x extent (0..10) must not widen the axis.
-    const withRange = auto([
+    // References inside the data's extent leave every axis range as it is.
+    const withRefs = auto([
       line('v', {label: 'Value'}),
-      referenceLine({x: 8, x2: 40}),
+      referenceLine({x: 2, x2: 4}),
+      referenceLine({y: 3}),
     ]);
-    expect(withRange.plot.querySelector('path')!.getAttribute('d')).toBe(
+    expect(withRefs.plot.querySelector('path')!.getAttribute('d')).toBe(
       basePath,
     );
     expect(
       Array.from(
-        withRange.container.querySelectorAll('th[scope="col"]'),
+        withRefs.container.querySelectorAll('th[scope="col"]'),
         th => th.textContent,
       ),
     ).toEqual(baseHeaders);
-    expect(withRange.container.textContent).toBe(baseLegend);
+    expect(withRefs.container.textContent).toBe(baseLegend);
   });
 });
 
@@ -516,5 +520,375 @@ describe('ReferenceLineOptions shapes', () => {
     expect(dashedLines(plot)).toHaveLength(1);
     expect(only).toHaveAttribute('x1', '0');
     expect(only).toHaveAttribute('x2', String(PLOT_W));
+  });
+});
+
+/** The one horizontal dashed line, or every one, by its y. */
+const horizontalYs = (plot: Element) =>
+  dashedLines(plot)
+    .filter(el => el.getAttribute('y1') === el.getAttribute('y2'))
+    .map(el => Number(el.getAttribute('y1')));
+
+/** The first path's `d`: the data line, which follows the y and x ranges. */
+const dataPath = (plot: Element) =>
+  plot.querySelector('path')!.getAttribute('d');
+
+// NUMERIC's values span 0..6 on x 0..10. With no reference, a line chart pads
+// 0..6 by 8% to -0.48..6.48, and nice() rounds that to -0.5..6.5.
+const renderAuto = (series: SeriesDef[], data = NUMERIC) =>
+  renderPlot(series, {data, xKey: 'x'});
+
+describe('referenceLine and an automatic axis range', () => {
+  it('grows the automatic y range to a y above the data', () => {
+    const {plot} = renderAuto([line('v'), referenceLine({y: 20})]);
+    // 0..20 pads to -1.6..21.6; nice() (step 2) gives -2..22, so
+    // y = 244 × (22 - 20) / 24.
+    expect(horizontalYs(plot)[0]).toBeCloseTo(244 * (2 / 24), 6);
+  });
+
+  it('grows the automatic y range to a y below the data', () => {
+    const {plot} = renderAuto([line('v'), referenceLine({y: -5})]);
+    // -5..6 pads to -5.88..6.88; nice() (step 1) gives -6..7.
+    expect(horizontalYs(plot)[0]).toBeCloseTo(244 * (12 / 13), 6);
+  });
+
+  it('includes y2 in the automatic y range', () => {
+    const {plot} = renderAuto([line('v'), referenceLine({y: 8, y2: 12})]);
+    // 0..12 pads to -0.96..12.96; nice() (step 1) gives -1..13.
+    expect(horizontalYs(plot)).toEqual([
+      expect.closeTo(244 * (5 / 14), 6),
+      expect.closeTo(244 * (1 / 14), 6),
+    ]);
+  });
+
+  it('grows a bar chart range from its zero baseline to the reference', () => {
+    // Categorical bars (DAYS, values 2..7) pin zero and add no headroom, so
+    // 0..10 stays 0..10 and the reference sits on the plot's top edge.
+    const {plot} = renderPlot([bar('v'), referenceLine({y: 10})]);
+    expect(plot.querySelectorAll('path')).toHaveLength(5); // one bar per day
+    expect(horizontalYs(plot)).toEqual([0]);
+  });
+
+  it('gives a reference the headroom a data value gets', () => {
+    // Oracle: the same value as a data series must give the same ranges.
+    const asData = NUMERIC.map(row => ({...row, r: 20}));
+    const oracle = renderAuto([line('v'), line('r')], asData);
+    const oraclePath = dataPath(oracle.plot);
+    // The constant series' path starts at `M0,<y>`.
+    const oracleD = oracle.plot.querySelectorAll('path')[1]!.getAttribute('d')!;
+    const oracleY = Number(/^M[^,]+,([-\d.e]+)/.exec(oracleD)![1]);
+    oracle.unmount();
+    const {plot} = renderAuto([line('v'), referenceLine({y: 20})], asData);
+    expect(dataPath(plot)).toBe(oraclePath);
+    // The line path rounds coordinates to 3 decimals.
+    expect(horizontalYs(plot)[0]).toBeCloseTo(oracleY, 3);
+  });
+
+  it('grows an automatic numeric x range to x and x2', () => {
+    const {plot} = renderAuto([line('v'), referenceLine({x: 15, x2: 20})]);
+    // x 0..20 over 520px is 26px per unit; 20 sits on the right border.
+    expectFill(plot, 390, 130);
+    expectVerticalLinesAt(plot, [390, 520]);
+  });
+
+  it('counts no value the mark does not draw', () => {
+    const base = renderAuto([line('v')]);
+    const basePath = dataPath(base.plot);
+    base.unmount();
+    for (const options of [
+      {y: NaN},
+      {y2: 20},
+      {x: 'Wed', x2: 15},
+      {x: NaN, x2: 15},
+      {x: 15, y: 3},
+      {y: 3, y2: NaN},
+      {x: 5, x2: 'Wed'},
+    ]) {
+      const {plot, unmount} = renderAuto([
+        line('v'),
+        referenceLine(options as never),
+      ]);
+      expect(dataPath(plot)).toBe(basePath);
+      unmount();
+    }
+  });
+
+  it('keeps a categorical x axis', () => {
+    const {plot} = renderPlot([
+      line('v'),
+      referenceLine({x: 'Tue', x2: 'Thu'}),
+    ]);
+    expectFill(plot, 110, 300);
+  });
+});
+
+describe('referenceLine and a fixed axis range', () => {
+  const fixed = (series: SeriesDef[]) =>
+    renderNumeric(series, {yDomain: [0, 10]});
+
+  it('keeps a fixed y range and draws nothing for a y outside it', () => {
+    for (const y of [15, -1]) {
+      const {plot, unmount} = fixed([
+        line('v'),
+        referenceLine({y, label: 'Maint'}),
+      ]);
+      expectNothingDrawn(plot);
+      unmount();
+    }
+  });
+
+  it('keeps a fixed x range and draws nothing for an x outside it', () => {
+    for (const x of [12, -0.5]) {
+      const {plot, unmount} = fixed([
+        line('v'),
+        referenceLine({x, label: 'Maint'}),
+      ]);
+      expectNothingDrawn(plot);
+      unmount();
+    }
+  });
+
+  it('draws a line on the border of a fixed range', () => {
+    const top = fixed([line('v'), referenceLine({y: 10})]);
+    expect(horizontalYs(top.plot)).toEqual([0]);
+    top.unmount();
+    const right = fixed([line('v'), referenceLine({x: 10})]);
+    expectVerticalLinesAt(right.plot, [520]);
+  });
+});
+
+describe('referenceLine horizontal line and y range', () => {
+  // A fixed 0..10 y range over 244px: y px = 244 - 24.4 × y.
+  const fixed = (series: SeriesDef[]) =>
+    renderNumeric(series, {yDomain: [0, 10]});
+  // 'Maint' is 44.5px wide and 14px tall.
+  const END_X = 520 - 44.5 - 2;
+
+  it('draws a horizontal line across the plot with its badge at the end', () => {
+    const {plot} = fixed([line('v'), referenceLine({y: 5, label: 'Maint'})]);
+    const [only] = dashedLines(plot);
+    expect(dashedLines(plot)).toHaveLength(1);
+    expect(only).toHaveAttribute('x1', '0');
+    expect(only).toHaveAttribute('x2', '520');
+    expect(horizontalYs(plot)).toEqual([122]);
+    expectBadgeAt(plot, END_X, 122 - 7);
+  });
+
+  it('puts the horizontal badge at the start', () => {
+    const {plot} = fixed([
+      line('v'),
+      referenceLine({y: 5, label: 'Maint', labelPosition: 'start'}),
+    ]);
+    expectBadgeAt(plot, 2, 115);
+  });
+
+  it('shades the y range with edges at y and y2', () => {
+    for (const [y, y2] of [
+      [2, 6],
+      [6, 2],
+    ]) {
+      const {plot, unmount} = fixed([line('v'), referenceLine({y, y2})]);
+      const fill = fillOf(plot)!;
+      expect(Number(fill.getAttribute('y'))).toBeCloseTo(97.6, 6);
+      expect(Number(fill.getAttribute('height'))).toBeCloseTo(97.6, 6);
+      expect(fill).toHaveAttribute('x', '0');
+      expect(fill).toHaveAttribute('width', '520');
+      expect(horizontalYs(plot).sort((a, b) => a - b)).toEqual([
+        expect.closeTo(97.6, 6),
+        expect.closeTo(195.2, 6),
+      ]);
+      unmount();
+    }
+  });
+
+  it('keeps two coincident lines for equal y values', () => {
+    const {plot} = fixed([line('v'), referenceLine({y: 5, y2: 5})]);
+    expect(fillOf(plot)).toHaveAttribute('height', '0');
+    expect(horizontalYs(plot)).toEqual([122, 122]);
+  });
+
+  it('ignores a non-finite y2 and draws the line', () => {
+    const {plot} = fixed([line('v'), referenceLine({y: 5, y2: NaN})]);
+    expect(fillOf(plot)).toBeNull();
+    expect(horizontalYs(plot)).toEqual([122]);
+    expect(warnOnce).not.toHaveBeenCalled();
+  });
+
+  it('clips the y range to the plot and draws no edge outside it', () => {
+    const {plot} = fixed([
+      line('v'),
+      referenceLine({y: -5, y2: 3, label: 'Maint'}),
+    ]);
+    // -5 is 366px (below the plot); 3 is 170.8px.
+    const fill = fillOf(plot)!;
+    expect(Number(fill.getAttribute('y'))).toBeCloseTo(170.8, 6);
+    expect(Number(fill.getAttribute('height'))).toBeCloseTo(73.2, 6);
+    expect(horizontalYs(plot)).toEqual([expect.closeTo(170.8, 6)]);
+    // The badge stays at the clamped position nearest y: the bottom.
+    expectBadgeAt(plot, END_X, 244 - 14);
+  });
+
+  it('draws nothing for a y range only touching the plot edge', () => {
+    const {plot} = fixed([
+      line('v'),
+      referenceLine({y: 10, y2: 14, label: 'Maint'}),
+    ]);
+    expectNothingDrawn(plot);
+  });
+});
+
+describe('referenceLine and the value domain of a fixed axis', () => {
+  it('draws nothing for a value in the inset a dot leaves past the domain', () => {
+    // A 20px dot insets the linear range to 20..500: 48px per unit on 0..10.
+    const dots = dot('v', {radius: 20});
+    const inset = renderNumeric([dots, referenceLine({x: 10.2, label: 'M'})]);
+    expectNothingDrawn(inset.plot);
+    inset.unmount();
+
+    const border = renderNumeric([
+      dot('v', {radius: 20}),
+      referenceLine({x: 10}),
+    ]);
+    expectVerticalLinesAt(border.plot, [500]);
+    border.unmount();
+
+    // A range into the inset is cut at the domain end, with no edge there.
+    const range = renderNumeric([
+      dot('v', {radius: 20}),
+      referenceLine({x: 9, x2: 10.2}),
+    ]);
+    expectFill(range.plot, 452, 48);
+    expectVerticalLinesAt(range.plot, [452]);
+  });
+
+  it('cuts a range at the domain end without a warning for that end', () => {
+    const {plot} = renderNumeric([line('v'), referenceLine({x: 5, x2: 12})]);
+    expectFill(plot, 260, 260);
+    expectVerticalLinesAt(plot, [260]);
+    expect(warnOnce).not.toHaveBeenCalled();
+  });
+
+  it('reads a descending fixed y domain by its values', () => {
+    // [10, 0] maps 10 to the bottom (244px) and 0 to the top: y px = 24.4 × y.
+    const desc = (series: SeriesDef[]) =>
+      renderNumeric(series, {yDomain: [10, 0]});
+    const inside = desc([line('v'), referenceLine({y: 5})]);
+    expect(horizontalYs(inside.plot)).toEqual([122]);
+    inside.unmount();
+
+    const outside = desc([line('v'), referenceLine({y: 15, label: 'M'})]);
+    expectNothingDrawn(outside.plot);
+    outside.unmount();
+
+    const range = desc([line('v'), referenceLine({y: -5, y2: 3})]);
+    const fill = fillOf(range.plot)!;
+    expect(fill).toHaveAttribute('y', '0');
+    expect(Number(fill.getAttribute('height'))).toBeCloseTo(73.2, 6);
+    expect(horizontalYs(range.plot)).toEqual([expect.closeTo(73.2, 6)]);
+  });
+
+  it('reads a single-value fixed y domain by its value', () => {
+    // [5, 5] maps every value to the middle of the plot.
+    const single = (series: SeriesDef[]) =>
+      renderNumeric(series, {yDomain: [5, 5]});
+    const onIt = single([line('v'), referenceLine({y: 5})]);
+    expect(horizontalYs(onIt.plot)).toEqual([122]);
+    onIt.unmount();
+
+    for (const options of [{y: 6}, {y: 4, y2: 6}]) {
+      const {plot, unmount} = single([line('v'), referenceLine(options)]);
+      expectNothingDrawn(plot);
+      unmount();
+    }
+
+    const equal = single([line('v'), referenceLine({y: 5, y2: 5})]);
+    expect(horizontalYs(equal.plot)).toEqual([122, 122]);
+  });
+});
+
+/** Counts reads of the hint's extent, so a test can see whether layout used it. */
+function countHintReads(def: SeriesDef): () => number {
+  const hint = domainHintOf(def)!;
+  let reads = 0;
+  for (const key of ['lo', 'hi'] as const) {
+    const value = hint[key];
+    Object.defineProperty(hint, key, {
+      get: () => {
+        reads += 1;
+        return value;
+      },
+    });
+  }
+  return () => reads;
+}
+
+describe('referenceLine domain hint', () => {
+  it('keeps the hint on a shallow copy of the same mark', () => {
+    const base = renderAuto([line('v')]);
+    const basePath = dataPath(base.plot);
+    base.unmount();
+    const copy = {...referenceLine({y: 20})};
+    const {plot} = renderAuto([line('v'), copy]);
+    expect(dataPath(plot)).not.toBe(basePath);
+    expect(horizontalYs(plot)[0]).toBeCloseTo(244 * (2 / 24), 6);
+  });
+
+  it('ignores the hint on a definition retyped as another mark', () => {
+    const base = renderAuto([line('v')]);
+    const basePath = dataPath(base.plot);
+    base.unmount();
+    const retyped: SeriesDef = {
+      ...referenceLine({y: 1000}),
+      type: 'custom',
+      render: () => null,
+    };
+    const {plot} = renderAuto([line('v'), retyped]);
+    expect(dataPath(plot)).toBe(basePath);
+  });
+
+  it('reads no y hint under a fixed y domain', () => {
+    const fixedDef = referenceLine({y: 20});
+    const fixedReads = countHintReads(fixedDef);
+    renderNumeric([line('v'), fixedDef], {yDomain: [0, 10]}).unmount();
+    expect(fixedReads()).toBe(0);
+
+    const autoDef = referenceLine({y: 20});
+    const autoReads = countHintReads(autoDef);
+    renderAuto([line('v'), autoDef]).unmount();
+    expect(autoReads()).toBeGreaterThan(0);
+  });
+
+  it('reads no x hint under a fixed or categorical x axis', () => {
+    const fixedDef = referenceLine({x: 20});
+    const fixedReads = countHintReads(fixedDef);
+    renderNumeric([line('v'), fixedDef]).unmount();
+    expect(fixedReads()).toBe(0);
+
+    const categoryDef = referenceLine({x: 3});
+    const categoryReads = countHintReads(categoryDef);
+    renderPlot([line('v'), categoryDef]).unmount();
+    expect(categoryReads()).toBe(0);
+
+    const autoDef = referenceLine({x: 20});
+    const autoReads = countHintReads(autoDef);
+    renderAuto([line('v'), autoDef]).unmount();
+    expect(autoReads()).toBeGreaterThan(0);
+  });
+
+  it('is read by separately evaluated copies of the mark and the layout', async () => {
+    vi.resetModules();
+    const copyA = await import('./referenceLine');
+    vi.resetModules();
+    const copyB = await import('../layout');
+    expect(copyA.referenceLine).not.toBe(referenceLine);
+    const layout = copyB.computeLayout({
+      data: NUMERIC,
+      xKey: 'x',
+      series: [line('v'), copyA.referenceLine({y: 20})],
+      width: 520,
+      height: 244,
+    });
+    // 0..20 pads to -1.6..21.6 and nice() gives -2..22, as in the same-copy test.
+    expect(layout.yScale.domain()).toEqual([-2, 22]);
   });
 });
