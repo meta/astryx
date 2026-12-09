@@ -622,6 +622,89 @@ describe('the summary and the command', () => {
     }
   });
 
+  describe('the approved list', () => {
+    const RECORD = 'docs/architecture/react-component-runtime.md';
+    const approving = hooks => `Approved governing hooks: ${hooks}.\n`;
+    // Runs the command the way CI does: the record files are read from paths
+    // (the base's checkout and main's tip), never from the head commit.
+    const run = (r, records) => {
+      const args = [
+        '--base',
+        r.base,
+        '--head',
+        r.head,
+        '--cwd',
+        r.dir,
+        '--typescript',
+        path.dirname(require.resolve('typescript/package.json')),
+        '--summary',
+        path.join(r.dir, 'summary.md'),
+      ];
+      for (const [flag, text] of Object.entries(records)) {
+        const file = path.join(r.dir, `${flag}.md`);
+        if (text != null) fs.writeFileSync(file, text);
+        args.push(`--${flag}`, file);
+      }
+      const log = console.log;
+      const write = process.stdout.write;
+      console.log = () => {};
+      process.stdout.write = () => true;
+      try {
+        return main(args, {});
+      } finally {
+        console.log = log;
+        process.stdout.write = write;
+      }
+    };
+    const newHook = (extraHead = {}) =>
+      repo(
+        {[HOOK_FILE]: hookSource('')},
+        {[HOOK_FILE]: hookSource(effect('useEffect', REASON)), ...extraHead},
+      );
+
+    it("passes a hook main's tip approves when the base predates the approval", () => {
+      const r = newHook();
+      try {
+        expect(
+          run(r, {
+            record: approving('none'),
+            'record-main': approving('`useDocumentTitle`'),
+          }),
+        ).toBe(0);
+      } finally {
+        r.cleanup();
+      }
+    });
+
+    it('still fails a hook that only the head adds to the record', () => {
+      const r = newHook({[RECORD]: approving('`useDocumentTitle`')});
+      try {
+        expect(
+          run(r, {record: approving('none'), 'record-main': approving('none')}),
+        ).toBe(1);
+      } finally {
+        r.cleanup();
+      }
+    });
+
+    it("keeps the base's list alone when main's tip is not read", () => {
+      const approved = newHook();
+      const unapproved = newHook();
+      try {
+        expect(run(approved, {record: approving('`useDocumentTitle`')})).toBe(
+          0,
+        );
+        expect(run(unapproved, {record: approving('none')})).toBe(1);
+        expect(
+          run(unapproved, {record: approving('none'), 'record-main': null}),
+        ).toBe(1);
+      } finally {
+        approved.cleanup();
+        unapproved.cleanup();
+      }
+    });
+  });
+
   it("names the reason form, and says when it runs the pull request's own copy", () => {
     const summary = effectsSummary(
       [

@@ -2534,9 +2534,19 @@ jobs:
           # The parser only, at the lockfile's exact version, with no install scripts.
           ts_version=$(sed -nE 's/^  typescript@([0-9][0-9.]*):$/\1/p' pnpm-lock.yaml | head -1)
           npm install --prefix "$RUNNER_TEMP/ts" --no-save --ignore-scripts --no-audit --no-fund --loglevel=error "typescript@$ts_version"
+          # The approved hooks come from the base and from main's tip, never the head. A release branch is cut
+          # from an older commit, so main's tip adds an approval the branch lacks. If main's record cannot be read,
+          # the base's list stands alone, which is stricter.
+          record_main=()
+          if git fetch --no-tags --depth=1 origin refs/heads/main:refs/remotes/origin/main &&
+            git show origin/main:docs/architecture/react-component-runtime.md > "$RUNNER_TEMP/record-main.md"; then
+            record_main=(--record-main "$RUNNER_TEMP/record-main.md")
+          else
+            echo "::warning title=No new Effects::main's react-component-runtime record could not be read; the approved hooks come from the base alone."
+          fi
           node "$script" --base "$MERGE_BASE" --head "$HEAD_SHA" \
             --typescript "$RUNNER_TEMP/ts" \
-            --record docs/architecture/react-component-runtime.md \
+            --record docs/architecture/react-component-runtime.md "${record_main[@]}" \
             --out "$RUNNER_TEMP/no-new-effects.json" $bootstrap
       - name: Keep the flagged sites
         if: always()
