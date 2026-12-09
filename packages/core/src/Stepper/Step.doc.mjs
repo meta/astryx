@@ -42,7 +42,7 @@ export const docs = {
       name: 'status',
       type: "'accent' | 'success' | 'warning' | 'error'",
       description:
-        "Semantic status for the step, colored with the global Astryx semantic tokens. With indicator 'auto', success, warning and error also replace the number or check with a matching status glyph on every step except the current one, and add hidden status text ('completed', 'warning' or 'error') that screen readers read with the step. accent only changes the color. Leave unset for the progress-derived default coloring.",
+        "Semantic status for the step, drawn with the global Astryx semantic tokens. With indicator 'auto', success, warning and error replace the number or check with a matching status glyph on every step except the current one, which keeps its ring; accent changes nothing there. With indicator 'number', a reached step fills its badge in the status color, and a custom indicator takes the status color. In every indicator mode, screen readers hear the status with the step: error reads as 'error', warning as 'warning', and success as 'completed'. Leave unset for the progress-derived default coloring.",
     },
     {
       name: 'indicator',
@@ -111,7 +111,7 @@ export const docsDense = {
     children:
       'content below label + description; stays mounted while a compact horizontal Stepper hides it',
     status:
-      "semantic color: accent/success/warning/error; in indicator 'auto', success/warning/error also swap in a status glyph (not on the current step) and add hidden status text; accent is color only",
+      "semantic status: 'auto' swaps in a success/warning/error glyph on every step but the current one (accent shows nothing); 'number' fills reached badges in the status color; custom indicators take the color; every mode reads the status (error/warning/completed) to screen readers",
     indicator: "'auto' | 'number' | 'none' | custom node",
     isDisabled: 'disable interaction',
     isOptional: 'append Optional affordance',
@@ -154,7 +154,7 @@ export const docsZh = {
       name: 'status',
       type: "'accent' | 'success' | 'warning' | 'error'",
       description:
-        "步骤的语义状态，使用全局 Astryx 语义令牌着色。indicator 为 'auto' 时，success、warning 和 error 还会在除当前步骤外的每个步骤上用对应的状态图标替换数字或对勾，并添加屏幕阅读器随步骤读出的隐藏状态文本（'completed'、'warning' 或 'error'）。accent 只改变颜色。",
+        "步骤的语义状态，使用全局 Astryx 语义令牌绘制。indicator 为 'auto' 时，success、warning 和 error 会在除当前步骤外的每个步骤上用对应的状态图标替换数字或对勾，当前步骤保留其圆环；accent 在此模式下没有可见变化。indicator 为 'number' 时，已到达的步骤以状态颜色填充其徽标；自定义指示器使用状态颜色。在任何指示器模式下，屏幕阅读器都会随步骤读出状态：error 读作 'error'，warning 读作 'warning'，success 读作 'completed'。",
     },
     {
       name: 'indicator',

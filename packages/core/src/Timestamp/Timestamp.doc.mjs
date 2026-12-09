@@ -65,7 +65,7 @@ export const docs = {
       name: 'hasTooltip',
       type: 'boolean',
       description:
-        'Whether to show a copyable hover card with the full date/time on hover or keyboard focus. Applies to relative timestamps and to any format once tooltipEntries is configured.',
+        'Whether to show a hover card with the full date/time on hover or keyboard focus. Applies to relative timestamps and to any format once tooltipEntries is configured. The default row can be copied; configured rows can be copied only when they set isCopyable.',
       default: 'true',
     },
     {
@@ -245,7 +245,7 @@ export const docs = {
         name: 'Hover card',
         required: false,
         description:
-          'A copyable hover card showing the full absolute date and time when the display is relative, or the rows configured via tooltipEntries. Its default single row carries the full absolute time.',
+          'A hover card showing the full absolute date and time when the display is relative, or the rows configured via tooltipEntries. Its default single row carries the full absolute time and can be copied; configured rows can be copied only when they set isCopyable.',
       },
       {
         name: 'Hover card row',
@@ -273,7 +273,7 @@ export const docsZh = {
     autoThreshold:
       'auto \u683c\u5f0f\u4ece\u76f8\u5bf9\u65f6\u95f4\u5207\u6362\u5230 date_time \u7684\u9608\u503c\u79d2\u6570\u3002',
     hasTooltip:
-      '\u60ac\u505c\u6216\u952e\u76d8\u805a\u7126\u65f6\u662f\u5426\u663e\u793a\u5305\u542b\u5b8c\u6574\u65e5\u671f/\u65f6\u95f4\u7684\u53ef\u590d\u5236\u60ac\u505c\u5361\u7247\uff08\u76f8\u5bf9\u65f6\u95f4\u6a21\u5f0f\uff0c\u6216\u914d\u7f6e tooltipEntries \u7684\u4efb\u610f\u683c\u5f0f\uff09\u3002',
+      '\u60ac\u505c\u6216\u952e\u76d8\u805a\u7126\u65f6\u662f\u5426\u663e\u793a\u5305\u542b\u5b8c\u6574\u65e5\u671f/\u65f6\u95f4\u7684\u60ac\u505c\u5361\u7247\uff08\u76f8\u5bf9\u65f6\u95f4\u6a21\u5f0f\uff0c\u6216\u914d\u7f6e tooltipEntries \u7684\u4efb\u610f\u683c\u5f0f\uff09\u3002\u9ed8\u8ba4\u884c\u53ef\u590d\u5236\uff1b\u914d\u7f6e\u7684\u884c\u4ec5\u5728\u8bbe\u7f6e isCopyable \u65f6\u53ef\u590d\u5236\u3002',
     tooltipEntries:
       "\u60ac\u505c\u65f6\u8981\u663e\u793a\u7684\u884c\uff0c\u7528\u4e8e\u540c\u65f6\u5c55\u793a\u591a\u4e2a\u65f6\u533a\u548c/\u6216\u591a\u79cd\u683c\u5f0f\u3002\u6bcf\u9879\u4e3a\u4e00\u884c\uff0c\u6309\u987a\u5e8f\u6e32\u67d3\uff1b\u7701\u7565 timezoneID \u8868\u793a\u6cbf\u7528 Timestamp \u7684 timezoneID\uff08\u672a\u8bbe\u7f6e\u65f6\u4e3a\u67e5\u770b\u8005\u672c\u5730\u65f6\u533a\uff09\uff0c\u4f20\u5165 'local' \u5219\u59cb\u7ec8\u8868\u793a\u67e5\u770b\u8005\u672c\u5730\u65f6\u533a\u3002\u6bcf\u9879\u53ef\u8bbe\u7f6e isCopyable\uff08\u9ed8\u8ba4 false\uff09\uff1a\u914d\u7f6e\u7684\u884c\u9ed8\u8ba4\u53ea\u8bfb\uff0c\u4ec5\u8bbe\u7f6e\u4e86 isCopyable \u7684\u884c\u663e\u793a\u590d\u5236\u6309\u94ae\uff1b\u672a\u914d\u7f6e\u65f6\u5361\u7247\u663e\u793a\u4e00\u884c\u9ed8\u8ba4\u7684\u5b8c\u6574\u7edd\u5bf9\u65f6\u95f4\uff0c\u8be5\u884c\u53ef\u590d\u5236\u3002\u914d\u7f6e\u540e\u7edd\u5bf9\u65f6\u95f4\u683c\u5f0f\u4e5f\u4f1a\u56e0\u6b64\u83b7\u5f97\u60ac\u505c\u9762\u677f\u3002",
     isTimezoneShown:
@@ -366,7 +366,7 @@ export const docsZh = {
         name: 'Hover card',
         required: false,
         description:
-          'A copyable hover card showing the full absolute date and time when the display is relative, or the rows configured via tooltipEntries. Its default single row carries the full absolute time.',
+          'A hover card showing the full absolute date and time when the display is relative, or the rows configured via tooltipEntries. Its default single row carries the full absolute time and can be copied; configured rows can be copied only when they set isCopyable.',
       },
       {
         name: 'Hover card row',
@@ -387,7 +387,7 @@ export const docsZh = {
 /** @type {import('@astryxdesign/cli/authoring').ComponentTranslationDoc} */
 export const docsDense = {
   description:
-    'formatted timestamp with relative/absolute/auto modes, live updates, timezone display, and a copyable multi-zone hover card (default single full-time row, customized via tooltipEntries)',
+    'formatted timestamp with relative/absolute/auto modes, live updates, timezone display, and a multi-zone hover card (default single copyable full-time row; tooltipEntries rows copyable only w/ isCopyable)',
   usage: {
     description:
       'Timestamp formats a date or time into readable text. Use for creation dates, update times, or schedules; relative for recency, absolute for precision, auto to switch automatically.',
@@ -459,7 +459,7 @@ export const docsDense = {
       "display mode: 'relative' (locale-native long wording), 'relative_short' (locale-native narrow wording), 'auto', 'date', 'date_long', 'date_weekday', 'date_time', 'time', 'system_date', 'system_date_time', 'system_time', 'unix_seconds'; date-bearing formats use the provider calendar, system_* and time do not",
     autoThreshold: 'seconds threshold for auto relative\u2192date_time switch',
     hasTooltip:
-      'show copyable full-time hover card on hover or keyboard focus (relative mode, or any format with tooltipEntries)',
+      'show full-time hover card on hover or keyboard focus (relative mode, or any format with tooltipEntries); default row copyable, configured rows only w/ isCopyable',
     tooltipEntries:
       "hover rows across zones/formats: [{timezoneID?, format?, label?, isCopyable?}]; an entry without timezoneID follows the Timestamp timezoneID when set, else the viewer zone ('local' always means the viewer zone), format defaults to 'full'; rows are read-only unless isCopyable (default false); with no entries the card shows a single copyable full-time row, and configuring entries enables the card on absolute formats",
     isTimezoneShown:

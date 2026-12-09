@@ -30,7 +30,7 @@ export const docs = {
         'endContent?: ReactNode is trailing content, for example an Undo Button. ' +
         'uniqueID?: string identifies the toast for deduplication. ' +
         'collisionBehavior?: "overwrite" | "ignore" sets what a new toast with the same uniqueID does: "overwrite" replaces the shown toast in place, "ignore" keeps the shown toast and drops the new one; default "overwrite". ' +
-        'onHide?: (reason: "auto" | "manual") => void runs when the toast is dismissed. A collisionBehavior "overwrite" replaces the toast without calling its onHide, and the dismiss function the earlier call returned then does nothing; use the one from the latest call. ' +
+        'onHide?: (reason: "auto" | "manual") => void runs when the toast is dismissed. A collisionBehavior "overwrite" replaces the toast without calling its onHide. The dismiss function the earlier call returned does not close the new toast, so use the one from the latest call. ' +
         'renderContent?: (toast) => ReactNode replaces the content of the card with your own layout; it receives body, endContent, type, isAutoHide, autoHideDuration and dismiss. Your layout must include the control that closes the toast. ' +
         'Import the ToastOptions type from @astryxdesign/core/Toast.',
     },
@@ -78,7 +78,7 @@ export const docsDense = {
     'Show toast notifications from anywhere in component tree; no provider needed: uses LayerProvider/ToastViewport if present, else first toast mounts fallback viewport on document.body (dev warning). Returns the show fn itself, not an object (`const showToast = useToast()`); call it w/ toast options to show notification.',
   returnDescriptions: {
     value:
-      'Returns the show fn itself, not an object: `const showToast = useToast(); showToast({body: \'Saved\'})`. Shows toast; returns dismiss fn. ToastOptions: body: ReactNode (required); type?: "info"|"error" (default "info"); isAutoHide?: boolean (default true for info, false for error); autoHideDuration?: ms (default 5000); endContent?: ReactNode (e.g. Undo Button); uniqueID?: string (dedupe); collisionBehavior?: "overwrite"|"ignore" (same uniqueID; default "overwrite"); onHide?: (reason: "auto"|"manual") => void (not called when an overwrite replaces the toast; the earlier dismiss fn then does nothing, use the latest one); renderContent?: (toast) => ReactNode (own card content; gets body, endContent, type, isAutoHide, autoHideDuration, dismiss; must render its own close control). Type: ToastOptions from @astryxdesign/core/Toast.',
+      'Returns the show fn itself, not an object: `const showToast = useToast(); showToast({body: \'Saved\'})`. Shows toast; returns dismiss fn. ToastOptions: body: ReactNode (required); type?: "info"|"error" (default "info"); isAutoHide?: boolean (default true for info, false for error); autoHideDuration?: ms (default 5000); endContent?: ReactNode (e.g. Undo Button); uniqueID?: string (dedupe); collisionBehavior?: "overwrite"|"ignore" (same uniqueID; default "overwrite"); onHide?: (reason: "auto"|"manual") => void (not called when an overwrite replaces the toast; the earlier dismiss fn does not close the new toast, use the latest one); renderContent?: (toast) => ReactNode (own card content; gets body, endContent, type, isAutoHide, autoHideDuration, dismiss; must render its own close control). Type: ToastOptions from @astryxdesign/core/Toast.',
   },
   usage: {
     description:

@@ -44,7 +44,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          "Use status success, warning or error to mark a step's outcome: with indicator 'auto' it also sets a matching glyph and announced status text. accent only recolors the step. Pass an Icon as indicator for a fully custom glyph.",
+          "Use status success, warning or error to mark a step's outcome: with indicator 'auto' it shows a matching glyph on every step but the current one, and in every indicator mode screen readers hear the status. accent shows only on 'number' badges and custom indicators. Pass an Icon as indicator for a fully custom glyph.",
       },
       {
         guidance: false,
