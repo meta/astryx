@@ -90,6 +90,13 @@ import {subscribeInput} from '../utils/inputStream';
 // layerSlideRules.ts). StyleX resolves only constants defined in this file.
 const LIFT = 'var(--_astryx-layer-lift, 0px)';
 
+/**
+ * Scales an anchor edge so that `min()` with it is a step at 0: any px of the
+ * anchor in view gives a large positive length, and none gives a large
+ * negative one.
+ */
+const IN_VIEW_STEP = 1000;
+
 const styles = stylex.create({
   // The software keyboard's block-size cap, on the layer's own element. Every
   // layer sets it, an uncapped one to a limit no viewport cap reaches. So a
@@ -217,13 +224,15 @@ const styles = stylex.create({
   // Alignment axis of an aligned layer: the aligned inset meets the anchor's
   // edge, held off the viewport edge by the gutter, and the far inset meets
   // the viewport edge with the gutter as its margin. A margin on the aligned
-  // edge would push the layer off its anchor. The gutter holds only while part
-  // of the anchor is in view: `min()` with the anchor's far edge lets the inset
-  // follow an anchor that is fully out of view, so the layer goes with it.
+  // edge would push the layer off its anchor. The gutter holds while any part
+  // of the anchor is in view. The anchor's far edge, scaled by
+  // `IN_VIEW_STEP`, makes `min()` a step at the viewport edge: once the anchor
+  // is fully out of view, the inset is the anchor's own edge, so the layer
+  // keeps the position its flips give it.
   alignInlineStart: {
     insetInlineStart: stylex.firstThatWorks(
-      `max(anchor(inside), min(${layerViewportInset.gutterInline}, anchor(outside)))`,
-      `max(anchor(inside), min(${layerViewportInset.gutterInlineFallback}, anchor(outside)))`,
+      `max(anchor(inside), min(${layerViewportInset.gutterInline}, calc(anchor(outside) * ${IN_VIEW_STEP})))`,
+      `max(anchor(inside), min(${layerViewportInset.gutterInlineFallback}, calc(anchor(outside) * ${IN_VIEW_STEP})))`,
     ),
     insetInlineEnd: 0,
     marginInlineEnd: stylex.firstThatWorks(
@@ -234,8 +243,8 @@ const styles = stylex.create({
   alignInlineEnd: {
     insetInlineStart: 0,
     insetInlineEnd: stylex.firstThatWorks(
-      `max(anchor(inside), min(${layerViewportInset.gutterInline}, anchor(outside)))`,
-      `max(anchor(inside), min(${layerViewportInset.gutterInlineFallback}, anchor(outside)))`,
+      `max(anchor(inside), min(${layerViewportInset.gutterInline}, calc(anchor(outside) * ${IN_VIEW_STEP})))`,
+      `max(anchor(inside), min(${layerViewportInset.gutterInlineFallback}, calc(anchor(outside) * ${IN_VIEW_STEP})))`,
     ),
     marginInlineStart: stylex.firstThatWorks(
       `calc(${layerViewportInset.gutterInline})`,
@@ -244,8 +253,8 @@ const styles = stylex.create({
   },
   alignBlockStart: {
     insetBlockStart: stylex.firstThatWorks(
-      `calc(max(anchor(inside), min(${layerViewportInset.gutterBlock}, anchor(outside))) - ${LIFT})`,
-      `calc(max(anchor(inside), min(${layerViewportInset.gutterBlockFallback}, anchor(outside))) - ${LIFT})`,
+      `calc(max(anchor(inside), min(${layerViewportInset.gutterBlock}, calc(anchor(outside) * ${IN_VIEW_STEP}))) - ${LIFT})`,
+      `calc(max(anchor(inside), min(${layerViewportInset.gutterBlockFallback}, calc(anchor(outside) * ${IN_VIEW_STEP}))) - ${LIFT})`,
     ),
     insetBlockEnd: `calc(${LIFT})`,
     marginBlockEnd: stylex.firstThatWorks(
@@ -256,8 +265,8 @@ const styles = stylex.create({
   alignBlockEnd: {
     insetBlockStart: `calc(0px - ${LIFT})`,
     insetBlockEnd: stylex.firstThatWorks(
-      `calc(max(anchor(inside), min(${layerViewportInset.gutterBlock}, anchor(outside))) + ${LIFT})`,
-      `calc(max(anchor(inside), min(${layerViewportInset.gutterBlockFallback}, anchor(outside))) + ${LIFT})`,
+      `calc(max(anchor(inside), min(${layerViewportInset.gutterBlock}, calc(anchor(outside) * ${IN_VIEW_STEP}))) + ${LIFT})`,
+      `calc(max(anchor(inside), min(${layerViewportInset.gutterBlockFallback}, calc(anchor(outside) * ${IN_VIEW_STEP}))) + ${LIFT})`,
     ),
     marginBlockStart: stylex.firstThatWorks(
       `calc(${layerViewportInset.gutterBlock})`,
@@ -1319,12 +1328,8 @@ function useLayerImplementation(
   const sentinelRef = useRef<HTMLTemplateElement | null>(null);
   const contextMountRef = useRef<ContextLayerMount | null>(null);
   // The resolved mount reaches the slot through this store, never through
-  // state on this hook, so placing the layer renders the slot alone. The
-  // generation counts mounts that REPLACE a resolved one (a render call that
-  // moved to another host): the layer element is recreated then, and the
-  // effects below that bind to it re-run.
+  // state on this hook, so placing the layer renders the slot alone.
   const [mountStore] = useState(createContextLayerMountStore);
-  const [mountGeneration, setMountGeneration] = useState(0);
   // A show() that cannot run yet is remembered here and replayed: one that
   // arrives before the final layer mounts runs when its popover ref attaches;
   // one that arrives while another popover is mid show/hide runs once that
@@ -1401,6 +1406,12 @@ function useLayerImplementation(
   const stopOutsideWatch = useCallback(() => {
     stopOutsideWatchRef.current?.();
     stopOutsideWatchRef.current = null;
+  }, []);
+  // Stops the open layer's scroll-stop watch (`observeScrollStop`).
+  const stopScrollStopRef = useRef<(() => void) | null>(null);
+  const stopScrollStop = useCallback(() => {
+    stopScrollStopRef.current?.();
+    stopScrollStopRef.current = null;
   }, []);
   // The owner's watch closes the layer through this. It is filled in once
   // `hide` and the dismissal memory exist.
@@ -1527,12 +1538,8 @@ function useLayerImplementation(
             ? readPortalWritingContext(sentinel, portalTarget)
             : null,
     };
-    const replaced = contextMountRef.current !== null;
     contextMountRef.current = mount;
     mountStore.set(mount);
-    if (replaced) {
-      setMountGeneration(generation => generation + 1);
-    }
   }, [mode, mountStore]);
 
   // Reads the writing context a closed layer's mount deferred, before the
@@ -1619,6 +1626,7 @@ function useLayerImplementation(
       openedPopoverRef.current = null;
       isOpenRef.current = false;
       stopOutsideWatch();
+      stopScrollStop();
     }
     // A context popover left over until React commits a previous hide must not
     // be reopened. The synchronous mount ref is the source of truth.
@@ -1690,6 +1698,27 @@ function useLayerImplementation(
           dismissFromOutside,
         );
       }
+      // A scroll only moves an anchored layer by the scroll distance: the
+      // browser keeps the `anchor()` insets it resolved at the last
+      // placement, so a clamped inset does not follow the scroll. At each
+      // scroll stop the layer is placed afresh (`placeAfresh`), which reads no
+      // box and writes no position. Nothing reads or forces layout during the
+      // scroll. The watch reads the layer element when it fires, so a remount
+      // while open needs no new watch.
+      stopScrollStop();
+      const view = popover.ownerDocument.defaultView;
+      if (anchor != null && view != null) {
+        stopScrollStopRef.current = observeScrollStop(view, anchor, () => {
+          const layer = popoverRef.current;
+          if (
+            layer != null &&
+            isOpenRef.current &&
+            layer.hasAttribute(LAYER_ANCHORED_ATTRIBUTE)
+          ) {
+            placeAfresh(layer);
+          }
+        });
+      }
       if (!writesEntranceSide) {
         writeEntranceSide(popover, triggerRef.current);
       }
@@ -1704,6 +1733,7 @@ function useLayerImplementation(
     lightDismiss,
     watchesOutside,
     stopOutsideWatch,
+    stopScrollStop,
     dismissFromOutside,
     requestContextMount,
     applyDeferredWritingContext,
@@ -1962,6 +1992,7 @@ function useLayerImplementation(
       openedPopoverRef.current = null;
       isOpenRef.current = false;
       stopOutsideWatch();
+      stopScrollStop();
       // See finding infra-4 note in `show`: mirror the same guard on hide so
       // unsupported browsers degrade gracefully instead of throwing.
       if (el) {
@@ -1988,6 +2019,7 @@ function useLayerImplementation(
     releaseAnchor,
     cancelPendingAnchorWait,
     stopOutsideWatch,
+    stopScrollStop,
     onCloseStartRef,
   ]);
 
@@ -2154,7 +2186,8 @@ function useLayerImplementation(
 
   // Syncs the document's capture-phase gesture tracking with this mount.
   // Unmount forgets the layer's dismissal, releases a pending anchor wait and
-  // a show waiting for a release, and stops the owner's outside watch.
+  // a show waiting for a release, and stops the owner's outside watch and the
+  // scroll-stop watch.
   useEffect(() => {
     // Install capture-phase gesture tracking before the first interaction.
     currentGesture();
@@ -2164,8 +2197,9 @@ function useLayerImplementation(
       cancelAfterReleaseRef.current?.();
       cancelAfterReleaseRef.current = null;
       stopOutsideWatch();
+      stopScrollStop();
     };
-  }, [stopOutsideWatch]);
+  }, [stopOutsideWatch, stopScrollStop]);
 
   // Reconcile browser-initiated closes (light-dismiss, popover="auto" stack
   // eviction). These are the only cases where the DOM mutates without going
@@ -2236,6 +2270,7 @@ function useLayerImplementation(
         openedPopoverRef.current = null;
         isOpenRef.current = false;
         stopOutsideWatch();
+        stopScrollStop();
         rememberDismissal(
           (e.currentTarget as HTMLElement | null)?.ownerDocument ?? document,
         );
@@ -2251,6 +2286,7 @@ function useLayerImplementation(
       rememberDismissal,
       releaseAnchor,
       stopOutsideWatch,
+      stopScrollStop,
     ],
   );
 
@@ -2398,35 +2434,6 @@ function useLayerImplementation(
       }
     };
   }, [handleToggle, bindToggleListener, handleBeforeToggle]);
-
-  // A scroll only moves an anchored layer by the scroll distance: the browser
-  // keeps the `anchor()` insets it resolved at the last placement, so a
-  // clamped inset does not follow the scroll. At each scroll stop the layer
-  // is placed afresh (`placeAfresh`), which reads no box and writes no
-  // position. Nothing reads or forces layout during the scroll.
-  // Effect: syncs the browser's last placement of the layer with the scroll
-  // position at each scroll stop. The scroll-stop listeners are bound while
-  // the layer is open and removed when it closes, unmounts or is remounted by
-  // a moved render call (`mountGeneration`).
-  useIsomorphicLayoutEffect(() => {
-    if (!isOpen || mode !== 'context') {
-      return;
-    }
-    const layer = popoverRef.current;
-    const anchor = triggerRef.current;
-    const view = anchor?.ownerDocument.defaultView;
-    if (!layer || !anchor || !view) {
-      return;
-    }
-    return observeScrollStop(view, anchor, () => {
-      if (
-        popoverRef.current === layer &&
-        layer.hasAttribute(LAYER_ANCHORED_ATTRIBUTE)
-      ) {
-        placeAfresh(layer);
-      }
-    });
-  }, [isOpen, mode, mountGeneration]);
 
   // Render function for context mode
   const renderContext = useCallback(

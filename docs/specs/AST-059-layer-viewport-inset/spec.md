@@ -788,14 +788,7 @@ doesn't have this issue and we should avoid corrections on scroll". The step
 corrects nothing: it reads no box and writes no position. On 2026-12-09 the
 owner kept this step over CSS alone with no step.
 
-Rejected: CSS alone with no step at scroll stop (in Chrome 144 to 158 a
-layer clamped at an edge when a scroll starts is cut off after the scroll
-until it reopens); closing a layer when its anchor scrolls away
-(a menu open in a scrolling list closes on a small scroll); keeping the
-measured re-placement (it reads layout and conflicts with the owner's
-direction); re-choosing a fallback at scroll stop (`position-try-fallbacks: none` for
-two frames), because a flipped layer with no room on its first-choice side
-draws there for two frames at each scroll stop.
+Rejected: no step at scroll stop (Chrome 144 to 158 leave a clamped layer cut off).
 
 ## Open questions
 

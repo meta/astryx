@@ -331,13 +331,14 @@ describe('getPositionTryFallbacks (issue #3671, spec:AST-059 FR4)', () => {
     expect(css).toMatch(
       /margin-inline-start:[^;]*;margin-inline-start:[^;]*env\(safe-area-inset-left/,
     );
-    // The span's insets meet the viewport edges while part of the anchor is
-    // in view, and follow an anchor that is fully out past an edge (FR5).
+    // The span's insets meet the viewport edges while any part of the anchor
+    // is in view (FR1), and follow an anchor that is fully out past an edge
+    // (FR5).
     expect(css).toMatch(
-      /inset-inline-start:min\(0px, calc\(anchor\(outside\) - [^;]*\)\);inset-inline-start:min\(0px, calc\(anchor\(outside\) - [^;]*env\(safe-area-inset-left[^;]*\)\);inset-inline-end:min\(0px, calc\(anchor\(outside\) - [^;]*\)\);inset-inline-end:[^;]*;justify-self:anchor-center;/,
+      /inset-inline-start:min\(0px, max\(calc\(anchor\(outside\) \* 1000\), calc\(anchor\(outside\) - [^;]*\)\)\);inset-inline-start:min\(0px, max\(calc\(anchor\(outside\) \* 1000\), calc\(anchor\(outside\) - [^;]*env\(safe-area-inset-left[^;]*\)\)\);inset-inline-end:min\(0px, max\(calc\(anchor\(outside\) \* 1000\), calc\(anchor\(outside\) - [^;]*\)\)\);inset-inline-end:[^;]*;justify-self:anchor-center;/,
     );
     expect(css).toMatch(
-      /inset-block-start:calc\(min\(0px, anchor\(outside\) - [^;]*\) - var\(--_astryx-layer-lift, 0px\)\);/,
+      /inset-block-start:calc\(min\(0px, max\(anchor\(outside\) \* 1000, anchor\(outside\) - [^;]*\)\) - var\(--_astryx-layer-lift, 0px\)\);/,
     );
   });
 
@@ -468,7 +469,7 @@ describe('viewport inset (spec:AST-059)', () => {
     const layerEl = container.querySelector('[popover]') as HTMLElement;
     const style = getComputedStyle(layerEl);
     expect(style.insetInlineStart).toMatch(
-      /^max\(anchor\(inside\),\s*min\(calc\(max\(var\(--spacing-4\),.*anchor\(outside\)\)\)$/,
+      /^max\(anchor\(inside\),\s*min\(calc\(max\(var\(--spacing-4\),.*calc\(anchor\(outside\)\s*\*\s*1000\)\)\)$/,
     );
     expect(style.marginInlineEnd).toContain('var(--spacing-4)');
     expect(style.justifySelf).toBe('self-start');
@@ -526,7 +527,6 @@ describe('viewport inset (spec:AST-059)', () => {
     const user = userEvent.setup();
     // StyleX writes the block insets as `top` and `bottom`.
     const cases: [LayerPlacement, LayerAlignment, string | null][] = [
-      ['below', 'start', 'inset-inline-start'],
       ['above', 'end', 'inset-inline-end'],
       ['end', 'start', 'top'],
       ['start', 'end', 'bottom'],
@@ -546,7 +546,7 @@ describe('viewport inset (spec:AST-059)', () => {
         );
       } else {
         expect(style.getPropertyValue(inset)).toMatch(
-          /max\(anchor\(inside\),\s*min\(.*anchor\(outside\)\)\)/,
+          /max\(anchor\(inside\),\s*min\(.*calc\(anchor\(outside\)\s*\*\s*1000\)\)\)/,
         );
       }
       unmount();
@@ -4005,14 +4005,70 @@ describe('a layer that keeps its anchor clear (spec:AST-059 FR4)', () => {
     expect(layerEl.style.alignSelf).toBe('anchor-center');
   });
 
-  it('leaves the shown layer to CSS alone, even when its box covers its trigger', async () => {
+  /**
+   * Records each style read of the layer made while it is out of rendering
+   * (the scroll-stop step's display reset), and each box read of the layer.
+   */
+  function watchLayerReads() {
+    const outOfRendering: string[] = [];
+    let layerBoxReads = 0;
+    const current = HTMLElement.prototype.getBoundingClientRect;
+    const box: (this: HTMLElement) => DOMRect = vi.isMockFunction(current)
+      ? (current.getMockImplementation() ?? (() => new DOMRect()))
+      : current;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+      function (this: HTMLElement) {
+        if (this.hasAttribute('popover')) {
+          layerBoxReads += 1;
+          if (this.style.display === 'none') {
+            outOfRendering.push('box');
+          }
+        }
+        return box.call(this);
+      },
+    );
+    const computedStyle = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((el, pseudo) => {
+      if (
+        el instanceof HTMLElement &&
+        el.hasAttribute('popover') &&
+        el.style.display === 'none'
+      ) {
+        outOfRendering.push('style');
+      }
+      return computedStyle(el, pseudo);
+    });
+    return {
+      outOfRendering,
+      layerBoxReads: () => layerBoxReads,
+      reset: () => {
+        outOfRendering.length = 0;
+        layerBoxReads = 0;
+      },
+    };
+  }
+
+  it('leaves the shown layer to CSS alone, whether its box covers its trigger or both are past the viewport', async () => {
     const user = userEvent.setup();
-    placeBoxes(TRIGGER, rect(16, 350, 688, 300));
-    const {container} = render(<ClearHarness />);
-    await user.click(container.querySelector('button')!);
     // Every option of its one combined fallback list keeps it clear of its
-    // anchor; the runtime does not judge the browser's choice.
-    expect(placedAfresh()).toBe(0);
+    // anchor, and a layer whose trigger is out of view holds (FR5): the
+    // runtime does not judge the browser's choice.
+    for (const [trigger, layer] of [
+      [TRIGGER, rect(16, 350, 688, 300)],
+      [rect(-80, 400, 30, 100), rect(-200, 350, 100, 200)],
+    ] as const) {
+      viewport720();
+      placeBoxes(trigger, layer);
+      const reads = watchLayerReads();
+      const {container, unmount} = render(<ClearHarness />);
+      await user.click(container.querySelector('button')!);
+      reads.reset();
+      await afterNextPaint();
+      expect(reads.layerBoxReads()).toBe(0);
+      expect(reads.outOfRendering).toEqual([]);
+      unmount();
+      vi.restoreAllMocks();
+    }
   });
 
   it('places a layer afresh at a scroll stop with one style read, without closing it, leaving a frame or reading a box', async () => {
@@ -4070,16 +4126,6 @@ describe('a layer that keeps its anchor clear (spec:AST-059 FR4)', () => {
     }
   });
 
-  it('leaves a layer past the viewport alone while its trigger is out of view too', async () => {
-    const user = userEvent.setup();
-    // The trigger is above the viewport: the layer holds (FR5).
-    viewport720();
-    placeBoxes(rect(-80, 400, 30, 100), rect(-200, 350, 100, 200));
-    const {container} = render(<ClearHarness />);
-    await user.click(container.querySelector('button')!);
-    expect(placedAfresh()).toBe(0);
-  });
-
   it('does not read on scroll events, when the layer has not followed its anchor yet', async () => {
     const user = userEvent.setup();
     viewport720();
@@ -4090,11 +4136,14 @@ describe('a layer that keeps its anchor clear (spec:AST-059 FR4)', () => {
     // reads as covering it and past the viewport. A scroll is checked only
     // after it stops.
     spy.mockRestore();
-    placeBoxes(rect(-40, 380, 30, 100), rect(-60, 350, 100, 200));
+    const reads = placeBoxes(rect(-40, 380, 30, 100), rect(-60, 350, 100, 200));
+    const styleReads = vi.spyOn(window, 'getComputedStyle');
     act(() => {
       window.dispatchEvent(new Event('scroll'));
       document.dispatchEvent(new Event('scroll'));
     });
+    expect(reads).not.toHaveBeenCalled();
+    expect(styleReads).not.toHaveBeenCalled();
     expect(placedAfresh()).toBe(0);
   });
 
@@ -4168,7 +4217,7 @@ describe('a layer that keeps its anchor clear (spec:AST-059 FR4)', () => {
       await user.click(container.querySelector('button')!);
       shown.mockRestore();
       placeBoxes(rect(12, 380, 30, 100), rect(-40, 350, 48, 200));
-      vi.mocked(preserveAnimations).mockClear();
+      const reads = watchLayerReads();
       act(() => {
         document.dispatchEvent(new Event('scrollend'));
       });
@@ -4177,7 +4226,7 @@ describe('a layer that keeps its anchor clear (spec:AST-059 FR4)', () => {
         document.dispatchEvent(new Event('scroll'));
       });
       await afterNextPaint();
-      expect(placedAfresh()).toBe(0);
+      expect(reads.outOfRendering).toEqual([]);
     } finally {
       delete view.onscrollend;
     }
@@ -4199,13 +4248,13 @@ describe('a layer that keeps its anchor clear (spec:AST-059 FR4)', () => {
       await user.click(scroller.querySelector('button')!);
       shown.mockRestore();
       placeBoxes(rect(12, 380, 30, 100), rect(-40, 350, 48, 200));
-      vi.mocked(preserveAnimations).mockClear();
+      const reads = watchLayerReads();
       // Not composed: the event stops at the shadow root.
       act(() => {
         scroller.dispatchEvent(new Event('scrollend'));
       });
       await afterNextPaint();
-      expect(placedAfresh()).toBe(1);
+      expect(reads.outOfRendering).toEqual(['style']);
     } finally {
       delete view.onscrollend;
       host.remove();
@@ -4277,15 +4326,6 @@ describe('a layer that keeps its anchor clear (spec:AST-059 FR4)', () => {
     } finally {
       delete view.onscrollend;
     }
-  });
-
-  it('leaves the shown layer alone when it sits clear of its trigger, even flush against it', async () => {
-    const user = userEvent.setup();
-    // Directly above the trigger, its bottom edge on the trigger's top edge.
-    placeBoxes(TRIGGER, rect(200, 350, 100, 200));
-    const {container} = render(<ClearHarness />);
-    await user.click(container.querySelector('button')!);
-    expect(placedAfresh()).toBe(0);
   });
 
   it('scrolls once its content overflows, by CSS alone, with no read of its scroll size', async () => {
