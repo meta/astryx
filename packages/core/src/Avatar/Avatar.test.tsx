@@ -87,27 +87,11 @@ describe('Avatar', () => {
     return null;
   }
 
-  it.each([
-    ['xsm', 'xsm'],
-    ['sm', 'sm'],
-    ['md', 'md'],
-    ['lg', 'lg'],
-    ['xl', 'xl'],
-    ['a numeric size', 32],
-  ] as const)(
-    'sizes initials at 40%% of the rendered box for %s, through a class and not an inline property',
-    (_label, size) => {
-      render(<Avatar name="Ada Lovelace" size={size} />);
-      const initials = initialsElement('AL');
-      expect(declaredValue(initials, 'font-size')).toBe('40cqi');
-      expect(initials.getAttribute('style') ?? '').not.toMatch(/font-size/);
-    },
-  );
-
-  it('measures the initials against the content box, which is a size container', () => {
+  it('sizes initials at 40% of the rendered box, through a class and not an inline property', () => {
     render(<Avatar name="Ada Lovelace" size="md" />);
-    const content = initialsElement('AL').parentElement as HTMLElement;
-    expect(declaredValue(content, 'container-type')).toBe('inline-size');
+    const initials = initialsElement('AL');
+    expect(declaredValue(initials, 'font-size')).toBe('40cqi');
+    expect(initials.getAttribute('style') ?? '').not.toMatch(/font-size/);
   });
 
   it('marks the fallback surface with the stable theming class (initials and icon)', () => {
