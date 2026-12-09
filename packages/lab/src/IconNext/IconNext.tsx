@@ -23,7 +23,7 @@
 
 import {Icon, type IconProps, type IconVariant} from '@astryxdesign/core/Icon';
 import type {IconSize} from '@astryxdesign/core/Icon';
-import {glyphComponent, type GlyphRenderRequest} from './glyphComponent';
+import {glyphDrawing, type GlyphRenderRequest} from './glyphComponent';
 import {isTopoiconGlyph, type TopoiconGlyph} from './glyphs';
 import {standard} from '../topoicon/generate/iconSet';
 import type {
@@ -104,7 +104,14 @@ export function IconNext({
     sizePx: iconProps.size === undefined ? 24 : SIZE_PX[iconProps.size],
     axisValues: {...axes, weight, pixelGrid},
   };
-  return <Icon {...iconProps} icon={glyphComponent(icon, request)} />;
+  const drawing = glyphDrawing(icon, request);
+  return (
+    <Icon
+      {...iconProps}
+      label={iconProps.label ?? drawing.label}
+      icon={drawing.component}
+    />
+  );
 }
 
 IconNext.displayName = 'IconNext';

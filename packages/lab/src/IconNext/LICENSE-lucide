@@ -1,8 +1,8 @@
-Licence notices for the Lucide icon geometry in lucide-tests.bin and in
-the exact/ models.
+Licence notices for the Lucide icon geometry in starterGlyphs.ts and in the
+Storybook gallery model (apps/storybook/stories/topoiconGallery.ts).
 
 ================================================================
-Lucide (lucide-static 1.80.0, https://github.com/lucide-icons/lucide)
+Lucide (lucide-static 1.77.0, https://github.com/lucide-icons/lucide)
 ================================================================
 
 ISC License

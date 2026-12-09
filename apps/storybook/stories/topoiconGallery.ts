@@ -8,7 +8,7 @@
  * @position Storybook demo data
  *
  * Generated with the topoicon encoder from lucide-static and lucide-extended.
- * Do not edit by hand.
+ * Licence notice: packages/lab/src/IconNext/LICENSE-lucide. Do not edit by hand.
  */
 
 import {topoiconGlyphs} from '@astryxdesign/lab';

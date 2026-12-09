@@ -172,21 +172,21 @@ export const FillAxis: Story = {
   ),
 };
 
-/** Duotone paints secondary parts with `--icon-secondary`. A theme sets it in CSS, with no new render. */
+/** Duotone washes each glyph's counters with `--icon-wash`. A theme sets it in CSS, with no new render. */
 export const Duotone: Story = {
   render: function DuotoneStory() {
-    const [secondary, setSecondary] = useState('#2f80ed');
+    const [wash, setWash] = useState('#2f80ed');
     return (
       <VStack gap={4}>
         <label style={{display: 'flex', gap: 8, alignItems: 'center'}}>
-          Secondary colour
+          Wash colour
           <input
             type="color"
-            value={secondary}
-            onChange={event => setSecondary(event.target.value)}
+            value={wash}
+            onChange={event => setWash(event.target.value)}
           />
         </label>
-        <div style={{...grid, ['--icon-secondary' as string]: secondary}}>
+        <div style={{...grid, ['--icon-wash' as string]: wash}}>
           {NAMES.filter(name => 'duotone' in glyph(name).variants).map(name => (
             <div key={name} style={cell}>
               <IconNext icon={glyph(name)} variant="duotone" size="lg" />
@@ -217,7 +217,8 @@ const tween = (property: string, ms: number) =>
 export const Motion: Story = {
   render: function MotionStory() {
     const [on, setOn] = useState(false);
-    const heart = animations.heart;
+    const heartStart = animations.heart?.at(0);
+    const heartEnd = animations.heart?.at(-1);
     const playPause = animations.playPause;
     const menu = animations.menu;
     return (
@@ -227,10 +228,10 @@ export const Motion: Story = {
           onClick={() => setOn(value => !value)}
         />
         <HStack gap={8} vAlign="center">
-          {heart && (
+          {heartStart && heartEnd && (
             <svg viewBox="0 0 24 24" width={64} height={64} aria-hidden="true">
               <path
-                d={on ? heart[heart.length - 1]!.d : heart[0]!.d}
+                d={on ? heartEnd.d : heartStart.d}
                 fill="currentColor"
                 fillRule="evenodd"
                 style={{transition: tween('d', 500)}}

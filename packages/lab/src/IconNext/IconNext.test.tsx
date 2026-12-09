@@ -8,10 +8,10 @@ import {describe, expect, it} from 'vitest';
 import {render} from '@testing-library/react';
 import {Icon} from '@astryxdesign/core/Icon';
 import {IconNext} from './IconNext';
-import {glyphComponent, readSvgMarkup} from './glyphComponent';
+import {readSvgMarkup} from './glyphComponent';
 import {isTopoiconGlyph, topoiconGlyphs} from './glyphs';
 import {topoiconStarterGlyphs as glyphs} from './starterGlyphs';
-import {mono, standard} from '../topoicon/generate/iconSet';
+import {mono, standard, withAxis} from '../topoicon/generate/iconSet';
 
 const bell = glyphs.bell!;
 const heart = glyphs.heart!;
@@ -127,22 +127,37 @@ describe('IconNext', () => {
     expect(monoBold).not.toEqual(standardBold);
   });
 
-  it('builds one component per glyph and request', () => {
-    const request = {
-      set: standard,
-      variant: 'outline',
-      sizePx: 24,
-      axisValues: {weight: 600},
-    };
-    expect(glyphComponent(bell, request)).toBe(
-      glyphComponent(bell, {...request, axisValues: {weight: 600}}),
-    );
-    expect(glyphComponent(bell, request)).not.toBe(
-      glyphComponent(bell, {...request, axisValues: {weight: 700}}),
-    );
+  it('keeps the same svg mounted on a rerender, and draws a new path for a new weight', () => {
+    const view = render(<IconNext icon={bell} weight={600} />);
+    const before = svgOf(view.container);
+    const beforePaths = pathData(view.container);
+    view.rerender(<IconNext icon={bell} weight={600} />);
+    expect(svgOf(view.container)).toBe(before);
+    view.rerender(<IconNext icon={bell} weight={700} />);
+    expect(pathData(view.container)).not.toEqual(beforePaths);
   });
 
-  it("keeps a glyph's own value axes from the model", () => {
+  it('draws two sets with the same name apart', () => {
+    const offsetAxis = (delta: number) => ({
+      type: 'number' as const,
+      min: 0,
+      max: 1000,
+      default: 500,
+      apply: () => ({transforms: [{name: 'offset' as const, delta}]}),
+    });
+    const thin = withAxis(standard, 'weight', offsetAxis(-0.2));
+    const thick = withAxis(standard, 'weight', offsetAxis(0.4));
+    expect(thin.name).toBe(thick.name);
+    const a = pathData(
+      render(<IconNext icon={bell} set={thin} weight={500} />).container,
+    );
+    const b = pathData(
+      render(<IconNext icon={bell} set={thick} weight={500} />).container,
+    );
+    expect(a).not.toEqual(b);
+  });
+
+  it("reads a glyph's own value axes from the model and announces the value", () => {
     const here = path.dirname(fileURLToPath(import.meta.url));
     const bytes = new Uint8Array(
       fs.readFileSync(
@@ -156,10 +171,25 @@ describe('IconNext', () => {
         ),
       ),
     );
-    const withAxes = Object.values(topoiconGlyphs(bytes)).filter(
-      g => g.axes !== undefined,
+    const house = topoiconGlyphs(bytes).house!;
+    expect(house.axes).toBeDefined();
+    const svg = svgOf(
+      render(<IconNext icon={house} variant="filled" axes={{level: 0.5}} />)
+        .container,
     );
-    expect(withAxes.length).toBeGreaterThan(0);
+    expect(svg.getAttribute('role')).toBe('img');
+    expect(svg.getAttribute('aria-label')).toBe('House 50%');
+    const named = svgOf(
+      render(
+        <IconNext
+          icon={house}
+          variant="filled"
+          axes={{level: 0.5}}
+          label="Home"
+        />,
+      ).container,
+    );
+    expect(named.getAttribute('aria-label')).toBe('Home');
   });
 
   it('tells glyphs from names and components', () => {
