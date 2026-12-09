@@ -91,10 +91,7 @@
  * read (startAfterBlock). Chromium's commit does the same. Every call of
  * that task moves together. A shorter task keeps the browser's start, and
  * so does a read that other tasks delay. So a sequence chained on a call's
- * end keeps its clock, such as a Reduce Motion cross-fade's second half. A
- * task that made a `start: 'next-frame'` call is the exception. There, a
- * start dated before the first frame after the task moves to that frame,
- * however short the task (startInFirstFrame).
+ * end keeps its clock, such as a Reduce Motion cross-fade's second half.
  *
  * Promotion: Mobile Safari runs an animation whose start time is set from
  * script on its compositor at its first commit only if the element (or the
