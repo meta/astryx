@@ -46,8 +46,10 @@ class RequestBudgetExceeded extends Error {}
 
 /**
  * Reconcile one pull request's spec gate. A run that reaches the request
- * budget leaves the gate pending as too large to reconcile automatically; a
- * maintainer's dispatch of the Review signal workflow is exempt and decides.
+ * budget leaves the gate pending as too large to reconcile automatically,
+ * except that an `/approve-spec` run can restore the head's earlier success
+ * (`restoreEarlierApproval`); a maintainer's dispatch of the Review signal
+ * workflow is exempt and decides.
  */
 async function reconcileSpecOwnerGate(options) {
   const budget = {onExceeded: null};
@@ -400,7 +402,8 @@ async function reconcileWithinBudget({
   /**
    * For an `/approve-spec` run that cannot decide: when the newest other run
    * for this head decided success after the head was pushed, and no owner's
-   * `/revoke-spec` or review came after that success, write that decision
+   * `/revoke-spec` or review and no review dismissal came after that
+   * success, write that decision
    * again under this run's link over this run's own claim, and return true.
    * A `/revoke-spec` command or a review event can take an approval back, so
    * its run never restores a success. Without a push time nothing is
@@ -426,7 +429,7 @@ async function reconcileWithinBudget({
       sha: headSha,
     });
     if (pushedAt === null || !(decidedAt >= Date.parse(pushedAt))) return false;
-    const [comments, reviews] = await Promise.all([
+    const [comments, reviews, timeline] = await Promise.all([
       github.paginate(github.rest.issues.listComments, {
         owner,
         repo,
@@ -439,6 +442,12 @@ async function reconcileWithinBudget({
         pull_number: pullNumber,
         per_page: 100,
       }),
+      github.paginate(github.rest.issues.listEventsForTimeline, {
+        owner,
+        repo,
+        issue_number: pullNumber,
+        per_page: 100,
+      }),
     ]);
     const byOwner = item => allOwners.has(item.user?.login?.toLowerCase());
     const after = at => !(Date.parse(at ?? '') < decidedAt);
@@ -449,7 +458,11 @@ async function reconcileWithinBudget({
           after(comment.created_at) &&
           parseOwnerCommandIntent(comment.body)?.verb === 'revoke',
       ) ||
-      reviews.some(review => byOwner(review) && after(review.submitted_at));
+      reviews.some(review => byOwner(review) && after(review.submitted_at)) ||
+      // A dismissal can take back the approving review, whoever dismissed it.
+      timeline.some(
+        event => event.event === 'review_dismissed' && after(event.created_at),
+      );
     if (takenBack) return false;
     if (!(await isLiveHeadWritable(headSha))) return true;
     await createStatus({
@@ -1037,7 +1050,8 @@ async function reconcileWithinBudget({
   if (await restoreNewerStatus(initialHead)) return;
   // From here a run can reach the request budget. It then says so on both
   // statuses, so an owner's command never reads as taken, and leaves the
-  // decision to a maintainer's dispatch.
+  // decision to a maintainer's dispatch. An `/approve-spec` run first tries
+  // to restore the head's earlier success (`restoreEarlierApproval`).
   budget.onExceeded = async () => {
     core.warning(
       `Stopped after ${requestCount()} GitHub API requests: this pull request is too large to reconcile automatically. Run the Review signal workflow with pr=${pullNumber} to decide it.`,

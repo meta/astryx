@@ -1337,10 +1337,7 @@ requested changes and can reply /approve-spec <sha>`. An approved spec change
   skipped, so owners approve a fork pull request with the command. Comments that
   are not owner commands start no runner. A run that would exceed the
   spec-owner job's request budget leaves the gate pending as too large to
-  reconcile automatically, and a maintainer-dispatched run decides it. An
-  `/approve-spec` run over the budget instead writes again the head's earlier
-  success when no owner's `/revoke-spec` command or review came after it
-  (`spec:AST-030` FR15).
+  reconcile automatically, and a maintainer-dispatched run decides it. An `/approve-spec` run over the budget instead writes again, under its own run, the success that the newest other run decided for the same head after the head was pushed, when no owner's `/revoke-spec` command or review and no review dismissal came after it (`spec:AST-030` FR15).
 
 Rejected: exact-head binding (recording the approval and every base merge
 forced re-approval of unchanged text); per-record or per-section approval

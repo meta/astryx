@@ -2101,6 +2101,31 @@ describe('spec owner workflow reconciliation', () => {
           });
         });
 
+        it('still waits as too large after a review was dismissed since that success', async () => {
+          const harness = createHarness({
+            changedFiles: moved,
+            headContent: currentRecord,
+            baseContent: currentRecord,
+            statuses: [approvedGate, earlierSuccess()],
+            timeline: [
+              {
+                event: 'review_dismissed',
+                created_at: '2026-08-30T10:03:00Z',
+                actor: {login: 'someone'},
+                dismissed_review: {review_id: 7, state: 'approved'},
+              },
+            ],
+          });
+          countRequests(harness);
+
+          await commentRun(harness, ownerComment(`/approve-spec ${head}`));
+
+          expect(latestReviewGate(harness.state)).toMatchObject({
+            state: 'pending',
+            description: tooLarge,
+          });
+        });
+
         it('still waits as too large when that success is older than the head push', async () => {
           const harness = createHarness({
             changedFiles: moved,
