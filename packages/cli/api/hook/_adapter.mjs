@@ -18,6 +18,7 @@ import {coreContentDir} from '../../foundation/fs/paths.mjs';
 import {
   findHookDoc,
   getAllHookNames,
+  hookNameCandidates,
 } from '../../foundation/discovery/hook-discovery.mjs';
 import {loadDocs} from '../../foundation/discovery/component-loader.mjs';
 import {CORE_PROVIDER_ID} from '../../foundation/identity/providers.mjs';
@@ -131,13 +132,12 @@ async function findIntegrationHook(name, {zh, lang, cwd}) {
   } catch {
     return null;
   }
-  const bare = name.replace(/^use/, '');
-  const withUse = 'use' + bare.charAt(0).toUpperCase() + bare.slice(1);
+  const {candidates, withUse} = hookNameCandidates(name);
   const wanted = new Set([name.toLowerCase(), withUse.toLowerCase()]);
   for (const integration of integrations) {
     /** @type {string[]} */
     const docPaths = [];
-    for (const candidate of new Set([name, withUse])) {
+    for (const candidate of candidates) {
       const found = discovery.findIntegrationComponentDoc(
         integration,
         candidate,

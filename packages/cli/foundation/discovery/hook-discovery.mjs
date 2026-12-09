@@ -210,6 +210,24 @@ function readHookKeywords(docPath) {
 }
 
 /**
+ * The names a hook lookup tries for `name`, in order: the name, the name with
+ * `use` and a capital, and the name with `use` (so 'MediaQuery' and
+ * 'mediaQuery' find 'useMediaQuery'). A lookup that folds case compares
+ * against the first two in lower case.
+ * @param {string} name
+ * @returns {{candidates: string[], withUse: string}}
+ */
+export function hookNameCandidates(name) {
+  const normalized = name.replace(/^use/, '');
+  const withUse =
+    'use' + normalized.charAt(0).toUpperCase() + normalized.slice(1);
+  return {
+    candidates: [...new Set([name, withUse, 'use' + normalized])],
+    withUse,
+  };
+}
+
+/**
  * Find the .doc.mjs file for a hook by name.
  * Searches hooks/ directory and component directories.
  * Matches both exact name and with 'use' prefix stripped.
@@ -225,13 +243,7 @@ export function findHookDoc(coreDir, name, {fuzzy = true} = {}) {
   const srcDir = path.join(coreDir, 'src');
   const hooksDir = path.join(srcDir, 'hooks');
 
-  // Normalize: ensure we have both 'useFoo' and 'Foo' variants
-  const normalized = name.replace(/^use/, '');
-  const withUse = 'use' + normalized.charAt(0).toUpperCase() + normalized.slice(1);
-  const candidates = [name, withUse, 'use' + normalized];
-
-  // Deduplicate candidates
-  const uniqueCandidates = [...new Set(candidates)];
+  const {candidates: uniqueCandidates, withUse} = hookNameCandidates(name);
 
   // 1. Check src/hooks/{name}.doc.mjs first
   for (const candidate of uniqueCandidates) {
