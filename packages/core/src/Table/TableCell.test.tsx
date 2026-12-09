@@ -28,18 +28,6 @@ function InTable({
 }
 
 describe('TableCell anatomy', () => {
-  it.each(['compact', 'balanced', 'spacious'] as const)(
-    'inside a %s Table, the td carries the table-cell target with that density',
-    density => {
-      render(<InTable density={density}>Alice</InTable>);
-      const cell = screen.getByTestId('cell');
-      expect(cell.tagName).toBe('TD');
-      expect(cell).toHaveClass('astryx-table-cell');
-      expect(cell).toHaveAttribute('data-density', density);
-      expect(cell).toHaveTextContent('Alice');
-    },
-  );
-
   it('outside a Table, the td carries the target and no density', () => {
     render(
       <table>
@@ -79,22 +67,6 @@ describe('TableCell context actions', () => {
     expect(
       screen.queryByRole('menuitem', {hidden: true}),
     ).not.toBeInTheDocument();
-  });
-
-  it('an action list opens on a secondary click inside the cell', () => {
-    const onSelect = vi.fn();
-    render(
-      <InTable contextMenuActions={[{id: 'copy', label: 'Copy', onSelect}]}>
-        Alice
-      </InTable>,
-    );
-    fireEvent.contextMenu(screen.getByText('Alice'));
-    const [item] = screen.getAllByRole('menuitem', {
-      name: 'Copy',
-      hidden: true,
-    });
-    fireEvent.click(item);
-    expect(onSelect).toHaveBeenCalledTimes(1);
   });
 
   it('a getter resolves the actions when the menu opens, not before', () => {

@@ -97,20 +97,27 @@ const densityStyles = stylex.create({
 // When a cell owns a context menu, its padding moves from the `<td>` onto the
 // right-click trigger wrapper so the *entire* cell (padding included) opens the
 // menu. Without this, right-clicking the padding ring near a cell edge falls
-// through to the browser's native menu. Paired with `contextMenuCellStyles` on
-// the `<td>` (font/box-sizing only — no padding).
+// through to the browser's native menu. These styles set the `<td>`'s own
+// padding to 0, so the browser's default cell padding does not add to the
+// trigger's. The container edge styles that follow keep the edge inset.
 const densityTextStyles = stylex.create({
   compact: {
+    paddingBlock: 0,
+    paddingInline: 0,
     fontSize: typeScaleVars['--text-body-size'],
     lineHeight: typeScaleVars['--text-body-leading'],
     boxSizing: 'border-box',
   },
   balanced: {
+    paddingBlock: 0,
+    paddingInline: 0,
     fontSize: typeScaleVars['--text-body-size'],
     lineHeight: typeScaleVars['--text-body-leading'],
     boxSizing: 'border-box',
   },
   spacious: {
+    paddingBlock: 0,
+    paddingInline: 0,
     fontSize: typeScaleVars['--text-body-size'],
     lineHeight: typeScaleVars['--text-body-leading'],
     boxSizing: 'border-box',
@@ -145,13 +152,9 @@ const triggerFillStyles = stylex.create({
   },
 });
 
-// The trigger carries the density padding, so the `<td>` drops the browser's
-// default cell padding. Edge cells keep their container inset.
 const contextMenuCellStyles = stylex.create({
   cell: {
     blockSize: '100%',
-    paddingBlock: 0,
-    paddingInline: 0,
   },
 });
 

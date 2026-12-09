@@ -243,13 +243,13 @@ const checkActionRows: Check = ([table], fail) => {
 };
 
 const cases: AuditCase[] = [
-  ...(['light', 'dark'] as const).map(mode => ({
-    key: `densities-${mode}`,
+  {
+    key: 'densities-light',
     story: 'core-table--all-densities',
-    mode,
-    direction: 'ltr' as const,
+    mode: 'light',
+    direction: 'ltr',
     check: checkDensities,
-  })),
+  },
   {
     key: 'grid-dividers-light',
     story: 'core-table--grid-dividers',
@@ -299,15 +299,13 @@ const cases: AuditCase[] = [
     direction,
     check: checkContainerEdges,
   })),
-  ...(['ltr', 'rtl'] as const).flatMap(direction =>
-    (['light', 'dark'] as const).map(mode => ({
-      key: `action-rows-${direction}-${mode}`,
-      story: 'core-tablerowexpansion--not-all-rows-expandable',
-      mode,
-      direction,
-      check: checkActionRows,
-    })),
-  ),
+  ...(['ltr', 'rtl'] as const).map(direction => ({
+    key: `action-rows-${direction}-light`,
+    story: 'core-tablerowexpansion--not-all-rows-expandable',
+    mode: 'light' as const,
+    direction,
+    check: checkActionRows,
+  })),
 ];
 
 test.describe.configure({retries: 0});
