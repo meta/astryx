@@ -42,6 +42,7 @@ function RadioGroup({
       inputName: 'plan-radios',
       submitName: 'plan',
       isDisabled,
+      isClearable: false,
       isSelected: v => v === value,
       onMemberChange: (v, isSelected) => {
         if (isSelected) {
@@ -78,6 +79,7 @@ function CheckboxGroup({
       inputName: 'addons',
       submitName: 'addons',
       isDisabled,
+      isClearable: false,
       isSelected: v => value.includes(v),
       onMemberChange: (v, isSelected) =>
         onChange(
