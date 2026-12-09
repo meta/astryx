@@ -30,14 +30,14 @@ export const docs = {
         'endContent?: ReactNode is trailing content, for example an Undo Button. ' +
         'uniqueID?: string identifies the toast for deduplication. ' +
         'collisionBehavior?: "overwrite" | "ignore" sets what a new toast with the same uniqueID does: "overwrite" replaces the shown toast in place, "ignore" keeps the shown toast and drops the new one; default "overwrite". ' +
-        'onHide?: (reason: "auto" | "manual") => void runs when the toast is removed. ' +
+        'onHide?: (reason: "auto" | "manual") => void runs when the toast is dismissed. A collisionBehavior "overwrite" replaces the toast without calling its onHide, and the dismiss function the earlier call returned then does nothing; use the one from the latest call. ' +
         'renderContent?: (toast) => ReactNode replaces the content of the card with your own layout; it receives body, endContent, type, isAutoHide, autoHideDuration and dismiss. Your layout must include the control that closes the toast. ' +
         'Import the ToastOptions type from @astryxdesign/core/Toast.',
     },
   ],
   usage: {
     description:
-      'Hook for showing toast notifications from anywhere in your component tree; it needs no provider or mounted ToastViewport: inside LayerProvider (or a ToastViewport) it uses that viewport, and otherwise the first toast mounts a fallback viewport on document.body with a development warning. Returns the show function itself (not an object): `const showToast = useToast()`; call it with toast options to show the notification.',
+      'Hook for showing toast notifications from anywhere in your component tree; it needs no provider or mounted ToastViewport: inside LayerProvider (or a ToastViewport) it uses that viewport, and otherwise the first toast mounts a fallback viewport on document.body with a development warning. Returns the show function itself (not an object): `const showToast = useToast()`; call it with toast options to show the notification. Press F6 to move focus to the first control of the newest toast; Tab and Shift+Tab move focus back out. The auto-hide timer pauses on hover, while focus is inside the toast, during a touch or pen gesture, and while the window is not focused.',
     bestPractices: [
       {
         guidance: true,
@@ -78,11 +78,11 @@ export const docsDense = {
     'Show toast notifications from anywhere in component tree; no provider needed: uses LayerProvider/ToastViewport if present, else first toast mounts fallback viewport on document.body (dev warning). Returns the show fn itself, not an object (`const showToast = useToast()`); call it w/ toast options to show notification.',
   returnDescriptions: {
     value:
-      'Returns the show fn itself, not an object: `const showToast = useToast(); showToast({body: \'Saved\'})`. Shows toast; returns dismiss fn. ToastOptions: body: ReactNode (required); type?: "info"|"error" (default "info"); isAutoHide?: boolean (default true for info, false for error); autoHideDuration?: ms (default 5000); endContent?: ReactNode (e.g. Undo Button); uniqueID?: string (dedupe); collisionBehavior?: "overwrite"|"ignore" (same uniqueID; default "overwrite"); onHide?: (reason: "auto"|"manual") => void; renderContent?: (toast) => ReactNode (own card content; gets body, endContent, type, isAutoHide, autoHideDuration, dismiss; must render its own close control). Type: ToastOptions from @astryxdesign/core/Toast.',
+      'Returns the show fn itself, not an object: `const showToast = useToast(); showToast({body: \'Saved\'})`. Shows toast; returns dismiss fn. ToastOptions: body: ReactNode (required); type?: "info"|"error" (default "info"); isAutoHide?: boolean (default true for info, false for error); autoHideDuration?: ms (default 5000); endContent?: ReactNode (e.g. Undo Button); uniqueID?: string (dedupe); collisionBehavior?: "overwrite"|"ignore" (same uniqueID; default "overwrite"); onHide?: (reason: "auto"|"manual") => void (not called when an overwrite replaces the toast; the earlier dismiss fn then does nothing, use the latest one); renderContent?: (toast) => ReactNode (own card content; gets body, endContent, type, isAutoHide, autoHideDuration, dismiss; must render its own close control). Type: ToastOptions from @astryxdesign/core/Toast.',
   },
   usage: {
     description:
-      'Show toast notifications from anywhere in component tree; no provider needed: uses LayerProvider/ToastViewport if present, else first toast mounts fallback viewport on document.body (dev warning). Returns the show fn itself, not an object (`const showToast = useToast()`); call it w/ toast options to show notification.',
+      'Show toast notifications from anywhere in component tree; no provider needed: uses LayerProvider/ToastViewport if present, else first toast mounts fallback viewport on document.body (dev warning). Returns the show fn itself, not an object (`const showToast = useToast()`); call it w/ toast options to show notification. F6 focuses the first control of the newest toast; Tab/Shift+Tab leave. Auto-hide pauses on hover, focus inside, touch/pen gesture, window blur.',
     bestPractices: [
       {
         guidance: true,

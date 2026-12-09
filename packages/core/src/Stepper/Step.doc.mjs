@@ -42,7 +42,7 @@ export const docs = {
       name: 'status',
       type: "'accent' | 'success' | 'warning' | 'error'",
       description:
-        'Semantic color for the step. Controls color only and maps to the global Astryx semantic tokens. Leave unset for the progress-derived default coloring.',
+        "Semantic status for the step, colored with the global Astryx semantic tokens. With indicator 'auto', success, warning and error also replace the number or check with a matching status glyph on every step except the current one, and add hidden status text ('completed', 'warning' or 'error') that screen readers read with the step. accent only changes the color. Leave unset for the progress-derived default coloring.",
     },
     {
       name: 'indicator',
@@ -96,4 +96,93 @@ export const docs = {
       description: 'Used for invoices and tax',
     },
   },
+};
+
+/** @type {import('@astryxdesign/cli/authoring').ComponentTranslationDoc} */
+export const docsDense = {
+  name: 'Step',
+  isHiddenFromOverview: true,
+  displayName: 'Step',
+  description: 'individual step w/ progress bar, indicator, label',
+  propDescriptions: {
+    step: 'zero-based step index',
+    label: 'step label text',
+    description: 'supporting text below label',
+    children:
+      'content below label + description; stays mounted while a compact horizontal Stepper hides it',
+    status:
+      "semantic color: accent/success/warning/error; in indicator 'auto', success/warning/error also swap in a status glyph (not on the current step) and add hidden status text; accent is color only",
+    indicator: "'auto' | 'number' | 'none' | custom node",
+    isDisabled: 'disable interaction',
+    isOptional: 'append Optional affordance',
+    endContent: 'trailing content in label row',
+    density: 'per-step padding override',
+  },
+};
+
+/** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
+export const docsZh = {
+  name: 'Step',
+  isHiddenFromOverview: true,
+  displayName: 'Step',
+  description: '步骤器中的单个步骤。渲染进度条、指示器和带可选描述的标签。',
+  props: [
+    {
+      name: 'step',
+      type: 'number',
+      description: '此步骤的从零开始的索引。',
+      required: true,
+    },
+    {
+      name: 'label',
+      type: 'string',
+      description: '步骤标签文本。',
+      required: true,
+    },
+    {
+      name: 'description',
+      type: 'string',
+      description: '标签下方的可选描述。',
+    },
+    {
+      name: 'children',
+      type: 'ReactNode',
+      description:
+        '渲染在标签和描述下方的内容。适合在垂直步骤器中放置表单字段或详细的步骤内容。在紧凑的水平步骤器中，内容保持挂载以保留本地状态，并随展开的步骤详情一起隐藏。',
+    },
+    {
+      name: 'status',
+      type: "'accent' | 'success' | 'warning' | 'error'",
+      description:
+        "步骤的语义状态，使用全局 Astryx 语义令牌着色。indicator 为 'auto' 时，success、warning 和 error 还会在除当前步骤外的每个步骤上用对应的状态图标替换数字或对勾，并添加屏幕阅读器随步骤读出的隐藏状态文本（'completed'、'warning' 或 'error'）。accent 只改变颜色。",
+    },
+    {
+      name: 'indicator',
+      type: "'auto' | 'number' | 'none' | ReactNode",
+      description: '指示器显示内容。',
+      default: "'auto'",
+    },
+    {
+      name: 'isDisabled',
+      type: 'boolean',
+      description: '禁用交互并使步骤指示器和标签变暗。',
+      default: 'false',
+    },
+    {
+      name: 'isOptional',
+      type: 'boolean',
+      description: '标记步骤为可选。',
+      default: 'false',
+    },
+    {
+      name: 'endContent',
+      type: 'ReactNode',
+      description: '标签行末尾的尾随内容。',
+    },
+    {
+      name: 'density',
+      type: "'compact' | 'balanced' | 'spacious'",
+      description: '步骤的内边距覆盖。',
+    },
+  ],
 };
