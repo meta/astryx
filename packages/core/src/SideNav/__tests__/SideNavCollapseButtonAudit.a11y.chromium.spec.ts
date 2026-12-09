@@ -83,19 +83,24 @@ async function settle(page: Page, still = true) {
     await holdMotionStill(page);
     // holdMotionStill stops CSS motion only. The Reduce Motion cross-fade runs
     // on the Web Animations API with a copy of the part, so wait until each
-    // finite animation ends and its copy is gone.
-    await page.evaluate(async () =>
-      Promise.all(
-        document
-          .getAnimations()
-          .filter(animation =>
-            Number.isFinite(
-              Number(animation.effect?.getComputedTiming().endTime),
-            ),
-          )
-          .map(async animation => animation.finished.catch(() => undefined)),
-      ),
-    );
+    // finite animation ends and its copy is gone. An infinite animation is not
+    // waited for, and a finite one that runs past 2 s fails the audit.
+    await page.evaluate(async () => {
+      const running = document
+        .getAnimations()
+        .filter(animation =>
+          Number.isFinite(
+            Number(animation.effect?.getComputedTiming().endTime),
+          ),
+        )
+        .map(async animation => animation.finished.catch(() => undefined));
+      const limit = new Promise<never>((_, reject) => {
+        setTimeout(() => {
+          reject(new Error('settle: an animation still runs after 2 s'));
+        }, 2000);
+      });
+      await Promise.race([Promise.all(running), limit]);
+    });
   }
   await page.evaluate(async () => document.fonts.ready);
   await page.evaluate(
