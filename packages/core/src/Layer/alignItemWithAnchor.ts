@@ -6,12 +6,16 @@
  * @output Exports `alignItemWithAnchor`: a `postAdjust` for useLayer that puts
  *   the chosen element's block centre on the anchor's block centre
  * @position Shared opt-in layer module. Selector's selected-item overlay uses
- *   it. The layer reads the boxes once at open and on its resize signal, and
- *   clamps the result to the viewport room in CSS; this module only turns the
- *   boxes into an offset.
+ *   it. The layer's post-adjust (`postAdjust.ts`) reads the boxes once at open
+ *   and on a block-size change, and clamps the result to the viewport room in
+ *   CSS; this module only turns the boxes into a distance.
  */
 
-import type {LayerPostAdjust, LayerPostAdjustSignal} from './useLayer';
+import {
+  postAdjustLayer,
+  type LayerPostAdjustment,
+  type LayerPostAdjustSignal,
+} from './postAdjust';
 
 export interface AlignItemWithAnchorOptions {
   /**
@@ -29,10 +33,10 @@ export interface AlignItemWithAnchorOptions {
 export function alignItemWithAnchor(
   getItem: () => HTMLElement | null,
   {opticalOffset = 0}: AlignItemWithAnchorOptions = {},
-): LayerPostAdjust {
-  return {
-    getTarget: getItem,
-    adjust: ({targetBlockStart, targetBlockSize}: LayerPostAdjustSignal) =>
+): LayerPostAdjustment {
+  return postAdjustLayer(
+    getItem,
+    ({targetBlockStart, targetBlockSize}: LayerPostAdjustSignal) =>
       targetBlockStart + targetBlockSize / 2 + opticalOffset,
-  };
+  );
 }

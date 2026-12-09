@@ -27,6 +27,8 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -40,6 +42,8 @@ import {
   getPositionTryFallbacks,
 } from './useLayer';
 import {preserveAnimations} from './preserveAnimations';
+import {postAdjustLayer} from './postAdjust';
+import {observeResize} from '../utils/sharedResizeObserver';
 import {getAnchorClearFallbacks} from './layerSlideRules';
 import {typeScaleVars} from '../theme/tokens.stylex';
 import type {
@@ -52,6 +56,11 @@ import type {
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {observeBrowserHide} from './popoverOperations';
 import {watchOutsidePans} from './outsidePanClaim';
+
+vi.mock('../utils/sharedResizeObserver', async importOriginal => {
+  const actual: {observeResize: typeof observeResize} = await importOriginal();
+  return {...actual, observeResize: vi.fn(actual.observeResize)};
+});
 
 vi.mock('./preserveAnimations', async importOriginal => {
   const actual: {preserveAnimations: typeof preserveAnimations} =
@@ -4325,6 +4334,169 @@ describe('a layer that keeps its anchor clear (spec:AST-059 FR4)', () => {
       expect(reads).not.toHaveBeenCalled();
     } finally {
       delete view.onscrollend;
+    }
+  });
+
+  it('reads a postAdjust once as the layer shows and, at a scroll stop, only notifies', async () => {
+    const view = window as {onscrollend?: unknown};
+    view.onscrollend = null;
+    try {
+      const adjust = vi.fn(() => 40);
+      const onAdjusted = vi.fn();
+      function AlignHarness() {
+        const rowRef = useRef<HTMLSpanElement>(null);
+        const postAdjust = useMemo(
+          () => postAdjustLayer(() => rowRef.current, adjust),
+          [],
+        );
+        const layer = useLayerInternal({
+          mode: 'context',
+          postAdjust,
+          onAdjusted,
+        });
+        useEffect(() => {
+          layer.show();
+        }, [layer]);
+        return (
+          <>
+            <button type="button" ref={layer.ref}>
+              Trigger
+            </button>
+            {layer.render(<span ref={rowRef}>Row</span>, {
+              placement: 'below',
+              alignment: 'start',
+            })}
+          </>
+        );
+      }
+      placeBoxes(TRIGGER, rect(330, 400, 100, 200));
+      render(<AlignHarness />);
+      const popover = await waitFor(() => {
+        const element = document.querySelector<HTMLElement>('[popover]');
+        expect(element).toBeTruthy();
+        return element!;
+      });
+      await waitFor(() => {
+        expect(popover.style.getPropertyValue('--_layer-align-offset')).toBe(
+          '40px',
+        );
+      });
+      expect(adjust).toHaveBeenCalledTimes(1);
+      expect(popover.getAttribute('style')).toContain(
+        'position-try-fallbacks: none',
+      );
+      vi.mocked(preserveAnimations).mockClear();
+      act(() => {
+        document.dispatchEvent(new Event('scrollend'));
+      });
+      await afterNextPaint();
+      expect(placedAfresh()).toBe(1);
+      expect(onAdjusted).toHaveBeenCalledTimes(1);
+      expect(adjust).toHaveBeenCalledTimes(1);
+    } finally {
+      delete view.onscrollend;
+    }
+  });
+
+  function PostAdjustHarness({
+    adjust,
+    hasTarget = true,
+  }: {
+    adjust: (signal: {
+      layerBlockSize: number;
+      targetBlockStart: number;
+      targetBlockSize: number;
+    }) => number | null;
+    hasTarget?: boolean;
+  }) {
+    const rowRef = useRef<HTMLSpanElement>(null);
+    const postAdjust = useMemo(
+      () => postAdjustLayer(() => (hasTarget ? rowRef.current : null), adjust),
+      [adjust, hasTarget],
+    );
+    const layer = useLayerInternal({mode: 'context', postAdjust});
+    useEffect(() => {
+      layer.show();
+    }, [layer]);
+    return (
+      <>
+        <button type="button" ref={layer.ref}>
+          Trigger
+        </button>
+        {layer.render(<span ref={rowRef}>Row</span>, {
+          placement: 'below',
+          alignment: 'start',
+        })}
+      </>
+    );
+  }
+
+  it("keeps the layer's own placement when a postAdjust has no target", async () => {
+    const adjust = vi.fn(() => 40);
+    placeBoxes(TRIGGER, rect(330, 400, 100, 200));
+    render(<PostAdjustHarness adjust={adjust} hasTarget={false} />);
+    const popover = await waitFor(() => {
+      const element = document.querySelector<HTMLElement>('[popover]');
+      expect(element).toBeTruthy();
+      return element!;
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(adjust).not.toHaveBeenCalled();
+    expect(popover.style.getPropertyValue('--_layer-align-offset')).toBe('');
+    expect(popover.style.getPropertyValue('inset-block-start')).toBe('');
+    expect(popover.style.getPropertyValue('position-try-fallbacks')).not.toBe(
+      'none',
+    );
+  });
+
+  it("reads a postAdjust again when the layer's block size changes, and not when it stays", async () => {
+    const adjust = vi.fn(
+      ({layerBlockSize}: {layerBlockSize: number}) => layerBlockSize / 2,
+    );
+    placeBoxes(TRIGGER, rect(330, 400, 100, 200));
+    let blockSize = 120;
+    const offsetHeight = vi
+      .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.hasAttribute('popover') ? blockSize : 20;
+      });
+    vi.mocked(observeResize).mockClear();
+    try {
+      render(<PostAdjustHarness adjust={adjust} />);
+      const popover = await waitFor(() => {
+        const element = document.querySelector<HTMLElement>('[popover]');
+        expect(element).toBeTruthy();
+        return element!;
+      });
+      await waitFor(() => {
+        expect(popover.style.getPropertyValue('--_layer-align-offset')).toBe(
+          '60px',
+        );
+      });
+      const onResize = vi
+        .mocked(observeResize)
+        .mock.calls.find(([element]) => element === popover)?.[1];
+      expect(onResize).toBeDefined();
+      const reads = adjust.mock.calls.length;
+      act(() => {
+        onResize!({target: popover} as unknown as ResizeObserverEntry);
+      });
+      expect(adjust).toHaveBeenCalledTimes(reads);
+      blockSize = 200;
+      act(() => {
+        onResize!({target: popover} as unknown as ResizeObserverEntry);
+      });
+      expect(adjust).toHaveBeenCalledTimes(reads + 1);
+      expect(popover.style.getPropertyValue('--_layer-align-offset')).toBe(
+        '100px',
+      );
+      expect(popover.style.getPropertyValue('--_layer-align-size')).toBe(
+        '200px',
+      );
+    } finally {
+      offsetHeight.mockRestore();
     }
   });
 

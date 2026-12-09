@@ -655,6 +655,20 @@ interface InternalContextLayerOptions extends ContextLayerOptions {
    */
   writesEntranceSide?: boolean;
   /**
+   * Lines an inner element of the anchored layer up with its anchor, such as
+   * `alignItemWithAnchor` (Layer/alignItemWithAnchor.ts), built on
+   * `postAdjustLayer` (Layer/postAdjust.ts). The runtime starts it after the
+   * open layer's commit and stops it when the layer closes. It reads the
+   * layer's and the target's boxes then and when the layer's size changes,
+   * and CSS clamps the layer to the viewport room. Scrolling reads nothing.
+   */
+  postAdjust?: LayerPostAdjust;
+  /**
+   * Called after a scroll stop places the open layer again. Notification
+   * only: the placement is done.
+   */
+  onAdjusted?: () => void;
+  /**
    * The element whose place in the sequential focus order the open layer
    * takes, passed to `showPopover({source})`. Defaults to the trigger. Return
    * null for a layer that takes its own DOM place.
@@ -668,6 +682,15 @@ interface InternalContextLayerOptions extends ContextLayerOptions {
  * the focus-order place of another open popover that names the same invoker.
  */
 export const noInvoker = (): null => null;
+
+/**
+ * A post-adjustment of an open anchored layer (`postAdjustLayer` in
+ * Layer/postAdjust.ts). `start` runs after the open layer's commit and
+ * returns the stop the runtime calls when the layer closes.
+ */
+export interface LayerPostAdjust {
+  readonly start: (layer: HTMLElement, anchor: HTMLElement) => () => void;
+}
 
 function toCssLength(value: number | string): string {
   return typeof value === 'number' ? `${value}px` : value;
@@ -1297,6 +1320,11 @@ function useLayerImplementation(
     mode === 'context' && options.waitsForAnchor === true,
   );
   const onCloseStartRef = useCommittedRef(onCloseStart);
+  const postAdjust = mode === 'context' ? options.postAdjust : undefined;
+  const postAdjustRef = useCommittedRef(postAdjust);
+  const onAdjustedRef = useCommittedRef(
+    mode === 'context' ? options.onAdjusted : undefined,
+  );
   const getInvokerRef = useCommittedRef(
     mode === 'context' ? options.getInvoker : undefined,
   );
@@ -1716,10 +1744,12 @@ function useLayerImplementation(
             layer.hasAttribute(LAYER_ANCHORED_ATTRIBUTE)
           ) {
             placeAfresh(layer);
+            onAdjustedRef.current?.();
           }
         });
       }
-      if (!writesEntranceSide) {
+      // A post-adjusted layer takes its entrance side after the adjustment.
+      if (!writesEntranceSide && postAdjustRef.current == null) {
         writeEntranceSide(popover, triggerRef.current);
       }
       isOpenRef.current = true;
@@ -1734,6 +1764,8 @@ function useLayerImplementation(
     watchesOutside,
     stopOutsideWatch,
     stopScrollStop,
+    postAdjustRef,
+    onAdjustedRef,
     dismissFromOutside,
     requestContextMount,
     applyDeferredWritingContext,
@@ -2325,6 +2357,31 @@ function useLayerImplementation(
     },
     [handleBeforeToggle],
   );
+
+  // A post-adjusted layer starts its adjustment here, before the keyboard
+  // clearance below, so its read lands before the clearance reads a layer
+  // that opens with a keyboard up.
+  // Effect: synchronizes a postAdjust with the open layer's committed layout.
+  // Not a callback or ref callback because the read must follow this commit's
+  // other layout effects (a list scrolls its selected row into view in its
+  // own), and the adjustment must stop when this open layer closes or
+  // unmounts.
+  const hasPostAdjust = postAdjust != null;
+  useIsomorphicLayoutEffect(() => {
+    const layer = popoverRef.current;
+    const anchor = triggerRef.current;
+    const adjustment = postAdjustRef.current;
+    if (
+      !isOpen ||
+      adjustment == null ||
+      layer == null ||
+      anchor == null ||
+      !layer.hasAttribute(LAYER_ANCHORED_ATTRIBUTE)
+    ) {
+      return;
+    }
+    return adjustment.start(layer, anchor);
+  }, [isOpen, hasPostAdjust, postAdjustRef]);
 
   // An anchored layer that would run under the software keyboard keeps its
   // block-start edge and ends clear of the keyboard.
