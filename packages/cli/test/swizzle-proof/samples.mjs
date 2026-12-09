@@ -140,6 +140,58 @@ function threeD(React, mod, Pkg, child) {
   );
 }
 
+const pie = {
+  data: [
+    {region: 'North', v: 40},
+    {region: 'South', v: 25},
+    {region: 'West', v: 35},
+  ],
+  valueKey: 'v',
+  labelKey: 'region',
+};
+const spider = {
+  data: [
+    {model: 'A', speed: 8, handling: 6, comfort: 7},
+    {model: 'B', speed: 6, handling: 8, comfort: 5},
+  ],
+  axes: ['speed', 'handling', 'comfort'],
+};
+
+function radial(React, mod, Pkg, props, child) {
+  const h = React.createElement;
+  const RadialChart = mod.RadialChart ?? Pkg.RadialChart;
+  return h(
+    'div',
+    {style: {width: 400, height: 400}},
+    h(RadialChart, props, child),
+  );
+}
+
+function sankey(React, mod, Pkg, child) {
+  const h = React.createElement;
+  const SankeyChart = mod.SankeyChart ?? Pkg.SankeyChart;
+  return h(
+    'div',
+    {style: {width: 480, height: 320}},
+    h(
+      SankeyChart,
+      {
+        nodes: [
+          {id: 'a', label: 'A', value: 10},
+          {id: 'b', label: 'B', value: 10},
+          {id: 'c', label: 'C', value: 10},
+        ],
+        links: [
+          {source: 'a', target: 'b', value: 5},
+          {source: 'b', target: 'c', value: 5},
+        ],
+        columns: [{ids: ['a'], label: 'Start'}, ['b'], ['c']],
+      },
+      child,
+    ),
+  );
+}
+
 function navigation(React, Stack, Screen) {
   const h = React.createElement;
   return h(Stack, {
@@ -342,6 +394,14 @@ export const samples = {
         close: 'close',
       }),
     ),
+  lab__ChartErrorBar: ({C, React, mod, Pkg}) =>
+    labChart(
+      React,
+      mod,
+      Pkg,
+      monthly,
+      React.createElement(C, {yUpper: 'upper', yLower: 'lower'}),
+    ),
   lab__ChartHeatmapGL: ({C, React, mod, Pkg}) =>
     labChart(
       React,
@@ -488,6 +548,40 @@ export const samples = {
         },
       ],
     }),
+  lab__RadialArea: ({C, React, mod, Pkg}) =>
+    radial(
+      React,
+      mod,
+      Pkg,
+      spider,
+      React.createElement(C, {dataKey: 'A', color: '#0064E0'}),
+    ),
+  lab__RadialAxis: ({C, React, mod, Pkg}) =>
+    radial(React, mod, Pkg, spider, React.createElement(C)),
+  lab__RadialChart: ({C, React, mod, Pkg}) =>
+    React.createElement(
+      'div',
+      {style: {width: 400, height: 400}},
+      React.createElement(
+        C,
+        pie,
+        React.createElement(mod.RadialSlice ?? Pkg.RadialSlice, {
+          colors: ['#0064E0', '#00aa00', '#F5A524'],
+        }),
+      ),
+    ),
+  lab__RadialGrid: ({C, React, mod, Pkg}) =>
+    radial(React, mod, Pkg, spider, React.createElement(C)),
+  lab__RadialSlice: ({C, React, mod, Pkg}) =>
+    radial(
+      React,
+      mod,
+      Pkg,
+      pie,
+      React.createElement(C, {colors: ['#0064E0', '#00aa00', '#F5A524']}),
+    ),
+  lab__RadialTooltip: ({C, React, mod, Pkg}) =>
+    radial(React, mod, Pkg, pie, React.createElement(C)),
   lab__SankeyChart: ({C, React, mod, Pkg}) =>
     React.createElement(
       'div',
@@ -508,6 +602,14 @@ export const samples = {
         React.createElement(mod.SankeyNode ?? Pkg.SankeyNode),
       ),
     ),
+  lab__SankeyGrid: ({C, React, mod, Pkg}) =>
+    sankey(React, mod, Pkg, React.createElement(C)),
+  lab__SankeyLabel: ({C, React, mod, Pkg}) =>
+    sankey(React, mod, Pkg, React.createElement(C)),
+  lab__SankeyLink: ({C, React, mod, Pkg}) =>
+    sankey(React, mod, Pkg, React.createElement(C)),
+  lab__SankeyNode: ({C, React, mod, Pkg}) =>
+    sankey(React, mod, Pkg, React.createElement(C)),
   lab__Schedule: ({C, React, mod, Pkg}) => {
     const view = (
       mod.createScheduleMonthlyView ?? Pkg.createScheduleMonthlyView
@@ -520,8 +622,12 @@ export const samples = {
       timezoneID: 'UTC',
     });
   },
+  lab__ThreeDAxis: ({C, React, mod, Pkg}) =>
+    threeD(React, mod, Pkg, React.createElement(C)),
   lab__ThreeDBar: ({C, React, mod, Pkg}) =>
     threeD(React, mod, Pkg, React.createElement(C, {color: '#00aa00'})),
+  lab__ThreeDGrid: ({C, React, mod, Pkg}) =>
+    threeD(React, mod, Pkg, React.createElement(C)),
   lab__ThreeDScatter: ({C, React, mod, Pkg}) =>
     threeD(React, mod, Pkg, React.createElement(C, {color: '#00aa00'})),
   lab__ThreeDScatterGL: ({C, React, mod, Pkg}) =>
