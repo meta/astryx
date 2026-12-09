@@ -20,7 +20,7 @@ export const docs = {
       name: 'variant',
       type: "'filled' | 'ghost'",
       description:
-        "Visual variant. 'filled' renders sender-colored background (default). 'ghost' renders transparent background but keeps padding for alignment.",
+        "Visual variant. 'filled' (default) renders the neutral fill for both senders; a theme can give each sender its own fill. 'ghost' renders transparent background but keeps padding for alignment.",
       default: "'filled'",
     },
     {
@@ -68,7 +68,7 @@ export const docsZh = {
   propDescriptions: {
     children: '气泡内容：文本、Markdown 或任何 ReactNode。',
     variant:
-      "视觉变体。'filled' 渲染发送者颜色背景，'ghost' 渲染透明背景但保持填充对齐。",
+      "视觉变体。'filled'（默认）对两种发送者都渲染中性背景，主题可以为每种发送者设置不同背景；'ghost' 渲染透明背景但保持填充对齐。",
     name: '气泡上方渲染的发送者名称，与气泡文本内边距对齐。null、undefined、布尔值和空字符串会省略对齐容器；数字 0 仍保持对齐。用于消息中的第一个气泡。',
     metadata:
       '气泡下方渲染的元数据内容，与气泡文本内边距对齐。null、undefined、布尔值和空字符串会省略对齐容器；数字 0 仍保持对齐。用于消息中的最后一个气泡。',
@@ -86,7 +86,7 @@ export const docsDense = {
     'styled bubble container; reads sender from context; supports name/metadata slots, group corners, ghost variant',
   propDescriptions: {
     children: 'bubble content: text, Markdown, any ReactNode',
-    variant: 'filled (sender bg) or ghost (transparent, keeps padding)',
+    variant: 'filled (neutral bg for both senders, themeable per sender) or ghost (transparent, keeps padding)',
     name: 'sender name above bubble; omits non-rendering scalars; keeps numeric 0 aligned',
     displayName: 'sender name above bubble, aligned w/ bubble padding',
     metadata:
