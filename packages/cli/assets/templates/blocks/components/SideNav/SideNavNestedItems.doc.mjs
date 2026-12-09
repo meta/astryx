@@ -7,7 +7,7 @@ export const doc = {
   name: 'SideNav — Nested Items',
   displayName: 'SideNav — Nested Items',
   description:
-    'Side navigation with collapsible nested items for settings or hierarchical menus. An item with children collapses by default, so no collapsible prop is needed.',
+    'Side navigation with collapsible nested items for settings or hierarchical menus. An item with children is collapsible by default and starts expanded, so no collapsible prop is needed.',
   isReady: true,
   aspectRatio: 4 / 3,
   componentsUsed: ['SideNav'],
