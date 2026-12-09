@@ -8,7 +8,7 @@ export default {
   importPath: '@astryxdesign/charts',
   signature: 'area(dataKey: string, options?: AreaOptions): SeriesDef',
   description:
-    'Creates an area series: the region between the baseline and the value of each row. In an unstacked area, a missing value leaves a gap; in a stack, it counts as 0.',
+    'Creates an area series: the region between the baseline and the value of each row. In an unstacked area, a missing or null value leaves a gap; in a stack, null counts as 0 and a missing value leaves a gap.',
   params: [
     {
       name: 'dataKey',

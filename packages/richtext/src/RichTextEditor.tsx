@@ -430,9 +430,8 @@ export interface RichTextEditorProps extends Omit<
   plugins?: ReactNode;
   /**
    * Whether to enable Markdown shortcut typing (e.g. `# ` for a heading,
-   * `- ` for a list). Uses the `transformers` prop (defaults to the Astryx
-   * set, which adds GFM tables, task lists and thematic breaks to the standard
-   * `@lexical/markdown` transformers). At the start of a list
+   * `- ` for a list). Uses the `transformers` prop (by default the Astryx
+   * set; see `transformers`). At the start of a list
    * item, `- `, `1. `, or `[ ] ` switches its list between bullets, numbers,
    * and tasks, and `# ` or `> ` takes a top-level item out of its list as a
    * heading or a quote.
