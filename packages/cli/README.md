@@ -137,7 +137,7 @@ Every run reads one base: Core, or an installed integration whose manifest decla
 `--json` works with every command listed in `jsonSupported` (`astryx manifest --json`), which is every command except the bare groups such as `astryx theme`, and `astryx mcp`, which fails with `ERR_INVALID_OPTION`. The other five change only what each one names here; other commands ignore them:
 
 - `--json`: Output as typed JSON envelope: `{ apiVersion, type, package?, data, meta? }` (errors: `{ apiVersion, error, code, suggestions? }`)
-- `--detail <level>`: Detail level for `component`, `hook`, and docs tree reads (such as `astryx docs cli/commands/build`), and for `astryx theme build` reports. For component and hook lists each level carries more per entry: `brief` (the default for lists) < `compact` < `full`; the text and `--json` forms differ in what each level carries, so read `astryx component --list --detail <level>` to see one. A docs read that has levels, such as `astryx docs cli/commands/build`, also grows from `brief` to `full`; a section index such as bare `astryx docs` or `astryx docs authoring` prints the same text at every level. A component read (`astryx component <Name>`) defaults to `compact`, a short answer that ends with the `--detail full` command; hook and docs reads default to `full`. `theme build` prints one line per built theme unless `full`, which adds the install example and font recipe.
+- `--detail <level>`: Detail level for `component`, `hook`, and docs tree reads (such as `astryx docs cli/commands/build`), and for `astryx theme build` reports. For component and hook lists the levels print different fields per entry: `brief` (the default for lists) the name, `compact` adds the whole description, and `full` the entry's full doc in `--json`, or in text a summary with a shortened description. The text and `--json` forms differ, so read `astryx component --list --detail <level>` to see one. A docs read that has levels, such as `astryx docs cli/commands/build`, also grows from `brief` to `full`; a section index such as bare `astryx docs` or `astryx docs authoring` prints the same text at every level. A component read (`astryx component <Name>`) defaults to `compact`, a short answer that ends with the `--detail full` command; hook and docs reads default to `full`. `theme build` prints one line per built theme unless `full`, which adds the install example and font recipe.
 - `--zh`: Simplified Chinese for component reads and for docs topics that have a translation (English otherwise)
 - `--dense`: The dense text of `astryx component <Name>` and `astryx docs <topic>` reads, for a doc that has a dense variant; a doc without one prints its default text. Dense text is not always shorter than the default read.
 - `--lang <locale>`: Language or format for component and docs reads: `en` (default), `zh` (as `--zh`), or `dense` (as `--dense`)
@@ -145,7 +145,7 @@ Every run reads one base: Core, or an installed integration whose manifest decla
 
 ## JSON API
 
-Every command supports `--json` for machine-readable output. Responses are typed envelopes:
+Every command listed in `jsonSupported` (see [Global options](#global-options)) supports `--json` for machine-readable output. Responses are typed envelopes:
 
 ```json
 {"apiVersion": 1, "type": "component.detail", "data": {"name": "Button", ...}, "meta": {"answeredBy": {"cli": "0.7.2", "core": "0.7.2", "copy": "project"}}}
@@ -167,7 +167,7 @@ Errors:
 }
 ```
 
-Each suggestion's `name` is the text to try in place of what you gave: a value (a component name, as above), a package name, an option, or a whole command or usage line (for example `astryx theme add matcha --json`). Its `reason` is human-readable text that can change between releases: show it, never branch on it.
+Each suggestion's `name` is a next step: a value to pass (a component name, as above, or a package name for `--package`), an option, a command or usage line to run (for example `astryx theme add matcha --json`, an install command, or a command that shows the cause), or an integration's install instruction. Its `reason` is human-readable text that can change between releases: show it, never branch on it.
 
 The `code` field is a **stable, machine-readable identifier**. Branch on it,
 never on the human-readable `error` string, which changes freely as we improve
@@ -393,7 +393,7 @@ btn.data.name; // 'Button' (typed as ComponentDoc)
 
 // Same result as: astryx --json component --list
 const list = await component(undefined, {list: true});
-list.data.detail; // 'names': the entry shape ({detail: 'compact'} and {detail: 'full'} carry more per entry)
+list.data.detail; // 'names': the entry shape ({detail: 'compact'} and {detail: 'full'} carry other fields per entry)
 list.data.components; // Record<group, {name, package, import?}[]>, e.g. {AppShell: [{name: 'AppShell', package: '@astryxdesign/core'}], ...}
 
 // Same result as: astryx --json docs principles
@@ -579,8 +579,8 @@ Every response has a `type` discriminant. The full set is below (generated from 
 
 `astryx doctor` runs health checks against your project and environment. It
 changes nothing in the project; once the per-user cache folder exists, it
-keeps its docs checks, its theme-wiring scan, its Core-props and Core-button scans and integration check results there. Each check prints on one
-line: its status (`[ok]`, `[warn]`, `[fail]`, or `[info]`), then its id, label and message, and an actionable
+keeps its docs checks, its theme-wiring scan, its Core-props and Core-button scans and integration check results there. Each check starts on its own
+line (a long one wraps): its status (`[ok]`, `[warn]`, `[fail]`, or `[info]`), then its id, label and message, and an actionable
 `fix` when one is available. The legend under the heading names each field by its `--json` key. The exact
 checks and values depend on the project; the output shape is stable:
 
