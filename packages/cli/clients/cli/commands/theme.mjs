@@ -1617,7 +1617,7 @@ function registerThemeCommands(theme, program, docs, words) {
       }
     } else {
       if (report && compact) {
-        printCompactTrailer(trailers, {hint: !detailChosen});
+        printCompactTrailer(trailers, {hint: detail == null});
       } else if (report) {
         printBatchTrailer(trailers);
       }
