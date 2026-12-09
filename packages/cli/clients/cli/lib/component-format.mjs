@@ -444,10 +444,9 @@ export function formatFull(docs, options = {}) {
   sections.push(desc + '\n');
 
   if (options.importHint) {
-    // Use the primary export (docs.name) for the import hint, not the first
-    // sub-component (docs.components[0].name). Showing a sub-component caused
-    // agents to conflate the primary with a sub-component and hallucinate props
-    // (origin/main #2860). Bare name per the un-prefix migration (P5a).
+    // The doc's own name, never its first member: a member name made readers
+    // take the member's props for the doc's. A group doc's name is not an
+    // export, so its line imports the members instead.
     const names = importNames(docs, docs.name).join(', ');
     sections.push(
       `**Import:** \`import {${names}} from '${options.importHint}';\`\n`,
