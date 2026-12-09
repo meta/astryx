@@ -10,6 +10,7 @@
 
 import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import yaml from 'yaml';
@@ -18,6 +19,7 @@ import {
   MIN_RECORDED_SHARE,
   earlyWarning,
   legLogs,
+  main,
   refreshReasons,
   regenerate,
 } from './a11y-record-refresh.mjs';
@@ -109,6 +111,15 @@ describe('the accessibility contract record refresh workflow', () => {
     );
   });
 
+  it('regenerates only when the check says so, and pushes only a changed record', () => {
+    const record = job.steps.find(step => step.id === 'record');
+    expect(record.if).toBe("steps.check.outputs.refresh == 'true'");
+    const push = job.steps.find(step =>
+      (step.name ?? '').startsWith('Push the record'),
+    );
+    expect(push.if).toBe("steps.record.outputs.changed == 'true'");
+  });
+
   it('pushes only its fixed branch, never main, and fails on nothing it finds', () => {
     expect(workflowText).toContain(`HEAD:refs/heads/${BRANCH}`);
     expect(workflowText).not.toMatch(/HEAD:(refs\/heads\/)?main\b/);
@@ -195,6 +206,27 @@ describe('the record check', () => {
     expect(reasons.refresh).toBe(false);
   });
 
+  it('takes each leg\u2019s own slowdown, not one for the whole run', () => {
+    // Leg 1 runs seven files at twice their entries; leg 2 runs five at their
+    // entries and D at twice its 100 s entry. One slowdown for the whole run
+    // (2, the median of twelve ratios) would hide D's drift.
+    const slow = ['S0', 'S1', 'S2', 'S3', 'S4', 'S5', 'S6'];
+    const even = ['E0', 'E1', 'E2', 'E3', 'E4'];
+    const recorded = {
+      ...Object.fromEntries([...slow, ...even].map(name => [spec(name), 120])),
+      [spec('D')]: 100,
+    };
+    const log = [
+      run(slow, {leg: 1, seconds: 240}),
+      run(even, {leg: 2, seconds: 120}),
+      line(2, spec('D'), 'renders', 200),
+    ].join('\n');
+    const reasons = refreshReasons({recorded: {seconds: recorded}, log});
+    expect(reasons.drifted).toEqual([
+      {file: spec('D'), recorded: 100, measured: 200},
+    ]);
+  });
+
   it('reads only contract legs from the run log', () => {
     const log = [
       run(['C0']),
@@ -203,6 +235,49 @@ describe('the record check', () => {
     expect([...legLogs(log).keys()]).toEqual([
       'Accessibility spec-test contracts (1/7)',
     ]);
+  });
+});
+
+describe('the check command', () => {
+  it('exits 0 and writes refresh=true for a stale record', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'a11y-refresh-'));
+    const names = Array.from({length: 20}, (_, i) => `C${i}`);
+    const seconds = Object.fromEntries(
+      names.slice(2).map(name => [spec(name), 10]),
+    );
+    const durations = path.join(dir, 'durations.json');
+    fs.writeFileSync(durations, JSON.stringify({seconds, tests: {}}));
+    fs.writeFileSync(path.join(dir, 'run.log'), run(names));
+    const output = path.join(dir, 'output');
+    fs.writeFileSync(output, '');
+    const saved = process.env.GITHUB_OUTPUT;
+    const log = console.log;
+    process.env.GITHUB_OUTPUT = output;
+    console.log = () => {};
+    try {
+      const code = main(
+        [
+          'check',
+          '--log',
+          path.join(dir, 'run.log'),
+          '--reasons',
+          path.join(dir, 'reasons.json'),
+          '--github-output',
+        ],
+        {durations},
+      );
+      expect(code).toBe(0);
+      expect(fs.readFileSync(output, 'utf8')).toBe('refresh=true\n');
+      expect(
+        JSON.parse(fs.readFileSync(path.join(dir, 'reasons.json'), 'utf8'))
+          .coverage,
+      ).toMatchObject({total: 20, recorded: 18, fresh: false});
+    } finally {
+      if (saved === undefined) delete process.env.GITHUB_OUTPUT;
+      else process.env.GITHUB_OUTPUT = saved;
+      console.log = log;
+      fs.rmSync(dir, {recursive: true, force: true});
+    }
   });
 });
 

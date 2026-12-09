@@ -268,8 +268,12 @@ function sorted(values) {
   );
 }
 
-/** @param {string[]} args */
-function main(args) {
+/**
+ * @param {string[]} args
+ * @param {{durations?: string}} [options] the record's path (the
+ *   repository's by default)
+ */
+export function main(args, {durations = DURATIONS} = {}) {
   const [command] = args;
   const option = (/** @type {string} */ name) =>
     args.includes(name) ? args[args.indexOf(name) + 1] : undefined;
@@ -283,10 +287,10 @@ function main(args) {
       );
       return 1;
     }
-    const recorded = JSON.parse(fs.readFileSync(DURATIONS, 'utf8'));
+    const recorded = JSON.parse(fs.readFileSync(durations, 'utf8'));
     if (command === 'regenerate') {
       const {record, factors} = regenerate(recorded, log);
-      fs.writeFileSync(DURATIONS, `${JSON.stringify(record, null, 2)}\n`);
+      fs.writeFileSync(durations, `${JSON.stringify(record, null, 2)}\n`);
       console.log(
         `Recorded the contract legs' times; leg slowdowns ${factors.map(factor => factor.toFixed(2)).join(', ')}.`,
       );
