@@ -1304,8 +1304,8 @@ let stopSkipChange: (() => void) | null = null;
  * A `content-visibility: auto` section that starts to render brings its
  * controls into the measuring pass, so every watched control measures again.
  */
-function onSkipChange(event: Event): void {
-  if ('skipped' in event && event.skipped === false) {
+function onSkipChange(event: ContentVisibilityAutoStateChangeEvent): void {
+  if (!event.skipped) {
     scheduleAll();
   }
 }

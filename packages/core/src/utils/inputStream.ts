@@ -67,8 +67,15 @@ export interface InputSubscriptionOptions {
   readonly first?: boolean;
 }
 
-/** The events a window's capture phase sees: its own, and the document's. */
-export type InputEventMap = WindowEventMap & DocumentEventMap;
+/**
+ * The events a window's capture phase sees: its own, the document's, and an
+ * element's `content-visibility` render-state change, which no DOM event map
+ * lists.
+ */
+export type InputEventMap = WindowEventMap &
+  DocumentEventMap & {
+    contentvisibilityautostatechange: ContentVisibilityAutoStateChangeEvent;
+  };
 
 /**
  * Registered, so a swizzled copy's subscribers join the package's window
