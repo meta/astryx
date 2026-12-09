@@ -213,7 +213,7 @@ export const docs = {
       name: 'query',
       type: 'string',
       description:
-        'The typed query. When set, the field is controlled: it shows this text and reports every change through onChangeQuery, including a pick and a clear. Hold this value after a pick to keep the text. A change from outside does not move focus, and it does not open the listbox or announce a result count unless the field is enabled and has focus. Clearing this value while the field is focused does what emptying the field does: the listbox closes, or shows the focus entries with hasEntriesOnFocus.',
+        'The typed query. When set, the field is controlled: it shows this text and reports every change through onChangeQuery, including a pick and a clear. Hold this value after a pick to keep the text. A change from outside does not move focus, except in the open sheet, where a change that removes the focused row moves focus to the search field. It does not open the listbox or announce a result count unless the field is enabled and has focus. Clearing this value while the field is focused does what emptying the field does: the listbox closes, or shows the focus entries with hasEntriesOnFocus.',
     },
     {
       name: 'defaultQuery',
@@ -630,7 +630,7 @@ export const docsZh = {
       name: 'query',
       type: 'string',
       description:
-        '已输入的查询。设置后字段为受控：显示该文本，并通过 onChangeQuery 报告每一次变更（包括选择和清除），以便受控用法保持同步。选择后继续传入该值即可保留文本。从外部设置查询不会移动焦点；字段未聚焦或禁用时不会打开列表框，也不会播报结果数量。字段聚焦时将查询清空，效果与用户清空输入相同：列表框关闭，或在设置 hasEntriesOnFocus 时显示聚焦条目。',
+        '已输入的查询。设置后字段为受控：显示该文本，并通过 onChangeQuery 报告每一次变更（包括选择和清除），以便受控用法保持同步。选择后继续传入该值即可保留文本。从外部设置查询不会移动焦点，但在打开的面板中，若变更移除了获得焦点的行，焦点会移到搜索框；字段未聚焦或禁用时不会打开列表框，也不会播报结果数量。字段聚焦时将查询清空，效果与用户清空输入相同：列表框关闭，或在设置 hasEntriesOnFocus 时显示聚焦条目。',
     },
     {
       name: 'defaultQuery',
@@ -935,7 +935,7 @@ export const docsDense = {
     size: 'Input+token size; the group size applies inside InputGroup.',
     debounceMs: 'Search debounce delay ms. 0 for sync sources.',
     query:
-      'Controlled typed query. Reports every change through onChangeQuery, including a pick and a clear. Hold it after a pick to keep the text. Setting it from outside does not move focus. While the field is unfocused or disabled, it does not open the listbox or announce a result count.',
+      'Controlled typed query. Reports every change through onChangeQuery, including a pick and a clear. Hold it after a pick to keep the text. Setting it from outside does not move focus, except in the open sheet when it removes the focused row: focus then moves to the search field. While the field is unfocused or disabled, it does not open the listbox or announce a result count.',
     defaultQuery: 'Initial typed query when query is not set.',
     onChangeQuery: 'Fired on query text change, including a pick and a clear.',
     startIcon:

@@ -342,8 +342,10 @@ export interface TokenizerProps<T extends SearchableItem> extends Omit<
    * The typed query. When set, the field is controlled: it shows this text
    * and reports every change through `onChangeQuery`, including a pick and a
    * clear. Hold this value after a pick to keep the text. A change from
-   * outside does not move focus. It does not open the listbox or announce a
-   * result count unless the field is enabled and has focus.
+   * outside does not move focus, except in the open sheet, where a change that
+   * removes the focused row moves focus to the search field. It does not open
+   * the listbox or announce a result count unless the field is enabled and has
+   * focus.
    */
   query?: string;
   /**

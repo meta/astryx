@@ -1768,7 +1768,14 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       return;
     }
     handleQueryChange(queryProp);
-  }, [query, queryProp, listKey, isDisabled, handleQueryChange, replaceResults]);
+  }, [
+    query,
+    queryProp,
+    listKey,
+    isDisabled,
+    handleQueryChange,
+    replaceResults,
+  ]);
 
   // Controlled fields report keystrokes without starting a search. The focused
   // layout effect searches the value the app keeps in `query`.

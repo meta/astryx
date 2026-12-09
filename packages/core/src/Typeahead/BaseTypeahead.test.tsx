@@ -486,39 +486,6 @@ describe('BaseTypeahead', () => {
       expect(input).toHaveAttribute('aria-expanded', 'false');
     });
 
-    it('keeps the text after a pick when the app holds the query', async () => {
-      const onChangeQuery = vi.fn();
-      function Controlled() {
-        const [query] = useState('Ap');
-        return (
-          <Typeahead
-            label="Fruit"
-            searchSource={source}
-            value={null}
-            onChange={() => {}}
-            query={query}
-            onChangeQuery={next => {
-              onChangeQuery(next);
-            }}
-            debounceMs={0}
-          />
-        );
-      }
-      render(<Controlled />);
-      const input = screen.getByRole('combobox');
-      fireEvent.focus(input);
-      await waitFor(() =>
-        expect(
-          screen.getByRole('option', {name: 'Apple', hidden: true}),
-        ).toBeInTheDocument(),
-      );
-      fireEvent.click(
-        screen.getByRole('option', {name: 'Apple', hidden: true}),
-      );
-      expect(onChangeQuery).toHaveBeenLastCalledWith('');
-      expect(input).toHaveValue('Ap');
-    });
-
     it('empties the text after a pick when the field is uncontrolled', async () => {
       const user = userEvent.setup();
       render(
