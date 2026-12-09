@@ -161,8 +161,8 @@ export interface TabListProps extends Omit<BaseProps<HTMLElement>, 'onChange'> {
    * What happens when the tabs are wider than the strip.
    *
    * `'auto'` lets the component choose; today it always scrolls. `'scroll'`
-   * scrolls the tabs horizontally, with edge fades and — for pointers that
-   * can hover — arrow affordances. `'visible'` turns overflow handling off and
+   * scrolls the tabs horizontally, with edge fades and arrow buttons.
+   * `'visible'` turns overflow handling off and
    * lets the tabs spill out of the strip.
    *
    * The selected tab is always scrolled back into view.
@@ -328,13 +328,9 @@ const styles = stylex.create({
   arrow: {
     position: 'absolute',
     insetBlockStart: 0,
-    // A pointer-only affordance: keyboard and assistive-technology users move
-    // through the strip with the arrow keys, which scrolls the focused tab
-    // into view on its own.
-    display: {
-      default: 'none',
-      '@media (hover: hover)': 'flex',
-    },
+    // Keyboard and assistive-technology users do not need these buttons: the
+    // arrow keys move focus, and focus scrolls the tab into view.
+    display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 0,
@@ -347,8 +343,9 @@ const styles = stylex.create({
     boxShadow: shadowVars['--shadow-low'],
     color: {
       default: colorVars['--color-text-secondary'],
-      ':hover:where(:not(:disabled,[aria-disabled="true"]))':
-        colorVars['--color-text-primary'],
+      ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
+        '@media (hover: hover)': colorVars['--color-text-primary'],
+      },
     },
     cursor: {
       default: 'pointer',
