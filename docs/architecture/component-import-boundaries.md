@@ -349,6 +349,12 @@ an allowlist row does.
   their description.
 - INV6 gap: a menu holding an essential action has no path to that action
   when its module fails to load (`architecture:interaction-modality` INV7).
+- INV6 gap: under a native-ESM bundler (Vite, Rolldown), a chunk whose
+  download failed stays failed in every browser until the page reloads. The
+  browser keeps the failure in its module map, and library code cannot import
+  the chunk again, because its exports and its start-up code belong to the
+  bundler. A later intent still asks the loader again, and a bundler that
+  loads chunks by script tag (webpack, Turbopack) fetches the chunk again.
 - INV9 gap: the check does not measure INV7's wiring allowance. An entry's
   wiring for a capability it does not import can exceed 0.3 KB gzip, and the
   check does not fail.
