@@ -100,8 +100,8 @@ function prefersReducedData(element: Element): boolean {
   return view.matchMedia?.('(prefers-reduced-data: reduce)').matches === true;
 }
 
-// A leave or a cancel must clear a wait even when an earlier handler prevents
-// the default, so it runs after that handler whatever it did. Core's
+// A leave or a cancel clears a wait even when an earlier handler prevents the
+// default. It runs after that handler, whatever that handler did. Core's
 // chainEventHandlers does the same, but no Core entry that Lab imports exports
 // it.
 function runAfter<E>(
