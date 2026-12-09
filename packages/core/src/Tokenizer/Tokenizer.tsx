@@ -1904,7 +1904,9 @@ export function Tokenizer<T extends SearchableItem>({
   // disabled reason is input-local and stays.
   const localStatus = inputGroup ? undefined : status;
   // A grouped Tokenizer has no local status, so a group error marks it invalid
-  // whatever `status` it was given.
+  // whatever `status` it was given. Only the inline combobox carries it: in
+  // the bottom-sheet presentation the control is a button, which WAI-ARIA 1.2
+  // gives no `aria-invalid`, so a grouped sheet Tokenizer stays unmarked.
   const isMemberInvalid = useIsMemberInvalid(localStatus);
 
   const {ariaLabelledBy: groupLabelledBy, ariaDescribedBy} = getInputARIA(
@@ -2116,9 +2118,9 @@ export function Tokenizer<T extends SearchableItem>({
                     aria-required={
                       isEffectivelyRequired || rest['aria-required']
                     }
-                    // The field's own status decides (WCAG 4.1.2; spec:AST-020 FR9).
-                    // Without one, a group error marks the combobox invalid.
-                    // Otherwise a caller's own aria-invalid applies.
+                    // Standalone, the field's own status decides (WCAG 4.1.2;
+                    // spec:AST-020 FR9). In a group, the group's error does. A
+                    // caller's own aria-invalid also applies.
                     aria-invalid={isMemberInvalid || rest['aria-invalid']}
                     __queryEntries={createEntries}
                     debounceMs={debounceMs}
