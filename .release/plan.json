@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 2,
+  "version": "0.7.22",
+  "branch": "release/v0.7.22",
+  "cutSha": "e407c338a2e104f97dc08e6f23079107d556e23c",
+  "changesets": [
+    {
+      "path": ".changeset/daterangeinput-touch-sheet.md",
+      "sha256": "dcd46f25393b6e23f902df2bb57c1098f61e3493863c2f56978c9b7dfb34ab07",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "feat",
+      "headline": "DateRangeInput: on a phone or a tablet, the range is picked in a bottom sheet of scrolling months. The new `presentation` prop selects the surface: `'adaptive-bottom-sheet'`, the default, opens the sheet under a coarse primary pointer and the popover otherwise; `'popover'` keeps the popover on every device, as before; `'bottom-sheet'` shows the sheet on every device. Under a coarse pointer the default moves from the popover to the sheet; pass `presentation=\"popover\"` to keep the popover. In the sheet, the first tap marks a start and the second ends the range; Apply reports it through `onChange` and closes the sheet, and closing the sheet without Apply keeps the value. Presets show as one row of chips under the title that scrolls sideways; a chip fills the range, and Apply reports it. The sheet loads on the field's first intent, not with the page.",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/shared-draft-hook.md",
+      "sha256": "3fa593ce022a4bc35dac733c6ea23d5a3307c610b0df51e5253770c7dae1db9f",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "chore",
+      "headline": "`DropdownMenu` and `TransferListSelector` keep their drafts in one shared internal hook: a menu still reopens at its top level after it closes inside a submenu, and a transfer list selector's Cancel still discards the staged draft. No public API changes.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/sidenavitem-collapsible-false-shows-children.md",
+      "sha256": "522fb29984c1e6603b68ec54326813e0652a34386b3bc90f4125fff32665851a",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "A SideNavItem collapsed through its own toggle or `defaultIsCollapsed` shows its children again when `collapsible` becomes `false`.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/tablist-focus-ring-inside.md",
+      "sha256": "99d942a833e260070928fb8380c28aaba30eb2244bc9a854ab6365ac7d68c0ec",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "TabList: every tab's and TabMenu trigger's keyboard focus ring now draws inside the tab. A Card or other container that clips at its padding edge no longer cuts the first or last tab's ring, and every tab's ring looks the same wherever the tab sits. The ring keeps 1 px clear of the selected indicator. A theme's `--focus-outline-offset` no longer moves a tab's or TabMenu trigger's ring; its `--focus-outline-width`, color and style still apply.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    }
+  ]
+}
