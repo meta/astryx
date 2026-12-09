@@ -130,7 +130,6 @@ describe('readPublicExports', () => {
           "export const Chart = lazy(() => import('./Chart'));",
           'export const ThemedPill = withTheme(Pill);',
           'export class FancyBoundary extends Boundary {}',
-          'export const Labels = makeLabels(Sizes);',
         ].join('\n'),
       }),
     ).toEqual({
@@ -138,7 +137,6 @@ describe('readPublicExports', () => {
       Chart: 'component',
       FancyBoundary: 'component',
       Field: 'component',
-      Labels: 'value',
       ParseError: 'value',
       Pill: 'component',
       Portal: 'component',
@@ -146,6 +144,44 @@ describe('readPublicExports', () => {
       Slot: 'component',
       Theme: 'value',
       ThemedPill: 'component',
+    });
+  });
+
+  it('counts any other PascalCase value as a component', () => {
+    expect(
+      kinds({
+        'pkg/src/index.ts': [
+          "export {default as Chip} from './Chip';",
+          "export {default as Panel} from './Panel';",
+          "export * from './more';",
+        ].join('\n'),
+        'pkg/src/Chip.tsx': 'export default function () { return null; }',
+        'pkg/src/Panel.tsx': 'export default class extends Component {}',
+        'pkg/src/more.ts': [
+          "import {Button} from '@astryxdesign/core';",
+          'export const Toolbar = createToolbar({items: []});',
+          "export const Styled = styled('div')({});",
+          'export const AliasButton = Button;',
+          'export const Either = isServer ? A : B;',
+          'export const Lazy = class extends Component {};',
+          'export enum Tone { Soft, Loud }',
+          'export const Registry = new Map();',
+          "export const Label = 'x';",
+          'export const Frozen = Object.freeze({a: 1});',
+        ].join('\n'),
+      }),
+    ).toEqual({
+      AliasButton: 'component',
+      Chip: 'component',
+      Either: 'component',
+      Frozen: 'value',
+      Label: 'value',
+      Lazy: 'component',
+      Panel: 'component',
+      Registry: 'value',
+      Styled: 'component',
+      Tone: 'value',
+      Toolbar: 'component',
     });
   });
 

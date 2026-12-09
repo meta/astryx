@@ -40,14 +40,17 @@ const EXTENSIONS = ['.ts', '.tsx', '/index.ts', '/index.tsx'];
  * @property {ts.Node | null} node the declaration, when this file declares it
  */
 
+/** Calls whose result is a value, not a component, even when PascalCase. */
+const VALUE_FACTORY =
+  /(^|\.)(createContext|create|defineVars|defineConsts|createTheme|keyframes|positionTry|firstThatWorks|freeze|Symbol)$/;
+
 /**
- * A component is a PascalCase value declared as a function, as a
- * `forwardRef(...)`, `memo(...)` or `Object.assign(...)` result, as a
- * PascalCase member such as `Tabs.Panel` or a context's `Provider`, or as
- * another component under a new name or type. A class is a component in a
- * `.tsx` file, or in any file when it extends a React component class. In a
- * `.tsx` file, the result of any other call is a component too. A context
- * object, a constant in capitals and other values are not.
+ * Every PascalCase value export is a component, except a name in capitals, a
+ * `*Context`, an enum, a class that extends an error class, a literal (object,
+ * array, string, number, template, boolean or regular expression), a `new`
+ * expression and the result of a value factory such as `createContext` or
+ * `stylex.defineVars`. Another name for a declaration takes that
+ * declaration's kind.
  * @param {string} name
  * @param {Binding} binding
  * @param {(binding: Binding, local: string) => Binding | undefined} lookup
@@ -61,29 +64,14 @@ function classify(name, binding, lookup, depth = 0) {
   if (/Context$/.test(name)) return 'value';
   const node = binding.node;
   if (node == null || depth > 5) return 'value';
-  const inTsx = binding.file.endsWith('.tsx');
-  if (ts.isFunctionDeclaration(node)) return 'component';
-  /** @param {ts.Expression} expression */
-  const isComponentReference = expression =>
-    ts.isIdentifier(expression) &&
-    /^[A-Z]/.test(expression.text) &&
-    (() => {
-      const target = lookup(binding, expression.text);
-      return (
-        target != null &&
-        classify(expression.text, target, lookup, depth + 1) === 'component'
-      );
-    })();
-  if (ts.isClassDeclaration(node)) {
-    const base = node.heritageClauses?.find(
-      clause => clause.token === ts.SyntaxKind.ExtendsKeyword,
-    )?.types[0]?.expression;
-    if (inTsx || base == null) return inTsx ? 'component' : 'value';
-    return /(^|\.)(Pure)?Component$/.test(base.getText(node.getSourceFile())) ||
-      isComponentReference(base)
-      ? 'component'
-      : 'value';
+  if (ts.isEnumDeclaration(node)) return 'value';
+  if (ts.isClassDeclaration(node) || ts.isClassExpression(node)) {
+    const base = node.heritageClauses
+      ?.find(clause => clause.token === ts.SyntaxKind.ExtendsKeyword)
+      ?.types[0]?.expression.getText(node.getSourceFile());
+    return /Error$/.test(base ?? '') ? 'value' : 'component';
   }
+  if (ts.isFunctionDeclaration(node)) return 'component';
   let init = ts.isVariableDeclaration(node)
     ? node.initializer
     : ts.isExpression(node)
@@ -93,40 +81,38 @@ function classify(name, binding, lookup, depth = 0) {
   while (
     ts.isAsExpression(init) ||
     ts.isSatisfiesExpression(init) ||
-    ts.isParenthesizedExpression(init)
+    ts.isParenthesizedExpression(init) ||
+    ts.isTypeAssertionExpression(init)
   ) {
     init = init.expression;
   }
-  if (ts.isPropertyAccessExpression(init) && /^[A-Z]/.test(init.name.text)) {
-    return 'component';
+  if (
+    ts.isObjectLiteralExpression(init) ||
+    ts.isArrayLiteralExpression(init) ||
+    ts.isStringLiteralLike(init) ||
+    ts.isTemplateExpression(init) ||
+    ts.isNumericLiteral(init) ||
+    ts.isBigIntLiteral(init) ||
+    ts.isRegularExpressionLiteral(init) ||
+    ts.isNewExpression(init) ||
+    ts.isPrefixUnaryExpression(init) ||
+    init.kind === ts.SyntaxKind.TrueKeyword ||
+    init.kind === ts.SyntaxKind.FalseKeyword ||
+    init.kind === ts.SyntaxKind.NullKeyword
+  ) {
+    return 'value';
   }
   if (ts.isIdentifier(init)) {
     const target = lookup(binding, init.text);
-    return target
-      ? classify(name, target, lookup, depth + 1)
-      : inTsx
-        ? 'component'
-        : 'value';
+    return target ? classify(name, target, lookup, depth + 1) : 'component';
   }
-  if (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) {
-    return 'component';
+  if (
+    ts.isCallExpression(init) &&
+    VALUE_FACTORY.test(init.expression.getText(init.getSourceFile()))
+  ) {
+    return 'value';
   }
-  if (ts.isCallExpression(init)) {
-    const callee = init.expression.getText(init.getSourceFile());
-    if (
-      /(^|\.)(forwardRef|memo|lazy)$/.test(callee) ||
-      callee === 'Object.assign'
-    ) {
-      return 'component';
-    }
-    // A higher-order component: a call that wraps a component.
-    if (init.arguments.some(isComponentReference)) return 'component';
-    if (/(^|\.)(createContext|create|defineVars|createTheme)$/.test(callee)) {
-      return 'value';
-    }
-    return inTsx ? 'component' : 'value';
-  }
-  return 'value';
+  return 'component';
 }
 
 /** @param {ts.Node} node */
@@ -227,6 +213,18 @@ export function readPublicExports(reader, entry) {
         if (exported && hasDefaultModifier(statement)) {
           info.exports.set('default', info.locals.get(statement.name.text));
         }
+      } else if (
+        (ts.isFunctionDeclaration(statement) ||
+          ts.isClassDeclaration(statement)) &&
+        exported &&
+        hasDefaultModifier(statement)
+      ) {
+        info.exports.set('default', {
+          space: 'value',
+          file,
+          local: 'default',
+          node: statement,
+        });
       } else if (
         ts.isExportAssignment(statement) &&
         !statement.isExportEquals
