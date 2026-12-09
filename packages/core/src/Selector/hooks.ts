@@ -5,12 +5,11 @@
 /**
  * @file hooks.ts
  * @input Uses untransformed DOM layout geometry from the Selector's outer
- *   anchor, listbox, and selected option, the open listbox's resize reports,
- *   and the layer runtime's keyboard inset
+ *   anchor, listbox, and selected option
  * @output Hooks for Selector. useSelectedItemOffset and useCombobox are
  *   public, exported from the Selector entry point. CommandPalette also uses
  *   useCombobox, and so do products with a combobox over their own text field
- *   (spec:AST-075). useSelectedItemOverlayMargin is Selector's own.
+ *   (spec:AST-075). Selector's own overlay uses Layer/alignItemWithAnchor.ts.
  * @position Selector hooks; used by Selector.tsx and CommandPalette
  *
  * SYNC: When useCombobox's options or return change, update:
@@ -18,18 +17,10 @@
  */
 
 import {useCallback, useState} from 'react';
-import {flushSync} from 'react-dom';
 import {enabledEdgeIndex} from '../utils/enabledEdgeIndex';
 import {useHighlightedOptionScroll} from '../hooks/useHighlightedOptionScroll';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
-import {
-  readLayerEntranceSide,
-  writeLayerEntranceSide,
-} from '../Layer/layerEntranceSide';
-import {LAYER_KEYBOARD_INSET_PROPERTY} from '../Layer/useLayerKeyboardClearance';
 import {isImeKeyEvent} from '../utils/ime';
-import {layoutViewportHeight} from '../utils/layoutViewport';
-import {observeResizeAfterLayout} from '../utils/sharedResizeObserver';
 import type {RefObject} from 'react';
 import type {SelectorOptionData} from './types';
 import {isShortcutChord} from '../utils/typeaheadMatch';
@@ -73,18 +64,6 @@ interface UseSelectedItemOffsetResult {
 interface SelectedItemPlacement {
   /** The block-start shift, px, from the anchor's bottom to the clamped top. */
   offset: number;
-  /** The anchor's bottom edge, viewport px. */
-  anchorBottom: number;
-  /** The listbox's layout height, px. */
-  listboxHeight: number;
-  /** The anchor's top edge, viewport px. */
-  anchorTop: number;
-  /** The listbox's clamped top, viewport px. */
-  clampedTop: number;
-  /** The layer's margin at the viewport's block end, which the clamp keeps. */
-  gutter: number;
-  /** Whether the browser placed the layer above its anchor (a flip). */
-  isAboveAnchor: boolean;
 }
 
 /**
@@ -97,7 +76,6 @@ function measureSelectedItem(
   anchor: HTMLElement | null,
   listboxId: string,
   selectedItemIndex: number,
-  {countsLayerGutter = false}: {countsLayerGutter?: boolean} = {},
 ): SelectedItemPlacement | null {
   if (listbox == null || anchor == null) {
     return null;
@@ -134,34 +112,8 @@ function measureSelectedItem(
   // Desired top aligns the selected item's center with the anchor center.
   const desiredTop =
     anchorCenter - itemCenterInListbox - SELECTED_ITEM_OPTICAL_OFFSET;
-  // The layer keeps a gutter from the viewport's block end. A list that
-  // reaches into it overflows the layer's room, and the browser then takes a
-  // position fallback, which can flip the list off screen. The gutter is the
-  // layer's far-edge margin, the one that the overlay margin does not set. A
-  // flip swaps the two block margins, so a flipped layer keeps the gutter in
-  // its block-start margin. A software keyboard's own inset replaces the
-  // gutter.
-  const layer = countsLayerGutter
-    ? listbox.closest<HTMLElement>('[popover]')
-    : null;
-  let blockEndGutter = 0;
-  let isAboveAnchor = false;
-  if (layer != null) {
-    const layerStyle = getComputedStyle(layer);
-    // The layer opens below its anchor and aligns its block-start edge
-    // toward it. A block flip mirrors that self alignment, so the computed
-    // value names the block end once a fallback flipped the layer. An engine
-    // without anchor positioning keeps the block-start value.
-    isAboveAnchor = layerStyle.alignSelf.endsWith('self-end');
-    blockEndGutter = Math.max(
-      0,
-      parseFloat(
-        isAboveAnchor ? layerStyle.marginBlockStart : layerStyle.marginBlockEnd,
-      ) || 0,
-    );
-  }
   const viewportHeight = window.innerHeight;
-  const maxTop = Math.max(0, viewportHeight - listboxHeight - blockEndGutter);
+  const maxTop = Math.max(0, viewportHeight - listboxHeight);
   const clampedTop = Math.min(Math.max(desiredTop, 0), maxTop);
 
   // useLayer positions the popover below the outer anchor. Apply a negative
@@ -169,15 +121,7 @@ function measureSelectedItem(
   // anchorRect.bottom to clampedTop.
   const clampedOffset = Math.max(0, anchorRect.bottom - clampedTop);
 
-  return {
-    offset: clampedOffset,
-    anchorBottom: anchorRect.bottom,
-    listboxHeight,
-    anchorTop: anchorRect.top,
-    clampedTop,
-    gutter: blockEndGutter,
-    isAboveAnchor,
-  };
+  return {offset: clampedOffset};
 }
 
 /**
@@ -233,110 +177,6 @@ export function useSelectedItemOffset({
   ]);
 
   return {offset, isPositioned};
-}
-
-interface SelectedItemOverlayMargin {
-  marginBlockStart: string | undefined;
-  isPositioned: boolean;
-}
-
-/**
- * Selector's own overlay margin: `useSelectedItemOffset`'s shift, or more
- * while a software keyboard is up. The keyboard's part is CSS. The layer
- * runtime's keyboard inset lifts the list above the keyboard. It does so in
- * the commit that publishes the inset, before the runtime's cap reads the box.
- */
-export function useSelectedItemOverlayMargin({
-  isOpen,
-  selectedItemIndex,
-  listboxId,
-  listboxRef,
-  anchorRef,
-}: UseSelectedItemOffsetOptions): SelectedItemOverlayMargin {
-  const [marginBlockStart, setMarginBlockStart] = useState<string>();
-  const [isPositioned, setIsPositioned] = useState(false);
-  const [listboxResizes, setListboxResizes] = useState(0);
-  // The open list measures again when its own box resizes. An option that
-  // grows or shrinks moves the selected row. The report comes before paint.
-  // The commit is synchronous, so no frame shows the old margin.
-  useIsomorphicLayoutEffect(() => {
-    const listbox = listboxRef.current;
-    if (!isOpen || listbox == null) {
-      return;
-    }
-    // The measuring Effect already runs in this commit, so the observation
-    // skips the report at registration.
-    const stop = observeResizeAfterLayout(listbox, () => {
-      // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- the margin must change before the frame paints
-      flushSync(() => setListboxResizes(count => count + 1));
-    });
-    return stop ?? undefined;
-  }, [isOpen, listboxRef]);
-
-  // Syncs the overlay's margin with the open list's layout: its selected
-  // item, its anchor and the viewport.
-  useIsomorphicLayoutEffect(() => {
-    const placement = isOpen
-      ? measureSelectedItem(
-          listboxRef.current,
-          anchorRef.current,
-          listboxId,
-          selectedItemIndex,
-          {countsLayerGutter: true},
-        )
-      : null;
-    let belowAnchor: string | undefined;
-    let aboveAnchor: string | undefined;
-    if (placement != null) {
-      const {offset, anchorTop, anchorBottom, listboxHeight, gutter} =
-        placement;
-      const viewport = layoutViewportHeight(window);
-      // The room below the anchor for the list, in the keyboard inset's
-      // layout px. With no keyboard the inset falls back to the room itself.
-      // The keyboard term is then 0, and the measured shift stands.
-      const room = viewport - listboxHeight - anchorBottom;
-      belowAnchor = `min(${-offset}px, max(${-anchorBottom}px, calc(${room}px - var(${LAYER_KEYBOARD_INSET_PROPERTY}, ${room}px))))`;
-      // A flip swaps the block margins, so this margin sets the list's end
-      // from the anchor's top. It puts the list's top at the clamped top, or
-      // lifts the list's end above a software keyboard. The list's top stays
-      // below the gutter.
-      const flipped = anchorTop - placement.clampedTop - listboxHeight;
-      const keyboardEnd = anchorTop - viewport;
-      aboveAnchor = `min(${anchorTop - listboxHeight - gutter}px, max(${flipped}px, calc(${keyboardEnd}px + var(${LAYER_KEYBOARD_INSET_PROPERTY}, 0px))))`;
-    }
-    // At the open, the browser picks the layer's side after this margin
-    // applies. The margin below the anchor always fits there, so the layer
-    // opens below its anchor, where the runtime caps it above a keyboard. A
-    // layer that the browser flips while the list is open stays flipped, so
-    // it gets the flipped margin.
-    const isFlippedWhileOpen = placement?.isAboveAnchor === true;
-    // eslint-disable-next-line @eslint-react/set-state-in-effect -- selector popover position is derived from DOM layout
-    setMarginBlockStart(previous =>
-      previous != null && isFlippedWhileOpen ? aboveAnchor : belowAnchor,
-    );
-    // eslint-disable-next-line @eslint-react/set-state-in-effect -- selector popover position is derived from DOM layout
-    setIsPositioned(isOpen);
-  }, [
-    isOpen,
-    selectedItemIndex,
-    listboxId,
-    listboxRef,
-    anchorRef,
-    listboxResizes,
-  ]);
-
-  // The list moves over its trigger in the commit that applies the margin.
-  // The runtime skips its read at the show (`writesEntranceSide`), so the
-  // entrance takes its side here, once, before the first paint.
-  useIsomorphicLayoutEffect(() => {
-    const layer = listboxRef.current?.closest<HTMLElement>('[popover]');
-    const anchor = anchorRef.current;
-    if (isOpen && isPositioned && layer != null && anchor != null) {
-      writeLayerEntranceSide(layer, readLayerEntranceSide(layer, anchor));
-    }
-  }, [isOpen, isPositioned, listboxRef, anchorRef]);
-
-  return {marginBlockStart, isPositioned};
 }
 
 // =============================================================================

@@ -81,7 +81,8 @@ import {
 import type {SelectorOptionType, SelectorOptionData} from './types';
 import {isOptionData, isDivider, isSection, normalizeOption} from './utils';
 import {getSelectableOptionEntries} from './selectableOptionEntries';
-import {useComboboxInternal, useSelectedItemOverlayMargin} from './hooks';
+import {useComboboxInternal} from './hooks';
+import {alignItemWithAnchor} from '../Layer/alignItemWithAnchor';
 import {useMenuPress} from '../hooks/useMenuPress';
 import {useMenuOverflow} from '../DropdownMenu/useMenuOverflow';
 import {useTypeahead} from '../hooks/useTypeahead';
@@ -143,7 +144,9 @@ registerEnglishFallback(english);
 const MOST_ROWS_THAT_FIT = 12;
 
 // Private runtime state. No app or theme sets it.
-const OVERLAY_MARGIN_PROPERTY = '--_selector-overlay-margin';
+// The selected row renders one optical pixel below the closed trigger label at
+// the same mathematical center.
+const SELECTED_ITEM_OPTICAL_OFFSET = 1;
 
 /**
  * The trigger's own list is open. A press does not scale the box then, so the
@@ -460,11 +463,6 @@ const styles = stylex.create({
   // option rows share one left edge.
   searchRowInput: {
     paddingInline: `calc(${spacingVars['--spacing-1']} + ${borderVars['--border-width']})`,
-  },
-  dropdownHidden: {
-    opacity: 0,
-    // A longhand: the shorthand would lose to the list's longhands.
-    transitionProperty: 'none',
   },
 
   // Clamp the trigger width with the viewport cap. A CSS minimum otherwise
@@ -1437,6 +1435,19 @@ export function Selector<T extends SelectorOptionType>(
   // Explicit placement opts out of the selector-specific overlay behavior and
   // uses the standard layer positioning API instead.
   const shouldOverlaySelectedItem = placement == null && !hasSearch;
+  // The selected row lines up with the trigger; with no selection, the first
+  // row does.
+  const selectedItemAlignment = useMemo(
+    () =>
+      alignItemWithAnchor(
+        () =>
+          listboxRef.current?.ownerDocument.getElementById(
+            `${listboxId}-item-${Math.max(selectedItemIndex, 0)}`,
+          ) ?? null,
+        {opticalOffset: SELECTED_ITEM_OPTICAL_OFFSET},
+      ),
+    [listboxId, listboxRef, selectedItemIndex],
+  );
   const surface = useSelectorPresentation({
     presentation,
     onHide: handleLayerHide,
@@ -1457,9 +1468,9 @@ export function Selector<T extends SelectorOptionType>(
       // The entrance runs on the surface: an anchored layer lays out again on
       // each frame its own style animates.
       xstyle: layerAnimations[placement ?? 'below'],
-      // The overlay margin moves the list after the show, so the overlay
-      // writes the entrance's side once it has moved.
-      writesEntranceSide: shouldOverlaySelectedItem,
+      // The selected row sits on the trigger: the layer places the list by
+      // it, clamped to the viewport room.
+      postAdjust: shouldOverlaySelectedItem ? selectedItemAlignment : undefined,
     },
   });
   const {popover} = surface;
@@ -1541,32 +1552,7 @@ export function Selector<T extends SelectorOptionType>(
   const isPanelEmpty = surface.isOpen && isListEmpty;
   useAnnounceRenderedText(emptyStateRef, isPanelEmpty, searchQuery);
 
-  const {
-    marginBlockStart: rawMarginBlockStart,
-    isPositioned: rawIsPositioned,
-  } = useSelectedItemOverlayMargin({
-    isOpen: popover.isOpen && shouldOverlaySelectedItem,
-    selectedItemIndex,
-    listboxId,
-    listboxRef,
-    anchorRef,
-  });
-
-  const isPositioned = shouldOverlaySelectedItem ? rawIsPositioned : true;
   const popoverPlacement = placement ?? 'below';
-  const overlayMargin =
-    shouldOverlaySelectedItem && rawMarginBlockStart != null
-      ? rawMarginBlockStart
-      : null;
-  const overlayMarginProperty: Record<string, string> =
-    overlayMargin == null ? {} : {[OVERLAY_MARGIN_PROPERTY]: overlayMargin};
-  const popoverOffsetStyle: React.CSSProperties | undefined =
-    overlayMargin == null
-      ? undefined
-      : {
-          ...overlayMarginProperty,
-          marginBlockStart: `var(${OVERLAY_MARGIN_PROPERTY})`,
-        };
 
   // Clear the current value. Shared by the clear button and the keyboard
   // Delete/Backspace path so clearing is reachable without a mouse.
@@ -2222,9 +2208,6 @@ export function Selector<T extends SelectorOptionType>(
         surface.activePresentation === 'popover' &&
           variant === 'input' &&
           styles.dropdownInput,
-        surface.activePresentation === 'popover' &&
-          !isPositioned &&
-          styles.dropdownHidden,
       )}>
       {renderOptions()}
     </div>
@@ -2258,7 +2241,6 @@ export function Selector<T extends SelectorOptionType>(
         ? undefined
         : spacingVars['--spacing-1'],
       xstyle: styles.popover,
-      style: popoverOffsetStyle,
     });
   }
 

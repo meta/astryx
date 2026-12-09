@@ -27,6 +27,8 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -4274,6 +4276,67 @@ describe('a layer that keeps its anchor clear (spec:AST-059 FR4)', () => {
       await afterNextPaint();
       expect(placedAfresh()).toBe(1);
       expect(reads).not.toHaveBeenCalled();
+    } finally {
+      delete view.onscrollend;
+    }
+  });
+
+  it('reads a postAdjust once as the layer shows and, at a scroll stop, only notifies', async () => {
+    const view = window as {onscrollend?: unknown};
+    view.onscrollend = null;
+    try {
+      const adjust = vi.fn(() => 40);
+      const onAdjusted = vi.fn();
+      function AlignHarness() {
+        const rowRef = useRef<HTMLSpanElement>(null);
+        const postAdjust = useMemo(
+          () => ({getTarget: () => rowRef.current, adjust}),
+          [],
+        );
+        const layer = useLayerInternal({
+          mode: 'context',
+          postAdjust,
+          onAdjusted,
+        });
+        useEffect(() => {
+          layer.show();
+        }, [layer]);
+        return (
+          <>
+            <button type="button" ref={layer.ref}>
+              Trigger
+            </button>
+            {layer.render(<span ref={rowRef}>Row</span>, {
+              placement: 'below',
+              alignment: 'start',
+            })}
+          </>
+        );
+      }
+      placeBoxes(TRIGGER, rect(330, 400, 100, 200));
+      render(<AlignHarness />);
+      const popover = await waitFor(() => {
+        const element = document.querySelector<HTMLElement>('[popover]');
+        expect(element).toBeTruthy();
+        return element!;
+      });
+      await waitFor(() => {
+        expect(popover.style.getPropertyValue('--_layer-align-offset')).toBe(
+          '40px',
+        );
+      });
+      expect(adjust).toHaveBeenCalledTimes(1);
+      expect(popover.getAttribute('style')).toContain(
+        'position-try-fallbacks: none',
+      );
+      vi.mocked(preserveAnimations).mockClear();
+      act(() => {
+        document.dispatchEvent(new Event('scrollend'));
+      });
+      await afterNextPaint();
+      expect(placedAfresh()).toBe(1);
+      expect(onAdjusted).toHaveBeenCalledTimes(1);
+      expect(adjust).toHaveBeenCalledTimes(1);
     } finally {
       delete view.onscrollend;
     }
