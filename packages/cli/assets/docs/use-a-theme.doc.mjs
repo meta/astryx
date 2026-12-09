@@ -136,7 +136,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Every first-party package exports its built theme at `@astryxdesign/theme-{name}/built`, production CSS at `/theme.css`, and font loading CSS at `/fonts.css`. `theme add` writes those imports into the generated app module.',
+          text: "Every first-party package exports its built theme at `@astryxdesign/theme-{name}/built`, production CSS at `/theme.css`, and font loading CSS at `/fonts.css`. `theme add` writes those imports into the generated app module, so the app's own stylesheet does not import them again: two imports register each font face twice.",
         },
       ],
     },
