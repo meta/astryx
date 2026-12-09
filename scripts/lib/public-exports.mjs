@@ -289,6 +289,13 @@ export function readPublicExports(reader, entries) {
             typeOnly: statement.importClause.isTypeOnly,
           });
         }
+        if (bindings && ts.isNamespaceImport(bindings)) {
+          info.imports.set(bindings.name.text, {
+            from: null,
+            name: '*',
+            typeOnly: statement.importClause.isTypeOnly,
+          });
+        }
         if (bindings && ts.isNamedImports(bindings)) {
           for (const el of bindings.elements) {
             info.imports.set(el.name.text, {
@@ -307,7 +314,7 @@ export function readPublicExports(reader, entries) {
         const from = spec == null ? null : resolveSpecifier(file, spec);
         const clause = statement.exportClause;
         if (clause == null) {
-          if (from) info.stars.push(from);
+          if (from && !statement.isTypeOnly) info.stars.push(from);
         } else if (ts.isNamespaceExport(clause)) {
           if (!statement.isTypeOnly) {
             declare(clause.name.text, 'value', null, true);

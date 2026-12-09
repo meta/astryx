@@ -235,6 +235,20 @@ describe('readPublicExports', () => {
     });
   });
 
+  it('leaves out type-only stars and type-only namespace imports', () => {
+    expect(
+      kinds({
+        'pkg/src/index.ts': [
+          "export type * from './Chip';",
+          "import type * as Types from './types';",
+          'export {Types};',
+        ].join('\n'),
+        'pkg/src/Chip.tsx': 'export const Chip = () => null;',
+        'pkg/src/types.ts': 'export type Size = 1;',
+      }),
+    ).toEqual({});
+  });
+
   it('leaves out type-only exports and a module it cannot find', () => {
     expect(
       kinds({
