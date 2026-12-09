@@ -415,6 +415,19 @@ export function MediaPlayer({
         }),
       );
     };
+    const togglePaused = () => {
+      if (state.isPaused || state.isEnded) {
+        // The browser can refuse playback, so announce only once it plays.
+        void actions.play().then(() => {
+          if (!store.getState().isPaused) {
+            announce(t('@astryx.mediaPlayer.announcePlaying'));
+          }
+        });
+        return;
+      }
+      actions.pause();
+      announce(t('@astryx.mediaPlayer.announcePaused'));
+    };
     const stepRate = (direction: 1 | -1) => {
       const index = DEFAULT_PLAYBACK_RATES.findIndex(
         rate => rate >= state.playbackRate,
@@ -444,11 +457,11 @@ export function MediaPlayer({
         if (isOnControl || isOnSlider) {
           return;
         }
-        actions.togglePaused();
+        togglePaused();
         break;
       case 'k':
       case 'K':
-        actions.togglePaused();
+        togglePaused();
         break;
       case 'm':
       case 'M':
@@ -467,6 +480,13 @@ export function MediaPlayer({
           return;
         }
         actions.toggleFullscreen();
+        announce(
+          t(
+            state.isFullscreen
+              ? '@astryx.mediaPlayer.announceFullscreenOff'
+              : '@astryx.mediaPlayer.announceFullscreenOn',
+          ),
+        );
         break;
       case 'c':
       case 'C':
