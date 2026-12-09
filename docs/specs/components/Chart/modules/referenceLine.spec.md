@@ -66,16 +66,18 @@ how a reference takes part in the axis ranges.
 ## Compatibility and migration
 
 - Released default preserved: `no` for a reference that lies beyond the data
-  on an automatic numeric axis, whose axis range now includes it, and for a
-  horizontal or numeric vertical line outside a finite explicit domain, which
-  now draws nothing where it drew its badge at the plot edge (DEC-3).
-  Otherwise `yes` for references without a usable `x2`: references whose
-  values lie inside the data's extent on an automatic axis, or inside the
-  domain under a finite explicit one, keep their output, except that a range
-  that leaves a fixed domain now stops at the domain's end; a variable that
-  carried an extra `x2` (assignable before, ignored) now draws the range; an
-  inline `x2` was already a type error. A string `x` was not type-valid and
-  drew nothing; it now places on a category (FR3)
+  on an automatic numeric axis, whose axis range now includes it. Also `no`
+  for a horizontal or numeric vertical line outside a finite explicit domain,
+  and for a y range that lies wholly outside a fixed `yDomain`, only touches
+  its end, or has equal ends outside it: these now draw nothing where they
+  drew a badge at the plot edge (DEC-3). Otherwise `yes` for references
+  without a usable `x2`: references whose values lie inside the data's extent
+  on an automatic axis, or inside the domain under a finite explicit one, keep
+  their output, except that a range that leaves a fixed domain now stops at
+  the domain's end; a variable that carried an extra `x2` (assignable before,
+  ignored) now draws the range; an inline `x2` was already a type error. A
+  string `x` was not type-valid and drew nothing; it now places on a category
+  (FR3)
 - Compatibility class: a runtime behavior change for the references above
   (DEC-3) and for an options variable that carried an extra `x2`, which now
   draws the range; no public type or option is added; a source-compatibility
