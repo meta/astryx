@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-import {describe, expect, it, vi} from 'vitest';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 /** @type {any[]} */
 let catalog = [];
@@ -24,7 +24,7 @@ const block = fields => ({
 });
 
 describe('componentDetailBlocks showcase', () => {
-  it('gives the hero slot to alsoShowcaseFor, not to another showcase that names the hook in alsoExampleFor', async () => {
+  beforeEach(() => {
     catalog = [
       block({
         dirName: 'CardShowcase',
@@ -40,6 +40,9 @@ describe('componentDetailBlocks showcase', () => {
         alsoShowcaseFor: ['useCard'],
       }),
     ];
+  });
+
+  it('gives the hero slot to alsoShowcaseFor, not to another showcase that names the hook in alsoExampleFor', async () => {
     const {data} = await componentDetailBlocks(
       'useCard',
       '/tmp',
