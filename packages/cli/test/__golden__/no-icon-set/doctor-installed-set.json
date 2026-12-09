@@ -142,13 +142,13 @@
         "id": "docs-tree",
         "label": "<text>",
         "status": "pass",
-        "message": "<text> 210 38 14"
+        "message": "<text> 212 38 14"
       },
       {
         "id": "docs-progressive-disclosure",
         "label": "<text>",
         "status": "pass",
-        "message": "<text> 126 32"
+        "message": "<text> 128 32"
       }
     ],
     "summary": {

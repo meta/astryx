@@ -1496,14 +1496,44 @@
   "visualization/chart-types-and-anatomy": {
     "type": "docs.node",
     "children": [
-      "visualization/chart-types-and-anatomy/chart-types-and-anatomy-about"
+      "visualization/chart-types-and-anatomy/choose-a-chart",
+      "visualization/chart-types-and-anatomy/chart-anatomy",
+      "visualization/chart-types-and-anatomy/chart-types"
     ],
     "mentions": []
   },
-  "visualization/chart-types-and-anatomy/chart-types-and-anatomy-about": {
+  "visualization/chart-types-and-anatomy/chart-anatomy": {
     "type": "docs.detail",
     "sections": [
-      "chart-types-and-anatomy-about"
+      "anatomy",
+      "name-and-describe-the-chart",
+      "give-a-text-alternative",
+      "axes-and-grid",
+      "legends",
+      "tooltips",
+      "annotations"
+    ],
+    "mentions": []
+  },
+  "visualization/chart-types-and-anatomy/chart-types": {
+    "type": "docs.detail",
+    "sections": [
+      "chart-types",
+      "bar-charts",
+      "line-charts",
+      "area-charts",
+      "combining-marks",
+      "scatter-charts"
+    ],
+    "mentions": []
+  },
+  "visualization/chart-types-and-anatomy/choose-a-chart": {
+    "type": "docs.detail",
+    "sections": [
+      "choose-a-chart",
+      "do-you-need-a-chart",
+      "match-the-data-to-a-chart-type",
+      "how-many-series"
     ],
     "mentions": []
   },

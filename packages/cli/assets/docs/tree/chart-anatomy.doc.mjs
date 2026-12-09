@@ -1,0 +1,349 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * @file `astryx docs visualization/chart-types-and-anatomy/chart-anatomy`: the parts of a chart and what each does: title and subtitle, text alternative, axes and grid, legends, tooltips, and annotations.
+ */
+
+/** @type {import('@astryxdesign/cli/authoring').ReferenceDoc} */
+export const docs = {
+  type: 'generic',
+  name: 'chart-anatomy',
+  title: 'Anatomy',
+  placement: {
+    parent: 'namespace:chart-types-and-anatomy',
+    slot: 'guides',
+    order: 20,
+  },
+  category: 'guide',
+  description:
+    'What each part of a chart does: the title and subtitle, the text alternative, axes and grid lines, the legend, the tooltip, annotations, and the data marks.',
+  keywords: [
+    'chart title',
+    'chart subtitle',
+    'accessible name',
+    'text alternative',
+    'data table',
+    'axes',
+    'grid lines',
+    'tick labels',
+    'zero line',
+    'legend',
+    'tooltip',
+    'annotations',
+    'reference line',
+    'reference range',
+    'confidence band',
+    'error bars',
+  ],
+  sections: [
+    {
+      title: 'Anatomy',
+      content: [
+        {
+          type: 'list',
+          style: 'ordered',
+          items: [
+            "Title: names the chart. It is also the chart's accessible name.",
+            'Subtitle: describes the chart.',
+            'Axes: measures the values and places each category or point in time.',
+            'Grid lines: help readers estimate values between axis labels.',
+            "Legend: maps each series' color and shape to its name.",
+            'Tooltip: shows exact values at the position being read.',
+            'Annotation: adds context, such as reference lines, confidence bands, or error bars.',
+            'Data marks: the bars, lines, areas, or dots.',
+          ],
+        },
+      ],
+      id: 'anatomy',
+    },
+    {
+      title: 'Name and describe the chart',
+      content: [
+        {
+          type: 'prose',
+          text: "Set the title as the chart's accessible name and the subtitle as its description through your library's name and description mechanism, not only as visible text. Without a title, `@astryxdesign/charts` generates a name from the series labels and the x key.",
+        },
+        {
+          type: 'heading',
+          level: 3,
+          text: "Do and don't",
+        },
+        {
+          type: 'list',
+          style: 'do',
+          items: [
+            'Say what the chart is about ("Quarterly revenue"), not its type ("Bar chart") as it tells nothing about the data.',
+            'Put units, the period, and how to read the chart in the subtitle.',
+          ],
+        },
+        {
+          type: 'list',
+          style: 'dont',
+          items: ['Describe colors ("the blue line"). Describe the data.'],
+        },
+      ],
+      id: 'name-and-describe-the-chart',
+    },
+    {
+      title: 'Give a text alternative',
+      content: [
+        {
+          type: 'prose',
+          text: 'For a small chart, use a data table: one row per x value, one column per series, and a caption. A tooltip is not a text alternative. `@astryxdesign/charts` renders a visually hidden data table when data rows × distinct data keys (annotations excluded) is 100 or less. For large data, see Layout & interactions › Large datasets and alternatives.',
+        },
+        {
+          type: 'table',
+          headers: ['Chart', 'Table shape'],
+          rows: [
+            [
+              'Charts whose series share an x-axis, such as bar, line, and area charts',
+              'One row per x value and one column per series, with a caption.',
+            ],
+            [
+              'Scatter charts',
+              'One row per record, with both measures, and its group when color or shape marks one.',
+            ],
+            [
+              'Candlestick charts',
+              'One row per period, with all four values: open, high, low, and close.',
+            ],
+          ],
+        },
+        {
+          type: 'heading',
+          level: 3,
+          text: "Do and don't",
+        },
+        {
+          type: 'list',
+          style: 'do',
+          items: ['Use the same units and locale as the chart.'],
+        },
+      ],
+      id: 'give-a-text-alternative',
+    },
+    {
+      title: 'Axes and grid',
+      content: [
+        {
+          type: 'prose',
+          text: 'Axes turn positions into values, and the grid helps readers compare marks against those values. Keep both quieter than the data.',
+        },
+        {
+          type: 'table',
+          headers: ['Element', 'Guidance'],
+          rows: [
+            [
+              'Axis lines',
+              'Show the main axis line to place each category or point in time, usually at the bottom or at zero (when the value domain spans zero) on cartesian charts. Show the secondary axis line when readers compare sizes or read values off the scale. You can hide it when every mark prints its own value, because the axis may then be redundant.',
+            ],
+            [
+              'Zero line',
+              'When the y-axis range spans zero, show a zero line so marks grow up and down from it. Its position follows the data, and its style is in Foundations › Axes and gridlines.',
+            ],
+            [
+              'Tick labels',
+              "Labels need room to stay readable. When they don't fit, follow Layout & interactions › Labels and available space, which covers fewer ticks, shorter or wrapped labels, truncation, and rotation as a fallback.",
+            ],
+            [
+              'Units and formats',
+              'Format axis labels for the reader: a unit, a locale-aware number, and abbreviations for large values (for example 1.2M). Use the same format in the axis, the tooltip, and the table.',
+            ],
+            [
+              'Grid',
+              'Add grid lines when readers estimate values between axis labels. Draw horizontal lines at the y-axis labels; vertical lines are optional.',
+            ],
+          ],
+        },
+        {
+          type: 'heading',
+          level: 3,
+          text: "Do and don't",
+        },
+        {
+          type: 'list',
+          style: 'do',
+          items: [
+            'Keep labels horizontal and readable; thin them before rotating them.',
+            'State the unit once: in the axis label, subtitle, or tick format.',
+            'Start the value axis of a bar chart at zero.',
+          ],
+        },
+        {
+          type: 'list',
+          style: 'dont',
+          items: [
+            'Draw a box of axis lines around the plot.',
+            'Show raw unformatted numbers, such as long decimals or unscaled large values.',
+            'Drop the value axis unless every mark prints its value.',
+          ],
+        },
+      ],
+      id: 'axes-and-grid',
+    },
+    {
+      title: 'Legends',
+      content: [
+        {
+          type: 'prose',
+          text: 'Use a legend whenever an encoding needs a key: several series, status colors, or a color ramp. Skip it for a single series; the title names it.',
+        },
+        {
+          type: 'prose',
+          text: "Never use color alone to tell series, statuses, or directions apart: each legend item repeats its series' non-color cue.",
+        },
+        {
+          type: 'table',
+          headers: ['Element', 'Guidance'],
+          rows: [
+            [
+              'Items',
+              'Show one item per data series, in plot order, each pairing a key with the series name as real text and a color swatch. Use the same names as the tooltip and the table.',
+            ],
+            [
+              'Swatches',
+              'The legend swatches should match their mark: a square for bars, a short line for lines and areas. Repeat any non-color cue the series uses, such as a dash pattern or marker shape.',
+            ],
+            [
+              'Annotations',
+              'Annotations do not need to be shown in the legend as they carry their own labels. When a key helps, add a reference key with the same line treatment. See Foundations › Reference for details.',
+            ],
+            [
+              'Color ramps',
+              'Show a legend when using sequential ramps on a single series. See Foundations › Sequential.',
+            ],
+          ],
+        },
+        {
+          type: 'prose',
+          text: 'See Foundations › Chart styling › Legends for more information on positioning, shape, and styling.',
+        },
+        {
+          type: 'heading',
+          level: 3,
+          text: "Do and don't",
+        },
+        {
+          type: 'list',
+          style: 'do',
+          items: [
+            'Show series in order when displaying non-categorical data.',
+            'Show annotations after series.',
+          ],
+        },
+      ],
+      id: 'legends',
+    },
+    {
+      title: 'Tooltips',
+      content: [
+        {
+          type: 'prose',
+          text: "Use tooltips for values the plot doesn't print, and keep the key findings readable without it.",
+        },
+        {
+          type: 'list',
+          style: 'unordered',
+          items: [
+            'Grouped: Show one tooltip for every visible series at the hovered x value: the x value as its heading, then one row per series. With a single series, it shows the value alone.',
+            'Nearest by x: Snap the tooltip to the x value nearest the pointer. The whole column above an x value is its hover area, so readers need not hit a thin line or a small dot.',
+            'Hover indicator: On bars along a category axis, show a translucent band to highlight the hovered column. On lines and areas, use a vertical crosshair to mark the hovered x.',
+            "Hover dots: On lines and areas, a dot marks each series' value at the hovered x. Bars get no dots. See Foundations styling guidelines.",
+            "Placement: Snap and fix the tooltip to avoid unnecessary motion from following the pointer. Vertically align it to a point, crosshair or center of a bar and anchor it horizontally. Flip it near the chart's edge.",
+            'Focus: The tooltip never takes focus. It is a description of the current position, not a control.',
+          ],
+        },
+        {
+          type: 'heading',
+          level: 3,
+          text: "Do and don't",
+        },
+        {
+          type: 'list',
+          style: 'do',
+          items: [
+            'Group all series at the hovered x in one tooltip.',
+            'Snap to the nearest x so the hover area is the whole column.',
+            'Format values with their units, in the same format as the axis and the table.',
+            'Show the series name next to a swatch that repeats the series color and cue.',
+          ],
+        },
+        {
+          type: 'list',
+          style: 'dont',
+          items: [
+            'Show one point at a time when several series share the x value.',
+            "Use tooltips to carry the chart's main message; belongs in the title, subtitle, or visible labels.",
+            'Put actions or links in a tooltip.',
+            'Let a container clip the tooltip.',
+          ],
+        },
+      ],
+      id: 'tooltips',
+    },
+    {
+      title: 'Annotations',
+      content: [
+        {
+          type: 'prose',
+          text: "Annotations add context the data marks don't carry: a target, a normal range, uncertainty, or an event.",
+        },
+        {
+          type: 'table',
+          headers: ['Annotation', 'What it shows', 'Use it for'],
+          rows: [
+            [
+              'Reference line',
+              'One value across the plot, usually dashed',
+              'A target, threshold, average, or, on the x axis, an event',
+            ],
+            [
+              'Reference range',
+              'A shaded span between two values',
+              'A normal or acceptable range',
+            ],
+            [
+              'Confidence band',
+              'A shaded range around a line, following its values',
+              'Forecast or measurement uncertainty over x',
+            ],
+            [
+              'Error bars',
+              'A whisker with caps at each point or bar',
+              'Uncertainty of single values; lower and upper bounds may differ',
+            ],
+          ],
+        },
+        {
+          type: 'prose',
+          text: "In general, keep annotations out of the legend, the tooltip's series rows, and the series color order. Show a text label with its meaning and value inside the plot. Refer to Foundations for details on styling and labeling annotations.",
+        },
+        {
+          type: 'heading',
+          level: 3,
+          text: "Do and don't",
+        },
+        {
+          type: 'list',
+          style: 'do',
+          items: [
+            'Label every reference line and range in words, with its value.',
+            'Set annotation labels in a readable text role.',
+            'Keep a band or range quieter than the series it surrounds.',
+            'Say in the subtitle or table what a band or error bar represents, such as a 95% interval.',
+          ],
+        },
+        {
+          type: 'list',
+          style: 'dont',
+          items: [
+            "Use a second data series to draw a target. It's context, not data.",
+            'Let a label overlap the marks it explains; move it.',
+            'Use color alone to say what an annotation means.',
+          ],
+        },
+      ],
+      id: 'annotations',
+    },
+  ],
+};

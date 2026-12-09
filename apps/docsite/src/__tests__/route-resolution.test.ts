@@ -165,6 +165,39 @@ describe('route resolution', () => {
     );
   });
 
+  it('shows the Chart types & anatomy guides on its page, with each guide slug redirecting into it', () => {
+    const page = pageBySlug.get('visualization-chart-types-and-anatomy');
+    const titles = page?.sections.map(section => section.title) ?? [];
+    // The page opens with its first guide; the namespace has no intro.
+    expect(titles[0]).toBe('Choose a chart');
+    for (const title of [
+      'Choose a chart',
+      'Match the data to a chart type',
+      'Anatomy',
+      'Tooltips',
+      'Chart types',
+      'Bar charts',
+      'Scatter charts',
+    ]) {
+      expect(titles).toContain(title);
+    }
+    // The Chart types heading opens the chart-type sections, as in the source.
+    expect(titles.indexOf('Bar charts')).toBe(
+      titles.indexOf('Chart types') + 1,
+    );
+    expect(titles).not.toContain('Coming soon');
+    expect(titles).not.toContain('Overview');
+    for (const [guide, anchor] of [
+      ['choose-a-chart', 'choose-a-chart'],
+      ['chart-anatomy', 'anatomy'],
+      ['chart-types', 'chart-types'],
+    ]) {
+      expect(
+        docRedirects[`visualization-chart-types-and-anatomy-${guide}`],
+      ).toBe(`/docs/visualization-chart-types-and-anatomy#${anchor}`);
+    }
+  });
+
   it('opens the data-colors guide on the Foundations page, from its old slug too', () => {
     const foundations = pageBySlug.get('visualization-foundations');
     expect(foundations?.sections.map(section => section.title)).toContain(
