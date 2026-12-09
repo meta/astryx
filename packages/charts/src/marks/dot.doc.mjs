@@ -17,39 +17,44 @@ export default {
       required: true,
     },
     {
-      name: 'color',
+      name: 'options',
+      type: 'DotOptions',
+      description: 'Settings for the mark; its fields follow.',
+    },
+    {
+      name: 'options.color',
       type: 'string | ((datum: Record<string, unknown>, index: number) => string)',
       description: 'Dot fill, or a function that picks the fill for each row.',
       default: 'the next palette color',
     },
     {
-      name: 'radius',
+      name: 'options.radius',
       type: 'number',
       description: 'Dot radius in CSS pixels.',
       default: '4',
     },
     {
-      name: 'opacity',
+      name: 'options.opacity',
       type: 'number',
       description: 'Fill opacity from 0 to 1.',
       default: '0.8',
     },
     {
-      name: 'dodge',
+      name: 'options.dodge',
       type: 'boolean',
       description:
         'Spread dots that share a position horizontally, so each one shows.',
       default: 'false',
     },
     {
-      name: 'label',
+      name: 'options.label',
       type: 'string',
       description:
         'Series name in the legend and the tooltip. Chart also builds its default accessible name from the series labels.',
       default: 'the dataKey',
     },
     {
-      name: 'formatValue',
+      name: 'options.formatValue',
       type: 'ChartValueFormat',
       description:
         'How the values read in the tooltip and the hidden data table. It receives each value, empty values included, with the provider locale and calendar. A null or undefined result reads "No data".',

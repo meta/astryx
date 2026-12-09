@@ -17,19 +17,25 @@ export default {
       required: true,
     },
     {
-      name: 'color',
+      name: 'options',
+      type: 'DotGLOptions',
+      description: 'Settings for the mark; its fields follow.',
+      required: true,
+    },
+    {
+      name: 'options.color',
       type: 'string',
       description: 'Dot color as a hex string, such as #2563eb.',
       required: true,
     },
     {
-      name: 'size',
+      name: 'options.size',
       type: 'number',
       description: 'Dot diameter in CSS pixels.',
       default: '6',
     },
     {
-      name: 'opacity',
+      name: 'options.opacity',
       type: 'number',
       description: 'Opacity from 0 to 1.',
       default: '0.8',

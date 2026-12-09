@@ -11,38 +11,44 @@ export default {
     "Creates a heatmap drawn with WebGL: a grid of cells, one per row, colored by a value. Columns use the chart's x categories and rows use the yKey categories, so a left ChartAxis labels the rows. A non-finite value reads as 0.",
   params: [
     {
-      name: 'xKey',
+      name: 'options',
+      type: 'HeatmapGLOptions',
+      description: 'Settings for the mark; its fields follow.',
+      required: true,
+    },
+    {
+      name: 'options.xKey',
       type: 'string',
       description: 'Field read for the column category.',
       required: true,
     },
     {
-      name: 'yKey',
+      name: 'options.yKey',
       type: 'string',
       description: 'Field read for the row category.',
       required: true,
     },
     {
-      name: 'valueKey',
+      name: 'options.valueKey',
       type: 'string',
       description: 'Field read for the value that sets the cell color.',
       required: true,
     },
     {
-      name: 'colorRange',
+      name: 'options.colorRange',
       type: 'string[]',
       description:
         'Hex colors of the color ramp, from the low end of the domain to the high end.',
       required: true,
     },
     {
-      name: 'domain',
+      name: 'options.domain',
       type: '[number, number]',
       description: 'Value range that the color ramp covers.',
       default: 'the extent of the finite values',
     },
     {
-      name: 'cellGap',
+      name: 'options.cellGap',
       type: 'number',
       description: 'Gap between cells in CSS pixels.',
       default: '1',

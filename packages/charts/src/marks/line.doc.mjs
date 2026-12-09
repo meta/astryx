@@ -16,39 +16,44 @@ export default {
       required: true,
     },
     {
-      name: 'color',
+      name: 'options',
+      type: 'LineOptions',
+      description: 'Settings for the mark; its fields follow.',
+    },
+    {
+      name: 'options.color',
       type: 'string',
       description: 'Stroke color.',
       default: 'the next palette color',
     },
     {
-      name: 'curve',
+      name: 'options.curve',
       type: "'linear' | 'monotone' | 'natural' | 'step'",
       description:
         "How points join. 'linear' draws straight segments, so each value reads as a point; 'monotone' and 'natural' draw smoothed values between the points.",
       default: "'linear'",
     },
     {
-      name: 'strokeWidth',
+      name: 'options.strokeWidth',
       type: 'number',
       description: 'Stroke width in CSS pixels.',
       default: '2',
     },
     {
-      name: 'dots',
+      name: 'options.dots',
       type: 'boolean',
       description: 'Draw a dot at each point.',
       default: 'false',
     },
     {
-      name: 'label',
+      name: 'options.label',
       type: 'string',
       description:
         'Series name in the legend and the tooltip. Chart also builds its default accessible name from the series labels.',
       default: 'the dataKey',
     },
     {
-      name: 'formatValue',
+      name: 'options.formatValue',
       type: 'ChartValueFormat',
       description:
         'How the values read in the tooltip and the hidden data table. It receives each value, empty values included, with the provider locale and calendar. A null or undefined result reads "No data".',

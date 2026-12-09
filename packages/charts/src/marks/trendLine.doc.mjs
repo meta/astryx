@@ -18,31 +18,36 @@ export default {
       required: true,
     },
     {
-      name: 'color',
+      name: 'options',
+      type: 'TrendLineOptions',
+      description: 'Settings for the mark; its fields follow.',
+    },
+    {
+      name: 'options.color',
       type: 'string',
       description: 'Stroke and label color.',
       default: 'the secondary text color',
     },
     {
-      name: 'curve',
+      name: 'options.curve',
       type: "'linear' | 'monotone' | 'natural' | 'step'",
       description: 'How points join, as on line().',
       default: "'linear'",
     },
     {
-      name: 'strokeWidth',
+      name: 'options.strokeWidth',
       type: 'number',
       description: 'Stroke width in CSS pixels.',
       default: '1.5',
     },
     {
-      name: 'strokeDasharray',
+      name: 'options.strokeDasharray',
       type: 'string',
       description: 'Dash pattern.',
       default: "'6 3'",
     },
     {
-      name: 'label',
+      name: 'options.label',
       type: 'string',
       description:
         'Text of a badge at the last visible point. The badge is left out when the plot is too small for it.',

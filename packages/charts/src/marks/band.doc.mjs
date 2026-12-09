@@ -11,31 +11,37 @@ export default {
     "Creates a band that fills the area between two bounds, such as a confidence interval. Give it its own color, or pass series: follow(line) to paint it with a line's color. A band takes no palette slot, legend item, tooltip row or table column.",
   params: [
     {
-      name: 'upper',
+      name: 'options',
+      type: 'BandOptions',
+      description: 'Settings for the mark; its fields follow.',
+      required: true,
+    },
+    {
+      name: 'options.upper',
       type: 'string',
       description: 'Field read from each data row for the upper bound.',
       required: true,
     },
     {
-      name: 'lower',
+      name: 'options.lower',
       type: 'string',
       description: 'Field read from each data row for the lower bound.',
       required: true,
     },
     {
-      name: 'opacity',
+      name: 'options.opacity',
       type: 'number',
       description: 'Fill opacity from 0 to 1.',
       default: '0.15',
     },
     {
-      name: 'color',
+      name: 'options.color',
       type: 'string',
       description: 'Fill of a standalone band. Do not set it with series.',
       default: "'var(--color-accent)'",
     },
     {
-      name: 'series',
+      name: 'options.series',
       type: 'FollowedSeries',
       description:
         "The line the band follows: follow(line), where line is a line() definition in the same chart's series. The band then paints with that line's color. Do not set it with color.",

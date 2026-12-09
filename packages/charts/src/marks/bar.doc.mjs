@@ -17,44 +17,49 @@ export default {
       required: true,
     },
     {
-      name: 'color',
+      name: 'options',
+      type: 'BarOptions',
+      description: 'Settings for the mark; its fields follow.',
+    },
+    {
+      name: 'options.color',
       type: 'string | ((datum: Record<string, unknown>, index: number) => string)',
       description: 'Bar fill, or a function that picks the fill for each row.',
       default: 'the next palette color',
     },
     {
-      name: 'opacity',
+      name: 'options.opacity',
       type: 'number',
       description: 'Fill opacity from 0 to 1.',
       default: '1',
     },
     {
-      name: 'radius',
+      name: 'options.radius',
       type: 'number',
       description:
         'Corner radius in CSS pixels of the bar end. In a stack, only the top bar is rounded.',
       default: '4',
     },
     {
-      name: 'stack',
+      name: 'options.stack',
       type: 'string',
       description: 'Stack name. Bars with the same name stack on each other.',
     },
     {
-      name: 'group',
+      name: 'options.group',
       type: 'string',
       description:
         'Group name. Bars, or stacks, with the same group sit side by side in each category.',
     },
     {
-      name: 'label',
+      name: 'options.label',
       type: 'string',
       description:
         'Series name in the legend and the tooltip. Chart also builds its default accessible name from the series labels.',
       default: 'the dataKey',
     },
     {
-      name: 'formatValue',
+      name: 'options.formatValue',
       type: 'ChartValueFormat',
       description:
         'How the values read in the tooltip and the hidden data table. It receives each value, empty values included, with the provider locale and calendar. A null or undefined result reads "No data".',

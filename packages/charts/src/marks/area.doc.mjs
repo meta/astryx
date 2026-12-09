@@ -17,50 +17,55 @@ export default {
       required: true,
     },
     {
-      name: 'color',
+      name: 'options',
+      type: 'AreaOptions',
+      description: 'Settings for the mark; its fields follow.',
+    },
+    {
+      name: 'options.color',
       type: 'string',
       description: 'Fill and stroke color.',
       default: 'the next palette color',
     },
     {
-      name: 'opacity',
+      name: 'options.opacity',
       type: 'number',
       description: 'Fill opacity from 0 to 1.',
       default: '0.3',
     },
     {
-      name: 'curve',
+      name: 'options.curve',
       type: "'linear' | 'monotone' | 'natural' | 'step'",
       description:
         "How points join. 'linear' draws straight segments, so each value reads as a point; 'monotone' and 'natural' draw smoothed values between the points.",
       default: "'linear'",
     },
     {
-      name: 'stack',
+      name: 'options.stack',
       type: 'string',
       description: 'Stack name. Areas with the same name stack on each other.',
     },
     {
-      name: 'gradient',
+      name: 'options.gradient',
       type: 'boolean',
       description: 'Fill with a vertical gradient instead of a flat color.',
       default: 'false',
     },
     {
-      name: 'stroke',
+      name: 'options.stroke',
       type: 'boolean',
       description: 'Draw the line along the top of the area.',
       default: 'true',
     },
     {
-      name: 'label',
+      name: 'options.label',
       type: 'string',
       description:
         'Series name in the legend and the tooltip. Chart also builds its default accessible name from the series labels.',
       default: 'the dataKey',
     },
     {
-      name: 'formatValue',
+      name: 'options.formatValue',
       type: 'ChartValueFormat',
       description:
         'How the values read in the tooltip and the hidden data table. It receives each value, empty values included, with the provider locale and calendar. A null or undefined result reads "No data".',

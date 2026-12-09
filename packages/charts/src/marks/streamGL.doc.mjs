@@ -11,33 +11,39 @@ export default {
     "Creates a streaming line drawn with WebGL. You push points through a handle instead of the chart's data, and the line keeps the most recent points. The line maps each pushed point through the chart's scales, and a push does not change them: set xDomain and yDomain on the Chart, and move xDomain to scroll the window. Without them, and with empty data, the line draws nothing.",
   params: [
     {
-      name: 'color',
+      name: 'options',
+      type: 'StreamGLOptions',
+      description: 'Settings for the mark; its fields follow.',
+      required: true,
+    },
+    {
+      name: 'options.color',
       type: 'string',
       description: 'Line color as a hex string, such as #2563eb.',
       required: true,
     },
     {
-      name: 'bufferSize',
+      name: 'options.bufferSize',
       type: 'number',
       description:
         'How many of the most recent points the line keeps. A change resets the stream.',
       default: '500',
     },
     {
-      name: 'lineWidth',
+      name: 'options.lineWidth',
       type: 'number',
       description:
         'Line width passed to WebGL, in drawing-buffer pixels. Most browsers draw only width 1.',
       default: '2',
     },
     {
-      name: 'opacity',
+      name: 'options.opacity',
       type: 'number',
       description: 'Opacity from 0 to 1.',
       default: '1',
     },
     {
-      name: 'handleRef',
+      name: 'options.handleRef',
       type: 'Ref<StreamGLHandle>',
       description:
         'Receives the handle: push(x, y) adds a point and clear() removes all points. Takes an object ref or a callback ref.',
