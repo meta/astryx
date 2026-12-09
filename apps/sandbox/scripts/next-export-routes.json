@@ -368,6 +368,7 @@
     "/templates/HeadingPageLayout/",
     "/templates/HeadingShowcase/",
     "/templates/HeadingTruncation/",
+    "/templates/HoverCardBylineRenderTrigger/",
     "/templates/HoverCardHookUsage/",
     "/templates/HoverCardInlineTextHoverCard/",
     "/templates/HoverCardInteractiveContent/",

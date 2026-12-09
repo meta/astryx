@@ -2388,6 +2388,11 @@
       "aliases": []
     },
     {
+      "name": "example-hover-card-byline-link",
+      "path": "examples/hover-card/byline-link",
+      "aliases": []
+    },
+    {
       "name": "example-hover-card-definition",
       "path": "examples/hover-card/definition",
       "aliases": []
