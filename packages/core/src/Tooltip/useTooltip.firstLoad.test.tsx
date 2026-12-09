@@ -13,9 +13,10 @@
  */
 
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
+import type * as RtlModule from '@testing-library/react';
 import type {TooltipOptions, TooltipReturn} from './useTooltip';
 
-type Rtl = typeof import('@testing-library/react');
+type Rtl = typeof RtlModule;
 let rtl: Rtl;
 let useTooltip: (options?: TooltipOptions) => TooltipReturn;
 let isTooltipLayerLoaded: () => boolean;

@@ -17,6 +17,7 @@ verified_by:
     packages/core/src/Tooltip/Tooltip.test.tsx,
     packages/core/src/Layer/__tests__/TouchTrigger.a11y.chromium.spec.ts,
     packages/core/src/Tooltip/useTooltip.test.tsx,
+    packages/core/src/Tooltip/useTooltip.firstLoad.test.tsx,
     packages/core/src/Layer/touchTriggerTargets.test.tsx,
     packages/core/src/Tooltip/__tests__/Tooltip.a11y.test.tsx,
     packages/core/src/Tooltip/__tests__/Tooltip.a11y.chromium.spec.ts,
@@ -31,13 +32,21 @@ families: [family:overlay-dismissal]
 design_specs: []
 architecture:
   [
+    architecture:component-import-boundaries,
     architecture:component-theming-surface,
     architecture:interaction-modality,
     architecture:layer-runtime,
     architecture:public-component-api,
   ]
 contributing: []
-system_specs: [spec:AST-003, spec:AST-017, spec:AST-086/FR12, spec:AST-086/FR14]
+system_specs:
+  [
+    spec:AST-003,
+    spec:AST-017,
+    spec:AST-059/FR4,
+    spec:AST-086/FR12,
+    spec:AST-086/FR14,
+  ]
 ---
 
 # Tooltip component contract

@@ -42,8 +42,6 @@ import {
   noInvoker,
   useLayerInternal,
   type ContextRenderProps,
-  type LayerAlignment,
-  type LayerPlacement,
 } from '../Layer/useLayer';
 import {useTouchTriggerInternal} from '../Layer/useTouchTrigger';
 import {useAnnounceRenderedText} from '../hooks/useAnnounceRenderedText';
@@ -108,6 +106,30 @@ const styles = stylex.create({
 });
 
 /**
+ * Reads the interaction that wanted a tooltip before its layer mounted, once:
+ * a second read finds no interaction.
+ */
+function takePresentInterest(
+  state: TooltipPresentInterestState | null | undefined,
+): {
+  interest: TooltipPresentInterestState['interest'];
+  tapEvent: Event | null;
+  isArrivalUnmoved: boolean;
+} {
+  if (state == null) {
+    return {interest: null, tapEvent: null, isArrivalUnmoved: false};
+  }
+  const taken = {
+    interest: state.isRead ? null : state.interest,
+    tapEvent: state.tapEvent,
+    isArrivalUnmoved: state.isArrivalUnmoved === true,
+  };
+  state.isRead = true;
+  state.isArrivalUnmoved = false;
+  return taken;
+}
+
+/**
  * What `useTooltip` decided before this module loaded. Each value replaces
  * the context value the layer would read, so the layer keeps the trigger's
  * ids and answers the interaction that loaded it.
@@ -170,7 +192,7 @@ export function useTooltipLayer(
   // A tooltip stays open while its trigger is hovered, so it must never settle
   // over the trigger: content taller than the room above and below opens
   // beside it, or on the roomier side sized to that room, and scrolls what does not
-  // fit inside the surface, which stays hoverable (spec:AST-059 FR4).
+  // fit inside the surface, which stays hoverable.
   // The layer mounts at its first show and then stays. A page of closed
   // tooltips mounts no layers.
   const layer = useLayerInternal({
@@ -710,19 +732,13 @@ export function useTooltipLayer(
     (el: HTMLElement) => {
       const focused = el.ownerDocument.activeElement;
       const latest = handlersRef.current;
-      const state = latest.presentInterest?.current;
-      const interest = state == null || state.isRead ? null : state.interest;
-      const tapEvent = state?.tapEvent ?? null;
-      if (state != null) {
-        state.isRead = true;
-      }
-      if (state?.isArrivalUnmoved === true && interest == null) {
+      const {interest, tapEvent, isArrivalUnmoved} = takePresentInterest(
+        latest.presentInterest?.current,
+      );
+      if (isArrivalUnmoved && interest == null) {
         // The pointer arrived before this tooltip mounted and has not moved
         // over the trigger since: its next move starts the hover.
         isArrivalUnmovedRef.current = true;
-      }
-      if (state != null) {
-        state.isArrivalUnmoved = false;
       }
       if (
         latest.isEnabled &&
@@ -984,7 +1000,7 @@ export function useTooltipLayer(
       return (
         <>
           {renderLayer(
-            // FR11: React bubbles a press on the surface to the trigger's
+            // React bubbles a press on the surface to the trigger's
             // ancestors, portaled or not. A registered surface counts as
             // something else in the shared interactive-ancestor walk, so a
             // clickable container around the trigger leaves the press alone

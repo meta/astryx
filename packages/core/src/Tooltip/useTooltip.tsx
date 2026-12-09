@@ -235,7 +235,7 @@ const readNoSurface = (): typeof TooltipSurfaceModule | null => null;
  * Loads the tooltip layer code now and resolves whether it loaded.
  * @internal For test setup that runs tooltips without the first load.
  */
-export function loadTooltipLayer(): Promise<boolean> {
+export async function loadTooltipLayer(): Promise<boolean> {
   return tooltipSurface.tryLoad();
 }
 
