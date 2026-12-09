@@ -698,7 +698,7 @@ const styles = stylex.create({
   // base values, since StyleX merges per property.
   sheetTriggerDisabled: {
     borderColor: {
-      default: colorVars['--color-border-control'],
+      default: `var(--_field-labeled-border, ${colorVars['--color-border-control']})`,
       '@media (forced-colors: active)': 'GrayText',
     },
     color: {

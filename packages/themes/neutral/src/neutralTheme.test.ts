@@ -32,23 +32,24 @@ describe('neutral contextual field borders', () => {
 
   it('restores the previous edge only within a visible single-control label', () => {
     const field = neutralTheme.components?.field?.base;
-    expect(field?.['--color-border-control']).toBe(
-      `var(--_field-labeled-border, ${lightDark(light[55], dark[50])})`,
-    );
+    expect(field?.borderColor).toBe(lightDark(light[85], dark[35]));
     expect(neutralTheme.tokens['--color-border-emphasized']).toBe(
       lightDark(light[85], dark[35]),
     );
-    expect(generateThemeCSS(neutralTheme).component).toContain(
-      `var(--_field-labeled-border, ${lightDark(light[55], dark[50])})`,
+    const css = generateThemeCSS(neutralTheme).component;
+    expect(css).toContain(
+      `--_field-border-color: ${lightDark(light[85], dark[35])}`,
     );
+    expect(css).not.toContain('var(--_field-labeled-border');
   });
 
   it.each(['checkbox-indicator', 'radio-indicator'])(
     'keeps the %s identifying edge independent of a surrounding label',
     name => {
-      expect(
-        neutralTheme.components?.[name]?.base?.['--color-border-control'],
-      ).toBe(lightDark(light[55], dark[50]));
+      expect(neutralTheme.components?.[name]).toBeUndefined();
+      expect(neutralTheme.tokens['--color-border-control']).toBe(
+        lightDark(light[55], dark[50]),
+      );
     },
   );
 

@@ -482,7 +482,7 @@ describe('DateTimeInput', () => {
         stylex.create({
           ring: {
             borderColor: {
-              default: colorVars['--color-border-control'],
+              default: `var(--_field-labeled-border, ${colorVars['--color-border-control']})`,
               ':focus-within': colorVars['--color-accent'],
             },
             boxShadow: {

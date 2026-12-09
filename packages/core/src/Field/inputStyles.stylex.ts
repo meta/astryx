@@ -50,7 +50,7 @@ export const inputWrapperStyles = stylex.create({
     // there. A focused field's border takes the system Highlight color instead
     // (`spec:AST-020` FR1).
     borderColor: {
-      default: colorVars['--color-border-control'],
+      default: `var(--_field-labeled-border, ${colorVars['--color-border-control']})`,
       ':focus-within': {
         default: colorVars['--color-accent'],
         '@media (forced-colors: active)': 'Highlight',
@@ -78,7 +78,7 @@ export const inputWrapperStyles = stylex.create({
   disabled: {
     cursor: 'default',
     opacity: 0.5,
-    borderColor: colorVars['--color-border-control'],
+    borderColor: `var(--_field-labeled-border, ${colorVars['--color-border-control']})`,
     // Suppress the base hover ring — a disabled control must not react to hover.
     boxShadow: 'none',
   },

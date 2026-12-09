@@ -23,12 +23,7 @@ import type {SizeValue} from '../utils/types';
 import {FieldLabel} from './FieldLabel';
 import {FieldStatus} from '../FieldStatus/FieldStatus';
 import {useFieldStatusAnnouncement} from '../FieldStatus/useFieldStatusAnnouncement';
-import {
-  colorVars,
-  spacingVars,
-  borderVars,
-  sizeVars,
-} from '../theme/tokens.stylex';
+import {spacingVars, borderVars, sizeVars} from '../theme/tokens.stylex';
 import type {IconType} from '../Icon';
 import {mergeProps} from '../utils/mergeProps';
 import {useDevWarning} from '../hooks/useDevWarning';
@@ -41,10 +36,11 @@ import type {FieldStatusPlacement} from './fieldStatusPlacement';
 
 const styles = stylex.create({
   labelCue: {
+    '--_field-border-color': 'initial',
     '--_field-labeled-border': 'initial',
   },
   labeledControl: {
-    '--_field-labeled-border': colorVars['--color-border-emphasized'],
+    '--_field-labeled-border': 'var(--_field-border-color)',
   },
   container: {
     display: 'flex',

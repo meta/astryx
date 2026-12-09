@@ -1094,7 +1094,9 @@ describe('Tokenizer', () => {
 
     it('unfocusedLayer, disabled: the placeholder draws the control edge at rest', () => {
       const edges = stylex.create({
-        control: {borderColor: colorVars['--color-border-control']},
+        control: {
+          borderColor: `var(--_field-labeled-border, ${colorVars['--color-border-control']})`,
+        },
         emphasized: {borderColor: colorVars['--color-border-emphasized']},
       });
       const atoms = (style: stylex.StyleXStyles) =>

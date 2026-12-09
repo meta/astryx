@@ -157,6 +157,9 @@ const STRUCTURAL_VARS = new Set([
   // not inherit them. Runtime state, never authored by a theme.
   '--_sheet-scrim-opacity',
   '--_sheet-scrim-duration',
+  // Field selects the locally resolved resting edge from its current label.
+  // Themes author field.borderColor, never this per-instance cue.
+  '--_field-labeled-border',
   '--_sheet-scrim-easing',
 ]);
 

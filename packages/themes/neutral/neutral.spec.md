@@ -104,12 +104,13 @@ and neutral roles; Neutral adds no component override for any of them. Every new
 rendered light/dark evidence; shared color alone is not enough.
 
 Neutral's labeled single-control fields use the emphasized-border color for
-their resting outline: `neutral.light[85]` / `neutral.dark[35]`. Field supplies an internal paint cue for its own nonblank visible control label.
-A nested field resets that cue before applying its own label treatment. Hidden, blank, and group labels retain the contrasting
-control-edge fallback; checkbox and radio indicator shapes retain that same
-fallback even inside a labeled field. Focus, status, and selected-state
-colors keep their existing mappings. Contextual evidence follows
-`design:non-text-contrast`; A label cue is not a contrast result by itself.
+their resting outline: `neutral.light[85]` / `neutral.dark[35]`, authored through
+`field.borderColor`. Cooperating Astryx field shells use this value only with
+a qualifying nonblank visible single-control label. Nested fields and themes
+resolve their own edge locally. Hidden, blank, and group labels retain the
+contrasting control-edge fallback. Hover, focus, status, checkbox/radio shapes,
+and selected-state colors keep their existing mappings. Contextual evidence
+follows `design:non-text-contrast`; a label is not a contrast result by itself.
 
 Neutral's selected fill, `--color-accent-muted`, is `neutral.light[85]` /
 `neutral.dark[30]` (`#d4d4d4` / `#474747`). Text on it reads at 4.5:1 or more

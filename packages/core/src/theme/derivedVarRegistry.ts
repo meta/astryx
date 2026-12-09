@@ -141,7 +141,10 @@ export const derivedVarRegistry: Record<string, DerivedVarEntry[]> = {
     {property: 'borderRadius', vars: ['--_dropdown-menu-radius']},
     {property: 'padding', vars: ['--_dropdown-menu-padding']},
   ],
-  field: [{property: 'borderRadius', vars: ['--_field-radius']}],
+  field: [
+    {property: 'borderRadius', vars: ['--_field-radius']},
+    {property: 'borderColor', vars: ['--_field-border-color'], replaces: true},
+  ],
   'hover-card': [{property: 'borderRadius', vars: ['--_hovercard-radius']}],
   icon: [
     {property: 'width', vars: ['--_icon-width'], replaces: true},

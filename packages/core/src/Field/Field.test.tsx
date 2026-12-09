@@ -58,7 +58,7 @@ describe('Field', () => {
         .getPropertyValue('--_field-labeled-border')
         .trim();
       if (marked) {
-        expect(cue).toBe(colorVars['--color-border-emphasized']);
+        expect(cue).toBe(`var(--_field-border-color)`);
       } else {
         expect(['', 'initial']).toContain(cue);
       }
@@ -75,17 +75,17 @@ describe('Field', () => {
       getComputedStyle(container.querySelector('.astryx-field')!)
         .getPropertyValue('--_field-labeled-border')
         .trim(),
-    ).toBe(colorVars['--color-border-emphasized']);
+    ).toBe(`var(--_field-border-color)`);
     rerender(
       <Field label="Email" inputID="cue-input" isLabelHidden>
         <input id="cue-input" />
       </Field>,
     );
-    expect(['', 'initial']).toContain(
+    expect(
       getComputedStyle(container.querySelector('.astryx-field')!)
         .getPropertyValue('--_field-labeled-border')
         .trim(),
-    );
+    ).toBe('initial');
   });
 
   it('keeps the visible-label cue in horizontal-label layout', () => {
@@ -100,7 +100,7 @@ describe('Field', () => {
       getComputedStyle(container.querySelector('.astryx-field')!)
         .getPropertyValue('--_field-labeled-border')
         .trim(),
-    ).toBe(colorVars['--color-border-emphasized']);
+    ).toBe(`var(--_field-border-color)`);
   });
 
   it.each(['sm', 'md', 'lg'] as const)(
