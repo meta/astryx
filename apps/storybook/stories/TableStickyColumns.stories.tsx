@@ -451,7 +451,8 @@ export const NoOpEmptyConfig: Story = {
 
 /**
  * A children-mode Table writes its own rows, so the hook pins no cell. The
- * table scrolls and its edges fade exactly as with no plugin.
+ * table scrolls, and its edges fade exactly as with no plugin wherever the
+ * scroll edge fade applies.
  */
 export const ChildrenModeNoPin: Story = {
   render: () => {
@@ -460,7 +461,8 @@ export const ChildrenModeNoPin: Story = {
       <div style={{maxWidth: 480}}>
         <p style={note}>
           <code>startKeys: ['name']</code> on a children-mode Table — nothing
-          pins, and both edges fade while they hide columns.
+          pins. Where the scroll edge fade applies (a touch device), both edges
+          fade while they hide columns, as with no plugin.
         </p>
         <Table plugins={{stickyColumns: sticky}}>
           <TableHeader>
