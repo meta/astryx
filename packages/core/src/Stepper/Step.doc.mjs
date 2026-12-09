@@ -101,7 +101,6 @@ export const docs = {
 /** @type {import('@astryxdesign/cli/authoring').ComponentTranslationDoc} */
 export const docsDense = {
   name: 'Step',
-  isHiddenFromOverview: true,
   displayName: 'Step',
   description: 'individual step w/ progress bar, indicator, label',
   propDescriptions: {
@@ -123,6 +122,7 @@ export const docsDense = {
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export const docsZh = {
   name: 'Step',
+  subComponentOf: 'Stepper',
   isHiddenFromOverview: true,
   displayName: 'Step',
   description: '步骤器中的单个步骤。渲染进度条、指示器和带可选描述的标签。',
