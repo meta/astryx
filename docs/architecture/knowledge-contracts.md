@@ -1014,10 +1014,13 @@ this flow passes the historical review benchmark and is enforced on pull request
   mutation, and an ungated head never acquires a gate from review state alone.
   For an author whose live repository permission is write or admin, the
   review app named in the `REVIEW_APP` repository variable also satisfies the
-  engineering gate under DEC-11. Only that app's latest `APPROVED`,
+  engineering gate under DEC-11, except on a pull request that changes
+  `packages/react-native/` or `packages/react-native-expo/` (DEC-25). Only that app's latest `APPROVED`,
   `CHANGES_REQUESTED`, or `DISMISSED` review that counts for the current head
   under the same rule counts. Both workflows read the author's permission at every evaluation
-  and publish the status with their own Actions token.
+  and publish the status with their own Actions token. The direct reconciler
+  also reads the pull request's changed files, and a list it cannot read in full
+  leaves the app's reviews without effect.
 
 ## Deciding specs
 
@@ -1220,6 +1223,10 @@ time, not from owner lists, organization membership, or author association. An
 unset `REVIEW_APP`, an unreadable permission, or any lower permission leaves the
 app's reviews without effect. The status is published by the workflow's own
 identity, never by a person's account.
+
+A pull request that changes `packages/react-native/` or
+`packages/react-native-expo/` is the exception: only an ENGOWNER approval clears
+its gate (DEC-25).
 
 Rejected: counting any app approval on the pull request, because an approval of
 an earlier head or one followed by a request for changes would keep the gate
@@ -1485,10 +1492,12 @@ those packages' behavior or API while the package carries
 `"astryx": {"canaryOnly": true}` (`spec:AST-112` FR14). The pull request that
 removes that metadata follows the normal owner rules.
 
-Any other author's pull request that changes a path in those folders follows
-the normal owner rules and is code-gated whatever it changes. Only an
-engineering owner's approval of the exact head clears its code gate; the review
-app's approval does not (DEC-11 does not apply to it).
+Any other author's pull request that changes a path in those folders, a bot's
+included, follows the normal owner rules and is code-gated whatever it changes.
+Only an engineering owner's approval of the exact head clears its code gate; the
+review app's approval does not (DEC-11 does not apply to it). The review app's
+approval does not start its heavy suites either, a maintainer-admitted fork's
+included (`spec:AST-030` FR20).
 
 A current record that any of these pull requests changes still takes an
 engineering owner's `/approve-spec` at the head (DEC-14).
@@ -1512,7 +1521,7 @@ engineering owner's `/approve-spec` at the head (DEC-14).
 | DEC-14                            | `.github/scripts/spec-owner-reconcile.test.mjs`, `.github/scripts/spec-owner-decision.test.mjs`, `.github/scripts/spec-owner-workflow.test.mjs`, and `.github/scripts/knowledge-paths.test.mjs`                          | A non-spec commit, base merge, rebase, or status flip resets approval; changed spec text or a new spec path keeps it; a command naming other spec content, a reaction, a non-owner act, or an author review approves; `review-required` succeeds while spec approval is missing or before the spec decision is published; a revoke or request for changes naming other spec content is ignored; a missing approval reports failure; an evaluation leaves its head without a terminal state; or a current record `check:knowledge` discovers, or an owner-gated Markdown file with no authority of its own, changes without an owner |
 | DEC-14 (design owner's own PR)    | `.github/scripts/spec-owner-reconcile.test.mjs` "accepts a DESIGNOWNER author's own /approve-spec on a design record"; the accessibility-requirement and deprecation limit has no gate check (the Current gap in DEC-14) | A DESIGNOWNER author's own `/approve-spec` does not approve a current design record on their own pull request; the accessibility-requirement and deprecation limit has no failure signal because the gate does not check it (Current gap)                                                                                                                                                                                                                                                                                                                                                                                           |
 | DEC-11                            | `.github/scripts/review-signal-decision.test.mjs`, `.github/scripts/review-clear-workflow.test.mjs`, and `.github/scripts/review-signal-workflow.test.mjs`                                                               | An app approval clears a read-only or fork author or an earlier head; a later app request for changes or dismissal leaves the gate clear; an app approval overrides an ENGOWNER request for changes; or an unset app or unreadable permission clears the gate                                                                                                                                                                                                                                                                                                                                                                       |
-| DEC-25                            | `.github/scripts/review-signal-decision.test.mjs`, `.github/scripts/review-signal-workflow.test.mjs`, `.github/scripts/review-clear-workflow.test.mjs`, and review of owner, mixed-path and non-owner cases              | The review app clears a non-owner's React Native pull request (a write-access author's, a mixed-path one, or one whose file list cannot be read), a non-owner's React Native change (a design owner's low-risk one included) is not code-gated, an engineering owner's approval does not clear it, or a reviewer asks for an owner decision on an engineering owner's React Native-only pull request or skips it on a mixed one                                                                                                                                                                                                     |
+| DEC-25                            | `.github/scripts/review-signal-decision.test.mjs`, `review-signal-workflow.test.mjs`, `review-clear-workflow.test.mjs` and `ci-review-pass.test.mjs`; review of owner, mixed-path and non-owner cases                    | The review app clears a non-owner's React Native pull request (a write-access author's, a mixed-path one, or one whose file list cannot be read) or starts its heavy suites, a non-owner's React Native change (a design owner's low-risk one or a bot's included) is not code-gated, an engineering owner's approval does not clear it, or a reviewer asks for an owner decision on an engineering owner's React Native-only pull request or skips it on a mixed one                                                                                                                                                               |
 
 | Invariant            | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Failure signal                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

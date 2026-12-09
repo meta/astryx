@@ -90,12 +90,12 @@ Mixed code/spec changes keep full CI.
 
 ## Sources of truth
 
-| File                             | Meaning                                                                                                                              |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `.github/ENGOWNERS`              | Engineering team. Self-serve **code** and approve every spec kind.                                                                   |
-| `.github/DESIGNOWNERS`           | Design team. Self-serve **design** and approve visual specs. Checked first.                                                          |
-| `.github/CODEOWNERS` (`*` line)  | Who can **clear** the code gate (and native review requirement).                                                                     |
-| `REVIEW_APP` repository variable | The review app (exact `name[bot]` login) whose exact-head approval clears the code gate for write-access authors. Unset disables it. |
+| File                             | Meaning                                                                                                                                                               |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.github/ENGOWNERS`              | Engineering team. Self-serve **code** and approve every spec kind.                                                                                                    |
+| `.github/DESIGNOWNERS`           | Design team. Self-serve **design** and approve visual specs. Checked first.                                                                                           |
+| `.github/CODEOWNERS` (`*` line)  | Who can **clear** the code gate (and native review requirement).                                                                                                      |
+| `REVIEW_APP` repository variable | The review app (exact `name[bot]` login) whose exact-head approval clears the code gate for write-access authors, except on a React Native change. Unset disables it. |
 
 Author bucket is resolved in order: **design owner → eng owner → contributor.**
 A handle in `DESIGNOWNERS` is treated as a design owner even if also an eng
@@ -120,7 +120,8 @@ canary staging, so new components there are expected and never gate.
 - a public API surface change (a `src/**/index.ts(x)` barrel or a
   `package.json`)
 - any change under `packages/react-native/**` or `packages/react-native-expo/**`:
-  only an engineering owner's approval clears it, never the review app's
+  only an engineering owner's approval clears it, never the review app's, and
+  a bot's change there is not exempt
 - **plus:** _any_ PR from a contributor (see policy note below)
 
 **Design-affecting** (drives the advisory design label):
@@ -143,12 +144,13 @@ internal contributors' PRs. Owners still self-serve their own domain.
 ① PR opened / updated  ──pull_request_target──►  review-signal.yml : flag
      the review app (REVIEW_APP)? → pending until an eng owner approves the exact head
        (the trainer pass), then "Cleared by code-owner approval.", stop
-     other bot? → status success, exempt, stop
+     other bot, no React Native change? → status success, exempt, stop
      resolve author bucket (DESIGNOWNERS → ENGOWNERS → contributor)
      detect high-risk / design from changed paths (lab filtered out)
      read reviews → codeApproved / designApproved
        (code: ENGOWNER approval, or REVIEW_APP's latest exact-head
-        verdict approving when the author has write/admin permission)
+        verdict approving when the author has write/admin permission
+        and the PR changes no React Native package)
      effective gate = detected/contributor gate AND NOT owner AND NOT approved
        → labels: needs:code-review · needs:design-review (advisory) · community
        → request reviewers: CODEOWNERS (code) · DESIGNOWNERS (design)
@@ -162,7 +164,8 @@ internal contributors' PRs. Owners still self-serve their own domain.
    │ review-clear.yml  (workflow_run, base token) │  ← works for fork PRs
    └─────────────────────────────────────────────┘
      resolve the PR by the run's head_branch (head_sha points at main here)
-     entitled CODEOWNER approved, or REVIEW_APP approved a write-access author?
+     entitled CODEOWNER approved, or REVIEW_APP approved a write-access author
+     whose PR changes no React Native package (file list read in full)?
        → drop needs:code-review · status → success 🟢 · neutralize stale check
      effective changes requested / dismissed (owner, or the app for a
      write-access author), or an app-cleared gate no longer qualifies?
@@ -179,8 +182,8 @@ internal contributors' PRs. Owners still self-serve their own domain.
 approving-review count is required, so the status alone is the review gate.
 Because a required check blocks non-admin merges regardless of write access, a
 write-access author who is not an owner still needs an engineering owner's
-approval or the review app's exact-head approval. (Repo admins can still
-bypass.)
+approval or the review app's exact-head approval, and only an engineering
+owner's approval on a React Native change. (Repo admins can still bypass.)
 
 ### The spec decision status
 

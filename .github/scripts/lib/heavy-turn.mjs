@@ -12,8 +12,10 @@
  * passes the heavy turn (`heavyReviewPasses`): the spec half of the review
  * gate passes, and an engineering owner or the review app approved that exact
  * head. The app's approval counts for a write-access author and for a fork a
- * maintainer admitted with `ci:run`. The heavy turn clears no gate: merging
- * reads `review-required` (DEC-11, unchanged). Then the deferred run is run again
+ * maintainer admitted with `ci:run`, except on a pull request that changes the
+ * React Native packages, which only an engineering owner's approval starts.
+ * The heavy turn clears no gate: merging reads `review-required` (DEC-11,
+ * unchanged). Then the deferred run is run again
  * in full, and a later attempt runs every suite. merge-guard's pre-merge
  * re-run is such a later attempt too.
  */
@@ -179,6 +181,48 @@ export function ownerHandles(text) {
   );
 }
 
+/** GitHub lists at most this many files of a pull request. */
+const LISTED_FILES_LIMIT = 3000;
+
+/**
+ * Whether a pull request changes a path that only an engineering owner's
+ * approval clears (`needsEngineeringOwner`). A file list that cannot be read
+ * in full counts as such a change, so the review app's verdict never counts on
+ * a list it cannot see.
+ * @param {{
+ *   github: any,
+ *   owner: string,
+ *   repo: string,
+ *   pull: {number: number, changed_files?: number},
+ * }} input
+ */
+export async function changesEngineeringOwnerOnlyPaths({
+  github,
+  owner,
+  repo,
+  pull,
+}) {
+  try {
+    const files = await github.paginate(github.rest.pulls.listFiles, {
+      owner,
+      repo,
+      pull_number: pull.number,
+      per_page: 100,
+    });
+    if (
+      files.length >= LISTED_FILES_LIMIT ||
+      (Number.isInteger(pull.changed_files) &&
+        files.length !== pull.changed_files)
+    )
+      return true;
+    return reviewDecision.needsEngineeringOwner(
+      files.flatMap(file => [file.filename, file.previous_filename]),
+    );
+  } catch {
+    return true;
+  }
+}
+
 /**
  * Whether a pull request's review passes at its head, as
  * architecture:knowledge-contracts DEC-11 reads the gate: `review-required`
@@ -226,6 +270,9 @@ export async function reviewPasses({
       // An unreadable permission leaves the app's verdict without effect.
     }
   }
+  const engineeringOwnerOnly =
+    authorHasWrite &&
+    (await changesEngineeringOwnerOnlyPaths({github, owner, repo, pull}));
   return reviewDecision.resolveReviewApprovals({
     reviews,
     headSha: sha,
@@ -239,6 +286,7 @@ export async function reviewPasses({
     designOwners: [],
     reviewApp: app,
     authorHasWrite,
+    engineeringOwnerOnly,
   }).codeApproved;
 }
 
@@ -298,7 +346,8 @@ export function reviewAppOn(value) {
  * `review-required`. The spec half of the review gate passes at the head, and a
  * review of that exact head approves the code: an engineering owner, or the
  * review app's latest verdict when the author has write access or the pull
- * request comes from a fork a maintainer admitted with `ci:run`. The workflow
+ * request comes from a fork a maintainer admitted with `ci:run`, unless the
+ * pull request changes the React Native packages. The workflow
  * token cannot see a reader's access (a private organization member shows as
  * a contributor), so the maintainer's label is the access signal. The author's
  * own review never counts.
@@ -366,6 +415,9 @@ export async function heavyReviewPasses({
         number: pull.number,
       });
   }
+  const engineeringOwnerOnly =
+    appCounts &&
+    (await changesEngineeringOwnerOnlyPaths({github, owner, repo, pull}));
   const headPushedAt = await reviewDecision.readHeadPushedAt({
     github,
     owner,
@@ -380,11 +432,15 @@ export async function heavyReviewPasses({
     designOwners: [],
     reviewApp: app,
     authorHasWrite: appCounts,
+    engineeringOwnerOnly,
   }).codeApproved;
+  const appVerdict = engineeringOwnerOnly
+    ? "the review app's verdict does not count on a React Native change"
+    : `the review app's verdict ${appCounts ? 'counts' : 'does not count'} for this author`;
   onReason(
     approved
       ? 'an approval of this head counts'
-      : `no approval of this head since its push (${headPushedAt ?? 'unknown'}) counts; ${app ? `the review app's verdict ${appCounts ? 'counts' : 'does not count'} for this author` : 'the review app is off'}`,
+      : `no approval of this head since its push (${headPushedAt ?? 'unknown'}) counts; ${app ? appVerdict : 'the review app is off'}`,
   );
   return approved;
 }

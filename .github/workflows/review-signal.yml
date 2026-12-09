@@ -354,51 +354,6 @@ jobs:
               return gate;
             }
 
-            // Bot PRs: no gate, no community label. Set the check to success so
-            // a required "review-required" doesn't block them, drop any stray
-            // gate/community labels, and stop. A pull request the review app
-            // opens instead waits for a trainer pass (spec:AST-030 FR15).
-            if (authorIsBot) {
-              core.info(`@${author} is a bot — exempt from review gates.`);
-              const current = pr.labels.map((l) => l.name);
-              for (const name of [CODE, DESIGN, COMMUNITY]) {
-                if (current.includes(name)) {
-                  try {
-                    await github.rest.issues.removeLabel({
-                      owner, repo, issue_number: pr.number, name,
-                    });
-                  } catch (e) {
-                    core.warning(`Could not remove ${name}: ${e.message}`);
-                  }
-                }
-              }
-              if (reviewDecision.needsTrainerPass({author, reviewApp: process.env.REVIEW_APP})) {
-                let passed = false;
-                try {
-                  const reviews = await github.paginate(github.rest.pulls.listReviews, {
-                    owner, repo, pull_number: pr.number, per_page: 100,
-                  });
-                  const headPushedAt = await reviewDecision.readHeadPushedAt({
-                    github, owner, repo, sha: pr.head.sha,
-                  });
-                  passed = reviewDecision.trainerPassed({reviews, headSha: pr.head.sha, headPushedAt, engOwners});
-                } catch (e) {
-                  core.warning(`Could not read exact-head reviews; the trainer pass stays pending: ${e.message}`);
-                }
-                core.info(`@${author} is the review app — trainer pass ${passed ? 'given' : 'pending'}.`);
-                await publishReviewGate(
-                  !passed,
-                  passed
-                    ? reviewDecision.OWNER_CLEARED_TEXT
-                    : reviewDecision.TRAINER_WAITING_TEXT,
-                );
-                return;
-              }
-              await publishReviewGate(false, 'Automated (bot) PR — exempt from code review.');
-              return;
-            }
-
-
             // --- Changed files, at the event's head. ---
             // The status and its diff always describe the event's head: the
             // compare of the event's base and head SHAs names that head's
@@ -440,6 +395,56 @@ jobs:
             const {files, hasSafeBoundaryRename, paths} =
               reviewDecision.classifyReviewSignalPaths(allFiles);
             const isSafeSpace = reviewDecision.isSafeSpace;
+
+            // Bot PRs: no gate, no community label. Set the check to success so
+            // a required "review-required" doesn't block them, drop any stray
+            // gate/community labels, and stop. A pull request the review app
+            // opens instead waits for a trainer pass (spec:AST-030 FR15). A
+            // bot's change to the React Native packages is not exempt: only an
+            // engineering owner clears it, so it takes the gate below.
+            const botNeedsEngineeringOwner =
+              authorIsBot &&
+              !reviewDecision.needsTrainerPass({author, reviewApp: process.env.REVIEW_APP}) &&
+              reviewDecision.needsEngineeringOwner(paths);
+            if (authorIsBot && !botNeedsEngineeringOwner) {
+              core.info(`@${author} is a bot — exempt from review gates.`);
+              const current = pr.labels.map((l) => l.name);
+              for (const name of [CODE, DESIGN, COMMUNITY]) {
+                if (current.includes(name)) {
+                  try {
+                    await github.rest.issues.removeLabel({
+                      owner, repo, issue_number: pr.number, name,
+                    });
+                  } catch (e) {
+                    core.warning(`Could not remove ${name}: ${e.message}`);
+                  }
+                }
+              }
+              if (reviewDecision.needsTrainerPass({author, reviewApp: process.env.REVIEW_APP})) {
+                let passed = false;
+                try {
+                  const reviews = await github.paginate(github.rest.pulls.listReviews, {
+                    owner, repo, pull_number: pr.number, per_page: 100,
+                  });
+                  const headPushedAt = await reviewDecision.readHeadPushedAt({
+                    github, owner, repo, sha: pr.head.sha,
+                  });
+                  passed = reviewDecision.trainerPassed({reviews, headSha: pr.head.sha, headPushedAt, engOwners});
+                } catch (e) {
+                  core.warning(`Could not read exact-head reviews; the trainer pass stays pending: ${e.message}`);
+                }
+                core.info(`@${author} is the review app — trainer pass ${passed ? 'given' : 'pending'}.`);
+                await publishReviewGate(
+                  !passed,
+                  passed
+                    ? reviewDecision.OWNER_CLEARED_TEXT
+                    : reviewDecision.TRAINER_WAITING_TEXT,
+                );
+                return;
+              }
+              await publishReviewGate(false, 'Automated (bot) PR — exempt from code review.');
+              return;
+            }
 
             // Two DIFFERENT categories — do not conflate them:
             //
@@ -651,7 +656,7 @@ jobs:
             // appearance-only exception below is available only to a DESIGNOWNER;
             // external contributors stay in the normal contribution flow.
             const authorIsOwner = authorIsEng || authorIsDesign;
-            if (!authorIsOwner) codeReasons.push('community contribution');
+            if (!authorIsOwner && !authorIsBot) codeReasons.push('community contribution');
 
             const onlyCoreVisualChange =
               codeReasons.length === 1 && codeReasons[0] === 'core visual change';
@@ -797,7 +802,7 @@ jobs:
             // on the eng or design team, so the contribution queue is filterable
             // (label:community) separately from the review gates. Absence = team.
             // (authorIsOwner is defined above.)
-            if (!authorIsOwner && !current.includes(COMMUNITY)) toAdd.push(COMMUNITY);
+            if (!authorIsOwner && !authorIsBot && !current.includes(COMMUNITY)) toAdd.push(COMMUNITY);
             if (toAdd.length) {
               await github.rest.issues.addLabels({
                 owner, repo, issue_number: pr.number, labels: toAdd,

@@ -817,6 +817,43 @@ describe('review-signal: only an engineering owner clears a React Native change'
     ]);
   });
 
+  it("gates a bot's change there, which elsewhere is exempt", async () => {
+    const {mutations} = await runSignal({
+      eventName: 'pull_request_target',
+      author: {login: 'dependabot[bot]', type: 'Bot'},
+      files: [
+        {filename: 'packages/react-native/package.json', status: 'modified'},
+      ],
+      reviewApp: APP,
+    });
+
+    expect(gateStatus(mutations)).toEqual([
+      {
+        state: 'pending',
+        description:
+          'Waiting on code review: public API surface change, React Native package',
+      },
+    ]);
+    expect(mutations.removeLabel).not.toHaveBeenCalledWith(
+      expect.objectContaining({name: 'needs:code-review'}),
+    );
+  });
+
+  it("clears a bot's change there on an engineering owner's approval", async () => {
+    const {mutations} = await runSignal({
+      eventName: 'pull_request_target',
+      author: {login: 'dependabot[bot]', type: 'Bot'},
+      files: [
+        {filename: 'packages/react-native/package.json', status: 'modified'},
+      ],
+      reviews: [ownerApproval],
+    });
+
+    expect(gateStatus(mutations)).toEqual([
+      {state: 'success', description: 'Cleared by code-owner approval.'},
+    ]);
+  });
+
   it("clears with an engineering owner's exact-head approval", async () => {
     const {mutations} = await runSignal({
       eventName: 'pull_request_target',
