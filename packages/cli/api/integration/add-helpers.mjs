@@ -66,6 +66,18 @@ export function findPackageDir(startDir) {
  */
 
 /**
+ * The package.json `exports` key and target for one public entry, as add
+ * writes them.
+ * @param {PackageExportEntry} entry
+ * @returns {[string, string]}
+ */
+export function exportEntryPair({subpath, target}) {
+  const normalize = (/** @type {string} */ value) =>
+    projectPath(value).replace(/^\.\//u, '').replace(/\/$/u, '');
+  return [`./${normalize(subpath)}`, `./${normalize(target)}`];
+}
+
+/**
  * @typedef {object} PackageJsonUpdateOptions
  * @property {boolean} [createExports] create a subpath map when the package has
  *   no exports field
@@ -162,9 +174,8 @@ export function packageJsonFilesUpdate(
       exportsMap = hasConditions ? {'.': authored} : {...authored};
     }
 
-    for (const {subpath, target} of publicExports) {
-      const key = `./${normalize(subpath)}`;
-      const value = `./${normalize(target)}`;
+    for (const entry of publicExports) {
+      const [key, value] = exportEntryPair(entry);
       if (Object.prototype.hasOwnProperty.call(exportsMap, key)) {
         if (exportsMap[key] !== value) {
           throw new AstryxError(
@@ -532,11 +543,13 @@ export function receipt(
  * The note for a public import the package does not export. Without an
  * `exports` map, add writes no export entry, and the extensionless import
  * does not resolve from the packed package, so `integration verify` fails.
+ * A map makes every path it does not list private, so the note keeps the
+ * package's `main` and says to list its other entry points.
  * @param {string} packageFile
  * @param {PackageExportEntry} entry
  * @returns {string[]} one note, or none when package.json has an `exports` map
  */
-export function missingExportNotes(packageFile, {subpath, target}) {
+export function missingExportNotes(packageFile, entry) {
   /** @type {any} */
   let pkg;
   try {
@@ -546,10 +559,17 @@ export function missingExportNotes(packageFile, {subpath, target}) {
   }
   if (pkg == null || typeof pkg !== 'object' || pkg.exports !== undefined)
     return [];
-  const key = `./${projectPath(subpath).replace(/^\.\//u, '')}`;
-  const value = `./${projectPath(target).replace(/^\.\//u, '')}`;
+  const pairs = [
+    ...(typeof pkg.main === 'string'
+      ? [['.', `./${projectPath(pkg.main).replace(/^\.\//u, '')}`]]
+      : []),
+    exportEntryPair(entry),
+  ];
+  const map = pairs
+    .map(([key, value]) => `${JSON.stringify(key)}: ${JSON.stringify(value)}`)
+    .join(', ');
   return [
-    `package.json has no "exports" map, so the import does not resolve and integration verify fails. Add "exports": {${JSON.stringify(key)}: ${JSON.stringify(value)}} to package.json.`,
+    `package.json has no "exports" map, so the import does not resolve and integration verify fails. Add "exports": {${map}} to package.json. The map makes every path it does not list private, so also list each other path apps import from the package.`,
   ];
 }
 

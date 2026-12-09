@@ -127,6 +127,8 @@ describe('integration authoring CLI', () => {
       tmpDir,
     );
     expect(added.status).toBe(0);
+    // The receipt says so first, and names the entry to add.
+    expect(parseEnvelope(added.stdout).data.notes).toHaveLength(1);
 
     const checked = await runCli(['integration', 'verify', '--json'], tmpDir);
     // Without an exports map, the extensionless import cannot resolve —
@@ -317,6 +319,17 @@ describe('integration authoring CLI', () => {
     const flagOnly = await runCli(['integration', '--bogus'], tmpDir);
     expect(flagOnly.status).not.toBe(0);
     expect(flagOnly.stderr).toContain("unknown option '--bogus'");
+  });
+
+  it('prints the missing exports entry as a [next] line', async () => {
+    const added = await runCli(
+      ['integration', 'add', 'component', 'AcmeWidget'],
+      tmpDir,
+    );
+    expect(added.status).toBe(0);
+    expect(added.stdout).toContain(
+      '[next] package.json has no "exports" map, so the import does not resolve and integration verify fails. Add "exports": {"./components/AcmeWidget": "./components/AcmeWidget.tsx"} to package.json.',
+    );
   });
 
   it('refuses kind-specific options on another kind', async () => {

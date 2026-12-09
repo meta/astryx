@@ -42,7 +42,7 @@ export const docs = {
           type: 'list',
           style: 'unordered',
           items: [
-            '`integration add` writes this entry when `package.json` has an `exports` map ({@link generic:start-a-template}). Without a map it writes nothing, because creating one would make existing deep imports private. Add the map yourself, then the entry.',
+            '`integration add` writes this entry when `package.json` has an `exports` map ({@link generic:start-a-template}). Without a map it writes nothing, because creating one would make existing deep imports private, and the receipt names the entry as text to copy. Add the map yourself, then the entry.',
             'Keep the public path without `.tsx`. Only the target file ends in `.tsx`.',
             'Do not point the entry at a barrel file that loses the template default export.',
           ],

@@ -143,8 +143,21 @@ describe('integrationAdd component', () => {
     expect(pkg.exports).toBeUndefined();
     // The receipt names the export entry the import needs.
     expect(result.data.notes).toEqual([
-      'package.json has no "exports" map, so the import does not resolve and integration verify fails. Add "exports": {"./components/MyWidget": "./components/MyWidget.tsx"} to package.json.',
+      'package.json has no "exports" map, so the import does not resolve and integration verify fails. Add "exports": {"./components/MyWidget": "./components/MyWidget.tsx"} to package.json. The map makes every path it does not list private, so also list each other path apps import from the package.',
     ]);
+  });
+
+  it("keeps the package's main in the exports map the note names", async () => {
+    fs.writeFileSync(
+      path.join(tmpDir, 'package.json'),
+      `${JSON.stringify({name: '@acme/integration', version: '1.0.0', main: 'index.js'}, null, 2)}\n`,
+    );
+
+    const result = await integrationAddComponent('MyWidget', {cwd: tmpDir});
+
+    expect(result.data.notes?.[0]).toContain(
+      'Add "exports": {".": "./index.js", "./components/MyWidget": "./components/MyWidget.tsx"} to package.json.',
+    );
   });
 
   it('adds no note when the package has an exports map', async () => {
@@ -573,7 +586,7 @@ describe('integrationAdd template', () => {
     const result = await integrationAddTemplate('acme-page', {cwd: tmpDir});
 
     expect(result.data.notes).toEqual([
-      'package.json has no "exports" map, so the import does not resolve and integration verify fails. Add "exports": {"./templates/acme-page": "./templates/acme-page.tsx"} to package.json.',
+      'package.json has no "exports" map, so the import does not resolve and integration verify fails. Add "exports": {"./templates/acme-page": "./templates/acme-page.tsx"} to package.json. The map makes every path it does not list private, so also list each other path apps import from the package.',
     ]);
   });
 
