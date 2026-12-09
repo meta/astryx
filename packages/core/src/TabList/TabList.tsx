@@ -161,8 +161,8 @@ export interface TabListProps extends Omit<BaseProps<HTMLElement>, 'onChange'> {
    * What happens when the tabs are wider than the strip.
    *
    * `'auto'` lets the component choose; today it always scrolls. `'scroll'`
-   * scrolls the tabs horizontally, with edge fades and — for pointers that
-   * can hover — arrow affordances. `'visible'` turns overflow handling off and
+   * scrolls the tabs horizontally, with edge fades and arrow buttons.
+   * `'visible'` turns overflow handling off and
    * lets the tabs spill out of the strip.
    *
    * The selected tab is always scrolled back into view.
@@ -328,13 +328,10 @@ const styles = stylex.create({
   arrow: {
     position: 'absolute',
     insetBlockStart: 0,
-    // A pointer-only affordance: keyboard and assistive-technology users move
-    // through the strip with the arrow keys, which scrolls the focused tab
-    // into view on its own.
-    display: {
-      default: 'none',
-      '@media (hover: hover)': 'flex',
-    },
+    // A pointer affordance on every device: keyboard and assistive-technology
+    // users move through the strip with the arrow keys, which scrolls the
+    // focused tab into view on its own.
+    display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 0,
