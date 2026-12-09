@@ -1451,7 +1451,6 @@ export function useSheetGestures({
         // In the dismiss zone: no magnet, so it doesn't fight a drag-to-close.
         next = raw;
       } else {
-        // Between detents: magnetically ease toward a nearby one.
         next = magnetize(raw, offsets);
       }
       // Dragging above the base restores the full layout height below the
@@ -1656,7 +1655,6 @@ export function useSheetGestures({
     // armed at `touchstart`. That drag never cancelled the native scroll, so
     // it has to yield again if the finger comes back down.
     promotedAtContentEnd: boolean;
-    // Null while no hold is set.
     releaseContentHold: (() => void) | null;
     // The finger's positions since it landed, for the release velocity of a
     // drag that this touch begins.

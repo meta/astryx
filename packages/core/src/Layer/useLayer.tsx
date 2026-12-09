@@ -120,7 +120,6 @@ const styles = stylex.create({
   scrollsOnOverflow: {
     overflowY: 'auto',
   },
-  // Base reset for all layers
   base: {
     marginBlockStart: 0,
     marginBlockEnd: 0,
@@ -136,7 +135,6 @@ const styles = stylex.create({
     // Override browser default [popover] background (canvas color)
     backgroundColor: 'transparent',
   },
-  // Fixed positioning mode
   fixed: {
     position: 'fixed',
   },
@@ -2748,7 +2746,6 @@ function useLayerImplementation(
     });
   }, [isOpen, mode, keepsAnchorClear, mountGeneration, onPlacedAfreshRef]);
 
-  // Render function for context mode
   const renderContext = useCallback(
     (children: ReactNode, props?: InternalContextRenderProps) => {
       const {
@@ -2910,7 +2907,6 @@ function useLayerImplementation(
     ],
   );
 
-  // Render function for fixed mode
   const renderFixed = useCallback(
     (children: ReactNode, props: FixedRenderProps) => {
       const {
@@ -2921,7 +2917,6 @@ function useLayerImplementation(
         style: extraStyle,
       } = props;
 
-      // Dynamic position values
       const positionStyle: React.CSSProperties = {
         top: y,
         left: x,
