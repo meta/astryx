@@ -20,8 +20,6 @@ import {
   getAllHookNames,
 } from '../../foundation/discovery/hook-discovery.mjs';
 import {loadDocs} from '../../foundation/discovery/component-loader.mjs';
-import {findIntegrationComponentDoc} from '../../foundation/discovery/component-discovery.mjs';
-import {Project} from '../../foundation/config/project.mjs';
 import {CORE_PROVIDER_ID} from '../../foundation/identity/providers.mjs';
 import {levenshteinDistance} from '../../foundation/text/string-utils.mjs';
 import {AstryxError, coreDirOrThrow} from '../error.mjs';
@@ -55,8 +53,8 @@ export function resolveCoreDir(cwd) {
  * @param {{zh?: boolean, lang?: string|null, cwd?: string}} [opts]
  * @returns {Promise<import('./hook.type.mjs').HookDoc>}
  */
-export async function resolveHookDoc(coreDir, name, options = {}) {
-  return (await resolveHook(coreDir, name, options)).docs;
+export async function resolveHookDoc(coreDir, name, opts = {}) {
+  return (await resolveHook(coreDir, name, opts)).docs;
 }
 
 /**
@@ -72,11 +70,14 @@ export async function resolveHook(
   name,
   {zh = false, lang = null, cwd = process.cwd()} = {},
 ) {
-  const docPath = findHookDoc(coreDir, name);
-  const integrationHook = docPath
+  // Core's exact or case-folded match, then an integration's, and only then
+  // Core's near name, so a near name never hides an integration's hook.
+  const exact = findHookDoc(coreDir, name, {fuzzy: false});
+  const integrationHook = exact
     ? null
     : await findIntegrationHook(name, {zh, lang, cwd});
   if (integrationHook) return integrationHook;
+  const docPath = exact ?? findHookDoc(coreDir, name);
 
   if (!docPath) {
     // Fuzzy search for suggestions
@@ -110,24 +111,56 @@ export async function resolveHook(
 
 /**
  * The hook doc (`type: 'function'`) an installed integration documents under
- * `name`, with the integration's package, or null.
+ * `name`, matched as Core matches its hooks (exact, then with `use`, then
+ * folding case), with the integration's package, or null. A doc that fails to
+ * load is skipped, so a broken integration does not fail the read.
  * @param {string} name
  * @param {{zh: boolean, lang: string|null, cwd: string}} opts
  * @returns {Promise<{docs: import('./hook.type.mjs').HookDoc, package: string} | null>}
  */
 async function findIntegrationHook(name, {zh, lang, cwd}) {
   let integrations;
+  let discovery;
   try {
+    const [{Project}, componentDiscovery] = await Promise.all([
+      import('../../foundation/config/project.mjs'),
+      import('../../foundation/discovery/component-discovery.mjs'),
+    ]);
+    discovery = componentDiscovery;
     integrations = (await Project.load(cwd)).loadedIntegrations;
   } catch {
     return null;
   }
+  const bare = name.replace(/^use/, '');
+  const withUse = 'use' + bare.charAt(0).toUpperCase() + bare.slice(1);
+  const wanted = new Set([name.toLowerCase(), withUse.toLowerCase()]);
   for (const integration of integrations) {
-    const docPath = findIntegrationComponentDoc(integration, name);
-    if (!docPath) continue;
-    const docs = await loadDocs(docPath, {zh, lang, root: 'hooks'});
-    if (docs?.type === 'function' && docs.name === name) {
-      return {docs, package: integration.name};
+    /** @type {string[]} */
+    const docPaths = [];
+    for (const candidate of new Set([name, withUse])) {
+      const found = discovery.findIntegrationComponentDoc(
+        integration,
+        candidate,
+      );
+      if (found) docPaths.push(found);
+    }
+    discovery.forEachIntegrationDoc(integration.components, (docPath, stem) => {
+      if (wanted.has(stem.toLowerCase())) docPaths.push(docPath);
+    });
+    for (const docPath of new Set(docPaths)) {
+      let docs;
+      try {
+        docs = await loadDocs(docPath, {zh, lang, root: 'hooks'});
+      } catch {
+        continue;
+      }
+      if (
+        docs?.type === 'function' &&
+        typeof docs.name === 'string' &&
+        wanted.has(docs.name.toLowerCase())
+      ) {
+        return {docs, package: integration.name};
+      }
     }
   }
   return null;

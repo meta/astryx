@@ -216,9 +216,11 @@ function readHookKeywords(docPath) {
  *
  * @param {string | null} coreDir null in a run that reads no Core
  * @param {string} name - Hook name (e.g. 'useMediaQuery', 'MediaQuery', 'mediaquery')
+ * @param {{fuzzy?: boolean}} [options] - `fuzzy: false` skips the near-name
+ *   fallback, so only an exact or case-folded name matches
  * @returns {string|null} Path to the .doc.mjs file, or null
  */
-export function findHookDoc(coreDir, name) {
+export function findHookDoc(coreDir, name, {fuzzy = true} = {}) {
   if (coreDir == null) return null;
   const srcDir = path.join(coreDir, 'src');
   const hooksDir = path.join(srcDir, 'hooks');
@@ -259,6 +261,8 @@ export function findHookDoc(coreDir, name) {
       if (found) return found;
     }
   }
+
+  if (!fuzzy) return null;
 
   // 4. Fuzzy fallback: levenshtein distance on discovered hooks
   const allHooks = discoverHooks(coreDir);

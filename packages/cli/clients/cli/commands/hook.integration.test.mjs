@@ -56,6 +56,25 @@ beforeAll(() => {
       '',
     ].join('\n'),
   );
+  // One edit from Core's useFocusTrap, and without an importPath.
+  fs.writeFileSync(
+    path.join(hookDir, 'useFocusTraps.doc.mjs'),
+    [
+      'export default {',
+      "  type: 'function',",
+      "  name: 'useFocusTraps',",
+      "  usage: {description: 'Traps focus in several regions.'},",
+      "  params: [{name: 'regions', type: 'number', description: 'How many regions.'}],",
+      '  returns: [],',
+      '};',
+      '',
+    ].join('\n'),
+  );
+  // A doc that fails to load.
+  fs.writeFileSync(
+    path.join(hookDir, 'Gadget.doc.mjs'),
+    "import './missing-module.mjs';\nexport default {name: 'Gadget'};\n",
+  );
 });
 
 afterAll(() => {
@@ -91,6 +110,36 @@ describe('hook <name> reads an integration hook doc', () => {
     expect(run.code, run.stderr).toBe(0);
     expect(run.stdout).toContain('package: @test/widgets');
     expect(run.stdout).toContain('# useWidgetState');
+  });
+
+  it('folds case as Core does', async () => {
+    const run = await runCli(['hook', 'usewidgetstate', '--json'], fixtureDir);
+    expect(run.code, run.stderr).toBe(0);
+    expect(JSON.parse(run.stdout).data.name).toBe('useWidgetState');
+  });
+
+  it('prefers the integration hook to a near Core name', async () => {
+    const run = await runCli(['hook', 'useFocusTraps', '--json'], fixtureDir);
+    expect(run.code, run.stderr).toBe(0);
+    const result = JSON.parse(run.stdout);
+    expect(result.package).toBe('@test/widgets');
+    expect(result.data.name).toBe('useFocusTraps');
+  });
+
+  it('imports a hook without importPath from its package', async () => {
+    const run = await runCli(
+      ['hook', 'useFocusTraps', '--detail', 'compact'],
+      fixtureDir,
+    );
+    expect(run.code, run.stderr).toBe(0);
+    expect(run.stdout).toContain("from '@test/widgets'");
+    expect(run.stdout).not.toContain('@astryxdesign/core/hooks');
+  });
+
+  it('skips a doc that fails to load', async () => {
+    const run = await runCli(['hook', 'Gadget', '--json'], fixtureDir);
+    expect(run.code).toBe(1);
+    expect(JSON.parse(run.stdout).code).toBe('ERR_UNKNOWN_HOOK');
   });
 
   it('still reads a Core hook as Core’s', async () => {
