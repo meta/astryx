@@ -18,6 +18,7 @@ import {
   BRANCH,
   MIN_RECORDED_SHARE,
   earlyWarning,
+  prBody,
   legLogs,
   main,
   refreshReasons,
@@ -112,12 +113,29 @@ describe('the accessibility contract record refresh workflow', () => {
   });
 
   it('regenerates only when the check says so, and pushes only a changed record', () => {
+    const check = job.steps.find(step => step.id === 'check');
+    expect(check.run).toBe(
+      'node .github/scripts/a11y-record-refresh.mjs check --log "$RUNNER_TEMP/release-run.log" --reasons "$RUNNER_TEMP/refresh-reasons.json" --github-output',
+    );
     const record = job.steps.find(step => step.id === 'record');
     expect(record.if).toBe("steps.check.outputs.refresh == 'true'");
+    expect(record.run).toContain(
+      'node .github/scripts/a11y-record-refresh.mjs regenerate --log "$RUNNER_TEMP/release-run.log"',
+    );
+    // `changed` is true exactly when the record differs.
+    expect(record.run).toMatch(
+      /if git diff --quiet -- \.github\/a11y-contract-durations\.json; then\s+echo "changed=false" >> "\$GITHUB_OUTPUT"\s+else\s+echo "changed=true" >> "\$GITHUB_OUTPUT"\s+fi/,
+    );
     const push = job.steps.find(step =>
       (step.name ?? '').startsWith('Push the record'),
     );
     expect(push.if).toBe("steps.record.outputs.changed == 'true'");
+    expect(push.run).toContain('git add .github/a11y-contract-durations.json');
+    expect(push.run).toContain(
+      'node .github/scripts/a11y-record-refresh.mjs pr --run-url "$RUN_URL" --reasons "$RUNNER_TEMP/refresh-reasons.json"',
+    );
+    // Only the script opens a pull request, and it reuses the open one.
+    expect(workflowText).not.toContain('gh pr create');
   });
 
   it('pushes only its fixed branch, never main, and fails on nothing it finds', () => {
@@ -250,9 +268,13 @@ describe('the check command', () => {
     fs.writeFileSync(path.join(dir, 'run.log'), run(names));
     const output = path.join(dir, 'output');
     fs.writeFileSync(output, '');
+    const summary = path.join(dir, 'summary');
+    fs.writeFileSync(summary, '');
     const saved = process.env.GITHUB_OUTPUT;
+    const savedSummary = process.env.GITHUB_STEP_SUMMARY;
     const log = console.log;
     process.env.GITHUB_OUTPUT = output;
+    process.env.GITHUB_STEP_SUMMARY = summary;
     console.log = () => {};
     try {
       const code = main(
@@ -268,6 +290,8 @@ describe('the check command', () => {
       );
       expect(code).toBe(0);
       expect(fs.readFileSync(output, 'utf8')).toBe('refresh=true\n');
+      // The step summary names the heaviest unrecorded files.
+      expect(fs.readFileSync(summary, 'utf8')).toContain(spec('C0'));
       expect(
         JSON.parse(fs.readFileSync(path.join(dir, 'reasons.json'), 'utf8'))
           .coverage,
@@ -275,9 +299,47 @@ describe('the check command', () => {
     } finally {
       if (saved === undefined) delete process.env.GITHUB_OUTPUT;
       else process.env.GITHUB_OUTPUT = saved;
+      if (savedSummary === undefined) delete process.env.GITHUB_STEP_SUMMARY;
+      else process.env.GITHUB_STEP_SUMMARY = savedSummary;
       console.log = log;
       fs.rmSync(dir, {recursive: true, force: true});
     }
+  });
+});
+
+describe('the regenerate command and the pull request body', () => {
+  it('writes the record and exits 0', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'a11y-refresh-'));
+    const durations = path.join(dir, 'durations.json');
+    fs.writeFileSync(durations, JSON.stringify({seconds: {}, tests: {}}));
+    fs.writeFileSync(path.join(dir, 'run.log'), run(['A']));
+    const log = console.log;
+    console.log = () => {};
+    try {
+      expect(
+        main(['regenerate', '--log', path.join(dir, 'run.log')], {durations}),
+      ).toBe(0);
+      const written = JSON.parse(fs.readFileSync(durations, 'utf8'));
+      expect(written.seconds[spec('A')]).toBe(10);
+      expect(written.tests[`${spec('A')}${D}renders`]).toBe(10);
+    } finally {
+      console.log = log;
+      fs.rmSync(dir, {recursive: true, force: true});
+    }
+  });
+
+  it('names the heaviest unrecorded files in the pull request body', () => {
+    const names = Array.from({length: 20}, (_, i) => `C${i}`);
+    const seconds = Object.fromEntries(
+      names.slice(2).map(name => [spec(name), 10]),
+    );
+    const reasons = refreshReasons({
+      recorded: {seconds},
+      log: run(names),
+    });
+    const body = prBody({reasons, runUrl: 'https://example.invalid/run'});
+    expect(body).toContain(spec('C0'));
+    expect(body).toContain('18 of the 20');
   });
 });
 
