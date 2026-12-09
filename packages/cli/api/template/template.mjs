@@ -20,9 +20,13 @@ import {
   discoverAllResolved,
   discoverAllUnresolved,
   pkgOf,
-  templateLookupIds,
+  matchTemplateName,
 } from '../../foundation/discovery/template-adapter.mjs';
-import {quoteCommandArgument} from '../../foundation/env/package-manager.mjs';
+import {
+  docPackageManager,
+  quoteCommandArgument,
+  runWithDocPackageManager,
+} from '../../foundation/env/package-manager.mjs';
 import {AstryxError} from '../error.mjs';
 import {ERROR_CODES} from '../../foundation/response/error-codes.mjs';
 import {orderByAffinity} from '../../foundation/text/suggest-order.mjs';
@@ -31,7 +35,12 @@ import {templateShow} from './show/show.mjs';
 import {templateSkeleton} from './skeleton/skeleton.mjs';
 import {templateCopy} from './copy/copy.mjs';
 import {templateCdn} from './cdn/cdn.mjs';
-import {loadTemplateIconSets, withOtherCommandHint} from './_adapter.mjs';
+import {
+  linkTemplateDescriptions,
+  loadComponentLookup,
+  loadTemplateIconSets,
+  withOtherCommandHint,
+} from './_adapter.mjs';
 
 // Re-export the shared discovery/IO + cross-command helpers so this module
 // stays the single import surface for the template family (same exports as
@@ -113,6 +122,22 @@ function eachAlone(mode, name, targetPath, packageFilter) {
  * @returns {Promise<{type: string, data: unknown}>}
  */
 export async function template(name, options = {}) {
+  // Doc `{@pm}` steps in a description render for the project the call
+  // names, as search's do.
+  const dir = options.cwd ?? process.cwd();
+  return runWithDocPackageManager(
+    docPackageManager(dir),
+    () => templateRead(name, options),
+    dir,
+  );
+}
+
+/**
+ * The template call itself, inside its project's package-manager scope.
+ * @param {string | undefined} name
+ * @param {Parameters<typeof template>[1]} options
+ */
+async function templateRead(name, options = {}) {
   const {
     list = false,
     skeleton = false,
@@ -188,7 +213,10 @@ export async function template(name, options = {}) {
         : await discoverAll(cwd);
 
   if (list || (!name && !skeleton)) {
-    return templateList(templates, {type, package: packageFilter});
+    return linkTemplateDescriptions(
+      templateList(templates, {type, package: packageFilter}),
+      cwd,
+    );
   }
 
   // Resolve `name` to a single template. Without an explicit package, an active
@@ -198,15 +226,9 @@ export async function template(name, options = {}) {
   let pool = templates;
   if (type) pool = pool.filter(t => t.type === type);
   if (packageFilter) pool = pool.filter(t => pkgOf(t) === packageFilter);
-  // With no name there is nothing to replace; `--skeleton` alone must still
-  // fail as an unknown template.
-  const replacements =
-    packageFilter || name == null ? [] : pool.filter(t => t.replaces === name);
   let candidates = packageFilter
     ? pool.filter(t => t.dirName === (name ?? ''))
-    : replacements.length > 0
-      ? replacements
-      : pool.filter(t => templateLookupIds(t).includes(name ?? ''));
+    : matchTemplateName(pool, name ?? '');
 
   // A rejected same-id declaration must not displace Core for the bare command,
   // but a different-kind integration template remains reachable with --type.
@@ -259,14 +281,22 @@ export async function template(name, options = {}) {
   const match = candidates[0];
 
   if (skeleton) {
-    return templateSkeleton(match, templates);
+    return linkTemplateDescriptions(templateSkeleton(match, templates), cwd);
   }
 
   // The project's icon set decides how the template's icons are written
   // (AST-084 FR9): both the printed source and the copied file follow it.
-  const iconSets = await loadTemplateIconSets(cwd);
+  // The components it names for one `astryx component` read are the ones
+  // that command answers in this project.
+  const [iconSets, components] = await Promise.all([
+    loadTemplateIconSets(cwd),
+    loadComponentLookup(cwd),
+  ]);
   if (show || !targetPath) {
-    return templateShow(match, {iconSets});
+    return linkTemplateDescriptions(
+      templateShow(match, {iconSets, components}),
+      cwd,
+    );
   }
 
   // The command as typed selects the same template again, an integration
@@ -276,5 +306,17 @@ export async function template(name, options = {}) {
     type ? ` --type ${type}` : '',
     packageFilter ? ` --package ${packageFilter}` : '',
   ].join('');
-  return templateCopy(match, {targetPath, cwd, overwrite, iconSets, command});
+  return templateCopy(match, {
+    targetPath,
+    cwd,
+    overwrite,
+    iconSets,
+    components,
+    command,
+    // An integration that replaces this id, even when the Core original is
+    // asked for by package.
+    replaced: templates.some(
+      t => t.replaces === match.dirName && !t.replacementRejected,
+    ),
+  });
 }

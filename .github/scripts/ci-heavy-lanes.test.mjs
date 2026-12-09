@@ -9,7 +9,10 @@
  * @position Node contracts for AST-030 FR12 and DEC-7
  */
 
+import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {describe, expect, it, vi} from 'vitest';
 import yaml from 'yaml';
 import {ungated} from './ci-pr-gate.mjs';
@@ -80,14 +83,264 @@ describe('visual, accessibility and RTL owners', () => {
       "needs.run-labels.outputs.visual != 'true'",
     );
     const touched = step('Visual check for the default touched components');
-    expect(touched.if).toBe(
-      "steps.touched.outputs.has_components == 'true' && steps.touched.outputs.visual_components != ''",
+    // A wide change is checked too, within its shot cap (spec:AST-030 FR12).
+    expect(touched.if).toBe("steps.touched.outputs.visual_components != ''");
+    expect(touched.env.SHOT_CAP).toBe(
+      '${{ steps.touched.outputs.visual_shot_cap }}',
     );
+    expect(touched.run).toContain('--shot-cap "$SHOT_CAP"');
     expect(touched.run).toContain('gate.mjs check');
     expect(touched.run).toContain('--tiers component');
     expect(touched.run).toContain('--no-scout');
     expect(touched.run).not.toContain('--dependents');
     expect(touched.run).not.toContain('gate.mjs release');
+    // The blocking decision reads both baselines and main's latest green
+    // release report, and blocks only while the base's config turns it on.
+    const blocking = step('Decide which visual changes block');
+    expect(blocking.if).toContain("github.event_name == 'pull_request'");
+    // It runs after a failed capture too, and passes the capture's outcome.
+    expect(blocking.if).toContain('!cancelled()');
+    expect(blocking.if).not.toContain('hashFiles');
+    expect(blocking.env.CAPTURE_OUTCOME).toBe(
+      "${{ needs.run-labels.outputs.visual == 'true' && steps.visual.outcome || steps.touched-check.outcome }}",
+    );
+    expect(blocking.run).toContain('--capture-outcome "$capture"');
+    expect(step('Visual check for the default touched components').id).toBe(
+      'touched-check',
+    );
+    // A setup step that fails fails the job, so the capture never starts and
+    // the decision reads it as the pull request's own incomplete run.
+    for (const name of ['Download Storybook artifact', 'Install Playwright'])
+      expect(step(name)['continue-on-error'], name).toBeUndefined();
+    expect(ci.jobs['pr-visual'].outputs.visual_block_reason).toBe(
+      '${{ steps.blocking.outputs.reason }}',
+    );
+    // The required test check says which kind of block it is.
+    const fail = ci.jobs.test.steps.find(
+      item => item.name === "Fail on the pull request's own screenshot changes",
+    );
+    expect(fail.env.REASON).toBe(
+      '${{ needs.pr-visual.outputs.visual_block_reason }}',
+    );
+    expect(fail.run).toContain("This pull request's visual run is incomplete");
+    expect(fail.run).toContain('This pull request moves screenshots');
+    // A pr-visual that ran but never decided (timed out, cancelled, or its
+    // decision crashed) fails test while the base turns blocking on.
+    const undecided = ci.jobs.test.steps.find(
+      item => item.name === 'Fail when pr-visual ran but never decided',
+    );
+    expect(undecided.if).toBe(
+      "github.event_name == 'pull_request' && (needs.pr-visual.result == 'cancelled' || needs.pr-visual.result == 'failure') && needs.pr-visual.outputs.visual_block_reason == ''",
+    );
+    const runUndecided = config => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'visual-undecided-'));
+      try {
+        const bin = path.join(dir, 'bin');
+        fs.mkdirSync(bin);
+        fs.writeFileSync(
+          path.join(bin, 'curl'),
+          config == null
+            ? '#!/bin/sh\nexit 22\n'
+            : `#!/bin/sh\nprintf '%s' '${config}'\n`,
+          {mode: 0o755},
+        );
+        return spawnSync('bash', ['-e', '-c', undecided.run], {
+          env: {
+            PATH: `${bin}:${process.env.PATH}`,
+            GH_TOKEN: 't',
+            REPO: 'o/r',
+            BASE_REF: 'main',
+            VISUAL_JOB: 'cancelled',
+          },
+          encoding: 'utf8',
+        }).status;
+      } finally {
+        fs.rmSync(dir, {recursive: true, force: true});
+      }
+    };
+    expect(runUndecided('{"prBlocksOwnChanges": true}')).toBe(1);
+    expect(runUndecided('{"prBlocksOwnChanges": false}')).toBe(0);
+    expect(runUndecided(null)).toBe(0);
+    // The decide step runs on every pull request and reads an incomplete
+    // scope or capture as the pull request's own incomplete run.
+    expect(blocking.if).toBe(
+      "${{ !cancelled() && github.event_name == 'pull_request' }}",
+    );
+    const decide = (env, curlBody = null) => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'visual-decide-'));
+      try {
+        const bin = path.join(dir, 'bin');
+        fs.mkdirSync(bin);
+        fs.writeFileSync(
+          path.join(bin, 'curl'),
+          curlBody == null
+            ? '#!/bin/sh\nexit 22\n'
+            : `#!/bin/sh\nprintf '%s' '${curlBody}'\n`,
+          {mode: 0o755},
+        );
+        const out = path.join(dir, 'out.txt');
+        fs.writeFileSync(out, '');
+        const r = spawnSync('bash', ['-c', blocking.run], {
+          cwd: dir,
+          env: {
+            PATH: `${bin}:${process.env.PATH}`,
+            GITHUB_OUTPUT: out,
+            GH_TOKEN: 't',
+            REPO: 'o/r',
+            BASE_SHA: 'b',
+            BASE_REF: 'main',
+            HEAD_SHA: 'h',
+            SCOPE_OUTCOME: 'success',
+            HAS_STABLE_VISUAL: 'true',
+            FULL_CHECK: 'false',
+            TOUCHED_OUTCOME: 'success',
+            TOUCHED_COMPONENTS: 'Button',
+            CAPTURE_OUTCOME: 'success',
+            ...env,
+          },
+          encoding: 'utf8',
+          timeout: 20_000,
+        });
+        return fs.readFileSync(out, 'utf8');
+      } finally {
+        fs.rmSync(dir, {recursive: true, force: true});
+      }
+    };
+    // main's newest kept report is the only one read: when it fails to
+    // download, or its run's artifact list cannot be read, the run reads no
+    // report, never an older run's.
+    const reportRun = artifactsFor1 => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'visual-report-'));
+      try {
+        const bin = path.join(dir, 'bin');
+        fs.mkdirSync(bin);
+        const calls = path.join(dir, 'calls.txt');
+        fs.writeFileSync(
+          path.join(bin, 'curl'),
+          [
+            '#!/bin/sh',
+            'for url; do :; done',
+            `echo "$url" >> '${calls}'`,
+            'case "$url" in',
+            `  *actions/workflows/ci.yml/runs*) printf '%s' '{"workflow_runs":[{"id":1},{"id":2}]}' ;;`,
+            `  *actions/runs/1/artifacts*) ${artifactsFor1} ;;`,
+            `  *actions/runs/*/artifacts*) printf '%s' '{"artifacts":[{"id":22,"expired":false}]}' ;;`,
+            '  *) exit 22 ;;',
+            'esac',
+          ].join('\n'),
+          {mode: 0o755},
+        );
+        const script = path.join(dir, '.github/scripts/visual-gate');
+        fs.mkdirSync(script, {recursive: true});
+        // The decision itself is stubbed: it records whether a report arrived.
+        fs.writeFileSync(
+          path.join(script, 'blocking.mjs'),
+          `import fs from 'node:fs';\nfs.writeFileSync('report.txt', String(fs.existsSync('.main-visual-report/verdict.json')));\n`,
+        );
+        fs.writeFileSync(path.join(dir, 'out.txt'), '');
+        spawnSync('bash', ['-c', blocking.run], {
+          cwd: dir,
+          env: {
+            PATH: `${bin}:${process.env.PATH}`,
+            GITHUB_OUTPUT: path.join(dir, 'out.txt'),
+            GITHUB_STEP_SUMMARY: path.join(dir, 'summary.md'),
+            GH_TOKEN: 't',
+            REPO: 'o/r',
+            BASE_SHA: 'b',
+            BASE_REF: 'main',
+            HEAD_SHA: 'h',
+            SCOPE_OUTCOME: 'success',
+            HAS_STABLE_VISUAL: 'true',
+            FULL_CHECK: 'false',
+            TOUCHED_OUTCOME: 'success',
+            TOUCHED_COMPONENTS: 'Button',
+            CAPTURE_OUTCOME: 'success',
+          },
+          encoding: 'utf8',
+          timeout: 20_000,
+        });
+        return {
+          urls: fs.readFileSync(calls, 'utf8'),
+          report: fs.readFileSync(path.join(dir, 'report.txt'), 'utf8'),
+        };
+      } finally {
+        fs.rmSync(dir, {recursive: true, force: true});
+      }
+    };
+    // The newest run kept a report that fails to download.
+    const failedDownload = reportRun(
+      `printf '%s' '{"artifacts":[{"id":11,"expired":false}]}'`,
+    );
+    expect(failedDownload.urls).toContain('actions/artifacts/11/zip');
+    expect(failedDownload.urls).not.toContain('actions/runs/2/artifacts');
+    expect(failedDownload.report).toBe('false');
+    // The newest run's artifact list cannot be read, or is not JSON.
+    for (const unreadable of ['exit 22', `printf '%s' 'not json'`]) {
+      const run = reportRun(unreadable);
+      expect(run.urls, unreadable).not.toContain('actions/runs/2/artifacts');
+      expect(run.report, unreadable).toBe('false');
+    }
+    // A readable list with no kept report moves on to the next run.
+    const noReport = reportRun(`printf '%s' '{"artifacts":[]}'`);
+    expect(noReport.urls).toContain('actions/runs/2/artifacts');
+    expect(noReport.urls).toContain('actions/artifacts/22/zip');
+    const on = '{"prBlocksOwnChanges":true}';
+    // Scope steps that found nothing to capture decide nothing.
+    expect(decide({HAS_STABLE_VISUAL: 'false'}, on)).toBe(
+      'blocks=false\nreason=none\n',
+    );
+    expect(decide({TOUCHED_COMPONENTS: ''}, on)).toBe(
+      'blocks=false\nreason=none\n',
+    );
+    // A failed scope step, or a failed touched-scope step, leaves the capture
+    // never started: the pull request's own incomplete run, which blocks
+    // while the base turns blocking on (here with the decision script absent).
+    expect(decide({SCOPE_OUTCOME: 'failure'}, on)).toBe(
+      'blocks=true\nreason=incomplete\n',
+    );
+    expect(decide({SCOPE_OUTCOME: 'skipped'}, on)).toBe(
+      'blocks=true\nreason=incomplete\n',
+    );
+    expect(decide({TOUCHED_OUTCOME: 'failure'}, on)).toBe(
+      'blocks=true\nreason=incomplete\n',
+    );
+    expect(decide({SCOPE_OUTCOME: 'failure'})).toBe(
+      'blocks=false\nreason=incomplete\n',
+    );
+    // The switch is read from the base, never from the pull request's tree.
+    expect(blocking.env.VISUAL_GATE_BLOCKS).toBeUndefined();
+    expect(blocking.run).toContain(
+      'contents/.github/scripts/visual-gate/visual-gate.config.json?ref=$BASE_REF',
+    );
+    expect(blocking.run).toContain('--base-config .base-visual-config.json');
+    expect(blocking.run).toContain('status=success');
+    expect(blocking.run).toContain('artifacts?name=visual-release-report');
+    expect(blocking.run).toContain('blocking.mjs');
+    expect(blocking.run).toContain(
+      '--base-baseline .base-visual-baseline.json',
+    );
+    expect(blocking.run).toContain(
+      '--head-baseline .head-visual-baseline/.github/visual-baseline/manifest.json',
+    );
+    expect(blocking.id).toBe('blocking');
+    expect(visual.outputs.visual_blocks).toBe(
+      '${{ steps.blocking.outputs.blocks }}',
+    );
+    // The test join fails on the output, and on a pr-visual that ended
+    // undecided while the switch is on; never on pr-visual's result alone.
+    const join = ci.jobs.test.steps.find(
+      candidate =>
+        candidate.name === "Fail on the pull request's own screenshot changes",
+    );
+    expect(join.if).toBe("needs.pr-visual.outputs.visual_blocks == 'true'");
+    expect(join.run).toContain('exit 1');
+    const names = visual.steps.map(candidate => candidate.name);
+    expect(names.indexOf('Decide which visual changes block')).toBeGreaterThan(
+      names.indexOf('Visual check for the default touched components'),
+    );
+    expect(names.indexOf('Decide which visual changes block')).toBeLessThan(
+      names.indexOf('Upload visual verdict and report'),
+    );
   });
 
   it('decides the suites in one gate job from the trusted decision script', () => {
@@ -101,6 +354,7 @@ describe('visual, accessibility and RTL owners', () => {
       visual: '${{ steps.decide.outputs.visual }}',
       a11y: '${{ steps.decide.outputs.a11y }}',
       rtl: '${{ steps.decide.outputs.rtl }}',
+      swizzle: '${{ steps.decide.outputs.swizzle }}',
     });
     expect(gate.steps[0].with).toMatchObject({
       'sparse-checkout':

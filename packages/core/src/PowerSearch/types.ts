@@ -120,6 +120,19 @@ export interface CustomOperatorValue {
   readonly Editor: React.ComponentType<{
     isDisabled?: boolean;
     onChange: (value: string | null) => void;
+    /**
+     * In a top-level filter in the popover, a call with a value from a
+     * keydown handler on your editor's own elements sets the value and saves
+     * the filter in one step, and the popover skips its own Enter save for
+     * that key, so the filter saves once. A null value saves nothing. Skip an
+     * Enter that confirms an IME composition. To commit later, on keyup or
+     * after an async step, prevent the Enter keydown's default in a keydown
+     * handler on your own elements. In a nested filter's row in the popover,
+     * a call with a value sets the row's value, and the nested editor's Apply
+     * saves it. In the sheet's built-in value step it stages the value for
+     * the step's confirm action.
+     */
+    onSave?: (value: string | null) => void;
     placeholder: string;
     value: string | null;
   }>;
@@ -287,6 +300,16 @@ export interface RelativeDateFilterPreset {
 export interface PowerSearchOperatorBase {
   readonly key: string;
   readonly value: OperatorValue;
+  /**
+   * Suggest this operator's complete filters for a typed value alone, with no
+   * field label before it: typing "fiction" offers `Genre is Fiction`. A
+   * `string` or `string_list` operator without a `searchSource` offers the
+   * typed text, an `enum` or `enum_list` operator the values with a word that
+   * starts with it, and an operator with a `searchSource` the items that
+   * source returns for it. The field's `isValueMatchAllowed: false` turns
+   * these off too. @default false
+   */
+  readonly isValueOnlyMatchAllowed?: boolean;
 }
 
 /**
@@ -391,6 +414,8 @@ export interface PowerSearchAuxData {
   readonly filterIndex?: number;
   /** Section heading for field-browser entries. */
   readonly group?: string;
+  /** The text a value-only "More" row opens its value editor on. */
+  readonly openingQuery?: string;
 }
 
 export type PowerSearchItem = SearchableItem<PowerSearchAuxData>;

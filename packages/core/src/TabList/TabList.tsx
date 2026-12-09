@@ -50,11 +50,14 @@ import {mergeProps, rtlStyles} from '../utils';
 import {useListFocus} from '../hooks/useListFocus';
 import {useKeyboardHint} from '../hooks/useKeyboardHint';
 import {useScrollOverflow} from '../hooks/useScrollOverflow';
+import {useCommittedRef} from '../hooks/useCommittedRef';
+import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {isRtlElement} from '../hooks/isRtlElement';
+import {revealInScrollport} from '../utils/revealInScrollport';
 import {Icon} from '../Icon';
 import {EDGE_COMP_ATTR} from '../Layout/edgeCompensation.stylex';
 import {themeProps} from '../utils/themeProps';
-import {observeResize} from '../utils/sharedResizeObserver';
+import {observeResizeAfterLayout} from '../utils/sharedResizeObserver';
 import {createDevWarnings} from '../utils/devWarning';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 
@@ -173,21 +176,21 @@ export interface TabListProps extends Omit<BaseProps<HTMLElement>, 'onChange'> {
 }
 
 /**
- * A scroll container clips at its padding box, and two things a tab paints sit
- * outside its own box: the focus ring (offset + width) and the selected
- * indicator, which `--_tab-indicator-bottom` pushes further down when a
- * divider rail is reserved. The strip pads by that much and takes the padding
- * straight back off with a negative margin, so nothing is clipped and the tabs
- * stay exactly where they were.
+ * A scroll container clips at its padding box. Two things can paint outside a
+ * stop's box. One is the focus ring (offset + width) of a control in the strip
+ * that is not a tab, such as an action Button. The other is the selected
+ * indicator; `--_tab-indicator-bottom` moves it down when a divider rail is
+ * reserved. The strip pads by that much and takes the padding straight back
+ * off with a negative margin, so nothing is clipped and the tabs stay exactly
+ * where they were. A tab's own ring draws inside the tab
+ * (`tabFocusRing.stylex.ts`), so it needs no room.
  *
  * A bleed is not free, though. The padding is real geometry: the strip's
  * border box sticks out of the TabList's, and any ancestor that scrolls counts
- * that as something to scroll to. So the ring's share of the bleed is taken
- * only while a ring is actually drawn inside the strip -- the same
- * `:has(:focus-visible)` condition that draws it -- and at rest the strip is
- * exactly as wide and as tall as the TabList, as it was before the strip could
- * scroll. The indicator's share is always taken, because the indicator is
- * always drawn.
+ * that as something to scroll to. So the strip takes the ring's share only
+ * while such a ring is drawn inside it. At rest the strip is exactly as wide
+ * and as tall as the TabList. The indicator's share is always taken, because
+ * the indicator is always drawn.
  *
  * Turning the bleed on moves nothing: padding and negative margin cancel, so
  * the border box grows outwards and the content stays put.
@@ -282,7 +285,7 @@ const styles = stylex.create({
     },
     [BLEED_VAR]: {
       default: '0px',
-      ':has(:focus-visible)': RING_BLEED,
+      ':has(:focus-visible:not([data-tab-value], [data-tab-menu]))': RING_BLEED,
     },
     paddingBlockStart: BLEED,
     marginBlockStart: `calc(-1 * (${BLEED}))`,
@@ -481,28 +484,9 @@ export function TabList({
       if (!hasScroll || !strip || !stop) {
         return;
       }
-      const stripBox = strip.getBoundingClientRect();
-      const stopBox = stop.getBoundingClientRect();
-      const inset = parseFloat(getComputedStyle(strip).scrollPaddingLeft) || 0;
-      const pastEnd = stopBox.right - (stripBox.right - inset);
-      const pastStart = stopBox.left - (stripBox.left + inset);
-      // A stop wider than the space kept clear cannot be shown whole, so show
-      // its reading start, the way `scrollIntoView({inline: 'nearest'})` does.
-      const tooWide = stopBox.width > stripBox.width - 2 * inset;
-      const delta = tooWide
-        ? isRtlElement(strip)
-          ? pastEnd
-          : pastStart
-        : pastEnd > 0
-          ? pastEnd
-          : pastStart < 0
-            ? pastStart
-            : 0;
-      if (delta !== 0) {
-        // Not an animation: the strip has to arrive already showing the right
-        // tab, so this overrides the CSS smooth behaviour arrow presses use.
-        strip.scrollBy({left: delta, behavior: 'instant'});
-      }
+      // The strip arrives already showing the tab, so the reveal overrides
+      // the CSS smooth behavior that arrow presses use.
+      revealInScrollport(strip, stop);
     },
     [hasScroll],
   );
@@ -521,11 +505,9 @@ export function TabList({
 
   // Both reveals below reach the callback through a ref instead of depending
   // on it: its identity also changes with `overflow`, and that is not a reason
-  // to scroll anything.
-  const revealSelectedTabRef = useRef(revealSelectedTab);
-  useEffect(() => {
-    revealSelectedTabRef.current = revealSelectedTab;
-  }, [revealSelectedTab]);
+  // to scroll anything. The ref is current before the layout effects run:
+  // the resize registration below is one, and can call it at once.
+  const revealSelectedTabRef = useCommittedRef(revealSelectedTab);
 
   // The tab whose focus revealed it (see `handleRootFocus`), while it keeps
   // focus.
@@ -535,7 +517,9 @@ export function TabList({
   // on mount, or when the host sets `value` itself — and neither scrolls the
   // strip the way clicking or arrowing to a tab does. The check is what makes
   // a selection change the trigger, rather than the effect happening to run.
-  const revealedValueRef = useRef<string | null>(null);
+  // The mount is not a change here: the observation below reveals the tab
+  // then, after the browser's layout.
+  const revealedValueRef = useRef<string | null>(value);
   useEffect(() => {
     if (revealedValueRef.current === value) {
       return;
@@ -550,7 +534,7 @@ export function TabList({
       return () => cancelAnimationFrame(frame);
     }
     revealSelectedTabRef.current();
-  }, [value]);
+  }, [value, revealSelectedTabRef]);
 
   // ...and it has to stay visible when the strip is what moved. A strip that
   // fitted at one width can hide the selected tab at a narrower one, and no
@@ -561,14 +545,29 @@ export function TabList({
   // The wrapper is observed rather than the strip because the shared observer
   // keeps one callback per element and `useScrollOverflow` already holds the
   // strip's.
-  useEffect(() => {
+  //
+  // The first report also reveals the tab on mount. It comes after the
+  // browser lays the wrapper out and before the frame paints, so the reveal's
+  // reads force no style or layout pass. Where no ResizeObserver exists, the
+  // tab is revealed at once.
+  //
+  // A layout effect registers the wrapper in the commit that attaches the
+  // strip. Both first reports then come in one delivery, and the strip's
+  // edges are measured after the reveal. A passive effect can run after that
+  // delivery.
+  useIsomorphicLayoutEffect(() => {
     const root = listRef.current;
     if (!hasScroll || !root) {
       return;
     }
     const onResize = () => revealSelectedTabRef.current();
-    return observeResize(root, onResize);
-  }, [hasScroll, listRef]);
+    const stop = observeResizeAfterLayout(root, onResize);
+    if (stop == null) {
+      onResize();
+      return undefined;
+    }
+    return stop;
+  }, [hasScroll, listRef, revealSelectedTabRef]);
 
   const scrollByPage = useCallback((direction: -1 | 1) => {
     const strip = stripRef.current;

@@ -33,7 +33,43 @@ export interface DerivedVarEntry {
    * element both reads the var and applies the property, e.g. Chat/DropdownMenu).
    */
   replaces?: boolean;
+  /**
+   * A `borderRadius` entry of a rounded container host (Card, Dialog). The
+   * theme pipeline also writes each corner of the radius to the container's
+   * corner variables (`CONTAINER_RADIUS_CORNER_VARS`). A radius of different
+   * corners then reaches the host's full-bleed child, corner by corner.
+   */
+  corners?: boolean;
 }
+
+/** The physical corners of a radius, top-left first and clockwise. */
+export const PHYSICAL_RADIUS_CORNERS = [
+  'top-left',
+  'top-right',
+  'bottom-right',
+  'bottom-left',
+] as const;
+
+/** The logical corners of a radius, as `border-start-start-radius` names them. */
+export const LOGICAL_RADIUS_CORNERS = [
+  'start-start',
+  'start-end',
+  'end-start',
+  'end-end',
+] as const;
+
+/**
+ * The container's radius variable. A rounded container host sets it to its
+ * own radius. The theme pipeline writes each corner of a host's radius to
+ * `<CONTAINER_RADIUS_VAR>-<corner>`.
+ */
+export const CONTAINER_RADIUS_VAR = '--_container-radius';
+
+/** The container's corner radius variables, physical corners first. */
+export const CONTAINER_RADIUS_CORNER_VARS = [
+  ...PHYSICAL_RADIUS_CORNERS,
+  ...LOGICAL_RADIUS_CORNERS,
+].map(corner => `${CONTAINER_RADIUS_VAR}-${corner}`);
 
 /**
  * Component → derived var mappings.
@@ -48,15 +84,18 @@ export const derivedVarRegistry: Record<string, DerivedVarEntry[]> = {
   'bottom-sheet': [{property: 'padding', expand: 'container'}],
   button: [{property: 'borderRadius', vars: ['--_button-radius']}],
   card: [
-    {property: 'borderRadius', vars: ['--_card-radius']},
+    {property: 'borderRadius', vars: ['--_card-radius'], corners: true},
     {property: 'padding', expand: 'container'},
   ],
   'chat-composer': [
     {property: 'borderRadius', vars: ['--_chat-composer-radius']},
     {property: 'padding', vars: ['--_chat-composer-padding']},
   ],
+  'checkbox-input': [
+    {property: 'gap', vars: ['--_checkbox-input-gap'], replaces: true},
+  ],
   dialog: [
-    {property: 'borderRadius', vars: ['--_dialog-radius']},
+    {property: 'borderRadius', vars: ['--_dialog-radius'], corners: true},
     {property: 'padding', expand: 'container'},
   ],
   drawer: [{property: 'padding', expand: 'container'}],
@@ -89,6 +128,16 @@ export const derivedVarRegistry: Record<string, DerivedVarEntry[]> = {
     {property: 'borderRadius', vars: ['--_segmented-control-radius']},
     {property: 'padding', vars: ['--_segmented-control-padding']},
   ],
+  'switch-field': [
+    {property: 'gap', vars: ['--_switch-field-gap'], replaces: true},
+  ],
+  'switch-thumb': [
+    {property: 'width', vars: ['--_switch-thumb-width'], replaces: true},
+    {property: 'height', vars: ['--_switch-thumb-height'], replaces: true},
+  ],
+  // A pinned column replays its row's fill from --table-row-overlay: a
+  // theme's row background reaches it through the same variable.
+  'table-row': [{property: 'backgroundColor', vars: ['--table-row-overlay']}],
   'text-area': [
     {
       property: 'paddingInline',
