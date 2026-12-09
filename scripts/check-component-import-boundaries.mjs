@@ -123,12 +123,13 @@ export const CORE_BOUNDARIES = {
   // Trigger contract and context plumbing that live in a surface folder. A
   // truncated Text hands its held intent to the tooltip through
   // `tooltipPresentInterest`; every scoped context uses `layerScopedContext`.
-  // A tooltip's trigger part (`tooltipTrigger`, `tooltipDescription`) holds
-  // its ids, hidden description and intent listeners, and loads its layer
-  // module (`useTooltip`) on intent.
+  // A tooltip's trigger part (`tooltipTrigger`, `tooltipDescription`,
+  // `tooltipIntentRecorder`) holds its ids, hidden description and intent
+  // listeners, and loads its layer module (`useTooltip`) on intent.
   baseModulesInSurfaceFolders: [
     'Tooltip/tooltipPresentInterest',
     'Tooltip/tooltipTrigger',
+    'Tooltip/tooltipIntentRecorder',
     'Tooltip/tooltipDescription',
     'Layer/layerScopedContext',
   ],
