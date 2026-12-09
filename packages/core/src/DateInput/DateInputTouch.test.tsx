@@ -973,6 +973,13 @@ describe('DateInput — calendar surface', () => {
           .getByRole('button', {name: /June 20, 2026/})
           .closest('[role="gridcell"]'),
       ).toHaveAttribute('aria-selected', 'true');
+      // The month the grid shows holds the one tab stop: the selected day.
+      const tabStops = [
+        ...document.querySelectorAll<HTMLElement>(
+          '[data-scroller="months"] [data-date]',
+        ),
+      ].filter(day => day.tabIndex === 0);
+      expect(tabStops.map(day => day.dataset.date)).toEqual(['2026-06-20']);
     });
   });
 
