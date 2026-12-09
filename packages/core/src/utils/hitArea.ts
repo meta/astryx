@@ -1298,6 +1298,8 @@ function observe(element: Element, entry: Watched): void {
   };
 }
 
+let stopSkipChange: (() => void) | null = null;
+
 /**
  * A `content-visibility: auto` section that starts to render brings its
  * controls into the measuring pass, so every watched control measures again.
@@ -1330,10 +1332,10 @@ function startObserving(): void {
   scrollGate.onEnd.add(resumeAfterScroll);
   pressDocument = view.document;
   pressDocument.addEventListener('pointerdown', onPress, PASSIVE_CAPTURE);
-  pressDocument.addEventListener(
+  stopSkipChange = subscribeInput(
+    view,
     'contentvisibilityautostatechange',
     onSkipChange,
-    PASSIVE_CAPTURE,
   );
   if (typeof IntersectionObserver === 'function') {
     visibility = new IntersectionObserver(entries => {
@@ -1404,11 +1406,8 @@ function stopObserving(): void {
   // The listener leaves the document it went on. A window can close first, as
   // a removed iframe's, and then it has no document to read.
   pressDocument?.removeEventListener('pointerdown', onPress, PASSIVE_CAPTURE);
-  pressDocument?.removeEventListener(
-    'contentvisibilityautostatechange',
-    onSkipChange,
-    PASSIVE_CAPTURE,
-  );
+  stopSkipChange?.();
+  stopSkipChange = null;
   pressDocument = null;
   visibility?.disconnect();
   resize?.disconnect();
