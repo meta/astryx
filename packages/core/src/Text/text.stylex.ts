@@ -359,6 +359,7 @@ export const justifyStyles = stylex.create({
 export const truncationTooltipStyles = stylex.create({
   content: {
     maxWidth: '300px',
-    wordBreak: 'break-word',
+    overflowWrap: 'anywhere',
+    '--_astryx-text-overflow-wrap': 'anywhere',
   },
 });

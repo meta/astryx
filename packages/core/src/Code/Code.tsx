@@ -36,9 +36,9 @@ const styles = stylex.create({
     paddingInline: spacingVars['--spacing-1'],
     paddingBlock: spacingVars['--spacing-0'],
     borderRadius: radiusVars['--radius-inner'],
-    // Prevent code from breaking parent layout
-    overflowWrap: 'break-word',
-    wordBreak: 'break-word',
+    // A long token breaks so it cannot widen its paragraph.
+    overflowWrap: 'anywhere',
+    '--_astryx-text-overflow-wrap': 'anywhere',
   },
 });
 

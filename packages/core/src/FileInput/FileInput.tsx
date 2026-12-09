@@ -309,7 +309,8 @@ const styles = stylex.create({
     minWidth: 0,
     // A word wider than the field breaks inside itself, so the prompt wraps
     // inside the border and loses no text at large sizes.
-    overflowWrap: 'break-word',
+    overflowWrap: 'anywhere',
+    '--_astryx-text-overflow-wrap': 'anywhere',
   },
 });
 

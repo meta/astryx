@@ -445,12 +445,13 @@ const markdownTableCellStyles = stylex.create({
     textOverflow: 'clip',
     whiteSpace: 'normal',
   },
-  // Inline Code sets `word-break: break-word` so a long token cannot widen a
+  // Inline Code sets `overflow-wrap: anywhere` so a long token cannot widen a
   // paragraph. Inside a table cell that same rule zeroes the token's
   // min-content and splits an identifier across lines; the cell keeps it whole
   // and lets the column carry the width instead.
   code: {
-    wordBreak: 'normal',
+    overflowWrap: 'break-word',
+    '--_astryx-text-overflow-wrap': 'break-word',
   },
   // A cell that reads against its table draws the column rule on the table's
   // inline-end side, which is the cell's own inline-start.
@@ -493,7 +494,8 @@ const styles = stylex.create({
     width: '100%',
     maxWidth: '100%',
     minWidth: 0,
-    overflowWrap: 'break-word',
+    overflowWrap: 'anywhere',
+    '--_astryx-text-overflow-wrap': 'anywhere',
   },
   inlineRoot: {
     display: 'inline',

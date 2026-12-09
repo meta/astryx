@@ -57,8 +57,8 @@ const styles = stylex.create({
     // out from under the reader. `clip` clips without becoming scrollable,
     // so that scroll-into-view path never triggers.
     overflow: 'clip',
-    wordBreak: 'break-word',
-    overflowWrap: 'break-word',
+    overflowWrap: 'anywhere',
+    '--_astryx-text-overflow-wrap': 'anywhere',
   },
 });
 

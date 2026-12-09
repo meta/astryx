@@ -288,7 +288,8 @@ const styles = stylex.create({
     minHeight: `${LINE_HEIGHT_PX}px`,
     outline: 'none',
     whiteSpace: 'pre-wrap',
-    wordBreak: 'break-word',
+    overflowWrap: 'anywhere',
+    '--_astryx-text-overflow-wrap': 'anywhere',
     overflowY: 'auto',
     // The 16px floor is iOS-only: iOS Safari zooms the page when a focused
     // control sits under 16px, and only iOS WebKit implements
