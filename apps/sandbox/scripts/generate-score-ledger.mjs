@@ -22,8 +22,10 @@
  *   without a rebuild — and the page labels which of the two you are reading.
  *   If the fetch here fails — offline build, wiki down — the snapshot is null
  *   and the page relies on the live fetch alone; it never fails the build.
- *   Nor does a bad row: an item that the snapshot cannot carry is skipped,
- *   and `snapshotSkipped` in the generated file lists each skip.
+ *   Nor does a row that is not an object with a string component, a section
+ *   item that is not a valid BLOCK, or a `__proto__` section id: each is
+ *   skipped, and `snapshotSkipped` in the generated file lists each skip.
+ *   Any other field of the wrong shape still fails typecheck.
  *
  * SYNC: When the ledger schema changes, update scripts/score-ledger.mjs and the
  *   Component-Audit-Rubric wiki page too.
