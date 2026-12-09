@@ -7,7 +7,13 @@ import {AnchorHeading} from './AnchorHeading';
 import {ContentBlockRenderer} from './ContentBlockRenderer';
 import {BestPracticesBlock} from './BestPracticesBlock';
 import {DocPageLayout} from './DocPageLayout';
-import {buildOutline, normalizeHeadingLevel} from './docOutline';
+import {
+  buildOutline,
+  isBestPracticesSection,
+  isGuidanceList,
+  normalizeHeadingLevel,
+  showsSectionHeadings,
+} from './docOutline';
 import type {DocSection} from '../../generated/docsRegistry';
 import type {ReactNode} from 'react';
 
@@ -16,22 +22,14 @@ export type SectionOverrides = Record<
   (section: DocSection, id: string) => ReactNode
 >;
 
-function isGuidanceList(block: DocSection['content'][number] | undefined) {
-  return (
-    block?.type === 'list' && (block.style === 'do' || block.style === 'dont')
-  );
-}
-
-function isBestPracticesSection(section: DocSection): boolean {
-  return section.content.every(isGuidanceList);
-}
-
 function BestPracticesSection({
   section,
   id,
+  showHeading,
 }: {
   section: DocSection;
   id: string;
+  showHeading: boolean;
 }) {
   const items: {guidance: boolean; description: string}[] = [];
   for (const block of section.content) {
@@ -47,9 +45,13 @@ function BestPracticesSection({
   }
   return (
     <VStack gap={4}>
-      <AnchorHeading id={id} level={2} type="display-3">
-        {section.title}
-      </AnchorHeading>
+      {showHeading ? (
+        <AnchorHeading id={id} level={2} type="display-3">
+          {section.title}
+        </AnchorHeading>
+      ) : (
+        <span id={id} />
+      )}
       <BestPracticesBlock items={items} />
     </VStack>
   );
@@ -67,9 +69,13 @@ export function ReferenceDocView({
   sectionOverrides?: SectionOverrides;
 }) {
   const {sectionIds, blockIds, outline} = buildOutline(sections);
+  const headings = showsSectionHeadings(sections);
 
   return (
-    <DocPageLayout title={title} description={description} outline={outline}>
+    <DocPageLayout
+      title={title}
+      description={description}
+      outline={headings ? outline : []}>
       {sections.map((section, i) => {
         const id = sectionIds[i];
         const override = sectionOverrides?.[section.title];
@@ -78,12 +84,20 @@ export function ReferenceDocView({
             {override ? (
               override(section, id)
             ) : isBestPracticesSection(section) ? (
-              <BestPracticesSection section={section} id={id} />
+              <BestPracticesSection
+                section={section}
+                id={id}
+                showHeading={headings}
+              />
             ) : (
               <>
-                <AnchorHeading id={id} level={2} type="display-3">
-                  {section.title}
-                </AnchorHeading>
+                {headings ? (
+                  <AnchorHeading id={id} level={2} type="display-3">
+                    {section.title}
+                  </AnchorHeading>
+                ) : (
+                  <span id={id} />
+                )}
                 {section.content.map((block, blockIndex) => {
                   if (block.type === 'heading') {
                     const blockId = blockIds.get(`${i}:${blockIndex}`);

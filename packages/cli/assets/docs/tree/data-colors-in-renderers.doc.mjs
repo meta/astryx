@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file `astryx docs visualization/data-colors-in-renderers`: pass Astryx
+ * @file `astryx docs visualization/foundations/data-colors-in-renderers`: pass Astryx
  * data-color tokens to chart renderers by rendering model: SVG and DOM
  * renderers such as Recharts and D3, Canvas, and configuration-driven
  * renderers such as Vega-Lite.
@@ -13,7 +13,7 @@ export const docs = {
   type: 'generic',
   name: 'data-colors-in-renderers',
   title: 'Use Astryx data colors in chart renderers',
-  placement: {parent: 'namespace:visualization', slot: 'guides', order: 10},
+  placement: {parent: 'namespace:foundations', slot: 'guides', order: 10},
   category: 'guide',
   description:
     'Give chart renderers the Astryx data colors: `dataVars` or raw CSS variables for SVG and DOM renderers such as Recharts and D3, and resolved values from `useTheme().token()` for Canvas and configuration-driven renderers such as Vega-Lite.',

@@ -43,7 +43,18 @@ export const GUIDE_NAMESPACE_PAGES = new Map();
  * slug so the sidebar shows it under that page.
  * @type {Map<string, string[]>}
  */
-export const NESTED_NAMESPACE_PAGES = new Map();
+export const NESTED_NAMESPACE_PAGES = new Map([
+  [
+    'visualization',
+    [
+      'visualization/chart-types-and-anatomy',
+      'visualization/foundations',
+      'visualization/layout-and-interactions',
+      'visualization/accessibility',
+      'visualization/references',
+    ],
+  ],
+]);
 
 /**
  * Pages the sidebar shows under another page, child slug to parent slug. The
@@ -75,8 +86,10 @@ export const ROOT_PAGE_ALIASES = new Map([
  * Older guide slugs of a root namespace, from before its guides moved there:
  * the integration guides were `cli/integrations/…` (/docs/cli-integrations-…)
  * before `authoring` took them, and the Writing docs page and one older alias
- * pointed into them. Each opens where its guide's new slug does.
- * @type {Map<string, {prefix: string, pages: Record<string, string>}>}
+ * pointed into them. The data-colors guide sat directly under `visualization`
+ * before Foundations held it. Each opens where its guide's new slug does,
+ * on the root page or on a nested namespace's page.
+ * @type {Map<string, {prefix?: string, pages: Record<string, string>}>}
  */
 export const MOVED_GUIDE_SLUGS = new Map([
   [
@@ -90,11 +103,20 @@ export const MOVED_GUIDE_SLUGS = new Map([
       },
     },
   ],
+  [
+    'visualization',
+    {
+      pages: {
+        'visualization-data-colors-in-renderers':
+          'visualization-foundations-data-colors-in-renderers',
+      },
+    },
+  ],
 ]);
 
 /**
  * Redirects for a root namespace's older guide slugs (MOVED_GUIDE_SLUGS),
- * read off the redirects its page made for the guides' new slugs.
+ * read off the redirects its pages made for the guides' new slugs.
  * @param {string} root
  * @param {Record<string, string>} redirects the page's redirects
  * @returns {Record<string, string>}
@@ -105,7 +127,7 @@ export function movedGuideRedirects(root, redirects) {
   /** @type {Record<string, string>} */
   const out = {};
   for (const [slug, href] of Object.entries(redirects)) {
-    if (slug.startsWith(`${root}-`)) {
+    if (moved.prefix && slug.startsWith(`${root}-`)) {
       out[`${moved.prefix}-${slug.slice(root.length + 1)}`] = href;
     }
   }
@@ -132,13 +154,13 @@ export const MERGED_TOPICS = new Map([
 export const DATA_ONLY_TOPICS = new Map([['token-tables', 'tokens']]);
 
 /**
- * Anchor ids of a page's sections, the way ReferenceDocView's outline builds
- * them: the slug of each title, numbered on repeats, with heading blocks
- * taking their own ids in between.
+ * Anchor ids of a page's sections and heading blocks, in page order, the way
+ * ReferenceDocView's outline builds them: the slug of each title, numbered on
+ * repeats.
  * @param {Array<{title: string, content?: Array<{type?: string, text?: string}>}>} sections
- * @returns {string[]}
+ * @returns {Array<{section: number, block: number | null, id: string}>}
  */
-export function sectionAnchors(sections) {
+export function outlineAnchors(sections) {
   const seen = new Map();
   const unique = (value, fallback) => {
     const base =
@@ -151,15 +173,77 @@ export function sectionAnchors(sections) {
     seen.set(base, count + 1);
     return count === 0 ? base : `${base}-${count + 1}`;
   };
-  return sections.map(section => {
+  const anchors = [];
+  sections.forEach((section, index) => {
     const id = unique(section.title, 'section');
-    for (const block of section.content ?? []) {
+    anchors.push({section: index, block: null, id});
+    (section.content ?? []).forEach((block, blockIndex) => {
       if (block?.type === 'heading' && block.text) {
-        unique(`${section.title} ${block.text}`, `${id}-heading`);
+        anchors.push({
+          section: index,
+          block: blockIndex,
+          id: unique(`${section.title} ${block.text}`, `${id}-heading`),
+        });
       }
-    }
-    return id;
+    });
   });
+  return anchors;
+}
+
+/**
+ * Anchor ids of a page's sections, as outlineAnchors builds them.
+ * @param {Array<{title: string, content?: Array<{type?: string, text?: string}>}>} sections
+ * @returns {string[]}
+ */
+export function sectionAnchors(sections) {
+  return outlineAnchors(sections)
+    .filter(anchor => anchor.block === null)
+    .map(anchor => anchor.id);
+}
+
+/**
+ * Guides that were once the only guide on a root namespace's page, by that
+ * page's slug, and now sit on a nested namespace's page. A saved link to one
+ * of their sections on the root page (/docs/<root>#<anchor>) opens the same
+ * section on the new page. The browser does this, because a server redirect
+ * never receives the anchor.
+ * @type {Map<string, string[]>}
+ */
+export const MOVED_GUIDE_ANCHORS = new Map([
+  ['visualization', ['visualization/foundations/data-colors-in-renderers']],
+]);
+
+/**
+ * Where each old anchor of a moved guide opens: its anchor as it was when the
+ * guide was alone on the old page, to the same section on the page that holds
+ * the guide now.
+ * @param {Array<{title: string, content?: any[]}>} guideSections
+ * @param {{topic: string, sections: any[]}} page the page that holds the guide
+ * @param {string} firstAnchor the anchor where the guide starts on that page
+ * @returns {Record<string, string>}
+ */
+export function movedAnchorRedirects(guideSections, page, firstAnchor) {
+  const before = outlineAnchors(guideSections);
+  const now = outlineAnchors(page.sections);
+  const start = now.find(
+    anchor => anchor.block === null && anchor.id === firstAnchor,
+  )?.section;
+  if (start == null) {
+    throw new Error(
+      `docs: "${firstAnchor}" is not a section of /docs/${page.topic}.`,
+    );
+  }
+  /** @type {Record<string, string>} */
+  const out = {};
+  for (const anchor of before) {
+    const moved = now.find(
+      candidate =>
+        candidate.section === anchor.section + start &&
+        candidate.block === anchor.block,
+    );
+    if (moved) out[anchor.id] = `/docs/${page.topic}#${moved.id}`;
+  }
+  return out;
 }
 
 /** A docs-tree route as a site slug: `layout/scaffold` is `layout-scaffold`. */

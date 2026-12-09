@@ -1,9 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file Section anchors and the outline of a reference doc page. Kept apart
- * from ReferenceDocView so build scripts and tests can check anchors without
- * rendering. generate-data's docs-pages.mjs mirrors sectionIds for redirects.
+ * @file Section anchors, the outline, and the section kinds of a reference
+ * doc page. Kept apart from ReferenceDocView so build scripts and tests can
+ * check them without rendering. generate-data's docs-pages.mjs mirrors sectionIds for redirects.
  */
 
 import type {OutlineItem} from '@astryxdesign/core/Outline';
@@ -27,6 +27,44 @@ function uniqueSlug(
   const count = seen.get(base) ?? 0;
   seen.set(base, count + 1);
   return count === 0 ? base : `${base}-${count + 1}`;
+}
+
+/** A do or don't list: guidance the page shows as a badge table. */
+export function isGuidanceList(
+  block: DocSection['content'][number] | undefined,
+): boolean {
+  return (
+    block?.type === 'list' && (block.style === 'do' || block.style === 'dont')
+  );
+}
+
+/**
+ * A section that holds only do and don't lists, which the page shows as one
+ * guidance table under its heading. A section with no content is not one: it
+ * shows its heading alone.
+ */
+export function isBestPracticesSection(section: DocSection): boolean {
+  return section.content.length > 0 && section.content.every(isGuidanceList);
+}
+
+/**
+ * Whether a page shows its section headings and its outline. A simple page
+ * does not: one section that has content but no heading blocks. The page
+ * title already heads it, so a second heading and a one-item outline only
+ * repeat it. This holds for a section of prose and for a section of do and
+ * don't lists alike. A lone section with heading blocks keeps its heading and
+ * its outline, which lists those blocks. A lone empty section keeps its
+ * heading, because the heading is all it shows.
+ */
+export function showsSectionHeadings(sections: DocSection[]): boolean {
+  if (sections.length !== 1) {
+    return true;
+  }
+  const [section] = sections;
+  return (
+    section.content.length === 0 ||
+    section.content.some(block => block.type === 'heading')
+  );
 }
 
 export function normalizeHeadingLevel(
