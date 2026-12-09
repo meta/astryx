@@ -49,14 +49,14 @@ export const docs = {
       {
         name: '--_tab-inset-inline-start',
         description:
-          "The start inline inset of a Tab or TabMenu trigger. Its start padding, the start inset of its selected indicator and its start edge correction under an `edge` value that moves the labels read it. A theme sets it with `paddingInline` (its first value) or `paddingInlineStart` on `tab` or `tab-menu`. On the base `tab` target, that padding also sets how far TabList's `edge` moves the tabs.",
+          "The start inline inset of a Tab or TabMenu trigger. Its start padding, the start inset of its selected indicator and its start edge correction under an `edge` value that moves the labels read it. A theme sets it with `paddingInline` (its first value) or `paddingInlineStart` on `tab` or `tab-menu`. On the base `tab` target, that padding also sets how far TabList's `edge` moves the tabs, except in a color-mode block: there `paddingInline` or `paddingInlineStart` sets the tab's own inset but not how far `edge` moves the tabs.",
         default: 'var(--spacing-3)',
         private: true,
       },
       {
         name: '--_tab-inset-inline-end',
         description:
-          "The end inline inset of a Tab or TabMenu trigger. Its end padding, the end inset of its selected indicator and its end edge correction under an `edge` value that moves the labels read it. A theme sets it with `paddingInline` (its last value) or `paddingInlineEnd` on `tab` or `tab-menu`. On the base `tab` target, that padding also sets how far TabList's `edge` moves the tabs.",
+          "The end inline inset of a Tab or TabMenu trigger. Its end padding, the end inset of its selected indicator and its end edge correction under an `edge` value that moves the labels read it. A theme sets it with `paddingInline` (its last value) or `paddingInlineEnd` on `tab` or `tab-menu`. On the base `tab` target, that padding also sets how far TabList's `edge` moves the tabs, except in a color-mode block: there `paddingInline` or `paddingInlineEnd` sets the tab's own inset but not how far `edge` moves the tabs.",
         default: 'var(--spacing-3)',
         private: true,
       },
