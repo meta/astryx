@@ -1322,6 +1322,72 @@ describe('createContextMenu: a finger\u2019s press outside (spec:AST-107 FR8)', 
     }
   });
 
+  it('Shift+F10 on a ContextMenu inside a closed shadow root inside an attached element opens only its own menu', () => {
+    const outer = document.createElement('div');
+    document.body.append(outer);
+    const host = document.createElement('div');
+    outer.append(host);
+    const shadow = host.attachShadow({mode: 'closed'});
+    const container = document.createElement('div');
+    shadow.append(container);
+    const innerRoot = createRoot(container);
+    act(() => {
+      innerRoot.render(
+        <ContextMenu items={[{label: 'Inner action'}]} label="Inner menu">
+          <div data-testid="inner-trigger" tabIndex={0}>
+            Inner
+          </div>
+        </ContextMenu>,
+      );
+    });
+    const menuOpen = (label: string) =>
+      [document, shadow].some(
+        root =>
+          root
+            .querySelector(`[role="menu"][aria-label="${label}"]`)
+            ?.closest('[popover]')
+            ?.hasAttribute('popover-open') === true,
+      );
+    try {
+      attach({label: 'Outer menu', items: [{label: 'Outer action'}]}, outer);
+      const trigger = shadow.querySelector('[data-testid="inner-trigger"]');
+      if (trigger == null) {
+        throw new Error('the inner trigger did not render');
+      }
+      const key = new KeyboardEvent('keydown', {
+        key: 'F10',
+        shiftKey: true,
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+      });
+      act(() => {
+        trigger.dispatchEvent(key);
+      });
+      // The browser's own menu event follows the key unless it was prevented.
+      if (!key.defaultPrevented) {
+        act(() => {
+          trigger.dispatchEvent(
+            new MouseEvent('contextmenu', {
+              bubbles: true,
+              cancelable: true,
+              composed: true,
+              clientX: 0,
+              clientY: 0,
+            }),
+          );
+        });
+      }
+      expect(menuOpen('Outer menu')).toBe(false);
+      expect(menuOpen('Inner menu')).toBe(true);
+    } finally {
+      act(() => {
+        innerRoot.unmount();
+      });
+      outer.remove();
+    }
+  });
+
   it('outside Android, opens no menu for a held finger on an element inside a closed shadow root', () => {
     const {host, shadow, row, menuEvent} = closedRootRow();
     try {

@@ -46,3 +46,8 @@ export function hasInnerContextMenuTrigger(
   }
   return false;
 }
+
+/** Records an event as answered: a ContextMenu trigger's key listener. */
+export function claimEvent(event: Event): void {
+  contextMenuClaims.add(event);
+}

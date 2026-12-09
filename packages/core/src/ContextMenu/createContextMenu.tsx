@@ -16,7 +16,8 @@
  * - /packages/core/src/ContextMenu/useContextMenu.tsx
  */
 
-import {use, useLayoutEffect, useRef, type ReactNode} from 'react';
+import {use, useCallback, type ReactNode} from 'react';
+import * as stylex from '@stylexjs/stylex';
 import {flushSync} from 'react-dom';
 import {createRoot} from 'react-dom/client';
 import {
@@ -259,80 +260,70 @@ function containerParentFor(element: Element): ParentNode {
  * into it.
  */
 function RenderedContent({render}: {render: ContextMenuContentRenderer}) {
-  const containerRef = useRef<HTMLDivElement>(null);
   const menu = use(DropdownMenuContext);
   const isOpen = use(DropdownMenuRootOpenContext);
   const layer = use(LayerContext);
   const depth = use(LayerDepthContext);
-  // Declared first, so the container's rows context is out before `render`
-  // runs, and follows the menu after.
-  useLayoutEffect(() => {
-    const container = containerRef.current;
-    if (container != null) {
-      publishRowsContext(container, {menu, isOpen, layer, depth});
-    }
-  }, [menu, isOpen, layer, depth]);
-  // Syncs the container's content with the caller's `render`: it fills the
-  // container, and its cleanup empties it.
-  useLayoutEffect(() => {
-    const container = containerRef.current;
-    if (container == null) {
-      return;
-    }
-    const cleanup = render(container);
-    return () => {
-      cleanup?.();
-      container.replaceChildren();
-      rowsContexts.delete(container);
-    };
-  }, [render]);
-  return <div ref={containerRef} />;
+  // The inner container's rows context follows the menu. React attaches a
+  // child's ref before its parent's, so the context is out before `render`
+  // runs on the first commit. The entry goes with the container (a weak
+  // map), so a new value replaces it and keeps its listeners.
+  const publishRows = useCallback(
+    (container: HTMLDivElement | null) => {
+      if (container != null) {
+        publishRowsContext(container, {menu, isOpen, layer, depth});
+      }
+    },
+    [menu, isOpen, layer, depth],
+  );
+  // The caller's `render` fills the inner container, and its cleanup empties
+  // it. A new rows context does not run `render` again.
+  const fill = useCallback(
+    (wrapper: HTMLDivElement | null) => {
+      // The wrapper's one child is the inner div below.
+      const container = wrapper?.firstElementChild as HTMLDivElement | null;
+      if (container == null) {
+        return;
+      }
+      const cleanup = render(container);
+      return () => {
+        cleanup?.();
+        container.replaceChildren();
+      };
+    },
+    [render],
+  );
+  return (
+    <div ref={fill} {...stylex.props(renderedContentStyles.wrapper)}>
+      <div ref={publishRows} />
+    </div>
+  );
 }
 
-/** One request to forward, numbered so a repeat still reaches the menu. */
-interface Forwarded {
-  readonly seq: number;
-  readonly request: ContextMenuForwarded;
-}
+const renderedContentStyles = stylex.create({
+  // The wrapper only holds the fill callback, so it adds no box.
+  wrapper: {display: 'contents'},
+});
 
 /**
  * The element and its menu's handle, built once by the factory and handed
  * to the menu as a prop: a DOM node stays out of React state.
  */
 interface Attachment extends ContextMenuAttachment {
-  readonly handleRef: {current: ContextMenuAttachedHandle | null};
+  readonly handleRef: (handle: ContextMenuAttachedHandle | null) => void;
 }
 
 interface AttachedMenuProps {
   attachment: Attachment;
   options: CreateContextMenuOptions;
-  forwarded: Forwarded | null;
   onOpenChange: (isOpen: boolean) => void;
 }
 
 /**
  * ContextMenu's menu, attached to the element: the element's requests and
- * the controller's open() and close() reach it as forwarded requests.
+ * the controller's open() and close() reach it through its handle.
  */
-function AttachedMenu({
-  attachment,
-  options,
-  forwarded,
-  onOpenChange,
-}: AttachedMenuProps) {
-  // Synchronizes the menu with requests from outside React: each forwarded
-  // request reaches the menu's handle once the menu has rendered; the menu
-  // reports `onOpenChange` from its own show and hide.
-  useLayoutEffect(() => {
-    if (forwarded == null) {
-      return;
-    }
-    if (forwarded.request === 'close') {
-      attachment.handleRef.current?.close();
-    } else {
-      attachment.handleRef.current?.open(forwarded.request);
-    }
-  }, [attachment, forwarded]);
+function AttachedMenu({attachment, options, onOpenChange}: AttachedMenuProps) {
   const shared = {
     attachment,
     label: options.label,
@@ -397,8 +388,20 @@ export function createContextMenu(
   const doc = element.ownerDocument;
   let options = initialOptions;
   let wrap: ((menu: ReactNode) => ReactNode) | null = null;
-  let forwarded: Forwarded | null = null;
-  let seq = 0;
+  // The menu's handle, once its first render commits. A request before that
+  // waits, and the handle takes it as it attaches.
+  let handle: ContextMenuAttachedHandle | null = null;
+  let pending: ContextMenuForwarded | null = null;
+  const deliver = (
+    to: ContextMenuAttachedHandle,
+    request: ContextMenuForwarded,
+  ) => {
+    if (request === 'close') {
+      to.close();
+    } else {
+      to.open(request);
+    }
+  };
   let isOpen = false;
   let isDestroyed = false;
 
@@ -425,7 +428,14 @@ export function createContextMenu(
   const root = createRoot(host);
   const attachment: Attachment = {
     element,
-    handleRef: {current: null},
+    handleRef: next => {
+      handle = next;
+      if (next != null && pending != null) {
+        const request = pending;
+        pending = null;
+        deliver(next, request);
+      }
+    },
     placeAnchor: (anchor, point) => placeAttachedAnchor(anchor, element, point),
   };
 
@@ -445,7 +455,6 @@ export function createContextMenu(
       <AttachedMenu
         attachment={attachment}
         options={options}
-        forwarded={forwarded}
         onOpenChange={onOpenChange}
       />
     );
@@ -459,9 +468,11 @@ export function createContextMenu(
     if (request !== 'close' && !isOpen) {
       placeHost();
     }
-    seq += 1;
-    forwarded = {seq, request};
-    render();
+    if (handle == null) {
+      pending = request;
+      return;
+    }
+    deliver(handle, request);
   };
 
   const requests = attachContextMenuRequests(

@@ -114,7 +114,7 @@ import type {
 } from '../DropdownMenu/DropdownMenu';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
-import {contextMenuClaims} from './contextMenuClaims';
+import {claimEvent, contextMenuClaims} from './contextMenuClaims';
 import {
   useAdaptivePresentation,
   type AdaptivePresentation,
@@ -785,13 +785,18 @@ export function ContextMenu({
   const claimTrigger = useCallback(
     (anchor: HTMLElement | null) => {
       const trigger = attachment == null ? anchor?.parentElement : null;
-      if (trigger != null) {
-        if (isDisabled) {
-          contextMenuClaims.delete(trigger);
-        } else {
-          contextMenuClaims.add(trigger);
-        }
+      if (trigger == null) {
+        return;
       }
+      if (isDisabled) {
+        contextMenuClaims.delete(trigger);
+        return;
+      }
+      contextMenuClaims.add(trigger);
+      // Its keys are claimed too: a closed shadow root hides the trigger
+      // from an attached menu's walk, and Shift+F10 would reach that menu.
+      trigger.addEventListener('keydown', claimEvent, true);
+      return () => trigger.removeEventListener('keydown', claimEvent, true);
     },
     [attachment, isDisabled],
   );
