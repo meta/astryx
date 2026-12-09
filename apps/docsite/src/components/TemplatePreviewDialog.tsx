@@ -239,10 +239,7 @@ function TemplatePreviewFooter({
         <Text type="supporting" color="secondary" xstyle={styles.commandLabel}>
           Astryx CLI
         </Text>
-        <Code
-          xstyle={
-            styles.commandCode
-          }>{templateCommand(item.slug)}</Code>
+        <Code xstyle={styles.commandCode}>{templateCommand(item.slug)}</Code>
         <Button
           variant="ghost"
           isIconOnly

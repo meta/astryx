@@ -751,9 +751,7 @@ async function fetchContributors(): Promise<Contributor[]> {
   cacheLife('hours');
 
   try {
-    const res = await fetch(
-      `${GITHUB_API_REPO}/contributors?per_page=50`,
-    );
+    const res = await fetch(`${GITHUB_API_REPO}/contributors?per_page=50`);
     if (!res.ok) {
       return [];
     }
