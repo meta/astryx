@@ -410,7 +410,7 @@ describe('the CLI', () => {
     const failed = await runCli(['component', 'Text', '--format', 'json']);
     expect(failed.status).toBe(1);
     expect(failed.stderr).toMatch(
-      /^Error: unknown option '--format': component takes .*--props.*--json\.$/m,
+      /^Error: unknown option '--format': component takes .*--props.*--json; global options: \S.* help\.$/m,
     );
     expect(failed.stderr).toMatch(/^Run: .*astryx\S* component Text --json$/m);
 
