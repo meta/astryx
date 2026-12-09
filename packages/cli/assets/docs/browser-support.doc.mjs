@@ -119,6 +119,7 @@ export const docs = {
             'The overflow and flyout menus in Breadcrumbs, TabList, TopNav, and SideNav',
             'Carousel (anchored controls)',
             'Outline (the active-item indicator is anchored to the active item)',
+            'The keyboard hints of Toolbar, TabList, SegmentedControl, and a reorderable List',
           ],
         },
         {
@@ -136,7 +137,7 @@ export const docs = {
           items: [
             'Components never throw on missing platform APIs. Where a browser lacks the `Popover` API, layers fall back to plain visibility instead of crashing.',
             'Tier 1 and Tier 2 are officially supported and tested.',
-            'Non-layered components render correctly down to Tier 2.',
+            'Non-layered components render correctly down to Tier 2, with Core\'s default tokens in place of the theme in Firefox before 146.',
           ],
         },
         {
