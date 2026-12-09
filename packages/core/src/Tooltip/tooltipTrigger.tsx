@@ -155,10 +155,10 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
   // Starts the layer module's load at the first intent: a mouse or pen's
   // arrival, a press from any pointer, focus, or an open request.
   const startLoad = useCallback(() => {
-    if (layerRef.current == null) {
+    if (latestRef.current.isEnabled && layerRef.current == null) {
       void tooltipLayer.tryLoad();
     }
-  }, []);
+  }, [latestRef]);
   const want = useCallback(
     (interest: 'hover' | 'tap' | 'focus' | null, tapEvent: Event | null) => {
       if (!latestRef.current.isEnabled) {
