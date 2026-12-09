@@ -272,6 +272,51 @@ async function tabTo(page: Page, target: Locator) {
   return false;
 }
 
+/**
+ * Right after a collapse starts, while the Reduce Motion cross-fade shows a
+ * copy of the old rail: the copy is hidden from assistive technology and
+ * takes no focus, so the page still has the navigation landmarks it had. On
+ * a runner fast enough that the 200 ms fade ended before this reads the
+ * page, there is no copy to check: it says so and checks nothing.
+ */
+async function checkMidFade(
+  page: Page,
+  check: Check,
+  landmarks: number,
+): Promise<string> {
+  const fade = await page.evaluate(() => {
+    const copies = [
+      ...document.querySelectorAll<HTMLElement>('.astryx-side-nav'),
+    ].filter(nav => nav.closest('[inert]') != null);
+    const focusable = copies.flatMap(copy => [
+      ...copy.querySelectorAll<HTMLElement>(
+        'a[href], button, input, select, textarea, [tabindex]',
+      ),
+    ]);
+    for (const node of focusable) {
+      node.focus();
+    }
+    return {
+      copies: copies.length,
+      hidden: copies.every(
+        copy => copy.closest('[aria-hidden="true"]') != null,
+      ),
+      focusTaken: focusable.some(node => node === document.activeElement),
+    };
+  });
+  if (fade.copies === 0) {
+    return 'fade ended before check';
+  }
+  const during = await page.getByRole('navigation').count();
+  check(fade.hidden, 'the cross-fade copy is not aria-hidden');
+  check(!fade.focusTaken, 'the cross-fade copy takes focus');
+  check(
+    during === landmarks,
+    `${during} navigation landmarks mid-fade (was ${landmarks})`,
+  );
+  return 'checked';
+}
+
 const cases: AuditCase[] = [];
 
 for (const mode of ['light', 'dark'] as const) {
@@ -317,7 +362,9 @@ for (const mode of ['light', 'dark'] as const) {
         await frame('focus-visible', {toggle: focus});
 
         const widthBefore = await navWidth(page);
+        const landmarks = await page.getByRole('navigation').count();
         await page.keyboard.press('Enter');
+        const midFade = await checkMidFade(page, check, landmarks);
         await settle(page);
         const collapse = page.getByRole('button', {name: 'Expand sidebar'});
         const collapsed = await readToggle(collapse);
@@ -335,6 +382,7 @@ for (const mode of ['light', 'dark'] as const) {
           widthBefore,
           widthAfter,
           axe: collapsedAxe,
+          midFade,
         });
 
         await collapse.hover();
