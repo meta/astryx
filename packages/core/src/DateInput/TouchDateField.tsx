@@ -836,8 +836,8 @@ export function TouchDateField({
   // so a tap anywhere on the closed field reaches the picker. A press on a
   // control inside it (the input, the calendar button, the clear button)
   // keeps its own action. While the sheet is open the box opens nothing. The
-  // box is marked as a pressable container, so a clickable container around
-  // the field (a ClickableCard or a clickable row) does not also act.
+  // marker stops a ClickableCard or a clickable row around the field from
+  // also acting on the same press.
   const controlBoxRef = useRef<HTMLDivElement | null>(null);
   const {
     onClick: handleControlBoxClick,
