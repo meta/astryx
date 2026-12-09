@@ -30,7 +30,9 @@ describe('a translated read of a family doc keeps its members’ props', () => {
       });
       expect(zh.status, zh.stderr).toBe(0);
       expect(propNames(zh.stdout)).toEqual(propNames(english.stdout));
-      expect(zh.stdout).not.toMatch(/^## Props\n\n## /m);
+      expect(/^## Props$/m.test(zh.stdout)).toBe(
+        /^## Props$/m.test(english.stdout),
+      );
     });
   }
 });
@@ -67,6 +69,14 @@ describe('component --blocks reads alsoExampleFor and alsoShowcaseFor', () => {
     expect(run.status, run.stderr).toBe(0);
     const {data} = JSON.parse(run.stdout);
     expect(data.showcase?.name).toBe('TooltipHookUsage');
+  });
+
+  it('prints that showcase with --showcase', async () => {
+    const run = await runCli(['component', 'useTooltip', '--showcase'], {
+      cwd,
+    });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.stdout).toContain('useTooltip');
   });
 
   it('keeps the component’s own showcase and examples', async () => {

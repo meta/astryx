@@ -1753,6 +1753,15 @@ export async function findShowcase(componentName, cwd, options) {
   );
   if (usedMatch) return toResult(usedMatch);
 
+  // Priority 3: a block that names the component in alsoShowcaseFor, which
+  // reuses another component's block as this page's showcase.
+  const alsoMatch = blocks.find(
+    b =>
+      (!packageFilter || b.package === packageFilter) &&
+      (b.alsoShowcaseFor ?? []).some(c => c.toLowerCase() === lc),
+  );
+  if (alsoMatch) return toResult(alsoMatch);
+
   return null;
 }
 

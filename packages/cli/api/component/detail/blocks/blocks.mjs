@@ -51,10 +51,11 @@ export async function componentDetailBlocks(componentName, cwd, ownerPackage) {
   const examples = [...new Set([...primary, ...alsoExample, ...alsoShowcase])];
   const exampleSet = new Set(examples.map(b => b.dirName));
 
-  // Showcase: the single hero example from the examples list, else a block
-  // that names the component in alsoShowcaseFor.
+  // Showcase: the component's own hero example, else a block that names the
+  // component in alsoShowcaseFor. A block that names it only in
+  // alsoExampleFor never takes the hero slot.
   const showcaseBlock =
-    examples.find(b => b.isShowcase) || alsoShowcase[0] || null;
+    primary.find(b => b.isShowcase) || alsoShowcase[0] || null;
 
   // Related: everything else that uses this component but isn't
   // primarily about it (e.g. a Dialog block that has a Button).
