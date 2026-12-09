@@ -226,6 +226,22 @@ describe('useTablePrefetch', () => {
     expect(onPrefetch).not.toHaveBeenCalled();
   });
 
+  it('reports each finger that lifts on the row it landed on', () => {
+    const onPrefetch = vi.fn();
+    render(<Fixture onPrefetch={onPrefetch} />);
+
+    pointer('pointerdown', cell('Open'), {pointerType: 'touch', pointerId: 1});
+    pointer('pointerdown', cell('Closed'), {
+      pointerType: 'touch',
+      pointerId: 2,
+    });
+    pointer('pointerup', cell('Open'), {pointerType: 'touch', pointerId: 1});
+    expect(onPrefetch).toHaveBeenCalledWith(request('a', 'press'));
+    pointer('pointerup', cell('Closed'), {pointerType: 'touch', pointerId: 2});
+    expect(onPrefetch).toHaveBeenCalledWith(request('b', 'press'));
+    expect(onPrefetch).toHaveBeenCalledTimes(2);
+  });
+
   it('reports a touch only for the row under the finger when it lifts', () => {
     const onPrefetch = vi.fn();
     render(<Fixture onPrefetch={onPrefetch} />);
@@ -448,6 +464,39 @@ describe('useTablePrefetch', () => {
     render(<Fixture onPrefetch={onPrefetch} extraPlugins={{other}} />);
 
     pointer('pointerdown', cell('Open'));
+    expect(onPrefetch).not.toHaveBeenCalled();
+  });
+
+  it('cancels when the person leaves, even when an earlier handler prevents the default', () => {
+    const onPrefetch = vi.fn();
+    const prevent = (event: {preventDefault: () => void}) =>
+      event.preventDefault();
+    const other: TablePlugin<Row> = {
+      transformTable: props => ({
+        ...props,
+        htmlProps: {
+          ...props.htmlProps,
+          onPointerOut: prevent,
+          onBlur: prevent,
+          onPointerCancel: prevent,
+        },
+      }),
+    };
+    render(
+      <Fixture onPrefetch={onPrefetch} delay={100} extraPlugins={{other}} />,
+    );
+
+    pointer('pointerover', cell('Open'));
+    advance(50);
+    pointer('pointerout', cell('Open'), {relatedTarget: document.body});
+    advance(500);
+    act(() => screen.getByRole('button', {name: 'Bruno'}).focus());
+    advance(50);
+    act(() => screen.getByRole('button', {name: 'Bruno'}).blur());
+    advance(500);
+    pointer('pointerdown', cell('Open'), {pointerType: 'touch'});
+    pointer('pointercancel', cell('Open'), {pointerType: 'touch'});
+    pointer('pointerup', cell('Open'), {pointerType: 'touch'});
     expect(onPrefetch).not.toHaveBeenCalled();
   });
 

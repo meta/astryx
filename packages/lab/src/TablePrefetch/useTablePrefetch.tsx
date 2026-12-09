@@ -100,6 +100,18 @@ function prefersReducedData(element: Element): boolean {
   return view.matchMedia?.('(prefers-reduced-data: reduce)').matches === true;
 }
 
+// A leave or a cancel must clear a wait even when an earlier handler prevents
+// the default, so it runs after that handler whatever it did.
+function runAfter<E>(
+  earlier: ((event: E) => void) | undefined,
+  own: (event: E) => void,
+): (event: E) => void {
+  return event => {
+    earlier?.(event);
+    own(event);
+  };
+}
+
 // Inside a shadow root, the document answers a hit test with the shadow host.
 // Hit-test in the table's own tree. Returns null where the browser has no hit
 // test.
@@ -124,13 +136,15 @@ function hitTestScope(
  * `delay`. A primary mouse or pen press reports at once, and a touch reports
  * when it lifts on the same row; a touch that turns into a scroll does not.
  * Leaving the row before `delay` cancels the report. When the person asks for
- * reduced data, only a press reports. Each data item reports once until its
- * prefetch fails. Only rows of a flat dataset report: under another row
+ * reduced data, only a press reports. Each data item reports once, or each of
+ * its cells once with `scope: 'cell'`, until its prefetch fails. Only rows of a flat dataset report: under another row
  * model, such as grouped rows, no row reports. The plugin listens on the
  * table element only, after the handlers that earlier plugins set there: a
- * handler that prevents the default skips the report. A pointer or focus handler passed to Table itself
- * can replace the plugin's handler for that event, so set such a handler in
- * another plugin's `transformTable`. The plugin changes no markup, focus or
+ * handler that prevents the default skips the report, but leaving the row
+ * still cancels it. A pointer or focus handler passed to Table itself can
+ * replace the plugin's handler for that event, so set such a handler in a
+ * plugin listed before this one in `Table.plugins`, or in one that composes
+ * with the handler already in `htmlProps`. The plugin changes no markup, focus or
  * activation.
  *
  * @example
@@ -160,7 +174,8 @@ export function useTablePrefetch<T extends Record<string, unknown>>({
       hover: null,
       focus: null,
     };
-    let tap: {pointerId: number; id: string} | null = null;
+    // One held touch per pointer, so a second finger keeps the first one's tap.
+    const taps = new Map<number, string>();
 
     const cancel = (kind: 'hover' | 'focus') => {
       const wait = waits[kind];
@@ -329,21 +344,21 @@ export function useTablePrefetch<T extends Record<string, unknown>>({
         }
         const target = resolve(event.target, event.currentTarget);
         if (target == null) {
-          tap = null;
+          taps.delete(event.pointerId);
         } else if (event.pointerType === 'touch') {
           // A touch can still turn into a scroll, which ends in
           // pointercancel. Only a touch that lifts on the same row is a tap.
-          tap = {pointerId: event.pointerId, id: target.id};
+          taps.set(event.pointerId, target.id);
         } else {
           press(target);
         }
       },
       onPointerUp(event: PointerEvent<HTMLTableElement>) {
-        const start = tap;
-        if (start == null || start.pointerId !== event.pointerId) {
+        const start = taps.get(event.pointerId);
+        if (start == null) {
           return;
         }
-        tap = null;
+        taps.delete(event.pointerId);
         // A touch stays captured by the element it landed on, so the event
         // target does not move with the finger. Read the row under the
         // finger at the lift. A lift off every element is off the row.
@@ -354,14 +369,12 @@ export function useTablePrefetch<T extends Record<string, unknown>>({
             ? event.target
             : scope.elementFromPoint(event.clientX, event.clientY);
         const target = resolve(under, table);
-        if (target?.id === start.id) {
+        if (target?.id === start) {
           press(target);
         }
       },
       onPointerCancel(event: PointerEvent<HTMLTableElement>) {
-        if (tap?.pointerId === event.pointerId) {
-          tap = null;
-        }
+        taps.delete(event.pointerId);
       },
       dispose() {
         cancel('hover');
@@ -387,7 +400,7 @@ export function useTablePrefetch<T extends Record<string, unknown>>({
             props.htmlProps.onPointerOver,
             runtime.onPointerOver,
           ),
-          onPointerOut: composeEventHandlers(
+          onPointerOut: runAfter(
             props.htmlProps.onPointerOut,
             runtime.onPointerOut,
           ),
@@ -399,7 +412,7 @@ export function useTablePrefetch<T extends Record<string, unknown>>({
             props.htmlProps.onPointerUp,
             runtime.onPointerUp,
           ),
-          onPointerCancel: composeEventHandlers(
+          onPointerCancel: runAfter(
             props.htmlProps.onPointerCancel,
             runtime.onPointerCancel,
           ),
@@ -407,7 +420,7 @@ export function useTablePrefetch<T extends Record<string, unknown>>({
             props.htmlProps.onFocus,
             runtime.onFocus,
           ),
-          onBlur: composeEventHandlers(props.htmlProps.onBlur, runtime.onBlur),
+          onBlur: runAfter(props.htmlProps.onBlur, runtime.onBlur),
         },
       }),
       transformBodyRow: (props, item, index, context) => {
