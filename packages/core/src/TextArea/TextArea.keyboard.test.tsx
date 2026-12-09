@@ -53,6 +53,30 @@ it('scrolls the page in the keyboard report until the focused text area sits abo
   });
 });
 
+it("keeps the counter row above the keyboard with the text area, by the row's height", () => {
+  keyboard = installKeyboardTestDouble();
+  // The counter sits under the textarea, outside the box the keyboard keeps
+  // clear, so its height joins the gap.
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(
+    function (this: HTMLElement) {
+      return this.classList.contains('astryx-text-area-counter') ? 24 : 0;
+    },
+  );
+  const scrollBy = vi.fn();
+  vi.stubGlobal('scrollBy', scrollBy);
+  render(
+    <TextArea label="Notes" value="" maxLength={100} onChange={() => {}} />,
+  );
+  const field = screen.getByRole('textbox');
+  boxAt(field, 660, 40);
+  act(() => field.focus());
+  keyboard.show(300);
+  expect(scrollBy).toHaveBeenCalledWith({
+    top: 700 + FIELD_OFFSET + 24 - (window.innerHeight - 300),
+    behavior: 'instant',
+  });
+});
+
 it('keeps a text area focused as it mounts (hasAutoFocus) above the keyboard', () => {
   keyboard = installKeyboardTestDouble();
   const scrollBy = vi.fn();

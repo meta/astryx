@@ -5,7 +5,8 @@
 /**
  * @file TextArea.tsx
  * @input Uses React, useId, ChangeEvent, ClipboardEvent, FocusEvent, Field, Icon, Spinner,
- *   textEntryTraits (the touch-keyboard trait props)
+ *   textEntryTraits (the touch-keyboard trait props), useMobileKeyboard and
+ *   observeResizeAfterLayout (the counter row's height joins the keyboard gap)
  * @output Exports TextArea component, TextAreaProps, TextAreaStatus, TextAreaStatusType
  * @position Core implementation; consumed by index.ts, tested by TextArea.test.tsx
  *
@@ -19,6 +20,8 @@
 
 import {
   useId,
+  useEffect,
+  useState,
   useOptimistic,
   useTransition,
   useRef,
@@ -73,6 +76,8 @@ import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useBusyAnnouncement} from '../hooks/useBusyAnnouncement';
 import type {FieldStatusPlacement} from '../Field/fieldStatusPlacement';
 import {useMobileKeyboard} from '../keyboard/useMobileKeyboard';
+import {FIELD_OFFSET} from '../keyboard/keyboardTarget';
+import {observeResizeAfterLayout} from '../utils/sharedResizeObserver';
 import {
   registerEnglishFallback,
   useComponentTranslator,
@@ -88,9 +93,9 @@ const styles = stylex.create({
   // The wrapper is a bare positioning context. The <textarea> spans the full
   // container width and carries its own internal padding; the icons and the
   // status/spinner are absolutely-positioned overlays anchored to the
-  // container's top corners. The character counter is not an overlay: it is a
-  // row under the <textarea>, because text scrolls beneath anything painted
-  // over the scroll area and bottom padding only clears it at the scroll end.
+  // container's top corners. The counter is a row under the textarea, not an
+  // overlay. Text scrolls under anything painted over the scroll area. Bottom
+  // padding clears it only at the scroll end.
   wrapper: {
     zIndex: 1,
     display: 'block',
@@ -171,9 +176,7 @@ const styles = stylex.create({
     alignItems: 'center',
     gap: spacingVars['--spacing-2'],
   },
-  // Character counter lives inside the input container as its own row under
-  // the textarea, at the end edge and aligned to the same inline inset as the
-  // text. It takes its own height, so no text ever runs under it.
+  // The counter takes its own row, so no text runs under it.
   counter: {
     display: 'flex',
     justifyContent: 'flex-end',
@@ -472,7 +475,28 @@ export function TextArea({
   const statusMessageID = useId();
   const counterID = useId();
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  useMobileKeyboard(textareaRef);
+  // The counter row sits under the textarea, outside the box the keyboard keeps
+  // clear, so the reveal adds the row's height to the usual gap.
+  const counterRef = useRef<HTMLDivElement | null>(null);
+  const [counterHeight, setCounterHeight] = useState(0);
+  const hasCounter = maxLength != null;
+  useEffect(() => {
+    const counter = counterRef.current;
+    if (!hasCounter || counter == null) {
+      return;
+    }
+    // eslint-disable-next-line @eslint-react/set-state-in-effect -- the row's height is recorded from a measurement effect
+    const measure = () => setCounterHeight(counter.offsetHeight);
+    const stop = observeResizeAfterLayout(counter, measure);
+    if (stop == null) {
+      // No ResizeObserver (jsdom): measure once now.
+      measure();
+    }
+    return () => stop?.();
+  }, [hasCounter]);
+  useMobileKeyboard(textareaRef, {
+    offset: FIELD_OFFSET + (hasCounter ? counterHeight : 0),
+  });
   const containerRef = useRef<HTMLDivElement | null>(null);
   // Tracks the counter "zone" last announced (under / near / over) so we only
   // announce on a zone change, not on every keystroke.
@@ -739,6 +763,7 @@ export function TextArea({
         {maxLength != null && (
           <div
             id={counterID}
+            ref={counterRef}
             {...mergeProps(
               themeProps('text-area-counter'),
               stylex.props(

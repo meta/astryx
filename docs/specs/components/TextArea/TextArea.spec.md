@@ -93,8 +93,9 @@ Consumer migration instructions belong in consumer docs and release notes.
   their `text-area`, `text-area-control`, and `text-area-counter` targets.
 - The change and Action pipeline and the busy state.
 - The counter's counting, over-limit cue, and announcements.
-- Overlay placement of the start icon, Spinner, status icon, and counter, and
-  the text padding that keeps text clear of them.
+- Overlay placement of the start icon, Spinner, and status icon, the counter's
+  row under the textarea, and the text padding that keeps text clear of the
+  overlays.
 - Disabled, disabled-reason, and read-only behavior.
 - The touch-keyboard attributes of the native textarea (FR13).
 
