@@ -199,8 +199,14 @@ export function useToastGesture({
         }
         hold.verdict = firstMoveVerdict(dx, dy, directionRef.current);
       }
-      if (hold.verdict === 'hold' && event.cancelable) {
+      if (hold.verdict !== 'hold') {
+        return;
+      }
+      if (event.cancelable) {
         event.preventDefault();
+      } else {
+        // An uncancelable move means the browser took the touch.
+        hold.verdict = 'release';
       }
     };
     // Chromium sends a finger's pointermoves inside its touch slop and holds
@@ -232,8 +238,16 @@ export function useToastGesture({
       holdRef.current = null;
       fingerStart = null;
     };
+    // The browser taking the finger ends its hold, and so the swipe.
+    const onPointerCancel = (event: PointerEvent) => {
+      const hold = holdRef.current;
+      if (hold != null && fingerStart?.pointerId === event.pointerId) {
+        hold.verdict = 'release';
+      }
+    };
     node.addEventListener('pointerdown', onPointerDown, {passive: true});
     node.addEventListener('pointermove', onPointerMove, {passive: true});
+    node.addEventListener('pointercancel', onPointerCancel, {passive: true});
     node.addEventListener('touchstart', onTouchStart, {passive: true});
     node.addEventListener('touchmove', onTouchMove, {passive: false});
     node.addEventListener('touchend', onTouchEnd, {passive: true});
@@ -241,6 +255,7 @@ export function useToastGesture({
     return () => {
       node.removeEventListener('pointerdown', onPointerDown);
       node.removeEventListener('pointermove', onPointerMove);
+      node.removeEventListener('pointercancel', onPointerCancel);
       node.removeEventListener('touchstart', onTouchStart);
       node.removeEventListener('touchmove', onTouchMove);
       node.removeEventListener('touchend', onTouchEnd);
