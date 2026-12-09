@@ -17,11 +17,8 @@ import {
   SegmentedControlItem,
 } from '@astryxdesign/core/SegmentedControl';
 import {galleryGlyphs} from './topoiconGallery';
-import {
-  prepareMorph,
-  frameAt,
-} from '../../../packages/lab/src/topoicon/motion/animator';
-import {loopsToAbsoluteD} from '../../../packages/lab/src/topoicon/motion/cssAxis';
+import {buildAnimations} from '../../../packages/lab/src/topoicon/motion/frameAnimations';
+import {renderIcon} from '../../../packages/lab/src/topoicon/generate/renderer';
 
 const meta: Meta<typeof IconNext> = {
   title: 'Lab/IconNext',
@@ -202,57 +199,75 @@ export const Duotone: Story = {
   },
 };
 
-const MOTION = ['heart', 'bell', 'star', 'message-circle', 'cloud', 'lock'];
+/** Geometry for the motion demos, built once from the gallery glyphs. */
+const animations = buildAnimations({
+  renderer: {renderIcon},
+  model: {icons: galleryGlyphs},
+});
 
-function morphPaths(name: string): {outline: string; filled: string} | null {
-  const variants = glyph(name).variants as Record<string, unknown>;
-  const outline = variants.outline as
-    Parameters<typeof prepareMorph>[0] | undefined;
-  const filled = variants.filled as
-    Parameters<typeof prepareMorph>[0] | undefined;
-  if (outline === undefined || filled === undefined) {
-    return null;
-  }
-  const plan = prepareMorph(outline, filled);
-  return {
-    outline: loopsToAbsoluteD(frameAt(plan, 0)),
-    filled: loopsToAbsoluteD(frameAt(plan, 1)),
-  };
-}
+const tween = (property: string, ms: number) =>
+  `${property} ${ms}ms cubic-bezier(.4,0,.2,1)`;
 
 /**
- * Motion: outline to filled as a CSS transition of the path. The animator
- * pairs the parts once, so no part fuses or splits mid-tween, and no script
- * runs per frame. Browsers that do not animate `d` switch at once.
+ * Motion in CSS: a heart fills, play turns into pause, and the menu turns
+ * into a close mark. The parts are paired once, so no part fuses or splits
+ * mid-tween, and no script runs per frame. Browsers that do not animate the
+ * path `d` switch at once.
  */
 export const Motion: Story = {
   render: function MotionStory() {
-    const [filled, setFilled] = useState(false);
+    const [on, setOn] = useState(false);
+    const heart = animations.heart;
+    const playPause = animations.playPause;
+    const menu = animations.menu;
     return (
       <VStack gap={4}>
         <Button
-          label={filled ? 'Show outline' : 'Fill'}
-          onClick={() => setFilled(value => !value)}
+          label={on ? 'Back' : 'Animate'}
+          onClick={() => setOn(value => !value)}
         />
-        <HStack gap={6}>
-          {MOTION.map(name => {
-            const paths = morphPaths(name);
-            return paths === null ? null : (
-              <svg
-                key={name}
-                viewBox="0 0 24 24"
-                width={48}
-                height={48}
-                aria-hidden="true">
+        <HStack gap={8} vAlign="center">
+          {heart && (
+            <svg viewBox="0 0 24 24" width={64} height={64} aria-hidden="true">
+              <path
+                d={on ? heart[heart.length - 1]!.d : heart[0]!.d}
+                fill="currentColor"
+                fillRule="evenodd"
+                style={{transition: tween('d', 500)}}
+              />
+            </svg>
+          )}
+          {playPause && playPause.fallback === undefined && (
+            <svg viewBox="0 0 24 24" width={64} height={64} aria-hidden="true">
+              <path
+                d={on ? playPause.b : playPause.a}
+                fill="currentColor"
+                fillRule="evenodd"
+                style={{transition: tween('d', 400)}}
+              />
+            </svg>
+          )}
+          {menu && (
+            <svg viewBox="0 0 24 24" width={64} height={64} aria-hidden="true">
+              {menu.map(bar => (
                 <path
-                  d={filled ? paths.filled : paths.outline}
+                  key={bar.d}
+                  d={bar.d}
                   fill="currentColor"
-                  fillRule="evenodd"
-                  style={{transition: 'd 400ms cubic-bezier(.4,0,.2,1)'}}
+                  style={{
+                    transformBox: 'view-box',
+                    transformOrigin: `${bar.center[0]}px ${bar.center[1]}px`,
+                    transform:
+                      on && bar.to
+                        ? `translate(${bar.to.dx}px, ${bar.to.dy}px) rotate(${bar.to.rot}deg)`
+                        : 'none',
+                    opacity: on && bar.to === null ? 0 : 1,
+                    transition: `${tween('transform', 400)}, ${tween('opacity', 300)}`,
+                  }}
                 />
-              </svg>
-            );
-          })}
+              ))}
+            </svg>
+          )}
         </HStack>
       </VStack>
     );

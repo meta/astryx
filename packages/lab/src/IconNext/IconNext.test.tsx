@@ -1,12 +1,15 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {createRef} from 'react';
 import {describe, expect, it} from 'vitest';
 import {render} from '@testing-library/react';
 import {Icon} from '@astryxdesign/core/Icon';
 import {IconNext} from './IconNext';
 import {glyphComponent, readSvgMarkup} from './glyphComponent';
-import {isTopoiconGlyph} from './glyphs';
+import {isTopoiconGlyph, topoiconGlyphs} from './glyphs';
 import {topoiconStarterGlyphs as glyphs} from './starterGlyphs';
 import {mono, standard} from '../topoicon/generate/iconSet';
 
@@ -137,6 +140,26 @@ describe('IconNext', () => {
     expect(glyphComponent(bell, request)).not.toBe(
       glyphComponent(bell, {...request, axisValues: {weight: 700}}),
     );
+  });
+
+  it("keeps a glyph's own value axes from the model", () => {
+    const here = path.dirname(fileURLToPath(import.meta.url));
+    const bytes = new Uint8Array(
+      fs.readFileSync(
+        path.join(
+          here,
+          '..',
+          'topoicon',
+          '__fixtures__',
+          'exact',
+          'axes-v4.bin',
+        ),
+      ),
+    );
+    const withAxes = Object.values(topoiconGlyphs(bytes)).filter(
+      g => g.axes !== undefined,
+    );
+    expect(withAxes.length).toBeGreaterThan(0);
   });
 
   it('tells glyphs from names and components', () => {

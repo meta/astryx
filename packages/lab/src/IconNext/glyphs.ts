@@ -10,7 +10,7 @@
  * the first time code reads it, and only the loops it uses.
  */
 
-import {decodeIcon, parse} from '../topoicon/format/decoder';
+import {decodeModel, parse} from '../topoicon/format/decoder';
 import type {SetGlyph} from '../topoicon/generate/glyphTypes';
 
 const GLYPH = Symbol.for('astryx.topoicon.glyph');
@@ -35,15 +35,16 @@ export interface TopoiconGlyph extends SetGlyph {
 export function topoiconGlyphs(
   model: Uint8Array,
 ): Readonly<Record<string, TopoiconGlyph>> {
-  const parsed = parse(model);
+  // The lazy decode attaches each icon's own value axes from the model.
+  const decoded = decodeModel(parse(model), {lazy: true});
   const glyphs: Record<string, TopoiconGlyph> = {};
-  for (const name of Object.keys(parsed.icons)) {
+  for (const name of Object.keys(decoded.icons)) {
     let glyph: TopoiconGlyph | undefined;
     Object.defineProperty(glyphs, name, {
       enumerable: true,
       get() {
         glyph ??= Object.freeze({
-          ...decodeIcon(parsed, parsed.icons[name]),
+          ...decoded.icons[name],
           name,
           [GLYPH]: true as const,
         });

@@ -821,6 +821,11 @@ export const samples = {
       media: React.createElement('div', {style: {height: 120}}),
     }),
   lab__EmojiPicker: ({C, React}) => React.createElement(C, {onSelect: noop}),
+  lab__IconNext: ({C, React, mod, Pkg}) =>
+    React.createElement(C, {
+      icon: (mod.topoiconStarterGlyphs ?? Pkg.topoiconStarterGlyphs).bell,
+      label: 'Notifications',
+    }),
   lab__LineClamp: ({C, React}) =>
     React.createElement(
       C,
