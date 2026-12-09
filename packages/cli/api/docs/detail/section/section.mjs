@@ -9,8 +9,8 @@
  *   only that section.
  * @output { type: 'docs.detail.section', data: ReferenceSection } with any
  *   token-ref blocks inlined — matching `astryx --json docs <topic> <section>`.
- *   Throws ERR_UNKNOWN_SECTION when nothing matches, or when the query matches
- *   more than one section (the candidates come back as suggestions).
+ *   Throws ERR_UNKNOWN_SECTION when nothing matches; a query that matches
+ *   more than one title returns the first.
  *   A namespace's section read (spec:AST-046 FR6) finds the one guide below the
  *   namespace that has the section and answers exactly as that guide's section
  *   read does.

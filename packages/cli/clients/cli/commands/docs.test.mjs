@@ -495,3 +495,19 @@ describe('text width in every language', () => {
     expect(widest(stdout)).toBeLessThanOrEqual(120);
   }, SLOW);
 });
+
+describe('docs <topic> <section> with part of more than one title', () => {
+  it('prints the first match, and help and the docs() reference say so', async () => {
+    const read = await runCli(['docs', 'theme', 'a', '--json']);
+    expect(read.status).toBe(0);
+    expect(JSON.parse(read.stdout).type).toBe('docs.detail.section');
+
+    const help = await runCli(['docs', '--help']);
+    expect(help.stdout).not.toMatch(/no section or more than one/);
+    const {doc: docsFn} = await import('../../../api/docs/docs.doc.mjs');
+    const sectionParam = docsFn.params.find(p => p.name === 'section');
+    expect(sectionParam?.description).toMatch(/returns the first of them/);
+    const unknown = docsFn.throws.find(e => e.code === 'ERR_UNKNOWN_SECTION');
+    expect(unknown?.when).not.toMatch(/matches more than one;/);
+  }, 60_000);
+});
