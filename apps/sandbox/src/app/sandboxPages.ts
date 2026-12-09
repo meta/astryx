@@ -124,6 +124,17 @@ export const categories: SandboxCategory[] = [
           'A BottomSheet of rows over a page that scrolls with the document, to check a slow pull and a tap on a phone',
       },
       {
+        name: 'Toast First Load',
+        href: '/pages/toast-first-load/',
+        description: 'A Button that shows a toast and times the first one',
+      },
+      {
+        name: 'Toast First Load (bare)',
+        href: '/pages/toast-first-load-bare/',
+        description:
+          'A link that shows a toast and times the first one, with no Button on the page',
+      },
+      {
         name: 'Scroll Edge Taps',
         href: '/pages/scroll-edge-taps/',
         description:
