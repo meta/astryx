@@ -197,11 +197,16 @@ A breakpoint map alone emits no CSS. Only rules with adaptation values do.
   a sheet in place of a popover; a layout width a caller picks, such as
   AppShell's `mobileNav.breakpoint` (FR8), is not compact. Native reads the
   compact numbers from the portable theme, and a rule whose `platform` names a
-  native platform is that platform's part of `adaptations`: the native
+  native platform is that platform's part of `adaptations`. The native
   platform applies it in its place in the rule order (FR6) and evaluates its
-  other fields on the device, width and height in the units above, a touch
+  other fields on the device: width and height in the units above, a touch
   screen as a coarse pointer, and contrast and motion from the system settings.
-  The rest of `adaptations` stays web-only (`spec:AST-082` FR18).
+  It applies the rule's token writes: `tokens`, `localTokens`, and the tokens
+  the rule's `typography`, `color`, `radius`, and `motion` axes produce. The
+  rule's `components` writes name web theme targets and apply only on the web;
+  native component theming comes from platform entries (`spec:AST-082` FR10).
+  A macOS or Windows app matches no `platform` rule. The rest of `adaptations`
+  stays web-only (`spec:AST-082` FR18).
 - **IR1 — Normalize and reject atomically.** One path validates width breakpoints,
   named condition fields, width ranges, theme extension, enrolled local-token
   names, and concrete expanded values for both `defineTheme` and
