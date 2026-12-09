@@ -57,9 +57,8 @@ registerEnglishFallback(english);
 // Config Type
 // =============================================================================
 
-// T comes from the caller's type argument or the expected result type, never
-// from columns: a caller that casts its columns to the base row type keeps the
-// row type it asks for. It works without the NoInfer utility type.
+// Keeps T from being inferred from the config, so the caller's type argument
+// or the expected result type decides it.
 type NoInferRow<T> = [T][T extends unknown ? 0 : never];
 
 export interface UseTableColumnResizeConfig<
@@ -112,7 +111,7 @@ export interface UseTableColumnResizeConfig<
    * When not provided, all columns are treated as pixel columns
    * and the global minWidth fallback (50px) is used.
    */
-  columns?: TableColumn<NoInferRow<T>>[];
+  columns?: TableColumn<T>[];
 }
 
 // =============================================================================
@@ -858,7 +857,7 @@ function ResizeHandle<T extends Record<string, unknown>>({
 // =============================================================================
 
 export function useTableColumnResize<T extends Record<string, unknown>>(
-  config: UseTableColumnResizeConfig<T>,
+  config: UseTableColumnResizeConfig<NoInferRow<T>>,
 ): TablePlugin<T> {
   const configRef = useRef(config);
   // Syncs configRef with the committed render. A render that React discards,

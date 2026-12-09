@@ -12,7 +12,10 @@ import {Suspense, startTransition, use, useState} from 'react';
 import {act, render, screen, within, fireEvent} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {Table} from '../../Table';
-import {useTableColumnResize} from './useTableColumnResize';
+import {
+  useTableColumnResize,
+  type UseTableColumnResizeConfig,
+} from './useTableColumnResize';
 import {useTableSelection} from '../selection/useTableSelection';
 import {
   DEFAULT_FLEXIBLE_COLUMN_MIN_WIDTH,
@@ -759,13 +762,21 @@ describe('useTableColumnResize', () => {
         {key: 'role', header: 'Role', width: pixel(200)},
       ];
 
+      // Released callers cast their columns to the base row type.
+      const castColumns = typedColumns as TableColumn<
+        Record<string, unknown>
+      >[];
+
       function TypedTable() {
         const explicit = useTableColumnResize<TestItem>({
           columns: typedColumns,
         });
         const contextTyped: TablePlugin<TestItem> = useTableColumnResize({
-          columns: typedColumns,
+          columns: castColumns,
         });
+        const baseConfig: UseTableColumnResizeConfig = {columns: castColumns};
+        const fromBaseConfig: TablePlugin<TestItem> =
+          useTableColumnResize(baseConfig);
         expectTypeOf(explicit).toEqualTypeOf<TablePlugin<TestItem>>();
         return (
           <>
@@ -781,12 +792,18 @@ describe('useTableColumnResize', () => {
               idKey="id"
               plugins={{resize: contextTyped}}
             />
+            <Table
+              data={testData}
+              columns={typedColumns}
+              idKey="id"
+              plugins={{resize: fromBaseConfig}}
+            />
           </>
         );
       }
 
       render(<TypedTable />);
-      expect(screen.getAllByText('ALICE')).toHaveLength(2);
+      expect(screen.getAllByText('ALICE')).toHaveLength(3);
       expect(getResizeHandles().length).toBeGreaterThan(0);
     });
   });
