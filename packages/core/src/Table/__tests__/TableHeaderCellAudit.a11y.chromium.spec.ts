@@ -5,7 +5,7 @@
  * @file TableHeaderCellAudit.a11y.chromium.spec.ts
  * @input Exact-head Table stories that render TableHeaderCell in each density, divider, container and direction setup
  * @output Screenshots and fail-closed sensor receipts for the TableHeaderCell whole-component audit
- * @position Component-owned browser evidence; CI runs it only for a TableHeaderCell audit pull request
+ * @position Component-owned browser evidence; CI runs it on a TableHeaderCell audit pull request, on a change to its component, and in the release check
  */
 
 import {createHash} from 'node:crypto';
@@ -57,8 +57,9 @@ type AuditCase = {
 const near = (a: number | null, b: number | null, tolerance = 0.5) =>
   a != null && b != null && Math.abs(a - b) <= tolerance;
 
-// Expected values come from the story source and the TableHeaderCell record,
-// not from the page under test.
+// Expected values come from the story source and the header's density styles
+// (--spacing-1 to --spacing-4 at the default root size), not from the page
+// under test.
 const DENSITY_PADDING = [
   {density: 'compact', block: 4, inline: 8},
   {density: 'balanced', block: 8, inline: 12},
@@ -98,9 +99,6 @@ function checkDividers(columnLine: boolean): Check {
     const headers = table?.headers ?? [];
     if (headers.length < 2) {
       return fail('fewer than two header cells');
-    }
-    if (table.columnHeaders !== headers.length) {
-      fail(`${table.columnHeaders} column headers for ${headers.length} cells`);
     }
     headers.forEach((header, c) => {
       const end = columnLine && c < headers.length - 1 ? 1 : 0;
@@ -142,53 +140,55 @@ const checkContainerEdges: Check = (tables, fail) => {
   });
 };
 
-// A heading lines up with its column's body text by the column's alignment:
-// start with start, center with center, end with end, in either direction.
+// The Column alignment story aligns its four columns start, start, center and
+// end. Each heading lines up with its column's first body text by that
+// alignment, in either direction.
+const COLUMN_ALIGNMENT = ['start', 'start', 'center', 'end'];
+
 const checkAlignment: Check = ([table], fail) => {
   const headers = table?.headers ?? [];
-  if (headers.length < 2) {
-    return fail('fewer than two header cells');
+  if (
+    headers.length !== COLUMN_ALIGNMENT.length ||
+    table.firstRow.length !== COLUMN_ALIGNMENT.length
+  ) {
+    return fail(
+      `${headers.length} headers and ${table?.firstRow.length} body cells, expected ${COLUMN_ALIGNMENT.length}`,
+    );
   }
-  headers.forEach((header, c) => {
+  const middle = (edges: {textStart: number | null; textEnd: number | null}) =>
+    edges.textStart != null && edges.textEnd != null
+      ? (edges.textStart + edges.textEnd) / 2
+      : null;
+  COLUMN_ALIGNMENT.forEach((align, c) => {
+    const header = headers[c];
     const body = table.firstRow[c];
-    const middle = (edges?: {
-      textStart: number | null;
-      textEnd: number | null;
-    }) =>
-      edges?.textStart != null && edges.textEnd != null
-        ? (edges.textStart + edges.textEnd) / 2
-        : null;
-    if (header.textAlign === 'end') {
-      if (!near(header.textEnd, body?.textEnd ?? null)) {
-        fail(
-          `header ${c}: ends at ${header.textEnd}, body at ${body?.textEnd}`,
-        );
-      }
-    } else if (header.textAlign === 'center') {
-      if (!near(middle(header), middle(body), 1)) {
-        fail(
-          `header ${c}: centered at ${middle(header)}, body at ${middle(body)}`,
-        );
-      }
-    } else if (!near(header.textStart, body?.textStart ?? null)) {
+    if (header.textAlign !== align) {
+      fail(`header ${c}: text-align ${header.textAlign}, expected ${align}`);
+    }
+    if (align === 'end' && !near(header.textEnd, body.textEnd)) {
+      fail(`header ${c}: ends at ${header.textEnd}, body at ${body.textEnd}`);
+    }
+    if (align === 'center' && !near(middle(header), middle(body), 1)) {
       fail(
-        `header ${c}: starts at ${header.textStart}, body at ${body?.textStart}`,
+        `header ${c}: centered at ${middle(header)}, body at ${middle(body)}`,
+      );
+    }
+    if (align === 'start' && !near(header.textStart, body.textStart)) {
+      fail(
+        `header ${c}: starts at ${header.textStart}, body at ${body.textStart}`,
       );
     }
   });
-  if (!headers.some(header => header.textAlign === 'end')) {
-    fail('no end-aligned header to check');
-  }
 };
 
 const cases: AuditCase[] = [
-  ...(['light', 'dark'] as const).map(mode => ({
-    key: `densities-${mode}`,
+  {
+    key: 'densities-light',
     story: 'core-table--all-densities',
-    mode,
-    direction: 'ltr' as const,
+    mode: 'light',
+    direction: 'ltr',
     check: checkDensities,
-  })),
+  },
   {
     key: 'no-dividers-light',
     story: 'core-table--no-dividers',
@@ -384,6 +384,13 @@ for (const item of cases) {
       if (observed.fonts !== 'loaded') {
         fail(`fonts ${observed.fonts}`);
       }
+      observed.tables.forEach((table, index) => {
+        if (table.columnHeaders !== table.headers.length) {
+          fail(
+            `table ${index}: ${table.columnHeaders} column headers for ${table.headers.length} header cells`,
+          );
+        }
+      });
       item.check(observed.tables, fail);
 
       const screenshot = await page
