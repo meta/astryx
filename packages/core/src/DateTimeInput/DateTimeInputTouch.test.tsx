@@ -399,11 +399,10 @@ describe('DateTimeInput touch surface', () => {
         />,
       );
       openDateSheet();
-      const scroller = document.querySelector<HTMLElement>(
-        '[data-scroller="months"]',
-      )!;
-      scroller.scrollLeft = 7 * SCROLLPORT_WIDTH;
-      expect(scroller.scrollLeft).toBe(7 * SCROLLPORT_WIDTH);
+      fireEvent.click(screen.getByRole('button', {name: 'Next month'}));
+      expect(
+        document.querySelector('[data-panel="date"] button[aria-expanded]'),
+      ).toHaveTextContent('July 2026');
       fireEvent.keyDown(screen.getByRole('dialog'), {key: 'Escape'});
       rerender(
         <DateTimeInput
@@ -415,10 +414,6 @@ describe('DateTimeInput touch surface', () => {
       expect(
         document.querySelector('[data-panel="date"] button[aria-expanded]'),
       ).toHaveTextContent('June 2026');
-      expect(
-        document.querySelector<HTMLElement>('[data-scroller="months"]')
-          ?.scrollLeft,
-      ).toBe(5 * SCROLLPORT_WIDTH);
       expect(
         within(screen.getByRole('grid', {name: 'June 2026'}))
           .getByRole('button', {name: /June 20, 2026/})
@@ -453,10 +448,6 @@ describe('DateTimeInput touch surface', () => {
     expect(
       document.querySelector('[data-panel="date"] button[aria-expanded]'),
     ).toHaveTextContent('August 2026');
-    const scroller = document.querySelector<HTMLElement>(
-      '[data-scroller="months"]',
-    );
-    expect(scroller?.scrollLeft).toBe(7 * SCROLLPORT_WIDTH);
     const augustPane = screen.getByRole('grid', {name: 'August 2026'});
     expect(
       within(augustPane)

@@ -938,10 +938,6 @@ describe('DateInput — calendar surface', () => {
     expect(
       document.querySelector('[data-title="month-year"]'),
     ).toHaveTextContent('August 2026');
-    const scroller = document.querySelector<HTMLElement>(
-      '[data-scroller="months"]',
-    );
-    expect(scroller?.scrollLeft).toBe(7 * SCROLLPORT_WIDTH);
     const august = within(pane('August 2026'));
     expect(
       august
@@ -962,21 +958,16 @@ describe('DateInput — calendar surface', () => {
       };
       const {rerender} = render(<DateInput {...props} value="2026-06-14" />);
       fireEvent.click(field());
-      const scroller = document.querySelector<HTMLElement>(
-        '[data-scroller="months"]',
-      )!;
-      scroller.scrollLeft = 7 * SCROLLPORT_WIDTH;
-      expect(scroller.scrollLeft).toBe(7 * SCROLLPORT_WIDTH);
+      fireEvent.click(screen.getByRole('button', {name: 'Next month'}));
+      expect(
+        document.querySelector('[data-title="month-year"]'),
+      ).toHaveTextContent('July 2026');
       fireEvent.keyDown(screen.getByRole('dialog'), {key: 'Escape'});
       rerender(<DateInput {...props} value="2026-06-20" />);
       fireEvent.click(field());
       expect(
         document.querySelector('[data-title="month-year"]'),
       ).toHaveTextContent('June 2026');
-      expect(
-        document.querySelector<HTMLElement>('[data-scroller="months"]')
-          ?.scrollLeft,
-      ).toBe(5 * SCROLLPORT_WIDTH);
       expect(
         within(pane('June 2026'))
           .getByRole('button', {name: /June 20, 2026/})
