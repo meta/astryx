@@ -7,7 +7,7 @@ export const docs = {
   subComponentOf: 'Dialog',
   displayName: 'useImperativeDialog',
   description:
-    'Hook for showing a dialog without managing open state. Call dialog.show(content, options) to open and dialog.hide() to close. Render dialog.element in your JSX tree. The hook takes optional default options, useImperativeDialog(defaultOptions?): Dialog props minus isOpen/onOpenChange/children. Options given on the first render are kept, and options passed to show() merge over them; an option first given on a later render still applies until a show() call sets it.',
+    'Hook for showing a dialog without managing open state. Call dialog.show(content, options) to open and dialog.hide() to close. Render dialog.element in your JSX tree. The hook takes optional default options, useImperativeDialog(defaultOptions?): Dialog props minus isOpen/onOpenChange/children. A key given on the first render keeps its first-render value, even undefined, until a show() call sets it; a key the first render omits applies once a later render gives it. Options passed to show() merge over them.',
   props: [
     {
       name: 'show',
@@ -36,7 +36,7 @@ export const docs = {
 export const docsDense = {
   name: 'useImperativeDialog',
   description:
-    'hook to show a dialog w/o managing open state; call dialog.show(content, options) to open + dialog.hide() to close; render dialog.element in your JSX tree; optional useImperativeDialog(defaultOptions) = Dialog props minus isOpen/onOpenChange/children, first-render options are kept, show() options merge over them; an option first given later applies until show() sets it',
+    'hook to show a dialog w/o managing open state; call dialog.show(content, options) to open + dialog.hide() to close; render dialog.element in your JSX tree; optional useImperativeDialog(defaultOptions) = Dialog props minus isOpen/onOpenChange/children, a key on the first render (even undefined) keeps that value until show() sets it; a key the first render omits applies once given; show() options merge over them',
   propDescriptions: {
     show: 'show the dialog with given content; options = Dialog props minus isOpen/onOpenChange/children; merge into earlier show() options and persist',
     hide: 'hide the dialog',
