@@ -603,6 +603,21 @@ describe('import line', () => {
       'Button',
     ]);
   });
+
+  it('imports the export’s spelling for a name typed in another case', () => {
+    expect(importNames(family, 'chatmessage')).toEqual(['ChatMessage']);
+    const nav = {
+      name: 'MobileNav',
+      description: 'A nav.',
+      components: [{name: 'MobileNav'}, {name: 'MobileNavToggle'}],
+    };
+    expect(formatCompact(nav, 'mobilenav', '@acme/ui/MobileNav')).toContain(
+      "**Import:** `import { MobileNav } from '@acme/ui/MobileNav';`",
+    );
+    expect(
+      formatCompact({name: 'Button', props: []}, 'button', '@acme/ui/Button'),
+    ).toContain("**Import:** `import { Button } from '@acme/ui/Button';`");
+  });
 });
 
 describe('short answer (compact)', () => {

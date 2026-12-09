@@ -419,9 +419,9 @@ export function importNames(docs, name) {
   /** @type {any[]} */
   const members = Array.isArray(docs.components) ? docs.components : [];
   const hasOwnProps = Array.isArray(docs.props) && docs.props.length > 0;
-  if (hasOwnProps || !members.length || members.some(m => m.name === name)) {
-    return [name];
-  }
+  const member = members.find(m => m.name.toLowerCase() === name.toLowerCase());
+  if (member) return [member.name];
+  if (hasOwnProps || !members.length) return [name];
   return members.map(m => m.name);
 }
 
@@ -695,7 +695,13 @@ export function formatCompact(docs, componentName, importHint, options = {}) {
     ? componentName.slice(3)
     : componentName;
   if (importHint) {
-    const names = importNames(docs, displayName).join(', ');
+    // A name typed in another case imports the export's own spelling.
+    const readName =
+      typeof docs.name === 'string' &&
+      displayName.toLowerCase() === docs.name.toLowerCase()
+        ? docs.name
+        : displayName;
+    const names = importNames(docs, readName).join(', ');
     sections.push(
       `**Import:** \`import { ${names} } from '${importHint}';\`\n`,
     );
