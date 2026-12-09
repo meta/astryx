@@ -288,7 +288,18 @@ Read from source, with no focused test yet:
 
 ## Decision log
 
-No component-local decision is recorded.
+### DEC-1 — The swipe holds its touch without the shared touch engine
+
+**Reference:** `component:Toast/DEC-1`
+**Decider:** `cixzhang`, pending
+
+The swipe holds a finger's touch through a non-passive listener on its own
+card (`spec:AST-094` FR19, FR15). The shared touch engine's host and arena
+cost about 24 KB gzip on every page that can show a toast, and the swipe only
+holds a touch. So the swipe module exceeds
+`architecture:react-component-runtime` INV19's 300 lines without that engine.
+
+Rejected: a small arena participant that joins the host when a page has one.
 
 ## Open questions
 
