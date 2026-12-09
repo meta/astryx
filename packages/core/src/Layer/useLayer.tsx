@@ -90,6 +90,13 @@ import {subscribeInput} from '../utils/inputStream';
 // layerSlideRules.ts). StyleX resolves only constants defined in this file.
 const LIFT = 'var(--_astryx-layer-lift, 0px)';
 
+/**
+ * Scales an anchor edge so that `min()` with it is a step at 0: any px of the
+ * anchor in view gives a large positive length, and none gives a large
+ * negative one.
+ */
+const IN_VIEW_STEP = 1000;
+
 const styles = stylex.create({
   // The software keyboard's block-size cap, on the layer's own element. Every
   // layer sets it, an uncapped one to a limit no viewport cap reaches. So a
@@ -217,13 +224,15 @@ const styles = stylex.create({
   // Alignment axis of an aligned layer: the aligned inset meets the anchor's
   // edge, held off the viewport edge by the gutter, and the far inset meets
   // the viewport edge with the gutter as its margin. A margin on the aligned
-  // edge would push the layer off its anchor. The gutter holds only while part
-  // of the anchor is in view: `min()` with the anchor's far edge lets the inset
-  // follow an anchor that is fully out of view, so the layer goes with it.
+  // edge would push the layer off its anchor. The gutter holds while any part
+  // of the anchor is in view. The anchor's far edge, scaled by
+  // `IN_VIEW_STEP`, makes `min()` a step at the viewport edge: once the anchor
+  // is fully out of view, the inset is the anchor's own edge, so the layer
+  // keeps the position its flips give it.
   alignInlineStart: {
     insetInlineStart: stylex.firstThatWorks(
-      `max(anchor(inside), min(${layerViewportInset.gutterInline}, anchor(outside)))`,
-      `max(anchor(inside), min(${layerViewportInset.gutterInlineFallback}, anchor(outside)))`,
+      `max(anchor(inside), min(${layerViewportInset.gutterInline}, calc(anchor(outside) * ${IN_VIEW_STEP})))`,
+      `max(anchor(inside), min(${layerViewportInset.gutterInlineFallback}, calc(anchor(outside) * ${IN_VIEW_STEP})))`,
     ),
     insetInlineEnd: 0,
     marginInlineEnd: stylex.firstThatWorks(
@@ -234,8 +243,8 @@ const styles = stylex.create({
   alignInlineEnd: {
     insetInlineStart: 0,
     insetInlineEnd: stylex.firstThatWorks(
-      `max(anchor(inside), min(${layerViewportInset.gutterInline}, anchor(outside)))`,
-      `max(anchor(inside), min(${layerViewportInset.gutterInlineFallback}, anchor(outside)))`,
+      `max(anchor(inside), min(${layerViewportInset.gutterInline}, calc(anchor(outside) * ${IN_VIEW_STEP})))`,
+      `max(anchor(inside), min(${layerViewportInset.gutterInlineFallback}, calc(anchor(outside) * ${IN_VIEW_STEP})))`,
     ),
     marginInlineStart: stylex.firstThatWorks(
       `calc(${layerViewportInset.gutterInline})`,
@@ -244,8 +253,8 @@ const styles = stylex.create({
   },
   alignBlockStart: {
     insetBlockStart: stylex.firstThatWorks(
-      `calc(max(anchor(inside), min(${layerViewportInset.gutterBlock}, anchor(outside))) - ${LIFT})`,
-      `calc(max(anchor(inside), min(${layerViewportInset.gutterBlockFallback}, anchor(outside))) - ${LIFT})`,
+      `calc(max(anchor(inside), min(${layerViewportInset.gutterBlock}, calc(anchor(outside) * ${IN_VIEW_STEP}))) - ${LIFT})`,
+      `calc(max(anchor(inside), min(${layerViewportInset.gutterBlockFallback}, calc(anchor(outside) * ${IN_VIEW_STEP}))) - ${LIFT})`,
     ),
     insetBlockEnd: `calc(${LIFT})`,
     marginBlockEnd: stylex.firstThatWorks(
@@ -256,8 +265,8 @@ const styles = stylex.create({
   alignBlockEnd: {
     insetBlockStart: `calc(0px - ${LIFT})`,
     insetBlockEnd: stylex.firstThatWorks(
-      `calc(max(anchor(inside), min(${layerViewportInset.gutterBlock}, anchor(outside))) + ${LIFT})`,
-      `calc(max(anchor(inside), min(${layerViewportInset.gutterBlockFallback}, anchor(outside))) + ${LIFT})`,
+      `calc(max(anchor(inside), min(${layerViewportInset.gutterBlock}, calc(anchor(outside) * ${IN_VIEW_STEP}))) + ${LIFT})`,
+      `calc(max(anchor(inside), min(${layerViewportInset.gutterBlockFallback}, calc(anchor(outside) * ${IN_VIEW_STEP}))) + ${LIFT})`,
     ),
     marginBlockStart: stylex.firstThatWorks(
       `calc(${layerViewportInset.gutterBlock})`,
@@ -646,22 +655,6 @@ interface InternalContextLayerOptions extends ContextLayerOptions {
    */
   writesEntranceSide?: boolean;
   /**
-   * Lines an inner element of the anchored layer up with its anchor, such as
-   * `alignItemWithAnchor` (Layer/alignItemWithAnchor.ts). The runtime reads
-   * the layer's box and the target's box once after the layer shows, and
-   * again when the layer's size changes while it is open. From the offset
-   * that `adjust` returns, CSS places the layer so that the point sits on the
-   * anchor's block centre, clamped to the viewport room. Scrolling reads
-   * nothing: the browser resolves the clamp again. The layer takes no
-   * position fallback in this mode; it slides inside the room.
-   */
-  postAdjust?: LayerPostAdjust;
-  /**
-   * Called after a scroll stop places the open layer again. Notification
-   * only: the placement is done.
-   */
-  onAdjusted?: () => void;
-  /**
    * The element whose place in the sequential focus order the open layer
    * takes, passed to `showPopover({source})`. Defaults to the trigger. Return
    * null for a layer that takes its own DOM place.
@@ -761,125 +754,6 @@ function closeTransitionKeepsShown(layer: HTMLElement): boolean {
 function animationNames(layer: HTMLElement): string {
   const style = layer.ownerDocument.defaultView?.getComputedStyle(layer);
   return style?.getPropertyValue('animation-name').trim() || 'none';
-}
-
-/** What the runtime reads for a `postAdjust`, in layout px without transforms. */
-export interface LayerPostAdjustSignal {
-  /** The layer's block size. */
-  readonly layerBlockSize: number;
-  /** The target's block-start edge, from the layer's block-start edge, after scrolling. */
-  readonly targetBlockStart: number;
-  /** The target's block size. */
-  readonly targetBlockSize: number;
-}
-
-/** A caller's adjustment of an anchored layer, computed from the layer's boxes. */
-export interface LayerPostAdjust {
-  /**
-   * The inner element the adjustment follows, or null for none: the layer
-   * then keeps its own placement.
-   */
-  readonly getTarget: () => HTMLElement | null;
-  /**
-   * The distance from the layer's block-start edge to the point that sits on
-   * the anchor's block centre, or null to keep the layer's own placement.
-   */
-  readonly adjust: (signal: LayerPostAdjustSignal) => number | null;
-}
-
-const ALIGN_OFFSET_PROPERTY = '--_layer-align-offset';
-const ALIGN_SIZE_PROPERTY = '--_layer-align-size';
-
-/**
- * A postAdjust layer's block placement: the offset's point on the anchor's
- * block centre, clamped between the block-start gutter and the room above
- * the block-end gutter or the software keyboard. The browser resolves it
- * again whenever it places the layer, so a scroll moves it with no read. It
- * takes no position fallback: it slides inside the room. Written only while
- * the caller returns an offset; with none the layer keeps its own placement.
- */
-const POST_ADJUST_PLACEMENT: ReadonlyArray<readonly [string, string]> = [
-  [
-    'inset-block-start',
-    `clamp(${layerViewportInset.gutterBlock}, calc(anchor(center) - var(${ALIGN_OFFSET_PROPERTY})), calc(100% - var(${ALIGN_SIZE_PROPERTY}) - max(${layerViewportInset.gutterBlock}, var(--_layer-keyboard-inset-block-end, 0px))))`,
-  ],
-  ['inset-block-end', 'auto'],
-  ['margin-block-start', '0px'],
-  ['margin-block-end', '0px'],
-  ['position-try-fallbacks', 'none'],
-];
-
-/** Removes a postAdjust's offset and placement, so the layer places itself. */
-function clearPostAdjust(layer: HTMLElement): void {
-  layer.style.removeProperty(ALIGN_OFFSET_PROPERTY);
-  layer.style.removeProperty(ALIGN_SIZE_PROPERTY);
-  for (const [property] of POST_ADJUST_PLACEMENT) {
-    layer.style.removeProperty(property);
-  }
-}
-
-/** An element's top from its layout offsets, so no transform changes it. */
-function layoutTop(element: HTMLElement): number {
-  let top = 0;
-  for (
-    let current: HTMLElement | null = element;
-    current != null;
-    current = current.offsetParent as HTMLElement | null
-  ) {
-    top += current.offsetTop;
-  }
-  return top;
-}
-
-/**
- * The target's block-start edge in the layer, from layout offsets, so the
- * entrance transform does not change it. Every scroll between them counts.
- * Null when the target is not inside the layer.
- */
-function blockStartInLayer(
-  target: HTMLElement,
-  layer: HTMLElement,
-): number | null {
-  if (!layer.contains(target)) {
-    return null;
-  }
-  let top = layoutTop(target) - layoutTop(layer);
-  for (
-    let ancestor = target.parentElement;
-    ancestor != null && ancestor !== layer;
-    ancestor = ancestor.parentElement
-  ) {
-    top -= ancestor.scrollTop;
-  }
-  return top - layer.scrollTop;
-}
-
-/** Writes the offset and size the alignment clamp reads (`postAdjust`). */
-function writePostAdjust(
-  layer: HTMLElement,
-  postAdjust: LayerPostAdjust,
-): void {
-  const target = postAdjust.getTarget();
-  const layerBlockSize = layer.offsetHeight;
-  const targetBlockStart =
-    target == null ? null : blockStartInLayer(target, layer);
-  const offset =
-    target == null || targetBlockStart == null
-      ? null
-      : postAdjust.adjust({
-          layerBlockSize,
-          targetBlockStart,
-          targetBlockSize: target.offsetHeight,
-        });
-  if (offset == null) {
-    clearPostAdjust(layer);
-    return;
-  }
-  layer.style.setProperty(ALIGN_OFFSET_PROPERTY, `${offset}px`);
-  layer.style.setProperty(ALIGN_SIZE_PROPERTY, `${layerBlockSize}px`);
-  for (const [property, value] of POST_ADJUST_PLACEMENT) {
-    layer.style.setProperty(property, value);
-  }
 }
 
 /**
@@ -1416,12 +1290,6 @@ function useLayerImplementation(
     mode === 'context' ? options.watchesOutside : undefined;
   const writesEntranceSide =
     mode === 'context' ? (options.writesEntranceSide ?? false) : false;
-  const postAdjust = mode === 'context' ? options.postAdjust : undefined;
-  const hasPostAdjust = postAdjust != null;
-  const postAdjustRef = useCommittedRef(postAdjust);
-  const onAdjustedRef = useCommittedRef(
-    mode === 'context' ? options.onAdjusted : undefined,
-  );
   const onCloseStart = mode === 'context' ? options.onCloseStart : undefined;
   const onOpenPendingChange =
     mode === 'context' ? options.onOpenPendingChange : undefined;
@@ -1460,12 +1328,8 @@ function useLayerImplementation(
   const sentinelRef = useRef<HTMLTemplateElement | null>(null);
   const contextMountRef = useRef<ContextLayerMount | null>(null);
   // The resolved mount reaches the slot through this store, never through
-  // state on this hook, so placing the layer renders the slot alone. The
-  // generation counts mounts that REPLACE a resolved one (a render call that
-  // moved to another host): the layer element is recreated then, and the
-  // effects below that bind to it re-run.
+  // state on this hook, so placing the layer renders the slot alone.
   const [mountStore] = useState(createContextLayerMountStore);
-  const [mountGeneration, setMountGeneration] = useState(0);
   // A show() that cannot run yet is remembered here and replayed: one that
   // arrives before the final layer mounts runs when its popover ref attaches;
   // one that arrives while another popover is mid show/hide runs once that
@@ -1542,6 +1406,12 @@ function useLayerImplementation(
   const stopOutsideWatch = useCallback(() => {
     stopOutsideWatchRef.current?.();
     stopOutsideWatchRef.current = null;
+  }, []);
+  // Stops the open layer's scroll-stop watch (`observeScrollStop`).
+  const stopScrollStopRef = useRef<(() => void) | null>(null);
+  const stopScrollStop = useCallback(() => {
+    stopScrollStopRef.current?.();
+    stopScrollStopRef.current = null;
   }, []);
   // The owner's watch closes the layer through this. It is filled in once
   // `hide` and the dismissal memory exist.
@@ -1668,12 +1538,8 @@ function useLayerImplementation(
             ? readPortalWritingContext(sentinel, portalTarget)
             : null,
     };
-    const replaced = contextMountRef.current !== null;
     contextMountRef.current = mount;
     mountStore.set(mount);
-    if (replaced) {
-      setMountGeneration(generation => generation + 1);
-    }
   }, [mode, mountStore]);
 
   // Reads the writing context a closed layer's mount deferred, before the
@@ -1760,6 +1626,7 @@ function useLayerImplementation(
       openedPopoverRef.current = null;
       isOpenRef.current = false;
       stopOutsideWatch();
+      stopScrollStop();
     }
     // A context popover left over until React commits a previous hide must not
     // be reopened. The synchronous mount ref is the source of truth.
@@ -1831,8 +1698,28 @@ function useLayerImplementation(
           dismissFromOutside,
         );
       }
-      // A layer that a postAdjust moves takes its entrance side after the move.
-      if (!writesEntranceSide && postAdjustRef.current == null) {
+      // A scroll only moves an anchored layer by the scroll distance: the
+      // browser keeps the `anchor()` insets it resolved at the last
+      // placement, so a clamped inset does not follow the scroll. At each
+      // scroll stop the layer is placed afresh (`placeAfresh`), which reads no
+      // box and writes no position. Nothing reads or forces layout during the
+      // scroll. The watch reads the layer element when it fires, so a remount
+      // while open needs no new watch.
+      stopScrollStop();
+      const view = popover.ownerDocument.defaultView;
+      if (anchor != null && view != null) {
+        stopScrollStopRef.current = observeScrollStop(view, anchor, () => {
+          const layer = popoverRef.current;
+          if (
+            layer != null &&
+            isOpenRef.current &&
+            layer.hasAttribute(LAYER_ANCHORED_ATTRIBUTE)
+          ) {
+            placeAfresh(layer);
+          }
+        });
+      }
+      if (!writesEntranceSide) {
         writeEntranceSide(popover, triggerRef.current);
       }
       isOpenRef.current = true;
@@ -1843,10 +1730,10 @@ function useLayerImplementation(
     anchorId,
     onShow,
     writesEntranceSide,
-    postAdjustRef,
     lightDismiss,
     watchesOutside,
     stopOutsideWatch,
+    stopScrollStop,
     dismissFromOutside,
     requestContextMount,
     applyDeferredWritingContext,
@@ -2105,6 +1992,7 @@ function useLayerImplementation(
       openedPopoverRef.current = null;
       isOpenRef.current = false;
       stopOutsideWatch();
+      stopScrollStop();
       // See finding infra-4 note in `show`: mirror the same guard on hide so
       // unsupported browsers degrade gracefully instead of throwing.
       if (el) {
@@ -2131,6 +2019,7 @@ function useLayerImplementation(
     releaseAnchor,
     cancelPendingAnchorWait,
     stopOutsideWatch,
+    stopScrollStop,
     onCloseStartRef,
   ]);
 
@@ -2297,7 +2186,8 @@ function useLayerImplementation(
 
   // Syncs the document's capture-phase gesture tracking with this mount.
   // Unmount forgets the layer's dismissal, releases a pending anchor wait and
-  // a show waiting for a release, and stops the owner's outside watch.
+  // a show waiting for a release, and stops the owner's outside watch and the
+  // scroll-stop watch.
   useEffect(() => {
     // Install capture-phase gesture tracking before the first interaction.
     currentGesture();
@@ -2307,8 +2197,9 @@ function useLayerImplementation(
       cancelAfterReleaseRef.current?.();
       cancelAfterReleaseRef.current = null;
       stopOutsideWatch();
+      stopScrollStop();
     };
-  }, [stopOutsideWatch]);
+  }, [stopOutsideWatch, stopScrollStop]);
 
   // Reconcile browser-initiated closes (light-dismiss, popover="auto" stack
   // eviction). These are the only cases where the DOM mutates without going
@@ -2379,6 +2270,7 @@ function useLayerImplementation(
         openedPopoverRef.current = null;
         isOpenRef.current = false;
         stopOutsideWatch();
+        stopScrollStop();
         rememberDismissal(
           (e.currentTarget as HTMLElement | null)?.ownerDocument ?? document,
         );
@@ -2394,6 +2286,7 @@ function useLayerImplementation(
       rememberDismissal,
       releaseAnchor,
       stopOutsideWatch,
+      stopScrollStop,
     ],
   );
 
@@ -2432,83 +2325,6 @@ function useLayerImplementation(
     },
     [handleBeforeToggle],
   );
-
-  // A scroll only moves an anchored layer by the scroll distance: the browser
-  // keeps the `anchor()` insets it resolved at the last placement, so a
-  // clamped inset does not follow the scroll. At each scroll stop the layer
-  // is placed afresh (`placeAfresh`), which reads no box and writes no
-  // position. Nothing reads or forces layout during the scroll. A postAdjust
-  // reads the layer's boxes before the first paint and when the layer's size
-  // changes, never on scroll. This runs before the keyboard clearance below,
-  // so its read lands before the clearance reads a layer that opens with a
-  // keyboard up.
-  // Effect: synchronizes the open layer with the page's scroll-stop events
-  // and the layer's ResizeObserver reports. Not a callback, ref callback or
-  // CSS because those events arrive while the layer stays open, and the
-  // listeners must end when it closes, unmounts or is remounted by a moved
-  // render call (`mountGeneration`).
-  useIsomorphicLayoutEffect(() => {
-    if (!isOpen || mode !== 'context') {
-      return;
-    }
-    const layer = popoverRef.current;
-    const anchor = triggerRef.current;
-    const view = anchor?.ownerDocument.defaultView;
-    if (!layer || !anchor || !view) {
-      return;
-    }
-    let stopResize: (() => void) | undefined;
-    let isBound = true;
-    const adjustment = postAdjustRef.current;
-    if (adjustment != null && layer.hasAttribute(LAYER_ANCHORED_ATTRIBUTE)) {
-      // The read waits for this commit's other layout effects, such as a list
-      // that scrolls its selected row into view, and still runs before the
-      // first paint.
-      queueMicrotask(() => {
-        if (isBound && popoverRef.current === layer) {
-          writePostAdjust(layer, adjustment);
-          writeEntranceSide(layer, anchor);
-        }
-      });
-      let lastBlockSize = layer.offsetHeight;
-      stopResize = observeResize(layer, () => {
-        const current = postAdjustRef.current;
-        if (popoverRef.current !== layer || current == null) {
-          return;
-        }
-        // The clamp sets only the layer's position, so a write never resizes
-        // the layer and this does not loop.
-        if (layer.offsetHeight !== lastBlockSize) {
-          lastBlockSize = layer.offsetHeight;
-          writePostAdjust(layer, current);
-        }
-      });
-    }
-    const stopScrollStop = observeScrollStop(view, anchor, () => {
-      if (
-        popoverRef.current === layer &&
-        layer.hasAttribute(LAYER_ANCHORED_ATTRIBUTE)
-      ) {
-        placeAfresh(layer);
-        onAdjustedRef.current?.();
-      }
-    });
-    return () => {
-      isBound = false;
-      stopResize?.();
-      stopScrollStop();
-      if (adjustment != null) {
-        clearPostAdjust(layer);
-      }
-    };
-  }, [
-    isOpen,
-    mode,
-    mountGeneration,
-    hasPostAdjust,
-    postAdjustRef,
-    onAdjustedRef,
-  ]);
 
   // An anchored layer that would run under the software keyboard keeps its
   // block-start edge and ends clear of the keyboard.
