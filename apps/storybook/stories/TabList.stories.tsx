@@ -882,9 +882,9 @@ export const FillLayout: Story = {
 
 /**
  * A strip narrower than its tabs scrolls. Every tab stays a tab — nothing is
- * hidden behind a menu — and the edges fade to show there is more. Pointers
- * that can hover also get arrow affordances; keyboard users reach every tab
- * with the arrow keys, which scrolls the focused tab into view.
+ * hidden behind a menu — and the edges fade to show there is more, with arrow
+ * buttons at each hidden edge; keyboard users reach every tab with the arrow
+ * keys, which scrolls the focused tab into view.
  */
 export const Overflow: Story = {
   render: () => {

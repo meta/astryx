@@ -328,9 +328,8 @@ const styles = stylex.create({
   arrow: {
     position: 'absolute',
     insetBlockStart: 0,
-    // A pointer affordance on every device: keyboard and assistive-technology
-    // users move through the strip with the arrow keys, which scrolls the
-    // focused tab into view on its own.
+    // Keyboard and assistive-technology users do not need these buttons: the
+    // arrow keys move focus, and focus scrolls the tab into view.
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -344,8 +343,9 @@ const styles = stylex.create({
     boxShadow: shadowVars['--shadow-low'],
     color: {
       default: colorVars['--color-text-secondary'],
-      ':hover:where(:not(:disabled,[aria-disabled="true"]))':
-        colorVars['--color-text-primary'],
+      ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
+        '@media (hover: hover)': colorVars['--color-text-primary'],
+      },
     },
     cursor: {
       default: 'pointer',
