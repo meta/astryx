@@ -54,6 +54,7 @@
 
 import {useRef, useState, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import type {BaseProps} from '../BaseProps';
 import {Button} from '../Button';
 import {ButtonTooltipInNameContext} from '../Button/Button';
@@ -708,7 +709,7 @@ export function Banner({
               stylex.props(styles.iconWrapper),
             )}
             aria-hidden="true">
-            {icon}
+            <InteractiveHostContext value={true}>{icon}</InteractiveHostContext>
           </div>
         ) : defaultIconName != null ? (
           // The target is on the glyph itself, so a 'banner-icon' 'status:X'

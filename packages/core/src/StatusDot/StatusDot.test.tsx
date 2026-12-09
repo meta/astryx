@@ -41,6 +41,9 @@ import {Step} from '../Stepper/Step';
 import {Dialog} from '../Dialog/Dialog';
 import {createSwipe} from '../Swipe/createSwipe';
 import {Citation} from '../Citation/Citation';
+import {ChatToolCalls} from '../Chat/ChatToolCalls';
+import {Banner} from '../Banner/Banner';
+import {EmptyState} from '../EmptyState/EmptyState';
 import {ChatComposerInput} from '../Chat/ChatComposerInput';
 import {createStaticSource} from '../Typeahead/createStaticSource';
 import {getForcedColorsRules} from '../__tests__/forcedColors';
@@ -770,6 +773,36 @@ describe('StatusDot tooltip placement', () => {
             number={1}
           />
         ),
+      ],
+      [
+        'a ChatToolCalls detail row, in its stats',
+        () => (
+          <ChatToolCalls
+            defaultIsExpanded
+            calls={[
+              {
+                name: 'read_file',
+                status: 'complete',
+                stats: dot,
+                resultDetail: 'ok',
+              },
+            ]}
+          />
+        ),
+      ],
+      [
+        'an unlinked Citation, in its hidden icon',
+        () => (
+          <Citation source={{title: 'Status report', icon: dot}} number={1} />
+        ),
+      ],
+      [
+        "a Banner's hidden icon",
+        () => <Banner status="info" title="Heads up" icon={dot} />,
+      ],
+      [
+        "an EmptyState's hidden icon",
+        () => <EmptyState title="Nothing here" icon={dot} />,
       ],
       [
         'a CommandPalette item',

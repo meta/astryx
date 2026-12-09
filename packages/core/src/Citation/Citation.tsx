@@ -297,7 +297,7 @@ export function Citation({
       )}>
       {hasIcon && (
         <span aria-hidden="true" {...stylex.props(styles.iconWrap)}>
-          <InteractiveHostContext value={href != null}>
+          <InteractiveHostContext value={true}>
             {iconNode != null ? (
               renderIconSlot(iconNode, {size: 'sm'})
             ) : (

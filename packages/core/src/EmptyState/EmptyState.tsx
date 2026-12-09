@@ -16,6 +16,7 @@
 
 import {type ReactNode, createElement} from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {
   colorVars,
   spacingVars,
@@ -174,7 +175,11 @@ export function EmptyState({
         className,
         style,
       )}>
-      {isRenderable(icon) && <div aria-hidden="true">{icon}</div>}
+      {isRenderable(icon) && (
+        <div aria-hidden="true">
+          <InteractiveHostContext value={true}>{icon}</InteractiveHostContext>
+        </div>
+      )}
       <AnnounceRenderedText {...stylex.props(styles.textGroup)}>
         {createElement(
           HeadingTag,
