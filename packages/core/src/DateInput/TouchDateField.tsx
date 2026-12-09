@@ -76,10 +76,7 @@ import {
   inputStatusFocusWithinStyles,
 } from '../Field';
 import {useInputStatusIcon, useMergedRefs} from '../hooks';
-import {
-  hasInteractiveAncestor,
-  useClickableContainerProxy,
-} from '../hooks/useClickableContainer';
+import {useClickableContainerProxy} from '../hooks/useClickableContainer';
 import {useResolvedRequired} from '../hooks/useResolvedRequired';
 import {useToday} from '../hooks/useToday';
 import {useBusyAnnouncement} from '../hooks/useBusyAnnouncement';
@@ -835,8 +832,7 @@ export function TouchDateField({
   // The whole control box opens the sheet, its border and padding included,
   // so a tap anywhere on the closed field reaches the picker. A press on a
   // control inside it (the input, the calendar button, the clear button)
-  // keeps its own action, and a press inside the open sheet is not a press
-  // on the field.
+  // keeps its own action. While the sheet is open the box opens nothing.
   const controlBoxRef = useRef<HTMLDivElement | null>(null);
   const {
     onClick: handleControlBoxClick,
@@ -845,9 +841,6 @@ export function TouchDateField({
     containerRef: controlBoxRef,
     onClick: openSheet,
     disabled: isEffectivelyDisabled || isSheetOpen,
-    belongsToControl: (target, container) =>
-      target.closest('dialog') != null ||
-      hasInteractiveAncestor(target, container),
   });
 
   const handleClear = useCallback(() => {

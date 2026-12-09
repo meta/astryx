@@ -397,6 +397,31 @@ describe('DateInput — the whole control box opens the sheet', () => {
     });
   });
 
+  it('opens from a press on a non-interactive part of the box, inside a dialog too', () => {
+    withLayout(() => {
+      render(
+        <dialog open>
+          <Controlled
+            initial="2026-02-21"
+            status={{type: 'error', message: 'Pick a date'}}
+          />
+        </dialog>,
+      );
+      // A part of the box that is not the input or a button, such as the
+      // status glyph.
+      const part = Array.from(controlBox().querySelectorAll('*')).find(
+        el =>
+          el !== field() &&
+          el.closest('button') == null &&
+          el.querySelector('input, button') == null,
+      );
+      expect(part).toBeDefined();
+      fireEvent.pointerDown(part as Element);
+      fireEvent.click(part as Element);
+      expect(field()).toHaveAttribute('aria-expanded', 'true');
+    });
+  });
+
   it('opens nothing from the box of a disabled field', () => {
     withLayout(() => {
       render(<Controlled initial="2026-02-21" isDisabled />);
