@@ -731,13 +731,17 @@ function readCandidates(doc: Document): Candidate[] {
       elements.add(watchedOwner(frame) ?? frame);
     }
   }
-  // Reading a skipped descendant's bounds forces its subtree to render.
-  // It cannot obstruct a visible target until it renders.
+  // Reading the bounds of a descendant that `content-visibility: auto` skips
+  // forces its subtree to render, and it cannot obstruct a visible target
+  // until it renders. Content hidden another way, such as
+  // `content-visibility: hidden`, is still read, because no render-state
+  // event says when it shows again.
   return [...elements]
     .filter(
       element =>
         typeof element.checkVisibility !== 'function' ||
-        element.checkVisibility({contentVisibilityAuto: true}),
+        element.checkVisibility({contentVisibilityAuto: true}) ||
+        !element.checkVisibility(),
     )
     .map(element => ({element, rect: plainRect(element)}));
 }

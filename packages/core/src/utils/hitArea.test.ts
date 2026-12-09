@@ -331,7 +331,11 @@ describe('watchHitArea', () => {
     place(control, rect(100, 100, 24, 24));
     place(link, rect(132, 100, 60, 24));
     place(byId('other'), rect(400, 400, 24, 24));
-    const visibility = vi.fn(() => false);
+    // Only the content-visibility: auto check calls it hidden: it is skipped.
+    const visibility = vi.fn(
+      (options?: CheckVisibilityOptions) =>
+        options?.contentVisibilityAuto !== true,
+    );
     Object.defineProperty(link, 'checkVisibility', {value: visibility});
     const heard: HitInsets[] = [];
     const stop = watchHitArea(control, insets => heard.push(insets));
@@ -340,10 +344,27 @@ describe('watchHitArea', () => {
     expect(log).not.toContain('read link');
     expect(heard.at(-1)).toEqual({top: 10, right: 10, bottom: 10, left: 10});
 
-    visibility.mockReturnValue(true);
+    visibility.mockImplementation(() => true);
     const rendered = new Event('contentvisibilityautostatechange');
     Object.defineProperty(rendered, 'skipped', {value: false});
     link.dispatchEvent(rendered);
+    flush();
+    expect(log).toContain('read link');
+    expect(heard.at(-1)).toEqual({top: 10, right: 4, bottom: 10, left: 10});
+    stop();
+  });
+
+  it('keeps reading a neighbour that content-visibility: hidden hides, since no event says when it shows', () => {
+    const control = byId('switch');
+    const link = byId('link');
+    place(control, rect(100, 100, 24, 24));
+    place(link, rect(132, 100, 60, 24));
+    place(byId('other'), rect(400, 400, 24, 24));
+    // Every check calls it hidden, as for content-visibility: hidden.
+    Object.defineProperty(link, 'checkVisibility', {value: vi.fn(() => false)});
+    const heard: HitInsets[] = [];
+    const stop = watchHitArea(control, insets => heard.push(insets));
+    show(control);
     flush();
     expect(log).toContain('read link');
     expect(heard.at(-1)).toEqual({top: 10, right: 4, bottom: 10, left: 10});
