@@ -504,6 +504,7 @@ describe('docs <topic> <section> with part of more than one title', () => {
 
     const help = await runCli(['docs', '--help']);
     expect(help.stdout).not.toMatch(/no section or more than one/);
+    expect(help.stdout).toMatch(/on a namespace, a section more than one guide below it has/);
     const {doc: docsFn} = await import('../../../api/docs/docs.doc.mjs');
     const sectionParam = docsFn.params.find(p => p.name === 'section');
     expect(sectionParam?.description).toMatch(/returns the first of them/);

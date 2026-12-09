@@ -85,7 +85,7 @@ export const doc = {
     {code: 0, when: 'success'},
     {
       code: 1,
-      when: 'unknown topic or route, a section that matches no section, a --depth that is not a number of levels or all, or --list given a topic or section',
+      when: 'unknown topic or route, a section that matches no section (or, on a namespace, a section more than one guide below it has), a --depth that is not a number of levels or all, or --list given a topic or section',
     },
   ],
   related: ['search', 'component', 'hook', 'template'],

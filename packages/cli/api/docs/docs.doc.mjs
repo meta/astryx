@@ -60,7 +60,7 @@ export const doc = {
       name: 'section',
       type: 'string',
       description:
-        "Section to return: its key (from the topic's index), its title, or part of its title (case-insensitive). Part of a title that more than one section has returns the first of them.",
+        "Section to return: its key (from the topic's index), its title, or part of its title (case-insensitive). Part of a title that more than one section of a topic has returns the first of them; on a namespace, the section must be in one guide below it.",
     },
     {
       name: 'options.lang',
