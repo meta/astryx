@@ -28,7 +28,7 @@ references:
 
 | Area                    | Contract                                                                                                                                                                                                                                                                                                        |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public contract         | None. `alignItemWithAnchor(getItem, {opticalOffset})` in `Layer/alignItemWithAnchor.ts` is internal and unexported; it returns a `postAdjust` for the layer runtime.                                                                                                                                            |
+| Public contract         | None. `alignItemWithAnchor(getItem, {opticalOffset})` in `Layer/alignItemWithAnchor.ts` is internal and unexported; it returns a `postAdjust` for the layer runtime, built on `postAdjustLayer` (`Layer/postAdjust.ts`).                                                                                        |
 | Behavior                | An adopting layer lines up one inner item with its anchor: the item's block centre, plus the optical offset, sits on the anchor's block centre where the viewport room allows it (FR2). The layer slides within the room between the block gutters and above a software keyboard, and does not flip (FR3, FR4). |
 | End-user impact         | A person who opens Selector's list sees the selected row over the trigger. After a page scroll the list stays on screen at the gutter, off the trigger when the trigger has moved past it.                                                                                                                      |
 | Builder impact          | A Core component opts in by passing the returned value as its layer's `postAdjust`. It measures nothing and adds no listener (PR1).                                                                                                                                                                             |
@@ -43,8 +43,9 @@ This table is a review projection; the body below is authoritative.
 Some anchored lists line up an inner item with their trigger: Selector puts its
 selected row over the closed trigger, so the choice stays where the person's
 eye already is. This module is that one adjustment, shared and opt-in. It turns
-the boxes that the layer runtime reads into one distance; the runtime places,
-clamps and re-places the layer. It contracts that adjustment only: the read,
+the boxes that the layer runtime reads into one distance, through
+`postAdjustLayer`, the runtime's opt-in post-adjust code in
+`Layer/postAdjust.ts`; the runtime places, clamps and re-places the layer. It contracts that adjustment only: the read,
 the write, the clamp's CSS and the scroll-stop step belong to
 `architecture:layer-runtime`.
 
@@ -77,29 +78,32 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 - Aggregate module protocol, ordering, and composition — owned by
   `component:Selector`.
-- Every read of a box, the private properties, the clamp, the no-fallback
-  placement, the scroll-stop re-placement and the adjustment notification —
-  owned by `architecture:layer-runtime` (Post-adjust, INV23).
+- Every read of a box, the resize observation, the private properties, the
+  clamp, the no-fallback placement and the entrance side after the write —
+  owned by `Layer/postAdjust.ts`; the start and stop, the scroll-stop
+  re-placement and the adjustment notification — owned by
+  `Layer/useLayer.tsx`. Both are `architecture:layer-runtime` (Post-adjust,
+  INV23).
 - Which item is lined up and the size of the optical offset — owned by the
   adopting component (`component:Selector` FR2).
 - The public `useSelectedItemOffset` hook — owned by `component:Selector`.
 
 ## Public API and concepts
 
-| Concept         | Closed values or states                  | Meaning                                                                                             | Default | Owner                                 | Stability |
-| --------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------- | ------- | ------------------------------------- | --------- |
-| `getItem`       | an element inside the layer, or null     | The item to line up with the anchor; the runtime's post-adjust target                               | none    | adopting component                    | internal  |
-| `opticalOffset` | a number of pixels                       | Added to the item's block centre, so a row whose text sits lower than the trigger's lines up by eye | `0`     | adopting component                    | internal  |
-| returned value  | a `postAdjust`: `getTarget` and `adjust` | What the adopter passes to its layer                                                                | none    | `module:Selector/alignItemWithAnchor` | internal  |
+| Concept         | Closed values or states                                                  | Meaning                                                                                             | Default | Owner                                 | Stability |
+| --------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- | ------- | ------------------------------------- | --------- |
+| `getItem`       | an element inside the layer, or null                                     | The item to line up with the anchor; the runtime's post-adjust target                               | none    | adopting component                    | internal  |
+| `opticalOffset` | a number of pixels                                                       | Added to the item's block centre, so a row whose text sits lower than the trigger's lines up by eye | `0`     | adopting component                    | internal  |
+| returned value  | a `postAdjust` from `postAdjustLayer`: `getTarget`, `adjust` and `start` | What the adopter passes to its layer                                                                | none    | `module:Selector/alignItemWithAnchor` | internal  |
 
 ## Behavioral contract
 
-| ID  | Candidate invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Basis                                                    | Draft review state |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- | ------------------ |
-| FR1 | A layer lines up an item only when its caller passes this module's value as `postAdjust`. A layer without it keeps the runtime's standard anchored placement and fallback orders (`spec:AST-059` FR4).                                                                                                                                                                                                                                                                   | `architecture:layer-runtime/DEC-1`                       | settled            |
-| FR2 | `getTarget` returns what `getItem` returns. `adjust` takes the runtime's inputs — the layer's block size, the item's block-start edge inside the layer and the item's block size, in layout pixels without transforms and after the scrolls between them — and returns the item's block-start edge plus half its block size plus `opticalOffset`. That distance is the point of the layer that the runtime puts on the anchor's block centre.                            | `architecture:layer-runtime` Post-adjust; current source | settled            |
-| FR3 | This placement takes no position fallback (`position-try-fallbacks: none`). Its one position is the clamp, which already keeps the layer inside the room on the block axis, so the layer slides within that room and does not flip across its anchor. It sits over its anchor rather than beside it; the fallback orders of `spec:AST-059` FR4 choose among positions beside an anchor and are not this placement's.                                                     | `architecture:layer-runtime/DEC-1`; current source       | settled            |
-| FR4 | The layer's block-start edge stays at or below the block gutter, the larger of the two block gutters (`spec:AST-059` FR1). Its block-end edge stays at or above the viewport's block end minus the larger of that gutter and the software keyboard's block-end inset (`spec:AST-059` FR9). At a scroll stop the runtime's style-only re-placement resolves the same clamp again (`spec:AST-059` DEC-11), so after a page scroll the layer stays on screen at the gutter. | `spec:AST-059` FR1, FR9, DEC-11; real-Chromium geometry  | settled            |
+| ID  | Candidate invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Basis                                                    | Draft review state |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ------------------ |
+| FR1 | A layer lines up an item only when its caller passes this module's value as `postAdjust`. A layer without it keeps the runtime's standard anchored placement and fallback orders (`spec:AST-059` FR4).                                                                                                                                                                                                                                                                                                                                                                                               | `architecture:layer-runtime/DEC-1`                       | settled            |
+| FR2 | `getTarget` returns what `getItem` returns. `adjust` takes the runtime's inputs — the layer's block size, the item's block-start edge inside the layer and the item's block size, in layout pixels without transforms and after the scrolls between them — and returns the item's block-start edge plus half its block size plus `opticalOffset`. That distance is the point of the layer that the runtime puts on the anchor's block centre. With no item, `postAdjustLayer` asks for no distance and the layer keeps its own placement.                                                            | `architecture:layer-runtime` Post-adjust; current source | settled            |
+| FR3 | This placement takes no position fallback (`position-try-fallbacks: none`). Its one position is the clamp, which already keeps the layer inside the room on the block axis, so the layer slides within that room and does not flip across its anchor. It sits over its anchor rather than beside it; the fallback orders of `spec:AST-059` FR4 choose among positions beside an anchor and are not this placement's.                                                                                                                                                                                 | `architecture:layer-runtime/DEC-1`; current source       | settled            |
+| FR4 | The layer's block-start edge stays at or below the block gutter, the larger of the two block gutters (`spec:AST-059` FR1). Its block-end edge stays at or above the viewport's block end minus the larger of that gutter and the software keyboard's block-end inset (`spec:AST-059` FR9). At a scroll stop the runtime's style-only re-placement resolves the same clamp again (`spec:AST-059` DEC-11), so after a page scroll the layer stays on screen at the gutter. When its anchor leaves the viewport, the clamp holds it at the gutter instead of following the anchor (`spec:AST-059` FR5). | `spec:AST-059` FR1, FR9, DEC-11; real-Chromium geometry  | settled            |
 
 ### Transformation and precedence order
 
@@ -110,10 +114,9 @@ Consumer migration instructions belong in consumer docs and release notes.
 ### Performance and resources
 
 - **PR1 — No reads and no listeners.** The module reads no box, adds no
-  listener or observer and holds no state. `adjust` is a pure computation of
-  its inputs. The runtime does every read: once after the layer shows and again
-  when the layer's block size changes, never on scroll
-  (`architecture:layer-runtime` INV23).
+  listener or observer and holds no state. `adjust` is a pure computation of its inputs. The runtime's opt-in post-adjust code (`Layer/postAdjust.ts`)
+  does every read: once after the layer shows and again when the layer's
+  block size changes, never on scroll (`architecture:layer-runtime` INV23).
 
 ## Accessibility contract
 
@@ -129,9 +132,9 @@ are the adopting component's (`component:Selector` FR2).
 
 - `component:Selector` owns aggregate module protocol, ordering, and
   composition, and its adoption of this module (FR2).
-- `architecture:layer-runtime` owns the post-adjust signal, the read, the
-  clamp, the scroll-stop re-placement and the adjustment notification (INV23,
-  DEC-1).
+- `architecture:layer-runtime` owns the post-adjust signal, the read and the
+  clamp in `Layer/postAdjust.ts`, the scroll-stop re-placement and the
+  adjustment notification (INV23, DEC-1).
 - `spec:AST-059` owns the gutter (FR1) and the software keyboard's inset (FR9)
   that the clamp keeps.
 
@@ -140,7 +143,7 @@ are the adopting component's (`component:Selector` FR2).
 | Contract | Verification                                                                                                                                                                                                | Representative states                                                                       | Mutation or failure expectation                                                             |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | FR1      | `Selector.test.tsx` "places the default selected-item overlay by CSS, clamped to the gutter and the room above a keyboard, with no position fallback"                                                       | Selector in overlay mode                                                                    | A Selector overlay without the clamp, or with its own margin, fails                         |
-| FR2      | `alignItemWithAnchor.test.ts`; `Selector.test.tsx` overlay cases (the untransformed row centre plus 1 px)                                                                                                   | an optical offset of 1 and of 0; a row under the entrance transform                         | A distance that drops half the item, the optical offset, or reads a transformed box fails   |
+| FR2      | `alignItemWithAnchor.test.ts`; `Selector.test.tsx` overlay cases (the untransformed row centre plus 1 px); `useLayer.test.tsx` "keeps the layer's own placement when a postAdjust has no target"            | an optical offset of 1 and of 0; a row under the entrance transform                         | A distance that drops half the item, the optical offset, or reads a transformed box fails   |
 | FR3      | `useLayer.test.tsx` "reads a postAdjust once as the layer shows and, at a scroll stop, only notifies" and `Selector.test.tsx` (`position-try-fallbacks: none`)                                              | a post-adjusted layer and Selector's overlay                                                | A fallback list on the layer fails                                                          |
 | FR4      | `Selector.test.tsx` (the clamp names the block gutter and the keyboard inset); real Chromium 149, 158 and 159: Selector's list at open and after a page scroll and its stop                                 | at open over the trigger; after a page scroll that carries the trigger past the block start | A list inside the 16 px gutter, under the keyboard, or off screen after a scroll stop fails |
 | PR1      | `alignItemWithAnchor.test.ts` (the distance comes from the inputs alone, with a detached element and with none); a source check of `Layer/alignItemWithAnchor.ts` for a box read, a listener or an observer | an item, no item                                                                            | A box read, listener or observer in the module fails the source check                       |

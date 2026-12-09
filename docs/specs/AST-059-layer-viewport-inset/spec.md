@@ -292,7 +292,11 @@ the app reaches every layer instead of the components that happen to read it.
   anchor, and its size, so it follows its anchor off the viewport and returns
   with it (DEC-3). CSS carries this: the clamp that keeps a layer inside the
   gutter while its anchor runs partly past an edge lets it go once the anchor
-  is fully out, and the runtime reads nothing to decide it (DEC-11).
+  is fully out, and the runtime reads nothing to decide it (DEC-11). A
+  post-adjusted layer is the exception, as in FR4: its clamp holds it at the
+  gutter instead of following an anchor that left the viewport
+  (`module:Selector/alignItemWithAnchor` FR4; `architecture:layer-runtime`
+  Post-adjust).
 - **FR6 — The app declares a floating bar once, on `LayerProvider`.** An app
   that keeps a persistent bar floating over a viewport edge declares its
   extent per logical edge through `LayerProvider`'s `inset` — `blockStart`,
@@ -315,7 +319,11 @@ the app reaches every layer instead of the components that happen to read it.
   option to pass. A component that sets its own minimum size — trigger
   matching, a `menuWidth` applied as a minimum — clamps that minimum with the
   runtime's cap expression, because a CSS minimum otherwise wins over a
-  maximum.
+  maximum. A component that passes a post-adjust receives FR4 and FR5 as
+  they state for a post-adjusted layer: no fallback order, and the gutter
+  clamp instead of following an anchor that left the viewport
+  (`module:Selector/alignItemWithAnchor`; `architecture:layer-runtime`
+  Post-adjust).
 - **FR8 — The first frame is the settled frame.** A layer MUST NOT paint at a
   geometry it is about to correct. Every input to a layer's geometry under
   this record — the gutter, the caps, the declared inset, the fallback order —

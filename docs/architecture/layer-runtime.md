@@ -221,7 +221,12 @@ decides (`architecture:knowledge-contracts` INV2).
   `scrollend` are not composed; a `scroll` only cancels a pending check or
   arms the timer. The re-placement takes the layer out of rendering for one style read in the
   same task; `Layer/preserveAnimations.ts` restores the
-  CSS animations and transitions that reset cancels.
+  CSS animations and transitions that reset cancels. The watch starts in
+  `show()` and stops in every hide path (a hide, the browser's own close, and
+  a show that moves the layer to another trigger during that close) and in
+  the runtime's unmount cleanup, beside the outside watch; it has no Effect
+  of its own. It reads the layer element when it fires, so a layer element
+  swapped in while the layer is open needs no new watch.
 - **Event-driven reads.** The runtime reads a layer's box for the entrance
   side, once after a show or an open remount, for the software keyboard's cap,
   for a post-adjust (below) and for the exit copy. Nothing observes the layer
@@ -236,26 +241,35 @@ anchored layer, such as lining up an inner item with the trigger, asks the
 runtime for it through the post-adjust signal; the caller computes, the
 runtime reads and writes.
 
-- **Post-adjust signal.** `useLayer`'s internal `postAdjust` option takes
-  `getTarget`, which names one element inside the layer, and `adjust`. Once
-  after the layer shows, and again each time the layer's block size changes
-  while it is open, the runtime reads the layer's block size and the target's
-  block-start edge and block size inside the layer. It reads layout offsets,
-  so no transform changes them, and it subtracts every scroll between the
-  target and the layer. It passes them to `adjust` as `layerBlockSize`,
+- **Post-adjust signal.** `useLayer`'s internal `postAdjust` option takes a
+  `LayerPostAdjust`: a `start(layer, anchor)` that returns a stop. `useLayer`
+  keeps only that option, one Effect that starts it after the commit that
+  opens an anchored layer and calls its stop when the layer closes or
+  unmounts, and the adjustment notification (below).
+  `Layer/postAdjust.ts` is the runtime's opt-in post-adjust code, loaded only
+  by a caller that adopts it, so a page with no post-adjusted layer loads
+  none of it. Its `postAdjustLayer(getTarget, adjust)` returns the option:
+  `getTarget` names one element inside the layer, and `adjust` is the
+  caller's computation. Once the commit's other layout effects have run, such
+  as a list that scrolls its selected row into view, and still before the
+  first paint, it reads the layer's block size and the target's block-start
+  edge and block size inside the layer. It reads layout offsets, so no
+  transform changes them, and it subtracts every scroll between the target
+  and the layer. It passes them to `adjust` as `layerBlockSize`,
   `targetBlockStart` and `targetBlockSize`. `adjust` returns a distance from
   the layer's block-start edge, or null; it reads nothing and writes nothing.
-  The runtime writes that distance and the layer's block size as private
-  custom properties on the layer. When `adjust` returns null, or the target
-  is missing or outside the layer, the runtime removes those properties and
-  the post-adjusted placement, so the layer keeps its own placement. The read
-  at the show waits for the commit's other layout
-  effects, such as a list that scrolls its selected row into view, and still
-  runs before the first paint. The block-size read comes from the runtime's
-  own resize observation, which watches only the open layer and stops when it
-  closes. `usePopover` passes the option through.
-- **Post-adjusted placement.** While `adjust` returns a distance, CSS places
-  the post-adjusted layer on its block axis: `inset-block-start` is `clamp(<block gutter>, calc(anchor(center) -
+  `postAdjust.ts` writes that distance and the layer's block size as private
+  custom properties on the layer, with the post-adjusted placement that reads
+  them, and then gives the entrance its side. After that first read it starts
+  its own resize observation of the open layer and reads again each time the
+  layer's block size changes. When `adjust` returns null, or the target is
+  missing or outside the layer, it removes those properties and the
+  post-adjusted placement, so the layer keeps its own placement. The stop
+  ends the resize observation and removes them too. `usePopover` passes the
+  option through.
+- **Post-adjusted placement.** While `adjust` returns a distance,
+  `postAdjust.ts` writes the placement on the layer and CSS places the layer
+  on its block axis: `inset-block-start` is `clamp(<block gutter>, calc(anchor(center) -
 <distance>), calc(100% - <layer block size> - max(<block gutter>,
 <keyboard inset>)))`, with `inset-block-end: auto`, both block margins 0 and
   `position-try-fallbacks: none`. The distance's point sits on the anchor's
@@ -885,10 +899,15 @@ it on the surface inside the layer and run no layout while it plays.
   its entrance transform, for the entrance side, the keyboard's cap and the
   exit copy. The touch grow reads its source the same way, without the press
   transform (INV22).
-- `Layer/useLayer.tsx` owns the post-adjust read, the private properties it
-  writes, the post-adjusted placement and the adjustment notification;
+- `Layer/useLayer.tsx` owns the `postAdjust` option, the one Effect that
+  starts and stops it, and the adjustment notification. `Layer/postAdjust.ts`,
+  the runtime's opt-in post-adjust code that only a caller that adopts it
+  loads, owns the read after the commit's layout effects and on a block-size
+  change through its own resize observation, the private properties, the
+  post-adjusted placement and the entrance side after the write.
   `Layer/alignItemWithAnchor.ts` (`module:Selector/alignItemWithAnchor`) owns
-  the shared adjustment that lines up an inner item with the anchor.
+  the shared adjustment that lines up an inner item with the anchor, built on
+  `postAdjustLayer`.
 - `Layer/preserveAnimations.ts` owns carrying the CSS animations and
   transitions of a layer and its content across the re-placement's display
   reset.
@@ -1031,7 +1050,7 @@ scroll-stop step.
 | INV20        | `layerEntranceSide.test.ts` and `popoverSurfaceMotion.test.ts`, which read one fixture table, for the side and the meeting point; `layerEntranceSide.test.ts` also for a step that stops at the room to a sized trigger, with no step for a layer flush against or over it; `LayerEntranceSide.interaction.browser.spec.ts` in Chromium and WebKit for the first frame of each anchored layer that flips, and `PopoverTouchMotion.interaction.browser.spec.ts` in Chromium and WebKit; `useLayer.test.tsx`                                                                                                                                                                                                                                                                                                                                                                                |
 | INV21        | A source check over Core for a scroll, resize, observer or animation-frame handler that writes a layer's `top`, `left`, `inset`, `translate` or `transform` from a measured rectangle, excluding the keyboard lift; a performance trace of a page scroll with an open Popover, counting script position writes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | A script write of a layer's position during a scroll, or a handler outside DEC-9's four uses that moves a layer toward its anchor                                                                                                                                                                                                                                                                                            |
 | INV22        | `LayerPressTransform.interaction.browser.spec.ts`: a browser case per layer that opens from a pressable trigger (Popover, DropdownMenu, Selector, MultiSelector, ComplexSelector, ContextMenu), by mouse and by finger: during and after a press, the layer's rectangle, layout box and computed transform match an unpressed open, a layer that opens on the press is placed from the untransformed box in its first frame, and a press on a trigger whose own layer is open leaves the trigger unscaled.                                                                                                                                                                                                                                                                                                                                                                                | A layer whose rectangle, size or computed transform changes while its trigger is pressed                                                                                                                                                                                                                                                                                                                                     |
-| INV23        | `useLayer.test.tsx` "reads a postAdjust once as the layer shows and, at a scroll stop, only notifies" (one read, `position-try-fallbacks: none`, one style-only re-placement and one notification at `scrollend`, no second read); `alignItemWithAnchor.test.ts` for the computed distance; `Selector.test.tsx` "places the default selected-item overlay by CSS, clamped to the gutter and the room above a keyboard, with no position fallback"; real-Chromium geometry of Selector's list at open and after a page scroll and its stop; a source check over Core for a component that reads its own layer's box, or a box inside it, to write a margin, inset or transform on that layer                                                                                                                                                                                               | A component's own measurement, resize observer or margin that moves its layer; a post-adjust read on scroll or at a scroll stop; an adjustment applied after the notification; a post-adjusted layer that flips, ends inside a block gutter or under a keyboard, or paints before the first write                                                                                                                            |
+| INV23        | `useLayer.test.tsx` "reads a postAdjust once as the layer shows and, at a scroll stop, only notifies" (one read, `position-try-fallbacks: none`, one style-only re-placement and one notification at `scrollend`, no second read), "reads a postAdjust again when the layer's block size changes, and not when it stays" and "keeps the layer's own placement when a postAdjust has no target"; `alignItemWithAnchor.test.ts` for the computed distance; `Selector.test.tsx` "places the default selected-item overlay by CSS, clamped to the gutter and the room above a keyboard, with no position fallback"; real-Chromium geometry of Selector's list at open and after a page scroll and its stop; a source check over Core for a component that reads its own layer's box, or a box inside it, to write a margin, inset or transform on that layer                                  | A component's own measurement, resize observer or margin that moves its layer; a post-adjust read on scroll or at a scroll stop; an adjustment applied after the notification; a post-adjusted layer that flips, ends inside a block gutter or under a keyboard, or paints before the first write                                                                                                                            |
 
 Current unit coverage proves emitted styles, reducers, state transitions, and DOM
 placement. Native Popover, `<dialog>`, focus, top-layer ordering, and rendered
