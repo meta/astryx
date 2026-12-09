@@ -108,6 +108,26 @@ export function readExampleIndex(file) {
  */
 
 /**
+ * The `<name>.doc.mjs` file under `dir`, or null.
+ * @param {string} dir
+ * @param {string} name
+ * @returns {string | null}
+ */
+function findDocFile(dir, name) {
+  if (!fs.existsSync(dir)) return null;
+  for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory() && entry.name !== 'node_modules') {
+      const found = findDocFile(full, name);
+      if (found) return found;
+    } else if (entry.name === `${name}.doc.mjs`) {
+      return full;
+    }
+  }
+  return null;
+}
+
+/**
  * Why the docsite shows no example for an export, or null when it shows one.
  * Hook pages need a live example (INV28); a component page may instead show a
  * `kind: 'setup'` doc example as code.
@@ -115,13 +135,23 @@ export function readExampleIndex(file) {
  * @param {string} pkg package name
  * @param {string} packageDir
  * @param {ExampleIndex} index
+ * @param {string} root
  */
-function exampleProblem(item, pkg, packageDir, index) {
+function exampleProblem(item, pkg, packageDir, index, root) {
   const page = index[pkg]?.[item.name];
+  const docFile = page
+    ? null
+    : findDocFile(path.join(root, packageDir, 'src'), item.name);
   const blockHome =
     packageDir === 'packages/core'
       ? 'packages/cli/assets/templates/blocks/'
       : `${packageDir}/blocks/`;
+  if (!page && docFile) {
+    return (
+      `no docsite page: the docsite reads a doc's \`export const docs\`, and ` +
+      `${path.relative(root, docFile)} has none (or names another component)`
+    );
+  }
   if (!page) {
     return (
       `no docsite page: add a \`${item.name}.doc.mjs\` (or an entry in its ` +
@@ -164,7 +194,7 @@ export function findNewExportGaps(root, base, index) {
     for (const item of head) {
       if (item.kind === 'value' || baseNames.has(item.name)) continue;
       if (baseDeclarations.has(`${item.file}#${item.local}`)) continue;
-      const problem = exampleProblem(item, pkg, packageDir, index);
+      const problem = exampleProblem(item, pkg, packageDir, index, root);
       if (problem) gaps.push({pkg, name: item.name, kind: item.kind, problem});
     }
   }
@@ -185,7 +215,7 @@ export function findAllExportGaps(root, index) {
     const {name: pkg, entry} = entryOf(root, packageDir);
     for (const item of readPublicExports(workingTreeReader(root), entry)) {
       if (item.kind === 'value') continue;
-      const problem = exampleProblem(item, pkg, packageDir, index);
+      const problem = exampleProblem(item, pkg, packageDir, index, root);
       if (problem) gaps.push({pkg, name: item.name, kind: item.kind, problem});
     }
   }

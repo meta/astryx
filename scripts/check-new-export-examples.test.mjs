@@ -101,6 +101,37 @@ describe('new public components and hooks need a docsite example', () => {
     ]);
   });
 
+  it('says when a docs file exists but gives the docsite no page', () => {
+    expect(
+      gapsFor(
+        {
+          ...HEAD,
+          'packages/core/src/Chip/useChip.doc.mjs':
+            "export default {name: 'useChip'};\n",
+        },
+        {Chip: {live: 1}},
+      ),
+    ).toEqual(['hook useChip: no docsite page']);
+    const [gap] = (() => {
+      const root = fs.mkdtempSync(
+        path.join(os.tmpdir(), 'new-export-examples-'),
+      );
+      roots.push(root);
+      write(root, {
+        ...BASE,
+        ...HEAD,
+        'packages/core/src/Chip/useChip.doc.mjs': 'export default {};\n',
+      });
+      return findAllExportGaps(
+        root,
+        index({Chip: {live: 1}, Button: {live: 1}}),
+      );
+    })();
+    expect(gap.problem).toContain(
+      'packages/core/src/Chip/useChip.doc.mjs has none',
+    );
+  });
+
   it('accepts a setup example for a component, never for a hook', () => {
     expect(
       gapsFor(HEAD, {Chip: {setup: 1}, useChip: {isHook: true, setup: 1}}),

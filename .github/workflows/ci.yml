@@ -999,22 +999,6 @@ jobs:
         run: |
           echo "::notice title=Lab-only::Lab-only: Lab tests + Storybook build. This job's work is not required for a change only to the Lab package (spec:AST-030 FR26)."
 
-      # A Lab-only pull request skips the docsite build, but a new Lab
-      # component or hook still needs a docsite example
-      # (architecture:knowledge-contracts INV34). The generator writes the
-      # example index without a build.
-      - name: 'Lab-only: check out the repository for the example check'
-        if: steps.scope.outputs.lab_only == 'true' && github.event_name == 'pull_request'
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-
-      - uses: ./.github/actions/setup
-        if: steps.scope.outputs.lab_only == 'true' && github.event_name == 'pull_request'
-
-      - name: 'Lab-only: write the docsite example index'
-        if: steps.scope.outputs.lab_only == 'true' && github.event_name == 'pull_request'
-        run: node apps/docsite/scripts/generate-data.mjs --example-index-only
-
       - name: Skip docsite work for Node tooling
         if: steps.scope.outputs.tooling_only == 'true'
         run: echo "Node-tooling PR — docsite generation is not an owned check"
@@ -1071,17 +1055,6 @@ jobs:
       - name: Build the docsite
         if: steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true'
         run: pnpm -F @astryxdesign/docsite build
-
-      # A new public component or hook in Core or Lab ships an example on the
-      # docsite (architecture:knowledge-contracts INV34). The check reads the
-      # example index the generator wrote above.
-      - name: Check new exports have docsite examples
-        if: github.event_name == 'pull_request' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
-        run: |
-          git fetch origin "${{ github.event.pull_request.base.sha }}" --depth=1
-          node scripts/check-new-export-examples.mjs \
-            --base "${{ github.event.pull_request.base.sha }}" \
-            --index apps/docsite/src/generated/docsite-example-index.json
 
       - name: Decide whether the browser contracts apply
         id: browser
@@ -1521,6 +1494,23 @@ jobs:
         run: |
           git fetch origin "${{ github.event.pull_request.base.sha }}" --depth=1
           node scripts/check-knowledge.mjs --base "${{ github.event.pull_request.base.sha }}"
+
+      # A new public component or hook in Core or Lab ships an example on the
+      # docsite (architecture:knowledge-contracts INV34). The docsite generator
+      # writes what each page shows without a package build, and the check
+      # reads it, so the check and the docsite apply the same rules.
+      - name: Check new exports have docsite examples
+        if: >-
+          matrix.shard == 1 &&
+          github.event_name == 'pull_request' &&
+          steps.scope.outputs.docsite_only != 'true' &&
+          steps.scope.outputs.spec_only != 'true' &&
+          steps.scope.outputs.tooling_only != 'true'
+        run: |
+          node apps/docsite/scripts/generate-data.mjs --example-index-only
+          node scripts/check-new-export-examples.mjs \
+            --base "${{ github.event.pull_request.base.sha }}" \
+            --index apps/docsite/src/generated/docsite-example-index.json
 
       - name: Check copyright headers
         if: matrix.shard == 1 && steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'

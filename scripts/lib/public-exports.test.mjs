@@ -114,6 +114,33 @@ describe('readPublicExports', () => {
     });
   });
 
+  it('classifies the component shapes of a .ts file', () => {
+    expect(
+      kinds({
+        'pkg/src/index.ts': "export * from './shapes';",
+        'pkg/src/shapes.ts': [
+          'export function Portal() { return null; }',
+          'export const Slot = forwardRef(() => null);',
+          'export const Field = Object.assign(Root, {Label});',
+          'export const Pill = () => null;',
+          'export class Boundary extends React.Component {}',
+          'export class ParseError extends Error {}',
+          'export const Sizes = {sm: 1};',
+          'export const Theme = createTheme({});',
+        ].join('\n'),
+      }),
+    ).toEqual({
+      Boundary: 'component',
+      Field: 'component',
+      ParseError: 'value',
+      Pill: 'component',
+      Portal: 'component',
+      Sizes: 'value',
+      Slot: 'component',
+      Theme: 'value',
+    });
+  });
+
   it('leaves out type-only exports and a module it cannot find', () => {
     expect(
       kinds({

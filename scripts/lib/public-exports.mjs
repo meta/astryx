@@ -41,13 +41,13 @@ const EXTENSIONS = ['.ts', '.tsx', '/index.ts', '/index.tsx'];
  */
 
 /**
- * A component is a PascalCase value declared in a `.tsx` file as a function or
- * class,
- * as the result of a call such as `forwardRef(...)`, `memo(...)` or
- * `Object.assign(Root, {...})`, or as another component under a new name or
- * type. A `forwardRef` or `memo` result is a component in any file, and so is
- * a PascalCase member such as `Tabs.Panel` or a context's `Provider`. A
- * context object is not.
+ * A component is a PascalCase value declared as a function, as a
+ * `forwardRef(...)`, `memo(...)` or `Object.assign(...)` result, as a
+ * PascalCase member such as `Tabs.Panel` or a context's `Provider`, or as
+ * another component under a new name or type. A class is a component in a
+ * `.tsx` file, or in any file when it extends a React component class. In a
+ * `.tsx` file, the result of any other call is a component too. A context
+ * object, a constant in capitals and other values are not.
  * @param {string} name
  * @param {Binding} binding
  * @param {(binding: Binding, local: string) => Binding | undefined} lookup
@@ -62,8 +62,14 @@ function classify(name, binding, lookup, depth = 0) {
   const node = binding.node;
   if (node == null || depth > 5) return 'value';
   const inTsx = binding.file.endsWith('.tsx');
-  if (ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node)) {
-    return inTsx ? 'component' : 'value';
+  if (ts.isFunctionDeclaration(node)) return 'component';
+  if (ts.isClassDeclaration(node)) {
+    const base = node.heritageClauses
+      ?.find(clause => clause.token === ts.SyntaxKind.ExtendsKeyword)
+      ?.types[0]?.expression.getText(node.getSourceFile());
+    return inTsx || /(^|\.)(Pure)?Component$/.test(base ?? '')
+      ? 'component'
+      : 'value';
   }
   let init = ts.isVariableDeclaration(node)
     ? node.initializer
@@ -89,15 +95,17 @@ function classify(name, binding, lookup, depth = 0) {
         ? 'component'
         : 'value';
   }
+  if (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) {
+    return 'component';
+  }
   if (ts.isCallExpression(init)) {
     const callee = init.expression.getText(init.getSourceFile());
-    if (/(^|\.)(forwardRef|memo)$/.test(callee)) return 'component';
+    if (/(^|\.)(forwardRef|memo)$/.test(callee) || callee === 'Object.assign') {
+      return 'component';
+    }
     if (/(^|\.)(createContext|create|defineVars|createTheme)$/.test(callee)) {
       return 'value';
     }
-    return inTsx ? 'component' : 'value';
-  }
-  if (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) {
     return inTsx ? 'component' : 'value';
   }
   return 'value';
