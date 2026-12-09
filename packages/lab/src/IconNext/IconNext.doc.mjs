@@ -1,0 +1,220 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
+export const docs = {
+  name: 'IconNext',
+  displayName: 'IconNext',
+  category: 'Content',
+  keywords: [
+    'icon',
+    'glyph',
+    'topoicon',
+    'weight',
+    'filled',
+    'duotone',
+    'themeable icon',
+    'svg',
+  ],
+  props: [
+    {
+      name: 'icon',
+      type: 'IconName | NamespacedIconName | IconType | TopoiconGlyph',
+      description:
+        'What to draw. A semantic name, a namespaced name or an SVG component renders exactly as in Icon. A topoicon glyph (from topoiconGlyphs() or topoiconStarterGlyphs) is drawn from its topology and follows weight, variant, pixelGrid and size.',
+      required: true,
+    },
+    {
+      name: 'variant',
+      type: "IconVariant | 'outline' | 'filled' | 'duotone'",
+      description:
+        "For a name: the theme's alternate artwork, as in Icon. For a glyph: the glyph variant. A variant the glyph does not ship draws its outline.",
+      default: "'outline'",
+    },
+    {
+      name: 'weight',
+      type: 'number',
+      description:
+        'Glyph only. Stroke weight from the icon set. The standard set takes 300, 400, 500, 600 or 700; the mono set takes any value from 100 to 900. Counters and gaps never close.',
+      default: '500',
+    },
+    {
+      name: 'pixelGrid',
+      type: '0 | 8 | 10 | 12 | 16 | 24',
+      description:
+        'Glyph only. Draws the glyph on square cells across the frame. 0 draws it smooth.',
+      default: '0',
+    },
+    {
+      name: 'set',
+      type: 'TopoiconSet',
+      description:
+        'Glyph only. The icon set that owns the axes: topoiconStandardSet (default), topoiconMonoSet, or a set from defineTopoiconSet / withTopoiconAxis.',
+    },
+    {
+      name: 'axes',
+      type: 'Record<string, number>',
+      description:
+        "Glyph only. Values for the glyph's own axes, such as a battery level. Undeclared axes are ignored.",
+    },
+    {
+      name: 'color',
+      type: 'IconColor',
+      description:
+        'Colour role, as in Icon. Glyphs paint with currentColor; duotone secondary parts use --icon-secondary.',
+      default: "'inherit'",
+    },
+    {
+      name: 'size',
+      type: "'xsm' | 'sm' | 'md' | 'lg'",
+      description:
+        'Size, as in Icon. For a glyph with an explicit size, the drawing is made for that pixel size: it grows into the frame and lands on whole pixels.',
+    },
+    {
+      name: 'label',
+      type: 'string',
+      description:
+        'Accessible name, as in Icon. Omit it for a decorative icon.',
+    },
+    {
+      name: 'xstyle',
+      type: 'StyleXStyles',
+      description: 'StyleX styles merged into the icon, as in Icon.',
+    },
+  ],
+  theming: {
+    targets: [{className: 'astryx-icon', visualProps: ['size', 'color']}],
+  },
+  usage: {
+    description:
+      'Experimental successor to Icon. It does everything Icon does and also draws topoicon glyphs: one glyph renders at every weight, outline, filled or duotone, any size and on a pixel grid, with no separate file per variant.',
+    bestPractices: [
+      {
+        guidance: true,
+        description:
+          'Keep glyph objects at module scope (topoiconGlyphs() once per model), so each render reuses the cached drawing.',
+      },
+      {
+        guidance: true,
+        description:
+          'Set --icon-secondary in CSS to colour duotone glyphs; no new render is needed.',
+      },
+      {
+        guidance: false,
+        description:
+          'Call topoiconGlyphs() inside a component render; it parses the model again.',
+      },
+    ],
+  },
+};
+
+/** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
+export const docsZh = {
+  name: 'IconNext',
+  displayName: 'IconNext',
+  props: [
+    {
+      name: 'icon',
+      type: 'IconName | NamespacedIconName | IconType | TopoiconGlyph',
+      description:
+        '要绘制的图标。语义名称、带命名空间的名称或 SVG 组件与 Icon 完全一致。topoicon 字形（来自 topoiconGlyphs() 或 topoiconStarterGlyphs）根据拓扑绘制，并跟随 weight、variant、pixelGrid 和 size。',
+      required: true,
+    },
+    {
+      name: 'variant',
+      type: "IconVariant | 'outline' | 'filled' | 'duotone'",
+      description:
+        '对于名称：主题的替代图稿，与 Icon 相同。对于字形：字形变体。字形没有的变体会绘制其线框。',
+      default: "'outline'",
+    },
+    {
+      name: 'weight',
+      type: 'number',
+      description:
+        '仅字形。来自图标集的笔画粗细。标准集取 300、400、500、600 或 700；mono 集取 100 到 900 之间的任意值。内部空白和间隙永远不会闭合。',
+      default: '500',
+    },
+    {
+      name: 'pixelGrid',
+      type: '0 | 8 | 10 | 12 | 16 | 24',
+      description: '仅字形。在方形像素格上绘制字形。0 表示平滑绘制。',
+      default: '0',
+    },
+    {
+      name: 'set',
+      type: 'TopoiconSet',
+      description:
+        '仅字形。拥有各个轴的图标集：topoiconStandardSet（默认）、topoiconMonoSet，或由 defineTopoiconSet / withTopoiconAxis 创建的集。',
+    },
+    {
+      name: 'axes',
+      type: 'Record<string, number>',
+      description:
+        '仅字形。字形自身轴的取值，例如电池电量。未声明的轴会被忽略。',
+    },
+    {
+      name: 'color',
+      type: 'IconColor',
+      description:
+        '颜色角色，与 Icon 相同。字形使用 currentColor 绘制；双色的次要部分使用 --icon-secondary。',
+      default: "'inherit'",
+    },
+    {
+      name: 'size',
+      type: "'xsm' | 'sm' | 'md' | 'lg'",
+      description:
+        '尺寸，与 Icon 相同。对于显式指定尺寸的字形，图形按该像素尺寸绘制：向边框内放大并对齐整像素。',
+    },
+    {
+      name: 'label',
+      type: 'string',
+      description: '无障碍名称，与 Icon 相同。装饰性图标请省略。',
+    },
+    {
+      name: 'xstyle',
+      type: 'StyleXStyles',
+      description: '合并到图标中的 StyleX 样式，与 Icon 相同。',
+    },
+  ],
+  theming: {
+    targets: [{className: 'astryx-icon', visualProps: ['size', 'color']}],
+  },
+  usage: {
+    description:
+      'Icon 的实验性继任者。它具备 Icon 的全部功能，并能绘制 topoicon 字形：同一个字形可以在任意粗细、线框/填充/双色、任意尺寸以及像素格上渲染，无需为每个变体单独提供文件。',
+    bestPractices: [
+      {
+        guidance: true,
+        description:
+          '把字形对象放在模块作用域（每个模型只调用一次 topoiconGlyphs()），以便每次渲染复用缓存的图形。',
+      },
+      {
+        guidance: true,
+        description:
+          '在 CSS 中设置 --icon-secondary 来为双色字形着色，无需重新渲染。',
+      },
+      {
+        guidance: false,
+        description: '在组件渲染中调用 topoiconGlyphs()；这会重新解析模型。',
+      },
+    ],
+  },
+};
+
+/** @type {import('@astryxdesign/cli/authoring').ComponentTranslationDoc} */
+export const docsDense = {
+  description:
+    'Icon plus topoicon glyphs: one glyph at any weight, outline/filled/duotone, size or pixel grid.',
+  usage: docs.usage,
+  propDescriptions: {
+    icon: 'Name, namespaced name, SVG component (as Icon), or topoicon glyph.',
+    variant: "Name: theme artwork. Glyph: 'outline' | 'filled' | 'duotone'.",
+    weight: 'Glyph: set weight axis value (standard 300-700).',
+    pixelGrid: 'Glyph: 0 | 8 | 10 | 12 | 16 | 24 cells.',
+    set: 'Glyph: icon set that owns the axes.',
+    axes: "Glyph: values of the glyph's own axes.",
+    color: 'Colour role, as Icon.',
+    size: 'Size, as Icon; glyph geometry made for that px size.',
+    label: 'Accessible name; omit when decorative.',
+    xstyle: 'StyleX styles, as Icon.',
+  },
+};

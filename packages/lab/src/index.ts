@@ -110,6 +110,24 @@ export {
 // Schedule — experimental full-calendar views
 export * from './Schedule';
 
+// IconNext — Icon plus themeable topoicon glyphs
+export {
+  IconNext,
+  type IconNextProps,
+  type TopoiconVariant,
+  topoiconGlyphs,
+  isTopoiconGlyph,
+  type TopoiconGlyph,
+  topoiconStarterGlyphs,
+  defineTopoiconSet,
+  withTopoiconAxis,
+  topoiconStandardSet,
+  topoiconMonoSet,
+  type TopoiconAxis,
+  type TopoiconSet,
+  type TopoiconPixelGrid,
+} from './IconNext';
+
 // SVG Icon system — CSS-variable-driven multi-variation icons
 export {
   SVGIcon,
