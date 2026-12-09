@@ -81,7 +81,7 @@ export const docs = {
       { guidance: false, description: 'Use an EmptyState for error messages that require immediate action; use a Banner instead.' },
     ],
     accessibility: [
-      {name: 'Announcement', category: 'Semantics', description: 'EmptyState is not a live region you manage. When its title or description appears or changes after the page has loaded, it is announced once, politely. Text that is present when the page first renders is not announced. Do not wrap it in your own aria-live region, or screen readers announce it twice.'},
+      {name: 'Announcement', category: 'Semantics', description: 'EmptyState is not a live region you manage. When its title or description appears or changes after the page has loaded, it is announced once, politely. Text that is present when the page first renders is not announced. Inside a live region of your own (aria-live, role="status" and the like), EmptyState stays silent and lets that region speak.'},
     ],
     anatomy: [
       {name: 'Container', required: true, description: 'The centered root that owns spacing, reading order, and the compact layout variant.'},
@@ -162,7 +162,7 @@ export const docsZh = {
       { guidance: false, description: '将 EmptyState 用于需要立即处理的错误信息；请改用 Banner。' },
     ],
     accessibility: [
-      {name: '播报', category: 'Semantics', description: 'EmptyState 不是需要你管理的实时区域。标题或描述在页面加载后出现或变化时，会以礼貌方式播报一次。页面首次渲染时已有的文本不会播报。不要再用你自己的 aria-live 区域包裹它，否则屏幕阅读器会播报两次。'},
+      {name: '播报', category: 'Semantics', description: 'EmptyState 不是需要你管理的实时区域。标题或描述在页面加载后出现或变化时，会以礼貌方式播报一次。页面首次渲染时已有的文本不会播报。放在你自己的实时区域（aria-live、role="status" 等）内时，EmptyState 保持静默，由该区域播报。'},
     ],
     anatomy: [
       {name: 'Container', required: true, description: '居中的根元素，负责间距、阅读顺序和紧凑布局变体。'},

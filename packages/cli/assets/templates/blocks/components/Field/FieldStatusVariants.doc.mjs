@@ -4,6 +4,7 @@
 export const doc = {
   type: 'block',
   exampleFor: 'TextInput',
+  registry: {aliases: ['field/validation-states']},
   name: 'TextInput — Validation States',
   displayName: 'TextInput — Validation States',
   description:

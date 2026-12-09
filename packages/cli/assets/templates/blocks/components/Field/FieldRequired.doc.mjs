@@ -4,6 +4,7 @@
 export const doc = {
   type: 'block',
   exampleFor: 'TextInput',
+  registry: {aliases: ['field/required-optional']},
   name: 'TextInput — Required & Optional',
   displayName: 'TextInput — Required & Optional',
   description:

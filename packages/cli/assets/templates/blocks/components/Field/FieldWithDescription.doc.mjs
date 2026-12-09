@@ -4,6 +4,7 @@
 export const doc = {
   type: 'block',
   exampleFor: 'TextInput',
+  registry: {aliases: ['field/description']},
   name: 'TextInput — Description',
   displayName: 'TextInput — Description',
   description:

@@ -5,6 +5,7 @@ export const doc = {
   type: 'block',
   exampleFor: 'DropdownMenu',
   alsoExampleFor: ['BottomSheet', 'useMediaQuery'],
+  registry: {aliases: ['dropdown-menu/adaptive-presentation']},
   name: 'DropdownMenu — Presentation by media query',
   displayName: 'DropdownMenu — Presentation by media query',
   description:

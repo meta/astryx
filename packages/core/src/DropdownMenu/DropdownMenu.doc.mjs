@@ -194,7 +194,7 @@ export const docs = {
       name: 'items',
       type: 'DropdownMenuOption[]',
       description:
-        'Array of menu entries. Each entry is one of: an action item `{label, onClick?, href?, target?, rel?, icon?, description?, endContent?, isDisabled?, variant?, hasCloseOnSelect?, id?, items?}` (`items`, nested entries, turns the row into a submenu: a flyout in the popover, a drilled-in view with a Back row in the bottom sheet; `href` makes the row a real link, so a modified click keeps the browser\'s meaning; variant `"destructive"` renders it in the error color; `endContent` holds trailing content such as a keyboard-shortcut hint; `id` is the row\'s stable React key, needed only when the array reorders or filters), a divider `{type: "divider"}`, or a section `{type: "section", title?, id?, items: [...action items]}`. Required unless you pass compound `children`.',
+        'Array of menu entries. Each entry is one of: an action item `{label, onClick?, href?, target?, rel?, icon?, description?, endContent?, isDisabled?, variant?, hasCloseOnSelect?, id?, items?}` (`items`, nested entries, turns the row into a submenu: a flyout beside the row, or a drilled-in view with a Back row when a compact touch display (a narrow or short viewport with a coarse pointer) opened the menu, in the popover too; `href` makes the row a real link, so a modified click keeps the browser\'s meaning; variant `"destructive"` renders it in the error color; `endContent` holds trailing content such as a keyboard-shortcut hint; `id` is the row\'s stable React key, needed only when the array reorders or filters), a divider `{type: "divider"}`, or a section `{type: "section", title?, id?, items: [...action items]}`. Required unless you pass compound `children`.',
     },
     {
       name: 'presentation',
@@ -293,7 +293,7 @@ export const docs = {
         name: 'Moving and closing',
         category: 'Keyboard',
         description:
-          'Inside the menu, the arrow keys move between rows and typing a letter jumps to the next row that starts with it. Escape closes the menu and returns focus to the trigger. Tab closes the menu and moves on from the trigger; with a `header` or `footer`, Tab and Shift+Tab move through the header, the rows and the footer instead.',
+          'In the anchored popover, the arrow keys move between rows and typing a letter jumps to the next row that starts with it. Escape closes the menu and returns focus to the trigger. Tab closes the menu and moves on from the trigger; with a `header` or `footer`, Tab and Shift+Tab move through the header, the rows and the footer instead. The bottom sheet is a modal sheet: its rows are ordinary Tab stops, Tab stays inside the sheet, and Escape closes it and returns focus to the trigger.',
       },
     ],
     description:
@@ -372,7 +372,7 @@ export const docsZh = {
         name: '移动与关闭',
         category: 'Keyboard',
         description:
-          '在菜单内，方向键在行之间移动，输入字母会跳到下一个以该字母开头的行。Escape 关闭菜单并将焦点返回触发器。Tab 关闭菜单并从触发器继续移动焦点；设置了 `header` 或 `footer` 时，Tab 和 Shift+Tab 改为在头部、各行和底部之间移动。',
+          '在锚定弹出菜单中，方向键在行之间移动，输入字母会跳到下一个以该字母开头的行。Escape 关闭菜单并将焦点返回触发器。Tab 关闭菜单并从触发器继续移动焦点；设置了 `header` 或 `footer` 时，Tab 和 Shift+Tab 改为在头部、各行和底部之间移动。底部面板是模态面板：其中的行是普通的 Tab 停靠点，Tab 不会离开面板，Escape 关闭面板并将焦点返回触发器。',
       },
     ],
     description:

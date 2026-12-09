@@ -169,30 +169,44 @@ defineTheme({
     {
       label: 'Replace an indicator with your own component',
       code: `// When the shape itself is wrong, hand the theme a component. It receives
-// {state, size, isDisabled, children}. A host may also pass className (its
-// own theme target, such as astryx-selector-check), style or ref: forward
-// them to your root, or that host's theme target is lost.
+// {state, size, isDisabled, children}. A host may also pass xstyle,
+// className, style, data-* attributes or ref (its own theme target, such as
+// astryx-selector-check or a menu radio's checked state): forward them all to
+// your root, or that host's styling and theme target are lost.
 //
 // Use theme tokens, never raw values — run \`astryx docs tokens\` for the
 // full set. Color: --color-accent, --color-on-accent, --color-border,
 // --color-border-control, --color-background-surface,
 // --color-background-muted. Radius: --radius-inner, --radius-full.
 // Border width: --border-width.
+import * as stylex from '@stylexjs/stylex';
 import {isRenderable} from '@astryxdesign/core/utils';
 
-function BrandCheckbox({state, size = 'md', isDisabled, children, className, ref}) {
+function BrandCheckbox({
+  state,
+  size = 'md',
+  isDisabled,
+  children,
+  xstyle,
+  className,
+  style,
+  ...rest
+}) {
+  const sx = stylex.props(xstyle);
   return (
     <span
-      ref={ref}
-      className={className}
+      {...rest}
+      className={[sx.className, className].filter(Boolean).join(' ')}
       aria-hidden="true"
       style={{
+        ...sx.style,
         width: size === 'sm' ? 20 : 24,
         height: size === 'sm' ? 20 : 24,
         borderRadius: 'var(--radius-inner)',
         border: 'var(--border-width) solid var(--color-border-control)',
         color: 'var(--color-accent)',
         opacity: isDisabled ? 0.5 : 1,
+        ...style,
       }}>
       {/* children first: a host passes a loading Spinner through it.
           isRenderable, NOT \`children ??\` — a host writes
