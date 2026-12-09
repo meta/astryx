@@ -12,7 +12,8 @@
  * legs ran have a recorded time, or a recorded file ran far past its entry,
  * the workflow regenerates the record from those legs with each leg's
  * slowdown taken out (`regenerate`), and this script opens or refreshes the
- * one pull request on BRANCH that carries it. Nothing fails on the record.
+ * one pull request on BRANCH that carries it. No check fails on the record's
+ * coverage or on a recorded time's drift.
  *
  * @input `check --log <run log> --reasons <file>` and `regenerate --log <run
  *   log>`: the contract legs' logs, each line led by its leg's name (the
@@ -31,6 +32,7 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {recordDurations, recordTestDurations} from './a11y-contract-shard.mjs';
 import {openOrRefresh, percent} from './node-record-refresh.mjs';
+import {MARGIN_S, RATIO, drifted, legFactor} from './node-time-drift.mjs';
 
 /**
  * The least share of the contract spec files a release check ran that the
@@ -40,14 +42,8 @@ export const MIN_RECORDED_SHARE = 0.95;
 /** How many of the heaviest unrecorded files a warning names. */
 export const HEAVIEST_SHOWN = 10;
 /**
- * A recorded file drifted when it ran RATIO times its entry and DRIFT_MARGIN_S
- * seconds past it, once its leg's slowdown is taken out.
- */
-export const RATIO = 1.5;
-export const DRIFT_MARGIN_S = 60;
-/**
  * Seconds a regenerated test time must differ from its entry, as well as
- * RATIO times either way, before it replaces the entry.
+ * RATIO (node-time-drift.mjs) times either way, before it replaces the entry.
  */
 export const RETIME_MIN_S = 1;
 /** The one branch, and so the one pull request, that carries a refresh. */
@@ -83,26 +79,6 @@ export function legLogs(log) {
 }
 
 /**
- * A leg's slowdown: the median of measured ÷ recorded over the recorded files
- * it ran, never below 1, so a slow runner does not raise the record.
- * @param {Record<string, number>} measured seconds per file in one leg
- * @param {Record<string, number>} recorded
- */
-export function legFactor(measured, recorded) {
-  const ratios = Object.entries(measured)
-    .filter(([file]) => recorded[file] > 0)
-    .map(([file, seconds]) => seconds / recorded[file])
-    .sort((a, b) => a - b);
-  if (ratios.length === 0) return 1;
-  const middle = Math.floor(ratios.length / 2);
-  const median =
-    ratios.length % 2
-      ? ratios[middle]
-      : (ratios[middle - 1] + ratios[middle]) / 2;
-  return Math.max(1, median);
-}
-
-/**
  * Seconds per file and per test the legs measured, each leg divided by its
  * own slowdown. A file the split cut adds up across its legs.
  * @param {string} log
@@ -116,7 +92,8 @@ export function measuredTimes(log, recorded) {
   const factors = [];
   for (const text of legLogs(log).values()) {
     const perFile = recordDurations(text);
-    const factor = legFactor(perFile, recorded);
+    // The Node rule's slowdown: the median over at least five recorded files.
+    const {factor} = legFactor(perFile, recorded, new Set());
     factors.push(factor);
     for (const [file, seconds] of Object.entries(perFile))
       files[file] = round((files[file] ?? 0) + seconds / factor);
@@ -142,20 +119,24 @@ export function refreshReasons({recorded, log}) {
     .map(file => ({file, measured: files[file]}))
     .sort((a, b) => b.measured - a.measured || a.file.localeCompare(b.file))
     .slice(0, HEAVIEST_SHOWN);
-  const drifted = ran
-    .filter(
-      file =>
-        typeof seconds[file] === 'number' &&
-        files[file] >= seconds[file] * RATIO &&
-        files[file] - seconds[file] >= DRIFT_MARGIN_S,
-    )
-    .map(file => ({file, recorded: seconds[file], measured: files[file]}))
-    .sort((a, b) => a.file.localeCompare(b.file));
+  // The Node drift rule, judged per leg with every file in scope.
+  /** @type {Map<string, {file: string, recorded: number, measured: number}>} */
+  const late = new Map();
+  for (const text of legLogs(log).values())
+    for (const {file, recorded: before, measured} of drifted(
+      recordDurations(text),
+      seconds,
+      [],
+      {all: true, margin: MARGIN_S},
+    ))
+      if (!late.has(file) || measured > late.get(file).measured)
+        late.set(file, {file, recorded: before, measured});
+  const drift = [...late.values()].sort((a, b) => a.file.localeCompare(b.file));
   return {
     coverage: {total, recorded: total - missing.length, share, fresh},
     unrecorded: fresh ? [] : unrecorded,
-    drifted,
-    refresh: !fresh || drifted.length > 0,
+    drifted: drift,
+    refresh: !fresh || drift.length > 0,
   };
 }
 
@@ -168,7 +149,7 @@ export function earlyWarning({coverage, unrecorded}) {
   if (coverage.fresh) return '';
   const missing = coverage.total - coverage.recorded;
   return [
-    `Early warning: ${missing} of ${coverage.total} accessibility contract spec files (${percent(missing / coverage.total)}) have no recorded time, past the ${Math.round((1 - MIN_RECORDED_SHARE) * 100)}% line. The release shards count each as the median file until the record is refreshed; nothing fails on it.`,
+    `Early warning: ${missing} of ${coverage.total} accessibility contract spec files (${percent(missing / coverage.total)}) have no recorded time, past the ${Math.round((1 - MIN_RECORDED_SHARE) * 100)}% line. The release shards cost each of their tests at the median recorded test until the record is refreshed; nothing fails on it.`,
     ...(unrecorded.length > 0
       ? [
           '',
@@ -212,7 +193,13 @@ export function regenerate(record, log) {
   for (const file of Object.keys(files))
     seconds[file] = round(Math.max(files[file], sums[file] ?? 0));
   return {
-    record: {...record, seconds: sorted(seconds), tests: sorted(merged)},
+    record: {
+      ...record,
+      source:
+        "recorded contract leg logs (refreshed from a release check's contract legs that succeeded, each leg's slowdown taken out; new and far-off tests take its time, each file at the sum of its tests, every other entry kept)",
+      seconds: sorted(seconds),
+      tests: sorted(merged),
+    },
     factors,
   };
 }

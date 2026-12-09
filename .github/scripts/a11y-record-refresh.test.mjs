@@ -8,6 +8,7 @@
  * @position .github/scripts — tests a11y-record-refresh.mjs
  */
 
+import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {describe, expect, it} from 'vitest';
@@ -16,11 +17,11 @@ import {
   BRANCH,
   MIN_RECORDED_SHARE,
   earlyWarning,
-  legFactor,
   legLogs,
   refreshReasons,
   regenerate,
 } from './a11y-record-refresh.mjs';
+import {legFactor} from './node-time-drift.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const workflowText = fs.readFileSync(
@@ -71,10 +72,41 @@ describe('the accessibility contract record refresh workflow', () => {
   });
 
   it('reads only the contract legs that succeeded', () => {
+    const legs = job.steps.find(step => step.id === 'legs').run;
+    expect(legs).toContain('Accessibility spec-test contracts');
+    expect(legs).toContain('.conclusion == "success"');
+    expect(legs).toContain('filter=latest');
+  });
+
+  it('checks out and installs only for a run with contract legs', () => {
+    const found = job.steps.findIndex(step => step.id === 'legs');
+    expect(found).toBe(0);
+    for (const step of job.steps.slice(1))
+      expect(step.if, step.name ?? step.uses).toBeTruthy();
+    const setup = job.steps.filter(step =>
+      /actions\/checkout|\.\/\.github\/actions\/setup/.test(step.uses ?? ''),
+    );
+    expect(setup).toHaveLength(2);
+    for (const step of setup)
+      expect(step.if).toBe("steps.legs.outputs.count != '0'");
+  });
+
+  it('prefixes each log line with a leg name that holds a slash', () => {
     const read = job.steps.find(step => step.id === 'run').run;
-    expect(read).toContain('Accessibility spec-test contracts');
-    expect(read).toContain('.conclusion == "success"');
-    expect(read).toContain('filter=latest');
+    const prefix = /awk -v prefix="\$name" '[^']*'/.exec(read)?.[0];
+    expect(prefix).toBeTruthy();
+    const out = spawnSync(
+      'bash',
+      [
+        '-c',
+        `name='Accessibility spec-test contracts (1/7)'; printf 'a\\nb\\n' | ${prefix}`,
+      ],
+      {encoding: 'utf8'},
+    );
+    expect(out.status).toBe(0);
+    expect(out.stdout).toBe(
+      'Accessibility spec-test contracts (1/7)\tlog\ta\nAccessibility spec-test contracts (1/7)\tlog\tb\n',
+    );
   });
 
   it('pushes only its fixed branch, never main, and fails on nothing it finds', () => {
@@ -134,12 +166,15 @@ describe('the record check', () => {
   });
 
   it('takes a slow leg\u2019s slowdown out before it judges drift', () => {
-    // A runner that runs everything twice as slow raises nothing.
+    // A runner that runs everything twice as slow raises nothing: 240 s
+    // against 120 s would cross the minute margin without the division.
+    const slowAll = Object.fromEntries(names.map(name => [spec(name), 120]));
     const reasons = refreshReasons({
-      recorded: {seconds: all},
-      log: run(names, {seconds: 20}),
+      recorded: {seconds: slowAll},
+      log: run(names, {seconds: 240}),
     });
-    expect(legFactor({[spec('C0')]: 20, [spec('C1')]: 20}, all)).toBe(2);
+    const measured = Object.fromEntries(names.map(name => [spec(name), 240]));
+    expect(legFactor(measured, slowAll, new Set()).factor).toBe(2);
     expect(reasons.drifted).toEqual([]);
     expect(reasons.refresh).toBe(false);
   });
@@ -193,6 +228,23 @@ describe('the regenerated record', () => {
         .reduce((total, [, time]) => total + time, 0);
       expect(value, file).toBeGreaterThanOrEqual(sum * 0.9);
     }
+  });
+
+  it('records nothing new from a slow leg that ran every test at the same ratio', () => {
+    const fillers = ['F0', 'F1', 'F2', 'F3', 'F4', 'F5'];
+    const record = {
+      seconds: Object.fromEntries(fillers.map(name => [spec(name), 120])),
+      tests: Object.fromEntries(
+        fillers.map(name => [`${spec(name)}${D}renders`, 120]),
+      ),
+    };
+    const {record: next, factors} = regenerate(
+      record,
+      run(fillers, {seconds: 240}),
+    );
+    expect(factors).toEqual([2]);
+    expect(next.tests).toEqual(record.tests);
+    expect(next.seconds).toEqual(record.seconds);
   });
 
   it('keeps a recorded test that moved only a little', () => {
