@@ -185,7 +185,7 @@ export const docs = {
       name: 'maxLength',
       type: 'number',
       description:
-        'Maximum number of characters allowed, counted as user-perceived characters: an emoji or flag sequence counts as one. When set, a character counter (current/max) is displayed inside the input container, anchored to the bottom-right beneath the text. Does not enforce the limit natively; when exceeded the counter turns red and shows a warning icon (a non-color cue), and screen-reader users hear the remaining/over-limit count announced. Consumers validating the limit should count with characterCount (exported from the package) so enforcement matches the displayed count.',
+        'Maximum number of characters allowed, counted as user-perceived characters: an emoji or flag sequence counts as one. When set, a character counter (current/max) is displayed inside the input container, in its own row at the bottom end beneath the text, so long text never runs under it. Does not enforce the limit natively; when exceeded the counter turns red and shows a warning icon (a non-color cue), and screen-reader users hear the remaining/over-limit count announced. Consumers validating the limit should count with characterCount (exported from the package) so enforcement matches the displayed count.',
     },
     {
       name: 'htmlMaxLength',
@@ -216,13 +216,12 @@ export const docs = {
       name: 'startIcon',
       type: 'ReactNode | IconType',
       description:
-        'Icon rendered inside the leading edge of the textarea wrapper; pass a built-in meaning such as \'search\' (see `astryx docs icons`), an icon component, or an icon element.',
+        "Icon rendered inside the leading edge of the textarea wrapper; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element.",
     },
     {
       name: 'hasSpellCheck',
       type: 'boolean',
-      description:
-        'Enables or disables browser spell checking.',
+      description: 'Enables or disables browser spell checking.',
       default: 'true',
     },
     {
@@ -304,12 +303,14 @@ export const docs = {
     {
       name: 'containerClassName',
       type: 'string',
-      description: 'Class name for the field container. Same targeting as `containerXstyle`.',
+      description:
+        'Class name for the field container. Same targeting as `containerXstyle`.',
     },
     {
       name: 'containerStyle',
       type: 'CSSProperties',
-      description: 'Inline styles for the field container. Same targeting as `containerXstyle`.',
+      description:
+        'Inline styles for the field container. Same targeting as `containerXstyle`.',
     },
     {
       name: 'controlXstyle',
@@ -342,7 +343,7 @@ export const docs = {
       {
         name: '--_textarea-inline-padding',
         description:
-          "Inline padding of the textarea's text. The wrapper stays flush (padding: 0) so the native resize grip sits in the true corner; this var carries the inset on the inner <textarea>, and the start icon, status/spinner, and character counter align to it.",
+          "Inline padding of the textarea's text. The wrapper stays flush (padding: 0) so the native resize grip sits in the textarea's own corner; this var carries the inset on the inner <textarea>, and the start icon, status/spinner, and character counter align to it.",
         default: 'var(--spacing-2)',
         private: true,
       },
@@ -535,7 +536,8 @@ export const docsZh = {
     {
       name: 'startIcon',
       type: 'ReactNode | IconType',
-      description: '在文本域包装器前端内部渲染的图标；可传内置含义（如 \'search\'，见 `astryx docs icons`）、图标组件或图标元素。',
+      description:
+        "在文本域包装器前端内部渲染的图标；可传内置含义（如 'search'，见 `astryx docs icons`）、图标组件或图标元素。",
     },
     {
       name: 'hasSpellCheck',
@@ -770,10 +772,12 @@ export const docsDense = {
     ],
   },
   propDescriptions: {
-    containerXstyle: 'StyleX styles for the field container; no effect in InputGroup or horizontal-labels FormLayout. No root xstyle/className/style.',
+    containerXstyle:
+      'StyleX styles for the field container; no effect in InputGroup or horizontal-labels FormLayout. No root xstyle/className/style.',
     containerClassName: 'Class name for the field container.',
     containerStyle: 'Inline styles for the field container.',
-    controlXstyle: 'StyleX styles for the visual control box (border, background, icons); not the native input.',
+    controlXstyle:
+      'StyleX styles for the visual control box (border, background, icons); not the native input.',
     controlClassName: 'Class name for the visual control box.',
     controlStyle: 'Inline styles for the visual control box.',
     ref: 'ref forwarded to underlying <textarea>.',
@@ -802,7 +806,8 @@ export const docsDense = {
     statusVariant:
       'How status message is placed: attached overlaps below input; detached floats below w/ spacing; tooltip hides the box and shows it on the status icon.',
     labelTooltip: 'Tooltip in info icon at label end.',
-    startIcon: 'Icon inside leading edge of textarea wrapper; built-in meaning OK, e.g. \'search\' (`astryx docs icons`), or icon component/element.',
+    startIcon:
+      "Icon inside leading edge of textarea wrapper; built-in meaning OK, e.g. 'search' (`astryx docs icons`), or icon component/element.",
     hasSpellCheck: 'Enables/disables browser spell checking.',
     hasAutoFocus: 'Auto-focus textarea on mount.',
     size: 'Textarea size; affects internal padding. Height controlled by rows.',

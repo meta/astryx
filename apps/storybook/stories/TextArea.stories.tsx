@@ -686,6 +686,31 @@ export const MaxLengthOverLimit: Story = {
   },
 };
 
+// A value longer than `rows` scrolls inside the textarea; the counter keeps its
+// own row below it, so no line runs under the count.
+export const MaxLengthLongValue: Story = {
+  render: args => {
+    const [value, setValue] = useState(
+      args.value ??
+        Array.from(
+          {length: 5},
+          () =>
+            'The counter keeps count while the text scrolls in three rows, and no line of this note runs under it.',
+        ).join(' '),
+    );
+    return (
+      <div style={{width: 380}}>
+        <TextArea {...args} value={value} onChange={setValue} />
+      </div>
+    );
+  },
+  args: {
+    label: 'Note',
+    rows: 3,
+    maxLength: 2000,
+  },
+};
+
 export const MaxLengthVariations: Story = {
   render: () => {
     const [short, setShort] = useState('');

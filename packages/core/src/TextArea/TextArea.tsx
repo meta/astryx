@@ -85,11 +85,11 @@ registerEnglishFallback(english);
 const COUNTER_WARNING_THRESHOLD = 0.8;
 
 const styles = stylex.create({
-  // The wrapper is a bare positioning context. The <textarea> spans the full
-  // container and carries its own internal padding; icons, status/spinner, and
-  // the character counter are absolutely-positioned overlays anchored to the
-  // container corners. This keeps the native resize grip in the true
-  // bottom-right corner and lets the scrollbar represent the full input area.
+  // The wrapper is a bare positioning context. The <textarea> spans the
+  // container's width and carries its own internal padding; icons and the
+  // status/spinner are absolutely-positioned overlays at the top corners. The
+  // character counter takes its own row below the textarea, so overflowing
+  // text never paints under it at any scroll position.
   wrapper: {
     zIndex: 1,
     display: 'block',
@@ -154,10 +154,6 @@ const styles = stylex.create({
   textareaWithBusyStatus: {
     paddingInlineEnd: `calc(var(--_textarea-inline-padding) + ${spacingVars['--spacing-12']})`,
   },
-  // Reserve bottom padding so text clears the character counter overlay.
-  textareaWithCounter: {
-    paddingBottom: spacingVars['--spacing-7'],
-  },
   startIcon: {
     position: 'absolute',
     top: spacingVars['--spacing-2'],
@@ -174,14 +170,15 @@ const styles = stylex.create({
     alignItems: 'center',
     gap: spacingVars['--spacing-2'],
   },
-  // Character counter lives inside the input container, anchored bottom-right
-  // underneath the textarea, aligned to the same inline inset as the text.
+  // The counter row sits at the container's bottom end, below the textarea's
+  // scroll area, at the same inline inset as the text.
   counter: {
-    position: 'absolute',
-    bottom: spacingVars['--spacing-1'],
-    insetInlineEnd: 'var(--_textarea-inline-padding)',
     pointerEvents: 'none',
     display: 'flex',
+    width: 'fit-content',
+    marginInlineStart: 'auto',
+    marginInlineEnd: 'var(--_textarea-inline-padding)',
+    marginBlockEnd: spacingVars['--spacing-1'],
     alignItems: 'center',
     gap: spacingVars['--spacing-1'],
     fontFamily: typographyVars['--font-family-body'],
@@ -728,7 +725,6 @@ export function TextArea({
               // text for an icon that never appears.
               (isBusy || statusIcon != null) && styles.textareaWithStatus,
               isBusy && statusIcon != null && styles.textareaWithBusyStatus,
-              maxLength != null && styles.textareaWithCounter,
             ),
           )}
         />
