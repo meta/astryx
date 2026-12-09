@@ -130,9 +130,9 @@ import pseudo from '@astryxdesign/core/locales/pseudo.generated.js';
           label: 'Read an astryx string',
           code: `import {useTranslator} from '@astryxdesign/core/i18n';
 
-function SaveButton() {
+function NextPageButton() {
   const t = useTranslator();
-  return <button>{t('@astryx.actions.save')}</button>;
+  return <button>{t('@astryx.pagination.next')}</button>;
 }`,
         },
         {
@@ -193,7 +193,7 @@ function NextButton() {
         },
         {
           type: 'prose',
-          text: "Reach for it only when you genuinely need the direction value during render and none of the above fit. It's SSR-safe and returns `'ltr'` outside a provider (matching `useTranslator`'s silent fallback), but it's the one path that can mismatch on hydration if the provider's `direction` disagrees with `<html dir>`; so prefer the options above, which resolve purely from the DOM. As of the CSS-mirror migration, no astryx component reads direction from context at render time.",
+          text: "Reach for it only when you genuinely need the direction value during render and none of the above fit. It's SSR-safe and returns `'ltr'` outside a provider (matching `useTranslator`'s silent fallback), but it's the one path that can mismatch on hydration if the provider's `direction` disagrees with `<html dir>`; so prefer the options above, which resolve purely from the DOM. A few astryx components still read it during render: the calendar month lists of DateInput and DateRangeInput, and Markdown.",
         },
         {
           type: 'heading',

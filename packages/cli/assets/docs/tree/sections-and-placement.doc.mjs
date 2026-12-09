@@ -63,7 +63,7 @@ export const docs = {
           style: 'unordered',
           items: [
             'Every field is in {@link schema:authored-doc-graph-fields}.',
-            'A placed guide opens only by its route, `acme/deploying`. Its bare name no longer opens it.',
+            'A placed guide\'s address is its route, `acme/deploying`. Its bare name still opens it while no other guide has that name.',
           ],
         },
         {
