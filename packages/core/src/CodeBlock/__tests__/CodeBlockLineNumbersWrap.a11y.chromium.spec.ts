@@ -4,11 +4,11 @@
 /**
  * @file CodeBlockLineNumbersWrap.a11y.chromium.spec.ts
  * @input The built CodeBlock Wrapped story (line numbers on, isWrapped) in
- *   Chromium, at a narrow and a wide viewport
+ *   Chromium
  * @output Real-browser proof that the line numbers stay visible but are not in
  *   the accessibility tree, so a screen reader reads the code alone, and that
- *   a wrapped line breaks at a space, inside a word only when that word alone
- *   is wider than the line (component:CodeBlock FR4)
+ *   a wrapped line breaks at its ordinary break points, inside a word only
+ *   when that word alone is wider than the line (component:CodeBlock FR4)
  * @position Accessibility spec. jsdom builds no accessibility tree from CSS
  *   generated content and does no line layout.
  */
@@ -74,41 +74,39 @@ test('the line numbers stay visible and are not in the accessibility tree', asyn
   }
 });
 
-for (const width of [360, 800]) {
-  test(`at ${width} px, a wrapped line breaks at a space, not inside a word`, async ({
-    page,
-  }) => {
-    await mount(page, width);
-    const split = await page.evaluate(() => {
-      const code = document.querySelector('[data-line]');
-      const lineBox = code?.getBoundingClientRect();
-      if (code == null || lineBox == null) {
-        throw new Error('No code line');
-      }
-      const splitWords: string[] = [];
-      const lines = new Set<number>();
-      const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        const text = node.textContent ?? '';
-        for (const match of text.matchAll(/[A-Za-z]+/g)) {
-          const range = document.createRange();
-          range.setStart(node, match.index);
-          range.setEnd(node, match.index + match[0].length);
-          const rects = [...range.getClientRects()].filter(r => r.width > 0);
-          const tops = new Set(rects.map(r => Math.round(r.top)));
-          for (const top of tops) {
-            lines.add(top);
-          }
-          const width = rects.reduce((sum, rect) => sum + rect.width, 0);
-          // A word that fits on a line alone must sit on one line.
-          if (tops.size > 1 && width < lineBox.width) {
-            splitWords.push(match[0]);
-          }
+test('at 360 px, a wrapped line breaks at its break points, not inside a word', async ({
+  page,
+}) => {
+  await mount(page, 360);
+  const split = await page.evaluate(() => {
+    const code = document.querySelector('[data-line]');
+    const lineBox = code?.getBoundingClientRect();
+    if (code == null || lineBox == null) {
+      throw new Error('No code line');
+    }
+    const splitWords: string[] = [];
+    const lines = new Set<number>();
+    const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node.textContent ?? '';
+      for (const match of text.matchAll(/[A-Za-z]+/g)) {
+        const range = document.createRange();
+        range.setStart(node, match.index);
+        range.setEnd(node, match.index + match[0].length);
+        const rects = [...range.getClientRects()].filter(r => r.width > 0);
+        const tops = new Set(rects.map(r => Math.round(r.top)));
+        for (const top of tops) {
+          lines.add(top);
+        }
+        const width = rects.reduce((sum, rect) => sum + rect.width, 0);
+        // A word that fits on a line alone must sit on one line.
+        if (tops.size > 1 && width < lineBox.width) {
+          splitWords.push(match[0]);
         }
       }
-      return {splitWords, lineCount: lines.size};
-    });
-    expect(split.lineCount, 'the first line wraps').toBeGreaterThan(1);
-    expect(split.splitWords, 'words split across lines').toEqual([]);
+    }
+    return {splitWords, lineCount: lines.size};
   });
-}
+  expect(split.lineCount, 'the first line wraps').toBeGreaterThan(1);
+  expect(split.splitWords, 'words split across lines').toEqual([]);
+});

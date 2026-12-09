@@ -309,8 +309,9 @@ const styles = stylex.create({
     // Wrapped lines never overflow, and max-content would stop them wrapping.
     minWidth: 'auto',
     whiteSpace: 'pre-wrap',
-    // A line wraps at a space; it breaks inside a word only when that word
-    // alone is wider than the line.
+    // A line wraps at its ordinary break points (a space, after a hyphen,
+    // between CJK characters). It breaks inside a run only where no break
+    // point fits.
     wordBreak: 'normal',
     overflowWrap: 'anywhere',
     '--_astryx-text-overflow-wrap': 'anywhere',
