@@ -85,13 +85,16 @@
  * engines), so the retarget keeps the velocity on screen.
  *
  * WebKit dates an animation created just before a block at its last frame
- * time before the block, where the first frame after it would show the
- * motion skipped into its curve; when the call's own task ran on more than
- * two frames, the call's first read of that start moves it to that read, so
- * WebKit delays the motion as Chromium's commit does (startAfterBlock). Every
- * call of that task moves together, and a shorter task or a read that other
- * tasks delay keeps the browser's start, so a sequence chained on a call's
- * end (a Reduce Motion cross-fade's second half) keeps its clock.
+ * time before the block. The first frame after the block would then show
+ * the motion skipped into its curve. So when the call's own task ran on for
+ * more than two frames, the call's first read of that start moves it to
+ * that read, as Chromium's commit does (startAfterBlock). Every call of that
+ * task moves together. A shorter task, or a read that other tasks delay,
+ * keeps the browser's start, so a sequence chained on a call's end (a
+ * Reduce Motion cross-fade's second half) keeps its clock. A task that made
+ * a `start: 'next-frame'` call is the exception: there, a start dated before
+ * the first frame after the task moves to that frame, however short the
+ * task (startInFirstFrame).
  *
  * Promotion: Mobile Safari runs an animation whose start time is set from
  * script on its compositor at its first commit only if the element (or the
@@ -3089,14 +3092,14 @@ export function createMotionEngine(
     group.firstFrame !== true;
 
   /**
-   * The first frame after a call that an input event's own task made
-   * (`start: 'next-frame'`). WebKit can date such a call's animations at its
-   * last frame time before that task, even when the task is short. No frame
-   * has painted the call yet, so the call starts at this frame, as an
-   * undated call does. 'Before' is read on the animation's own timeline.
-   * A start that the browser set at this frame (Gecko) stays, and so does a
-   * start that is still unset (Chromium): the frame then goes on as before.
-   * True when it started the call.
+   * The first frame after an input event's own task that made a
+   * `start: 'next-frame'` call, for each call of that task. WebKit can date
+   * such a call's animations at its last frame time before that task, even
+   * when the task is short. No frame has painted the call yet, so the call
+   * starts at this frame, as an undated call does. 'Before' is read on the
+   * animation's own timeline. A start that the browser set at this frame
+   * stays (Gecko). A start that is still unset stays too (Chromium), and the
+   * frame goes on as before. True when it started the call.
    */
   const startInFirstFrame = (
     group: StartGroup,

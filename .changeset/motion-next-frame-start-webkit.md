@@ -2,5 +2,5 @@
 '@astryxdesign/core': patch
 ---
 
-[fix] Motion: a change that an input event starts, such as a swipe row's close on a tap, starts on the first frame after that event's task in WebKit too. WebKit could date its start at a frame from before the task, so the first frame showed the motion part-way along its curve. (#14593)
+[fix] Swipe actions on `Item` and `ListItem`: when a tap, Escape or a press outside the row closes an open row, the close now starts on the first frame after that input in WebKit too. WebKit could give the close a start time earlier than that first frame, so its first frame showed it part-way along its curve. (#14593)
 @vjeux
