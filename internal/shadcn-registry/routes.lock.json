@@ -4465,6 +4465,11 @@
       "aliases": []
     },
     {
+      "name": "hook-use-chat-stream-scroll",
+      "path": "hooks/use-chat-stream-scroll",
+      "aliases": []
+    },
+    {
       "name": "hook-use-clickable-container",
       "path": "hooks/use-clickable-container",
       "aliases": []

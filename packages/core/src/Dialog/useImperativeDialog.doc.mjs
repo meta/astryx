@@ -7,7 +7,7 @@ export const docs = {
   subComponentOf: 'Dialog',
   displayName: 'useImperativeDialog',
   description:
-    'Hook for showing a dialog without managing open state. Call dialog.show(content, options) to open and dialog.hide() to close. Render dialog.element in your JSX tree. The hook takes optional default options, useImperativeDialog(defaultOptions?): Dialog props minus isOpen/onOpenChange/children. They are read on the first render only, and options passed to show() merge over them.',
+    'Hook for showing a dialog without managing open state. Call dialog.show(content, options) to open and dialog.hide() to close. Render dialog.element in your JSX tree. The hook takes optional default options, useImperativeDialog(defaultOptions?): Dialog props minus isOpen/onOpenChange/children. Options given on the first render are kept, and options passed to show() merge over them; an option first given on a later render still applies until a show() call sets it.',
   props: [
     {
       name: 'show',
@@ -36,7 +36,7 @@ export const docs = {
 export const docsDense = {
   name: 'useImperativeDialog',
   description:
-    'hook to show a dialog w/o managing open state; call dialog.show(content, options) to open + dialog.hide() to close; render dialog.element in your JSX tree; optional useImperativeDialog(defaultOptions) = Dialog props minus isOpen/onOpenChange/children, read on first render, show() options merge over them',
+    'hook to show a dialog w/o managing open state; call dialog.show(content, options) to open + dialog.hide() to close; render dialog.element in your JSX tree; optional useImperativeDialog(defaultOptions) = Dialog props minus isOpen/onOpenChange/children, first-render options are kept, show() options merge over them; an option first given later applies until show() sets it',
   propDescriptions: {
     show: 'show the dialog with given content; options = Dialog props minus isOpen/onOpenChange/children; merge into earlier show() options and persist',
     hide: 'hide the dialog',

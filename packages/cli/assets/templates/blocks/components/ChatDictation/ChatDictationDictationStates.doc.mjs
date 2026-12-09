@@ -3,7 +3,7 @@
 /** @type {import('@astryxdesign/cli/authoring').TemplateDoc} */
 export const doc = {
   type: 'block',
-  exampleFor: 'ChatDictationButton',
+  exampleFor: 'ChatDictation',
   name: 'ChatDictationButton — States',
   displayName: 'ChatDictationButton — States',
   description: 'Dictation button in idle, listening, and speaking states side by side. Shows the three visual phases of a voice input interaction.',
