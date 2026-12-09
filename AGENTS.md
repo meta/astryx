@@ -24,6 +24,9 @@ nested `AGENTS.md`.
   `.github/PULL_REQUEST_TEMPLATE/`; read `docs/contributing/pull-requests.md`
   before opening or reviewing a mixed change. Before you request review, run
   `pnpm review:pre` and its checklist from a fresh session.
+- Before you mark a pull request ready: `pnpm preflight` runs `pnpm review:pre`
+  and CI's checks scoped to the change (`--browser` adds the browser specs;
+  `--quick` is a fast subset, not CI-equivalent).
 - Component work: derive the review's semantic triggers, load matching `current`
   global baseline claims with `node scripts/review-global-baselines.mjs
 --authority-commit <base-sha> --review-head <head-sha> --triggers
@@ -35,6 +38,7 @@ nested `AGENTS.md`.
   route exposes only the listed claim; it never makes the whole record govern
   the component or change. Preserve each matched record, claim, trigger, and
   match reason in the review receipt.
+- **j. Every Effect the change adds.** For each `useEffect`, `useLayoutEffect`, `useInsertionEffect` or `useIsomorphicLayoutEffect` that a pull request adds in a Core or Lab source file, suggest the callback, ref callback or CSS route that removes it, and allow it only when no other way works (`architecture:react-component-runtime` INV2, INV3, INV3a, INV16). The owner, 2026-12-05 22:04 PT: "Tell codebunny it needs to review against all effects find suggestions that don’t need it and only allow it if there’s no other way read the spec"; and 23:40 PT: "Thats fine then the check should only cover new ones"
 - Before editing a path, run `pnpm specs:for <path>`. After editing, before
   you commit or push, run `pnpm specs:for --diff origin/main` and follow every
   concern-routed claim.
@@ -241,7 +245,7 @@ astryx template --list # available page templates
 ON DEMAND:
 astryx docs <topic> --index # section index: one line per section, with its key
 astryx docs <topic> <section> # one section, by key or title
-astryx component <Name> --dense # props, variants, usage, anatomy for one component
+astryx component <Name> --dense # import, usage and props for one component; --detail full adds anatomy and theming
 astryx template <name> # emit full page source
 astryx template <name> --skeleton # layout skeleton with spatial annotations
 astryx swizzle <Name> # eject component source for deep customization

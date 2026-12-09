@@ -11,6 +11,8 @@
 import * as fs from 'node:fs';
 import {createRequire} from 'node:module';
 import * as path from 'node:path';
+import * as vm from 'node:vm';
+import {compareText} from '../text/compare-text.mjs';
 
 /**
  * The `ignore` matcher factory, loaded on first use: this module is reached
@@ -72,6 +74,68 @@ function relativeWithin(candidate, root) {
 }
 
 /**
+ * The longest one `.hgignore` match may run, in milliseconds. A real path
+ * matches in microseconds, so the limit is far above any real match. A pattern
+ * with catastrophic backtracking runs for seconds or more on some paths and
+ * stops here.
+ */
+const HG_MATCH_LIMIT_MS = 100;
+
+/** @type {{context: vm.Context, script: vm.Script} | undefined} */
+let boundedMatch;
+
+/**
+ * Test each `[matcher, candidate]` pair in one call under HG_MATCH_LIMIT_MS.
+ * The limit interrupts a match that runs too long, which a plain
+ * `RegExp.test` cannot. One call for all of a path's rules keeps the cost of
+ * the limit to one per path.
+ * @param {Array<[RegExp, string]>} tests
+ * @returns {boolean[] | 'timeout'}
+ */
+function testWithinLimit(tests) {
+  boundedMatch ??= {
+    context: vm.createContext({tests: []}),
+    script: new vm.Script(
+      'tests.map(([matcher, candidate]) => matcher.test(candidate) === true)',
+    ),
+  };
+  const {context, script} = boundedMatch;
+  context.tests = tests;
+  try {
+    return script.runInContext(context, {timeout: HG_MATCH_LIMIT_MS});
+  } catch (error) {
+    if (
+      error != null &&
+      typeof error === 'object' &&
+      'code' in error &&
+      error.code === 'ERR_SCRIPT_EXECUTION_TIMEOUT'
+    ) {
+      return 'timeout';
+    }
+    throw error;
+  } finally {
+    context.tests = [];
+  }
+}
+
+/**
+ * Whether each `.hgignore` rule matches its candidate: `true`, `false`, or
+ * `'timeout'` for a rule whose match ran past the limit. Only after a timeout
+ * does each rule run alone, to find the one that ran long.
+ * @param {Array<[RegExp, string]>} tests
+ * @returns {Array<boolean | 'timeout'>}
+ */
+function matchEachWithinLimit(tests) {
+  if (tests.length === 0) return [];
+  const together = testWithinLimit(tests);
+  if (together !== 'timeout') return together;
+  return tests.map(test => {
+    const alone = testWithinLimit([test]);
+    return alone === 'timeout' ? 'timeout' : alone[0];
+  });
+}
+
+/**
  * Translate the path globs used by attributes and Mercurial into a RegExp.
  * `*` and `?` never cross a path separator; `**` does.
  * @param {string} pattern
@@ -128,8 +192,18 @@ function splitAttributeLine(line) {
     if (escaped) {
       const octal = quoted ? /^[0-7]{1,3}/.exec(text.slice(index)) : null;
       if (octal) {
-        token += String.fromCodePoint(Number.parseInt(octal[0], 8));
-        index += octal[0].length - 1;
+        // Git's quoted-path octal escapes encode path bytes, not code points.
+        // `caf\303\251.js` is the UTF-8 spelling of `café.js`.
+        const bytes = [Number.parseInt(octal[0], 8)];
+        let cursor = index + octal[0].length;
+        while (text[cursor] === '\\') {
+          const next = /^[0-7]{1,3}/.exec(text.slice(cursor + 1));
+          if (!next) break;
+          bytes.push(Number.parseInt(next[0], 8));
+          cursor += next[0].length + 1;
+        }
+        token += Buffer.from(bytes).toString('utf8');
+        index = cursor - 1;
       } else if (quoted) {
         token += c === 'n' ? '\n' : c === 't' ? '\t' : c === 'r' ? '\r' : c;
       } else {
@@ -295,8 +369,12 @@ function parseAttributes(source, contents, macros, topLevel) {
   return rules;
 }
 
-/** @param {string} contents @param {string} filePath */
-function generatedMarker(contents, filePath) {
+/**
+ * The leading comment block of a file: every comment before its first
+ * statement, in the comment syntax its extension uses.
+ * @param {string} contents @param {string} filePath
+ */
+function leadingComments(contents, filePath) {
   const text = contents.slice(0, 65_536);
   const extension = path.extname(filePath).toLowerCase();
   const hashComments =
@@ -347,7 +425,12 @@ function generatedMarker(contents, filePath) {
     }
     break;
   }
-  const leading = comments.join('\n');
+  return comments.join('\n');
+}
+
+/** @param {string} contents @param {string} filePath */
+function generatedMarker(contents, filePath) {
+  const leading = leadingComments(contents, filePath);
   if (/(?:^|[^\w-])@partially-generated(?:[^\w-]|$)/i.test(leading))
     return '@partially-generated in the leading comment block';
   if (/(?:^|[^\w-])@generated(?:[^\w-]|$)/i.test(leading))
@@ -355,6 +438,43 @@ function generatedMarker(contents, filePath) {
   if (/Code generated\b[^\r\n]*\bDO NOT EDIT\./.test(leading))
     return 'Code generated ... DO NOT EDIT. in the leading comment block';
   return null;
+}
+
+/**
+ * Whether a file says a tool generates it (`@generated`, `@partially-generated`
+ * or `Code generated … DO NOT EDIT.` in its leading comment block), and the
+ * tool it names: `@generated by <tool>`, or `Code generated by <tool>`.
+ * @param {string} contents @param {string} filePath
+ * @returns {{declaration: string, by?: string} | null}
+ */
+export function generatedSource(contents, filePath) {
+  const declaration = generatedMarker(contents, filePath);
+  if (!declaration) return null;
+  const leading = leadingComments(contents, filePath);
+  const by = toolNamed(
+    /@(?:partially-)?generated[ \t]+by[ \t]+([^\n]*)/i.exec(leading)?.[1] ??
+      /Code generated by[ \t]+([^\n]*)/.exec(leading)?.[1],
+  );
+  return by ? {declaration, by} : {declaration};
+}
+
+/**
+ * The tool a generated mark names, from the text after its `by`: a quoted
+ * command whole (`` `pnpm gen:theme` ``), else the words before the
+ * sentence or clause ends (`go generate` of `go generate; DO NOT EDIT.`,
+ * `gen.mjs` of `gen.mjs. Do not edit.`). Undefined when it names none.
+ * @param {string | undefined} text
+ * @returns {string | undefined}
+ */
+function toolNamed(text) {
+  if (text == null) return undefined;
+  const quoted = /^\s*([`"'])(.+?)\1/.exec(text);
+  const tool = quoted
+    ? quoted[2]
+    : text
+        .split(/\s+(?:[—–-]|--)\s|\s*\(|[;,]|\.(?=\s|$)|\*\/|-->/)[0]
+        .replace(/[.,;:]+$/, '');
+  return tool.trim() || undefined;
 }
 
 /** @param {string} contents */
@@ -401,7 +521,7 @@ export function createFileProtectionResolver(
   const attributeMacros = new Map();
   /** @type {Array<{file: string, dir: string, matcher: ReturnType<typeof ignore>}>} */
   const gitIgnoreSources = [];
-  /** @type {Array<{file: string, dir: string, matcher: RegExp, line: number}>} */
+  /** @type {Array<{file: string, dir: string, matcher: RegExp, pattern: string, line: number}>} */
   const hgIgnoreRules = [];
   const parsedHgFiles = new Set();
   const seenProtectionFiles = new Set();
@@ -520,6 +640,7 @@ export function createFileProtectionResolver(
           file: relative,
           dir: baseDir,
           matcher,
+          pattern: raw,
           line: index + 1,
         });
       } catch (error) {
@@ -622,7 +743,7 @@ export function createFileProtectionResolver(
     }
   }
   rawAttributeSources.sort(
-    (a, b) => a.dir.length - b.dir.length || a.file.localeCompare(b.file),
+    (a, b) => a.dir.length - b.dir.length || compareText(a.file, b.file),
   );
   for (const source of rawAttributeSources) {
     attributeSources.push({
@@ -637,10 +758,10 @@ export function createFileProtectionResolver(
     });
   }
   attributeSources.sort(
-    (a, b) => a.dir.length - b.dir.length || a.file.localeCompare(b.file),
+    (a, b) => a.dir.length - b.dir.length || compareText(a.file, b.file),
   );
   gitIgnoreSources.sort(
-    (a, b) => a.dir.length - b.dir.length || a.file.localeCompare(b.file),
+    (a, b) => a.dir.length - b.dir.length || compareText(a.file, b.file),
   );
 
   /** @param {string} target @param {number} end @param {boolean} directory */
@@ -756,17 +877,28 @@ export function createFileProtectionResolver(
         source: ignored.source.file,
       });
     }
-    for (const rule of hgIgnoreRules) {
+    const hgCandidates = hgIgnoreRules.flatMap(rule => {
       const candidate = relativeWithin(absolute, rule.dir);
-      if (candidate != null && rule.matcher.test(candidate)) {
-        protections.push({
-          file: relative,
-          reason: 'ignored',
-          declaration: `excluded by ${rule.file}:${rule.line}`,
-          source: rule.file,
-          line: rule.line,
-        });
-      }
+      return candidate == null ? [] : [{rule, candidate}];
+    });
+    const hgMatches = matchEachWithinLimit(
+      hgCandidates.map(({rule, candidate}) => [rule.matcher, candidate]),
+    );
+    for (const [index, {rule}] of hgCandidates.entries()) {
+      const matched = hgMatches[index];
+      if (matched === false) continue;
+      // A match that runs past the limit gives no answer. The file is then
+      // protected: an unanswered rule must not let a write through.
+      protections.push({
+        file: relative,
+        reason: 'ignored',
+        declaration:
+          matched === 'timeout'
+            ? `excluded by ${rule.file}:${rule.line}: the pattern ${rule.pattern} ran longer than ${HG_MATCH_LIMIT_MS} ms on this path, so the file is treated as protected`
+            : `excluded by ${rule.file}:${rule.line}`,
+        source: rule.file,
+        line: rule.line,
+      });
     }
 
     /** @type {Map<string, {value: boolean|null, source: string, line: number}>} */

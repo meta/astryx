@@ -40,6 +40,15 @@ import {getOnlyButton} from '../__tests__/fastRoleQueries';
 import {InternationalizationProvider} from '../i18n';
 import {DateTimeInput as CoreDateTimeInput} from './DateTimeInput';
 import type {DateTimeInputProps, ISODateTimeString} from './DateTimeInput';
+import {getTooltipDescription} from '../__tests__/tooltipDescription';
+
+// A press that starts and ends on the scrim: the browser targets the dialog
+// element with the pointer events and with the click.
+function pressScrim(dialog: HTMLElement) {
+  fireEvent.pointerDown(dialog);
+  fireEvent.pointerUp(dialog);
+  fireEvent.click(dialog);
+}
 
 function DateTimeInput(props: DateTimeInputProps) {
   return <CoreDateTimeInput {...props} nativePicker="never" />;
@@ -196,6 +205,30 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+// React entangles each pending async transition with the others, so an
+// Action that never settles holds back every later transition: a later case's
+// optimistic value never reverts and its field stays busy. Each Action a case
+// leaves pending settles after the case: pendingAction makes one, and a case
+// that settles its own Action also adds its resolver here, in case an
+// assertion fails first.
+const pendingActionSettles = new Set<() => void>();
+function pendingAction() {
+  return vi.fn(
+    async () =>
+      new Promise<void>(resolve => {
+        pendingActionSettles.add(resolve);
+      }),
+  );
+}
+afterEach(async () => {
+  await act(async () => {
+    for (const settle of pendingActionSettles) {
+      settle();
+    }
+  });
+  pendingActionSettles.clear();
 });
 
 describe('DateTimeInput touch surface', () => {
@@ -677,7 +710,7 @@ describe('DateTimeInput touch surface', () => {
     fireEvent.click(optionIn('Minute', '45'));
     expect(timeField()).toHaveValue('3:45 PM');
 
-    fireEvent.click(screen.getByRole('dialog'));
+    pressScrim(screen.getByRole('dialog'));
     expect(timeField()).toHaveValue('');
   });
 
@@ -711,6 +744,7 @@ describe('DateTimeInput touch surface', () => {
     const changeAction = vi.fn(async (value: string | undefined) => {
       calls.push(`changeAction ${value}`);
       return new Promise<void>(done => {
+        pendingActionSettles.add(done);
         resolve = done;
       });
     });
@@ -943,7 +977,7 @@ describe('DateTimeInput touch surface', () => {
 
   it('keeps accepting in-sheet edits while a changeAction is pending', () => {
     const onChange = vi.fn();
-    const changeAction = vi.fn(async () => new Promise<void>(() => {}));
+    const changeAction = pendingAction();
     render(
       <DateTimeInput
         label="Meeting"
@@ -1273,7 +1307,7 @@ describe('DateTimeInput touch surface', () => {
 
   it('clicking the pending spinner inside an enabled date segment does not open the sheet', () => {
     const onChange = vi.fn();
-    const changeAction = vi.fn(async () => new Promise<void>(() => {}));
+    const changeAction = pendingAction();
     const {container} = render(
       <DateTimeInput
         label="Meeting"
@@ -1311,7 +1345,7 @@ describe('DateTimeInput touch surface', () => {
     expect(field).not.toBeDisabled();
     expect(field).toHaveAttribute('aria-disabled', 'true');
     expect(field.getAttribute('aria-describedby')).toContain(
-      screen.getByRole('tooltip', {hidden: true}).id,
+      getTooltipDescription().id,
     );
     fireEvent.click(field);
     expect(field).toHaveAttribute('aria-expanded', 'false');

@@ -357,27 +357,27 @@
   },
   "@astryx.powersearch.sheet.relativeDaysAgo": {
     "defaultMessage": "{count, number} {count, plural, one {day} other {days}} ago",
-    "description": "A relative-date choice row in the PowerSearch touch sheet, in the past (for example \"3 days ago\"). The popover editor lists the same choices."
+    "description": "A relative-date choice row in the PowerSearch touch sheet, in the past (for example \"3 days ago\"). The popover editor lists the same choices, and a filter token shows the chosen one as its value."
   },
   "@astryx.powersearch.sheet.relativeDaysFromNow": {
     "defaultMessage": "{count, number} {count, plural, one {day} other {days}} from now",
-    "description": "A relative-date choice row in the PowerSearch touch sheet, in the future (for example \"3 days from now\"). The popover editor lists the same choices."
+    "description": "A relative-date choice row in the PowerSearch touch sheet, in the future (for example \"3 days from now\"). The popover editor lists the same choices, and a filter token shows the chosen one as its value."
   },
   "@astryx.powersearch.sheet.relativeWeeksAgo": {
     "defaultMessage": "{count, number} {count, plural, one {week} other {weeks}} ago",
-    "description": "A relative-date choice row in the PowerSearch touch sheet, in the past (for example \"3 weeks ago\"). The popover editor lists the same choices."
+    "description": "A relative-date choice row in the PowerSearch touch sheet, in the past (for example \"3 weeks ago\"). The popover editor lists the same choices, and a filter token shows the chosen one as its value."
   },
   "@astryx.powersearch.sheet.relativeWeeksFromNow": {
     "defaultMessage": "{count, number} {count, plural, one {week} other {weeks}} from now",
-    "description": "A relative-date choice row in the PowerSearch touch sheet, in the future (for example \"3 weeks from now\"). The popover editor lists the same choices."
+    "description": "A relative-date choice row in the PowerSearch touch sheet, in the future (for example \"3 weeks from now\"). The popover editor lists the same choices, and a filter token shows the chosen one as its value."
   },
   "@astryx.powersearch.sheet.relativeMonthsAgo": {
     "defaultMessage": "{count, number} {count, plural, one {month} other {months}} ago",
-    "description": "A relative-date choice row in the PowerSearch touch sheet, in the past (for example \"3 months ago\"). The popover editor lists the same choices."
+    "description": "A relative-date choice row in the PowerSearch touch sheet, in the past (for example \"3 months ago\"). The popover editor lists the same choices, and a filter token shows the chosen one as its value."
   },
   "@astryx.powersearch.sheet.relativeMonthsFromNow": {
     "defaultMessage": "{count, number} {count, plural, one {month} other {months}} from now",
-    "description": "A relative-date choice row in the PowerSearch touch sheet, in the future (for example \"3 months from now\"). The popover editor lists the same choices."
+    "description": "A relative-date choice row in the PowerSearch touch sheet, in the future (for example \"3 months from now\"). The popover editor lists the same choices, and a filter token shows the chosen one as its value."
   },
   "@astryx.powersearch.sheet.fieldOperator": {
     "defaultMessage": "{field} {operator}",
@@ -498,6 +498,10 @@
   "@astryx.chart.dataTableCaption": {
     "defaultMessage": "{label} data",
     "description": "Screen-reader-only caption for the small-data table that mirrors a Chart. `{label}` is the Chart's resolved accessible name."
+  },
+  "@astryx.chart.noData": {
+    "defaultMessage": "No data",
+    "description": "Text shown in a Chart's tooltip and read in its screen-reader data table in place of a value that is missing from the data. Short phrase meaning no value was recorded for this point; not a zero."
   },
   "@astryx.chartLegend.label": {
     "defaultMessage": "Chart legend",
@@ -671,13 +675,17 @@
     "defaultMessage": "Reorder cancelled, back to position {position, number} of {total, number}",
     "description": "Screen-reader announcement when a reorder in a List is cancelled and the row returns to where it was. `{position}` is that 1-based place, `{total}` the number of rows."
   },
+  "@astryx.listInput.defaultItemName": {
+    "defaultMessage": "item",
+    "description": "The noun for one record in a lab ListInput when the app gives no noun of its own. The other ListInput messages put it in their `{itemName}` placeholder, as in \"Add item\" and \"Remove item 2\". Give the form of the noun that fits there."
+  },
   "@astryx.listInput.emptyTitle": {
-    "defaultMessage": "No {itemName}s yet",
-    "description": "EmptyState title shown inside a lab ListInput when its collection has no records. `{itemName}` is the consumer's singular noun for one record (e.g. \"guest\"); the source appends a literal \"s\" to pluralize it, which only works for regular English plurals. If your language cannot pluralize an interpolated noun this way, rephrase around `{itemName}` instead (e.g. \"No {itemName} added yet\")."
+    "defaultMessage": "No {itemName} added yet",
+    "description": "EmptyState title shown inside a lab ListInput when its collection has no records. `{itemName}` is the singular noun for one record, from the app or the catalog (e.g. \"guest\" or \"email address\"). The noun can be any word, so the message uses it as given, with no plural ending or article. Write your translation so that it also needs none (e.g. \"No guest added yet\")."
   },
   "@astryx.listInput.emptyDescription": {
-    "defaultMessage": "Add a {itemName} to get started.",
-    "description": "EmptyState supporting text shown inside a lab ListInput when its collection has no records. `{itemName}` is the consumer's singular noun for one record (e.g. \"guest\")."
+    "defaultMessage": "Each {itemName} you add appears here.",
+    "description": "EmptyState supporting text shown inside a lab ListInput when its collection has no records, above the button that adds one. `{itemName}` is the singular noun for one record, from the app or the catalog (e.g. \"guest\" or \"email address\"). Use it as given, with no plural ending or article (e.g. \"Each guest you add appears here.\")."
   },
   "@astryx.listInput.addItem": {
     "defaultMessage": "Add {itemName}",
@@ -830,6 +838,10 @@
   "@astryx.markdownHeadingLinks.copied": {
     "defaultMessage": "Link copied",
     "description": "Accessible name on the Markdown heading copy button and text announced to a polite live region for ~1.5s after a successful copy. Sentence meaning \"Link copied\"; pairs with `markdownHeadingLinks.copy`."
+  },
+  "@astryx.markdownHeadingLinks.copyFailed": {
+    "defaultMessage": "Failed to copy value to clipboard.",
+    "description": "Accessible name on the Markdown heading copy button and text announced once to the assertive live region after the clipboard write fails; the name shows for ~1.5s. Pairs with `markdownHeadingLinks.copy` and `markdownHeadingLinks.copied`."
   },
   "@astryx.markdownHeadingLinks.copy": {
     "defaultMessage": "Copy link to {heading}",
@@ -1023,6 +1035,14 @@
     "defaultMessage": "Maximum value",
     "description": "Accessible name of the upper thumb of a range Slider (two thumbs), announced together with the Slider's own label, for example \"Price range, Maximum value, 80\". Never shown on screen."
   },
+  "@astryx.slider.required": {
+    "defaultMessage": "Required",
+    "description": "Screen-reader-only text that a required Slider adds to its description. One word, neutral tone."
+  },
+  "@astryx.slider.rangeValue": {
+    "defaultMessage": "{start} – {end}",
+    "description": "Text value of a range slider beside its track: the two selected values. `{start}` and `{end}` are already formatted numbers. Example: `20 – 80`."
+  },
   "@astryx.tabBar.badgedItem": {
     "defaultMessage": "{label}, {badge}",
     "description": "Screen-reader name of a bottom tab bar item that shows a badge (\"Library, 3\"). {label} is the tab's visible name; {badge} is the badge's count or its own label (\"3 unread\"). Translators may reorder the two or change the separator."
@@ -1110,6 +1130,30 @@
   "@astryx.table.sort.priority": {
     "defaultMessage": "Priority {rank, number} of {total, number}",
     "description": "Screen-reader description of a sortable Table column header button while several columns are sorted: this column's place in the sort order. The button's name is the column header text and its direction is announced from aria-sort."
+  },
+  "@astryx.tour.back": {
+    "defaultMessage": "Back",
+    "description": "Label of the button in a product tour's callout that moves to the previous step. Counterpart to `tour.next`; keep the two parallel."
+  },
+  "@astryx.tour.next": {
+    "defaultMessage": "Next",
+    "description": "Label of the button in a product tour's callout that moves to the next step. Shown on every step but the last."
+  },
+  "@astryx.tour.done": {
+    "defaultMessage": "Done",
+    "description": "Label of the button on the last step of a product tour. Pressing it finishes the tour."
+  },
+  "@astryx.tour.skip": {
+    "defaultMessage": "Skip",
+    "description": "Label of the optional button in a product tour's callout that ends the tour before its last step. Verb, as in `skip the tour`."
+  },
+  "@astryx.tour.close": {
+    "defaultMessage": "Close tour",
+    "description": "\"Close\" = shut/dismiss, not \"nearby\". Screen-reader-only label on the close (X) button of a product tour's callout. Pressing it ends the tour."
+  },
+  "@astryx.tour.stepCount": {
+    "defaultMessage": "{current, number} of {total, number}",
+    "description": "Progress text in a product tour's callout, for example `2 of 5`: the number of the step that shows, then the number of steps in the tour."
   },
   "@astryx.toast.dismiss": {
     "defaultMessage": "Dismiss notification",
@@ -1287,6 +1331,18 @@
     "defaultMessage": "Choose date range",
     "description": "Screen-reader-only accessible name for the popover dialog opened from a DateRangeInput. Imperative verb + noun phrase."
   },
+  "@astryx.dateRangeInput.triggerLabel": {
+    "defaultMessage": "{label}: {value}",
+    "description": "Accessible name of the date range field trigger. `{label}` is the field label; `{value}` is the selected range, or the placeholder when nothing is selected. Example: `Travel dates: Mar 1 – Mar 10`."
+  },
+  "@astryx.dateRangeInput.rangeValue": {
+    "defaultMessage": "{start} – {end}",
+    "description": "The selected range on the date range field trigger. `{start}` and `{end}` are already formatted dates. Example: `Mar 1 – Mar 10`."
+  },
+  "@astryx.dateRangeInput.apply": {
+    "defaultMessage": "Apply",
+    "description": "Full-width primary button pinned at the bottom of the mobile date range picker. It saves the chosen start and end dates and closes the picker; until it is pressed, the field keeps its earlier dates. Imperative verb."
+  },
   "@astryx.dateTimeInput.placeholder": {
     "defaultMessage": "Select a date",
     "description": "Grey placeholder inside an empty DateTimeInput field. Note: the English says only \"date\" though the field is date+time — do not add \"and time\" unless natural."
@@ -1374,6 +1430,18 @@
   "@astryx.powersearch.editableFiltersRemoved": {
     "defaultMessage": "Editable filters removed",
     "description": "Screen-reader announcement after a PowerSearch field's Clear all removes the filters the user can edit and keeps its read-only filters. Used instead of @astryx.powersearch.allFiltersRemoved while a read-only filter remains."
+  },
+  "@astryx.powersearch.valueOnlyMatch.text": {
+    "defaultMessage": "{field} {operator} \"{value}\"",
+    "description": "A typeahead suggestion for text typed with no field name before it: the complete filter that searches a text field for the typed text (for example 'Title contains \"partner\"'). field is the field label, operator the operator label, value the typed text, shown in quotation marks. Translators may reorder the parts."
+  },
+  "@astryx.powersearch.valueOnlyMatch.value": {
+    "defaultMessage": "{field} {operator} {value}",
+    "description": "A typeahead suggestion for text typed with no field name before it: a complete filter for one value that matches the text (for example \"Genre is Fiction\" or \"Owner is Jane Doe\"). field is the field label, operator the operator label, value the matching value's label. Translators may reorder the parts."
+  },
+  "@astryx.powersearch.valueOnlyMatch.more": {
+    "defaultMessage": "More {field} matching ''{text}''",
+    "description": "The last typeahead suggestion of a field that has more matches for the typed text than the list shows; choosing it opens that field's value editor on the text (for example \"More Owner matching 'jane'\"). field is the field label, text the typed text. In ICU syntax two apostrophes write one apostrophe."
   },
   "@astryx.resizable.collapsed": {
     "defaultMessage": "Collapsed",
@@ -1507,6 +1575,10 @@
     "defaultMessage": "{count} tool calls",
     "description": "Summary label shown in the group header when multiple tool calls are expanded. {count} is the number of calls."
   },
+  "@astryx.chatTriggerMenu.noResults": {
+    "defaultMessage": "No results",
+    "description": "Shown in a chat composer's @-mention or slash-command menu when the typed query matches no suggestion and the trigger sets no empty message of its own. Very short (2 words); neutral tone."
+  },
   "@astryx.chatTriggerMenu.searching": {
     "defaultMessage": "Searching…",
     "description": "Shown, and announced politely to screen readers, while a chat composer's @-mention or slash-command menu waits for async search results. Present participle; trailing `…` is one character."
@@ -1535,6 +1607,10 @@
     "defaultMessage": "Code",
     "description": "Screen-reader-only fallback name for a code-snippet scroll container when the code's language is unknown. \"Code\" = source code, not secret code or code of conduct."
   },
+  "@astryx.codeBlock.diffLabel": {
+    "defaultMessage": "{language} diff",
+    "description": "Header label of a CodeBlock that shows a diff of code in a language, for example `tsx diff`. {language} is the language's name. \"diff\" is also the name of the diff code format and is usually left untranslated; reorder if your language needs it."
+  },
   "@astryx.field.optional": {
     "defaultMessage": "Optional",
     "description": "Visible indicator shown next to a form field's label when the field is optional (isOptional). Mutually exclusive with the required indicator. Very short — appears inline after the label text."
@@ -1542,6 +1618,10 @@
   "@astryx.field.labelTooltip": {
     "defaultMessage": "About {label}",
     "description": "Screen-reader name of the small info button after a form field's label; the button shows help about the field. {label} is the field's visible label. Example: `About Auto-save`."
+  },
+  "@astryx.field.errorFallback": {
+    "defaultMessage": "Invalid value",
+    "description": "Screen-reader-only text that describes a text field whose error status has no message, so assistive technology hears that the value has an error. Short, no punctuation; read after the field's label."
   },
   "@astryx.field.required": {
     "defaultMessage": "Required",
@@ -1855,6 +1935,10 @@
     "defaultMessage": "error",
     "description": "Screen-reader-only status word rendered next to a Stepper step label when status=error. Lowercase noun; read mid-sentence after the step label."
   },
+  "@astryx.step.status.unavailable": {
+    "defaultMessage": "unavailable",
+    "description": "Screen-reader-only status word rendered next to a disabled Stepper step label in the compact layout, where the step has no button to say it is disabled. Lowercase adjective; read mid-sentence after the step label."
+  },
   "@astryx.switch.loading": {
     "defaultMessage": "Loading",
     "description": "Screen-reader-only live-region announcement while a Switch is in its busy state (spinner shown, action in flight)."
@@ -1915,6 +1999,10 @@
     "defaultMessage": "Thumbnail",
     "description": "Generic screen-reader name for a Thumbnail (image preview) that has no `alt` or `label`. Last-resort fallback so the control is never nameless; prefer a real name via `alt` or `label`."
   },
+  "@astryx.thumbnail.nameWithAlt": {
+    "defaultMessage": "{label} — {alt}",
+    "description": "Accessible name of a thumbnail that has both a label and image alt text. `{label}` is the caller label, such as a file name; `{alt}` describes the image. Example: `Invoice.pdf — First page of the invoice`."
+  },
   "@astryx.timeInput.clearLabel": {
     "defaultMessage": "Clear {label}",
     "description": "Screen-reader-only label on the X that clears the value from a TimeInput. Example: `Clear Start time`."
@@ -1934,6 +2022,10 @@
   "@astryx.timestamp.copied": {
     "defaultMessage": "Copied",
     "description": "Aria label on a Timestamp copy button for ~1.5s after a successful copy, and the text announced to a polite live region. Past-participle (\"has been copied\"); pairs with `timestamp.copyValue`."
+  },
+  "@astryx.timestamp.relativeLabel": {
+    "defaultMessage": "{relative}, {date}",
+    "description": "Accessible name of a relative Timestamp: the words it shows, then the full date (\"2 hours ago, March 25, 2026 at 10:00:00 AM Coordinated Universal Time\"). {relative} must come first and stay unchanged, so voice control can find a control named by it. Translators may change the separator."
   },
   "@astryx.timestamp.detailsLabel": {
     "defaultMessage": "Timestamp details",
@@ -1971,6 +2063,10 @@
     "defaultMessage": "{count, plural, one {# selected} other {# selected}}",
     "description": "Visible text on a closed MultiSelector's trigger when it shows a count of the chosen options (`triggerDisplay=\"count\"`), for example `2 selected`. `{count}` is the number of chosen options; use a plural form if your language needs one."
   },
+  "@astryx.multiSelector.overflowCount": {
+    "defaultMessage": "+{count, number}",
+    "description": "How many more options are selected than a multi-select trigger shows: after its badges, and as the last item of its list of labels (`Red, Green, Blue, +2`). `{count}` is how many more. Translators may replace the plus sign."
+  },
   "@astryx.multiSelector.createOption": {
     "defaultMessage": "Create \"{query}\"",
     "description": "Label of the first row in a MultiSelector's search panel when `hasCreate` is set and the typed text matches no option. Picking it reports a creation to the caller. `{query}` is the trimmed text the person typed, shown in quotes."
@@ -1998,6 +2094,10 @@
   "@astryx.typeahead.resultCount": {
     "defaultMessage": "{count, number} {count, plural, one {result} other {results}}",
     "description": "Polite screen-reader announcement of how many suggestions a Typeahead search returned. Live-region text, never shown on screen; example: `1 result`, `12 results`."
+  },
+  "@astryx.tokenizer.overflowCount": {
+    "defaultMessage": "+{count, number} more",
+    "description": "Shown at the end of a one-line Tokenizer when tokens do not fit, for example `+3 more`. {count} is the number of hidden tokens. Keep it short."
   },
   "@astryx.tokenizer.tokenAdded": {
     "defaultMessage": "Added {label}",
@@ -2093,11 +2193,11 @@
   },
   "@astryx.transferList.selectedLabel": {
     "defaultMessage": "Selected",
-    "description": "Default heading above the right-hand panel of a lab TransferList, which holds the options the user has chosen. Consumers usually override this with a domain noun (e.g. \"Shown columns\")."
+    "description": "Default heading above the first panel of a TransferList (at the inline start), which holds the options the user has chosen. Consumers usually override this with a domain noun (e.g. \"Shown columns\")."
   },
   "@astryx.transferList.availableLabel": {
     "defaultMessage": "Available",
-    "description": "Default heading above the left-hand panel of a lab TransferList, which holds the options not yet chosen. Consumers usually override this with a domain noun (e.g. \"Hidden columns\")."
+    "description": "Default heading above the second panel of a TransferList, which holds the options not yet chosen. Consumers usually override this with a domain noun (e.g. \"Hidden columns\")."
   },
   "@astryx.transferList.ungroupedLabel": {
     "defaultMessage": "Other",
@@ -2105,107 +2205,107 @@
   },
   "@astryx.transferList.searchPlaceholder": {
     "defaultMessage": "Search…",
-    "description": "Placeholder in the single search field that filters both panels of a lab TransferList. Same English as `selector.searchPlaceholder` but a separate key so it can be phrased for two lists."
+    "description": "Placeholder in the single search field that filters both panels of a TransferList. Same English as `selector.searchPlaceholder` but a separate key so it can be phrased for two lists."
   },
   "@astryx.transferList.searchLabel": {
     "defaultMessage": "Search {label}",
-    "description": "Screen-reader-only label on the search field of a lab TransferList, naming what is being searched. `{label}` is the component's own label (e.g. \"Search Table columns\")."
+    "description": "Screen-reader-only label on the search field of a TransferList, naming what is being searched. `{label}` is the component's own label (e.g. \"Search Table columns\")."
   },
   "@astryx.transferList.selectedEmpty": {
     "defaultMessage": "No selected options",
-    "description": "Message shown inside the selected panel of a lab TransferList when the user has chosen nothing yet."
+    "description": "Message shown inside the selected panel of a TransferList when the user has chosen nothing yet."
   },
   "@astryx.transferList.availableEmpty": {
     "defaultMessage": "No available options",
-    "description": "Message shown inside the available panel of a lab TransferList when every option has already been moved to the selected panel."
+    "description": "Message shown inside the available panel of a TransferList when every option has already been moved to the selected panel."
   },
   "@astryx.transferList.noResults": {
     "defaultMessage": "No results",
-    "description": "Message shown inside either panel of a lab TransferList when the search query matches nothing in that panel."
+    "description": "Message shown inside either panel of a TransferList when the search query matches nothing in that panel."
   },
   "@astryx.transferList.clear": {
     "defaultMessage": "Clear",
-    "description": "Label on the bulk action in a lab TransferList's selected-panel header that removes every option that is allowed to be removed. Locked options stay."
+    "description": "Label on the bulk action in a TransferList's selected-panel header that removes every option that is allowed to be removed. Locked options stay."
   },
   "@astryx.transferList.addAll": {
     "defaultMessage": "Add all",
-    "description": "Label on the bulk action in a lab TransferList's available-panel header that moves every remaining option into the selected panel."
+    "description": "Label on the bulk action in a TransferList's available-panel header that moves every remaining option into the selected panel."
   },
   "@astryx.transferList.addOption": {
     "defaultMessage": "Add {label}",
-    "description": "Accessible label on the per-row + button that moves one option into the selected panel of a lab TransferList. `{label}` is that option's visible text (e.g. \"Add Owner\")."
+    "description": "Accessible label on the per-row + button that moves one option into the selected panel of a TransferList. `{label}` is that option's visible text (e.g. \"Add Owner\")."
   },
   "@astryx.transferList.removeOption": {
     "defaultMessage": "Remove {label}",
-    "description": "Accessible label on the per-row × button that moves one option out of the selected panel of a lab TransferList. `{label}` is that option's visible text (e.g. \"Remove Name\")."
+    "description": "Accessible label on the per-row × button that moves one option out of the selected panel of a TransferList. `{label}` is that option's visible text (e.g. \"Remove Name\")."
   },
   "@astryx.transferList.reorderOption": {
     "defaultMessage": "Reorder {label}",
-    "description": "Accessible label on the per-row drag handle that reorders one option within the selected panel of a lab TransferList. `{label}` is that option's visible text (e.g. \"Reorder Name\")."
+    "description": "Accessible label on the per-row drag handle that reorders one option within the selected panel of a TransferList. `{label}` is that option's visible text (e.g. \"Reorder Name\")."
   },
   "@astryx.transferList.transferDisabled": {
     "defaultMessage": "{label} cannot be moved",
-    "description": "Default tooltip explaining why a locked option in a lab TransferList cannot be transferred between panels. `{label}` is the option's visible text. Consumers may override per option."
+    "description": "Default tooltip explaining why a locked option in a TransferList cannot be transferred between panels. `{label}` is the option's visible text. Consumers may override per option."
   },
   "@astryx.transferList.reorderDisabled": {
     "defaultMessage": "{label} cannot be reordered",
-    "description": "Default tooltip explaining why a locked option in a lab TransferList cannot be moved within the selected panel. `{label}` is the option's visible text. Consumers may override per option."
+    "description": "Default tooltip explaining why a locked option in a TransferList cannot be moved within the selected panel. `{label}` is the option's visible text. Consumers may override per option."
   },
   "@astryx.transferList.reorderInstructions": {
     "defaultMessage": "Press Space or Enter to pick up an item. Use Arrow Up, Arrow Down, Home, or End to move it. Press Space or Enter to drop, or Escape to cancel.",
-    "description": "Screen-reader-only instructions describing the keyboard reorder contract, referenced by every drag handle in a lab TransferList. Never shown on screen. Name the actual keys your locale's users press."
+    "description": "Screen-reader-only instructions describing the keyboard reorder contract, referenced by every drag handle in a TransferList. Never shown on screen. Name the actual keys your locale's users press."
   },
   "@astryx.transferList.announceAdded": {
     "defaultMessage": "{label} added. {count, number} {count, plural, one {item} other {items}} selected.",
-    "description": "Polite screen-reader announcement after one option moves into the selected panel of a lab TransferList. Live-region text, never shown on screen; `{label}` is the option's visible text and `{count}` is the new selected total."
+    "description": "Polite screen-reader announcement after one option moves into the selected panel of a TransferList. Live-region text, never shown on screen; `{label}` is the option's visible text and `{count}` is the new selected total."
   },
   "@astryx.transferList.announceRemoved": {
     "defaultMessage": "{label} removed. {count, number} {count, plural, one {item} other {items}} selected.",
-    "description": "Polite screen-reader announcement after one option moves out of the selected panel of a lab TransferList. Live-region text, never shown on screen; `{label}` is the option's visible text and `{count}` is the new selected total."
+    "description": "Polite screen-reader announcement after one option moves out of the selected panel of a TransferList. Live-region text, never shown on screen; `{label}` is the option's visible text and `{count}` is the new selected total."
   },
   "@astryx.transferList.announceBulkAdded": {
     "defaultMessage": "{count, number} {count, plural, one {item} other {items}} added.",
-    "description": "Polite screen-reader announcement after the Add all bulk action in a lab TransferList. Live-region text, never shown on screen; `{count}` is how many options moved."
+    "description": "Polite screen-reader announcement after the Add all bulk action in a TransferList. Live-region text, never shown on screen; `{count}` is how many options moved."
   },
   "@astryx.transferList.announceBulkRemoved": {
     "defaultMessage": "{count, number} {count, plural, one {item} other {items}} removed.",
-    "description": "Polite screen-reader announcement after the Clear bulk action in a lab TransferList. Live-region text, never shown on screen; `{count}` is how many options moved."
+    "description": "Polite screen-reader announcement after the Clear bulk action in a TransferList. Live-region text, never shown on screen; `{count}` is how many options moved."
   },
   "@astryx.transferList.announceGrabbed": {
     "defaultMessage": "{label} picked up, position {position, number} of {total, number}. Use arrow keys to move, Space or Enter to drop, or Escape to cancel.",
-    "description": "Polite screen-reader announcement when a lab TransferList row enters keyboard reorder mode. Live-region text, never shown on screen; `{position}` is 1-based within the selected panel."
+    "description": "Polite screen-reader announcement when a TransferList row enters keyboard reorder mode. Live-region text, never shown on screen; `{position}` is 1-based within the selected panel."
   },
   "@astryx.transferList.announceMoveCancelled": {
     "defaultMessage": "{label} move cancelled.",
-    "description": "Polite screen-reader announcement when a lab TransferList reorder is abandoned with Escape or a cancelled pointer drag, restoring the original order. Live-region text, never shown on screen."
+    "description": "Polite screen-reader announcement when a TransferList reorder is abandoned with Escape or a cancelled pointer drag, restoring the original order. Live-region text, never shown on screen."
   },
   "@astryx.transferList.announceDropped": {
     "defaultMessage": "{label} dropped at position {position, number} of {total, number}.",
-    "description": "Polite screen-reader announcement when a lab TransferList reorder commits at a new position. Live-region text, never shown on screen; `{position}` is 1-based within the selected panel."
+    "description": "Polite screen-reader announcement when a TransferList reorder commits at a new position. Live-region text, never shown on screen; `{position}` is 1-based within the selected panel."
   },
   "@astryx.transferList.announceReturned": {
     "defaultMessage": "{label} returned to position {position, number}.",
-    "description": "Polite screen-reader announcement when a lab TransferList pointer drag ends where it began, so the order did not change. Live-region text, never shown on screen; `{position}` is 1-based."
+    "description": "Polite screen-reader announcement when a TransferList pointer drag ends where it began, so the order did not change. Live-region text, never shown on screen; `{position}` is 1-based."
   },
   "@astryx.transferList.announceMovedToPosition": {
     "defaultMessage": "{label}, position {position, number} of {total, number}.",
-    "description": "Polite screen-reader announcement after each arrow-key step of an in-progress lab TransferList reorder. Live-region text, never shown on screen; `{position}` is 1-based within the selected panel."
+    "description": "Polite screen-reader announcement after each arrow-key step of an in-progress TransferList reorder. Live-region text, never shown on screen; `{position}` is 1-based within the selected panel."
   },
   "@astryx.transferList.announceSearchResults": {
     "defaultMessage": "{count, number} {count, plural, one {item} other {items}} found.",
-    "description": "Polite screen-reader announcement of how many options a lab TransferList search matched across both panels. Live-region text, never shown on screen."
+    "description": "Polite screen-reader announcement of how many options a TransferList search matched across both panels. Live-region text, never shown on screen."
   },
   "@astryx.transferListSelector.apply": {
     "defaultMessage": "Apply",
-    "description": "Label on the button that commits the staged draft of a lab TransferListSelector and closes it. Only rendered in staged commit mode."
+    "description": "Label on the button that commits the staged draft of a TransferListSelector and closes it. Only rendered in staged commit mode."
   },
   "@astryx.transferListSelector.cancel": {
     "defaultMessage": "Cancel",
-    "description": "Label on the button that discards the staged draft of a lab TransferListSelector and closes it. Only rendered in staged commit mode."
+    "description": "Label on the button that discards the staged draft of a TransferListSelector and closes it. Only rendered in staged commit mode."
   },
   "@astryx.transferListSelector.triggerLabel": {
     "defaultMessage": "{count, number} selected",
-    "description": "Default summary on the closed trigger of a lab TransferListSelector, stating how many options are currently chosen. Consumers usually override this with a domain phrase (e.g. \"7 columns\")."
+    "description": "Default summary on the closed trigger of a TransferListSelector, stating how many options are currently chosen. Consumers usually override this with a domain phrase (e.g. \"7 columns\")."
   },
   "@astryx.emojiPicker.label": {
     "defaultMessage": "Emoji",
@@ -2286,6 +2386,14 @@
   "@astryx.commentComposer.agents": {
     "defaultMessage": "Agents",
     "description": "Accessible name of a lab CommentComposer's slash-command menu, which lists the AI agents a comment can address."
+  },
+  "@astryx.commentComposer.agentCommandUsage": {
+    "defaultMessage": "/{command} '<prompt>'",
+    "description": "First line of an AI agent in a lab CommentComposer's slash-command menu: how to address the agent. {command} is the command after the slash, such as ask. Keep /{command}. Translate only the word prompt, the placeholder for what the viewer asks; the apostrophes keep the angle brackets as text."
+  },
+  "@astryx.commentComposer.agentCommandSummary": {
+    "defaultMessage": "{name} · {description}",
+    "description": "Second line of an AI agent in a lab CommentComposer's slash-command menu. {name} is the agent's name and {description} says what asking it does; the app writes both."
   },
   "@astryx.commentComposer.uploadFailed": {
     "defaultMessage": "Images couldn't be added",
@@ -2631,6 +2739,14 @@
     "defaultMessage": "{value}, {context}",
     "description": "Spoken value of the timeline slider in a lab media player when the position is inside a chapter or at a marker. `value` is the spoken time, e.g. \"1 minute, 5 seconds of 3 minutes\", and `context` is the chapter title or the marker label, e.g. \"Pollen\"."
   },
+  "@astryx.mediaPlayer.timeReadout": {
+    "defaultMessage": "{current} / {duration}",
+    "description": "Visible elapsed and total time of a lab media player, e.g. \"0:42 / 1:35\". {current} and {duration} are already-formatted clock times; keep their order unless the language reads time differently."
+  },
+  "@astryx.mediaPlayer.timeRemaining": {
+    "defaultMessage": "-{remaining}",
+    "description": "Visible remaining time of a lab media player, e.g. \"-0:53\". {remaining} is an already-formatted clock time. The sign is a hyphen-minus, as the player's design shows; a language may use its own minus sign or wording."
+  },
   "@astryx.mediaPlayer.previousTrack": {
     "defaultMessage": "Previous track",
     "description": "Name and tooltip of the button in a lab audio player that goes to the previous track or episode in the product's queue."
@@ -2702,6 +2818,14 @@
   "@astryx.navigationStack.back": {
     "defaultMessage": "Back",
     "description": "Label of the back button in a lab NavigationStack's bar when the screen it returns to has no title of its own. Returns to the previous screen; keep it short, as on an iOS navigation bar."
+  },
+  "@astryx.rating.starLabel": {
+    "defaultMessage": "{value, number} of {max, plural, one {# star} other {# stars}}",
+    "description": "Accessible name of a Rating star or fractional read-only rating. value is the rating and max is the total number of stars; max picks the plural form of star."
+  },
+  "@astryx.rating.readOnlyLabel": {
+    "defaultMessage": "{label}: {rating}",
+    "description": "Complete accessible name of a read-only Rating. label is the caller-supplied group name and rating is the localized rating text, or the caller override. Translators may reorder both parts."
   },
   "@astryx.searchField.cancel": {
     "defaultMessage": "Cancel",

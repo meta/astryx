@@ -1,8 +1,8 @@
 {
   "name": "@astryxdesign/core",
-  "version": "0.7.16",
+  "version": "0.7.22",
   "displayName": "Astryx Core",
-  "description": "The component library. Accessible, themeable React components with built-in spacing, dark mode, and StyleX styling.",
+  "description": "The Astryx component library: accessible, themeable React components with built-in spacing, dark mode, and StyleX styling.",
   "author": "Meta Open Source",
   "license": "MIT",
   "homepage": "https://github.com/meta/astryx#readme",
@@ -294,6 +294,11 @@
       "types": "./dist/CommandPalette/index.d.ts",
       "default": "./dist/CommandPalette/index.js"
     },
+    "./CommentPin": {
+      "source": "./src/CommentPin/index.ts",
+      "types": "./dist/CommentPin/index.d.ts",
+      "default": "./dist/CommentPin/index.js"
+    },
     "./ComplexSelector": {
       "source": "./src/ComplexSelector/index.ts",
       "types": "./dist/ComplexSelector/index.d.ts",
@@ -554,6 +559,11 @@
       "types": "./dist/SelectableCard/index.d.ts",
       "default": "./dist/SelectableCard/index.js"
     },
+    "./SelectableCardGroup": {
+      "source": "./src/SelectableCardGroup/index.ts",
+      "types": "./dist/SelectableCardGroup/index.d.ts",
+      "default": "./dist/SelectableCardGroup/index.js"
+    },
     "./Selector": {
       "source": "./src/Selector/index.ts",
       "types": "./dist/Selector/index.d.ts",
@@ -694,6 +704,11 @@
       "types": "./dist/TopNav/index.d.ts",
       "default": "./dist/TopNav/index.js"
     },
+    "./TransferList": {
+      "source": "./src/TransferList/index.ts",
+      "types": "./dist/TransferList/index.d.ts",
+      "default": "./dist/TransferList/index.js"
+    },
     "./TreeList": {
       "source": "./src/TreeList/index.ts",
       "types": "./dist/TreeList/index.d.ts",
@@ -723,6 +738,11 @@
       "source": "./src/i18n/index.ts",
       "types": "./dist/i18n/index.d.ts",
       "default": "./dist/i18n/index.js"
+    },
+    "./palette": {
+      "source": "./src/palette/index.ts",
+      "types": "./dist/palette/index.d.ts",
+      "default": "./dist/palette/index.js"
     },
     "./theme": {
       "source": "./src/theme/index.ts",
@@ -844,6 +864,11 @@
       "types": "./dist/internal/reorder.d.ts",
       "default": "./dist/internal/reorder.js"
     },
+    "./internal/reorderHandle.stylex": {
+      "source": "./src/internal/reorderHandle.stylex.ts",
+      "types": "./dist/internal/reorderHandle.stylex.d.ts",
+      "default": "./dist/internal/reorderHandle.stylex.js"
+    },
     "./internal/touchHitArea.stylex": {
       "source": "./src/internal/touchHitArea.stylex.ts",
       "types": "./dist/internal/touchHitArea.stylex.d.ts",
@@ -894,15 +919,30 @@
       "types": "./dist/internal/virtualization.d.ts",
       "default": "./dist/internal/virtualization.js"
     },
+    "./internal/module-loader": {
+      "source": "./src/internal/module-loader.ts",
+      "types": "./dist/internal/module-loader.d.ts",
+      "default": "./dist/internal/module-loader.js"
+    },
     "./internal/committed-ref": {
       "source": "./src/internal/committed-ref.ts",
       "types": "./dist/internal/committed-ref.d.ts",
       "default": "./dist/internal/committed-ref.js"
     },
+    "./internal/clipboard-copy": {
+      "source": "./src/internal/clipboard-copy.ts",
+      "types": "./dist/internal/clipboard-copy.d.ts",
+      "default": "./dist/internal/clipboard-copy.js"
+    },
     "./internal/shared-context": {
       "source": "./src/internal/shared-context.ts",
       "types": "./dist/internal/shared-context.d.ts",
       "default": "./dist/internal/shared-context.js"
+    },
+    "./internal/tour": {
+      "source": "./src/internal/tour.ts",
+      "types": "./dist/internal/tour.d.ts",
+      "default": "./dist/internal/tour.js"
     }
   },
   "files": [
@@ -963,6 +1003,7 @@
     "@testing-library/jest-dom": "catalog:",
     "@testing-library/react": "catalog:",
     "@types/babel__core": "^7.20.5",
+    "next": "16.4.5",
     "tailwindcss": "^4.3.2",
     "temporal-polyfill": "^1.0.6"
   },

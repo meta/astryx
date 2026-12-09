@@ -11,7 +11,13 @@
  *   unless the allowlist lists it; fails on a stale allowlist row; fails on
  *   an import() of a touch module or of a capability module. Prints each
  *   crossing's import chain, each listed crossing's gzip cost, and each
- *   entry's eager gzip size, base against head
+ *   entry's eager gzip size, base against head. Also fails when an entry's
+ *   eager graph reaches a module the record's "Must not reach" table lists
+ *   for it (INV10), naming the chain and the gzip cost, and reports a row
+ *   that a pull request removes or loosens against the base record; fails
+ *   on an `import()` call in Core source outside the closed DEFERRED_LOADS
+ *   list and on a listed call that is gone, and reports a row the base
+ *   revision's list lacks
  * @position CI check run by the Lint workflow, and locally with
  *   `pnpm check:component-import-boundaries`
  */
@@ -26,7 +32,9 @@ const REPO = path.resolve(import.meta.dirname, '..');
 const require = createRequire(path.join(REPO, 'package.json'));
 const esbuild = require('esbuild');
 const {
+  APP_EXTERNALS,
   eagerText,
+  extractAtRef,
   gzipBytes,
   reachableChunks,
   sizeBuildOptions,
@@ -35,7 +43,11 @@ const {
 const RECORD = 'docs/architecture/component-import-boundaries.md';
 const CORE_SRC = 'packages/core/src';
 
-/** The entry list. Each entry is one public import of a component. */
+/**
+ * The entry list. Each entry is one public import of a component. An entry
+ * with `crossings: false` is held by the "Must not reach" table only, until
+ * its crossings have allowlist rows (INV9).
+ */
 export const ENTRIES = [
   {name: 'Text', module: `${CORE_SRC}/Text/Text.tsx`},
   {name: 'Heading', module: `${CORE_SRC}/Heading/Heading.tsx`},
@@ -43,6 +55,26 @@ export const ENTRIES = [
   {name: 'IconButton', module: `${CORE_SRC}/IconButton/IconButton.tsx`},
   {name: 'Link', module: `${CORE_SRC}/Link/Link.tsx`},
   {name: 'Table', module: `${CORE_SRC}/Table/Table.tsx`},
+  {
+    name: 'List',
+    module: `${CORE_SRC}/List/List.tsx`,
+    crossings: false,
+  },
+  {
+    name: 'CheckboxList',
+    module: `${CORE_SRC}/CheckboxList/CheckboxList.tsx`,
+    crossings: false,
+  },
+  {
+    name: 'Selector',
+    module: `${CORE_SRC}/Selector/Selector.tsx`,
+    crossings: false,
+  },
+  {
+    name: 'DropdownMenu',
+    module: `${CORE_SRC}/DropdownMenu/DropdownMenu.tsx`,
+    crossings: false,
+  },
 ];
 
 /**
@@ -95,12 +127,14 @@ export const CORE_BOUNDARIES = {
     'Tooltip/tooltipPresentInterest',
     'Layer/layerScopedContext',
   ],
-  // The shared internal touch modules, and the layer's touch tap recognizer.
+  // The shared internal touch modules, the layer's touch trigger, and the
+  // gesture counter, which holds the touch tap recognizer.
   touchModules: [
     /^gestures\//,
     /^motion\//,
     /^internal\/touch$/,
     /^Layer\/useTouchTrigger$/,
+    /^Layer\/gestureCounter$/,
   ],
   capabilities: [
     ...tablePluginCapabilities(REPO),
@@ -280,6 +314,39 @@ export function findBoundaryViolations({entryName, graph, boundaries}) {
     }
   }
 
+  // Every module the entry loads at once, crossings included: what the
+  // "Must not reach" table is held against (INV10).
+  // Each module also lists every eager module that imports it, so a cost
+  // measure can cut all the imports that bring it.
+  const eagerReach = [];
+  const reachByPath = new Map();
+  const reachParents = new Map();
+  const reachSeen = new Set([graph.entry]);
+  const reachQueue = [graph.entry];
+  while (reachQueue.length > 0) {
+    const from = reachQueue.shift();
+    for (const {path: target, kind} of importsOf(from)) {
+      if (!STATIC_KINDS.has(kind) || !isLive(target, 'eagerBytes')) continue;
+      if (reachSeen.has(target)) {
+        const item = reachByPath.get(target);
+        if (item && !item.importers.includes(from)) item.importers.push(from);
+        continue;
+      }
+      reachSeen.add(target);
+      reachParents.set(target, {from, kind});
+      reachQueue.push(target);
+      const item = {
+        name: moduleName(target),
+        path: target,
+        fromPath: from,
+        importers: [from],
+        chain: chainTo(reachParents, target),
+      };
+      reachByPath.set(target, item);
+      eagerReach.push(item);
+    }
+  }
+
   // Every module the entry can load, import() targets included.
   const dynamicViolations = [];
   const parents = new Map();
@@ -318,7 +385,7 @@ export function findBoundaryViolations({entryName, graph, boundaries}) {
     }
   }
 
-  return {crossings, dynamicViolations};
+  return {crossings, dynamicViolations, eagerReach};
 }
 
 /**
@@ -331,36 +398,36 @@ function buildOptions(root) {
     // esbuild reads no tsconfig for a file under node_modules, where the base
     // source sits, so the JSX transform is set here as the tsconfig sets it.
     jsx: 'automatic',
-    external: [
-      'react',
-      'react/*',
-      'react-dom',
-      'react-dom/*',
-      '@stylexjs/stylex',
-    ],
+    external: APP_EXTERNALS,
   };
 }
 
 const ENTRY_SOURCE = '__astryx-import-entry__.mjs';
 
 /**
- * Replaces one static import with an empty module, to measure what that
- * import alone adds to the entry.
+ * Replaces static imports with an empty module, to measure what those
+ * imports alone add to the entry. Takes one cut or a list of cuts.
  */
-function cutPlugin(root, cut) {
-  const fromAbs = path.join(root, cut.fromPath);
-  const toAbs = path.join(root, cut.toPath);
-  const stem = path.basename(cut.toPath).replace(/\.[cm]?[jt]sx?$/, '');
-  const filter = new RegExp(
-    stem === 'index'
-      ? escapeRegExp(path.basename(path.dirname(cut.toPath)))
-      : escapeRegExp(stem),
+function cutPlugin(root, cutOrCuts) {
+  const cuts = (Array.isArray(cutOrCuts) ? cutOrCuts : [cutOrCuts]).map(
+    cut => ({
+      fromAbs: path.join(root, cut.fromPath),
+      toAbs: path.join(root, cut.toPath),
+    }),
   );
+  const stems = cuts.map(({toAbs}) => {
+    const stem = path.basename(toAbs).replace(/\.[cm]?[jt]sx?$/, '');
+    return stem === 'index' ? path.basename(path.dirname(toAbs)) : stem;
+  });
+  const filter = new RegExp(stems.map(escapeRegExp).join('|'));
   return {
     name: 'astryx-cut-import',
     setup(build) {
       build.onResolve({filter}, async args => {
-        if (args.pluginData?.cutResolve || args.importer !== fromAbs) {
+        if (
+          args.pluginData?.cutResolve ||
+          !cuts.some(({fromAbs}) => fromAbs === args.importer)
+        ) {
           return undefined;
         }
         const resolved = await build.resolve(args.path, {
@@ -369,8 +436,12 @@ function cutPlugin(root, cut) {
           kind: args.kind,
           pluginData: {cutResolve: true},
         });
-        if (resolved.path !== toAbs) return undefined;
-        return {path: toAbs, namespace: 'astryx-cut'};
+        const isCut = cuts.some(
+          ({fromAbs, toAbs}) =>
+            fromAbs === args.importer && toAbs === resolved.path,
+        );
+        if (!isCut) return undefined;
+        return {path: resolved.path, namespace: 'astryx-cut'};
       });
       build.onLoad({filter: /.*/, namespace: 'astryx-cut'}, () => ({
         contents: 'module.exports = {};',
@@ -451,6 +522,163 @@ export async function measureEntry(
   };
 }
 
+/**
+ * The closed list of `import()` calls in Core source: a module and the
+ * specifier it loads. It holds the layer surfaces that load on demand and the
+ * loads the record lists as gaps. A call outside it fails and a listed call
+ * that is gone fails. A row the base revision's list lacks is only reported,
+ * so a new `import()` with its own row passes CI and review decides it (the
+ * record's INV9 gap), as does a new call to an existing loader function.
+ */
+export const DEFERRED_LOADS = [
+  ['DateRangeInput/DateRangeCalendar.tsx', '../Calendar/Calendar'],
+  ['DateRangeInput/DateRangeSheet.tsx', './DateRangeSheetFrame'],
+  ['DropdownMenu/lazyMenuBottomSheet.ts', './MenuBottomSheetActionList'],
+  ['DropdownMenu/lazyMenuBottomSheet.ts', './MenuBottomSheet'],
+  ['Item/Item.tsx', '../Swipe/SwipeActionsLayer'],
+  ['MobileNav/MobileNavToggle.tsx', './MobileNav'],
+  ['Popover/lazyPopoverBottomSheet.ts', '../BottomSheet/BottomSheet'],
+  ['PowerSearch/PowerSearch.tsx', './PowerSearchBottomSheet'],
+  ['PowerSearch/valueOnlyMatchLoader.ts', './valueOnlyMatches'],
+  ['ProgressBar/ProgressBar.tsx', './ProgressBarMarkTooltip'],
+  ['Selector/SelectorBottomSheet.tsx', './SelectorBottomSheetFrame'],
+  ['Text/TruncationTooltip.tsx', '../Tooltip/Tooltip'],
+  ['Text/cutTextOnKeyboardFocus.tsx', './cutText'],
+  ['Timestamp/Timestamp.tsx', './TimestampHoverCard'],
+  ['Tokenizer/Tokenizer.tsx', './TokenizerBottomSheet'],
+];
+
+const ts = require('typescript');
+// Tests, test helpers, stories and docs: `*.test.*`, `*.test-<name>.*`,
+// `*.spec.*`, `*.stories.*`, `*testing.*` helpers, type declarations, doc
+// files, and anything under `__tests__/`.
+const NOT_SOURCE =
+  /\.(?:test|spec|stories)(?:[.-][\w.-]*)?\.[jt]sx?$|[./-](?:render-)?testing\.[jt]sx?$|\.d\.ts$|\.doc\.mjs$|\/__tests__\//;
+
+/**
+ * The `import()` calls in one module, read with the TypeScript parser: a
+ * comment or a type such as `typeof import('…')` is not a load. A specifier
+ * that is not one string literal is written as the source text of its
+ * argument.
+ */
+export function deferredLoadsIn(fileName, text) {
+  const source = ts.createSourceFile(
+    fileName,
+    text,
+    ts.ScriptTarget.Latest,
+    false,
+    fileName.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
+  const loads = [];
+  const visit = node => {
+    if (
+      ts.isCallExpression(node) &&
+      node.expression.kind === ts.SyntaxKind.ImportKeyword
+    ) {
+      const [argument] = node.arguments;
+      loads.push(
+        argument && ts.isStringLiteralLike(argument)
+          ? argument.text
+          : (argument?.getText(source) ?? ''),
+      );
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return loads;
+}
+
+/** Every `import()` call in Core source outside tests, test helpers, stories and docs. */
+export function findDeferredLoads(srcDir = path.join(REPO, CORE_SRC)) {
+  const loads = [];
+  const walk = dir => {
+    for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name !== 'node_modules') walk(full);
+        continue;
+      }
+      if (!/\.[jt]sx?$/.test(entry.name)) continue;
+      const file = path.relative(srcDir, full).split(path.sep).join('/');
+      if (NOT_SOURCE.test(`/${file}`)) continue;
+      for (const specifier of deferredLoadsIn(
+        file,
+        fs.readFileSync(full, 'utf8'),
+      )) {
+        loads.push([file, specifier]);
+      }
+    }
+  };
+  walk(srcDir);
+  return loads.sort((a, b) => `${a}`.localeCompare(`${b}`));
+}
+
+/**
+ * The closed list as the base revision's copy of this script writes it, or
+ * null when the base has no list yet.
+ */
+export function deferredLoadsAtBase(scriptText) {
+  const block = scriptText.match(
+    /export const DEFERRED_LOADS = \[([\s\S]*?)\n\];/,
+  );
+  if (!block) return null;
+  return [...block[1].matchAll(/\[\s*'([^']+)',\s*'([^']+)',?\s*\]/g)].map(
+    match => [match[1], match[2]],
+  );
+}
+
+/**
+ * `import()` calls outside the closed list and listed calls that no longer
+ * occur, which fail, and rows the base revision's list lacks, which are
+ * reported for review (a moved or renamed listed load, a new surface, or a
+ * new `import()` added with its own row).
+ */
+export function compareDeferredLoads(
+  found,
+  listed = DEFERRED_LOADS,
+  baseListed = null,
+) {
+  const key = ([file, specifier]) => `${file} → ${specifier}`;
+  const count = loads => {
+    const counts = new Map();
+    for (const load of loads) {
+      counts.set(key(load), (counts.get(key(load)) ?? 0) + 1);
+    }
+    return counts;
+  };
+  // A pair counts once per call, so a second `import()` of a listed pair is
+  // a new load.
+  const listedCounts = count(listed);
+  const foundCounts = count(found);
+  const unlisted = [];
+  for (const [k, n] of foundCounts) {
+    const allowed = listedCounts.get(k) ?? 0;
+    for (let call = allowed + 1; call <= n; call++) {
+      unlisted.push(allowed === 0 && n === 1 ? k : `${k} (call ${call})`);
+    }
+  }
+  const gone = [...listedCounts]
+    .filter(([k, n]) => (foundCounts.get(k) ?? 0) < n)
+    .map(([k]) => k);
+  // Rows count too: a duplicated row beyond the base's count is reported.
+  const baseCounts = baseListed ? count(baseListed) : null;
+  const added = [];
+  if (baseCounts) {
+    for (const [k, n] of listedCounts) {
+      const before = baseCounts.get(k) ?? 0;
+      for (let row = before + 1; row <= n; row++) {
+        added.push(before === 0 && n === 1 ? k : `${k} (row ${row})`);
+      }
+    }
+  }
+  return {
+    unlisted,
+    gone,
+    added,
+    ok: !unlisted.length && !gone.length,
+  };
+}
+
 /** The record's allowlist rows: `{from, to, entries}`. */
 export function parseAllowlist(recordText) {
   const section = /^### Allowlist\s*$([\s\S]*?)(?=^#{1,3} )/m.exec(
@@ -472,6 +700,145 @@ export function parseAllowlist(recordText) {
     });
   }
   return rows;
+}
+
+/**
+ * The record's "Must not reach" rows: `{entries, modules, feature,
+ * invariant, since}`. A module ending in `/` names a folder; any other names
+ * a module and the folder of that name.
+ */
+export function parseMustNotReach(recordText) {
+  const section = /^### Must not reach\s*$([\s\S]*?)(?=^#{1,3} )/m.exec(
+    `${recordText}\n# end`,
+  );
+  if (!section) return [];
+  const rows = [];
+  for (const line of section[1].split('\n')) {
+    const cells = line.split('|').map(cell => cell.trim());
+    // The header row names its module column with a backticked path too.
+    if (cells.length < 7 || cells[1] === 'Entry' || !cells[2]?.includes('`')) {
+      continue;
+    }
+    const modules = [...cells[2].matchAll(/`([^`]+)`/g)].map(
+      ([, name]) => name,
+    );
+    if (modules.length === 0) continue;
+    rows.push({
+      entries: cells[1]
+        .split(',')
+        .map(name => name.trim())
+        .filter(Boolean),
+      modules,
+      feature: cells[3],
+      invariant: cells[4],
+      since: cells[5],
+    });
+  }
+  return rows;
+}
+
+/** Whether a module name falls under a "Must not reach" module or folder. */
+export function matchesModule(name, pattern) {
+  if (pattern.endsWith('/')) return name.startsWith(pattern);
+  return name === pattern || name.startsWith(`${pattern}/`);
+}
+
+/** Whether a "Must not reach" module or folder exists in Core's source. */
+export function moduleExists(pattern, root = REPO) {
+  const base = path.join(root, CORE_SRC, pattern.replace(/\/$/, ''));
+  if (pattern.endsWith('/')) {
+    return fs.existsSync(base) && fs.statSync(base).isDirectory();
+  }
+  if (fs.existsSync(base) && fs.statSync(base).isDirectory()) return true;
+  return ['.ts', '.tsx', '.js', '.mjs'].some(extension =>
+    fs.existsSync(`${base}${extension}`),
+  );
+}
+
+/**
+ * Holds each entry's eager graph against the "Must not reach" rows. A row
+ * fails for an entry that reaches a listed module. A row that names an entry
+ * the check does not build, or a module that does not exist, fails too,
+ * since it holds nothing. A folder match leaves out the base modules that
+ * live in surface folders.
+ */
+export function findMustNotReach(
+  results,
+  rows,
+  entryNames,
+  {boundaries = CORE_BOUNDARIES, exists = moduleExists} = {},
+) {
+  const byEntry = new Map(results.map(result => [result.entryName, result]));
+  const reached = [];
+  const unknownEntries = [];
+  const missingModules = [];
+  const held = [];
+  const isBase = name => boundaries.baseModulesInSurfaceFolders.includes(name);
+  for (const row of rows) {
+    for (const pattern of row.modules) {
+      if (!exists(pattern)) missingModules.push({row, module: pattern});
+    }
+    for (const entryName of row.entries) {
+      if (!entryNames.includes(entryName)) {
+        unknownEntries.push({row, entryName});
+        continue;
+      }
+      const result = byEntry.get(entryName);
+      const hits = (result?.eagerReach ?? []).filter(item =>
+        row.modules.some(
+          pattern =>
+            matchesModule(item.name, pattern) &&
+            (item.name === pattern || !isBase(item.name)),
+        ),
+      );
+      if (hits.length > 0) reached.push({row, entryName, hits});
+      else held.push({row, entryName});
+    }
+  }
+  return {
+    ok:
+      reached.length === 0 &&
+      unknownEntries.length === 0 &&
+      missingModules.length === 0,
+    reached,
+    unknownEntries,
+    missingModules,
+    held,
+  };
+}
+
+/**
+ * Every import that brings a row's listed modules into an entry from a
+ * module outside them: what to cut to price the row.
+ */
+export function cutsInto(hits) {
+  const inside = new Set(hits.map(hit => hit.path));
+  return hits.flatMap(hit =>
+    (hit.importers ?? [hit.fromPath])
+      .filter(from => !inside.has(from))
+      .map(from => ({fromPath: from, toPath: hit.path})),
+  );
+}
+
+/**
+ * The "Must not reach" rows a pull request removes or loosens: an entry or
+ * a module the base record lists for a row and the head record does not.
+ * Each needs the owner's approval in the record; the check reports it.
+ */
+export function loosenedRows(baseRows, headRows) {
+  const loosened = [];
+  for (const baseRow of baseRows) {
+    for (const entryName of baseRow.entries) {
+      const headModules = new Set(
+        headRows
+          .filter(row => row.entries.includes(entryName))
+          .flatMap(row => row.modules),
+      );
+      const dropped = baseRow.modules.filter(name => !headModules.has(name));
+      if (dropped.length > 0) loosened.push({entryName, modules: dropped});
+    }
+  }
+  return loosened;
 }
 
 /** One row per crossing, listing every entry that reaches it. */
@@ -571,7 +938,17 @@ function chainLines(row) {
  * bytes that the crossing alone adds; `sizes` lists each entry's eager gzip
  * bytes at head and, when known, at base.
  */
-export function formatReport(comparison, {costs = new Map(), sizes = []} = {}) {
+export function formatReport(
+  comparison,
+  {
+    costs = new Map(),
+    sizes = [],
+    mustNotReach = null,
+    reachCosts = new Map(),
+    loosened = [],
+    deferred = null,
+  } = {},
+) {
   const lines = [];
   const costCell = row => {
     const byEntry = costs.get(row.key);
@@ -625,6 +1002,66 @@ export function formatReport(comparison, {costs = new Map(), sizes = []} = {}) {
     }
     lines.push('');
   }
+  if (mustNotReach && mustNotReach.reached.length > 0) {
+    lines.push(
+      'Entries that reach a module the "Must not reach" table lists (entry | module | gzip cost | owning feature | invariant):',
+    );
+    for (const {row, entryName, hits} of mustNotReach.reached) {
+      const cost = reachCosts.get(`${entryName} ${row.modules.join(',')}`);
+      lines.push(
+        `| ${entryName} | ${[...new Set(hits.map(hit => hit.name))].map(name => `\`${name}\``).join(', ')} | ${cost === undefined ? 'n/a' : kilobytes(cost)} | ${row.feature} | ${row.invariant} |`,
+        ...hits.slice(0, 3).map(hit => `    - ${hit.chain}`),
+      );
+      if (hits.length > 3)
+        lines.push(`    - and ${hits.length - 3} more modules`);
+    }
+    lines.push(
+      `    Keep these modules out of the entry's eager graph (load them on first use), or ask the owner of ${RECORD} to change the row.`,
+      '',
+    );
+  }
+  if (mustNotReach && mustNotReach.unknownEntries.length > 0) {
+    lines.push(
+      '"Must not reach" rows that name an entry the check does not build:',
+    );
+    for (const {row, entryName} of mustNotReach.unknownEntries) {
+      lines.push(
+        `    - ${entryName} (${row.modules.map(name => `\`${name}\``).join(', ')}): add it to the entry list or fix the row in ${RECORD}.`,
+      );
+    }
+    lines.push('');
+  }
+  if (mustNotReach && mustNotReach.missingModules.length > 0) {
+    lines.push(
+      '"Must not reach" rows that name a module Core\'s source does not have:',
+    );
+    for (const {row, module} of mustNotReach.missingModules) {
+      lines.push(
+        `    - ${row.entries.join(', ')}: \`${module}\` matches nothing: fix the row in ${RECORD}.`,
+      );
+    }
+    lines.push('');
+  }
+  if (loosened.length > 0) {
+    lines.push(
+      `"Must not reach" rows this pull request removes or loosens (each needs the owner's approval in ${RECORD}):`,
+    );
+    for (const {entryName, modules} of loosened) {
+      lines.push(
+        `    - ${entryName}: ${modules.map(name => `\`${name}\``).join(', ')}`,
+      );
+    }
+    lines.push('');
+  }
+  if (mustNotReach && mustNotReach.held.length > 0) {
+    lines.push('"Must not reach" rows that hold:');
+    for (const {row, entryName} of mustNotReach.held) {
+      lines.push(
+        `    - ${entryName}: ${row.modules.map(name => `\`${name}\``).join(', ')} (${row.invariant})`,
+      );
+    }
+    lines.push('');
+  }
   if (comparison.allowed.length > 0) {
     lines.push(
       'Allowlisted crossings (crossing | entries | gzip cost of this crossing alone, per entry | invariant):',
@@ -648,10 +1085,43 @@ export function formatReport(comparison, {costs = new Map(), sizes = []} = {}) {
     }
     lines.push('');
   }
+  if (deferred?.unlisted.length) {
+    lines.push(
+      "import() calls outside the closed DEFERRED_LOADS list (INV1, INV11: make the load static; add a row only for a surface INV1 lists, or move a listed load's row with the load when it moves or is renamed):",
+      ...deferred.unlisted.map(load => `  ${load}`),
+      '',
+    );
+  }
+  if (deferred?.gone.length) {
+    lines.push(
+      'Listed on-demand loads that no longer occur (delete their DEFERRED_LOADS rows):',
+      ...deferred.gone.map(load => `  ${load}`),
+      '',
+    );
+  }
+  if (deferred?.added.length) {
+    lines.push(
+      'DEFERRED_LOADS rows the base branch does not hold (reported for review: a moved or renamed load, a new on-demand surface, or a new import() added with its own row):',
+      ...deferred.added.map(load => `  ${load}`),
+      '',
+    );
+  }
   lines.push(
-    comparison.ok
+    comparison.ok && (mustNotReach?.ok ?? true) && (deferred?.ok ?? true)
       ? 'Component import boundaries hold.'
-      : `Component import boundaries fail. Fix the import, or ask the owner of ${RECORD} to change its allowlist.`,
+      : [
+          'Component import boundaries fail.',
+          ...(comparison.ok && (mustNotReach?.ok ?? true)
+            ? []
+            : [
+                `Fix the import, or ask the owner of ${RECORD} to change its allowlist or its "Must not reach" table.`,
+              ]),
+          ...((deferred?.ok ?? true)
+            ? []
+            : [
+                `For the closed list of on-demand loads: make the load static, delete a gone row, move a listed load\'s row with the load when it moves or is renamed, or add a row only for a surface INV1 lists; a new on-demand surface needs the owner of ${RECORD} to add it to INV1 first.`,
+              ]),
+        ].join(' '),
   );
   return lines.join('\n');
 }
@@ -664,46 +1134,13 @@ function extractBaseSource(ref) {
     `base-${process.pid}`,
   );
   fs.rmSync(base, {recursive: true, force: true});
-  fs.mkdirSync(base, {recursive: true});
-  const archive = execFileSync(
-    'git',
-    [
-      'archive',
-      '--format=tar',
-      ref,
-      '--',
-      CORE_SRC,
-      'packages/core/package.json',
-    ],
-    {
-      cwd: REPO,
-      maxBuffer: 1024 * 1024 * 1024,
-    },
-  );
-  execFileSync('tar', ['-x', '-C', base], {input: archive});
-  // Generated source is not in git. The base takes head's copy of each such
-  // file it lacks.
-  const generated = execFileSync(
-    'git',
-    [
-      'ls-files',
-      '--others',
-      '--ignored',
-      '--exclude-standard',
-      '-z',
-      '--',
-      CORE_SRC,
-    ],
-    {cwd: REPO, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024},
-  )
-    .split('\0')
-    .filter(Boolean);
-  for (const file of generated) {
-    const target = path.join(base, file);
-    if (fs.existsSync(target)) continue;
-    fs.mkdirSync(path.dirname(target), {recursive: true});
-    fs.copyFileSync(path.join(REPO, file), target);
-  }
+  extractAtRef({
+    repo: REPO,
+    ref,
+    target: base,
+    paths: [CORE_SRC, 'packages/core/package.json'],
+    generatedFrom: CORE_SRC,
+  });
   return base;
 }
 
@@ -754,12 +1191,22 @@ function parseArgs(argv) {
 async function main(argv) {
   const started = performance.now();
   const args = parseArgs(argv);
-  const allowlist = parseAllowlist(
-    fs.readFileSync(path.resolve(REPO, args.record), 'utf8'),
-  );
+  const recordText = fs.readFileSync(path.resolve(REPO, args.record), 'utf8');
+  const allowlist = parseAllowlist(recordText);
+  const mustNotReachRows = parseMustNotReach(recordText);
   const results = await Promise.all(ENTRIES.map(entry => measureEntry(entry)));
-  const rows = rowsByCrossing(results);
+  const crossingEntries = new Set(
+    ENTRIES.filter(entry => entry.crossings !== false).map(({name}) => name),
+  );
+  const rows = rowsByCrossing(
+    results.filter(result => crossingEntries.has(result.entryName)),
+  );
   const comparison = compareWithAllowlist(rows, allowlist);
+  const mustNotReach = findMustNotReach(
+    results,
+    mustNotReachRows,
+    ENTRIES.map(({name}) => name),
+  );
 
   const costs = new Map();
   const headSize = new Map(
@@ -784,17 +1231,84 @@ async function main(argv) {
     ),
   );
 
+  // A "Must not reach" failure's cost: the entry's eager gzip with every
+  // import into the row's listed modules cut.
+  const reachCosts = new Map();
+  await Promise.all(
+    mustNotReach.reached.map(async ({row, entryName, hits}) => {
+      const entry = ENTRIES.find(({name}) => name === entryName);
+      const {eagerGzipBytes} = await measureEntry(entry, {
+        cut: cutsInto(hits),
+      });
+      reachCosts.set(
+        `${entryName} ${row.modules.join(',')}`,
+        Math.max(0, headSize.get(entryName) - eagerGzipBytes),
+      );
+    }),
+  );
+
+  let loosened = [];
+  if (args.baseRef) {
+    try {
+      const baseRecord = execFileSync(
+        'git',
+        ['show', `${args.baseRef}:${RECORD}`],
+        {cwd: REPO, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024},
+      );
+      loosened = loosenedRows(parseMustNotReach(baseRecord), mustNotReachRows);
+    } catch {
+      console.log(
+        `Must-not-reach base skipped: cannot read ${RECORD} at ${args.baseRef}.`,
+      );
+    }
+  }
   const base = args.baseRef ? await baseSizes(args.baseRef) : new Map();
   const sizes = ENTRIES.map(({name}) => ({
     entryName: name,
     head: headSize.get(name),
     base: base.get(name),
   }));
-  console.log(formatReport(comparison, {costs, sizes}));
+  let baseListed = null;
+  if (args.baseRef) {
+    try {
+      baseListed = deferredLoadsAtBase(
+        execFileSync(
+          'git',
+          [
+            'show',
+            `${args.baseRef}:scripts/check-component-import-boundaries.mjs`,
+          ],
+          {cwd: REPO, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024},
+        ),
+      );
+    } catch {
+      baseListed = null;
+    }
+    if (baseListed === null) {
+      console.log(
+        `Closed-list base skipped: cannot read DEFERRED_LOADS at ${args.baseRef}.`,
+      );
+    }
+  }
+  const deferred = compareDeferredLoads(
+    findDeferredLoads(),
+    DEFERRED_LOADS,
+    baseListed,
+  );
+  console.log(
+    formatReport(comparison, {
+      costs,
+      sizes,
+      mustNotReach,
+      reachCosts,
+      loosened,
+      deferred,
+    }),
+  );
   console.log(
     `Checked ${ENTRIES.length} entries in ${((performance.now() - started) / 1000).toFixed(1)} s.`,
   );
-  return comparison.ok ? 0 : 1;
+  return comparison.ok && mustNotReach.ok && deferred.ok ? 0 : 1;
 }
 
 if (

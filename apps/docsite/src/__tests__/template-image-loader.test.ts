@@ -13,6 +13,8 @@
  */
 
 import * as fs from 'node:fs';
+import {createRequire} from 'node:module';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import {imageConfigDefault} from 'next/dist/shared/lib/image-config';
@@ -201,4 +203,65 @@ describe('next.config', () => {
     expect(images.deviceSizes).toContain(TEMPLATE_IMAGE_WIDTH);
     expect(images.qualities).toContain(TEMPLATE_IMAGE_QUALITY);
   });
+
+  it('registers loaders whose imports Webpack can follow, so its cache tracks them', async () => {
+    const {config} = await webpackConfig();
+    const loaders = config.module.rules.flatMap(each =>
+      (each.use ?? []).map(use => use.loader),
+    );
+    expect(loaders).not.toEqual([]);
+    expect(await buildDependencyWarnings(loaders)).toEqual([]);
+  });
 });
+
+/**
+ * What Webpack's persistent cache warns while it reads `files` as build
+ * dependencies. A docsite build reads each loader it runs this way, with
+ * Next's own Webpack.
+ */
+function buildDependencyWarnings(files: string[]): Promise<string[]> {
+  const {webpack} = createRequire(__filename)(
+    'next/dist/compiled/webpack/webpack',
+  );
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'docsite-build-deps-'));
+  fs.writeFileSync(path.join(dir, 'entry.js'), 'export default 1;\n');
+  const warnings: string[] = [];
+  const ignore = () => {};
+  const console = new Proxy(
+    {},
+    {
+      get: (_, level) =>
+        level === 'warn' || level === 'error'
+          ? (...args: unknown[]) => warnings.push(args.join(' '))
+          : ignore,
+    },
+  );
+  const compiler = webpack({
+    context: dir,
+    entry: './entry.js',
+    mode: 'none',
+    output: {path: path.join(dir, 'out')},
+    cache: {
+      type: 'filesystem',
+      cacheDirectory: path.join(dir, 'cache'),
+      buildDependencies: {loaders: files},
+    },
+    infrastructureLogging: {level: 'warn', console},
+  });
+  return new Promise((resolve, reject) => {
+    compiler.run((error: Error | null) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+      compiler.close((closeError: Error | null) => {
+        fs.rmSync(dir, {recursive: true, force: true});
+        if (closeError) {
+          reject(closeError);
+        } else {
+          resolve(warnings);
+        }
+      });
+    });
+  });
+}

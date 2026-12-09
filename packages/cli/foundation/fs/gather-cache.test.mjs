@@ -134,8 +134,8 @@ describe('a recorded run', () => {
         const before = run.env.size;
         void process.env.HOME;
         expect(run.env.size).toBe(before);
-        const dir = fs.mkdtempSync(
-          path.join(os.tmpdir(), 'gather-cache-hook-'),
+        const dir = fs.realpathSync(
+          fs.mkdtempSync(path.join(os.tmpdir(), 'gather-cache-hook-')),
         );
         const late = path.join(dir, 'late.cjs');
         fs.writeFileSync(late, 'module.exports = 1;\n');
@@ -157,8 +157,10 @@ describe('a recorded run', () => {
     async () => {
       const real = process.env;
       const name = `ASTRYX_GATHER_CACHE_NESTED_${process.pid}`;
-      const dir = fs.mkdtempSync(
-        path.join(os.tmpdir(), 'gather-cache-nested-'),
+      // Real, as Node's loader names the modules it loads (on macOS the temp
+      // folder is under a link).
+      const dir = fs.realpathSync(
+        fs.mkdtempSync(path.join(os.tmpdir(), 'gather-cache-nested-')),
       );
       const late = path.join(dir, 'late.cjs');
       fs.writeFileSync(late, 'module.exports = 1;\n');
@@ -207,9 +209,38 @@ describe('a recorded run', () => {
   );
 
   it.skipIf(!hasModuleHooks)(
+    'notes a module it loads by its stamp, though it only checked for it first',
+    async () => {
+      // Real, as Node's loader names the module it loads.
+      const dir = fs.realpathSync(
+        fs.mkdtempSync(path.join(os.tmpdir(), 'gather-cache-hook-')),
+      );
+      const checked = path.join(dir, 'checked.cjs');
+      fs.writeFileSync(checked, 'module.exports = 1;\n');
+      try {
+        await recordRun(async () => {
+          fs.existsSync(checked);
+          const reads = recordedRun()?.reads;
+          const presence = reads?.get(checked);
+          withoutRecording(() => createRequire(import.meta.url)(checked));
+          const stamp = reads?.get(checked);
+          expect(stamp).not.toBe(presence);
+          const {size, ino} = fs.statSync(checked);
+          expect(stamp?.startsWith(`${size}:`)).toBe(true);
+          expect(stamp?.endsWith(`:${ino}`)).toBe(true);
+        });
+      } finally {
+        fs.rmSync(dir, {recursive: true, force: true});
+      }
+    },
+  );
+
+  it.skipIf(!hasModuleHooks)(
     'notes the modules a gather loads while it is armed',
     async () => {
-      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gather-cache-hook-'));
+      const dir = fs.realpathSync(
+        fs.mkdtempSync(path.join(os.tmpdir(), 'gather-cache-hook-')),
+      );
       // Loaded through Node's own loader (vitest serves its own imports), and
       // outside fs recording, so only the module hook can note it.
       const early = path.join(dir, 'early.cjs');
