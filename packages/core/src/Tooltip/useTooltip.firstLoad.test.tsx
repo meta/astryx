@@ -41,7 +41,7 @@ beforeEach(async () => {
   };
   vi.resetModules();
   rtl = await import('@testing-library/react');
-  ({useTooltip, isTooltipLayerLoaded} = await import('./useTooltip'));
+  ({useTooltip, isTooltipLayerLoaded} = await import('./tooltipTrigger'));
   vi.useFakeTimers();
 });
 

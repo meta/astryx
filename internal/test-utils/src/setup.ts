@@ -17,7 +17,7 @@ import '@testing-library/jest-dom/vitest';
 import {configure} from '@testing-library/react';
 import {afterAll, afterEach, beforeAll, vi} from 'vitest';
 import {__resetClickGuardForTest} from '../../../packages/core/src/utils/clickGuard';
-import {loadTooltipLayer} from '../../../packages/core/src/Tooltip/useTooltip';
+import {loadTooltipLayer} from '../../../packages/core/src/Tooltip/tooltipTrigger';
 import {GROUP_LAST_MEMBER} from './jsdomRefusedRules';
 
 // Text queries (getByText/findByText/…) target VISIBLE text. Astryx's

@@ -117,7 +117,7 @@ one pending load per module, caches a success, and resets after a failure.
   ContextMenu, which share one menu sheet; the sheets of Selector and
   MultiSelector, which share one selector sheet; the sheet presentations
   of Popover, Tokenizer, and PowerSearch; and every Core tooltip's layer and
-  trigger behavior (`Tooltip/tooltipSurface`). The tooltip layer loads at the
+  trigger behavior (`Tooltip/useTooltip`). The tooltip layer loads at the
   trigger's first intent (INV2) or at `show()`, and then answers the
   tooltip's first hover, focus, completed tap, `show()` or open request. The
   trigger's ids, intent listeners and hidden description load with the
@@ -309,7 +309,7 @@ one pending load per module, caches a success, and resets after a failure.
 | Crossing (base module → module it imports statically) | Entries that reach it                          | Cost, gzip                  | Invariant  | Row leaves when                                                                                                         |
 | ----------------------------------------------------- | ---------------------------------------------- | --------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `Text/TruncationTooltip` → `Layer/gestureCounter`     | Text, Heading, Button, IconButton, Link, Table | 1.4 KB (Text, Heading)      | INV1, INV8 | Text's truncation tooltip path loads statically, so its touch code serves no deferred surface                           |
-| `Tooltip/useTooltip` → `Layer/gestureCounter`         | Button, IconButton                             | 0.0 KB (Button, IconButton) | INV1, INV8 | a tooltip's trigger part no longer recognizes the tap that loads its layer (INV1, INV8)                                 |
+| `Tooltip/tooltipTrigger` → `Layer/gestureCounter`     | Button, IconButton                             | 0.0 KB (Button, IconButton) | INV1, INV8 | a tooltip's trigger part no longer recognizes the tap that loads its layer (INV1, INV8)                                 |
 | `Link/Link` → `Tooltip`                               | Link                                           | 3.2 KB                      | INV1       | Text's truncation tooltip path stops loading the Tooltip component on demand (INV11 gap), so the component is base code |
 | `Table/tableContextMenu` → `ContextMenu`              | Table                                          | 75.5 KB                     | INV10      | cells without actions reach no menu module                                                                              |
 

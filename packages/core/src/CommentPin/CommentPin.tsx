@@ -37,7 +37,7 @@ import {
   typeScaleVars,
   typographyVars,
 } from '../theme/tokens.stylex';
-import {useTooltip} from '../Tooltip/useTooltip';
+import {useTooltip} from '../Tooltip/tooltipTrigger';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {
   disabledInteractionProps,

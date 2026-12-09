@@ -10,10 +10,10 @@
 
 import {render, screen} from '@testing-library/react';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
-import * as tooltipModule from '../Tooltip/useTooltip';
+import * as tooltipModule from '../Tooltip/tooltipTrigger';
 import {CheckboxInput} from './CheckboxInput';
 
-vi.mock('../Tooltip/useTooltip', async importOriginal => {
+vi.mock('../Tooltip/tooltipTrigger', async importOriginal => {
   const actual = await importOriginal<typeof tooltipModule>();
   return {...actual, useTooltip: vi.fn(actual.useTooltip)};
 });
