@@ -52,8 +52,8 @@ affects_consumer_docs: [theme, AppShell]
 Themes should express opt-in token and component adaptations for environmental
 conditions without a second theme, handwritten media-query CSS, or React state.
 The system is named `adaptations`, not `responsive`, because conditions may cover
-width, pointer precision, contrast preference, motion preference, and future
-reviewed environment axes.
+width, pointer precision, contrast preference, motion preference, the platform a
+theme renders on, and future reviewed environment axes.
 
 ```ts
 defineTheme({
@@ -109,14 +109,23 @@ A breakpoint map alone emits no CSS. Only rules with adaptation values do.
   base below `sm`; there is no configurable `xs: 0` point. Defining or overriding
   the map alone MUST NOT emit CSS.
 - **FR2 — Conditions are named, closed, and composable.** A `when` object may
-  contain `width`, `height`, `pointer`, `contrast`, and `motion`; fields are
-  ANDed.
+  contain `width`, `height`, `pointer`, `contrast`, `motion`, and `platform`;
+  fields are ANDed.
   `width` accepts `from` and `below` using the five fixed names and MUST contain
   one or both. `from` is inclusive, `below` is exclusive, either edge may be
   omitted but not both, and a bounded width MUST resolve to `from < below`.
   `height` accepts only `{below: 500}`: a viewport height below 500, exclusive,
   the height edge of the FR9 compact definition. `pointer` accepts `coarse | fine`; `contrast` accepts
   `more | less | no-preference`; `motion` accepts `reduce | no-preference`.
+  `platform` accepts `web | ios | android` and names the Astryx surface the theme
+  renders on, not the device's operating system: `web` is `@astryxdesign/core`
+  in a browser on any device, a phone's browser included, and `ios` and
+  `android` are native apps on those platforms, under the platform names of
+  `spec:AST-082` FR5. On the web, `platform: 'web'` always matches and adds no
+  media feature, so a rule whose only field is `platform: 'web'` emits its block
+  with no media query in its place in the rule order, and a rule that names
+  `ios` or `android` never matches and emits no CSS. A native platform matches
+  only its own name.
   Future environment fields require explicit additions to this closed vocabulary.
 - **FR3 — Rules are named objects.** `adaptations.rules` contains
   `{when, value}` objects, not positional tuples. Empty `when` is invalid. A value
@@ -186,9 +195,13 @@ A breakpoint map alone emits no CSS. Only rules with adaptation values do.
   size numbers of its own. A resolver that also needs a coarse pointer ANDs
   that with compact. Compact governs only the choice of a presentation, such as
   a sheet in place of a popover; a layout width a caller picks, such as
-  AppShell's `mobileNav.breakpoint` (FR8), is not compact. Theme `adaptations`
-  stay web-only (`spec:AST-082` FR18); native reads the compact numbers from
-  the portable theme.
+  AppShell's `mobileNav.breakpoint` (FR8), is not compact. Native reads the
+  compact numbers from the portable theme, and a rule whose `platform` names a
+  native platform is that platform's part of `adaptations`: the native
+  platform applies it in its place in the rule order (FR6) and evaluates its
+  other fields on the device, width and height in the units above, a touch
+  screen as a coarse pointer, and contrast and motion from the system settings.
+  The rest of `adaptations` stays web-only (`spec:AST-082` FR18).
 - **IR1 — Normalize and reject atomically.** One path validates width breakpoints,
   named condition fields, width ranges, theme extension, enrolled local-token
   names, and concrete expanded values for both `defineTheme` and
@@ -227,7 +240,8 @@ A breakpoint map alone emits no CSS. Only rules with adaptation values do.
 
 - Adaptations use viewport-width, viewport-height, primary-pointer,
   contrast-preference, and reduced-motion queries within Astryx's browser support floor; there is no
-  JavaScript styling fallback.
+  JavaScript styling fallback. `platform` needs no browser feature: the web
+  resolves it when the theme compiles.
 - Real Chromium MUST verify conditions, nesting, AppShell agreement, and first
   paint. Real Safari MUST verify exclusive width edges and primary-pointer
   classification; Playwright WebKit alone is not Safari evidence.
@@ -260,21 +274,26 @@ ContextMenu and MoreMenu consumer docs describe it as "768px and below": a coars
 second the bottom sheet; the release note for that change names `presentation`
 as the way to keep a surface. `PortableTheme` carries no compact definition, and `@astryxdesign/native` has no compact resolver yet; it adopts FR9 when it gains one.
 
+FR2 gap: `when` accepts no `platform` field. FR9 gap: `spec:AST-082` FR18
+places all of `adaptations` in the web part, so `PortableTheme` carries no
+platform rules.
+
 ## Verification
 
-| Contract          | Verification                                                  | Representative states                                                                                                                                                                                                                               | Failure signal                                                                                                                                                                                                                 |
-| ----------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| FR1–FR3           | Width-breakpoint and condition matrix plus browser boundaries | defaults/overrides; from/below/range; pointer/contrast/motion; multi-field AND; empty/no rules                                                                                                                                                      | A point acts as an upper bound, intervals gap/overlap, fields OR together, or an unused map emits CSS.                                                                                                                         |
-| FR4–FR7           | Shared resolver, surface, cascade-order, and extension tests  | enrolled/unenrolled local tokens; incomplete scales; finite built-ins; open primitive values absent from root; root-enrolled and rule-only custom values; unresolved shared results; later generated vs earlier explicit leaves; surface collisions | A rule enrolls a local or component value, a valid open value requires a dummy root rule, adaptation validation diverges from root validation, an unresolved result becomes a permanent exemption, or inherited order is lost. |
-| FR8               | Theme/AppShell integration                                    | all names/`none`; SSR hint; no/nearest/root/nested theme; exact boundaries                                                                                                                                                                          | AppShell uses the wrong map, equality, or scope.                                                                                                                                                                               |
-| FR2 (height), FR9 | Condition matrix plus resolver tests on web and native        | width 767/768 at height 800; width 1024 at height 499/500; overridden `md`; Selector `adaptive`; the web touch resolver; a native resolver                                                                                                          | A resolver with its own size numbers or an inclusive edge, a native resolver using platform size classes or different numbers, or a `height` value other than `below: 500` accepted                                            |
-| IR1–IR3           | Runtime/build and CLI positive/negative fixtures              | invalid map/range/field; source axis metadata; duplicate `when`; root-restoring rules; finite/open/unresolved component domains; declaration targets; root-enrolled and rule-only custom values; non-CSS token reads                                | Invalid input writes output, root and adaptation component validation disagree, an independently valid value is forced into root, an adaptation conditionally enrolls a custom value, or tooling misses a rule-only value.     |
-| IR4               | Generated-module import and size tests                        | no rules/rules; source/built parent and child; generative/local-token metadata                                                                                                                                                                      | Breakpoints, rules, order, or metadata disappear; extension diverges; CSS text enters the module; or resolved layers duplicate.                                                                                                |
+| Contract            | Verification                                                                | Representative states                                                                                                                                                                                                                               | Failure signal                                                                                                                                                                                                                                                |
+| ------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FR1–FR3             | Width-breakpoint and condition matrix plus browser boundaries               | defaults/overrides; from/below/range; pointer/contrast/motion; multi-field AND; empty/no rules                                                                                                                                                      | A point acts as an upper bound, intervals gap/overlap, fields OR together, or an unused map emits CSS.                                                                                                                                                        |
+| FR4–FR7             | Shared resolver, surface, cascade-order, and extension tests                | enrolled/unenrolled local tokens; incomplete scales; finite built-ins; open primitive values absent from root; root-enrolled and rule-only custom values; unresolved shared results; later generated vs earlier explicit leaves; surface collisions | A rule enrolls a local or component value, a valid open value requires a dummy root rule, adaptation validation diverges from root validation, an unresolved result becomes a permanent exemption, or inherited order is lost.                                |
+| FR8                 | Theme/AppShell integration                                                  | all names/`none`; SSR hint; no/nearest/root/nested theme; exact boundaries                                                                                                                                                                          | AppShell uses the wrong map, equality, or scope.                                                                                                                                                                                                              |
+| FR2 (platform), FR9 | Condition matrix, theme CSS output, built-module, and native resolver tests | `web`, `ios`, and `android` alone and ANDed with `width` and `pointer`; a rule with only `platform: 'web'`; rules naming each native platform in rule order; source and built bases with platform rules                                             | A rule naming `ios` or `android` emits CSS, a `web` rule gains a media query or leaves its place in the order, a native platform applies another platform's rule or skips its own, `platform` ORs with other fields, or a built base loses its platform rules |
+| FR2 (height), FR9   | Condition matrix plus resolver tests on web and native                      | width 767/768 at height 800; width 1024 at height 499/500; overridden `md`; Selector `adaptive`; the web touch resolver; a native resolver                                                                                                          | A resolver with its own size numbers or an inclusive edge, a native resolver using platform size classes or different numbers, or a `height` value other than `below: 500` accepted                                                                           |
+| IR1–IR3             | Runtime/build and CLI positive/negative fixtures                            | invalid map/range/field; source axis metadata; duplicate `when`; root-restoring rules; finite/open/unresolved component domains; declaration targets; root-enrolled and rule-only custom values; non-CSS token reads                                | Invalid input writes output, root and adaptation component validation disagree, an independently valid value is forced into root, an adaptation conditionally enrolls a custom value, or tooling misses a rule-only value.                                    |
+| IR4                 | Generated-module import and size tests                                      | no rules/rules; source/built parent and child; generative/local-token metadata                                                                                                                                                                      | Breakpoints, rules, order, or metadata disappear; extension diverges; CSS text enters the module; or resolved layers duplicate.                                                                                                                               |
 
 ## Decision log
 
-The decisions below were approved by `cixzhang` as part of this current accepted
-specification.
+Each decision below names its decider. DEC-1 to DEC-6 were approved by
+`cixzhang` as part of this current accepted specification.
 
 ### DEC-1 — Use adaptations with width-specific breakpoints
 
@@ -355,6 +374,22 @@ from drifting apart.
 
 Rejected: mapping compact to each platform's size classes, which makes the
 same screen compact on one platform and not another.
+
+### DEC-7 — Platform is a condition, naming the Astryx surface
+
+**Reference:** `spec:AST-012/DEC-7`
+**Decider:** `imdreamrunner`, `2026-12-09`
+
+A theme keeps one identity on every platform and still sets values that belong
+to one platform, such as control heights and text sizes that follow iOS or
+Android. A `platform` field in `when` does that inside the existing rule
+cascade: it ANDs with the other fields, keeps rule order as precedence, and
+reaches child themes through `extends`. It names the Astryx surface rather than
+the operating system, so a phone's browser stays on the web and web output never
+depends on the device's operating system.
+
+Rejected: a separate per-platform token map beside `adaptations`, because it
+would need its own precedence and extension rules.
 
 ## Open questions
 
