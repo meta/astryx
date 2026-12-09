@@ -643,7 +643,7 @@ export function TouchDateTimeField({
       ? null
       : clampIndex(anchoredMonthIndex, minMonthIndex, maxMonthIndex),
   );
-  // Counts the opens, so each open mounts the month grid on its anchor.
+  // Each open remounts the month grid on its anchor month.
   const [openCount, setOpenCount] = useState(0);
   // min/max can narrow underneath the mounted sheet. Keep the visible month in
   // range during render, so no commit shows an out-of-range month; the month
