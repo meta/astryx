@@ -655,7 +655,10 @@ export async function createProgram({argv} = {}) {
       '--zh',
       'Simplified Chinese for component reads and for docs topics that have a translation (English otherwise)',
     )
-    .option('--dense', 'Token-efficient dense text for component <Name> and docs <topic> reads')
+    .option(
+      '--dense',
+      'Dense text for component <Name> and docs <topic> reads, for a doc that has a dense variant (the default text otherwise)',
+    )
     .addOption(
       new Option(
         '--lang <locale>',

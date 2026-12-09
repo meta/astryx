@@ -76,7 +76,7 @@ export const doc = {
       name: 'options.dense',
       type: 'boolean',
       description:
-        'Return the token-efficient dense doc variant. It is written to be read whole, so it returns the whole doc.',
+        "Return the topic's dense variant when it has one, and the default text when it has none. A dense variant is written to be read whole, so it returns the whole doc.",
     },
     {
       name: 'options.list',
