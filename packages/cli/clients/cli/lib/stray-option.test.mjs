@@ -199,16 +199,32 @@ describe('the run as meant', () => {
       '--verbose',
     ]);
     expect(runs(a)).toEqual([]);
-    expect(a?.message).toBe(
-      "unknown option '--verbose': component takes --list, --props, --category and --json.",
+    expect(a?.message).toMatch(
+      /^unknown option '--verbose': component takes --list, --props, --category and --json; global options: \S.* help\.$/,
     );
     expect(a?.suggestions.at(-1)?.name).toMatch(/component --help$/);
   });
 
   it("names a group's subcommands", () => {
     const {theme} = program();
-    expect(answer(theme, '--bogus', ['theme', '--bogus'])?.message).toBe(
-      "unknown option '--bogus': theme takes --json, or a subcommand: list, build.",
+    expect(answer(theme, '--bogus', ['theme', '--bogus'])?.message).toMatch(
+      /^unknown option '--bogus': theme takes --json, or a subcommand: list, build; global options: \S.* help\.$/,
+    );
+  });
+
+  it('names no global options where the program has none but --json', () => {
+    const root = new Command('astryx');
+    root.option('--json', 'JSON');
+    const read = root.command('read').option('--list', 'list');
+    expect(answer(read, '--bogus', ['read', '--bogus'])?.message).toBe(
+      "unknown option '--bogus': read takes --list and --json.",
+    );
+  });
+
+  it('names no global options at the top level, which lists them itself', () => {
+    const {root} = program();
+    expect(answer(root, '--bogus', ['--bogus'])?.message).not.toContain(
+      'global options',
     );
   });
 });
