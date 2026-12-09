@@ -767,9 +767,9 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
   velocity, and its commit point is halfway from its lowest detent to closed. A
   release past its measured flick speed lands on the first position at or past
   its projection, at least its next one. So a short fast flick at its lowest
-  detent closes it (`component:BottomSheet` FR19). When the owner refuses the
-  close and sets `isClosePending` while its confirmation asks, the sheet waits
-  at its peek instead of springing back (`component:BottomSheet` FR21). A row swipe keeps
+  detent closes it (`component:BottomSheet` FR19). When the sheet asks before
+  the close (`renderConfirmation`), it waits at its peek instead of springing
+  back while its confirmation asks (`component:BottomSheet` FR21). A row swipe keeps
   `spec:AST-057`'s own release rule.
 - **FR37 — Moving back cancels.** A release whose velocity points back
   toward the start MUST cancel, whatever the travel so far.
@@ -844,7 +844,9 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
   `presentation`, released as `'popover'`, which `presentation="popover"`
   keeps without the lift (FR33); and `module:DropdownMenu/useMenuPress`'s
   released 500 ms `longPressDelayMs`, which a caller keeps by passing it
-  (FR29).
+  (FR29). `component:DateRangeInput` FR7 moves one more: under a coarse
+  pointer its omitted `presentation` opens a bottom sheet in place of the
+  released Popover, which `presentation="popover"` keeps.
   This replaces `component:Selector` DEC-1's width-and-pointer query with the
   FR13 rule for `adaptive`.
 

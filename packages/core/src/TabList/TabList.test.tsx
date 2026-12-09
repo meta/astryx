@@ -1808,6 +1808,27 @@ describe('TabList overflow (scroll)', () => {
     }
   });
 
+  it('draws every tab’s focus ring inside the tab, and the TabMenu trigger’s', async () => {
+    const user = userEvent.setup();
+    render(
+      <TabList value="a" onChange={() => {}}>
+        <Tab value="a" label="Alpha" />
+        <Tab value="b" label="Beta" />
+        <TabMenu label="More" options={[{value: 'c', label: 'Gamma'}]} />
+      </TabList>,
+    );
+    const tab = document.querySelector('[data-tab-value="a"]') as HTMLElement;
+    // A keyboard focus, so the ring shows.
+    await user.tab();
+    expect(document.activeElement).toBe(tab);
+    expect(tab.matches(':focus-visible')).toBe(true);
+    expect(getComputedStyle(tab).outlineOffset).toBe(
+      'calc(0px - var(--focus-outline-width) - 2px)',
+    );
+    const trigger = document.querySelector('[data-tab-menu]') as HTMLElement;
+    expect(trigger.className).toContain('tabFocusRing__tabFocusRing.inside');
+  });
+
   it('does not hand focus to an arrow, which is hidden from assistive tech', () => {
     const {container, strip} = renderStrip();
     fakeScrollBox(strip, {scrollWidth: 600, clientWidth: 300});
