@@ -241,7 +241,7 @@ astryx docs principles --dense # design rules, anti-patterns, xstyle, tokens
 astryx docs tokens # spacing, color, radius, typography, shadow
 astryx docs theme --dense # theme provider, light/dark, overrides
 astryx component --list # every component's name and import
-astryx template # available page and block templates, one line each
+astryx template # page and block template ids, one line per category
 ON DEMAND:
 astryx docs <topic> --index # section index: one line per section, with its key
 astryx docs <topic> <section> # one section, by key or title
