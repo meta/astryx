@@ -432,9 +432,6 @@ without dropping the active theme's Section default.
   that constraint is good"; 04:26:03 PT: "It should not exceed container
   padding".
 
-INV13 gap: under `bleed`, `outset`, `outsetStart` or `outsetEnd`, a clipping
-host cuts an edge tab's standard focus ring (`component:TabList` AR2 gap).
-
 - **INV14 — An edge amount follows the item's own inset, never a spacing
   token.** An edge item moves by the inset its own padding sets at that logical
   edge, including a theme's padding override on its target (DEC-2), so the move

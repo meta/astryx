@@ -6,9 +6,7 @@
  *   report and RTL reports a touched-components run wrote
  * @output `scope`: GitHub step outputs naming what each suite audits.
  *   `report`: touched-components.json, one row per touched component with a
- *   pass/fail/changed/reverify/not-run result for each suite (reverify: an
- *   applicable RTL check contradicts a verified-N/A reason, and every
- *   applicable check passes), for the pull-request
+ *   pass/fail/changed/not-run result for each suite, for the pull-request
  *   comment; a step summary; exit 1 when visual or accessibility failed
  *   (RTL findings are soft, as in pr-rtl).
  * @position Default pull-request check (spec:AST-030 FR12). It audits the
@@ -420,15 +418,10 @@ export function rtlResult(identity, reports, stepOutcome = null) {
   if (coverage?.status === 'coverage-gap') {
     return {result: 'fail', detail: 'RTL coverage-gap'};
   }
-  // A verified-N/A reason that an applicable check now contradicts needs a new
-  // look when every applicable check passes; a failing check still fails.
+  // A verified-N/A reason that an applicable check now contradicts fails until
+  // the entry is removed or replaced, even when that check passes.
   if (coverage?.status === 'stale-verified-na') {
-    const failing = mine.filter(
-      result => result.verdict !== 'pass' && result.verdict !== 'N-A',
-    );
-    return failing.length > 0
-      ? {result: 'fail', detail: `${failing.length} RTL check(s) failed`}
-      : {result: 'reverify', detail: 'RTL stale-verified-na'};
+    return {result: 'fail', detail: 'RTL stale-verified-na'};
   }
   if (mine.length === 0) {
     return stepOutcome === 'failure'
