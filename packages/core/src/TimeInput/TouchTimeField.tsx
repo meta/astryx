@@ -91,6 +91,14 @@ import english from '../i18n/generated-english/TimeInput/TouchTimeField.generate
 
 registerEnglishFallback(english);
 
+// The keys that open a combobox's popup. Alt+ArrowDown arrives as ArrowDown.
+const SHEET_OPEN_KEYS: ReadonlySet<string> = new Set([
+  'Enter',
+  ' ',
+  'ArrowDown',
+  'ArrowUp',
+]);
+
 const sizeStyles = stylex.create({
   sm: {minWidth: 120},
   md: {minWidth: 120},
@@ -426,9 +434,21 @@ export function TouchTimeField({
             : chainEventHandlers(openSheet, onClickProp)
         }
         // Enter would submit a surrounding form while disabled (FR2).
+        // The opener keys of a combobox open the sheet, so a keyboard user
+        // can reach the wheels.
         onKeyDown={chainEventHandlers((e: KeyboardEvent<HTMLInputElement>) => {
-          if (isEffectivelyDisabled && e.key === 'Enter') {
+          if (isEffectivelyDisabled) {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+            }
+            return;
+          }
+          if (e.nativeEvent.isComposing) {
+            return;
+          }
+          if (SHEET_OPEN_KEYS.has(e.key)) {
             e.preventDefault();
+            openSheet();
           }
         }, controlProps.onKeyDown)}
         placeholder={placeholder}

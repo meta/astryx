@@ -117,6 +117,60 @@ describe('TimeInput presentation', () => {
     expect(screen.getByRole('listbox', {name: 'Minute'})).toBeInTheDocument();
   });
 
+  it.each([
+    ['Enter', 'Enter', {}],
+    ['Space', ' ', {}],
+    ['ArrowDown', 'ArrowDown', {}],
+    ['ArrowUp', 'ArrowUp', {}],
+    ['Alt+ArrowDown', 'ArrowDown', {altKey: true}],
+  ])(
+    'bottom-sheet: %s on the focused field opens the wheels on a fine pointer',
+    (_name, key, modifiers) => {
+      stubPointer(false);
+      render(
+        <TimeInput
+          label="Start"
+          presentation="bottom-sheet"
+          onChange={() => {}}
+        />,
+      );
+      const input = screen.getByRole('combobox', {name: 'Start'});
+      input.focus();
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.keyDown(input, {key, ...modifiers});
+      expect(input).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByRole('listbox', {name: 'Hour'})).toBeInTheDocument();
+    },
+  );
+
+  it('bottom-sheet: opener keys do not open a disabled field, and other keys do nothing', () => {
+    stubPointer(false);
+    const {rerender} = render(
+      <TimeInput
+        label="Start"
+        presentation="bottom-sheet"
+        onChange={() => {}}
+      />,
+    );
+    const input = screen.getByRole('combobox', {name: 'Start'});
+    fireEvent.keyDown(input, {key: 'a'});
+    fireEvent.keyDown(input, {key: 'Tab'});
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+    rerender(
+      <TimeInput
+        label="Start"
+        presentation="bottom-sheet"
+        isDisabled
+        onChange={() => {}}
+      />,
+    );
+    for (const key of ['Enter', ' ', 'ArrowDown', 'ArrowUp']) {
+      fireEvent.keyDown(input, {key});
+    }
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('listbox', {name: 'Hour'})).toBeNull();
+  });
+
   it('bottom-sheet: a disabled field stays focusable and inert (AST-085 FR1, FR2)', () => {
     stubPointer(false);
     const onClick = vi.fn();
