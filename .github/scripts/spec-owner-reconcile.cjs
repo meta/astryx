@@ -478,6 +478,19 @@ async function reconcileWithinBudget({
     core.info(
       `Run ${context.runId} is too large to decide; it restored the success of run ${earlier.runId.toString()} for this head.`,
     );
+    // The run's page is what the status links to: it names the decision it
+    // restored.
+    if (typeof core.summary?.addRaw === 'function') {
+      try {
+        await core.summary
+          .addRaw(
+            `This run reached its request budget, so it read only part of the pull request. It restored the spec success that [run ${earlier.runId.toString()}](${earlier.status.target_url}) decided for ${headSha.slice(0, 7)}: no owner's \`/revoke-spec\` or review and no review dismissal came after it.\n`,
+          )
+          .write();
+      } catch (error) {
+        core.warning(`Could not write the gate details: ${error.message}`);
+      }
+    }
     await restoreNewerStatus(headSha);
     return true;
   }
@@ -1053,11 +1066,13 @@ async function reconcileWithinBudget({
   // decision to a maintainer's dispatch. An `/approve-spec` run first tries
   // to restore the head's earlier success (`restoreEarlierApproval`).
   budget.onExceeded = async () => {
+    if (!(await isPublishable(initialHead))) return;
+    if (await restoreEarlierApproval(initialHead)) return;
+    // Said only when the run writes "too large", so a restored success never
+    // links to a run that asks for a dispatch.
     core.warning(
       `Stopped after ${requestCount()} GitHub API requests: this pull request is too large to reconcile automatically. Run the Review signal workflow with pr=${pullNumber} to decide it.`,
     );
-    if (!(await isPublishable(initialHead))) return;
-    if (await restoreEarlierApproval(initialHead)) return;
     await createStatus({
       sha: initialHead,
       context: GATE_STATUS_CONTEXT,

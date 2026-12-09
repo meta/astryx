@@ -2008,6 +2008,15 @@ describe('spec owner workflow reconciliation', () => {
             state: 'success',
             target_url: canonicalRunUrl(repository, '100', '1'),
           });
+          // Its page names the run it restored and asks for no dispatch.
+          expect(harness.state.summary).toContain(
+            canonicalRunUrl(repository, '99', '1'),
+          );
+          expect(
+            harness.state.calls.some(call =>
+              call.startsWith('warning:Stopped after'),
+            ),
+          ).toBe(false);
           expect(latestReviewGate(harness.state)).toMatchObject({
             state: 'success',
           });
