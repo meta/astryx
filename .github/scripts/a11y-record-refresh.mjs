@@ -270,10 +270,16 @@ function sorted(values) {
 
 /**
  * @param {string[]} args
- * @param {{durations?: string}} [options] the record's path (the
- *   repository's by default)
+ * @param {{durations?: string, gh?: (args: string[]) => string}} [options]
+ *   the record's path (the repository's by default) and the `gh` runner
  */
-export function main(args, {durations = DURATIONS} = {}) {
+export function main(
+  args,
+  {
+    durations = DURATIONS,
+    gh = ghArgs => execFileSync('gh', ghArgs, {encoding: 'utf8'}),
+  } = {},
+) {
   const [command] = args;
   const option = (/** @type {string} */ name) =>
     args.includes(name) ? args[args.indexOf(name) + 1] : undefined;
@@ -325,8 +331,6 @@ export function main(args, {durations = DURATIONS} = {}) {
   }
   const runUrl = option('--run-url');
   if (command === 'pr' && runUrl && reasonsFile) {
-    const gh = (/** @type {string[]} */ ghArgs) =>
-      execFileSync('gh', ghArgs, {encoding: 'utf8'});
     const {action, url} = openOrRefresh(gh, {
       title: TITLE,
       body: prBody({

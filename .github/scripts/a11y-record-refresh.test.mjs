@@ -86,6 +86,10 @@ describe('the accessibility contract record refresh workflow', () => {
     expect(found).toBe(0);
     for (const step of job.steps.slice(1))
       expect(step.if, step.name ?? step.uses).toBeTruthy();
+    for (const id of ['run', 'check'])
+      expect(job.steps.find(step => step.id === id).if).toBe(
+        "steps.legs.outputs.count != '0'",
+      );
     const setup = job.steps.filter(step =>
       /actions\/checkout|\.\/\.github\/actions\/setup/.test(step.uses ?? ''),
     );
@@ -328,6 +332,47 @@ describe('the regenerate command and the pull request body', () => {
     }
   });
 
+  it('opens or refreshes the one pull request on its fixed branch', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'a11y-refresh-'));
+    const reasonsFile = path.join(dir, 'reasons.json');
+    fs.writeFileSync(
+      reasonsFile,
+      JSON.stringify(
+        refreshReasons({recorded: {seconds: {}}, log: run(['A'])}),
+      ),
+    );
+    const calls = [];
+    const gh = ghArgs => {
+      calls.push(ghArgs);
+      return ghArgs[1] === 'list' ? '[]' : 'https://example.invalid/pr/1\n';
+    };
+    const log = console.log;
+    console.log = () => {};
+    try {
+      expect(
+        main(
+          [
+            'pr',
+            '--run-url',
+            'https://example.invalid/run',
+            '--reasons',
+            reasonsFile,
+          ],
+          {gh},
+        ),
+      ).toBe(0);
+    } finally {
+      console.log = log;
+      fs.rmSync(dir, {recursive: true, force: true});
+    }
+    expect(calls.map(call => call.slice(0, 2))).toEqual([
+      ['pr', 'list'],
+      ['pr', 'create'],
+    ]);
+    for (const call of calls)
+      expect(call[call.indexOf('--head') + 1]).toBe(BRANCH);
+  });
+
   it('names the heaviest unrecorded files in the pull request body', () => {
     const names = Array.from({length: 20}, (_, i) => `C${i}`);
     const seconds = Object.fromEntries(
@@ -398,6 +443,16 @@ describe('the regenerated record', () => {
     expect(factors).toEqual([2]);
     expect(next.tests).toEqual(record.tests);
     expect(next.seconds).toEqual(record.seconds);
+  });
+
+  it('keeps a file at the sum of its tests when the run measured only some of them', () => {
+    // Only A's first test ran; its second keeps its recorded 20 s.
+    const record = {
+      seconds: {[spec('A')]: 30},
+      tests: {[`${spec('A')}${D}one`]: 10, [`${spec('A')}${D}two`]: 20},
+    };
+    const {record: next} = regenerate(record, line(1, spec('A'), 'one', 10));
+    expect(next.seconds[spec('A')]).toBe(30);
   });
 
   it('keeps a recorded test that moved only a little', () => {
