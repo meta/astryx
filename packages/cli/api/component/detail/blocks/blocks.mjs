@@ -33,15 +33,28 @@ export async function componentDetailBlocks(componentName, cwd, ownerPackage) {
   });
 
   // Examples: blocks in the component's own directory, or
-  // componentsUsed match for sub-components without a directory.
-  const ownDir = allBlocks.filter((/** @type {any} */ b) => path.basename(b.category) === componentName);
-  const examples = ownDir.length > 0
-    ? ownDir
-    : allBlocks.filter(b => b.componentsUsed?.some(c => c === componentName));
+  // componentsUsed match for sub-components without a directory, plus the
+  // blocks that name the component in alsoExampleFor or alsoShowcaseFor.
+  const ownDir = allBlocks.filter(
+    (/** @type {any} */ b) => path.basename(b.category) === componentName,
+  );
+  const primary =
+    ownDir.length > 0
+      ? ownDir
+      : allBlocks.filter(b => b.componentsUsed?.some(c => c === componentName));
+  const alsoShowcase = allBlocks.filter(b =>
+    b.alsoShowcaseFor?.includes(componentName),
+  );
+  const alsoExample = allBlocks.filter(b =>
+    b.alsoExampleFor?.includes(componentName),
+  );
+  const examples = [...new Set([...primary, ...alsoExample, ...alsoShowcase])];
   const exampleSet = new Set(examples.map(b => b.dirName));
 
-  // Showcase: the single hero example from the examples list.
-  const showcaseBlock = examples.find(b => b.isShowcase) || null;
+  // Showcase: the single hero example from the examples list, else a block
+  // that names the component in alsoShowcaseFor.
+  const showcaseBlock =
+    examples.find(b => b.isShowcase) || alsoShowcase[0] || null;
 
   // Related: everything else that uses this component but isn't
   // primarily about it (e.g. a Dialog block that has a Button).
