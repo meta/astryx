@@ -546,6 +546,7 @@ export const DEFERRED_LOADS = [
   ['Text/cutTextOnKeyboardFocus.tsx', './cutText'],
   ['Timestamp/Timestamp.tsx', './TimestampHoverCard'],
   ['Toast/useToast.tsx', './ToastViewport'],
+  ['Toast/useToast.tsx', 'retrySpecifier'],
   ['Tokenizer/Tokenizer.tsx', './TokenizerBottomSheet'],
 ];
 
