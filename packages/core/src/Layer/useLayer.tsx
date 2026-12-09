@@ -775,7 +775,10 @@ export interface LayerPostAdjustSignal {
 
 /** A caller's adjustment of an anchored layer, computed from the layer's boxes. */
 export interface LayerPostAdjust {
-  /** The inner element the adjustment follows, or null for none. */
+  /**
+   * The inner element the adjustment follows, or null for none: the layer
+   * then keeps its own placement.
+   */
   readonly getTarget: () => HTMLElement | null;
   /**
    * The distance from the layer's block-start edge to the point that sits on
@@ -790,17 +793,30 @@ const ALIGN_SIZE_PROPERTY = '--_layer-align-size';
 /**
  * A postAdjust layer's block placement: the offset's point on the anchor's
  * block centre, clamped between the block-start gutter and the room above
- * the block-end gutter or the software keyboard. The
- * browser resolves it again whenever it places the layer, so a scroll moves
- * it with no read. It takes no position fallback: it slides inside the room.
+ * the block-end gutter or the software keyboard. The browser resolves it
+ * again whenever it places the layer, so a scroll moves it with no read. It
+ * takes no position fallback: it slides inside the room. Written only while
+ * the caller returns an offset; with none the layer keeps its own placement.
  */
-const POST_ADJUST_PLACEMENT: React.CSSProperties = {
-  insetBlockStart: `clamp(${layerViewportInset.gutterBlock}, calc(anchor(center) - var(${ALIGN_OFFSET_PROPERTY}, 0px)), calc(100% - var(${ALIGN_SIZE_PROPERTY}, 0px) - max(${layerViewportInset.gutterBlock}, var(--_layer-keyboard-inset-block-end, 0px))))`,
-  insetBlockEnd: 'auto',
-  marginBlockStart: 0,
-  marginBlockEnd: 0,
-  positionTryFallbacks: 'none',
-};
+const POST_ADJUST_PLACEMENT: ReadonlyArray<readonly [string, string]> = [
+  [
+    'inset-block-start',
+    `clamp(${layerViewportInset.gutterBlock}, calc(anchor(center) - var(${ALIGN_OFFSET_PROPERTY})), calc(100% - var(${ALIGN_SIZE_PROPERTY}) - max(${layerViewportInset.gutterBlock}, var(--_layer-keyboard-inset-block-end, 0px))))`,
+  ],
+  ['inset-block-end', 'auto'],
+  ['margin-block-start', '0px'],
+  ['margin-block-end', '0px'],
+  ['position-try-fallbacks', 'none'],
+];
+
+/** Removes a postAdjust's offset and placement, so the layer places itself. */
+function clearPostAdjust(layer: HTMLElement): void {
+  layer.style.removeProperty(ALIGN_OFFSET_PROPERTY);
+  layer.style.removeProperty(ALIGN_SIZE_PROPERTY);
+  for (const [property] of POST_ADJUST_PLACEMENT) {
+    layer.style.removeProperty(property);
+  }
+}
 
 /** An element's top from its layout offsets, so no transform changes it. */
 function layoutTop(element: HTMLElement): number {
@@ -856,11 +872,14 @@ function writePostAdjust(
           targetBlockSize: target.offsetHeight,
         });
   if (offset == null) {
-    layer.style.removeProperty(ALIGN_OFFSET_PROPERTY);
-  } else {
-    layer.style.setProperty(ALIGN_OFFSET_PROPERTY, `${offset}px`);
+    clearPostAdjust(layer);
+    return;
   }
+  layer.style.setProperty(ALIGN_OFFSET_PROPERTY, `${offset}px`);
   layer.style.setProperty(ALIGN_SIZE_PROPERTY, `${layerBlockSize}px`);
+  for (const [property, value] of POST_ADJUST_PLACEMENT) {
+    layer.style.setProperty(property, value);
+  }
 }
 
 /**
@@ -2414,21 +2433,20 @@ function useLayerImplementation(
     [handleBeforeToggle],
   );
 
-  // An anchored layer that would run under the software keyboard keeps its
-  // block-start edge and ends clear of the keyboard.
-  // Declared before the keyboard clearance, so a postAdjust read lands before
-  // the clearance's read of a layer opened with a keyboard up.
   // A scroll only moves an anchored layer by the scroll distance: the browser
   // keeps the `anchor()` insets it resolved at the last placement, so a
   // clamped inset does not follow the scroll. At each scroll stop the layer
   // is placed afresh (`placeAfresh`), which reads no box and writes no
-  // position. Nothing reads or forces layout during the scroll. A layer with
-  // a postAdjust reads its boxes once here, before its first paint, and again
-  // when its size changes; never on scroll.
-  // Effect: syncs the browser's last placement of the layer with the scroll
-  // position at each scroll stop, and a postAdjust with the layer's size. The
-  // listeners are bound while the layer is open and removed when it closes,
-  // unmounts or is remounted by a moved render call (`mountGeneration`).
+  // position. Nothing reads or forces layout during the scroll. A postAdjust
+  // reads the layer's boxes before the first paint and when the layer's size
+  // changes, never on scroll. This runs before the keyboard clearance below,
+  // so its read lands before the clearance reads a layer that opens with a
+  // keyboard up.
+  // Effect: synchronizes the open layer with the page's scroll-stop events
+  // and the layer's ResizeObserver reports. Not a callback, ref callback or
+  // CSS because those events arrive while the layer stays open, and the
+  // listeners must end when it closes, unmounts or is remounted by a moved
+  // render call (`mountGeneration`).
   useIsomorphicLayoutEffect(() => {
     if (!isOpen || mode !== 'context') {
       return;
@@ -2479,6 +2497,9 @@ function useLayerImplementation(
       isBound = false;
       stopResize?.();
       stopScrollStop();
+      if (adjustment != null) {
+        clearPostAdjust(layer);
+      }
     };
   }, [
     isOpen,
@@ -2489,6 +2510,8 @@ function useLayerImplementation(
     onAdjustedRef,
   ]);
 
+  // An anchored layer that would run under the software keyboard keeps its
+  // block-start edge and ends clear of the keyboard.
   const {
     cap: keyboardCap,
     lift: keyboardLift,
@@ -2635,9 +2658,6 @@ function useLayerImplementation(
               ...(clearFallbacks
                 ? {alignSelf: anchorClearAlignment(placement)}
                 : {}),
-              ...(hasPostAdjust && positioning === 'anchor'
-                ? POST_ADJUST_PLACEMENT
-                : {}),
             };
 
       const clearance = offset ? toCssLength(offset) : null;
@@ -2745,7 +2765,6 @@ function useLayerImplementation(
     [
       anchorId,
       declaredInset,
-      hasPostAdjust,
       id,
       keepsAnchorClear,
       keyboardCap,

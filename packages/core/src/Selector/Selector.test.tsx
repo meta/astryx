@@ -718,7 +718,7 @@ describe('Selector', () => {
       });
       const style = popover.getAttribute('style') ?? '';
       expect(style).toContain(
-        'calc(anchor(center) - var(--_layer-align-offset, 0px))',
+        'calc(anchor(center) - var(--_layer-align-offset))',
       );
       expect(style).toContain('var(--_layer-keyboard-inset-block-end, 0px)');
       expect(style).toContain('position-try-fallbacks: none');
