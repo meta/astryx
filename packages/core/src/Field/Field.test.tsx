@@ -16,6 +16,7 @@ import {Field} from './Field';
 import {FieldStatus} from '../FieldStatus/FieldStatus';
 import {FormLayoutContext} from '../FormLayout/FormLayoutContext';
 import {__resetLiveRegionsForTest} from '../hooks/useAnnounce';
+import {colorVars} from '../theme/tokens.stylex';
 
 const testStyles = stylex.create({
   root: {
@@ -35,6 +36,73 @@ afterEach(() => {
 });
 
 describe('Field', () => {
+  it.each([
+    {label: 'Email', isLabelHidden: false, marked: true, isGroupLabel: false},
+    {label: 'Email', isLabelHidden: true, marked: false, isGroupLabel: false},
+    {label: '', isLabelHidden: false, marked: false, isGroupLabel: false},
+    {label: '   ', isLabelHidden: false, marked: false, isGroupLabel: false},
+    {label: 'Options', isLabelHidden: false, marked: false, isGroupLabel: true},
+  ])(
+    'supplies the contextual edge only for a nonblank visible control label ($label, hidden=$isLabelHidden)',
+    ({label, isLabelHidden, marked, isGroupLabel}) => {
+      const {container} = render(
+        <Field
+          label={label}
+          inputID="cue-input"
+          isLabelHidden={isLabelHidden}
+          isGroupLabel={isGroupLabel}>
+          <input id="cue-input" />
+        </Field>,
+      );
+      const cue = getComputedStyle(container.querySelector('.astryx-field')!)
+        .getPropertyValue('--_field-labeled-border')
+        .trim();
+      if (marked) {
+        expect(cue).toBe(colorVars['--color-border-emphasized']);
+      } else {
+        expect(['', 'initial']).toContain(cue);
+      }
+    },
+  );
+
+  it('updates the internal label cue when the label is hidden', () => {
+    const {container, rerender} = render(
+      <Field label="Email" inputID="cue-input">
+        <input id="cue-input" />
+      </Field>,
+    );
+    expect(
+      getComputedStyle(container.querySelector('.astryx-field')!)
+        .getPropertyValue('--_field-labeled-border')
+        .trim(),
+    ).toBe(colorVars['--color-border-emphasized']);
+    rerender(
+      <Field label="Email" inputID="cue-input" isLabelHidden>
+        <input id="cue-input" />
+      </Field>,
+    );
+    expect(['', 'initial']).toContain(
+      getComputedStyle(container.querySelector('.astryx-field')!)
+        .getPropertyValue('--_field-labeled-border')
+        .trim(),
+    );
+  });
+
+  it('keeps the visible-label cue in horizontal-label layout', () => {
+    const {container} = render(
+      <FormLayoutContext value={{direction: 'horizontal-labels'}}>
+        <Field label="Email" inputID="cue-input">
+          <input id="cue-input" />
+        </Field>
+      </FormLayoutContext>,
+    );
+    expect(
+      getComputedStyle(container.querySelector('.astryx-field')!)
+        .getPropertyValue('--_field-labeled-border')
+        .trim(),
+    ).toBe(colorVars['--color-border-emphasized']);
+  });
+
   it.each(['sm', 'md', 'lg'] as const)(
     'provides a half-height overlap for an attached %s control',
     size => {

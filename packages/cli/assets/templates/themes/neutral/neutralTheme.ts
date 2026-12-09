@@ -279,6 +279,23 @@ export const neutralTheme = defineTheme({
   },
 
   components: {
+    field: {
+      base: {
+        // Only a visible single-control label supplies the contextual edge.
+        '--color-border-control': `var(--_field-labeled-border, light-dark(${neutral.light[55]}, ${neutral.dark[50]}))`,
+      },
+    },
+    // These shapes identify the control type and its unchecked state.
+    'checkbox-indicator': {
+      base: {
+        '--color-border-control': `light-dark(${neutral.light[55]}, ${neutral.dark[50]})`,
+      },
+    },
+    'radio-indicator': {
+      base: {
+        '--color-border-control': `light-dark(${neutral.light[55]}, ${neutral.dark[50]})`,
+      },
+    },
     // In dark mode, secondary text falls under 4.5:1 on the selected fill
     // and under its hover. Selected rows use the next stop that clears both.
     item: {

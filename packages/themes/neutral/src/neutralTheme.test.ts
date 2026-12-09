@@ -27,6 +27,68 @@ function contrastRatio(foreground: string, background: string): number {
 const lightDark = (light: string, dark: string) =>
   `light-dark(${light}, ${dark})`;
 
+describe('neutral contextual field borders', () => {
+  const {light, dark} = neutralPalettes.neutral;
+
+  it('restores the previous edge only within a visible single-control label', () => {
+    const field = neutralTheme.components?.field?.base;
+    expect(field?.['--color-border-control']).toBe(
+      `var(--_field-labeled-border, ${lightDark(light[55], dark[50])})`,
+    );
+    expect(neutralTheme.tokens['--color-border-emphasized']).toBe(
+      lightDark(light[85], dark[35]),
+    );
+    expect(generateThemeCSS(neutralTheme).component).toContain(
+      `var(--_field-labeled-border, ${lightDark(light[55], dark[50])})`,
+    );
+  });
+
+  it.each(['checkbox-indicator', 'radio-indicator'])(
+    'keeps the %s identifying edge independent of a surrounding label',
+    name => {
+      expect(
+        neutralTheme.components?.[name]?.base?.['--color-border-control'],
+      ).toBe(lightDark(light[55], dark[50]));
+    },
+  );
+
+  it.each([
+    {
+      mode: 'light',
+      foreground: light[0],
+      surface: light[100],
+      body: light[95],
+      fallback: light[55],
+    },
+    {
+      mode: 'dark',
+      foreground: dark[100],
+      surface: dark[15],
+      body: dark[10],
+      fallback: dark[50],
+    },
+  ])(
+    'keeps the visible label at 4.5:1 and the unlabeled fallback at 3:1 in $mode',
+    ({foreground, surface, body, fallback}) => {
+      for (const background of [surface, body]) {
+        expect(contrastRatio(foreground, background)).toBeGreaterThanOrEqual(
+          4.5,
+        );
+        expect(contrastRatio(fallback, background)).toBeGreaterThanOrEqual(3);
+      }
+    },
+  );
+
+  it('does not roll back independent focus or selection colors', () => {
+    expect(neutralTheme.tokens['--color-accent']).toBe(
+      lightDark(light[10], dark[95]),
+    );
+    expect(neutralTheme.tokens['--color-accent-muted']).toBe(
+      lightDark(light[85], dark[30]),
+    );
+  });
+});
+
 describe('neutral theme palette mappings', () => {
   it('keeps semantic and categorical tokens aligned with reviewed stops', () => {
     const mappings = {

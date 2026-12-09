@@ -23,7 +23,12 @@ import type {SizeValue} from '../utils/types';
 import {FieldLabel} from './FieldLabel';
 import {FieldStatus} from '../FieldStatus/FieldStatus';
 import {useFieldStatusAnnouncement} from '../FieldStatus/useFieldStatusAnnouncement';
-import {spacingVars, borderVars, sizeVars} from '../theme/tokens.stylex';
+import {
+  colorVars,
+  spacingVars,
+  borderVars,
+  sizeVars,
+} from '../theme/tokens.stylex';
 import type {IconType} from '../Icon';
 import {mergeProps} from '../utils/mergeProps';
 import {useDevWarning} from '../hooks/useDevWarning';
@@ -35,6 +40,12 @@ import {withTextDirection} from '../utils/textDirection';
 import type {FieldStatusPlacement} from './fieldStatusPlacement';
 
 const styles = stylex.create({
+  labelCue: {
+    '--_field-labeled-border': 'initial',
+  },
+  labeledControl: {
+    '--_field-labeled-border': colorVars['--color-border-emphasized'],
+  },
   container: {
     display: 'flex',
     flexDirection: 'column',
@@ -240,6 +251,8 @@ export function Field({
 }: FieldProps) {
   const {direction} = use(FormLayoutContext);
   const isHorizontalLabels = direction === 'horizontal-labels';
+  const hasVisibleLabel =
+    !isGroupLabel && !isLabelHidden && label.trim() !== '';
 
   const resolvedDescriptionID =
     descriptionID ?? (description ? `${inputID}-desc` : undefined);
@@ -303,7 +316,12 @@ export function Field({
         {...props}
         {...mergeProps(
           themeProps('field', {layout: 'horizontal-labels'}),
-          stylex.props(styles.horizontalLabels, xstyle),
+          stylex.props(
+            styles.horizontalLabels,
+            styles.labelCue,
+            hasVisibleLabel && styles.labeledControl,
+            xstyle,
+          ),
           className,
           style,
         )}>
@@ -337,6 +355,8 @@ export function Field({
         themeProps('field'),
         stylex.props(
           styles.container,
+          styles.labelCue,
+          hasVisibleLabel && styles.labeledControl,
           !isLabelHidden && styles.containerGap,
           width != null && dynamicStyles.width(width),
           xstyle,

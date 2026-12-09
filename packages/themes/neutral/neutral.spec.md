@@ -23,6 +23,7 @@ references:
     architecture:theme-tokens,
     architecture:theme-compilation,
     architecture:component-theming-surface,
+    design:non-text-contrast,
     spec:AST-006,
   ]
 ---
@@ -102,6 +103,14 @@ accent, and Banner and the pale destructive Button use the portable overlay
 and neutral roles; Neutral adds no component override for any of them. Every new mapping needs exact-head theme review and
 rendered light/dark evidence; shared color alone is not enough.
 
+Neutral's labeled single-control fields use the emphasized-border color for
+their resting outline: `neutral.light[85]` / `neutral.dark[35]`. Field supplies an internal paint cue for its own nonblank visible control label.
+A nested field resets that cue before applying its own label treatment. Hidden, blank, and group labels retain the contrasting
+control-edge fallback; checkbox and radio indicator shapes retain that same
+fallback even inside a labeled field. Focus, status, and selected-state
+colors keep their existing mappings. Contextual evidence follows
+`design:non-text-contrast`; A label cue is not a contrast result by itself.
+
 Neutral's selected fill, `--color-accent-muted`, is `neutral.light[85]` /
 `neutral.dark[30]` (`#d4d4d4` / `#474747`). Text on it reads at 4.5:1 or more
 in both modes. In dark mode Neutral lifts `--color-text-secondary` to
@@ -136,9 +145,9 @@ alias. Compiled CSS does not broaden a role beyond its approved contexts.
 
 ## Accessibility and contrast evidence
 
-A current cross-theme design record for contrast methodology does not yet exist,
-so this draft does not select or restate a methodology. The future record is an
-unresolved dependency and therefore is not listed in frontmatter.
+Contextual contrast evidence follows `design:non-text-contrast`. Resting
+identification, focus, selection, and checked state are separate assessments.
+A subtle boundary is allowed only when its independent visible cue qualifies.
 
 Current Neutral-specific receipts include the Badge contrast check and pairings
 documented beside Neutral source. The candidate accent fill uses `#0074e2` in
@@ -147,9 +156,8 @@ claim by themselves. Adoption requires the actual Badge informational foreground
 and background pairing to meet its threshold in rendered light and dark states;
 every later mapping needs receipts for its foreground, graphical-object,
 interaction, and disabled states. No palette stop is accessible by itself, and
-color cannot replace another signal required by the component contract. This
-record will own those pairings, exceptions, measurements, and known gaps after
-the shared methodology is current; it will not copy the methodology or shared
+color cannot replace another signal required by the component contract. Theme-specific pairings, exceptions, measurements, and known gaps belong in
+this record; it does not copy the shared contrast methodology or
 measurement-tool implementation.
 
 ## Build and artifact contract
