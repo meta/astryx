@@ -35,8 +35,9 @@ import type {Klass, LexicalNode} from 'lexical';
 /** Options shared by the Markdown serializer helpers. */
 export interface MarkdownSerializerOptions {
   /**
-   * Markdown transformers to use. Defaults to the editor's default set: the
-   * standard `@lexical/markdown` `TRANSFORMERS` plus GFM tables. Pass the same
+   * Markdown transformers to use. Defaults to the editor's default set, which
+   * adds GFM tables, task lists and thematic breaks to the standard
+   * `@lexical/markdown` `TRANSFORMERS`. Pass the same
    * array you give `RichTextEditor`'s `transformers` prop so content
    * round-trips consistently.
    */

@@ -1,0 +1,76 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/** @type {import('@astryxdesign/cli/authoring').FunctionDoc} */
+export default {
+  type: 'function',
+  name: 'bar',
+  displayName: 'bar()',
+  importPath: '@astryxdesign/charts',
+  signature: 'bar(dataKey: string, options?: BarOptions): SeriesDef',
+  description:
+    'Creates a bar series: one bar per row, from the baseline to the value. Bars with the same stack name stack; bars with the same group name sit side by side.',
+  params: [
+    {
+      name: 'dataKey',
+      type: 'string',
+      description: 'Field read from each data row for the y value.',
+      required: true,
+    },
+    {
+      name: 'color',
+      type: 'string | ((datum: Record<string, unknown>, index: number) => string)',
+      description: 'Bar fill, or a function that picks the fill for each row.',
+      default: 'the next palette color',
+    },
+    {
+      name: 'opacity',
+      type: 'number',
+      description: 'Fill opacity from 0 to 1.',
+      default: '1',
+    },
+    {
+      name: 'radius',
+      type: 'number',
+      description:
+        'Corner radius in CSS pixels of the bar end. In a stack, only the top bar is rounded.',
+      default: '4',
+    },
+    {
+      name: 'stack',
+      type: 'string',
+      description: 'Stack name. Bars with the same name stack on each other.',
+    },
+    {
+      name: 'group',
+      type: 'string',
+      description:
+        'Group name. Bars, or stacks, with the same group sit side by side in each category.',
+    },
+    {
+      name: 'label',
+      type: 'string',
+      description: 'Series name in the legend, the tooltip and the data table.',
+      default: 'the dataKey',
+    },
+    {
+      name: 'formatValue',
+      type: 'ChartValueFormat',
+      description:
+        'How the values read in the tooltip and the hidden data table. It receives each value, empty values included, with the provider locale and calendar. A null or undefined result reads "No data".',
+    },
+  ],
+  returns: [
+    {
+      name: 'value',
+      type: 'SeriesDef',
+      description:
+        'A mark definition for the series array of one Chart. Build a fresh one for each Chart.',
+    },
+  ],
+  relatedComponents: ['Chart'],
+  examples: [
+    {
+      code: "import {bar, currency} from '@astryxdesign/charts';\n\nbar('revenue', {label: 'Revenue', formatValue: currency('$')})",
+    },
+  ],
+};

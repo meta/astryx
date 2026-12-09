@@ -6,6 +6,6 @@ export default {
   name: 'y2k',
   displayName: 'Y2K',
   description:
-    'Hot pinks, lime greens, and Poppins. Bubbly, playful, and unmistakably retro.',
+    'Soft periwinkle, a charcoal accent and holographic pastels, with Poppins and a Crimson Text display serif. Bubbly, playful, and unmistakably retro.',
   maintained: false,
 };

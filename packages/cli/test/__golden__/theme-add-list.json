@@ -19,7 +19,7 @@
     {
       "slug": "gothic",
       "displayName": "Gothic",
-      "description": "Deep blue-grays and a signature display serif. Dramatic and editorial, for surfaces that want to be remembered.",
+      "description": "Dark-only deep blue-grays with a blackletter display face. Dramatic and editorial, for surfaces that want to be remembered.",
       "maintained": false,
       "package": "@astryxdesign/cli"
     },
@@ -33,7 +33,7 @@
     {
       "slug": "neutral",
       "displayName": "Neutral",
-      "description": "Restrained warm grays. Minimal and quiet, so the content stays the focus.",
+      "description": "Restrained, true-neutral grays. Minimal and quiet, so the content stays the focus.",
       "maintained": true,
       "package": "@astryxdesign/cli"
     },
@@ -47,7 +47,7 @@
     {
       "slug": "y2k",
       "displayName": "Y2K",
-      "description": "Hot pinks, lime greens, and Poppins. Bubbly, playful, and unmistakably retro.",
+      "description": "Soft periwinkle, a charcoal accent and holographic pastels, with Poppins and a Crimson Text display serif. Bubbly, playful, and unmistakably retro.",
       "maintained": false,
       "package": "@astryxdesign/cli"
     },
