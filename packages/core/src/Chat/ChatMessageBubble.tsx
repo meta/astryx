@@ -115,8 +115,8 @@ const styles = stylex.create({
     fontFamily: typographyVars['--font-family-body'],
     fontSize: typeScaleVars['--text-body-size'],
     lineHeight: typeScaleVars['--text-body-leading'],
-    overflowWrap: 'anywhere',
-    '--_astryx-text-overflow-wrap': 'anywhere',
+    overflowWrap: 'break-word',
+    wordBreak: 'break-word',
   },
   radiusCompact: {
     borderRadius: radiusVars['--radius-container'],

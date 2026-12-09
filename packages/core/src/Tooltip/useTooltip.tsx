@@ -110,8 +110,7 @@ const styles = stylex.create({
     paddingInlineStart: spacingVars['--spacing-2'],
     paddingInlineEnd: spacingVars['--spacing-2'],
     maxWidth: 300,
-    overflowWrap: 'anywhere',
-    '--_astryx-text-overflow-wrap': 'anywhere',
+    wordBreak: 'break-word',
   },
 });
 

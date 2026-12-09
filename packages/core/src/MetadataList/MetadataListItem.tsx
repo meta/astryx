@@ -68,7 +68,7 @@ export interface MetadataListItemProps extends BaseProps<HTMLDivElement> {
 // URL or ID wraps instead of overflowing. `overflow-wrap: break-word` keeps
 // each word's own width as the value's narrowest width, so a value in a row
 // (an amount beside its description) is never squeezed into breaking an
-// ordinary word or number. `overflow-wrap: anywhere` would drop that narrowest
+// ordinary word or number. `word-break: break-word` would drop that narrowest
 // width to a single character.
 const VALUE_OVERFLOW_WRAP = 'break-word';
 
@@ -85,8 +85,7 @@ const styles = stylex.create({
     margin: 0,
     padding: 0,
     minHeight: 24,
-    overflowWrap: 'anywhere',
-    '--_astryx-text-overflow-wrap': 'anywhere',
+    wordBreak: 'break-word',
   },
   // Value (dd) — inline
   value: {
@@ -121,8 +120,7 @@ const styles = stylex.create({
     padding: 0,
     // Like the side-by-side label: a label word longer than its column
     // breaks instead of running into the next column.
-    overflowWrap: 'anywhere',
-    '--_astryx-text-overflow-wrap': 'anywhere',
+    wordBreak: 'break-word',
   },
   stackedValue: {
     color: colorVars['--color-text-primary'],
