@@ -87,14 +87,14 @@
  * WebKit dates an animation created just before a block at its last frame
  * time before the block. The first frame after the block would then show
  * the motion skipped into its curve. So when the call's own task ran on for
- * more than two frames, the call's first read of that start moves it to
- * that read, as Chromium's commit does (startAfterBlock). Every call of that
- * task moves together. A shorter task, or a read that other tasks delay,
- * keeps the browser's start, so a sequence chained on a call's end (a
- * Reduce Motion cross-fade's second half) keeps its clock. A task that made
- * a `start: 'next-frame'` call is the exception: there, a start dated before
- * the first frame after the task moves to that frame, however short the
- * task (startInFirstFrame).
+ * more than two frames, its first read of the start moves the start to that
+ * read (startAfterBlock). Chromium's commit does the same. Every call of
+ * that task moves together. A shorter task keeps the browser's start, and
+ * so does a read that other tasks delay. So a sequence chained on a call's
+ * end keeps its clock, such as a Reduce Motion cross-fade's second half. A
+ * task that made a `start: 'next-frame'` call is the exception. There, a
+ * start dated before the first frame after the task moves to that frame,
+ * however short the task (startInFirstFrame).
  *
  * Promotion: Mobile Safari runs an animation whose start time is set from
  * script on its compositor at its first commit only if the element (or the
