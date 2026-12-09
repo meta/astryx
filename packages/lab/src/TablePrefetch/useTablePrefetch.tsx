@@ -100,8 +100,9 @@ function prefersReducedData(element: Element): boolean {
   return view.matchMedia?.('(prefers-reduced-data: reduce)').matches === true;
 }
 
-// Inside a shadow root the document answers with the shadow host, so hit-test
-// in the table's own tree. Returns null where the browser has no hit test.
+// Inside a shadow root, the document answers a hit test with the shadow host.
+// Hit-test in the table's own tree. Returns null where the browser has no hit
+// test.
 function hitTestScope(
   table: Element,
 ): Pick<Document, 'elementFromPoint'> | null {
