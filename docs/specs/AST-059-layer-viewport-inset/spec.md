@@ -196,7 +196,8 @@ the app reaches every layer instead of the components that happen to read it.
   capped to the viewport minus both gutters, and the box never exceeds it.
   A composing component may cap lower (DropdownMenu's 300px) and may become a
   scroll container when its content exceeds the cap; it may not cap higher.
-- **FR4 — The runtime's fallback orders.** An anchor-mode layer tries, in order:
+- **FR4 — The runtime's fallback orders.** An anchor-mode layer that is not
+  post-adjusted tries, in order:
   its preferred position; the flip across the placement axis; the flip across
   the alignment axis; both flips; then, while its anchor is in view, a slide
   along the alignment axis that keeps the layer's size and moves it the least
@@ -277,7 +278,13 @@ the app reaches every layer instead of the components that happen to read it.
   and a tall layer's scroll chains to the page at its end, as native scrolling
   does (FR3). `component:Tooltip` records what that means for content inside
   the layer: it is always a scroll container. The runtime authors both orders; a component passes no fallbacks
-  of its own to an anchor-mode layer.
+  of its own to an anchor-mode layer. A post-adjusted placement takes no
+  fallback order (`position-try-fallbacks: none`): its one position is the
+  post-adjusted inset, clamped by the gutter (FR1) and the software keyboard's
+  inset (FR9), and it slides inside that room rather than flipping
+  (`module:Selector/alignItemWithAnchor` FR3; `architecture:layer-runtime`
+  Post-adjust and DEC-1). The scroll-stop re-placement resolves that clamp
+  again.
 - **FR5 — An off-screen anchor holds.** A layer whose anchor has left the
   viewport does not slide. It keeps the position the flips give it beside its
   anchor, and its size, so it follows its anchor off the viewport and returns
@@ -317,7 +324,10 @@ the app reaches every layer instead of the components that happen to read it.
   runtime makes no new choice of option mid-scroll (FR4). The runtime makes
   two observations, each driven by an event rather than by the scroll: the
   scroll stop (FR4) and the software keyboard's cap (FR9). It also makes a
-  one-time entrance read. Once scrolling stops, it runs the style-only
+  one-time entrance read, and, for a post-adjusted layer, the post-adjust
+  read: once after the layer shows, before its first paint, and again when
+  the layer's block size changes, never on scroll or at a scroll stop
+  (`architecture:layer-runtime` Post-adjust). Once scrolling stops, it runs the style-only
   re-placement once, in the first painted frame after the stop, reading no box
   (FR4, DEC-8, DEC-11). Whether the anchor is in view (FR5) and whether a
   layer covers its anchor (FR4) are CSS's: the runtime observes neither
@@ -362,10 +372,11 @@ the app reaches every layer instead of the components that happen to read it.
   on each open anchor-mode layer, beside the cap: the keyboard's height plus
   the 10 px clearance. The inset keeps its largest value until the layer
   closes. The inset is a private custom property that only the runtime writes,
-  never public API, and the fallback order never reads it. A layer that places
-  itself on its block axis, such as Selector's selected-item overlay, ends
-  above the line the inset marks. It moves in the commit that publishes the
-  inset, before the cap reads its box. A keyboard that goes down then leaves
+  never public API, and the fallback order never reads it. A post-adjusted
+  layer, such as Selector's selected-item overlay, is clamped by the layer
+  above the line the inset marks: its post-adjusted placement reads the inset
+  in CSS (`architecture:layer-runtime` Post-adjust). It moves in the commit
+  that publishes the inset, before the cap reads its box. A keyboard that goes down then leaves
   it where it is.
 - **FR10 — The keyboard cap changes where the keyboard hides the change.**
   A
