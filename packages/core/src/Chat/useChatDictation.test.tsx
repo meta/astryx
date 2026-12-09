@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {
+  createRef,
   Suspense,
   startTransition,
   use,
@@ -9,6 +10,7 @@ import {
 } from 'react';
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
 import {act, render, renderHook} from '@testing-library/react';
+import {ChatComposerInput} from './ChatComposerInput';
 import {InternationalizationProvider} from '../i18n';
 import {useSpeechRecognition} from './useSpeechRecognition';
 import {useChatDictation} from './useChatDictation';
@@ -295,6 +297,44 @@ describe('useChatDictation', () => {
     } finally {
       editable.remove();
     }
+  });
+
+  it('writes the partial transcript into the editor behind inputRef, not the focused composer', () => {
+    const first = createRef<ChatComposerInputHandle>();
+    const second = createRef<ChatComposerInputHandle>();
+    const {container} = render(
+      <>
+        <ChatComposerInput handleRef={first} data-testid="first" />
+        <ChatComposerInput handleRef={second} data-testid="second" />
+      </>,
+    );
+    const [firstEditable, secondEditable] = Array.from(
+      container.querySelectorAll<HTMLElement>('[contenteditable="true"]'),
+    );
+    secondEditable.focus();
+    expect(secondEditable).toHaveFocus();
+
+    const {result} = renderHook(() => useChatDictation({inputRef: first}));
+    act(() => {
+      result.current.start();
+    });
+    act(() => {
+      lastInstance?.onresult?.({
+        resultIndex: 0,
+        results: {
+          length: 1,
+          0: {isFinal: false, length: 1, 0: {transcript: 'hel'}},
+        },
+      });
+    });
+
+    const interim = firstEditable.querySelector(
+      '[data-astryx-dictation-interim]',
+    );
+    expect(interim?.textContent).toBe('hel');
+    expect(
+      secondEditable.querySelector('[data-astryx-dictation-interim]'),
+    ).toBeNull();
   });
 
   it('includes volume, bands, rawBands in return', () => {

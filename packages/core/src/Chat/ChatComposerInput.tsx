@@ -52,6 +52,7 @@ import {
 } from '../theme/tokens.stylex';
 import {mergeProps, isImeKeyEvent} from '../utils';
 import {useTriggerMenu} from './useTriggerMenu';
+import {linkComposerInputEditable} from './composerInputEditable';
 import {
   useChatComposerTokensInternal,
   isCustomToken,
@@ -540,6 +541,7 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
     getValue: () =>
       serialize(editableRef.current ?? document.createElement('div')),
   };
+  linkComposerInputEditable(handle, () => editableRef.current);
   selfRef.current = handle;
   useImperativeHandle(handleRef, () => handle);
 

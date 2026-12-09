@@ -16,6 +16,7 @@
 import {useState, useCallback, useEffect, useRef} from 'react';
 import type {ChatComposerInputHandle} from './ChatComposerInput';
 import {useSpeechRecognition} from './useSpeechRecognition';
+import {getComposerInputEditable} from './composerInputEditable';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 
 // =============================================================================
@@ -346,6 +347,16 @@ export function useChatDictation(
   }, []);
 
   const getEditable = useCallback((): HTMLDivElement | null => {
+    // The editor behind inputRef gets the partial transcript. Focus is on
+    // the microphone button at start, and the page can hold more than one
+    // composer.
+    const handle = inputRef?.current;
+    const linked = handle ? getComposerInputEditable(handle) : undefined;
+    if (linked !== undefined) {
+      return linked;
+    }
+    // For a handle that ChatComposerInput did not make, use the focused
+    // editor, else the first composer on the page.
     const active = document.activeElement;
     if (active?.getAttribute('contenteditable') === 'true') {
       return active as HTMLDivElement;
@@ -353,7 +364,7 @@ export function useChatDictation(
     return document.querySelector<HTMLDivElement>(
       '.astryx-chat-composer-input [contenteditable="true"], [role="textbox"][contenteditable="true"]',
     );
-  }, []);
+  }, [inputRef]);
 
   const insertInterimSpan = useCallback(() => {
     const editable = getEditable();
