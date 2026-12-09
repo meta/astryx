@@ -280,7 +280,7 @@ export function mcpInstructions(manifest, {agentText = null, docsOnly = false} =
     docsOnly
       ? 'This server offers only the astryx commands that read the docs, and it answers for the Astryx release it has, which can differ from the one your project uses. ' +
         `Each tool runs one of those commands with --json and answers with its JSON output unchanged. ${toolRule} ` +
-        `A tool description is the command's own, but here the tools leave out the inputs that name a package or write a file (${DOCS_ONLY_OMITTED_INPUTS.join(', ')}): template lists and shows templates and writes none, and a selector reads only this release, so one that names a version (@version) is an error.`
+        `A tool description is the command's own, but here the tools leave out the inputs that name a package or write a file (${DOCS_ONLY_OMITTED_INPUTS.join(', ')}): template lists and shows templates and writes none, and a selector reads only this release, so one that names another version (@version) is an error.`
       : `Each tool runs one astryx command in this folder with --json and answers with its JSON output unchanged. ${toolRule}`,
     ['Every tool also takes the root options, which change only the reads their text names:', ...rootLines].join('\n'),
     ...(docsOnly
