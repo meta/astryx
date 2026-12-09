@@ -24,6 +24,8 @@ export interface SelectableCardInput {
   readonly submitName: string;
   /** Disables every member. A member can also disable itself. */
   readonly isDisabled: boolean;
+  /** A radio member that is checked clears when it is activated again. */
+  readonly isClearable: boolean;
   readonly isSelected: (value: string) => boolean;
   readonly onMemberChange: (value: string, isSelected: boolean) => void;
   /** The members' values in DOM order, for each card's `index`. */

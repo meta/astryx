@@ -657,9 +657,11 @@ export function SideNavItem({
   const [uncontrolledCollapsed, setUncontrolledCollapsed] = useState(
     itemCollapsibleConfig.defaultIsCollapsed ?? false,
   );
-  const isItemCollapsed = isItemControlled
-    ? itemControlledCollapsed
-    : uncontrolledCollapsed;
+  // `collapsible={false}` always shows the children, even when the item was
+  // collapsed before it stopped being collapsible.
+  const isItemCollapsed =
+    isItemCollapsible &&
+    (isItemControlled ? itemControlledCollapsed : uncontrolledCollapsed);
 
   const toggleItemCollapse = useCallback(() => {
     const next = !isItemCollapsed;

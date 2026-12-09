@@ -67,6 +67,27 @@ export const SingleChoice: Story = {
   },
 };
 
+export const SingleClearable: Story = {
+  name: 'Single choice, clearable',
+  render: () => {
+    const [plan, setPlan] = useState<string | null>('basic');
+    return (
+      <SelectableCardGroup
+        label="Plan"
+        description="Press the chosen plan again to clear it"
+        type="singleClearable"
+        value={plan}
+        onChange={setPlan}>
+        {PLANS.map(p => (
+          <SelectableCard key={p.id} value={p.id} label={p.name} width={160}>
+            <PlanContent name={p.name} price={p.price} />
+          </SelectableCard>
+        ))}
+      </SelectableCardGroup>
+    );
+  },
+};
+
 /**
  * A number badge that becomes the card's radio while the card is hovered,
  * focused or chosen. The badge is decorative: each radio keeps its name.
