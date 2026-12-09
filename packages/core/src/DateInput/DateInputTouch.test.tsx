@@ -375,6 +375,37 @@ describe('DateInput — open-sheet disablement', () => {
   });
 });
 
+describe('DateInput — the whole control box opens the sheet', () => {
+  /** The bordered box around the input and calendar button. */
+  const controlBox = (): HTMLElement => field().parentElement as HTMLElement;
+
+  it('opens from a press on the box itself, outside the input and the button', () => {
+    withLayout(() => {
+      render(<Controlled initial="2026-02-21" />);
+      fireEvent.click(controlBox());
+      expect(field()).toHaveAttribute('aria-expanded', 'true');
+    });
+  });
+
+  it('keeps the clear button its own: a press clears and opens nothing', () => {
+    const onChange = vi.fn();
+    withLayout(() => {
+      render(<Controlled initial="2026-02-21" hasClear onChange={onChange} />);
+      fireEvent.click(screen.getByRole('button', {name: /Clear/}));
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(undefined);
+      expect(field()).toHaveAttribute('aria-expanded', 'false');
+    });
+  });
+
+  it('opens nothing from the box of a disabled field', () => {
+    withLayout(() => {
+      render(<Controlled initial="2026-02-21" isDisabled />);
+      fireEvent.click(controlBox());
+      expect(field()).toHaveAttribute('aria-expanded', 'false');
+    });
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Which surface, and why
 // ---------------------------------------------------------------------------

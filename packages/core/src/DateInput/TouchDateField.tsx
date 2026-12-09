@@ -76,6 +76,10 @@ import {
   inputStatusFocusWithinStyles,
 } from '../Field';
 import {useInputStatusIcon, useMergedRefs} from '../hooks';
+import {
+  hasInteractiveAncestor,
+  useClickableContainerProxy,
+} from '../hooks/useClickableContainer';
 import {useResolvedRequired} from '../hooks/useResolvedRequired';
 import {useToday} from '../hooks/useToday';
 import {useBusyAnnouncement} from '../hooks/useBusyAnnouncement';
@@ -828,6 +832,24 @@ export function TouchDateField({
     }
   }, [isEffectivelyDisabled]);
 
+  // The whole control box opens the sheet, its border and padding included,
+  // so a tap anywhere on the closed field reaches the picker. A press on a
+  // control inside it (the input, the calendar button, the clear button)
+  // keeps its own action, and a press inside the open sheet is not a press
+  // on the field.
+  const controlBoxRef = useRef<HTMLDivElement | null>(null);
+  const {
+    onClick: handleControlBoxClick,
+    onPointerDownCapture: handleControlBoxPointerDownCapture,
+  } = useClickableContainerProxy({
+    containerRef: controlBoxRef,
+    onClick: openSheet,
+    disabled: isEffectivelyDisabled || isSheetOpen,
+    belongsToControl: (target, container) =>
+      target.closest('dialog') != null ||
+      hasInteractiveAncestor(target, container),
+  });
+
   const handleClear = useCallback(() => {
     fireChange(undefined);
     // Focus goes back to the field on the NEXT task, not synchronously.
@@ -1337,10 +1359,13 @@ export function TouchDateField({
   const inputWrapper = (
     <div
       ref={el => {
+        controlBoxRef.current = el;
         // Anchor + hover/focus listeners for the disabled-message tooltip.
         // Gated internally by isEnabled, so attaching unconditionally is safe.
         disabledMessageTooltip.ref(el);
       }}
+      onClick={handleControlBoxClick}
+      onPointerDownCapture={handleControlBoxPointerDownCapture}
       {...(inputGroup ? inputGroupItemProps : undefined)}
       {...mergeProps(
         themeProps('date-input', {
