@@ -17,6 +17,7 @@ import {Suspense, useMemo, useRef, useState} from 'react';
 import type React from 'react';
 import {Fragment} from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import type {StyleXStyles} from '@stylexjs/stylex';
 import {
   colorVars,
@@ -1182,19 +1183,21 @@ function renderInline(
             ? {target: '_blank', rel: 'noopener noreferrer'}
             : {})}
           {...stylex.props(styles.link)}>
-          {node.children.map((c, i) =>
-            renderInline(
-              c,
-              i,
-              onLinkClick,
-              cursor,
-              citationCtx,
-              linkComponent,
-              inlinePlugins,
-              components,
-              preparedPlugins,
-            ),
-          )}
+          <InteractiveHostContext value={true}>
+            {node.children.map((c, i) =>
+              renderInline(
+                c,
+                i,
+                onLinkClick,
+                cursor,
+                citationCtx,
+                linkComponent,
+                inlinePlugins,
+                components,
+                preparedPlugins,
+              ),
+            )}
+          </InteractiveHostContext>
         </LinkTag>
       );
     }

@@ -32,6 +32,7 @@ import {SegmentedControl} from '../SegmentedControl/SegmentedControl';
 import {SegmentedControlItem} from '../SegmentedControl/SegmentedControlItem';
 import {Popover} from '../Popover/Popover';
 import {Avatar} from '../Avatar/Avatar';
+import {Markdown} from '../Markdown/Markdown';
 import {AvatarGroupOverflow} from '../AvatarGroup/AvatarGroupOverflow';
 import {ComplexSelector} from '../ComplexSelector/ComplexSelector';
 import {TopNavHeading} from '../TopNav/TopNavHeading';
@@ -735,6 +736,20 @@ describe('StatusDot tooltip placement', () => {
       [
         'a static Avatar with a name tooltip, in its status',
         () => <Avatar name="Ana Lee" tooltip="Ana Lee" status={dot} />,
+      ],
+      [
+        "a Markdown link's inline plugin content",
+        () => (
+          <Markdown
+            inlinePlugins={[
+              {
+                pattern: /\bBUSY\b/g,
+                render: (_m, key) => <span key={key}>{dot}</span>,
+              },
+            ]}>
+            {'[Ana BUSY](https://example.com/ana)'}
+          </Markdown>
+        ),
       ],
       [
         'a static AvatarGroup overflow',
