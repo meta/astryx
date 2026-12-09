@@ -1751,6 +1751,10 @@
     "defaultMessage": "Up arrow",
     "description": "Spoken name of the up arrow key in a keyboard shortcut's accessible name."
   },
+  "@astryx.kbd.key.windows": {
+    "defaultMessage": "Windows",
+    "description": "Spoken name of the Windows logo key, used for the meta key on non-Apple platforms, in a keyboard shortcut's accessible name."
+  },
   "@astryx.kbd.key.windowsShort": {
     "defaultMessage": "Win",
     "description": "Abbreviated visible label of the Windows logo keycap, shown for the meta key on non-Apple platforms. Localize to the keyboard's conventional short label."

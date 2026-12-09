@@ -67,6 +67,7 @@ describe('Kbd', () => {
     expect(screen.getByText('\u2318')).toBeInTheDocument();
     expect(screen.queryByText('META')).not.toBeInTheDocument();
     expect(screen.queryByText('Win')).not.toBeInTheDocument();
+    expect(screen.getByRole('img')).toHaveAccessibleName('Command + K');
   });
 
   it('shows Apple modifier symbols for ctrl, alt and shift on Apple platforms', () => {
@@ -95,9 +96,8 @@ describe('Kbd', () => {
       for (const glyph of ['\u2303', '\u2325', '\u21E7', 'META']) {
         expect(screen.queryByText(glyph)).not.toBeInTheDocument();
       }
-      // Spoken names are unchanged.
       expect(screen.getByRole('img')).toHaveAccessibleName(
-        'Control + Alt + Shift + META + K',
+        'Control + Alt + Shift + Windows + K',
       );
     },
   );
