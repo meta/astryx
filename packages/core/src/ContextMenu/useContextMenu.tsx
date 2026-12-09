@@ -171,9 +171,7 @@ export function useContextMenu(
     [latestRef],
   );
 
-  // Syncs the factory's menu with this render's options, the caller's
-  // providers and `menuContent`.
-  // Effect: synchronizes the factory's menu, a separate React root, with this render's options. Not a callback, ref callback or CSS because the options change without any event or element change, and a separate root can only take them after this render commits.
+  // Effect: synchronizes the factory's menu, a separate React root, with this render's options. Not a callback, ref callback or CSS because the options change with no event and no new element. The other root can take them only after this render commits.
   useLayoutEffect(() => {
     const controller = controllerRef.current;
     if (controller == null) {
@@ -190,9 +188,7 @@ export function useContextMenu(
     }
   });
 
-  // Every commit checks the element the ref points at now: a ref moved to
-  // another element moves the menu with it.
-  // Effect: synchronizes the factory's menu with the element the caller's ref object points at. Not a callback, ref callback or CSS because the hook takes a ref object, whose element is only known after commit and changes with no callback.
+  // Effect: synchronizes the factory's menu with the element the caller's ref object points at. Not a callback, ref callback or CSS because the hook takes a ref object. Its element is known only after commit, and it changes with no callback.
   useEffect(() => {
     const element = ref.current;
     const attached = attachedRef.current;
@@ -234,9 +230,7 @@ export function useContextMenu(
     };
   });
 
-  // Syncs the factory's menu with this component's life: unmounting destroys
-  // the menu and everything it added.
-  // Effect: synchronizes the factory's menu and its listeners with this component's mount. Not a callback, ref callback or CSS because the caller's ref object gives no callback when its element goes, and unmount is the only signal left.
+  // Effect: synchronizes the factory's menu and its listeners with this component's mount. Not a callback, ref callback or CSS because the caller's ref object gives no callback when its element goes. Unmount is the only signal left.
   useEffect(
     () => () => {
       attachedRef.current?.detach();

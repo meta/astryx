@@ -602,7 +602,7 @@ describe('createContextMenu', () => {
       attach({items: [{label: 'Archive'}]}, second);
       const hosts = [...document.body.children].filter(
         (node): node is HTMLElement =>
-          node instanceof HTMLElement && node.style.display === 'contents',
+          node instanceof HTMLElement && node.style.position === 'fixed',
       );
       expect(hosts).toHaveLength(2);
       // The first menu's container is not its parent's last child.
@@ -1470,6 +1470,16 @@ describe('createContextMenu on a row inside a ContextMenu', () => {
   it('a right click on the row opens only the row menu', () => {
     const {row, unmount} = renderRowInContextMenu();
     rightClick(row);
+    expect(isLabelledOpen('Row menu')).toBe(true);
+    expect(isLabelledOpen('Region menu')).toBe(false);
+    unmount();
+  });
+
+  it('Shift+F10 on the row opens the row menu from the key alone, with no echo menu event', () => {
+    const {row, unmount} = renderRowInContextMenu();
+    row.focus();
+    const key = press(row, 'F10', {shiftKey: true});
+    expect(key.defaultPrevented).toBe(true);
     expect(isLabelledOpen('Row menu')).toBe(true);
     expect(isLabelledOpen('Region menu')).toBe(false);
     unmount();

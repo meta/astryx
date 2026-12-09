@@ -36,7 +36,7 @@ import {
   type ContextMenuAttachment,
   type ContextMenuOption,
 } from './ContextMenu';
-import {placeAttachedAnchor} from './attachedAnchor';
+import {attachedAnchorOffset} from './attachedAnchor';
 import {
   attachContextMenuRequests,
   type ContextMenuForwarded,
@@ -409,9 +409,12 @@ export function createContextMenu(
   // the menu does not pass through the element. On a dialog or popover
   // element, or on the body or the root element, it sits inside the element.
   const host = doc.createElement('div');
-  // No box of its own: the menu is in the top layer, and an empty block
-  // beside an inline element would break its line.
-  host.style.display = 'contents';
+  // Out of the flow: the menu is in the top layer, and an empty block beside
+  // an inline element would break its line. Fixed at the viewport's corner,
+  // it holds the menu's anchor as a fixed box would.
+  host.style.position = 'fixed';
+  host.style.left = '0';
+  host.style.top = '0';
   // Each open first moves the container to the end of the element's dialog
   // or popover, shadow root or body, when the element is now in another one.
   // Otherwise it stays: a move lays the page out again, and in a list with a
@@ -436,7 +439,8 @@ export function createContextMenu(
         deliver(next, request);
       }
     },
-    placeAnchor: (anchor, point) => placeAttachedAnchor(anchor, element, point),
+    anchorOffset: (anchor, point) =>
+      attachedAnchorOffset(anchor, element, point),
   };
 
   const onOpenChange = (next: boolean) => {

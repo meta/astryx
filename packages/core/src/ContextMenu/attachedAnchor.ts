@@ -6,28 +6,10 @@
  * @file attachedAnchor.ts
  * @input The headless context menu's anchor box, its element, and a
  *   request's client point
- * @output attachedAnchorOffset: the anchor's `left` and `top` for the
- *   request; placeAttachedAnchor: writes them on the anchor and returns them
+ * @output attachedAnchorOffset: the anchor's `left` and `top` for the request
  * @position Internal to ContextMenu: only createContextMenu imports it, so a
  *   page with no headless menu loads none of it
  */
-
-/**
- * Moves the headless context menu's anchor to the request's point, after
- * one read of the boxes, and returns its `left` and `top`.
- */
-export function placeAttachedAnchor(
-  anchor: HTMLElement | null,
-  element: HTMLElement,
-  point: {readonly x: number; readonly y: number} | null,
-): {x: number; y: number} {
-  const offset = attachedAnchorOffset(anchor, element, point);
-  if (anchor != null) {
-    anchor.style.left = `${offset.x}px`;
-    anchor.style.top = `${offset.y}px`;
-  }
-  return offset;
-}
 
 /**
  * The `left` and `top` that put the headless context menu's anchor at
