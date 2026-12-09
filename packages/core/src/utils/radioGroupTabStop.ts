@@ -6,7 +6,7 @@
  * @file radioGroupTabStop.ts
  * @input A radio group's element and its radios' shared `name`
  * @output useRadioGroupTabStop: the key and blur handlers that keep the
- *   group one Tab stop
+ *   group one Tab stop; keepFirstRadioInTabOrder for a group with none checked
  * @position Shared by RadioList and SelectableCardGroup, whose radios are
  *   native radios that share one `name`
  */
@@ -79,4 +79,26 @@ export function useRadioGroupTabStop(name: string): {
     [name, restore],
   );
   return {onKeyDown, onBlur: restore};
+}
+
+/**
+ * After a clear, Chromium can stop Tab on another radio of a group with none
+ * checked. When none of the group's radios with `name` is checked, only the
+ * first stays in the Tab order, so Tab into the group lands on it. A checked
+ * radio sets its own `tabIndex`.
+ */
+export function keepFirstRadioInTabOrder(group: Element, name: string): void {
+  const radios = Array.from(
+    group.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
+  ).filter(radio => radio.name === name);
+  if (radios.some(radio => radio.checked)) {
+    return;
+  }
+  radios.forEach((radio, index) => {
+    if (index === 0) {
+      radio.removeAttribute('tabindex');
+    } else {
+      radio.tabIndex = -1;
+    }
+  });
 }
