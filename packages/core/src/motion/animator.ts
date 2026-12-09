@@ -310,8 +310,9 @@ export interface AnimateOptions {
    *   after the call commits it. A call from rest starts at that frame,
    *   however long the task ran, so a later listener's block delays the
    *   motion. Without it, the browser dates the start inside that block, and
-   *   the motion skips ahead. A call that continues motion starts now, as by
-   *   default.
+   *   the motion skips ahead. A start that the browser dated before that
+   *   frame (WebKit, even after a short task) moves to it too. A call that
+   *   continues motion starts now, as by default.
    */
   start?: 'commit' | 'presented' | 'next-frame';
   /**
@@ -643,6 +644,11 @@ interface StartGroup {
    * event's own task. Its task mark carries that to the calls it holds.
    */
   nextFrame?: boolean;
+  /**
+   * Its first frame callback has begun. A call of an input event's own task
+   * reads its start there, not before (startInFirstFrame).
+   */
+  firstFrame?: boolean;
   /** The task it was made in, with every call made in that task. */
   task?: TaskMark;
   /**
@@ -2968,6 +2974,11 @@ export function createMotionEngine(
     // frame, ahead of anything that might pause or seek the animations, and
     // when `ready` settles.
     requestFrame?.(frame => {
+      group.firstFrame = true;
+      if (startInFirstFrame(group, frame)) {
+        group.framed = true;
+        return;
+      }
       syncGroup(group);
       group.framed = true;
       // Chromium's compositor starts a composited animation when the frame
@@ -3070,8 +3081,60 @@ export function createMotionEngine(
     return true;
   };
 
+  /** A call of an input event's own task whose first frame has not begun. */
+  const waitsForFirstFrame = (group: StartGroup): boolean =>
+    requestFrame != null &&
+    group.task?.nextFrame === true &&
+    group.madeInFrame !== true &&
+    group.firstFrame !== true;
+
+  /**
+   * The first frame after a call that an input event's own task made
+   * (`start: 'next-frame'`). WebKit can date such a call's animations at its
+   * last frame time before that task, even when the task is short. No frame
+   * has painted the call yet, so the call starts at this frame, as an
+   * undated call does. 'Before' is read on the animation's own timeline.
+   * A start that the browser set at this frame (Gecko) stays, and so does a
+   * start that is still unset (Chromium): the frame then goes on as before.
+   * True when it started the call.
+   */
+  const startInFirstFrame = (
+    group: StartGroup,
+    frame: number | undefined,
+  ): boolean => {
+    if (
+      group.resolved ||
+      group.task?.nextFrame !== true ||
+      group.madeInFrame === true
+    ) {
+      return false;
+    }
+    // Each animation's own timeline dated its start, so its time is the
+    // clock to compare with, in any document.
+    const datedBefore = (animation: Animation): boolean => {
+      const timeline = animation.timeline?.currentTime;
+      return (
+        animation.playState === 'running' &&
+        animation.startTime != null &&
+        timeline != null &&
+        Number(animation.startTime) < Number(timeline)
+      );
+    };
+    if (!group.animations.some(datedBefore)) {
+      return false;
+    }
+    const at = frameTime(frame, now);
+    for (const animation of group.animations) {
+      if (animation.playState === 'running') {
+        animation.startTime = at;
+      }
+    }
+    resolveGroup(group, at);
+    return true;
+  };
+
   const syncGroup = (group: StartGroup) => {
-    if (group.resolved) {
+    if (group.resolved || waitsForFirstFrame(group)) {
       return;
     }
     for (const animation of group.animations) {
