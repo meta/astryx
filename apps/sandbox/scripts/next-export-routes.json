@@ -60,6 +60,8 @@
     "/pages/powersearch-phone/",
     "/pages/refresh-control/",
     "/pages/scroll-edge-taps/",
+    "/pages/toast-first-load/",
+    "/pages/toast-first-load-bare/",
     "/pages/shell-lab/",
     "/pages/showcase-components/",
     "/pages/showcase-header/",
