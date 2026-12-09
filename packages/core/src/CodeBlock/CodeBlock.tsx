@@ -313,6 +313,7 @@ const styles = stylex.create({
     // alone is wider than the line.
     wordBreak: 'normal',
     overflowWrap: 'anywhere',
+    '--_astryx-text-overflow-wrap': 'anywhere',
   },
   // With line numbers on, the <code> element hosts the full-height divider
   // between the number gutter and the code. It spans the code's block padding
