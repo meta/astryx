@@ -12,7 +12,9 @@
  * without a partner shrink out or grow in as keyframed events.
  */
 
+import {resampleClosedCorners, topCenterStart} from '../format/decoder';
 import type {Loop, Master, Point, Surface} from '../format/types';
+import {centroid, loopArea, signedArea} from '../generate/geometry';
 
 /** The part of a master that the animator reads. */
 export type MorphMaster = Pick<Master, 'surfaces'>;
@@ -27,279 +29,27 @@ export const EVENT_WINDOW = 0.3;
 
 // Geometry helpers
 
-/** Shoelace area with the sign of the winding. */
-export function signedArea(poly: Loop): number {
-  let a = 0;
-  for (let i = 0; i < poly.length; i++) {
-    const p = poly[i];
-    const q = poly[(i + 1) % poly.length];
-    a += (q[0] - p[0]) * (q[1] + p[1]);
-  }
-  return a / 2;
-}
-
-/** Unsigned area of a loop. */
-export function loopArea(poly: Loop): number {
-  return Math.abs(signedArea(poly));
-}
-
-/** Mean of the loop vertices. */
-export function centroid(poly: Loop): Point {
-  let x = 0;
-  let y = 0;
-  for (const p of poly) {
-    x += p[0];
-    y += p[1];
-  }
-  return [x / poly.length, y / poly.length];
-}
-
-function segLengths(poly: Loop): number[] {
-  const out: number[] = [];
-  for (let i = 0; i < poly.length; i++) {
-    const a = poly[i];
-    const b = poly[(i + 1) % poly.length];
-    out.push(Math.hypot(b[0] - a[0], b[1] - a[1]));
-  }
-  return out;
-}
-
-function sum(values: number[]): number {
-  return values.reduce((a, b) => a + b, 0);
-}
-
-function pointOnPoly(poly: Loop, arclength: number): Point {
-  const lens = segLengths(poly);
-  const total = sum(lens);
-  let s = ((arclength % total) + total) % total;
-  for (let i = 0; i < poly.length; i++) {
-    const a = poly[i];
-    const b = poly[(i + 1) % poly.length];
-    const ln = lens[i];
-    if (s <= ln) {
-      const t = ln ? s / ln : 0;
-      return [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
-    }
-    s -= ln;
-  }
-  return [poly[0][0], poly[0][1]];
-}
-
-/** Returns the squared distance from `pt` to segment `a-b` and its parameter. */
-function segmentProjection(
-  pt: Point,
-  a: Point,
-  b: Point,
-): {t: number; d2: number; len2: number} {
-  const dx = b[0] - a[0];
-  const dy = b[1] - a[1];
-  const len2 = dx * dx + dy * dy;
-  if (len2 === 0) {
-    return {t: 0, d2: (pt[0] - a[0]) ** 2 + (pt[1] - a[1]) ** 2, len2};
-  }
-  const t = Math.max(
-    0,
-    Math.min(1, ((pt[0] - a[0]) * dx + (pt[1] - a[1]) * dy) / len2),
-  );
-  const px = a[0] + t * dx;
-  const py = a[1] + t * dy;
-  return {
-    t,
-    d2: (pt[0] - px) * (pt[0] - px) + (pt[1] - py) * (pt[1] - py),
-    len2,
-  };
-}
-
-function nearestArclength(poly: Loop, pt: Point): number {
-  let bestS = 0;
-  let bestD2 = Infinity;
-  let acc = 0;
-  for (let i = 0; i < poly.length; i++) {
-    const {t, d2, len2} = segmentProjection(
-      pt,
-      poly[i],
-      poly[(i + 1) % poly.length],
-    );
-    if (d2 < bestD2) {
-      bestD2 = d2;
-      bestS = acc + t * Math.sqrt(len2);
-    }
-    acc += Math.sqrt(len2);
-  }
-  return bestS;
-}
-
-function cornerIndices(poly: Loop, thresholdDeg: number): number[] {
-  const m = poly.length;
-  const out: number[] = [];
-  for (let i = 0; i < m; i++) {
-    const p0 = poly[(i - 1 + m) % m];
-    const p1 = poly[i];
-    const p2 = poly[(i + 1) % m];
-    const v1x = p1[0] - p0[0];
-    const v1y = p1[1] - p0[1];
-    const v2x = p2[0] - p1[0];
-    const v2y = p2[1] - p1[1];
-    const l1 = Math.hypot(v1x, v1y);
-    const l2 = Math.hypot(v2x, v2y);
-    if (l1 === 0 || l2 === 0) {
-      continue;
-    }
-    const cos = Math.max(-1, Math.min(1, (v1x * v2x + v1y * v2y) / (l1 * l2)));
-    if ((Math.acos(cos) * 180) / Math.PI > thresholdDeg) {
-      out.push(i);
-    }
-  }
-  return out;
-}
-
-function resampleClosed(poly: Loop, n: number, startPt: Point): Loop {
-  const total = sum(segLengths(poly));
-  const s0 = nearestArclength(poly, startPt);
-  const out: Loop = [];
-  for (let k = 0; k < n; k++) {
-    out.push(pointOnPoly(poly, s0 + (k * total) / n));
-  }
-  return out;
-}
-
-/**
- * Allocates node intervals to corner-to-corner runs so that the gaps stay
- * close to `total / n`. The allocation uses the largest remainder of the
- * ideal counts `n * runLen / total`. It refuses an extra interval when the
- * run's gap goes below 0.75 of the nominal step. A run shorter than one
- * step keeps exactly one node (its corner). The result always sums to `n`
- * when that is possible.
- */
-export function allocateIntervals(
-  runLen: number[],
-  total: number,
-  n: number,
-): number[] {
-  const k = runLen.length;
-  const m = runLen.map(rl => (n * rl) / total);
-  const alloc = m.map(mj => Math.max(1, Math.floor(mj)));
-  let allocated = sum(alloc);
-  const order: number[] = [];
-  for (let i = 0; i < k; i++) {
-    order.push(i);
-  }
-  // Largest fractional part first. Ties go to the larger ideal count, then
-  // to the lower run index, so that the result is deterministic.
-  order.sort((u, v) => {
-    const fu = m[u] - Math.floor(m[u]);
-    const fv = m[v] - Math.floor(m[v]);
-    if (fv !== fu) {
-      return fv - fu;
-    }
-    if (m[v] !== m[u]) {
-      return m[v] - m[u];
-    }
-    return u - v;
-  });
-  const guard = 0.75;
-  while (allocated < n) {
-    let placed = false;
-    for (let oi = 0; oi < order.length && allocated < n; oi++) {
-      const j = order[oi];
-      if (alloc[j] + 1 <= m[j] / guard) {
-        alloc[j]++;
-        allocated++;
-        placed = true;
-      }
-    }
-    if (!placed) {
-      const byLen = order.slice().sort((u, v) => m[v] - m[u]);
-      let bi = 0;
-      while (allocated < n) {
-        alloc[byLen[bi % k]]++;
-        allocated++;
-        bi++;
-      }
-    }
-  }
-  while (allocated > n) {
-    let worst = -1;
-    let worstExcess = -Infinity;
-    for (let rj = 0; rj < k; rj++) {
-      if (alloc[rj] > 1 && alloc[rj] - m[rj] > worstExcess) {
-        worstExcess = alloc[rj] - m[rj];
-        worst = rj;
-      }
-    }
-    // Every run has one node, so no more nodes can go.
-    if (worst < 0) {
-      break;
-    }
-    alloc[worst]--;
-    allocated--;
-  }
-  return alloc;
-}
-
-/**
- * Resamples a closed loop to `n` nodes that keep its corners. The first
- * node is the sample nearest to `startPt`.
- */
-export function resampleClosedCorners(
-  poly: Loop,
-  n: number,
-  startPt: Point,
-  thresholdDeg: number,
-): Loop {
-  const corners = cornerIndices(poly, thresholdDeg);
-  if (!corners.length || corners.length > n) {
-    return resampleClosed(poly, n, startPt);
-  }
-  const lens = segLengths(poly);
-  const acc = [0];
-  for (let i = 0; i < lens.length; i++) {
-    acc.push(acc[i] + lens[i]);
-  }
-  const total = acc[acc.length - 1];
-  const k = corners.length;
-  const cornerS = corners.map(i => acc[i]);
-  const runLen: number[] = [];
-  for (let j = 0; j < k; j++) {
-    const next = cornerS[(j + 1) % k] + (j === k - 1 ? total : 0);
-    runLen.push(next - cornerS[j]);
-  }
-  const alloc = allocateIntervals(runLen, total, n);
-  const sampled: Array<[number, Point]> = [];
-  for (let j = 0; j < k; j++) {
-    for (let q = 0; q < alloc[j]; q++) {
-      const s = cornerS[j] + (q * runLen[j]) / alloc[j];
-      sampled.push([((s % total) + total) % total, pointOnPoly(poly, s)]);
-    }
-  }
-  const s0 = nearestArclength(poly, startPt);
-  const cyclicDistance = (s: number): number =>
-    Math.min(Math.abs(s - s0), total - Math.abs(s - s0));
-  // On a symmetric loop the start sits midway between two samples, and
-  // last-bit float noise in s0 can flip a plain argmin. A near-tie (within
-  // 1e-9 units, far below one step) goes to the lowest sample index.
-  let bestD = Infinity;
-  for (const [s] of sampled) {
-    bestD = Math.min(bestD, cyclicDistance(s));
-  }
-  let best = 0;
-  for (let i = 0; i < sampled.length; i++) {
-    if (cyclicDistance(sampled[i][0]) <= bestD + 1e-9) {
-      best = i;
-      break;
-    }
-  }
-  const out: Loop = [];
-  for (let i = 0; i < sampled.length; i++) {
-    out.push(sampled[(best + i) % sampled.length][1]);
-  }
-  return out;
-}
-
+/** Distance from `pt` to the nearest point of the closed loop. */
 function pointToPolyDistance(pt: Point, poly: Loop): number {
   let best = Infinity;
   for (let i = 0; i < poly.length; i++) {
-    const {d2} = segmentProjection(pt, poly[i], poly[(i + 1) % poly.length]);
+    const a = poly[i];
+    const b = poly[(i + 1) % poly.length];
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const len2 = dx * dx + dy * dy;
+    let d2: number;
+    if (len2 === 0) {
+      d2 = (pt[0] - a[0]) ** 2 + (pt[1] - a[1]) ** 2;
+    } else {
+      const t = Math.max(
+        0,
+        Math.min(1, ((pt[0] - a[0]) * dx + (pt[1] - a[1]) * dy) / len2),
+      );
+      const px = a[0] + t * dx;
+      const py = a[1] + t * dy;
+      d2 = (pt[0] - px) * (pt[0] - px) + (pt[1] - py) * (pt[1] - py);
+    }
     if (d2 < best) {
       best = d2;
     }
@@ -320,15 +70,6 @@ export function resampleError(
     worst = Math.max(worst, pointToPolyDistance(p, resampled));
   }
   return worst;
-}
-
-/** The loop point nearest to the top center of its bounding box. */
-export function topCenterStart(poly: Loop): Point {
-  const xs = poly.map(p => p[0]);
-  const ys = poly.map(p => p[1]);
-  const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
-  const minY = Math.min(...ys);
-  return pointOnPoly(poly, nearestArclength(poly, [cx, minY]));
 }
 
 function chooseN(
@@ -706,7 +447,9 @@ export function prepareMorph(
     sameSignature: sameSignature(masterA, masterB),
     signatureA: signature(masterA),
     signatureB: signature(masterB),
-    meanTravel: travels.length ? sum(travels) / travels.length : 0,
+    meanTravel: travels.length
+      ? travels.reduce((a, b) => a + b, 0) / travels.length
+      : 0,
   };
 }
 

@@ -73,7 +73,7 @@ export interface IconCache<Result> {
 let nextId = 1;
 const ids = new WeakMap<object, number>();
 
-/** Keys use an object's identity, so two models or icons never collide. */
+/** Keys use an object's identity, so two icons or rules never collide. */
 function objectId(value: object | null | undefined): number {
   if (!value) {
     return 0;
@@ -101,9 +101,6 @@ const KEYED_OPTIONS: Record<keyof RenderOptions | 'cache', true> = {
   protectDots: true,
   colors: true,
   title: true,
-  model: true,
-  loops: true,
-  quant: true,
   filledRule: true,
   liveArea: true,
   safeMargin: true,
@@ -149,7 +146,7 @@ function round(x: number | null | undefined, step: number): number {
 /**
  * Weight and size are rounded so that animation frames between theme values
  * do not flood the cache. Every other option enters the key as given. An
- * object option (model, loops, filled rule) enters by identity. A request
+ * object option (the filled rule) enters by identity. A request
  * with an unknown option or colour gets no key, because the cache cannot
  * know whether that option changes the output.
  */
@@ -172,9 +169,6 @@ function keyOf(opts: CacheRequest): string | null {
     c.washOpacity ?? null,
     c.secondary ?? null,
     opts.title || '',
-    objectId(opts.model),
-    objectId(opts.loops),
-    opts.quant ?? null,
     opts.filledRule === undefined ? -1 : objectId(opts.filledRule),
     opts.liveArea ?? null,
     opts.safeMargin ?? null,

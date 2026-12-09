@@ -739,9 +739,7 @@ function isMaster<M>(v: Variant<M> | null | undefined): v is M {
 function assertParsed(parsed: unknown, fn: string): asserts parsed is Model {
   const m = parsed as Partial<Model> | null | undefined;
   if (!m || m.version !== 3 || !Array.isArray(m.loops)) {
-    throw new TypeError(
-      fn + ' needs a parsed v3 model (from parse()) as its first argument',
-    );
+    throw new TypeError(fn + ' needs a model from parse()');
   }
 }
 

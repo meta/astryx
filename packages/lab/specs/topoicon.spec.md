@@ -51,7 +51,9 @@ about what one default SVG of it costs.
   table of Bézier segments, and per-icon variant records. A record is a
   master (surfaces, critical values, optional exact paths, colour roles,
   morphs and a point delta) or a duotone coloring of another variant. The
-  decoder reads only the loops an icon uses.
+  decoder reads only the loops an icon uses. This container is the only
+  model format: the renderer reads icons that the decoder has turned into
+  point loops.
 - **Topology.** Every master is a set of exclusive surfaces with holes. Its
   critical values give the largest offset before the topology changes, what
   binds it (gap, hole or notch), and the pixel size below which each feature
@@ -197,18 +199,20 @@ layout reviews INV1 and the decoder tests.
 Paths are under `packages/lab/src/topoicon/`.
 
 - `format/` — `types.ts`, `core.ts`, `decoder.ts` and `svgEscape.ts`: the
-  shared types, the packed model container, exact-path emit, the loop decoder
-  and the one SVG escape every module uses. It imports nothing from the
-  other folders.
+  shared types, the packed model container, the `<svg>` tag and exact-path
+  emit, the loop decoder and its resampler, and the one SVG escape every
+  module uses. It imports nothing from the other folders.
 - `generate/` — `renderer.ts`, `offset.ts`, `geometry.ts` and `emit.ts`: the
   transform pipeline and SVG emit; `modulate.ts`, `pointDelta.ts`,
   `pointDeltaEncode.ts`, `fillMorph.ts` and `variantBuild.ts`: weight
   modulation, point deltas and the fill morph; `iconSet.ts`, `axes.ts`,
   `glyphTypes.ts`, `iconCache.ts` and `themeEntries.ts`: icon sets, typed
-  axes and the render cache; `roles.ts`, `colorRoles.ts`, `pixel.ts`,
-  `modifiers.ts`, `modifierRaster.ts` and `masterLint.ts`: roles, the pixel
-  grid, modifiers and the master lint.
+  axes and the render cache; `colorRoles.ts`, `pixel.ts`, `modifiers.ts`,
+  `modifierRaster.ts` and `masterLint.ts`: colour roles, the pixel grid,
+  modifiers and the master lint. `geometry.ts` holds the one copy of the
+  polygon helpers (area, centroid, point in loop) that the other folders use.
 - `motion/` — `animator.ts`, `frameAnimations.ts` and `cssAxis.ts`: animation.
+  The animator resamples loops with the decoder's resampler.
 - `import/` — `lottieImport.ts`: Lottie import.
 
 ## Deciding specs

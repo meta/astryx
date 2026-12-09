@@ -4,8 +4,7 @@
  * @file renderer.ts
  * @input One icon of a decoded model, plus variant, weight, size,
  *   transform and colours
- * @output Exports renderIcon, resolveMaster, the point-loop decoders
- *   (decodeModel, decodeIcon, decodeMaster, ...) and the stage internals
+ * @output Exports renderIcon, resolveMaster and the stage internals
  * @position Internal to Lab; the single render path of topoicon
  *
  * renderIcon treats weight and size as data transforms, in this order:
@@ -14,47 +13,33 @@
  */
 
 import {
-  decodeIcon as decodeV3Icon,
-  decodeModel as decodeV3Model,
-  isV3Bytes,
-  parse,
-} from '../format/decoder';
-import {
   DEFAULT_INK,
   DEFAULT_SECONDARY,
   DEFAULT_WASH,
   DEFAULT_WASH_OPACITY,
-  type LoopSource,
   type WashGeometry,
   emitPaths,
   normalizeWashGeometry,
   svgOpen,
 } from './emit';
-import {escapeXml} from '../format/svgEscape';
+import {exactPaths} from '../format/core';
 import {
   type Bounds,
-  type MasterAxes,
   type RenderMaster,
-  DET_EPS,
   GRID,
   applyMatrix,
   applyMatrixToLoop,
   checkMatrix,
-  cloneLoop,
   copyPaint,
   inkArea,
   masterBounds,
 } from './geometry';
 import {type FilledRule, FILLED_RULE, offsetMaster} from './offset';
 import type {
-  Critical,
   Death,
   ExactPath,
   IconColors,
   Loop,
-  Model,
-  ModelIcon,
-  PackedDeath,
   Surface,
 } from '../format/types';
 
@@ -86,31 +71,8 @@ export const defaults = {
   washOpacity: DEFAULT_WASH_OPACITY,
 };
 
-// Input shapes. A surface stores its loops as points, or as indices into the
-// loop table of an optimized (version 2) model; the decoders below turn
-// both into points.
-
-/** One surface as stored: loops as points or as loop-table indices. */
-export interface SourceSurface {
-  outer: LoopSource;
-  holes: LoopSource[];
-  depth?: number;
-  opacity?: number;
-  role?: string;
-  [tag: string]: unknown;
-}
-
-/** Critical values with deaths as objects or in the packed form. */
-export type SourceCritical = Critical<Death | PackedDeath>;
-
-/** One master as stored in a model. */
-export interface SourceMaster {
-  surfaces: SourceSurface[];
-  critical?: SourceCritical | null;
-  exact?: ExactPath[];
-  axes?: MasterAxes;
-  role?: string;
-}
+/** One master as the renderer reads it: point loops and deaths as objects. */
+export type SourceMaster = RenderMaster;
 
 /** A duotone variant: a base master plus the regions that get the wash. */
 export interface SourceColoring {
@@ -121,232 +83,18 @@ export interface SourceColoring {
 
 export type SourceVariant = SourceMaster | SourceColoring;
 
-/** One icon: `{variants}` or a bare variants map. */
+/** One decoded icon: `{variants}` or a bare variants map. */
 export type SourceIcon =
-  {variants: Record<string, SourceVariant>} | Record<string, SourceVariant>;
-
-/** An optimized model: loops are stored once, as delta-encoded integers. */
-export interface V2Model {
-  format?: string;
-  version: 2;
-  grid?: number;
-  /** Divisor of the stored integers (10 means 0.1u). */
-  quant?: number;
-  /** Per loop: `[x0, y0, dx1, dy1, ...]` on the quant grid. */
-  loops?: number[][];
-  icons?: Record<string, SourceIcon>;
-  sources?: Record<string, string>;
-}
-
-/** A model with point loops, as decodeModel returns it. */
-export interface RenderModel {
-  format?: string;
-  version?: number;
-  grid?: number;
-  icons: Record<string, SourceIcon>;
-  sources?: Record<string, string>;
-}
-
-export type ModelInput =
-  Uint8Array | ArrayBuffer | Model | V2Model | RenderModel;
-
-function isBytes(input: unknown): input is Uint8Array | ArrayBuffer {
-  return input instanceof Uint8Array || input instanceof ArrayBuffer;
-}
-
-function isParsedV3(model: Model | V2Model | RenderModel): model is Model {
-  return model.version === 3;
-}
-
-function isV2(model: Model | V2Model | RenderModel): model is V2Model {
-  return model.version === 2;
-}
+  | {variants: Readonly<Record<string, SourceVariant>>}
+  | Readonly<Record<string, SourceVariant>>;
 
 function isMasterVariant(v: SourceVariant | undefined): v is SourceMaster {
   return !!v && Array.isArray((v as Partial<SourceMaster>).surfaces);
 }
 
-function variantsOf(icon: SourceIcon): Record<string, SourceVariant> {
+function variantsOf(icon: SourceIcon): Readonly<Record<string, SourceVariant>> {
   const wrapped = (icon as {variants?: Record<string, SourceVariant>}).variants;
   return wrapped || (icon as Record<string, SourceVariant>);
-}
-
-// Version 2 decoding. Detection is by shape, not by a version flag on the
-// icon: point loops and object deaths pass through unchanged.
-
-/** Flat delta integers to points in SVG units. */
-export function decodeLoop(delta: number[], quant?: number): Loop {
-  const q = quant || 10;
-  const pts: Loop = [[delta[0] / q, delta[1] / q]];
-  let x = delta[0];
-  let y = delta[1];
-  for (let i = 2; i + 1 < delta.length; i += 2) {
-    x += delta[i];
-    y += delta[i + 1];
-    pts.push([x / q, y / q]);
-  }
-  return pts;
-}
-
-function resolveLoop(
-  loopOrRef: LoopSource,
-  loops: number[][] | null | undefined,
-  quant?: number,
-): Loop {
-  if (typeof loopOrRef === 'number') {
-    if (!loops) {
-      throw new TypeError(
-        'optimized (v2) icon data references loop table entry ' +
-          loopOrRef +
-          ' but no loop table was given: pass opts.model ' +
-          '(the v2 model) or opts.loops to renderIcon, or decode the icon ' +
-          'first with decodeIcon',
-      );
-    }
-    const entry = loops[loopOrRef];
-    if (!entry) {
-      throw new RangeError(
-        'loop table entry ' +
-          loopOrRef +
-          ' does not exist (table has ' +
-          loops.length +
-          ' entries)',
-      );
-    }
-    return decodeLoop(entry, quant);
-  }
-  return cloneLoop(loopOrRef);
-}
-
-/** Packed deaths `[kind, surface, hole, size_px]` to objects. Other input passes through. */
-export function decodeCritical(
-  critical: SourceCritical | null | undefined,
-): Critical | null {
-  if (!critical) {
-    return null;
-  }
-  const deaths = critical.deaths;
-  if (!Array.isArray(deaths) || !deaths.length || !Array.isArray(deaths[0])) {
-    return critical as Critical;
-  }
-  return {
-    ...critical,
-    deaths: (deaths as PackedDeath[]).map(d => {
-      const e: Death = {kind: d[0], size_px: d[3]};
-      if (typeof d[1] === 'number') {
-        e.surface = d[1];
-      }
-      if (typeof d[2] === 'number') {
-        e.hole = d[2];
-      }
-      return e;
-    }),
-  };
-}
-
-/**
- * A point-loop master for a stored master. It always returns a fresh object
- * that is safe to change.
- * @param loops the loop table of a version 2 model
- */
-export function decodeMaster(
-  master: SourceMaster,
-  loops?: number[][] | null,
-  quant?: number,
-): RenderMaster {
-  const out: RenderMaster = {
-    surfaces: master.surfaces.map(s => {
-      const c: Surface = {
-        outer: resolveLoop(s.outer, loops, quant),
-        holes: s.holes.map(h => resolveLoop(h, loops, quant)),
-      };
-      copyPaint(s, c);
-      return c;
-    }),
-    critical: decodeCritical(master.critical || null),
-  };
-  if (master.role !== undefined) {
-    out.role = master.role;
-  }
-  return out;
-}
-
-/** Resolves loop-table indices in the wash geometry of a coloring. */
-export function decodeColoring<C extends SourceColoring | null | undefined>(
-  coloring: C,
-  loops?: number[][] | null,
-  quant?: number,
-): C {
-  if (!coloring) {
-    return coloring;
-  }
-  const wg = coloring.wash_geometry;
-  if (!wg) {
-    return coloring;
-  }
-  const raw = !Array.isArray(wg) && Array.isArray(wg.loops) ? wg.loops : wg;
-  if (!Array.isArray(raw) || !raw.length || typeof raw[0] !== 'number') {
-    return coloring;
-  }
-  return {
-    ...coloring,
-    wash_geometry: {
-      loops: (raw as LoopSource[]).map(ref => resolveLoop(ref, loops, quant)),
-    },
-  };
-}
-
-/** One icon to point loops. `loops` and `quant` are the version 2 table and grid. */
-export function decodeIcon(
-  icon: SourceIcon,
-  loops?: number[][] | null,
-  quant?: number,
-): SourceIcon {
-  const variants = variantsOf(icon);
-  const out: Record<string, SourceVariant> = {};
-  for (const name of Object.keys(variants)) {
-    const v = variants[name];
-    out[name] = isMasterVariant(v)
-      ? decodeMaster(v, loops, quant)
-      : decodeColoring(v, loops, quant);
-  }
-  return (icon as {variants?: unknown}).variants ? {variants: out} : out;
-}
-
-/**
- * Decodes a whole model to point loops: version 3 bytes or a parsed
- * version 3 model, or a version 2 model. Other models return unchanged.
- * @throws {TypeError} for bytes that are not a version 3 model
- */
-export function decodeModel(model: ModelInput): RenderModel {
-  if (isBytes(model)) {
-    if (isV3Bytes(model)) {
-      return decodeV3Model(parse(model));
-    }
-    throw new TypeError('model bytes are not a v3 model');
-  }
-  if (isParsedV3(model)) {
-    return decodeV3Model(model);
-  }
-  if (!isV2(model)) {
-    return model as RenderModel;
-  }
-  const loops = model.loops || [];
-  const quant = model.quant || 10;
-  const icons: Record<string, SourceIcon> = {};
-  for (const name of Object.keys(model.icons || {})) {
-    icons[name] = decodeIcon((model.icons || {})[name], loops, quant);
-  }
-  const out: RenderModel = {
-    format: model.format || 'topo-icon-model',
-    version: 1,
-    grid: model.grid || GRID,
-    icons,
-  };
-  if (model.sources) {
-    out.sources = model.sources;
-  }
-  return out;
 }
 
 // Size (optical size): the death schedule in critical.deaths. A feature is
@@ -449,11 +197,7 @@ export function applyOpsz(
   }
   for (const d of skipped) {
     warnings.push(
-      'opsz: ' +
-        d.kind +
-        ' death at ' +
-        d.size_px +
-        'px not applied (needs a boolean merge/closure)',
+      'opsz: ' + d.kind + ' death at ' + d.size_px + 'px not applied',
     );
   }
   if (!dead.length) {
@@ -646,7 +390,6 @@ export interface LiveArea {
   matrix: number[] | null;
   factor: number;
   scale?: [number, number];
-  flag?: string;
 }
 
 function liveAreaMatrix(
@@ -723,9 +466,7 @@ export function containMaster(
     shift: [mx[1], my[1]],
     flag:
       k < CONTAIN_MIN_SCALE
-        ? 'containment: shrunk to ' +
-          k.toFixed(3) +
-          ' to fit the safe area; ship the drawn master'
+        ? 'containment: shrunk to ' + k.toFixed(3) + '; ship the drawn master'
         : null,
   };
 }
@@ -738,7 +479,7 @@ export interface RenderOptions {
    * not ship falls back to outline, with a warning.
    */
   variant?: string;
-  /** One icon of the model (`model.icons[name]`), or a bare variants map. */
+  /** One decoded icon (from the decoder's `decodeIcon`), or a bare variants map. */
   icon: SourceIcon;
   /** Weight change in SVG units (offset delta; positive is bolder), capped by the critical values. */
   weight?: number;
@@ -755,11 +496,6 @@ export interface RenderOptions {
   colors?: IconColors;
   /** Accessible name. Without a title the svg is decorative. */
   title?: string;
-  /** The model the icon came from: version 3 bytes, a parsed version 3 model or a version 2 model. */
-  model?: ModelInput;
-  /** A version 2 loop table, when `model` is not given. */
-  loops?: number[][];
-  quant?: number;
   /** How a filled glyph changes weight. Default: FILLED_RULE for `filled` variants. */
   filledRule?: Readonly<FilledRule> | null;
   /** Small-size live-area growth: `uniform` (default), `short-axis`, or false. */
@@ -807,28 +543,10 @@ function exactResult(
   requestedVariant: string,
   weight: number,
 ): RenderResult {
-  const colors = opts.colors || {};
-  const ink = colors.ink || DEFAULT_INK;
-  const secondary = colors.secondary || DEFAULT_SECONDARY;
-  let paths = master.exact
-    .map(p => {
-      const fill = p.role === 'secondary' ? secondary : ink;
-      return (
-        '<path d="' +
-        escapeXml(p.d) +
-        '" fill="' +
-        escapeXml(fill) +
-        '"' +
-        (p.rule === 'evenodd' ? ' fill-rule="evenodd"' : '') +
-        '/>'
-      );
-    })
-    .join('');
+  let paths = exactPaths(master.exact, opts.colors);
   const m = opts.transform;
   if (m) {
-    if (Math.abs(m[0] * m[3] - m[1] * m[2]) < DET_EPS) {
-      throw new RangeError('degenerate transform matrix (|det| < 1e-6)');
-    }
+    checkMatrix(m);
     paths = '<g transform="matrix(' + m.join(' ') + ')">' + paths + '</g>';
   }
   return {
@@ -848,7 +566,7 @@ function exactResult(
     capReason: null,
     deadFeatures: [],
     surfaces: master.surfaces.length,
-    holes: master.surfaces.reduce((n, s) => n + s.holes.length, 0),
+    holes: holeCount(master),
   };
 }
 
@@ -875,10 +593,10 @@ export function renderIcon(opts: RenderOptions): RenderResult {
   const size: unknown = opts.size === undefined ? GRID : opts.size;
   const weight: unknown = opts.weight === undefined ? 0 : opts.weight;
   if (typeof size !== 'number' || !isFinite(size) || size <= 0) {
-    throw new TypeError('size must be a positive finite number of px');
+    throw new TypeError('size must be a positive number');
   }
   if (typeof weight !== 'number' || !isFinite(weight)) {
-    throw new TypeError('weight must be a finite number (SVG units)');
+    throw new TypeError('weight must be a finite number');
   }
   const colors = opts.colors || {};
   const ink = colors.ink || DEFAULT_INK;
@@ -888,57 +606,36 @@ export function renderIcon(opts: RenderOptions): RenderResult {
       ? DEFAULT_WASH_OPACITY
       : colors.washOpacity;
 
-  let icon: unknown = opts.icon;
+  const icon: unknown = opts.icon;
   if (!icon || typeof icon !== 'object') {
-    throw new TypeError("icon is required: one icon's data from the model");
+    throw new TypeError('icon is required');
   }
-  let variants: unknown = variantsOf(icon as SourceIcon);
+  const variants: unknown = variantsOf(icon as SourceIcon);
   if (!variants || typeof variants !== 'object') {
     throw new TypeError('icon has no variants map');
   }
-  // A version 3 icon decodes to point loops first. Bytes parse again on
-  // every call, so pass a parsed model for repeated renders.
-  const model = opts.model;
-  if (model && (isBytes(model) ? isV3Bytes(model) : isParsedV3(model))) {
-    const parsed = isBytes(model) ? parse(model) : (model as Model);
-    icon = decodeV3Icon(parsed, icon as ModelIcon);
-    variants = variantsOf(icon as SourceIcon);
-  }
-  const variantMap = variants as Record<string, SourceVariant>;
+  const variantMap = variants as Readonly<Record<string, SourceVariant>>;
 
   // (a) Select the master or coloring.
   const requestedVariant = variant;
   let coloring: SourceColoring | null = null;
   let source: SourceVariant | undefined = variantMap[variant];
-  if (variant === 'duotone') {
-    const duotone = variantMap.duotone;
-    if (!duotone) {
-      warnings.push('icon has no duotone variant; fell back to outline');
-      variant = 'outline';
-      source = variantMap.outline;
-    } else {
-      coloring = isMasterVariant(duotone) ? {} : duotone;
-      const baseName = coloring.base || 'outline';
-      source = variantMap[baseName] || variantMap.outline;
-      if (!source) {
-        throw new Error(
-          'duotone base "' +
-            baseName +
-            '" not found and no outline master to fall back to',
-        );
-      }
-      if (!variantMap[baseName]) {
-        warnings.push(
-          'duotone base "' +
-            baseName +
-            '" missing; fell back to outline master',
-        );
-      }
-    }
-  } else if (!source) {
+  if (!source) {
     warnings.push('icon has no ' + variant + ' variant; fell back to outline');
     variant = 'outline';
     source = variantMap.outline;
+  } else if (variant === 'duotone') {
+    coloring = isMasterVariant(source) ? {} : source;
+    const baseName = coloring.base || 'outline';
+    source = variantMap[baseName] || variantMap.outline;
+    if (!source) {
+      throw new Error('icon has no duotone base or outline master');
+    }
+    if (!variantMap[baseName]) {
+      warnings.push(
+        'duotone base ' + baseName + ' missing; fell back to outline',
+      );
+    }
   }
   if (!isMasterVariant(source)) {
     throw new Error('icon has no usable outline master to render');
@@ -953,10 +650,7 @@ export function renderIcon(opts: RenderOptions): RenderResult {
     const canGenerate = source.surfaces.length > 0;
     if ((weight === 0 && ownSize) || !canGenerate) {
       if (!canGenerate && (weight !== 0 || !ownSize)) {
-        warnings.push(
-          'master has exact data but no topology; rendered ' +
-            'unchanged (resolve the request to an anchor master to generate)',
-        );
+        warnings.push('exact master has no topology; rendered unchanged');
       }
       return exactResult(
         exactSource,
@@ -969,21 +663,12 @@ export function renderIcon(opts: RenderOptions): RenderResult {
       );
     }
   }
-  // The loop table of a version 2 icon: opts.model wins, else opts.loops.
-  let loops: number[][] | null = null;
-  let quant = 10;
-  if (model && !isBytes(model) && isV2(model)) {
-    loops = model.loops || null;
-    quant = model.quant || 10;
-  } else if (opts.loops) {
-    loops = opts.loops;
-    quant = opts.quant || 10;
-  }
-  let master = decodeMaster(source, loops, quant);
-  if (coloring) {
-    coloring = decodeColoring(coloring, loops, quant);
-  }
-  const critical = master.critical || null;
+  // No stage changes a loop in place, so the master can share the glyph's loops.
+  let master: RenderMaster = {
+    surfaces: source.surfaces,
+    critical: source.critical || null,
+  };
+  const critical = master.critical;
 
   // (b) Weight: total delta = weight + size compensation, capped by the
   // critical values.
@@ -1025,7 +710,7 @@ export function renderIcon(opts: RenderOptions): RenderResult {
     if (delta < -1) {
       delta = -1;
       deltaCapped = true;
-      capReason = 'negative-weight floor (-1u; no stored erosion bound)';
+      capReason = 'negative-weight floor (-1u)';
     }
     const filledRule =
       opts.filledRule !== undefined
@@ -1048,8 +733,7 @@ export function renderIcon(opts: RenderOptions): RenderResult {
             baseArea > 0 &&
             inkArea(res.master) < 0.2 * baseArea
           ) {
-            lastReason =
-              'erosion to delta ' + attempt + ' would remove >80% of the ink';
+            lastReason = 'erosion to ' + attempt + 'u removes >80% of the ink';
             attempt /= 2;
             continue;
           }
@@ -1077,9 +761,7 @@ export function renderIcon(opts: RenderOptions): RenderResult {
         master = applied;
       } else {
         warnings.push(
-          'weight offset failed even at small delta (' +
-            lastReason +
-            '); rendered unweighted',
+          'weight offset failed (' + lastReason + '); rendered unweighted',
         );
         delta = 0;
         deltaCapped = true;
@@ -1098,9 +780,7 @@ export function renderIcon(opts: RenderOptions): RenderResult {
       );
     }
   } else if (weight !== 0 || size < GRID) {
-    warnings.push(
-      'no critical data for this variant: weight/size transforms skipped, full master rendered',
-    );
+    warnings.push('no critical data: weight and size skipped');
   }
 
   // The wash bits index the original holes, so the wash is selected after
@@ -1115,7 +795,7 @@ export function renderIcon(opts: RenderOptions): RenderResult {
           washBits.length +
           ') do not match hole count (' +
           holes +
-          '); extra bits ignored, missing bits treated as unwashed',
+          ')',
       );
     }
     let flatIndex = 0;
@@ -1182,9 +862,6 @@ export function renderIcon(opts: RenderOptions): RenderResult {
       master = applyMatrix(master, m);
       washLoops = washLoops.map(l => applyMatrixToLoop(l, m));
     }
-    if (live.flag) {
-      warnings.push(live.flag);
-    }
   }
 
   // (d2) Containment and pixel precision: always the last geometric stage.
@@ -1204,11 +881,7 @@ export function renderIcon(opts: RenderOptions): RenderResult {
 
   // (e) Emit.
   if (!master.surfaces.length) {
-    warnings.push(
-      'no surfaces left after opsz at size ' +
-        size +
-        'px; emitting an empty icon',
-    );
+    warnings.push('no surfaces left at ' + size + 'px');
   }
   const secondary = colors.secondary || DEFAULT_SECONDARY;
   const inner = emitPaths(

@@ -13,13 +13,12 @@
  * loop wound the same way.
  */
 
-import {type RenderMaster, GRID, loopArea, signedArea} from './geometry';
+import {type RenderMaster, loopArea, signedArea} from './geometry';
 import {escapeXml} from '../format/svgEscape';
 import type {Loop, LoopRef} from '../format/types';
 
-export const DEFAULT_INK = 'currentColor';
-/** A custom property lets a theme set the secondary colour with no render. It follows text colour and forced colours. */
-export const DEFAULT_SECONDARY = 'var(--icon-secondary, currentColor)';
+export {DEFAULT_INK, DEFAULT_SECONDARY, svgOpen} from '../format/core';
+
 /** A theme sets the duotone wash colour with a custom property. */
 export const DEFAULT_WASH = 'var(--icon-wash, currentColor)';
 export const DEFAULT_WASH_OPACITY = 0.45;
@@ -178,36 +177,6 @@ export function emitPaths(
     );
   }
   return paths.join('');
-}
-
-/**
- * The opening `<svg>` tag. With a title the svg is an image with a name;
- * without one it is decorative.
- * @param grid units of the path data: an exact master's own size, else 24
- */
-export function svgOpen(
-  size: number,
-  opts: {title?: string},
-  grid?: number,
-): string {
-  const a11y =
-    typeof opts.title === 'string' && opts.title
-      ? ' role="img">' + '<title>' + escapeXml(opts.title) + '</title>'
-      : ' aria-hidden="true" focusable="false">';
-  const g = grid || GRID;
-  return (
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' +
-    g +
-    ' ' +
-    g +
-    '"' +
-    ' width="' +
-    size +
-    '" height="' +
-    size +
-    '"' +
-    a11y
-  );
 }
 
 /** A loop as points, or a loop-table index that is not decoded yet. */
