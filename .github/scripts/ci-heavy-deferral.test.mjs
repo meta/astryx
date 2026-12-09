@@ -224,7 +224,14 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
      * review of the head cleared it; returns its answer and looks.
      */
     let lastOutputs = {};
+    let rosterReads = [];
+    // The pull request's head repository: this one, or a fork.
+    let headRepo = 'o/r';
+    let rosters = null;
+    let infos = [];
+    const turnModule = await import('./lib/heavy-turn.mjs');
     const passes = async (states, reviewed = true, pending = null) => {
+      infos = [];
       const outputs = {};
       let looks = 0;
       const done = new AsyncFunction(
@@ -237,17 +244,33 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
         {},
         {
           repo: {owner: 'o', repo: 'r'},
-          payload: {pull_request: {number: 7, head: {sha: 'h1'}}},
+          payload: {
+            pull_request: {
+              number: 7,
+              head: {sha: 'h1', repo: {full_name: headRepo}},
+              base: {sha: 'b1', ref: 'main'},
+            },
+          },
         },
         {
           warning: () => {},
-          info: () => {},
+          info: text => infos.push(text),
           setOutput: (key, value) => (outputs[key] = value),
         },
         async specifier =>
           specifier === 'node:url'
             ? import('node:url')
             : {
+                // A fork's run has no repository variables: it reads the
+                // checked-in rosters on the base branch.
+                baseRoster: async ({ref, path: file}) => {
+                  // The base branch, never the base sha, which can predate the file.
+                  expect(ref).toBe('main');
+                  rosterReads.push(file);
+                  return file === '.github/ENGOWNERS'
+                    ? '@owner1'
+                    : 'astracat-bot[bot]';
+                },
                 pushPending: async ({sha}) => {
                   expect(sha).toBe('h1');
                   return pending;
@@ -259,15 +282,30 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
                   return state == null ? null : {state};
                 },
                 ownerHandles: text => [String(text)],
+                // The gate line reads the app's state the way the heavy
+                // turn does.
+                reviewAppOn: turnModule.reviewAppOn,
+                isForkPull: (pull, owner, repo) =>
+                  pull.head.repo?.full_name?.toLowerCase() !==
+                  `${owner}/${repo}`.toLowerCase(),
                 // The heavy turn reads its own predicate (DEC-32), never
                 // the merge gate's.
                 reviewPasses: async () => {
                   throw new Error('the heavy turn read reviewPasses');
                 },
-                heavyReviewPasses: async ({pull, engOwners, reviewApp}) => {
-                  expect(pull).toEqual({number: 7, head: {sha: 'h1'}});
-                  expect(engOwners).toEqual(['@owner1']);
-                  expect(reviewApp).toBe('astracat-bot[bot]');
+                heavyReviewPasses: async ({
+                  pull,
+                  engOwners,
+                  reviewApp,
+                  onReason,
+                }) => {
+                  onReason(reviewed ? 'stub: approved' : 'stub: no approval');
+                  expect(pull).toEqual({
+                    number: 7,
+                    head: {sha: 'h1', repo: {full_name: headRepo}},
+                    base: {sha: 'b1', ref: 'main'},
+                  });
+                  rosters = {engOwners, reviewApp};
                   return reviewed;
                 },
               },
@@ -297,9 +335,209 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
     ).toEqual(['false', 1]);
     // It says why, so the deferral notice can name the replacing push.
     expect(lastOutputs.push_pending).toBe('true');
+    // The gate line matches the step's own output: a pending push defers.
+    expect(infos.filter(line => line.startsWith('Review gate:'))[0]).toContain(
+      'push pending=true; passes=false.',
+    );
     await passes(['success']);
     expect(lastOutputs.push_pending).toBe('false');
+    // A run from this repository reads the variables and no roster file.
+    expect(rosters).toEqual({
+      engOwners: ['@owner1'],
+      reviewApp: 'astracat-bot[bot]',
+    });
+    expect(rosterReads).toEqual([]);
+    // There an empty variable names nobody: an unset REVIEW_APP turns the app
+    // off, and the checked-in file never stands in for it.
+    process.env.ENG_OWNERS = '';
+    process.env.REVIEW_APP = '';
+    await passes(['success']);
+    expect(rosters).toEqual({engOwners: [''], reviewApp: ''});
+    expect(rosterReads).toEqual([]);
+    // A fork's run (no repository variables) reads both rosters on the base
+    // branch and still passes a reviewed head, never deferring it for want of
+    // the variables (#11837, #14355).
+    headRepo = 'someone/astryx';
+    expect(await passes(['success'])).toEqual(['true', 1]);
+    expect(rosters).toEqual({
+      engOwners: ['@owner1'],
+      reviewApp: 'astracat-bot[bot]',
+    });
+    expect(rosterReads.sort()).toEqual([
+      '.github/ENGOWNERS',
+      '.github/REVIEW_APP',
+    ]);
+    // One log line says what the decision read and why it went that way.
+    const gateLine = () =>
+      infos.filter(line => line.startsWith('Review gate:'));
+    expect(gateLine()).toEqual([
+      'Review gate: fork=true; rosters from main (review app on, 1 owners); review-required=success; heavy turn: stub: approved; push pending=false; passes=true.',
+    ]);
+    await passes(['pending'], false);
+    expect(gateLine()).toEqual([
+      'Review gate: fork=true; rosters from main (review app on, 1 owners); review-required=pending; heavy turn: stub: no approval; push pending=false; passes=false.',
+    ]);
+    headRepo = 'o/r';
+    process.env.REVIEW_APP = 'astracat-bot';
+    await passes(['success']);
+    expect(gateLine()[0]).toContain('(review app off, ');
+    process.env.REVIEW_APP = '';
+    await passes([null]);
+    expect(gateLine()).toEqual([
+      'Review gate: fork=false; rosters from the repository variables (review app off, 0 owners); review-required=absent; heavy turn: not asked (no review-required status); push pending=false; passes=false.',
+    ]);
+    process.env.ENG_OWNERS = '@owner1';
+    process.env.REVIEW_APP = 'astracat-bot[bot]';
     vi.useRealTimers();
+  });
+
+  it('decides a fork in one place: another repository, any case, or a deleted head repository', async () => {
+    const {isForkPull} = await import('./lib/heavy-turn.mjs');
+    const pull = full_name => ({
+      head: {repo: full_name == null ? null : {full_name}},
+    });
+    expect(isForkPull(pull('o/r'), 'o', 'r')).toBe(false);
+    expect(isForkPull(pull('O/R'), 'o', 'r')).toBe(false);
+    expect(isForkPull(pull('someone/r'), 'o', 'r')).toBe(true);
+    expect(isForkPull(pull(null), 'o', 'r')).toBe(true);
+    // The gate step and heavyReviewPasses both call it.
+    expect(
+      ci.jobs['heavy-ci'].steps.find(step => step.id === 'gate').with.script,
+    ).toContain('turn.isForkPull(pull');
+    expect(
+      fs.readFileSync(
+        path.resolve(import.meta.dirname, 'lib/heavy-turn.mjs'),
+        'utf8',
+      ),
+    ).toContain('!appCounts && isForkPull(pull, owner, repo)');
+  });
+
+  it('reads a checked-in roster without its comments, and an unreadable one as empty', async () => {
+    const {rosterText, baseRoster} = await import('./lib/heavy-turn.mjs');
+    expect(rosterText('# Owners\n#\n@a @b # two\n\n@c\n')).toBe('@a @b @c');
+    const file = text => ({
+      rest: {
+        repos: {
+          getContent: async ({path: p, ref}) => {
+            expect(ref).toBe('b1');
+            expect(p).toBe('.github/REVIEW_APP');
+            if (text == null) throw new Error('Not Found');
+            return {data: {content: Buffer.from(text).toString('base64')}};
+          },
+        },
+      },
+    });
+    const read = github =>
+      baseRoster({
+        github,
+        owner: 'o',
+        repo: 'r',
+        ref: 'b1',
+        path: '.github/REVIEW_APP',
+      });
+    expect(await read(file('# app\nastracat-bot[bot]\n'))).toBe(
+      'astracat-bot[bot]',
+    );
+    expect(await read(file(null))).toBe('');
+  });
+
+  it('checks in the review app and the owners, and fails its own workflow when either differs from its variable, never CI or the heavy decision', async () => {
+    const {rosterText} = await import('./lib/heavy-turn.mjs');
+    // The checked-in review app names exactly one login.
+    const app = rosterText(
+      fs.readFileSync(
+        path.resolve(import.meta.dirname, '../REVIEW_APP'),
+        'utf8',
+      ),
+    );
+    expect(app).toMatch(/^[\w-]+(\[bot\])?$/);
+    // Its own workflow, outside ci.yml: a drift never touches CI's admission or
+    // the heavy-suite decision (FR20). It runs on a push to main that changes a
+    // roster, daily (a variable can change without a commit), and on demand.
+    const drift = read('roster-drift.yml');
+    expect(Object.keys(drift.on).sort()).toEqual([
+      'push',
+      'schedule',
+      'workflow_dispatch',
+    ]);
+    expect(drift.on.push.branches).toEqual(['main']);
+    expect(drift.on.push.paths.sort()).toEqual([
+      '.github/ENGOWNERS',
+      '.github/REVIEW_APP',
+      '.github/scripts/lib/heavy-turn.mjs',
+      '.github/workflows/roster-drift.yml',
+    ]);
+    expect(Object.keys(ci.jobs)).not.toContain('roster-drift');
+    const job = drift.jobs.check;
+    expect(job.permissions).toEqual({contents: 'read'});
+    // It parses each roster with heavy-turn.mjs, as the fork gate does.
+    expect(job.steps[0].with['sparse-checkout']).toBe('.github/scripts/lib');
+    const check = job.steps[1];
+    expect(check.if).toBeUndefined();
+    const heavyTurn = path.resolve(import.meta.dirname, 'lib/heavy-turn.mjs');
+    const run = async (vars, files) => {
+      const failures = [];
+      process.env.ENG_OWNERS = vars.owners;
+      process.env.REVIEW_APP = vars.app;
+      process.env.GITHUB_WORKSPACE = '/ws';
+      const github = {
+        rest: {
+          repos: {
+            getContent: async ({path: file, ref}) => {
+              expect(ref).toBe('m1');
+              if (!(file in files)) throw new Error('Not Found');
+              return {
+                data: {content: Buffer.from(files[file]).toString('base64')},
+              };
+            },
+          },
+        },
+      };
+      await new AsyncFunction(
+        'github',
+        'context',
+        'core',
+        'importModule',
+        check.with.script.replaceAll('await import(', 'await importModule('),
+      )(
+        github,
+        {repo: {owner: 'o', repo: 'r'}, sha: 'm1'},
+        {setFailed: message => failures.push(message)},
+        async specifier =>
+          specifier === 'node:url'
+            ? {pathToFileURL: file => ({href: file})}
+            : (expect(specifier).toBe('/ws/.github/scripts/lib/heavy-turn.mjs'),
+              import(heavyTurn)),
+      );
+      return failures;
+    };
+    const files = {
+      '.github/REVIEW_APP': '# the app\nastracat-bot[bot]\n',
+      '.github/ENGOWNERS': '# owners\n@a @B # two\n',
+    };
+    expect(
+      await run({app: 'astracat-bot[bot]', owners: '@b @a'}, files),
+    ).toEqual([]);
+    expect(await run({app: 'other[bot]', owners: '@a @b'}, files)).toHaveLength(
+      1,
+    );
+    expect(
+      await run({app: 'astracat-bot[bot]', owners: '@a'}, files),
+    ).toHaveLength(1);
+    // An empty variable names nobody, so a file that still names someone fails
+    // (a fork's gate would read it), and an empty file beside it passes.
+    const [off] = await run({app: '', owners: '@a @b'}, files);
+    expect(off).toContain(
+      '.github/REVIEW_APP names "astracat-bot[bot]" but the REVIEW_APP variable names "nobody"',
+    );
+    expect(
+      await run(
+        {app: '', owners: ''},
+        {'.github/REVIEW_APP': '# off\n', '.github/ENGOWNERS': '# none\n'},
+      ),
+    ).toEqual([]);
+    process.env.ENG_OWNERS = '@owner1';
+    process.env.REVIEW_APP = 'astracat-bot[bot]';
   });
 
   it('reads a release-critical label only when someone with write access applied it last (DEC-30)', async () => {
@@ -761,6 +999,39 @@ describe('the PR report on a deferred push', () => {
       ci.jobs['heavy-ci'].steps.some(step =>
         step.uses?.startsWith('actions/upload-artifact'),
       ),
+    ).toBe(false);
+  });
+
+  it("still reports when pr-visual is skipped or fails, and fails on pr-visual's visual_blocks output or on a pr-visual that ended undecided (spec:AST-030 FR12)", () => {
+    const github = pushEvent();
+    const join = ci.jobs.test;
+    const blockStep = join.steps.find(
+      step => step.name === "Fail on the pull request's own screenshot changes",
+    );
+    expect(join.needs).toContain('pr-visual');
+    for (const result of ['skipped', 'failure', 'success']) {
+      const needs = {'pr-visual': {result, outputs: {}}};
+      // The join runs whatever pr-visual's result: its condition uses always().
+      expect(evaluate(join.if, {github, needs, jobNeeds: join.needs})).toBe(
+        true,
+      );
+      expect(evaluate(blockStep.if, {github, needs})).toBe(false);
+    }
+    expect(
+      evaluate(blockStep.if, {
+        github,
+        needs: {
+          'pr-visual': {result: 'success', outputs: {visual_blocks: 'true'}},
+        },
+      }),
+    ).toBe(true);
+    expect(
+      evaluate(blockStep.if, {
+        github,
+        needs: {
+          'pr-visual': {result: 'success', outputs: {visual_blocks: 'false'}},
+        },
+      }),
     ).toBe(false);
   });
 

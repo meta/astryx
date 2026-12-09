@@ -319,19 +319,20 @@ export function useMobileKeyboard(
       const ownsFocusTransitions = isTouch && isKeyboardMeasurable(window);
 
       // Lays the inset out before anything measures or scrolls the body: the
-      // reveal scrolls into the inset it adds in the same frame.
+      // reveal scrolls into the inset it adds in the same frame. An unchanged
+      // inset has nothing to lay out, so it forces no synchronous render.
       const writeInset = (inset: number) => {
-        const changes = inset !== laidOutInset;
-        const rangeBefore = changes ? body.scrollHeight : 0;
+        if (inset === laidOutInset) {
+          return;
+        }
+        const rangeBefore = body.scrollHeight;
         laidOutInset = inset;
         // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- the reveal scrolls into this inset in the same frame, so it must be laid out before the reveal measures
         flushSync(() => setKeyboardInset(inset));
-        if (changes) {
-          insetRange =
-            inset === 0
-              ? 0
-              : Math.max(0, insetRange + body.scrollHeight - rangeBefore);
-        }
+        insetRange =
+          inset === 0
+            ? 0
+            : Math.max(0, insetRange + body.scrollHeight - rangeBefore);
       };
 
       const clearKeyboardLayout = () => {

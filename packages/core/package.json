@@ -1,6 +1,6 @@
 {
   "name": "@astryxdesign/core",
-  "version": "0.7.20",
+  "version": "0.7.22",
   "displayName": "Astryx Core",
   "description": "The Astryx component library: accessible, themeable React components with built-in spacing, dark mode, and StyleX styling.",
   "author": "Meta Open Source",
@@ -293,6 +293,11 @@
       "source": "./src/CommandPalette/index.ts",
       "types": "./dist/CommandPalette/index.d.ts",
       "default": "./dist/CommandPalette/index.js"
+    },
+    "./CommentPin": {
+      "source": "./src/CommentPin/index.ts",
+      "types": "./dist/CommentPin/index.d.ts",
+      "default": "./dist/CommentPin/index.js"
     },
     "./ComplexSelector": {
       "source": "./src/ComplexSelector/index.ts",
@@ -698,6 +703,11 @@
       "source": "./src/TopNav/index.ts",
       "types": "./dist/TopNav/index.d.ts",
       "default": "./dist/TopNav/index.js"
+    },
+    "./TransferList": {
+      "source": "./src/TransferList/index.ts",
+      "types": "./dist/TransferList/index.d.ts",
+      "default": "./dist/TransferList/index.js"
     },
     "./TreeList": {
       "source": "./src/TreeList/index.ts",
