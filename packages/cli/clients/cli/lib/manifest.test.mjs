@@ -272,7 +272,9 @@ describe('manifest: shape', () => {
     expect(detail).not.toHaveProperty('default');
     const help = await runCli(['help']);
     const line = help.stdout.split('\n').find((l) => l.includes('--detail <level>'));
-    expect(line).toContain('Lists default to brief, and a component read to compact');
+    expect(line).toContain(
+      'Lists default to brief, a component read to compact, and a hook or docs read to full',
+    );
     expect(line).not.toContain('default: "full"');
   });
 
