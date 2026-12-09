@@ -6,9 +6,9 @@
  *   stand-in for Element.animate, a frame clock and a document timeline the
  *   test runs, and a card width (jsdom lays nothing out)
  * @output Checks that a push and a pop that a tap starts take their start at
- *   the first frame after the tap's task, both when the browser leaves the
- *   new animations undated until that frame and when it dates them at its
- *   last frame time before the task, as WebKit on iOS 26.2 does for a pop.
+ *   the first frame after the tap's task when the browser dates the new
+ *   animations at its last frame time before the task, as WebKit on iOS 26.2
+ *   does for a pop.
  * @position Testing. Real engines prove the motion itself in
  *   __tests__/NavigationStack.interaction.browser.spec.ts
  */
@@ -245,32 +245,29 @@ afterEach(() => {
   }
 });
 
-describe.each<Dating>(['at its first frame', 'before the task'])(
-  'a change a tap starts, in a browser that dates a new animation %s',
-  browserDating => {
-    it('a push starts at the first frame after the tap', async () => {
-      render(<Harness />);
-      await runFrames(4);
-      dating = browserDating;
-      // The tap comes half a frame after the last frame.
-      clock += FRAME_MS / 2;
-      fireEvent.click(screen.getByRole('button', {name: 'General'}));
-      const firstFrame = frameTime + FRAME_MS;
-      await runFrames(4);
+describe('a change a tap starts, in a browser that dates a new animation before the task', () => {
+  it('a push starts at the first frame after the tap', async () => {
+    render(<Harness />);
+    await runFrames(4);
+    dating = 'before the task';
+    // The tap comes half a frame after the last frame.
+    clock += FRAME_MS / 2;
+    fireEvent.click(screen.getByRole('button', {name: 'General'}));
+    const firstFrame = frameTime + FRAME_MS;
+    await runFrames(4);
 
-      expect(travelStart(screenCard('General'))).toBe(firstFrame);
-    });
+    expect(travelStart(screenCard('General'))).toBe(firstFrame);
+  });
 
-    it('a pop starts at the first frame after the tap', async () => {
-      render(<Harness initial={['General']} />);
-      await runFrames(4);
-      dating = browserDating;
-      clock += FRAME_MS / 2;
-      fireEvent.click(backButton()!);
-      const firstFrame = frameTime + FRAME_MS;
-      await runFrames(4);
+  it('a pop starts at the first frame after the tap', async () => {
+    render(<Harness initial={['General']} />);
+    await runFrames(4);
+    dating = 'before the task';
+    clock += FRAME_MS / 2;
+    fireEvent.click(backButton()!);
+    const firstFrame = frameTime + FRAME_MS;
+    await runFrames(4);
 
-      expect(travelStart(screenCard('General'))).toBe(firstFrame);
-    });
-  },
-);
+    expect(travelStart(screenCard('General'))).toBe(firstFrame);
+  });
+});

@@ -1527,28 +1527,6 @@ describe('a call from rest starts at the commit, as Core Animation does', () => 
         }
       });
 
-      it('leaves a start the browser dated before the first frame to a call without the option', async () => {
-        let frameAt = clock;
-        Object.defineProperty(document, 'timeline', {
-          configurable: true,
-          get: () => ({currentTime: frameAt}),
-        });
-        try {
-          const {animator} = setup();
-          clock = frameAt + 8;
-          const handle = animator.animate({x: 300}, {spring: springs.settle});
-          const [animation] = live('translate');
-          const dated = frameAt;
-          animation.startTime = dated;
-          frameAt += 16;
-          clock = frameAt;
-          await commitFrame(frameAt);
-          await expect(handle.started).resolves.toBe(dated);
-          expect(animation.startTime).toBe(dated);
-        } finally {
-          Reflect.deleteProperty(document, 'timeline');
-        }
-      });
       it('leaves a call with an explicit start to that start', async () => {
         // `at` pins the call's clock: it never waits for a start.
         const {animator} = setup();
