@@ -238,7 +238,7 @@ export function AvatarGroupOverflow({
         className,
         style,
       )}>
-      {content}
+      <InteractiveHostContext value={true}>{content}</InteractiveHostContext>
     </span>
   );
 }

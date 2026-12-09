@@ -737,6 +737,10 @@ describe('StatusDot tooltip placement', () => {
         () => <Avatar name="Ana Lee" tooltip="Ana Lee" status={dot} />,
       ],
       [
+        'a static AvatarGroup overflow',
+        () => <AvatarGroupOverflow count={3}>{dot}</AvatarGroupOverflow>,
+      ],
+      [
         'a non-clickable Stepper step, in its hidden indicator',
         () => (
           <Stepper activeStep={0}>
