@@ -965,7 +965,7 @@ function TokenTrack({
         onFocus: revealFocusedItem,
         xstyle: [
           styles.inGroupTrack,
-          scrollEdgeFadeStyles(scrollArea.state.inline, 'hidden'),
+          scrollEdgeFadeStyles(scrollArea.state.inline),
         ],
       })}>
       <div

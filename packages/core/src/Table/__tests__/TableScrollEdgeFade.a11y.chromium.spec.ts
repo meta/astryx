@@ -4,9 +4,11 @@
 /**
  * @file TableScrollEdgeFade.a11y.chromium.spec.ts
  * @input Built responsive Table story in real Chromium, with a touch pointer
- * @output Browser evidence that the shared edge fade follows the edge state
- *   and leaves the keyboard ring unmasked, in LTR and RTL
- * @position Table integration proof for the shared scroll-edge presenter
+ * @output Browser evidence that a table viewport, which shows its native
+ *   scrollbar, takes no edge fade under a touch pointer, in LTR and RTL, as
+ *   under a fine pointer (TableScrollEdgeFadeScrollbar)
+ * @position Table integration proof that the edge fade is the same on every
+ *   device (architecture:public-component-api INV32)
  */
 
 import {
@@ -21,7 +23,7 @@ import {
   type StaticServer,
 } from '@astryxdesign/a11y-spec/storybook';
 
-// Phones and tablets overlay their scrollbars, so the fade applies there.
+// A phone: the pointer under which the fade used to apply.
 test.use({hasTouch: true, isMobile: true});
 
 let storybook: StaticServer;
@@ -60,71 +62,17 @@ async function scrollTo(viewport: Locator, edge: 'start' | 'middle' | 'end') {
 }
 
 for (const dir of ['ltr', 'rtl'] as const) {
-  test(`${dir}: an edge fades only while it hides content`, async ({page}) => {
-    const viewport = await overflowingTable(page, dir);
-    expect(
-      await viewport.evaluate(element => getComputedStyle(element).direction),
-    ).toBe(dir);
-
-    await scrollTo(viewport, 'start');
-    await expect(viewport).toHaveAttribute('data-scroll-inline-start', 'true');
-    await expect
-      .poll(async () => maskOf(viewport))
-      .toContain('linear-gradient');
-
-    await scrollTo(viewport, 'end');
-    await expect(viewport).toHaveAttribute('data-scroll-inline-end', 'true');
-    await expect
-      .poll(async () => maskOf(viewport))
-      .toContain('linear-gradient');
-  });
-
-  test(`${dir}: a keyboard-focused viewport shows its ring unmasked`, async ({
+  test(`${dir}: no edge of an overflowing table fades under a touch pointer`, async ({
     page,
   }) => {
     const viewport = await overflowingTable(page, dir);
     expect(
       await viewport.evaluate(element => getComputedStyle(element).direction),
     ).toBe(dir);
-    await scrollTo(viewport, 'middle');
-    await expect
-      .poll(async () => maskOf(viewport))
-      .toContain('linear-gradient');
-
-    // A key press first makes the next focus keyboard focus (:focus-visible).
-    await page.keyboard.press('Shift');
-    await viewport.focus();
-    await expect(viewport).toBeFocused();
-    expect(
-      await viewport.evaluate(element => element.matches(':focus-visible')),
-    ).toBe(true);
-    await expect.poll(async () => maskOf(viewport)).toBe('none');
+    for (const edge of ['start', 'middle', 'end'] as const) {
+      await scrollTo(viewport, edge);
+      // A fade would show at this edge on a phone and not on a desktop.
+      expect(await maskOf(viewport), `mask at the ${edge}`).toBe('none');
+    }
   });
 }
-
-test('a pinned edge shows its own shadow and no fade, while the other edge fades', async ({
-  page,
-}) => {
-  await page.goto(
-    `${storybook.origin}/iframe.html?id=core-tablestickycolumns--pin-start&viewMode=story`,
-  );
-  const viewport = page.locator('.astryx-table-scroll-wrapper').first();
-  await expect(viewport).toHaveAttribute('data-scrollable-inline', 'true');
-  // In the middle both edges hide content; only the unpinned end may fade.
-  await scrollTo(viewport, 'middle');
-  await expect(viewport).not.toHaveAttribute(
-    'data-scroll-inline-start',
-    'true',
-  );
-  await expect(viewport).not.toHaveAttribute('data-scroll-inline-end', 'true');
-  await expect.poll(async () => maskOf(viewport)).toContain('linear-gradient');
-  const lengths = await viewport.evaluate((element: HTMLElement) => {
-    const style = getComputedStyle(element);
-    return {
-      start: style.getPropertyValue('--_scroll-fade-start-1').trim(),
-      end: style.getPropertyValue('--_scroll-fade-end-1').trim(),
-    };
-  });
-  expect(lengths.start).toBe('0px');
-  expect(lengths.end).not.toBe('0px');
-});

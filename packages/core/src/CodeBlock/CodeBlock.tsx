@@ -37,7 +37,6 @@ import {
 import {isRenderable, mergeProps, rtlStyles} from '../utils';
 import {useClipboardCopy} from '../hooks/useClipboard';
 import {useScrollableArea} from '../hooks/useScrollableArea';
-import {scrollEdgeFadeStyles} from '../hooks/scrollEdgeFade';
 import {Icon} from '../Icon';
 import {ComponentIcon} from '../Icon/ComponentIcon';
 import {IconButton} from '../IconButton';
@@ -1339,7 +1338,6 @@ export function CodeBlock({
           styles.viewport,
           styles.viewportFocusRingInset,
         ),
-        xstyle: scrollEdgeFadeStyles(scrollState.inline),
         style: scrollStyle,
         // Code scrolls and wraps left to right in every page direction.
         dir: 'ltr',

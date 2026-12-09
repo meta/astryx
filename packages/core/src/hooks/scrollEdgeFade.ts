@@ -43,22 +43,12 @@ const FADE = {
   '@media (forced-colors: active)': 'none',
 } as const;
 
-// A mask on a scroll container also covers its classic scrollbar. Phones and
-// tablets overlay their scrollbars and show them only while scrolling. So a
-// viewport with its native scrollbar fades only under a coarse primary
-// pointer. A mouse or a trackpad sees no fade.
-// Keep these keys literal. An app's Babel config can turn a computed key into
-// a helper call before StyleX reads it. StyleX cannot evaluate that call.
-const NATIVE = {
-  maskImage: {default: null, '@media (pointer: coarse)': FADE},
-  // Keyboard scrolling brings a focused child clear of the fade.
-  scrollPaddingInline: {default: null, '@media (pointer: coarse)': FADED},
-} as const;
-
-// A viewport that hides its native scrollbar has no other sign, so it fades
-// with every pointer.
-const HIDDEN = {
+// The mask applies with every pointer. A mask on a scroll container also
+// covers its classic scrollbar, so only a viewport that hides its native
+// scrollbar adopts the fade.
+const MASK = {
   maskImage: FADE,
+  // Keyboard scrolling brings a focused child clear of the fade.
   scrollPaddingInline: FADED,
 } as const;
 
@@ -81,49 +71,23 @@ const BOTH = {
   '--_scroll-fade-end-1': FADED,
 } as const;
 
-const native = stylex.create({
-  start: {...NATIVE, ...START},
-  end: {...NATIVE, ...END},
-  both: {...NATIVE, ...BOTH},
+const fades = stylex.create({
+  start: {...MASK, ...START},
+  end: {...MASK, ...END},
+  both: {...MASK, ...BOTH},
 });
-
-const hidden = stylex.create({
-  start: {...HIDDEN, ...START},
-  end: {...HIDDEN, ...END},
-  both: {...HIDDEN, ...BOTH},
-});
-
-/** Whether the viewport shows the platform scrollbar or hides it. */
-export type ScrollEdgeFadeScrollbar = 'native' | 'hidden';
 
 /**
- * Styles that fade each inline edge of a scroll viewport that hides content.
- * A viewport whose inline axis does not scroll gets no style, so its paint
- * does not change. With its native scrollbar, a viewport fades only under a
- * coarse primary pointer, where the scrollbar overlays the content.
+ * Styles that fade each inline edge of a scroll viewport that hides its
+ * native scrollbar and hides content. A viewport whose inline axis does not
+ * scroll gets no style, so its paint does not change.
  */
-export function scrollEdgeFadeStyles(
-  inline: ScrollAxisState,
-  scrollbar: ScrollEdgeFadeScrollbar = 'native',
-): StyleXStyles {
+export function scrollEdgeFadeStyles(inline: ScrollAxisState): StyleXStyles {
   if (!inline.isScrollable || (inline.atStart && inline.atEnd)) {
     return null;
   }
-  const set = scrollbar === 'hidden' ? hidden : native;
   if (inline.atStart) {
-    return set.end;
+    return fades.end;
   }
-  return inline.atEnd ? set.start : set.both;
+  return inline.atEnd ? fades.start : fades.both;
 }
-
-/** Turns off the fade on one inline edge that marks its overflow another way. */
-export const scrollEdgeFadeOff = stylex.create({
-  start: {
-    '--_scroll-fade-start-0': '0px',
-    '--_scroll-fade-start-1': '0px',
-  },
-  end: {
-    '--_scroll-fade-end-0': '0px',
-    '--_scroll-fade-end-1': '0px',
-  },
-});

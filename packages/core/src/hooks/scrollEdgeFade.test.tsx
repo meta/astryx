@@ -3,9 +3,8 @@
 import {describe, expect, it} from 'vitest';
 import {render} from '@testing-library/react';
 import * as stylex from '@stylexjs/stylex';
-// Table's plugin styles use this loose type, as the off style does there.
 import type {StyleXStyles} from '../theme/types';
-import {scrollEdgeFadeOff, scrollEdgeFadeStyles} from './scrollEdgeFade';
+import {scrollEdgeFadeStyles} from './scrollEdgeFade';
 import type {ScrollAxisState} from './useScrollableArea';
 
 function fadeLengths(...styles: StyleXStyles[]) {
@@ -47,25 +46,9 @@ describe('scrollEdgeFadeStyles', () => {
     expect(lengths.end).toBe('0px');
   });
 
-  it('masks a viewport that hides its scrollbar with every pointer', () => {
-    expect(
-      fadeLengths(scrollEdgeFadeStyles(axis(true, false, false), 'hidden'))
-        .mask,
-    ).toBe(true);
-  });
-
-  it('leaves a viewport with its native scrollbar unmasked under a fine pointer', () => {
+  it('masks the viewport with every pointer', () => {
     expect(
       fadeLengths(scrollEdgeFadeStyles(axis(true, false, false))).mask,
-    ).toBe(false);
-  });
-
-  it('lets an adopter turn off the fade on an edge it marks another way', () => {
-    const lengths = fadeLengths(
-      scrollEdgeFadeStyles(axis(true, false, false)),
-      scrollEdgeFadeOff.start,
-    );
-    expect(lengths.start).toBe('0px');
-    expect(lengths.end).not.toBe('0px');
+    ).toBe(true);
   });
 });
