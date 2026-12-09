@@ -266,8 +266,10 @@ describe('spec-only workflow contract', () => {
     // status, so the spec-owner runs of a pull request queue and a running
     // one is never cancelled (AST-030 FR15). The queue has its own name, so
     // the flag job's cancelling group never reaches it.
+    // A run with no pull request number (a dispatch with no pr) gets a group
+    // of its own, so two such runs never share a queue.
     expect(specJob).toContain(
-      'group: review-signal-spec-owner-${{ github.event.pull_request.number || github.event.issue.number || github.event.inputs.pr }}',
+      "group: review-signal-spec-owner-${{ github.event.pull_request.number || github.event.issue.number || github.event.inputs.pr || format('run-{0}', github.run_id) }}",
     );
     expect(specJob).toContain('cancel-in-progress: false');
     expect(specJob).not.toContain('cancel-in-progress: true');

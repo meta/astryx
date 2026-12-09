@@ -942,9 +942,10 @@ jobs:
     # head that a running run is deciding. A running reconcile is never
     # cancelled. GitHub cancels a run that still waits when a newer one joins
     # the queue; that run has written nothing, and the newer run reads the
-    # live head. The name differs from the flag job's group, which cancels.
+    # live head. The name differs from the flag job's group, which cancels. A
+    # run with no pull request number gets a group of its own run.
     concurrency:
-      group: review-signal-spec-owner-${{ github.event.pull_request.number || github.event.issue.number || github.event.inputs.pr }}
+      group: review-signal-spec-owner-${{ github.event.pull_request.number || github.event.issue.number || github.event.inputs.pr || format('run-{0}', github.run_id) }}
       cancel-in-progress: false
     permissions:
       contents: read
