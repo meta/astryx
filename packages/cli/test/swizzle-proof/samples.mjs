@@ -86,6 +86,23 @@ function chartsSample(React, mod, Pkg, slot) {
   });
 }
 
+// A mark factory's copy draws one Chart from the package, with the mark's
+// series and any package marks it needs beside it.
+function markSample(React, Pkg, series, props) {
+  const data = [
+    {month: 'Jan', day: 'Mon', revenue: 3, lo: 2, hi: 4, open: 3, close: 4},
+    {month: 'Feb', day: 'Tue', revenue: 5, lo: 4, hi: 6, open: 4, close: 3},
+    {month: 'Mar', day: 'Wed', revenue: 4, lo: 3, hi: 5, open: 3, close: 5},
+  ];
+  return React.createElement(Pkg.Chart, {
+    data,
+    xKey: 'month',
+    series,
+    title: 'Revenue',
+    ...props,
+  });
+}
+
 function labChart(React, mod, Pkg, props, child) {
   const h = React.createElement;
   const Chart = mod.Chart ?? Pkg.Chart;
@@ -295,6 +312,56 @@ export const samples = {
     chartsSample(React, mod, Pkg, {legend: React.createElement(C)}),
   charts__ChartTooltip: ({C, React, mod, Pkg}) =>
     chartsSample(React, mod, Pkg, {tooltip: React.createElement(C)}),
+  charts__bar: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [C('revenue', {label: 'Revenue'})]),
+  charts__line: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [C('revenue', {label: 'Revenue'})]),
+  charts__dot: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [C('revenue', {label: 'Revenue'})]),
+  charts__area: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [C('revenue', {label: 'Revenue'})]),
+  charts__band: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [
+      C({upper: 'hi', lower: 'lo'}),
+      Pkg.line('revenue', {label: 'Revenue'}),
+    ]),
+  charts__candlestick: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [
+      C({open: 'open', high: 'hi', low: 'lo', close: 'close'}),
+    ]),
+  charts__errorBar: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [
+      Pkg.bar('revenue', {label: 'Revenue'}),
+      C({high: 'hi', low: 'lo'}),
+    ]),
+  charts__referenceLine: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [
+      Pkg.line('revenue', {label: 'Revenue'}),
+      C({y: 4, label: 'Target'}),
+    ]),
+  charts__trendLine: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [
+      Pkg.bar('revenue', {label: 'Revenue'}),
+      C('revenue', {label: 'Trend'}),
+    ]),
+  charts__dotGL: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [C('revenue', {color: '#2563eb'})]),
+  charts__dotGLInteractive: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [C('revenue', {color: '#2563eb'})]),
+  charts__heatmapGL: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [
+      C({
+        xKey: 'month',
+        yKey: 'day',
+        valueKey: 'revenue',
+        colorRange: ['#f0f9ff', '#1e40af'],
+      }),
+    ]),
+  charts__streamGL: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [C({color: '#2563eb'})], {
+      xDomain: [0, 10],
+      yDomain: [0, 10],
+    }),
   lab__ChartArea: ({C, React, mod, Pkg}) =>
     labChart(
       React,
