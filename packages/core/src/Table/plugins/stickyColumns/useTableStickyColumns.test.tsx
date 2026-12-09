@@ -13,19 +13,20 @@
  * jsdom-visible, plugin-owned signal that a column is pinned and at what offset.
  */
 
+import {createRef} from 'react';
 import {afterEach, describe, it, expect, vi} from 'vitest';
 import {render, screen} from '@testing-library/react';
 import {Table} from '../../Table';
-import {TableBody} from '../../TableBody';
-import {TableCell} from '../../TableCell';
-import {TableHeader} from '../../TableHeader';
-import {TableHeaderCell} from '../../TableHeaderCell';
-import {TableRow} from '../../TableRow';
 import {useTableStickyColumns} from './useTableStickyColumns';
 import {useTableColumnResize} from '../columnResize/useTableColumnResize';
 import {useTableRowIndex} from '../rowIndex/useTableRowIndex';
 import {pixel, proportional, resolveColumnFloorWidths} from '../../columnUtils';
-import type {TableColumn} from '../../types';
+import type {
+  ScrollWrapperRenderProps,
+  TableColumn,
+  TablePlugin,
+  TableRenderContext,
+} from '../../types';
 import type * as ColumnUtils from '../../columnUtils';
 
 vi.mock('../../columnUtils', async importOriginal => {
@@ -245,34 +246,28 @@ describe('useTableStickyColumns', () => {
     expect(firstBodyCell!.style.insetInlineStart).toBe('0px');
   });
 
-  it('leaves the scroll region as with no plugin in children mode', () => {
-    function ChildrenTable({sticky}: {sticky: boolean}) {
-      const plugin = useTableStickyColumns<Row>({
+  it('leaves the scroll wrapper untouched in children mode', () => {
+    let plugin: TablePlugin<Row> | undefined;
+    function Capture() {
+      plugin = useTableStickyColumns<Row>({
         startKeys: ['name'],
         endKeys: ['status'],
       });
-      return (
-        <Table plugins={sticky ? {stickyColumns: plugin} : undefined}>
-          <TableHeader>
-            <TableRow>
-              <TableHeaderCell>Name</TableHeaderCell>
-              <TableHeaderCell>Status</TableHeaderCell>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            <TableRow>
-              <TableCell>Alice</TableCell>
-              <TableCell>Active</TableCell>
-            </TableRow>
-          </TableBody>
-        </Table>
-      );
+      return null;
     }
-    const scrollRegionOf = () => screen.getByRole('table').parentElement!;
-    const {rerender} = render(<ChildrenTable sticky={false} />);
-    const plain = scrollRegionOf().className;
-    rerender(<ChildrenTable sticky />);
-    expect(scrollRegionOf().className).toBe(plain);
+    render(<Capture />);
+    const wrapper: ScrollWrapperRenderProps = {htmlProps: {}, xstyle: []};
+    const context: TableRenderContext = {
+      mode: 'children',
+      rowModel: 'flat',
+      logicalRowCount: 0,
+      headerRowCount: 1,
+      viewport: createRef<HTMLDivElement>(),
+    };
+    expect(plugin?.transformScrollWrapper?.(wrapper, context)).toBe(wrapper);
+    expect(
+      plugin?.transformScrollWrapper?.(wrapper, {...context, mode: 'data'}),
+    ).not.toBe(wrapper);
   });
 
   it('is a no-op with an empty config — no cell gets an offset', () => {
