@@ -350,7 +350,9 @@ an allowlist row does.
 - INV6 gap: a menu holding an essential action has no path to that action
   when its module fails to load (`architecture:interaction-modality` INV7).
 - INV6 gap: under a native-ESM bundler, a later intent re-imports the same
-  URL, which the browser's module map keeps failed until the page reloads.
+  URL. Firefox, and Chromium and WebKit before their versions 159 and 27.2,
+  keep that URL failed in the module map until the page reloads. A surface
+  that loads through `React.lazy` stays failed until reload in every engine.
 - INV9 gap: the check does not measure INV7's wiring allowance. An entry's
   wiring for a capability it does not import can exceed 0.3 KB gzip, and the
   check does not fail.
