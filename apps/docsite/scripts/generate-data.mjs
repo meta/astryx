@@ -9,6 +9,8 @@
  * monorepo and generates typed TypeScript registries in src/generated/.
  *
  * Run: node scripts/generate-data.mjs
+ *   (`--example-index-only` writes only docsite-example-index.json and the
+ *   registries it reads)
  *
  * Generates:
  *   - packageRegistry.ts   — metadata for every distributable package
@@ -23,6 +25,7 @@
  *   - blogExampleAssets.ts — each post's live-example assets, loaded on demand
  *   - searchLinks.json     — search destinations and document presentation metadata
  *   - searchIndex.ts       — the candidates the search API ranks
+ *   - docsite-example-index.json — live and setup example counts per page
  */
 
 import * as fs from 'node:fs';
@@ -99,6 +102,7 @@ const require = createRequire(import.meta.url);
 const DOCSITE_ROOT = path.resolve(__dirname, '..');
 const REPO_ROOT = path.resolve(DOCSITE_ROOT, '..', '..');
 const OUT_DIR = path.join(DOCSITE_ROOT, 'src', 'generated');
+const EXAMPLE_INDEX_FILE = 'docsite-example-index.json';
 const CLI_BIN = path.join(
   REPO_ROOT,
   'packages',
@@ -2513,6 +2517,34 @@ const DOC_EXAMPLE_ORDER = new Map();
 // same name.
 const DOC_SETUP_EXAMPLES = new Map();
 
+// How many live examples each page shows, by page name. generateExampleRegistry
+// fills it.
+const LIVE_EXAMPLE_COUNTS = new Map();
+
+/**
+ * Writes the number of live and setup examples each component and hook page
+ * shows, by package. scripts/check-new-export-examples.mjs reads this file, so
+ * the check and the docsite apply the same page and example rules.
+ * @param {Record<string, Array<{name: string, params: unknown}>>} allComponents
+ */
+function writeExampleIndex(allComponents) {
+  const packages = {};
+  for (const [packageName, entries] of Object.entries(allComponents)) {
+    const pages = {};
+    for (const entry of entries) {
+      pages[entry.name] = {
+        isHook: entry.params != null,
+        live: LIVE_EXAMPLE_COUNTS.get(entry.name) ?? 0,
+        setup: (DOC_SETUP_EXAMPLES.get(entry.name) ?? []).length,
+      };
+    }
+    packages[packageName] = pages;
+  }
+  const outPath = path.join(OUT_DIR, EXAMPLE_INDEX_FILE);
+  fs.writeFileSync(outPath, `${JSON.stringify({packages}, null, 2)}\n`);
+  console.log(`  wrote ${path.relative(REPO_ROOT, outPath)}`);
+}
+
 function recordDocExampleOrder(doc) {
   const entries = [
     doc,
@@ -2630,6 +2662,9 @@ function generateExampleRegistry(blocks, availableRegistryPaths) {
   for (const entry of entries) {
     if (!grouped[entry.exampleFor]) grouped[entry.exampleFor] = [];
     grouped[entry.exampleFor].push(entry);
+  }
+  for (const [page, examples] of Object.entries(grouped)) {
+    LIVE_EXAMPLE_COUNTS.set(page, examples.length);
   }
 
   const componentLines = Object.entries(grouped)
@@ -2912,6 +2947,7 @@ async function main() {
     DOCSITE_TARGET === 'canary' ? shadcnCounts.itemPaths : undefined;
   const showcaseCopied = generateShowcaseRegistry(blocks, shadcnUiItemPaths);
   const examplesCopied = generateExampleRegistry(blocks, shadcnUiItemPaths);
+  writeExampleIndex(allComponents);
   const registryOrigin = resolveShadcnRegistryOrigin(process.env);
   const registryIsPreview =
     DOCSITE_TARGET === 'canary' &&
@@ -2946,8 +2982,24 @@ export const shadcnRegistryIsPreview = ${registryIsPreview};
   console.log('Done.');
 }
 
+/**
+ * Writes only the example index and the registries it reads, for CI jobs that
+ * do not build the docsite.
+ */
+async function exampleIndexOnly() {
+  generatePackageRegistry();
+  const {allComponents} = await generateComponentRegistry();
+  const {blocks} = await generateBlockRegistry();
+  generateExampleRegistry(blocks, undefined);
+  writeExampleIndex(allComponents);
+}
+
+const entry = process.argv.includes('--example-index-only')
+  ? exampleIndexOnly
+  : main;
+
 // Every `{@pm}` step on the site reads as npm, whatever this checkout uses.
-runWithDocPackageManager(DOCSITE_PACKAGE_MANAGER, main).catch(err => {
+runWithDocPackageManager(DOCSITE_PACKAGE_MANAGER, entry).catch(err => {
   console.error(err);
   process.exit(1);
 });

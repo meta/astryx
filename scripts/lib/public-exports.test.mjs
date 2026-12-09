@@ -85,6 +85,35 @@ describe('readPublicExports', () => {
     });
   });
 
+  it('follows default exports and counts members and .ts wrappers', () => {
+    expect(
+      kinds({
+        'pkg/src/index.ts': [
+          "export {default as Banner} from './Banner';",
+          "export {Sheet} from './Sheet';",
+          "export {TabsPanel, Spinner} from './Tabs';",
+        ].join('\n'),
+        'pkg/src/Banner.tsx':
+          'export default function Banner() { return null; }',
+        'pkg/src/Sheet.ts': "import Sheet from './SheetImpl';\nexport {Sheet};",
+        'pkg/src/SheetImpl.tsx':
+          'const SheetImpl = () => null;\nexport default SheetImpl;',
+        'pkg/src/Tabs.ts': [
+          "import {Tabs} from './TabsImpl';",
+          'export const TabsPanel = Tabs.Panel;',
+          'export const Spinner = memo(SpinnerInner);',
+        ].join('\n'),
+        'pkg/src/TabsImpl.tsx':
+          'export const Tabs = Object.assign(() => null, {Panel: () => null});',
+      }),
+    ).toEqual({
+      Banner: 'component',
+      Sheet: 'component',
+      Spinner: 'component',
+      TabsPanel: 'component',
+    });
+  });
+
   it('leaves out type-only exports and a module it cannot find', () => {
     expect(
       kinds({

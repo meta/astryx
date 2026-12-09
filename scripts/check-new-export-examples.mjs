@@ -4,28 +4,25 @@
 /**
  * @file New public components and hooks ship an example on the docsite.
  *
- * @input `--base <commit>`: the pull request's base. The working tree is the
- *   head. `--inventory`: no base; list every public component and hook that
- *   has no example on the docsite (`--json` for JSON).
+ * @input `--base <commit>`: the pull request's base; the working tree is the
+ *   head. `--index <file>`: the docsite's example index, which
+ *   apps/docsite/scripts/generate-data.mjs writes. `--inventory` instead of
+ *   `--base` lists every public component and hook with no example (`--json`
+ *   for JSON).
  * @output With `--base`, a failure for each component or hook that Core's or
  *   Lab's entry point exports at the head but not at the base and that has no
  *   docsite page or no example on its page. Exit 1 when one fails.
- * @position CI runs it beside the knowledge schema check
- *   (`architecture:knowledge-contracts` INV34). It parses source only, so it
- *   needs no build.
+ * @position CI runs it after the docsite generator
+ *   (`architecture:knowledge-contracts` INV34). The docsite's own index
+ *   decides what a page shows, so the check and the docsite cannot disagree.
  */
 
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import {fileURLToPath, pathToFileURL} from 'node:url';
+import {fileURLToPath} from 'node:url';
 import {readObjects} from './lib/git-objects.mjs';
 import {readPublicExports} from './lib/public-exports.mjs';
-import {
-  examplesForPage,
-  readDocsitePages,
-  readExampleBlocks,
-} from './lib/docsite-examples.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -86,58 +83,20 @@ function commitReader(root, commit, packageDir) {
 }
 
 /**
- * Every docsite page of the documented packages, and every example block.
- * @param {string} root
+ * @typedef {object} PageExamples
+ * @property {boolean} isHook
+ * @property {number} live live examples the page shows
+ * @property {number} setup `kind: 'setup'` examples the page shows as code
  */
-async function readDocsite(root) {
-  const docsite = JSON.parse(
-    fs.readFileSync(path.join(root, 'apps/docsite/package.json'), 'utf8'),
-  );
-  const installed = new Set(
-    Object.keys({...docsite.dependencies, ...docsite.devDependencies}).filter(
-      name => name.startsWith('@astryxdesign/'),
-    ),
-  );
-  const config = (
-    await import(
-      pathToFileURL(path.join(root, 'apps/docsite/astryx.config.mjs')).href
-    )
-  ).default;
-  const packageDirs = ['packages/core'];
-  const templateRoots = [
-    path.join(root, 'packages/cli/assets/templates/blocks'),
-  ];
-  for (const dir of fs.readdirSync(path.join(root, 'packages'))) {
-    const manifestPath = path.join(root, 'packages', dir, 'package.json');
-    if (!fs.existsSync(manifestPath)) continue;
-    const {name} = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-    if (!config.integrations.includes(name)) continue;
-    packageDirs.push(`packages/${dir}`);
-    const integrationPath = path.join(
-      root,
-      'packages',
-      dir,
-      'astryx.integration.mjs',
-    );
-    if (!fs.existsSync(integrationPath)) continue;
-    const integration = (await import(pathToFileURL(integrationPath).href))
-      .default;
-    if (typeof integration?.templates === 'string') {
-      templateRoots.push(
-        path.resolve(root, 'packages', dir, integration.templates),
-      );
-    }
-  }
-  /** @type {Map<string, Map<string, import('./lib/docsite-examples.mjs').DocsitePage>>} */
-  const pagesByPackage = new Map();
-  for (const dir of packageDirs) {
-    pagesByPackage.set(
-      dir,
-      await readDocsitePages(root, path.join(root, dir, 'src')),
-    );
-  }
-  const blocks = await readExampleBlocks(root, templateRoots, installed);
-  return {pagesByPackage, blocks};
+
+/**
+ * @typedef {Record<string, Record<string, PageExamples>>} ExampleIndex
+ *   pages by package name, then by page name
+ */
+
+/** @param {string} file @returns {ExampleIndex} */
+export function readExampleIndex(file) {
+  return JSON.parse(fs.readFileSync(file, 'utf8')).packages;
 }
 
 /**
@@ -150,14 +109,15 @@ async function readDocsite(root) {
 
 /**
  * Why the docsite shows no example for an export, or null when it shows one.
- * Hook pages need a live block (INV28); a component page may instead show a
+ * Hook pages need a live example (INV28); a component page may instead show a
  * `kind: 'setup'` doc example as code.
  * @param {{name: string, kind: 'component' | 'hook'}} item
+ * @param {string} pkg package name
  * @param {string} packageDir
- * @param {Awaited<ReturnType<typeof readDocsite>>} docsite
+ * @param {ExampleIndex} index
  */
-function exampleProblem(item, packageDir, docsite) {
-  const page = docsite.pagesByPackage.get(packageDir)?.get(item.name);
+function exampleProblem(item, pkg, packageDir, index) {
+  const page = index[pkg]?.[item.name];
   const blockHome =
     packageDir === 'packages/core'
       ? 'packages/cli/assets/templates/blocks/'
@@ -168,16 +128,12 @@ function exampleProblem(item, packageDir, docsite) {
       `family's doc) under ${packageDir}/src/, and an example block for it`
     );
   }
-  const {live, setup, hidden} = examplesForPage(page, docsite.blocks);
-  if (live.length > 0) return null;
-  if (item.kind === 'component' && setup.length > 0) return null;
-  const why = hidden.length
-    ? ` Blocks that do not render: ${hidden.join('; ')}.`
-    : '';
+  if (page.live > 0) return null;
+  if (item.kind === 'component' && page.setup > 0) return null;
   return (
-    `its page (${page.file}) has no example: add a block under ${blockHome} ` +
-    `with \`exampleFor: '${item.name}'\` (or list it in another block's ` +
-    `\`alsoExampleFor\`), with its same-name .tsx.${why}`
+    `its docsite page has no example: add a block under ${blockHome} with ` +
+    `\`exampleFor: '${item.name}'\` (or list it in another block's ` +
+    `\`alsoExampleFor\`) that imports only packages the docsite installs`
   );
 }
 
@@ -187,10 +143,10 @@ function exampleProblem(item, packageDir, docsite) {
  * the base already exported is not new.
  * @param {string} root
  * @param {string} base
- * @returns {Promise<Gap[]>}
+ * @param {ExampleIndex} index
+ * @returns {Gap[]}
  */
-export async function findNewExportGaps(root, base) {
-  const docsite = await readDocsite(root);
+export function findNewExportGaps(root, base, index) {
   /** @type {Gap[]} */
   const gaps = [];
   for (const packageDir of CHECKED_PACKAGES) {
@@ -208,7 +164,7 @@ export async function findNewExportGaps(root, base) {
     for (const item of head) {
       if (item.kind === 'value' || baseNames.has(item.name)) continue;
       if (baseDeclarations.has(`${item.file}#${item.local}`)) continue;
-      const problem = exampleProblem(item, packageDir, docsite);
+      const problem = exampleProblem(item, pkg, packageDir, index);
       if (problem) gaps.push({pkg, name: item.name, kind: item.kind, problem});
     }
   }
@@ -218,10 +174,10 @@ export async function findNewExportGaps(root, base) {
 /**
  * Every public component and hook with no example on the docsite.
  * @param {string} root
- * @returns {Promise<Gap[]>}
+ * @param {ExampleIndex} index
+ * @returns {Gap[]}
  */
-export async function findAllExportGaps(root) {
-  const docsite = await readDocsite(root);
+export function findAllExportGaps(root, index) {
   /** @type {Gap[]} */
   const gaps = [];
   for (const packageDir of CHECKED_PACKAGES) {
@@ -229,7 +185,7 @@ export async function findAllExportGaps(root) {
     const {name: pkg, entry} = entryOf(root, packageDir);
     for (const item of readPublicExports(workingTreeReader(root), entry)) {
       if (item.kind === 'value') continue;
-      const problem = exampleProblem(item, packageDir, docsite);
+      const problem = exampleProblem(item, pkg, packageDir, index);
       if (problem) gaps.push({pkg, name: item.name, kind: item.kind, problem});
     }
   }
@@ -239,8 +195,17 @@ export async function findAllExportGaps(root) {
 /** @param {string[]} argv */
 async function main(argv) {
   const baseAt = argv.indexOf('--base');
+  const indexAt = argv.indexOf('--index');
+  if (indexAt === -1 || !argv[indexAt + 1]) {
+    process.stderr.write(
+      'Pass --index <docsite-example-index.json>; ' +
+        'node apps/docsite/scripts/generate-data.mjs --example-index-only writes it.\n',
+    );
+    return 2;
+  }
+  const index = readExampleIndex(path.resolve(argv[indexAt + 1]));
   if (argv.includes('--inventory')) {
-    const gaps = await findAllExportGaps(ROOT);
+    const gaps = findAllExportGaps(ROOT, index);
     if (argv.includes('--json')) {
       process.stdout.write(`${JSON.stringify(gaps, null, 2)}\n`);
     } else {
@@ -259,7 +224,7 @@ async function main(argv) {
     process.stderr.write('Pass --base <commit>, or --inventory.\n');
     return 2;
   }
-  const gaps = await findNewExportGaps(ROOT, argv[baseAt + 1]);
+  const gaps = findNewExportGaps(ROOT, argv[baseAt + 1], index);
   if (gaps.length === 0) {
     process.stdout.write(
       'Each new public component and hook has a docsite example.\n',

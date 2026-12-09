@@ -45,7 +45,9 @@ const EXTENSIONS = ['.ts', '.tsx', '/index.ts', '/index.tsx'];
  * class,
  * as the result of a call such as `forwardRef(...)`, `memo(...)` or
  * `Object.assign(Root, {...})`, or as another component under a new name or
- * type. A context's `Provider` is a component too. A context object is not.
+ * type. A `forwardRef` or `memo` result is a component in any file, and so is
+ * a PascalCase member such as `Tabs.Panel` or a context's `Provider`. A
+ * context object is not.
  * @param {string} name
  * @param {Binding} binding
  * @param {(binding: Binding, local: string) => Binding | undefined} lookup
@@ -63,8 +65,12 @@ function classify(name, binding, lookup, depth = 0) {
   if (ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node)) {
     return inTsx ? 'component' : 'value';
   }
-  if (!ts.isVariableDeclaration(node) || !node.initializer) return 'value';
-  let init = node.initializer;
+  let init = ts.isVariableDeclaration(node)
+    ? node.initializer
+    : ts.isExpression(node)
+      ? node
+      : undefined;
+  if (!init) return 'value';
   while (
     ts.isAsExpression(init) ||
     ts.isSatisfiesExpression(init) ||
@@ -72,7 +78,7 @@ function classify(name, binding, lookup, depth = 0) {
   ) {
     init = init.expression;
   }
-  if (ts.isPropertyAccessExpression(init) && init.name.text === 'Provider') {
+  if (ts.isPropertyAccessExpression(init) && /^[A-Z]/.test(init.name.text)) {
     return 'component';
   }
   if (ts.isIdentifier(init)) {
@@ -83,18 +89,28 @@ function classify(name, binding, lookup, depth = 0) {
         ? 'component'
         : 'value';
   }
-  if (!inTsx) return 'value';
-  if (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) {
-    return 'component';
-  }
   if (ts.isCallExpression(init)) {
-    const callee = init.expression.getText(node.getSourceFile());
+    const callee = init.expression.getText(init.getSourceFile());
+    if (/(^|\.)(forwardRef|memo)$/.test(callee)) return 'component';
     if (/(^|\.)(createContext|create|defineVars|createTheme)$/.test(callee)) {
       return 'value';
     }
-    return 'component';
+    return inTsx ? 'component' : 'value';
+  }
+  if (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) {
+    return inTsx ? 'component' : 'value';
   }
   return 'value';
+}
+
+/** @param {ts.Node} node */
+function hasDefaultModifier(node) {
+  return (
+    ts.canHaveModifiers(node) &&
+    (ts.getModifiers(node) ?? []).some(
+      m => m.kind === ts.SyntaxKind.DefaultKeyword,
+    )
+  );
 }
 
 /** @param {ts.Node} node */
@@ -121,7 +137,7 @@ export function readPublicExports(reader, entry) {
     if (!texts.has(file)) texts.set(file, reader.read(file));
     return texts.get(file) ?? null;
   };
-  /** @type {Map<string, {exports: Map<string, Binding>, locals: Map<string, Binding>, imports: Map<string, {from: string, name: string}>, stars: string[], named: Array<{from: string | null, name: string, exported: string, typeOnly: boolean}>}>} */
+  /** @type {Map<string, {exports: Map<string, Binding>, locals: Map<string, Binding>, imports: Map<string, {from: string, name: string}>, stars: string[], named: Array<{from: string | null, name: string, exported: string, typeOnly: boolean}>, defaultExpression: ts.Expression | null}>} */
   const modules = new Map();
   /** @type {Map<string, Map<string, Binding>>} */
   const resolved = new Map();
@@ -157,6 +173,8 @@ export function readPublicExports(reader, entry) {
       imports: new Map(),
       stars: [],
       named: [],
+      /** @type {ts.Expression | null} */
+      defaultExpression: null,
     };
     modules.set(file, info);
     /** @param {string} name @param {'type'|'value'} space @param {ts.Node} node @param {boolean} exported */
@@ -180,6 +198,14 @@ export function readPublicExports(reader, entry) {
         statement.name
       ) {
         declare(statement.name.text, 'value', statement, exported);
+        if (exported && hasDefaultModifier(statement)) {
+          info.exports.set('default', info.locals.get(statement.name.text));
+        }
+      } else if (
+        ts.isExportAssignment(statement) &&
+        !statement.isExportEquals
+      ) {
+        info.defaultExpression = statement.expression;
       } else if (
         (ts.isInterfaceDeclaration(statement) ||
           ts.isTypeAliasDeclaration(statement)) &&
@@ -193,6 +219,12 @@ export function readPublicExports(reader, entry) {
       ) {
         const from = resolveSpecifier(file, statement.moduleSpecifier.text);
         const bindings = statement.importClause.namedBindings;
+        if (from && statement.importClause.name) {
+          info.imports.set(statement.importClause.name.text, {
+            from,
+            name: 'default',
+          });
+        }
         if (from && bindings && ts.isNamedImports(bindings)) {
           for (const el of bindings.elements) {
             info.imports.set(el.name.text, {
@@ -246,6 +278,21 @@ export function readPublicExports(reader, entry) {
       }
     }
     for (const [name, binding] of info.exports) out.set(name, binding);
+    const expression = info.defaultExpression;
+    if (expression) {
+      const named = ts.isIdentifier(expression)
+        ? (info.locals.get(expression.text) ??
+          (info.imports.has(expression.text)
+            ? exportsOf(info.imports.get(expression.text).from, visiting).get(
+                info.imports.get(expression.text).name,
+              )
+            : undefined))
+        : undefined;
+      out.set(
+        'default',
+        named ?? {space: 'value', file, local: 'default', node: expression},
+      );
+    }
     for (const item of info.named) {
       /** @type {Binding | undefined} */
       let binding;
