@@ -107,7 +107,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Call scrollIfLocked when the content grows, for example from the onResize option of useChatNewMessages.',
+          'Call scrollIfLocked when the content grows, for example from a ResizeObserver on the message list.',
       },
       {
         guidance: true,
@@ -121,7 +121,6 @@ export const docs = {
     ],
   },
   relatedComponents: ['ChatLayout', 'ChatLayoutScrollButton'],
-  relatedHooks: ['useChatNewMessages'],
   importPath: '@astryxdesign/core/Chat',
   category: 'Chat',
 };
