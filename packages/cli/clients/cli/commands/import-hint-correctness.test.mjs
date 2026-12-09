@@ -17,7 +17,7 @@ import {describe, it, expect} from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {
   resolveImportPath,
   discoverComponents,
@@ -25,6 +25,9 @@ import {
 } from './component.mjs';
 import {findCoreDir} from '../../../foundation/fs/paths.mjs';
 import {runCli} from '../../../test-utils/run-cli.mjs';
+import {component} from '../../../api/component/component.mjs';
+import {moduleExportVerdict} from '../../../foundation/discovery/module-exports.mjs';
+import {formatCompact, formatFull} from '../lib/component-format.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../../../../..');
@@ -297,5 +300,81 @@ describe('import hint correctness', () => {
       expect(result.code).toBe(0);
       expect(result.stdout).toContain('@astryxdesign/core/Button');
     });
+  });
+
+  describe('every Core doc prints an Import line whose names its subpath exports', () => {
+    const srcDir = path.join(coreDir, 'src');
+    /** @type {string[]} */
+    const docFiles = [];
+    for (const dir of fs.readdirSync(srcDir, {withFileTypes: true})) {
+      if (!dir.isDirectory()) continue;
+      for (const file of fs.readdirSync(path.join(srcDir, dir.name))) {
+        if (file.endsWith('.doc.mjs')) {
+          docFiles.push(path.join(srcDir, dir.name, file));
+        }
+      }
+    }
+
+    /**
+     * The source module a Core import specifier resolves to.
+     * @param {string} specifier
+     * @returns {string | undefined}
+     */
+    const sourceOf = specifier => {
+      const key =
+        specifier === '@astryxdesign/core'
+          ? '.'
+          : `./${specifier.replace('@astryxdesign/core/', '')}`;
+      const source = pkg.exports?.[key]?.source;
+      return source ? path.join(coreDir, source) : undefined;
+    };
+
+    /**
+     * The names an `**Import:**` line imports.
+     * @param {string} text
+     * @returns {string[]}
+     */
+    const importedNames = text => {
+      const line = text.split('\n').find(l => l.startsWith('**Import:**'));
+      const list = line?.match(/import \{([^}]*)\}/)?.[1] ?? '';
+      return list
+        .split(',')
+        .map(n => n.trim())
+        .filter(Boolean);
+    };
+
+    it('finds the Core docs', () => {
+      expect(docFiles.length).toBeGreaterThan(100);
+    });
+
+    for (const file of docFiles) {
+      it(`${path.relative(srcDir, file)} imports names its subpath exports`, async () => {
+        const mod = await import(pathToFileURL(file).href);
+        const doc = mod.default ?? mod.docs;
+        if (!doc || (doc.type && doc.type !== 'component')) return;
+        const result = await component(doc.name);
+        expect(result.type).toBe('component.detail');
+        const specifier = result.data.import;
+        const source = sourceOf(specifier);
+        expect(source, `${specifier} has a source export`).toBeTruthy();
+        const reads = {
+          compact: formatCompact(result.data, doc.name, specifier),
+          full: formatFull(result.data, {importHint: specifier}),
+        };
+        for (const [detail, text] of Object.entries(reads)) {
+          const names = importedNames(text);
+          expect(
+            names.length,
+            `${detail} prints an Import line`,
+          ).toBeGreaterThan(0);
+          for (const name of names) {
+            expect(
+              moduleExportVerdict(/** @type {string} */ (source), name).verdict,
+              `${detail}: ${specifier} exports ${name}`,
+            ).toBe('exports');
+          }
+        }
+      });
+    }
   });
 });

@@ -8,6 +8,7 @@ import {
   shortUsage,
   formatFull,
   formatProps,
+  importNames,
 } from './component-format.mjs';
 
 describe('component accessibility guidance', () => {
@@ -543,6 +544,64 @@ describe('theming override example', () => {
     expect(formatFull(docs)).toContain(
       "Override in defineTheme: `components: {'table': {base: {/* CSS properties */}, 'density:value': {/* variant-specific */}}, 'table-cell': {base: {/* CSS properties */}, 'hover': {/* state-specific */}}}`",
     );
+  });
+
+  it('quotes the component key in the derived-property example', () => {
+    const docs = {
+      name: 'HoverCard',
+      description: 'A card.',
+      theming: {
+        targets: [{className: 'astryx-hover-card'}],
+        vars: [{name: '--_radius', private: true}],
+        derived: [{property: 'borderRadius', vars: ['--_radius']}],
+      },
+    };
+
+    expect(formatFull(docs)).toContain(
+      "component overrides: `components: {'hover-card': {base: {borderRadius: '...'}}}`",
+    );
+  });
+});
+
+describe('import line', () => {
+  const family = {
+    name: 'Chat',
+    description: 'A family.',
+    components: [
+      {name: 'ChatMessage', props: []},
+      {name: 'ChatComposer', props: []},
+    ],
+  };
+
+  it('imports the members of a family doc whose name is not a member', () => {
+    expect(importNames(family, 'Chat')).toEqual([
+      'ChatMessage',
+      'ChatComposer',
+    ]);
+    expect(formatCompact(family, 'Chat', '@acme/ui/Chat')).toContain(
+      "**Import:** `import { ChatMessage, ChatComposer } from '@acme/ui/Chat';`",
+    );
+    expect(formatFull(family, {importHint: '@acme/ui/Chat'})).toContain(
+      "**Import:** `import {ChatMessage, ChatComposer} from '@acme/ui/Chat';`",
+    );
+  });
+
+  it('imports the read name when a member or the doc itself carries it', () => {
+    expect(importNames(family, 'ChatMessage')).toEqual(['ChatMessage']);
+    const table = {
+      name: 'Table',
+      components: [{name: 'Table'}, {name: 'TableRow'}],
+    };
+    expect(importNames(table, 'Table')).toEqual(['Table']);
+    const own = {
+      name: 'Menu',
+      props: [{name: 'items'}],
+      components: [{name: 'MenuItem'}],
+    };
+    expect(importNames(own, 'Menu')).toEqual(['Menu']);
+    expect(importNames({name: 'Button', props: []}, 'Button')).toEqual([
+      'Button',
+    ]);
   });
 });
 

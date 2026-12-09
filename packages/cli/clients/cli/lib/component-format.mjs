@@ -408,6 +408,24 @@ function formatTargetsTable(docs, themeData) {
 }
 
 /**
+ * The names a read's Import line imports. A family doc with no props of its
+ * own and no member under its own name documents a group: its name is not an
+ * export, so the line imports the members the doc lists.
+ * @param {any} docs
+ * @param {string} name - The name the read prints
+ * @returns {string[]}
+ */
+export function importNames(docs, name) {
+  /** @type {any[]} */
+  const members = Array.isArray(docs.components) ? docs.components : [];
+  const hasOwnProps = Array.isArray(docs.props) && docs.props.length > 0;
+  if (hasOwnProps || !members.length || members.some(m => m.name === name)) {
+    return [name];
+  }
+  return members.map(m => m.name);
+}
+
+/**
  * Format full component docs (default mode, replaces cleanReadme).
  *
  * @param {any} docs - Component doc object
@@ -430,9 +448,9 @@ export function formatFull(docs, options = {}) {
     // sub-component (docs.components[0].name). Showing a sub-component caused
     // agents to conflate the primary with a sub-component and hallucinate props
     // (origin/main #2860). Bare name per the un-prefix migration (P5a).
-    const displayName = docs.name;
+    const names = importNames(docs, docs.name).join(', ');
     sections.push(
-      `**Import:** \`import {${displayName}} from '${options.importHint}';\`\n`,
+      `**Import:** \`import {${names}} from '${options.importHint}';\`\n`,
     );
   }
 
@@ -593,7 +611,7 @@ export function formatFull(docs, options = {}) {
         const allExamples = [...derivedExamples, ...expandExamples];
         if (allExamples.length) {
           sections.push(
-            `Some properties are set via standard CSS in component overrides: \`components: {${varsKey}: {base: {${allExamples.join(', ')}}}}\`\n`,
+            `Some properties are set via standard CSS in component overrides: \`components: {'${varsKey}': {base: {${allExamples.join(', ')}}}}\`\n`,
           );
         }
       }
@@ -678,8 +696,9 @@ export function formatCompact(docs, componentName, importHint, options = {}) {
     ? componentName.slice(3)
     : componentName;
   if (importHint) {
+    const names = importNames(docs, displayName).join(', ');
     sections.push(
-      `**Import:** \`import { ${displayName} } from '${importHint}';\`\n`,
+      `**Import:** \`import { ${names} } from '${importHint}';\`\n`,
     );
   }
 
