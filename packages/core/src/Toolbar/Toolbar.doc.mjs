@@ -127,7 +127,7 @@ export const docs = {
           name: 'size',
           type: "'sm' | 'md' | 'lg'",
           description:
-            'Size of the toolbar. Controls minimum height and coordinates with Button, TextInput, TabList, and Selector; children inherit this size as their default via SizeContext.',
+            'Size of the toolbar. Controls minimum height and coordinates with Button, TextInput, TabList, and Selector; children inherit this size as their default via SizeContext. ToggleButton and ToggleButtonGroup do not inherit it; set their size explicitly.',
           default: "'md'",
         },
         {
@@ -165,14 +165,14 @@ export const docs = {
   usage: {
     anatomy,
     description:
-      'Toolbar is a horizontal bar with left, center, and right areas. Use it for contextual actions within a content area (above a table, inside a card, or in a panel), not as a page-level header. Set the size once on the toolbar and all buttons, inputs, and tabs inside it match automatically.',
+      'Toolbar is a horizontal bar with left, center, and right areas. Use it for contextual actions within a content area (above a table, inside a card, or in a panel), not as a page-level header. Set the size once on the toolbar and buttons, inputs, and tabs inside it match automatically; ToggleButton and ToggleButtonGroup need their own size prop.',
     bestPractices: [
       {guidance: true, description: 'Put secondary actions like "Back" on the left, and primary actions like "Save" on the right.'},
       {guidance: true, description: 'Make temporary toolbars like bulk selection visually distinct so users can tell they\'re contextual, for example with a background color or border.'},
       {guidance: true, description: 'Visually separate the toolbar from the content below it, with a divider, a background variant, or both.'},
       {guidance: true, description: 'Use Toolbar as a card header when the header has interactive actions like filter or add; it gives you slot layout, keyboard navigation, and size cascading. If the header is just a title with no actions, a LayoutHeader or Section is enough.'},
       {guidance: false, description: 'Put too many actions in one toolbar; move less common items into a MoreMenu.'},
-      {guidance: false, description: 'Set size on individual child buttons; set it once on the toolbar and it cascades automatically.'},
+      {guidance: false, description: 'Set size on individual child buttons; set it once on the toolbar and it cascades automatically. The exception is ToggleButton and ToggleButtonGroup: give them the same size prop as the toolbar.'},
       {guidance: false, description: 'Use Toolbar for app-wide navigation like main menu links or sign out; use TopNav or LayoutHeader for that.'},
     ],
   },
@@ -190,7 +190,7 @@ export const docsZh = {
         startContent: '起始内容（LTR 中靠左对齐）。',
         centerContent: '居中内容。切换为三栏布局：两侧各栏都能放进中间栏剩余宽度的一半时居中；各栏放不下时换行。',
         endContent: '结束内容（LTR 中靠右对齐）。',
-        size: '工具栏尺寸。控制最小高度，子组件通过 SizeContext 继承此尺寸作为默认值。',
+        size: '工具栏尺寸。控制最小高度，子组件通过 SizeContext 继承此尺寸作为默认值。ToggleButton 和 ToggleButtonGroup 不会继承，请显式设置其 size。',
         gap: '插槽内项目间距。',
         orientation: '键盘导航方向。控制方向键方向。',
         variant: '传递给 Section 的视觉变体。',
@@ -201,14 +201,14 @@ export const docsZh = {
   usage: {
     anatomy,
     description:
-      'Toolbar is a horizontal bar with left, center, and right areas. Use it for contextual actions within a content area (above a table, inside a card, or in a panel), not as a page-level header. Set the size once on the toolbar and all buttons, inputs, and tabs inside it match automatically.',
+      'Toolbar is a horizontal bar with left, center, and right areas. Use it for contextual actions within a content area (above a table, inside a card, or in a panel), not as a page-level header. Set the size once on the toolbar and buttons, inputs, and tabs inside it match automatically; ToggleButton and ToggleButtonGroup need their own size prop.',
     bestPractices: [
       {guidance: true, description: 'Put secondary actions like "Back" on the left, and primary actions like "Save" on the right.'},
       {guidance: true, description: 'Make temporary toolbars like bulk selection visually distinct so users can tell they\'re contextual, for example with a background color or border.'},
       {guidance: true, description: 'Visually separate the toolbar from the content below it, with a divider, a background variant, or both.'},
       {guidance: true, description: 'Use Toolbar as a card header when the header has interactive actions like filter or add; it gives you slot layout, keyboard navigation, and size cascading. If the header is just a title with no actions, a LayoutHeader or Section is enough.'},
       {guidance: false, description: 'Put too many actions in one toolbar; move less common items into a MoreMenu.'},
-      {guidance: false, description: 'Set size on individual child buttons; set it once on the toolbar and it cascades automatically.'},
+      {guidance: false, description: 'Set size on individual child buttons; set it once on the toolbar and it cascades automatically. The exception is ToggleButton and ToggleButtonGroup: give them the same size prop as the toolbar.'},
       {guidance: false, description: 'Use Toolbar for app-wide navigation like main menu links or sign out; use TopNav or LayoutHeader for that.'},
     ],
   },
@@ -216,18 +216,18 @@ export const docsZh = {
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentTranslationDoc} */
 export const docsDense = {
-  description: 'Horizontal bar w/ left, center, right areas. For contextual actions in content, not page headers. Size cascades to children.',
+  description: 'Horizontal bar w/ left, center, right areas. For contextual actions in content, not page headers. Size cascades to children (not ToggleButton/ToggleButtonGroup).',
   usage: {
     anatomy,
     description:
-      'Horizontal bar w/ left, optional center, right. For contextual actions within content (tables, cards, panels), not page-level headers. Size cascades to children.',
+      'Horizontal bar w/ left, optional center, right. For contextual actions within content (tables, cards, panels), not page-level headers. Size cascades to children (not ToggleButton/ToggleButtonGroup).',
     bestPractices: [
       {guidance: true, description: 'Secondary actions (Back) left, primary actions (Save) right.'},
       {guidance: true, description: 'Make temporary toolbars (bulk selection) visually distinct, e.g. background color or border.'},
       {guidance: true, description: 'Separate toolbar from content: divider, background variant, or both.'},
       {guidance: true, description: 'Use Toolbar as card header when it has actions (filter, add). Just a title? Use LayoutHeader/Section.'},
       {guidance: false, description: 'Overload with actions; use MoreMenu for overflow.'},
-      {guidance: false, description: 'Set size on child buttons; set once on toolbar, it cascades.'},
+      {guidance: false, description: 'Set size on child buttons; set once on toolbar, it cascades (ToggleButton/ToggleButtonGroup: set size explicitly).'},
       {guidance: false, description: 'Use for app-wide nav (menu links, sign out); use TopNav/LayoutHeader.'},
     ],
   },
@@ -241,7 +241,7 @@ export const docsDense = {
         startContent: 'Start-aligned content.',
         centerContent: 'Centered content; three lanes, wraps when they do not fit.',
         endContent: 'End-aligned content.',
-        size: 'Toolbar size; controls min-height + cascades to children via SizeContext.',
+        size: 'Toolbar size; controls min-height + cascades to children via SizeContext (not ToggleButton/ToggleButtonGroup).',
         gap: 'Gap between slot items.',
         orientation: 'Keyboard nav direction.',
         variant: 'Visual variant for Section.',
