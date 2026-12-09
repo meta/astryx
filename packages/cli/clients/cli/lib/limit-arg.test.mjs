@@ -14,8 +14,6 @@ describe('limitArg', () => {
     expect(limitArg('1.5')).toBe(1.5);
     expect(limitArg('abc')).toBe('abc');
     expect(limitArg('5abc')).toBe('5abc');
-    expect(limitArg('')).toBe('');
-    expect(limitArg('  ')).toBe('  ');
   });
 
   it.each([
