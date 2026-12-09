@@ -748,7 +748,7 @@ describe('useTableColumnResize', () => {
   // ===========================================================================
 
   describe('typed columns', () => {
-    it('accepts columns typed with the row type and infers it', () => {
+    it('accepts columns typed with the row type, and keeps context-typed casts', () => {
       const typedColumns: TableColumn<TestItem>[] = [
         {
           key: 'name',
@@ -763,8 +763,10 @@ describe('useTableColumnResize', () => {
         const explicit = useTableColumnResize<TestItem>({
           columns: typedColumns,
         });
-        const inferred = useTableColumnResize({columns: typedColumns});
-        expectTypeOf(inferred).toEqualTypeOf<TablePlugin<TestItem>>();
+        const contextTyped: TablePlugin<TestItem> = useTableColumnResize({
+          columns: typedColumns,
+        });
+        expectTypeOf(explicit).toEqualTypeOf<TablePlugin<TestItem>>();
         return (
           <>
             <Table
@@ -777,7 +779,7 @@ describe('useTableColumnResize', () => {
               data={testData}
               columns={typedColumns}
               idKey="id"
-              plugins={{resize: inferred}}
+              plugins={{resize: contextTyped}}
             />
           </>
         );

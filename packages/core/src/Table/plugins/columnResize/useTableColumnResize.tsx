@@ -57,6 +57,11 @@ registerEnglishFallback(english);
 // Config Type
 // =============================================================================
 
+// T comes from the caller's type argument or the expected result type, never
+// from columns: a caller that casts its columns to the base row type keeps the
+// row type it asks for. It works without the NoInfer utility type.
+type NoInferRow<T> = [T][T extends unknown ? 0 : never];
+
 export interface UseTableColumnResizeConfig<
   T extends Record<string, unknown> = Record<string, unknown>,
 > {
@@ -107,7 +112,7 @@ export interface UseTableColumnResizeConfig<
    * When not provided, all columns are treated as pixel columns
    * and the global minWidth fallback (50px) is used.
    */
-  columns?: TableColumn<T>[];
+  columns?: TableColumn<NoInferRow<T>>[];
 }
 
 // =============================================================================
