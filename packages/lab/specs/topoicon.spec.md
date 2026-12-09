@@ -187,25 +187,33 @@ layout reviews INV1 and the decoder tests.
 
 ## Owning code
 
-- `packages/lab/src/topoicon/core.ts`, `decoder.ts` — the packed model and
-  exact paths
-- `packages/lab/src/topoicon/renderer.ts` — the transform pipeline and SVG
-  emit
-- `packages/lab/src/topoicon/modulate.ts`, `pointDelta.ts`, `fillMorph.ts`,
-  `variantBuild.ts` — weight modulation, point deltas and the fill morph
-- `packages/lab/src/topoicon/iconSet.ts`, `axes.ts`, `glyphTypes.ts` — icon
-  sets and typed axes
-- `packages/lab/src/topoicon/roles.ts`, `colorRoles.ts`,
-  `pixel.ts`, `modifiers.ts`, `modifierRaster.ts` — roles, pixel grid and
-  modifiers
-- `packages/lab/src/topoicon/animator.ts`, `frameAnimations.ts`,
-  `cssAxis.ts`, `lottieImport.ts` — animation and Lottie import
+Paths are under `packages/lab/src/topoicon/`.
+
+- `format/` — `types.ts`, `core.ts` and `decoder.ts`: the shared types, the
+  packed model container, exact-path emit and the loop decoder. It imports
+  nothing from the other folders.
+- `generate/` — `renderer.ts`, `offset.ts`, `geometry.ts` and `emit.ts`: the
+  transform pipeline and SVG emit; `modulate.ts`, `pointDelta.ts`,
+  `pointDeltaEncode.ts`, `fillMorph.ts` and `variantBuild.ts`: weight
+  modulation, point deltas and the fill morph; `iconSet.ts`, `axes.ts`,
+  `glyphTypes.ts`, `iconCache.ts` and `themeEntries.ts`: icon sets, typed
+  axes and the render cache; `roles.ts`, `colorRoles.ts`, `pixel.ts`,
+  `modifiers.ts`, `modifierRaster.ts` and `masterLint.ts`: roles, the pixel
+  grid, modifiers and the master lint.
+- `motion/` — `animator.ts`, `frameAnimations.ts` and `cssAxis.ts`: animation.
+- `import/` — `lottieImport.ts`: Lottie import.
 
 ## Deciding specs
 
 - None current. The owner decided the generate gate (INV2), near-exact deltas
   (INV3), set-owned axes (INV5) and weight as point movement (INV9) for this
   library; a Core record takes them over if the library leaves Lab.
+
+## Open questions
+
+- **OQ1 — Does the glyph format, its types, the generator and the importers
+  become their own package that other icon libraries depend on, separate
+  from the renderer that IconNext uses?** Not decided.
 
 ## Verification
 

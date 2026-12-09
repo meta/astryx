@@ -10,7 +10,7 @@
  * loop-to-loop clearance.
  */
 
-import type {Loop, Point} from '../types';
+import type {Loop, Point} from '../format/types';
 
 interface IndexedSegment {
   li: number;

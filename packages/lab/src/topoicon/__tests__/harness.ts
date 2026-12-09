@@ -14,11 +14,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import * as V3 from '../decoder';
-import type {DecodedModel} from '../decoder';
-import * as R from '../renderer';
-import type {RenderOptions, RenderResult, SourceIcon} from '../renderer';
-import type {Loop, Master, Variant} from '../types';
+import * as V3 from '../format/decoder';
+import type {DecodedModel} from '../format/decoder';
+import * as R from '../generate/renderer';
+import type {
+  RenderOptions,
+  RenderResult,
+  SourceIcon,
+} from '../generate/renderer';
+import type {Loop, Master, Variant} from '../format/types';
 
 export {R, V3};
 
