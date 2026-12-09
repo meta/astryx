@@ -75,6 +75,8 @@ function isMaskIdCounter(value: unknown): value is MaskIdCounter {
 /**
  * The value under `key` in this JavaScript realm, created on first use. A
  * value that `accepts` rejects stays in place, and this copy keeps its own.
+ * Core has the same helper, but no package entry exposes it to Lab, and this
+ * library imports nothing from Core.
  */
 function realmValue<T>(
   key: symbol,
