@@ -264,7 +264,16 @@ describe('manifest: shape', () => {
     const detail = manifest.globalOptions.find((o) => o.flag.includes('--detail'));
     expect(detail.type).toBe('enum');
     expect(detail.choices).toEqual(['full', 'compact', 'brief']);
-    expect(detail.default).toBe('full');
+    expect(allEntries.flatMap((c) => c.options).some((o) => o.default != null)).toBe(true);
+  });
+
+  it('names no single --detail default, since each read picks its own', async () => {
+    const detail = manifest.globalOptions.find((o) => o.flag.includes('--detail'));
+    expect(detail).not.toHaveProperty('default');
+    const help = await runCli(['help']);
+    const line = help.stdout.split('\n').find((l) => l.includes('--detail <level>'));
+    expect(line).toContain('Lists default to brief, and a component read to compact');
+    expect(line).not.toContain('default: "full"');
   });
 
   it('each command entry carries the required fields', () => {

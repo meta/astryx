@@ -672,8 +672,7 @@ export async function createProgram({argv} = {}) {
           text: '; theme build prints one line per built theme unless full, which adds the install example and font recipe',
         },
       ])
-        .choices(['full', 'compact', 'brief'])
-        .default('full'),
+        .choices(['full', 'compact', 'brief']),
     )
     .option(
       '--base <package>',

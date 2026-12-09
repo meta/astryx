@@ -289,7 +289,6 @@ Shape:
         "flag": "--detail <level>",
         "type": "enum",
         "choices": ["full", "compact", "brief"],
-        "default": "full",
       },
     ],
     "commands": [
