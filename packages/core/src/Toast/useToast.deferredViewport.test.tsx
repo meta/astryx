@@ -5,8 +5,9 @@
  * @input useToast under LayerProvider, with the ToastViewport module loaded
  *   through useToast's own loader and, in one test, failing to load twice
  * @output Proves the viewport loads once the page is idle with no toast, and
- *   that no toast is lost when its load fails: a toast waits in the queue, the
- *   next toast asks for the viewport again, and both show.
+ *   that no toast is lost when its load fails: a toast waits in the queue as
+ *   plain text, the next toast asks for the viewport again, and both show as
+ *   cards.
  * @position Unit tests for useToast.tsx's deferred viewport. Each test
  *   reloads the modules, so the loader and the registered viewport are fresh.
  */
@@ -92,15 +93,23 @@ describe('useToast deferred viewport', () => {
     await waitFor(() => {
       expect(failures).toBe(1);
     });
-    // The first toast's load fails too, so the toast waits.
+    // The first toast's load fails too, so the toast waits as plain text.
     showToast('First');
-    await act(async () => {
-      await new Promise(resolve => setTimeout(resolve, 20));
-    });
-    expect(screen.queryByText('First')).toBeNull();
+    const plain = await screen.findByText('First');
+    expect(plain.closest('[data-toast-id]')).toBeNull();
+    expect(plain.closest('[aria-live="polite"]')).not.toBeNull();
+    // The next toast loads the viewport: both show as cards, and the plain
+    // text leaves.
     showToast('Second');
-    expect(await screen.findByText('First')).toBeInTheDocument();
-    expect(await screen.findByText('Second')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        screen.getByText('First').closest('[data-toast-id]'),
+      ).not.toBeNull();
+    });
+    expect(
+      screen.getByText('Second').closest('[data-toast-id]'),
+    ).not.toBeNull();
+    expect(screen.getAllByText('First')).toHaveLength(1);
     expect(failures).toBe(0);
     warn.mockRestore();
   });

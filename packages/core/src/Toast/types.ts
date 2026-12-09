@@ -114,4 +114,10 @@ export interface ToastEntry {
    * @internal
    */
   callerTheme?: ThemeSource;
+  /**
+   * The plain fallback already announced the toast while the viewport did not
+   * load, so the viewport shows it without announcing it again.
+   * @internal
+   */
+  isAnnounced?: boolean;
 }

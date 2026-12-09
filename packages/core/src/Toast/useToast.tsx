@@ -16,7 +16,11 @@ import {ThemeNestingContext} from '../theme/Theme';
 import {ThemeSourceContext} from '../theme/useTheme';
 import {devWarn, warnOnce} from '../utils/devWarning';
 import {createModuleLoader} from '../utils/moduleLoader';
-import {failedModuleUrl, retryUrl, RETRY_DELAYS_MS} from './toastViewportRetry';
+import {
+  clearPlainToasts,
+  hidePlainToast,
+  showPlainToasts,
+} from './toastPlainFallback';
 import type {
   ToastOptions,
   ToastDismissFn,
@@ -41,38 +45,29 @@ const fallback: {
   root: null as Root | null,
 }));
 
-interface ToastViewportModule {
-  ToastViewport: typeof ToastViewportComponent;
-}
-
 let loadAttempt = 0;
-let failedViewportUrl: string | null = null;
 
-// After a failed native module load the browser keeps the failure for that
-// URL, so a retry asks for the URL that failed with a new query, when the
-// engine names it. A bundler that loads chunks by script tag fetches the
-// chunk again on a plain retry.
-async function importViewport(): Promise<ToastViewportModule> {
+async function importViewport(): Promise<{
+  ToastViewport: typeof ToastViewportComponent;
+}> {
   loadAttempt += 1;
-  try {
-    if (failedViewportUrl == null) {
-      return await import('./ToastViewport');
-    }
-    const retrySpecifier = retryUrl(failedViewportUrl, loadAttempt);
-    return (await import(
-      /* @vite-ignore */ /* webpackIgnore: true */ /* turbopackIgnore: true */ retrySpecifier
-    )) as ToastViewportModule;
-  } catch (error) {
-    failedViewportUrl = failedModuleUrl(error) ?? failedViewportUrl;
-    throw error;
-  }
+  return import('./ToastViewport');
 }
+
+// Toasts shown while the viewport has not loaded, with the toast context that
+// holds each one.
+const waitingForViewport = new Map<
+  string,
+  {entry: ToastEntry; context: ToastContextValue}
+>();
 
 // The viewport, its cards and the swipe load with the first toast or once the
 // page is idle, not with the page: the viewport shows nothing until a toast
 // comes. A toast waits in its queue until the viewport connects. A failed
 // load is not kept: the next toast, a later try, or the network coming back
-// asks again.
+// asks again. A bundler that loads chunks by script tag fetches the chunk
+// again. A native module whose download failed stays failed in the browser
+// until the page reloads, so there the toasts stay hidden.
 const viewportModule = createModuleLoader(importViewport, {
   onLoadFailure: () =>
     devWarn(
@@ -125,6 +120,9 @@ function preloadViewportWhenIdle(): void {
 }
 preloadViewportWhenIdle();
 
+/** The waits before the next tries, after a failed load, in ms. */
+const RETRY_DELAYS_MS: ReadonlyArray<number> = [1000, 4000];
+
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
 let retryIndex = 0;
 let isWaitingForOnline = false;
@@ -163,9 +161,20 @@ function requestViewport(): void {
   void viewportModule.tryLoad().then(isLoaded => {
     const loaded = viewportModule.loaded();
     if (isLoaded && loaded != null) {
+      waitingForViewport.clear();
+      clearPlainToasts();
       renderFallbackViewport(loaded.ToastViewport);
       return;
     }
+    // Until the viewport loads, each waiting toast shows as plain text, so
+    // no toast is silent.
+    showPlainToasts(
+      [...waitingForViewport.values()].map(({entry}) => entry),
+      id => {
+        waitingForViewport.get(id)?.context.removeToast(id, 'auto');
+        waitingForViewport.delete(id);
+      },
+    );
     retryViewportLater();
   });
 }
@@ -290,8 +299,15 @@ export function useToast(): ShowToastFn {
           : null),
       };
       ctx.addToast(entry);
+      if (viewportModule.loaded() == null) {
+        waitingForViewport.set(id, {entry, context: ctx});
+      }
       requestViewport();
-      return () => ctx.removeToast(id, 'manual');
+      return () => {
+        waitingForViewport.delete(id);
+        hidePlainToast(id);
+        ctx.removeToast(id, 'manual');
+      };
     },
     [contextFromProvider, callerTheme],
   );
