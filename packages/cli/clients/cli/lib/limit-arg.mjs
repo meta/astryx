@@ -12,8 +12,8 @@
 /**
  * The `--limit` text as a number for the API to validate. Number(), not
  * parseInt(): parseInt truncates `1.5` and `5abc` into integers the API would
- * accept. Text that is not a number passes through as written, so the API's
- * refusal names the value the caller gave, not `NaN`.
+ * accept. Text that Number() reads as `NaN` passes through as written, so the
+ * API's refusal names the value the caller gave. Blank text reads as `0`.
  * @param {string} raw
  * @returns {number}
  */
