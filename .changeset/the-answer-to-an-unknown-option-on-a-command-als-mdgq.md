@@ -2,5 +2,5 @@
 '@astryxdesign/cli': patch
 ---
 
-[fix] The answer to an unknown option on a command also says where its global options (--detail, --lang, --dense, --base) are listed. (#14662)
+[fix] When the answer to an unknown option lists what a command takes, it also says where the global options (--detail, --lang, --zh, --dense, --base) are listed. (#14662)
 @imdreamrunner
