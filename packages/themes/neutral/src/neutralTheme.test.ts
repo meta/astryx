@@ -532,6 +532,55 @@ describe('neutral selected fill', () => {
   );
 });
 
+describe('neutral color-only selected rows', () => {
+  it.each(['item', 'tree-list-item'])(
+    'restores %s fill without changing text weight or indicators',
+    target => {
+      expect(neutralTheme.components?.[target].selected).toEqual({
+        backgroundColor: lightDark('#f1f1f1', '#262626'),
+        '--color-text-secondary': lightDark('#474747', '#c6c6c6'),
+      });
+    },
+  );
+
+  it('restores command fill without adding state or text styling', () => {
+    expect(neutralTheme.components?.['command-palette-item']).toEqual({
+      selected: {backgroundColor: lightDark('#f1f1f1', '#262626')},
+    });
+  });
+
+  it('leaves the shared muted accent and navigation mappings unchanged', () => {
+    expect(neutralTheme.tokens['--color-accent-muted']).toBe(
+      lightDark('#d4d4d4', '#474747'),
+    );
+    expect(neutralTheme.components).not.toHaveProperty('side-nav-item');
+    expect(neutralTheme.components).not.toHaveProperty('top-nav-item');
+  });
+
+  it('emits the historical row colors with no new weight, border, shadow or inset', () => {
+    const css = generateThemeCSS(neutralTheme).component;
+    for (const target of ['item', 'tree-list-item', 'command-palette-item']) {
+      const rule = css.match(
+        new RegExp(
+          `\\.astryx-${target}\\[data-selected="selected"\\][^{]*\\{([^}]*)\\}`,
+        ),
+      )?.[1];
+      expect(rule).toContain('background-color: light-dark(#f1f1f1, #262626)');
+      expect(rule).not.toMatch(/font-weight|border|box-shadow|padding/);
+    }
+  });
+
+  it('keeps text on the restored fill readable in each color mode', () => {
+    for (const [primary, secondary, fill] of [
+      ['#000000', '#474747', '#f1f1f1'],
+      ['#ffffff', '#c6c6c6', '#262626'],
+    ]) {
+      expect(contrastRatio(primary, fill)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(secondary, fill)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
 describe('neutral syntax contrast', () => {
   it('keeps light CodeBlock comments and operators at normal-text AA', () => {
     const background = neutralPalettes.neutral.light[100];

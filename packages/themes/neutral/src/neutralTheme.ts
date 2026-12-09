@@ -11,6 +11,9 @@ import {neutralPaletteRefs} from './neutralPaletteRefs.generated';
 const {blue, cyan, green, neutral, orange, pink, purple, red, teal, yellow} =
   neutralPaletteRefs;
 const withAlpha = (color: string, alpha: string) => `${color}${alpha}`;
+const selectedRow = {
+  backgroundColor: `light-dark(${neutral.light[95]}, ${neutral.dark[15]})`,
+};
 
 const neutralSyntax = defineSyntaxTheme({
   name: 'astryx-neutral',
@@ -288,13 +291,18 @@ export const neutralTheme = defineTheme({
     // and under its hover. Selected rows use the next stop that clears both.
     item: {
       selected: {
+        ...selectedRow,
         '--color-text-secondary': `light-dark(${neutral.light[30]}, ${neutral.dark[80]})`,
       },
     },
     'tree-list-item': {
       selected: {
+        ...selectedRow,
         '--color-text-secondary': `light-dark(${neutral.light[30]}, ${neutral.dark[80]})`,
       },
+    },
+    'command-palette-item': {
+      selected: selectedRow,
     },
     // A dropzone's hint sits on the same fill while a file is dragged over.
     // That state has no target, so the dropzone takes the lift at rest too.

@@ -108,12 +108,29 @@ their resting outline: `neutral.light[85]` / `neutral.dark[35]`, authored throug
 `field.borderColor`. Cooperating Astryx field shells use this value only with
 a qualifying nonblank visible single-control label. Nested fields and themes
 resolve their own edge locally. Hidden, blank, and group labels retain the
-contrasting control-edge fallback. Hover, focus, status, checkbox/radio shapes,
-and selected-state colors keep their existing mappings. Contextual evidence
-follows `design:non-text-contrast`; a label is not a contrast result by itself.
+contrasting control-edge fallback. Hover, focus, status, and checkbox/radio
+shapes keep their existing mappings. Contextual evidence follows
+`design:non-text-contrast`; a label is not a contrast result by itself.
 
-Neutral's selected fill, `--color-accent-muted`, is `neutral.light[85]` /
-`neutral.dark[30]` (`#d4d4d4` / `#474747`). Text on it reads at 4.5:1 or more
+Neutral's shared muted-accent fill, `--color-accent-muted`, is
+`neutral.light[85]` / `neutral.dark[30]` (`#d4d4d4` / `#474747`). Selected
+`item`, `tree-list-item`, and `command-palette-item` rows use
+`neutral.light[95]` / `neutral.dark[15]` (`#f1f1f1` / `#262626`) instead, with
+no change to text weight, indicators, borders, layout, or interaction. Other
+consumers retain the shared role.
+
+Selection evidence assesses the complete row and its existing visible markers,
+not just its text or background. A qualifying checkmark, radio dot, changed
+icon, or other state marker can carry selection with the background suppressed;
+no text-weight change is required solely because the fill is subtle
+(`design:non-text-contrast` DR3 and DR7). An unchanged decorative icon does not
+convey state. Known gap: in either mode, the restored row fill does not itself
+meet the state-cue threshold against the Neutral surface or page. A row without
+an independent visible state cue does not establish the required selection
+indication (`design:non-text-contrast` DR4); an ARIA attribute alone does not
+close this gap.
+
+Text on the shared fill reads at 4.5:1 or more
 in both modes. In dark mode Neutral lifts `--color-text-secondary` to
 `neutral.dark[80]` on a selected `item` or `tree-list-item` (a checked
 CheckboxListItem row reflects `selected` on its `item` target), on a
