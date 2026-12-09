@@ -409,7 +409,9 @@ describe("Project.load({core: 'project'})", () => {
         path.join(core, 'package.json'),
         JSON.stringify({name: '@astryxdesign/core', version: '0.7.0'}),
       );
-      expect((await Project.load(dir, {core: 'project'})).coreDir()).toBe(fs.realpathSync(core));
+      // The installed Core's folder as found, which is not resolved through
+      // links (on macOS the temp folder is under one).
+      expect((await Project.load(dir, {core: 'project'})).coreDir()).toBe(core);
     } finally {
       fs.rmSync(dir, {recursive: true, force: true});
     }
