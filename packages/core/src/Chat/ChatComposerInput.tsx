@@ -288,6 +288,7 @@ const styles = stylex.create({
     minHeight: `${LINE_HEIGHT_PX}px`,
     outline: 'none',
     whiteSpace: 'pre-wrap',
+    wordBreak: 'normal',
     overflowWrap: 'anywhere',
     '--_astryx-text-overflow-wrap': 'anywhere',
     overflowY: 'auto',
