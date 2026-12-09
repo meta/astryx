@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import {describe, expect, it} from 'vitest';
+import yaml from 'yaml';
 
 import {
   RULES,
@@ -702,6 +703,48 @@ describe('the summary and the command', () => {
         approved.cleanup();
         unapproved.cleanup();
       }
+    });
+  });
+
+  describe('the workflow job', () => {
+    const job = yaml.parse(
+      fs.readFileSync(new URL('../workflows/ci.yml', import.meta.url), 'utf8'),
+    ).jobs['no-new-effects'];
+    const script = job.steps.find(
+      step => step.name === 'Check for new Effects',
+    ).run;
+
+    it("passes main's record and, for a base that predates it, main's copy of the check", () => {
+      expect(script).toContain(
+        'git show origin/main:docs/architecture/react-component-runtime.md > "$RUNNER_TEMP/record-main.md"',
+      );
+      expect(script).toContain(
+        'record_main=(--record-main "$RUNNER_TEMP/record-main.md")',
+      );
+      expect(script).toMatch(
+        /if \[ "\$\{#record_main\[@\]\}" -gt 0 \] && \[ -z "\$bootstrap" \] && ! grep -q -- '--record-main' "\$script"; then\s+if git show origin\/main:\.github\/scripts\/no-new-effects\.mjs > "\$RUNNER_TEMP\/no-new-effects-main\.mjs" &&\s+grep -q -- '--record-main' "\$RUNNER_TEMP\/no-new-effects-main\.mjs"; then\s+script=\$RUNNER_TEMP\/no-new-effects-main\.mjs/,
+      );
+      expect(script).toContain('"${record_main[@]}"');
+    });
+
+    it('takes the script from the head only for the pull request that adds it', () => {
+      const fromHead = script
+        .split('\n')
+        .filter(line => line.includes('"$HEAD_SHA:$script"'));
+      expect(fromHead.map(line => line.trim())).toEqual([
+        'if ! git cat-file -e "$HEAD_SHA:$script" 2>/dev/null; then',
+        'git show "$HEAD_SHA:$script" > "$RUNNER_TEMP/no-new-effects.mjs"',
+      ]);
+      expect(script).not.toMatch(/HEAD_SHA:docs\//);
+    });
+
+    it('knows --record-main, so a later base runs its own copy', () => {
+      expect(
+        fs.readFileSync(
+          new URL('./no-new-effects.mjs', import.meta.url),
+          'utf8',
+        ),
+      ).toContain('--record-main');
     });
   });
 
