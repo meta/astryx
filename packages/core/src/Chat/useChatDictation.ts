@@ -443,7 +443,15 @@ export function useChatDictation(
         } else {
           const span = interimSpanRef.current;
           if (span) {
-            span.textContent = transcript;
+            // A composer disabled during dictation takes no final transcript,
+            // so its partial one goes.
+            if (
+              span.parentElement?.getAttribute('contenteditable') === 'true'
+            ) {
+              span.textContent = transcript;
+            } else {
+              removeInterimSpan();
+            }
           } else {
             insertInterimSpan();
             if (interimSpanRef.current) {
