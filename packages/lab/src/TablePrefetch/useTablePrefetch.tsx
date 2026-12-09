@@ -136,7 +136,8 @@ function hitTestScope(
  * cell, so that the app can prefetch its details. A mouse or pen pointer that
  * rests on a row, and keyboard focus that rests in a row, report after
  * `delay`. A primary mouse or pen press reports at once, and a touch reports
- * when it lifts on the same row; a touch that turns into a scroll does not.
+ * when it lifts on the row it landed on, or with `scope: 'cell'`, on the cell
+ * it landed on; a touch that turns into a scroll does not.
  * Leaving the row before `delay` cancels the report. When the person asks for
  * reduced data, only a press reports. Each data item reports once, or each of
  * its cells once with `scope: 'cell'`, until its prefetch fails. Only rows of a flat dataset report: under another row
@@ -351,7 +352,8 @@ export function useTablePrefetch<T extends Record<string, unknown>>({
           taps.delete(event.pointerId);
         } else if (event.pointerType === 'touch') {
           // A touch can still turn into a scroll, which ends in
-          // pointercancel. Only a touch that lifts on the same row is a tap.
+          // pointercancel. Only a touch that lifts on the row it landed on is
+          // a tap, or on the cell it landed on with scope 'cell'.
           taps.set(event.pointerId, target.id);
         } else {
           press(target);

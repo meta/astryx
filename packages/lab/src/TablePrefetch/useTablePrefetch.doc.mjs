@@ -25,7 +25,7 @@ export default {
   ],
   usage: {
     description:
-      'Prefetch the details of a row while a person decides to open it. A mouse or pen pointer that rests on a row, or keyboard focus that rests in it, reports after the delay; leaving the row first cancels it. A primary mouse or pen press reports at once, and a touch reports when it lifts on the same row; a touch that turns into a scroll does not report. When the person asks for reduced data (Save-Data or prefers-reduced-data), only a press reports. Each data item reports once, or each of its cells once when scope is cell, until its prefetch fails; a new item for a row reports again. The plugin has no network code: your callback decides what to load, and your cache decides how long to keep it.',
+      'Prefetch the details of a row while a person decides to open it. A mouse or pen pointer that rests on a row, or keyboard focus that rests in it, reports after the delay; leaving the row first cancels it. A primary mouse or pen press reports at once, and a touch reports when it lifts on the row it landed on, or with scope cell, on the cell it landed on; a touch that turns into a scroll does not report. When the person asks for reduced data (Save-Data or prefers-reduced-data), only a press reports. Each data item reports once, or each of its cells once when scope is cell, until its prefetch fails; a new item for a row reports again. The plugin has no network code: your callback decides what to load, and your cache decides how long to keep it.',
     bestPractices: [
       {
         guidance: true,
