@@ -188,6 +188,7 @@ parser parser Markdown/Markdown.doc.mjs Markdown/parser.ts
 popoverOperations popoverOperations Layer/Layer.doc.mjs Layer/popoverOperations.ts
 powerSearchSheetUtils powerSearchSheetUtils PowerSearch/PowerSearch.doc.mjs PowerSearch/powerSearchSheetUtils.ts
 powershell powershell CodeBlock/CodeBlock.doc.mjs CodeBlock/languages/powershell.ts
+preserveAnimations preserveAnimations Layer/Layer.doc.mjs Layer/preserveAnimations.ts
 presets presets theme/syntax/useSyntaxTheme.doc.mjs theme/syntax/presets.ts
 pressGroupContext pressGroupContext hooks/useAnimatedLayout.doc.mjs hooks/pressGroupContext.ts
 protocol protocol Markdown/Markdown.doc.mjs Markdown/plugins/protocol.ts

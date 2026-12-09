@@ -5,8 +5,10 @@
  * @input The CSS animations and transitions of an element and its subtree,
  *   read before the browser starts them afresh
  * @output Exports `saveAnimations` and `carryAnimations`, which carry them on
- *   in a clone of the element
- * @position Motion foundation; the transient copy (transientCopy.ts) uses it
+ *   in a clone of the element. Also `saveAnimation` and `restoreAnimations`,
+ *   which put them back after a display reset
+ * @position Motion foundation; the transient copy (transientCopy.ts) and the
+ *   layer runtime's re-placement (Layer/preserveAnimations.ts) use it
  */
 
 /**
@@ -105,7 +107,7 @@ export interface SavedAnimation {
  * effect objects themselves cannot be carried over: the old ones keep their
  * listeners and promises.
  */
-function saveAnimation(animation: Animation): SavedAnimation {
+export function saveAnimation(animation: Animation): SavedAnimation {
   const effect = animation.effect as KeyframeEffect | null;
   const values: Writable = {};
   for (const name of writableAccessors(animation)) {
@@ -314,7 +316,7 @@ function retarget(
  * that had played and been dropped, or a transition from `@starting-style`.
  * Script animations are left as they are.
  */
-function restoreAnimations(
+export function restoreAnimations(
   root: Element,
   saved: ReadonlyArray<SavedAnimation>,
   survivors: ReadonlySet<Animation>,
