@@ -147,9 +147,13 @@ const triggerFillStyles = stylex.create({
 // `height:100%` on the `<td>` is the CSS trick that lets a block child resolve
 // its own `height:100%` against the row height — so the trigger fills the cell
 // vertically (top/bottom padding included) and is fully right-clickable.
+// The trigger carries the density padding, so the `<td>` also drops the
+// browser's default cell padding. Edge cells keep their container inset.
 const contextMenuCellStyles = stylex.create({
   cell: {
     blockSize: '100%',
+    paddingBlock: 0,
+    paddingInline: 0,
   },
 });
 
