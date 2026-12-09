@@ -60,8 +60,8 @@ when the part adds nothing the query asked for (`code sample` lists CodeBlock
 before Code). Inside a
 band, fixed weights order the matches, so a description match can lead a
 keyword match in the same band. Each result is a record: its name, domain,
-package, import path when it has one, description, and the follow-up command
-to run on its `command:` line:
+package, import path when it has one, description when it has one, and the
+follow-up command to run on its `command:` line:
 
 ```bash
 $ astryx search button
@@ -135,7 +135,7 @@ Every run reads one base: Core, or an installed integration whose manifest decla
 `--json` works with every command listed in `jsonSupported` (`astryx manifest --json`), which is every command except the bare groups such as `astryx theme`, and `astryx mcp`, which fails with `ERR_INVALID_OPTION`. The other five change only what each one names here; other commands ignore them:
 
 - `--json`: Output as typed JSON envelope: `{ apiVersion, type, package?, data, meta? }` (errors: `{ apiVersion, error, code, suggestions? }`)
-- `--detail <level>`: Detail level for `component`, `hook`, and docs tree reads (such as `astryx docs cli/commands/build`), and for `astryx theme build` reports, increasing in size: `brief` (each entry's name, plus its import for components; default for lists) < `compact` (plus each entry's whole description) < `full` (full docs per entry). A component read (`astryx component <Name>`) defaults to `compact`, a short answer that ends with the `--detail full` command; hook and docs reads default to `full`. `theme build` prints one line per built theme unless `full`, which adds the install example and font recipe.
+- `--detail <level>`: Detail level for `component`, `hook`, and docs tree reads (such as `astryx docs cli/commands/build`), and for `astryx theme build` reports. For component and hook lists the levels increase in size: `brief` (each entry's name, plus its import for components; default for lists) < `compact` (plus each entry's whole description) < `full` (full docs per entry). A docs read that has levels, such as `astryx docs cli/commands/build`, also grows from `brief` to `full`; a section index such as bare `astryx docs` or `astryx docs authoring` prints the same text at every level. A component read (`astryx component <Name>`) defaults to `compact`, a short answer that ends with the `--detail full` command; hook and docs reads default to `full`. `theme build` prints one line per built theme unless `full`, which adds the install example and font recipe.
 - `--zh`: Simplified Chinese for component reads and for docs topics that have a translation (English otherwise)
 - `--dense`: The dense text of `astryx component <Name>` and `astryx docs <topic>` reads, for a doc that has a dense variant; a doc without one prints its default text. Dense text is not always shorter than the default read.
 - `--lang <locale>`: Language or format for component and docs reads: `en` (default), `zh` (as `--zh`), or `dense` (as `--dense`)
@@ -165,7 +165,7 @@ Errors:
 }
 ```
 
-Each suggestion's `name` is a value you can pass back to the command. Its `reason` is human-readable text that can change between releases: show it, never branch on it.
+Each suggestion's `name` is either a value for the same argument (a component name, as above) or a whole command to run (for example `astryx theme add matcha --json`). Its `reason` is human-readable text that can change between releases: show it, never branch on it.
 
 The `code` field is a **stable, machine-readable identifier**. Branch on it,
 never on the human-readable `error` string, which changes freely as we improve
@@ -606,7 +606,7 @@ No failures - but review the [warn] warnings above when you can.
 The checks a run makes depend on where it runs: a project gets the project
 checks, a folder outside any project gets the computer's checks instead, and
 new releases add checks. `astryx doctor --json` lists every check of the run, each
-with its `id`, `label`, `status`, `message` and `fix`; `astryx docs
+with its `id`, `label`, `status` and `message`, and a `fix` when it has one; `astryx docs
 cli/commands/doctor` describes them. The main project checks:
 
 | Check (id)                                      | Status it can return | What it verifies                                                             |
