@@ -185,7 +185,7 @@ export const docsZh = {
       description: '逻辑块结束内边距，使用间距刻度。解析后的物理边取决于书写模式。仅在该边上覆盖 paddingBlock 和 padding。',
     },
     {name: 'isInline', type: 'boolean', description: '使用 inline-flex（适用于文本/图标）。', default: 'false'},
-    {name: 'children', type: 'ReactNode', description: '要居中的内容。'},
+    {name: 'children', type: 'ReactNode', description: '要居中的内容。', required: true},
     {
       name: 'xstyle',
       type: 'StyleXStyles',

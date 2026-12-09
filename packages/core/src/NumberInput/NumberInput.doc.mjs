@@ -44,7 +44,7 @@ export const docs = {
     {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
-      description: 'Size variant.',
+      description: 'Size variant. Without it, takes the surrounding size (from a SizeProvider, ButtonGroup, Toolbar, or InputGroup), else md.',
       default: "'md'",
     },
     {
@@ -391,7 +391,7 @@ export const docsZh = {
     {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
-      description: '尺寸变体。',
+      description: '尺寸变体。未设置时使用外层尺寸（来自 SizeProvider、ButtonGroup、Toolbar 或 InputGroup），否则为 md。',
       default: "'md'",
     },
     {
@@ -772,7 +772,7 @@ export const docsDense = {
     value: 'Current input value.',
     onChange:
       'Callback when a valid text edit commits on blur/Enter, or a step/clear control changes the value.',
-    size: 'Size variant.',
+    size: 'Size variant; else surrounding size (SizeProvider/ButtonGroup/Toolbar/InputGroup), else md.',
     isLabelHidden: 'Visually hide label (still accessible to screen readers).',
     description: 'Text between label + input.',
     isOptional: 'Field optional (mutually exclusive w/ isRequired).',

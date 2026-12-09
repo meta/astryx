@@ -29,7 +29,7 @@ const anatomy = [
     name: 'Code block',
     required: false,
     description:
-      'Fenced code block; long lines wrap rather than scroll sideways. A custom code renderer replaces the default part.',
+      'Fenced code block; long lines wrap rather than scroll sideways. A fence that shows a language label and has 10 or more lines gets a collapse toggle in its header; it starts expanded. A custom code renderer replaces the default part.',
   },
   {
     name: 'Blockquote',
