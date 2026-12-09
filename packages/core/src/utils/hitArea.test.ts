@@ -1168,7 +1168,11 @@ describe('watchHitArea', () => {
     });
 
     it('lets a touch through beside a neighbour that checkVisibility calls hidden', () => {
-      const checkVisibility = vi.fn(() => false);
+      // Rendered, so the measuring pass reads it, but hidden by CSS.
+      const checkVisibility = vi.fn(
+        (options?: CheckVisibilityOptions) =>
+          options?.checkVisibilityCSS !== true,
+      );
       Object.defineProperty(byId('link'), 'checkVisibility', {
         configurable: true,
         value: checkVisibility,
