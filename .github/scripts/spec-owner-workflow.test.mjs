@@ -262,17 +262,10 @@ describe('spec-only workflow contract', () => {
       'reconcileSpecOwnerGate({github, context, core})',
     );
     const specJob = workflow.slice(workflow.indexOf('  spec-owner:'));
-    // A cancelled running reconcile could leave its head without a terminal
-    // status, so the spec-owner runs of a pull request queue and a running
-    // one is never cancelled (AST-030 FR15). The queue has its own name, so
-    // the flag job's cancelling group never reaches it.
-    // A run with no pull request number (a dispatch with no pr) gets a group
-    // of its own, so two such runs never share a queue.
-    expect(specJob).toContain(
-      "group: review-signal-spec-owner-${{ github.event.pull_request.number || github.event.issue.number || github.event.inputs.pr || format('run-{0}', github.run_id) }}",
-    );
-    expect(specJob).toContain('cancel-in-progress: false');
-    expect(specJob).not.toContain('cancel-in-progress: true');
+    // A cancelled reconcile could leave its head without a terminal status,
+    // so the spec-owner job never joins a cancel group (AST-030 FR15).
+    expect(specJob).not.toContain('concurrency:');
+    expect(specJob).not.toContain('cancel-in-progress');
     expect(workflow).not.toMatch(/^concurrency:/m);
     const reconcileCondition = specJob
       .slice(specJob.indexOf('    if: >-'), specJob.indexOf('    name:'))

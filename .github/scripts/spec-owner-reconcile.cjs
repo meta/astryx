@@ -399,10 +399,12 @@ async function reconcileWithinBudget({
 
   /**
    * For an `/approve-spec` run that cannot decide: when the newest other run
-   * for this head decided success after the head was pushed, write that
-   * decision again over this run's own claim, and return true. A
-   * `/revoke-spec` command or a review event can take an approval back, so
-   * it never restores a success. Without a push time nothing is restored.
+   * for this head decided success after the head was pushed, and no owner's
+   * `/revoke-spec` or review came after that success, write that decision
+   * again under this run's link over this run's own claim, and return true.
+   * A `/revoke-spec` command or a review event can take an approval back, so
+   * its run never restores a success. Without a push time nothing is
+   * restored.
    */
   async function restoreEarlierApproval(headSha) {
     const intent = isCommandComment(context.eventName, context.payload)
@@ -416,27 +418,50 @@ async function reconcileWithinBudget({
     );
     const earlier = newestGateRun(others, repository);
     if (earlier === null || earlier.status.state !== 'success') return false;
+    const decidedAt = Date.parse(earlier.status.created_at);
     const pushedAt = await readHeadPushedAt({
       github,
       owner,
       repo,
       sha: headSha,
     });
-    if (
-      pushedAt === null ||
-      Date.parse(earlier.status.created_at) < Date.parse(pushedAt)
-    ) {
-      return false;
-    }
+    if (pushedAt === null || !(decidedAt >= Date.parse(pushedAt))) return false;
+    const [comments, reviews] = await Promise.all([
+      github.paginate(github.rest.issues.listComments, {
+        owner,
+        repo,
+        issue_number: pullNumber,
+        per_page: 100,
+      }),
+      github.paginate(github.rest.pulls.listReviews, {
+        owner,
+        repo,
+        pull_number: pullNumber,
+        per_page: 100,
+      }),
+    ]);
+    const byOwner = item => allOwners.has(item.user?.login?.toLowerCase());
+    const after = at => !(Date.parse(at ?? '') < decidedAt);
+    const takenBack =
+      comments.some(
+        comment =>
+          byOwner(comment) &&
+          after(comment.created_at) &&
+          parseOwnerCommandIntent(comment.body)?.verb === 'revoke',
+      ) ||
+      reviews.some(review => byOwner(review) && after(review.submitted_at));
+    if (takenBack) return false;
     if (!(await isLiveHeadWritable(headSha))) return true;
     await createStatus({
       sha: headSha,
       context: GATE_STATUS_CONTEXT,
       state: earlier.status.state,
       description: earlier.status.description,
-      targetUrl: earlier.status.target_url,
     });
-    await publishReviewGate(headSha, readSpecGate([earlier.status]));
+    await publishReviewGate(
+      headSha,
+      readSpecGate([{...earlier.status, target_url: runUrl}]),
+    );
     core.info(
       `Run ${context.runId} is too large to decide; it restored the success of run ${earlier.runId.toString()} for this head.`,
     );

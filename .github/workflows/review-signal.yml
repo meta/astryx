@@ -926,7 +926,8 @@ jobs:
 
   # Spec owner gate: reconcile the spec half for one pull request.
   spec-owner:
-    # Fork reviews (read-only tokens) are skipped; owners use the command.
+    # Fork reviews (read-only tokens) are skipped; owners use the command. The
+    # reconciler orders concurrent runs itself: no concurrency group.
     if: >-
       (github.event_name != 'pull_request_review' ||
        github.event.pull_request.head.repo.full_name == github.repository) &&
@@ -937,16 +938,6 @@ jobs:
       (github.event_name != 'workflow_dispatch' || github.event.inputs.pr != '')
     name: Spec owner gate
     runs-on: ubuntu-slim
-    # One reconcile per pull request at a time: a run waits while another runs
-    # for the same pull request, so a run that cannot decide never claims a
-    # head that a running run is deciding. A running reconcile is never
-    # cancelled. GitHub cancels a run that still waits when a newer one joins
-    # the queue; that run has written nothing, and the newer run reads the
-    # live head. The name differs from the flag job's group, which cancels. A
-    # run with no pull request number gets a group of its own run.
-    concurrency:
-      group: review-signal-spec-owner-${{ github.event.pull_request.number || github.event.issue.number || github.event.inputs.pr || format('run-{0}', github.run_id) }}
-      cancel-in-progress: false
     permissions:
       contents: read
       pull-requests: write

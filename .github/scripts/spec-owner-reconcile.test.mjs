@@ -2003,9 +2003,10 @@ describe('spec owner workflow reconciliation', () => {
 
           await commentRun(harness, ownerComment(`/approve-spec ${head}`));
 
+          // Written under this run's own link, so a later run finds it.
           expect(latestGateStatus(harness.state)).toMatchObject({
             state: 'success',
-            target_url: canonicalRunUrl(repository, '99', '1'),
+            target_url: canonicalRunUrl(repository, '100', '1'),
           });
           expect(latestReviewGate(harness.state)).toMatchObject({
             state: 'success',
@@ -2022,6 +2023,77 @@ describe('spec owner workflow reconciliation', () => {
           countRequests(harness);
 
           await commentRun(harness, ownerComment(`/revoke-spec ${head}`));
+
+          expect(latestReviewGate(harness.state)).toMatchObject({
+            state: 'pending',
+            description: tooLarge,
+          });
+        });
+
+        it('keeps the success through a second /approve-spec run too large to decide', async () => {
+          const harness = createHarness({
+            changedFiles: moved,
+            headContent: currentRecord,
+            baseContent: currentRecord,
+            statuses: [approvedGate, earlierSuccess()],
+          });
+          countRequests(harness);
+
+          await commentRun(harness, ownerComment(`/approve-spec ${head}`));
+          harness.github.__rateLimitBackoff.requests = 0;
+          await commentRun(
+            harness,
+            ownerComment(`/approve-spec ${head}`, '2026-08-30T10:09:00Z'),
+            101n,
+          );
+
+          expect(latestGateStatus(harness.state)).toMatchObject({
+            state: 'success',
+            target_url: canonicalRunUrl(repository, '101', '1'),
+          });
+          expect(latestReviewGate(harness.state)).toMatchObject({
+            state: 'success',
+          });
+        });
+
+        it('still waits as too large after an owner revoked that success', async () => {
+          const harness = createHarness({
+            changedFiles: moved,
+            headContent: currentRecord,
+            baseContent: currentRecord,
+            statuses: [approvedGate, earlierSuccess()],
+            comments: [
+              ownerComment(`/revoke-spec ${head}`, '2026-08-30T10:02:00Z'),
+            ],
+          });
+          countRequests(harness);
+
+          await commentRun(harness, ownerComment(`/approve-spec ${head}`));
+
+          expect(latestReviewGate(harness.state)).toMatchObject({
+            state: 'pending',
+            description: tooLarge,
+          });
+        });
+
+        it('still waits as too large after an owner reviewed since that success', async () => {
+          const harness = createHarness({
+            changedFiles: moved,
+            headContent: currentRecord,
+            baseContent: currentRecord,
+            statuses: [approvedGate, earlierSuccess()],
+            reviews: [
+              {
+                user: {login: 'cixzhang'},
+                state: 'CHANGES_REQUESTED',
+                commit_id: head,
+                submitted_at: '2026-08-30T10:03:00Z',
+              },
+            ],
+          });
+          countRequests(harness);
+
+          await commentRun(harness, ownerComment(`/approve-spec ${head}`));
 
           expect(latestReviewGate(harness.state)).toMatchObject({
             state: 'pending',
