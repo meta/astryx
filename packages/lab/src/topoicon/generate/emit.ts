@@ -15,7 +15,7 @@
 
 import {type RenderMaster, loopArea, signedArea} from './geometry';
 import {escapeXml} from '../format/svgEscape';
-import type {Loop, LoopRef} from '../format/types';
+import type {Loop} from '../format/types';
 
 export {DEFAULT_INK, DEFAULT_SECONDARY, svgOpen} from '../format/core';
 
@@ -179,11 +179,8 @@ export function emitPaths(
   return paths.join('');
 }
 
-/** A loop as points, or a loop-table index that is not decoded yet. */
-export type LoopSource = Loop | LoopRef;
-
-/** Duotone wash geometry: a list of loops, a single loop, or `{loops}`. */
-export type WashGeometry = {loops: LoopSource[]} | LoopSource[] | Loop;
+/** Decoded duotone wash geometry: a list of loops, a single loop, or `{loops}`. */
+export type WashGeometry = {loops: Loop[]} | Loop[] | Loop;
 
 /** The wash loops of a coloring. Entries that are not loops are dropped. */
 export function normalizeWashGeometry(

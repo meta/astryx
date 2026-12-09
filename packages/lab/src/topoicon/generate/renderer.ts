@@ -57,7 +57,7 @@ export {
 } from './geometry';
 export type {Bounds, MasterAxes, RenderMaster} from './geometry';
 export {loopsToD, normalizeWashGeometry} from './emit';
-export type {LoopSource, WashGeometry} from './emit';
+export type {WashGeometry} from './emit';
 export {FILLED_RULE, holeRole, isDot, offsetLoop, offsetMaster} from './offset';
 export type {FilledRule, HoleRole, OffsetResult} from './offset';
 

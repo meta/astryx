@@ -5,7 +5,8 @@
  * @input Loops and masters in grid units
  * @output Exports the render master shapes and the polygon helpers of the
  *   renderer: area, bounds, crossings, loop cleanup and affine transforms
- * @position Internal to Lab; used by renderer.ts and offset.ts
+ * @position Internal to Lab; used by the renderer, offset, colour roles,
+ *   master lint and the motion modules
  *
  * Loops are closed point lists on the 24u grid, y-down. The helpers accept
  * a duplicated closing point.

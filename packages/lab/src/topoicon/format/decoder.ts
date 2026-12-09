@@ -40,7 +40,7 @@ const FLATTEN_TOL = 0.05;
 const CORNER_DEG = 30;
 
 /** A decoded icon: point-loop variants, plus optional value axes. */
-export interface DecodedIcon extends ModelIcon<Master> {
+export interface DecodedIcon extends ModelIcon<Master, Loop> {
   axes?: unknown;
 }
 
@@ -718,13 +718,10 @@ function decodeMasterV3(parsed: Model, master: PackedMaster): Master {
   };
 }
 
-function decodeColoringV3(parsed: Model, coloring: Coloring): Coloring {
-  if (!coloring) {
-    return coloring;
-  }
+function decodeColoringV3(parsed: Model, coloring: Coloring): Coloring<Loop> {
   const wg = coloring.wash_geometry;
-  if (!wg || !wg.loops || !wg.loops.length) {
-    return coloring;
+  if (!wg || !wg.loops) {
+    return {...coloring, wash_geometry: null};
   }
   return {
     ...coloring,
@@ -744,14 +741,14 @@ function assertParsed(parsed: unknown, fn: string): asserts parsed is Model {
 }
 
 type PackedVariants = Record<string, Variant<PackedMaster>>;
-type DecodedVariants = Record<string, Variant<Master>>;
+type DecodedVariants = Record<string, Variant<Master, Loop>>;
 
 /**
  * Decodes one icon (`{variants}` or a bare variants map) to point loops.
  * Only the loops the icon references are decoded; the parsed model
  * caches them.
  */
-export function decodeIcon(parsed: Model, icon: ModelIcon): ModelIcon<Master>;
+export function decodeIcon(parsed: Model, icon: ModelIcon): DecodedIcon;
 export function decodeIcon(
   parsed: Model,
   icon: PackedVariants,
@@ -759,7 +756,7 @@ export function decodeIcon(
 export function decodeIcon(
   parsed: Model,
   icon: ModelIcon | PackedVariants,
-): ModelIcon<Master> | DecodedVariants {
+): DecodedIcon | DecodedVariants {
   assertParsed(parsed, 'decodeIcon');
   const wrapped = (icon as Partial<ModelIcon>).variants;
   const variants: PackedVariants = wrapped || (icon as PackedVariants);
