@@ -101,7 +101,7 @@ export const docs = {
   usage: {
     anatomy,
     description:
-      'A small colored dot that communicates status like online/offline presence or severity levels. Supports five semantic variants and an optional pulse animation. Always pair with a visible text label, as color alone should not carry meaning.',
+      'A small colored dot that communicates status like online/offline presence or severity levels. Supports five semantic variants and an optional pulse animation. Color alone should not carry the status: pair the dot with a visible text label, give each status its own `icon`, or let the surrounding UI say it.',
     bestPractices: [
       {
         guidance: true,
@@ -111,7 +111,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Always pair with a visible text label so status is not conveyed by color alone.',
+          'Give the status a non-color mark: a visible text label, a different `icon` per status, or the surrounding UI.',
       },
       {
         guidance: true,
@@ -189,7 +189,7 @@ export const docsZh = {
   usage: {
     anatomy,
     description:
-      'A small colored dot that communicates status like online/offline presence or severity levels. Supports five semantic variants and an optional pulse animation. Always pair with a visible text label, as color alone should not carry meaning.',
+      'A small colored dot that communicates status like online/offline presence or severity levels. Supports five semantic variants and an optional pulse animation. Color alone should not carry the status: pair the dot with a visible text label, give each status its own `icon`, or let the surrounding UI say it.',
     bestPractices: [
       {
         guidance: true,
@@ -199,7 +199,7 @@ export const docsZh = {
       {
         guidance: true,
         description:
-          'Always pair with a visible text label so status is not conveyed by color alone.',
+          'Give the status a non-color mark: a visible text label, a different `icon` per status, or the surrounding UI.',
       },
       {
         guidance: true,
@@ -237,7 +237,7 @@ export const docsDense = {
   usage: {
     anatomy,
     description:
-      'A small colored dot that communicates status like online/offline presence or severity levels. Supports five semantic variants and an optional pulse animation. Always pair with a visible text label, as color alone should not carry meaning.',
+      'A small colored dot that communicates status like online/offline presence or severity levels. Supports five semantic variants and an optional pulse animation. Color alone should not carry the status: pair the dot with a visible text label, give each status its own `icon`, or let the surrounding UI say it.',
     bestPractices: [
       {
         guidance: true,
@@ -247,7 +247,7 @@ export const docsDense = {
       {
         guidance: true,
         description:
-          'Always pair with a visible text label so status is not conveyed by color alone.',
+          'Give the status a non-color mark: a visible text label, a different `icon` per status, or the surrounding UI.',
       },
       {
         guidance: true,
