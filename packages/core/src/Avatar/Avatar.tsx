@@ -941,7 +941,9 @@ export function Avatar({
         data-testid={testId}
         {...describedByProp}
         {...rootStylexProps}>
-        {visualContent}
+        <InteractiveHostContext value={true}>
+          {visualContent}
+        </InteractiveHostContext>
       </div>
     );
   }

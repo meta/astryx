@@ -733,6 +733,18 @@ describe('StatusDot tooltip placement', () => {
         ),
       ],
       [
+        'a static Avatar with a name tooltip, in its status',
+        () => <Avatar name="Ana Lee" tooltip="Ana Lee" status={dot} />,
+      ],
+      [
+        'a non-clickable Stepper step, in its hidden indicator',
+        () => (
+          <Stepper activeStep={0}>
+            <Step step={0} label="Shipping" indicator={dot} />
+          </Stepper>
+        ),
+      ],
+      [
         'a logo-only TopNavHeading link',
         () => <TopNavHeading headingHref="/team" logo={dot} />,
       ],

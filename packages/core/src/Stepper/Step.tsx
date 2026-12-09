@@ -1283,7 +1283,9 @@ export function Step({
             }),
             stylex.props(styles.icon, iconColorStyle),
           )}>
-          {iconContent}
+          <InteractiveHostContext value={true}>
+            {iconContent}
+          </InteractiveHostContext>
         </div>
       );
     }
