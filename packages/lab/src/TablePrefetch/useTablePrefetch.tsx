@@ -101,7 +101,9 @@ function prefersReducedData(element: Element): boolean {
 }
 
 // A leave or a cancel must clear a wait even when an earlier handler prevents
-// the default, so it runs after that handler whatever it did.
+// the default, so it runs after that handler whatever it did. Core's
+// chainEventHandlers does the same, but no Core entry that Lab imports exports
+// it.
 function runAfter<E>(
   earlier: ((event: E) => void) | undefined,
   own: (event: E) => void,
@@ -144,7 +146,9 @@ function hitTestScope(
  * still cancels it. A pointer or focus handler passed to Table itself can
  * replace the plugin's handler for that event, so set such a handler in a
  * plugin listed before this one in `Table.plugins`, or in one that composes
- * with the handler already in `htmlProps`. The plugin changes no markup, focus or
+ * with the handler already in `htmlProps`. Table runs plugins named
+ * `columnSettings`, `sort`, `tree`, `selection` or `pagination` first, so pass
+ * this plugin under a name of your own. The plugin changes no markup, focus or
  * activation.
  *
  * @example
