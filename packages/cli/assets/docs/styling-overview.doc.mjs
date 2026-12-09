@@ -91,7 +91,7 @@ export function Providers({children}: {children: React.ReactNode}) {
         },
         {
           type: 'prose',
-          text: "The theme's CSS applies only inside `<Theme>`: every rule in `theme.css` is scoped to the `data-astryx-theme` attribute that `<Theme>` sets. `fonts.css` loads the theme's webfonts. Done. Components work out of the box \u2014 style them with `className`, `xstyle`, or `style`. To use another theme package (`{@command theme list}` shows what's available), swap `theme-neutral` in both the CSS imports and the `<Theme>` import.",
+          text: "The theme's CSS applies only inside `<Theme>`: the token, component and adaptation rules in `theme.css` are scoped to the `data-astryx-theme` attribute that `<Theme>` sets. `fonts.css` loads the theme's webfonts. Done. Components work out of the box \u2014 style them with `className`, `xstyle`, or `style`. To use another theme package (`{@command theme list}` shows what's available), swap `theme-neutral` in both the CSS imports and the `<Theme>` import.",
         },
       ],
     },

@@ -193,7 +193,7 @@ function NextButton() {
         },
         {
           type: 'prose',
-          text: "Reach for it only when you genuinely need the direction value during render and none of the above fit. It's SSR-safe and returns `'ltr'` outside a provider (matching `useTranslator`'s silent fallback), but it's the one path that can mismatch on hydration if the provider's `direction` disagrees with `<html dir>`; so prefer the options above, which resolve purely from the DOM. A few astryx components still read it during render: the calendar month lists of DateInput and DateRangeInput, and Markdown.",
+          text: "Reach for it only when you genuinely need the direction value during render and none of the above fit. It's SSR-safe and returns `'ltr'` outside a provider (matching `useTranslator`'s silent fallback), but it's the one path that can mismatch on hydration if the provider's `direction` disagrees with `<html dir>`; so prefer the options above, which resolve purely from the DOM. A few astryx components still read it during render: the calendar month lists of DateInput, DateRangeInput and DateTimeInput, and Markdown.",
         },
         {
           type: 'heading',

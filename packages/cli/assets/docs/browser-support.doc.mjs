@@ -49,7 +49,7 @@ export const docs = {
               'Tier 2: Functional',
               'Baseline − 2 years (2024)',
               'Chrome 123+, Edge 123+, Safari 17.5+, Firefox 125+',
-              'Components open, dismiss, and are fully usable. Anchor positioning is missing, so layered surfaces (tooltips, menus, popovers) may not be positioned next to their trigger. Firefox before 146 also lacks `@scope`, so no theme rule applies there: components render with Core\'s default tokens instead of the theme.',
+              'Components open, dismiss, and are fully usable. Anchor positioning is missing, so layered surfaces (tooltips, menus, popovers) may not be positioned next to their trigger. Firefox before 146 also lacks `@scope`, so the theme\'s token, component and adaptation rules do not apply there: components render with Core\'s default tokens instead of the theme.',
             ],
             [
               'Tier 3: Below Tier 2',
@@ -89,7 +89,7 @@ export const docs = {
             ],
             [
               'CSS `@scope`',
-              'Scopes every rule of a theme stylesheet (tokens, component overrides, adaptations) to the `Theme` component that renders it. Without it, no theme rule applies.',
+              'Scopes a theme stylesheet\'s token, component override and adaptation rules to the `Theme` component that renders it. Without it, none of those rules applies.',
               'Chrome 118, Safari 17.4, Firefox 146: later than the Tier 2 floor in Firefox only.',
             ],
           ],
