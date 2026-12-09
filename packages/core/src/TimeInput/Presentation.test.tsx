@@ -143,7 +143,7 @@ describe('TimeInput presentation', () => {
     },
   );
 
-  it('bottom-sheet: opener keys do not open a disabled field, and other keys do nothing', () => {
+  it('bottom-sheet: opener keys do not open a disabled field, and other keys and IME keys do nothing', () => {
     stubPointer(false);
     const {rerender} = render(
       <TimeInput
@@ -155,6 +155,9 @@ describe('TimeInput presentation', () => {
     const input = screen.getByRole('combobox', {name: 'Start'});
     fireEvent.keyDown(input, {key: 'a'});
     fireEvent.keyDown(input, {key: 'Tab'});
+    // A key that belongs to an IME composition opens nothing.
+    fireEvent.keyDown(input, {key: 'Enter', isComposing: true});
+    fireEvent.keyDown(input, {key: 'Enter', keyCode: 229});
     expect(input).toHaveAttribute('aria-expanded', 'false');
     rerender(
       <TimeInput
