@@ -56,6 +56,8 @@ interface Recorded {
   readonly playState: 'idle' | 'paused' | 'running' | 'finished';
   /** Its timing, as the browser reports it: the duration it was given. */
   readonly effect: {getTiming(): {duration: number}};
+  /** The document's timeline, as for an animation `Element.animate` makes. */
+  readonly timeline: {currentTime: unknown} | null;
   ready: Promise<Recorded>;
   commit(at: number): void;
   finish(): void;
@@ -146,6 +148,12 @@ beforeEach(() => {
         getTiming: () => ({
           duration: Number((options as KeyframeAnimationOptions)?.duration),
         }),
+      },
+      get timeline() {
+        return (
+          (document as Document & {timeline?: {currentTime: unknown}})
+            .timeline ?? null
+        );
       },
       get playState() {
         return this.cancelled
@@ -1461,6 +1469,86 @@ describe('a call from rest starts at the commit, as Core Animation does', () => 
         }
       });
 
+      it('moves a start the browser dated before its first frame, in a short task (WebKit), to that frame', async () => {
+        // WebKit can date an animation that an input event's task makes at its
+        // last frame time before that task, even when the task is short. The
+        // first frame after the task has painted nothing of the call yet, so
+        // the call starts there, as an undated call does.
+        let frameAt = clock;
+        Object.defineProperty(document, 'timeline', {
+          configurable: true,
+          get: () => ({currentTime: frameAt}),
+        });
+        try {
+          const {animator} = setup();
+          // The tap comes 8 ms after the last frame.
+          clock = frameAt + 8;
+          const handle = animator.animate(
+            {x: 300},
+            {spring: springs.settle},
+            {start: 'next-frame'},
+          );
+          const [animation] = live('translate');
+          animation.startTime = frameAt;
+          frameAt += 16;
+          clock = frameAt;
+          await commitFrame(frameAt);
+          await expect(handle.started).resolves.toBe(frameAt);
+          expect(animation.startTime).toBe(frameAt);
+        } finally {
+          Reflect.deleteProperty(document, 'timeline');
+        }
+      });
+
+      it('keeps a start the browser set at its first frame (Gecko), though that frame’s callbacks run later', async () => {
+        let frameAt = clock;
+        Object.defineProperty(document, 'timeline', {
+          configurable: true,
+          get: () => ({currentTime: frameAt}),
+        });
+        try {
+          const {animator} = setup();
+          clock = frameAt + 8;
+          const handle = animator.animate(
+            {x: 300},
+            {spring: springs.settle},
+            {start: 'next-frame'},
+          );
+          const [animation] = live('translate');
+          frameAt += 16;
+          // The frame dates the animation at its own time; its callbacks run
+          // 3 ms later.
+          clock = frameAt + 3;
+          await commitFrame(frameAt);
+          await expect(handle.started).resolves.toBe(frameAt);
+          expect(animation.startTime).toBe(frameAt);
+        } finally {
+          Reflect.deleteProperty(document, 'timeline');
+        }
+      });
+
+      it('leaves a start the browser dated before the first frame to a call without the option', async () => {
+        let frameAt = clock;
+        Object.defineProperty(document, 'timeline', {
+          configurable: true,
+          get: () => ({currentTime: frameAt}),
+        });
+        try {
+          const {animator} = setup();
+          clock = frameAt + 8;
+          const handle = animator.animate({x: 300}, {spring: springs.settle});
+          const [animation] = live('translate');
+          const dated = frameAt;
+          animation.startTime = dated;
+          frameAt += 16;
+          clock = frameAt;
+          await commitFrame(frameAt);
+          await expect(handle.started).resolves.toBe(dated);
+          expect(animation.startTime).toBe(dated);
+        } finally {
+          Reflect.deleteProperty(document, 'timeline');
+        }
+      });
       it('leaves a call with an explicit start to that start', async () => {
         // `at` pins the call's clock: it never waits for a start.
         const {animator} = setup();
