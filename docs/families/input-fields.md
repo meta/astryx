@@ -130,9 +130,10 @@ another implementation helper.
   FR15 for DateInput, DateTimeInput, NumberInput, and TimeInput: the status
   a shown rejection takes over a caller `status`, the alert that announces a
   message no shown status announces, and the `onEntryErrorChange` report
-  (`spec:AST-118` FR5, FR7, FR8). Each member passes its rejection, its
-  message, and whether a caller `error` status wins without the callback; when
-  an entry is rejected and what its message says stay with the member.
+  (`spec:AST-118` FR5, FR7, FR8). Each member passes its rejection and its
+  message; when an entry is rejected and what its message says stay with the
+  member. Implementation gap: each member also passes whether a caller `error`
+  status wins without the callback (`spec:AST-120` FR5 gap).
 - The internal hook `useValueReplacesEntry`
   (`packages/core/src/Field/useValueReplacesEntry.ts`) decides, for the same
   members, when a new `value` replaces a kept entry: a `value` that arrives in

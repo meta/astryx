@@ -211,7 +211,8 @@ control's `validity` and `validationMessage`, its `invalid` event, and the
   shows, `aria-invalid` stays set. Without the callback, the field's alert
   announces the rejection's own message once, so the person still hears what
   was rejected; with it, the caller's message is the one announced
-  (`spec:AST-118` FR7).
+  (`spec:AST-118` FR7). Each is announced again only after a stopped submission
+  (FR3).
 
 ### Accessibility contract
 
