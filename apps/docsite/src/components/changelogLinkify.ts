@@ -6,8 +6,8 @@
  * so they can be unit tested without rendering the component.
  *
  * `linkifyPRs` / `linkifyContributors` / `stripTitle` are changelog-specific.
- * The changelog links component names in its Markdown instead
- * (changelogComponentLinks.ts), with `componentLinkTargets` below.
+ * `componentLinkTargets` gives the changelog's Markdown plugin
+ * (changelogComponentLinks.ts) its name-to-page rule.
  */
 
 import {GITHUB_REPO} from '../constants';
