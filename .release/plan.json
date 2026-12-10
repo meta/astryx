@@ -1,0 +1,973 @@
+{
+  "schemaVersion": 2,
+  "version": "0.7.23",
+  "branch": "release/v0.7.23",
+  "cutSha": "aab2230dc224551983af1b85d33727f4ca0b2f83",
+  "changesets": [
+    {
+      "path": ".changeset/a-bare-astryx-template-marks-a-template-whose-do-n58z.md",
+      "sha256": "1cbb8ed8fea6a872396ac2ccb0f7f2e6132937ffbddb9415322b138911848d0d",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "A bare `astryx template` marks a template whose doc sets `isReady: false` with `(not ready)` in its grouped list, as `--list` does. (#14747)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/a-family-doc-s-import-line-now-names-the-exports-eorj.md",
+      "sha256": "f39c8b61adcc19ef35d143fa974e023e9842010d43b0e87beb4ba3c0a3685a54",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "A family doc whose name is not an export (Chat, Indicator, Layer, Resizable) now imports the members it lists, a compact read of a name typed in another case imports the export's own spelling, and the derived-property theming hint quotes the component key. (#14652)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/a-limit-that-is-not-a-number-is-refused-with-the-omdi.md",
+      "sha256": "eaf7e2d0e77802b7f24270db467e75c70822b317e47cff7b91fcf6406896a6a7",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "A --limit that does not read as a number, such as `abc` or `5abc`, is refused with the value given (Invalid limit \"abc\") instead of \"NaN\", for build, search, discover and experimental icon; a blank --limit is still refused as \"0\". (#14660)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/astryx-docs-help-and-the-docs-reference-say-that-4v20.md",
+      "sha256": "7723a436ecb524995c255272d6c90c3e2e3b8aa91628fa30d46dbe61c4badc86",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "The docs() reference and `astryx docs cli/commands/docs` say that part of a title more than one section of a topic has returns the first of them, as the command does, and neither they nor `astryx docs --help` list that query as an ERR_UNKNOWN_SECTION or exit-1 case any more. A namespace section read that more than one guide matches still fails, and help says so. (#14658)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/astryx-help-and-astryx-manifest-json-no-longer-n-eph4.md",
+      "sha256": "dcf4e6be77e559b8d44a80f9af8357436291f98831292e272bf29f4a0d075123",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "astryx help and astryx manifest --json no longer name full as the --detail default; each read keeps its own default (compact for a component, brief for lists). (#14659)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": "Compatibility: `manifest.data.globalOptions[].default` is no longer present for `--detail`, the only global option that declared one. A consumer of v0.7.22 keeps working: every read still uses the default it used before, and the value it read, `full`, was the default of only some reads (hook, docs and discover component reads), not of component reads (compact), lists (brief) or `theme build` (one line per theme)."
+    },
+    {
+      "path": ".changeset/astryx-integration-add-says-declared-kind-root-i-907k.md",
+      "sha256": "02e20135264b5560779ec8e7d25abc76ca9b14c1703a838a708a7a21c69b6cf0",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`astryx integration add <kind>` says \"Declared <kind> root … in <manifest>.\" when it wrote the root, for every kind that declares one, and keeps \"Declare\" for a `--dry-run` plan; the integration guides show the new line. (#14748)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/astryx-theme-help-theme-add-theme-use-and-theme--q799.md",
+      "sha256": "39db06ec0a27250bde36be9896964594ac9487694aa033f3ad04ed68f09171ec",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "The plain-slug examples of `astryx theme --help`, `theme add`, `theme use`, `theme eject` and `theme remove` use `stone`, a theme that ships, and the theme template says most of its values are examples that change the theme (only `radius` and four tokens repeat the built-in defaults). (#14746)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/butter-docs-say-the-theme-itself-sets-sarina-on--1w18.md",
+      "sha256": "465c20e7b4e95228b1945f1e683c580a2ba93ff2c32c74b86f6b693b8afac25b",
+      "packages": [
+        {
+          "name": "@astryxdesign/theme-butter",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "Butter docs say the theme itself sets Sarina on display text. (#14653)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/chat-commandpalette-commentpin-complexselector-c-xwek.md",
+      "sha256": "9c67ed7184ba5b3c08caee29c89cf80e14dd6a5242c02cfa9ace596a9be0a8ff",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "Chat, CommandPalette, CommentPin, ComplexSelector, ContextMenu, DateInput, DateRangeInput, DateTimeInput and Dialog docs now match the code, and useChatStreamScroll has a doc (#14650)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/chat-complexselector-and-date-input-example-bloc-unzm.md",
+      "sha256": "b65a6e5e4903349947cd0ad846009d0af1d134592e4c0d19e7fff754016be927",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "Chat, ComplexSelector and date input example blocks now behave as their descriptions say (#14650)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/codeblock-line-numbers-and-wrap.md",
+      "sha256": "f74ff9ae1eb002f8117b4cfdb24e363cd45cc9dd15ee2caae173b9cbeab72823",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/richtext",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "CodeBlock: a screen reader no longer reads the line numbers between the lines of code; they stay visible. A wrapped line now breaks at its ordinary break points (a space, after a hyphen, between CJK characters), and inside a word only when that word alone is wider than the line, instead of splitting words midway. RichText's editor wraps its code blocks the same way, so a code block is as tall while editing as while reading.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/component-docs-list-every-prop.md",
+      "sha256": "2f75a7e4b1c19438cda5e09b92ece8d94407511d2f00854aca8f9000c4fd8627",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "Core's component docs now list 36 props their code declares that the tables left out, and mark `required` as the code does for 14 more. Every Core doc the drift check can pair with its source now agrees with it; the check still lets a table leave out `className`, `style`, `xstyle`, `data-testid`, `ref`, `key`, `@internal` props, and props inherited from React or the DOM. The new rows include the class name and inline style props of DateRangeInput, DateTimeInput, and TimeInput; TableCell's `scope`, `headers`, `colSpan`, `rowSpan`, and `contextMenuActions`; Table's `scrollWrapper`; TopNavItem's link props and `size`; and the `onKeyDown` of Tokenizer and Typeahead. The `required` flags of 14 props now match the code. Among them, DropdownMenu's `items` and ResizeHandle's `resizable` are optional, and Toast's `type` is required on the card (`useToast()`'s show function sets it to `'info'`).",
+      "contributors": [
+        "nynexman4464"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/component-docs-now-match-the-code-for-appshell-t-py9s.md",
+      "sha256": "4de4d1edec6688681ff781101f52b1e87d9c3959ad53f0486e721fc5d9f39301",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "Component docs now match the code: inherited size defaults, SideNavItem collapsing by default, the useCollapsible options object, Calendar and CollapsibleGroup onChange arguments, Avatar shape and tooltip focus, anatomy and placeholder text, and Chinese text that contradicted the English (#14647)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/detail-page-template-tablist-edge.md",
+      "sha256": "9b2c2c4c1ee626d77de54197e24643ac18a8e77b4a2a3527f6d94934ff6000d8",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "The `detail-page` template spells its full-bleed tabs `edge=\"bleed\"` instead of the deprecated `isFullBleed`. The page renders the same. The TabList search card lists `edge` instead of `isFullBleed`.",
+      "contributors": [
+        "kentonquatman"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/doc-examples-compile-in-a-typescript-app-with-st-of3k.md",
+      "sha256": "05ca4e747c32a514ee0c4a928277f95342020d26a3eae2046d730286113430b2",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "Component doc examples that named types they did not import, or left state and callbacks untyped, now compile in a TypeScript app with `strict: true`, and `useImperativeDialog` documents its `defaultOptions` parameter and lists `show`, `hide`, `isOpen` and `element` as its returns. (#14751)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/drawer-through-link-docs-now-match-the-code-prop-evek.md",
+      "sha256": "6d9147ea2a3e65fc0964847622685fa165c681e0eb2bf40fbc4c037a3ab789ce",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "Drawer through Link docs now match the code: props, defaults, keyboard and accessibility notes, and the Chinese and dense overlays. (#14654)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/every-command-refuses-an-extra-argument-with-err-idhy.md",
+      "sha256": "1153fb864ae17b4d8c6f644c4c7f6b10b4e83a3ee835f6bb2da0ee0796ae2049",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "A command without subcommands refuses an extra argument with ERR_INVALID_ARGUMENT instead of dropping it, as the error-codes table says, outside `astryx help` and runs with `--help`, `-h`, `--version` or `-V`, which keep their answer. A command group keeps its words and handles them as before. (#14657)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": "Compatibility: any other run of a command without subcommands that passed extra words and relied on them being ignored now exits 1 with ERR_INVALID_ARGUMENT. Quote a multi-word query, as in `astryx build \"analytics dashboard\"`, or drop the extra words."
+    },
+    {
+      "path": ".changeset/example-block-descriptions-for-appshell-avatar-c-bciy.md",
+      "sha256": "63865b1622c93087d169a77ae5d3c3eab7963b602e5f7786ddf56941000b7701",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "Example block descriptions for AppShell, Avatar, Card, CheckboxInput, Code, Pagination and SideNav now match what each block renders, and the Code across text sizes block passes size=\"inherit\" as its description says (#14647)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/field-label-medium-weight.md",
+      "sha256": "dfd5a198b24f32e3da4323326f135b08fe4c16d169deaff86e20ccb53c7e382b",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Field labels draw in the medium weight again. A recent release drew them semibold, which with Arial, Helvetica and Liberation Sans meant bold; CheckboxInput and Switch labels, which share the label style, change back too. With a font that has no medium face, such as Arial, a label draws in that font's regular face.",
+      "contributors": [
+        "josephfarina",
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/gothic-docs-name-fustat-for-headings-and-body-ma-4czl.md",
+      "sha256": "582f553338f304a360a4a9d50b8646316ff3a35083fa6ddbf758a803c28ee3cc",
+      "packages": [
+        {
+          "name": "@astryxdesign/theme-gothic",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "Gothic docs name Fustat for headings and body, Manufacturing Consent for display sizes, the 16px / 1.25 type scale, and the dark-only mode. (#14653)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/guides-samples-that-type-check-and-prose-that-ma-h04x.md",
+      "sha256": "e520c8e3f44cf8f5dbc37745f1422224d18d016ae834506a1a5da7246e544366",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "Guides: samples that type-check and prose that matches current behavior (theme wrapper and fonts in the styling paths, the components that need anchor positioning, CLI peer floors, global-mode command lists, and more). (#14643)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/hook-theme-api-resizable-and-swipe-docs-now-matc-g5b7.md",
+      "sha256": "38990b44a97ca879c4c98bf880015ca3318ee7685c62bc2453526a20ce01cb4f",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "Hook, theme API, Resizable and Swipe docs now match their TypeScript signatures. 23 public hooks and components that had no doc get one: 18 hooks, such as `useAvatarGroup`, `useTabListContext` and `useIndicator`, get their own `astryx hook` page, and 5 components get an entry in their owning component doc. The theme authoring guide adds a reference table for 18 theme functions and constants. (#14655)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/item-a-disabled-row-with-a-parent-role-such-as-a-1h2t.md",
+      "sha256": "2c0bb93627d5ca53f96636e382e1ca201a0eb13d97774bd335dba472052f436a",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Item: a disabled row with a parent role, such as an option or menu item, no longer runs onClick when clicked. (#14648)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/layer-fixed-rtl-document.md",
+      "sha256": "0bc42e5e90211f587017e5c9718efc71f22b6c86265fd2a7f6f20dcdfac50dfd",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "A `useLayer` layer in fixed mode now opens at its `x` and `y` coordinates on a page whose document is right to left (`<html dir=\"rtl\">`) and inside a vertical writing mode. Before, the browser drew it against the viewport's right edge on a right-to-left document, and away from its coordinates in a vertical writing mode. Insets that a caller sets on the layer still apply. Charts' and Lab's `ChartTooltip` and Lab's `RadialTooltip` use this mode.",
+      "contributors": [
+        "marie-lucas"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/match-the-togglebutton-token-tokenizer-toolbar-t-qids.md",
+      "sha256": "11b5db91f7f9144887b1a47b6e7ffae25bf5b20c86451facfe0ba3bdebaf3269",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "Correct ToggleButton's `onPressedChange` event type and Icon Swap block, and match the Token, Tokenizer, Toolbar, Tooltip, TopNav, TransferList, TreeList, Typeahead and VisuallyHidden docs and example blocks to what the components do. (#14646)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/media-surface-shared-redeclarations.md",
+      "sha256": "9a3ff648fc388eca5c7606923284017b3012f422498ad98e88dd97fa84133274",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "perf",
+      "headline": "A built theme's media surfaces write the base re-declarations both sides share once, apart from font sizes, in one rule for both sides, where each side and each dark-page copy wrote its own full list. The restatements under adaptation queries keep their copy in each side rule and dark-page copy. Neutral's theme CSS is about 20 KB smaller (57.5 KB to 37.2 KB raw). Every surface still gets the same values, with `light-dark()` kept or lowered.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/readme-the-next-js-stylex-setup-adds-the-stylex--4spt.md",
+      "sha256": "6cc0e1a68b688d2cf564d1f8b308b71992f3c65c4a7d5d477229456378ce19f7",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "README: the Next.js + StyleX setup adds the StyleX compiler, the CDN page matches the one `astryx template --cdn` writes, and the CLI lines for `theme build` and `upgrade` take their required arguments. (#14643)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/readme-the-vite-setup-shows-the-zero-config-astr-a34n.md",
+      "sha256": "5106fc0a01b4ffaddfe5a61f425b2ffbe175d00f86f163a93fc17d0e6b010e05",
+      "packages": [
+        {
+          "name": "@astryxdesign/build",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "README: the Vite setup shows the zero-config `astryxStylex()` form with its imports. (#14643)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/selectablecardgroup-single-clearable.md",
+      "sha256": "5b5a48146a15041606fadfdf523431b58f85a92c77b629f3fe1fbbd40f0cf542",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "feat",
+      "headline": "SelectableCardGroup takes `type=\"singleClearable\"`: a single choice where a click, a tap or Space on the chosen card clears it and `onChange` receives `null`. Enter, the arrow keys and focus never clear, the group stays a radio group, and after a clear the cards are one Tab stop.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/selector-tap-focus-return-order.md",
+      "sha256": "8181b2704f598537b83663b7495ab1069f448a441ed0c795808a6f319f573020",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "For a Selector or MultiSelector rendered in its own page's document, a tap on a container around its open list that takes focus but is no Tab stop, such as a dialog's content box, returns focus to the field also when the browser moves focus to the container after the list has closed, as it can on a busy device. When that container is the host of a closed shadow root that holds the Selector, or sits inside that root, such a tap leaves focus on the container, as before.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/spinner-through-toast-docs-overlays-and-examples-nmsr.md",
+      "sha256": "15cc27e208a15793291825d9d0ae069833fef7642745dd069e27607e95a0e57f",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "Spinner through Toast docs, overlays and examples now say what the components do. (#14656)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/stepper-the-docs-say-horizontaloptions-takes-bot-8vf4.md",
+      "sha256": "9b28f8e1724fcd381a7cfe6e02585993788c1b1e1d36ce25456a0bbfeff82f7a",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "Stepper: the docs say horizontalOptions takes both minimumStepWidth and collapsedVariant when you pass it, and show a call that compiles. (#14666)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/table-and-tablist-docs-and-blocks-now-match-the--mml6.md",
+      "sha256": "df511397634fa92c6dff0f5d72cded3b8ba1eceb80421ee4c48bbc3521f2f9c9",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "Table and TabList docs and blocks now match the code: hook types and callbacks, sub-component props, and the TabList anatomy. (#14670)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/table-sticky-children-mode-keeps-fade.md",
+      "sha256": "96a639d8350293aa796eafc594e71fd40b795730afea615b72c50cb4d0f9b7d3",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Table: `useTableStickyColumns` no longer turns off a children-mode Table's scroll edge fade. In children mode the hook pins no cell, so the edges now fade as they do with no plugin.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/tablist-edge-codemod.md",
+      "sha256": "fea709ca5a3741e3dd20e65fe5b35e1bb6007e2bc3a2b755e8e4ed606930370b",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "feat",
+      "headline": "`astryx upgrade` renames the deprecated `isFullBleed` on `TabList` (DEP-0019) to `edge=\"bleed\"`, removes `isFullBleed={false}`, and drops `isFullBleed` beside an `edge` that is a fixed string. It keeps `isFullBleed` with a `TODO(astryx upgrade)` comment where it can't prove the result: where `edge` is computed (it may be undefined, and then `isFullBleed` still applies), on a dynamic `isFullBleed` value, and where the `TabList` also spreads props, which may set `edge`. The deprecated prop keeps working there. `ScrollableArea`'s and `Divider`'s own `isFullBleed` are not changed.",
+      "contributors": [
+        "kentonquatman"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/tablist-edge-outset.md",
+      "sha256": "159a8b87dceadb74b9064f32ea1e00c259a1b58115568b6beb5604454b2312cd",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "feat",
+      "headline": "TabList: add `edge` with `padded`, `outset`, `outsetStart`, `outsetEnd` and `bleed`. `edge=\"outset\"` puts the first tab label on the content line of the container around the TabList, and the last one too when the tabs reach the end of the row, so a tab bar lines up with the heading above it and the content below it. That holds when the container's padding is at least the tab's own inset; with less, the label moves only as far as that padding. The selected line moves with the label. The edge tabs keep their padding, so their hover, press and focus paint reaches into the container padding, while the TabList box and its `hasDivider` divider stay on the content line. Nothing else reaches past the edge tabs, so content beside the TabList stays clickable. `outsetStart` and `outsetEnd` do the same at one edge only: use `outsetStart` when other content comes after the tabs in the row, and `outsetEnd` when it comes before them. Outside a padded container, in a `layout=\"fill\"` strip, in a toolbar and in a banner, the outset values place the tabs as before. `edge=\"bleed\"` is the new name of `isFullBleed`, which still works and is deprecated (DEP-0019); run `astryx upgrade` to rename it. In a theme that sets `paddingInline`, `paddingInlineStart` or `paddingInlineEnd` on `tab` or `tab-menu`, two things change. The selected line now spans the label, with or without `edge`; before, it stayed 12px in from each side of the tab. Under the outset values, `bleed` and `isFullBleed`, the edge tabs move by the theme's padding, so their labels reach the content line when the container's padding is at least that padding; before, `isFullBleed` labels sat the theme padding less 12px off the line. A padding set only in a dark or light block sets the tab's own inset and selected line, but not how far the strip reaches, so under the outset values a wider one leaves its edge label the difference inside the line. Under the outset values, a state, size or `tab-menu` padding wider than the base `tab` padding moves its tab only as far as the base padding, so its label stays the difference inside the line. To choose another line inset, set `insetInline` on `tab-indicator`. A `paddingInline` of one or two values, `paddingInlineStart` and `paddingInlineEnd` set the insets that the line and the edge read, each side on its own; a `padding` shorthand moves the label, but the line and the edge keep the 12px inset. The default, `padded`, places the tabs as before.",
+      "contributors": [
+        "kentonquatman"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/template-copy-names-an-astryx-package-other-than-ntpb.md",
+      "sha256": "0ade2fa905d5dba33974bdedc778ffae744802abb58f50b891364036e17940a8",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Template copy and theme eject name an Astryx package other than Core in their install command when the copied source imports it and the project lacks it, such as `@astryxdesign/theme-neutral` for the `canvas-editor` and `settings-dialog` templates, at the range the CLI declares for it. (#14724)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/ten-page-template-descriptions-say-what-each-pag-u2lg.md",
+      "sha256": "1af484aed2909ea7175f627e9df2bddae6de85b03e2eb55164f894e3b44efb7b",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "Ten page template descriptions say what each page renders (`dashboard`, `settings`, `file-explorer`, `detail-page`, `form-two-column`, `mixed-gallery`, `classic-gallery`, `dashboard-composition`, `library`, `centered-hero`), and the CDN starter page says to build a theme template before importing it. (#14743)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/the-answer-to-an-unknown-option-on-a-command-als-mdgq.md",
+      "sha256": "0096ad6b8ce1f9d42b552a69aef5e1688234656b720ea76019450cdbd8b07f19",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "When the answer to an unknown option lists what a command takes, it also says where the global options (--detail, --lang, --zh, --dense, --base) are listed. (#14662)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/the-bundled-gothic-neutral-and-y2k-theme-templat-yprp.md",
+      "sha256": "6e8c4446266f2ab272a4d104f0cb9cd616f6dd4a3e4562f4cc9a61294bee5b4c",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "The bundled Gothic, Neutral and Y2K theme templates carry the corrected theme descriptions. (#14653)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/the-chinese-zh-and-dense-dense-docs-of-42-compon-83e2.md",
+      "sha256": "913716c7f3f9efd65770cd43cf367bb57a0a9db70c917981d1108f6c3f26daf7",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "In the Chinese (`--zh`) and dense (`--dense`) docs, every overlay that translates a doc's props now has an entry for each component and each prop the English doc lists, apart from the standard `ref`, `xstyle`, `className`, `style` and `data-testid` (45 docs, including Stack, PowerSearch's token and editor, MarkdownPluginNodeRenderer and MobileNavToggle); the zh props left in English are translated, ComplexSelector's dense descriptions now print, and dense entries that named no prop are removed. Overlays that translate only usage text are unchanged. (#14745)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/the-cli-readme-api-jsdoc-response-type-docs-them-mmso.md",
+      "sha256": "e8857ab28dbdbee269bb99591d35c8e98eb5cd08fb379f9e461203c359441d83",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "The CLI README, API JSDoc, response-type docs, themeBuild docs and --dense help now match the CLI's real output and fields. (#14649)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/the-dialog-position-codemod-no-longer-calls-itse-rzld.md",
+      "sha256": "568e67d61f53a8d3211dca04f4902043c939f2e93d68255d8f21833047748cd5",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "The Dialog position codemod no longer calls itself optional or says the physical left/right still work, and the Switch labelSpacing codemod no longer says \"default\" keeps working: Core 0.3.0 removed both. (#14732)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/the-discover-init-and-integrationexamplescope-ex-9jpz.md",
+      "sha256": "76b5ee9447836168d25f0a96e6dfaa9e52eac4adc0fc5d7ec29826f3f268a8a6",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "The `discover()`, `init()` and `integrationExampleScope()` examples and the font-setup, RTL and responsive guide examples compile in a TypeScript app with `strict: true`. (#14751)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/the-docs-only-mcp-server-s-instructions-name-the-2al5.md",
+      "sha256": "510bd92a5a0c992a078f3ab2f3545b8f86c3eba4bf925f12985ae21839503a5d",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "The docs-only MCP server's instructions name the inputs its tools leave out, so a client knows the template tool writes nothing and a @version selector that names another release is an error there. (#14661)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/the-gapreport-render-iconadd-iconmap-and-iconuse-edcr.md",
+      "sha256": "45820a57a296a8f5037994e49a985d3b0ca54b3fa56692d5fc312357c93c86da",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "The `gapReport()`, `render()`, `iconAdd()`, `iconMap()`, `iconUse()` and `integrationAddCodemod()` docs mark the parameters their signatures require (including the `options` object of `iconAdd()` and `integrationAddCodemod()`), say when to pass `undefined`, and name `iconUse()`'s parameter `selector`. (#14752)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/the-i18n-guides-and-the-drawer-through-link-exam-5ki2.md",
+      "sha256": "33e9eaeba5b21ef36a6015a477dd963c98fc44f4c2a1c62926c4126e65c13ab2",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "The i18n guides and the Drawer through Link example blocks now match the code. (#14654)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/the-neutral-description-says-true-neutral-grays--amym.md",
+      "sha256": "2c829a15575b2fb9eb88a2d7d2eed403f00b3fe298294e5da63b9eb2200ef73a",
+      "packages": [
+        {
+          "name": "@astryxdesign/theme-neutral",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "The Neutral description says true-neutral grays, not warm grays. (#14653)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/the-richtexteditor-transformers-prop-names-its-r-ye22.md",
+      "sha256": "fedacf83be6fdf77ff3a92852ea9679a5c3c057552b5cc96bb1d566a94be8928",
+      "packages": [
+        {
+          "name": "@astryxdesign/richtext",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "The RichTextEditor transformers prop names its real default, the Astryx set, and says that it drives shortcut typing and getMarkdown(); sanitizeUrl and validateUrl are documented. (#14653)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/the-upgrade-summary-prints-a-command-for-each-sk-ss4h.md",
+      "sha256": "2e2770d1a1591478bff713ecb02cc52f508523e186df80b3406a26d4b1fb4ef5",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "The upgrade summary prints a command for each skipped optional Core codemod that runs as printed: the CLI invocation, this run's `--from`, the codemod and the scanned folder. A run whose `--skip-codemod` excludes every selected codemod names them instead of reporting that the codemod was not found. (#14727)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/the-y2k-description-names-its-periwinkle-charcoa-whhd.md",
+      "sha256": "212dd3647a942103e885b45d7f2cea5479a337b18451828ce2028484201b7d52",
+      "packages": [
+        {
+          "name": "@astryxdesign/theme-y2k",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "The Y2K description names its periwinkle, neon green and Crimson Text display serif. (#14653)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/theme-add-imports-stylesheets.md",
+      "sha256": "84f7d9fe63f8a388d65c42c472d0331fd6d5722421e1259edd4c8837317758aa",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/theme-butter",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/theme-chocolate",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/theme-gothic",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/theme-matcha",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/theme-neutral",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/theme-stone",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/theme-y2k",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Theme docs: the theme READMEs, Core's Quick Start and `astryx docs use-a-theme` now say that the module `astryx theme add` generates already imports the theme's `theme.css` and `fonts.css`. Import them in your own stylesheet only when you wire the theme by hand, or when your toolchain cannot import CSS from a JavaScript module. An app that did both registered each font face twice.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/toolbar-togglebutton-the-docs-say-togglebutton-a-un0z.md",
+      "sha256": "0b0f217a5a36e8c4ead3ec16aefbef6e2a58f782ac7315a3938eb5937156a98e",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "Toolbar, ToggleButton: the docs say only controls that read the surrounding size take the toolbar size; ToggleButton, ToggleButtonGroup and others such as ComplexSelector and Pagination need their size set explicitly. (#14677)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/topnavmenu-the-docs-say-popover-items-with-href--jwwd.md",
+      "sha256": "0cdeae0107fd2fb9946fb9626151ee66de765987e7d505db8e9b386cb691b411",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "TopNavMenu: the docs say popover items with a non-empty accepted href render a plain anchor that LinkProvider does not reach, while drawer-mode items with an accepted href render through the LinkProvider link. (#14676)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/translated-and-dense-component-reads-keep-the-pr-8msn.md",
+      "sha256": "644ac5e5a7f5b4655e4f29128e9b1433f31717f535ab9991a405976c89f04562",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Translated component reads keep the props of family members, a dense read no longer shows one member's text under another, component --blocks lists the Core blocks that name the component in alsoExampleFor or alsoShowcaseFor, and --blocks and --showcase use a Core block that names it in alsoShowcaseFor as its showcase. (#14667)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/upgrade-prints-no-changes-needed-your-code-is-al-v4rh.md",
+      "sha256": "318617f45e0fa0f99bd1f67033bf47d8316c27ac65cdf613d1a20cb7258d0bb3",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`upgrade` prints \"No changes needed — your code is already up to date!\" only at the end of a run whose codemods, copied compositions and post-codemod hooks wrote no file, that read its source folder, left no copied composition unresolved or with an update or receipt refresh, and whose Core and integration codemods found nothing; never before integration codemods change a file or before the run aborts. (#14734)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/useimperativealertdialog-is-documented-as-a-hook-anh1.md",
+      "sha256": "68f67d4976ce4a33d6cb67a8989d2bab08cfc715e9c4c9bddb4a6a34e8ee374f",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "`useImperativeAlertDialog` is documented as a hook that takes no parameters and returns `show`, `hide`, `isOpen` and `element`, and the `createSwipe`, `createDragToSnapPoints` and `useDragToSnapPoints` docs mark their `options` object required. (#14752)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    }
+  ]
+}
