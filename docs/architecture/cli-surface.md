@@ -813,15 +813,19 @@ validate` and `integration check` list it as an `unknown_manifest_key` note
   its family root (the last folder of the module it comes from, when the name
   starts with it) when Core documents that; a Core tag Core documents under
   neither name is not listed, and where no Core can be read the imported name
-  stays. An icon placeholder reads as the library icon that draws it
+  stays. A tag from another `@astryxdesign/*` package keeps its imported
+  name, and an aliased import is listed by its imported name. An icon placeholder reads as the library icon that draws it
   (`spec:AST-084` FR22). A tag an import from any other module binds, a tag
   no import binds, and text in a comment are not listed, and neither are
   theme wrappers (`Theme`, `ThemeProvider`) and the parts almost every
   template uses (`Text`, `Heading`, `Button`, `HStack`, `VStack`, `Link`,
-  `StackItem`, `Icon`). Template search reads the same list.
-- INV46 gap: `components` lists every capitalized tag in the source text, so
-  a page names chart library parts, React's `Fragment`, helpers it declares
-  and tags in comments, and names a Core part by a stripped suffix.
+  `StackItem`, `Icon`). Template search and `astryx build`'s page ranking read
+  the same list.
+- INV46 gap: `components` lists the capitalized tags in the source text other
+  than top-level declarations, theme wrappers and the ubiquitous parts, so a
+  page names chart library parts, React's `Fragment`, helpers it declares
+  inside a function and tags in comments, and names a Core part by a stripped
+  suffix.
 
 - **INV30 — A host's package set fills only what the project leaves open, from
   one root.** A package set is a package root whose `node_modules` holds a CLI,
