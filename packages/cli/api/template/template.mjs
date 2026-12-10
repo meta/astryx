@@ -249,6 +249,26 @@ async function templateRead(name, options = {}) {
   if (name && candidates.length === 0) {
     /** @param {{dirName: string, name?: string}} t */
     const namesOf = t => [t.dirName, t.name];
+    // When a template has exactly this id, only outside --type or --package,
+    // say so and list those templates with their kind and package: the
+    // filters left it out, not the name. Anything else, a replacement alias
+    // or an unsupported --type included, is an unknown name as before.
+    const outside =
+      type === 'page' ||
+      type === 'block' ||
+      (type === undefined && packageFilter)
+        ? templates.filter(t => t.dirName === name)
+        : [];
+    if (outside.length > 0) {
+      throw new AstryxError(
+        `No ${type ? `${type} ` : ''}template "${name}"${packageFilter ? ` in package "${packageFilter}"` : ''}`,
+        outside.map(t => ({
+          name: t.dirName,
+          reason: `${t.type} template in ${pkgOf(t)}`,
+        })),
+        ERROR_CODES.ERR_UNKNOWN_TEMPLATE,
+      );
+    }
     const ordered = orderByAffinity(name, templates, namesOf, {
       closest: true,
       typos: true,
