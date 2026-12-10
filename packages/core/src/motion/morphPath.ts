@@ -66,9 +66,9 @@ const lerp = (a: number, b: number, p: number) =>
   p === 0 ? a : p === 1 ? b : a + (b - a) * p;
 
 /**
- * A straight line from `from` (progress 0) to `to` (progress 1): position and
- * size move together, as an anchored menu grows out of a square on its
- * control, a lifted preview grows to its box, a sub-menu's parent card
+ * A straight line from `from` (progress 0) to `to` (progress 1). Position and
+ * size move together. An anchored menu grows this way out of a square on its
+ * control, a lifted preview grows to its box, and a sub-menu's parent card
  * shrinks back.
  */
 export function lerpPath(
@@ -160,10 +160,10 @@ function growPath(
 }
 
 /**
- * UIKit's popover (UIPopoverPresentationController, iOS 26.2): it grows out of
- * `origin`, the point of its edge facing the source, from a uniform
- * `collapsedScale` and `collapsedLength` of its own length along `axis` (the
- * axis pointing away from the source). At progress p its scale is
+ * UIKit's popover (UIPopoverPresentationController, iOS 26.2). It grows out of
+ * `origin`, the point of its edge facing the source. It starts from a uniform
+ * `collapsedScale`, and from `collapsedLength` of its own length along `axis`,
+ * the axis that points away from the source. At progress p its scale is
  * s = s₀ + (1 − s₀)·p across the axis and s·(L₀ + (1 − L₀)·p) along it,
  * about `origin`, and its opacity p, so it widens before it lengthens. An
  * interrupted motion continues from the scale and length on screen.
