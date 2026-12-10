@@ -171,10 +171,20 @@ intentional decision. A `current` contract contains no unresolved rows.
   and the speed menu marks the current speed checked.
 - **AR3 — Sliders.** The timeline and volume are sliders with value text in
   words.
-- **AR4 — Announcements.** The root owns every announcement. Shortcut changes
-  are announced once through the shared announcement channel (`spec:AST-086`),
-  a playback failure once through its assertive channel, and routine time
-  updates and buffering never.
+- **AR4 — Announcements.** The root owns every announcement. Each change a
+  keyboard shortcut makes is announced once, politely, through the shared
+  announcement channel (`spec:AST-086`), as the state it leaves:
+  - Play: "Playing", only once playback starts; a play the browser refuses
+    announces nothing. Pause: "Paused".
+  - Fullscreen: "Full screen on" or "Full screen off".
+  - Mute: "Muted" or "Unmuted". Captions: "Captions on" or "Captions off".
+  - Seek: the new position in words. Volume: "Volume" with the percent.
+    Speed: "Speed" with the rate.
+
+  The text comes from Core's translated message catalog. A playback failure is
+  announced once through the assertive channel. Routine time updates and
+  buffering are never announced.
+
 - **AR5 — Hidden controls stay operable.** Hidden controls keep their tab stops,
   and keyboard focus inside the player shows them.
 - **AR6 — Captions.** Captions render through the browser, so a person's system
@@ -221,7 +231,7 @@ agent invent the answer.
 | Contract      | Verification                                                                        | Representative states                                                             | Mutation or failure expectation                                                                                                                  | Audit section                    |
 | ------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------- |
 | FR1, FR2, AR1 | `MediaPlayer.test.tsx`                                                              | named group, native element attributes, outside-root hook use                     | browser controls, a missing group name, or a hook outside a root fails focused assertions                                                        | `audit:MediaPlayer/behavior`     |
-| FR3, AR4      | `MediaPlayer.test.tsx` shortcut and editable-field tests                            | play, mute, skip, digit seek, rate step, typing in a field                        | a shortcut firing in a field or a missing announcement fails focused assertions                                                                  | `audit:MediaPlayer/interaction`  |
+| FR3, AR4      | `MediaPlayer.test.tsx` shortcut and editable-field tests                            | play, mute, skip, digit seek, rate step, typing in a field                        | a shortcut firing in a field, a shortcut change without its announcement, or an announcement after a refused play fails focused assertions       | `audit:MediaPlayer/interaction`  |
 | FR4, AR3      | `MediaPlayer.test.tsx` timeline tests plus the Storybook RTL story                  | RTL page, arrow and page keys, value text                                         | a mirrored timeline, wrong skip distance, or value text without the duration fails                                                               | `audit:MediaPlayer/timeline`     |
 | FR5, FR6, AR5 | idle-timer and touch-tap tests plus Storybook rendered review                       | playing idle and active, paused, pointer movement                                 | controls that hide while paused or stay after idle playback fail; frost needs rendered review                                                    | `audit:MediaPlayer/visibility`   |
 | FR6, FR12     | `MediaPlayer.test.tsx` control bar tests and `VideoPlayerBar.a11y.chromium.spec.ts` | 240px and 720px players, a tooltip from the compact bar, the AudioPlayer timeline | a compact bar with the wide inset, height, or button size, a small size inside a layer from the bar, or the theme's track color on the bar fails | `audit:MediaPlayer/visibility`   |
