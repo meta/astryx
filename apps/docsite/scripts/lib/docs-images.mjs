@@ -18,6 +18,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {RETINA_IMAGE_RE, imageSize} from './blog-images.mjs';
+import {docImageSources} from '../../../../packages/cli/foundation/discovery/doc-images.mjs';
 
 /** The repository's root ignore file. */
 const REPO_GITIGNORE = path.resolve(
@@ -231,28 +232,11 @@ export function collectDocImages(
  * @returns {DocImageUse[]}
  */
 export function docImageUses(pages) {
-  /** @type {DocImageUse[]} */
-  const uses = [];
-  for (const page of pages) {
-    for (const section of page.sections ?? []) {
-      const where = `/docs/${page.topic} › ${section.title}`;
-      for (const block of section.content ?? []) {
-        if (block?.type === 'image') {
-          uses.push({src: block.src, darkSrc: block.darkSrc, where});
-        }
-        if (block?.type === 'list') {
-          for (const item of block.items ?? []) {
-            if (item && typeof item === 'object' && item.image) {
-              uses.push({
-                src: item.image.src,
-                darkSrc: item.image.darkSrc,
-                where,
-              });
-            }
-          }
-        }
-      }
-    }
-  }
-  return uses;
+  return pages.flatMap(page =>
+    docImageSources(page).map(({src, darkSrc, section}) => ({
+      src,
+      darkSrc,
+      where: `/docs/${page.topic} › ${section}`,
+    })),
+  );
 }
