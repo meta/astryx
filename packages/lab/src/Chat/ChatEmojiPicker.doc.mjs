@@ -41,6 +41,14 @@ export const docs = {
       required: true,
     },
   ],
+  theming: {
+    targets: [
+      {className: 'astryx-chat-emoji-picker'},
+      {className: 'astryx-chat-reaction-bar'},
+      {className: 'astryx-chat-typing-indicator'},
+      {className: 'astryx-chat-unread-divider'},
+    ],
+  },
 };
 
 export const docsZh = {
