@@ -323,7 +323,9 @@ and references from other packages are an open question (OQ2).
   read the tree through the CLI's public docs API. A root namespace with a
   guide below it MUST be one page at the namespace's slug: the namespace's own
   content, then every guide below it in tree order, as the read
-  `astryx docs <namespace> --depth all --detail full` returns it. A nested
+  `astryx docs <namespace> --depth all --detail full` returns it, except that
+  each image shows as FR16 states, because the docsite makes that read
+  through `docs()` with `images: true`. A nested
   namespace's own content opens its guides on that page, and typed docs below
   the namespace open only in `astryx docs`. A topic that becomes a namespace (FR13) therefore keeps its
   address, its sidebar group, and its text. The slug of each guide and nested
@@ -406,7 +408,7 @@ skill `<name>`: <description> Read it with `astryx docs skills/<name>`.``,
     and the fix, when an image has no non-empty `alt` and no
     `decorative: true`, has both, has an `alt` holding a `{@link}` target or
     a doc token, has a `src` or `darkSrc` that is absolute, a URL, holds
-    `..`, does not start with its doc's name, or ends in another extension,
+    `..`, has a first segment that is not its doc's name, or ends in another extension,
     or sets any other field; when an item image sets `caption`; and when an
     item of an `ordered` or `unordered` list is anything but a string. The
     docsite build MUST fail when `src` or `darkSrc` names no file, when it
