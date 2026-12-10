@@ -1340,11 +1340,19 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
   }
 
   const registryOk = receipt.registryCompositions?.ok ?? true;
+  const compositions = receipt.registryCompositions;
+  const compositionsChanged =
+    (compositions?.wouldUpdate ?? 0) +
+      (compositions?.wouldMerge ?? 0) +
+      (compositions?.wouldRefreshReceipt ?? 0) +
+      (compositions?.receiptsRefreshed ?? 0) >
+    0;
   // Nothing was written, every source was read, and nothing was left to do.
   if (
     receipt.modifiedFiles.length === 0 &&
     sourcePathFound &&
     registryOk &&
+    !compositionsChanged &&
     protectedFiles.length === 0 &&
     declinedCandidates.length === 0 &&
     finalOutcomes.length === 0 &&
