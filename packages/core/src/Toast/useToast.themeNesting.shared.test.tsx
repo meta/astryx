@@ -2,9 +2,9 @@
 
 /**
  * @file useToast.themeNesting.shared.test.tsx
- * @input Fresh loads of useToast and theme/Theme, useToast first
+ * @input Fresh loads of useToast and theme/Theme, in both orders
  * @output Tests that useToast registers the same ThemeNestingContext that
- *   Theme reads, with the same default
+ *   Theme reads, and that a root Theme writes <html> whichever loads first
  * @position Testing; useToast declares Theme's shared nesting context itself
  *   so that it does not import Theme. Whichever module loads first creates
  *   the context, so a different name, version or default breaks a root Theme.
@@ -24,7 +24,7 @@ async function freshPage() {
 
 afterEach(freshPage);
 
-describe('ThemeNestingContext when useToast loads before Theme', () => {
+describe('ThemeNestingContext in either load order', () => {
   it('useToast registers the context that Theme then reads', async () => {
     await freshPage();
     await import('./useToast');
@@ -37,7 +37,26 @@ describe('ThemeNestingContext when useToast loads before Theme', () => {
     );
   });
 
-  it('a root Theme still writes <html>', async () => {
+  it('a root Theme still writes <html> when Theme loads first', async () => {
+    await freshPage();
+    const {Theme} = await import('../theme/Theme');
+    await import('./useToast');
+    const {defineTheme} = await import('../theme/defineTheme');
+    const probe = defineTheme({name: 'nesting-order-probe-2', tokens: {}});
+    render(
+      <Theme theme={probe} mode="dark">
+        <span>content</span>
+      </Theme>,
+    );
+    await waitFor(() => {
+      expect(document.documentElement).toHaveAttribute(
+        'data-astryx-theme',
+        'nesting-order-probe-2',
+      );
+    });
+  });
+
+  it('a root Theme still writes <html> when useToast loads first', async () => {
     await freshPage();
     await import('./useToast');
     const {Theme} = await import('../theme/Theme');
