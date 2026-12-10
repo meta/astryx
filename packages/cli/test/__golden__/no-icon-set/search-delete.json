@@ -3,7 +3,7 @@
   "type": "search",
   "data": {
     "query": "delete",
-    "matchCount": 23,
+    "matchCount": "<count>",
     "results": [
       {
         "domain": "component",

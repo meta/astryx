@@ -3,7 +3,7 @@
   "type": "search",
   "data": {
     "query": "experimental",
-    "matchCount": 8,
+    "matchCount": "<count>",
     "results": [
       {
         "domain": "doc",

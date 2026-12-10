@@ -18,7 +18,12 @@
  *   does any sentence that names an experimental surface, apart from the
  *   shareable-page guides spec:AST-017 FR27 lets search return. They hold no prose
  *   (titles, summaries, descriptions, snippets), so main's ordinary doc and
- *   command wording edits rewrite none of them. Help, the
+ *   command wording edits rewrite none of them. A search golden holds
+ *   `<count>` for its count, which grows whenever a stable doc gains the
+ *   query's word: the test reads every match instead, checks that none is
+ *   experimental and that the count is the number of matches, and, with an
+ *   icon set, compares the results and count with the same search in the
+ *   project without icon sets. Help, the
  *   manifest, and the `astryx docs cli` listing gain only the experimental
  *   group or namespace, the one marked entry point FR27 allows. The rows for
  *   an installed icon-set package keep their goldens in the same folder: they

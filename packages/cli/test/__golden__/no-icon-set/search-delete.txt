@@ -1,4 +1,4 @@
-Results for "delete" (20 of 23)
+Results for "delete" (20 of <count>)
 name:        AlertDialog
 domain:      component
 package:     @astryxdesign/core

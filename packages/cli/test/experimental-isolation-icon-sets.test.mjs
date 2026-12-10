@@ -3,9 +3,9 @@
 /**
  * @file Experimental isolation (spec:AST-017 FR27, spec:AST-084 FR0), the
  *   icon-set suites: an installed icon-set package turns icon features on,
- *   and with a set installed and configured, search's results still match
- *   the goldens under `__golden__/no-icon-set/` that the project without icon
- *   sets wrote. experimental-isolation.test.mjs holds the suites with no icon
+ *   and with a set installed and configured, search's results and count
+ *   equal those of the same search in the project without icon sets, and its
+ *   shown results match the goldens under `__golden__/no-icon-set/`. experimental-isolation.test.mjs holds the suites with no icon
  *   set and the full notes on updating the goldens; the two files are split so
  *   a merge precheck can run them side by side.
  */
@@ -31,6 +31,7 @@ import {
   asGolden,
   textShape,
   searchArgs,
+  searchInvocations,
   searchGolden,
 } from '../test-utils/experimental-isolation-shared.mjs';
 
@@ -78,10 +79,7 @@ describe.skipIf(REGENERATING)(
       // One new process runs every search here, so nothing this process read
       // for the project without icon sets can answer for this one. The
       // searches share that process, so the CLI reads the catalog once.
-      const invocations = queries.flatMap(query => [
-        searchArgs(query, true),
-        searchArgs(query, false),
-      ]);
+      const invocations = queries.flatMap(searchInvocations);
       const sequence = startCliSequence(withSet, invocations, CLI_ENV);
       invocations.forEach((args, index) =>
         searches.set(args.join(' '), sequence.results[index]),
@@ -115,14 +113,17 @@ describe.skipIf(REGENERATING)(
       expect(list.data.projectSet).toBe('@acme/glyphs/glyphs');
     });
 
-    // Icon words: the results stay as without icon sets. Only an icon ask
-    // that an installed icon answers appends `icons` (spec:AST-084 FR11), and
-    // no icon in this set answers these queries.
+    // Icon words: the results and their count stay as without icon sets.
+    // Only an icon ask that an installed icon answers appends `icons`
+    // (spec:AST-084 FR11), and no icon in this set answers these queries.
     it.each(queries)(
       'search %s equals the output without icon sets, text and JSON',
       async query => {
         const slug = query.replace(/\s+/g, '-');
-        const {json, text} = await searchGolden(query, withSet, search);
+        const withoutSets = await searchGolden(query, project);
+        const answer = await searchGolden(query, withSet, search);
+        expect(answer).toEqual(withoutSets);
+        const {json, text} = answer;
         await expect(json).toMatchFileSnapshot(
           path.join(GOLDEN, `search-${slug}.json`),
         );
@@ -354,14 +355,18 @@ describe.skipIf(REGENERATING)(
       );
     });
 
-    // Search's results answer as the CLI without icon sets does; no icon in
-    // this set answers these queries, so no `icons` block follows them.
+    // Search's results and their count answer as the project without icon
+    // sets does; no icon in this set answers these queries, so no `icons`
+    // block follows them.
     it.each(['close', 'icon set', 'experimental'])(
       'search %s equals the output without icon sets, text and JSON',
       async query => {
         const cwd = installed(`search-${query.replace(/\s+/g, '-')}`);
         const slug = query.replace(/\s+/g, '-');
-        const {json, text} = await searchGolden(query, cwd);
+        const withoutSets = await searchGolden(query, project);
+        const answer = await searchGolden(query, cwd);
+        expect(answer).toEqual(withoutSets);
+        const {json, text} = answer;
         await expect(json).toMatchFileSnapshot(
           path.join(GOLDEN, `search-${slug}.json`),
         );

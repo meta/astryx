@@ -1,4 +1,4 @@
-Results for "experimental" (8)
+Results for "experimental" (<count>)
 name:        authoring/building-blocks/docs/sections-and-placement
 section:     place-a-doc
 domain:      doc
