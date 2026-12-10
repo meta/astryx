@@ -51,7 +51,7 @@ export const docs = {
     },
     {
       name: 'onChange',
-      type: '(value: string) => void | (value: string | null) => void',
+      type: '((value: string) => void) | ((value: string | null) => void)',
       description:
         'Callback fired when the selected value changes. With `isClearable`, it receives `null` when a click, a tap, or Space on the checked radio clears the group.',
       required: true,

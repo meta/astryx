@@ -14,7 +14,7 @@ verified_by:
   [
     packages/core/src/RadioList/RadioList.test.tsx,
     packages/core/src/RadioList/__tests__/RadioListClear.a11y.browser.spec.ts,
-    packages/core/src/SelectableCard/SelectableCardRadio.test.tsx,
+    packages/core/src/SelectableCardGroup/SelectableCardGroup.test.tsx,
     packages/core/src/SelectableCardGroup/__tests__/SelectableCardGroupClear.a11y.browser.spec.ts,
   ]
 parent_component: component:RadioList
@@ -74,8 +74,9 @@ Consumer migration instructions belong in consumer docs and release notes.
 - Which keydowns reach it (Space only, no input method composition, the
   group clearable), and the clear itself: owned by `component:RadioList`
   FR10 and `component:SelectableCard` FR8.
-- The Tab stop of a cleared group: owned by
-  `module:RadioList/useRadioGroupTabStop` FR4.
+- The Tab stop of a cleared group: owned by `component:RadioList` FR4 for a
+  RadioList and by `module:RadioList/useRadioGroupTabStop` FR4 for a
+  SelectableCardGroup.
 
 ## Public API and concepts
 
@@ -119,10 +120,10 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Verification map
 
-| Contract | Verification                                                                                                                      | Representative states                                    | Mutation or failure expectation                                                      |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| FR1, FR3 | `RadioList.test.tsx` "Space on the checked radio clears it; Enter does not"; `SelectableCardRadio.test.tsx` clear cases           | Checked radio, Space; unchecked radio, Space; Enter      | No clear on Space, a clear on Enter, or a click on an unchecked radio's Space fails. |
-| FR2, AR1 | `RadioListClear.a11y.browser.spec.ts`; `SelectableCardGroupClear.a11y.browser.spec.ts` held-Space cases (trusted repeat keydowns) | A held Space on the checked radio; a held Space after it | A clear followed by a re-pick, or a second change from one held press, fails.        |
+| Contract | Verification                                                                                                                                                                                                                          | Representative states                                    | Mutation or failure expectation                                                                               |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| FR1, FR3 | `RadioList.test.tsx` "Space on the checked radio clears it; Enter does not" and "Space on an unchecked radio leaves it to the browser"; `SelectableCardGroup.test.tsx` "Space on the chosen radio clears it once; Enter never clears" | Checked radio, Space; unchecked radio, Space; Enter      | No clear on Space, a clear on Enter, or a click or a prevented keydown from an unchecked radio's Space fails. |
+| FR2, AR1 | `RadioListClear.a11y.browser.spec.ts`; `SelectableCardGroupClear.a11y.browser.spec.ts` held-Space cases (trusted repeat keydowns)                                                                                                     | A held Space on the checked radio; a held Space after it | A clear followed by a re-pick, or a second change from one held press, fails.                                 |
 
 ## Decision log
 

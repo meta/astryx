@@ -1852,6 +1852,18 @@ describe('isClearable (FR10)', () => {
     expect(onChange).toHaveBeenCalledWith(null);
   });
 
+  it('Space on an unchecked radio leaves it to the browser: no clear, no click, the keydown not prevented', () => {
+    const onChange = vi.fn();
+    render(<Clearable onChange={onChange} />);
+    const email = screen.getByRole('radio', {name: 'Email'});
+    const onClick = vi.fn();
+    email.addEventListener('click', onClick);
+    const isNotPrevented = fireEvent.keyDown(email, {key: ' '});
+    expect(isNotPrevented).toBe(true);
+    expect(onClick).not.toHaveBeenCalled();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('a click on an unchecked radio picks it, and a click after a clear picks again', () => {
     const onChange = vi.fn();
     render(<Clearable initial={null} onChange={onChange} />);
