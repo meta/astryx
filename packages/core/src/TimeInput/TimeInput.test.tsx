@@ -1255,6 +1255,18 @@ describe('TimeInput rejected entries', () => {
       await expectAnnounced(['Required']);
     });
 
+    it('leaves the alert empty when a caller error arrives after the status announced the rejection', async () => {
+      const {container, rerender} = render(field());
+      const input = type('25:99', 'blur');
+      await expectAnnounced(['Invalid time']);
+
+      rerender(field({status: {type: 'error', message: 'Required'}}));
+      expect(statusText(container)).toBe('Required');
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+      expect(fieldAlert(container)).toHaveTextContent('');
+      await expectAnnounced(['Invalid time', 'Required']);
+    });
+
     it.each([
       ['warning', {type: 'warning', message: 'Outside office hours'}],
       ['success', {type: 'success', message: 'Looks good'}],

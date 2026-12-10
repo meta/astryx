@@ -704,9 +704,8 @@ export interface UseNativeDateRejectionOptions {
   status?: InputStatus;
   /**
    * The caller's `onEntryErrorChange`. The control reports no rejection, so
-   * the hook never calls it. With the callback, the alert repeats a caller
-   * error message that the rejection starts under. Without it, the alert
-   * announces the rejection's own message under a caller error message.
+   * the hook never calls it. It only selects the message that the alert
+   * announces under a caller error message.
    */
   onEntryErrorChange?: (error: DateInputEntryError | null) => void;
   /** Whether the shown status announces itself, as Field's status does. */

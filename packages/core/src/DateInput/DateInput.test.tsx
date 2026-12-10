@@ -2772,6 +2772,43 @@ describe('DateInput onEntryErrorChange', () => {
     expect(shownStatus()).toBe('HOST MESSAGE');
   });
 
+  it('without the callback, leaves the alert empty when a caller error message arrives after the status announced the rejection', async () => {
+    const announced = recordAssertiveAnnouncements();
+    const field = (status?: DateInputProps['status']) => (
+      <DateInput
+        label="Due"
+        onChange={() => {}}
+        max={'2026-12-31'}
+        status={status}
+      />
+    );
+    const {container, rerender} = render(field());
+    const input = screen.getByRole('combobox');
+    const alert = within(container).getByRole('alert');
+    fireEvent.change(input, {target: {value: '02/31/2026'}});
+    await waitFor(() => {
+      expect(announced).toEqual([NONEXISTENT_MESSAGE]);
+    });
+
+    rerender(field({type: 'error', message: 'HOST MESSAGE'}));
+    expect(container.querySelector('.astryx-field-status')).toHaveTextContent(
+      'HOST MESSAGE',
+    );
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(alert).toHaveTextContent('');
+    await waitFor(() => {
+      expect(announced).toEqual([NONEXISTENT_MESSAGE, 'HOST MESSAGE']);
+    });
+
+    // No status announces a rejection that changes under the caller's message.
+    fireEvent.change(input, {target: {value: '01/05/2027'}});
+    expect(alert).toHaveTextContent(OUT_OF_RANGE_MESSAGE);
+    fireEvent.change(input, {target: {value: '02/31/2026'}});
+    expect(alert).toHaveTextContent(NONEXISTENT_MESSAGE);
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(announced).toEqual([NONEXISTENT_MESSAGE, 'HOST MESSAGE']);
+  });
+
   it('without the callback, an error status without a message never replaces the field message', () => {
     const {container} = render(
       <DateInput label="Due" onChange={() => {}} status={{type: 'error'}} />,

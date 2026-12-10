@@ -1052,6 +1052,37 @@ describe('DateInput native rejected entries', () => {
     expect(statusText(container)).toBe('HOST MESSAGE');
   });
 
+  it('without onEntryErrorChange, leaves the alert empty when a caller error message arrives after the status announced the refused date', async () => {
+    stubPointer(true);
+    const announced = recordAssertive();
+    const field = (status?: DateInputProps['status']) => (
+      <DateInput
+        label="Date"
+        min="2026-03-10"
+        max="2026-03-20"
+        value="2026-03-15"
+        status={status}
+        onChange={() => {}}
+      />
+    );
+    const {container, rerender} = render(field());
+    const input = getInput();
+    fireEvent.focus(input);
+    fireEvent.change(input, {target: {value: '2026-03-25'}});
+    fireEvent.blur(input);
+    await waitFor(() => {
+      expect(announced).toEqual([RANGE_MESSAGE]);
+    });
+
+    rerender(field({type: 'error', message: 'HOST MESSAGE'}));
+    expect(statusText(container)).toBe('HOST MESSAGE');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(within(container).getByRole('alert')).toHaveTextContent('');
+    await waitFor(() => {
+      expect(announced).toEqual([RANGE_MESSAGE, 'HOST MESSAGE']);
+    });
+  });
+
   it('without onEntryErrorChange, an error status without a message never replaces a refused date', () => {
     stubPointer(true);
     const {container} = render(

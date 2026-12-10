@@ -3778,6 +3778,33 @@ describe('DateTimeInput onEntryErrorChange', () => {
     expect(shownStatus()).toBe('HOST MESSAGE');
   });
 
+  it('without the callback, leaves the date alert empty when a caller error message arrives after the status announced the rejection', async () => {
+    const announced = recordAssertiveAnnouncements();
+    const {container, rerender} = render(field());
+    const dateInput = screen.getByRole('combobox');
+    const [dateAlert] = within(container).getAllByRole('alert');
+    fireEvent.change(dateInput, {target: {value: '01/05/2027'}});
+    await waitFor(() => {
+      expect(announced).toEqual([OUT_OF_RANGE_MESSAGE]);
+    });
+
+    rerender(field({status: {type: 'error', message: 'HOST MESSAGE'}}));
+    expect(container.querySelector('.astryx-field-status')).toHaveTextContent(
+      'HOST MESSAGE',
+    );
+    expect(dateInput).toHaveAttribute('aria-invalid', 'true');
+    expect(dateAlert).toHaveTextContent('');
+    await waitFor(() => {
+      expect(announced).toEqual([OUT_OF_RANGE_MESSAGE, 'HOST MESSAGE']);
+    });
+
+    // No status announces a rejection that changes under the caller's message.
+    fireEvent.change(dateInput, {target: {value: '02/31/2026'}});
+    expect(dateAlert).toHaveTextContent(NONEXISTENT_MESSAGE);
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(announced).toEqual([OUT_OF_RANGE_MESSAGE, 'HOST MESSAGE']);
+  });
+
   it('without the callback, an error status without a message never replaces the date message', () => {
     const {container} = render(field({status: {type: 'error'}}));
     const dateInput = screen.getByRole('combobox');

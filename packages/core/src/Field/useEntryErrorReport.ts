@@ -102,10 +102,11 @@ export function useEntryErrorReport<E extends EntryError>(
     hasEntryErrorCallback && !isSameEntryError(entryError, heardEntryError);
   const callerErrorMessage =
     status?.type === 'error' && status.message ? status.message : null;
-  const fieldStatus: InputStatus | undefined =
-    rejectionMessage == null || isCallerBehind || callerErrorMessage != null
-      ? status
-      : {type: 'error', message: rejectionMessage};
+  const isOwnMessageShown =
+    rejectionMessage != null && !isCallerBehind && callerErrorMessage == null;
+  const fieldStatus: InputStatus | undefined = isOwnMessageShown
+    ? {type: 'error', message: rejectionMessage}
+    : status;
 
   // Field announces its status when the status appears or changes. A
   // rejection that starts under the caller's error message changes no status,
@@ -139,6 +140,23 @@ export function useEntryErrorReport<E extends EntryError>(
     }
   }
 
+  // The rejection message that the field's status announced. A caller error
+  // message that replaces that status does not make the alert announce the
+  // same message again. A rejection that changes under the caller's message
+  // ends the record, because no status announces the new message.
+  const [statusAnnouncedRejection, setStatusAnnouncedRejection] = useState<
+    string | null
+  >(null);
+  let nextStatusAnnouncedRejection: string | null = null;
+  if (isOwnMessageShown && isStatusAnnounced) {
+    nextStatusAnnouncedRejection = rejectionMessage;
+  } else if (rejectionMessage === statusAnnouncedRejection) {
+    nextStatusAnnouncedRejection = statusAnnouncedRejection;
+  }
+  if (nextStatusAnnouncedRejection !== statusAnnouncedRejection) {
+    setStatusAnnouncedRejection(nextStatusAnnouncedRejection);
+  }
+
   // Inside an InputGroup no Field shows a status, so the alert carries the
   // message.
   let alertMessage = '';
@@ -151,7 +169,7 @@ export function useEntryErrorReport<E extends EntryError>(
         statusRecord.message === callerErrorMessage;
       alertMessage =
         !isStatusAnnounced || isStatusRepeated ? callerErrorMessage : '';
-    } else {
+    } else if (rejectionMessage !== statusAnnouncedRejection) {
       alertMessage = rejectionMessage;
     }
   }
