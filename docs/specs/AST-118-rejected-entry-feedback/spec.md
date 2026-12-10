@@ -229,23 +229,24 @@ interface TimeInputEntryError {
   one member of a group holds a rejection, the group's status shows the message
   of the first of them in tree order that FR7 does not leave to its own `error`
   status; each other one sets `aria-invalid` on its input. Tree order is the
-  members' document order, read each time a rejection in the group starts,
-  changes its message, or ends; rejected members that change places keep the
-  shown message until then, because InputGroup adds no observer or listener
-  (`component:InputGroup` PR1). Only a member's own group shows its rejection: a
-  group around that group shows none of it. A shown status announces itself when
-  its message appears or changes, and the field's alert carries only a message
-  that no status announces: the message FR7 names where a caller status shows in
-  place of the field's message, and a grouped member's message while no status
-  has announced that rejection. A grouped member's alert therefore announces a
-  rejection whose message the group's status does not show when the rejection
-  starts, and one whose message changes no status, because the status already
-  shows the same words for another member. A member whose rejection the status
-  has announced is not announced again when the status gives its place to an
-  earlier member's rejection or to the group's own `error` status. When both
-  segments of a `DateTimeInput` hold a rejection, the field's status shows the
-  date segment's message, which comes first; the time segment's rejection sets
-  `aria-invalid` on its input and is announced once through the field's alert.
+  members' document order, read each time a member starts or stops showing a
+  rejection to its group, or its message changes; rejected members that change
+  places keep the shown message until then, because InputGroup adds no observer
+  or listener (`component:InputGroup` PR1). Only a member's own group shows its
+  rejection: a group around that group shows none of it. A shown status
+  announces itself when its message appears or changes, and the field's alert
+  carries only a message that no status announces: the message FR7 names where a
+  caller status shows in place of the field's message, and a grouped member's
+  message while no status has announced that rejection. A grouped member's alert
+  therefore announces a rejection whose message the group's status does not show
+  when the rejection starts, and one whose message changes no status, because
+  the status already shows the same words for another member. A member whose
+  rejection the status has announced is not announced again when the status
+  gives its place to an earlier member's rejection or to the group's own `error`
+  status. When both segments of a `DateTimeInput` hold a rejection, the field's
+  status shows the date segment's message, which comes first; the time segment's
+  rejection sets `aria-invalid` on its input and is announced once through the
+  field's alert.
 - **FR6 — A shown rejection clears as soon as the entry is valid.** An edit that
   makes the entry a value the member accepts, or empties it, clears the
   rejection at once, without a commit. An edit that leaves the entry rejected or
@@ -259,11 +260,11 @@ interface TimeInputEntryError {
   Enter or blur that keeps the entry or its rejection, which leaves the entry
   and its rejection in place (FR4, DEC-14). When a grouped member's rejection
   clears, its message leaves its group's status at once, and the status shows
-  the message of the next rejected member in tree order that FR7 does not leave
-  to its own `error` status, or else the group's own `status`. A message that
-  changes the status's words is announced by the status, as any change of a
-  status message is; the same words shown for another member are not announced
-  again.
+  the message of the first member in tree order that still holds a rejection and
+  that FR7 does not leave to its own `error` status, or else the group's own
+  `status`. A message that changes the status's words is announced by the
+  status, as any change of a status message is; the same words shown for another
+  member are not announced again.
 - **FR7 — A caller status never hides a rejection behind a warning.** A
   `warning` or `success` caller status never replaces a rejection's message, on
   any member, with or without `onEntryErrorChange`, and a caller `error` status
@@ -273,24 +274,24 @@ interface TimeInputEntryError {
   `DateInput` and `DateTimeInput`'s date segment, it shows in place of the
   field's message only with `onEntryErrorChange`; without the callback, the
   field's message shows in place of any caller `status` while the rejected text
-  stays, as their records state. While a caller `error` status shows in place
-  of the field's message, `aria-invalid` stays set while the rejection stands.
+  stays, as their records state. While a caller `error` status shows in place of
+  the field's message, `aria-invalid` stays set while the rejection stands.
   Without the callback, the field's alert announces the rejection's own message
-  once; with it, the caller's message is the one announced, and a rejection
-  that starts under an unchanged caller error message changes no status, so the
+  once; with it, the caller's message is the one announced, and a rejection that
+  starts under an unchanged caller error message changes no status, so the
   field's alert announces that message once. An InputGroup's `status` meets a
   grouped member's rejection in one way for every member, with or without
-  `onEntryErrorChange`. A group `error` status with a message shows in place
-  of the member's message, and the member's alert announces the rejection's
-  own message once, when the rejection starts under that status (FR5). A group
+  `onEntryErrorChange`. A group `error` status with a message shows in place of
+  the member's message, and the member's alert announces the rejection's own
+  message once, when the rejection starts under that status (FR5). A group
   `warning` or `success` status, or a group `error` status without a message,
   never hides the rejection: the member's message shows in its place while the
   rejection stands. A grouped member's own `status` shows no message
   (`component:TextInput` FR1, `component:TimeInput` FR10). Where this
   requirement shows that `status` in place of the field's message, the group's
-  status shows no message for that rejection; the rejection sets
-  `aria-invalid`, and the member's alert announces it as this requirement
-  states.
+  status shows no message for that rejection; the rejection sets `aria-invalid`,
+  and the member's alert announces it as this requirement states for a caller
+  `error` status, under a group `error` status with a message too.
 - **FR8 — `NumberInput` and `TimeInput` report their rejections.** Each takes an
   optional `onEntryErrorChange`, which receives a `NumberInputEntryError` or a
   `TimeInputEntryError` each time the rejection the field reveals changes, and
@@ -332,7 +333,8 @@ interface TimeInputEntryError {
   announced once, at the urgency `spec:AST-086` FR5 gives an error (FR5, FR7).
   One repeat stands: whenever a group's status newly shows a standing
   rejection's message, because the message shown before it stops showing, the
-  status announces that change of its message (FR5, FR6, FR7, FR10).
+  status announces that change of its message, unless its words stay the same
+  (FR5, FR6, FR7, FR10).
 - **AR3 — Not by color alone.** In a standalone field, a rejection is a visible
   message tied to the control by `aria-describedby`, never only a text color
   (WCAG 2.2 1.4.1, 3.3.1). Where FR7 shows a caller `error` status in its
