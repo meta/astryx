@@ -2123,6 +2123,11 @@
       "aliases": []
     },
     {
+      "name": "example-command-palette-ask",
+      "path": "examples/command-palette/ask",
+      "aliases": []
+    },
+    {
       "name": "example-command-palette-async-search",
       "path": "examples/command-palette/async-search",
       "aliases": []
@@ -2130,6 +2135,16 @@
     {
       "name": "example-command-palette-custom-footer",
       "path": "examples/command-palette/custom-footer",
+      "aliases": []
+    },
+    {
+      "name": "example-command-palette-drill-in",
+      "path": "examples/command-palette/drill-in",
+      "aliases": []
+    },
+    {
+      "name": "example-command-palette-filter-chips",
+      "path": "examples/command-palette/filter-chips",
       "aliases": []
     },
     {
