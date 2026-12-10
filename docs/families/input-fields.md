@@ -326,13 +326,14 @@ another implementation helper.
   of entry is complete. FileInput's rejections are of picked files, which it
   drops from its value, and stay outside this rule.
 - **FR16 — A rejected entry stops a native form submission.** While DateInput,
-  DateTimeInput, TimeInput, or NumberInput holds an entry it rejects, its
-  control fails constraint validation, so a submit button, Enter, or
-  `requestSubmit()` does not submit the form. After a person's own submission,
-  when no other control of the form is invalid, focus moves to the first such
-  field with no browser bubble. A form with `noValidate`, a submitter with
-  `formNoValidate`, and `form.submit()` still submit. `spec:AST-120` owns the
-  rule.
+  DateTimeInput, TimeInput, or NumberInput holds an entry whose rejection it
+  reveals, its control fails constraint validation, so a submit button, Enter,
+  or `requestSubmit()` does not submit the form. After a person's own
+  submission, the browser shows no bubble on such a field, and when no other
+  control of the form is invalid and no form handler cancelled the `invalid`
+  event, focus moves to the first such field. A form with `noValidate`, a
+  submitter with `formNoValidate`, and `form.submit()` still submit.
+  `spec:AST-120` owns the rule.
 
 ## Allowed component variation
 
