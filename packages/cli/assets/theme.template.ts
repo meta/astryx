@@ -4,9 +4,9 @@
  * Astryx theme template — every `defineTheme` field, with a note on what it
  * does and when to reach for it.
  *
- * Only `name` is required. Delete what you do not need: the values here are
- * placeholders that reproduce the built-in defaults, so a field you leave
- * untouched changes nothing.
+ * Only `name` is required. The values here are examples, not the built-in
+ * defaults: each field you leave in changes the theme. Delete every field you
+ * do not mean to set.
  *
  * Each section names the CLI command that prints the authoritative reference
  * for it. These comments are a map; the CLI is the territory — it reads the
