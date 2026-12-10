@@ -111,19 +111,24 @@ function selectorList(list) {
  * The theme root's token declarations and each media surface's, in order. A
  * surface's rules are those with a selector that starts with its own side
  * attribute, on its own or in a list: a minifier can join a band's rule with
- * another rule that holds the same declarations, such as its dark-page copy.
+ * another rule that holds the same declarations, such as its dark-page copy,
+ * and the re-declarations both sides share are one rule for both.
  */
 function blocks(source) {
   const root = source.match(/:scope\s*\{([^}]*--color-text-primary[^}]*)\}/);
   /** @type {Record<string, Record<string, string>>} */
   const surfaces = {dark: {}, light: {}};
   for (const match of source.matchAll(/([^{};]+)\{([^{}]*)\}/g)) {
+    // A list can name both sides, as the re-declarations they share do.
+    const sides = new Set();
     for (const selector of selectorList(match[1])) {
       const side = /^\[data-astryx-media="(dark|light)"\]/.exec(selector)?.[1];
       if (side !== undefined) {
-        Object.assign(surfaces[side], declarations(match[2]));
-        break;
+        sides.add(side);
       }
+    }
+    for (const side of sides) {
+      Object.assign(surfaces[side], declarations(match[2]));
     }
   }
   return {root: declarations(root ? root[1] : ''), surfaces};
