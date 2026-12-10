@@ -176,8 +176,9 @@ export function useTablePrefetch<T extends Record<string, unknown>>({
 
   const runtime = useMemo(() => {
     const rows = new WeakMap<Element, RowEntry<T>>();
-    // The key is the data item. A replaced item reports again. A dropped
-    // item is freed.
+    // The key is the data item. An item whose fields change reports again; a
+    // new object with the same field values keeps its row and does not. A
+    // dropped item is freed.
     const reported = new WeakMap<T, Set<string>>();
     const isReported = (target: Target<T>) =>
       reported.get(target.item)?.has(target.unit) === true;
@@ -309,9 +310,9 @@ export function useTablePrefetch<T extends Record<string, unknown>>({
         token: target.token,
         timer: setTimeout(() => {
           waits[kind] = null;
-          // The row must still be registered by the plugin that started the
-          // wait: a row that left the table, or a plugin that was disabled in
-          // between, reports nothing.
+          // Report only if the plugin that started the wait still registers
+          // the row. A row that left the table, or a disabled plugin, reports
+          // nothing.
           if (rows.get(target.row)?.token === target.token) {
             report(target, kind);
           }
@@ -319,11 +320,11 @@ export function useTablePrefetch<T extends Record<string, unknown>>({
       };
     };
 
-    // A row ref's cleanup runs when the row unmounts, when the plugin is
-    // disabled or replaced, and when another plugin gives the row a new ref.
-    // In the last case the same plugin registers the row again in the same
-    // commit, so the check waits for the commit to end. A wait whose row
-    // the starting plugin no longer registers then stops its timer.
+    // A row ref's cleanup runs when the row unmounts, when the plugin changes,
+    // and each time the row renders again. After a render, this plugin
+    // registers the row again in the same commit. So the check waits for the
+    // commit to end. It then stops a wait whose row the starting plugin no
+    // longer registers.
     const release = (row: Element) => {
       rows.delete(row);
       if (waits.hover?.row !== row && waits.focus?.row !== row) {
@@ -427,9 +428,10 @@ export function useTablePrefetch<T extends Record<string, unknown>>({
 
   return useMemo((): TablePlugin<T> => {
     // A disabled plugin adds no handler and registers no row, so the row
-    // refs' cleanup releases every pending wait.
+    // refs' cleanup releases every pending wait. Its pass-through transform
+    // keeps Table from warning that the plugin does nothing.
     if (!isEnabled) {
-      return {rowModel: 'flat'};
+      return {rowModel: 'flat', transformTable: props => props};
     }
     // Each enabled plugin instance marks the rows it registers.
     const token = {};

@@ -736,8 +736,27 @@ describe('useTablePrefetch', () => {
       return null;
     }
     render(<Probe />);
-    expect(plugin?.transformTable).toBeUndefined();
+    const props = {htmlProps: {className: 'table'}, xstyle: []};
+    expect(plugin?.transformTable?.(props)).toBe(props);
     expect(plugin?.transformBodyRow).toBeUndefined();
+  });
+
+  it('does not make Table warn while it is disabled', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const {rerender} = render(
+        <Fixture onPrefetch={vi.fn()} isEnabled={false} />,
+      );
+      rerender(<Fixture onPrefetch={vi.fn()} />);
+      rerender(<Fixture onPrefetch={vi.fn()} isEnabled={false} />);
+      expect(
+        warn.mock.calls.some(call =>
+          String(call[0]).includes('has no transform methods'),
+        ),
+      ).toBe(false);
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it('adds no handler to a row', () => {
