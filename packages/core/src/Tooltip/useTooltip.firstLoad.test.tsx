@@ -246,6 +246,32 @@ describe('useTooltip — first load', () => {
     expect(openTooltip()).toHaveTextContent('Helpful text');
   });
 
+  it('keeps the description and opens nothing when the layer fails to load, and tries again at the next intent', async () => {
+    vi.resetModules();
+    vi.doMock('./useTooltip', () => {
+      throw new Error('network');
+    });
+    rtl = await import('@testing-library/react');
+    ({useTooltip, isTooltipLayerLoaded} = await import('./tooltipTrigger'));
+    const onShow = vi.fn();
+    rtl.render(<Harness onShow={onShow} />);
+    rtl.fireEvent.mouseEnter(trigger());
+    rtl.fireEvent.pointerMove(trigger(), {pointerType: 'mouse'});
+    await settleLoad();
+    tick(1000);
+    expect(isTooltipLayerLoaded()).toBe(false);
+    expect(onShow).not.toHaveBeenCalled();
+    expect(openTooltip()).toBeNull();
+    expect(trigger()).toHaveAccessibleDescription('Helpful text');
+    // The next intent asks for the layer again.
+    vi.doUnmock('./useTooltip');
+    rtl.fireEvent.mouseLeave(trigger());
+    rtl.fireEvent.mouseEnter(trigger());
+    rtl.fireEvent.pointerMove(trigger(), {pointerType: 'mouse'});
+    await settleLoad();
+    expect(isTooltipLayerLoaded()).toBe(true);
+  });
+
   it('records nothing while disabled', async () => {
     rtl.render(<Harness isEnabled={false} />);
     rtl.fireEvent.mouseEnter(trigger());

@@ -49,7 +49,9 @@ import type {
 } from './useTooltip';
 
 // The layer module. The first tooltip a page wants loads it; every tooltip
-// on the page then mounts its layer from it.
+// on the page then mounts its layer from it. A failed load opens no tooltip
+// and keeps the hidden description on the trigger. The loader keeps no
+// failure, so the trigger's next intent loads the module again.
 const tooltipLayer = createModuleLoader<typeof TooltipLayerModule>(
   async () => import('./useTooltip'),
 );
