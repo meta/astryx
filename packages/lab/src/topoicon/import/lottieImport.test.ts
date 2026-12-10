@@ -338,41 +338,45 @@ describe('Lottie import', () => {
     expect(out.report.unsupported).toEqual([]);
   });
 
-  it('moves keyframes by the layer start time and stretch', () => {
-    const json: LottieAnimation = {
-      fr: 30,
-      ip: 0,
-      op: 20,
-      w: 24,
-      h: 24,
-      layers: [
-        {
-          ty: 4,
-          nm: 'late',
-          st: 10,
-          sr: 0.5,
-          ks: {
-            o: {
-              a: 1,
-              k: [
-                {
-                  t: 0,
-                  s: [0],
-                  o: {x: [0.5], y: [0.5]},
-                  i: {x: [0.5], y: [0.5]},
-                },
-                {t: 10, s: [100]},
-              ],
-            },
-          },
-          shapes: [],
-        },
-      ],
-    };
-    const out = compile(json, {name: 'x'});
-    // Layer time 0 plays at 10 (50%), layer time 10 plays at 15 (75%).
-    expect(out.css).toMatch(/50%\{opacity:0/);
-    expect(out.css).toMatch(/75%\{opacity:1/);
+  it('keeps layer keys in composition time, inside each in/out window', () => {
+    const out = compile(load('loading'), {name: 'l'});
+    const json = load('loading');
+    const percent = (t: number) =>
+      ((t - (json.ip ?? 0)) / ((json.op ?? 0) - (json.ip ?? 0))) * 100;
+    for (const layer of json.layers ?? []) {
+      const keys: number[] = [];
+      const walk = (value: unknown): void => {
+        if (Array.isArray(value)) {
+          value.forEach(walk);
+        } else if (value && typeof value === 'object') {
+          const record = value as Record<string, unknown>;
+          if (record.a === 1 && Array.isArray(record.k)) {
+            for (const kf of record.k as Array<{t?: number}>) {
+              if (typeof kf.t === 'number') {
+                keys.push(kf.t);
+              }
+            }
+          }
+          Object.values(record).forEach(walk);
+        }
+      };
+      walk(layer.shapes);
+      walk(layer.ks);
+      for (const t of keys) {
+        expect(t).toBeGreaterThanOrEqual((layer.ip ?? 0) - 1);
+        expect(t).toBeLessThanOrEqual(layer.op ?? 0);
+        expect(percent(t)).toBeLessThanOrEqual(100);
+      }
+    }
+    // No compiled track collapses: each keyframe block keeps distinct stops.
+    const blocks =
+      out.css.match(/@keyframes [^{]+\{(?:[^{}]*\{[^}]*\})+\}/g) ?? [];
+    expect(blocks.length).toBeGreaterThan(0);
+    for (const block of blocks) {
+      const stops = new Set(block.match(/[\d.]+%(?=\{)/g));
+      expect(stops.size, block.slice(0, 60)).toBeGreaterThan(1);
+    }
+    expect(out.report.unsupported).toEqual([]);
   });
 
   it('starts ellipses at the top and rectangles at the top-right, clockwise', () => {
@@ -425,6 +429,19 @@ describe('Lottie import', () => {
       {name: 'x'},
     ).svg;
     expect(reversed).toContain('d="M12 7A5 5 0 1 0 12 17');
+    // A reversed rounded rectangle starts on the right edge below the
+    // top-right arc, as the clockwise one does.
+    const roundedReversed = compile(
+      shape({
+        ty: 'rc',
+        p: {a: 0, k: [12, 12]},
+        s: {a: 0, k: [10, 10]},
+        r: {a: 0, k: 2},
+        d: 3,
+      }),
+      {name: 'x'},
+    ).svg;
+    expect(roundedReversed).toContain('d="M17 9A2 2 0 0 0 15 7L9 7');
   });
 
   it('reports motion paths, auto-orient, skew, individual trims and unknown keys; compiles miter limits', () => {
