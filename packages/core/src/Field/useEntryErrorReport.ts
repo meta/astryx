@@ -217,7 +217,8 @@ export function useEntryErrorReport<E extends EntryError>(
   }
 
   // A grouped field has no Field of its own. Its group's status shows the
-  // field's own message, and the alert carries a message that no status shows.
+  // field's own message, and the alert carries a message that no status has
+  // announced.
   const {isAlertSilent, alertRef} = useGroupRejectionMessage(
     !isStatusAnnounced && !isCallerBehind && callerErrorMessage == null
       ? rejectionMessage
