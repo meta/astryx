@@ -222,18 +222,23 @@ describe('extractComponents — other Astryx packages and member tags', () => {
 });
 
 describe('extractComponents — filled placeholders', () => {
-  it('lists a filled placeholder from the table library, and not a placeholder-named import from elsewhere', () => {
+  it('lists a filled placeholder and an icon set mapping, and not a relative or unaliased import', () => {
     const file = writePage(
       'filled',
       `import {TrashIcon as DeleteIcon} from '@heroicons/react/24/outline';
       import {StarIcon} from './icons';
+      import {CheckIcon} from 'lucide-react';
       import {StarIcon as FavoriteIcon} from 'lucide-react';
       import {BinIcon as RemoveIcon} from '@acme/icon-set';
       export default function Page() {
-        return <><DeleteIcon /><StarIcon /><FavoriteIcon /><RemoveIcon /></>;
+        return <><DeleteIcon /><StarIcon /><CheckIcon /><FavoriteIcon /><RemoveIcon /></>;
       }`,
     );
-    expect(extractComponents(file)).toEqual(['TrashIcon']);
+    expect(extractComponents(file)).toEqual([
+      'BinIcon',
+      'StarIcon',
+      'TrashIcon',
+    ]);
   });
 });
 

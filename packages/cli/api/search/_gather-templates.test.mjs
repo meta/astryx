@@ -252,6 +252,14 @@ describe('componentNameBound', () => {
     ).toContain('Table');
   });
 
+  it('holds a name whose tag follows a word', () => {
+    expect(
+      expectBound(
+        "import {Badge} from '@astryxdesign/core/Badge';\nimport {Card} from '@astryxdesign/core/Card';\nexport default () => { return<Card><Text>New<Badge /></Text></Card>; };",
+      ),
+    ).toEqual(expect.arrayContaining(['Badge', 'Card']));
+  });
+
   it('is null for a source with an escape it cannot read', () => {
     expect(
       componentNameBound(

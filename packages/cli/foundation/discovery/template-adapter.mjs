@@ -1771,6 +1771,9 @@ export async function findShowcase(componentName, cwd, options) {
 /** The npm scope of every Astryx package. */
 const ASTRYX_PACKAGE_SCOPE = '@astryxdesign/';
 
+/** The braces of a named import, such as `{Card, Text as T}`. */
+const NAMED_IMPORTS = /\bimport\s+(?:type\s+)?\{([^}]*)\}\s*from\b/gu;
+
 /** The last folder of an Astryx module specifier, such as `Table`. */
 const ASTRYX_MODULE_ROOT = /['"]@astryxdesign\/[^'"\n]*\/([A-Z][\w]*)['"]/g;
 
@@ -2105,11 +2108,13 @@ function catalogNames(names) {
 }
 
 /**
- * Whether an import is a filled placeholder, as a copy writes it: the local
- * name is a placeholder's, and the module and the imported name are the
- * library and the icon the table draws that placeholder's meaning with in
- * one look (`TrashIcon as DeleteIcon` from `@heroicons/react/24/outline`).
- * An icon set's icon under a placeholder's name is not a filled placeholder.
+ * Whether an import draws an icon placeholder: its local name is a
+ * placeholder's, and it is either the icon the placeholder table draws that
+ * meaning with, from that look's library (a filled placeholder, such as
+ * `TrashIcon as DeleteIcon` from `@heroicons/react/24/outline`), or an icon
+ * a package exports under the placeholder's name (an icon set's mapping,
+ * such as `BinIcon as DeleteIcon` from the set's package). A relative import,
+ * or a package icon imported under its own name, draws no placeholder.
  * @param {string} local
  * @param {string} module
  * @param {string} imported
@@ -2117,7 +2122,8 @@ function catalogNames(names) {
  */
 function fillsPlaceholder(local, module, imported) {
   const meaning = placeholderMeaning(local);
-  if (meaning == null) return false;
+  if (meaning == null || module.startsWith('.')) return false;
+  if (local !== imported) return true;
   const {looks} = placeholderTable();
   return Object.keys(looks).some(
     look =>
@@ -2174,6 +2180,19 @@ export function componentNameBound(src) {
   // A part reads as its family root, the last folder of the Astryx module
   // that the part comes from.
   const roots = Array.from(src.matchAll(ASTRYX_MODULE_ROOT), m => m[1]);
+  // Every name a named import brings in, and every icon a placeholder name
+  // can draw, so a tag the JSX_TAG scan misses (after a word, as in
+  // `return<Card />`) still reads through its import.
+  const importedNames = Array.from(src.matchAll(NAMED_IMPORTS), m =>
+    m[1].split(',').flatMap(part =>
+      part
+        .replace(/\btype\b/gu, ' ')
+        .split(/\bas\b/u)
+        .map(word => word.trim().replace(/^['"]|['"]$/gu, ''))
+        .filter(Boolean),
+    ),
+  ).flat();
+  roots.push(...importedNames, ...importedNames.flatMap(placeholderDrawnNames));
   if (!pairs) return catalogNames([...tags, ...drawnIcons, ...roots]);
   /** @type {string[]} */
   const imported = [];
