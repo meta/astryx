@@ -254,6 +254,14 @@ export default function InvoicePreviewSplit() {
       description:
         'Draggable separator between panels. Pill grip: shown at rest unless `isAlwaysVisible` is false; ' +
         'then shown only on hover, keyboard focus and drag. Keyboard-accessible.',
+      examples: [
+        {
+          label: 'Handle beside a panel',
+          code: `const resizable = useResizable({defaultSize: 320});
+
+<ResizeHandle resizable={resizable} label="Resize sidebar" />`,
+        },
+      ],
       props: [
         {
           name: 'direction',
@@ -316,7 +324,7 @@ export default function InvoicePreviewSplit() {
           name: 'resizable',
           type: 'ResizableRegion | ResizableProps',
           description:
-            "The output of useResizable, or its props: connects handle to panel. Carries the region's axis ('horizontal' | 'vertical'), which must match this handle's direction. Without it, the handle is not connected to a panel and resizes nothing.",
+            "The output of useResizable, or its props; without it, the handle resizes nothing. It connects the handle to a panel and carries the region's axis ('horizontal' | 'vertical'), which must match this handle's direction.",
         },
         {
           name: 'children',
