@@ -29,6 +29,7 @@ import {useTapRecognizer} from '../Layer/gestureCounter';
 import {useCommittedRef} from '../hooks/useCommittedRef';
 import {holdMouseMoves, subscribeInput} from '../utils/inputStream';
 import {createModuleLoader} from '../utils/moduleLoader';
+import {warnOnce} from '../utils/devWarning';
 import {
   DESCRIPTION_SUFFIX,
   TooltipDescribesContext,
@@ -49,11 +50,22 @@ import type {
 } from './useTooltip';
 
 // The layer module. The first tooltip a page wants loads it; every tooltip
-// on the page then mounts its layer from it. A failed load opens no tooltip
-// and keeps the hidden description on the trigger. The loader keeps no
-// failure, so the trigger's next intent loads the module again.
+// on the page then mounts its layer from it. A failed load opens no tooltip,
+// drops the held interaction and keeps the hidden description on the trigger.
+// The loader keeps no failure, so the trigger's next intent loads the module
+// again.
 const tooltipLayer = createModuleLoader<typeof TooltipLayerModule>(
   async () => import('./useTooltip'),
+  {
+    onLoadFailure: () =>
+      warnOnce(
+        'tooltip-layer-load',
+        'Tooltip',
+        'The tooltip layer did not load, so no tooltip opened. The trigger ' +
+          'keeps its description, and its next hover, focus or tap loads the ' +
+          'layer again.',
+      ),
+  },
 );
 const readNoLayer = (): typeof TooltipLayerModule | null => null;
 
@@ -71,6 +83,47 @@ export async function loadTooltipLayer(): Promise<boolean> {
  */
 export function isTooltipLayerLoaded(): boolean {
   return tooltipLayer.loaded() != null;
+}
+
+/** An attached trigger element and how to release it. */
+interface TriggerAttachment {
+  el: HTMLElement;
+  /** What the element is attached to: the layer, or the pre-load recorder. */
+  key: unknown;
+  release: (() => void) | null;
+}
+
+/**
+ * Attaches `el` through `attach`, after it releases the element the slot
+ * held. `null` only releases. The same element with the same `key` stays
+ * attached. Returns the cleanup a ref callback hands to React.
+ */
+function attachTrigger(
+  slot: {current: TriggerAttachment | null},
+  el: HTMLElement | null,
+  key: unknown,
+  attach: () => (() => void) | null,
+): (() => void) | undefined {
+  const current = slot.current;
+  if (el == null) {
+    current?.release?.();
+    slot.current = null;
+    return undefined;
+  }
+  let attachment = current;
+  if (attachment == null || attachment.el !== el || attachment.key !== key) {
+    current?.release?.();
+    slot.current = null;
+    attachment = {el, key, release: attach()};
+    slot.current = attachment;
+  }
+  const attached = attachment;
+  return () => {
+    if (slot.current === attached) {
+      attached.release?.();
+      slot.current = null;
+    }
+  };
 }
 
 /**
@@ -151,11 +204,24 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
 
   // Starts the layer module's load at the first intent: a mouse or pen's
   // arrival, a press from any pointer, focus, or an open request.
+  // A failed load drops the held interaction, so a later load does not
+  // answer it.
+  const loadLayer = useCallback(() => {
+    void tooltipLayer.tryLoad().then(isLoaded => {
+      if (!isLoaded) {
+        const state = interestRef.current;
+        state.interest = null;
+        state.tapEvent = null;
+        state.isArrivalUnmoved = false;
+        isShowPendingRef.current = false;
+      }
+    });
+  }, []);
   const startLoad = useCallback(() => {
     if (latestRef.current.isEnabled && layerRef.current == null) {
-      void tooltipLayer.tryLoad();
+      loadLayer();
     }
-  }, [latestRef]);
+  }, [latestRef, loadLayer]);
   const forget = useCallback((interest: 'hover' | 'focus') => {
     const state = interestRef.current;
     if (!state.isRead && state.interest === interest) {
@@ -187,25 +253,20 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
         }
         return;
       }
-      void tooltipLayer.tryLoad();
+      loadLayer();
     },
-    [latestRef],
+    [latestRef, loadLayer],
   );
 
-  const interactionRef = useCallback(
-    (el: HTMLElement | null) => {
-      if (el == null) {
-        return;
-      }
-      const layer = isLayerLoaded ? layerRef.current : null;
-      if (layer != null) {
-        const detach = layer.interactionRef(el);
-        if (isShowPendingRef.current) {
-          isShowPendingRef.current = false;
-          layer.show();
-        }
-        return detach;
-      }
+  // The element each trigger ref holds and how to release it. A caller can
+  // attach a trigger as a ref callback (React calls the returned cleanup) or
+  // by hand (the caller passes null to detach), so both paths release here.
+  // Attaching the same element again in the same state does nothing.
+  const interactionAttachmentRef = useRef<TriggerAttachment | null>(null);
+  const positionAttachmentRef = useRef<TriggerAttachment | null>(null);
+
+  const attachRecorder = useCallback(
+    (el: HTMLElement): (() => void) => {
       if (recorderStartsLoad) {
         startLoad();
       }
@@ -281,7 +342,6 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       };
     },
     [
-      isLayerLoaded,
       latestRef,
       want,
       forget,
@@ -292,13 +352,39 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     ],
   );
 
+  const interactionRef = useCallback(
+    (el: HTMLElement | null) => {
+      const layer = isLayerLoaded ? layerRef.current : null;
+      const key = layer ?? attachRecorder;
+      return attachTrigger(interactionAttachmentRef, el, key, () => {
+        if (layer == null) {
+          return attachRecorder(el as HTMLElement);
+        }
+        const detach = layer.interactionRef(el);
+        if (isShowPendingRef.current) {
+          isShowPendingRef.current = false;
+          layer.show();
+        }
+        return typeof detach === 'function'
+          ? detach
+          : () => layer.interactionRef(null);
+      });
+    },
+    [isLayerLoaded, attachRecorder],
+  );
+
   const positionRef = useCallback(
     (el: HTMLElement | null) => {
       const layer = isLayerLoaded ? layerRef.current : null;
-      if (el == null || layer == null) {
-        return;
-      }
-      return layer.positionRef(el);
+      return attachTrigger(positionAttachmentRef, el, layer, () => {
+        if (layer == null) {
+          return null;
+        }
+        const detach = layer.positionRef(el);
+        return typeof detach === 'function'
+          ? detach
+          : () => layer.positionRef(null);
+      });
     },
     [isLayerLoaded],
   );

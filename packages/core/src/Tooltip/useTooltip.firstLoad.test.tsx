@@ -12,6 +12,7 @@
  *   and opens no tooltip by default.
  */
 
+import * as React from 'react';
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
 import type * as RtlModule from '@testing-library/react';
 import type {TooltipOptions, TooltipReturn} from './useTooltip';
@@ -263,13 +264,91 @@ describe('useTooltip — first load', () => {
     expect(onShow).not.toHaveBeenCalled();
     expect(openTooltip()).toBeNull();
     expect(trigger()).toHaveAccessibleDescription('Helpful text');
-    // The next intent asks for the layer again.
+    // The failure dropped the held hover: a load with no new intent opens
+    // nothing.
     vi.doUnmock('./useTooltip');
+    const {loadTooltipLayer} = await import('./tooltipTrigger');
+    await rtl.act(async () => {
+      await loadTooltipLayer();
+    });
+    tick(1000);
+    expect(onShow).not.toHaveBeenCalled();
+    // The next intent asks for the layer again.
     rtl.fireEvent.mouseLeave(trigger());
     rtl.fireEvent.mouseEnter(trigger());
     rtl.fireEvent.pointerMove(trigger(), {pointerType: 'mouse'});
     await settleLoad();
     expect(isTooltipLayerLoaded()).toBe(true);
+    tick(200);
+    expect(onShow).toHaveBeenCalledTimes(1);
+  });
+
+  it('a Tooltip around an element toggles on each tap after its layer loads', async () => {
+    const {Tooltip} = await import('./Tooltip');
+    rtl.render(
+      <Tooltip content="Helpful text" touchTrigger="tap">
+        <button type="button">Trigger</button>
+      </Tooltip>,
+    );
+    const tap = () => {
+      rtl.fireEvent.pointerDown(trigger(), {pointerType: 'touch'});
+      rtl.fireEvent.pointerUp(trigger(), {pointerType: 'touch'});
+      rtl.fireEvent.click(trigger());
+    };
+    tap();
+    await settleLoad();
+    expect(openTooltip()).toHaveTextContent('Helpful text');
+    tap();
+    expect(openTooltip()).toBeNull();
+    tap();
+    expect(openTooltip()).toHaveTextContent('Helpful text');
+    tap();
+    expect(openTooltip()).toBeNull();
+  });
+
+  it('attaching the same trigger by hand on each render keeps one set of listeners', async () => {
+    const onShow = vi.fn();
+    function ByHand({tick: renderTick}: {tick: number}) {
+      const tooltip = useTooltip({onShow});
+      const buttonRef = React.useRef<HTMLButtonElement>(null);
+      React.useLayoutEffect(() => {
+        tooltip.interactionRef(buttonRef.current);
+        tooltip.positionRef(buttonRef.current);
+      });
+      React.useLayoutEffect(
+        () => () => {
+          tooltip.interactionRef(null);
+          tooltip.positionRef(null);
+        },
+        [tooltip.interactionRef, tooltip.positionRef],
+      );
+      return (
+        <div data-tick={renderTick}>
+          <button type="button" ref={buttonRef}>
+            Trigger
+          </button>
+          {tooltip.renderTooltip('Helpful text')}
+        </div>
+      );
+    }
+    const addListener = vi.spyOn(HTMLElement.prototype, 'addEventListener');
+    const {rerender} = rtl.render(<ByHand tick={0} />);
+    rerender(<ByHand tick={1} />);
+    rerender(<ByHand tick={2} />);
+    const pressListeners = addListener.mock.calls.filter(
+      ([type], index) =>
+        type === 'pointerdown' &&
+        addListener.mock.contexts[index] === trigger(),
+    );
+    expect(pressListeners).toHaveLength(1);
+    addListener.mockRestore();
+    rtl.fireEvent.mouseEnter(trigger());
+    rtl.fireEvent.pointerMove(trigger(), {pointerType: 'mouse'});
+    await settleLoad();
+    rerender(<ByHand tick={3} />);
+    tick(200);
+    expect(onShow).toHaveBeenCalledTimes(1);
+    expect(openTooltip()).toHaveTextContent('Helpful text');
   });
 
   it('records nothing while disabled', async () => {

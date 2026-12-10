@@ -98,14 +98,25 @@ row for one names INV10.
 
 Some modules in a surface or capability folder are base code: the trigger
 contract a surface folder keeps for base imports
-(`Tooltip/tooltipPresentInterest`, `Layer/layerScopedContext`), and a
-capability's own import (a Table plugin's folder index and the modules it
+(`Tooltip/tooltipPresentInterest`, `Tooltip/tooltipTrigger`,
+`Tooltip/tooltipDescription`, `Tooltip/tooltipIntentRecorder`,
+`Layer/layerScopedContext`), and a capability's own import (a Table plugin's folder index and the modules it
 re-exports, and `SnapPaging/SnapPaging`). INV7's wiring lives in base code:
 the component's own modules or the capability's own import. A wiring module
 such as the Table's `tableColumnWindowing` stays base code while it imports
 no engine code; its first static import of engine code is a crossing. A
 virtualization hook carries its window in the capability value, so only the
 hook's own import reaches the engine.
+
+A tooltip's trigger part is `Tooltip/tooltipTrigger`: `useTooltip` as Core
+components import it. It holds the trigger's ids, renders the hidden
+description (`Tooltip/tooltipDescription`) and records the first
+interaction. Text's truncation tooltip and the trigger part record that
+interaction through one shared recorder, `Tooltip/tooltipIntentRecorder`,
+which holds the rules a mounted tooltip uses for a hover, a completed tap and
+focus. `Tooltip/tooltipPresentInterest` holds only the recorded interaction
+that the loaded layer reads, so the rules that record it live in the
+recorder.
 
 The shared module loader (`utils/moduleLoader.ts`, `createModuleLoader`) holds
 one pending load per module, caches a success, and resets after a failure.
@@ -149,7 +160,10 @@ one pending load per module, caches a success, and resets after a failure.
   starts at the trigger's first `pointerenter` from a mouse or pen, `focus`,
   `pointerdown` from any pointer, or open request (a controlled open, a
   keyboard shortcut, a context-menu invocation). The listeners use native
-  events only; they recognize no gesture. A listed surface's own record may
+  events only; they recognize no gesture. A tooltip's trigger part is the one
+  exception: it records a completed tap through the shared tap recognizer
+  (INV8), so the loaded layer can answer that tap. Its load still starts at
+  the `pointerdown`. A listed surface's own record may
   start the load earlier, at a moment after the page's first render that the
   record names, such as a field that resolves to its sheet presentation. No
   load waits for the page's first paint or for idle time (DEC-6). A load
@@ -203,8 +217,10 @@ one pending load per module, caches a success, and resets after a failure.
   internal touch modules statically (`architecture:react-component-runtime`
   INV13). The bundler keeps one copy per page, whether a base import or a
   loaded surface brings them. `import()` targets a surface module, never a
-  touch module. INV2's listeners recognize no gesture, so a base import that
-  defers its surface carries no touch code for it. Telling a tap from a
+  touch module. Apart from the tap recognizer that a tooltip's trigger part
+  shares with Text's truncation tooltip (INV2), INV2's listeners recognize no
+  gesture, so a base import that defers its surface carries no other touch
+  code for it. Telling a tap from a
   scroll belongs to the loaded surface, which reads the `click` that follows
   a tap.
 - **INV9 — A check holds the boundaries per entry.** A CI check builds each
@@ -381,9 +397,10 @@ an allowlist row does.
   module-loader function, which starts a listed load from a new place, or when
   a change adds an `import()` together with its own `DEFERRED_LOADS` row; it
   reports that row against the base for review, and review decides it. It treats every module in
-  its seven surface folders as a surface module, except the two base modules
+  its seven surface folders as a surface module, except the base modules
   the system model names (`Tooltip/tooltipPresentInterest`,
-  `Layer/layerScopedContext`). The seven folders are `Tooltip/`, `HoverCard/`,
+  `Tooltip/tooltipTrigger`, `Tooltip/tooltipDescription`,
+  `Tooltip/tooltipIntentRecorder`, `Layer/layerScopedContext`). The seven folders are `Tooltip/`, `HoverCard/`,
   `Popover/`, `DropdownMenu/`, `ContextMenu/`, `BottomSheet/`, and `Layer/`.
   It labels the allowed Tooltip-path and cell-menu crossings INV1, not
   INV10, and it fails an allowed crossing that has no row. The bundle and
@@ -433,7 +450,8 @@ Rejected: loading each surface with its trigger, because every page pays for
 surfaces people never open.
 
 Amended for tooltips and hover cards by DEC-4. Narrowed by DEC-6: the rule
-covers only the surfaces INV1 lists, and no surface joins them.
+covers only the surfaces INV1 lists. DEC-6's fourth amendment lets a tooltip,
+or a layer that is not immediately visible, join that list.
 
 ### DEC-2 — Opt-in capabilities ship only through their own import
 
