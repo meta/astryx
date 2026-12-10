@@ -425,12 +425,19 @@ export async function heavyReviewPasses({
   }
   // For a write-access author the app's verdict stands in for the code gate,
   // so in React Native lab it counts only when the author is an engineering
-  // owner. An admitted fork keeps the app's route: it starts the
-  // suites and clears no gate.
-  const engineeringOwnerOnly =
+  // owner. An admitted fork keeps the app's route, whoever its author is: it
+  // starts the suites and clears no gate.
+  let engineeringOwnerOnly =
     authorHasWrite &&
     !isEngineeringOwner(pull, engOwners) &&
     (await changesReactNativeLab({github, owner, repo, pull}));
+  if (engineeringOwnerOnly && isForkPull(pull, owner, repo))
+    engineeringOwnerOnly = !(await maintainerAdmitted({
+      github,
+      owner,
+      repo,
+      number: pull.number,
+    }));
   const headPushedAt = await reviewDecision.readHeadPushedAt({
     github,
     owner,

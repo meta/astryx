@@ -1484,7 +1484,7 @@ Rejected: a caller rule that works around a limit Astryx has.
 
 React Native lab is `packages/react-native/` and `packages/react-native-expo/`
 while their `package.json` carries `"astryx": {"canaryOnly": true}`
-(`spec:AST-112` FR14): a lab space beside `packages/lab/`. The review gate reads
+(`spec:AST-033/FR4`): a lab space beside `packages/lab/`. The review gate reads
 it from the two folders.
 
 A pull request whose author is listed in `.github/ENGOWNERS`, and whose every
@@ -1502,8 +1502,9 @@ only and clears no gate.
 
 A current record that any of these pull requests changes still takes an
 engineering owner's `/approve-spec` at the head (DEC-14). The pull request that
-removes a package's canary-only metadata takes it out of React Native lab and
-follows the normal owner rules.
+removes a package's canary-only metadata takes it out of React Native lab,
+removes its folder from the review gate's list, and follows the normal owner
+rules.
 
 ## Verification
 

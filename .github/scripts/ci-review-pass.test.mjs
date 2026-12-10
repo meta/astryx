@@ -817,6 +817,29 @@ describe('the heavy turn in React Native lab', () => {
     ).toEqual([true, false]);
   });
 
+  it('keeps the route for an admitted fork whose author has write access', async () => {
+    const pr = pull(1, 'h1', {
+      user: {login: 'partner'},
+      head: {sha: 'h1', ...FORK},
+    });
+    expect(
+      await both(pr, {
+        permission: {maint: 'write', partner: 'write'},
+        events: [admitted],
+      }),
+    ).toEqual([true, false]);
+  });
+
+  it("does not start a write-access author's fork that no maintainer admitted", async () => {
+    const pr = pull(1, 'h1', {
+      user: {login: 'partner'},
+      head: {sha: 'h1', ...FORK},
+    });
+    expect(
+      await both(pr, {permission: {maint: 'write', partner: 'write'}}),
+    ).toEqual([false, false]);
+  });
+
   it("starts an engineering owner's own head on the review app's approval", async () => {
     expect(
       await both(pull(1, 'h1', {user: {login: 'owner1'}}), {
