@@ -104,7 +104,7 @@ export const docs = {
           name: 'description',
           type: 'ReactNode',
           description:
-            'Secondary text: subtitle, description, or supporting info.',
+            'Secondary text: subtitle, description, or supporting info. A string description truncates to one line with an ellipsis by default (any description does in `layout="inline"`); set descriptionLines to allow more lines.',
         },
         {
           name: 'endContent',
@@ -149,7 +149,8 @@ export const docs = {
         {
           name: 'descriptionLines',
           type: 'number',
-          description: 'Max lines before description truncates with ellipsis.',
+          description:
+            'Max lines before description truncates with ellipsis. Unset, a string description (or any description in an inline row) shows one line.',
         },
         {
           name: 'layout',
@@ -162,7 +163,7 @@ export const docs = {
           name: 'onClick',
           type: '(event: MouseEvent) => void',
           description:
-            'Click handler. Makes the item clickable with button semantics.',
+            'Click handler. Makes the item clickable with button semantics through an invisible button. A row given `role` (option, menuitem, and so on) gets no invisible button: onClick goes on the root, and the parent that owns the role owns keyboard access.',
         },
         {
           name: 'interactiveRef',
@@ -174,7 +175,7 @@ export const docs = {
           name: 'href',
           type: 'string',
           description:
-            'Link URL. Makes the item a link via an invisible anchor element. A row whose root is already a link component (see `as`) carries the address on that root instead, and no invisible anchor is rendered.',
+            'Link URL. Makes the item a link via an invisible anchor element. A row whose root is already a link component (see `as`) carries the address on that root instead, and no invisible anchor is rendered. A row given `role` renders no invisible anchor, so `href` is ignored there unless `as` is a link component.',
         },
         {
           name: 'target',
@@ -197,7 +198,8 @@ export const docs = {
         {
           name: 'isSelected',
           type: 'boolean',
-          description: 'Selected state.',
+          description:
+            'Selected state. Exposed as aria-selected on roles that allow it (option, tab, row, gridcell, and so on), otherwise as aria-current="true", which an interactive row puts on its focusable element. A caller aria-current wins.',
           default: 'false',
         },
         {
@@ -288,7 +290,7 @@ export const docs = {
       {
         guidance: false,
         description:
-          "Don't nest interactive elements (buttons, links) inside an interactive Item; it creates confusing focus and click targets.",
+          "Don't nest interactive elements (buttons, links) in the label or description of an interactive Item; it creates confusing focus and click targets. Put a row action, such as a close button, in startContent or endContent: a press there runs that control, not the row's action.",
       },
       {
         guidance: false,
@@ -347,29 +349,33 @@ export const docsZh = {
         marker:
           '在 startContent 之前渲染的标记，作为直接 flex 子元素。用于需要自定义基线对齐的列表项目符号/计数器。',
         startContent: '在标签/描述区域之前渲染的内容，例如图标、头像或复选框。',
-        description: '次要文本：副标题、描述或辅助信息。',
+        description: '次要文本：副标题、描述或辅助信息。字符串描述默认截断为一行并显示省略号（在 layout="inline" 中任何描述都如此）；设置 descriptionLines 可显示更多行。',
         endContent:
           '在标签/描述区域之后渲染的内容，例如徽章、元数据、时间戳或操作按钮。',
-        as: '根元素的 HTML 元素。',
+        as: '根元素渲染成什么：HTML 元素，或调用方需要的组件。会导航的菜单行在这里传入应用的链接组件，使行的根元素本身就是锚点。仅当行带有 role，且 startContent 和 endContent 中没有交互节点时才传入组件。',
         align:
           "起始/结束内容插槽的垂直对齐方式：'center'（默认）、'start'（顶部对齐）或 'first-line'（以标签第一行为中心）。",
         density:
           '间距密度。"compact" 使用 4px 块内距，"balanced" 使用 8px，"spacious" 使用 12px 块内距和内联内距。',
         labelLines: '标签截断前的最大行数。',
-        descriptionLines: '描述截断前的最大行数。',
-        onClick: '点击处理函数。使项目可点击，具有按钮语义。',
+        descriptionLines: '描述截断前的最大行数。未设置时，字符串描述（或 inline 行中的任何描述）只显示一行。',
+        onClick: '点击处理函数。通过不可见按钮使项目可点击，具有按钮语义。带 role 的行（option、menuitem 等）没有不可见按钮：onClick 绑定在根元素上，由拥有该 role 的父组件负责键盘访问。',
         interactiveRef:
           '指向嵌套控件（如 startContent 中的复选框）的 ref，该控件承载项目的键盘访问和操作。行成为更大的点击/触摸目标，将表面点击委托给该控件（useClickableContainer），且不渲染不可见按钮/锚点，因此行不会增加第二个 Tab 停留点（WCAG 4.1.2）。与 onClick/href 互斥——设置后二者将被忽略。行被选中时，若控件没有自己的 aria-current，行会在控件上写入它；不要在控件上自行设置相同的值。',
-        href: '链接 URL。通过不可见锚点元素使项目成为链接。',
+        href: '链接 URL。通过不可见锚点元素使项目成为链接。带 role 的行不渲染不可见锚点，因此除非 as 是链接组件，否则会忽略 href。',
         target:
           '链接目标。仅与 href 一起使用。target="_blank" 会自动添加 noopener noreferrer。',
         rel: '链接关系标记。target="_blank" 会自动合并 noopener noreferrer。',
         isHighlighted: '高亮状态（悬停/键盘焦点外观）。',
-        isSelected: '选中状态。',
+        isSelected: '选中状态。在允许的 role（option、tab、row、gridcell 等）上表现为 aria-selected，否则为 aria-current="true"，交互式行会将其放在可聚焦元素上。调用方传入的 aria-current 优先。',
         isDisabled: '禁用状态。',
         ref: '转发到根元素的引用。',
         xstyle: 'StyleX 样式，用于布局自定义。必须是 stylex.create() 的值。',
         'data-testid': '自动化测试的选择器。',
+        layout: '标签与描述的排列方式。stacked 将描述放在标签下方的单独一行；inline 将两者保持在一行，描述优先省略，使行适配固定高度的容器。',
+        swipe: '触摸滑动操作，由 createSwipe({leading?, trailing?, swipeBehavior?}) 创建：横向拖动时在两侧露出的操作，最外侧的放在最后，每项为 `{id, label, icon?, onActivate({id, itemKey}), isDisabled?, variant?: ItemSwipeActionVariant, hasRemoval?}`；`itemKey` 为 `ListItem` 的键，普通 `Item` 上为 `undefined`。向行内结束方向拖动露出 `leading`，向行内起始方向拖动露出 `trailing`。手指、触控笔或触控板双指滑动会拖动该行；鼠标拖动和滚轮不会，偏垂直的拖动仍交给滚动容器。滑动只是触摸快捷方式，绝不是某个操作的唯一入口：每项操作也必须能通过行自身的内容触达。只在允许交互后代的行上生效（listitem 或无 role 的行），option、menuitem 或作为原生单选扩大点击区的行不支持。包含这些行的元素需在行内轴上 overflow-inline: clip（List 已处理）。在模块作用域定义一次 swipe，或在处理函数需要组件状态时放进 useMemo。',
+        swipeActions: "已弃用（DEP-0017）：请改为传入 swipe={createSwipe({leading, trailing})}。每项为 `{id?, label, icon?, onActivate, isDisabled?, variant?: 'neutral' | 'accent' | 'destructive', hasRemoval?}`。仍然有效，首次有行使用时加载滑动功能；设置 swipe 时被忽略；astryx upgrade 会改写静态用法。",
+        swipeBehavior: '已弃用（DEP-0017）：请改为在 createSwipe 的选项中传入 swipeBehavior。与 swipeActions 一起仍然有效；设置 swipe 时被忽略；astryx upgrade 会改写静态用法。',
       },
     },
   ],
@@ -399,7 +405,7 @@ export const docsZh = {
       },
       {
         guidance: false,
-        description: '不要在交互式 Item 内嵌套交互元素（按钮、链接）。',
+        description: '不要在交互式 Item 的标签或描述中嵌套交互元素（按钮、链接）；关闭按钮等行操作请放在 startContent 或 endContent 中，按下它们只会触发该控件，不会触发行的操作。',
       },
       {
         guidance: false,
@@ -462,7 +468,7 @@ export const docsDense = {
       },
       {
         guidance: false,
-        description: "Don't nest interactive elements inside interactive Item.",
+        description: "Don't nest interactive elements in an interactive Item's label/description; row actions go in startContent/endContent.",
       },
       {
         guidance: false,
@@ -486,28 +492,32 @@ export const docsDense = {
         marker: 'List bullet/counter before startContent as direct flex child.',
         startContent:
           'Content before label/description: avatar, icon, checkbox, ReactNode.',
-        description: 'Secondary text below label.',
+        description: 'Secondary text below label; a string description truncates to 1 line unless descriptionLines is set.',
         endContent:
           'Content after label/description: badges, timestamps, actions.',
-        as: 'Root HTML element.',
+        as: "root element: HTML tag, or a component (e.g. the app's link component, making the root the anchor); component only with a role and no interactive slot content.",
         align:
           "Start/end slot alignment: 'center' (default), 'start' (tops), or 'first-line' (centered on the label's first line).",
         density:
           'Spacing: "compact" (4px), "balanced" (8px), or "spacious" (12px).',
         labelLines: 'Max label lines before truncation.',
-        descriptionLines: 'Max description lines before truncation.',
-        onClick: 'Click handler; enables button semantics.',
+        descriptionLines: 'Max description lines before truncation; unset = 1 line for a string (or inline-row) description.',
+        onClick: 'Click handler; enables button semantics. With role: no invisible button, onClick on root, parent owns keys.',
         interactiveRef:
           "Ref to a nested control that owns the item's keyboard access/action; row delegates surface clicks to it (useClickableContainer), no invisible button/anchor, no second tab stop (WCAG 4.1.2). Mutually exclusive with onClick/href. When selected, the row writes aria-current on the control.",
-        href: 'Link URL; enables anchor semantics. Follows the shared navigation rule (see Link href).',
+        href: 'Link URL; enables anchor semantics. Follows the shared navigation rule (see Link href). Ignored with role unless `as` is a link component.',
         target:
           'Link target, only with href. target="_blank" auto-adds noopener noreferrer.',
         rel: 'Link relationship tokens. noopener noreferrer are merged for target="_blank".',
         isHighlighted: 'Highlighted state.',
-        isSelected: 'Selected state.',
+        isSelected: 'Selected state: aria-selected where the role allows, else aria-current="true" (on the focusable element of an interactive row); caller aria-current wins.',
         isDisabled: 'Disabled state.',
         xstyle: 'StyleX layout styles; must be stylex.create() value.',
         'data-testid': 'Test selector.',
+        layout: 'label/description layout: stacked = description on its own line; inline = one line, description ellipsizes first',
+        swipe: 'touch swipe actions from createSwipe({leading?, trailing?, swipeBehavior?}); each {id,label,icon?,onActivate({id,itemKey}),isDisabled?,variant?,hasRemoval?}; finger/pen/trackpad drag, never mouse; never the only path to a verb; host clips with overflow-inline: clip (List does); define once at module scope or in useMemo',
+        swipeActions: 'deprecated (DEP-0017): use swipe={createSwipe({leading, trailing})}; ignored when swipe is set; astryx upgrade rewrites static uses',
+        swipeBehavior: "deprecated (DEP-0017): pass swipeBehavior in createSwipe's options; ignored when swipe is set",
       },
     },
   ],

@@ -40,6 +40,7 @@ import {useMenuOverflow} from '../DropdownMenu/useMenuOverflow';
 import {useTabListContext} from './TabListContext';
 import type {TabListSize} from './TabListContext';
 import {tabScope} from './tab.markers.stylex';
+import {tabEdgeStop} from '../Layout/edgeCompensation.internal.stylex';
 import {tabFocusRing} from './tabFocusRing.stylex';
 import {composeEventHandlers, mergeProps} from '../utils';
 import {useMergedRefs} from '../hooks/useMergedRefs';
@@ -88,7 +89,14 @@ const styles = stylex.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacingVars['--spacing-1'],
-    paddingInline: spacingVars['--spacing-3'],
+    // The inline inset of each side, one value per side for the padding, the
+    // indicator inset and the edge correction (`tabEdgeStop`). A theme
+    // sets them too, with `paddingInline` (one value or two),
+    // `paddingInlineStart` or `paddingInlineEnd` on `tab-menu`.
+    '--_tab-inset-inline-start': spacingVars['--spacing-3'],
+    '--_tab-inset-inline-end': spacingVars['--spacing-3'],
+    paddingInline:
+      'var(--_tab-inset-inline-start) var(--_tab-inset-inline-end)',
     backgroundColor: 'transparent',
     borderWidth: 0,
     borderStyle: 'none',
@@ -130,12 +138,13 @@ const styles = stylex.create({
   },
   indicator: {
     position: 'absolute',
-    // Mirrors Tab's indicator: sits on the bottom edge by default (-1px), or
-    // drops onto the divider rail when an ancestor (TabList `hasDivider` or a
-    // Toolbar with a bottom divider) sets `--_tab-indicator-bottom`.
+    // Mirrors Tab's indicator: inset by the trigger's own inline inset, on the
+    // bottom edge by default (-1px), or on the divider rail when an ancestor
+    // (TabList `hasDivider` or a Toolbar with a bottom divider) sets
+    // `--_tab-indicator-bottom`.
     bottom: 'var(--_tab-indicator-bottom, -1px)',
-    insetInlineStart: spacingVars['--spacing-3'],
-    insetInlineEnd: spacingVars['--spacing-3'],
+    insetInlineStart: 'var(--_tab-inset-inline-start)',
+    insetInlineEnd: 'var(--_tab-inset-inline-end)',
     height: '2px',
     borderRadius: radiusVars['--radius-full'],
     pointerEvents: 'none',
@@ -392,6 +401,7 @@ export function TabMenu({
           themeProps('tab-menu'),
           focusOutlineProps.focusVisible(
             styles.trigger,
+            tabEdgeStop.stop,
             sizeStyles[size],
             hasSelectedOption && styles.triggerSelected,
             tabScope,

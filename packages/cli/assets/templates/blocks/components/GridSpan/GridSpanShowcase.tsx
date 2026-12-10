@@ -31,7 +31,7 @@ export default function GridSpanShowcase() {
       <GridSpan columns={3}>
         <Card height={80}>
           <Text type="body" color="secondary">
-            Full-width row
+            Spans 3 columns
           </Text>
         </Card>
       </GridSpan>

@@ -15,7 +15,7 @@ export default function ChatMessageBubbleVariants() {
     <Stack direction="vertical" gap={4} style={{maxWidth: 500}}>
       <Stack direction="vertical" gap={1}>
         <Text type="supporting" color="secondary">
-          Filled — sender-colored background (default)
+          Filled — neutral background (default)
         </Text>
         <ChatMessageList>
           <ChatMessage sender="user">

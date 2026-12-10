@@ -634,6 +634,9 @@ export const docsDense = {
           'Escape dismisses; full effect only with hasLightDismiss=false.',
         presentation:
           "Surface: 'popover' (anchored), 'bottom-sheet' (modal BottomSheet), or 'adaptive' (BottomSheet on a coarse pointer on a compact screen, popover elsewhere); chosen on open, kept until close.",
+        padding: 'surface padding, spacing scale (0-10), like Card/Stack padding; 0 for a flush surface whose content owns its edges; a theme padding on the target replaces it',
+        role: 'ARIA role of the wrapper; dialog for dialog-style popovers, none when content has its own role (menu, listbox)',
+        isModal: 'sets aria-modal on a dialog-style popover; only with role dialog',
       },
     },
   ],

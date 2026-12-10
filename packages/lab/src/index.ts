@@ -334,7 +334,10 @@ export * from './CircularProgress';
 // ListInput — compact editor for short collections of simple records
 export * from './ListInput';
 
-export {useTableInfinityVirtualization} from './TableInfinity/useTableInfinityVirtualization';
+export {
+  useTableInfinityVirtualization,
+  type TableInfinityOptions,
+} from './TableInfinity/useTableInfinityVirtualization';
 export {
   useTableInfinityMeasuredRows,
   type TableInfinityMeasuredRows,
@@ -461,3 +464,10 @@ export {
   type UseTableServerPaginationConfig,
   type UseTableServerPaginationResult,
 } from './TableServerPagination/useTableServerPagination';
+
+export {
+  useTablePrefetch,
+  type TablePrefetchRequest,
+  type TablePrefetchTrigger,
+  type UseTablePrefetchOptions,
+} from './TablePrefetch/useTablePrefetch';
