@@ -2487,10 +2487,11 @@ jobs:
   # component takes no new Effect; an Effect added in a hook needs its reason
   # comment directly above it; a hook that held no Effect at the merge base
   # must be on the record's approved-hook list. It runs the base's copy of
-  # the script and reads the base's record, so a pull request that leaves this
-  # workflow unchanged cannot change the check or the list that judge it; only
-  # the pull request that adds the script runs its own copy. The test join
-  # fails when it fails.
+  # the script, or main's tip copy when the base's predates main's list, and
+  # takes the approved hooks from the base's record and main's tip; a pull
+  # request that leaves this workflow unchanged cannot change the check or the
+  # list that judge it. Only the pull request that adds the script runs its
+  # own copy. The test join fails when it fails.
   no-new-effects:
     needs: [admission, heavy-ci]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && needs.admission.result == 'success' && github.event_name == 'pull_request') }}
@@ -2534,9 +2535,30 @@ jobs:
           # The parser only, at the lockfile's exact version, with no install scripts.
           ts_version=$(sed -nE 's/^  typescript@([0-9][0-9.]*):$/\1/p' pnpm-lock.yaml | head -1)
           npm install --prefix "$RUNNER_TEMP/ts" --no-save --ignore-scripts --no-audit --no-fund --loglevel=error "typescript@$ts_version"
+          # The approved hooks come from the base and from main's tip, never the head. A release branch is cut
+          # from an older commit, so main's tip adds an approval the branch lacks. If main's record cannot be read,
+          # the base's list stands alone, which is stricter.
+          record_main=()
+          if git fetch --no-tags --depth=1 origin refs/heads/main:refs/remotes/origin/main &&
+            git show origin/main:docs/architecture/react-component-runtime.md > "$RUNNER_TEMP/record-main.md"; then
+            record_main=(--record-main "$RUNNER_TEMP/record-main.md")
+          else
+            echo "::warning title=No new Effects::main's react-component-runtime record could not be read; the approved hooks come from the base alone."
+          fi
+          # A base cut before this list was read (a release branch) has a copy that ignores --record-main. Main's tip
+          # copy reads it; main's tip is not the pull request's, so it keeps the guarantee above.
+          if [ "${#record_main[@]}" -gt 0 ] && [ -z "$bootstrap" ] && ! grep -q -- '--record-main' "$script"; then
+            if git show origin/main:.github/scripts/no-new-effects.mjs > "$RUNNER_TEMP/no-new-effects-main.mjs" &&
+              grep -q -- '--record-main' "$RUNNER_TEMP/no-new-effects-main.mjs"; then
+              script=$RUNNER_TEMP/no-new-effects-main.mjs
+              echo "No new Effects: the base's copy of this check predates main's approved-hook list, so this run uses main's copy." | tee -a "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::warning title=No new Effects::the base's copy of this check ignores main's approved hooks, and main's copy could not be read; the approved hooks come from the base alone."
+            fi
+          fi
           node "$script" --base "$MERGE_BASE" --head "$HEAD_SHA" \
             --typescript "$RUNNER_TEMP/ts" \
-            --record docs/architecture/react-component-runtime.md \
+            --record docs/architecture/react-component-runtime.md "${record_main[@]}" \
             --out "$RUNNER_TEMP/no-new-effects.json" $bootstrap
       - name: Keep the flagged sites
         if: always()
