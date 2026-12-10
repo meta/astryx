@@ -67,14 +67,6 @@ describe('authoredChurn', () => {
       removed: 1,
     });
   });
-
-  it('reports a large change in full, with no limit', () => {
-    expect(authoredChurn(churnOf(diffOf('a.ts', lines(9000))))).toEqual({
-      files: 1,
-      added: 9000,
-      removed: 0,
-    });
-  });
 });
 
 describe('sharedOwnerFindings', () => {

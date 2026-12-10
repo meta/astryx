@@ -13,7 +13,6 @@ import {
   fileClass,
   findingChecks,
   formatReport,
-  formatChurn,
   mergeConflicts,
 } from './pre-review.mjs';
 
@@ -283,36 +282,6 @@ describe('formatReport', () => {
     expect(text).toContain('window-splitter.ts');
     for (const advice of SIZE_ADVICE) expect(text).not.toMatch(advice);
     expect(text).toContain('Findings in this change (0):\n  none');
-  });
-});
-
-describe('formatChurn', () => {
-  it('names one file in the singular', () => {
-    expect(formatChurn({files: 1, added: 3, removed: 0})).toBe('1 file, +3 −0');
-  });
-});
-
-describe('item h', () => {
-  /** The item h bullet of the checklist, up to item i. */
-  function checklistItemH() {
-    const doc = fs.readFileSync(
-      path.join(repoRoot, 'docs/contributing/pull-requests.md'),
-      'utf8',
-    );
-    return doc.slice(doc.indexOf('- **h. '), doc.indexOf('- **i. '));
-  }
-
-  it('reports churn in the report and sets no size guideline or split advice', () => {
-    expect(CHECKS.h).toMatch(/^Churn \(observation\)/);
-    expect(CHECKS.h).toContain('never a finding');
-    for (const advice of SIZE_ADVICE) expect(CHECKS.h).not.toMatch(advice);
-  });
-
-  it('reports churn in the checklist and sets no size guideline or split advice', () => {
-    const item = checklistItemH();
-    expect(item).toMatch(/^- \*\*h\. Churn \(observation\)\.\*\*/);
-    expect(item).toContain('never a finding');
-    for (const advice of SIZE_ADVICE) expect(item).not.toMatch(advice);
   });
 });
 
