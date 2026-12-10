@@ -161,10 +161,7 @@ governs them in a touch presentation.
   later than 100ms after its exit duration elapses, whether or not the browser
   reports the end of its exit. That includes a page that disables animations and
   transitions, and a surface that opens and closes in the same update.
-- **FR10 — Reduced motion closes at once.** Under
-  `prefers-reduced-motion: reduce`, a dialog or layer surface in a pointer
-  presentation closes at once, whatever its kind's exit duration
-  (`design:reduced-motion` DR3, DR4).
+- **FR10 — Reduced motion cross-fades the close.** Under reduced motion, a dialog or layer surface in a pointer presentation closes with a cross-fade of 200 ms or less, whatever its kind's exit duration (`design:reduced-motion` DR2, DR4). FR10 gap: it closes at once today.
 - **FR11 — Content stays while it leaves.** A leaving surface keeps showing the
   content it showed when its close began until it is hidden: a hover card's
   content, a menu's open sub-menu, and a selector's search query stay on screen
@@ -243,9 +240,7 @@ governs them in a touch presentation.
   curve at every `character`; a spring-driven exit plays its own exit role and
   a CSS part beside it takes the spring's settle time (FR3, FR4a); and an exit
   duration set as a reference to a tempo-scaled token follows `tempo` (FR5).
-- `design:reduced-motion`: no claim changes. Under reduced motion a pointer
-  presentation's exit completes at once (DR3, FR10), and a touch presentation's
-  exit cross-fades through `spec:AST-094` FR8 (DR2).
+- `design:reduced-motion`: no claim changes. Under reduced motion a pointer presentation's exit cross-fades (DR2, FR10), as a touch presentation's exit does through `spec:AST-094` FR8.
 - `design:motion` (draft): exits apply DR1, DR2, and DR5. This record holds the
   exit tokens and behavior that its content boundary leaves to other records.
 - `component:Dialog`: its `visibility` concept (open, closed) gains a leaving
@@ -282,7 +277,7 @@ governs them in a touch presentation.
 | FR7      | Unit tests                                                                                                  | Controlled and uncontrolled closes                                                                                                                                                | A callback or `isOpen` waits for the exit                                                                                                                                                |
 | FR8      | Unit and real-browser tests                                                                                 | Reopen during an exit, unmount during an exit, `Activity` hidden during an exit                                                                                                   | The surface disappears and reappears, or stays after unmount                                                                                                                             |
 | FR9      | Unit test with a suppressed end event; real-browser test with animations and transitions disabled page-wide | Open and close in one update; page-wide `transition: none`; no end event                                                                                                          | The surface is present more than 100ms after its exit duration                                                                                                                           |
-| FR10     | Real-browser test with reduced motion emulated, fine primary pointer                                        | Each kind turned on                                                                                                                                                               | An exit plays                                                                                                                                                                            |
+| FR10     | Real-browser test with reduced motion emulated, fine primary pointer                                        | Each kind turned on                                                                                                                                                               | An exit that travels, or a fade over 200 ms; a close at once pins FR10's gap                                                                                                             |
 | FR11     | Real-browser frame sampling during an exit                                                                  | A hover card, a menu with an open sub-menu, a selector with a search query                                                                                                        | The leaving surface shows other content, or none, before it is hidden                                                                                                                    |
 | FR12     | Token default tests, theme template inventory test, token documentation check                               | Defaults; the `BottomSheet` closing curve                                                                                                                                         | A default drifts, or `BottomSheet` restates the curve                                                                                                                                    |
 | FR13     | Real-browser test                                                                                           | A toast action pressed, and a toast dismissed, during a dialog exit; the same toast after the dialog is hidden                                                                    | The toast ignores input or fades with the dialog during the exit, or loses its entries or timers when the dialog is hidden                                                               |

@@ -33,6 +33,7 @@ import type {
   HeaderCellRenderProps,
   BodyCellRenderProps,
   ScrollWrapperRenderProps,
+  TableRenderContext,
 } from '../../types';
 import {resolveColumnFloorWidths} from '../../columnUtils';
 import {
@@ -788,9 +789,14 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
 
       transformScrollWrapper(
         props: ScrollWrapperRenderProps,
+        context?: TableRenderContext,
       ): ScrollWrapperRenderProps {
-        // No pinned edges → nothing to gate; leave the wrapper untouched.
-        if (!stateRef.current.hasStart && !stateRef.current.hasEnd) {
+        // Children mode pins no cell, so the wrapper keeps its fade and gets
+        // no shadow. With no pinned edges there is nothing to gate either.
+        if (
+          context?.mode === 'children' ||
+          (!stateRef.current.hasStart && !stateRef.current.hasEnd)
+        ) {
           return props;
         }
         // Compose with any ref a prior plugin (e.g. virtualization) set on the

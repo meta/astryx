@@ -141,9 +141,14 @@ const styles = stylex.create({
     // Override browser default [popover] background (canvas color)
     backgroundColor: 'transparent',
   },
-  // Fixed positioning mode
+  // The coordinates are physical viewport coordinates. The browser's popover
+  // style sets every inset to 0. Then a right-to-left page ignores `left`. A
+  // vertical writing mode centers the box. Release all four physical insets.
+  // StyleX compiles `insetBlockStart` and `insetBlockEnd` to `top` and
+  // `bottom`, so logical longhands miss `right` in a vertical writing mode.
   fixed: {
     position: 'fixed',
+    inset: 'auto',
   },
   // Margins on the placement axis: the anchor clearance on the edge facing
   // the anchor, the viewport gutter on the far edge (spec:AST-059 FR1, FR6).

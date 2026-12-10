@@ -61,6 +61,7 @@ export const docs = {
           name: 'content',
           type: 'ReactNode',
           description: 'Tooltip content, typically short text.',
+          required: true,
           slotElements: [
             {
               __element: 'Text',

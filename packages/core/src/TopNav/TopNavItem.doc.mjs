@@ -24,6 +24,27 @@ export const docs = {
       description: 'Navigation target URL.',
     },
     {
+      name: 'target',
+      type: 'string',
+      description: 'Where to open the linked document.',
+    },
+    {
+      name: 'rel',
+      type: 'string',
+      description: 'Link relationship.',
+    },
+    {
+      name: 'download',
+      type: 'string | boolean',
+      description:
+        'Causes the browser to download the linked URL. A string suggests the file name.',
+    },
+    {
+      name: 'referrerPolicy',
+      type: 'HTMLAttributeReferrerPolicy',
+      description: 'Referrer policy for the link.',
+    },
+    {
       name: 'isSelected',
       type: 'boolean',
       description: 'Whether this nav item is currently selected. Sets aria-current="page" and applies highlighted styles.',
@@ -40,6 +61,13 @@ export const docs = {
       type: 'boolean',
       description: 'Renders the item as a square icon-only element. When true, label becomes the aria-label and visible text is hidden. Requires icon to be set.',
       default: 'false',
+    },
+    {
+      name: 'size',
+      type: "'sm' | 'md' | 'lg'",
+      description:
+        'Size of the item in the drawer, where it sets height and padding. No effect in the horizontal bar.',
+      default: "'md'",
     },
     {
       name: 'icon',

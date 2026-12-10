@@ -9,6 +9,7 @@
 
 export {DateRangeInput} from './DateRangeInput';
 export type {
+  DateRangeInputPresentation,
   DateRangeInputProps,
   DateRangeInputSize,
   DateRangeInputStatus,

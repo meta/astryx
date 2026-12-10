@@ -23,6 +23,7 @@ export const docs = {
       name: 'title',
       type: 'ReactNode',
       description: 'Dialog title, rendered inside the focusable h2 (receives focus on open; its text content labels the dialog via aria-labelledby unless the Dialog has an explicit aria-label/aria-labelledby). Keep it inline, non-interactive, and non-empty.',
+      required: true,
     },
     {
       name: 'subtitle',
