@@ -115,13 +115,13 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ### Representative states
 
-| State                       | Required invariant                                               | Allowed variation |
-| --------------------------- | ---------------------------------------------------------------- | ----------------- |
-| Prefix text + TextInput     | One row; outer corners only; input named by group and own label. | Size.             |
-| Input + Button suffix       | Button full height, square toward the input.                     | Variant.          |
-| With description and status | Group and inputs described by both; message detached below.      | —                 |
-| Hidden label                | Label visually hidden; still names the group.                    | —                 |
-| Member rejection            | Its message shows below the row as an `error` status.            | Group `status`.   |
+| State                       | Required invariant                                                                                                                          | Allowed variation |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| Prefix text + TextInput     | One row; outer corners only; input named by group and own label.                                                                            | Size.             |
+| Input + Button suffix       | Button full height, square toward the input.                                                                                                | Variant.          |
+| With description and status | Group and inputs described by both; message detached below.                                                                                 | —                 |
+| Hidden label                | Label visually hidden; still names the group.                                                                                               | —                 |
+| Member rejection            | Its message shows below the row as an `error` status, except a rejection that `spec:AST-118` FR7 leaves to the member's own `error` status. | Group `status`.   |
 
 ### Transformation and precedence order
 
