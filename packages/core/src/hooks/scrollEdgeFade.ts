@@ -34,10 +34,8 @@ const STOPS =
 // an overlay scrollbar), so a scrollbar's arrows and thumb stay crisp.
 // Each classic scrollbar's thickness plus the border beyond it, and the width
 // the fade spans.
-const BAR_X =
-  'calc(var(--_scroll-bar-x, 0px) + var(--_scroll-bar-inset-x, 0px))';
-const BAR_Y =
-  'calc(var(--_scroll-bar-y, 0px) + var(--_scroll-bar-inset-y, 0px))';
+const BAR_X = 'var(--_scroll-bar-x, 0px)';
+const BAR_Y = 'var(--_scroll-bar-y, 0px)';
 const FADE_WIDTH = `calc(100% - ${BAR_X})`;
 
 const KEEP_SCROLLBARS =
