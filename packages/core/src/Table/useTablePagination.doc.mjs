@@ -13,7 +13,9 @@ export const docs = {
   examples: [
     {
       label: 'Typed rows, one page at a time',
-      code: `interface Walk extends Record<string, unknown> { id: string; name: string; km: number }
+      code: `import type {TableColumn} from '@astryxdesign/core/Table';
+
+interface Walk extends Record<string, unknown> { id: string; name: string; km: number }
 const columns: TableColumn<Walk>[] = [{key: 'name', header: 'Name'}, {key: 'km', header: 'Km'}];
 
 const pageSize = 20;
@@ -82,9 +84,15 @@ const pageRows = walks.slice((page - 1) * pageSize, page * pageSize);
       default: "'pages'",
     },
     {
+      name: 'size',
+      type: "'sm' | 'md'",
+      description: 'Size of the Pagination controls.',
+      default: "'md'",
+    },
+    {
       name: 'position',
       type: "'below' | 'above' | 'both' | 'none'",
-      description: 'Where to render pagination controls relative to the table.',
+      description: 'Where to render pagination controls relative to the table. The controls are not rendered when there is exactly one page and hasMore is not true.',
       default: "'below'",
     },
     {
@@ -137,9 +145,15 @@ export const docsZh = {
       default: "'pages'",
     },
     {
+      name: 'size',
+      type: "'sm' | 'md'",
+      description: 'Pagination 控件的尺寸。',
+      default: "'md'",
+    },
+    {
       name: 'position',
       type: "'below' | 'above' | 'both' | 'none'",
-      description: '分页控件相对于表格的渲染位置。',
+      description: '分页控件相对于表格的渲染位置。只有一页且 hasMore 不为 true 时，不渲染分页控件。',
       default: "'below'",
     },
   ],
@@ -155,7 +169,8 @@ export const docsDense = {
     totalItems: 'Total items across all pages.',
     pageSize: 'Items per page. Default 10.',
     variant: "Pagination variant: 'pages'|'count'|'compact'|'dots'|'none'.",
-    position: "Render position: 'below'|'above'|'both'|'none'.",
+    size: "Pagination size: 'sm'|'md'. Default 'md'.",
+    position: "Render position: 'below'|'above'|'both'|'none'. Not rendered for exactly one page w/o hasMore.",
     label: "Accessible name for the nav landmark; position='both' emits '<label> (top)' / '<label> (bottom)'.",
   },
 };

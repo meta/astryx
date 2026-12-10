@@ -35,7 +35,7 @@ export const docs = {
       name: 'mobileNavId',
       type: 'string | undefined',
       description:
-        'DOM id of the mobile navigation drawer, set by AppShell. Point aria-controls of a custom toggle at this so screen-reader users know which element the toggle expands. Undefined outside an AppShell that manages the drawer.',
+        'DOM id of the mobile navigation drawer, set by AppShell. Point aria-controls of a custom toggle at this so screen-reader users know which element the toggle expands. Undefined outside an AppShell. Inside one it is always set, also when AppShell does not own the drawer, so check isMobileNavEnabled before you point aria-controls at it.',
     },
     {
       name: 'toggleMobileNav',
@@ -118,7 +118,7 @@ export const docsDense = {
       'viewport below AppShell mobile nav breakpoint? Use to sync AppShell-adjacent mobile UI',
     isMobileNavOpen: 'AppShell-managed mobile nav drawer open?',
     mobileNavId:
-      'DOM id of the drawer; point custom toggle aria-controls at it',
+      'DOM id of the drawer; point custom toggle aria-controls at it. Undefined only outside AppShell; always set inside, so check isMobileNavEnabled first',
     toggleMobileNav: 'toggle drawer; no-op when mobile nav disabled',
     openMobileNav: 'open drawer; no-op when mobile nav disabled',
     closeMobileNav: 'close drawer',

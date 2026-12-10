@@ -36,7 +36,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Two layers work together: raw size tokens (--font-size-xs ... --font-size-5xl) form the geometric scale, and semantic type scale tokens (--text-heading-1-size, --text-body-leading, etc.) reference them by var(). Themes override the entire scale by adjusting base and ratio in defineTheme; all semantic tokens recompute automatically.',
+          text: 'Two layers work together: raw size tokens (--font-size-4xs ... --font-size-5xl) form the geometric scale, and semantic type scale tokens (--text-heading-1-size, --text-body-leading, etc.) reference them by var(). Themes override the entire scale by adjusting base and ratio in defineTheme; all semantic tokens recompute automatically.',
         },
       ],
     },
@@ -92,11 +92,12 @@ export const docs = {
           type: 'code',
           lang: 'tsx',
           label: 'Next.js: next/font in app/layout.tsx',
-          code: `import {Geist} from 'next/font/google';
+          code: `import type {ReactNode} from 'react';
+import {Geist} from 'next/font/google';
 
 const geist = Geist({subsets: ['latin'], variable: '--font-geist-sans'});
 
-export default function RootLayout({children}) {
+export default function RootLayout({children}: {children: ReactNode}) {
   return (
     <html lang="en" className={geist.variable}>
       <body>{children}</body>
@@ -109,6 +110,7 @@ export default function RootLayout({children}) {
           lang: 'tsx',
           label: "Next.js: the theme names the font's variable",
           code: `defineTheme({
+  name: 'brand',
   typography: {
     body: {family: 'var(--font-geist-sans)', fallbacks: 'system-ui, sans-serif'},
   },
@@ -116,7 +118,7 @@ export default function RootLayout({children}) {
         },
         {
           type: 'prose',
-          text: "Always pair a webfont with a real fallback stack (metric-similar system fonts plus a generic) so text stays readable before the font loads and wherever it never does: defineTheme({typography: {heading: {family: 'Fraunces', fallbacks: 'Georgia, serif'}}}).",
+          text: "Always pair a webfont with a real fallback stack (metric-similar system fonts plus a generic) so text stays readable before the font loads and wherever it never does: defineTheme({name: 'brand', typography: {heading: {family: 'Fraunces', fallbacks: 'Georgia, serif'}}}).",
         },
       ],
     },

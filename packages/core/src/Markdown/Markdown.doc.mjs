@@ -29,7 +29,7 @@ const anatomy = [
     name: 'Code block',
     required: false,
     description:
-      'Fenced code block; long lines wrap rather than scroll sideways. A custom code renderer replaces the default part.',
+      'Fenced code block; long lines wrap rather than scroll sideways. A fence that shows a language label and has 10 or more lines gets a collapse toggle in its header; it starts expanded. A custom code renderer replaces the default part.',
   },
   {
     name: 'Blockquote',
@@ -238,6 +238,18 @@ export const docs = {
       },
     ],
   },
+  components: [
+    {
+      name: "MarkdownPluginNodeRenderer",
+      displayName: "Markdown Plugin Node Renderer",
+      description:
+        "Renders one parsed extension node exactly as Markdown renders it, with no element of its own; import it from `@astryxdesign/core/Markdown/plugin-renderer`. When no plugin renders the node, it shows the node source, or its plugin text for a node with no source.",
+      props: [
+        {name: "plugins", type: "ReadonlyArray<MarkdownPluginEntry>", description: "The plugins the node was parsed with, as passed to Markdown.", required: true},
+        {name: "node", type: "MarkdownExtensionNode", description: "One extension node from a parse with those plugins.", required: true},
+      ],
+    },
+  ],
   usage: {
     anatomy,
     description:
@@ -390,7 +402,7 @@ const headingLinks = createMarkdownHeadingLinks({
 });
 const plugins = [headingLinks];
 
-function Guide({source}) {
+function Guide({source}: {source: string}) {
   const items = useOutlineFromMarkdown(source, {plugins});
   return (
     <>
@@ -553,11 +565,13 @@ import {createMarkdownPlugin} from '@astryxdesign/core/Markdown/plugins';
 import {createMarkdownRemarkTransform} from '@astryxdesign/core/Markdown/remark';
 
 // A synchronous transform-only Remark plugin in the usual attacher shape.
+type TreeNode = {type: string; value?: string; children?: TreeNode[]};
+
 const remarkRename =
-  ({from, to}) =>
-  tree => {
-    const rename = node => {
-      if (node.type === 'text') {
+  ({from, to}: {from: string; to: string}) =>
+  (tree: TreeNode) => {
+    const rename = (node: TreeNode) => {
+      if (node.type === 'text' && node.value != null) {
         node.value = node.value.split(from).join(to);
       }
       node.children?.forEach(rename);
@@ -585,7 +599,7 @@ import {Link} from '@astryxdesign/core/Link';
 const entityPlugins = [
   {
     pattern: /\\b([A-Z][A-Z0-9]+-\\d+)\\b/g,
-    render: (match, key) => (
+    render: (match: RegExpMatchArray, key: string) => (
       <Link key={key} href={\`/entities/\${match[1]}\`}>
         {match[0]}
       </Link>
@@ -603,7 +617,13 @@ const entityPlugins = [
       code: `
 import {BlockMath, InlineMath} from 'react-katex';
 
-function MathExpression({value, display}) {
+function MathExpression({
+  value,
+  display,
+}: {
+  value: string;
+  display: 'inline' | 'block';
+}) {
   const Component = display === 'block' ? BlockMath : InlineMath;
   return <Component math={value} />;
 }

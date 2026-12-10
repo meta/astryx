@@ -4,12 +4,12 @@
  * @file Codemod: Migrate Dialog position left/right -> start/end
  * @see https://github.com/meta/astryx/pull/4568
  *
- * The Dialog `position` prop's physical `left`/`right` offsets are deprecated
- * in favor of the logical `start`/`end` offsets. `start`/`end` map to
+ * The Dialog `position` prop's physical `left`/`right` offsets are replaced
+ * by the logical `start`/`end` offsets. `start`/`end` map to
  * `inset-inline-start` / `inset-inline-end`, so they MIRROR under RTL — a
  * dialog anchored to the inline-start edge stays on the start edge in both
- * LTR and RTL. The physical `left`/`right` still work (non-breaking) but never
- * mirror and will be removed in a future major.
+ * LTR and RTL. Core 0.3.0 removed the physical `left`/`right`, and Dialog
+ * ignores them.
  *
  * This codemod rewrites the inline object-literal `position` prop on <Dialog>:
  *   <Dialog position={{left: 20, right: 40, top: 10}} />
@@ -17,9 +17,9 @@
  *   <Dialog position={{start: 20, end: 40, top: 10}} />
  *
  * It renames only the `left` -> `start` and `right` -> `end` keys inside an
- * inline object literal passed to `position`. It is OPTIONAL: `left`/`right`
- * remain valid, so consumers can adopt at their own pace. It intentionally
- * does NOT touch:
+ * inline object literal passed to `position`. A normal upgrade across 0.2.1
+ * runs it; it is left out only when `--skip-codemod` names it or `--codemod`
+ * names another codemod. It intentionally does NOT touch:
  *   - a `position` whose value is a variable/identifier (can't see the shape),
  *   - a `left`/`right` key that already coexists with a `start`/`end` key
  *     (ambiguous intent — leave for a human),
@@ -30,11 +30,9 @@ export const meta = {
   title: 'Migrate Dialog position left/right to logical start/end',
   description:
     'Rewrites <Dialog position={{left, right}}> to {{start, end}}. ' +
-    'start/end map to inset-inline-start/end and mirror under RTL; the ' +
-    'physical left/right are deprecated (still work, removed in a future ' +
-    'major). Optional — adopt at your own pace.',
+    'start/end map to inset-inline-start/end and mirror under RTL. Core ' +
+    '0.3.0 removed the physical left/right, so the rewrite is required.',
   pr: '#4568',
-  isOptional: true,
 };
 
 /** Import sources that provide the Astryx Dialog component. */

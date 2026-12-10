@@ -48,7 +48,7 @@ export const docs = {
           name: 'href',
           type: 'string',
           description:
-            'Link destination URL. Astryx-owned links and clickable surfaces block javascript:, vbscript:, and data:text/html after control-character removal, outer-whitespace trimming, and case-insensitive scheme inspection. The same rule covers native anchors, custom routers, Markdown links, and every activation method. Relative paths, fragments, protocol-relative URLs, HTTP(S), mailto, tel, safe custom schemes, and accepted downloads keep their existing behavior. A rejected destination renders inertly without invoking a custom router. There is no bypass prop; exceptional behavior requires caller-owned custom rendering outside this guarantee. Images and other resource URLs have separate policies.',
+            'Link destination URL. Astryx-owned links and clickable surfaces block javascript:, vbscript:, and data:text/html after control-character removal, outer-whitespace trimming, and case-insensitive scheme inspection. The same rule covers native anchors, custom routers, Markdown links, and every activation method. Relative paths, fragments, protocol-relative URLs, HTTP(S), mailto, tel, safe custom schemes, and accepted downloads keep their existing behavior. A rejected destination renders inertly without invoking a custom router. There is no bypass prop; exceptional behavior requires caller-owned custom rendering outside this guarantee. Images and other resource URLs have separate policies. When omitted, Link renders a link-styled `<button type="button">` for use with onClick, and isExternalLink then has no effect.',
         },
         {
           name: 'hasUnderline',
@@ -80,7 +80,7 @@ export const docs = {
           name: 'target',
           type: 'string',
           description:
-            'Where to open linked document. target="_blank" automatically adds noopener noreferrer.',
+            'Where to open linked document. target="_blank" automatically adds noopener noreferrer. Ignored (forced to _blank) when isExternalLink is set.',
         },
         {
           name: 'rel',
@@ -255,7 +255,8 @@ export const docsZh = {
         {
           name: 'href',
           type: 'string',
-          description: '链接目标 URL',
+          description:
+            '链接目标 URL。Astryx 自有的链接和可点击表面在去除控制字符、裁剪首尾空白并不区分大小写地检查协议后，会阻止 javascript:、vbscript: 和 data:text/html。该规则同样适用于原生锚点、自定义路由、Markdown 链接以及所有激活方式。相对路径、片段、协议相对 URL、HTTP(S)、mailto、tel、安全的自定义协议以及被接受的下载保持原有行为。被拒绝的目标会以惰性方式渲染，不会调用自定义路由。没有绕过此规则的属性；特殊行为需要由调用方在此保证之外自行渲染。图片和其他资源 URL 适用单独的策略。省略时，Link 渲染为链接样式的 `<button type="button">`，配合 onClick 使用，此时 isExternalLink 不起作用。',
         },
         {
           name: 'hasUnderline',
@@ -285,7 +286,7 @@ export const docsZh = {
           name: 'target',
           type: 'string',
           description:
-            '链接文档的打开位置。target="_blank" 会自动添加 noopener noreferrer。',
+            '链接文档的打开位置。target="_blank" 会自动添加 noopener noreferrer。设置 isExternalLink 时忽略此项（强制为 _blank）。',
         },
         {
           name: 'rel',
@@ -327,7 +328,8 @@ export const docsZh = {
         {
           name: 'component',
           type: 'LinkComponentType',
-          description: '用于所有链接元素的组件',
+          description:
+            '用于所有链接元素的组件。它按 Link `href` 属性所述的共享导航规则接收被接受的 `href` 和 `to` 值。受支持的结构化目标（包括其 `protocol`）会在不改变对象标识的情况下检查。若任一传入的目标被拒绝，Astryx 会渲染惰性内容而不调用此组件；它不会传入 undefined，也不会回退到另一个目标。',
           required: true,
         },
         {
@@ -392,13 +394,13 @@ export const docsDense = {
       propDescriptions: {
         as: 'Custom component to render instead of <a>',
         label: 'Accessible label (aria-label). Only for non-text content like icon-only links.',
-        href: 'Link destination URL. Shared rule blocks javascript:, vbscript:, data:text/html after scheme normalization on every Astryx-owned navigation path. Ordinary URLs, fragments, safe custom schemes, and accepted downloads are preserved. Rejected => inert, no custom router. No bypass prop; exceptional caller-owned rendering is outside the guarantee. Image/resource policy is separate.',
+        href: 'Link destination URL. Shared rule blocks javascript:, vbscript:, data:text/html after scheme normalization on every Astryx-owned navigation path. Ordinary URLs, fragments, safe custom schemes, and accepted downloads are preserved. Rejected => inert, no custom router. No bypass prop; exceptional caller-owned rendering is outside the guarantee. Image/resource policy is separate. Omitted => link-styled <button type="button"> (use onClick); isExternalLink has no effect.',
         hasUnderline: 'Always show underline',
         isDisabled: 'Disables link: no navigation or onClick; keeps Tab stop; announced as disabled',
         isExternalLink: 'Opens new tab w/ external icon and safe rel tokens',
         newTabLabel: 'SR text announcing an external link opens in a new tab',
         target:
-          'Where to open linked document. target="_blank" auto-adds noopener noreferrer.',
+          'Where to open linked document. target="_blank" auto-adds noopener noreferrer. Forced to _blank by isExternalLink.',
         rel: 'Link relationship tokens. noopener noreferrer are merged for target="_blank".',
         onClick: 'Click event handler',
         tooltip: 'Tooltip text on hover',
