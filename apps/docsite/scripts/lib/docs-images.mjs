@@ -16,7 +16,34 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {RETINA_IMAGE_RE, imageSize} from './blog-images.mjs';
+
+/** The repository's root ignore file. */
+const REPO_GITIGNORE = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../../../../.gitignore',
+);
+
+/**
+ * The file names the repository's ignore file names exactly (a line with no
+ * slash and no wildcard), such as the `.DS_Store` and `Thumbs.db` an
+ * operating system writes into a folder someone opens. Nobody authors such a
+ * file, so the orphan check passes over it; every other file, dotfiles
+ * included, is checked. No ignore file means no names.
+ * @param {string} [gitignore]
+ * @returns {Set<string>}
+ */
+export function ignoredFileNames(gitignore = REPO_GITIGNORE) {
+  if (!fs.existsSync(gitignore)) return new Set();
+  return new Set(
+    fs
+      .readFileSync(gitignore, 'utf8')
+      .split(/\r?\n/)
+      .map(line => line.trim())
+      .filter(line => line !== '' && !/[#!/*?[\]\\]/.test(line)),
+  );
+}
 
 /** Where the docs' image files live, below `public`, and their site prefix. */
 export const DOCS_IMAGES_DIR = 'docs-images';
@@ -80,12 +107,18 @@ export function isAnimated(bytes) {
  * Throws one error listing every problem: a missing or unreadable file, an
  * animated one, an `@2x` file with an odd dimension, a dark file whose
  * density or pixel size differs from its light one, and a file in the folder
- * that no image names.
+ * that no image names, dotfiles included (only names the repository ignores
+ * are passed over).
  * @param {string} publicDir the docsite's `public` directory
  * @param {DocImageUse[]} uses
+ * @param {Set<string>} [ignored] file names the orphan check passes over
  * @returns {Record<string, {width: number, height: number}>} CSS size by site path
  */
-export function collectDocImages(publicDir, uses) {
+export function collectDocImages(
+  publicDir,
+  uses,
+  ignored = ignoredFileNames(),
+) {
   /** @type {string[]} */
   const problems = [];
   /** @type {Record<string, {width: number, height: number}>} */
@@ -171,6 +204,7 @@ export function collectDocImages(publicDir, uses) {
         walk(full);
         continue;
       }
+      if (ignored.has(entry.name)) continue;
       const site =
         '/' + path.relative(publicDir, full).split(path.sep).join('/');
       if (!named.has(site)) {

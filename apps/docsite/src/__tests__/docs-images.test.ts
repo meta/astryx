@@ -16,6 +16,7 @@ import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 import {
   collectDocImages,
   docImageUses,
+  ignoredFileNames,
   isAnimated,
 } from '../../scripts/lib/docs-images.mjs';
 
@@ -215,6 +216,20 @@ describe('collectDocImages', () => {
       expect(() => collectDocImages(publicDir, uses())).toThrow(message);
     });
   }
+
+  it("passes over a file name the repository ignores, such as Finder's .DS_Store, but not another dotfile", () => {
+    expect(ignoredFileNames()).toContain('.DS_Store');
+    write('/docs-images/pics/a.png', png(10, 10));
+    write('/docs-images/pics/.DS_Store', Buffer.from('finder metadata'));
+    const uses = [{src: '/docs-images/pics/a.png', where}];
+    expect(collectDocImages(publicDir, uses)).toEqual({
+      '/docs-images/pics/a.png': {width: 10, height: 10},
+    });
+    write('/docs-images/pics/.stray.png', png(10, 10));
+    expect(() => collectDocImages(publicDir, uses)).toThrow(
+      /\/docs-images\/pics\/\.stray\.png: no docs image names this file/,
+    );
+  });
 
   it('reads an animated WebP as animated', () => {
     expect(isAnimated(animatedWebp())).toBe(true);
