@@ -57,7 +57,6 @@ export default function CommentThreadInPopover() {
             <CommentThread
               comment={thread}
               currentUser={VIEWER}
-              container="card"
               onDismiss={() => setIsOpen(false)}
               onSubmit={body =>
                 setThread(current => ({

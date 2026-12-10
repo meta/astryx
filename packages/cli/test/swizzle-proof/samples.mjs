@@ -10,6 +10,14 @@
  */
 
 const noop = () => {};
+
+const SAMPLE_COMMENT = {
+  id: 'margin',
+  author: {id: 'maya', name: 'Maya Chen'},
+  body: 'Should this say three days?',
+  createdAt: '2026-09-30T19:00:00Z',
+};
+
 const ref = () => ({current: null});
 const weightedDot = {
   name: 'swizzle-proof-dot',
@@ -546,6 +554,84 @@ export const samples = {
     }),
   lab__CommentComposer: ({C, React}) =>
     React.createElement(C, {value: '', onChange: noop, onSubmit: noop}),
+  lab__Comment: ({C, React}) =>
+    React.createElement(C, {comment: SAMPLE_COMMENT, onReact: noop}),
+  lab__CommentActions: ({C, React, mod, Pkg}) =>
+    React.createElement(
+      mod.Comment ?? Pkg.Comment,
+      {comment: SAMPLE_COMMENT, onReact: noop},
+      React.createElement(C),
+    ),
+  lab__CommentQuote: ({C, React}) =>
+    React.createElement(C, {
+      anchor: {quote: 'The final cohort completes rollout in two days.'},
+    }),
+  lab__CommentEvent: ({C, React}) =>
+    React.createElement(C, {
+      event: {
+        id: 'status',
+        label: 'Status changed to Ready for review',
+        createdAt: '2026-09-30T19:15:00Z',
+      },
+    }),
+  lab__CommentHistoryVersion: ({C, React}) =>
+    React.createElement(C, {
+      version: {
+        id: 'v1',
+        body: 'The revised rollout plan is ready for review.',
+        editedAt: '2026-09-30T18:10:00Z',
+        isCurrent: true,
+      },
+    }),
+  lab__CommentComposerFooter: ({C, React, mod, Pkg}) =>
+    React.createElement(
+      mod.CommentComposer ?? Pkg.CommentComposer,
+      {value: '', onChange: noop, onSubmit: noop},
+      React.createElement(C),
+    ),
+  lab__CommentComposerEmojiButton: ({C, React, mod, Pkg}) =>
+    React.createElement(
+      mod.CommentComposer ?? Pkg.CommentComposer,
+      {value: '', onChange: noop, onSubmit: noop},
+      React.createElement(
+        mod.CommentComposerFooter ?? Pkg.CommentComposerFooter,
+        null,
+        React.createElement(C, null, React.createElement('span', null, '🎉')),
+      ),
+    ),
+  lab__useCommentThread: ({React, mod, Pkg}) => {
+    function Sample() {
+      const {replies} = mod.useCommentThread();
+      return React.createElement('span', null, `${replies.length} replies`);
+    }
+    return React.createElement(
+      mod.CommentThread ?? Pkg.CommentThread,
+      {comment: SAMPLE_COMMENT},
+      React.createElement(Sample),
+    );
+  },
+  lab__useCommentComposer: ({React, mod, Pkg}) => {
+    function Sample() {
+      const {value} = mod.useCommentComposer();
+      return React.createElement('span', null, value);
+    }
+    return React.createElement(
+      mod.CommentsProvider ?? Pkg.CommentsProvider,
+      {onSubmit: noop},
+      React.createElement(Sample),
+    );
+  },
+  lab__useCommentHistory: ({React, mod, Pkg}) => {
+    function Sample() {
+      const {canOpen} = mod.useCommentHistory();
+      return React.createElement('span', null, canOpen ? 'History' : '');
+    }
+    return React.createElement(
+      mod.CommentsProvider ?? Pkg.CommentsProvider,
+      {loadVersions: () => []},
+      React.createElement(Sample),
+    );
+  },
   lab__CommentThread: ({C, React}) =>
     React.createElement(
       'div',

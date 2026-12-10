@@ -6,28 +6,31 @@
  * @file CommentComposer.tsx
  * @input Uses React, StyleX, ChatComposer, ChatComposerInput, ChatSendButton,
  *   Popover, IconButton, Card, EmojiPicker, Typeahead's static source
- * @output Exports CommentComposer and CommentComposerProps, and the internal
- *   CommentComposerBase the Comments family's threads use
+ * @output Exports CommentComposer, CommentComposerFooter,
+ *   CommentComposerEmojiButton, useCommentComposer and their types, and the
+ *   internal CommentComposerBase the family's threads and comments use
  * @position A comment's two-row composer: the input (growing to five lines,
- *   with typeahead triggers and pasted or dropped images) above small attach
- *   and emoji buttons and Post. Used standalone, by Comments for new
- *   comments, and by CommentThread for replies and edits.
+ *   with typeahead triggers and pasted or dropped images) above its footer
+ *   and Post. Standalone it is controlled; inside a CommentsProvider it is
+ *   the new-comment composer, and inside a CommentThread the reply composer.
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/lab/src/Comments/index.ts (exports)
  * - /packages/lab/src/Comments/CommentComposer.doc.mjs
+ * - /packages/lab/src/Comments/CommentComposerFooter.doc.mjs
+ * - /packages/lab/src/Comments/CommentComposerEmojiButton.doc.mjs
  */
 
 import {
+  type CSSProperties,
+  type ReactNode,
+  type Ref,
   useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
-  type CSSProperties,
-  type ReactNode,
-  type Ref,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {BaseProps} from '@astryxdesign/core';
@@ -36,45 +39,57 @@ import {Card} from '@astryxdesign/core/Card';
 import {
   ChatComposer,
   ChatComposerInput,
-  ChatSendButton,
   type ChatComposerInputHandle,
   type ChatComposerTrigger,
   type ChatComposerTriggerItem,
+  ChatSendButton,
 } from '@astryxdesign/core/Chat';
 import {Icon} from '@astryxdesign/core/Icon';
 import {IconButton} from '@astryxdesign/core/IconButton';
 import {HStack, StackItem, VStack} from '@astryxdesign/core/Layout';
-import {Popover} from '@astryxdesign/core/Popover';
 import {Text} from '@astryxdesign/core/Text';
 import {createStaticSource} from '@astryxdesign/core/Typeahead';
 import {radiusVars, spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
 import {mergeProps, themeProps} from '@astryxdesign/core/utils';
 import {useTranslator} from '@astryxdesign/core/i18n';
-import {EmojiPicker} from '../EmojiPicker';
 import {agentToken} from './CommentMarkdown';
 import {
+  AvatarSpacer,
+  CommentAvatarFrame,
   ErrorBanner,
+  type ErrorBannerContent,
   MetadataActionLink,
   MetadataSeparator,
   QuotedPassage,
-  type ErrorBannerContent,
 } from './CommentParts';
-import {CommentIcon} from './icons';
-import {appendDraftBlock, appendDraftInline, imagesToMarkdown} from './utils';
+import {useOptionalCommentsContext} from './CommentsScope';
+import {useOptionalCommentThreadContext} from './CommentThreadContext';
+import {
+  appendDraftBlock,
+  appendDraftInline,
+  imagesToMarkdown,
+  replyComposerId,
+} from './utils';
 import type {
   CommentAgentCommand,
   CommentAnchor,
   CommentComposerContext,
-  CommentComposerRenderProps,
   CommentHighlightColor,
   CommentUploadedImage,
 } from './types';
+import {ComposerContext, type ComposerScope} from './useCommentComposer';
+import {CommentComposerFooter} from './CommentComposerFooter';
 
 const styles = stylex.create({
   // Concentric with the composer: its container radius less its compact
   // padding is the inner radius.
   quoteCard: {
     borderRadius: radiusVars['--radius-inner'],
+  },
+  // A reply composer sits a wide gap under the thread's last row; the rows
+  // above it already keep a narrow one.
+  replyRow: {
+    marginBlockStart: `calc(${spacingVars['--spacing-8']} - ${spacingVars['--spacing-2']})`,
   },
 });
 
@@ -85,12 +100,6 @@ const COMPOSER_RADIUS_STYLE: CSSProperties & Record<`--${string}`, string> = {
   '--_chat-composer-radius': radiusVars['--radius-container'],
 };
 
-/* The picker's width is the Popover's, which the Popover clamps to the room
-   beside its trigger; the picker fills whatever it gets. */
-const PICKER_WIDTH = `calc(${spacingVars['--spacing-8']} * 11)`;
-
-/* Clicks on these keep their own meaning inside the composer; a click anywhere
-   else in it focuses the input. */
 const COMPOSER_CONTROL_SELECTOR = [
   'a[href]',
   'button',
@@ -179,7 +188,7 @@ function useAgentCommandTrigger(
   }, [agents, agentsLabel, noAgentsText]);
 }
 
-/** Props the family's threads pass to their composers. */
+/** Props the family's threads and comments pass to their composers. */
 export interface CommentComposerBaseProps {
   value: string;
   onChange: (value: string) => void;
@@ -202,13 +211,12 @@ export interface CommentComposerBaseProps {
     readonly CommentUploadedImage[] | Promise<readonly CommentUploadedImage[]>;
   triggers: readonly ChatComposerTrigger[];
   agentCommands: readonly CommentAgentCommand[];
-  hasEmojiPicker: boolean;
-  controls?: ReactNode;
+  /** The footer's content; the default footer holds the attach button. */
+  children?: ReactNode;
   /** Focuses the input whenever it changes, e.g. when Reply opens it. */
   focusKey?: string;
   /** Reports an upload in flight, so a thread can hold its other actions. */
   onActionPendingChange?: (isPending: boolean) => void;
-  renderComposer?: (props: CommentComposerRenderProps) => ReactNode;
   rootRef?: Ref<HTMLElement>;
   rootProps?: Omit<BaseProps<HTMLElement>, 'onChange' | 'onSubmit'>;
 }
@@ -217,12 +225,11 @@ export interface CommentComposerBaseProps {
 export function CommentComposerBase({
   anchor,
   agentCommands,
+  children,
   context,
   contextLabel,
-  controls,
   error,
   focusKey,
-  hasEmojiPicker,
   highlightColor,
   isSubmitting,
   label,
@@ -234,7 +241,6 @@ export function CommentComposerBase({
   onSubmit,
   onUploadImages,
   placeholder,
-  renderComposer,
   rootProps,
   rootRef,
   triggers: hostTriggers,
@@ -273,6 +279,9 @@ export function CommentComposerBase({
   });
   const imageInputRef = useRef<HTMLInputElement>(null);
   const inputRef = useRef<ChatComposerInputHandle | null>(null);
+  const composerRootRef = useRef<HTMLElement | null>(null);
+  // The caret the viewer left in the input before a picker took focus.
+  const savedCaretRef = useRef<Range | null>(null);
   // Focus lands once per `focusKey`, when the input attaches: the handle ref
   // re-attaches on commits, and the last key focused guards against a repeat.
   const focusedKeyRef = useRef<string | undefined>(undefined);
@@ -288,16 +297,26 @@ export function CommentComposerBase({
     },
     [focusKey],
   );
+  const attachRoot = useCallback(
+    (element: HTMLElement | null) => {
+      composerRootRef.current = element;
+      if (typeof rootRef === 'function') {
+        rootRef(element);
+      } else if (rootRef != null) {
+        rootRef.current = element;
+      }
+    },
+    [rootRef],
+  );
   const [actionError, setActionError] = useState<ErrorBannerContent>();
   // Counts action failures so each one mounts its own Banner: a second failure
-  // with the same words is a new occasion and is announced again (AST-086 FR6).
+  // with the same words is a new occasion and is announced again.
   const [actionErrorSerial, setActionErrorSerial] = useState(0);
   const reportActionError = (content: ErrorBannerContent) => {
     setActionError(content);
     setActionErrorSerial(serial => serial + 1);
   };
   const [isActionPending, setIsActionPending] = useState(false);
-  const [isPickerOpen, setIsPickerOpen] = useState(false);
 
   const updateActionPending = useCallback((nextPending: boolean) => {
     if (actionPendingRef.current === nextPending) {
@@ -395,6 +414,50 @@ export function CommentComposerBase({
     onSubmit(nextValue);
   };
 
+  const editableOf = () =>
+    composerRootRef.current?.querySelector<HTMLElement>(
+      '[contenteditable="true"]',
+    ) ?? null;
+  const composerScope: ComposerScope = {
+    value,
+    setValue: onChange,
+    insertText: text => {
+      const editable = editableOf();
+      const input = inputRef.current;
+      const saved = savedCaretRef.current;
+      savedCaretRef.current = null;
+      if (editable == null || input == null) {
+        onChange(appendDraftInline(latestValueRef.current, text));
+        return;
+      }
+      // Put the caret back where the viewer left it, then insert there.
+      if (saved != null && editable.contains(saved.startContainer)) {
+        const selection = editable.ownerDocument.getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(saved);
+      }
+      input.insertText(text);
+    },
+    submit: () => submitInput(latestValueRef.current),
+    isSubmitting,
+    isBusy,
+    context,
+    canUploadImages: onUploadImages != null,
+    chooseImages: () => imageInputRef.current?.click(),
+    rememberCaret: () => {
+      const editable = editableOf();
+      const selection = editable?.ownerDocument.getSelection();
+      savedCaretRef.current =
+        editable != null &&
+        selection != null &&
+        selection.rangeCount > 0 &&
+        editable.contains(selection.getRangeAt(0).startContainer)
+          ? selection.getRangeAt(0).cloneRange()
+          : null;
+    },
+    focusInput: () => inputRef.current?.focus(),
+  };
+
   const errorBanner: ErrorBannerContent | undefined =
     error != null
       ? {
@@ -405,89 +468,131 @@ export function CommentComposerBase({
         }
       : actionError;
 
-  const composer =
-    renderComposer != null ? (
-      renderComposer({
-        value,
-        onChange,
-        onSubmit,
-        placeholder,
-        isSubmitting,
-        error,
-        contextLabel,
-        context,
-        onCancel,
-      })
-    ) : (
-      <VStack gap={1} width="100%" aria-busy={isBusy || undefined}>
-        {errorBanner != null && (
-          <ErrorBanner
-            key={error != null ? 'error' : `action-${actionErrorSerial}`}
-            content={errorBanner}
-            // The Banner unmounts once the retry starts; keep focus in the input.
-            onBeforeAction={() => inputRef.current?.focus()}
-            data-composer-error="banner"
-          />
+  const {
+    xstyle,
+    className,
+    style,
+    onClick: onRootClick,
+    ...restRootProps
+  } = rootProps ?? {};
+  const isInThread = context.kind !== 'comment';
+  return (
+    <ComposerContext value={composerScope}>
+      <VStack
+        ref={attachRoot}
+        gap={2}
+        width="100%"
+        aria-busy={isBusy || undefined}
+        {...restRootProps}
+        {...mergeProps(
+          themeProps('comment-composer'),
+          stylex.props(xstyle),
+          className,
+          style,
         )}
-        <ChatComposer
-          value={value}
-          onChange={onChange}
-          onSubmit={submitInput}
-          placeholder={placeholder}
-          density="compact"
-          elevation="none"
-          style={COMPOSER_RADIUS_STYLE}
-          input={
-            <VStack gap={1} width="100%">
-              {/* The quoted passage leads the new comment, in a muted card. */}
-              {anchor != null && (
-                <Card
-                  variant="muted"
-                  elevation="none"
-                  padding={2}
-                  width="100%"
-                  xstyle={styles.quoteCard}
-                  data-composer-anchor="quote">
-                  <HStack gap={1} align="start" width="100%">
-                    <StackItem size="fill">
-                      <QuotedPassage
-                        quote={anchor.quote}
-                        highlightColor={highlightColor}
-                      />
-                    </StackItem>
-                    {onAnchorDismiss != null && (
-                      <IconButton
-                        label={t('@astryx.commentComposer.removeQuote')}
-                        tooltip={t('@astryx.commentComposer.removeQuote')}
-                        variant="ghost"
-                        size="sm"
-                        icon={<Icon icon="close" />}
-                        onClick={onAnchorDismiss}
-                      />
-                    )}
-                  </HStack>
-                </Card>
-              )}
-              <ChatComposerInput
-                handleRef={attachInput}
-                value={value}
-                onChange={onChange}
-                onSubmit={submitInput}
-                placeholder={placeholder}
-                triggers={triggers}
-                hasHistory={false}
-                pasteAsToken={false}
-                maxRows={5}
-                onFiles={onUploadImages != null ? beginImageUpload : undefined}
-                label={label ?? placeholder}
-              />
-            </VStack>
+        onClick={event => {
+          onRootClick?.(event);
+          // Inside a thread, the click stays in the composer. A press on a
+          // reply composer's empty space would otherwise reach the thread and
+          // collapse it.
+          if (isInThread) {
+            event.stopPropagation();
           }
-          footerActions={
-            <HStack gap={0.5} align="center">
-              {onUploadImages != null && (
-                <>
-                  {/* FileInput has no icon-only trigger. */}
+          const target = event.target as Element;
+          if (
+            target.closest(COMPOSER_CONTROL_SELECTOR) == null &&
+            target.closest(COMPOSER_LAYER_SELECTOR) == null
+          ) {
+            inputRef.current?.focus();
+          }
+        }}>
+        {context.kind === 'edit' && contextLabel != null && (
+          <HStack gap={1} align="center" wrap="wrap">
+            <Text type="supporting" color="secondary">
+              {contextLabel}
+            </Text>
+            {onCancel != null && (
+              <>
+                <MetadataSeparator type="supporting" />
+                <MetadataActionLink
+                  label={t('@astryx.commentComposer.cancel')}
+                  isDisabled={isBusy}
+                  onClick={onCancel}
+                />
+              </>
+            )}
+          </HStack>
+        )}
+        <VStack gap={1} width="100%" aria-busy={isBusy || undefined}>
+          {errorBanner != null && (
+            <ErrorBanner
+              key={error != null ? 'error' : `action-${actionErrorSerial}`}
+              content={errorBanner}
+              // The Banner unmounts once the retry starts; keep focus in the input.
+              onBeforeAction={() => inputRef.current?.focus()}
+              data-composer-error="banner"
+            />
+          )}
+          <ChatComposer
+            value={value}
+            onChange={onChange}
+            onSubmit={submitInput}
+            placeholder={placeholder}
+            density="compact"
+            elevation="none"
+            style={COMPOSER_RADIUS_STYLE}
+            input={
+              <VStack gap={1} width="100%">
+                {/* The quoted passage leads the new comment, in a muted card. */}
+                {anchor != null && (
+                  <Card
+                    variant="muted"
+                    elevation="none"
+                    padding={2}
+                    width="100%"
+                    xstyle={styles.quoteCard}
+                    data-composer-anchor="quote">
+                    <HStack gap={1} align="start" width="100%">
+                      <StackItem size="fill">
+                        <QuotedPassage
+                          quote={anchor.quote}
+                          highlightColor={highlightColor}
+                        />
+                      </StackItem>
+                      {onAnchorDismiss != null && (
+                        <IconButton
+                          label={t('@astryx.commentComposer.removeQuote')}
+                          tooltip={t('@astryx.commentComposer.removeQuote')}
+                          variant="ghost"
+                          size="sm"
+                          icon={<Icon icon="close" />}
+                          onClick={onAnchorDismiss}
+                        />
+                      )}
+                    </HStack>
+                  </Card>
+                )}
+                <ChatComposerInput
+                  handleRef={attachInput}
+                  value={value}
+                  onChange={onChange}
+                  onSubmit={submitInput}
+                  placeholder={placeholder}
+                  triggers={triggers}
+                  hasHistory={false}
+                  pasteAsToken={false}
+                  maxRows={5}
+                  onFiles={
+                    onUploadImages != null ? beginImageUpload : undefined
+                  }
+                  label={label ?? placeholder}
+                />
+              </VStack>
+            }
+            footerActions={
+              <>
+                {onUploadImages != null && (
+                  // FileInput has no icon-only trigger.
                   <input
                     ref={imageInputRef}
                     type="file"
@@ -503,140 +608,28 @@ export function CommentComposerBase({
                       beginImageUpload(files);
                     }}
                   />
-                  <IconButton
-                    label={t('@astryx.commentComposer.attachImages')}
-                    tooltip={t('@astryx.commentComposer.attachImages')}
-                    variant="ghost"
-                    size="sm"
-                    icon={<CommentIcon name="attach" color="inherit" />}
-                    isDisabled={isBusy}
-                    onClick={() => imageInputRef.current?.click()}
-                  />
-                </>
-              )}
-              {hasEmojiPicker && (
-                <Popover
-                  isOpen={isPickerOpen}
-                  onOpenChange={setIsPickerOpen}
-                  placement="above"
-                  alignment="start"
-                  label={t('@astryx.commentComposer.addEmoji')}
-                  // The Popover's own autofocus lands on the picker's search
-                  // field, its first control, once the Popover shows.
-                  width={PICKER_WIDTH}
-                  // The picker's headings run edge to edge.
-                  padding={0}
-                  content={
-                    isPickerOpen ? (
-                      <EmojiPicker
-                        onSelect={emoji => {
-                          onChange(
-                            appendDraftInline(latestValueRef.current, emoji),
-                          );
-                          setIsPickerOpen(false);
-                          inputRef.current?.focus();
-                        }}
-                      />
-                    ) : null
-                  }>
-                  {triggerProps => (
-                    <IconButton
-                      ref={element => triggerProps.ref(element)}
-                      label={t('@astryx.commentComposer.addEmoji')}
-                      tooltip={t('@astryx.commentComposer.addEmoji')}
-                      variant="ghost"
-                      size="sm"
-                      icon={<CommentIcon name="emoji" color="inherit" />}
-                      isDisabled={isBusy}
-                      aria-haspopup={triggerProps['aria-haspopup']}
-                      aria-expanded={triggerProps['aria-expanded']}
-                      aria-controls={triggerProps['aria-controls']}
-                      onClick={event => {
-                        if (!isBusy) {
-                          triggerProps.onClick(event);
-                        }
-                      }}
-                    />
-                  )}
-                </Popover>
-              )}
-              {controls}
-            </HStack>
-          }
-          sendButton={
-            <ChatSendButton
-              size="sm"
-              // While a post is in flight Post stays focusable and refuses a
-              // second press (submitInput guards it); the composer reports
-              // busy. It disables only for an empty draft.
-              isDisabled={value.trim() === ''}
-              onSend={() => {
-                // Post disables once the draft clears; keep focus in the input.
-                inputRef.current?.focus();
-                submitInput(latestValueRef.current);
-              }}
-            />
-          }
-        />
-      </VStack>
-    );
-
-  const {
-    xstyle,
-    className,
-    style,
-    onClick: onRootClick,
-    ...restRootProps
-  } = rootProps ?? {};
-  const isInThread = context.kind !== 'comment';
-  return (
-    <VStack
-      ref={rootRef}
-      gap={2}
-      width="100%"
-      aria-busy={isBusy || undefined}
-      {...restRootProps}
-      {...mergeProps(
-        themeProps('comment-composer'),
-        stylex.props(xstyle),
-        className,
-        style,
-      )}
-      onClick={event => {
-        onRootClick?.(event);
-        // Inside a thread, the click stays in the composer. A press on a
-        // reply composer's empty space would otherwise reach the thread and
-        // collapse it.
-        if (isInThread) {
-          event.stopPropagation();
-        }
-        const target = event.target as Element;
-        if (
-          target.closest(COMPOSER_CONTROL_SELECTOR) == null &&
-          target.closest(COMPOSER_LAYER_SELECTOR) == null
-        ) {
-          inputRef.current?.focus();
-        }
-      }}>
-      {context.kind === 'edit' && contextLabel != null && (
-        <HStack gap={1} align="center" wrap="wrap">
-          <Text type="supporting" color="secondary">
-            {contextLabel}
-          </Text>
-          {onCancel != null && (
-            <>
-              <MetadataSeparator type="supporting" />
-              <MetadataActionLink
-                label={t('@astryx.commentComposer.cancel')}
-                isDisabled={isBusy}
-                onClick={onCancel}
+                )}
+                {children ?? <CommentComposerFooter />}
+              </>
+            }
+            sendButton={
+              <ChatSendButton
+                size="sm"
+                // While a post is in flight Post stays focusable and refuses a
+                // second press (submitInput guards it); the composer reports
+                // busy. It disables only for an empty draft.
+                isDisabled={value.trim() === ''}
+                onSend={() => {
+                  // Post disables once the draft clears; keep focus in the input.
+                  inputRef.current?.focus();
+                  submitInput(latestValueRef.current);
+                }}
               />
-            </>
-          )}
-        </HStack>
-      )}
-      {composer}
-    </VStack>
+            }
+          />
+        </VStack>
+      </VStack>
+    </ComposerContext>
   );
 }
 
@@ -646,22 +639,30 @@ export interface CommentComposerProps extends Omit<
 > {
   /** Ref forwarded to the root element. */
   ref?: Ref<HTMLElement>;
-  /** The draft, controlled. */
-  value: string;
-  onChange: (value: string) => void;
+  /**
+   * The draft, controlled. Pass it with `onChange` and `onSubmit` for a
+   * composer you run yourself. Omit it inside a `CommentsProvider` or
+   * `CommentList`, which then owns the new-comment draft, or inside a
+   * `CommentThread`, which owns the reply draft.
+   */
+  value?: string;
+  onChange?: (value: string) => void;
   /** Posts the draft: Enter, or the Post button. Empty drafts never post. */
-  onSubmit: (value: string) => void;
+  onSubmit?: (value: string) => void;
   /** Placeholder of the input. Defaults to the localized "Write a comment…". */
   placeholder?: string;
   /** Accessible name of the input. Defaults to the placeholder. */
   label?: string;
-  /** Holds Post and the attach and emoji buttons while a post is in flight. */
+  /** Holds Post and the footer's buttons while a post is in flight. */
   isSubmitting?: boolean;
   /** Shows an error Banner above the composer. */
   error?: string;
   /** Adds Retry to the error Banner. */
   onRetry?: () => void;
-  /** The passage a new inline comment attaches to, quoted above the input. */
+  /**
+   * The passage a new inline comment attaches to, quoted above the input.
+   * A passage that arrives while the composer is on screen takes focus.
+   */
   anchor?: CommentAnchor;
   /** Adds Remove quoted text to the quoted passage. */
   onAnchorDismiss?: () => void;
@@ -679,20 +680,33 @@ export interface CommentComposerProps extends Omit<
   triggers?: readonly ChatComposerTrigger[];
   /** Agents the comment can address: typing `/` lists them. */
   agentCommands?: readonly CommentAgentCommand[];
-  /** Whether the emoji picker button shows. @default true */
-  hasEmojiPicker?: boolean;
   /**
-   * Product-owned controls after the attach and emoji buttons, such as a
-   * choice the host reads when the comment posts. Keep it to one short
-   * control: the footer does not wrap.
+   * The composer's footer, usually a `CommentComposerFooter` with your own
+   * controls. Without it, the footer holds the attach button alone.
    */
-  controls?: ReactNode;
+  children?: ReactNode;
+}
+
+function useMountedAnchorFocusKey(anchor: CommentAnchor | undefined) {
+  // An anchor the composer mounts with is restored state, not a selection
+  // the viewer just made, so it shows without moving focus; an anchor that
+  // arrives while the composer is on screen takes focus.
+  const [mountedAnchorQuote, setMountedAnchorQuote] = useState(anchor?.quote);
+  if (mountedAnchorQuote != null && anchor?.quote !== mountedAnchorQuote) {
+    setMountedAnchorQuote(undefined);
+  }
+  return anchor != null && anchor.quote !== mountedAnchorQuote
+    ? `anchor:${anchor.quote}`
+    : undefined;
 }
 
 /**
  * A comment composer: a growing input with typeahead triggers and image
- * paste, above attach and emoji buttons and Post. Controlled: the host owns
- * the draft and clears it once the comment posts.
+ * paste, above its footer and Post. Standalone it is controlled: the host
+ * owns the draft and clears it once the comment posts. Inside a
+ * `CommentsProvider` or `CommentList` it writes new comments, and inside a
+ * `CommentThread` it writes the thread's replies, with the draft and posting
+ * theirs.
  *
  * @example
  * ```
@@ -710,38 +724,160 @@ export function CommentComposer({
   onRetry,
   anchor,
   onAnchorDismiss,
-  highlightColor = 'yellow',
+  highlightColor,
   onUploadImages,
-  triggers = NO_TRIGGERS,
-  agentCommands = NO_AGENT_COMMANDS,
-  hasEmojiPicker = true,
-  controls,
+  triggers,
+  agentCommands,
+  children,
   ref,
   ...rootProps
 }: CommentComposerProps) {
   const t = useTranslator();
+  const scope = useOptionalCommentsContext();
+  const thread = useOptionalCommentThreadContext();
+  const focusKey = useMountedAnchorFocusKey(anchor);
+  const commentContext: CommentComposerContext =
+    anchor != null ? {kind: 'comment', anchor} : {kind: 'comment'};
+
+  if (value !== undefined || scope == null) {
+    return (
+      <CommentComposerBase
+        value={value ?? ''}
+        onChange={onChange ?? (() => {})}
+        onSubmit={onSubmit ?? (() => {})}
+        placeholder={placeholder ?? t('@astryx.commentComposer.placeholder')}
+        label={label}
+        isSubmitting={isSubmitting}
+        error={error}
+        onRetryError={onRetry}
+        context={commentContext}
+        anchor={anchor}
+        onAnchorDismiss={onAnchorDismiss}
+        highlightColor={highlightColor ?? 'yellow'}
+        onUploadImages={onUploadImages}
+        triggers={triggers ?? NO_TRIGGERS}
+        agentCommands={agentCommands ?? NO_AGENT_COMMANDS}
+        focusKey={focusKey}
+        rootRef={ref}
+        rootProps={rootProps}>
+        {children}
+      </CommentComposerBase>
+    );
+  }
+
+  if (scope.mode === 'read-only' || !scope.can.submit) {
+    return null;
+  }
+
+  if (thread != null) {
+    const target = scope.replyTarget;
+    if (
+      !thread.isOpen ||
+      target == null ||
+      target.parentId !== thread.thread.id
+    ) {
+      return null;
+    }
+    const replyContext: CommentComposerContext = {
+      kind: 'reply',
+      parentCommentId: thread.thread.id,
+      repliedToCommentId: target.comment.id,
+    };
+    return (
+      <HStack
+        id={replyComposerId(thread.thread.id)}
+        gap={2}
+        align="start"
+        width="100%"
+        xstyle={styles.replyRow}
+        data-reply-composer="true">
+        {scope.currentUser != null ? (
+          <CommentAvatarFrame user={scope.currentUser} />
+        ) : (
+          <AvatarSpacer />
+        )}
+        <StackItem size="fill">
+          <CommentComposerBase
+            context={replyContext}
+            value={scope.replyDraft}
+            onChange={scope.changeReplyDraft}
+            onSubmit={next => scope.submitReply(thread.thread.id, next)}
+            placeholder={
+              placeholder ??
+              scope.composerPlaceholder ??
+              t('@astryx.comments.replyPlaceholder', {
+                name: target.comment.author.name,
+              })
+            }
+            label={label}
+            contextLabel={t('@astryx.comments.replyingContext', {
+              name: target.comment.author.name,
+            })}
+            focusKey={
+              target.focusRequestId == null
+                ? undefined
+                : `reply-${target.comment.id}-${target.focusRequestId}`
+            }
+            isSubmitting={scope.isSubmitting}
+            error={error ?? scope.replyError}
+            onRetryError={
+              scope.replyError != null
+                ? () => scope.submitReply(thread.thread.id, scope.replyDraft)
+                : onRetry
+            }
+            highlightColor={highlightColor ?? scope.highlightColor}
+            triggers={triggers ?? scope.composerTriggers ?? NO_TRIGGERS}
+            agentCommands={agentCommands ?? scope.agentCommands}
+            onActionPendingChange={scope.composerActionPendingChange}
+            onUploadImages={
+              scope.onUploadImages == null
+                ? onUploadImages
+                : files => scope.onUploadImages?.(files, replyContext) ?? []
+            }
+            rootRef={ref}
+            rootProps={rootProps}>
+            {children}
+          </CommentComposerBase>
+        </StackItem>
+      </HStack>
+    );
+  }
+
   return (
     <CommentComposerBase
-      value={value}
-      onChange={onChange}
-      onSubmit={onSubmit}
-      placeholder={placeholder ?? t('@astryx.commentComposer.placeholder')}
-      label={label}
-      isSubmitting={isSubmitting}
-      error={error}
-      onRetryError={onRetry}
-      context={anchor != null ? {kind: 'comment', anchor} : {kind: 'comment'}}
+      context={commentContext}
       anchor={anchor}
       onAnchorDismiss={onAnchorDismiss}
-      highlightColor={highlightColor}
-      onUploadImages={onUploadImages}
-      triggers={triggers}
-      agentCommands={agentCommands}
-      hasEmojiPicker={hasEmojiPicker}
-      controls={controls}
+      focusKey={focusKey}
+      value={scope.commentDraft}
+      onChange={next => scope.changeCommentDraft(next, commentContext)}
+      onSubmit={next => scope.submitComment(next, commentContext)}
+      placeholder={
+        placeholder ??
+        scope.composerPlaceholder ??
+        t('@astryx.commentComposer.placeholder')
+      }
+      label={label}
+      isSubmitting={scope.isSubmitting}
+      error={scope.commentError ?? error}
+      onRetryError={
+        scope.commentError != null
+          ? () => scope.submitComment(scope.commentDraft, commentContext)
+          : onRetry
+      }
+      highlightColor={highlightColor ?? scope.highlightColor}
+      triggers={triggers ?? scope.composerTriggers ?? NO_TRIGGERS}
+      agentCommands={agentCommands ?? scope.agentCommands}
+      onActionPendingChange={scope.composerActionPendingChange}
+      onUploadImages={
+        scope.onUploadImages == null
+          ? onUploadImages
+          : files => scope.onUploadImages?.(files, commentContext) ?? []
+      }
       rootRef={ref}
-      rootProps={rootProps}
-    />
+      rootProps={rootProps}>
+      {children}
+    </CommentComposerBase>
   );
 }
 

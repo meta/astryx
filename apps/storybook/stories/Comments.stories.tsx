@@ -2,16 +2,28 @@
 
 import type {Meta, StoryObj} from '@storybook/react';
 import {Card} from '@astryxdesign/core/Card';
-import {VStack} from '@astryxdesign/core/Layout';
+import {Icon} from '@astryxdesign/core/Icon';
+import {HStack, VStack} from '@astryxdesign/core/Layout';
+import {Text} from '@astryxdesign/core/Text';
 import {Popover} from '@astryxdesign/core/Popover';
 import {Button} from '@astryxdesign/core/Button';
 import {
+  ChatTypingIndicator,
+  Comment,
+  CommentAvatarColumn,
+  CommentComposer,
+  CommentComposerEmojiButton,
+  CommentComposerFooter,
+  CommentList,
   CommentThread,
-  Comments,
+  EmojiPicker,
+  useCommentComposer,
+  useCommentThread,
   type CommentThreadData,
   type CommentUser,
 } from '@astryxdesign/lab';
 import CommentComposerShowcase from '../../../packages/lab/blocks/CommentComposerShowcase';
+import CommentShowcase from '../../../packages/lab/blocks/CommentShowcase';
 import CommentThreadInPopover from '../../../packages/lab/blocks/CommentThreadInPopover';
 import CommentThreadShowcase from '../../../packages/lab/blocks/CommentThreadShowcase';
 import CommentsShowcase from '../../../packages/lab/blocks/CommentsShowcase';
@@ -42,9 +54,9 @@ const COMMENTS: readonly CommentThreadData[] = [
     reactions: [
       {
         key: 'like',
-        label: '👍',
+        emoji: '👍',
         count: 2,
-        reactedByViewer: true,
+        isSelected: true,
         actors: [VIEWER, MAYA],
       },
     ],
@@ -65,6 +77,29 @@ const COMMENTS: readonly CommentThreadData[] = [
   },
 ];
 
+function Picker() {
+  const {insertText} = useCommentComposer();
+  return <EmojiPicker onSelect={insertText} />;
+}
+
+/** The new-comment composer with the emoji picker composed in its footer. */
+const COMPOSER = (
+  <CommentComposer>
+    <CommentComposerFooter>
+      <CommentComposerEmojiButton>
+        <Picker />
+      </CommentComposerEmojiButton>
+    </CommentComposerFooter>
+  </CommentComposer>
+);
+
+function TypingLine() {
+  const {isOpen, typingUsers} = useCommentThread();
+  return isOpen && typingUsers.length > 0 ? (
+    <ChatTypingIndicator names={typingUsers.map(user => user.name)} />
+  ) : null;
+}
+
 /** Every feature, with working callbacks. */
 export const Panel: Story = {
   render: () => (
@@ -78,12 +113,12 @@ export const Panel: Story = {
 export const InsideACard: Story = {
   render: () => (
     <Card padding={0} width={380} height={440}>
-      <Comments
+      <CommentList
         comments={COMMENTS}
         currentUser={VIEWER}
-        container="card"
         density="compact"
         onSubmit={() => {}}
+        composer={COMPOSER}
       />
     </Card>
   ),
@@ -93,7 +128,7 @@ export const InsideACard: Story = {
 export const ReadOnly: Story = {
   render: () => (
     <VStack width={560} height={320}>
-      <Comments comments={COMMENTS} mode="read-only" density="compact" />
+      <CommentList comments={COMMENTS} mode="read-only" density="compact" />
     </VStack>
   ),
 };
@@ -101,12 +136,13 @@ export const ReadOnly: Story = {
 export const Loading: Story = {
   render: () => (
     <VStack width={560} height={420}>
-      <Comments
+      <CommentList
         comments={[]}
         isLoading
         currentUser={VIEWER}
         density="compact"
         onSubmit={() => {}}
+        composer={COMPOSER}
       />
     </VStack>
   ),
@@ -115,7 +151,12 @@ export const Loading: Story = {
 export const Empty: Story = {
   render: () => (
     <VStack width={560} height={320}>
-      <Comments comments={[]} currentUser={VIEWER} onSubmit={() => {}} />
+      <CommentList
+        comments={[]}
+        currentUser={VIEWER}
+        onSubmit={() => {}}
+        composer={COMPOSER}
+      />
     </VStack>
   ),
 };
@@ -148,31 +189,73 @@ export const OpenThread: Story = {
   ),
 };
 
-/** Controlled typing plus hidden seen metadata, ready for a transport adapter. */
+const LIVE_THREAD: CommentThreadData = {
+  ...COMMENTS[0],
+  typingUsers: [JORDAN, SAM],
+  replies: [
+    {
+      id: 'live-reply',
+      author: VIEWER,
+      body: 'The review notes are incorporated.',
+      createdAt: '2026-09-30T19:10:00Z',
+    },
+  ],
+};
+
+/** Controlled typing, shown by a typing line composed into the thread. */
 export const LiveState: Story = {
   render: () => (
     <VStack width={480}>
       <CommentThread
-        comment={{
-          ...COMMENTS[0],
-          typingUsers: [JORDAN, SAM],
-          seenBy: [JORDAN, SAM],
-          replies: [
-            {
-              id: 'live-reply',
-              author: VIEWER,
-              body: 'The review notes are incorporated.',
-              createdAt: '2026-09-30T19:10:00Z',
-              seenBy: [MAYA, JORDAN, SAM],
-            },
-          ],
-        }}
+        comment={LIVE_THREAD}
         currentUser={VIEWER}
         isSelected
-        onSubmit={() => {}}
-      />
+        onSubmit={() => {}}>
+        <Comment comment={LIVE_THREAD} />
+        {LIVE_THREAD.replies?.map(reply => (
+          <Comment key={reply.id} comment={reply} />
+        ))}
+        <TypingLine />
+        <CommentComposer />
+      </CommentThread>
     </VStack>
   ),
+};
+
+/**
+ * Pieces a product places in a thread: a row whose icon sits in the avatar
+ * column and whose text lines up with the comment text, and a typing line.
+ */
+export const ComposedPieces: Story = {
+  render: () => (
+    <VStack width={480}>
+      <CommentThread
+        comment={LIVE_THREAD}
+        currentUser={VIEWER}
+        isSelected
+        onSubmit={() => {}}>
+        <Comment comment={LIVE_THREAD} />
+        {LIVE_THREAD.replies?.map(reply => (
+          <Comment key={reply.id} comment={reply} />
+        ))}
+        <HStack gap={2} align="center" data-testid="status-row">
+          <CommentAvatarColumn>
+            <Icon icon="info" color="secondary" size="sm" />
+          </CommentAvatarColumn>
+          <Text type="supporting" color="secondary">
+            Waiting for a reviewer
+          </Text>
+        </HStack>
+        <TypingLine />
+        <CommentComposer />
+      </CommentThread>
+    </VStack>
+  ),
+};
+
+/** One comment on its own, with a product action that opens its edit history. */
+export const CommentOnItsOwn: Story = {
+  render: () => <CommentShowcase />,
 };
 
 export const Composer: Story = {
@@ -183,7 +266,7 @@ export const Composer: Story = {
 export const LoadError: Story = {
   render: () => (
     <VStack width={560} height={360}>
-      <Comments
+      <CommentList
         comments={COMMENTS}
         currentUser={VIEWER}
         loadError="Check your connection and try again."
@@ -192,6 +275,7 @@ export const LoadError: Story = {
         onLoadOlder={() => Promise.reject(new Error('offline'))}
         density="compact"
         onSubmit={() => {}}
+        composer={COMPOSER}
       />
     </VStack>
   ),
@@ -206,7 +290,7 @@ const LONG_NAME: CommentUser = {
 export const LongContent: Story = {
   render: () => (
     <VStack width={420} height={560}>
-      <Comments
+      <CommentList
         comments={[
           {
             id: 'long-root',
@@ -233,6 +317,7 @@ export const LongContent: Story = {
         selectedThreadId="long-root"
         onSelectedThreadChange={() => {}}
         onSubmit={() => {}}
+        composer={COMPOSER}
       />
     </VStack>
   ),
@@ -242,11 +327,12 @@ export const LongContent: Story = {
 export const Narrow: Story = {
   render: () => (
     <VStack width={320} height={520}>
-      <Comments
+      <CommentList
         comments={COMMENTS}
         currentUser={VIEWER}
         density="compact"
         onSubmit={() => {}}
+        composer={COMPOSER}
         onReact={() => {}}
         onResolveThread={() => {}}
         onSaveEdit={() => {}}
@@ -260,10 +346,11 @@ export const Narrow: Story = {
 export const SavingAnEdit: Story = {
   render: () => (
     <VStack width={480} height={520}>
-      <Comments
+      <CommentList
         comments={COMMENTS}
         currentUser={VIEWER}
         onSubmit={() => {}}
+        composer={COMPOSER}
         onSaveEdit={() => new Promise<void>(() => {})}
         onDelete={() => {}}
       />
@@ -279,13 +366,13 @@ export const EmbeddedInAPopover: Story = {
       width={380}
       padding={0}
       content={
-        <Comments
+        <CommentList
           comments={COMMENTS}
           currentUser={VIEWER}
           layout="embedded"
-          container="card"
           density="compact"
           onSubmit={() => {}}
+          composer={COMPOSER}
         />
       }>
       <Button label="Show comments" />

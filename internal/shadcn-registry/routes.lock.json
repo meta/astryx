@@ -610,8 +610,53 @@
       "aliases": []
     },
     {
+      "name": "component-lab-comment",
+      "path": "components/lab/comment",
+      "aliases": []
+    },
+    {
+      "name": "component-lab-comment-actions",
+      "path": "components/lab/comment-actions",
+      "aliases": []
+    },
+    {
+      "name": "component-lab-comment-avatar-column",
+      "path": "components/lab/comment-avatar-column",
+      "aliases": []
+    },
+    {
       "name": "component-lab-comment-composer",
       "path": "components/lab/comment-composer",
+      "aliases": []
+    },
+    {
+      "name": "component-lab-comment-composer-emoji-button",
+      "path": "components/lab/comment-composer-emoji-button",
+      "aliases": []
+    },
+    {
+      "name": "component-lab-comment-composer-footer",
+      "path": "components/lab/comment-composer-footer",
+      "aliases": []
+    },
+    {
+      "name": "component-lab-comment-event",
+      "path": "components/lab/comment-event",
+      "aliases": []
+    },
+    {
+      "name": "component-lab-comment-history-version",
+      "path": "components/lab/comment-history-version",
+      "aliases": []
+    },
+    {
+      "name": "component-lab-comment-list",
+      "path": "components/lab/comment-list",
+      "aliases": []
+    },
+    {
+      "name": "component-lab-comment-quote",
+      "path": "components/lab/comment-quote",
       "aliases": []
     },
     {
@@ -620,8 +665,8 @@
       "aliases": []
     },
     {
-      "name": "component-lab-comments",
-      "path": "components/lab/comments",
+      "name": "component-lab-comments-provider",
+      "path": "components/lab/comments-provider",
       "aliases": []
     },
     {
@@ -2148,6 +2193,16 @@
       "aliases": []
     },
     {
+      "name": "example-comment-list-inline-comments",
+      "path": "examples/comment-list/inline-comments",
+      "aliases": []
+    },
+    {
+      "name": "example-comment-list-inside-a-card",
+      "path": "examples/comment-list/inside-a-card",
+      "aliases": []
+    },
+    {
       "name": "example-comment-pin-host-owned-placement",
       "path": "examples/comment-pin/host-owned-placement",
       "aliases": []
@@ -2155,16 +2210,6 @@
     {
       "name": "example-comment-thread-in-a-popover",
       "path": "examples/comment-thread/in-a-popover",
-      "aliases": []
-    },
-    {
-      "name": "example-comments-inline-comments",
-      "path": "examples/comments/inline-comments",
-      "aliases": []
-    },
-    {
-      "name": "example-comments-inside-a-card",
-      "path": "examples/comments/inside-a-card",
       "aliases": []
     },
     {
@@ -4358,6 +4403,21 @@
       "aliases": []
     },
     {
+      "name": "hook-lab-use-comment-composer",
+      "path": "hooks/lab/use-comment-composer",
+      "aliases": []
+    },
+    {
+      "name": "hook-lab-use-comment-history",
+      "path": "hooks/lab/use-comment-history",
+      "aliases": []
+    },
+    {
+      "name": "hook-lab-use-comment-thread",
+      "path": "hooks/lab/use-comment-thread",
+      "aliases": []
+    },
+    {
       "name": "hook-lab-use-media-playback-time",
       "path": "hooks/lab/use-media-playback-time",
       "aliases": []
@@ -5198,6 +5258,11 @@
       "aliases": []
     },
     {
+      "name": "showcase-comment-list-comments-panel",
+      "path": "showcases/comment-list/comments-panel",
+      "aliases": []
+    },
+    {
       "name": "showcase-comment-pin-avatar-first-annotations",
       "path": "showcases/comment-pin/avatar-first-annotations",
       "aliases": []
@@ -5208,8 +5273,8 @@
       "aliases": []
     },
     {
-      "name": "showcase-comments-panel",
-      "path": "showcases/comments/panel",
+      "name": "showcase-comment-a-comment-on-its-own",
+      "path": "showcases/comment/a-comment-on-its-own",
       "aliases": []
     },
     {

@@ -4,13 +4,13 @@
  * @file types.ts
  * @input Uses React types, ChatComposerTrigger, Markdown plugin types, and
  *   Core's CommentUser
- * @output Exports the data, callback, and prop types shared by Comments,
- *   CommentThread, and CommentComposer, and DEFAULT_COMMENT_REACTIONS
+ * @output Exports the data, callback, and shared behavior types of the
+ *   Comments family, and DEFAULT_COMMENT_REACTIONS
  * @position Type contract for the lab Comments family
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/lab/src/Comments/index.ts (exports)
- * - /packages/lab/src/Comments/Comments.doc.mjs
+ * - /packages/lab/src/Comments/CommentList.doc.mjs
  * - /packages/lab/src/Comments/CommentThread.doc.mjs
  */
 
@@ -30,7 +30,6 @@ import type {MarkdownPluginEntry} from '@astryxdesign/core/Markdown/plugins';
  */
 export type CommentMode = 'interactive' | 'non-editable' | 'read-only';
 
-/** Whether a comment the viewer posted has reached the host. */
 /**
  * Where a comment is in being posted, in Chat's message-status vocabulary:
  * `sending` while the post is in flight, `sent` once it has posted, and
@@ -48,20 +47,20 @@ export interface CommentReactionOption {
   /** Stable key the host stores, such as `like`. */
   key: string;
   /** Emoji or compact glyph shown in the picker and on the reaction. */
-  label: string;
+  emoji: string;
   /**
    * Human-readable name, such as "Like", for the reaction's accessible label
    * and tooltip. Optional for the keys in DEFAULT_COMMENT_REACTIONS, which
    * take their localized names.
    */
-  description?: string;
+  label?: string;
 }
 
 /** A reaction summary on a comment. */
 export interface CommentReaction extends CommentReactionOption {
   count: number;
   /** Whether the viewer is one of the people who reacted. */
-  reactedByViewer?: boolean;
+  isSelected?: boolean;
   /** Who reacted, named in the reaction's tooltip. */
   actors?: readonly Pick<CommentUser, 'id' | 'name'>[];
 }
@@ -134,19 +133,13 @@ export interface CommentData {
   /** Markdown. */
   body: string;
   createdAt: string | number;
-  updatedAt?: string | number;
-  /** Shows Edited beside the time; opens the edit history when there is one. */
+  /**
+   * Shows Edited beside the time. With `loadVersions`, Edited also opens the
+   * edit history.
+   */
   isEdited?: boolean;
   /** Host-owned unread state. Shows a New badge that fades after five seconds. */
   isUnread?: boolean;
-  /** Earlier versions, newest first, when the host already has them. */
-  previousVersions?: readonly CommentVersion[];
-  /**
-   * Host-controlled metadata for people who have seen this comment. Comments
-   * does not render it by default; render callbacks receive it with the comment.
-   * To associate each person once, attach them only to their newest seen comment.
-   */
-  seenBy?: readonly CommentUser[];
   reactions?: readonly CommentReaction[];
   /** @default 'sent' */
   status?: CommentStatus;
@@ -174,7 +167,8 @@ export interface CommentThreadData extends CommentData {
   /**
    * Other people currently composing in this thread. Controlled, transient
    * state: update it from your collaboration layer and expire stale entries
-   * there. While this thread is open, the current viewer is not shown.
+   * there. `useCommentThread` gives each person once, without the viewer, to
+   * the typing line you place in the thread.
    */
   typingUsers?: readonly CommentUser[];
   /** One level of replies, oldest first. */
@@ -221,19 +215,6 @@ export type CommentComposerContext =
   | {kind: 'edit'; commentId: string}
   | {kind: 'reply'; parentCommentId: string; repliedToCommentId: string};
 
-/** What a `renderComposer` replacement receives. */
-export interface CommentComposerRenderProps {
-  value: string;
-  onChange: (value: string) => void;
-  onSubmit: (value: string) => void;
-  placeholder: string;
-  isSubmitting: boolean;
-  error?: string;
-  contextLabel?: string;
-  context: CommentComposerContext;
-  onCancel?: () => void;
-}
-
 /**
  * An agent a comment can address with a slash command: typing `/` in a
  * composer offers it, and a posted comment shows the command as its chip.
@@ -258,10 +239,15 @@ export type CommentImageUploader = (
 type MaybePromise = void | Promise<void>;
 
 /**
- * Behavior and rendering shared by Comments and a standalone CommentThread.
- * Inside a Comments panel, its threads take these from the Comments.
+ * The behavior every part of the family shares: the viewer, the mode, the
+ * actions, drafts, selection, and edit history. `CommentsProvider` holds it.
+ * A `CommentList`, `CommentThread` or `Comment` that no provider surrounds
+ * takes the same props and holds it itself; inside a provider, a part takes it
+ * from the provider.
  */
-export interface CommentThreadSharedProps {
+export interface CommentsProviderProps {
+  /** The parts that share this behavior. */
+  children?: ReactNode;
   /**
    * The viewer: their own comments get Edit and Delete, and their avatar sits
    * beside the reply composer. Authorization stays with the host.
@@ -269,12 +255,6 @@ export interface CommentThreadSharedProps {
   currentUser?: CommentUser;
   /** @default 'interactive' */
   mode?: CommentMode;
-  /**
-   * The parent surface. `section` renders each thread as an outlined Card;
-   * `card` renders divider-bounded Sections so cards never nest.
-   * @default 'section'
-   */
-  container?: 'section' | 'card';
   /**
    * Placeholder of the new-comment composer. Defaults to the localized
    * "Write a comment…", with replies saying "Reply to <name>…"; a custom value
@@ -301,19 +281,14 @@ export interface CommentThreadSharedProps {
    * your mentions take. Return nothing to start the reply empty.
    */
   getReplyMention?: (author: CommentUser) => string | undefined;
-  /**
-   * Whether composers offer the emoji picker.
-   * @default true
-   */
-  hasEmojiPicker?: boolean;
   /** Host-controlled pending state for a post or reply. */
   isSubmitting?: boolean;
   /**
-   * Reports every draft owned by Comments or CommentThread: new comments,
-   * replies, and edits. Programmatic seeds report their initial value; submit,
-   * cancel, and target changes report an empty value for the closing context.
-   * Use the context to route the update. A standalone CommentComposer already
-   * exposes its controlled `value` and `onChange`.
+   * Reports every draft the family owns: new comments, replies, and edits.
+   * Programmatic seeds report their initial value; submit, cancel, and target
+   * changes report an empty value for the closing context. Use the context to
+   * route the update. A `CommentComposer` with its own `value` reports through
+   * its `onChange` instead.
    */
   onComposerDraftChange?: (
     value: string,
@@ -340,28 +315,37 @@ export interface CommentThreadSharedProps {
   onResolveThread?: (commentId: string) => MaybePromise;
   /** Adds Reopen to resolved threads. */
   onReopenThread?: (commentId: string) => MaybePromise;
-  /** Loads a comment's full edit history, newest first, current version included. */
-  loadVersions?: (commentId: string) => Promise<readonly CommentVersion[]>;
+  /**
+   * Returns a comment's full edit history, newest first, current version
+   * included, at once or as a Promise. An edited comment opens its history
+   * only when this is set.
+   */
+  loadVersions?: (
+    commentId: string,
+  ) => readonly CommentVersion[] | Promise<readonly CommentVersion[]>;
   /**
    * Uploads images attached, pasted, or dropped in a composer and appends
    * them to the draft as Markdown images. Your upload endpoint must
    * authorize the viewer and validate the files.
    */
   onUploadImages?: CommentImageUploader;
-  /** Replaces a thread's quoted anchor; return `defaultAnchor` to keep it. */
-  renderAnchor?: (
-    comment: CommentThreadData,
-    defaultAnchor: ReactNode,
-  ) => ReactNode;
-  /** Replaces the Markdown body for product-owned content. */
-  renderBody?: (comment: CommentData) => ReactNode;
-  /** Replaces the Markdown body of an edit-history version. */
-  renderVersionBody?: (version: CommentVersion) => ReactNode;
-  /** Adds product-owned controls to a comment's header actions. */
-  renderAdditionalActions?: (comment: CommentData) => ReactNode;
-  /** Replaces the default composer while keeping its state and context. */
-  renderComposer?: (props: CommentComposerRenderProps) => ReactNode;
+  /**
+   * The selected thread's id, for hosts that sync selection with a document:
+   * highlight the selected thread's passage, or select a thread from its
+   * highlight. Host selection opens the body and replies and scrolls the
+   * thread into view without moving focus or opening the reply composer. Omit
+   * it to let the family own selection.
+   */
+  selectedThreadId?: string | null;
+  /** Called when the viewer selects (`threadId`) or deselects (`null`) a thread. */
+  onSelectedThreadChange?: (threadId: string | null) => void;
 }
+
+/** The shared behavior a part takes when no `CommentsProvider` surrounds it. */
+export type CommentsBehaviorProps = Omit<
+  CommentsProviderProps,
+  'children' | 'selectedThreadId' | 'onSelectedThreadChange'
+>;
 
 /**
  * The reactions a thread offers when the host passes none: Like, Love, Haha,
@@ -369,10 +353,10 @@ export interface CommentThreadSharedProps {
  */
 export const DEFAULT_COMMENT_REACTIONS: readonly CommentReactionOption[] =
   Object.freeze([
-    {key: 'like', label: '👍'},
-    {key: 'love', label: '❤️'},
-    {key: 'laugh', label: '😂'},
-    {key: 'wow', label: '😮'},
-    {key: 'sad', label: '😢'},
-    {key: 'celebrate', label: '🎉'},
+    {key: 'like', emoji: '👍'},
+    {key: 'love', emoji: '❤️'},
+    {key: 'laugh', emoji: '😂'},
+    {key: 'wow', emoji: '😮'},
+    {key: 'sad', emoji: '😢'},
+    {key: 'celebrate', emoji: '🎉'},
   ]);

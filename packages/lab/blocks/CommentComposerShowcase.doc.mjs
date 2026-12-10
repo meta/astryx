@@ -11,5 +11,12 @@ export default {
   isReady: true,
   isShowcase: true,
   aspectRatio: 16 / 9,
-  componentsUsed: ['CommentComposer', 'VStack', 'Text'],
+  componentsUsed: [
+    'CommentComposer',
+    'CommentComposerFooter',
+    'CommentComposerEmojiButton',
+    'EmojiPicker',
+    'VStack',
+    'Text',
+  ],
 };
