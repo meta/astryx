@@ -487,6 +487,40 @@ describe('upgrade integration error policy', () => {
     );
   });
 
+  it('fails the upgrade when one version folder holds two files with one id', async () => {
+    const rename = `export default { type: 'code', title: 'Drop foo', transform: (file) => file.source.replace(/foo/g, 'bar') };\n`;
+    scaffoldIntegration({
+      '0.2.0/drop-foo.mjs': rename,
+      '0.2.0/drop-foo.js': rename,
+    });
+    writeInstalledCore('0.2.0');
+    writeSource();
+
+    const result = await runJson([
+      '--json',
+      'upgrade',
+      '--from',
+      '0.1.0',
+      '--path',
+      'src',
+    ]);
+
+    expect(exitCode).toBe(1);
+    expect(result).toMatchObject({
+      code: 'ERR_CODEMOD_FAILED',
+      receipt: {
+        complete: false,
+        errors: [
+          {
+            codemod: '@acme/widgets',
+            error:
+              'Integration "@acme/widgets" has a duplicate codemod id "drop-foo" within version 0.2.0.',
+          },
+        ],
+      },
+    });
+  });
+
   it('runs an integration whose broken codemod is outside the upgrade range', async () => {
     scaffoldIntegration({
       '0.1.0/bad.mjs': `export default { not: 'a codemod' };\n`,
