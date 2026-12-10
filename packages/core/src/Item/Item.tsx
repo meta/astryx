@@ -1042,7 +1042,9 @@ export function Item({
   const primaryOnClick = isDelegate
     ? containerOnClick
     : hasParentRole
-      ? onClick
+      ? isDisabled
+        ? undefined
+        : onClick
       : isInteractive
         ? handleContainerClick
         : undefined;
