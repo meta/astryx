@@ -17,8 +17,9 @@
  *   <Dialog position={{start: 20, end: 40, top: 10}} />
  *
  * It renames only the `left` -> `start` and `right` -> `end` keys inside an
- * inline object literal passed to `position`. Every upgrade across 0.2.1 runs
- * it. It intentionally does NOT touch:
+ * inline object literal passed to `position`. A normal upgrade across 0.2.1
+ * runs it; it is left out only when `--skip-codemod` names it or `--codemod`
+ * names another codemod. It intentionally does NOT touch:
  *   - a `position` whose value is a variable/identifier (can't see the shape),
  *   - a `left`/`right` key that already coexists with a `start`/`end` key
  *     (ambiguous intent — leave for a human),
