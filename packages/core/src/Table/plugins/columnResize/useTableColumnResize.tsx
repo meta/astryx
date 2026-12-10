@@ -111,7 +111,7 @@ export interface UseTableColumnResizeConfig<
    * When not provided, all columns are treated as pixel columns
    * and the global minWidth fallback (50px) is used.
    */
-  columns?: TableColumn<T & Record<string, unknown>>[];
+  columns?: TableColumn<T>[];
 }
 
 // =============================================================================
@@ -856,6 +856,15 @@ function ResizeHandle<T extends Record<string, unknown>>({
 // Hook
 // =============================================================================
 
+// The released signature comes first, so every call that compiled against it
+// still resolves to it. A call with columns typed by the row type resolves to
+// the second signature.
+export function useTableColumnResize<T extends Record<string, unknown>>(
+  config: UseTableColumnResizeConfig,
+): TablePlugin<T>;
+export function useTableColumnResize<T extends Record<string, unknown>>(
+  config: UseTableColumnResizeConfig<NoInferRow<T>>,
+): TablePlugin<T>;
 export function useTableColumnResize<T extends Record<string, unknown>>(
   config: UseTableColumnResizeConfig<NoInferRow<T>>,
 ): TablePlugin<T> {

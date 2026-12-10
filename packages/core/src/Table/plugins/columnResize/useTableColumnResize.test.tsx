@@ -788,6 +788,17 @@ describe('useTableColumnResize', () => {
           })),
         });
         expectTypeOf(byKey).toEqualTypeOf<TablePlugin<PlainRow>>();
+        // An inline column whose body tests a field against another type, as
+        // loosely typed released columns can.
+        const loose = useTableColumnResize<PlainRow>({
+          columns: [
+            {
+              key: 'name',
+              renderCell: row => (row.name === 0 ? 'none' : String(row.name)),
+            },
+          ],
+        });
+        expectTypeOf(loose).toEqualTypeOf<TablePlugin<PlainRow>>();
         const fromBaseConfig: TablePlugin<TestItem> =
           useTableColumnResize(baseConfig);
         expectTypeOf(explicit).toEqualTypeOf<TablePlugin<TestItem>>();
