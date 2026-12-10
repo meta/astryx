@@ -20,11 +20,14 @@ import {
 } from './modifierRaster';
 import type {Rect} from './modifierRaster';
 import {svgOpen} from './emit';
+import {parse as parsePath, pointAt} from './modulate';
 import {escapeXml} from '../format/svgEscape';
 import type {IconColors, Loop, Point} from '../format/types';
 
 const GRID = 24;
 const DEFAULT_STROKE = 2;
+/** Points per curve or arc when path data flattens to loops. */
+const CURVE_STEPS = 8;
 
 /** The modifier names. */
 export const MODIFIERS = [
@@ -209,6 +212,10 @@ export interface RenderedIcon {
   svg: string;
   variant: string;
   delta?: number | null;
+  /** The small-size growth the renderer applied after the weight. */
+  liveArea?: {matrix: number[] | null} | null;
+  /** The containment move the renderer applied last. */
+  containment?: {matrix: number[] | null} | null;
 }
 
 /** A renderer, such as the renderer module itself. */
@@ -277,43 +284,55 @@ function round2(v: number): number {
   return Object.is(r, -0) ? 0 : r;
 }
 
-function numbersOf(t: string): number[] {
-  return (t.match(/-?(?:\d+\.?\d*|\.\d+)/g) ?? []).map(Number);
-}
-
-/** Parses renderer path data (compact relative or absolute) to loops. */
+/**
+ * Parses SVG path data to closed point loops. Line ends stay as points;
+ * a curve or an arc flattens to CURVE_STEPS points. A subpath with fewer
+ * than three points is dropped.
+ */
 export function loopsOfD(d: string): Loop[] {
   const out: Loop[] = [];
-  for (const sub of d.split(/[Zz]/)) {
-    const s = sub.trim();
-    if (!s) {
-      continue;
-    }
-    const pts: Loop = [];
-    if (s.indexOf('l') >= 0) {
-      const parts = s.slice(1).split('l');
-      const m = numbersOf(parts[0]);
-      pts.push([m[0], m[1]]);
-      const r = numbersOf(parts[1] ?? '');
-      for (let i = 0; i + 1 < r.length; i += 2) {
-        const p = pts[pts.length - 1];
-        pts.push([p[0] + r[i], p[1] + r[i + 1]]);
-      }
-    } else {
-      const v = numbersOf(s);
-      for (let j = 0; j + 1 < v.length; j += 2) {
-        pts.push([v[j], v[j + 1]]);
-      }
+  let pts: Loop = [];
+  const close = (): void => {
+    const first = pts[0];
+    const last = pts[pts.length - 1];
+    if (
+      pts.length > 1 &&
+      Math.abs(first[0] - last[0]) < 1e-9 &&
+      Math.abs(first[1] - last[1]) < 1e-9
+    ) {
+      pts.pop();
     }
     if (pts.length >= 3) {
       out.push(pts);
     }
+    pts = [];
+  };
+  for (const seg of parsePath(d)) {
+    if (seg.kind === 'M' || seg.kind === 'Z') {
+      close();
+      if (seg.kind === 'M') {
+        pts.push(seg.end);
+      }
+      continue;
+    }
+    // A segment after a close starts at the start of the closed subpath.
+    if (!pts.length) {
+      pts.push(seg.p0);
+    }
+    if (seg.kind === 'L') {
+      pts.push(seg.end);
+    } else {
+      for (let j = 1; j <= CURVE_STEPS; j++) {
+        pts.push(pointAt(seg, j / CURVE_STEPS));
+      }
+    }
   }
+  close();
   return out;
 }
 
-function pathDataOf(svg: string): string {
-  return (svg.match(/ d="([^"]+)"/g) ?? []).map(s => s.slice(4, -1)).join('');
+function pathDataOf(svg: string): string[] {
+  return (svg.match(/ d="([^"]+)"/g) ?? []).map(s => s.slice(4, -1));
 }
 
 function bbox(pts: readonly Point[]): Rect {
@@ -711,6 +730,82 @@ function splitSVG(svg: string): {open: string; inner: string} {
   return {open, inner: svg.slice(open.length, svg.lastIndexOf('</svg>'))};
 }
 
+type Matrix = readonly number[];
+
+/** The matrix that applies `first`, then `second`. */
+function compose(first: Matrix, second: Matrix): number[] {
+  return [
+    second[0] * first[0] + second[2] * first[1],
+    second[1] * first[0] + second[3] * first[1],
+    second[0] * first[2] + second[2] * first[3],
+    second[1] * first[2] + second[3] * first[3],
+    second[0] * first[4] + second[2] * first[5] + second[4],
+    second[1] * first[4] + second[3] * first[5] + second[5],
+  ];
+}
+
+/** The bounds of a rectangle after a matrix. */
+function mapRect(r: Rect, m: Matrix): Rect {
+  return bbox(
+    [
+      [r[0], r[1]],
+      [r[2], r[1]],
+      [r[2], r[3]],
+      [r[0], r[3]],
+    ].map((p): Point => [
+      m[0] * p[0] + m[2] * p[1] + m[4],
+      m[1] * p[0] + m[3] * p[1] + m[5],
+    ]),
+  );
+}
+
+/** A rendered icon as the 24-unit frame that the marks use. */
+interface DrawnIcon {
+  open: string;
+  title: string;
+  inner: string;
+  loops: Loop[];
+  /** Maps master coordinates to the drawn ink in the frame. */
+  matrix: number[];
+  /** Frame units per unit of the drawn path data. */
+  frame: number;
+}
+
+/**
+ * Reads the drawn ink of a render. An exact master draws in its own units
+ * (its viewBox), so its ink is scaled into the 24-unit frame. The matrix
+ * repeats the live area and containment that the renderer applied after
+ * the weight, so master geometry lands on the drawn ink.
+ */
+function drawnIcon(base: RenderedIcon): DrawnIcon {
+  const parts = splitSVG(base.svg);
+  let inner = parts.inner;
+  let title = '';
+  const tm = inner.match(/^<title>[\s\S]*?<\/title>/);
+  if (tm) {
+    title = tm[0];
+    inner = inner.slice(title.length);
+  }
+  let loops = pathDataOf(inner).flatMap(loopsOfD);
+  let open = parts.open;
+  const vb = open.match(/viewBox="0 0 ([\d.]+) [\d.]+"/);
+  const grid = vb ? Number(vb[1]) : GRID;
+  const frame = grid > 0 ? GRID / grid : 1;
+  if (frame !== 1) {
+    open = open.replace(/viewBox="[^"]*"/, 'viewBox="0 0 24 24"');
+    inner = '<g transform="scale(' + frame + ')">' + inner + '</g>';
+    loops = loops.map(l => l.map((p): Point => [p[0] * frame, p[1] * frame]));
+  }
+  let matrix = [1, 0, 0, 1, 0, 0];
+  for (const stage of [base.liveArea, base.containment]) {
+    if (stage && stage.matrix) {
+      matrix = compose(matrix, stage.matrix);
+    }
+  }
+  matrix = compose(matrix, [frame, 0, 0, frame, 0, 0]);
+  return {open, title, inner, loops, matrix, frame};
+}
+
 /** The largest hole of a master: the cavity a level fill uses. */
 function largestHole(master: unknown): Loop | null {
   let cavity: Loop | null = null;
@@ -761,24 +856,21 @@ export function render(options: RenderOptions): ModifierResult {
   const variants: Record<string, unknown> = isRecord(iconVariants)
     ? iconVariants
     : (opts.icon as Record<string, unknown>);
-  const drawn = variants[base.variant] || variants.outline;
+  const drawnVariant = variants[base.variant] || variants.outline;
   // A duotone coloring has no surfaces of its own: read its base master.
   const master =
-    isRecord(drawn) && typeof drawn.base === 'string' && variants[drawn.base]
-      ? variants[drawn.base]
-      : drawn;
+    isRecord(drawnVariant) &&
+    typeof drawnVariant.base === 'string' &&
+    variants[drawnVariant.base]
+      ? variants[drawnVariant.base]
+      : drawnVariant;
   const critical = isRecord(master) ? master.critical : undefined;
-  const baseStroke = baseStrokeOf(critical);
-  const stroke = markStrokeOf(base, critical);
-  const parts = splitSVG(base.svg);
-  let baseInner = parts.inner;
-  let title = '';
-  const tm = baseInner.match(/^<title>[\s\S]*?<\/title>/);
-  if (tm) {
-    title = tm[0];
-    baseInner = baseInner.slice(title.length);
-  }
-  const loops = loopsOfD(pathDataOf(baseInner));
+  const drawn = drawnIcon(base);
+  const {title, loops} = drawn;
+  const baseInner = drawn.inner;
+  // Strokes are master values in frame units.
+  const baseStroke = baseStrokeOf(critical) * drawn.frame;
+  const stroke = markStrokeOf(base, critical) * drawn.frame;
   const id = escapeXml(nextMaskId(opts.idPrefix));
   // The outline decides the slash direction for every style, so that
   // outline and filled agree.
@@ -794,7 +886,7 @@ export function render(options: RenderOptions): ModifierResult {
       weight: opts.weight || 0,
       size,
     });
-    opts = {...opts, directionLoops: loopsOfD(pathDataOf(ob.svg))};
+    opts = {...opts, directionLoops: drawnIcon(ob).loops};
   }
   const out: ModifierResult = {
     modifier,
@@ -816,13 +908,16 @@ export function render(options: RenderOptions): ModifierResult {
       throw new Error('level needs an icon with a hole (a cavity to fill)');
     }
     const cb = bbox(cavity);
-    // The weighted cavity is the hole moved inward by the weight offset.
-    // The gap to the ink is the base stroke on whole pixels. It shrinks by
-    // whole pixels (flagged) only when the fill would be thinner than one
-    // mark stroke. Fill edges are on pixels.
+    // The weighted cavity is the hole moved inward by the weight offset,
+    // then moved like the drawn ink. The gap to the ink is the base stroke
+    // on whole pixels. It shrinks by whole pixels (flagged) only when the
+    // fill would be thinner than one mark stroke. Fill edges are on pixels.
     const delta = typeof base.delta === 'number' ? base.delta : 0;
     const pxl = size / GRID;
-    const wc = [cb[0] + delta, cb[1] + delta, cb[2] - delta, cb[3] - delta];
+    const wc = mapRect(
+      [cb[0] + delta, cb[1] + delta, cb[2] - delta, cb[3] - delta],
+      drawn.matrix,
+    );
     let gap = fitGap(baseStroke, size);
     const minFill = fitStrokeWidth(stroke, size);
     let fill: Rect;
@@ -882,7 +977,7 @@ export function render(options: RenderOptions): ModifierResult {
     const track = colors.levelTrack
       ? rectAttrs + escapeXml(colors.levelTrack) + '"/>'
       : '';
-    out.svg = parts.open + title + baseInner + track + levelRect + '</svg>';
+    out.svg = drawn.open + title + baseInner + track + levelRect + '</svg>';
     return out;
   }
 
@@ -893,7 +988,7 @@ export function render(options: RenderOptions): ModifierResult {
     stroke,
     baseStroke,
     size,
-    open: parts.open,
+    open: drawn.open,
     title,
     baseInner,
     colors,

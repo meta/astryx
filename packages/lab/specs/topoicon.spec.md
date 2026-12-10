@@ -139,8 +139,11 @@ invariant says otherwise.
   edge lands on a whole pixel, and the far edge moves at most a quarter
   pixel so it does not end in a sliver. A fit below 0.92 is reported so the
   drawn master ships instead. No generated variant leaves the frame.
-- **INV15 — Modifiers.** Slash, badge, plus, minus, check, x and level apply to
-  any glyph. Slash is a stroke-wide bar on the 45° diagonal with a knockout
+- **INV15 — Modifiers.** Slash, badge, plus, minus, check and x apply to any
+  glyph. Level needs a cavity (a hole) and reports an error for a glyph
+  without one. The level fill follows the drawn cavity, after the live
+  area and containment.
+  Slash is a stroke-wide bar on the 45° diagonal with a knockout
   band one base stroke wide on each side; it uses the other diagonal when
   the first cut removes at least 2.4× more ink. A badge is a disc in a corner
   with the mark knocked out of it. Marks and gaps land on whole pixels at the
