@@ -852,16 +852,28 @@ export const NO_ICON_SETS = Object.freeze({
 });
 
 /**
+ * The `placeholderIcons` field of mapTemplateIcons' result: present only when
+ * a placeholder maps to a set's icon.
+ * @param {Array<[string, string]>} placeholderIcons
+ * @returns {{placeholderIcons?: Array<[string, string]>}}
+ */
+function placeholderReport(placeholderIcons) {
+  return placeholderIcons.length > 0 ? {placeholderIcons} : {};
+}
+
+/**
  * Rewrite a template's icon imports to the project's icon set (FR9, FR10).
  * @param {string} source
  * @param {{sets: DiscoveredIconSet[], choice: IconSetChoice}} iconSets
  * @param {Record<string, string>} [declared] the template's `icons`: the
  *   icon definition each imported icon draws, by its imported name
- * @returns {{source: string, icons: TemplateIconsReport | undefined}} `icons`
+ * @returns {{source: string, icons: TemplateIconsReport | undefined, placeholderIcons?: Array<[string, string]>}} `icons`
  *   is undefined, and the source unchanged but for placeholder imports, when no set is given and none is
  *   configured, as for every project where icon features are off, whose
  *   state carries no sets: icon sets are experimental (spec:AST-017 FR27), so a
  *   project that does not use them gets exactly the output it always has.
+ *   `placeholderIcons` pairs each placeholder's local name with the set's
+ *   icon the copy imports for it, as `<module>\0<export>`.
  */
 export function mapTemplateIcons(source, {sets, choice}, declared = {}) {
   // A placeholder import (`DeleteIcon` from @astryxdesign/template-icons)
@@ -1308,7 +1320,17 @@ export function mapTemplateIcons(source, {sets, choice}, declared = {}) {
       icons: /** @type {number} */ (used.get(each)),
     }));
 
-  if (added.size === 0 && !placeholderName) return {source, icons};
+  // The set's icon each placeholder maps to, by the placeholder's local name.
+  /** @type {Array<[string, string]>} */
+  const placeholderIcons = mappedEntries.flatMap(([entry, local]) =>
+    'target' in entry &&
+    'module' in entry.target &&
+    Object.hasOwn(filledMeanings, local)
+      ? [[local, `${entry.target.module}\0${entry.target.export}`]]
+      : [],
+  );
+  if (added.size === 0 && !placeholderName)
+    return {source, icons, ...placeholderReport(placeholderIcons)};
 
   // Every reference to a renamed binding uses the mapped name. A use of the
   // placeholder carries a comment that names its meaning.
@@ -1424,5 +1446,5 @@ export function mapTemplateIcons(source, {sets, choice}, declared = {}) {
   )) {
     out = out.slice(0, edit.start) + edit.text + out.slice(edit.end);
   }
-  return {source: out, icons};
+  return {source: out, icons, ...placeholderReport(placeholderIcons)};
 }

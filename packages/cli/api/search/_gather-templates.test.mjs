@@ -276,6 +276,25 @@ describe('componentNameBound', () => {
     ).toEqual(expect.arrayContaining(['Badge', 'Card', 'Avatar']));
   });
 
+  it('holds names from `import type {`, a comment before a comma and a non-ASCII default name', () => {
+    expect(
+      expectBound(
+        "import type {Badge} from '@astryxdesign/core';\nimport React /* x */, {Card} from '@astryxdesign/core';\nimport Ünïcode, {Avatar} from '@astryxdesign/core';\nexport default () => <Text>a<Badge />b<Card />c<Avatar /></Text>;",
+      ),
+    ).toEqual(expect.arrayContaining(['Badge', 'Card', 'Avatar']));
+  });
+
+  it('reads many comments in linear time', () => {
+    const comments = Array.from(
+      {length: 400},
+      (_, n) => `/* note ${n} */ const value${n} = ${n};`,
+    ).join('\n');
+    const src = `import /* default */ React from 'react';\n${comments}\nimport {Card} from '@astryxdesign/core';\nexport default () => <Text>a<Card /></Text>;`;
+    const start = performance.now();
+    expect(expectBound(src)).toEqual(expect.arrayContaining(['Card']));
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
+
   it('holds a name whose tag follows a word', () => {
     expect(
       expectBound(

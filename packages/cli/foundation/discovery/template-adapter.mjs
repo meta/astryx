@@ -1771,33 +1771,59 @@ export async function findShowcase(componentName, cwd, options) {
 /** The npm scope of every Astryx package. */
 const ASTRYX_PACKAGE_SCOPE = '@astryxdesign/';
 
-/**
- * The start of a named import's braces: `import {`, `import{`, `import type {`,
- * `import Default, {`, with any comment between the parts.
- */
-const NAMED_IMPORT_START =
-  /\bimport\b(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*\n|[\w$]+\s*,)*\{/gu;
+/** An `import` keyword. */
+const IMPORT_KEYWORD = /\bimport\b/gu;
 
 /**
- * The text inside each named import's braces, without its comments: a scan
- * that skips comments and strings, so a `}` inside either does not end it.
+ * The text inside each named import's braces, without its comments. A scan
+ * from each `import` skips white space, comments, a default name, `type` and
+ * commas up to `{`, then reads to the `}` that is not inside a comment or a
+ * string. An `import` inside a span an earlier scan read starts no new scan,
+ * so every character is read once and the scan takes linear time.
  * @param {string} src
  * @returns {string[]}
  */
 function namedImportBraces(src) {
   /** @type {string[]} */
   const found = [];
-  for (const start of src.matchAll(NAMED_IMPORT_START)) {
-    let text = '';
+  /** @param {number} i */
+  const skipComment = i => {
+    if (src.startsWith('/*', i)) {
+      const end = src.indexOf('*/', i + 2);
+      return end < 0 ? src.length : end + 2;
+    }
+    if (src.startsWith('//', i)) {
+      const end = src.indexOf('\n', i);
+      return end < 0 ? src.length : end;
+    }
+    return i;
+  };
+  let scanned = 0;
+  for (const start of src.matchAll(IMPORT_KEYWORD)) {
+    if ((start.index ?? 0) < scanned) continue;
     let i = (start.index ?? 0) + start[0].length;
+    // Up to the braces: anything but a string, `;`, `*` or `}` may come first.
+    while (i < src.length && src[i] !== '{') {
+      const next = skipComment(i);
+      if (next !== i) {
+        i = next;
+      } else if (/["'`;*}()]/u.test(src[i])) {
+        break;
+      } else {
+        i += 1;
+      }
+    }
+    if (src[i] !== '{') {
+      scanned = i;
+      continue;
+    }
+    i += 1;
+    let text = '';
     while (i < src.length && src[i] !== '}') {
-      if (src.startsWith('/*', i)) {
-        const end = src.indexOf('*/', i + 2);
-        i = end < 0 ? src.length : end + 2;
+      const next = skipComment(i);
+      if (next !== i) {
         text += ' ';
-      } else if (src.startsWith('//', i)) {
-        const end = src.indexOf('\n', i);
-        i = end < 0 ? src.length : end;
+        i = next;
       } else if (src[i] === "'" || src[i] === '"') {
         const end = src.indexOf(src[i], i + 1);
         const stop = end < 0 ? src.length : end + 1;
@@ -1808,6 +1834,7 @@ function namedImportBraces(src) {
         i += 1;
       }
     }
+    scanned = i;
     found.push(text);
   }
   return found;
@@ -1890,52 +1917,31 @@ export function componentsInSource(src, setIcons = NO_SET_ICONS) {
 }
 
 /**
- * The icons an icon set draws a template's placeholders with, as the set
- * mapping of a copy imports them (`spec:AST-084` FR9): each `<module>\0<export>`
- * pair, which the component list reads as that icon. The copy fills each
- * placeholder with its library icon before it maps icons, so a mapped icon is
- * a placeholder's when its source is the fill of a placeholder the template
- * imports; an icon the template imports from a library itself is not.
- * @param {{mapped?: Array<{source: {module: string, export: string}, target: {module: string, export: string}}>} | undefined} icons
- * @param {string} template the template source before icons are filled
+ * The icons an icon set draws the placeholders a template renders as tags
+ * with, as the set mapping of a copy imports them (`spec:AST-084` FR9): each
+ * `<module>\0<export>` pair, which the component list reads as that icon. A
+ * placeholder passed only as a prop adds nothing, and so does a library icon
+ * the template imports itself.
+ * @param {Array<[string, string]> | undefined} placeholderIcons each
+ *   placeholder's local name and its set icon, as `mapTemplateIcons` returns
+ * @param {string} template the template source before icons are mapped
  * @returns {ReadonlySet<string>}
  */
-export function setIconImports(icons, template) {
-  const fills = placeholderFills(template);
-  return new Set(
-    (icons?.mapped ?? [])
-      .filter(({source}) => fills.has(`${source.module}\0${source.export}`))
-      .map(({target}) => `${target.module}\0${target.export}`),
-  );
-}
-
-/**
- * The library icon each placeholder a source renders as a tag is filled with,
- * as `<module>\0<export>` pairs (`spec:AST-084` FR22). A placeholder passed
- * only as a prop is not listed, so its fill is not either.
- * @param {string} src
- * @returns {Set<string>}
- */
-function placeholderFills(src) {
-  /** @type {Set<string>} */
-  const fills = new Set();
+export function setIconImports(placeholderIcons, template) {
+  if (!placeholderIcons?.length) return NO_SET_ICONS;
   /** @type {ReturnType<typeof templateSyntax>} */
   let syntax;
   try {
-    syntax = templateSyntax(src);
+    syntax = templateSyntax(template);
   } catch {
-    return fills;
+    return NO_SET_ICONS;
   }
   const rendered = new Set(syntax.tags);
-  for (const [local, module, imported] of syntax.imports) {
-    if (!rendered.has(local)) continue;
-    const look = placeholderLook(module);
-    const meaning = look == null ? null : placeholderMeaning(imported);
-    const drawn =
-      look == null || meaning == null ? null : placeholderSource(meaning, look);
-    if (drawn) fills.add(`${drawn.module}\0${drawn.export}`);
-  }
-  return fills;
+  return new Set(
+    placeholderIcons
+      .filter(([local]) => rendered.has(local))
+      .map(([, icon]) => icon),
+  );
 }
 
 /** No icon set maps the source's placeholders. */

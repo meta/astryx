@@ -57,7 +57,11 @@ export function templateShow(
     demoMediaReplaced,
   } = replaceTemplateDemos(fs.readFileSync(match.filePath, 'utf-8'));
   // Icons follow the project's icon set, as template.copy writes them.
-  const {source, icons} = mapTemplateIcons(withMedia, iconSets, match.icons);
+  const {source, icons, placeholderIcons} = mapTemplateIcons(
+    withMedia,
+    iconSets,
+    match.icons,
+  );
 
   return {
     type: 'template.show',
@@ -70,7 +74,10 @@ export function templateShow(
       // template's own, read with each placeholder as the icon it draws. With
       // a set, each placeholder reads as the set's icon the copy imports.
       components: icons
-        ? componentsInSource(source, setIconImports(icons, withMedia))
+        ? componentsInSource(
+            source,
+            setIconImports(placeholderIcons, withMedia),
+          )
         : componentsInSource(withMedia),
       componentsToRead: answeredComponentsInSource(source, components),
       source,

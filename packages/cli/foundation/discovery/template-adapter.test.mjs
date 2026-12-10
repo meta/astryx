@@ -239,10 +239,7 @@ describe('extractComponents — filled placeholders', () => {
 });
 
 describe('parsedComponents — icon set mapping', () => {
-  it("lists each rendered placeholder as the set's icon the copy imports, and leaves a library icon the set maps out", async () => {
-    const {parsedComponents, setIconImports} =
-      await import('./template-adapter.mjs');
-    const {mapTemplateIcons} = await import('./template-icons.mjs');
+  const glyphs = async () => {
     const {glyphsData} = await import('../../test-utils/icon-set-fixture.mjs');
     const set = {
       name: 'glyphs',
@@ -254,56 +251,66 @@ describe('parsedComponents — icon set mapping', () => {
         map: {close: 'x', search: 'search', delete: 'trash', home: 'home'},
       },
     };
-    const template = [
-      "import {DeleteIcon} from '@astryxdesign/template-icons';",
-      "import {CloseGlyph} from '@acme/library';",
-      "import {Card} from '@astryxdesign/core/Card';",
-      'export default function Page() {',
-      '  return <Card><DeleteIcon /><CloseGlyph /></Card>;',
-      '}',
-      '',
-    ].join('\n');
-    const {source, icons} = mapTemplateIcons(
-      template,
-      /** @type {any} */ ({
-        sets: [set],
-        choice: {status: 'selected', set, reason: 'only set'},
-      }),
-      {CloseGlyph: 'close'},
-    );
-    expect(source).toContain("from '@acme/glyphs'");
-    expect(icons?.mapped).toHaveLength(2);
-    expect(parsedComponents(source, setIconImports(icons, template))).toEqual([
-      'Card',
-      'TrashIcon',
-    ]);
-  });
-});
-
-describe('setIconImports — a placeholder passed only as a prop', () => {
-  it('leaves out a library icon the template renders itself when the same icon fills a placeholder used only as a prop', async () => {
+    return /** @type {any} */ ({
+      sets: [set],
+      choice: {status: 'selected', set, reason: 'only set'},
+    });
+  };
+  /**
+   * @param {string} template
+   * @param {Record<string, string>} [declared]
+   */
+  const listedWithSet = async (template, declared = {}) => {
     const {parsedComponents, setIconImports} =
       await import('./template-adapter.mjs');
+    const {mapTemplateIcons} = await import('./template-icons.mjs');
+    const {source, placeholderIcons} = mapTemplateIcons(
+      template,
+      await glyphs(),
+      declared,
+    );
+    return parsedComponents(source, setIconImports(placeholderIcons, template));
+  };
+
+  it("lists each rendered placeholder as the set's icon, and leaves out a library icon the set maps", async () => {
     const template = [
-      "import {DeleteIcon} from '@astryxdesign/template-icons';",
-      "import {TrashIcon} from '@heroicons/react/24/outline';",
-      "import {Icon} from '@astryxdesign/core/Icon';",
-      'export default () => <><Icon icon={DeleteIcon} /><TrashIcon /></>;',
+      "import {CloseIcon, DeleteIcon} from '@astryxdesign/template-icons';",
+      "import {CloseGlyph} from '@acme/library';",
+      "import {Card} from '@astryxdesign/core/Card';",
+      'export default () => <Card><CloseIcon /><DeleteIcon /><CloseGlyph /></Card>;',
       '',
     ].join('\n');
-    const mapped =
-      "import {TrashIcon as Bin} from '@acme/glyphs';\nexport default () => <><Bin /></>;\n";
-    const icons = {
-      mapped: [
-        {
-          source: {module: '@heroicons/react/24/outline', export: 'TrashIcon'},
-          target: {module: '@acme/glyphs', export: 'TrashIcon'},
-        },
-      ],
-    };
-    expect(parsedComponents(mapped, setIconImports(icons, template))).toEqual(
-      [],
-    );
+    expect(await listedWithSet(template, {CloseGlyph: 'close'})).toEqual([
+      'Card',
+      'TrashIcon',
+      'XIcon',
+    ]);
+  });
+
+  it('leaves out a library icon the template renders beside a placeholder of the same icon under another meaning', async () => {
+    const template = [
+      "import {CloseIcon} from '@astryxdesign/template-icons';",
+      "import {XMarkIcon} from '@heroicons/react/24/outline';",
+      "import {Card} from '@astryxdesign/core/Card';",
+      'export default () => <Card><CloseIcon /><XMarkIcon /></Card>;',
+      '',
+    ].join('\n');
+    expect(await listedWithSet(template, {XMarkIcon: 'search'})).toEqual([
+      'Card',
+      'XIcon',
+    ]);
+    expect(await listedWithSet(template)).toEqual(['Card', 'XIcon']);
+  });
+
+  it('adds nothing for a placeholder passed only as a prop', async () => {
+    const template = [
+      "import {DeleteIcon} from '@astryxdesign/template-icons';",
+      "import {Icon} from '@astryxdesign/core/Icon';",
+      "import {Card} from '@astryxdesign/core/Card';",
+      'export default () => <Card><Icon icon={DeleteIcon} /></Card>;',
+      '',
+    ].join('\n');
+    expect(await listedWithSet(template)).toEqual(['Card']);
   });
 });
 
