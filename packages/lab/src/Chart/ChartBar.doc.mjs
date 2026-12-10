@@ -27,7 +27,8 @@ export const docs = {
     {
       name: 'radius',
       type: 'number',
-      description: 'Corner radius of the bar tops, in pixels.',
+      description:
+        'Corner radius of the bars, in pixels. All four corners round, the base included.',
       default: '4',
     },
   ],

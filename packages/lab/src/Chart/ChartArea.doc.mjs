@@ -42,7 +42,8 @@ export const docs = {
     {
       name: 'stroke',
       type: 'boolean',
-      description: 'Draws lines along both edges of the band.',
+      description:
+        'Outlines the band: both edges and the short segments that close it at the first and last points.',
       default: 'false',
     },
     {

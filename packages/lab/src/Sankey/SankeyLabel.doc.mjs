@@ -7,12 +7,13 @@ export const docs = {
   subComponentOf: 'SankeyChart',
   displayName: 'Sankey Label',
   description:
-    'A "label = value" text for each node, with the node’s share of the largest column total as a percentage.',
+    'A "label = value" text for each node and, for nodes after the first column, the node’s share of the largest column total as a percentage.',
   props: [
     {
       name: 'showPercent',
       type: 'boolean',
-      description: 'Shows the percentage below the label.',
+      description:
+        'Shows the percentage below the label, for nodes after the first column.',
       default: 'true',
     },
     {
