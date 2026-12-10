@@ -379,7 +379,9 @@ validate` MUST warn on a PascalCase `.tsx` at the top of the components root
 - **INV11 — A broken integration degrades a command run, it does not fail
   it.** The `Project` seam loads each integration independently and records
   the failure, and the command's own work proceeds without that integration's
-  contributions. The diagnostic command is the exception by purpose (INV29).
+  contributions. Two commands are exceptions by purpose: the diagnostic
+  command (INV29), and `upgrade` for an integration's codemods in its version
+  range (INV43).
   A manifest key the running CLI does not know is ignored, and the rest of the
   manifest loads. It is not an integration issue: everyday commands do not
   warn about it, and project `doctor` does not list it. `doctor integration
@@ -402,6 +404,17 @@ validate` and `integration check` list it as an `unknown_manifest_key` note
   install INV14 reports is a warning). This invariant covers loading only; what
   `doctor` reports about the contributions of an integration that loads is
   owned by the checks that read them.
+- **INV43 — `astryx upgrade` fails on a named integration whose codemods in
+  the version range cannot load.** An integration the run names, in
+  `astryx.config` or with `--integration`, runs none of its codemods when a
+  version folder in the run's range holds a module that is not a valid
+  codemod, or a codemod id that another of its version folders also uses. The
+  run then fails as a codemod failure does: `ERR_CODEMOD_FAILED`, or the
+  protected-file receipt when a protected file still needs a change, with one
+  `errors` row that names the package, its codemods folder and the load error.
+  The upgrade does not load version folders outside its range, and they fail
+  nothing. A declared codemods folder that does not exist holds no codemod, so
+  the run degrades as INV11 says.
 - **INV39 — `astryx doctor` checks that an app loads Core's component
   styles.** `doctor` warns (`core-stylesheets`) when no project stylesheet,
   module or page loads `@astryxdesign/core/astryx.css`, and `doctor --built`
@@ -859,6 +872,12 @@ validate` and `integration check` list it as an `unknown_manifest_key` note
 Some modules predate INV20–INV23 and do not meet them yet; `spec:AST-042` lists
 the known gaps.
 
+## Current-state impact
+
+- INV43 gap: an upgrade that names an integration whose codemods in its range
+  cannot load runs none of them and still reports a complete upgrade:
+  `complete: true`, no `errors`, exit 0.
+
 ## Deprecation and cleanup records
 
 ### CLN-0029 — The CLI's Core peer names its own release
@@ -1037,7 +1056,7 @@ non-interactive guarantee.
 - `spec:AST-081` — which release answers a run, the hand-off, what every
   command does outside a project, and `meta.answeredBy`.
 
-### DEC-1 — Doctor is the one command a broken configured integration fails
+### DEC-1 — Doctor fails on a broken configured integration, and other command runs degrade
 
 **Decider:** `cixzhang`, `2026-10-12`
 
@@ -1047,7 +1066,8 @@ schema — gets a red `doctor` run that names the package and the reason,
 instead of a green one while every command silently runs without that
 integration's components, templates, and docs. Command runs keep degrading
 (INV11): a broken integration must never take a build or a read down with it,
-and `doctor` exists to say what is wrong. Rejected: `doctor` warns and exits 0
+and `doctor` exists to say what is wrong. `upgrade` fails only on an
+integration's codemods in its range (DEC-23). Rejected: `doctor` warns and exits 0
 (the owner's CI stays green over a misconfigured project); every command fails
 on a broken integration (a read or a build stops for a problem it can work
 around); counting only the integrations that happened to load (a package set
@@ -1470,6 +1490,19 @@ Rejected: always esbuild-wasm (about twice as slow as a native esbuild), and a
 native esbuild dependency (pnpm 11 fails the CLI's install on esbuild's
 install script).
 
+### DEC-23 — An upgrade fails on a named integration's codemods in its range that cannot load
+
+**Decider:** pending engineering-owner approval
+
+An upgrade's receipt says which migrations ran. When a named integration's
+codemods in the range cannot load, a degraded run reports a complete upgrade
+with no error while the package's migrations never ran, and the app keeps the
+old API. So `upgrade` fails that run (INV43) instead of degrading it (INV11).
+Only codemods in the range count, so a broken folder for another release never
+stops an upgrade. Rejected: degrade with a warning (a complete receipt for an
+incomplete migration); fail on any broken folder in the package (an upgrade
+stops for a migration it does not run).
+
 ## Verification
 
 | Invariant | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Failure signal                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
@@ -1507,6 +1540,7 @@ install script).
 | INV39     | `api/doctor/doctor.test.mjs`, `api/doctor/built-checks.test.mjs`                                                                                                                                                                                                                                                                                                                                                                                                           | An app with no import of or link to Core's `astryx.css` passes `core-stylesheets`, output that uses Astryx without Core's component styles passes `built-astryx-styles`, or an app that compiles Core from source is warned by either.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | INV41     | `foundation/discovery/button-actions.test.mjs`, `api/doctor/button-actions.test.mjs`                                                                                                                                                                                                                                                                                                                                                                                       | A button with an action, one inside a link, a press handler, a trigger prop or an element the scan does not trust, or one in a test or story file is reported; a button with no action in a layout, a page or an entry point is not; or a Core layout component the scan trusts listens for a press or clones what it renders.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | INV42     | `foundation/discovery/core-props.test.mjs`, `api/doctor/core-props.test.mjs`                                                                                                                                                                                                                                                                                                                                                                                               | A prop a Core component takes, an HTML or ARIA attribute, a prop Core's types take that its docs leave out, a prop JSX gives every component (from the project's own modules or a type package its config names), a generic component's prop, another component's prop, or a test file's prop is reported; a prop a Core component does not take is not; or the check runs without TypeScript or on another JSX runtime.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| INV43     | `clients/cli/commands/upgrade.integration-policy.test.mjs`                                                                                                                                                                                                                                                                                                                                                                                                                 | An upgrade that names an integration with an invalid codemod module or a reused codemod id in its range completes with no error, or a broken folder outside the range or a missing codemods folder fails the run.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 ## Open questions
 
