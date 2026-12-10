@@ -1385,3 +1385,50 @@ describe('build names a start its command selects', () => {
     expect(secondTemplate.data.source).toContain('Final chain replacement');
   }, 30_000);
 });
+
+describe('a replaced Core id left out by --type or --package', () => {
+  /** Install `acme-dashboard`, a page template that replaces Core's `dashboard`. */
+  function replaceDashboard() {
+    const pkgDir = installWidgets(tmpDir);
+    writeTemplate(pkgDir, 'acme-dashboard', {kind: 'page'});
+    declareReplaces(pkgDir, {'acme-dashboard': 'dashboard'});
+  }
+
+  it.each([
+    [{type: 'block'}, 'No block template "dashboard"'],
+    [{package: '@nope/x'}, 'No template "dashboard" in package "@nope/x"'],
+  ])(
+    'names the replacement the id selects with %o',
+    async (filters, message) => {
+      replaceDashboard();
+      const error = await template('dashboard', {
+        cwd: tmpDir,
+        ...filters,
+      }).catch(e => e);
+      expect(error.code).toBe('ERR_UNKNOWN_TEMPLATE');
+      expect(error.message).toBe(message);
+      expect(error.suggestions).toEqual([
+        {
+          name: 'acme-dashboard',
+          reason: 'page template in @acme/widgets that replaces dashboard',
+        },
+      ]);
+    },
+    30_000,
+  );
+
+  it('lists the Core original by its own id under --package @astryxdesign/core', async () => {
+    replaceDashboard();
+    const error = await template('dashboard', {
+      cwd: tmpDir,
+      type: 'block',
+      package: '@astryxdesign/core',
+    }).catch(e => e);
+    expect(error.message).toBe(
+      'No block template "dashboard" in package "@astryxdesign/core"',
+    );
+    expect(error.suggestions).toEqual([
+      {name: 'dashboard', reason: 'page template in @astryxdesign/core'},
+    ]);
+  }, 30_000);
+});

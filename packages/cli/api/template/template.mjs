@@ -251,20 +251,27 @@ async function templateRead(name, options = {}) {
     const namesOf = t => [t.dirName, t.name];
     // When a template has exactly this id, only outside --type or --package,
     // say so and list those templates with their kind and package: the
-    // filters left it out, not the name. Anything else, a replacement alias
-    // or an unsupported --type included, is an unknown name as before.
+    // filters left it out, not the name. Outside --package @astryxdesign/core
+    // the catalog drops a Core original an active integration template
+    // replaces, so that replacement, which the bare id selects, stands in
+    // for it; the Core-only catalog keeps the original and lists it by its
+    // own id. Anything else, an unsupported --type included, is an unknown
+    // name as before.
+    const replacedHere = packageFilter !== '@astryxdesign/core';
     const outside =
       type === 'page' ||
       type === 'block' ||
       (type === undefined && packageFilter)
-        ? templates.filter(t => t.dirName === name)
+        ? templates.filter(
+            t => t.dirName === name || (replacedHere && t.replaces === name),
+          )
         : [];
     if (outside.length > 0) {
       throw new AstryxError(
         `No ${type ? `${type} ` : ''}template "${name}"${packageFilter ? ` in package "${packageFilter}"` : ''}`,
         outside.map(t => ({
           name: t.dirName,
-          reason: `${t.type} template in ${pkgOf(t)}`,
+          reason: `${t.type} template in ${pkgOf(t)}${t.dirName === name ? '' : ` that replaces ${name}`}`,
         })),
         ERROR_CODES.ERR_UNKNOWN_TEMPLATE,
       );
