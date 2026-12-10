@@ -13,9 +13,11 @@
  *
  *   The goldens under `__golden__/no-icon-set/` were written by the CLI
  *   without the icon-set feature, so a result, field, section, count, or
- *   `stability` that an experimental surface adds to search, the docs, a
- *   template copy, doctor, or an integration's verify report fails here, as
- *   does any sentence that names an experimental surface, apart from the
+ *   `stability` that an experimental surface adds to the docs, a template
+ *   copy, doctor, or an integration's verify report fails here. In search,
+ *   an experimental result fails here, and so does a result or count that
+ *   an icon set changes. So does any sentence that names an experimental
+ *   surface, apart from the
  *   shareable-page guides spec:AST-017 FR27 lets search return. They hold no prose
  *   (titles, summaries, descriptions, snippets), so main's ordinary doc and
  *   command wording edits rewrite none of them. A search golden holds
