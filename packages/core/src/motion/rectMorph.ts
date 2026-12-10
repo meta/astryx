@@ -124,9 +124,10 @@ export type RectMorphMotion =
  */
 export interface RectMorphPlayOptions {
   /**
-   * Progress per second to start with (a finger's release). By default the
-   * velocity of what is on screen, projected on the path, so a motion that
-   * interrupts another keeps its velocity.
+   * Progress per second to start with (a finger's release). While a motion
+   * plays, the default is the velocity of what is on screen, projected on
+   * the path, so a motion that interrupts another keeps its velocity. With no
+   * motion in flight, a timed play starts on its easing's own slope.
    */
   velocity?: number;
   /**
