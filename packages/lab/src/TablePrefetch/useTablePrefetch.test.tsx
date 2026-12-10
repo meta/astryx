@@ -393,6 +393,18 @@ describe('useTablePrefetch', () => {
     });
   });
 
+  it('keeps each item reported once when the scope changes and comes back', () => {
+    const onPrefetch = vi.fn();
+    const {rerender} = render(<Fixture onPrefetch={onPrefetch} />);
+
+    pointer('pointerdown', cell('Open'));
+    expect(onPrefetch).toHaveBeenCalledTimes(1);
+    rerender(<Fixture onPrefetch={onPrefetch} scope="cell" />);
+    rerender(<Fixture onPrefetch={onPrefetch} />);
+    pointer('pointerdown', cell('Open'));
+    expect(onPrefetch).toHaveBeenCalledTimes(1);
+  });
+
   it('reports a row again when the app replaces its data item', () => {
     const onPrefetch = vi.fn();
     const {rerender} = render(<Fixture onPrefetch={onPrefetch} />);

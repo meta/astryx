@@ -11,7 +11,7 @@
  *   no network, router or cache code
  */
 
-import {useMemo, type FocusEvent, type PointerEvent} from 'react';
+import {useMemo, useState, type FocusEvent, type PointerEvent} from 'react';
 import type {TablePlugin, TableRenderProps} from '@astryxdesign/core/Table';
 import {useCommittedRef} from '@astryxdesign/core/internal/committed-ref';
 import {composeEventHandlers, mergeRefs} from '@astryxdesign/core/utils';
@@ -173,12 +173,13 @@ export function useTablePrefetch<T extends Record<string, unknown>>({
   isEnabled = true,
 }: UseTablePrefetchOptions<T>): TablePlugin<T> {
   const latest = useCommittedRef({onPrefetch, delay, isEnabled});
+  // The key is the item object. A row reports again once Table renders it
+  // with a new item. A dropped item is freed. The map outlives a scope change,
+  // so an item that reported does not report again when the scope comes back.
+  const [reported] = useState(() => new WeakMap<T, Set<string>>());
 
   const runtime = useMemo(() => {
     const rows = new WeakMap<Element, RowEntry<T>>();
-    // The key is the item object. A row reports again once Table renders it
-    // with a new item. A dropped item is freed.
-    const reported = new WeakMap<T, Set<string>>();
     const isReported = (target: Target<T>) =>
       reported.get(target.item)?.has(target.unit) === true;
     const waits: {hover: Wait | null; focus: Wait | null} = {
@@ -423,7 +424,7 @@ export function useTablePrefetch<T extends Record<string, unknown>>({
       },
       release,
     };
-  }, [scope]);
+  }, [scope, reported]);
 
   return useMemo((): TablePlugin<T> => {
     // A disabled plugin adds no handler and registers no row, so the row
