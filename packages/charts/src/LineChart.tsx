@@ -34,7 +34,7 @@ export interface LineChartProps extends BaseProps<HTMLDivElement> {
   labels?: Record<string, string>;
   /** Static series colors, one per y key. Omitted entries use the theme palette. */
   colors?: (string | undefined)[];
-  /** Line interpolation between points. @default 'monotone' */
+  /** Line interpolation between points. @default 'linear' */
   curve?: CurveType;
   /** Stroke width in CSS pixels. @default 2 */
   strokeWidth?: number;
@@ -85,7 +85,7 @@ export function LineChart({
   yKeys,
   labels,
   colors,
-  curve = 'monotone',
+  curve = 'linear',
   strokeWidth = 2,
   dots = false,
   height = 300,

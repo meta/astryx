@@ -12,6 +12,8 @@ import {createRef} from 'react';
 import {describe, it, expect, beforeEach, afterEach, vi} from 'vitest';
 import {render, screen, act, within} from '@testing-library/react';
 import {LineChart} from './LineChart';
+import {Chart} from './Chart';
+import {line} from './marks/line';
 
 const data = [
   {month: 'Jan', revenue: 100, trend: 90},
@@ -161,6 +163,60 @@ describe('LineChart series composition', () => {
     reportWidth(600);
 
     expect(screen.queryByRole('list')).not.toBeInTheDocument();
+  });
+
+  it('draws the same path as a directly composed line() series by default', () => {
+    const seen: {callback: ResizeObserverCallback; element: Element}[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        callback: ResizeObserverCallback;
+        constructor(callback: ResizeObserverCallback) {
+          this.callback = callback;
+        }
+        observe(element: Element) {
+          seen.push({callback: this.callback, element});
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    render(
+      <>
+        <LineChart
+          data={data}
+          xKey="month"
+          yKeys={['revenue']}
+          title="Composed line"
+        />
+        <Chart
+          data={data}
+          xKey="month"
+          series={[line('revenue')]}
+          title="Direct line"
+        />
+      </>,
+    );
+    expect(seen).toHaveLength(2);
+    act(() => {
+      for (const {callback, element} of seen) {
+        callback(
+          [
+            {
+              target: element,
+              contentRect: {width: 600},
+            } as unknown as ResizeObserverEntry,
+          ],
+          {} as unknown as ResizeObserver,
+        );
+      }
+    });
+
+    const composed = screen.getByRole('img', {name: 'Composed line'});
+    const direct = screen.getByRole('img', {name: 'Direct line'});
+    expect(composed.querySelector('path[fill="none"]')?.getAttribute('d')).toBe(
+      direct.querySelector('path[fill="none"]')?.getAttribute('d'),
+    );
   });
 });
 
