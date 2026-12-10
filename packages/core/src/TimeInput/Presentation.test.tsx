@@ -143,6 +143,52 @@ describe('TimeInput presentation', () => {
     },
   );
 
+  it('bottom-sheet: Enter opens the sheet and does not submit a surrounding form', () => {
+    stubPointer(false);
+    const onSubmit = vi.fn((e: {preventDefault: () => void}) =>
+      e.preventDefault(),
+    );
+    render(
+      <form onSubmit={onSubmit}>
+        <TimeInput
+          label="Start"
+          presentation="bottom-sheet"
+          onChange={() => {}}
+        />
+      </form>,
+    );
+    const input = screen.getByRole('combobox', {name: 'Start'});
+    // fireEvent returns false when a handler prevents the default action.
+    expect(fireEvent.keyDown(input, {key: 'Enter'})).toBe(false);
+    expect(input).toHaveAttribute('aria-expanded', 'true');
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Ctrl+Enter', 'Enter', {ctrlKey: true}],
+    ['Meta+Enter', 'Enter', {metaKey: true}],
+    ['Shift+Enter', 'Enter', {shiftKey: true}],
+    ['Ctrl+Space', ' ', {ctrlKey: true}],
+    ['Shift+ArrowDown', 'ArrowDown', {shiftKey: true}],
+    ['Alt+ArrowUp', 'ArrowUp', {altKey: true}],
+    ['Alt+Enter', 'Enter', {altKey: true}],
+  ])(
+    'bottom-sheet: %s opens nothing and keeps its default action',
+    (_name, key, modifiers) => {
+      stubPointer(false);
+      render(
+        <TimeInput
+          label="Start"
+          presentation="bottom-sheet"
+          onChange={() => {}}
+        />,
+      );
+      const input = screen.getByRole('combobox', {name: 'Start'});
+      expect(fireEvent.keyDown(input, {key, ...modifiers})).toBe(true);
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+    },
+  );
+
   it('bottom-sheet: opener keys do not open a disabled field, and other keys and IME keys do nothing', () => {
     stubPointer(false);
     const {rerender} = render(
