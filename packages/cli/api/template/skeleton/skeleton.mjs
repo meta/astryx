@@ -17,6 +17,8 @@ import {
   pkgOf,
   replaceTemplateDemos,
 } from '../../../foundation/discovery/template-adapter.mjs';
+import {parseTemplateSource} from '../../../foundation/discovery/template-source-tree.mjs';
+
 
 const STRUCTURAL = new Set([
   'AppShell',
@@ -40,13 +42,18 @@ const STRUCTURAL = new Set([
   'Center',
 ]);
 
-const SPATIAL_PROPS = [
+const STACKS = new Set(['VStack', 'HStack', 'Stack']);
+
+const SPATIAL_PROPS = new Set([
   'padding',
   'contentPadding',
   'gap',
   'rowGap',
   'columnGap',
   'columns',
+  'direction',
+  'hAlign',
+  'vAlign',
   'hasDivider',
   'defaultHasDividers',
   'variant',
@@ -55,173 +62,242 @@ const SPATIAL_PROPS = [
   'height',
   'width',
   'maxWidth',
-];
+]);
+
+const DIV_STYLE_PROPS = ['padding', 'maxWidth', 'gap', 'margin', 'marginInline'];
+
+const MAX_LINES = 35;
+
+/** @param {any} node */
+const isJsx = node =>
+  node?.type === 'JSXElement' || node?.type === 'JSXFragment';
 
 /**
- * Copy allowlisted layout props verbatim from a JSX opening-tag fragment.
- * Uses quote/brace matching so object literals and spaced strings stay intact.
- *
- * @param {string} tagText
- * @returns {string[]}
+ * The JSX element name as authored, or null for a member name such as
+ * `Foo.Bar` that is printed whole.
+ * @param {any} name
+ * @returns {string}
  */
-function extractSpatialAttrs(tagText) {
-  /** @type {string[]} */
-  const attrs = [];
-  for (const name of SPATIAL_PROPS) {
-    const eqMatch = tagText.match(new RegExp(`\\b${name}\\s*=\\s*`));
-    if (eqMatch && eqMatch.index != null) {
-      const start = eqMatch.index;
-      let i = eqMatch.index + eqMatch[0].length;
-      const rest = tagText.slice(i);
-
-      if (rest[0] === '"' || rest[0] === "'") {
-        const q = rest[0];
-        i += 1;
-        while (i < tagText.length && tagText[i] !== q) {
-          if (tagText[i] === '\\') i += 1;
-          i += 1;
-        }
-        if (i < tagText.length) i += 1;
-      } else if (rest[0] === '{') {
-        let depth = 0;
-        while (i < tagText.length) {
-          if (tagText[i] === '{') depth += 1;
-          else if (tagText[i] === '}') {
-            depth -= 1;
-            if (depth === 0) {
-              i += 1;
-              break;
-            }
-          }
-          i += 1;
-        }
-      } else {
-        const bare = rest.match(/^[^\s/>]+/);
-        i += bare ? bare[0].length : 0;
-      }
-
-      attrs.push(tagText.slice(start, i).trim());
-      continue;
-    }
-
-    if (new RegExp(`\\b${name}(?=[\\s/>])`).test(tagText)) {
-      attrs.push(name);
-    }
+function elementName(name) {
+  if (name.type === 'JSXIdentifier') return name.name;
+  if (name.type === 'JSXMemberExpression') {
+    return `${elementName(name.object)}.${name.property.name}`;
   }
-  return attrs;
+  return `${name.namespace.name}:${name.name.name}`;
 }
 
 /**
+ * The outermost JSX nodes inside an expression, such as the element a
+ * `.map()` callback or a `cond && <X />` returns.
+ * @param {any} node
+ * @returns {any[]}
+ */
+function jsxIn(node) {
+  if (node == null || typeof node !== 'object') return [];
+  if (Array.isArray(node)) return node.flatMap(jsxIn);
+  if (isJsx(node)) return [node];
+  /** @type {any[]} */
+  const found = [];
+  for (const [key, value] of Object.entries(node)) {
+    if (
+      key === 'loc' ||
+      key === 'leadingComments' ||
+      key === 'trailingComments' ||
+      key === 'innerComments'
+    ) {
+      continue;
+    }
+    if (value && typeof value === 'object') found.push(...jsxIn(value));
+  }
+  return found;
+}
+
+/**
+ * The function that `export default` names: a declaration, or an identifier
+ * bound to a function or arrow function in the module.
+ * @param {any} program
+ * @returns {any}
+ */
+function defaultExportFunction(program) {
+  const exported = program.body.find(
+    (/** @type {any} */ n) => n.type === 'ExportDefaultDeclaration',
+  )?.declaration;
+  if (!exported) return null;
+  if (exported.type !== 'Identifier') return exported;
+  for (const statement of program.body) {
+    const node =
+      statement.type === 'ExportNamedDeclaration'
+        ? statement.declaration
+        : statement;
+    if (node?.type === 'FunctionDeclaration' && node.id?.name === exported.name)
+      return node;
+    if (node?.type === 'VariableDeclaration') {
+      const found = node.declarations.find(
+        (/** @type {any} */ d) => d.id?.name === exported.name,
+      );
+      if (found) return found.init;
+    }
+  }
+  return null;
+}
+
+/**
+ * The JSX the default export renders: the argument of the last return
+ * statement in its own body, so a return inside an Effect or a callback is
+ * never read as the page.
+ * @param {any} fn
+ * @returns {any[]}
+ */
+function renderedJsx(fn) {
+  if (!fn) return [];
+  const body = fn.type === 'CallExpression' ? fn.arguments[0]?.body : fn.body;
+  if (!body) return [];
+  if (body.type !== 'BlockStatement') return jsxIn(body);
+  const returns = body.body.filter(
+    (/** @type {any} */ n) => n.type === 'ReturnStatement' && n.argument,
+  );
+  return jsxIn(returns.at(-1)?.argument);
+}
+
+/**
+ * The layout values a raw element's inline style sets, such as
+ * `padding: 16, maxWidth: 960`.
+ * @param {any} opening
+ * @param {string} source
+ * @returns {string[]}
+ */
+function divStyle(opening, source) {
+  const style = opening.attributes.find(
+    (/** @type {any} */ a) => a.type === 'JSXAttribute' && a.name.name === 'style',
+  );
+  const object = style?.value?.expression;
+  if (object?.type !== 'ObjectExpression') return [];
+  return object.properties
+    .filter(
+      (/** @type {any} */ p) =>
+        p.type === 'ObjectProperty' &&
+        DIV_STYLE_PROPS.some(name =>
+          (p.key.name ?? p.key.value ?? '').startsWith(name),
+        ),
+    )
+    .map(
+      (/** @type {any} */ p) =>
+        `${p.key.name ?? p.key.value}: ${source.slice(p.value.start, p.value.end)}`,
+    );
+}
+
+/**
+ * Outline the JSX the default export renders: each component with its own
+ * layout props, a JSX-valued prop as a slot comment, and its children nested
+ * below it.
  * @param {string} source
  * @returns {string}
  */
 function extractSkeleton(source) {
-  const lines = source.split('\n');
+  /** @type {any} */
+  let file;
+  try {
+    file = parseTemplateSource(source, {errorRecovery: true});
+  } catch {
+    return '';
+  }
   /** @type {string[]} */
   const out = [];
-  let depth = 0;
-  let capturing = false;
-  let inDefaultExport = false;
-  const MAX_LINES = 35;
-  /** @type {string[]} */
-  const depthStack = [];
+  let full = false;
 
-  for (let i = 0; i < lines.length; i++) {
-    const t = lines[i].trim();
-
-    if (t.match(/^export\s+default\s+function/)) {
-      inDefaultExport = true;
-      continue;
-    }
-    if (inDefaultExport && t.match(/^return\s*\(/)) {
-      capturing = true;
-      continue;
-    }
-    if (!capturing) continue;
+  /** @param {string} line @param {number} depth */
+  const emit = (line, depth) => {
+    if (full) return;
     if (out.length >= MAX_LINES) {
-      if (!out[out.length - 1]?.includes('...'))
-        out.push('  '.repeat(depth) + '...');
-      continue;
+      out.push('  '.repeat(depth) + '...');
+      full = true;
+      return;
     }
+    out.push('  '.repeat(depth) + line);
+  };
 
-    // Match a JSX opening tag, e.g. `<Section` or the legacy `<XDSSection`.
-    // The `XDS` prefix is optional (templates author bare names post
-    // un-prefix migration). `tagName` is the full authored name
-    // (used for the self-closing lookahead); `comp` is the bare display name.
-    const openMatch = t.match(/^<((XDS)?([A-Z]\w+))/);
-    if (openMatch && !t.startsWith('</')) {
-      const tagName = openMatch[1];
-      const comp = openMatch[3];
-      let tagText = '';
-      for (let j = i; j < Math.min(i + 12, lines.length); j++) {
-        tagText += ' ' + lines[j];
-        if (lines[j].includes('>')) break;
-      }
-
-      const props = extractSpatialAttrs(tagText);
-      const hasSpatialProps = props.length > 0;
-      const propStr = hasSpatialProps ? ' ' + props.join(' ') : '';
-      const isVStack = comp === 'VStack' || comp === 'HStack';
-      const isSelfClosing = tagText.match(
-        new RegExp('<' + tagName + '[^>]*/>', 's'),
-      );
-
-      if (isVStack && !hasSpatialProps) continue;
-
-      if (isSelfClosing) {
-        out.push('  '.repeat(depth) + `<${comp}${propStr} />`);
-      } else if (STRUCTURAL.has(comp) || (isVStack && hasSpatialProps)) {
-        out.push('  '.repeat(depth) + `<${comp}${propStr}>`);
-        depthStack.push(comp);
-        depth++;
-      } else {
-        out.push('  '.repeat(depth) + `<${comp}${propStr} />`);
-      }
-      continue;
-    }
-
-    const closeMatch = t.match(/^<\/(XDS)?([A-Z]\w+)>/);
-    if (closeMatch) {
-      const comp = closeMatch[2];
-      if (depthStack.length > 0 && depthStack[depthStack.length - 1] === comp) {
-        depthStack.pop();
-        depth = Math.max(0, depth - 1);
-        out.push('  '.repeat(depth) + `</${comp}>`);
-      }
-      continue;
-    }
-
-    const slotMatch = t.match(
-      /^(header|content|footer|start|end|sideNav|topNav)\s*=\s*\{/,
+  /** @param {any[]} children */
+  const childJsx = children =>
+    children.flatMap((/** @type {any} */ c) =>
+      isJsx(c) ? [c] : c.type === 'JSXExpressionContainer' ? jsxIn(c.expression) : [],
     );
-    if (slotMatch) {
-      out.push('  '.repeat(depth) + `/* ${slotMatch[1]}: */`);
-      continue;
-    }
 
-    if (
-      t.startsWith('<div') &&
-      (t.includes('padding') || t.includes('maxWidth') || t.includes('gap:'))
-    ) {
-      const styleProps = [];
-      const divText = lines.slice(i, Math.min(i + 5, lines.length)).join(' ');
-      const pp = divText.match(/padding[^:]*:\s*['"]?([^'"},)]+)/);
-      const mw = divText.match(/maxWidth:\s*(\d+)/);
-      const gp = divText.match(/gap:\s*(\d+)/);
-      const mg = divText.match(/margin:\s*['"]([^'"]+)['"]/);
-      const mi = divText.match(/marginInline:\s*['"]([^'"]+)['"]/);
-      if (pp) styleProps.push(`padding: ${pp[1].trim()}`);
-      if (mw) styleProps.push(`maxWidth: ${mw[1]}`);
-      if (gp) styleProps.push(`gap: ${gp[1]}`);
-      if (mg) styleProps.push(`margin: ${mg[1]}`);
-      if (mi) styleProps.push(`marginInline: ${mi[1]}`);
-      if (styleProps.length > 0) {
-        out.push('  '.repeat(depth) + `/* div: ${styleProps.join(', ')} */`);
+  /**
+   * Whether a layout component (a structural one or a stack) sits at or below
+   * `node`. A component that holds none prints as one line.
+   * @param {any} node
+   * @returns {boolean}
+   */
+  const holdsLayout = node => {
+    if (node.type === 'JSXElement') {
+      const name = elementName(node.openingElement.name).replace(
+        /^XDS(?=[A-Z])/,
+        '',
+      );
+      if (STRUCTURAL.has(name) || STACKS.has(name)) return true;
+      const slotNodes = node.openingElement.attributes.flatMap(
+        (/** @type {any} */ a) =>
+          a.type === 'JSXAttribute' && a.value ? jsxIn(a.value) : [],
+      );
+      if (slotNodes.some(holdsLayout)) return true;
+    }
+    return childJsx(node.children).some(holdsLayout);
+  };
+
+  /** @param {any} node @param {number} depth */
+  const walk = (node, depth) => {
+    if (full) return;
+    if (node.type === 'JSXFragment') {
+      for (const child of childJsx(node.children)) walk(child, depth);
+      return;
+    }
+    const opening = node.openingElement;
+    const authored = elementName(opening.name);
+    const children = childJsx(node.children);
+    if (!/^[A-Z]/.test(authored)) {
+      const style = divStyle(opening, source);
+      if (style.length > 0) emit(`/* ${authored}: ${style.join(', ')} */`, depth);
+      for (const child of children) walk(child, depth);
+      return;
+    }
+    const comp = authored.replace(/^XDS(?=[A-Z])/, '');
+    /** @type {string[]} */
+    const props = [];
+    /** @type {Array<{name: string, nodes: any[]}>} */
+    const slots = [];
+    for (const attr of opening.attributes) {
+      if (attr.type !== 'JSXAttribute') continue;
+      const name = attr.name.type === 'JSXIdentifier' ? attr.name.name : '';
+      const expression = attr.value?.expression;
+      const slotJsx = expression ? jsxIn(expression) : isJsx(attr.value) ? [attr.value] : [];
+      if (slotJsx.length > 0 && !SPATIAL_PROPS.has(name)) {
+        slots.push({name, nodes: slotJsx});
+      } else if (SPATIAL_PROPS.has(name)) {
+        props.push(source.slice(attr.start, attr.end));
       }
     }
-  }
+    const propStr = props.length > 0 ? ' ' + props.join(' ') : '';
+    const nested = [...slots.flatMap(slot => slot.nodes), ...children];
+    const opens =
+      nested.length > 0 &&
+      (STRUCTURAL.has(comp) || STACKS.has(comp) || nested.some(holdsLayout));
+    if (!opens) {
+      emit(`<${comp}${propStr} />`, depth);
+      return;
+    }
+    emit(`<${comp}${propStr}>`, depth);
+    for (const slot of slots) {
+      emit(`/* ${slot.name}: */`, depth + 1);
+      for (const child of slot.nodes) walk(child, depth + 1);
+    }
+    for (const child of children) walk(child, depth + 1);
+    emit(`</${comp}>`, depth);
+  };
 
-  return out.filter(l => l.trim()).join('\n');
+  for (const root of renderedJsx(defaultExportFunction(file.program))) {
+    walk(root, 0);
+  }
+  return out.join('\n');
 }
 
 /**

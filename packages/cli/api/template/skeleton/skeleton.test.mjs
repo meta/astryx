@@ -1,0 +1,197 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * @file `template --skeleton` outlines the JSX the default export renders:
+ * each element keeps its own layout props, a JSX-valued prop prints as a slot
+ * with its subtree, and nesting follows the tree.
+ */
+
+import {describe, it, expect, beforeEach, afterEach} from 'vitest';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import {templateSkeleton} from './skeleton.mjs';
+import {template} from '../template.mjs';
+
+const SLOW = 60_000;
+
+describe('templateSkeleton', () => {
+  let dir;
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tmpl-skeleton-'));
+  });
+  afterEach(() => fs.rmSync(dir, {recursive: true, force: true}));
+
+  /** @param {string} source */
+  const skeletonOf = source => {
+    const filePath = path.join(dir, 'page.tsx');
+    fs.writeFileSync(filePath, source);
+    /** @type {any} */
+    const match = {
+      dirName: 'fixture',
+      name: 'Fixture',
+      description: '',
+      type: 'page',
+      filePath,
+      docPath: '',
+    };
+    return templateSkeleton(match, []).data.skeleton;
+  };
+
+  it('keeps a slot element’s props on that element, not on its parent', () => {
+    const skeleton = skeletonOf(`
+export default function Page() {
+  return (
+    <Layout height="fill" content={<LayoutContent role="main" padding={6}>
+      <Card />
+    </LayoutContent>} />
+  );
+}
+`);
+    expect(skeleton).toBe(
+      [
+        '<Layout height="fill">',
+        '  /* content: */',
+        '  <LayoutContent role="main" padding={6}>',
+        '    <Card />',
+        '  </LayoutContent>',
+        '</Layout>',
+      ].join('\n'),
+    );
+  });
+
+  it('reads no prop from text or from a child', () => {
+    const skeleton = skeletonOf(`
+export default function Page() {
+  return (
+    <Layout>
+      <Text>padding and width</Text>
+      <MoreMenu items={[{label: 'role'}]} />
+    </Layout>
+  );
+}
+`);
+    expect(skeleton).toBe(
+      ['<Layout>', '  <Text />', '  <MoreMenu />', '</Layout>'].join('\n'),
+    );
+  });
+
+  it('starts at the default export’s own return, not an Effect’s or a callback’s', () => {
+    const skeleton = skeletonOf(`
+const sample = 'export default function Demo() { return (<Fake />); }';
+export default function Page() {
+  useEffect(() => {
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, []);
+  const renderRow = row => {
+    return (
+      <VStack gap={2}>
+        <Text />
+      </VStack>
+    );
+  };
+  if (loading) {
+    return <Spinner />;
+  }
+  return (
+    <Layout padding={4}>
+      <Card />
+    </Layout>
+  );
+}
+`);
+    expect(skeleton).toBe(
+      ['<Layout padding={4}>', '  <Card />', '</Layout>'].join('\n'),
+    );
+  });
+
+  it('outlines a return written on one line', () => {
+    expect(
+      skeletonOf(`
+export default function Page() {
+  return <ComponentDetailView doc={doc} />;
+}
+`),
+    ).toBe('<ComponentDetailView />');
+  });
+
+  it('nests children under an element whose JSX prop holds a closing angle bracket', () => {
+    const skeleton = skeletonOf(`
+export default function Page() {
+  return (
+    <AppShell
+      contentPadding={6}
+      topNav={<TopNav heading={<TopNavHeading />} />}
+      sideNav={<SideNav />}>
+      <VStack gap={4}>
+        <Heading />
+      </VStack>
+    </AppShell>
+  );
+}
+`);
+    expect(skeleton).toBe(
+      [
+        '<AppShell contentPadding={6}>',
+        '  /* topNav: */',
+        '  <TopNav>',
+        '    /* heading: */',
+        '    <TopNavHeading />',
+        '  </TopNav>',
+        '  /* sideNav: */',
+        '  <SideNav />',
+        '  <VStack gap={4}>',
+        '    <Heading />',
+        '  </VStack>',
+        '</AppShell>',
+      ].join('\n'),
+    );
+  });
+
+  it('keeps a stack that sets no spacing, with its alignment', () => {
+    const skeleton = skeletonOf(`
+export default function Page() {
+  return (
+    <VStack gap={6}>
+      <HStack hAlign="between">
+        <Heading />
+        <Button />
+      </HStack>
+      {rows.map(row => (
+        <Card key={row.id} />
+      ))}
+    </VStack>
+  );
+}
+`);
+    expect(skeleton).toBe(
+      [
+        '<VStack gap={6}>',
+        '  <HStack hAlign="between">',
+        '    <Heading />',
+        '    <Button />',
+        '  </HStack>',
+        '  <Card />',
+        '</VStack>',
+      ].join('\n'),
+    );
+  });
+});
+
+describe('template --skeleton on shipped templates', () => {
+  it('opens the AppShell block with its nav slots and nested content', async () => {
+    const result = await template('AppShellTopNavWithSideNav', {
+      skeleton: true,
+    });
+    const lines = result.data.skeleton.split('\n');
+    expect(lines[0]).toBe('<AppShell contentPadding={6}>');
+    expect(lines).toContain('  /* topNav: */');
+    expect(lines.at(-1)).toBe('</AppShell>');
+  }, SLOW);
+
+  it('outlines documentation-design', async () => {
+    const result = await template('documentation-design', {skeleton: true});
+    expect(result.data.skeleton.trim()).not.toBe('');
+  }, SLOW);
+});
