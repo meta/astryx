@@ -146,15 +146,15 @@ Consumer migration instructions belong in consumer docs and release notes.
   `useMonthGridFocus`, its keys and its focus, with their types. Both calendars
   render this one grid (PR2, AR8).
 - `DateInput/useBrowsedMonth.ts`, the month a touch sheet shows. A sheet
-  calls `useBrowsedMonth(anchoredMonthIndex, anchorMonthIndex, minMonthIndex,
-maxMonthIndex)` and gets the month index to draw and its setter. The month
-  starts at the opening month and follows the person's moves. When `min` or
-  `max` narrows under the open sheet, the month moves into the range during
-  render (FR5, FR22). DateInput's and DateTimeInput's sheets both call it, so
-  the two keep their month the same way. `DateInput/monthGeometry.ts` holds
-  only the month arithmetic both sheets share (`clampIndex`, the month model).
-  The browsed month is React state with a render-time clamp, which a pure
-  helper cannot hold.
+  calls `useBrowsedMonth` with its opening month, its anchor month and the
+  `min` and `max` month indexes, and gets the month index to draw and its
+  setter. The month starts at the opening month and follows the person's
+  moves. When `min` or `max` narrows under the open sheet, the month moves
+  into the range during render (FR5, FR22). DateInput's and DateTimeInput's
+  sheets both call it, so the two keep their month the same way.
+  `DateInput/monthGeometry.ts` holds only the month arithmetic both sheets
+  share (`clampIndex`, the month model). The browsed month is React state with
+  a render-time clamp, which a pure helper cannot hold.
 - `DateInput/useOwnScrollGesture.ts`, which keeps a finger that lands on a
   sheet wheel, the month scroller or the month pager off the sheet's pull. It
   builds on none of the shared touch modules
