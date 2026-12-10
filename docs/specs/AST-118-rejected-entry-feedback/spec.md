@@ -43,10 +43,10 @@ affects_consumer_docs:
 When an input that checks its own entries refuses an entry, the person learns it
 in words they hear and see, and keeps what they typed so they can correct it.
 The words are announced once, with the one repeat that AR2 states, and they show
-in every case but the one that the AR3 gap names. An entry the person has not
-finished is never flagged, so a lone `-` never flashes an error. Apps change no
-code: the committed value, `onChange`, and what a form posts keep working as
-they do.
+in every case but the one that the AR3 gap outside this fix names. An entry the
+person has not finished is never flagged, so a lone `-` never flashes an error.
+Apps change no code: the committed value, `onChange`, and what a form posts keep
+working as they do.
 
 ## Members
 
@@ -388,6 +388,8 @@ behavior made for accessibility conformance to FR53.
     `-`, on each keystroke.
   - Inside an InputGroup, a rejection's message reaches only the member's
     assertive visually hidden region, and the group shows no message for it.
+    That stays for a rejection that FR7 leaves to the member's own `error`
+    status (the AR3 gap that is outside this fix).
 - Behavior it ships, in all four members: in a standalone field, a visible
   message tied to the field by `aria-describedby` (FR5, FR7); inside an
   InputGroup, for `DateInput`, `TimeInput`, and `NumberInput`, the same message

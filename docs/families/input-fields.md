@@ -317,20 +317,20 @@ another implementation helper.
   a standalone field as the field's error status and inside an InputGroup as the
   group's status (`component:InputGroup` FR7), and keep rejected typed text at
   commit. Inside an InputGroup, `spec:AST-118` AR2 states the one repeat of that
-  announcement, and the `spec:AST-118` AR3 gap names the one rejection that
-  shows no message; a native control restores its committed value at blur and
-  keeps the rejection's message. What a form posts does not change
-  (`spec:AST-118` FR4). A `warning` or `success` caller status, or an `error`
-  status without a message, never hides a rejection's message. A caller `error`
-  status with a message shows in place of it on NumberInput and TimeInput, and
-  on DateInput only with `onEntryErrorChange`, and an InputGroup's `error`
-  status with a message shows in place of a grouped member's message;
-  NumberInput and TimeInput report each rejection through `onEntryErrorChange`.
-  A typed number is complete only at commit, so NumberInput reveals its
-  rejections at Enter or blur and nothing while the person types. `spec:AST-118`
-  owns the rule, including when each kind of entry is complete. FileInput's
-  rejections are of picked files, which it drops from its value, and stay
-  outside this rule.
+  announcement, and the `spec:AST-118` AR3 gap that is outside the fix names the
+  one rejection that shows no message; a native control restores its committed
+  value at blur and keeps the rejection's message. What a form posts does not
+  change (`spec:AST-118` FR4). A `warning` or `success` caller status, or an
+  `error` status without a message, never hides a rejection's message. A caller
+  `error` status with a message shows in place of it on NumberInput and
+  TimeInput, and on DateInput only with `onEntryErrorChange`, and an
+  InputGroup's `error` status with a message shows in place of a grouped
+  member's message; NumberInput and TimeInput report each rejection through
+  `onEntryErrorChange`. A typed number is complete only at commit, so
+  NumberInput reveals its rejections at Enter or blur and nothing while the
+  person types. `spec:AST-118` owns the rule, including when each kind of entry
+  is complete. FileInput's rejections are of picked files, which it drops from
+  its value, and stay outside this rule.
 
 ## Allowed component variation
 
