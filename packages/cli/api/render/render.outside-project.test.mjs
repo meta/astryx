@@ -13,27 +13,45 @@ import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 import {render} from './render.mjs';
 import {readSourceBlock} from '../../foundation/render/source-block.mjs';
 import {CLI_DIR, PAGE, PNG, dir, put, useRenderFixture} from '../../test-utils/render-fixture.mjs';
+import {startFakeRegistry} from '../../test-utils/fake-npm-registry.mjs';
+import {pointUserFolders} from '../../test-utils/test-home.mjs';
 
 useRenderFixture();
 
 describe('render(): a page outside a project', () => {
   /** @type {string} */
   let away;
+  /** A registry that has no package, so a fetch never reaches the network. */
+  /** @type {{url: string, stop: () => void}} */
+  let empty;
   const BIN = path.join(CLI_DIR, 'clients', 'cli', 'bin', 'astryx.mjs');
 
-  /** @param {string} cwd @param {string[]} args */
-  const runBin = (cwd, args) => {
+  /**
+   * npm settings that send npm to `registry`, whatever the environment sets.
+   * @param {string} registry
+   */
+  const npmAt = registry => ({NPM_CONFIG_REGISTRY: registry, npm_config_registry: registry});
+
+  /** @param {string} cwd @param {string[]} args @param {Record<string, string>} [extra] */
+  const runBin = (cwd, args, extra = {}) => {
     // A test runner's NODE_PATH would reach this repository's packages.
     const {NODE_PATH: _, ...env} = process.env;
-    const run = spawnSync(process.execPath, [BIN, '--json', ...args], {cwd, env, encoding: 'utf8', timeout: 60_000});
+    const run = spawnSync(process.execPath, [BIN, '--json', ...args], {
+      cwd,
+      env: {...env, ...npmAt(empty.url), ...extra},
+      encoding: 'utf8',
+      timeout: 110_000,
+    });
     return {status: run.status, json: JSON.parse(run.stdout)};
   };
 
-  beforeAll(() => {
+  beforeAll(async () => {
     away = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-render-away-')));
+    empty = await startFakeRegistry([]);
   });
 
   afterAll(() => {
+    empty?.stop();
     fs.rmSync(away, {recursive: true, force: true});
   });
 
@@ -795,7 +813,7 @@ console.log(JSON.stringify({inside, outside}));
     expect(run.json.code).toBe('ERR_RENDER_MISSING_DEPENDENCY');
   }, 60_000);
 
-  it('names every package the page and its own modules need in one refusal, with no install line outside a project', () => {
+  it('names every package the page and its own modules need in one refusal, and the export to run again once npm can install them', () => {
     fs.writeFileSync(
       path.join(away, 'many-deps.tsx'),
       "import {Chart} from './many-deps-chart';\nimport icon from '@not-real-xyz/icons/solid';\nimport type {T} from 'not-real-types-xyz';\nexport default () => <Chart icon={icon} />;\nimport '@astryxdesign/core/astryx.css';\n",
@@ -806,13 +824,16 @@ console.log(JSON.stringify({inside, outside}));
     );
     const run = runBin(away, ['experimental', 'export', 'many-deps.tsx']);
     expect(run.json.code).toBe('ERR_RENDER_MISSING_DEPENDENCY');
-    // No package.json holds this folder, so an install would make it a
-    // project: the message names the packages for the project that uses the
-    // page, with no install line.
+    // The registry has neither, so the fetch fails, and npm names the first.
     expect(run.json.error).toBe(
-      'The page imports @not-real-xyz/icons and not-real-charts-xyz, which are not installed. Install them in the project that uses this page.',
+      `The page imports @not-real-xyz/icons and not-real-charts-xyz, which are not installed. The CLI could not fetch @not-real-xyz/icons and not-real-charts-xyz into its cache: the registry ${empty.url} has no package @not-real-xyz/icons. Export again once npm can install them.`,
     );
-    expect(run.json.suggestions ?? []).toEqual([]);
+    expect(run.json.suggestions).toEqual([
+      {
+        name: 'astryx experimental export many-deps.tsx',
+        reason: 'export again once npm can install @not-real-xyz/icons, not-real-charts-xyz',
+      },
+    ]);
   }, 60_000);
 
   it('counts only imports a TypeScript module uses as values, and a missing package image with the rest', () => {
@@ -827,7 +848,7 @@ console.log(JSON.stringify({inside, outside}));
     const run = runBin(away, ['experimental', 'export', 'used-deps.tsx']);
     expect(run.json.code).toBe('ERR_RENDER_MISSING_DEPENDENCY');
     expect(run.json.error).toBe(
-      'The page imports not-real-brand-xyz and not-real-mark-xyz, which are not installed. Install them in the project that uses this page.',
+      `The page imports not-real-brand-xyz and not-real-mark-xyz, which are not installed. The CLI could not fetch not-real-brand-xyz and not-real-mark-xyz into its cache: the registry ${empty.url} has no package not-real-brand-xyz. Export again once npm can install them.`,
     );
   }, 60_000);
 
@@ -839,7 +860,7 @@ console.log(JSON.stringify({inside, outside}));
     const run = runBin(away, ['experimental', 'export', 'js-deps.jsx']);
     expect(run.json.code).toBe('ERR_RENDER_MISSING_DEPENDENCY');
     expect(run.json.error).toBe(
-      'The page imports not-real-line-js-xyz and not-real-unused-js-xyz, which are not installed. Install them in the project that uses this page.',
+      `The page imports not-real-line-js-xyz and not-real-unused-js-xyz, which are not installed. The CLI could not fetch not-real-line-js-xyz and not-real-unused-js-xyz into its cache: the registry ${empty.url} has no package not-real-line-js-xyz. Export again once npm can install them.`,
     );
   }, 60_000);
 
@@ -850,7 +871,9 @@ console.log(JSON.stringify({inside, outside}));
     );
     const run = runBin(away, ['experimental', 'export', 're-export-deps.tsx']);
     expect(run.json.code).toBe('ERR_RENDER_MISSING_DEPENDENCY');
-    expect(run.json.error).toBe('The page imports not-real-shapes-xyz, which is not installed. Install it in the project that uses this page.');
+    expect(run.json.error).toBe(
+      `The page imports not-real-shapes-xyz, which is not installed. The CLI could not fetch not-real-shapes-xyz into its cache: the registry ${empty.url} has no package not-real-shapes-xyz. Export again once npm can install it.`,
+    );
   }, 60_000);
 
   it('names an Astryx package the package set does not hold with the rest, not one at a time', () => {
@@ -860,10 +883,136 @@ console.log(JSON.stringify({inside, outside}));
     );
     const run = runBin(away, ['experimental', 'export', 'unheld.tsx']);
     expect(run.json.code).toBe('ERR_RENDER_MISSING_DEPENDENCY');
+    // The CLI fetches only what it can: the plain package, never an Astryx
+    // package the set does not hold.
     expect(run.json.error).toBe(
-      'The page imports @astryxdesign/not-a-real-package-xyz and not-real-charts-xyz, which are not installed. Install them in the project that uses this page.',
+      `The page imports @astryxdesign/not-a-real-package-xyz and not-real-charts-xyz, which are not installed. The CLI could not fetch not-real-charts-xyz into its cache: the registry ${empty.url} has no package not-real-charts-xyz. Export again once npm can install it. Install @astryxdesign/not-a-real-package-xyz in the project that uses this page.`,
     );
   }, 60_000);
+
+  describe('a package the page imports that nothing installs', () => {
+    const BADGE = {
+      name: 'astryx-fake-badge',
+      version: '1.2.3',
+      files: {
+        'package.json': JSON.stringify({name: 'astryx-fake-badge', version: '1.2.3', main: 'index.js'}),
+        // A hook only runs on the page's own React: two copies would throw.
+        'index.js':
+          "const React = require('react');\nexports.Badge = function Badge({label}) {\n  const [text] = React.useState(label);\n  return React.createElement('span', {className: 'fake-badge'}, text);\n};\n",
+      },
+    };
+    const BADGE_PAGE =
+      "import {Button} from '@astryxdesign/core';\nimport {Badge} from 'astryx-fake-badge';\nexport default function Page() {\n  return <main><Badge label=\"Fetched badge\" /><Button label=\"Go\" /></main>;\n}\nimport '@astryxdesign/core/astryx.css';\n";
+
+    /**
+     * A folder holding only the page, and per-user folders of its own, so the
+     * CLI's cache and npm's start empty.
+     * @param {string} name
+     */
+    const fresh = name => {
+      const tree = path.join(away, name);
+      fs.mkdirSync(tree, {recursive: true});
+      fs.writeFileSync(path.join(tree, 'page.tsx'), BADGE_PAGE);
+      /** @type {Record<string, string>} */
+      const home = {};
+      pointUserFolders(path.join(away, `${name}-home`), home);
+      return {tree, home};
+    };
+
+    it('fetches it into the CLI\'s cache once, renders the page as an install beside it would, and writes nothing beside the page', async () => {
+      const registry = await startFakeRegistry([BADGE]);
+      const {tree, home} = fresh('fetch-once');
+      let run;
+      try {
+        run = runBin(tree, ['experimental', 'export', 'page.tsx'], {...home, ...npmAt(registry.url)});
+      } finally {
+        registry.stop();
+      }
+      expect(run.status, JSON.stringify(run.json)).toBe(0);
+      expect(run.json.data.fetched).toEqual(['astryx-fake-badge@1.2.3']);
+      expect(fs.readdirSync(tree).sort()).toEqual(['page.html', 'page.tsx']);
+      const html = fs.readFileSync(path.join(tree, 'page.html'), 'utf8');
+      expect(html).toContain('Fetched badge');
+      expect(html).toContain('astryx-fake-badge@1.2.3');
+
+      // With the registry gone, a second run takes the package from the cache.
+      fs.rmSync(path.join(tree, 'page.html'));
+      const again = runBin(tree, ['experimental', 'export', 'page.tsx'], home);
+      expect(again.status, JSON.stringify(again.json)).toBe(0);
+      expect(again.json.data.fetched).toEqual(['astryx-fake-badge@1.2.3']);
+      expect(fs.readFileSync(path.join(tree, 'page.html'), 'utf8')).toBe(html);
+
+      // The same page with the package installed beside it renders the same file.
+      const installed = path.join(away, 'fetch-installed');
+      fs.mkdirSync(path.join(installed, 'node_modules', BADGE.name), {recursive: true});
+      for (const [name, text] of Object.entries(BADGE.files)) {
+        fs.writeFileSync(path.join(installed, 'node_modules', BADGE.name, name), text);
+      }
+      fs.writeFileSync(path.join(installed, 'page.tsx'), BADGE_PAGE);
+      const beside = runBin(installed, ['experimental', 'export', 'page.tsx'], home);
+      expect(beside.status, JSON.stringify(beside.json)).toBe(0);
+      expect(beside.json.data).not.toHaveProperty('fetched');
+      expect(fs.readFileSync(path.join(installed, 'page.html'), 'utf8')).toBe(html);
+    }, 120_000);
+
+    it('refuses with why, and the export to run again, when npm cannot fetch it, writing nothing beside the page', () => {
+      const {tree, home} = fresh('fetch-fails');
+      fs.mkdirSync(path.join(tree, 'pages'));
+      fs.renameSync(path.join(tree, 'page.tsx'), path.join(tree, 'pages', 'page.tsx'));
+      const run = runBin(tree, ['experimental', 'export', 'pages/page.tsx'], home);
+      expect(run.status).toBe(1);
+      expect(run.json.code).toBe('ERR_RENDER_MISSING_DEPENDENCY');
+      expect(run.json.error).toBe(
+        `The page imports astryx-fake-badge, which is not installed. The CLI could not fetch astryx-fake-badge into its cache: the registry ${empty.url} has no package astryx-fake-badge. Export again once npm can install it.`,
+      );
+      expect(run.json.suggestions).toEqual([
+        {name: 'astryx experimental export pages/page.tsx', reason: 'export again once npm can install astryx-fake-badge'},
+      ]);
+      expect(fs.readdirSync(path.join(tree, 'pages'))).toEqual(['page.tsx']);
+      // The export to run again keeps the run's own options.
+      const asked = runBin(tree, ['experimental', 'export', 'pages/page.tsx', '--out', 'pages/report.html', '--title', 'Q3 report', '--pictures'], home);
+      expect(asked.json.suggestions[0].name).toMatch(/^astryx experimental export pages\/page\.tsx --out pages\/report\.html --title '?Q3 report'? --pictures$/);
+    }, 180_000);
+
+    it('fetches nothing for a page in an app folder outside a project: the app installs its own packages', async () => {
+      const registry = await startFakeRegistry([BADGE]);
+      const {tree, home} = fresh('fetch-app-folder');
+      fs.writeFileSync(path.join(tree, 'package.json'), JSON.stringify({name: 'app', private: true}));
+      let run;
+      try {
+        run = runBin(tree, ['experimental', 'export', 'page.tsx'], {...home, ...npmAt(registry.url)});
+      } finally {
+        registry.stop();
+      }
+      expect(run.json.code).toBe('ERR_RENDER_MISSING_DEPENDENCY');
+      expect(run.json.error).toBe('The page imports astryx-fake-badge, which is not installed');
+      expect(run.json.suggestions[0].name).toBe('npm install astryx-fake-badge');
+      expect(fs.readdirSync(tree).sort()).toEqual(['package.json', 'page.tsx']);
+    }, 120_000);
+
+    it('fetches nothing inside a project: the project installs its own packages', async () => {
+      const registry = await startFakeRegistry([BADGE]);
+      const saved = {...process.env};
+      Object.assign(process.env, npmAt(registry.url));
+      put('in-project-badge.tsx', BADGE_PAGE);
+      /** @type {any} */
+      let error;
+      try {
+        await render('in-project-badge.tsx', {cwd: dir});
+      } catch (e) {
+        error = e;
+      } finally {
+        registry.stop();
+        for (const key of Object.keys(npmAt(''))) {
+          if (saved[key] === undefined) delete process.env[key];
+          else process.env[key] = saved[key];
+        }
+      }
+      expect(error?.code).toBe('ERR_RENDER_MISSING_DEPENDENCY');
+      expect(error?.message).toMatch(/^The page imports astryx-fake-badge, which is not installed/);
+      expect(error?.message).not.toContain('fetch');
+    }, 60_000);
+  });
 
   it("uses only the project's own packages inside a project", async () => {
     const {renderPage} = await import('../../foundation/render/render-page.mjs');

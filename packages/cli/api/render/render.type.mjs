@@ -68,6 +68,7 @@
  * @property {number} data.scriptBytes - Size of the page's script, which `bytes` includes.
  * @property {number} data.scriptModules - How many modules the page's script holds (the page's own, its packages', React's).
  * @property {{build: 'esbuild' | 'esbuild-wasm', version: string | null, reason: string}} [data.esbuild] - Which esbuild built the page's script, and why: a native esbuild in the CLI's esbuild-wasm range (the project's own first, then one beside the CLI), else esbuild-wasm, which builds the same script about twice as slowly.
+ * @property {string[]} [data.fetched] - For a page in a folder no package.json holds: the packages the page imports that nothing installs, as `name@version`, which the render fetched with npm into the CLI's per-user cache (later runs of the same CLI release that need the same packages reuse them) and rendered with. Present only when there are some.
  * @property {RenderPictures} [data.pictures] - With `pictures`: the pictures taken of the written file, or why there are none.
  * @property {object} data.checks - Checks run on the written file.
  * @property {string[]} data.checks.outside - Every reference the file's markup and stylesheets load from outside the file when it opens (a remote address, or a file beside it the render did not carry); empty when the file stands alone.

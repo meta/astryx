@@ -8,7 +8,7 @@
  *
  * Its package sets, the integrations it approves, and its own discover sources
  * are matched, loaded, and recorded as architecture:cli-surface INV30 says; a
- * hosted run installs nothing. When another package set's release answers
+ * hosted run installs no release. When another package set's release answers
  * through its own host entry, that entry runs in this process with the same
  * inputs, and the call settles with its result.
  *

@@ -116,7 +116,7 @@ export function carriedCore(options = {}) {
   if (besidePkg?.name === CORE_PACKAGE_NAME && besidePkg.version === version) {
     return {dir: beside, unavailable: null};
   }
-  // A hosted run resolves from its package set alone and installs nothing
+  // A hosted run resolves from its package set alone and installs no release
   // (architecture:cli-surface INV30): the Core beside the CLI, or none.
   if (hostedRun()) {
     if (!fetch) return {dir: null, unavailable: null};

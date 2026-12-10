@@ -12,6 +12,7 @@
  */
 
 import {describe, it, expect, afterEach} from 'vitest';
+import {startFakeRegistry} from '../../test-utils/fake-npm-registry.mjs';
 import {spawnSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import {createRequire} from 'node:module';
@@ -54,7 +55,8 @@ const ACME_SOURCE = `[async () => ({
  * Start a host process that calls `runHostedCli` once and writes what it
  * returned to a file.
  * @param {Record<string, unknown>} options JSON-safe options
- * @param {{sources?: string}} [extra] JavaScript for a `discoverSources` array
+ * @param {{sources?: string, env?: Record<string, string>}} [extra] JavaScript
+ *   for a `discoverSources` array; environment settings for the host
  */
 function host(options, extra = {}) {
   const home = tempDir('home');
@@ -89,6 +91,7 @@ process.exitCode = result.status;
         APPDATA: path.join(home, 'AppData', 'Roaming'),
         NO_COLOR: '1',
         npm_config_registry: 'http://127.0.0.1:9',
+        ...extra.env,
       },
       timeout: 60_000,
     },
@@ -475,6 +478,38 @@ export default function Page() {
       expect.arrayContaining(['@astryxdesign/core', 'react', 'react-dom']),
     );
   });
+
+  it('names a package the export fetched into the CLI cache in `fetched`, never as the set\'s', async () => {
+    const registry = await startFakeRegistry([
+      {
+        name: 'astryx-fake-badge',
+        version: '1.2.3',
+        files: {
+          'package.json': JSON.stringify({name: 'astryx-fake-badge', version: '1.2.3', main: 'index.js'}),
+          'index.js': "exports.label = 'Fetched in a hosted run';\n",
+        },
+      },
+    ]);
+    const root = tempDir('hosted-fetch');
+    fs.writeFileSync(
+      path.join(root, 'page.jsx'),
+      "import {label} from 'astryx-fake-badge';\nimport {Text} from '@astryxdesign/core';\nexport default () => <Text>{label}</Text>;\n",
+    );
+    let run;
+    try {
+      run = host(
+        {argv: ['--json', 'experimental', 'export', 'page.jsx'], cwd: root},
+        {env: {npm_config_registry: registry.url, NPM_CONFIG_REGISTRY: registry.url}},
+      );
+    } finally {
+      registry.stop();
+    }
+    expect(run.status, run.stdout).toBe(0);
+    expect(JSON.parse(run.stdout).data.fetched).toEqual(['astryx-fake-badge@1.2.3']);
+    expect(fs.readFileSync(path.join(root, 'page.html'), 'utf-8')).toContain('Fetched in a hosted run');
+    expect(fromSet(run)).toContain('@astryxdesign/core');
+    expect(fromSet(run)).not.toContain('astryx-fake-badge');
+  }, 120_000);
 
   it("leaves a project's own React alone: a project that declares Core gets no package from the set", () => {
     const root = reactFolder({

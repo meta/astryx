@@ -31,7 +31,7 @@
  * answers as for a release that cannot be obtained, with the warning naming
  * the reason.
  *
- * A hosted run installs nothing (architecture:cli-surface INV30): a release
+ * A hosted run installs no release (architecture:cli-surface INV30): a release
  * other than this copy comes only from the first of the host's package sets
  * that qualifies. When that CLI ships a host entry, the entry runs in this
  * process with the same inputs, discover sources included, and the host's
@@ -405,7 +405,7 @@ export async function startRun({cliRoot, argv, declinedProjectCli}) {
       });
       if (answered) return answered;
     }
-    // A hosted run installs nothing (INV30): a set whose CLI starts through
+    // A hosted run installs no release (INV30): a set whose CLI starts through
     // neither its host entry nor a bin leaves this copy to answer.
     if (!served.bin) {
       await fallBack(

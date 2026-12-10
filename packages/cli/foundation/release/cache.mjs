@@ -36,7 +36,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {createHash} from 'node:crypto';
+import {createHash, randomUUID} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {satisfiesRange} from '../env/semver.mjs';
 import {readJson} from './project.mjs';
@@ -1113,7 +1113,7 @@ export function endRecordedInstall(
  * removed.
  * @param {string} dir
  */
-function removeAside(dir) {
+export function removeAside(dir) {
   const aside = `${dir}.removing-${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
   try {
     fs.renameSync(dir, aside);
@@ -1246,61 +1246,79 @@ function ensureLocked(
     // Once freed, the lock may be another run's: it is never removed again.
     if (released) return;
     released = true;
-    for (const entry of safeList(root)) {
-      if (entry.startsWith(`.tmp-${version}-${process.pid}-`)) {
-        fs.rmSync(path.join(root, entry), {recursive: true, force: true});
-      }
-    }
+    removeStoppedScratch(root, version, {own: true});
     fs.rmSync(lockDir, {recursive: true, force: true});
   };
-  /** @param {NodeJS.Signals} signal */
-  const onSignal = signal => {
-    release();
-    removeSignalHandlers();
-    process.kill(process.pid, signal);
-  };
+  return whileStoppable(release, () => {
+    try {
+      const again = cachedRelease(version, cacheDir);
+      if (again) return again;
+      // Under the lock, anything left for this version is a damaged release or
+      // the scratch folder of a run that stopped: clear both.
+      for (const entry of safeList(root)) {
+        if (
+          entry.startsWith(`.tmp-${version}-`) ||
+          entry.startsWith(`${version}.removing-`)
+        ) {
+          fs.rmSync(path.join(root, entry), {recursive: true, force: true});
+        }
+      }
+      removeAside(path.join(root, version));
+      verified.delete(`${cacheDir}\0${version}`);
+      onProgress('install', version);
+      return installLocked(version, {cacheDir, run, nodeVersion});
+    } finally {
+      release();
+    }
+  });
+}
+
+/**
+ * Run `fn`, an install that runs npm synchronously, so that a stop signal
+ * (Ctrl-C, a closed terminal, a kill) sent meanwhile runs `cleanup` and then
+ * ends the run. Such a signal waits for the event loop's poll phase, so the
+ * handlers stay until it has run (see settleSignals), except after an install
+ * the signal itself stopped, whose caller re-raises it at once.
+ * @template {object} T
+ * @param {() => void} cleanup
+ * @param {() => T} fn
+ * @returns {T}
+ */
+export function whileStoppable(cleanup, fn) {
   const signals = /** @type {NodeJS.Signals[]} */ ([
     'SIGINT',
     'SIGTERM',
     'SIGHUP',
   ]);
+  /** @param {NodeJS.Signals} signal */
+  const onSignal = signal => {
+    cleanup();
+    removeSignalHandlers();
+    process.kill(process.pid, signal);
+  };
   const removeSignalHandlers = () => {
     for (const signal of signals) process.off(signal, onSignal);
   };
   for (const signal of signals) process.on(signal, onSignal);
-  /** @type {CachedRelease | ReleaseUnavailable | undefined} */
+  /** @type {T | undefined} */
   let result;
   try {
-    const again = cachedRelease(version, cacheDir);
-    if (again) return again;
-    // Under the lock, anything left for this version is a damaged release or
-    // the scratch folder of a run that stopped: clear both.
-    for (const entry of safeList(root)) {
-      if (
-        entry.startsWith(`.tmp-${version}-`) ||
-        entry.startsWith(`${version}.removing-`)
-      ) {
-        fs.rmSync(path.join(root, entry), {recursive: true, force: true});
-      }
-    }
-    removeAside(path.join(root, version));
-    verified.delete(`${cacheDir}\0${version}`);
-    onProgress('install', version);
-    result = installLocked(version, {cacheDir, run, nodeVersion});
+    result = fn();
     return result;
   } finally {
-    try {
-      release();
-    } finally {
-      // An install a signal stopped re-raises it at once (ensureRelease), so
-      // its handlers go now. Otherwise npm ran synchronously: a signal sent to
-      // this process meanwhile waits for the event loop's poll phase, and the
-      // handlers stay until it has run (see settleSignals).
-      if (result && 'signal' in result && result.signal)
-        removeSignalHandlers();
-      else afterPoll(removeSignalHandlers);
-    }
+    if (result && 'signal' in result && result.signal) removeSignalHandlers();
+    else afterPoll(removeSignalHandlers);
   }
+}
+
+/**
+ * The signal that stopped npm, read from how it ended: its own signal, or the
+ * exit status a shell gives a process a signal ended.
+ * @param {NpmResult} result
+ * @returns {NodeJS.Signals | undefined}
+ */
+export function npmStoppedBy(result) {
+  return result.signal ?? EXIT_SIGNALS[result.status ?? -1];
 }
 
 /**
@@ -1337,6 +1355,110 @@ function safeList(dir) {
 }
 
 /**
+ * The process space runs here share: this computer's name and its process-ID
+ * namespace (a container or sandbox on one computer has its own), in which a
+ * process id names one process.
+ */
+export const PROCESS_SPACE = `${os.hostname()}-${/\[(\d+)\]/.exec(pidSpace() ?? '')?.[1] ?? 'x'}`;
+
+/**
+ * A temporary path in `dir` that starts with `stem`, then names this process
+ * space and this process's id, so a later run can tell when the run that made
+ * it is gone ({@link removeStaleTemporaries}).
+ * @param {string} dir
+ * @param {string} stem
+ * @returns {string}
+ */
+export function temporaryIn(dir, stem) {
+  return path.join(dir, `${stem}${PROCESS_SPACE}-${process.pid}-${randomUUID()}`);
+}
+
+/**
+ * Remove the temporaries in `dir` that start with `stem` and that this
+ * process made (`own`), or that runs in this process space left when they
+ * stopped: those whose process no longer runs. A temporary of a run that
+ * still runs, or of a run in another process space (another computer,
+ * container or sandbox, whose processes cannot be seen from here), stays.
+ * @param {string} dir
+ * @param {string} stem
+ * @param {{own?: boolean}} [options]
+ */
+export function removeStaleTemporaries(dir, stem, {own = false} = {}) {
+  const prefix = `${stem}${PROCESS_SPACE}-`;
+  for (const name of safeList(dir)) {
+    if (!name.startsWith(prefix)) continue;
+    const pid = /^(\d+)-[0-9a-f-]{36}$/.exec(name.slice(prefix.length))?.[1];
+    if (pid === undefined) continue;
+    const mine = Number(pid) === process.pid;
+    if (own ? mine : !mine && !isAlive(Number(pid))) {
+      fs.rmSync(path.join(dir, name), {recursive: true, force: true});
+    }
+  }
+}
+
+/**
+ * A new scratch folder for an install into `root`, named for `label`
+ * ({@link temporaryIn}).
+ * @param {string} root
+ * @param {string} label
+ * @returns {string}
+ */
+export function scratchFolder(root, label) {
+  const dir = temporaryIn(root, `.tmp-${label}-`);
+  fs.mkdirSync(dir, {recursive: true});
+  return dir;
+}
+
+/**
+ * Remove the scratch folders for `label` that this process made (`own`), or
+ * that a stopped run in this process space left ({@link removeStaleTemporaries}).
+ * @param {string} root
+ * @param {string} label
+ * @param {{own?: boolean}} [options]
+ */
+export function removeStoppedScratch(root, label, options) {
+  removeStaleTemporaries(root, `.tmp-${label}-`, options);
+}
+
+/**
+ * Install `specs` into `dir`, an empty private package, with npm: no install
+ * scripts, no lockfile, no saved dependencies, the user's registry, proxy and
+ * offline settings, and registry requests that give up quickly offline.
+ * @param {string} dir
+ * @param {string[]} specs package specs, each a name or `name@range`
+ * @param {{name: string, run?: typeof runNpm, timeoutMs: number, pidFile?: string, preferOffline?: boolean}} options
+ *   `name`: the private package's name; `preferOffline` (default true): take
+ *   npm's cached package data without asking the registry, right for an exact
+ *   release, wrong for a range or the latest
+ * @returns {NpmResult}
+ */
+export function npmInstallInto(
+  dir,
+  specs,
+  {name, run = runNpm, timeoutMs, pidFile, preferOffline = true},
+) {
+  fs.writeFileSync(
+    path.join(dir, 'package.json'),
+    `${JSON.stringify({name, private: true}, null, 2)}\n`,
+  );
+  return run(
+    [
+      'install',
+      '--no-save',
+      '--no-package-lock',
+      '--ignore-scripts',
+      '--no-audit',
+      '--no-fund',
+      ...(preferOffline ? ['--prefer-offline'] : []),
+      ...BOUNDED_FETCH,
+      '--loglevel=error',
+      ...specs,
+    ],
+    {cwd: dir, timeoutMs, ...(pidFile ? {pidFile} : {})},
+  );
+}
+
+/**
  * The install itself, under the lock.
  * @param {string} version
  * @param {{cacheDir: string, run: typeof runNpm, nodeVersion: string}} options
@@ -1344,32 +1466,14 @@ function safeList(dir) {
  */
 function installLocked(version, {cacheDir, run, nodeVersion}) {
   const root = releasesDir(cacheDir);
-  const tmp = path.join(
-    root,
-    `.tmp-${version}-${process.pid}-${Math.random().toString(36).slice(2, 8)}`,
-  );
-  fs.mkdirSync(tmp, {recursive: true});
+  const tmp = scratchFolder(root, version);
   try {
-    fs.writeFileSync(
-      path.join(tmp, 'package.json'),
-      `${JSON.stringify({name: 'astryx-release', private: true}, null, 2)}\n`,
-    );
-    const install = run(
-      [
-        'install',
-        '--no-save',
-        '--no-package-lock',
-        '--ignore-scripts',
-        '--no-audit',
-        '--no-fund',
-        '--prefer-offline',
-        ...BOUNDED_FETCH,
-        '--loglevel=error',
-        `@astryxdesign/cli@${version}`,
-        `@astryxdesign/core@${version}`,
-      ],
+    const install = npmInstallInto(
+      tmp,
+      [`@astryxdesign/cli@${version}`, `@astryxdesign/core@${version}`],
       {
-        cwd: tmp,
+        name: 'astryx-release',
+        run,
         timeoutMs: INSTALL_TIMEOUT_MS,
         pidFile: path.join(root, `.lock-${version}`, 'npm.pid'),
       },
@@ -1381,7 +1485,7 @@ function installLocked(version, {cacheDir, run, nodeVersion}) {
         reason: `the install did not finish within ${INSTALL_TIMEOUT_MS / 60_000} minutes`,
       };
     }
-    const stoppedBy = install.signal ?? EXIT_SIGNALS[install.status ?? -1];
+    const stoppedBy = npmStoppedBy(install);
     if (stoppedBy) {
       return {version, reason: 'the install was stopped', signal: stoppedBy};
     }
@@ -1462,7 +1566,7 @@ function installLocked(version, {cacheDir, run, nodeVersion}) {
  * @param {{scoped: string | null, registry: string | null}} [registries]
  * @returns {string}
  */
-function npmFailure(result, registries = {scoped: null, registry: null}) {
+export function npmFailure(result, registries = {scoped: null, registry: null}) {
   if (result.error && /** @type {any} */ (result.error).code === 'ENOENT') {
     return 'npm, which installs releases, was not found';
   }

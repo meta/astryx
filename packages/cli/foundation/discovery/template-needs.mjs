@@ -294,7 +294,7 @@ function resolveInstallVerb(target) {
  * of external packages the templates use.
  * @returns {Record<string, string>}
  */
-function cliPackageRanges() {
+export function cliPackageRanges() {
   try {
     const pkgPath = path.join(CLI_ROOT, 'package.json');
     const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));

@@ -82,7 +82,11 @@ export interface HostedPackage {
 export interface HostedCliResult {
   /** The run's exit status, as the `astryx` bin would exit. */
   status: number;
-  /** Each package the run resolved: the CLI, its Core, and its integrations. */
+  /**
+   * Each package the run resolved from the project or a package set: the
+   * CLI, its Core, and its integrations. A package the CLI fetched into its
+   * own cache is not listed.
+   */
   packages: HostedPackage[];
 }
 

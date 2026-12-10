@@ -4,7 +4,7 @@
  * @file Matching a project to a host's package sets (architecture:cli-surface
  * INV30). A package set is a root whose `node_modules` holds a CLI, the Core
  * equal to it, and the integrations installed with them; a run resolves from at
- * most one root, and a hosted run installs nothing.
+ * most one root, and a hosted run installs no release.
  *
  * Inside a project a root fills only the `@astryxdesign/*` packages the
  * project leaves uninstalled whose copy in the root ships no integration
