@@ -88,33 +88,20 @@ const expansion = useTableRowExpansion({
 <Table data={orders} columns={columns} idKey="id" plugins={{expansion}} />;`,
     },
     {
-      label: 'Migrating from tree rows to the tree plugin',
-      code: `// useTableRowExpansion is now for DETAIL PANELS, not tree rows. If you used
-// it to render nested child rows that reuse the parent columns, move to
-// useTableTreeData + useTableTreeState.
-
-// BEFORE (tree rows via useTableRowExpansion + useTableRowExpansionState):
-const {data, expansionConfig} = useTableRowExpansionState({
-  baseData: tree,
-  getChildren: item => item.children ?? [],
-  getRowKey: item => item.id,
-  expandedKeys,
-  setExpandedKeys,
-});
-const expansion = useTableRowExpansion(expansionConfig);
-<Table data={data} columns={columns} idKey="id" plugins={{expansion}} />;
-
-// AFTER (tree rows via the tree plugin):
+      label: 'Tree rows: use the tree plugin',
+      code: `// useTableRowExpansion renders DETAIL PANELS, not tree rows. For nested
+// child rows that reuse the parent columns, use useTableTreeState +
+// useTableTreeData.
 const {visibleData, treeConfig} = useTableTreeState({
-  data: tree,                   // nested data
+  data: fileTree,               // nested data
   idKey: 'id',                  // or a function: idKey={item => item.id}
   childrenKey: 'children',      // replaces getChildren
   defaultExpandedIds: ['root'], // or controlled: expandedIds + onExpandedIdsChange
 });
 const tree = useTableTreeData({
   ...treeConfig,
-  hasExpandAllControl: true,    // was isAllExpanded + onToggleExpandAll
-  hasRowClickExpansion: true,   // same prop name
+  hasExpandAllControl: true,    // expand-all / collapse-all toggle in the header
+  hasRowClickExpansion: true,   // a row click toggles its children
 });
 <Table data={visibleData} columns={columns} idKey="id" plugins={{tree}} />;`,
     },

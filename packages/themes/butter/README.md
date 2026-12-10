@@ -55,7 +55,8 @@ copies synchronized.
 
 ## Typography
 
-- **Display**: Sarina (cursive), applied per-page via inline style.
+- **Display**: Sarina (cursive), applied by the theme to display text
+  (`<Text type="display-1">` to `display-3`).
 - **Heading & Body**: Outfit, base 14px, ratio 1.25.
 - **Code**: JetBrains Mono.
 

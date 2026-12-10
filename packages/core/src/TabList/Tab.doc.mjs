@@ -155,7 +155,7 @@ function SettingsTabs() {
         {
           __element: 'Icon',
           props: {
-            icon: 'checkCircle',
+            icon: 'success',
             size: 'sm',
           },
         },
@@ -220,7 +220,7 @@ export const docsZh = {
     {
       name: 'href',
       type: 'string',
-      description: '要导航到的 URL；提供时，标签渲染为锚点元素。',
+      description: '要导航到的 URL；提供时，标签渲染为锚点元素。在显式设置 role="tablist" 的 TabList 中会被忽略。',
     },
     {
       name: 'panelId',
@@ -271,7 +271,8 @@ export const docsDense = {
       'Accessible label; visible by default, aria-label when isLabelHidden.',
     isLabelHidden:
       'Visually hide label for icon-only tabs; label becomes aria-label.',
-    href: 'URL; renders as <a> when provided.',
+    href: 'URL; renders as <a> when provided. Ignored under role="tablist" (renders a button).',
+    panelId: 'Id of the panel this tab controls; aria-controls under role="tablist" only.',
     as: 'Custom link component overriding LinkProvider; only w/ href.',
     icon: 'Icon shown when not selected.',
     selectedIcon: 'Icon shown when selected; falls back to icon.',

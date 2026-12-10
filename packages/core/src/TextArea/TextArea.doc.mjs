@@ -134,20 +134,20 @@ export const docs = {
       name: 'isOptional',
       type: 'boolean',
       description:
-        'Displays an "Optional" indicator next to the label. Mutually exclusive with isRequired.',
+        'Displays an "Optional" indicator next to the label. Mutually exclusive with isRequired. Inside a FormLayout, its defaultOptionality decides which marker shows and whether unmarked fields are aria-required.',
       default: 'false',
     },
     {
       name: 'isRequired',
       type: 'boolean',
       description:
-        'Displays a "Required" indicator next to the label and sets aria-required. Mutually exclusive with isOptional.',
+        'Displays a "Required" indicator next to the label and sets aria-required. Mutually exclusive with isOptional. Inside a FormLayout, its defaultOptionality decides which marker shows and whether unmarked fields are aria-required.',
       default: 'false',
     },
     {
       name: 'isDisabled',
       type: 'boolean',
-      description: 'Disables the textarea, preventing interaction.',
+      description: 'Disables the textarea: it is dimmed and not editable, and it is left out of form submission. It stays in the tab order through aria-disabled.',
       default: 'false',
     },
     {
@@ -236,7 +236,7 @@ export const docs = {
       type: "'sm' | 'md' | 'lg'",
       description:
         'Size of the textarea, affecting internal padding. Height is controlled by rows, not size.',
-      default: "'md'",
+      default: "the surrounding SizeProvider size, else 'md'",
     },
     {
       name: 'onPaste',
@@ -456,20 +456,20 @@ export const docsZh = {
     {
       name: 'isOptional',
       type: 'boolean',
-      description: '在标签旁显示"可选"指示器。与 isRequired 互斥。',
+      description: '在标签旁显示"可选"指示器。与 isRequired 互斥。在 FormLayout 内，由其 defaultOptionality 决定显示哪个标记，以及未标记的字段是否设置 aria-required。',
       default: 'false',
     },
     {
       name: 'isRequired',
       type: 'boolean',
       description:
-        '在标签旁显示"必填"指示器并设置 aria-required。与 isOptional 互斥。',
+        '在标签旁显示"必填"指示器并设置 aria-required。与 isOptional 互斥。在 FormLayout 内，由其 defaultOptionality 决定显示哪个标记，以及未标记的字段是否设置 aria-required。',
       default: 'false',
     },
     {
       name: 'isDisabled',
       type: 'boolean',
-      description: '禁用文本域，阻止交互。',
+      description: '禁用文本域：文本域变暗且不可编辑，并且不参与表单提交。它通过 aria-disabled 保留在 Tab 顺序中。',
       default: 'false',
     },
     {
@@ -506,7 +506,7 @@ export const docsZh = {
       name: 'maxLength',
       type: 'number',
       description:
-        '允许的最大字符数。设置后，在文本域下方显示字符计数器（当前/最大）。不原生强制限制：超出时计数器显示错误样式。',
+        '允许的最大字符数，按用户感知的字符计数：一个表情符号或旗帜序列计为一个字符。设置后，在输入容器内、文本下方的右下角显示字符计数器（当前/最大）。不原生强制限制：超出时计数器变红并显示警告图标（非颜色提示），屏幕阅读器用户会听到剩余或超出的字符数。需要校验限制时，请使用包导出的 characterCount 计数，使校验与显示的计数一致。',
     },
     {
       name: 'htmlMaxLength',
@@ -553,7 +553,7 @@ export const docsZh = {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
       description: '文本域的尺寸，影响内部填充。高度由 rows 控制，而非 size。',
-      default: "'md'",
+      default: "外层 SizeProvider 的尺寸，否则为 'md'",
     },
     {
       name: 'onPaste',
@@ -784,10 +784,10 @@ export const docsDense = {
       'Async action after onChange in React transition. Enables useOptimistic.',
     isLabelHidden: 'Visually hides label; keeps screen reader access.',
     description: 'Helper text between label+textarea.',
-    isOptional: 'Shows "Optional" indicator. Mutually exclusive w/ isRequired.',
+    isOptional: 'Shows "Optional" indicator. Mutually exclusive w/ isRequired. In a FormLayout, defaultOptionality decides the marker + aria-required of unmarked fields.',
     isRequired:
-      'Shows "Required" indicator+sets aria-required. Mutually exclusive w/ isOptional.',
-    isDisabled: 'Disables textarea, prevents interaction.',
+      'Shows "Required" indicator+sets aria-required. Mutually exclusive w/ isOptional. In a FormLayout, defaultOptionality decides the marker + aria-required of unmarked fields.',
+    isDisabled: 'Disables textarea: dimmed, not editable, not submitted; stays in tab order via aria-disabled.',
     isReadOnly:
       'Read-only: value visible + still submits, but not editable. Unlike isDisabled: not dimmed.',
     disabledMessage:
@@ -805,7 +805,7 @@ export const docsDense = {
     startIcon: 'Icon inside leading edge of textarea wrapper; built-in meaning OK, e.g. \'search\' (`astryx docs icons`), or icon component/element.',
     hasSpellCheck: 'Enables/disables browser spell checking.',
     hasAutoFocus: 'Auto-focus textarea on mount.',
-    size: 'Textarea size; affects internal padding. Height controlled by rows.',
+    size: 'Textarea size; affects internal padding. Height controlled by rows. Defaults to the surrounding SizeProvider size, else md.',
     onPaste: 'Fired on paste into textarea.',
     htmlName: 'HTML name attr for form submissions.',
     onFocus: 'Callback on focus.',
