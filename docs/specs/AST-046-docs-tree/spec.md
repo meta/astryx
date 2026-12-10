@@ -395,11 +395,12 @@ skill `<name>`: <description> Read it with `astryx docs skills/<name>`.``,
     doc's images move and go with it. An image carries no size; the docsite
     reads it from the file.
   - **Files.** Each file is a still PNG, JPEG, or WebP image. A file whose
-    name ends in `@2x` before its extension holds two pixels per CSS pixel
-    and has even pixel dimensions; any other file holds one. An image's size
-    is its file's pixel size divided by that density. `darkSrc` MUST carry
-    the same density marker and pixel size as `src`, so a mode change moves
-    nothing.
+    name ends in `@2x` before its extension, or before an optional `.dark`
+    marker and its extension (`chart@2x.dark.png`), holds two pixels per CSS
+    pixel and has even pixel dimensions; any other file holds one. An
+    image's size is its file's pixel size divided by that density. `darkSrc`
+    MUST carry the same density marker and pixel size as `src`, so a mode
+    change moves nothing.
   - **Validation.** The doc MUST fail to load, as a doc with any other
     invalid block does, with a diagnostic that names the section, the field,
     and the fix, when an image has no non-empty `alt` and no
