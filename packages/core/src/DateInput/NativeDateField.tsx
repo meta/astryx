@@ -277,9 +277,10 @@ export function NativeDateField({
   placeholder: placeholderFromProps,
   size: sizeProp,
   status,
-  // The control takes no typed text, so it never reports a rejection. Under a
-  // caller error message, the alert announces that message with the callback,
-  // and the refused date's message without it.
+  // The control takes no typed text, so it never reports a rejection. With the
+  // callback, the alert repeats a caller error message that the rejection
+  // starts under. Without it, the alert announces the refused date's message
+  // under a caller error message.
   onEntryErrorChange,
   statusVariant = 'attached',
   labelTooltip,
