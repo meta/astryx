@@ -375,6 +375,21 @@ function serialize(node: Node): string {
 // Component
 // =============================================================================
 
+// Browsers may leave a trailing <br> when all content is deleted, which
+// serializes to "\n". Whitespace-only text with no token or partial
+// transcript counts as empty.
+function isEditableEmpty(
+  editable: HTMLElement,
+  text: string = serialize(editable),
+): boolean {
+  return (
+    text.trim().length === 0 &&
+    editable.querySelector(
+      '[data-astryx-token], [data-astryx-dictation-interim]',
+    ) == null
+  );
+}
+
 export function ChatComposerInput(props: ChatComposerInputProps) {
   const t = useComponentTranslator();
   const composerCtx = useChatComposerContext();
@@ -618,13 +633,7 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
       return;
     }
     const text = serialize(editableRef.current);
-    // Browsers may leave a trailing <br> when all content is deleted,
-    // which serializes to "\n". Treat whitespace-only as empty.
-    const hasTokens =
-      editableRef.current.querySelector(
-        '[data-astryx-token], [data-astryx-dictation-interim]',
-      ) != null;
-    const trimmedEmpty = text.trim().length === 0 && !hasTokens;
+    const trimmedEmpty = isEditableEmpty(editableRef.current, text);
     const nextValue = trimmedEmpty ? '' : text;
     queueEcho(nextValue);
     setIsEmpty(trimmedEmpty);
@@ -719,14 +728,8 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
     if (isDisabled) {
       // A disabled input emits no change, but content a tool removes, such as
       // dictation's partial transcript, still decides the placeholder.
-      const editable = editableRef.current;
-      if (editable) {
-        setIsEmpty(
-          serialize(editable).trim().length === 0 &&
-            editable.querySelector(
-              '[data-astryx-token], [data-astryx-dictation-interim]',
-            ) == null,
-        );
+      if (editableRef.current) {
+        setIsEmpty(isEditableEmpty(editableRef.current));
       }
       return;
     }
