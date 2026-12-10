@@ -717,6 +717,17 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
 
   const handleInput = useCallback(() => {
     if (isDisabled) {
+      // A disabled input emits no change, but content a tool removes, such as
+      // dictation's partial transcript, still decides the placeholder.
+      const editable = editableRef.current;
+      if (editable) {
+        setIsEmpty(
+          serialize(editable).trim().length === 0 &&
+            editable.querySelector(
+              '[data-astryx-token], [data-astryx-dictation-interim]',
+            ) == null,
+        );
+      }
       return;
     }
     emitChange();

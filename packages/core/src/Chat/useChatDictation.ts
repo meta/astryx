@@ -352,13 +352,14 @@ export function useChatDictation(
     // composer.
     const handle = inputRef?.current;
     const linked = handle ? getComposerInputEditable(handle) : undefined;
-    if (linked !== undefined) {
+    if (linked != null) {
       // A disabled composer takes no final transcript, so it shows no
       // partial one.
-      return linked?.getAttribute('contenteditable') === 'true' ? linked : null;
+      return linked.getAttribute('contenteditable') === 'true' ? linked : null;
     }
-    // For a handle that ChatComposerInput did not make, use the focused
-    // editor, else the first composer on the page.
+    // For a handle that ChatComposerInput did not make, or one whose input is
+    // not mounted, use the focused editor, else the first composer on the
+    // page.
     const active = document.activeElement;
     if (active?.getAttribute('contenteditable') === 'true') {
       return active as HTMLDivElement;
@@ -388,6 +389,7 @@ export function useChatDictation(
 
   const removeInterimSpan = useCallback(() => {
     const span = interimSpanRef.current;
+    const editable = span?.parentElement;
     if (span?.isConnected) {
       try {
         span.remove();
@@ -396,6 +398,8 @@ export function useChatDictation(
       }
     }
     interimSpanRef.current = null;
+    // The editor updates its empty state, so its placeholder comes back.
+    editable?.dispatchEvent(new Event('input', {bubbles: true}));
   }, []);
 
   const transformTranscript = useCallback(

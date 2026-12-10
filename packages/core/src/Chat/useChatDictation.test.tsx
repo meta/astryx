@@ -9,7 +9,7 @@ import {
   type RefObject,
 } from 'react';
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
-import {act, render, renderHook} from '@testing-library/react';
+import {act, render, renderHook, screen} from '@testing-library/react';
 import {ChatComposerInput} from './ChatComposerInput';
 import {InternationalizationProvider} from '../i18n';
 import {useSpeechRecognition} from './useSpeechRecognition';
@@ -394,8 +394,8 @@ describe('useChatDictation', () => {
     const second = createRef<ChatComposerInputHandle>();
     const {container} = render(
       <>
-        <ChatComposerInput handleRef={first} />
-        <ChatComposerInput handleRef={second} />
+        <ChatComposerInput handleRef={first} placeholder="Type here" />
+        <ChatComposerInput handleRef={second} placeholder="Type here" />
       </>,
     );
     const [firstEditable, secondEditable] = Array.from(
@@ -427,6 +427,70 @@ describe('useChatDictation', () => {
       secondEditable.querySelector('[data-astryx-dictation-interim]')
         ?.textContent,
     ).toBe('hello');
+    // The composer the words left shows its placeholder again.
+    expect(screen.getAllByText('Type here')).toHaveLength(1);
+  });
+
+  it('shows the placeholder again in a composer disabled during dictation', () => {
+    const handle = createRef<ChatComposerInputHandle>();
+    const {rerender} = render(
+      <ChatComposerInput handleRef={handle} placeholder="Type here" />,
+    );
+    const {result} = renderHook(() => useChatDictation({inputRef: handle}));
+    const interim = (transcript: string) =>
+      act(() => {
+        lastInstance?.onresult?.({
+          resultIndex: 0,
+          results: {length: 1, 0: {isFinal: false, length: 1, 0: {transcript}}},
+        });
+      });
+    act(() => {
+      result.current.start();
+    });
+    interim('hel');
+    expect(screen.queryByText('Type here')).toBeNull();
+    rerender(
+      <ChatComposerInput
+        handleRef={handle}
+        placeholder="Type here"
+        isDisabled
+      />,
+    );
+    interim('hello');
+    expect(screen.getByText('Type here')).toBeInTheDocument();
+  });
+
+  it('falls back to the focused composer when the input behind inputRef unmounts', () => {
+    const kept = createRef<ChatComposerInputHandle>();
+    const other = createRef<ChatComposerInputHandle>();
+    const {container, rerender} = render(
+      <>
+        <ChatComposerInput key="kept" handleRef={kept} />
+        <ChatComposerInput key="other" handleRef={other} />
+      </>,
+    );
+    const inputRef = {current: kept.current};
+    rerender(<ChatComposerInput key="other" handleRef={other} />);
+    const remaining = container.querySelector<HTMLElement>(
+      '[contenteditable="true"]',
+    )!;
+    remaining.focus();
+    const {result} = renderHook(() => useChatDictation({inputRef}));
+    act(() => {
+      result.current.start();
+    });
+    act(() => {
+      lastInstance?.onresult?.({
+        resultIndex: 0,
+        results: {
+          length: 1,
+          0: {isFinal: false, length: 1, 0: {transcript: 'hel'}},
+        },
+      });
+    });
+    expect(
+      remaining.querySelector('[data-astryx-dictation-interim]')?.textContent,
+    ).toBe('hel');
   });
 
   it('includes volume, bands, rawBands in return', () => {
