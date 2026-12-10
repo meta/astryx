@@ -52,7 +52,7 @@ export default function StepIndicator() {
             label="Verify email"
             // `inherit` picks up the indicator's own tint, so the spinner is
             // colored by the step's progress and status like any other glyph.
-            indicator={<Spinner size="md" shade="inherit" />}
+            indicator={<Spinner size="sm" shade="inherit" />}
           />
         </Stepper>
       </div>

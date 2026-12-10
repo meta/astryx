@@ -84,7 +84,7 @@ export const docs = {
 //   <=768  nav collapses to MobileNav   (mobileNav "md")
 const isNarrow = useMediaQuery('(max-width: 1024px)');
 
-<AppShell sideNav={<SideNav />} mobileNav={{breakpoint: 'md'}}>
+<AppShell sideNav={<SideNav><SideNavItem label="Rows" href="/rows" /></SideNav>} mobileNav={{breakpoint: 'md'}}>
   <Layout
     content={<LayoutContent>{/* rows */}</LayoutContent>}
     end={isNarrow ? undefined : <LayoutPanel width={380} hasDivider />}
