@@ -13,9 +13,9 @@ export const doc = {
   displayName: 'HookDoc',
   namespace: 'authoring',
   description:
-    'The doc-type for a standalone React hook (e.g. useMediaQuery, useFocusTrap, ' +
-    'useOverflow) that gets its own `.doc.mjs`. Hooks that are part of a component API ' +
-    "(e.g. useImperativeDialog) belong in that component's MultiComponentDoc `components` " +
+    'The doc-type for a standalone React hook (e.g. `useMediaQuery`, `useFocusTrap`, ' +
+    '`useOverflow`) that gets its own `.doc.mjs`. Hooks that are part of a component API ' +
+    "(e.g. `useImperativeDialog`) belong in that component's MultiComponentDoc `components` " +
     "array instead. `HookDoc` is the hook-flavored view of the shared `type: 'function'` kind. " +
     "`astryx hook` reads Core's hook docs only; an integration lists its hooks in a component doc's `components` array.",
   appliesTo: '{useX}.doc.mjs',
@@ -158,7 +158,7 @@ export const doc = {
       name: 'relatedComponents',
       type: 'string[]',
       description:
-        'Component names this hook is commonly used with. Enables cross-referencing (e.g. `astryx hook useToast` links back to Toast).',
+        'Component names this hook is commonly used with. Enables cross-referencing (e.g. `astryx hook useToast` links back to `Toast`).',
     },
     {
       name: 'relatedHooks',
@@ -211,7 +211,7 @@ export const docs = {
     },
     {
       type: 'prose',
-      text: "A hook that is part of a component API is listed in that component's MultiComponentDoc `components` array: inline with `params`/`returns`, or by name with its own SubComponentDoc file, as Core's useTableSelection is.",
+      text: "A hook that is part of a component API is listed in that component's MultiComponentDoc `components` array: inline with `params`/`returns`, or by name with its own SubComponentDoc file, as Core's `useTableSelection` is.",
     },
   ],
 };
