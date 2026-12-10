@@ -1771,8 +1771,12 @@ export async function findShowcase(componentName, cwd, options) {
 /** The npm scope of every Astryx package. */
 const ASTRYX_PACKAGE_SCOPE = '@astryxdesign/';
 
-/** The start of a named import's braces, such as `import {` or `import type {`. */
-const NAMED_IMPORT_START = /\bimport\s+(?:type\s+)?\{/gu;
+/**
+ * The start of a named import's braces: `import {`, `import{`, `import type {`,
+ * `import Default, {`, with any comment between the parts.
+ */
+const NAMED_IMPORT_START =
+  /\bimport\b(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*\n|[\w$]+\s*,)*\{/gu;
 
 /**
  * The text inside each named import's braces, without its comments: a scan

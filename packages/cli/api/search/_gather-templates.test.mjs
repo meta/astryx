@@ -268,6 +268,14 @@ describe('componentNameBound', () => {
     ).toEqual(expect.arrayContaining(['Card', 'Avatar']));
   });
 
+  it('holds a name from an import written with no space, a comment or a default import before its braces', () => {
+    expect(
+      expectBound(
+        "import{Badge} from '@astryxdesign/core';\nimport /* x */ {Card} from '@astryxdesign/core';\nimport React, {Avatar} from '@astryxdesign/core';\nexport default () => <Text>a<Badge />b<Card />c<Avatar /></Text>;",
+      ),
+    ).toEqual(expect.arrayContaining(['Badge', 'Card', 'Avatar']));
+  });
+
   it('holds a name whose tag follows a word', () => {
     expect(
       expectBound(
