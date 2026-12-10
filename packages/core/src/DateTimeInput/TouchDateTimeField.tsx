@@ -764,15 +764,17 @@ export function TouchDateTimeField({
     setIsSheetOpen(false);
   }, [selectedDate]);
 
+  // An open the sheet reports goes through openSheet, so it starts on the
+  // same month as any other open.
   const handleSheetOpenChange = useCallback(
     (nextOpen: boolean) => {
       if (nextOpen) {
-        setIsSheetOpen(true);
+        openSheet(activePanel);
       } else {
         closeSheet();
       }
     },
-    [closeSheet],
+    [openSheet, activePanel, closeSheet],
   );
 
   useEffect(() => {

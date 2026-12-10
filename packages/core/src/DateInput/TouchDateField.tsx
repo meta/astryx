@@ -841,6 +841,19 @@ export function TouchDateField({
     }
   }, [isEffectivelyDisabled, value, today, monthModel]);
 
+  // An open the sheet reports goes through openSheet, so it starts on the
+  // same month as any other open.
+  const handleSheetOpenChange = useCallback(
+    (nextOpen: boolean) => {
+      if (nextOpen) {
+        openSheet();
+      } else {
+        setIsSheetOpen(false);
+      }
+    },
+    [openSheet],
+  );
+
   const handleClear = useCallback(() => {
     fireChange(undefined);
     // Focus goes back to the field on the NEXT task, not synchronously.
@@ -1456,7 +1469,7 @@ export function TouchDateField({
       {statusIcon}
       <BottomSheet
         isOpen={isSheetOpen}
-        onOpenChange={setIsSheetOpen}
+        onOpenChange={handleSheetOpenChange}
         label={t('@astryx.dateInput.dialogLabel')}
         // The picker is a fixed height by construction, so the sheet should be
         // exactly as tall as it is rather than claiming a viewport budget.
