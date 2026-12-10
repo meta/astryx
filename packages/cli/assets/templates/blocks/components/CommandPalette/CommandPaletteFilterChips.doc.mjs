@@ -1,0 +1,45 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/** @type {import('@astryxdesign/cli/authoring').TemplateDoc} */
+export const doc = {
+  type: 'block',
+  exampleFor: 'CommandPalette',
+  name: 'CommandPalette — Filter Chips',
+  displayName: 'CommandPalette — Filter Chips',
+  description:
+    'A command palette that narrows results with typed key:value filters: each finished filter becomes a removable chip in the field, a field menu and value suggestions guide typing, Backspace edits the chips, and an unknown key turns into an error chip with a did-you-mean fix. Faceted search, query tokens, search operators or advanced search.',
+  keywords: [
+    'filters',
+    'chips',
+    'tokens',
+    'facets',
+    'operators',
+    'query',
+    'search',
+    'suggestions',
+    'autocomplete',
+    'keyboard',
+  ],
+  isReady: true,
+  aspectRatio: 4 / 3,
+  componentsUsed: [
+    'Code',
+    'CommandPaletteFooter',
+    'CommandPaletteGroup',
+    'CommandPaletteInput',
+    'CommandPaletteItem',
+    'CommandPaletteList',
+    'Dialog',
+    'HStack',
+    'Icon',
+    'Kbd',
+    'Layout',
+    'LayoutContent',
+    'LayoutFooter',
+    'LayoutHeader',
+    'StackItem',
+    'Text',
+    'Token',
+    'VStack',
+  ],
+};
