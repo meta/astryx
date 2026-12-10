@@ -240,8 +240,7 @@ export function Chart({
   const chartId = useId();
   const descId = `${chartId}-desc`;
   // useId() can contain ':' which is invalid in an SVG url(#id) reference.
-  const seriesChartId = chartId.replace(/:/g, '');
-  const clipId = `plot-${seriesChartId}`;
+  const clipId = `plot-${chartId.replace(/:/g, '')}`;
   const containerRef = useRef<HTMLDivElement>(null);
   const mergedContainerRef = useMergedRefs(containerRef, ref);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -375,9 +374,8 @@ export function Chart({
       yBandScale: layout.yBandScale,
       width: innerWidth,
       height: innerHeight,
-      chartId: seriesChartId,
     }),
-    [data, xKey, layout, innerWidth, innerHeight, seriesChartId],
+    [data, xKey, layout, innerWidth, innerHeight],
   );
 
   // ─── Event dispatch ───────────────────────────────────────────────────

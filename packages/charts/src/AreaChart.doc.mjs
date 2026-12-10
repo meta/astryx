@@ -132,8 +132,8 @@ export const docs = {
     {
       name: 'curve',
       type: "'linear' | 'monotone' | 'natural' | 'step'",
-      description: 'Line interpolation between points.',
-      default: "'monotone'",
+      description:
+        'Line interpolation between points. Without it, points join with straight segments.',
     },
     {
       name: 'gradient',

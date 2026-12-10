@@ -35,7 +35,7 @@ export interface AreaChartProps extends BaseProps<HTMLDivElement> {
   colors?: (string | undefined)[];
   /** Stack the areas instead of overlaying them. @default false */
   stacked?: boolean;
-  /** Line interpolation between points. @default 'monotone' */
+  /** Line interpolation between points. Without it, points join with straight segments. */
   curve?: 'linear' | 'monotone' | 'natural' | 'step';
   /** Fade the fill toward the baseline. @default false */
   gradient?: boolean;
@@ -85,7 +85,7 @@ export function AreaChart({
   labels,
   colors,
   stacked = false,
-  curve = 'monotone',
+  curve,
   gradient = false,
   height = 300,
   margin,
