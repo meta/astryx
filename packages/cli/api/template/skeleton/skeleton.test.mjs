@@ -386,6 +386,40 @@ export default withFallback(() => <Spinner />, Page);
     ).toBe('');
   });
 
+  it('reads a page and helpers behind TypeScript assertions, a nested memo and forwardRef, and keeps a JSX-holding layout prop on one line', () => {
+    expect(
+      skeletonOf(`
+const renderRow = ((row) => <Token key={row} />) as RowRenderer;
+export default memo(forwardRef(function Page(props, ref) {
+  return (
+    <VStack gap={2}>
+      <div style={{padding: 16} as React.CSSProperties} />
+      <Table columns={[{key: 'a', renderCell: row => <HStack gap={2}><Text /></HStack>}]} />
+      {rows.map(renderRow)}
+    </VStack>
+  );
+}));
+`),
+    ).toBe(
+      [
+        '<VStack gap={2}>',
+        '  /* div: padding: 16 */',
+        '  <Table columns={…} />',
+        '  <Token />',
+        '</VStack>',
+      ].join('\n'),
+    );
+    expect(
+      skeletonOf(`
+const Page = (() => <Card />) satisfies FC;
+export default Page;
+`),
+    ).toBe('<Card />');
+    expect(
+      skeletonOf('export default (() => <Banner />) as ComponentType;'),
+    ).toBe('<Banner />');
+  });
+
   it('prints a prop written over several lines on one line', () => {
     const skeleton = skeletonOf(`
 export default function Page() {

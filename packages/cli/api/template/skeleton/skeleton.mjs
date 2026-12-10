@@ -270,12 +270,13 @@ function jsxReader(refs) {
     const binding = node?.type === 'Identifier' ? refs.get(node) : null;
     if (!binding) return null;
     if (binding.node.type === 'FunctionDeclaration') return binding.node;
+    const init = unwrapExpression(binding.node.init);
     if (
       binding.kind === 'const' &&
       binding.node.type === 'VariableDeclarator' &&
-      isFunction(binding.node.init)
+      isFunction(init)
     )
-      return binding.node.init;
+      return init;
     return null;
   };
   /**
@@ -393,6 +394,7 @@ function defaultExportFunction(program) {
       );
     exported = specifier?.local ?? null;
   }
+  exported = unwrapExpression(exported);
   if (!exported) return null;
   if (exported.type !== 'Identifier') return exported;
   for (const statement of program.body) {
@@ -406,10 +408,29 @@ function defaultExportFunction(program) {
       const found = node.declarations.find(
         (/** @type {any} */ d) => d.id?.name === exported.name,
       );
-      if (found) return found.init;
+      if (found) return unwrapExpression(found.init);
     }
   }
   return null;
+}
+
+/**
+ * Whether any JSX element or fragment sits in `node`.
+ * @param {any} node
+ * @returns {boolean}
+ */
+function containsJsx(node) {
+  if (node == null || typeof node !== 'object') return false;
+  if (Array.isArray(node)) return node.some(containsJsx);
+  if (node.type === 'JSXElement' || node.type === 'JSXFragment') return true;
+  return Object.entries(node).some(
+    ([key, value]) =>
+      key !== 'loc' &&
+      !key.endsWith('Comments') &&
+      value &&
+      typeof value === 'object' &&
+      containsJsx(value),
+  );
 }
 
 /**
@@ -423,7 +444,9 @@ function wrappedPage(node) {
   const callee = unwrapExpression(node.callee);
   const name =
     callee?.type === 'MemberExpression' ? propertyName(callee) : callee?.name;
-  return name === 'memo' || name === 'forwardRef' ? node.arguments[0] : null;
+  if (name !== 'memo' && name !== 'forwardRef') return null;
+  const inner = unwrapExpression(node.arguments[0]);
+  return isFunction(inner) ? inner : wrappedPage(inner);
 }
 
 /**
@@ -435,7 +458,7 @@ function wrappedPage(node) {
  * @returns {any[]}
  */
 function renderedJsx(fn, jsxIn) {
-  const page = isFunction(wrappedPage(fn)) ? wrappedPage(fn) : fn;
+  const page = wrappedPage(fn) ?? fn;
   const last = returnedValue(page);
   // A page that ends in `if`/`else` or `switch` has no top-level return;
   // then every return it makes is the page.
@@ -456,7 +479,7 @@ function divStyle(opening, source) {
     (/** @type {any} */ a) =>
       a.type === 'JSXAttribute' && a.name.name === 'style',
   );
-  const object = style?.value?.expression;
+  const object = unwrapExpression(style?.value?.expression);
   if (object?.type !== 'ObjectExpression') return [];
   return object.properties
     .filter(
@@ -571,7 +594,13 @@ function extractSkeleton(source) {
       if (slotJsx.length > 0) {
         slots.push({name, nodes: slotJsx});
       } else if (SPATIAL_PROPS.has(name)) {
-        props.push(source.slice(attr.start, attr.end).replace(/\s+/g, ' '));
+        // A value that holds JSX the outline does not read (a cell renderer
+        // in a column list) prints as `name={…}`, so a tag stays one line.
+        props.push(
+          containsJsx(attr.value)
+            ? `${name}={…}`
+            : source.slice(attr.start, attr.end).replace(/\s+/g, ' '),
+        );
       }
     }
     const propStr = props.length > 0 ? ' ' + props.join(' ') : '';
