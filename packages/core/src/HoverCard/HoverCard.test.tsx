@@ -1792,7 +1792,7 @@ describe('HoverCard', () => {
       });
     });
 
-    it('opens on keyboard focus after an earlier tap elsewhere', async () => {
+    it('opens on keyboard focus after a tap elsewhere left the trigger under the finger', async () => {
       const onOpenChange = vi.fn();
       render(
         <>
@@ -1810,10 +1810,15 @@ describe('HoverCard', () => {
       fireEvent.pointerOver(pill, {pointerType: 'touch'});
       fireEvent.pointerDown(pill, {pointerType: 'touch'});
       fireEvent.pointerUp(pill, {pointerType: 'touch'});
+      // The tap's compatibility mouse events reach the trigger it moved under
+      // the finger.
+      const trigger = screen.getByText('Ruby Cheung');
+      fireEvent.mouseOver(trigger);
+      fireEvent.mouseEnter(trigger);
 
       // A navigation key since the tap makes the next focus a keyboard one.
       fireEvent.keyDown(document.body, {key: 'Tab'});
-      fireEvent.focusIn(screen.getByText('Ruby Cheung'));
+      fireEvent.focusIn(trigger);
       await waitFor(() => {
         expect(onOpenChange).toHaveBeenCalledWith(true);
       });
