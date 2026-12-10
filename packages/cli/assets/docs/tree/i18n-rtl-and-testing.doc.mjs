@@ -72,9 +72,16 @@ export const docs = {
           type: 'code',
           lang: 'tsx',
           label: 'Set <html dir> in a Next.js root layout',
-          code: `import {getLocaleDirection} from '@astryxdesign/core/i18n';
+          code: `import type {ReactNode} from 'react';
+import {getLocaleDirection} from '@astryxdesign/core/i18n';
 
-export default function RootLayout({children, params}) {
+export default function RootLayout({
+  children,
+  params,
+}: {
+  children: ReactNode;
+  params: {locale: string};
+}) {
   const {locale} = params;
   return (
     <html lang={locale} dir={getLocaleDirection(locale)}>

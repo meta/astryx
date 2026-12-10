@@ -414,12 +414,14 @@ export const docs = {
   examples: [
     {
       label: 'Open a row from a link in its main cell',
-      code: `const columns = [
+      code: `type User = {id: string; name: string; role: string};
+
+const columns = [
   {
     key: 'name',
     header: 'Name',
     // A real link: keyboard, screen reader, and open-in-new-tab all work.
-    renderCell: user => <Link href={\`/users/\${user.id}\`}>{user.name}</Link>,
+    renderCell: (user: User) => <Link href={\`/users/\${user.id}\`}>{user.name}</Link>,
   },
   {key: 'role', header: 'Role'},
 ];
@@ -428,13 +430,15 @@ export const docs = {
     },
     {
       label: 'Open a row in a side panel',
-      code: `const [openId, setOpenId] = useState(null);
+      code: `type User = {id: string; name: string; role: string};
+
+const [openId, setOpenId] = useState<string | null>(null);
 
 const columns = [
   {
     key: 'name',
     header: 'Name',
-    renderCell: user => (
+    renderCell: (user: User) => (
       <Button label={user.name} variant="ghost" onClick={() => setOpenId(user.id)} />
     ),
   },

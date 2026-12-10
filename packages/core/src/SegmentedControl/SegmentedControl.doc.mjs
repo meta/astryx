@@ -56,7 +56,7 @@ import {
 import {Text} from '@astryxdesign/core/Text';
 import {VStack} from '@astryxdesign/core/VStack';
 
-const SUMMARY = {
+const SUMMARY: Record<string, string> = {
   overview: '4 projects, 2 due this week.',
   activity: '18 updates since Monday.',
   members: '12 members, 3 pending invites.',

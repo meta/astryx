@@ -180,6 +180,7 @@ defineTheme({
 // --color-background-muted. Radius: --radius-inner, --radius-full.
 // Border width: --border-width.
 import * as stylex from '@stylexjs/stylex';
+import type {IndicatorProps} from '@astryxdesign/core/Indicator';
 import {isRenderable} from '@astryxdesign/core/utils';
 
 function BrandCheckbox({
@@ -191,7 +192,7 @@ function BrandCheckbox({
   className,
   style,
   ...rest
-}) {
+}: IndicatorProps<'multiSelection'>) {
   const sx = stylex.props(xstyle);
   return (
     <span
