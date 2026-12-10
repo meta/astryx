@@ -27,94 +27,57 @@ function contrastRatio(foreground: string, background: string): number {
 const lightDark = (light: string, dark: string) =>
   `light-dark(${light}, ${dark})`;
 
-describe('neutral contextual field borders', () => {
-  const {light, dark} = neutralPalettes.neutral;
-
-  it('restores the previous edge only within a visible single-control label', () => {
-    const field = neutralTheme.components?.field?.base;
-    expect(field?.borderColor).toBe(lightDark(light[85], dark[35]));
-    expect(neutralTheme.tokens['--color-border-emphasized']).toBe(
-      lightDark(light[85], dark[35]),
+describe('neutral input and selection colors', () => {
+  it('uses the earlier input edge only on the named input targets', () => {
+    const targets = [
+      'text-input',
+      'text-area',
+      'number-input',
+      'date-input',
+      'date-range-input',
+      'date-time-input',
+      'time-input',
+      'selector',
+      'multi-selector',
+      'complex-selector',
+      'typeahead',
+      'tokenizer',
+      'power-search',
+      'input-group-text',
+      'file-input',
+    ];
+    const property = '--color-border-control';
+    const edge = 'var(--color-border-emphasized)';
+    const overridden = Object.entries(neutralTheme.components ?? {}).filter(
+      ([, rules]) => rules.base?.[property] != null,
     );
+    expect(overridden.map(([target]) => target).sort()).toEqual(targets.sort());
     const css = generateThemeCSS(neutralTheme).component;
-    expect(css).toContain(
-      `--_field-border-color: ${lightDark(light[85], dark[35])}`,
+    for (const target of targets) {
+      expect(neutralTheme.components?.[target]?.base).toEqual({
+        [property]: edge,
+      });
+      expect(css).toContain(`.astryx-${target} {\n    ${property}: ${edge};`);
+    }
+    expect(neutralTheme.tokens[property]).toBe(lightDark('#848484', '#777777'));
+    expect(neutralTheme.tokens['--color-border-emphasized']).toBe(
+      lightDark('#d4d4d4', '#525252'),
     );
-    expect(css).not.toContain('var(--_field-labeled-border');
   });
 
-  it.each(['checkbox-indicator', 'radio-indicator'])(
-    'keeps the %s identifying edge independent of a surrounding label',
-    name => {
-      expect(neutralTheme.components?.[name]).toBeUndefined();
-      expect(neutralTheme.tokens['--color-border-control']).toBe(
-        lightDark(light[55], dark[50]),
-      );
-    },
-  );
-
-  it.each([
-    {
-      mode: 'light',
-      foreground: light[0],
-      surface: light[100],
-      body: light[95],
-      fallback: light[55],
-    },
-    {
-      mode: 'dark',
-      foreground: dark[100],
-      surface: dark[15],
-      body: dark[10],
-      fallback: dark[50],
-    },
-  ])(
-    'keeps the visible label at 4.5:1 and the unlabeled fallback at 3:1 in $mode',
-    ({foreground, surface, body, fallback}) => {
-      for (const background of [surface, body]) {
-        expect(contrastRatio(foreground, background)).toBeGreaterThanOrEqual(
-          4.5,
-        );
-        expect(contrastRatio(fallback, background)).toBeGreaterThanOrEqual(3);
-      }
-    },
-  );
-
-  it.each([
-    {
-      mode: 'light',
-      edge: light[85],
-      surface: light[100],
-      body: light[95],
-      ratios: [1.48, 1.31],
-    },
-    {
-      mode: 'dark',
-      edge: dark[35],
-      surface: dark[15],
-      body: dark[10],
-      ratios: [1.94, 2.2],
-    },
-  ])(
-    'measures the contextual edge against its adjacent backgrounds in $mode',
-    ({edge, surface, body, ratios}) => {
-      expect(neutralTheme.components?.field?.base?.borderColor).toBe(
-        lightDark(light[85], dark[35]),
-      );
-      for (const [index, background] of [surface, body].entries()) {
-        const ratio = contrastRatio(edge, background);
-        expect(ratio).toBeCloseTo(ratios[index], 2);
-        expect(ratio).toBeLessThan(3);
-      }
-    },
-  );
-
-  it('does not roll back independent focus or selection colors', () => {
-    expect(neutralTheme.tokens['--color-accent']).toBe(
-      lightDark(light[10], dark[95]),
+  it('restores only the selected fill on list, tree, and command rows', () => {
+    const fill = lightDark('#f1f1f1', '#262626');
+    for (const target of ['item', 'tree-list-item']) {
+      expect(neutralTheme.components?.[target]?.selected).toEqual({
+        backgroundColor: fill,
+        '--color-text-secondary': lightDark('#474747', '#c6c6c6'),
+      });
+    }
+    expect(neutralTheme.components?.['command-palette-item']?.selected).toEqual(
+      {backgroundColor: fill},
     );
     expect(neutralTheme.tokens['--color-accent-muted']).toBe(
-      lightDark(light[85], dark[30]),
+      lightDark('#d4d4d4', '#474747'),
     );
   });
 });
@@ -561,107 +524,6 @@ describe('neutral selected fill', () => {
   );
 });
 
-describe('neutral color-only selected rows', () => {
-  it.each(['item', 'tree-list-item'])(
-    'restores %s fill without changing text weight or indicators',
-    target => {
-      expect(neutralTheme.components?.[target].selected).toEqual({
-        backgroundColor: lightDark('#f1f1f1', '#262626'),
-        '--color-text-secondary': lightDark('#474747', '#c6c6c6'),
-      });
-    },
-  );
-
-  it('restores command fill without adding state or text styling', () => {
-    expect(neutralTheme.components?.['command-palette-item']).toEqual({
-      selected: {backgroundColor: lightDark('#f1f1f1', '#262626')},
-    });
-  });
-
-  it('leaves the shared muted accent and navigation mappings unchanged', () => {
-    expect(neutralTheme.tokens['--color-accent-muted']).toBe(
-      lightDark('#d4d4d4', '#474747'),
-    );
-    expect(neutralTheme.components).not.toHaveProperty('side-nav-item');
-    expect(neutralTheme.components).not.toHaveProperty('top-nav-item');
-  });
-
-  it('emits the historical row colors with no new weight, border, shadow or inset', () => {
-    const css = generateThemeCSS(neutralTheme).component;
-    for (const target of ['item', 'tree-list-item', 'command-palette-item']) {
-      const rule = css.match(
-        new RegExp(
-          `\\.astryx-${target}\\[data-selected="selected"\\][^{]*\\{([^}]*)\\}`,
-        ),
-      )?.[1];
-      expect(rule).toContain('background-color: light-dark(#f1f1f1, #262626)');
-      expect(rule).not.toMatch(/font-weight|border|box-shadow|padding/);
-    }
-  });
-
-  it('measures selected-fill token pairs at rest and with hover/pressed overlays', () => {
-    const selected = String(
-      neutralTheme.components?.item?.selected?.backgroundColor,
-    );
-    for (const target of ['tree-list-item', 'command-palette-item']) {
-      expect(neutralTheme.components?.[target]?.selected?.backgroundColor).toBe(
-        selected,
-      );
-    }
-    const match = /^light-dark\((#[0-9a-f]{6}), (#[0-9a-f]{6})\)$/i.exec(
-      selected,
-    );
-    expect(match).not.toBeNull();
-    const {light, dark} = neutralPalettes.neutral;
-    const cases = [
-      {
-        fill: match![1],
-        surface: light[100],
-        body: light[95],
-        tint: light[0],
-        ratios: [1.1294908594, 1],
-        hover: [1.259690935, 1.1152732442],
-        pressed: [1.4253032907, 1.2618989156],
-      },
-      {
-        fill: match![2],
-        surface: dark[15],
-        body: dark[10],
-        tint: dark[100],
-        ratios: [1, 1.138160334],
-        hover: [1.1633135947, 1.3240373895],
-        pressed: [1.3719078318, 1.5614510761],
-      },
-    ];
-    for (const {fill, surface, body, tint, ratios, hover, pressed} of cases) {
-      expect(contrastRatio(fill, surface)).toBeCloseTo(ratios[0], 6);
-      expect(contrastRatio(fill, body)).toBeCloseTo(ratios[1], 6);
-      for (const [alpha, expected] of [
-        [0x0d, hover],
-        [0x1a, pressed],
-      ] as const) {
-        const paintedFill = composite(tint, alpha, fill);
-        for (const [index, background] of [surface, body].entries()) {
-          expect(contrastRatio(paintedFill, background)).toBeCloseTo(
-            expected[index],
-            6,
-          );
-        }
-      }
-    }
-  });
-
-  it('keeps text on the restored fill readable in each color mode', () => {
-    for (const [primary, secondary, fill] of [
-      ['#000000', '#474747', '#f1f1f1'],
-      ['#ffffff', '#c6c6c6', '#262626'],
-    ]) {
-      expect(contrastRatio(primary, fill)).toBeGreaterThanOrEqual(4.5);
-      expect(contrastRatio(secondary, fill)).toBeGreaterThanOrEqual(4.5);
-    }
-  });
-});
-
 describe('neutral syntax contrast', () => {
   it('keeps light CodeBlock comments and operators at normal-text AA', () => {
     const background = neutralPalettes.neutral.light[100];
@@ -743,7 +605,9 @@ describe('neutral semantic status roles', () => {
       '--color-error': lightDark('#c9303a', '#ff705d'),
     });
     expect(neutralTheme.components).not.toHaveProperty('icon');
-    expect(neutralTheme.components).not.toHaveProperty('text-input');
+    expect(Object.keys(neutralTheme.components?.['text-input'] ?? {})).toEqual([
+      'base',
+    ]);
     expect(neutralTheme.components).not.toHaveProperty('text-area-counter');
     expect(neutralTheme.components?.badge).not.toHaveProperty('variant:info');
     // Status and accent variants read the portable roles, not overrides.

@@ -12,7 +12,7 @@ import {colorVars} from '../theme/tokens.stylex';
 
 export const selectorPresentationStyles = stylex.create({
   pointerRestoredFocus: {
-    borderColor: `var(--_field-labeled-border, ${colorVars['--color-border-control']})`,
+    borderColor: colorVars['--color-border-control'],
     boxShadow: 'none',
     outlineWidth: '0',
     outlineStyle: 'none',

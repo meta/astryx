@@ -3,15 +3,12 @@
 import {useState} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
 import * as stylex from '@stylexjs/stylex';
-import {Field, inputWrapperStyles} from '@astryxdesign/core/Field';
+import {Field} from '@astryxdesign/core/Field';
 import {FormLayout} from '@astryxdesign/core/FormLayout';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {HStack} from '@astryxdesign/core/HStack';
 import {Icon} from '@astryxdesign/core/Icon';
 import {Selector} from '@astryxdesign/core/Selector';
-import {Tokenizer} from '@astryxdesign/core/Tokenizer';
-import {Theme, defineTheme} from '@astryxdesign/core/theme';
-import {neutralTheme} from '@astryxdesign/theme-neutral';
 import {StackItem} from '@astryxdesign/core/Stack';
 import {EnvelopeIcon} from '@heroicons/react/24/outline';
 import {
@@ -494,152 +491,4 @@ export const MixedDirection: Story = {
       </Field>
     </div>
   ),
-};
-
-const borderEvidenceStyles = stylex.create({
-  layout: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: spacingVars['--spacing-4'],
-    maxWidth: 560,
-  },
-  native: {
-    width: '100%',
-    color: colorVars['--color-text-primary'],
-  },
-});
-
-function CooperatingInput({id}: {id: string}) {
-  return (
-    <input
-      id={id}
-      aria-label={id}
-      defaultValue=""
-      {...stylex.props(inputWrapperStyles.base, borderEvidenceStyles.native)}
-    />
-  );
-}
-
-// Keep Neutral's tokens, but omit its Field override to exercise theme reset
-// and a control's own border without borrowing an outer Field's treatment.
-const controlFallbackTheme = defineTheme({
-  name: 'field-control-fallback',
-  tokens: neutralTheme.tokens,
-  components: {
-    'text-input': {
-      base: {borderColor: 'light-dark(#123456, #654321)'},
-    },
-  },
-});
-
-export const ContextualBorders: Story = {
-  args: {label: 'Visible label'},
-  render: (_args, {globals}) => {
-    const mode = globals.colorMode === 'dark' ? 'dark' : 'light';
-    const [hidden, setHidden] = useState(false);
-    return (
-      <div {...stylex.props(borderEvidenceStyles.layout)}>
-        <button type="button" onClick={() => setHidden(value => !value)}>
-          Toggle label visibility
-        </button>
-        {[
-          {id: 'visible', label: 'Visible label'},
-          {id: 'hidden', label: 'Hidden label', isLabelHidden: true},
-          {id: 'empty', label: ''},
-          {id: 'whitespace', label: '   '},
-          {id: 'group', label: 'Group label', isGroupLabel: true},
-        ].map(({id, ...props}) => (
-          <Field key={id} {...props} inputID={id}>
-            <CooperatingInput id={id} />
-          </Field>
-        ))}
-        <FormLayout direction="horizontal-labels">
-          <Field label="Horizontal label" inputID="horizontal">
-            <CooperatingInput id="horizontal" />
-          </Field>
-          <Field
-            label="Hidden horizontal"
-            inputID="horizontal-hidden"
-            isLabelHidden>
-            <CooperatingInput id="horizontal-hidden" />
-          </Field>
-        </FormLayout>
-        <TextInput
-          id="text"
-          label="Text input"
-          isLabelHidden={hidden}
-          value=""
-          onChange={() => {}}
-        />
-        <TextInput
-          id="text-hidden"
-          label="Hidden text input"
-          isLabelHidden
-          value=""
-          onChange={() => {}}
-        />
-        <TextInput
-          id="disabled"
-          label="Disabled text input"
-          isDisabled
-          isLabelHidden={hidden}
-          value=""
-          onChange={() => {}}
-        />
-        <TextInput
-          id="error"
-          label="Invalid text input"
-          value=""
-          onChange={() => {}}
-          status={{type: 'error'}}
-        />
-        <Selector
-          label="Visible selector"
-          options={['One', 'Two']}
-          value="One"
-          onChange={() => {}}
-        />
-        <Selector
-          label="Hidden selector"
-          isLabelHidden
-          options={['One', 'Two']}
-          value="One"
-          onChange={() => {}}
-        />
-        <Tokenizer
-          label="Visible tokenizer"
-          searchSource={{search: () => [], bootstrap: () => []}}
-          value={[]}
-          onChange={() => {}}
-        />
-        <Tokenizer
-          label="Hidden tokenizer"
-          isLabelHidden
-          searchSource={{search: () => [], bootstrap: () => []}}
-          value={[]}
-          onChange={() => {}}
-        />
-        <Field label="Outer field" inputID="outer">
-          <CooperatingInput id="outer" />
-          <Field label="Nested hidden" inputID="nested-hidden" isLabelHidden>
-            <CooperatingInput id="nested-hidden" />
-          </Field>
-          <Field label="Nested visible" inputID="nested-visible">
-            <CooperatingInput id="nested-visible" />
-          </Field>
-          <Theme theme={controlFallbackTheme} mode={mode}>
-            <Field label="Nested theme" inputID="nested-theme">
-              <CooperatingInput id="nested-theme" />
-            </Field>
-            <TextInput
-              id="control-fallback"
-              label="Control fallback"
-              value=""
-              onChange={() => {}}
-            />
-          </Theme>
-        </Field>
-      </div>
-    );
-  },
 };

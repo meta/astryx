@@ -11,6 +11,9 @@ import {neutralPaletteRefs} from './neutralPaletteRefs.generated';
 const {blue, cyan, green, neutral, orange, pink, purple, red, teal, yellow} =
   neutralPaletteRefs;
 const withAlpha = (color: string, alpha: string) => `${color}${alpha}`;
+const inputEdge = {
+  base: {'--color-border-control': 'var(--color-border-emphasized)'},
+};
 const selectedRow = {
   backgroundColor: `light-dark(${neutral.light[95]}, ${neutral.dark[15]})`,
 };
@@ -282,11 +285,20 @@ export const neutralTheme = defineTheme({
   },
 
   components: {
-    field: {
-      base: {
-        borderColor: `light-dark(${neutral.light[85]}, ${neutral.dark[35]})`,
-      },
-    },
+    'text-input': inputEdge,
+    'text-area': inputEdge,
+    'number-input': inputEdge,
+    'date-input': inputEdge,
+    'date-range-input': inputEdge,
+    'date-time-input': inputEdge,
+    'time-input': inputEdge,
+    selector: inputEdge,
+    'multi-selector': inputEdge,
+    'complex-selector': inputEdge,
+    typeahead: inputEdge,
+    tokenizer: inputEdge,
+    'power-search': inputEdge,
+    'input-group-text': inputEdge,
     // In dark mode, secondary text falls under 4.5:1 on the selected fill
     // and under its hover. Selected rows use the next stop that clears both.
     item: {
@@ -307,6 +319,7 @@ export const neutralTheme = defineTheme({
     // A dropzone's hint sits on the same fill while a file is dragged over.
     // That state has no target, so the dropzone takes the lift at rest too.
     'file-input': {
+      ...inputEdge,
       'mode:dropzone': {
         '--color-text-secondary': `light-dark(${neutral.light[30]}, ${neutral.dark[80]})`,
       },

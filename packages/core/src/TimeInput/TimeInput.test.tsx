@@ -199,7 +199,7 @@ describe('TimeInput', () => {
         stylex.create({
           ring: {
             borderColor: {
-              default: `var(--_field-labeled-border, ${colorVars['--color-border-control']})`,
+              default: colorVars['--color-border-control'],
               ':focus-within': colorVars['--color-accent'],
             },
             boxShadow: {

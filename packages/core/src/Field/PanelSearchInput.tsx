@@ -71,7 +71,6 @@ const styles = stylex.create({
   // corners and, at md, a 6/8 padding pair that lands it on the option row's
   // 32px height. Focus rings THIS, not the full-width row.
   field: {
-    '--_field-labeled-border': 'initial',
     boxSizing: 'border-box',
     display: 'flex',
     alignItems: 'center',

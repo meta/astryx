@@ -102,16 +102,15 @@ accent, and Banner and the pale destructive Button use the portable overlay
 and neutral roles; Neutral adds no component override for any of them. Every new mapping needs exact-head theme review and
 rendered light/dark evidence; shared color alone is not enough.
 
-Neutral's labeled single-control fields use the emphasized-border color for
-their resting outline: `neutral.light[85]` / `neutral.dark[35]`, authored through
-`field.borderColor`. Cooperating Astryx field shells apply this value when the
-label is nonblank, visible, and for a single control. Field checks only these
-structural conditions; it does not establish contextual identification or text
-contrast. The application gate is not automatic WCAG qualification. A subtle
-edge still requires rendered evidence under `design:non-text-contrast` DR2,
-DR3, and DR6. Nested fields and themes resolve their own edge locally. Hidden,
-blank, and group labels retain the contrasting control-edge fallback. Hover,
-focus, status, and checkbox/radio shapes keep their existing mappings.
+Neutral's mapped Core input shells and input-group add-ons use the
+emphasized-border color
+for their resting outlines: `neutral.light[85]` / `neutral.dark[35]`. Input
+shells that draw an inset on hover use the same color for that inset. The
+mapping does not depend on label visibility. Focus and status use the
+component's own state colors. The global control-edge role remains unchanged,
+as do checkbox/radio indicators and the flat composer. A presentation that
+relies on the subtle input edge alone has an unmet identifying-cue requirement
+under `design:non-text-contrast` DR2, DR3, and DR6.
 
 Neutral's shared muted-accent fill, `--color-accent-muted`, is
 `neutral.light[85]` / `neutral.dark[30]` (`#d4d4d4` / `#474747`). Selected

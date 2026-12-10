@@ -38,13 +38,11 @@ export const docs = {
       {className: 'astryx-input-clear-icon'},
     ],
     vars: [
-      {name: '--_field-border-color', description: 'Contextual resting border of cooperating Astryx field shells with a visible nonblank single-control label. Set through field.borderColor; the structural label check does not verify contrast.', default: 'initial', private: true},
       {name: '--_field-radius', description: 'Border radius of input fields', default: 'var(--radius-element)', private: true},
       {name: '--_field-status-overlap', description: 'Amount an attached FieldStatus extends behind the lower half of the control. Set from the rendered control size.', default: 'calc(var(--size-element-md) / 2)', private: true},
     ],
     derived: [
       {property: 'borderRadius', vars: ['--_field-radius']},
-      {property: 'borderColor', vars: ['--_field-border-color'], replaces: true},
     ],
   },
   description: 'Low-level form field wrapper for custom controls that need a label, description, and optional/required indicators.',
@@ -165,7 +163,7 @@ export const docs = {
     {name: 'FieldStatus'},
   ],
   usage: {
-    description: 'The field target\'s borderColor sets the resting edge of cooperating Astryx field shells when their label is visible, nonblank, and for one control. This checks label structure, not contrast or accessibility qualification; assess the rendered field in context. Hidden, blank and group labels keep their control edge; arbitrary caller-owned controls keep their own styling. Field is a low-level wrapper for custom, native, or third-party controls that do not already provide field label, description, and status UI. Use it when you need the Field shell around a control you own; use styled Astryx inputs like TextInput, Typeahead, and Select directly when they already expose label, description, and validation props.',
+    description: 'Field is a low-level wrapper for custom, native, or third-party controls that do not already provide field label, description, and status UI. Use it when you need the Field shell around a control you own; use styled Astryx inputs like TextInput, Typeahead, and Select directly when they already expose label, description, and validation props.',
     bestPractices: [
       { guidance: true, description: 'Wrap custom controls, native inputs, or third-party widgets that need labeling, helper text, optional/required indicators, or validation status.' },
       { guidance: true, description: 'Always provide a label for accessibility, even if visually hidden with isLabelHidden.' },
