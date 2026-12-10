@@ -179,10 +179,7 @@ replace component-owned semantic or interaction props.
   disabled rows; ArrowRight expands
   a closed row, then moves into its first child, and ArrowLeft collapses an open
   row or moves to the parent — mirrored under RTL; Home and End move to the first
-  and last visible enabled rows (AR1 gap: the shipped TreeList docs say
-  ArrowDown and ArrowUp move between all visible rows, Home and End reach the
-  first and last row, and typing reaches the next matching row, disabled rows
-  included); ArrowRight and ArrowLeft still move to a disabled first child or
+  and last visible enabled rows; ArrowRight and ArrowLeft still move to a disabled first child or
   parent; Enter and Space activate the focused row; typing letters moves to the
   next enabled row whose label starts with them. Selection is caller-owned:
   callers mark at most one row selected (`isSelected`); the tree does not
