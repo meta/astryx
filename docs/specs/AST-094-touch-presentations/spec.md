@@ -455,8 +455,11 @@ a measured, sourced difference exists.
   `pointerType`, painting at once on `pointerdown`, even where the primary
   pointer is coarse (`architecture:press-feedback` INV5), so on a tablet with
   a mouse or a pen a click does not wait like a finger. A menu row keeps
-  `module:DropdownMenu/useMenuPress` FR2 and FR6. Which profile a finger press
-  takes where the primary pointer is fine is open (OQ11).
+  `module:DropdownMenu/useMenuPress` FR2 and FR6. Where the primary pointer
+  is fine, `component:Button` FR15 and `family:buttons` give a finger's press
+  on a control the control profile, and `module:DropdownMenu/useMenuPress`
+  FR2 and FR6 give a finger's press on a menu row the cell profile. Whether
+  this record keeps or amends those clauses is open (OQ11).
   A cell (a table or collection cell) highlights 150 ms after touch-down inside
   a scroll view, drops the highlight when the scroll wins (FR20), and activates on a
   lift inside it with no scroll taking the touch (FR20). A control is inside a scroll view when it sits in a scrollable container,
@@ -1118,6 +1121,9 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
 - FR11 gap: inside a scroll view, the press controller paints a pen press
   150 ms after pointerdown, as it does a finger's, except on a surface that owns
   a control's box.
+- FR11 gap: where the primary pointer is fine, most controls paint a mouse
+  press with CSS `:active`, not through the press controller. Only a surface
+  that owns a control's box paints it at once and fades it on release.
 - FR6 gap: a retarget made inside a page's own frame or ResizeObserver
   callback shows its new curve one frame later.
 - FR6 gap: under a starved compositor, Chromium can show a frame 40 to 60 ms
@@ -1775,5 +1781,9 @@ Rejected: restyling a component's static visuals under a coarse pointer.
 - **OQ11 — A finger press where the primary pointer is fine.** On a hybrid
   device whose primary pointer is fine, does a finger press take FR11's
   control or cell profile, with its touch timing, or the fine-pointer
-  profile? `architecture:press-feedback` INV5 settles only a mouse or a pen press.
-  (`owner decision`)
+  profile? `component:Button` FR15 and `family:buttons` (visual state) give a
+  finger's press on a control the control profile, and
+  `module:DropdownMenu/useMenuPress` FR2 and FR6 give a finger's press on a
+  menu row the cell profile, under every primary pointer. The answer keeps or
+  amends those clauses. `architecture:press-feedback` INV5 settles only a
+  mouse or a pen press. (`owner decision`)
