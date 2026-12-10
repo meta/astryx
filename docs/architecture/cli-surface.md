@@ -174,10 +174,16 @@ and remains available through explicit Core package selection.
   command that prints the whole doc.
   `component <Name> --props` prints each prop description whole. A list prints
   `brief` and a hook or docs read prints `full` when no `--detail` is given.
+  A hook read prints the hook's import at every level: an import block at
+  `full` and `compact`, and the import hint on the `brief` signature line.
   A hook whose doc lists its options as props prints that doc in the
-  component read's layout at each level, without an import line (the hook's
-  JSON names none); at `full` it prints each prop description whole and both
+  component read's layout at each level, with the import line that the
+  component read of the same name prints, and its JSON names that import as
+  `importPath`; at `full` it prints each prop description whole and both
   its description and its usage text.
+  INV4 gap: a hook read prints its import only at `compact` and `brief`; a
+  hook whose doc lists its options as props prints no import at any level,
+  and its JSON names none.
   The detail level never changes a component read's JSON. A field shown in
   one section of the text projection is not repeated in another: a read of
   one family member prints its props once, under Props. The stdout of `astryx mcp` carries protocol messages only, and
