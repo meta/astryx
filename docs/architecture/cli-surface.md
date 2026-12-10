@@ -819,9 +819,6 @@ validate` and `integration check` list it as an `unknown_manifest_key` note
   theme wrappers (`Theme`, `ThemeProvider`) and the parts almost every
   template uses (`Text`, `Heading`, `Button`, `HStack`, `VStack`, `Link`,
   `StackItem`, `Icon`). Template search reads the same list.
-- INV46 gap: `components` lists every capitalized tag in the source text, so
-  a page names chart library parts, React's `Fragment`, helpers it declares
-  and tags in comments, and names a Core part by a stripped suffix.
 
 - **INV30 — A host's package set fills only what the project leaves open, from
   one root.** A package set is a package root whose `node_modules` holds a CLI,
