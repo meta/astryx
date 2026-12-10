@@ -11,7 +11,7 @@ export const docs = {
       name: 'defaultOptions',
       type: "Omit<DialogProps, 'isOpen' | 'onOpenChange' | 'children'>",
       description:
-        'Dialog props minus isOpen/onOpenChange/children (label, width, purpose, position, variant, padding, xstyle and the rest). A key given on the first render keeps its first-render value, even undefined, until a show() call sets it; a key the first render omits applies once a later render gives it. Options passed to show() merge over them.',
+        'Dialog props minus isOpen/onOpenChange/children (width, maxHeight, position, variant, purpose, padding, isInline, xstyle and the rest). A key given on the first render keeps its first-render value, even undefined, until a show() call sets it; a key the first render omits applies once a later render gives it. Options passed to show() merge over them.',
     },
   ],
   returns: [
