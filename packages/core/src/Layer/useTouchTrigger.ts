@@ -513,13 +513,14 @@ export function useTouchTriggerInternal(
   useEffect(() => disarmOutsideDismiss, [disarmOutsideDismiss]);
 
   // A finger's compatibility arrival on a trigger that saw no pointer of its
-  // own: a tap moved the trigger under the finger. A key press ends it.
+  // own: a tap moved the trigger under the finger. The trigger's own pointer,
+  // its mouse departure and a key press end it.
   const isFingerArrivalRef = useRef(false);
 
   // While a hover trigger is attached, the shared input stream hears
-  // `pointerover` and `pointerdown` in the trigger's window, so it knows the
-  // last pointer's type, and `keydown`, which ends a finger's arrival. A
-  // trigger that moves to another window subscribes there.
+  // `pointerover` and `pointerdown` in the trigger's window. So it knows the
+  // last pointer's type. It also hears `keydown`, which ends a finger's
+  // arrival. A trigger that moves to another window subscribes there.
   const pointerStreamRef = useRef<{
     view: Window;
     release: () => void;
@@ -555,22 +556,16 @@ export function useTouchTriggerInternal(
   }, [triggerRef]);
 
   // Focus a finger press gave the trigger, with no navigation key since. A
-  // focus that script moves after a tap elsewhere is not one.
-  const isTouchInteraction = useCallback(() => {
-    const trigger = triggerRef.current;
-    const lastPointerType = lastPointerTypeAt(trigger);
-    // Before the page hears any pointer, the modality store did not hear the
-    // tap's press either. Then the arrival alone decides.
-    if (isFingerArrivalRef.current && lastPointerType == null) {
-      return true;
-    }
-    const isFingerArrival =
-      isFingerArrivalRef.current && lastPointerType === 'touch';
-    return (
-      (isTouchPointerRef.current || isFingerArrival) &&
-      isTextEntrySincePointer(trigger)
-    );
-  }, [triggerRef]);
+  // focus that script moves after a tap elsewhere is not one. The modality
+  // store can miss the press of a tap that mounted the trigger, so a finger's
+  // arrival decides on its own.
+  const isTouchInteraction = useCallback(
+    () =>
+      isFingerArrivalRef.current ||
+      (isTouchPointerRef.current &&
+        isTextEntrySincePointer(triggerRef.current)),
+    [triggerRef],
+  );
 
   const isTouchHover = useCallback(() => {
     if (isTouchPointerRef.current) {
