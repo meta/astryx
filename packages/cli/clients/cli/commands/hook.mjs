@@ -171,7 +171,10 @@ export function registerHook(program) {
                       fullCommand: `hook ${result.data.name} --detail full`,
                     },
                   )
-                : formatHookFull(result.data);
+                : formatHookFull(
+                    result.data,
+                    result.data.importPath || '@astryxdesign/core/hooks',
+                  );
 
           // Text projects the envelope only. Block templates are JSON-backed
           // under `component <name> --blocks`.

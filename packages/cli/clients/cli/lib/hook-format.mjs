@@ -4,7 +4,7 @@
  * @file Hook doc formatting — render HookDoc objects to text
  *
  * Mirrors component-format.mjs conventions:
- * - Full: markdown with ## sections, tables, best practices
+ * - Full: markdown with ## sections, import block, tables, best practices
  * - Compact: markdown with import block, params table, abbreviated practices
  * - Brief: signature line with import hint, description, key params
  */
@@ -133,13 +133,28 @@ export function formatHookReturns(docs) {
 }
 
 /**
+ * The `## Import` block a hook read prints, or nothing without an import.
+ * @param {string} name
+ * @param {string | undefined} importPath
+ * @returns {string[]}
+ */
+function formatHookImport(name, importPath) {
+  if (!importPath) return [];
+  return [
+    '## Import\n',
+    `\`\`\`tsx\nimport { ${name} } from '${importPath}';\n\`\`\`\n`,
+  ];
+}
+
+/**
  * Format full hook docs (default mode).
  * Matches component formatFull structure:
- *   # Name, description, anatomy→params, best practices, props→params+returns, theming→related
+ *   # Name, description, import, best practices, params, returns
  * @param {any} docs
+ * @param {string} [importPath] - the caller's import when the doc names none
  * @returns {string}
  */
-export function formatHookFull(docs) {
+export function formatHookFull(docs, importPath) {
   if (isPropsShaped(docs)) {
     // The component read prints the usage text in place of the description;
     // the whole hook read prints both, description first.
@@ -154,7 +169,7 @@ export function formatHookFull(docs) {
             },
           }
         : docs;
-    return formatFull(both);
+    return formatFull(both, {importHint: docs.importPath});
   }
   /** @type {string[]} */
   const sections = [];
@@ -163,6 +178,8 @@ export function formatHookFull(docs) {
 
   const desc = docs.usage?.description || '';
   if (desc) sections.push(desc + '\n');
+
+  sections.push(...formatHookImport(docs.name, importPath || docs.importPath));
 
   // Best Practices (same position as component format)
   sections.push(...formatBestPractices(docs.usage?.bestPractices));
@@ -201,14 +218,7 @@ export function formatHookCompact(docs, importPath, options = {}) {
   const desc = docs.usage?.description || '';
   if (desc) sections.push(desc + '\n');
 
-  // Import block (matches component compact)
-  const imp = importPath || docs.importPath;
-  if (imp) {
-    sections.push('## Import\n');
-    sections.push(
-      `\`\`\`tsx\nimport { ${docs.name} } from '${imp}';\n\`\`\`\n`,
-    );
-  }
+  sections.push(...formatHookImport(docs.name, importPath || docs.importPath));
 
   // Best Practices (matches component compact)
   sections.push(...formatBestPractices(docs.usage?.bestPractices));

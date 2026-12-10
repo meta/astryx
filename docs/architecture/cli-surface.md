@@ -182,9 +182,6 @@ and remains available through explicit Core package selection.
   `compact`, its import hint at `brief`) in place of the import block and
   hint, and its JSON names that import as `importPath`; at `full` it prints each prop description whole and both
   its description and its usage text.
-  INV4 gap: a hook read prints its import only at `compact` and `brief`; a
-  hook whose doc lists its options as props prints no import at any level,
-  and its JSON names none.
   The detail level never changes a component read's JSON. A field shown in
   one section of the text projection is not repeated in another: a read of
   one family member prints its props once, under Props. The stdout of `astryx mcp` carries protocol messages only, and

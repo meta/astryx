@@ -20,6 +20,7 @@ import {
   getAllHookNames,
 } from '../../foundation/discovery/hook-discovery.mjs';
 import {loadDocs} from '../../foundation/discovery/component-loader.mjs';
+import {resolveImportPath} from '../../foundation/discovery/component-discovery.mjs';
 import {levenshteinDistance} from '../../foundation/text/string-utils.mjs';
 import {AstryxError, coreDirOrThrow} from '../error.mjs';
 import {ERROR_CODES} from '../../foundation/response/error-codes.mjs';
@@ -83,7 +84,26 @@ export async function resolveHookDoc(
     );
   }
 
-  return loadDocs(docPath, {zh, lang, root: 'hooks'});
+  return withPropsShapedImport(
+    await loadDocs(docPath, {zh, lang, root: 'hooks'}),
+    coreDir,
+  );
+}
+
+/**
+ * A hook doc that lists its options as `props` (a Table plugin, an imperative
+ * hook) and names no `importPath` gets the import the component read prints
+ * for that name. Such a hook is exported from its component's entry, not
+ * from the hooks entry.
+ * @param {any} docs
+ * @param {string | null} coreDir
+ * @returns {any}
+ */
+function withPropsShapedImport(docs, coreDir) {
+  const propsShaped =
+    Array.isArray(docs.props) && !('params' in docs) && !('returns' in docs);
+  if (!propsShaped || docs.importPath) return docs;
+  return {...docs, importPath: resolveImportPath(coreDir, docs.name)};
 }
 
 /**
