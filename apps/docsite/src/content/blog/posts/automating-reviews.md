@@ -29,7 +29,7 @@ Review is also a loop, not a step. A PR that gets changes requested goes back to
 
 ![Attempt 1: I review PRs with my agent, it records my decisions as rules, a reviewer bot applies them, and a critic checks each review.](/blog/automating-reviews/attempt-1-watching-me.png)
 
-In the first version, I spent a weekend in July reviewing PRs with my agent and having it record all my feedback and decisions: 100 reviews across 89 PRs, and [a rule set](https://github.com/cixzhang/astryx/wiki/Critic-Rules) that passed 100 rules within a month (142 at its peak). Then we set a reviewer to work with those rules, plus a critic loop that rejected reviews that didn’t meet content standards.
+In the first version, I spent a weekend in July reviewing PRs with my agent and having it record all my feedback and decisions: 100 reviews across 89 PRs. [The rules from that work](https://github.com/cixzhang/astryx/wiki/Critic-Rules), once written down, passed 100 within a week (142 at their peak). Then we set a reviewer to work with those rules, plus a critic loop that rejected reviews that didn’t meet content standards.
 
 The results were mixed. The agent approved PRs I would have stopped, and requested changes too aggressively on PRs that only needed a rebase and a CI update. With long contexts, the model drifted into its own language and the output was hard to read. As we added more human reviews and more trials, the rule list grew until it contradicted itself. Watching a human didn’t give the agent judgement.
 
