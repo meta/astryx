@@ -49,6 +49,25 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const CORE_SRC = path.resolve(ROOT, 'packages/core/src');
 
+/**
+ * A bundler that lowers `light-dark()` defines its light and dark switches
+ * only where a stylesheet declares `color-scheme`. Without one, every lowered
+ * value holds both sides and is invalid. The probe reads as both sides only
+ * when lowering happened; then, where no switch is defined, the body's
+ * children get the light switches. A page's own scheme still defines them.
+ * Each theme build re-declares its scheme-dependent tokens on the same
+ * elements (packages/cli/api/theme/build/lowered-scheme.mjs).
+ */
+export const CORE_LOWERED_SCHEME_FALLBACK = `@layer astryx-base {
+  :root { --_astryx-scheme-probe: light-dark(#010203, #040506); }
+  @container (style(--_astryx-scheme-probe: #010203 #040506) or style(--_astryx-scheme-probe: #010203#040506)) {
+    @container not (style(--lightningcss-light) or style(--lightningcss-dark)) {
+      :where([data-astryx-theme], html > body > *) { --lightningcss-light: initial; --lightningcss-dark: ; }
+    }
+  }
+}
+`;
+
 // Per-package build targets. Each entry defines where source lives, where the
 // stylesheet is written, and any StyleX module-resolution aliases needed for
 // cross-package theme-token imports (lab consumes @astryxdesign/core tokens).
@@ -63,6 +82,7 @@ export const TARGETS = {
     // Dist consumers cannot retain its defineVars call, so astryx.css provides
     // this group even without a Core component import (spec:AST-066 FR3).
     stylexEntries: STYLEX_ENTRIES['@astryxdesign/core'],
+    trailer: CORE_LOWERED_SCHEME_FALLBACK,
   },
   lab: {
     src: path.resolve(ROOT, 'packages/lab/src'),
@@ -165,10 +185,12 @@ export const ASTRYX_LAYER_ORDER = LAYER_ORDER;
 
 /**
  * Wrap a package's compiled StyleX rules as its prebuilt stylesheet: a banner,
- * the layer-order registration, then every rule inside `@layer astryx-base`.
+ * the layer-order registration, every rule inside `@layer astryx-base`, then
+ * the package's own trailing CSS, if any.
  */
-export function composePackageStylesheet(banner, css) {
-  return `/* ${banner} */\n/* Auto-generated. Do not edit manually. */\n\n${layerBlock(css)}`;
+export function composePackageStylesheet(banner, css, trailer = '') {
+  const sheet = `/* ${banner} */\n/* Auto-generated. Do not edit manually. */\n\n${layerBlock(css)}`;
+  return trailer ? `${sheet.replace(/\n*$/, '\n')}\n${trailer}` : sheet;
 }
 
 /**
@@ -268,7 +290,7 @@ async function main() {
   const outPath = path.resolve(target.dist, target.outFile);
   await fs.writeFile(
     outPath,
-    composePackageStylesheet(target.banner, combinedCSS),
+    composePackageStylesheet(target.banner, combinedCSS, target.trailer),
     'utf8',
   );
   console.log(

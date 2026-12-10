@@ -21,6 +21,8 @@ applies_to:
     packages/core/src/privateAttributes/mediaDarkPage.ts,
     packages/core/src/theme/invertedSurfaceSide.ts,
     packages/cli/api/theme/build/build.mjs,
+    packages/cli/api/theme/build/lowered-scheme.mjs,
+    scripts/build-css.mjs,
     packages/cli/api/theme/build/core-interception.mjs,
     packages/build/,
     packages/core/src/reset.css,
@@ -35,6 +37,8 @@ verified_by:
     packages/core/src/theme/themeAdaptations.test.ts,
     packages/core/src/theme/onMediaTokens.test.ts,
     packages/cli/api/theme/build/build.media-lowered-scheme.test.mjs,
+    packages/cli/api/theme/build/lowered-scheme.test.mjs,
+    packages/cli/api/theme/build/build.lowered-scheme.browser.test.mjs,
     packages/core/src/theme/declarationBoundary.test.ts,
     packages/core/src/theme/Theme.test.tsx,
     packages/core/src/theme/__tests__/ThemeInheritedText.a11y.chromium.spec.ts,
@@ -349,6 +353,20 @@ var(--text-body-leading)` for its own theme (`component:Theme` FR1), so text
   `--color-background-error-inverted`, and its attribute's owner is
   `privateAttributes/mediaDarkPage.ts`, which MediaTheme writes beside its
   own side when `theme/MediaDarkPage` gives it one.
+- **INV22 — A page that lowers `light-dark()` and declares no scheme gets
+  light values.** A bundler that lowers `light-dark()` defines its light and
+  dark switches only where a stylesheet declares `color-scheme`, so on a page
+  with no scheme every lowered value is invalid. Core's stylesheet declares a
+  probe token whose lowered value holds both sides; only then, and only where
+  no switch is defined, the body's children and each theme root get the light
+  switches. A page's own scheme, from `reset.css` or its own CSS in any
+  layer, still defines the switches, so it wins. A custom property resolves
+  its switches on the element that declares it, so each standalone theme
+  build declares its scheme-dependent root tokens again on the body's
+  children, with the Core scheme-dependent defaults it declares in no root
+  block. No rule declares `color-scheme`, and an unlowered page is unchanged.
+  INV22 gap: a family build, a theme on a wrapper read from a portal outside
+  it, and a page with only Core's stylesheet keep the invalid values.
 
 This record does not own:
 
@@ -468,6 +486,7 @@ tiers.
 | INV19            | `generateThemeRules.test.ts` (the scope-root font rule), `reset.test.ts` (the `html` font rule, no font on `body`), and `reset.font.a11y.chromium.spec.ts` (a label measured in a span in `body` has its drawn width in the theme root; a page with no token keeps its font)                                                                                                                                                                           | Text measured or drawn in `body` uses a different font from the token at the page root, or a page with no token changes font                                                                                                                                                                      |
 | INV20            | `ThemeInheritedText.a11y.chromium.spec.ts` (inherited text draws at 14px under Core's default scale and at a theme's own body size), `Theme.test.tsx` (the wrapper's body leading) and `reset.test.ts` (no font size on `html` or `body`)                                                                                                                                                                                                              | Text inside a Theme with no size or line height of its own                                                                                                                                                                                                                                        |
 | INV21            | `generateThemeRules.test.ts` ("a media surface that flips with the page") and `Toast.mediaFallback.test.tsx` (server markup under a system, a forced and a non-flipping theme)                                                                                                                                                                                                                                                                         | A system-mode page's first paint draws a flipping surface on the wrong side, or a theme whose surfaces keep their side gains dark-page rules                                                                                                                                                      |
+| INV22            | `lowered-scheme.test.mjs` (the theme block and Core's probe condition) and `build.lowered-scheme.browser.test.mjs` (neutral, lowered for Chrome 100 and Safari 15, in Chromium, Firefox and WebKit: theme on html, on a wrapper and in a portal with no page scheme, and `reset.css` for a dark reader)                                                                                                                                                | A themed surface that is transparent on a lowered page with no scheme, a dark page under `reset.css` that turns light, or a lowered page that differs from the unlowered one                                                                                                                      |
 | INV13, INV14     | Declaration scanner, generator, Theme mounting, CLI receipt tests, and the existing theme-family Chromium guard                                                                                                                                                                                                                                                                                                                                        | One unsafe declaration corrupts neighbors, valid CSS changes, legacy token generation crashes, or reporting changes CSS                                                                                                                                                                           |
 | Built themes     | Theme and CLI build tests                                                                                                                                                                                                                                                                                                                                                                                                                              | Runtime recompiles a built theme, or built output omits canonical rules                                                                                                                                                                                                                           |
 | INV15            | CLI build fixtures with function entries, slot functions, a variant list, and an inherited entry under a replaced list, compared with runtime resolution                                                                                                                                                                                                                                                                                               | Built and runtime icons differ, a function is dropped silently, or tooling enumerates a variant an entry cannot receive                                                                                                                                                                           |

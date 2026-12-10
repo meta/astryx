@@ -67,6 +67,10 @@ import {createRequire, isBuiltin} from 'node:module';
 import {moduleImports} from '../../../foundation/render/embedded-imports.mjs';
 import {projectMapsImport} from '../../../foundation/render/ts-paths.mjs';
 import {STYLESHEET_FILE} from '../../../foundation/fs/stylesheet-file.mjs';
+import {
+  coreStylesheetDefaults,
+  loweredSchemeThemeCss,
+} from './lowered-scheme.mjs';
 import {packageNameAt} from '../../../foundation/fs/package-name.mjs';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {babelParse as parse} from '../../../foundation/runtime/lazy-dependencies.mjs';
@@ -5804,6 +5808,18 @@ async function themeBuildInternal(
         cssParts.push(`@layer astryx-theme {\n${onMediaCss}\n}`);
       }
     }
+    // Under a bundler that lowers light-dark(), a page with no color scheme
+    // gets light values from Core's probe block only on the elements that
+    // declare each token, so the theme declares its scheme-dependent tokens
+    // there again. A family build does not emit this block.
+    const loweredScheme = handOff.prepareFamily
+      ? ''
+      : loweredSchemeThemeCss({
+          css: cssParts.join('\n\n'),
+          themeName: themeDef.name,
+          coreDefaults: coreStylesheetDefaults(_coreThemeModule),
+        });
+    if (loweredScheme) cssParts.push(loweredScheme);
     for (const message of droppedDeclarations) {
       const w = `Declaration ${message}. The generated CSS omits it; fix the value in the theme source.`;
       warningMessages.push(w);

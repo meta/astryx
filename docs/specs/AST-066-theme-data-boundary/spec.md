@@ -315,7 +315,9 @@ dark` on the page root or on a theme's own scope: a theme follows the page's
   `reset.css` or the host's own `color-scheme` on `html`. A host with no scheme
   of its own keeps it when it loads a theme stylesheet. Family aggregation
   pins each member's scope to a mode `html` forces, and declares nothing when
-  `html` forces none. These environment declarations do not permit theme build
+  `html` forces none. A page with no scheme whose bundler lowers `light-dark()`
+  still gets light values (`architecture:theme-compilation` INV22), with no
+  `color-scheme` declaration. These environment declarations do not permit theme build
   to emit data defaults globally.
 
 ### Compatibility, migration, and documentation
