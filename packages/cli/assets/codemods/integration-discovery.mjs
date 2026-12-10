@@ -111,7 +111,8 @@ function collectCodemodFiles(versionDir) {
  * @param {{range?: {from: string, to: string}, skip?: Set<string>}} [options]
  *   With `range`, only version folders in (from, to] are loaded and returned,
  *   and an id reused across versions is an error only when one of its folders
- *   is in the range. An id in `skip` is never loaded or checked.
+ *   is in the range. An id in `skip` is never loaded or checked; in the range
+ *   it is returned with a placeholder codemod that does nothing.
  * @returns {Promise<Map<string, Array<{id: string, type: 'code'|'config', codemod: object, package: string}>>>}
  *   Map keyed by version string; each value is the list of discovered codemods
  *   for that version (across all integrations).
@@ -158,7 +159,22 @@ export async function discoverIntegrationCodemods(
       const seenInVersion = new Set();
 
       for (const {id, file} of files) {
-        if (skip?.has(id)) continue;
+        if (skip?.has(id)) {
+          // Returned unloaded, so the caller still counts it as skipped.
+          if (inRange(version) && !seenInVersion.has(id)) {
+            seenInVersion.add(id);
+            const skipped = {
+              id,
+              type: /** @type {'code'} */ ('code'),
+              codemod: {title: id, transform: () => undefined},
+              package: pkgLabel,
+            };
+            const list = byVersion.get(version);
+            if (list) list.push(skipped);
+            else byVersion.set(version, [skipped]);
+          }
+          continue;
+        }
         const shown = integration.__packageDir
           ? path
               .relative(integration.__packageDir, file)

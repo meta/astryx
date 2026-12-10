@@ -545,6 +545,29 @@ describe('upgrade integration error policy', () => {
     expect(result.data).toMatchObject({complete: true, errors: [], filesChanged: 1});
   });
 
+  it('reports ERR_UNKNOWN_CODEMOD when --skip-codemod excludes every integration codemod in the range', async () => {
+    scaffoldIntegration({
+      '0.7.3/drop-foo.mjs': `export default { type: 'code', title: 'Drop foo', transform: (file) => file.source.replace(/foo/g, 'bar') };\n`,
+    });
+    // No Core codemod is in (0.7.2, 0.7.3].
+    writeInstalledCore('0.7.3');
+    writeSource();
+
+    const result = await runJson([
+      '--json',
+      'upgrade',
+      '--from',
+      '0.7.2',
+      '--path',
+      'src',
+      '--skip-codemod',
+      'drop-foo',
+    ]);
+
+    expect(exitCode ?? process.exitCode).toBe(1);
+    expect(result).toMatchObject({code: 'ERR_UNKNOWN_CODEMOD'});
+  });
+
   it('runs an integration whose broken codemod is outside the upgrade range', async () => {
     scaffoldIntegration({
       '0.1.0/bad.mjs': `export default { not: 'a codemod' };\n`,

@@ -238,6 +238,7 @@ export const doc = {
       type: 'prose',
       text:
         'When a codemod or a `hooks.postCodemod` command fails, upgrade still makes every other change, exits 1 with ERR_CODEMOD_FAILED, and does not refresh the agent docs. ' +
+        "A named integration whose codemods in the range fail to load runs none of its codemods, and the run fails the same way; --skip-codemod with the failing id leaves it unloaded. " +
         'With --json, the result is the usual error, `{"error": ..., "code": "ERR_CODEMOD_FAILED"}`, plus a `receipt`: the same fields a finished run returns, with `complete: false`, ' +
         'each failure in `errors`, and every file upgrade changed (or would change) in `modifiedFiles`, so a script can review, keep, or revert them. ' +
         'An error that stops the run after codemods have written files, such as an astryx.config that fails validation, carries a `receipt` too. ' +
