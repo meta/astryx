@@ -519,8 +519,9 @@ const editorTheme = stylex.create({
     // Long lines wrap exactly as core CodeBlock's wrapped lines do, so a code
     // block is as tall here as in core Markdown (spec:AST-061 FR5, DEC-9).
     whiteSpace: 'pre-wrap',
-    wordBreak: 'break-all',
-    overflowWrap: 'break-word',
+    wordBreak: 'normal',
+    overflowWrap: 'anywhere',
+    '--_astryx-text-overflow-wrap': 'anywhere',
   },
 });
 

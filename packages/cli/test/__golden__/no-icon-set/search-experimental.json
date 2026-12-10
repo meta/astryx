@@ -3,8 +3,23 @@
   "type": "search",
   "data": {
     "query": "experimental",
-    "matchCount": 7,
+    "matchCount": 8,
     "results": [
+      {
+        "domain": "doc",
+        "name": "authoring/building-blocks/docs/sections-and-placement",
+        "package": "@astryxdesign/cli",
+        "score": "<text>",
+        "reason": "<text>",
+        "description": "<text>",
+        "section": "<text>",
+        "title": "<text>",
+        "command": "astryx docs authoring/building-blocks/docs/sections-and-placement place-a-doc",
+        "parent": "astryx docs authoring/building-blocks/docs/sections-and-placement --index",
+        "mentions": [
+          "docs mention \"experimental\""
+        ]
+      },
       {
         "domain": "doc",
         "name": "authoring/field-reference",

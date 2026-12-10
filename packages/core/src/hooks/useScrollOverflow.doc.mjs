@@ -46,7 +46,7 @@ export const docs = {
 /** @type {import('@astryxdesign/cli/authoring').HookTranslationDoc} */
 export const docsDense = {
   description:
-    'Tracks scroll overflow state for horizontally scrollable container. Returns ref callback + state booleans that update as user scrolls / container resizes. Uses scroll event listeners + ResizeObserver for reactive updates. Tolerance of 1px applied to avoid sub-pixel false positives.',
+    'Tracks scroll overflow state for horizontally scrollable container. Returns ref callback + state booleans that update as user scrolls / container resizes / content changes (child added, removed or resized, new gap or padding). Uses scroll event listeners + ResizeObserver + MutationObserver for reactive updates. Tolerance of 1px applied to avoid sub-pixel false positives.',
   returnDescriptions: {
     scrollRef: 'ref callback for horizontally scrollable container element.',
     overflowStart: 'whether content overflows start edge (left in LTR, right in RTL).',
@@ -55,7 +55,7 @@ export const docsDense = {
   },
   usage: {
     description:
-      'Tracks scroll overflow state for horizontally scrollable container. Returns ref callback + state booleans that update as user scrolls / container resizes. Uses scroll event listeners + ResizeObserver for reactive updates. Tolerance of 1px applied to avoid sub-pixel false positives.',
+      'Tracks scroll overflow state for horizontally scrollable container. Returns ref callback + state booleans that update as user scrolls / container resizes / content changes (child added, removed or resized, new gap or padding). Uses scroll event listeners + ResizeObserver + MutationObserver for reactive updates. Tolerance of 1px applied to avoid sub-pixel false positives.',
     bestPractices: [
       { guidance: true, description: 'Use to show/hide scroll navigation buttons / fade edges on carousels + horizontal lists.' },
       { guidance: true, description: 'Apply scrollRef to container w/ overflow-x: auto / overflow-x: scroll.' },
