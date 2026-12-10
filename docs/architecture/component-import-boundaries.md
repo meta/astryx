@@ -278,7 +278,7 @@ one pending load per module, caches a success, and resets after a failure.
 
   Named entry: the lazy-surface boundary (`utils/lazySurface`), which keeps
   the page mounted when a surface that loads through `React.lazy` fails to
-  import (INV6), costs under 0.4 KB gzip on a page that renders DropdownMenu
+  import (INV6), costs under 0.5 KB gzip on a page that renders DropdownMenu
   or ContextMenu without its bottom sheet, on a page that renders Timestamp
   without its details card, and on the table page. The table page reaches it
   through the `Table/tableContextMenu` → `ContextMenu` allowlist row (INV10)
@@ -630,8 +630,8 @@ the whole app, against INV6. `utils/lazySurface` puts an error boundary around
 each such surface. The boundary shows the surface's fallback, closes an open
 sheet, gives one right-click or long press back to the browser after a failed
 ContextMenu sheet, and lets the next intent import again. On pages that do not
-use these surfaces it costs, in gzip: 358 B on the menu page, 378 B on the
-table page, 382 B on a page that renders only ContextMenu, and 358 B on a page
+use these surfaces it costs, in gzip: 471 B on the menu page, 463 B on the
+table page, 488 B on a page that renders only ContextMenu, and 358 B on a page
 that renders only Timestamp, each over INV10's 307 B allowance; and 303 B on a
 page that renders only Item, within it. The cost belongs to surfaces that load
 through `React.lazy`; a surface that loads through the shared module loader

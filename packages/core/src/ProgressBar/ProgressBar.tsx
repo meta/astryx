@@ -18,13 +18,7 @@
  * - /packages/cli/assets/templates/blocks/components/ProgressBar/ (showcase blocks)
  */
 
-import {
-  lazy,
-  Suspense,
-  useId,
-  type CSSProperties,
-  type ReactElement,
-} from 'react';
+import {lazy, Suspense, useId, type CSSProperties} from 'react';
 import * as stylex from '@stylexjs/stylex';
 
 import {
@@ -41,7 +35,6 @@ import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import type {BaseProps} from '../BaseProps';
 import {themeProps} from '../utils/themeProps';
 import {warnOnce} from '../utils/devWarning';
-import type {ProgressBarMarkTooltipProps} from './ProgressBarMarkTooltip';
 import {VisuallyHidden} from '../VisuallyHidden';
 import type {ProgressBarVariantMap} from './index';
 import {formatMotionRoleValue} from '../motion/roles';
@@ -59,12 +52,11 @@ import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 // Bundlers replace `process.env.NODE_ENV` at build time. The declaration lets
 // a product without Node's types type-check this file.
 declare const process: {readonly env: {readonly NODE_ENV?: string}};
-// A failed import leaves the bare mark, which keeps its accessible name, and
-// keeps the page mounted. `lazy` keeps that result, so the tooltip does not
-// load again until the page reloads: a retry per render would download again
-// on every progress update.
+// A failed import keeps the import pending, so the Suspense fallback, the bare
+// mark with its accessible name, stays in place: focus on it stays, and the
+// page stays mounted. The tooltip does not load again until the page reloads.
 const LazyProgressBarMarkTooltip = lazy(async () =>
-  import('./ProgressBarMarkTooltip').catch((error: unknown) => {
+  import('./ProgressBarMarkTooltip').catch(async (error: unknown) => {
     if (process.env.NODE_ENV !== 'production') {
       warnOnce(
         'lazy-surface:ProgressBar',
@@ -72,13 +64,9 @@ const LazyProgressBarMarkTooltip = lazy(async () =>
         `The mark tooltips did not load, so they are not shown: ${String(error)}`,
       );
     }
-    return {default: BareMark};
+    return new Promise<never>(() => {});
   }),
 );
-
-function BareMark({children}: ProgressBarMarkTooltipProps): ReactElement {
-  return children;
-}
 
 /**
  * Progress bar variant type — maps to semantic color tokens.

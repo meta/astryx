@@ -7,7 +7,8 @@
  * @output Tests that the failed import keeps the page, reports no close for a
  *   sheet that never opened, gives the next right-click to the browser's own
  *   menu even after a tap or a slow scroll, and that the right-click after it
- *   asks for the sheet again and opens it once the import succeeds
+ *   asks for the sheet again and opens it once the import succeeds; and that a
+ *   held touch opens no sheet and ends the hand-off as it lifts
  * @position Core tests; validates ContextMenu.tsx with
  *   DropdownMenu/lazyMenuBottomSheet.ts and utils/lazySurface.ts
  */
@@ -33,15 +34,20 @@ vi.mock('../DropdownMenu/MenuBottomSheet', async importOriginal => {
   return importOriginal();
 });
 
-const {ContextMenu} = await import('./ContextMenu');
-
 const settle = async () => {
   await act(async () => {
     await new Promise(resolve => setTimeout(resolve, 50));
   });
 };
 
-beforeEach(() => {
+let ContextMenu: typeof import('./ContextMenu').ContextMenu;
+
+beforeEach(async () => {
+  // A fresh module per test, so each test starts with a sheet that fails.
+  vi.resetModules();
+  sheetImport.fail = true;
+  ({ContextMenu} = await import('./ContextMenu'));
+  (await import('../utils/devWarning')).__resetDevWarnings();
   HTMLDialogElement.prototype.showModal = vi.fn(function (
     this: HTMLDialogElement,
   ) {
@@ -58,6 +64,39 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   __resetDevWarnings();
+});
+
+it('leaves a held touch to the browser, and ends the hand-off as it lifts', async () => {
+  render(
+    <ContextMenu
+      presentation="bottom-sheet"
+      label="Row actions"
+      menuContent={<button type="button">Custom action</button>}>
+      <div>Right-click me</div>
+    </ContextMenu>,
+  );
+  await waitFor(
+    () => {
+      expect(console.warn).toHaveBeenCalled();
+    },
+    {timeout: 20_000},
+  );
+  const trigger = screen.getByText('Right-click me');
+  // The trigger's class while the browser may show its callout.
+  const handedClass = trigger.parentElement!.className;
+  // The browser's long press: Core's own long press is off, so no sheet, and
+  // the callout stays allowed until the finger lifts.
+  fireEvent.touchStart(trigger, {touches: [{clientX: 5, clientY: 5}]});
+  await act(async () => {
+    await new Promise(resolve => setTimeout(resolve, 650));
+  });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(trigger.parentElement!.className).toBe(handedClass);
+  fireEvent.touchEnd(trigger, {changedTouches: [{clientX: 5, clientY: 5}]});
+  await settle();
+  expect(trigger.parentElement!.className).not.toBe(handedClass);
+  // The hand-off is spent: Core takes the next right-click again.
+  expect(fireEvent.contextMenu(trigger)).toBe(false);
 });
 
 it('gives the next right-click to the browser after a failed sheet import, then asks again', async () => {

@@ -21,7 +21,7 @@ import {__resetDevWarnings} from './devWarning';
 
 const imports = vi.hoisted(() => ({
   card: {fail: true, calls: 0},
-  tooltip: {fail: true, calls: 0},
+  tooltip: {fail: true, calls: 0, gate: Promise.resolve()},
 }));
 
 vi.mock('../Timestamp/TimestampHoverCard', async importOriginal => {
@@ -34,6 +34,7 @@ vi.mock('../Timestamp/TimestampHoverCard', async importOriginal => {
 
 vi.mock('../ProgressBar/ProgressBarMarkTooltip', async importOriginal => {
   imports.tooltip.calls += 1;
+  await imports.tooltip.gate;
   if (imports.tooltip.fail) {
     throw new TypeError('Importing a module script failed.');
   }
@@ -191,6 +192,10 @@ describe('a surface that fails to import inside a component', () => {
   it('keeps the ProgressBar, its mark and keyboard focus on it when the tooltip fails to import', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.spyOn(console, 'error').mockImplementation(() => {});
+    let failNow = () => {};
+    imports.tooltip.gate = new Promise<void>(resolve => {
+      failNow = resolve;
+    });
     const {ProgressBar} = await import('../ProgressBar/ProgressBar');
     render(
       <main>
@@ -202,17 +207,21 @@ describe('a surface that fails to import inside a component', () => {
         />
       </main>,
     );
-    await waitFor(() => {
-      expect(imports.tooltip.calls).toBeGreaterThan(0);
-    });
-    await flush();
-    await flush();
-    expect(screen.getByText('Sibling')).toBeTruthy();
+    // Focus the mark while its tooltip is still loading.
     const mark = screen.getByRole('img', {name: 'Halfway'});
     act(() => {
       mark.focus();
     });
+    expect(document.activeElement).toBe(mark);
+    failNow();
+    // The failure has landed once the development warning is out.
+    await waitFor(() => {
+      expect(console.warn).toHaveBeenCalled();
+    });
     await flush();
+    await flush();
+    expect(screen.getByText('Sibling')).toBeTruthy();
+    expect(mark.isConnected).toBe(true);
     expect(document.activeElement).toBe(mark);
   });
 });
