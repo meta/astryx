@@ -25,6 +25,7 @@ function changeEvent(
   display: string,
   caret?: number,
   inputType?: string,
+  data: string | null = null,
 ): ChangeEvent<HTMLInputElement> {
   const input = document.createElement('input');
   input.value = display;
@@ -33,7 +34,7 @@ function changeEvent(
   }
   return {
     target: input,
-    nativeEvent: {inputType},
+    nativeEvent: {inputType, data},
   } as unknown as ChangeEvent<HTMLInputElement>;
 }
 
@@ -311,6 +312,22 @@ describe('useInputMask', () => {
     expect(onChange).toHaveBeenCalledWith('555123', event);
     expect(event.target.value).toBe('(555) 123');
     expect(event.target.selectionStart).toBe(7);
+  });
+
+  it('keeps a digit typed over a selection that starts on an equal literal digit', () => {
+    const onChange = vi.fn();
+    const {result} = renderHook(() =>
+      useInputMask({mask: '##-0##', value: '1200', onChange}),
+    );
+
+    // The selection held the literal '0' and the digit after it; typing '0'
+    // over it keeps that digit, and the caret stays after the typed digit.
+    const event = changeEvent('12-00', 4, 'insertText', '0');
+    act(() => result.current.inputProps.onChange(event.target.value, event));
+
+    expect(onChange).toHaveBeenCalledWith('1200', event);
+    expect(event.target.value).toBe('12-000');
+    expect(event.target.selectionStart).toBe(5);
   });
 
   it('keeps the digits and moves the caret before a separator that Backspace removes', () => {

@@ -171,12 +171,24 @@ function readChangeValue(
   mask: string,
   inputType: string | undefined,
   caret: number | null,
+  data: string | null,
 ): {raw: string; caretCount: number; insertedText: string} {
   // The caret marks the end of the edit. Bounding both ends by it keeps an
   // edit next to an equal character at the caret, not at the end of the run.
+  // For a plain insertion or replacement that reports its data, the edit
+  // starts data.length before the caret; bounding the prefix there keeps a
+  // typed digit that equals a replaced literal digit at the edit.
   const delta = nextDisplay.length - previousDisplay.length;
+  const insertedByData =
+    data != null &&
+    data.length > 0 &&
+    (inputType === 'insertText' || inputType === 'insertReplacementText')
+      ? data.length
+      : 0;
   const prefixLimit =
-    caret == null ? Infinity : Math.max(caret - Math.max(delta, 0), 0);
+    caret == null
+      ? Infinity
+      : Math.max(caret - Math.max(delta, insertedByData, 0), 0);
   const suffixLimit =
     caret == null ? Infinity : Math.max(nextDisplay.length - caret, 0);
   let prefixLength = 0;
@@ -320,6 +332,7 @@ export function applyMaskedEdit(
   previousRaw: string,
   mask: string,
   inputType: string | undefined,
+  data?: string | null,
 ): string {
   const nextDisplay = input.value;
   const previousDisplay = formatMaskedValue(previousRaw, mask);
@@ -331,6 +344,7 @@ export function applyMaskedEdit(
     mask,
     inputType,
     caret,
+    data ?? null,
   );
   const display = formatMaskedValue(raw, mask);
   input.value = display;
@@ -397,7 +411,13 @@ export function createInputMask({
     onChange: event => {
       const input = event.target as HTMLInputElement;
       onChange(
-        applyMaskedEdit(input, value, mask, (event as InputEvent).inputType),
+        applyMaskedEdit(
+          input,
+          value,
+          mask,
+          (event as InputEvent).inputType,
+          (event as InputEvent).data,
+        ),
         event,
       );
     },

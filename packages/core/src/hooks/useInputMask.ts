@@ -90,8 +90,11 @@ export function useInputMask({
 
   const handleChange = useCallback(
     (_value: string, event: ChangeEvent<HTMLInputElement>) => {
-      const {inputType} = event.nativeEvent as InputEvent;
-      onChange(applyMaskedEdit(event.target, value, mask, inputType), event);
+      const {inputType, data} = event.nativeEvent as InputEvent;
+      onChange(
+        applyMaskedEdit(event.target, value, mask, inputType, data),
+        event,
+      );
     },
     [mask, onChange, value],
   );
