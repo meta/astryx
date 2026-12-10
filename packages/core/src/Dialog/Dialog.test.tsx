@@ -1389,9 +1389,7 @@ describe('Dialog', () => {
             (_call, index) => focus.mock.contexts[index] === field,
           ),
         ).toEqual([[{preventScroll: true}]]);
-        // A boolean, so a failure never asks chai to print the second
-        // document's element.
-        expect(blur.mock.contexts.includes(field)).toBe(false);
+        expect(blur.mock.contexts).not.toContain(field);
         focus.mockRestore();
         blur.mockRestore();
       });
