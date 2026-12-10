@@ -103,7 +103,7 @@ export const docs = {
         name: 'Spinner',
         required: false,
         description:
-          'Shown before the clear button and status icon while isLoading is set, or while a pending changeAction shows a time that value does not have yet, to show an async action is in progress.',
+          'Shown before the clear button and status icon while isLoading is set, or while a pending changeAction shows a value that value does not have yet (a new time, or an empty field after a clear), to show an async action is in progress.',
       },
     ],
   },
