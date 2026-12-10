@@ -146,11 +146,16 @@ export function shouldSuppressRowPress(
   // An edit inside a contenteditable region is not a row press. The shared
   // clickable-container guard does not cover contenteditable (it would
   // change every other clickable surface), so the row path checks it here.
-  if (
-    target !== row &&
-    target.closest('[contenteditable]:not([contenteditable="false"])') != null
-  ) {
-    return true;
+  // Only an editable region inside the row suppresses: an editing host
+  // around the whole table is not a control in the row, so the row's own
+  // click still counts.
+  if (target !== row) {
+    const editable = target.closest(
+      '[contenteditable]:not([contenteditable="false"])',
+    );
+    if (editable != null && row.contains(editable)) {
+      return true;
+    }
   }
   const selection = options?.selection ?? 'intersect';
   if (selection === 'intersect') {
