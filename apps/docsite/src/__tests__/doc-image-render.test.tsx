@@ -93,6 +93,29 @@ describe('an image block', () => {
   });
 });
 
+describe("a do or don't list rendered as a block", () => {
+  it('shows its pictures as guidance rows, not text alone', () => {
+    const html = renderToStaticMarkup(
+      <ContentBlockRenderer
+        block={{
+          type: 'list',
+          style: 'dont',
+          items: [
+            'Plain item.',
+            {
+              text: 'Pictured item.',
+              image: {src: '/docs-images/pics/do.png', alt: 'A labeled bar.'},
+            },
+          ],
+        }}
+      />,
+    );
+    expect(html).toContain('alt="A labeled bar."');
+    expect(html).toContain('Pictured item.');
+    expect(html).toContain('Plain item.');
+  });
+});
+
 describe("a do or don't item with a picture", () => {
   it('renders the picture below its text in the same row, and a string item alone', () => {
     const html = renderToStaticMarkup(

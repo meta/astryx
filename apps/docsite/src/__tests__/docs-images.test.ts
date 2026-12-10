@@ -200,6 +200,15 @@ describe('collectDocImages', () => {
       },
       /\/docs-images\/pics\/stray\.png: no docs image names this file/,
     ],
+    [
+      'a dotfile no image names',
+      () => {
+        write('/docs-images/pics/a.png', png(10, 10));
+        write('/docs-images/pics/.stray.png', png(10, 10));
+        return [{src: '/docs-images/pics/a.png', where}];
+      },
+      /\/docs-images\/pics\/\.stray\.png: no docs image names this file/,
+    ],
   ];
   for (const [name, uses, message] of cases) {
     it(`fails the build on ${name}`, () => {

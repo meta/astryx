@@ -16,16 +16,10 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import {imageSize} from './blog-images.mjs';
+import {RETINA_IMAGE_RE, imageSize} from './blog-images.mjs';
 
 /** Where the docs' image files live, below `public`, and their site prefix. */
 export const DOCS_IMAGES_DIR = 'docs-images';
-
-/**
- * A file holding two pixels per CSS pixel: its stem ends in `@2x`, before the
- * extension and the optional `.dark` marker, as blog images name it.
- */
-const RETINA_STEM = /@2x(\.dark)?\.[a-zA-Z0-9]+$/;
 
 /**
  * Whether an image file is animated: an APNG (an `acTL` chunk before the
@@ -126,7 +120,7 @@ export function collectDocImages(publicDir, uses) {
         );
         size = null;
       } else if (
-        RETINA_STEM.test(site) &&
+        RETINA_IMAGE_RE.test(site) &&
         (size.width % 2 !== 0 || size.height % 2 !== 0)
       ) {
         problems.push(
@@ -137,7 +131,7 @@ export function collectDocImages(publicDir, uses) {
     }
     pixels.set(site, size);
     if (size) {
-      const density = RETINA_STEM.test(site) ? 2 : 1;
+      const density = RETINA_IMAGE_RE.test(site) ? 2 : 1;
       sizes[site] = {
         width: size.width / density,
         height: size.height / density,
@@ -150,7 +144,7 @@ export function collectDocImages(publicDir, uses) {
     const light = read(use.src, use.where);
     if (use.darkSrc == null) continue;
     const dark = read(use.darkSrc, use.where);
-    if (RETINA_STEM.test(use.src) !== RETINA_STEM.test(use.darkSrc)) {
+    if (RETINA_IMAGE_RE.test(use.src) !== RETINA_IMAGE_RE.test(use.darkSrc)) {
       problems.push(
         `${use.where}: ${use.src} and ${use.darkSrc} differ in density; both or neither end in @2x`,
       );
@@ -177,7 +171,6 @@ export function collectDocImages(publicDir, uses) {
         walk(full);
         continue;
       }
-      if (entry.name.startsWith('.')) continue;
       const site =
         '/' + path.relative(publicDir, full).split(path.sep).join('/');
       if (!named.has(site)) {
