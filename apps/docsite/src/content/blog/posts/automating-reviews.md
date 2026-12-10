@@ -1,7 +1,7 @@
 ---
 title: 'Automating reviews: how Astryx learned to trust agent PRs'
 description: 'Two failed AI reviewers, one that worked, and why specs, not code, are now our source of truth.'
-date: '2026-12-09'
+date: '2026-12-10'
 type: 'engineering'
 authors:
   - 'cixzhang'
