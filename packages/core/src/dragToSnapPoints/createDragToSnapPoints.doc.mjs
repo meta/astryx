@@ -42,7 +42,7 @@ export const docs = {
     },
     {
       name: 'options.snapPoints',
-      type: 'number[]',
+      type: 'ReadonlyArray<number>',
       description:
         "Offsets in px along `axis` from the element's resting position, such as `[0, 240, 480]`, sorted before use (`onSettle` and `settleTo` count in that order); an empty list makes the drag do nothing. Unlike BottomSheet's `snapPoints`, they are not fractions of the viewport.",
       required: true,
