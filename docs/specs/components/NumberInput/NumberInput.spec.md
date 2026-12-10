@@ -282,8 +282,9 @@ anatomy-theming map.
 - **Rejected-entry submission (FR18).** The field also handles a validation
   that follows a script `click()` on a submit button, or that script runs in
   the task of an Enter that starts no submission, and an input that joins its
-  form after it mounts is not judged at the `submit` event (`spec:AST-120` FR2
-  and FR3 gaps).
+  form after it mounts is not judged at the `submit` event unless another
+  NumberInput or TimeInput mounted in that form (`spec:AST-120` FR2 and FR3
+  gaps).
 - **Stepper icon key.** The steppers resolve their icon through the
   `numberInput:stepperDown` extension key rather than the component-slot model,
   the known deviation `architecture:icon-resolution-and-component-slots` names;

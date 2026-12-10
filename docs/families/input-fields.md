@@ -150,7 +150,10 @@ another implementation helper.
   FR1–FR4). Each member passes the message of the rejected entry its control
   holds and its judgment of an entry that is not committed, and writes the
   validity in its Enter and blur handlers; when an entry is rejected stays
-  with the member.
+  with the member. No shared engine of `architecture:react-component-runtime`
+  INV19 handles constraint validation or form submission, and
+  `useEntryErrorReport` owns what the field shows and reports, not its
+  control's validity or its form's events, so this hook is its own module.
 - The internal hook `useEntryErrorBehavior`
   (`packages/core/src/Field/useEntryErrorBehavior.ts`) resolves FR14 for
   DateInput, DateTimeInput, and TimeInput: the field's own
