@@ -238,20 +238,13 @@ interface TimeInputEntryError {
   `warning` or `success` caller status never replaces a rejection's message, on
   any member, with or without `onEntryErrorChange`, and a caller `error` status
   without a message keeps the field's message. A caller `error` status with a
-  message shows in place of the field's message on `NumberInput`, `TimeInput`,
-  and `DateTimeInput`'s time segment, with or without the callback. On
-  `DateInput` and `DateTimeInput`'s date segment, it shows in place of the
-  field's message only with `onEntryErrorChange`; without the callback, the
-  field's message shows in place of any caller `status` while the rejected text
-  stays, as their records state. While a caller `error` status shows in place
-  of the field's message, `aria-invalid` stays set while the rejection stands.
-  Without the callback, the field's alert announces the rejection's own message
-  once; with it, the caller's message is the one announced, and a rejection
-  that starts under an unchanged caller error message changes no status, so the
-  field's alert announces that message once. `spec:AST-120` FR5 supersedes
-  the `DateInput` and date-segment clause: there too a caller `error` status
-  with a message shows in place of the field's message, with or without the
-  callback.
+  message shows in place of the field's message on every member, with or
+  without the callback (`spec:AST-120` FR5). While a caller `error` status
+  shows in place of the field's message, `aria-invalid` stays set while the
+  rejection stands. Without the callback, the field's alert announces the
+  rejection's own message once; with it, the caller's message is the one
+  announced, and a rejection that starts under an unchanged caller error
+  message changes no status, so the field's alert announces that message once.
 - **FR8 — `NumberInput` and `TimeInput` report their rejections.** Each takes an
   optional `onEntryErrorChange`, which receives a `NumberInputEntryError` or a
   `TimeInputEntryError` each time the rejection the field reveals changes, and
