@@ -5,14 +5,10 @@
 /**
  * @file morphPath.ts
  * @input The progress helpers (progress.ts) and the animator's curve types
- * @output Exports `lerpPath` and `edgeGrowPath` (the rect an element shows at
- *   each progress), `morphCurves` (the curves that put it there) and
- *   `travelAt` (the transform for one progress, for the rect morph's player)
- * @position Motion foundation building block, internal to core: the geometry
- *   of "grow out of a source rect, shrink back into it" that touch
- *   presentations share (an anchored menu, a popover, a context menu's
- *   lifted preview, a photo's zoom, a sub-menu's parent card); a rect morph
- *   plays it
+ * @output `lerpPath` and `edgeGrowPath` (the rect shown at each progress),
+ *   `morphCurves` (its compositor curves) and `travelAt` (one progress)
+ * @position Internal motion building block: the grow-out geometry that touch
+ *   presentations share; a rect morph plays it
  *
  * SYNC: When modified, update:
  * - /packages/core/src/motion/morphPath.test.ts

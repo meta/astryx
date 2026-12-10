@@ -4,14 +4,12 @@
 
 /**
  * @file rectMorph.ts
- * @input An element laid out at rest in its box, a path it grows along
- *   (morphPath.ts), its timing (a duration and easing, or a spring), the
- *   compositor animator and the progress helpers (progress.ts)
- * @output Exports `createRectMorph` (present and dismiss, each interrupting
- *   the other), and re-exports the paths it plays (`lerpPath`,
- *   `edgeGrowPath`, `morphCurves`) from morphPath.ts
- * @position Motion building block, internal to core: grow out of a source
- *   rect and shrink back into it
+ * @input An element at rest in its box, a path (morphPath.ts), a timing, the
+ *   animator and the progress helpers
+ * @output `createRectMorph` (present and dismiss, each interrupting the
+ *   other); re-exports `lerpPath`, `edgeGrowPath` and `morphCurves`
+ * @position Internal motion building block: grow out of a source rect and
+ *   shrink back into it
  *
  * SYNC: When modified, update:
  * - /packages/core/src/motion/rectMorph.test.ts
