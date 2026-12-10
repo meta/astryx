@@ -19,26 +19,24 @@ import {
   it,
   vi,
 } from 'vitest';
+import type * as CoreHooks from '@astryxdesign/core/hooks';
 const announce = vi.hoisted(() => vi.fn());
 vi.mock('@astryxdesign/core/hooks', async importOriginal => ({
-  ...(await importOriginal<typeof import('@astryxdesign/core/hooks')>()),
+  ...(await importOriginal<typeof CoreHooks>()),
   useAnnounce: () => announce,
-}));
-// The full emoji set renders slowly in jsdom; the composer only needs a few.
-vi.mock('../EmojiPicker/emojiData', () => ({
-  EMOJI_GROUPS: [
-    {
-      name: 'Activities',
-      emojis: [
-        ['🎉', 'Party popper', 'celebration tada'],
-        ['🎈', 'Balloon', 'celebration'],
-      ],
-    },
-  ],
 }));
 
 import {InternationalizationProvider} from '@astryxdesign/core/i18n';
 import {CommentComposer, CommentComposerBase} from './CommentComposer';
+import type {CommentEmojiPickerRenderProps} from './types';
+
+function renderStandInPicker({onSelect}: CommentEmojiPickerRenderProps) {
+  return (
+    <button type="button" onClick={() => onSelect('🎉')}>
+      Party popper
+    </button>
+  );
+}
 
 const originalMatches = HTMLElement.prototype.matches;
 const popoverOpenState = new WeakMap<HTMLElement, boolean>();
@@ -195,7 +193,6 @@ describe('CommentComposer', () => {
         highlightColor="yellow"
         triggers={[]}
         agentCommands={[]}
-        hasEmojiPicker={false}
         isSubmitting
       />,
     );
@@ -216,6 +213,7 @@ describe('CommentComposer', () => {
         value="Draft"
         onChange={() => {}}
         onSubmit={onSubmit}
+        renderEmojiPicker={renderStandInPicker}
         isSubmitting
       />,
     );
@@ -249,6 +247,46 @@ describe('CommentComposer', () => {
             value={value}
             onChange={setValue}
             onSubmit={() => {}}
+            renderEmojiPicker={renderStandInPicker}
+          />
+        </>
+      );
+    }
+    render(<Host />);
+    const emojiButton = screen.getByRole('button', {name: 'Add emoji'});
+    fireEvent.click(emojiButton);
+    await settle();
+    expect(emojiButton).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(
+      screen.getByRole('button', {name: 'Party popper', hidden: true}),
+    );
+    await settle();
+    expect(screen.getByTestId('draft').textContent).toBe('Ship it 🎉');
+    expect(emojiButton).toHaveAttribute('aria-expanded', 'false');
+    expect(
+      screen.getByRole('textbox', {name: 'Write a comment…'}),
+    ).toHaveFocus();
+  });
+
+  it('renders a picker component that calls hooks', async () => {
+    function HookPicker({onSelect}: CommentEmojiPickerRenderProps) {
+      const [emoji] = useState('🚀');
+      return (
+        <button type="button" onClick={() => onSelect(emoji)}>
+          Rocket
+        </button>
+      );
+    }
+    function Host() {
+      const [value, setValue] = useState('Ship it');
+      return (
+        <>
+          <output data-testid="draft">{value}</output>
+          <CommentComposer
+            value={value}
+            onChange={setValue}
+            onSubmit={() => {}}
+            renderEmojiPicker={HookPicker}
           />
         </>
       );
@@ -256,11 +294,9 @@ describe('CommentComposer', () => {
     render(<Host />);
     fireEvent.click(screen.getByRole('button', {name: 'Add emoji'}));
     await settle();
-    // The frequent row lists it before its group does.
-    fireEvent.click(
-      screen.getAllByRole('button', {name: 'Party popper', hidden: true})[0],
-    );
-    expect(screen.getByTestId('draft').textContent).toBe('Ship it 🎉');
+    fireEvent.click(screen.getByRole('button', {name: 'Rocket', hidden: true}));
+    await settle();
+    expect(screen.getByTestId('draft').textContent).toBe('Ship it 🚀');
   });
 
   it('ends the upload busy state when onActionPendingChange is a new function each render', async () => {
@@ -285,7 +321,6 @@ describe('CommentComposer', () => {
             highlightColor="yellow"
             triggers={[]}
             agentCommands={[]}
-            hasEmojiPicker={false}
             isSubmitting={false}
             onUploadImages={onUploadImages}
             // Inline: a new callback on every render of the host.
@@ -544,13 +579,12 @@ describe('CommentComposer', () => {
     expect(onAnchorDismiss).toHaveBeenCalledTimes(1);
   });
 
-  it('leaves the emoji button out when hasEmojiPicker is false, and adds controls', () => {
+  it('leaves the emoji button out without renderEmojiPicker, and adds controls', () => {
     render(
       <CommentComposer
         value=""
         onChange={() => {}}
         onSubmit={() => {}}
-        hasEmojiPicker={false}
         controls={<button type="button">Pin to moment</button>}
       />,
     );
@@ -584,7 +618,6 @@ describe('CommentComposer, when React discards a render', () => {
           highlightColor="yellow"
           triggers={[]}
           agentCommands={[]}
-          hasEmojiPicker={false}
           isSubmitting={false}
           {...props}
         />
