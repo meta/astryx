@@ -133,7 +133,7 @@ export const docs = {
 
   usage: {
     description:
-      'Toast shows a brief, non-blocking notification to confirm an action or present temporary information; show one with `const showToast = useToast()`, which needs no provider or mounted ToastViewport: inside LayerProvider (or a ToastViewport) it uses that viewport, and otherwise the first toast mounts a fallback viewport on document.body with a development warning. Use it for scenarios where the user needs feedback but not a decision, such as saving, deleting, or changing a status.\n\nFor production use, prefer the `useToast()` hook; it handles positioning, stacking, auto-dismiss, and deduplication via `ToastViewport`. Only the viewport announces a toast: a `Toast` rendered on its own, as in a preview, is not a live region and announces nothing. Toasts stay within viewport and safe-area gutters, wrap long message content, and enter, exit, or swipe-dismiss toward their configured top or bottom edge. The vertical swipe uses the same spatial model as placement motion: top Toasts leave upward and bottom Toasts leave downward. Swipe waits for dominant edge-directed intent before cancelling native touch movement and reports the existing manual dismissal reason. Pen is supported as direct-contact input; mouse drag is excluded to avoid conflicting with desktop text selection, where the visible close control remains available. Set `isAutoHide: false` explicitly when an action or message must remain available. The `Toast` component renders the visual toast element inline and is useful for previews, documentation, and static showcases where the viewport lifecycle is not needed. Host `data-*` attributes on `Toast` reach the toast element; its role, live-region attributes, and theme attributes stay component-owned.',
+      'Toast shows a brief, non-blocking notification to confirm an action or present temporary information; show one with `const showToast = useToast()`, which needs no provider or mounted ToastViewport: inside LayerProvider (or a ToastViewport) it uses that viewport, and otherwise the first toast mounts a fallback viewport on document.body with a development warning. Use it for scenarios where the user needs feedback but not a decision, such as saving, deleting, or changing a status.\n\nFor production use, prefer the `useToast()` hook; it handles positioning, stacking, auto-dismiss, and deduplication via `ToastViewport`. Only the viewport announces a toast: a `Toast` rendered on its own, as in a preview, is not a live region and announces nothing. Toasts stay within viewport and safe-area gutters, wrap long message content, and enter, exit, or swipe-dismiss toward their configured top or bottom edge. The vertical swipe uses the same spatial model as placement motion: top Toasts leave upward and bottom Toasts leave downward. Swipe waits for dominant edge-directed intent before cancelling native touch movement and reports the existing manual dismissal reason. Pen is supported as direct-contact input; mouse drag is excluded to avoid conflicting with desktop text selection, where the visible close control remains available. Set `isAutoHide: false` explicitly when an action or message must remain available. Press F6 to move focus to the first control of the newest toast; Tab and Shift+Tab move focus back out, and a toast does not handle Escape. The auto-hide timer pauses while the pointer is over the toast, while focus is inside it, during a touch or pen gesture, and while the window is not focused. The `Toast` component renders the visual toast element inline and is useful for previews, documentation, and static showcases where the viewport lifecycle is not needed. Host `data-*` attributes on `Toast` reach the toast element; its role, live-region attributes, and theme attributes stay component-owned.',
     bestPractices: [
       {
         guidance: true,
@@ -186,9 +186,9 @@ export const docs = {
       },
       {
         name: 'Dismiss button',
-        required: true,
+        required: false,
         description:
-          'A close button that lets the user manually dismiss the toast before auto-hide.',
+          'A close button that lets the user manually dismiss the toast before auto-hide. Not rendered when renderContent is used; the custom layout supplies its own close control.',
       },
     ],
   },
@@ -211,11 +211,13 @@ export const docsZh = {
       '自动关闭前的持续时间（毫秒）。定时内容必须符合 WCAG 2.2.1。未传入时，由 useToast() 的 show 函数设置。',
     endContent: '尾部渲染的内容（如撤销按钮、链接）。操作标签应保持简短。',
     renderContent:
-      "用你自己的布局替换该 toast 卡片内部的内容。Astryx 保留卡片本身、astryx-toast 主题目标和自动关闭行为（在 ToastViewport 中由视口播报该 toast；当模态框承载视口时由卡片自行播报），并把消息、endContent、解析后的 toast 设置和 dismiss 回调交给渲染函数。自定义渲染函数完全拥有布局中的控件：请组合所需的控件并通过它调用 dismiss。Astryx 不会向自定义内容注入后备关闭按钮。按 toast 单独设置：应用可通过封装 useToast 并在每次调用时传入来共享同一套布局；而由库代码发起、从不传入该参数的 toast 会渲染为普通的 Astryx toast。传入参数为 {body, endContent, type, isAutoHide, autoHideDuration, dismiss}，其中 type 为 'info' | 'error'。",
+      "用你自己的布局替换该 toast 卡片内部的内容。Astryx 保留卡片本身、astryx-toast 主题目标和自动关闭行为（在 ToastViewport 中由视口播报该 toast，模态框之上也是如此；卡片本身不是实时区域），并把消息、endContent、解析后的 toast 设置和 dismiss 回调交给渲染函数。自定义渲染函数完全拥有布局中的控件：请组合所需的控件并通过它调用 dismiss。Astryx 不会向自定义内容注入后备关闭按钮。按 toast 单独设置：应用可通过封装 useToast 并在每次调用时传入来共享同一套布局；而由库代码发起、从不传入该参数的 toast 会渲染为普通的 Astryx toast。传入参数为 {body, endContent, type, isAutoHide, autoHideDuration, dismiss}，其中 type 为 'info' | 'error'。",
+    isExiting: '提示是否正在离开：播放退出动画并不再响应滑动。toast 视口在提示离开时设置它；仅在自行渲染 Toast 时设置。',
+    onDismiss: '提示被关闭时的回调。',
   },
   usage: {
     description:
-      'Toast 显示简短的非阻塞通知，用于确认操作或呈现临时信息；用 `const showToast = useToast()` 显示，无需 provider 或已挂载的 ToastViewport：在 LayerProvider（或 ToastViewport）内使用该视口，否则第一个 toast 会在 document.body 上挂载后备视口并给出开发警告。适用于用户需要反馈但不需要做决定的场景，如保存、删除或状态变更。\n\n生产环境中推荐使用 `useToast()` hook，它通过 `ToastViewport` 处理定位、堆叠、自动关闭和去重。Toast 会保持在视口和安全区域边距内，较长的消息会换行，并根据配置的顶部或底部边缘进入、退出或滑动关闭。垂直滑动与位置动效使用同一空间模型：顶部 Toast 向上离开，底部 Toast 向下离开。只有在动作明确朝向关闭边缘时才会接管原生触摸移动，滑动关闭继续报告现有的 manual 原因。触控笔属于直接接触输入，因此支持相同手势；鼠标拖动会与桌面文本选择冲突，所以不启用，关闭按钮始终可用。当操作或消息必须持续可用时，请显式设置 `isAutoHide: false`。`Toast` 组件以内联方式渲染 toast 视觉元素，适用于不需要视口生命周期的预览、文档和静态展示。',
+      'Toast 显示简短的非阻塞通知，用于确认操作或呈现临时信息；用 `const showToast = useToast()` 显示，无需 provider 或已挂载的 ToastViewport：在 LayerProvider（或 ToastViewport）内使用该视口，否则第一个 toast 会在 document.body 上挂载后备视口并给出开发警告。适用于用户需要反馈但不需要做决定的场景，如保存、删除或状态变更。\n\n生产环境中推荐使用 `useToast()` hook，它通过 `ToastViewport` 处理定位、堆叠、自动关闭和去重。Toast 会保持在视口和安全区域边距内，较长的消息会换行，并根据配置的顶部或底部边缘进入、退出或滑动关闭。垂直滑动与位置动效使用同一空间模型：顶部 Toast 向上离开，底部 Toast 向下离开。只有在动作明确朝向关闭边缘时才会接管原生触摸移动，滑动关闭继续报告现有的 manual 原因。触控笔属于直接接触输入，因此支持相同手势；鼠标拖动会与桌面文本选择冲突，所以不启用，关闭按钮始终可用。当操作或消息必须持续可用时，请显式设置 `isAutoHide: false`。按 F6 可将焦点移到最新 toast 的第一个控件；Tab 和 Shift+Tab 会将焦点移出，toast 不处理 Escape。指针悬停在 toast 上、焦点位于其中、触摸或触控笔手势进行中以及窗口未获得焦点时，自动关闭计时器会暂停。`Toast` 组件以内联方式渲染 toast 视觉元素，适用于不需要视口生命周期的预览、文档和静态展示。',
     bestPractices: [
       {
         guidance: true,
@@ -266,8 +268,9 @@ export const docsZh = {
       },
       {
         name: '关闭按钮',
-        required: true,
-        description: '让用户在自动隐藏前手动关闭 toast 的关闭按钮。',
+        required: false,
+        description:
+          '让用户在自动隐藏前手动关闭 toast 的关闭按钮。使用 renderContent 时不渲染；由自定义布局提供自己的关闭控件。',
       },
     ],
   },
@@ -279,7 +282,7 @@ export const docsDense = {
     'toast notification w/ auto-dismiss, stacking, dedup, smooth animations; show via useToast() (no provider needed; fallback viewport auto-mounts); MediaTheme inverted surface',
   usage: {
     description:
-      'Brief non-blocking notification for action confirmations and temporary info; show w/ `const showToast = useToast()`, no provider/ToastViewport needed (uses LayerProvider/ToastViewport if present, else first toast mounts fallback viewport on document.body, dev warning). Use where user needs feedback not decisions: saves, deletes, status changes. useToast() hook for production (safe-area positioning, responsive message wrapping, stacking, auto-dismiss, dedup via ToastViewport). Enters, exits, or swipe-dismisses toward configured edge; touch is claimed only after dominant edge-directed intent; swipe reports manual. Pen uses the direct-contact gesture; mouse drag stays off to preserve text selection and the close control remains available. Set isAutoHide false explicitly for must-remain actions/messages. Toast renders inline for previews/docs/static showcases. Host data-* attrs on Toast reach the toast element; role, live-region, theme attrs stay owned.',
+      'Brief non-blocking notification for action confirmations and temporary info; show w/ `const showToast = useToast()`, no provider/ToastViewport needed (uses LayerProvider/ToastViewport if present, else first toast mounts fallback viewport on document.body, dev warning). Use where user needs feedback not decisions: saves, deletes, status changes. useToast() hook for production (safe-area positioning, responsive message wrapping, stacking, auto-dismiss, dedup via ToastViewport). Enters, exits, or swipe-dismisses toward configured edge; touch is claimed only after dominant edge-directed intent; swipe reports manual. Pen uses the direct-contact gesture; mouse drag stays off to preserve text selection and the close control remains available. Set isAutoHide false explicitly for must-remain actions/messages. F6 focuses the first control of the newest toast; Tab/Shift+Tab leave; no Escape handling. Auto-hide timer pauses on hover, focus inside, touch/pen gesture, and window blur. Toast renders inline for previews/docs/static showcases. Host data-* attrs on Toast reach the toast element; role, live-region, theme attrs stay owned.',
     bestPractices: [
       {
         guidance: true,
@@ -328,5 +331,7 @@ export const docsDense = {
       'trailing end content (undo btn, link); keep action labels short',
     renderContent:
       'custom inner layout; receives content, resolved settings + dismiss callback; no injected fallback control',
+    isExiting: 'leaving: plays exit motion, ignores swipes; the viewport sets it; set only when rendering Toast yourself',
+    onDismiss: 'toast dismissed',
   },
 };
