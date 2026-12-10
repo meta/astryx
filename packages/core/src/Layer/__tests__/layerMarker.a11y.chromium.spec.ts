@@ -6,9 +6,9 @@
  * @input HoverCard's default story in a built Storybook, Chromium, with an app
  *   rule that displays every child of the trigger's row injected last
  * @output Real-engine proof that the layer's position marker takes no layout:
- *   under a normal and an important `display` rule the app's display wins,
- *   the marker stays absolutely positioned, and the item after the trigger
- *   sits one gap away
+ *   under a normal and an important chip-style rule on every child, the app's
+ *   display wins, the marker stays absolutely positioned and hidden, the item
+ *   after the trigger sits one gap away, and a press on its start reaches it
  * @position Run with `pnpm test:a11y-contract`. jsdom applies no rule inside
  *   a cascade layer and lays nothing out, so only a real engine can show the
  *   marker taking no space
@@ -42,7 +42,13 @@ const GAP = 12;
 async function rowAfterAppRule(
   page: Page,
   important: boolean,
-): Promise<{display: string; position: string; gap: number}> {
+): Promise<{
+  display: string;
+  position: string;
+  visibility: string;
+  gap: number;
+  nextTakesPress: boolean;
+}> {
   return page.evaluate(
     ({gap, important}) => {
       const marker = document.querySelector('#storybook-root template');
@@ -58,16 +64,20 @@ async function rowAfterAppRule(
       const sheet = document.createElement('style');
       sheet.textContent = `[data-marker-row] > * { display: inline-flex${
         important ? ' !important' : ''
-      }; margin-inline-start: ${gap}px; }`;
+      }; margin-inline-start: ${gap}px; padding: 4px 8px; background: rgb(255, 0, 0); }`;
       document.head.append(sheet);
       const style = getComputedStyle(marker);
+      const box = next.getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        box.left + 2,
+        box.top + box.height / 2,
+      );
       return {
         display: style.display,
         position: style.position,
-        gap: Math.round(
-          next.getBoundingClientRect().left -
-            trigger.getBoundingClientRect().right,
-        ),
+        visibility: style.visibility,
+        gap: Math.round(box.left - trigger.getBoundingClientRect().right),
+        nextTakesPress: hit != null && next.contains(hit),
       };
     },
     {gap: GAP, important},
@@ -77,7 +87,7 @@ async function rowAfterAppRule(
 for (const important of [false, true]) {
   test(`the layer marker takes no layout under ${
     important ? 'an important' : 'a normal'
-  } display-every-child rule`, async ({page}) => {
+  } chip-style rule on every child`, async ({page}) => {
     await page.goto(
       `${storybook.origin}/iframe.html?id=core-hovercard--default&viewMode=story`,
       {waitUntil: 'load'},
@@ -85,11 +95,16 @@ for (const important of [false, true]) {
     await expect(
       page.locator('#storybook-root template').first(),
     ).toBeAttached();
-    const {display, position, gap} = await rowAfterAppRule(page, important);
+    const {display, position, visibility, gap, nextTakesPress} =
+      await rowAfterAppRule(page, important);
     // The app rule wins `display`; the marker stays out of flow, so the
     // engine blockifies `inline-flex` to `flex`.
     expect(display).toBe('flex');
     expect(position).toBe('absolute');
+    expect(visibility).toBe('hidden');
     expect(gap).toBe(GAP);
+    // The marker's padded box sits over the next chip's start; a press there
+    // reaches the chip.
+    expect(nextTakesPress).toBe(true);
   });
 }

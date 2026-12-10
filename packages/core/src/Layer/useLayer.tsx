@@ -305,18 +305,21 @@ const styles = stylex.create({
       `calc(${layerViewportInset.gutterBlockFallback})`,
     ),
   },
-  // The position marker takes no layout, also when an app rule displays
-  // every child of its row, such as `.row > * { display: inline-flex }`: an
-  // absolutely positioned box with no size takes no flex or grid gap and no
-  // inline space, so the next item keeps its place. App CSS still wins every
-  // property it sets; a rule that also sets `position` puts the marker back
-  // in flow.
+  // The position marker takes no layout, paints nothing and takes no press,
+  // also when an app rule styles every child of its row, such as
+  // `.row > * { display: inline-flex; padding: 4px 8px }`. The app's rule
+  // still wins `display`, but an absolutely positioned, hidden box with no
+  // size takes no gap or inline space, draws nothing over its neighbours, and
+  // lets a press through. An app rule that also sets `position`,
+  // `visibility` or `pointer-events` on every child wins that property too.
   marker: {
     display: 'none',
     position: 'absolute',
     width: 0,
     height: 0,
     overflow: 'hidden',
+    visibility: 'hidden',
+    pointerEvents: 'none',
   },
 });
 
