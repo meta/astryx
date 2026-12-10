@@ -241,10 +241,12 @@ interface TimeInputEntryError {
   message shows in place of the field's message on every member, with or
   without the callback (`spec:AST-120` FR5). While a caller `error` status
   shows in place of the field's message, `aria-invalid` stays set while the
-  rejection stands. Without the callback, the field's alert announces the
-  rejection's own message once; with it, the caller's message is the one
-  announced, and a rejection that starts under an unchanged caller error
-  message changes no status, so the field's alert announces that message once.
+  rejection stands. Without the callback, the rejection's own message
+  is announced once: by the field's status when that status shows it before the
+  caller's message, else by the field's alert. With the callback, the caller's
+  message is the one announced, and a rejection that starts under an unchanged
+  caller error message changes no status, so the field's alert announces that
+  message once.
 - **FR8 — `NumberInput` and `TimeInput` report their rejections.** Each takes an
   optional `onEntryErrorChange`, which receives a `NumberInputEntryError` or a
   `TimeInputEntryError` each time the rejection the field reveals changes, and
