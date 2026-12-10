@@ -83,10 +83,16 @@ function classify(name, binding, lookup, depth = 0) {
   // A chain too long to follow is judged by its name.
   if (depth > 5) return 'component';
   if (ts.isEnumDeclaration(node)) return 'value';
-  if (ts.isClassDeclaration(node) || ts.isClassExpression(node)) {
-    const base = node.heritageClauses
+  const classNode =
+    ts.isVariableDeclaration(node) &&
+    node.initializer &&
+    ts.isClassExpression(node.initializer)
+      ? node.initializer
+      : node;
+  if (ts.isClassDeclaration(classNode) || ts.isClassExpression(classNode)) {
+    const base = classNode.heritageClauses
       ?.find(clause => clause.token === ts.SyntaxKind.ExtendsKeyword)
-      ?.types[0]?.expression.getText(node.getSourceFile());
+      ?.types[0]?.expression.getText(classNode.getSourceFile());
     return /Error$/.test(base ?? '') ? 'value' : 'component';
   }
   if (ts.isFunctionDeclaration(node)) return 'component';
@@ -230,6 +236,9 @@ export function readPublicExports(reader, entries) {
     modules.set(file, info);
     /** @param {string} name @param {'type'|'value'} space @param {ts.Node} node @param {boolean} exported */
     const declare = (name, space, node, exported) => {
+      // A type that shares a value's name (`export type Chip = …` after
+      // `export const Chip`) does not hide the value.
+      if (space === 'type' && info.locals.get(name)?.space === 'value') return;
       const binding = {space, file, local: name, node};
       info.locals.set(name, binding);
       if (exported) info.exports.set(name, binding);

@@ -280,6 +280,36 @@ describe('readPublicExports', () => {
     ).toEqual({});
   });
 
+  it('keeps a value export when a same-name type follows it', () => {
+    expect(
+      kinds({
+        'pkg/src/index.ts': [
+          "export * from './Chip';",
+          "export * from './Panel';",
+        ].join('\n'),
+        'pkg/src/Chip.tsx': [
+          'export const Chip = () => null;',
+          'export type Chip = ReturnType<typeof Chip>;',
+        ].join('\n'),
+        'pkg/src/Panel.tsx': [
+          'export function Panel() { return null; }',
+          'export interface Panel { open: boolean }',
+        ].join('\n'),
+      }),
+    ).toEqual({Chip: 'component', Panel: 'component'});
+  });
+
+  it('counts an error class written as a class expression as a value', () => {
+    expect(
+      kinds({
+        'pkg/src/index.ts': [
+          'export const ChipError = class extends Error {};',
+          'export const ChipPart = class extends Base {};',
+        ].join('\n'),
+      }),
+    ).toEqual({ChipError: 'value', ChipPart: 'component'});
+  });
+
   it('leaves out type-only exports and a module it cannot find', () => {
     expect(
       kinds({
