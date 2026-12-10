@@ -389,8 +389,13 @@ export function useChatDictation(
     span.style.pointerEvents = 'none';
     editable.appendChild(span);
     interimSpanRef.current = span;
-    interimHandleRef.current = inputRef?.current ?? null;
-    editable.dispatchEvent(new Event('input', {bubbles: true}));
+    const handle = inputRef?.current ?? null;
+    interimHandleRef.current = handle;
+    // The editor hides its placeholder. A new empty span leaves the value as
+    // it is, so the input behind inputRef emits no change.
+    if (!handle || !refreshComposerInput(handle)) {
+      editable.dispatchEvent(new Event('input', {bubbles: true}));
+    }
   }, [getEditable, inputRef]);
 
   const removeInterimSpan = useCallback(() => {

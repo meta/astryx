@@ -445,6 +445,32 @@ describe('useChatDictation', () => {
     expect(onFirstChange).not.toHaveBeenCalled();
   });
 
+  it('emits no change for a partial result in the composer behind inputRef', () => {
+    const handle = createRef<ChatComposerInputHandle>();
+    const onChange = vi.fn();
+    render(<ChatComposerInput handleRef={handle} onChange={onChange} />);
+    const inputRef = {current: handle.current};
+    const {result} = renderHook(() => useChatDictation({inputRef}));
+    const recognize = (transcript: string, isFinal: boolean) =>
+      act(() => {
+        lastInstance?.onresult?.({
+          resultIndex: 0,
+          results: {length: 1, 0: {isFinal, length: 1, 0: {transcript}}},
+        });
+      });
+    act(() => {
+      result.current.start();
+    });
+    recognize('hel', false);
+    recognize('hello', false);
+    expect(onChange).not.toHaveBeenCalled();
+    // The final result emits once; the next partial result emits nothing.
+    recognize('hello', true);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    recognize('wor', false);
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
   it('emits the new value of a composer the partial transcript leaves', () => {
     const first = createRef<ChatComposerInputHandle>();
     const second = createRef<ChatComposerInputHandle>();
