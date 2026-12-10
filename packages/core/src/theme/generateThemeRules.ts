@@ -76,7 +76,6 @@ import {PRESS_BELIEVED_SELECTOR} from '../privateAttributes/press';
 import {ROOT_SCHEME_UNNAMED, rootSchemeIs} from '../privateAttributes/scheme';
 import {mediaDarkPageIs} from '../privateAttributes/mediaDarkPage';
 import {darkPageSides} from './invertedSurfaceSide';
-import {generateLoweredSchemeCSS} from './loweredScheme';
 
 /**
  * Theme @scope selectors.
@@ -2130,6 +2129,55 @@ function schemeDependence(
   return (name: string) => dependsOnScheme(name, new Set());
 }
 
+/**
+ * True only where a bundler has lowered `light-dark()`: Core's probe then
+ * holds both of its sides, with or without the space a minifier removes.
+ */
+export const SCHEME_PROBE_CONDITION =
+  '(style(--_astryx-scheme-probe: #010203 #040506) or style(--_astryx-scheme-probe: #010203#040506))';
+
+/**
+ * The theme's rules for a page whose bundler lowers `light-dark()` and that
+ * declares no scheme. A lowered token resolves its light and dark switches on
+ * the element that declares it. Core's stylesheet sets light switches on the
+ * body's children there, so these rules declare the theme's scheme-dependent
+ * root and adaptation tokens again on them. They belong in `astryx-theme`;
+ * Core's stylesheet declares its own listed defaults again.
+ */
+export function generateLoweredSchemeCSS(theme: DefinedTheme): string {
+  const quiet: DiagnosticSink = () => {};
+  const {rules, rootAliases} = statusRoleGenerationContext(theme);
+  const rootValues: Record<string, string> = {
+    ...theme.tokens,
+    ...Object.fromEntries(rootAliases),
+    ...theme.localTokens,
+  };
+  const selector = `:where(html${themeScopeStart(theme.name)}) > body > *`;
+  const block = (values: Record<string, string>, names: string[]) =>
+    joinDeclarations(
+      schemeDependentEntries(values, names, new Set()),
+      'tokens',
+      quiet,
+    );
+  const blocks: string[] = [];
+  const root = block(rootValues, Object.keys(rootValues));
+  if (root) {
+    blocks.push(`  ${selector} {\n${root}\n  }`);
+  }
+  for (const rule of rules) {
+    const own = {...rule.tokens, ...rule.localTokens};
+    const declarations = block({...rootValues, ...own}, Object.keys(own));
+    if (declarations) {
+      blocks.push(
+        `  @media ${rule.query} {\n  ${selector} {\n${declarations}\n  }\n  }`,
+      );
+    }
+  }
+  return blocks.length > 0
+    ? `@container ${SCHEME_PROBE_CONDITION} {\n@container not (style(--lightningcss-light) or style(--lightningcss-dark)) {\n${blocks.join('\n')}\n}\n}`
+    : '';
+}
+
 const ROOT_ALIAS_PREFIX = '--_theme-root-';
 
 /**
@@ -3295,7 +3343,7 @@ function generateThemeCSSWithContext(
 
   // Last: it declares the theme's scheme-dependent tokens again, so a page
   // that lowers light-dark() and declares no scheme reads them.
-  const loweredSchemeCss = generateLoweredSchemeCSS(componentCss, theme.name);
+  const loweredSchemeCss = generateLoweredSchemeCSS(theme);
   if (loweredSchemeCss) {
     componentCss = `${componentCss}\n\n${loweredSchemeCss}`;
   }

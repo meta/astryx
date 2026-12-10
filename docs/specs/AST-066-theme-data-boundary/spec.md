@@ -124,7 +124,9 @@ contract does not claim token-granular pruning that the compiler does not provid
   The `@astryxdesign/build` PostCSS integration compiles every module Core
   publishes rather than a reachable graph. Its output MUST contain exactly one
   canonical 56-variable group, with every canonical name and value, whether or
-  not the product imports `dataVars`.
+  not the product imports `dataVars`; the lowered-scheme re-declaration of
+  `architecture:theme-compilation` INV23 repeats only values `:root` defines,
+  unchanged.
 
   Core's prebuilt `@astryxdesign/core/astryx.css` MUST contain exactly one
   canonical 56-variable group even when no Core component consumes it. The
@@ -414,7 +416,8 @@ exactly once in the StyleX variable group. It MUST not claim per-property
 pruning. PostCSS integration verification MUST run the documented configuration
 over a product that does not import `dataVars`, in development and production
 modes, and compare the output with the canonical source: every name and value
-exactly once, declared on `:root` inside `@layer astryx-base`. Distribution verification MUST prove Core's
+exactly once on `:root` inside `@layer astryx-base`, and the INV23
+re-declaration repeating only `:root` values, unchanged. Distribution verification MUST prove Core's
 prebuilt stylesheet defines all 56 canonical values exactly once on `:root`;
 the lowered-scheme re-declaration of `architecture:theme-compilation` INV23
 repeats only values `:root` defines, unchanged. It MUST also prove a

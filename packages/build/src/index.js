@@ -25,6 +25,7 @@
 const path = require('node:path');
 const {isSwizzledSource} = require('./swizzle-marker');
 const {keyRelations} = require('./keyed-relations');
+const {coreTrailerFrom} = require('./source-stylesheet');
 const fs = require('node:fs');
 const babel = require('@babel/core');
 const stylexBabelPlugin = require('@stylexjs/babel-plugin');
@@ -318,10 +319,14 @@ function createPlugin() {
               })
             : '';
 
-          // Wrap in named layers
+          // Wrap in named layers. The library layer ends with Core's
+          // lowered-scheme rules, as Core's prebuilt stylesheet does.
           const parts = [];
           if (libraryCss) {
-            parts.push(`@layer ${layers.library} {\n${libraryCss}\n}`);
+            const trailer = coreTrailerFrom(cwd, libraryCss);
+            parts.push(
+              `@layer ${layers.library} {\n${libraryCss}${trailer ? `\n${trailer}` : ''}\n}`,
+            );
           }
           if (productCss) {
             parts.push(`@layer ${layers.product} {\n${productCss}\n}`);

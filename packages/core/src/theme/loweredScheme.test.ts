@@ -2,82 +2,117 @@
 
 /**
  * @file loweredScheme.test.ts
- * @input loweredScheme.ts and generateThemeCSS
- * @output The rules declare a theme's own scheme-dependent tokens again, each
- *   adaptation in its own condition, under the probe and no-switch
- *   conditions; runtime Theme output carries them last
+ * @input generateLoweredSchemeCSS and generateThemeCSS, with defined themes
+ * @output The rules declare a theme's scheme-dependent root and adaptation
+ *   tokens again under the probe and no-switch conditions, from the
+ *   compiler's own values, so an authored comment or string stays whole;
+ *   runtime Theme output ends with them
  * @position Theme compilation unit tests; the browser proof is the CLI's
  *   build.lowered-scheme.browser.test.mjs
  */
 
 import {describe, expect, it} from 'vitest';
 import {defineTheme} from './defineTheme';
-import {generateThemeCSS} from './generateThemeRules';
 import {
   SCHEME_PROBE_CONDITION,
   generateLoweredSchemeCSS,
-} from './loweredScheme';
+  generateThemeCSS,
+} from './generateThemeRules';
 
-const ROOT = ':where(html[data-astryx-theme="sea"]) > body > *';
-const scoped = (body: string, name = 'sea') =>
-  `@scope ([data-astryx-theme="${name}"]) to ([data-astryx-theme]) {\n${body}\n}`;
+const root = (name: string) =>
+  `:where(html[data-astryx-theme="${name}"]) > body > *`;
 
 describe('generateLoweredSchemeCSS', () => {
   it('applies only on a lowered page where no switch is defined', () => {
-    const out = generateLoweredSchemeCSS(
-      scoped(':scope {\n  --color-accent: light-dark(#003366, #99ccff);\n}'),
-      'sea',
+    const css = generateLoweredSchemeCSS(
+      defineTheme({
+        name: 'lowered-gate',
+        tokens: {'--color-accent': 'light-dark(#003366, #99ccff)'},
+      }),
     );
     expect(
-      out.startsWith(
+      css.startsWith(
         `@container ${SCHEME_PROBE_CONDITION} {\n@container not (style(--lightningcss-light) or style(--lightningcss-dark)) {\n`,
       ),
     ).toBe(true);
   });
 
-  it('declares the theme’s own scheme-dependent tokens again, and no others', () => {
-    const out = generateLoweredSchemeCSS(
-      scoped(
-        ':scope {\n  --color-accent: light-dark(#003366, #99ccff);\n  --x-alias: var(--color-accent);\n  --spacing-1: 6px;\n}',
-      ),
-      'sea',
+  it('declares the scheme-dependent root tokens again, and no others', () => {
+    const css = generateLoweredSchemeCSS(
+      defineTheme({
+        name: 'lowered-root',
+        tokens: {
+          '--color-accent': 'light-dark(#003366, #99ccff)',
+          '--color-text-accent': 'var(--color-accent)',
+          '--spacing-1': '6px',
+        },
+      }),
     );
-    expect(out).toContain(
-      `${ROOT} { --color-accent: light-dark(#003366, #99ccff); --x-alias: var(--color-accent); }`,
-    );
-    expect(out).not.toContain('--spacing-1');
+    expect(css).toContain(`${root('lowered-root')} {`);
+    expect(css).toContain('--color-accent: light-dark(#003366, #99ccff);');
+    expect(css).toContain('--color-text-accent: var(--color-accent);');
+    expect(css).not.toContain('--spacing-1');
   });
 
-  it('wraps an adaptation block in its own condition', () => {
-    const out = generateLoweredSchemeCSS(
-      scoped(
-        '@media (pointer: coarse) {\n:scope {\n  --color-accent: light-dark(#dddddd, #444444);\n}\n}',
-      ),
-      'sea',
+  it('declares an adaptation token again inside its own condition', () => {
+    const css = generateLoweredSchemeCSS(
+      defineTheme({
+        name: 'lowered-adaptive',
+        tokens: {'--color-accent': 'light-dark(#003366, #99ccff)'},
+        adaptations: {
+          rules: [
+            {
+              when: {pointer: 'coarse'},
+              value: {
+                tokens: {'--color-accent': 'light-dark(#dddddd, #444444)'},
+              },
+            },
+          ],
+        },
+      }),
     );
-    expect(out).toContain(
-      `@media (pointer: coarse) { ${ROOT} { --color-accent: light-dark(#dddddd, #444444); } }`,
+    expect(css).toMatch(
+      /@media [^{]*coarse[^{]*\{\n {2}:where\(html\[data-astryx-theme="lowered-adaptive"\]\) > body > \* \{\n {4}--color-accent: light-dark\(#dddddd, #444444\);/,
     );
+  });
+
+  it('keeps an authored comment with a semicolon whole', () => {
+    const css = generateLoweredSchemeCSS(
+      defineTheme({
+        name: 'lowered-comment',
+        tokens: {
+          '--color-accent': 'light-dark(#003366, #99ccff) /* brand; v2 */',
+          '--color-border': 'light-dark(#cccccc, #333333)',
+        },
+      }),
+    );
+    expect(css).toContain(
+      '--color-accent: light-dark(#003366, #99ccff) /* brand; v2 */;',
+    );
+    expect(css).toContain('--color-border: light-dark(#cccccc, #333333);');
+    expect(css.split('/*').length).toBe(css.split('*/').length);
+  });
+
+  it('still writes its rules beside a string token that holds a brace', () => {
+    const css = generateLoweredSchemeCSS(
+      defineTheme({
+        name: 'lowered-string',
+        tokens: {
+          '--color-accent': 'light-dark(#003366, #99ccff)',
+          '--font-family-body': '"x}y", sans-serif',
+        },
+      }),
+    );
+    expect(css).toContain('--color-accent: light-dark(#003366, #99ccff);');
+    expect(css).not.toContain('x}y');
   });
 
   it('emits nothing for a theme with no scheme-dependent token', () => {
     expect(
       generateLoweredSchemeCSS(
-        scoped(':scope {\n  --spacing-1: 6px;\n}'),
-        'sea',
+        defineTheme({name: 'lowered-none', tokens: {'--spacing-1': '6px'}}),
       ),
     ).toBe('');
-  });
-
-  it('reads only the named theme’s scope', () => {
-    const out = generateLoweredSchemeCSS(
-      scoped(
-        ':scope {\n  --color-accent: light-dark(#003366, #99ccff);\n}',
-        'lake',
-      ),
-      'sea',
-    );
-    expect(out).not.toContain('--color-accent: light-dark');
   });
 });
 
@@ -88,13 +123,8 @@ describe('runtime Theme output', () => {
       tokens: {'--color-accent': 'light-dark(#003366, #99ccff)'},
     });
     const {component} = generateThemeCSS(theme);
-    const rules = generateLoweredSchemeCSS(
-      component.split(`\n\n@container ${SCHEME_PROBE_CONDITION} {`)[0],
-      theme.name,
-    );
-    expect(component.endsWith(`\n\n${rules}`)).toBe(true);
-    expect(rules).toContain(
-      ':where(html[data-astryx-theme="lowered-runtime"]) > body > * { --color-accent: light-dark(#003366, #99ccff); }',
+    expect(component.endsWith(`\n\n${generateLoweredSchemeCSS(theme)}`)).toBe(
+      true,
     );
   });
 });

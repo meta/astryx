@@ -473,9 +473,12 @@ function inheritedDefaultRule(selector, {name, inherited, value}, indent) {
  * children declare each listed default again where they inherit it
  * unchanged. A page that declares a scheme defines the switches, so none of
  * this applies. A theme declares its own scheme-dependent tokens again
- * (packages/core/src/theme/loweredScheme.ts).
+ * (generateLoweredSchemeCSS, packages/core/src/theme/generateThemeRules.ts).
+ * A graph-based build that compiles only some of Core's defaults (`strict`
+ * false) declares again only those it compiled; the prebuilt and full source
+ * builds fail when a listed default is missing or differs.
  */
-function coreLoweredSchemeRules(css, tokens) {
+function coreLoweredSchemeRules(css, tokens, {strict = true} = {}) {
   const defaults = new Map();
   for (const block of css.matchAll(/:root,[^{}]*\{([^{}]*)\}/g)) {
     for (const [, name, value] of block[1].matchAll(
@@ -484,17 +487,17 @@ function coreLoweredSchemeRules(css, tokens) {
       defaults.set(name, value.trim().replace(/\s+/g, ' '));
     }
   }
-  const stale = tokens.filter(
-    ({name, value}) =>
-      defaults.get(name)?.toLowerCase() !==
-      value.replace(/\s+/g, ' ').toLowerCase(),
-  );
-  if (stale.length > 0) {
+  const matches = ({name, value}) =>
+    defaults.get(name)?.toLowerCase() ===
+    value.replace(/\s+/g, ' ').toLowerCase();
+  const stale = tokens.filter(token => !matches(token));
+  if (strict && stale.length > 0) {
     throw new Error(
       `Core's lowered-scheme list does not match its stylesheet for ${stale.map(({name}) => name).join(', ')}. Run pnpm generate:lowered-scheme-tokens.`,
     );
   }
   const redeclared = tokens
+    .filter(matches)
     .map(token =>
       inheritedDefaultRule(':where(html) > body > *', token, '    '),
     )
@@ -514,9 +517,20 @@ function coreLoweredSchemeRules(css, tokens) {
  * The rules Core's stylesheet ends with, for Core's compiled rules `css`, or
  * none for a Core with no lowered-scheme list.
  */
-function coreTrailer(css, coreSrcDir) {
+function coreTrailer(css, coreSrcDir, options) {
   const tokens = loweredSchemeCoreTokens(coreSrcDir);
-  return tokens ? coreLoweredSchemeRules(css, tokens) : '';
+  return tokens ? coreLoweredSchemeRules(css, tokens, options) : '';
+}
+
+/**
+ * Core's lowered-scheme rules for a build that compiles Astryx source from
+ * the app at `cwd` (the PostCSS plugin, which webpack's setup uses, and the
+ * Vite plugin), or none when the app has no Core with a list. `css` holds the
+ * library layer's compiled rules.
+ */
+function coreTrailerFrom(cwd, css) {
+  const dir = findPackageDir(CORE, cwd);
+  return dir ? coreTrailer(css, path.join(dir, 'src'), {strict: false}) : '';
 }
 
 /**
@@ -575,6 +589,7 @@ module.exports = {
   loweredSchemeCoreTokens,
   coreLoweredSchemeRules,
   coreTrailer,
+  coreTrailerFrom,
   renderPackage,
   resolveStyleXImport,
   sourceStylesheet,

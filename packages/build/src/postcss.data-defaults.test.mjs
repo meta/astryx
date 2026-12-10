@@ -118,6 +118,11 @@ function layerBlock(css, name) {
   throw new Error(`@layer ${name} is unterminated`);
 }
 
+/** The rules on `:root` whose declarations include a data-token default. */
+function rootDataRules(css) {
+  return dataRules(css).filter(rule => rule.selectors.includes(':root'));
+}
+
 /** Every rule whose declarations include a data-token default. */
 function dataRules(css) {
   return [...css.matchAll(/([^{}]+)\{([^{}]*--color-data-[^{}]*)\}/g)].map(
@@ -146,7 +151,7 @@ describe('the PostCSS source build, without a dataVars import', () => {
   for (const mode of /** @type {const} */ (['development', 'production'])) {
     describe(`in ${mode} mode`, () => {
       it('declares the canonical names and values once, in one group', () => {
-        const rules = dataRules(output[mode]);
+        const rules = rootDataRules(output[mode]);
         expect(rules).toHaveLength(1);
         const [{declarations}] = rules;
         expect(declarations).toHaveLength(56);
@@ -154,14 +159,26 @@ describe('the PostCSS source build, without a dataVars import', () => {
       });
 
       it('declares the group on :root', () => {
-        const [{selectors}] = dataRules(output[mode]);
+        const [{selectors}] = rootDataRules(output[mode]);
         expect(selectors).toContain(':root');
       });
 
       it('places the group in the library layer, not the product layer', () => {
         const css = output[mode];
-        expect(dataRules(layerBlock(css, 'astryx-base'))).toHaveLength(1);
+        expect(rootDataRules(layerBlock(css, 'astryx-base'))).toHaveLength(1);
         expect(dataRules(layerBlock(css, 'product'))).toHaveLength(0);
+      });
+
+      it('repeats only canonical values in its lowered-scheme rules', () => {
+        const repeated = dataRules(output[mode])
+          .filter(rule => !rule.selectors.includes(':root'))
+          .flatMap(rule => rule.declarations);
+        expect(repeated.length).toBeGreaterThan(0);
+        for (const [name, value] of repeated) {
+          expect(value.toLowerCase(), name).toBe(
+            CANONICAL.get(name)?.toLowerCase(),
+          );
+        }
       });
     });
   }

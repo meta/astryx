@@ -23,6 +23,18 @@ function isSwizzledSource(filePath: string, memo: Map<string, boolean>) {
 
 // The CommonJS relation keying every stylesheet build shares, loaded on first
 // use from beside babel.js like the marker reader.
+type CoreTrailerFrom = (cwd: string, css: string) => string;
+let coreTrailerReader: CoreTrailerFrom | undefined;
+/** Core's lowered-scheme rules for the app at `cwd` (source-stylesheet.js). */
+function coreTrailerFrom(cwd: string, css: string): string {
+  coreTrailerReader ??= (
+    createRequire(import.meta.url)('./source-stylesheet.js') as {
+      coreTrailerFrom: CoreTrailerFrom;
+    }
+  ).coreTrailerFrom;
+  return coreTrailerReader(cwd, css);
+}
+
 let relationKeyer: typeof import('./keyed-relations.js') | undefined;
 function keyRelations(rules: unknown[]): unknown[] {
   relationKeyer ??= createRequire(import.meta.url)(
@@ -333,6 +345,7 @@ export function astryxStylex(
                 libraryLayer,
                 productLayer,
                 classNamePrefixes,
+                rootDir,
               }),
             );
           },
@@ -352,6 +365,7 @@ export function astryxStylex(
       productLayer,
       lightningcssOptions: stylexOptions.lightningcssOptions,
       classNamePrefixes,
+      rootDir,
     }),
   ];
 }
@@ -382,6 +396,8 @@ function renderSplitLayers(
     productLayer: string;
     /** The StyleX class-name prefixes in play: library, then product. */
     classNamePrefixes: readonly string[];
+    /** The app's folder, where Core's lowered-scheme list is found. */
+    rootDir?: string;
   },
 ): string {
   if (!rulesById || rulesById.size === 0) return '';
@@ -418,13 +434,24 @@ function renderSplitLayers(
     collectedConstants,
     options.classNamePrefixes,
   );
-  const render = (rules: unknown[], layer: string) =>
-    rules.length
-      ? `@layer ${layer} {\n${stylexBabelPlugin.processStylexRules([...constantRules, ...keyRelations(rules)] as never, {useLayers: true})}\n}`
+  const compile = (rules: unknown[]) =>
+    stylexBabelPlugin.processStylexRules(
+      [...constantRules, ...keyRelations(rules)] as never,
+      {useLayers: true},
+    );
+  const render = (rules: unknown[], layer: string, trailer = false) => {
+    if (!rules.length) return '';
+    const css = compile(rules);
+    // The library layer ends with Core's lowered-scheme rules, as Core's
+    // prebuilt stylesheet does.
+    const rest = trailer
+      ? coreTrailerFrom(options.rootDir ?? process.cwd(), css)
       : '';
+    return `@layer ${layer} {\n${css}${rest ? `\n${rest}` : ''}\n}`;
+  };
 
   return [
-    render(libraryRules, options.libraryLayer),
+    render(libraryRules, options.libraryLayer, true),
     render(productRules, options.productLayer),
   ]
     .filter(Boolean)
@@ -512,6 +539,8 @@ function buildLayerSplitPlugin(
     lightningcssOptions?: unknown;
     /** The StyleX class-name prefixes in play: library, then product. */
     classNamePrefixes: readonly string[];
+    /** The app's folder, where Core's lowered-scheme list is found. */
+    rootDir?: string;
   },
 ): Plugin {
   const stylex = basePlugin as {

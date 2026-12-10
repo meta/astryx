@@ -2,10 +2,10 @@
 
 /**
  * @file generate-lowered-scheme-tokens.mjs
- * @input Core's token defaults (tokens.stylex.ts and the data tokens), the
- *   roles a theme build repeats, and every published first-party theme source
+ * @input Core's token defaults (tokens.stylex.ts and the data tokens) and
+ *   every published first-party theme source
  * @output packages/core/src/theme/loweredSchemeCoreTokens.json: the
- *   scheme-dependent Core defaults that no first-party theme names, each with
+ *   scheme-dependent Core defaults that not every first-party theme names, each with
  *   the value a page inherits when a bundler lowers it and no scheme is set,
  *   and its value when that is not light-dark() of the same pair. Core's
  *   stylesheet build reads it.
@@ -24,7 +24,6 @@ const TOKENS = path.join(THEME_DIR, 'tokens.stylex.ts');
 const DATA_TOKENS = path.join(THEME_DIR, 'domainTokens/dataTokens.ts');
 const TOKEN_DEFAULTS = path.join(THEME_DIR, 'tokenDefaults.ts');
 const THEMES = path.join(ROOT, 'packages/themes');
-const STATUS_ROLES = path.join(THEME_DIR, 'statusRoleDefaults.ts');
 export const OUTPUT = path.join(THEME_DIR, 'loweredSchemeCoreTokens.json');
 
 // Lightning CSS is a dependency of @astryxdesign/build.
@@ -131,19 +130,20 @@ function sourceFiles(dir) {
 }
 
 /**
- * Every token name a published first-party theme's source names as a key.
- * It reads more than the theme declares, which only drops a token from
- * Core's list.
+ * The token names every published first-party theme's source names as a key.
+ * A theme that sets a token keeps it: Core's rule applies only where the
+ * page inherits Core's own value. So Core lists a default unless every theme
+ * sets it.
  */
-export function themeTokenNames() {
-  const names = new Set();
-  for (const name of fs.readdirSync(THEMES)) {
+export function namedByEveryTheme() {
+  /** @type {Set<string> | null} */
+  let every = null;
+  for (const name of fs.readdirSync(THEMES).sort()) {
     const manifest = path.join(THEMES, name, 'package.json');
-    if (!fs.existsSync(manifest)) continue;
-    if (JSON.parse(fs.readFileSync(manifest, 'utf8')).private === true)
-      continue;
     const src = path.join(THEMES, name, 'src');
-    if (!fs.existsSync(src)) continue;
+    if (!fs.existsSync(manifest) || !fs.existsSync(src)) continue;
+    if (JSON.parse(fs.readFileSync(manifest, 'utf8')).private === true) continue;
+    const names = new Set();
     for (const file of sourceFiles(src)) {
       for (const match of fs
         .readFileSync(file, 'utf8')
@@ -151,22 +151,9 @@ export function themeTokenNames() {
         names.add(match[1]);
       }
     }
+    every = every ? new Set([...every].filter(n => names.has(n))) : names;
   }
-  return names;
-}
-
-/**
- * The roles a theme build repeats at a theme root when the theme authors
- * their source (statusRoleDefaults.ts), so a built theme can declare them
- * without naming them.
- */
-export function repeatedRoleNames() {
-  const source = fs.readFileSync(STATUS_ROLES, 'utf8');
-  const block = source.match(
-    /SCOPED_REFERENCE_DEFAULTS[\s\S]*?=\s*\[([\s\S]*?)\n\];/,
-  );
-  if (!block) throw new Error('No SCOPED_REFERENCE_DEFAULTS block found');
-  return new Set([...block[1].matchAll(/\['(--[\w-]+)'/g)].map(m => m[1]));
+  return every ?? new Set();
 }
 
 /**
@@ -209,7 +196,7 @@ function unswitchedValues(entries, minify) {
 export function loweredSchemeCoreTokens() {
   const entries = coreDefaults();
   const dependent = schemeDependent(entries);
-  const named = new Set([...themeTokenNames(), ...repeatedRoleNames()]);
+  const named = namedByEveryTheme();
   const values = new Map(entries);
   const plain = unswitchedValues(entries, false);
   const minified = unswitchedValues(entries, true);

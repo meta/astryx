@@ -8,7 +8,7 @@
  */
 
 import {describe, expect, it} from 'vitest';
-import {SCHEME_PROBE_CONDITION} from './loweredScheme';
+import {SCHEME_PROBE_CONDITION} from './generateThemeRules';
 import {
   DEFAULT_COMPACT_DEFINITION,
   DEFAULT_WIDTH_BREAKPOINTS,

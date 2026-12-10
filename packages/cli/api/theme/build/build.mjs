@@ -5836,10 +5836,7 @@ async function themeBuildInternal(
       handOff.prepareFamily ||
       typeof _coreThemeModule?.generateLoweredSchemeCSS !== 'function'
         ? ''
-        : _coreThemeModule.generateLoweredSchemeCSS(
-            cssParts.join('\n\n'),
-            themeDef.name,
-          );
+        : _coreThemeModule.generateLoweredSchemeCSS(resolvedTheme);
     if (loweredScheme) {
       cssParts.push(`@layer astryx-theme {\n${loweredScheme}\n}`);
     }

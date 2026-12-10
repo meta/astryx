@@ -21,7 +21,6 @@ applies_to:
     packages/core/src/privateAttributes/mediaDarkPage.ts,
     packages/core/src/theme/invertedSurfaceSide.ts,
     packages/cli/api/theme/build/build.mjs,
-    packages/core/src/theme/loweredScheme.ts,
     packages/core/src/theme/loweredSchemeCoreTokens.json,
     scripts/generate-lowered-scheme-tokens.mjs,
     scripts/build-css.mjs,
@@ -362,15 +361,15 @@ var(--text-body-leading)` for its own theme (`component:Theme` FR1), so text
   light values.** A bundler that lowers `light-dark()` defines its light and
   dark switches only where a stylesheet declares `color-scheme`, so on a page
   with no scheme every lowered value is invalid. Core's stylesheet, prebuilt
-  and source-built alike, declares a probe token whose lowered value holds
-  both sides. Only then, and only where no switch is defined, the rules
+  or compiled from source by any `@astryxdesign/build` integration, declares
+  a probe token whose lowered value holds both sides. Only then, and only where no switch is defined, the rules
   below apply. The body's children and each theme root get the light
   switches. The theme compiler, which runtime Theme and the theme build
-  share (`theme/loweredScheme.ts`), declares each theme's scheme-dependent
+  share (`generateLoweredSchemeCSS`), declares each theme's scheme-dependent
   root tokens again on the body's children. Core's stylesheet declares its
   listed defaults again there (`theme/loweredSchemeCoreTokens.json`, which a
-  script generates: the scheme-dependent defaults that no first-party theme
-  names), each only where the body's children inherit Core's own lowered
+  script generates: the scheme-dependent defaults that not every first-party
+  theme names), each only where the body's children inherit Core's own lowered
   default unchanged, so a value the page, a family or another theme sets is
   kept. A scheme on `html` or `body`, from `reset.css` or the page's own CSS
   in any layer, defines the switches, so that page renders as it does
