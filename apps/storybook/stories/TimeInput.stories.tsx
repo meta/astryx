@@ -609,3 +609,31 @@ export const StylingParts: Story = {
     </div>
   ),
 };
+
+/**
+ * A native form. A rejected entry stops the submission, and the field takes
+ * focus with its message; a time the field reads submits.
+ */
+export const InAForm: Story = {
+  render: function InAFormStory(args) {
+    const [value, setValue] = useState<ISOTimeString | undefined>(undefined);
+    const [submissions, setSubmissions] = useState(0);
+    return (
+      <form
+        style={{display: 'grid', gap: 16, width: 280}}
+        onSubmit={event => {
+          event.preventDefault();
+          setSubmissions(count => count + 1);
+        }}>
+        <TimeInput
+          {...args}
+          label="Start time"
+          value={value}
+          onChange={setValue}
+        />
+        <button type="submit">Save</button>
+        <output>Submissions: {submissions}</output>
+      </form>
+    );
+  },
+};

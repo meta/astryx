@@ -16,6 +16,7 @@ import React, {useState} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {colorVars} from '../theme/tokens.stylex';
 import {TimeInput, type TimeInputEntryError} from './TimeInput';
+import {describeRejectedEntrySubmission} from '../Field/rejectedEntrySubmission.render-testing';
 import {InputGroup, InputGroupText} from '../InputGroup';
 import {InternationalizationProvider} from '../i18n';
 import type {ISOTimeString} from '../utils';
@@ -1186,7 +1187,7 @@ describe('TimeInput rejected entries', () => {
       return {...view, posted, formValue};
     }
 
-    it('Enter commits and submits with a valid draft, no draft, or a rejected draft, which posts its typed text', async () => {
+    it('Enter commits and submits with a valid draft or no draft, and a rejected draft stops the submission', async () => {
       const user = userEvent.setup();
       const onChange = vi.fn();
       const {container, posted} = renderInForm({onChange});
@@ -1200,7 +1201,7 @@ describe('TimeInput rejected entries', () => {
       await user.type(input, '25:99{Enter}');
       expect(statusText(container)).toBe('Invalid time');
       // The caller keeps no value, so the field shows none after blur.
-      expect(posted).toEqual(['2:30 PM', '', '25:99']);
+      expect(posted).toEqual(['2:30 PM', '']);
     });
 
     it('posts the committed time from a hidden input while blur keeps a rejected draft, until an edit or a new value', () => {
@@ -1516,5 +1517,46 @@ describe('TimeInput rejected entries', () => {
       rerender(native('complete'));
       expect(input).toHaveAttribute('aria-invalid', 'true');
     });
+  });
+});
+
+describeRejectedEntrySubmission({
+  renderMember: props => (
+    <TimeInput label="Time" onChange={() => {}} {...props} />
+  ),
+  role: 'textbox',
+  rejectedText: '25:99',
+  validText: '2:30 PM',
+  message: 'Invalid time',
+  busyProps: {isLoading: true},
+});
+
+describe('TimeInput rejected entry validity', () => {
+  const ranged = (entryErrorBehavior: 'complete' | 'blur-or-enter') => (
+    <TimeInput
+      label="Time"
+      onChange={() => {}}
+      min={'09:00' as ISOTimeString}
+      max={'17:00' as ISOTimeString}
+      entryErrorBehavior={entryErrorBehavior}
+    />
+  );
+
+  it('fails validation at once for a complete time outside the range, and only at a commit under blur-or-enter', () => {
+    const {rerender} = render(ranged('complete'));
+    const input = screen.getByRole<HTMLInputElement>('textbox');
+    fireEvent.change(input, {target: {value: '6:00'}});
+    expect(input.validity.valid).toBe(true);
+    fireEvent.change(input, {target: {value: '6:00 PM'}});
+    expect(input.validationMessage).toBe('Invalid time');
+
+    rerender(ranged('blur-or-enter'));
+    fireEvent.change(input, {target: {value: '7:00 PM'}});
+    expect(input.validationMessage).toBe('Invalid time');
+    fireEvent.change(input, {target: {value: ''}});
+    fireEvent.change(input, {target: {value: '7:00 PM'}});
+    expect(input.validity.valid).toBe(true);
+    fireEvent.keyDown(input, {key: 'Enter'});
+    expect(input.validationMessage).toBe('Invalid time');
   });
 });

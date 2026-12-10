@@ -20,6 +20,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import {describeRejectedEntrySubmission} from '../Field/rejectedEntrySubmission.render-testing';
 import {FormLayout} from '../FormLayout/FormLayout';
 import {InputGroup} from '../InputGroup';
 import {InputGroupText} from '../InputGroup/InputGroupText';
@@ -981,4 +982,20 @@ describe('NumberInput entryErrorBehavior', () => {
     expect(getInput()).not.toHaveAttribute('entryerrorbehavior');
     expect(getInput()).not.toHaveAttribute('entryErrorBehavior');
   });
+});
+
+describeRejectedEntrySubmission({
+  renderMember: props => (
+    <NumberInput
+      label="Seats"
+      value={2}
+      onChange={() => {}}
+      isIntegerOnly
+      {...props}
+    />
+  ),
+  role: 'spinbutton',
+  rejectedText: '1.5',
+  validText: '7',
+  message: MESSAGE,
 });

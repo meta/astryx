@@ -732,3 +732,32 @@ export const StatusVariantComparison: Story = {
     );
   },
 };
+
+/**
+ * A native form. A rejected entry stops the submission, and the field takes
+ * focus with its message; a whole number submits.
+ */
+export const InAForm: Story = {
+  render: function InAFormStory() {
+    const [value, setValue] = useState<number | null>(null);
+    const [submissions, setSubmissions] = useState(0);
+    return (
+      <form
+        style={{display: 'grid', gap: 16, width: 280}}
+        onSubmit={event => {
+          event.preventDefault();
+          setSubmissions(count => count + 1);
+        }}>
+        <NumberInput
+          label="Seats"
+          htmlName="seats"
+          isIntegerOnly
+          value={value}
+          onChange={setValue}
+        />
+        <button type="submit">Save</button>
+        <output>Submissions: {submissions}</output>
+      </form>
+    );
+  },
+};

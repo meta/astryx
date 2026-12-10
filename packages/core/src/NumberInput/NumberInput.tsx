@@ -13,6 +13,7 @@
  * - /packages/core/src/NumberInput/numberInputCommit.ts (draft commit policy)
  * - /packages/core/src/Field/useEntryErrorReport.ts (rejection status, alert, and report)
  * - /packages/core/src/Field/useValueReplacesEntry.ts (when a new value replaces a kept draft)
+ * - /packages/core/src/Field/useRejectedEntryValidity.ts (constraint validation of a rejected draft)
  * - /packages/core/src/NumberInput/NumberInput.doc.mjs (props table, features, implementation notes)
  * - /packages/core/src/NumberInput/NumberInput.test.tsx (tests for new/changed behavior)
  * - /packages/core/src/NumberInput/index.ts (exports if types change)
@@ -246,6 +247,11 @@ import {
   useEntryErrorReport,
 } from '../Field/useEntryErrorReport';
 import {useValueReplacesEntry} from '../Field/useValueReplacesEntry';
+import {
+  commitRejectedEntryValidity,
+  rejectedEntryMessage,
+  useRejectedEntryValidity,
+} from '../Field/useRejectedEntryValidity';
 import type {FieldStatusPlacement} from '../Field/fieldStatusPlacement';
 import {useMobileKeyboard} from '../keyboard/useMobileKeyboard';
 import {
@@ -817,6 +823,7 @@ export function NumberInput({
   // A held stepper shows a value on the grid, so it shows no rejection.
   const shownEntryError = holdDraft === null ? entryError : null;
   const invalidNumberMessage = t('@astryx.numberInput.invalidNumber');
+  const validityMessage = rejectedEntryMessage(invalidNumberMessage, status);
   const {fieldStatus, alertMessage, reportEntryError} = useEntryErrorReport({
     entryError,
     rejectionMessage: shownEntryError != null ? invalidNumberMessage : null,
@@ -974,7 +981,7 @@ export function NumberInput({
   );
 
   const commitPendingInput = useCallback(
-    (trigger: 'blur' | 'Enter') => {
+    (trigger: 'blur' | 'Enter', focusTarget: EventTarget | null = null) => {
       if (pendingInput === null) {
         return;
       }
@@ -993,6 +1000,11 @@ export function NumberInput({
       if (rejection != null) {
         setShownRejection(rejection);
         reportEntryError(rejection);
+        commitRejectedEntryValidity(
+          inputRef.current,
+          validityMessage,
+          focusTarget,
+        );
         if (trigger === 'blur') {
           setIsDraftKeptAtBlur(true);
         }
@@ -1001,6 +1013,7 @@ export function NumberInput({
       setShownRejection(null);
       setIsDraftKeptAtBlur(false);
       reportEntryError(null);
+      commitRejectedEntryValidity(inputRef.current, null);
 
       const decision = resolveNumberInputCommit(pendingInput, {
         ...rejectionRules,
@@ -1029,14 +1042,32 @@ export function NumberInput({
       pendingInput,
       rejectionRules,
       reportEntryError,
+      validityMessage,
       value,
     ],
   );
 
+  const validity = useRejectedEntryValidity({
+    message: shownEntryError != null ? validityMessage : null,
+    isInGroup: !!inputGroup,
+    alertMessage,
+    commitRejectedEntry: () => {
+      if (
+        pendingInput === null ||
+        isDisabled ||
+        getNumberInputRejection(pendingInput, rejectionRules) === null
+      ) {
+        return false;
+      }
+      commitPendingInput('Enter');
+      return true;
+    },
+  });
+
   // Blur ends the edit and displays the resulting committed value.
   const handleBlur = useCallback(
     (e: FocusEvent<HTMLInputElement>) => {
-      commitPendingInput('blur');
+      commitPendingInput('blur', e.relatedTarget);
       setIsFocused(false);
       onBlur?.(e);
     },
@@ -1319,8 +1350,8 @@ export function NumberInput({
   );
 
   const mergedInputRef = useMemo(
-    () => mergeRefs(ref, inputRef, wheelListenerRef),
-    [ref, wheelListenerRef],
+    () => mergeRefs(ref, inputRef, wheelListenerRef, validity.controlRef),
+    [ref, wheelListenerRef, validity.controlRef],
   );
 
   // While a hold runs, the steppers follow the value that it shows.
@@ -1462,10 +1493,11 @@ export function NumberInput({
       )}
       {/*
         Announces the rejection message that the field status does not
-        announce. The field status announces the rest.
+        announce, and repeats it after a stopped submission. The field status
+        announces the rest.
       */}
       <VisuallyHidden as="div" role="alert" aria-live="assertive">
-        {alertMessage}
+        {validity.alertMessage}
       </VisuallyHidden>
       {hasClear && value != null && !isDisabled && !isReadOnly && (
         <InputClearButton
