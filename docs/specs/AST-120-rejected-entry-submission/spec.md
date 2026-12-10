@@ -24,6 +24,7 @@ affects_consumer_docs: [DateInput, DateTimeInput, TimeInput, NumberInput]
 {
   "paths": [
     "packages/core/src/DateInput/useTypedDate.ts",
+    "packages/core/src/Field/useEntryErrorReport.ts",
     "packages/core/src/DateInput/DateInput.tsx",
     "packages/core/src/DateInput/NativeDateField.tsx",
     "packages/core/src/DateTimeInput/**",
@@ -38,11 +39,11 @@ affects_consumer_docs: [DateInput, DateTimeInput, TimeInput, NumberInput]
 ## Intent
 
 When an input that checks its own entries holds an entry it rejects, its form
-does not submit through the browser. After a person's own submission, focus
-moves to the field and the field's message says why, with no browser bubble
-beside it. A caller `error` status with a message is the message each of these
-inputs shows for a rejection, so an app words its errors one way across all
-four.
+does not submit through the browser. After a person's own submission, the
+browser shows no bubble beside the field's message, and when no other control of
+the form is invalid, focus moves to the field. A caller `error` status with a
+message is the message each of these inputs shows for a rejection, so an app
+words its errors one way across all four.
 
 ## Members
 
@@ -115,10 +116,12 @@ control's `validity` and `validationMessage`, its `invalid` event, and the
   validation: a submit button, implicit submission by Enter, or
   `requestSubmit()`, on a form without `noValidate`, from a submitter without
   `formNoValidate`.
-- A **person's submission** is a native submission that a person starts: a
-  press on a submit button of the form, or Enter in one of its fields. Script
-  starts every other validation: `requestSubmit()`, `reportValidity()`, and
-  `checkValidity()` called with no such press.
+- A **person's submission** is a native submission that a person starts: a press
+  on a submit button of the form, or Enter in one of its fields. A validation
+  that an app's script starts while it handles that press or key is part of the
+  person's submission. Script starts every other validation: a
+  `requestSubmit()`, `reportValidity()`, or `checkValidity()` call apart from
+  such a press or key.
 - **Constraint validation**, `validationMessage`, and the `invalid` event are
   as the HTML standard defines them.
 - A **member's control** is the control the person edits: its typed input or
@@ -133,8 +136,10 @@ control's `validity` and `validationMessage`, its `invalid` event, and the
   InputGroup too, where the field shows no message (`spec:AST-118` FR5). The
   control carries no custom error the moment the member holds no rejected
   entry. A member holds no rejected entry while it reveals no rejection: while
-  an entry is unfinished or waits for commit, or while the member is disabled
-  or busy (`spec:AST-118` FR1–FR3, FR10). Each segment of `DateTimeInput` is
+  an entry is unfinished or waits for commit and no rejection shows, or while
+  the member is disabled or busy (`spec:AST-118` FR1–FR3, FR10). An edit that
+  keeps a shown rejection keeps the custom error, and the edit that clears the
+  rejection clears it (`spec:AST-118` FR6). Each segment of `DateTimeInput` is
   judged on its own entry.
 - **FR2 — A rejected entry stops a native submission.** A native submission
   judges each member's entry that is not committed as a commit would, and a
@@ -144,36 +149,45 @@ control's `validity` and `validationMessage`, its `invalid` event, and the
   nothing. A press on a submit button that moves focus to the button commits the
   entry at blur, and Enter in a member's field commits it (`spec:AST-118` FR9),
   both before the browser validates, so a submission that stops there fires no
-  `submit` event. When the browser validates before a commit, as for
-  `requestSubmit()` while focus stays in the field, or for a press that moves no
-  focus, the member judges its entry at the `submit` event and, when it rejects
-  the entry, commits it and cancels that event before the form's own listeners
-  run; a capture-phase listener above the form still receives the event.
-  `reportValidity()` and `checkValidity()` commit nothing and judge each member
-  on the rejection it reveals (FR1). FR2 limit: Astryx cannot judge an entry
-  that waits for commit before `reportValidity()` or `checkValidity()` returns,
-  because the browser validates with no earlier event, so both return true while
-  focus stays in a field whose rejection waits for commit.
+  `submit` event; where a member holds that Enter back, no submission starts
+  (`component:DateInput` FR16, `component:DateTimeInput` FR10). When the browser
+  validates before a commit, as for `requestSubmit()` while focus stays in the
+  field, or for a press that moves no focus, the member judges its entry at the
+  `submit` event. When it rejects the entry, it commits it and stops the event:
+  the form's own listeners do not receive it and the form posts nothing, while a
+  capture-phase listener above the form still receives it. The browser fires no
+  `invalid` event for a submission that stops there, so no bubble shows and no
+  focus moves. `reportValidity()` and `checkValidity()` commit nothing and judge
+  each member on the rejection it reveals (FR1). FR2 limit: Astryx cannot judge
+  an entry that waits for commit before `reportValidity()` or `checkValidity()`
+  returns, because the browser validates with no earlier event, so both count
+  that member valid while focus stays in a field whose rejection waits for
+  commit.
 - **FR3 — After a person's submission, focus moves to the first rejected field,
-  with no bubble.** When a person's submission stops, the browser shows no
-  validation bubble for a member's control that holds a rejected entry, because
-  the field already shows its message. When every invalid control of the form
-  holds a member's rejected entry, focus moves to the first of them in tree
-  order. Focus moving there reads the field's message through `aria-describedby`
-  (`spec:AST-118` FR5), so a standalone field makes no new announcement; inside
-  an InputGroup, where the member shows no message, its alert announces the
-  rejection's message once. When focus is already on that field, focus does not
-  move. A stopped submission that reveals no new rejection there, as when Enter
-  is pressed again, has the field's alert announce the message again, once. When
-  any other control of the form is invalid, no member moves focus: the browser
-  moves focus to the first such control and shows its bubble there, also when a
-  member's control comes before it. When a handler on the form cancels a
-  member's `invalid` event first, as React's `onInvalid` on the form does, the
-  member moves no focus, so an app can report a stopped submission itself. When
-  script starts the validation, a member leaves its control's `invalid` event to
-  the browser: `reportValidity()` and a stopped `requestSubmit()` move focus to
-  the first invalid control and show the browser's bubble there, with the text
-  FR1 states, and `checkValidity()` moves no focus.
+  with no bubble.** A member acts only after a person's submission. When script
+  starts the validation, a member leaves its control's `invalid` event to the
+  browser: `reportValidity()`, and a `requestSubmit()` that the browser's
+  validation stops, move focus to the first invalid control and show the
+  browser's bubble there, with the text FR1 states, and `checkValidity()` moves
+  no focus. When the browser's validation stops a person's submission:
+  1. The browser shows no validation bubble for a member's control that holds a
+     rejected entry. A standalone field already shows the message; inside an
+     InputGroup the member shows none, and its alert carries the message
+     (`spec:AST-118` FR5).
+  2. When every invalid control of the form holds a member's rejected entry,
+     focus moves to the first of them in tree order, unless focus is already
+     there. Focus that moves to a standalone field reads the field's message as
+     its description (`spec:AST-118` FR5), so the field makes no new
+     announcement. Inside an InputGroup, or when focus does not move, a stopped
+     submission that reveals no new rejection in that field has the field's
+     alert announce the message FR1 states, once. Enter pressed again in a field
+     that shows its rejection therefore announces the message again.
+  3. When any other control of the form is invalid, no member moves focus or
+     announces again: the browser moves focus to the first such control and
+     shows its bubble there, also when a member's control comes before it.
+  4. When a handler on the form cancels a member's `invalid` event first, as
+     React's `onInvalid` on the form does, that member moves no focus and
+     announces nothing again, so an app can report a stopped submission itself.
 - **FR4 — `noValidate`, `formNoValidate`, and `form.submit()` still submit.** A
   form with `noValidate`, a submitter with `formNoValidate`, and `form.submit()`
   skip constraint validation, so a member's rejected entry does not stop them,
@@ -192,20 +206,25 @@ control's `validity` and `validationMessage`, its `invalid` event, and the
 
 ### Accessibility contract
 
-- **AR1 — A stopped submission says why.** After a person's submission, focus
-  lands on the rejected field, whose visible message is its accessible
-  description; inside an InputGroup, or when focus is already on the field,
-  its alert says the message (FR3). A person who presses Save learns what to
-  fix (WCAG 2.2 3.3.1).
+- **AR1 — A stopped submission says why.** Where FR3 has a member report a
+  person's stopped submission, the person hears the first rejected field's
+  message once: as the field's description when focus moves to a standalone
+  field, else through the field's alert, or from the commit that revealed the
+  rejection (`spec:AST-118` FR5). A standalone field also shows that message, so
+  a person who presses Save learns what to fix (WCAG 2.2 3.3.1). Where another
+  control is invalid, the browser reports that control; where the app cancels
+  the event, the app reports.
 - **AR2 — No false alarms.** A member's control carries a custom error only
-  while the member reveals a rejection (FR1), so the custom error never makes
-  `:invalid`, `:user-invalid`, or an invalid state that a browser exposes to
-  assistive technologies from constraint validation mark an unfinished entry
-  or a disabled or busy member (`spec:AST-118` AR1).
-- **AR3 — One message.** After a person's submission, the message a person
-  hears is the one the field shows, the caller's when FR5 shows it, and the
-  browser's bubble adds no second one. A validation that script starts shows
-  the browser's bubble, whose text is the message FR1 states (FR3).
+  while the member reveals a rejection (FR1). The custom error therefore never
+  makes `:invalid`, `:user-invalid`, or an invalid state that a browser exposes
+  to assistive technologies mark an entry whose rejection does not show, or a
+  disabled or busy member (`spec:AST-118` AR1).
+- **AR3 — The browser adds no second message.** After a person's submission, the
+  browser shows no bubble beside a rejected member, so a person reads and hears
+  only what the field gives: its message, or the caller's when FR5 shows it, and
+  the announcements FR3 and FR5 state. When the browser shows its bubble for a
+  member's control, as for a validation that script starts, the bubble's text is
+  the message FR1 states.
 
 ### Compatibility
 
@@ -257,7 +276,8 @@ minor.
   submit button, Enter, and `requestSubmit()` stop while a member holds a
   rejected entry, an entry not yet committed included; that `reportValidity()`
   and `checkValidity()` judge the revealed rejection; that after a person's
-  submission focus moves to the first rejected field with no bubble; that a
+  submission focus moves to the first rejected field with no bubble, and that
+  Enter pressed again announces the message again; that a
   validation that script starts, and a form with another invalid control, keep
   the browser's handling; that `noValidate`, `formNoValidate`, and
   `form.submit()` submit; and that the accessibility tree's invalid state
@@ -271,12 +291,12 @@ minor.
 - `component:NumberInput` FR18, `component:TimeInput` FR16,
   `component:DateInput` FR26, and `component:DateTimeInput` FR17 project
   FR1–FR4. `component:DateInput` FR25 and AR3 and `component:DateTimeInput` AR5
-  project FR5. `spec:AST-118` FR4, FR7, and FR9 name this record where it
-  changes them. `spec:AST-118` DEC-5 and DEC-8 are superseded in part by DEC-5
-  here, and `spec:AST-118` DEC-6 by DEC-1.
+  project FR5. `spec:AST-118` FR4, FR5, FR6, FR7, FR9, and AR2 name this record
+  where it changes them. `spec:AST-118` DEC-5 and DEC-8 are superseded in part
+  by DEC-5 here, and `spec:AST-118` DEC-6 by DEC-1.
 - The `.doc.mjs` files of the four components describe a stopped submission,
-  `noValidate` and `form.submit()`, and the caller `error` status on every
-  member.
+  `noValidate`, `formNoValidate`, and `form.submit()`, and the caller `error`
+  status on every member.
 
 Requirement gaps:
 
@@ -287,17 +307,19 @@ Requirement gaps:
 - FR5 gap: without `onEntryErrorChange`, `DateInput` and `DateTimeInput`'s date
   segment show their own message in place of a caller `error` status while the
   rejected text stays.
+- AR1 gap: inside an InputGroup, a stopped submission shows no visible message,
+  because a grouped member shows none (`spec:AST-118` AR3 gap).
 
 ## Verification
 
-| Contract | Verification                                           | Representative states                                                                                                                                                                                                                       | Failure signal                                                                                                                                                                                                                                                                    |
-| -------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| FR1      | TBD (gap): validity unit cases per member              | Each rejection kind; unfinished entry; an entry that waits for commit; a restored native control; disabled and busy; each `DateTimeInput` segment; in an InputGroup                                                                         | No custom error while a rejected entry stays, a custom error without one, or a `validationMessage` other than the rejection's message or the caller's                                                                                                                             |
-| FR2      | TBD (gap): form submission suites per member           | Submit button, Enter, and `requestSubmit()`, each with an entry committed and not yet committed; `reportValidity()` and `checkValidity()` with each; a valid draft; `NumberInput` past a bound                                              | An `onSubmit` call or a posted form while a rejected entry stays, a submission stopped without one, or a `reportValidity()` that passes a revealed rejection                                                                                                                      |
-| FR3      | TBD (gap): real-browser focus and bubble checks        | A person's press and Enter, and each script call; first, second, and only rejected field; Enter again in a rejected field; another invalid control before and after; a form handler that cancels `invalid`; standalone and in an InputGroup | After a person's submission, focus that does not move to the first rejected field, a browser bubble on a rejected member, or a missing or repeated announcement; focus that a member takes on a script call, beside another invalid control, or after the app cancelled the event |
-| FR4      | TBD (gap): form submission suites                      | `noValidate`; `formNoValidate`; `form.submit()`; each member with a rejected entry                                                                                                                                                          | A stopped submission, or a posted value other than `spec:AST-118` FR4 states                                                                                                                                                                                                      |
-| FR5      | TBD (gap): caller-status suites for each member        | No, `error` with and without a message, `warning`, `success` status; callback or none                                                                                                                                                       | A field message shown over a caller `error` message, a caller `warning` or `success` over a rejection, or a missing or repeated announcement                                                                                                                                      |
-| AR1–AR3  | TBD (gap): screen-reader evidence under `spec:AST-009` | Stopped submission in each member, standalone and grouped, with and without a caller `status`                                                                                                                                               | A stopped submission that says nothing, a browser bubble after a person's submission, or two different messages                                                                                                                                                                   |
+| Contract | Verification                                           | Representative states                                                                                                                                                                                                                                                                                                                 | Failure signal                                                                                                                                                                                                                                                                               |
+| -------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FR1      | TBD (gap): validity unit cases per member              | Each rejection kind; unfinished entry; an entry that waits for commit; an edit that keeps a shown rejection; a restored native control; disabled and busy; each `DateTimeInput` segment; in an InputGroup                                                                                                                             | No custom error while a rejected entry stays, a custom error without one, or a `validationMessage` other than the rejection's message or the caller's                                                                                                                                        |
+| FR2      | TBD (gap): form submission suites per member           | Submit button, Enter, and `requestSubmit()`, each with an entry committed and not yet committed; a submit button that takes no focus; an Enter that a member holds back; `reportValidity()` and `checkValidity()` with each; a valid draft; `NumberInput` past a bound                                                                | An `onSubmit` call or a posted form while a rejected entry stays, a submission stopped without one, or a `reportValidity()` that passes a revealed rejection                                                                                                                                 |
+| FR3      | TBD (gap): real-browser focus and bubble checks        | A person's press and Enter, each script call, and a script call inside a submit button's press; first, second, and only rejected field; Enter again in a rejected field; another invalid control before and after; a form handler that cancels `invalid`; a submission stopped at the `submit` event; standalone and in an InputGroup | After a person's submission, focus that does not move to the first rejected field, a browser bubble on a rejected member, or a missing or doubled announcement; focus or a repeat that a member makes on a script call, beside another invalid control, or after the app cancelled the event |
+| FR4      | TBD (gap): form submission suites                      | `noValidate`; `formNoValidate`; `form.submit()`; each member with a rejected entry                                                                                                                                                                                                                                                    | A stopped submission, or a posted value other than `spec:AST-118` FR4 states                                                                                                                                                                                                                 |
+| FR5      | TBD (gap): caller-status suites for each member        | No, `error` with and without a message, `warning`, `success` status; callback or none                                                                                                                                                                                                                                                 | A field message shown over a caller `error` message, a caller `warning` or `success` over a rejection, or a missing or repeated announcement                                                                                                                                                 |
+| AR1–AR3  | TBD (gap): screen-reader evidence under `spec:AST-009` | Stopped submission in each member, standalone and grouped, with and without a caller `status`                                                                                                                                                                                                                                         | A stopped submission that says nothing, a browser bubble after a person's submission, or a bubble whose text is not the message FR1 states                                                                                                                                                   |
 
 ## Decision log
 
@@ -346,8 +368,10 @@ member moves focus itself. A member acts only on a person's submission,
 because `checkValidity()` fires the same `invalid` event: a member that took
 focus on every such event would pull focus from a person who types in another
 field while an app checks its form. A member moves no focus beside another
-invalid control, so focus moves once, to the control the browser reports
-(FR3).
+invalid control, so focus moves once, to the control the browser reports.
+Enter pressed again in a field that shows its rejection moves no focus, so the
+field's alert repeats the message; the stopped submission would otherwise say
+nothing (FR3).
 
 Rejected: a prop that chooses between the browser's bubble and the field's own
 handling, because a form handler that cancels the `invalid` event already lets
