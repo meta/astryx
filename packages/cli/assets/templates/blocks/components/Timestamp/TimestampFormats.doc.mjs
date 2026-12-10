@@ -6,7 +6,7 @@ export const doc = {
   exampleFor: 'Timestamp',
   name: 'Timestamp — Formats',
   displayName: 'Timestamp — Formats',
-  description: 'All display formats side by side: date, date_time, time, and their system equivalents. Use date and date_time for user-facing UI, system variants for logs and dev tools.',
+  description: 'Absolute display formats side by side: date, date_long, date_weekday, date_time, time, and the system_* variants. Use date and date_time for user-facing UI, system variants for logs and dev tools.',
   isReady: true,
   aspectRatio: 16 / 9,
   componentsUsed: ['Timestamp', 'Layout', 'Text'],
