@@ -18,10 +18,11 @@ import {sharedWeakMap} from '../utils/sharedRealm';
 interface ComposerInputLink {
   getEditable: () => HTMLDivElement | null;
   /**
-   * Reads the editor's content again: updates the empty state, and emits
-   * the value when it differs from the last emitted value.
+   * Reads the editor's content again and updates the empty state. After a
+   * removal, an enabled input also emits its value when it differs from the
+   * last value it emitted or received.
    */
-  refresh: () => void;
+  refresh: (change: 'add' | 'remove') => void;
 }
 
 const linkByHandle = sharedWeakMap<ChatComposerInputHandle, ComposerInputLink>(
@@ -51,8 +52,11 @@ export function getComposerInputEditable(
  * Reads the content of the input behind a handle that ChatComposerInput made
  * again. Returns false for a handle that ChatComposerInput did not make.
  */
-export function refreshComposerInput(handle: ChatComposerInputHandle): boolean {
+export function refreshComposerInput(
+  handle: ChatComposerInputHandle,
+  change: 'add' | 'remove',
+): boolean {
   const link = linkByHandle.get(handle);
-  link?.refresh();
+  link?.refresh(change);
   return link !== undefined;
 }

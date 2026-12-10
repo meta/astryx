@@ -454,7 +454,9 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
   // caret and drop the newer text. Only the oldest one matches, because a
   // parent can also set a later one on purpose, such as an empty draft.
   const pendingEchoesRef = useRef<string[]>([]);
+  // The last value the input emitted or received from its parent.
   const lastEmittedValueRef = useRef('');
+  const refreshRef = useRef<(change: 'add' | 'remove') => void>(() => {});
   const controlledValueRef = useRef<string | undefined>(undefined);
   const queueEcho = useCallback((value: string) => {
     const committedValue = controlledValueRef.current;
@@ -559,22 +561,30 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
   };
   selfRef.current = handle;
   useImperativeHandle(handleRef, () => {
+    // A handle from an earlier render stays linked, so its refresh reads this
+    // render's state and handlers through the ref.
+    refreshRef.current = (change: 'add' | 'remove') => {
+      const editable = editableRef.current;
+      if (!editable) {
+        return;
+      }
+      const text = serialize(editable);
+      const empty = isEditableEmpty(editable, text);
+      // Added content is an empty span, so the value does not change. A
+      // disabled input emits no change, and an unchanged value needs none.
+      if (
+        change === 'add' ||
+        isDisabled ||
+        (empty ? '' : text) === lastEmittedValueRef.current
+      ) {
+        setIsEmpty(empty);
+        return;
+      }
+      emitChange();
+    };
     linkComposerInput(handle, {
       getEditable: () => editableRef.current,
-      refresh: () => {
-        const editable = editableRef.current;
-        if (!editable) {
-          return;
-        }
-        const text = serialize(editable);
-        const empty = isEditableEmpty(editable, text);
-        // A disabled input emits no change, and an unchanged value needs none.
-        if (isDisabled || (empty ? '' : text) === lastEmittedValueRef.current) {
-          setIsEmpty(empty);
-          return;
-        }
-        emitChange();
-      },
+      refresh: change => refreshRef.current(change),
     });
     return handle;
   });
@@ -637,6 +647,7 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
           placeCaretAtEnd(editable);
         }
         setIsEmpty(controlledValue.length === 0);
+        lastEmittedValueRef.current = controlledValue;
       } else {
         pendingEchoes.length = 0;
       }
@@ -746,6 +757,11 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
 
   const handleInput = useCallback(() => {
     if (isDisabled) {
+      // A disabled input emits no change, but content a tool removes, such as
+      // dictation's partial transcript, still decides the placeholder.
+      if (editableRef.current) {
+        setIsEmpty(isEditableEmpty(editableRef.current));
+      }
       return;
     }
     emitChange();
@@ -815,6 +831,7 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
         restoreValueRef.current('');
         setIsEmpty(true);
         queueEcho('');
+        lastEmittedValueRef.current = '';
         onChange?.('');
         return;
       }

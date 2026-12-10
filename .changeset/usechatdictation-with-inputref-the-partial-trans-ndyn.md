@@ -2,5 +2,5 @@
 '@astryxdesign/core': patch
 ---
 
-[fix] useChatDictation: while the ChatComposerInput whose handle inputRef holds is mounted, each partial transcript shows in that composer, not in whichever composer has focus or comes first on the page; while it is disabled it shows none, and words already shown go at the next recognition result. A composer the partial words leave shows its placeholder again when empty and emits its new value, Stop no longer emits a repeated value, and a partial result emits no change in that composer. (#14679)
+[fix] useChatDictation: while the ChatComposerInput whose handle inputRef holds is mounted, each partial transcript shows in that composer, not in whichever composer has focus or comes first on the page; while it is disabled it shows none, and words already shown go at the next recognition result. When the partial words leave that composer, it shows its placeholder again if empty and, while enabled, emits its new value if it changed; it emits no change for a partial result, and none again at Stop. (#14679)
 @imdreamrunner

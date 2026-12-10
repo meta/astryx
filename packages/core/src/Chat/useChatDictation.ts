@@ -393,7 +393,9 @@ export function useChatDictation(
     interimHandleRef.current = handle;
     // The editor hides its placeholder. A new empty span leaves the value as
     // it is, so the input behind inputRef emits no change.
-    if (!handle || !refreshComposerInput(handle)) {
+    if (handle && getComposerInputEditable(handle) === editable) {
+      refreshComposerInput(handle, 'add');
+    } else {
       editable.dispatchEvent(new Event('input', {bubbles: true}));
     }
   }, [getEditable, inputRef]);
@@ -409,14 +411,13 @@ export function useChatDictation(
       }
     }
     interimSpanRef.current = null;
-    // The editor the words leave updates its placeholder and its value.
     const handle = interimHandleRef.current;
     interimHandleRef.current = null;
     if (!editable) {
       return;
     }
     if (handle && getComposerInputEditable(handle) === editable) {
-      refreshComposerInput(handle);
+      refreshComposerInput(handle, 'remove');
     } else {
       editable.dispatchEvent(new Event('input', {bubbles: true}));
     }
