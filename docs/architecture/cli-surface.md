@@ -535,13 +535,6 @@ validate` and `integration check` list it as an `unknown_manifest_key` note
   success envelope with `apiVersion` and `type: T`, its `data` unknown, and
   throws on an error envelope or another `type`. Each function's doc prints
   that signature, and its examples type-check against it under `strict`.
-  INV45 gap: the types entry exports the three functions as types only, so a
-  TypeScript call fails with TS1362; the function docs print untyped
-  signatures (`any`, and a plain `boolean` for `isError`); against the
-  signatures above, the `isError` example fails under `strict` on
-  `result.suggestions` and the `assertResponse` example on `r.data.name`; and
-  `api/json/envelope-types.test.mjs` neither calls the three functions nor
-  reads their docs.
 - **INV12 — Human chatter never touches stdout in JSON mode.** `humanLog` and
   `humanWarn` are the only chatter primitives, and both are no-ops under
   `--json`. The run-level lines `spec:AST-081` defines, which print before or

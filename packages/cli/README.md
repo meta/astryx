@@ -487,7 +487,8 @@ import type {ComponentDetailResponse} from '@astryxdesign/cli/json';
 type MyResponse = ComponentDetailResponse; /* | ...others */
 
 function assertTyped<T extends MyResponse['type']>(raw: unknown, type: T) {
-  return assertResponse(raw, type) as Extract<MyResponse, {type: T}>;
+  // `data` is unknown on the asserted envelope, so cast through unknown.
+  return assertResponse(raw, type) as unknown as Extract<MyResponse, {type: T}>;
 }
 
 const detail = assertTyped(stdout, 'component.detail');

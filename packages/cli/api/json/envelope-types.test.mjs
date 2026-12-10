@@ -12,7 +12,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import {createRequire} from 'node:module';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 
 const INDEX = fileURLToPath(new URL('./index.ts', import.meta.url));
 const TSC = createRequire(import.meta.url).resolve('typescript/bin/tsc');
@@ -49,6 +49,32 @@ export const message: string | undefined = isError(result)
   : undefined;
 export const version: number = assertResponse(raw, 'manifest').apiVersion;
 `;
+
+const FUNCTION_DOCS = ['parseResponse', 'isError', 'assertResponse'];
+
+/**
+ * One fixture module per function doc example: the example's own imports
+ * stay at the top, pointed at the types entry, and its body runs in a block
+ * with the three functions in scope.
+ * @param {string} code
+ */
+function exampleFixture(code) {
+  const lines = code.split('\n');
+  const imports = lines
+    .filter(l => l.startsWith('import '))
+    .map(l => l.replace(`'@astryxdesign/cli/json'`, JSON.stringify(INDEX)));
+  const body = lines.filter(l => !l.startsWith('import ')).join('\n');
+  return `import {assertResponse, isError, parseResponse} from ${JSON.stringify(INDEX)};
+${imports.join('\n')}
+
+declare const stdout: string;
+declare function suggest(suggestions: unknown[]): void;
+
+export function example() {
+${body}
+}
+`;
+}
 
 /** Type-checks a consumer fixture under strict settings; returns tsc's output and exit status. */
 function typecheck(fixture) {
@@ -91,6 +117,22 @@ describe('@astryxdesign/cli/json envelope types', () => {
     expect(output).toBe('');
     expect(status).toBe(0);
   });
+
+  it.each(FUNCTION_DOCS)(
+    "%s's doc examples type-check against the types entry",
+    async name => {
+      const url = pathToFileURL(
+        fileURLToPath(new URL(`./${name}.doc.mjs`, import.meta.url)),
+      ).href;
+      const {doc} = await import(url);
+      expect(doc.examples.length).toBeGreaterThan(0);
+      for (const example of doc.examples) {
+        const {output, status} = typecheck(exampleFixture(example.code));
+        expect(output, example.label).toBe('');
+        expect(status).toBe(0);
+      }
+    },
+  );
 
   it('export parseResponse, isError and assertResponse as callable values', () => {
     const {output, status} = typecheck(CALL_FIXTURE);

@@ -17,31 +17,32 @@ export const doc = {
   description:
     'Tests a parsed response for an `error` key. Branch on this before touching `data`, ' +
     'and prefer the stable `code` field over matching the human-readable message, which is ' +
-    'not a contract. Note this returns a plain boolean, not a TypeScript type predicate, so ' +
-    'it does not narrow on its own: cast to the matching *Response type to get typed access.',
+    'not a contract. It is a TypeScript type predicate: inside the branch the result is a ' +
+    'CLIError or a CLIUnsupportedError, and after it the success envelope.',
   importPath: '@astryxdesign/cli/json',
-  signature: 'isError(result: unknown): boolean',
+  signature:
+    'isError(result: unknown): result is CLIError | CLIUnsupportedError',
   keywords: ['json', 'error', 'guard', 'narrow', 'subprocess'],
   params: [
     {
       name: 'result',
       type: 'unknown',
-      description: 'A parsed response envelope, typically from parseResponse().',
+      description:
+        'A parsed response envelope, typically from parseResponse().',
       required: true,
     },
   ],
   returns: [
     {
-      type: 'boolean',
+      type: 'result is CLIError | CLIUnsupportedError',
       description:
-        'True when the value is a non-null object carrying an `error` key (a CLIError envelope).',
+        'True when the value is a non-null object carrying an `error` key (a CLIError or CLIUnsupportedError envelope).',
     },
   ],
   examples: [
     {
       label: 'Branch on the stable code',
-      code:
-        "const result = parseResponse(stdout);\nif (isError(result)) {\n  if (result.code === 'ERR_UNKNOWN_COMPONENT') suggest(result.suggestions);\n}",
+      code: "const result = parseResponse(stdout);\nif (isError(result)) {\n  // Only a CLIError carries suggestions.\n  if (result.code === 'ERR_UNKNOWN_COMPONENT' && 'suggestions' in result) {\n    suggest(result.suggestions ?? []);\n  }\n}",
     },
   ],
   related: ['parseResponse', 'assertResponse'],

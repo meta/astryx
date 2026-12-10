@@ -13,14 +13,16 @@ export const doc = {
   name: 'parseResponse',
   namespace: 'cli/api',
   displayName: 'parseResponse()',
-  summary: 'Parse `astryx --json` stdout into the structural response envelope.',
+  summary:
+    'Parse `astryx --json` stdout into the structural response envelope.',
   description:
     'The entry point for consuming the CLI as a subprocess. A JSON string is parsed; ' +
     'an already-parsed object is passed through unchanged, so it is safe to call on ' +
     'either. It returns the structural { apiVersion, type, data, meta? } envelope without narrowing: ' +
     '`data` stays unknown until you discriminate on `type` (or use assertResponse).',
   importPath: '@astryxdesign/cli/json',
-  signature: 'parseResponse(raw: unknown): any',
+  signature:
+    'parseResponse(raw: unknown): (CLIResponse & {apiVersion: number}) | CLIError | CLIUnsupportedError',
   keywords: ['json', 'parse', 'subprocess', 'envelope', 'stdout'],
   params: [
     {
@@ -33,9 +35,9 @@ export const doc = {
   ],
   returns: [
     {
-      type: 'any',
+      type: '(CLIResponse & {apiVersion: number}) | CLIError | CLIUnsupportedError',
       description:
-        'The { apiVersion, type, data, meta? } envelope, or a CLIError envelope ({ apiVersion, error, code, suggestions? }). The published signature is intentionally untyped; narrow it by casting to the matching *Response type exported from @astryxdesign/cli/json.',
+        'The { apiVersion, type, data, meta? } envelope, a CLIError envelope ({ apiVersion, error, code, suggestions? }) or a CLIUnsupportedError envelope ({ apiVersion, error, code }). isError() tells them apart; `data` stays unknown, so cast it to the matching *Response type exported from @astryxdesign/cli/json for typed access.',
     },
   ],
   throws: [
@@ -47,8 +49,7 @@ export const doc = {
   examples: [
     {
       label: 'Parse then narrow',
-      code:
-        "const result = parseResponse(stdout);\nif (isError(result)) throw new Error(result.error);",
+      code: 'const result = parseResponse(stdout);\nif (isError(result)) throw new Error(result.error);',
     },
   ],
   related: ['isError', 'assertResponse'],
