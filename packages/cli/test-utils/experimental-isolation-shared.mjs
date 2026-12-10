@@ -439,7 +439,9 @@ export async function cliRun(args, cwd) {
  * What a search's match count becomes in a golden. The count grows whenever
  * a stable doc gains a query's word, so a golden cannot hold it. Each test
  * checks it instead: against the search's whole match list, and, with an
- * icon set, against the same search with no icon set.
+ * icon set, against the same search with no icon set. The shown results stay
+ * in the golden, so a doc that enters a query's first 20 results still
+ * changes that query's golden.
  */
 export const COUNT = '<count>';
 

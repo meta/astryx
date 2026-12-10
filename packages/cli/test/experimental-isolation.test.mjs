@@ -25,7 +25,9 @@
  *   query's word: the test reads every match instead, checks that none is
  *   experimental and that the count is the number of matches, and, with an
  *   icon set, compares the results and count with the same search in the
- *   project without icon sets. Help, the
+ *   project without icon sets. So only the count no longer changes a search
+ *   golden: a doc that enters a query's first 20 shown results still changes
+ *   that query's golden. Help, the
  *   manifest, and the `astryx docs cli` listing gain only the experimental
  *   group or namespace, the one marked entry point FR27 allows. The rows for
  *   an installed icon-set package keep their goldens in the same folder: they
