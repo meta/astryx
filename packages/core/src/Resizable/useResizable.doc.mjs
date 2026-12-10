@@ -76,7 +76,7 @@ export const docs = {
     {
       name: 'config.snaps',
       type: 'number[]',
-      description: 'Pixel sizes the region rests at. With snaps set, every size settles on the nearest snap, clamped to minSize and maxSize: defaultSize, a restored size, each drag move and its release, a key step and resize(). No size between snaps holds, so defaultSize 250 with snaps [200, 400] renders at 200.',
+      description: 'Pixel sizes the region rests at. defaultSize, a restored size, a drag\'s release, a key step and resize() settle on the nearest snap; a snap beyond minSize or maxSize counts as that bound. So defaultSize 250 with snaps [200, 400] renders at 200. A drag moves from snap to snap, except after it catches a pane that is sliding shut: then the edge follows the pointer to the next snap.',
     },
     {
       name: 'config.shrinkOrder',
@@ -213,7 +213,7 @@ export const docsDense = {
     'config.direction': 'which axis to resize along.',
     'config.collapsible':
       'whether a lift or key step below collapsed threshold collapses region to zero.',
-    'config.snaps': 'px sizes the region rests at; defaultSize, a restored size, drag, key steps and resize() all settle on the nearest snap (clamped to min/max), never between.',
+    'config.snaps': 'px sizes the region rests at; defaultSize, a restored size, a drag\'s release, key steps and resize() settle on the nearest snap (one beyond min/max counts as that bound); a drag moves snap to snap, except after it catches a closing pane, when the edge follows the pointer to the next snap.',
     'config.autoSaveId':
       'key for localStorage persistence of size + collapse state across sessions.',
     'config.defaultIsCollapsed':
