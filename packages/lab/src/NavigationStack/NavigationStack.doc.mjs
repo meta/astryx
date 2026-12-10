@@ -124,7 +124,7 @@ export const docs = {
           name: 'push',
           type: '(entry: T, options?: {sourceRef?: RefObject<Element | null>}) => void',
           description:
-            'Pushes a screen for the entry. The control that started the push (the click or key press being handled, or the element options.sourceRef holds) gets focus back when that screen pops.',
+            'Pushes a screen for the entry. The control that started the push (the click or key press being handled, or the element options.sourceRef holds when push runs) gets focus back when that screen pops. Focus goes to the screen title instead when that ref is empty, or when the element is not an HTML element (a focusable SVG), is inside a shadow root, or is disabled or removed before the pop.',
         },
         {
           name: 'pop',

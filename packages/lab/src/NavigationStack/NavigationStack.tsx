@@ -124,8 +124,11 @@ export interface NavigationStackProps<T> {
 export interface NavigationStackApi<T = unknown> {
   /**
    * Pushes an entry. The control that started it (the click or key press
-   * being handled, or the element `options.sourceRef` holds) gets focus back
-   * when its screen pops.
+   * being handled, or the element `options.sourceRef` holds when `push`
+   * runs) gets focus back when its screen pops. Focus goes to the screen's
+   * title instead when that ref is empty, or when the element is not an HTML
+   * element (a focusable SVG), is inside a shadow root, or is disabled or
+   * removed before the pop.
    */
   push: (entry: T, options?: {sourceRef?: RefObject<Element | null>}) => void;
   /** Pops the top screen; nothing at the root. */
