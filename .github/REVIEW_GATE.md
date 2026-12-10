@@ -7,13 +7,13 @@ neutral yellow "waiting" signal, not a red failure).
 
 ## TL;DR
 
-| Author                            | High-risk code    | Design-affecting change          | Everything else   |
-| --------------------------------- | ----------------- | -------------------------------- | ----------------- |
-| **Eng owner** (`ENGOWNERS`)       | self-serve        | advisory label only              | self-serve        |
-| **Design owner** (`DESIGNOWNERS`) | needs code review | self-serve                       | self-serve        |
-| **Contributor** (anyone else)     | needs code review | needs code review + design label | needs code review |
-| **Bot** (Dependabot, etc.)        | exempt            | exempt                           | exempt            |
-| **The review app** (`REVIEW_APP`) | trainer pass      | trainer pass                     | trainer pass      |
+| Author                            | High-risk code                                           | Design-affecting change          | Everything else   |
+| --------------------------------- | -------------------------------------------------------- | -------------------------------- | ----------------- |
+| **Eng owner** (`ENGOWNERS`)       | self-serve                                               | advisory label only              | self-serve        |
+| **Design owner** (`DESIGNOWNERS`) | needs code review                                        | self-serve                       | self-serve        |
+| **Contributor** (anyone else)     | needs code review                                        | needs code review + design label | needs code review |
+| **Bot** (Dependabot, etc.)        | exempt (not on a React Native change: needs code review) | exempt                           | exempt            |
+| **The review app** (`REVIEW_APP`) | trainer pass                                             | trainer pass                     | trainer pass      |
 
 - **The review app's own pull requests** need a trainer pass: an engineering
   owner's approval of the exact head. The app cannot approve its own work.

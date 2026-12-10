@@ -12,8 +12,9 @@
  * passes the heavy turn (`heavyReviewPasses`): the spec half of the review
  * gate passes, and an engineering owner or the review app approved that exact
  * head. The app's approval counts for a write-access author and for a fork a
- * maintainer admitted with `ci:run`, except on a pull request that changes the
- * React Native packages, which only an engineering owner's approval starts.
+ * maintainer admitted with `ci:run`. On a React Native change by a write-access
+ * author who is not an engineering owner, only an engineering owner's approval
+ * starts them, as only it clears that author's gate.
  * The heavy turn clears no gate: merging reads `review-required` (DEC-11,
  * unchanged). Then the deferred run is run again
  * in full, and a later attempt runs every suite. merge-guard's pre-merge
@@ -181,6 +182,14 @@ export function ownerHandles(text) {
   );
 }
 
+/** Whether the pull request's author is in the engineering-owner list. */
+function isEngineeringOwner(pull, engOwners) {
+  const author = pull.user?.login?.toLowerCase();
+  return (
+    Boolean(author) && engOwners.some(handle => handle.toLowerCase() === author)
+  );
+}
+
 /** GitHub lists at most this many files of a pull request. */
 const LISTED_FILES_LIMIT = 3000;
 
@@ -272,6 +281,7 @@ export async function reviewPasses({
   }
   const engineeringOwnerOnly =
     authorHasWrite &&
+    !isEngineeringOwner(pull, engOwners) &&
     (await changesEngineeringOwnerOnlyPaths({github, owner, repo, pull}));
   return reviewDecision.resolveReviewApprovals({
     reviews,
@@ -346,8 +356,9 @@ export function reviewAppOn(value) {
  * `review-required`. The spec half of the review gate passes at the head, and a
  * review of that exact head approves the code: an engineering owner, or the
  * review app's latest verdict when the author has write access or the pull
- * request comes from a fork a maintainer admitted with `ci:run`, unless the
- * pull request changes the React Native packages. The workflow
+ * request comes from a fork a maintainer admitted with `ci:run`, except on a
+ * React Native change by a write-access author who is not an engineering
+ * owner. The workflow
  * token cannot see a reader's access (a private organization member shows as
  * a contributor), so the maintainer's label is the access signal. The author's
  * own review never counts.
@@ -396,6 +407,7 @@ export async function heavyReviewPasses({
   ).filter(review => review.user?.login?.toLowerCase() !== author);
   const app = reviewDecision.normalizeReviewApp(reviewApp);
   let appCounts = false;
+  let authorHasWrite = false;
   if (app && author) {
     try {
       const {data} = await github.rest.repos.getCollaboratorPermissionLevel({
@@ -403,10 +415,11 @@ export async function heavyReviewPasses({
         repo,
         username: pull.user.login,
       });
-      appCounts = reviewDecision.hasWritePermission(data);
+      authorHasWrite = reviewDecision.hasWritePermission(data);
     } catch {
       // An unreadable permission leaves the app's verdict to the fork rule.
     }
+    appCounts = authorHasWrite;
     if (!appCounts && isForkPull(pull, owner, repo))
       appCounts = await maintainerAdmitted({
         github,
@@ -415,8 +428,13 @@ export async function heavyReviewPasses({
         number: pull.number,
       });
   }
+  // For a write-access author the app's verdict stands in for the code gate,
+  // so on a React Native change it counts only when the author is an
+  // engineering owner. An admitted fork keeps the app's route: it starts the
+  // suites and clears no gate.
   const engineeringOwnerOnly =
-    appCounts &&
+    authorHasWrite &&
+    !isEngineeringOwner(pull, engOwners) &&
     (await changesEngineeringOwnerOnlyPaths({github, owner, repo, pull}));
   const headPushedAt = await reviewDecision.readHeadPushedAt({
     github,

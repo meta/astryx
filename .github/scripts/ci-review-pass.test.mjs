@@ -804,19 +804,25 @@ describe('the heavy turn on a React Native change', () => {
     ]);
   });
 
-  it("does not start an admitted fork's head on the review app's approval", async () => {
+  it("keeps an admitted fork's route: the review app's approval starts its suites, and merging still needs an engineering owner", async () => {
     const pr = pull(1, 'h1', {
       user: {login: 'vjeux'},
       head: {sha: 'h1', ...FORK},
     });
     expect(
-      (
-        await both(pr, {
-          permission: {maint: 'write', vjeux: 'read'},
-          events: [admitted],
-        })
-      )[0],
-    ).toBe(false);
+      await both(pr, {
+        permission: {maint: 'write', vjeux: 'read'},
+        events: [admitted],
+      }),
+    ).toEqual([true, false]);
+  });
+
+  it("starts an engineering owner's own head on the review app's approval", async () => {
+    expect(
+      await both(pull(1, 'h1', {user: {login: 'owner1'}}), {
+        permission: 'write',
+      }),
+    ).toEqual([true, true]);
   });
 
   it("starts it on an engineering owner's approval", async () => {

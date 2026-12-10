@@ -283,7 +283,8 @@ jobs:
             // Bots (Dependabot, github-actions, etc.) are our own automation,
             // not community contributors, and their PRs (dep bumps, chores) are
             // mechanical and CI-gated. Exempt them from both the review gates
-            // and the community label entirely.
+            // and the community label, except for a change to the React Native
+            // packages, which only an engineering owner clears (below).
             const authorIsBot = pr.user.type === 'Bot' || /\[bot\]$/.test(author);
 
             // --- Owner sets come from repo VARIABLES (vars.ENGOWNERS /
