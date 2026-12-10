@@ -689,7 +689,12 @@ export const noInvoker = (): null => null;
  * returns the stop the runtime calls when the layer closes.
  */
 export interface LayerPostAdjust {
-  readonly start: (layer: HTMLElement, anchor: HTMLElement) => () => void;
+  /** `latest` returns the caller's current `postAdjust` at each read. */
+  readonly start: (
+    layer: HTMLElement,
+    anchor: HTMLElement,
+    latest: () => LayerPostAdjust | undefined,
+  ) => () => void;
 }
 
 function toCssLength(value: number | string): string {
@@ -1440,6 +1445,12 @@ function useLayerImplementation(
   const stopScrollStop = useCallback(() => {
     stopScrollStopRef.current?.();
     stopScrollStopRef.current = null;
+  }, []);
+  // Stops the open layer's post-adjustment (`postAdjust`).
+  const stopPostAdjustRef = useRef<(() => void) | null>(null);
+  const stopPostAdjust = useCallback(() => {
+    stopPostAdjustRef.current?.();
+    stopPostAdjustRef.current = null;
   }, []);
   // The owner's watch closes the layer through this. It is filled in once
   // `hide` and the dismissal memory exist.
@@ -2358,15 +2369,16 @@ function useLayerImplementation(
     [handleBeforeToggle],
   );
 
+  const hasPostAdjust = postAdjust != null;
   // A post-adjusted layer starts its adjustment here, before the keyboard
   // clearance below, so its read lands before the clearance reads a layer
-  // that opens with a keyboard up.
+  // that opens with a keyboard up. A replacement element of the open layer
+  // takes the adjustment over in the popover ref callback.
   // Effect: synchronizes a postAdjust with the open layer's committed layout.
-  // Not a callback or ref callback because the read must follow this commit's
-  // other layout effects (a list scrolls its selected row into view in its
-  // own), and the adjustment must stop when this open layer closes or
+  // Not a callback, ref callback or CSS because the read must follow this
+  // commit's other layout effects (a list scrolls its selected row into view
+  // in its own), and the adjustment must stop when this open layer closes or
   // unmounts.
-  const hasPostAdjust = postAdjust != null;
   useIsomorphicLayoutEffect(() => {
     const layer = popoverRef.current;
     const anchor = triggerRef.current;
@@ -2380,8 +2392,13 @@ function useLayerImplementation(
     ) {
       return;
     }
-    return adjustment.start(layer, anchor);
-  }, [isOpen, hasPostAdjust, postAdjustRef]);
+    stopPostAdjustRef.current = adjustment.start(
+      layer,
+      anchor,
+      () => postAdjustRef.current,
+    );
+    return stopPostAdjust;
+  }, [isOpen, hasPostAdjust, postAdjustRef, stopPostAdjust]);
 
   // An anchored layer that would run under the software keyboard keeps its
   // block-start edge and ends clear of the keyboard.
@@ -2419,6 +2436,19 @@ function useLayerImplementation(
             stopOutsideWatchRef.current =
               watchesOutside?.(el, dismissFromOutside) ?? null;
           }
+          // A post-adjustment moves to the replacement element.
+          const adjustment = postAdjustRef.current;
+          const anchor = triggerRef.current;
+          if (stopPostAdjustRef.current != null) {
+            stopPostAdjust();
+            if (adjustment != null && anchor != null) {
+              stopPostAdjustRef.current = adjustment.start(
+                el,
+                anchor,
+                () => postAdjustRef.current,
+              );
+            }
+          }
         };
         if (showPopoverElement(el)) {
           followShownReplacement();
@@ -2447,6 +2477,8 @@ function useLayerImplementation(
       stopOutsideWatch,
       watchesOutside,
       dismissFromOutside,
+      postAdjustRef,
+      stopPostAdjust,
     ],
   );
 

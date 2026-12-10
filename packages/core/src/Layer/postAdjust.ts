@@ -110,27 +110,40 @@ function blockStartInLayer(
   return top - layer.scrollTop;
 }
 
+function isAdjustment(
+  value: LayerPostAdjust | undefined,
+): value is LayerPostAdjustment {
+  return value != null && 'getTarget' in value && 'adjust' in value;
+}
+
 /**
  * A `postAdjust` for useLayer. Once the open layer's commit has run its layout
  * effects, and again each time the layer's block size changes, it reads the
  * layer's block size and the target's box inside the layer and asks `adjust`
  * for a distance. It writes the distance and the layer's size as private
  * custom properties with the clamp that reads them; with no target or no
- * distance it removes them, so the layer keeps its own placement.
+ * distance it removes them, so the layer keeps its own placement. Each read
+ * uses the caller's current `postAdjust`, so a rebuilt one (a new selected
+ * row) applies at the next read.
  */
 export function postAdjustLayer(
   getTarget: () => HTMLElement | null,
   adjust: (signal: LayerPostAdjustSignal) => number | null,
 ): LayerPostAdjustment {
-  const write = (layer: HTMLElement): void => {
-    const target = getTarget();
+  const write = (
+    layer: HTMLElement,
+    latest: () => LayerPostAdjust | undefined,
+  ): void => {
+    const current = latest();
+    const source = isAdjustment(current) ? current : adjustment;
+    const target = source.getTarget();
     const layerBlockSize = layer.offsetHeight;
     const targetBlockStart =
       target == null ? null : blockStartInLayer(target, layer);
     const distance =
       target == null || targetBlockStart == null
         ? null
-        : adjust({
+        : source.adjust({
             layerBlockSize,
             targetBlockStart,
             targetBlockSize: target.offsetHeight,
@@ -145,10 +158,10 @@ export function postAdjustLayer(
       layer.style.setProperty(property, value);
     }
   };
-  return {
+  const adjustment: LayerPostAdjustment = {
     getTarget,
     adjust,
-    start: (layer, anchor) => {
+    start: (layer, anchor, latest) => {
       let isStarted = true;
       let stopResize: (() => void) | null = null;
       // The read waits for the commit's other layout effects, such as a list
@@ -158,7 +171,7 @@ export function postAdjustLayer(
         if (!isStarted) {
           return;
         }
-        write(layer);
+        write(layer, latest);
         writeLayerEntranceSide(layer, readLayerEntranceSide(layer, anchor));
         let lastBlockSize = layer.offsetHeight;
         // The clamp sets only the layer's position, so a write never resizes
@@ -166,7 +179,7 @@ export function postAdjustLayer(
         stopResize = observeResize(layer, () => {
           if (layer.offsetHeight !== lastBlockSize) {
             lastBlockSize = layer.offsetHeight;
-            write(layer);
+            write(layer, latest);
           }
         });
       });
@@ -177,4 +190,5 @@ export function postAdjustLayer(
       };
     },
   };
+  return adjustment;
 }
