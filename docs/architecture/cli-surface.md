@@ -638,9 +638,8 @@ validate` and `integration check` list it as an `unknown_manifest_key` note
   writer still creates none, and the receipt's `notes` names the public subpath
   entry the contribution's import needs as text to copy, and says that an
   `exports` map makes every path it does not list private. The integration
-  beside the current package.json replaces the
-  same installed package in place, preserving its configured order while making
-  working bytes authoritative.
+  beside the current package.json replaces the same installed package in place,
+  preserving its configured order while making working bytes authoritative.
 - **INV17 — Pack verification examines the artifact consumers receive.**
   `integration verify` runs the package lifecycle through `npm pack`,
   compares the required file inventory with the actual tarball, extracts that
