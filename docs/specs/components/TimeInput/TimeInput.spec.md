@@ -202,7 +202,7 @@ Consumer migration instructions belong in consumer docs and release notes.
   and native surfaces announce through the channel (FR10; the sheet surface is
   a gap).
 - **AR3 — Disabled.** FR9 satisfies `spec:AST-085` FR1 and FR6 on every
-  surface; the FR2 gap is noted there.
+  surface.
 - **AR4 — Sheet semantics.** The sheet field is a read-only combobox that
   reports its open state and opens a dialog. Implementation gap: it opens only
   by pointer (FR7).
@@ -227,7 +227,7 @@ anatomy-theming map.
   approves.
 - `family:input-fields` owns grouped admission, disabled reasons, busy,
   Transition Actions, status placement, prop targets, and the clear tooltip.
-- `spec:AST-085` owns disabled focusability; FR9 records the handler gap.
+- `spec:AST-085` owns disabled focusability.
 - `spec:AST-086` owns the persistent invalid-entry region and busy
   announcement.
 - DateTimeInput shares the native time control, the wheel behavior, and
