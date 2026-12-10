@@ -608,7 +608,8 @@ layers use Layer rendering without joining Escape/platform dismissal.
 - **INV10 — LayerProvider is configuration, not a universal layer host.** It
   carries Toast configuration and the app-declared viewport inset.
   LayerProvider alone renders no empty viewport; Toast registers its viewport
-  when imported. Trigger-
+  when the viewport loads, with the first toast or once the page is idle
+  (`component:Toast` FR16). Trigger-
   associated layers resolve near their JSX position independently of the
   provider; the inset reaches them as a context value each layer carries on
   itself, never by resolving placement through the provider, and a layer with

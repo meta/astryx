@@ -9,11 +9,12 @@ import {ToastContext, type ToastContextValue} from './ToastContext';
 import type {ToastViewport as ToastViewportComponent} from './ToastViewport';
 import {
   createToastQueue,
+  findToastNamesake,
   ToastQueueConnector,
   type ToastQueue,
 } from '../Layer/toastHost';
 import {ThemeNestingContext, ThemeSourceContext} from '../theme/useTheme';
-import {devWarn, warnOnce} from '../utils/devWarning';
+import {warnOnce} from '../utils/devWarning';
 import {createModuleLoader} from '../utils/moduleLoader';
 import {
   clearPlainToasts,
@@ -44,12 +45,9 @@ const fallback: {
   root: null as Root | null,
 }));
 
-let loadAttempt = 0;
-
 async function importViewport(): Promise<{
   ToastViewport: typeof ToastViewportComponent;
 }> {
-  loadAttempt += 1;
   return import('./ToastViewport');
 }
 
@@ -65,13 +63,15 @@ const waitingForViewport = new Map<
 // comes. A toast waits in its queue until the viewport connects. A failed
 // load is not kept: the next toast, a later try, or the network coming back
 // asks again. A bundler that loads chunks by script tag fetches the chunk
-// again. A native module whose download failed stays failed in the browser
-// until the page reloads, so there the toasts stay hidden.
+// again, and so does a newer browser for a native module. An older browser
+// keeps a native module whose download failed until the page reloads. Until
+// the viewport loads, the waiting toasts show as plain text.
 const viewportModule = createModuleLoader(importViewport, {
   onLoadFailure: () =>
-    devWarn(
+    warnOnce(
+      'useToast:viewport-load-failed',
       'useToast',
-      `The toast viewport did not load (try ${loadAttempt}). Toasts wait and show once it loads.`,
+      'The toast viewport did not load. Toasts show as plain text until it loads.',
     ),
 });
 
@@ -299,7 +299,19 @@ export function useToast(): ShowToastFn {
       };
       ctx.addToast(entry);
       if (viewportModule.loaded() == null) {
-        waitingForViewport.set(id, {entry, context: ctx});
+        // A waiting toast meets a namesake as its queue does: an ignored one
+        // never waits, and an overwrite takes the old one's place.
+        const held = [...waitingForViewport.values()]
+          .filter(waiting => waiting.context === ctx)
+          .map(waiting => waiting.entry);
+        const {namesake, isDropped} = findToastNamesake(held, entry);
+        if (namesake != null && !isDropped) {
+          waitingForViewport.delete(namesake.id);
+          hidePlainToast(namesake.id);
+        }
+        if (!isDropped) {
+          waitingForViewport.set(id, {entry, context: ctx});
+        }
       }
       requestViewport();
       return () => {

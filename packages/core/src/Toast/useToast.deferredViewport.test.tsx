@@ -95,21 +95,25 @@ describe('useToast deferred viewport', () => {
     });
     // The first toast's load fails too, so the toast waits as plain text.
     showToast('First');
-    const plain = await screen.findByText('First');
+    // The page's shared live region also holds the words for a moment.
+    const ignore = '[data-astryx-live-region], script, style';
+    const plain = await screen.findByText('First', {ignore});
     expect(plain.closest('[data-toast-id]')).toBeNull();
-    expect(plain.closest('[aria-live="polite"]')).not.toBeNull();
+    expect(
+      plain.closest('[aria-live], [role="status"], [role="alert"]'),
+    ).toBeNull();
     // The next toast loads the viewport: both show as cards, and the plain
     // text leaves.
     showToast('Second');
     await waitFor(() => {
       expect(
-        screen.getByText('First').closest('[data-toast-id]'),
+        screen.getByText('First', {ignore}).closest('[data-toast-id]'),
       ).not.toBeNull();
     });
     expect(
-      screen.getByText('Second').closest('[data-toast-id]'),
+      screen.getByText('Second', {ignore}).closest('[data-toast-id]'),
     ).not.toBeNull();
-    expect(screen.getAllByText('First')).toHaveLength(1);
+    expect(screen.getAllByText('First', {ignore})).toHaveLength(1);
     expect(failures).toBe(0);
     warn.mockRestore();
   });
