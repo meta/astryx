@@ -6,7 +6,7 @@ export const doc = {
   name: 'Order Detail',
   displayName: 'Order Detail',
   description:
-    'Single-record detail in two columns: a summary header with status and actions, a repeating line-item list, a totals block that sums it, and a chronological activity timeline in the rail. The shape for any record holding children plus a history: a customer order with shipping, an invoice, a transaction, or a job.',
+    'Single-record detail in two columns: a summary header with status and actions, a repeating line-item list, a totals block that sums it, a chronological activity timeline below them, and a rail of notes, customer and fraud details. The shape for any record holding children plus a history: a customer order with shipping, an invoice, a transaction, or a job.',
   keywords: [
     'order',
     'invoice',
