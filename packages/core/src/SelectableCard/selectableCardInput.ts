@@ -5,12 +5,14 @@
 /**
  * @file selectableCardInput.ts
  * @input The selection, input and disabled state of a group of cards
- * @output SelectableCardInputContext: the input, selection and disabled
- *   default a group gives each SelectableCard that its `value` makes a member
+ * @output SelectableCardInputContext: the input, selection, disabled default
+ *   and member order a group gives each SelectableCard that its `value` makes a
+ *   member
  * @position Private: SelectableCardGroup provides it to its cards. It is not
  *   public API.
  */
 
+import type {RefObject} from 'react';
 import {createLayerScopedContext} from '../Layer/layerScopedContext';
 
 /** What a group gives each card that it names by `value`. */
@@ -27,6 +29,8 @@ export interface SelectableCardInput {
   readonly isClearable: boolean;
   readonly isSelected: (value: string) => boolean;
   readonly onMemberChange: (value: string, isSelected: boolean) => void;
+  /** The group's element, where a card's indicator state finds its peers. */
+  readonly rootRef: RefObject<HTMLElement | null>;
 }
 
 /**
