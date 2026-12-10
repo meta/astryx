@@ -9,7 +9,8 @@
  * @position The one guard for the browser's click after a gesture that
  *   already acted, shared by hooks/useMenuPress.ts, gestures/GestureHost.ts,
  *   utils/boxHold.ts and the keyboard module's tap route
- *   (keyboard/keyboardHeight.ts)
+ *   (keyboard/keyboardHeight.ts). Its state and next-click arm live in
+ *   utils/clickGuardCore.ts, which utils/browserClickWait.ts arms alone.
  *
  * SYNC: When modified, update clickGuard.test.ts, hooks/useMenuPress.ts,
  * gestures/GestureHost.ts and utils/boxHold.ts.
@@ -52,31 +53,28 @@
 // - a click dispatched inside {@link withoutClickGuard};
 // - the hidden haptic switch's click (gestures/haptics.ts).
 
-import {isHapticSwitch} from '../privateAttributes/hapticSwitch.stylex';
+import {
+  CLICK_GUARD_WINDOW_MS,
+  disarmClickGuard,
+  isClickGuardArmed,
+  isExempt,
+  isUserAgentEvent,
+  startClickGuard,
+  withoutClickGuard,
+  __resetClickGuardForTest,
+  __setEventTrustForTest,
+} from './clickGuardCore';
 import {subscribeInput} from './inputStream';
-import {realmValue, sharedKey} from './sharedRealm';
 import {markTouchEndCancelled} from './touchEndMark';
 
-const readIsTrusted = (event: Event): boolean => event.isTrusted;
-
-// The guard's one trust read, registered like its state. jsdom never sends a
-// trusted event, so the unit tests name the events that stand in for the
-// browser's own.
-const trust = realmValue(sharedKey('click-guard-trust', 1), () => ({
-  read: readIsTrusted,
-}));
-
-/** Whether the browser sent `event`, not a page's `dispatchEvent` or `click()`. */
-function isUserAgentEvent(event: Event): boolean {
-  return trust.read(event);
-}
-
-/**
- * How long after a release the browser's click is still swallowed, in ms.
- * Browsers report it right after the release; the next `pointerdown`
- * disarms the guard first, so this bounds only a click that never comes.
- */
-export const CLICK_GUARD_WINDOW_MS = 400;
+export {
+  CLICK_GUARD_WINDOW_MS,
+  disarmClickGuard,
+  isClickGuardArmed,
+  withoutClickGuard,
+  __resetClickGuardForTest,
+  __setEventTrustForTest,
+};
 
 /** Options for {@link armClickGuard}. */
 export interface ClickGuardOptions {
@@ -120,52 +118,6 @@ export interface ClickGuardOptions {
   readonly staysArmedAfterTouchEnd?: boolean;
 }
 
-interface Guard {
-  readonly unsubscribers: (() => void)[];
-  timer: ReturnType<typeof setTimeout> | null;
-  /**
-   * After a cancelled touchend, the guard takes only the browser's own late
-   * events: a page's dispatched click still acts.
-   */
-  fromBrowserOnly: boolean;
-}
-
-/**
- * The click guard's state, registered, so a swizzled copy guards the same
- * clicks as the package.
- */
-const guardState = realmValue(sharedKey('click-guard', 1), () => ({
-  guards: new Map<Document, Guard>(),
-  /** The click listeners that stay, by window: the menu press model's. */
-  stayingClickListeners: new WeakMap<Window, () => void>(),
-  unguardedDepth: 0,
-}));
-const {guards, stayingClickListeners} = guardState;
-
-/** Listen for the next click on `view`'s capture phase; returns the stop. */
-function listenForClicks(view: Window): () => void {
-  return subscribeInput(
-    view,
-    'click',
-    event => {
-      const doc = view.document;
-      const guard = guards.get(doc);
-      if (guard == null || isExempt(event)) {
-        return;
-      }
-      if (guard.fromBrowserOnly && !isUserAgentEvent(event)) {
-        // A page's own click after a cancelled touchend: no tracked gesture
-        // is behind it, so it acts.
-        return;
-      }
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      disarmClickGuard(doc);
-    },
-    {cancels: true},
-  );
-}
-
 /** Swallow the browser's next click on `doc` (see the file header). */
 export function armClickGuard(
   doc: Document,
@@ -179,32 +131,11 @@ export function armClickGuard(
   }: ClickGuardOptions = {},
 ): void {
   const view = doc.defaultView;
-  if (view == null) {
+  const guard = startClickGuard(doc, staysInstalled);
+  if (view == null || guard == null) {
     return;
   }
-  disarmClickGuard(doc);
-  const guard: Guard = {unsubscribers: [], timer: null, fromBrowserOnly: false};
-  if (staysInstalled && !stayingClickListeners.has(view)) {
-    stayingClickListeners.set(view, listenForClicks(view));
-  }
-  if (!stayingClickListeners.has(view)) {
-    // The gesture host's arm: the click listener lasts while this guard does.
-    guard.unsubscribers.push(listenForClicks(view));
-  }
-  guards.set(doc, guard);
-  guard.unsubscribers.push(
-    // The next press is a new gesture: its click must never be eaten.
-    subscribeInput(view, 'pointerdown', () => disarmClickGuard(doc)),
-  );
-  const restartWindow = () => {
-    if (guard.timer != null) {
-      clearTimeout(guard.timer);
-    }
-    guard.timer = setTimeout(
-      () => disarmClickGuard(doc),
-      CLICK_GUARD_WINDOW_MS,
-    );
-  };
+  const {restartWindow} = guard;
   const takeLateMouse = () => {
     for (const type of ['mousedown', 'mouseup'] as const) {
       guard.unsubscribers.push(
@@ -296,64 +227,6 @@ export function endsTouch(
   return Array.from(changed).some(touch => touch.identifier === identifier);
 }
 
-/** Stop swallowing on `doc`; idempotent. */
-export function disarmClickGuard(doc: Document): void {
-  const guard = guards.get(doc);
-  if (guard == null) {
-    return;
-  }
-  guards.delete(doc);
-  if (guard.timer != null) {
-    clearTimeout(guard.timer);
-  }
-  for (const unsubscribe of guard.unsubscribers) {
-    unsubscribe();
-  }
-}
-
-/** Whether the guard on `doc` would swallow the next click. */
-export function isClickGuardArmed(doc: Document): boolean {
-  return guards.has(doc);
-}
-
-/**
- * Run `dispatch`, letting through every click it dispatches: a click the
- * caller reports itself after the gesture (a row's activation, a replayed or
- * retargeted click).
- */
-export function withoutClickGuard<T>(dispatch: () => T): T {
-  guardState.unguardedDepth++;
-  try {
-    return dispatch();
-  } finally {
-    guardState.unguardedDepth--;
-  }
-}
-
-/**
- * Tests only: names the events that stand in for the browser's own; `null`
- * restores the real read.
- */
-export function __setEventTrustForTest(
-  read: ((event: Event) => boolean) | null,
-): void {
-  trust.read = read ?? readIsTrusted;
-}
-
-/**
- * Test-only: disarm every guard between cases, and drop the current window's
- * staying click listener, as on a fresh page.
- */
-export function __resetClickGuardForTest(): void {
-  for (const doc of [...guards.keys()]) {
-    disarmClickGuard(doc);
-  }
-  if (typeof window !== 'undefined') {
-    stayingClickListeners.get(window)?.();
-    stayingClickListeners.delete(window);
-  }
-}
-
 /** Swallows a claimed touch's late `mousedown` or `mouseup`. */
 function swallowLateMouse(event: MouseEvent): void {
   if (isExempt(event)) {
@@ -361,11 +234,4 @@ function swallowLateMouse(event: MouseEvent): void {
   }
   event.preventDefault();
   event.stopImmediatePropagation();
-}
-
-function isExempt(event: MouseEvent): boolean {
-  if (event.detail === 0 || guardState.unguardedDepth > 0) {
-    return true;
-  }
-  return isHapticSwitch(event.target);
 }

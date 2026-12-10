@@ -13,7 +13,7 @@
  * SYNC: When modified, update browserClickWait.test.ts.
  */
 
-import {armClickGuard, withoutClickGuard} from './clickGuard';
+import {armNextClickGuard, withoutClickGuard} from './clickGuardCore';
 import {subscribeInput} from './inputStream';
 
 /**
@@ -128,6 +128,6 @@ export function clickAndReport(element: HTMLElement): boolean {
  * activates once.
  */
 export function clickForLift(element: HTMLElement): boolean {
-  armClickGuard(element.ownerDocument);
+  armNextClickGuard(element.ownerDocument);
   return withoutClickGuard(() => clickAndReport(element));
 }
