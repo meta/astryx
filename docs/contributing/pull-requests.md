@@ -126,8 +126,8 @@ The report reads only the local repository. It prints:
   cite or that the added lines route;
 - the global baseline claims that the linked components' review triggers route,
   read at the merge base;
-- the authored line count, with advice when the lines outside templates are
-  over the size guideline, and whether the change merges into the base;
+- the churn: the files, added lines and removed lines a person wrote, as an
+  observation, and whether the change merges into the base;
 - the findings for items i to l, each with its file and line, the rule, and
   the fix;
 - the checklist items that apply to this change, each with its reason.
@@ -257,13 +257,14 @@ in part, as it says) and lists each finding at its file and line.
   ([`architecture:knowledge-contracts`](../architecture/knowledge-contracts.md#dec-14--one-owner-approval-binds-a-pull-requests-spec-content)
   DEC-14). The description also reports `## Writing rubric results`
   ([Writing specification records](spec-writing.md)).
-- **h. Size (guideline).** Prefer pull requests under about 2,000 authored
-  lines, without lockfiles, snapshots, or generated files. A reviewer may
-  suggest a split when a smaller change would be easier to review. Size alone
-  is never a blocking finding. Templates under `packages/cli/assets/templates/`
-  may exceed this guideline, because each one is a complete example. For a
-  stacked pull request, pass `--base` the branch below it, so the count covers
-  only its own lines.
+- **h. Churn (observation).** The report shows the pull request's churn: the
+  files, added lines and removed lines a person wrote, without lockfiles,
+  snapshots, or generated files. A review or accept summary that shows size
+  shows this churn. Churn is an observation, never a finding, and size alone is
+  never a reason to split. A large churn is a smell: read the change for a
+  second intent or a tagalong, and split only for that. For a stacked pull
+  request, pass `--base` the branch below it, so the churn covers only its own
+  lines.
 - **i. Shared owners (automatic).** In Core source, an added resize observer,
   document or window listener, module-level warn-once set, or parent walk
   across shadow roots is a finding: call `observeResize`,
