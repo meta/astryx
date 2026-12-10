@@ -1183,14 +1183,23 @@ export async function warnIntegrationIssues(integrations, {iconSets} = {}) {
 
 /**
  * Discover + select the integration codemods that apply in the (from, to]
- * range. An integration whose codemods fail to load is SKIPPED (a definition
- * error is surfaced by the nudge, not a hard failure of the upgrade).
+ * range. An integration whose codemods fail to load (an invalid module or a
+ * duplicate id) contributes none of them, and gets one row in `failures`: the
+ * run reports the row as a codemod error, so it never looks complete.
  * @param {Array<import('../../foundation/integrations/integrations.mjs').LoadedIntegration>} integrations
  * @param {string} from
  * @param {string} to
+ * @param {{cwd?: string, failures?: Array<{file: string, codemod: string, error: string}>}} [options]
+ *   `failures` is filled while discovery goes; `cwd` names each row's codemods
+ *   folder relative to the project
  * @returns {Promise<Array<{version: string, codemods: import('../../authoring/codemod/type').CodemodEntry[]}>>}
  */
-export async function selectIntegrationCodemodsFor(integrations, from, to) {
+export async function selectIntegrationCodemodsFor(
+  integrations,
+  from,
+  to,
+  {cwd = process.cwd(), failures} = {},
+) {
   /** @type {Map<string, Array<import('../../authoring/codemod/type').CodemodEntry>>} */
   const integrationCodemodsByVersion = new Map();
   for (const integration of integrations) {
@@ -1206,8 +1215,14 @@ export async function selectIntegrationCodemodsFor(integrations, from, to) {
         if (existing) existing.push(...list);
         else integrationCodemodsByVersion.set(version, [...list]);
       }
-    } catch {
-      // Skip this integration's codemods (definition error); nudge above surfaces it.
+    } catch (err) {
+      failures?.push({
+        file:
+          path.relative(cwd, integration.codemods).split(path.sep).join('/') ||
+          '.',
+        codemod: integration.name ?? integration.__spec ?? 'integration',
+        error: err instanceof Error ? err.message : String(err),
+      });
     }
   }
   return /** @type {Array<{version: string, codemods: import('../../authoring/codemod/type').CodemodEntry[]}>} */ (

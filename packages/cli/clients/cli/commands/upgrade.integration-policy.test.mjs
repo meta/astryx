@@ -7,8 +7,8 @@
  * integration package with codemods) under a REPO-LOCAL temp dir so Vite
  * permits dynamic import of the config/integration modules (it blocks /tmp).
  * They assert:
- *   - a broken integration codemod definition is SKIPPED (warned), not a hard
- *     fail of the upgrade (reverses the previous policy);
+ *   - an integration whose codemods fail to load (an invalid module, a
+ *     duplicate id) fails the upgrade with ERR_CODEMOD_FAILED;
  *   - --skip-codemod excludes a named integration codemod.
  */
 
@@ -147,7 +147,7 @@ async function writePreviousAgentBlock(currentLine, previousLine) {
   return fs.readFileSync(path.join(tmpDir, 'AGENTS.md'), 'utf-8');
 }
 
-describe('upgrade integration error policy (skip + warn)', () => {
+describe('upgrade integration error policy', () => {
   it('leaves the existing block untouched when project config is invalid', async () => {
     fs.writeFileSync(
       path.join(tmpDir, 'package.json'),
@@ -411,10 +411,9 @@ describe('upgrade integration error policy (skip + warn)', () => {
     expect(agentDocs).not.toContain('Old guidance.');
   });
 
-  it('SKIPS a broken integration codemod instead of hard-failing the upgrade', async () => {
-    // A codemod module whose default export is not a valid codemod result —
-    // a DEFINITION error. The upgrade must NOT abort; it skips the broken
-    // integration's codemods and completes.
+  it('fails the upgrade when an integration codemod module is invalid', async () => {
+    // A DEFINITION error: the default export is not a codemod. The package
+    // runs none of its codemods, so the run must not report success.
     scaffoldIntegration({
       '0.2.0/bad.mjs': `export default { not: 'a codemod' };\n`,
     });
@@ -430,10 +429,62 @@ describe('upgrade integration error policy (skip + warn)', () => {
       'src',
     ]);
 
-    // Did NOT hard-fail: no error envelope, and it ran to a status/run result.
-    expect(result).not.toBeNull();
-    expect(result.error).toBeUndefined();
-    expect(exitCode).not.toBe(1);
+    expect(exitCode).toBe(1);
+    expect(result).toMatchObject({
+      code: 'ERR_CODEMOD_FAILED',
+      receipt: {
+        complete: false,
+        errors: [
+          {
+            file: 'node_modules/@acme/widgets/codemods',
+            codemod: '@acme/widgets',
+          },
+        ],
+      },
+    });
+  });
+
+  it('fails the upgrade when an integration reuses a codemod id across versions', async () => {
+    const rename = `export default { type: 'code', title: 'Drop foo', transform: (file) => file.source.replace(/foo/g, 'bar') };\n`;
+    scaffoldIntegration({
+      '0.2.0/drop-foo.mjs': rename,
+      '0.3.0/drop-foo.mjs': rename,
+    });
+    writeInstalledCore('0.3.0');
+    writeSource();
+
+    const result = await runJson([
+      '--json',
+      'upgrade',
+      '--from',
+      '0.1.0',
+      '--path',
+      'src',
+      '--apply',
+    ]);
+
+    expect(exitCode).toBe(1);
+    expect(result).toMatchObject({
+      code: 'ERR_CODEMOD_FAILED',
+      error: 'Upgrade completed with 1 codemod error.',
+      receipt: {
+        complete: false,
+        errorCode: 'ERR_CODEMOD_FAILED',
+        integrations: ['@acme/widgets'],
+        errors: [
+          {
+            file: 'node_modules/@acme/widgets/codemods',
+            codemod: '@acme/widgets',
+            error:
+              'Integration "@acme/widgets" reuses codemod id "drop-foo" across versions 0.2.0 and 0.3.0. Codemod ids must be unique within a package.',
+          },
+        ],
+      },
+    });
+    // The package's codemods never ran.
+    expect(fs.readFileSync(path.join(tmpDir, 'src', 'index.ts'), 'utf-8')).toBe(
+      'const foo = 1;\n',
+    );
   });
 
   it('runs a healthy integration codemod for an applicable range', async () => {

@@ -13,8 +13,9 @@
  * Project.load, so a core CONFIG codemod can repair an otherwise-invalid
  * config) → load config → discover + run INTEGRATION codemods → reconcile
  * ShadCN-copied compositions → post-codemod hooks → render + refresh agent docs
- * from final post-upgrade state. Integration DISCOVERY errors skip that
- * integration; execution errors abort before the agent-doc write.
+ * from final post-upgrade state. An integration whose codemods fail to load
+ * runs none of them and fails the run as a codemod error, as an execution
+ * error does; both abort before the agent-doc write.
  *
  * Core codemods ship inside the CLI, so a CLI older than the installed Core
  * has none for the releases after its own version. Every result past the
@@ -895,11 +896,15 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
   // programmatic/--json callers, i.e. the silent logger).
   await warnIntegrationIssues(integrations, {iconSets});
 
+  /** @type {Array<{file: string, codemod: string, error: string}>} */
+  const integrationLoadErrors = [];
   const integrationVersionGroups = await selectIntegrationCodemodsFor(
     integrations,
     currentVersion,
     targetVersion,
+    {cwd, failures: integrationLoadErrors},
   );
+  for (const {error} of integrationLoadErrors) logger.error(error);
   const hasIntegrationCodemods = integrationVersionGroups.some(
     g => g.codemods.length > 0,
   );
@@ -913,7 +918,11 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
     }
   }
 
-  if (versionManifests.length === 0 && !hasIntegrationCodemods) {
+  if (
+    versionManifests.length === 0 &&
+    !hasIntegrationCodemods &&
+    integrationLoadErrors.length === 0
+  ) {
     const registryResult = await reconcileCompositions();
     // No codemods in range — safe to render agent docs from current state.
     const agentDocsPlan = await prepareAgentDocsRefresh({
@@ -934,7 +943,11 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
     });
   }
 
-  if (totalTransforms === 0 && totalOptional === 0) {
+  if (
+    totalTransforms === 0 &&
+    totalOptional === 0 &&
+    integrationLoadErrors.length === 0
+  ) {
     const msg = `Codemod "${options.codemod}" not found. Use --list to see available codemods.`;
     logger.error(msg);
     logger.log('Aborted\n');
@@ -1016,6 +1029,7 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
   ];
   const mergedErrors = [
     ...(coreResult?.errors ?? []),
+    ...integrationLoadErrors,
     ...(integrationResult?.errors ?? []),
   ];
   let finalErrors = mergedErrors;
