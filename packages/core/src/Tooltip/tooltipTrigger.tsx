@@ -355,7 +355,9 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
   const interactionRef = useCallback(
     (el: HTMLElement | null) => {
       const layer = isLayerLoaded ? layerRef.current : null;
-      const key = layer ?? attachRecorder;
+      // The layer's trigger API is a new object each render, but its ref
+      // callbacks are stable, so they say whether the attachment changed.
+      const key = layer?.interactionRef ?? attachRecorder;
       return attachTrigger(interactionAttachmentRef, el, key, () => {
         if (layer == null) {
           return attachRecorder(el as HTMLElement);
@@ -376,15 +378,20 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
   const positionRef = useCallback(
     (el: HTMLElement | null) => {
       const layer = isLayerLoaded ? layerRef.current : null;
-      return attachTrigger(positionAttachmentRef, el, layer, () => {
-        if (layer == null) {
-          return null;
-        }
-        const detach = layer.positionRef(el);
-        return typeof detach === 'function'
-          ? detach
-          : () => layer.positionRef(null);
-      });
+      return attachTrigger(
+        positionAttachmentRef,
+        el,
+        layer?.positionRef,
+        () => {
+          if (layer == null) {
+            return null;
+          }
+          const detach = layer.positionRef(el);
+          return typeof detach === 'function'
+            ? detach
+            : () => layer.positionRef(null);
+        },
+      );
     },
     [isLayerLoaded],
   );

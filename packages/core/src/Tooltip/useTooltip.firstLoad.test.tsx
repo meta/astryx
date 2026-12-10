@@ -345,7 +345,22 @@ describe('useTooltip — first load', () => {
     rtl.fireEvent.mouseEnter(trigger());
     rtl.fireEvent.pointerMove(trigger(), {pointerType: 'mouse'});
     await settleLoad();
+    // After the load the layer holds the trigger; re-renders keep it attached.
+    const removeListener = vi.spyOn(
+      HTMLElement.prototype,
+      'removeEventListener',
+    );
     rerender(<ByHand tick={3} />);
+    rerender(<ByHand tick={4} />);
+    rerender(<ByHand tick={5} />);
+    expect(
+      removeListener.mock.calls.filter(
+        ([type], index) =>
+          type === 'pointerdown' &&
+          removeListener.mock.contexts[index] === trigger(),
+      ),
+    ).toHaveLength(0);
+    removeListener.mockRestore();
     tick(200);
     expect(onShow).toHaveBeenCalledTimes(1);
     expect(openTooltip()).toHaveTextContent('Helpful text');
