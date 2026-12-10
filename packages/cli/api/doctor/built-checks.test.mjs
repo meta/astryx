@@ -300,6 +300,54 @@ describe('built-color-scheme', () => {
     });
     expect(check('dist').scheme?.status).toBe('warn');
   });
+
+  it('passes when the root rule follows an @layer statement', () => {
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS +
+        CORE_CSS +
+        '@layer reset,astryx-base,astryx-theme;:where(html){color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+  });
+
+  it('passes when the root rule follows a @charset statement', () => {
+    write({
+      'dist/assets/index.css':
+        '@charset "UTF-8";' +
+        LIGHT_DARK_CSS +
+        CORE_CSS +
+        ':root{color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+  });
+
+  it('passes on a root declaration in a page style element', () => {
+    write({
+      'dist/index.html':
+        '<!doctype html><style>:root{color-scheme:light dark}</style>',
+      'dist/assets/index.css': LIGHT_DARK_CSS + CORE_CSS,
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+  });
+
+  it('warns when lowered CSS sits beside a page style scheme with no toggle', () => {
+    write({
+      'dist/index.html':
+        '<!doctype html><style>:root{color-scheme:light dark}</style>',
+      'dist/assets/index.css':
+        '@layer astryx-base{.x1a{display:flex}.x{background:var(--lightningcss-light, #fff) var(--lightningcss-dark, #000)}}',
+    });
+    expect(check('dist').scheme?.status).toBe('warn');
+  });
+
+  it('passes when a root rule sets the lowered toggles', () => {
+    write({
+      'dist/assets/index.css':
+        '@layer astryx-base{.x1a{display:flex}.x{background:var(--lightningcss-light, #fff) var(--lightningcss-dark, #000)}}:root{color-scheme:light dark;--lightningcss-light:#fff;--lightningcss-dark:#000}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+  });
 });
 
 describe('built-astryx-purity', () => {
