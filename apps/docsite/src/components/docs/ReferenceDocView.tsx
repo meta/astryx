@@ -5,39 +5,21 @@
 import {VStack} from '@astryxdesign/core/Layout';
 import {AnchorHeading} from './AnchorHeading';
 import {ContentBlockRenderer} from './ContentBlockRenderer';
-import {BestPracticesBlock} from './BestPracticesBlock';
+import {
+  BestPracticesBlock,
+  guidanceRow,
+  isGuidanceList,
+  type BestPracticesItem,
+} from './BestPracticesBlock';
 import {DocPageLayout} from './DocPageLayout';
 import {buildOutline, normalizeHeadingLevel} from './docOutline';
-import type {
-  DocImageSource,
-  DocListItem,
-  DocSection,
-} from '../../generated/docsRegistry';
+import type {DocSection} from '../../generated/docsRegistry';
 import type {ReactNode} from 'react';
 
 export type SectionOverrides = Record<
   string,
   (section: DocSection, id: string) => ReactNode
 >;
-
-function isGuidanceList(block: DocSection['content'][number] | undefined) {
-  return (
-    block?.type === 'list' && (block.style === 'do' || block.style === 'dont')
-  );
-}
-
-/** A do/don't item as the guidance table shows it: its text, and its picture. */
-function guidanceRow(guidance: boolean, item: DocListItem) {
-  return typeof item === 'string'
-    ? {guidance, description: item}
-    : {guidance, description: item.text, image: item.image};
-}
-
-type GuidanceRow = {
-  guidance: boolean;
-  description: string;
-  image?: DocImageSource;
-};
 
 function isBestPracticesSection(section: DocSection): boolean {
   return section.content.every(isGuidanceList);
@@ -50,7 +32,7 @@ function BestPracticesSection({
   section: DocSection;
   id: string;
 }) {
-  const items: GuidanceRow[] = [];
+  const items: BestPracticesItem[] = [];
   for (const block of section.content) {
     if (
       block.type === 'list' &&
@@ -121,7 +103,7 @@ export function ReferenceDocView({
                     if (isGuidanceList(section.content[blockIndex - 1])) {
                       return null;
                     }
-                    const items: GuidanceRow[] = [];
+                    const items: BestPracticesItem[] = [];
                     for (let j = blockIndex; j < section.content.length; j++) {
                       const run = section.content[j];
                       if (!isGuidanceList(run)) {

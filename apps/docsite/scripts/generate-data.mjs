@@ -2107,7 +2107,9 @@ async function generateDocsRegistry() {
 
   docTopics.sort((a, b) => a.topic.localeCompare(b.topic));
   // Each picture's file must be a still image of a known size, and every file
-  // in public/docs-images must be one a page shows; the build fails otherwise.
+  // in public/docs-images must be one a page shows, except a file name the
+  // repository's .gitignore lists (such as .DS_Store); the build fails
+  // otherwise.
   const docsImageSizes = collectDocImages(
     path.join(DOCSITE_ROOT, 'public'),
     docImageUses(docTopics),

@@ -7,7 +7,11 @@ import {CodeBlockRenderer} from './CodeBlock';
 import {TableBlock} from './TableBlock';
 import {ListBlock} from './ListBlock';
 import {DocImage} from './DocImage';
-import {BestPracticesBlock} from './BestPracticesBlock';
+import {
+  BestPracticesBlock,
+  guidanceRow,
+  isGuidanceList,
+} from './BestPracticesBlock';
 import {Heading} from '@astryxdesign/core/Text';
 import type {ContentBlock} from '../../generated/docsRegistry';
 
@@ -41,17 +45,13 @@ export function ContentBlockRenderer({block}: {block: ContentBlock}) {
       // A do or dont list with a picture shows as guidance rows, as a
       // guidance section does, so the picture is never dropped.
       if (
-        (block.style === 'do' || block.style === 'dont') &&
+        isGuidanceList(block) &&
         (block.items ?? []).some(item => typeof item !== 'string')
       ) {
         const guidance = block.style === 'do';
         return (
           <BestPracticesBlock
-            items={(block.items ?? []).map(item =>
-              typeof item === 'string'
-                ? {guidance, description: item}
-                : {guidance, description: item.text, image: item.image},
-            )}
+            items={(block.items ?? []).map(item => guidanceRow(guidance, item))}
           />
         );
       }

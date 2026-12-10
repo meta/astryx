@@ -8,13 +8,34 @@ import {Table, pixel} from '@astryxdesign/core/Table';
 import {VStack} from '@astryxdesign/core/Layout';
 import {MarkdownText} from '../MarkdownText';
 import {DocImage} from './DocImage';
-import type {DocImageSource} from '../../generated/docsRegistry';
+import type {
+  ContentBlock,
+  DocImageSource,
+  DocListItem,
+} from '../../generated/docsRegistry';
 
-interface BestPracticesItem {
+export interface BestPracticesItem {
   guidance: boolean;
   description: string;
   /** The item's own picture, shown below its text in its row. */
   image?: DocImageSource;
+}
+
+/** Whether a block is a do or dont list, which the guidance table shows. */
+export function isGuidanceList(block: ContentBlock | undefined) {
+  return (
+    block?.type === 'list' && (block.style === 'do' || block.style === 'dont')
+  );
+}
+
+/** A do/don't item as the guidance table shows it: its text, and its picture. */
+export function guidanceRow(
+  guidance: boolean,
+  item: DocListItem,
+): BestPracticesItem {
+  return typeof item === 'string'
+    ? {guidance, description: item}
+    : {guidance, description: item.text, image: item.image};
 }
 
 export function BestPracticesBlock({items}: {items: BestPracticesItem[]}) {
