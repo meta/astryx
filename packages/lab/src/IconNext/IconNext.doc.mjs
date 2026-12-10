@@ -27,7 +27,7 @@ export const docs = {
       name: 'variant',
       type: "IconVariant | 'outline' | 'filled' | 'duotone'",
       description:
-        "For a name: the theme's alternate artwork, as in Icon. For a glyph: the glyph variant. A variant the glyph does not ship draws its outline.",
+        "For a name: the theme's alternate artwork, as in Icon. For a glyph: the glyph variant. A variant the glyph does not ship draws its outline, with the same axes.",
       default: "'outline'",
     },
     {
@@ -54,7 +54,7 @@ export const docs = {
       name: 'axes',
       type: 'Record<string, number>',
       description:
-        "Glyph only. Values for the glyph's own axes, such as a battery level. Undeclared axes are ignored.",
+        "Glyph only. Values for the glyph's own axes, such as a battery level. Undeclared axes are ignored. When set, the value wording becomes the accessible name unless label is given.",
     },
     {
       name: 'color',
@@ -73,7 +73,7 @@ export const docs = {
       name: 'label',
       type: 'string',
       description:
-        'Accessible name, as in Icon. Omit it for a decorative icon.',
+        'Accessible name, as in Icon. Omit it for a decorative icon. A glyph given `axes` is named by its value wording (for example "Battery 60%") unless `label` is set; `label=""` keeps it decorative.',
     },
     {
       name: 'xstyle',
@@ -167,7 +167,8 @@ export const docsZh = {
     {
       name: 'label',
       type: 'string',
-      description: '无障碍名称，与 Icon 相同。装饰性图标请省略。',
+      description:
+        '无障碍名称，与 Icon 相同。装饰性图标请省略。传入 `axes` 的字形会以其数值文字（例如 "Battery 60%"）命名，除非设置了 `label`；`label=""` 保持装饰性。',
     },
     {
       name: 'xstyle',
@@ -214,7 +215,8 @@ export const docsDense = {
     axes: "Glyph: values of the glyph's own axes.",
     color: 'Colour role, as Icon.',
     size: 'Size, as Icon; glyph geometry made for that px size.',
-    label: 'Accessible name; omit when decorative.',
+    label:
+      'Accessible name; omit when decorative. With axes, a glyph is named by its value unless label is set; label="" stays decorative.',
     xstyle: 'StyleX styles, as Icon.',
   },
 };

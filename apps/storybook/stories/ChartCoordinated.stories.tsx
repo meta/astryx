@@ -143,7 +143,11 @@ export const CoordinatedViews: StoryObj = {
         {/* Bar chart — reacts to brush */}
         <Stack direction="vertical" gap={1}>
           <Text type="label">Average MPG by Origin (filtered)</Text>
-          <Chart data={barData} xKey="origin" yKeys={['avgMpg']} height={200}>
+          <Chart
+            data={barData}
+            xKey="origin"
+            yKeys={['avgMpg']}
+            height={200}>
             <ChartGrid horizontal />
             <ChartAxis position="bottom" />
             <ChartAxis position="left" />

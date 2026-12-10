@@ -157,6 +157,13 @@ describe('icon sets', () => {
     expect(weightStep(bold).deltas).toEqual([]);
   });
 
+  it('the pixel grid draws a duotone glyph from its base master', () => {
+    for (const set of [S.standard, S.mono]) {
+      const svg = S.render(set, bell, {variant: 'duotone', pixelGrid: 12}).svg;
+      expect(svg).toMatch(/<path d="[^"]+"/);
+    }
+  });
+
   it('a glyph can add its own deltas at given axis values', () => {
     const g: SetGlyph = {
       ...bellWithMaster,

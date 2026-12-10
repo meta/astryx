@@ -259,6 +259,13 @@ describe('modifiers', () => {
     );
   });
 
+  it('every modifier applies to a duotone glyph, the level fill included', () => {
+    for (const modifier of ['slash', 'badge', 'plus', 'level']) {
+      const out = run('battery', modifier, {variant: 'duotone', level: 0.5});
+      expect(out.svg).toMatch(/<path /);
+    }
+  });
+
   it('the level fill is at least one stroke thick; its gap is the base stroke unless clamped and flagged', () => {
     expect(run('battery', 'level', {weight: 0}).flags).toEqual([]);
     for (const size of [16, 20, 24]) {

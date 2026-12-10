@@ -107,6 +107,15 @@ describe('IconNext', () => {
     );
     expect(filled).not.toEqual(outline);
     expect(missing).toEqual(outline);
+    const missingBold = pathData(
+      render(<IconNext icon={heart} variant="sketch" weight={700} size="lg" />)
+        .container,
+    );
+    const outlineBold = pathData(
+      render(<IconNext icon={heart} weight={700} size="lg" />).container,
+    );
+    expect(missingBold).toEqual(outlineBold);
+    expect(missingBold).not.toEqual(outline);
   });
 
   it('draws crisp cells on the pixel grid', () => {
@@ -173,6 +182,28 @@ describe('IconNext', () => {
     );
     const house = topoiconGlyphs(bytes).house!;
     expect(house.axes).toBeDefined();
+    // Without axes the glyph stays decorative, as an Icon without a label.
+    expect(
+      svgOf(
+        render(<IconNext icon={house} variant="filled" />).container,
+      ).getAttribute('aria-hidden'),
+    ).toBe('true');
+    expect(
+      svgOf(
+        render(
+          <IconNext
+            icon={house}
+            variant="filled"
+            axes={{level: 0.5}}
+            label=""
+          />,
+        ).container,
+      ).getAttribute('aria-hidden'),
+    ).toBe('true');
+    // A glyph without an outline draws its first variant by default.
+    expect(
+      pathData(render(<IconNext icon={house} />).container).length,
+    ).toBeGreaterThan(0);
     const svg = svgOf(
       render(<IconNext icon={house} variant="filled" axes={{level: 0.5}} />)
         .container,

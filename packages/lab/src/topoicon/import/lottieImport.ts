@@ -487,6 +487,12 @@ export interface CompileResult {
 const LINE_CAPS = ['butt', 'butt', 'round', 'square'];
 const LINE_JOINS = ['miter', 'miter', 'round', 'bevel'];
 
+/** Keeps file values out of markup. */
+function positiveNumber(value: unknown, fallback: number): number {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
 /**
  * Compiles a Lottie animation to SVG markup at the rest frame plus CSS:
  * transforms, opacity, trim paths (as stroke-dasharray and offset), colour
@@ -1105,10 +1111,10 @@ export function compile(
       cls +
       ' .tl-morph{display:none}}',
   );
-  const W = json.w || 24;
-  const H = json.h || 24;
+  const W = positiveNumber(json.w, 24);
+  const H = positiveNumber(json.h, 24);
   // Accessibility: one labelled element (role img and title), or hidden when decorative.
-  const size = o.size || 24;
+  const size = positiveNumber(o.size, 24);
   const a11y = o.title
     ? ' role="img" aria-label="' +
       escapeXml(o.title) +
