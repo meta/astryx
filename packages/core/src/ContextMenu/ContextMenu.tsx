@@ -410,6 +410,9 @@ export function ContextMenu({
   const openingGestureRef = useRef<number | null>(null);
 
   const [isOpen, setIsOpen] = useState(false);
+  // The sheet did not download: the next right-click or long press shows the
+  // browser's own menu, and the one after it asks for the sheet again.
+  const [isSheetUnavailable, setIsSheetUnavailable] = useState(false);
   // An open from the trigger moves focus into the menu once it shows: a frame
   // after the show, which for a first open comes as its layer attaches.
   const focusOnShowRef = useRef(false);
@@ -674,6 +677,10 @@ export function ContextMenu({
       if (isDisabled) {
         return;
       }
+      if (isSheetUnavailable) {
+        setIsSheetUnavailable(false);
+        return;
+      }
       e.preventDefault();
       const rect = getAnchorBaseRect();
       // A keyboard-initiated contextmenu (Shift+F10 / the Menu key) fires a
@@ -704,7 +711,7 @@ export function ContextMenu({
           : null;
       openAtLocalPoint(localX, localY, e.currentTarget as HTMLElement);
     },
-    [isDisabled, openAtLocalPoint, getAnchorBaseRect],
+    [isDisabled, isSheetUnavailable, openAtLocalPoint, getAnchorBaseRect],
   );
 
   // Touch long-press invocation (menus-8). iOS Safari never synthesizes a
@@ -964,6 +971,7 @@ export function ContextMenu({
         <SheetForContent
           isOpen={isOpen}
           onOpenChange={updateOpenState}
+          onLoadFailure={() => setIsSheetUnavailable(true)}
           label={sheetLabel}>
           {renderedBottomSheetContent}
         </SheetForContent>

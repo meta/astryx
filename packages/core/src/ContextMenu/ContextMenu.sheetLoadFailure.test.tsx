@@ -1,0 +1,99 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * @file ContextMenu.sheetLoadFailure.test.tsx
+ * @input A bottom-sheet ContextMenu whose sheet module fails to import, beside
+ *   a sibling, with a spy on its open-state callback
+ * @output Tests that the failed import keeps the page, reports no close for a
+ *   sheet that never opened, gives the next right-click to the browser's own
+ *   menu, and that the right-click after it asks for the sheet again and opens
+ *   it once the import succeeds
+ * @position Core tests; validates ContextMenu.tsx with
+ *   DropdownMenu/lazyMenuBottomSheet.ts and utils/lazySurface.ts
+ */
+
+import {afterEach, beforeEach, expect, it, vi} from 'vitest';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import {__resetDevWarnings} from '../utils/devWarning';
+
+const sheetImport = vi.hoisted(() => ({fail: true, calls: 0}));
+
+vi.mock('../DropdownMenu/MenuBottomSheet', async importOriginal => {
+  sheetImport.calls += 1;
+  if (sheetImport.fail) {
+    throw new TypeError('Failed to fetch dynamically imported module');
+  }
+  return importOriginal();
+});
+
+const {ContextMenu} = await import('./ContextMenu');
+
+const settle = async () => {
+  await act(async () => {
+    await new Promise(resolve => setTimeout(resolve, 50));
+  });
+};
+
+beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = vi.fn(function (
+    this: HTMLDialogElement,
+  ) {
+    this.setAttribute('open', '');
+  });
+  HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
+    this.removeAttribute('open');
+  });
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  __resetDevWarnings();
+});
+
+it('gives the next right-click to the browser after a failed sheet import, then asks again', async () => {
+  const onOpenChange = vi.fn<(isOpen: boolean) => void>();
+  render(
+    <main>
+      <p>Sibling</p>
+      <ContextMenu
+        presentation="bottom-sheet"
+        label="Row actions"
+        onOpenChange={onOpenChange}
+        menuContent={<button type="button">Custom action</button>}>
+        <div>Right-click me</div>
+      </ContextMenu>
+    </main>,
+  );
+  // The closed sheet renders after mount; its import fails under the test
+  // transform within a few seconds.
+  await waitFor(
+    () => {
+      expect(console.warn).toHaveBeenCalled();
+    },
+    {timeout: 20_000},
+  );
+  expect(screen.getByText('Sibling')).toBeTruthy();
+  expect(onOpenChange).not.toHaveBeenCalled();
+
+  const trigger = screen.getByText('Right-click me');
+  // fireEvent returns false when a handler prevented the default.
+  expect(fireEvent.contextMenu(trigger)).toBe(true);
+  await settle();
+  expect(screen.queryByRole('dialog')).toBeNull();
+
+  const failedCalls = sheetImport.calls;
+  sheetImport.fail = false;
+  expect(fireEvent.contextMenu(trigger)).toBe(false);
+  expect(await screen.findByRole('dialog', {}, {timeout: 20_000})).toBeTruthy();
+  expect(sheetImport.calls).toBeGreaterThan(failedCalls);
+});

@@ -1,0 +1,111 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * @file lazySurface.ts
+ * @input A function that imports a surface's component on demand
+ * @output Exports `lazySurface`, a lazy component that loads again after a
+ *   failed import, and `LazySurfaceBoundary`, which shows a surface's fallback
+ *   when its import fails instead of passing the failure up
+ * @position Internal utility for the surfaces that load through `React.lazy`.
+ *   A failed lazy load throws while React renders. With no boundary, the error
+ *   reaches the root, and React unmounts the whole app.
+ */
+
+import {
+  Component,
+  createElement,
+  lazy,
+  Suspense,
+  type ComponentType,
+  type ReactNode,
+} from 'react';
+import {warnOnce} from './devWarning';
+
+// Each failed import of a `lazySurface`, with the function that lets it load
+// again. Only these errors are caught; an error while the surface renders is not.
+const retries = new WeakMap<object, () => void>();
+
+/**
+ * A component that loads its module on first render, as `React.lazy` does.
+ * The surface keeps a failed import until a `LazySurfaceBoundary` has caught
+ * it, so React's own retry of the render sees the same failure instead of
+ * starting another download. After that, the next render imports again.
+ */
+export function lazySurface<T extends ComponentType<never>>(
+  load: () => Promise<{default: T}>,
+): T {
+  let current: ComponentType<object>;
+  const importSurface = (async () =>
+    load().catch((error: unknown) => {
+      retries.set(error as object, create);
+      throw error;
+    })) as unknown as () => Promise<{default: ComponentType<object>}>;
+  const create = () => (current = lazy(importSurface));
+  create();
+  return ((props: object) => createElement(current, props)) as unknown as T;
+}
+
+interface LazySurfaceBoundaryProps {
+  /** The component the development warning names. */
+  component: string;
+  /** Shows while the surface loads and after its import fails. */
+  fallback?: ReactNode;
+  /**
+   * After a failed import, a change to a truthy value (the next open or
+   * intent) renders the surface again, so it imports again.
+   */
+  resetKey?: unknown;
+  /** Called when the import fails. */
+  onLoadFailure?: () => void;
+  children?: ReactNode;
+}
+
+/**
+ * Renders a `lazySurface` in Suspense. When its import fails, it shows the
+ * fallback, calls `onLoadFailure`, warns once in development builds, and keeps
+ * the rest of the page mounted. Any other error passes up the tree.
+ */
+export class LazySurfaceBoundary extends Component<
+  LazySurfaceBoundaryProps,
+  {failure?: [unknown]}
+> {
+  state: {failure?: [unknown]} = {};
+
+  static getDerivedStateFromError(error: unknown) {
+    return {failure: [error]};
+  }
+
+  componentDidCatch(error: unknown): void {
+    const retry = retries.get(error as object);
+    if (retry) {
+      retry();
+      if (process.env.NODE_ENV !== 'production') {
+        warnOnce(
+          `lazy-surface:${this.props.component}`,
+          this.props.component,
+          'Part of this component did not load, so it is not shown.',
+        );
+      }
+      this.props.onLoadFailure?.();
+    }
+  }
+
+  componentDidUpdate(previous: LazySurfaceBoundaryProps): void {
+    const {resetKey} = this.props;
+    if (this.state.failure && resetKey && previous.resetKey !== resetKey) {
+      this.setState({failure: undefined});
+    }
+  }
+
+  render(): ReactNode {
+    const {failure} = this.state;
+    const {fallback} = this.props;
+    if (!failure) {
+      return createElement(Suspense, {fallback}, this.props.children);
+    }
+    if (!retries.has(failure[0] as object)) {
+      throw failure[0];
+    }
+    return fallback;
+  }
+}

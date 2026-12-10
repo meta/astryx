@@ -790,9 +790,10 @@ const LazyTokenizerBottomSheet = lazySurface(async () =>
  * would leave server markup incomplete and abort hydration. The closed sheet
  * has no visible markup, so it first renders right after hydration.
  */
-function TokenizerSheetHost<T extends SearchableItem>(
-  props: TokenizerBottomSheetProps<T>,
-) {
+function TokenizerSheetHost<T extends SearchableItem>({
+  onLoadFailure,
+  ...props
+}: TokenizerBottomSheetProps<T> & {onLoadFailure: () => void}) {
   const isHydrating = useIsHydrating();
   if (isHydrating) {
     return null;
@@ -806,7 +807,10 @@ function TokenizerSheetHost<T extends SearchableItem>(
     <LazySurfaceBoundary
       component="Tokenizer"
       resetKey={props.isOpen}
-      onLoadFailure={() => props.onOpenChange(false)}>
+      onLoadFailure={() => {
+        props.onOpenChange(false);
+        onLoadFailure();
+      }}>
       <Sheet {...props} />
     </LazySurfaceBoundary>
   );
@@ -2435,6 +2439,7 @@ export function Tokenizer<T extends SearchableItem>({
             <TokenizerSheetHost
               isOpen={isSheetOpen}
               onOpenChange={setIsSheetOpen}
+              onLoadFailure={() => setIsSheetPresented(false)}
               finalFocusRef={triggerRef}
               initialQuery={sheetInitialQuery}
               label={label}

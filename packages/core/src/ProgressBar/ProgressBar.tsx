@@ -34,7 +34,8 @@ import {mergeProps} from '../utils';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import type {BaseProps} from '../BaseProps';
 import {themeProps} from '../utils/themeProps';
-import {lazySurface, LazySurfaceBoundary} from '../utils/lazySurface';
+import {lazySurface} from '../utils/lazySurface';
+import {ProgressBarMarkWithTooltip} from './ProgressBarMarkWithTooltip';
 import {VisuallyHidden} from '../VisuallyHidden';
 import type {ProgressBarVariantMap} from './index';
 import {formatMotionRoleValue} from '../motion/roles';
@@ -696,16 +697,16 @@ export function ProgressBar({
         {/* Marks overlay the fill but live outside the semantic progressbar.
           Their Tooltip descriptions remain independently reachable on focus. */}
         {resolvedMarks.map(mark => {
-          // The tick element. It is both the Tooltip's anchor and the Suspense
+          // The tick element. It is both the Tooltip's anchor and the
           // fallback shown while the lazy Tooltip chunk loads, so the tick is
           // always visible and the tooltip attaches once ready. The list `key`
-          // lives on the mapped <Suspense>, not here.
+          // lives on the mapped mark, not here.
           //
           // `placement` is reflected as `data-placement` (and a class) so a
           // theme can style the two cases separately on the
           // `progress-bar-mark` target; `variant` mirrors the fill's variant
           // for the same reason.
-          const markEl = (
+          const renderMark = (retryTooltip?: () => void) => (
             <span
               role="img"
               aria-label={mark.label}
@@ -726,17 +727,18 @@ export function ProgressBar({
                 ),
               )}
               style={{insetInlineStart: `${mark.pct}%`}}
+              {...(retryTooltip
+                ? {onPointerEnter: retryTooltip, onFocus: retryTooltip}
+                : null)}
             />
           );
           return (
-            <LazySurfaceBoundary
+            <ProgressBarMarkWithTooltip
               key={`${mark.value}:${mark.label}`}
-              component="ProgressBar"
-              fallback={markEl}>
-              <LazyProgressBarMarkTooltip content={mark.label}>
-                {markEl}
-              </LazyProgressBarMarkTooltip>
-            </LazySurfaceBoundary>
+              label={mark.label}
+              renderMark={renderMark}
+              Tooltip={LazyProgressBarMarkTooltip}
+            />
           );
         })}
       </div>

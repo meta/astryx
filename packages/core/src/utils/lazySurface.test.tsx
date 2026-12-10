@@ -2,26 +2,42 @@
 
 /**
  * @file lazySurface.test.tsx
- * @input lazySurface components whose load fails once, inside a
- *   LazySurfaceBoundary, beside a sibling; and a Timestamp whose details card
- *   fails to load
- * @output Tests that a failed load shows the fallback and keeps the rest of the
- *   tree mounted, warns once, loads again on a new resetKey, and passes an
- *   error that is not a failed load up the tree; and that a Timestamp whose
- *   card fails to load keeps its text and the app around it
- * @position Unit test of utils/lazySurface (component-import-boundaries INV6)
+ * @input lazySurface components whose import fails once, inside a
+ *   LazySurfaceBoundary, beside a sibling; a Timestamp whose details card and a
+ *   ProgressBar whose mark tooltip fail to import
+ * @output Tests that a failed import shows the fallback and keeps the rest of
+ *   the tree mounted, warns once, closes its host and imports again on the next
+ *   open or in a new boundary, and passes a render error up the tree; and that
+ *   the Timestamp and the ProgressBar keep their text and mark and import again
+ *   on the next hover or focus
+ * @position Unit test of utils/lazySurface
  */
 
 import {Component, type ReactNode} from 'react';
-import {act, render, screen} from '@testing-library/react';
+import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {lazySurface, LazySurfaceBoundary} from './lazySurface';
 import {__resetDevWarnings} from './devWarning';
 
-vi.mock('../Timestamp/TimestampHoverCard', () => {
-  throw new TypeError(
-    'Failed to fetch dynamically imported module: https://example.com/assets/TimestampHoverCard-a1b2.js',
-  );
+const imports = vi.hoisted(() => ({
+  card: {fail: true, calls: 0},
+  tooltip: {fail: true, calls: 0},
+}));
+
+vi.mock('../Timestamp/TimestampHoverCard', async importOriginal => {
+  imports.card.calls += 1;
+  if (imports.card.fail) {
+    throw new TypeError('Failed to fetch dynamically imported module');
+  }
+  return importOriginal();
+});
+
+vi.mock('../ProgressBar/ProgressBarMarkTooltip', async importOriginal => {
+  imports.tooltip.calls += 1;
+  if (imports.tooltip.fail) {
+    throw new TypeError('Importing a module script failed.');
+  }
+  return importOriginal();
 });
 
 const flush = async () => {
@@ -59,29 +75,7 @@ describe('LazySurfaceBoundary', () => {
     expect(screen.getByText('Plain')).toBeTruthy();
     expect(screen.queryByText('Loaded')).toBeNull();
     expect(warn).toHaveBeenCalledTimes(1);
-    expect(String(warn.mock.calls[0]?.[0])).toContain('could not load');
-  });
-
-  it('loads the surface again when resetKey changes', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    const load = vi
-      .fn<() => Promise<{default: typeof Surface}>>()
-      .mockRejectedValueOnce(new TypeError('Importing a module script failed.'))
-      .mockResolvedValue({default: Surface});
-    const Lazy = lazySurface(load);
-    const tree = (intent: number) => (
-      <LazySurfaceBoundary component="Example" resetKey={intent}>
-        <Lazy label="Loaded" />
-      </LazySurfaceBoundary>
-    );
-    const {rerender} = render(tree(0));
-    await flush();
-    expect(screen.queryByText('Loaded')).toBeNull();
-    rerender(tree(1));
-    await flush();
-    expect(screen.getByText('Loaded')).toBeTruthy();
-    expect(load).toHaveBeenCalledTimes(2);
+    expect(String(warn.mock.calls[0]?.[0])).toContain('did not load');
   });
 
   it('closes its host on a failed download, and the next open downloads again', async () => {
@@ -140,38 +134,7 @@ describe('LazySurfaceBoundary', () => {
     expect(load).toHaveBeenCalledTimes(2);
   });
 
-  it('passes a module that throws while it runs up the tree', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    class Outer extends Component<{children: ReactNode}, {caught: string}> {
-      state = {caught: ''};
-      static getDerivedStateFromError(error: Error) {
-        return {caught: error.message};
-      }
-      render(): ReactNode {
-        return this.state.caught ? (
-          <p>Outer caught: {this.state.caught}</p>
-        ) : (
-          this.props.children
-        );
-      }
-    }
-    const Lazy = lazySurface<typeof Surface>(async () => {
-      throw new ReferenceError('window is not defined');
-    });
-    render(
-      <Outer>
-        <LazySurfaceBoundary component="Example">
-          <Lazy label="Loaded" />
-        </LazySurfaceBoundary>
-      </Outer>,
-    );
-    await flush();
-    expect(
-      screen.getByText('Outer caught: window is not defined'),
-    ).toBeTruthy();
-  });
-
-  it('passes an error that is not a failed load up the tree', async () => {
+  it('passes an error while the loaded surface renders up the tree', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     class Outer extends Component<{children: ReactNode}, {caught: string}> {
       state = {caught: ''};
@@ -202,8 +165,8 @@ describe('LazySurfaceBoundary', () => {
   });
 });
 
-describe('a Timestamp whose details card fails to load', () => {
-  it('keeps its text and the app around it', async () => {
+describe('a surface that fails to import inside a component', () => {
+  it('keeps the Timestamp and the app around it, and imports again on the next hover', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const {Timestamp} = await import('../Timestamp/Timestamp');
@@ -216,6 +179,39 @@ describe('a Timestamp whose details card fails to load', () => {
     await flush();
     await flush();
     expect(screen.getByText('Sibling')).toBeTruthy();
-    expect(document.querySelector('time')).not.toBeNull();
+    const time = document.querySelector('time');
+    expect(time).not.toBeNull();
+    const failedCalls = imports.card.calls;
+    imports.card.fail = false;
+    fireEvent.pointerEnter(time!);
+    await waitFor(() => {
+      expect(imports.card.calls).toBeGreaterThan(failedCalls);
+    });
+  });
+
+  it('keeps the ProgressBar mark, and imports the tooltip again on the next focus', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const {ProgressBar} = await import('../ProgressBar/ProgressBar');
+    render(
+      <main>
+        <p>Sibling</p>
+        <ProgressBar
+          label="Upload"
+          value={40}
+          marks={[{value: 50, label: 'Halfway'}]}
+        />
+      </main>,
+    );
+    await flush();
+    await flush();
+    expect(screen.getByText('Sibling')).toBeTruthy();
+    const mark = screen.getByRole('img', {name: 'Halfway'});
+    const failedCalls = imports.tooltip.calls;
+    imports.tooltip.fail = false;
+    fireEvent.focus(mark);
+    await waitFor(() => {
+      expect(imports.tooltip.calls).toBeGreaterThan(failedCalls);
+    });
   });
 });

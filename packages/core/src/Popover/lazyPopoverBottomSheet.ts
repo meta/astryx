@@ -4,7 +4,8 @@
 
 /**
  * @file lazyPopoverBottomSheet.ts
- * @input Uses React lazy and Suspense, useIsHydrating and BottomSheet
+ * @input Uses lazySurface and LazySurfaceBoundary, useIsHydrating and
+ *   BottomSheet
  * @output Exports `PopoverBottomSheet`, a BottomSheet that loads on its first
  *   render, and `preloadPopoverBottomSheet`, which loads it without rendering
  * @position Internal to Popover: the surface of its bottom-sheet presentation
@@ -14,7 +15,8 @@
  * popovers stay anchored, as DropdownMenu's sheet does
  * (DropdownMenu/lazyMenuBottomSheet.ts). It renders nothing until the module
  * loads, and nothing on the server or in the render that hydrates server HTML
- * (spec:AST-013 FR9); the closed sheet has no visible markup.
+ * (spec:AST-013 FR9); the closed sheet has no visible markup. A failed import
+ * keeps the page and closes an open sheet; the next open imports it again.
  */
 
 import {createElement, type ComponentProps, type ReactElement} from 'react';
@@ -49,7 +51,11 @@ export function PopoverBottomSheet(
     {
       component: 'Popover',
       resetKey: props.isOpen,
-      onLoadFailure: () => props.onOpenChange?.(false),
+      onLoadFailure: () => {
+        if (props.isOpen) {
+          props.onOpenChange?.(false);
+        }
+      },
     },
     createElement(LazyBottomSheet, props),
   );

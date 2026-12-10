@@ -317,9 +317,10 @@ const SHEET_EDITORS: PowerSearchSheetEditors = {
  * would leave server markup incomplete and abort hydration. The closed flow
  * has no visible markup, so it first renders right after hydration.
  */
-function PowerSearchSheetHost(
-  props: Omit<PowerSearchBottomSheetProps, 'editors'>,
-) {
+function PowerSearchSheetHost({
+  onLoadFailure,
+  ...props
+}: Omit<PowerSearchBottomSheetProps, 'editors'> & {onLoadFailure: () => void}) {
   const isHydrating = useIsHydrating();
   if (isHydrating) {
     return null;
@@ -328,7 +329,10 @@ function PowerSearchSheetHost(
     <LazySurfaceBoundary
       component="PowerSearch"
       resetKey={props.isOpen}
-      onLoadFailure={() => props.onOpenChange(false)}>
+      onLoadFailure={() => {
+        props.onOpenChange(false);
+        onLoadFailure();
+      }}>
       <LazyPowerSearchBottomSheet {...props} editors={SHEET_EDITORS} />
     </LazySurfaceBoundary>
   );
@@ -1762,6 +1766,7 @@ export function PowerSearch({
           <PowerSearchSheetHost
             isOpen={isSheetOpen}
             onOpenChange={setIsSheetOpen}
+            onLoadFailure={() => setIsSheetPresented(false)}
             finalFocusRef={triggerRef}
             resultCountText={resultCountText}
             config={config}
