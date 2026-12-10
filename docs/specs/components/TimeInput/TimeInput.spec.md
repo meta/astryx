@@ -301,7 +301,7 @@ TimeInput applies `spec:AST-043`, `family:input-fields`, and `spec:AST-085`.
 ### DEC-1 — The sheet field opens by key, ArrowUp included
 
 **Reference:** `component:TimeInput/DEC-1`
-**Decider:** `imdreamrunner`, `2026-12-09`
+**Decider:** pending owner approval
 
 The focused sheet field opens the sheet with the opener keys, and the clock
 button stays out of the tab order. A time field steps in both directions, and a
