@@ -2,7 +2,7 @@
 
 'use client';
 
-import {useCallback, use} from 'react';
+import {useCallback, use, type ComponentType} from 'react';
 import {createRoot, type Root} from 'react-dom/client';
 import {dataAttr} from '../naming';
 import {ToastContext, type ToastContextValue} from './ToastContext';
@@ -10,7 +10,9 @@ import type {ToastViewport as ToastViewportComponent} from './ToastViewport';
 import {
   createToastQueue,
   findToastNamesake,
+  readToastHost,
   ToastQueueConnector,
+  type ToastHostProps,
   type ToastQueue,
 } from '../Layer/toastHost';
 import {ThemeNestingContext} from '../theme/Theme';
@@ -54,14 +56,12 @@ async function importViewport(): Promise<{
 
 // The viewport load's state, one per React for every copy of Core, as the
 // fallback is: the toasts shown while no viewport serves this React, with the
-// toast context that holds each one, the next try after a failed load, and
-// the viewport a copy on this React loaded.
+// toast context that holds each one, and the next try after a failed load.
 const viewportLoad = sharedForReact('toast/use-toast/viewport-load', 1, () => ({
   waiting: new Map<string, {entry: ToastEntry; context: ToastContextValue}>(),
   retryTimer: null as ReturnType<typeof setTimeout> | null,
   retryIndex: 0,
   isWaitingForOnline: false,
-  viewport: null as typeof ToastViewportComponent | null,
 }));
 const waitingForViewport = viewportLoad.waiting;
 
@@ -83,7 +83,7 @@ const viewportModule = createModuleLoader(importViewport, {
 });
 
 function renderFallbackViewport(
-  ToastViewport: typeof ToastViewportComponent,
+  ToastViewport: ComponentType<ToastHostProps>,
 ): void {
   const {root, queue} = fallback;
   if (root == null || queue == null || fallback.isRendered === true) {
@@ -109,12 +109,7 @@ function preloadViewportWhenIdle(): void {
     return;
   }
   const preload = () => {
-    viewportModule
-      .load()
-      .then(({ToastViewport}) => {
-        viewportLoad.viewport ??= ToastViewport;
-      })
-      .catch(() => {});
+    viewportModule.load().catch(() => {});
   };
   const whenIdle = () => {
     if (typeof window.requestIdleCallback === 'function') {
@@ -167,12 +162,11 @@ function retryViewportLater(): void {
 function requestViewport(): void {
   void viewportModule.tryLoad().then(isLoaded => {
     const loaded = viewportModule.loaded();
-    if (isLoaded && loaded != null) {
-      viewportLoad.viewport ??= loaded.ToastViewport;
-    }
-    // Another copy's viewport also serves this React's queues, so a copy
-    // whose own chunk failed still shows its toasts as cards.
-    const {viewport} = viewportLoad;
+    // Any copy of Core on this React, a released one too, registers its
+    // viewport as it loads, and that viewport serves this React's queues. So
+    // a copy whose own chunk failed still shows its toasts as cards.
+    const viewport =
+      isLoaded && loaded != null ? loaded.ToastViewport : readToastHost();
     if (viewport != null) {
       waitingForViewport.clear();
       clearPlainToasts();
@@ -312,7 +306,7 @@ export function useToast(): ShowToastFn {
           : null),
       };
       ctx.addToast(entry);
-      if (viewportLoad.viewport == null) {
+      if (viewportModule.loaded() == null && readToastHost() == null) {
         // A waiting toast meets a namesake as its queue does: an ignored one
         // never waits, and an overwrite takes the old one's place.
         const held = [...waitingForViewport.values()]

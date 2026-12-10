@@ -5,8 +5,9 @@
  * @input Two copies of useToast on one page: two copies of Core on one React,
  *   or two Reacts, with the toast viewport chunk failing for one of them
  * @output Proves a toast shows once: a copy whose chunk failed shows its toast
- *   in the viewport another copy on its React loaded, and one React's waiting
- *   toast never shows in another React's plain fallback
+ *   in the viewport another copy on its React loaded or registered (a released
+ *   copy too), and one React's waiting toast never shows in another React's
+ *   plain fallback
  * @position Unit tests for useToast.tsx's per-React load state. Each test
  *   reloads the modules, so every copy starts fresh.
  */
@@ -55,6 +56,9 @@ type UseToast = typeof useToastFn;
  * keeps state apart from every other copy, also from earlier tests.
  */
 function asNewReact(): void {
+  // Modules loaded before this, such as the reset in beforeEach, see the
+  // real React.
+  vi.resetModules();
   let wrapped: typeof ReactModule | null = null;
   vi.doMock('react', async importOriginal => {
     const react = await importOriginal<typeof ReactModule>();
@@ -141,5 +145,34 @@ describe('useToast across copies', () => {
     });
     expect(screen.getAllByText('From app A', {ignore})).toHaveLength(1);
     expect(screen.getAllByText('From app B', {ignore})).toHaveLength(1);
+  });
+
+  it('a released copy of Core whose viewport registered serves the toast of a copy whose chunk failed, once', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    asNewReact();
+    // A released copy keeps no load state of this version: it only
+    // registers its viewport as that module loads.
+    await import('./ToastViewport');
+
+    vi.resetModules();
+    vi.doMock('./ToastViewport', () => {
+      throw new Error('Failed to fetch dynamically imported module');
+    });
+    const {useToast} = await import('./useToast');
+    const show = renderApp(useToast);
+    show('From the current copy');
+    await waitFor(() => {
+      expect(
+        screen
+          .getByText('From the current copy', {ignore})
+          .closest('[data-toast-id]'),
+      ).not.toBeNull();
+    });
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 50));
+    });
+    expect(screen.getAllByText('From the current copy', {ignore})).toHaveLength(
+      1,
+    );
   });
 });

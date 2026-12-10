@@ -257,11 +257,12 @@ describe('useToast plain fallback', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const showToast = await renderApp();
     const onHide = vi.fn();
+    const ignore = '[data-astryx-live-region], script, style';
     showToast({body: 'Copied', autoHideDuration: 50, onHide});
-    expect(await screen.findByText('Copied')).toBeInTheDocument();
+    expect(await screen.findByText('Copied', {ignore})).toBeInTheDocument();
     await waitFor(() => {
-      expect(screen.queryByText('Copied')).toBeNull();
+      expect(onHide).toHaveBeenCalledWith('auto');
     });
-    expect(onHide).toHaveBeenCalledWith('auto');
+    expect(screen.queryByText('Copied', {ignore})).toBeNull();
   });
 });

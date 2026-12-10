@@ -6,8 +6,8 @@
  * @file toastHost.tsx
  * @input The toast viewport that Toast registers, and LayerProvider's toast
  *   configuration
- * @output ToastContext, registerToastHost, ToastHostOutlet, and the toast
- *   queue that the outlet and useToast's fallback root share
+ * @output ToastContext, registerToastHost, readToastHost, ToastHostOutlet,
+ *   and the toast queue that the outlet and useToast's fallback root share
  * @position Private layer infrastructure. LayerProvider renders the outlet,
  *   and Toast/ToastViewport.tsx registers itself and reads the context.
  *
@@ -115,6 +115,14 @@ export function registerToastHost(host: ComponentType<ToastHostProps>): void {
   for (const listener of hostRegistry.listeners) {
     listener();
   }
+}
+
+/**
+ * The viewport a copy of Core on this React registered, or null. A released
+ * copy registers through `registerToastHost` too, so this sees its viewport.
+ */
+export function readToastHost(): ComponentType<ToastHostProps> | null {
+  return hostRegistry.host;
 }
 
 /** Test-only: forget the registered viewport, as on a fresh page. */
