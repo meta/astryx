@@ -15,7 +15,7 @@ import {
   storedParseKey,
   STORED_DOCS_FILE,
 } from './stored-docs.mjs';
-import {parseReadableDoc} from './parse-readable.mjs';
+import {parseFresh, parseReadableDoc} from './parse-readable.mjs';
 import {storedDocsText} from '../../scripts/generate-stored-docs.mjs';
 import {
   descriptorStoreKey,
@@ -115,6 +115,14 @@ afterEach(() => {
   for (const dir of tmpDirs.splice(0))
     fs.rmSync(dir, {recursive: true, force: true});
 });
+
+/**
+ * A fresh parse, as the store holds it: only the CLI's own docs are stored,
+ * parsed as their readers parse them, so one may hold images.
+ * @param {unknown} doc
+ * @param {string} key
+ */
+const parseAsStored = (doc, key) => parseFresh(doc, key, {cli: true});
 
 describe('stored doc exports', () => {
   it('hold, for every stored doc, the exports an import of it gives', async () => {
@@ -221,8 +229,28 @@ describe('stored doc exports', () => {
     expect(parses.count).toBe(1);
   });
 
+  it('compare a stored CLI doc that holds an image with a fresh parse that keeps it', () => {
+    const guide = {
+      type: 'generic',
+      name: 'pics-guide',
+      title: 'Pictures',
+      description: 'A guide with a picture.',
+      sections: [
+        {
+          title: 'Read the chart',
+          content: [
+            {type: 'image', src: 'pics-guide/bars.png', alt: 'Four bars.'},
+          ],
+        },
+      ],
+    };
+    expect(
+      parseAsStored(structuredClone(guide), 'pics-guide').sections[0].content,
+    ).toEqual(guide.sections[0].content);
+  });
+
   it('hold, for each stored parse, exactly what parsing the doc gives, key order included', async () => {
-    const {parseDoc} = await import('../../authoring/doctypes/parse.mjs');
+    const parseDoc = parseAsStored;
     let checked = 0;
     for (const [key, value] of Object.entries(stored)) {
       if (!key.startsWith('parsed:')) continue;

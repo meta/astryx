@@ -37,13 +37,32 @@ export function parseReadableDoc(input, label = 'doc', {cli = false} = {}) {
   // A doc Astryx ships was parsed at publish (scripts/generate-stored-docs.mjs):
   // its stored parse is what parsing it gives. Another stored doc's parse is
   // kept for the user once it is made.
-  const parse =
-    cli && type === 'generic'
-      ? () => parseCliReference(input, label)
-      : cli && type === undefined
-        ? () => parseCliLegacyDoc(input, label)
-        : () => parseOutsideCli(input, label);
-  return storedParse(input) ?? keptParse(input, parse);
+  return (
+    storedParse(input) ??
+    keptParse(input, () => parseFresh(input, label, {cli}))
+  );
+}
+
+/**
+ * The parse `parseReadableDoc` gives, made now: never read from the stored or
+ * kept parses. For a check that compares a stored parse with a fresh one, or
+ * that parses every shipped doc as its readers do.
+ * @param {unknown} input
+ * @param {string} [label]
+ * @param {{cli?: boolean}} [options] `cli`: the doc is one the CLI ships
+ * @returns {any}
+ */
+export function parseFresh(input, label = 'doc', {cli = false} = {}) {
+  const type =
+    input && typeof input === 'object' && 'type' in input
+      ? /** @type {{type?: unknown}} */ (input).type
+      : undefined;
+  if (type === 'theme') {
+    throw new Error(`${label} has unsupported type ${JSON.stringify(type)}.`);
+  }
+  if (cli && type === 'generic') return parseCliReference(input, label);
+  if (cli && type === undefined) return parseCliLegacyDoc(input, label);
+  return parseOutsideCli(input, label);
 }
 
 /**
