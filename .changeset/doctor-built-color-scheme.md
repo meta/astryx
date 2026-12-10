@@ -1,0 +1,6 @@
+---
+'@astryxdesign/cli': patch
+---
+
+[fix] `doctor --built` warns (`built-color-scheme`) when built styles use `light-dark()` but no built stylesheet or page declares `color-scheme: light dark`. A bundler that lowers `light-dark()` for older targets (Next.js 16 with Lightning CSS) then emits toggle variables nothing defines, and themed surfaces render transparent in system mode — the upgrade break in #14705. The fix names Core's reset stylesheet or an `html { color-scheme: light dark; }` declaration. The check is left out when built CSS uses no `light-dark()`.
+@beingDurgesh

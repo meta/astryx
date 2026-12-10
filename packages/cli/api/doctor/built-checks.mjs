@@ -268,6 +268,10 @@ const ICON_PACKAGES = [
  * @property {string[]} coreStyleImports source files and stylesheets that
  *   import Core's component styles, which a build then carries
  * @property {string[]} coreStyleLinks pages that link Core's component styles
+ * @property {string[]} lightDarkStyles built stylesheets and pages with a
+ *   `light-dark()` value
+ * @property {boolean} declaresLightDarkScheme whether any built stylesheet
+ *   or page declares `color-scheme: light dark`
  * @property {BuiltFinding[]} findings
  * @property {boolean} truncated whether the file limit cut the read short
  * @property {number} unread source files over the size limit, unreadable, or
@@ -713,6 +717,8 @@ export function scanBuilt(target, packages, {fileLimit} = {}) {
     coreStyles: [],
     coreStyleImports: [],
     coreStyleLinks: [],
+    lightDarkStyles: [],
+    declaresLightDarkScheme: false,
     findings: [],
     truncated,
     unread: 0,
@@ -749,6 +755,10 @@ export function scanBuilt(target, packages, {fileLimit} = {}) {
       if (ext === '.css' || ext === '.html' || ext === '.htm') {
         scan.styleFiles++;
         if (CORE_STYLES_MARK.test(styles)) scan.coreStyles.push(rel);
+        if (styles.includes('light-dark(')) scan.lightDarkStyles.push(rel);
+        if (/color-scheme\s*:\s*(?:light\s+dark|dark\s+light)\b/.test(styles)) {
+          scan.declaresLightDarkScheme = true;
+        }
       }
       if ((ext === '.html' || ext === '.htm') && linksCoreStylesheet(raw)) {
         scan.coreStyleLinks.push(rel);
@@ -922,6 +932,43 @@ function coreStylesCheck(scan, target, cwd, sourceBuild) {
 }
 
 /**
+ * Whether built output that uses `light-dark()` also declares the scheme it
+ * follows. A bundler that lowers `light-dark()` for older targets emits the
+ * toggle variables only where the bundle declares a `color-scheme`; a theme
+ * build declares one scheme per forced mode (`data-theme="light"` or
+ * `"dark"`), never the light-dark pair a system-following page needs. Without
+ * `color-scheme: light dark` (Core's reset stylesheet declares it) the lowered
+ * values are undefined and themed surfaces render transparent. It warns, and
+ * is left out when no built stylesheet or page uses `light-dark()`.
+ * @param {BuiltScan} scan
+ * @returns {import('./doctor.type.mjs').DoctorCheck | null}
+ */
+function colorSchemeCheck(scan) {
+  if (scan.lightDarkStyles.length === 0) return null;
+  const label = 'Built styles declare a light-dark color scheme';
+  const shown = scan.lightDarkStyles.slice(0, 3).join(', ');
+  const more =
+    scan.lightDarkStyles.length > 3
+      ? ` and ${scan.lightDarkStyles.length - 3} more`
+      : '';
+  if (scan.declaresLightDarkScheme) {
+    return {
+      id: 'built-color-scheme',
+      label,
+      status: 'pass',
+      message: `Built styles use light-dark() in ${shown}${more}, and a built stylesheet or page declares color-scheme: light dark.`,
+    };
+  }
+  return {
+    id: 'built-color-scheme',
+    label,
+    status: 'warn',
+    message: `Built styles use light-dark() in ${shown}${more}, but no built stylesheet or page declares color-scheme: light dark. A bundler that lowers light-dark() for older targets then emits toggle variables nothing defines, and themed surfaces render transparent in system mode.`,
+    fix: "Import Core's reset stylesheet once (`@import '@astryxdesign/core/reset.css';`), or declare `html { color-scheme: light dark; }` in the app's global stylesheet. Then build again.",
+  };
+}
+
+/**
  * The checks for a path.
  * @param {string} target as the caller gave it
  * @param {{cwd: string, packages: readonly string[], fileLimit?: number, sourceBuild?: string | null}} options
@@ -1058,7 +1105,13 @@ export function checkBuilt(
       fix: `Replace each with the Astryx component, icon surface, prop or token it names; \`${formatCliCommand('docs is-my-code-good', cwd)}\` has the full rubric. Keep a raw element only where its native meaning is needed.`,
     };
   }
+  const scheme = used ? colorSchemeCheck(scan) : null;
   return used
-    ? [usage, coreStylesCheck(scan, target, cwd, sourceBuild), purity]
+    ? [
+        usage,
+        coreStylesCheck(scan, target, cwd, sourceBuild),
+        ...(scheme ? [scheme] : []),
+        purity,
+      ]
     : [usage, purity];
 }

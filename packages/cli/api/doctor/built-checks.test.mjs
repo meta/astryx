@@ -36,6 +36,7 @@ function check(target, packages = [], options = {}) {
   return {
     usage: byId('built-astryx-usage'),
     styles: byId('built-astryx-styles'),
+    scheme: byId('built-color-scheme'),
     purity: byId('built-astryx-purity'),
   };
 }
@@ -247,6 +248,41 @@ describe('built-astryx-styles', () => {
     expect(check('dist').styles?.status).toBe('info');
     write({'plain/index.html': '<div>no astryx</div>'});
     expect(check('plain').styles).toBeUndefined();
+  });
+});
+
+describe('built-color-scheme', () => {
+  const CORE_CSS = '@layer astryx-base{.x1a{display:flex}}';
+  // A themed build: light-dark() values with only a forced-mode scheme.
+  const LIGHT_DARK_CSS =
+    '@layer reset,astryx-base,astryx-theme;@layer astryx-theme{:root{--x:light-dark(white,black)}html[data-theme="dark"]{color-scheme:dark}}';
+
+  it('warns when built CSS uses light-dark() with no light-dark scheme declared', () => {
+    write({'dist/assets/index.css': LIGHT_DARK_CSS + CORE_CSS});
+
+    const {usage, scheme} = check('dist');
+    expect(usage?.status).toBe('pass');
+    expect(scheme).toMatchObject({
+      status: 'warn',
+      message: expect.stringContaining(
+        'no built stylesheet or page declares color-scheme: light dark',
+      ),
+      fix: expect.stringContaining("@import '@astryxdesign/core/reset.css';"),
+    });
+    expect(scheme?.fix).toContain('html { color-scheme: light dark; }');
+  });
+
+  it('passes when a built stylesheet declares the light-dark scheme', () => {
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS + CORE_CSS + ':where(html){color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+  });
+
+  it('is left out when built CSS uses no light-dark()', () => {
+    write({'dist/assets/index.css': CORE_CSS});
+    expect(check('dist').scheme).toBeUndefined();
   });
 });
 
