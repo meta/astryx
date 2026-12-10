@@ -96,6 +96,7 @@ export const docs = {
       name: 'children',
       type: 'ReactNode',
       description: 'Content to center.',
+      required: true,
     },
     {
       name: 'xstyle',

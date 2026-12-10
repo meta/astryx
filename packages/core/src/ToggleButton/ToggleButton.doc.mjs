@@ -46,7 +46,7 @@ export const docs = {
     {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
-      description: 'Button size. Defaults to group size when inside a group.',
+      description: 'Button size. Defaults to group size when inside a group, else md. It does not read an outer size provider such as Toolbar or SizeProvider, so set it explicitly there.',
       default: "'md'",
     },
     {

@@ -48,7 +48,7 @@ import {useTouchPresentation} from '../utils/touchPresentation';
 import {useSegmentedSelectionMotion} from './useSegmentedSelectionMotion';
 import {observeResizeAfterLayout} from '../utils/sharedResizeObserver';
 import {observeMutations} from '../utils/sharedMutationObserver';
-import {revealInScroller} from '../hooks/useScrollOverflow';
+import {revealInScrollport} from '../utils/revealInScrollport';
 import {subscribeInput} from '../utils/inputStream';
 import {isPrimaryClick} from '../utils/primaryClick';
 import {cancelRevealsFocus} from './useSegmentedTouchTracking';
@@ -380,7 +380,7 @@ export function SegmentedControl({
           focused.dataset.value === nextValue &&
           focused.getAttribute('aria-checked') === 'true'
         ) {
-          revealInScroller(track, focused);
+          revealInScrollport(track, focused);
         }
       });
     },
@@ -500,10 +500,10 @@ export function SegmentedControl({
         }
         const focused = track.ownerDocument.activeElement;
         if (isHTMLElement(focused) && track.contains(focused)) {
-          revealInScroller(
-            track,
-            focused.closest<HTMLElement>('[role="radio"]'),
-          );
+          const radio = focused.closest('[role="radio"]');
+          if (radio != null) {
+            revealInScrollport(track, radio);
+          }
         }
       };
       const stopUp = subscribeInput(view, 'pointerup', finish);
@@ -531,12 +531,12 @@ export function SegmentedControl({
         !selection.isPressing() &&
         !isPointerHeldRef.current
       ) {
-        revealInScroller(
-          e.currentTarget,
-          (e.target as HTMLElement | null)?.closest<HTMLElement>(
-            '[role="radio"]',
-          ) ?? null,
+        const radio = (e.target as HTMLElement | null)?.closest(
+          '[role="radio"]',
         );
+        if (radio != null) {
+          revealInScrollport(e.currentTarget, radio);
+        }
       }
       if (isDisabled) {
         return;

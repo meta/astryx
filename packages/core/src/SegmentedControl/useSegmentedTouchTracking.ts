@@ -30,7 +30,7 @@ import {
 import {lockSelection} from '../gestures/selectionLock';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {useCommittedRef} from '../hooks/useCommittedRef';
-import {revealInScroller} from '../hooks/useScrollOverflow';
+import {revealInScrollport} from '../utils/revealInScrollport';
 import {awaitBrowserClick, clickForLift} from '../utils/browserClickWait';
 import {HIT_INSET_PROPERTIES, type HitInsets} from '../utils/hitArea';
 import {armClickGuard} from '../utils/clickGuard';
@@ -200,7 +200,10 @@ export function revealFocusedIn(
   }
   const focused = track.ownerDocument.activeElement;
   if (isHTMLElement(focused) && track.contains(focused)) {
-    revealInScroller(track, focused.closest<HTMLElement>('[role="radio"]'));
+    const radio = focused.closest('[role="radio"]');
+    if (radio != null) {
+      revealInScrollport(track, radio);
+    }
   }
 }
 
@@ -447,8 +450,8 @@ export function useSegmentedTouchTracking(
             touch.y,
           );
           const lifted = tracker.highlighted;
-          if (isScrolling) {
-            revealInScroller(track, lifted);
+          if (isScrolling && lifted != null) {
+            revealInScrollport(track, lifted);
           }
           const isTap =
             event === 'touchUpInside' &&
