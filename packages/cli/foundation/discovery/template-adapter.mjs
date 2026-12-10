@@ -1853,15 +1853,16 @@ export function componentsInSource(src, setIcons = NO_SET_ICONS) {
 /**
  * The icons an icon set draws a template's placeholders with, as the set
  * mapping of a copy imports them (`spec:AST-084` FR9): each `<module>\0<export>`
- * pair, which the component list reads as that icon.
- * @param {{mapped?: Array<{target: {module: string, export: string}}>} | undefined} icons
+ * pair, which the component list reads as that icon. An icon the template
+ * imports from a library, which the set also maps, is not a placeholder's.
+ * @param {{mapped?: Array<{source: {module: string}, target: {module: string, export: string}}>} | undefined} icons
  * @returns {ReadonlySet<string>}
  */
 export function setIconImports(icons) {
   return new Set(
-    (icons?.mapped ?? []).map(
-      ({target}) => `${target.module}\0${target.export}`,
-    ),
+    (icons?.mapped ?? [])
+      .filter(({source}) => placeholderLook(source.module) != null)
+      .map(({target}) => `${target.module}\0${target.export}`),
   );
 }
 
@@ -2015,7 +2016,8 @@ export {TEMPLATE_COMPONENTS_FILE} from './template-source-tree.mjs';
  * The components a template source composes, read from its syntax tree (see
  * componentsInSource): each tag a named import binds to an Astryx package, as
  * `astryx component` reads it (componentDocName), and each icon placeholder,
- * aliased or filled, as the library icon that draws it (spec:AST-084 FR22).
+ * rendered as a tag, aliased or filled, as the library icon that draws it
+ * (spec:AST-084 FR22).
  * A tag no import binds (a helper the file declares), one from another
  * library (a chart's `Tooltip`, React's `Fragment`), and text in a comment do
  * not count. An icon an icon set maps a placeholder to counts by its

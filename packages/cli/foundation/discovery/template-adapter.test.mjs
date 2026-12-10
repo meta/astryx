@@ -243,9 +243,21 @@ describe('parsedComponents — icon set mapping', () => {
     const {parsedComponents, setIconImports} =
       await import('./template-adapter.mjs');
     const source =
-      "import {Bin} from '@acme/icons/outline';\nimport {Card} from '@astryxdesign/core/Card';\nexport default () => <Card><Bin /></Card>;\n";
+      "import {Bin, X} from '@acme/icons/outline';\nimport {Card} from '@astryxdesign/core/Card';\nexport default () => <Card><Bin /><X /></Card>;\n";
     const icons = {
-      mapped: [{target: {module: '@acme/icons/outline', export: 'Bin'}}],
+      mapped: [
+        {
+          source: {
+            module: '@astryxdesign/template-icons',
+            export: 'DeleteIcon',
+          },
+          target: {module: '@acme/icons/outline', export: 'Bin'},
+        },
+        {
+          source: {module: '@heroicons/react/24/outline', export: 'XMarkIcon'},
+          target: {module: '@acme/icons/outline', export: 'X'},
+        },
+      ],
     };
     expect(parsedComponents(source, setIconImports(icons))).toEqual([
       'Bin',
