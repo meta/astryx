@@ -540,7 +540,7 @@ add(
 );
 
 // At the 320px reflow width the cards wrap into rows, each row --spacing-3
-// apart, with no horizontal scroll (FR6, WCAG 2.2 1.4.10).
+// apart (FR6), with no horizontal scroll (WCAG 2.2 1.4.10).
 add(
   'narrow',
   async (page, check, frame) => {
