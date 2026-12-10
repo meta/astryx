@@ -37,6 +37,7 @@ import {AvatarGroupOverflow} from '../AvatarGroup/AvatarGroupOverflow';
 import {ComplexSelector} from '../ComplexSelector/ComplexSelector';
 import {TopNavHeading} from '../TopNav/TopNavHeading';
 import {TopNavMenu} from '../TopNav/TopNavMenu';
+import {TopNavRenderContext} from '../TopNav/TopNavRenderContext';
 import {Stepper} from '../Stepper/Stepper';
 import {Step} from '../Stepper/Step';
 import {Dialog} from '../Dialog/Dialog';
@@ -907,6 +908,17 @@ describe('StatusDot tooltip placement', () => {
             {dot}
           </Dialog>
         </Link>,
+      );
+      expect(
+        screen.getByRole('img', {name: 'Busy', hidden: true}),
+      ).toHaveAttribute('tabindex', '0');
+    });
+
+    it('keeps the stop of a dot in a TopNavMenu drawer item that is not a control', () => {
+      render(
+        <TopNavRenderContext value="drawer">
+          <TopNavMenu label="Menu" items={[{title: 'Reports', icon: dot}]} />
+        </TopNavRenderContext>,
       );
       expect(
         screen.getByRole('img', {name: 'Busy', hidden: true}),

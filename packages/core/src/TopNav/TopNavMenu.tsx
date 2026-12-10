@@ -572,7 +572,8 @@ export function TopNavMenu({
                   )}>
                   {isRenderable(item.icon) && (
                     <span {...stylex.props(drawerStyles.itemIcon)}>
-                      <InteractiveHostContext value={true}>
+                      <InteractiveHostContext
+                        value={item.href != null || item.onClick != null}>
                         {item.icon}
                       </InteractiveHostContext>
                     </span>
