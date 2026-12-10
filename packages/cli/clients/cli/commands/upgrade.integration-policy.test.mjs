@@ -487,6 +487,68 @@ describe('upgrade integration error policy (skip + warn)', () => {
   });
 });
 
+describe('upgrade up-to-date line', () => {
+  const dropFoo = {
+    '0.2.0/drop-foo.mjs': `export default { type: 'code', title: 'Drop foo', transform: (file) => file.source.replace(/foo/g, 'bar') };\n`,
+  };
+
+  async function runText(args) {
+    const program = createProgram();
+    try {
+      await program.parseAsync(['node', 'astryx', 'upgrade', ...args]);
+    } catch (err) {
+      if (!String(err?.message || '').startsWith('__exit')) throw err;
+    }
+    return logCalls.join('\n');
+  }
+
+  it('is not printed when an integration codemod changes a file', async () => {
+    scaffoldIntegration(dropFoo);
+    writeInstalledCore('0.2.0');
+    writeSource();
+
+    const output = await runText(['--from', '0.1.0', '--path', 'src']);
+
+    expect(output).toMatch(/src\/index\.ts \(would change\)/);
+    expect(output).not.toMatch(/No changes needed/);
+  });
+
+  it('is printed once, after the integration codemods, when nothing changes', async () => {
+    scaffoldIntegration(dropFoo);
+    writeInstalledCore('0.2.0');
+    fs.mkdirSync(path.join(tmpDir, 'src'), {recursive: true});
+    fs.writeFileSync(path.join(tmpDir, 'src', 'index.ts'), 'const baz = 1;\n');
+
+    const output = await runText(['--from', '0.1.0', '--path', 'src']);
+
+    expect(output.match(/No changes needed/g)).toHaveLength(1);
+    expect(output.indexOf('No changes needed')).toBeGreaterThan(
+      output.indexOf('Applying integration codemods'),
+    );
+  });
+
+  it('is not printed by a run that aborts on an unknown codemod', async () => {
+    scaffoldIntegration(dropFoo);
+    writeInstalledCore('0.2.0');
+    writeSource();
+
+    const output = await runText([
+      '--from',
+      '0.1.0',
+      '--path',
+      'src',
+      '--codemod',
+      'no-such-codemod',
+    ]);
+
+    expect(exitCode ?? process.exitCode).toBe(1);
+    expect(`${output}\n${errCalls.join('\n')}`).toMatch(
+      /Codemod "no-such-codemod" not found/,
+    );
+    expect(output).not.toMatch(/No changes needed/);
+  });
+});
+
 describe('upgrade failure receipt when a codemod fails', () => {
   const codemods = {
     '0.2.0/drop-foo.mjs': `export default {type: 'code', title: 'Drop foo', transform: file => file.source.replace(/foo/g, 'bar')};\n`,

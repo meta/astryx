@@ -1022,7 +1022,7 @@ export function withCodemodOutcomes(versionManifests, root) {
  * Run the CORE registry codemods. Runs BEFORE the config is loaded so a core
  * CONFIG codemod can repair a config the strict loader would otherwise reject.
  * @param {CoreVersionManifest[]} versionManifests
- * @param {{apply: boolean, path: string, codemod?: string, skipCodemods: Set<string>, root?: string, protection?: {root: string, classify: (file: string) => import('../../foundation/fs/file-protection.mjs').FileProtection[]}, silent?: boolean, coversTarget?: boolean, outcomes?: CodemodOutcomeRecord[]}} options
+ * @param {{apply: boolean, path: string, codemod?: string, skipCodemods: Set<string>, root?: string, protection?: {root: string, classify: (file: string) => import('../../foundation/fs/file-protection.mjs').FileProtection[]}, silent?: boolean, coversTarget?: boolean, outcomes?: CodemodOutcomeRecord[], reportsUpToDate?: boolean}} options
  */
 export async function runCoreCodemods(
   versionManifests,
@@ -1036,6 +1036,7 @@ export async function runCoreCodemods(
     silent,
     coversTarget,
     outcomes,
+    reportsUpToDate,
   },
 ) {
   return runCodemods(versionManifests, {
@@ -1048,6 +1049,7 @@ export async function runCoreCodemods(
     protection,
     coversTarget,
     outcomes,
+    reportsUpToDate,
   });
 }
 

@@ -66,7 +66,10 @@ import {
   PathSafetyError,
 } from '../../../foundation/fs/path-safety.mjs';
 import {createFileProtectionResolver} from '../../../foundation/fs/file-protection.mjs';
-import {withoutProtected} from '../../../assets/codemods/runner.mjs';
+import {
+  logUpToDate,
+  withoutProtected,
+} from '../../../assets/codemods/runner.mjs';
 import {compareText} from '../../../foundation/text/compare-text.mjs';
 
 /**
@@ -720,6 +723,8 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
       protection,
       coversTarget: !cliBehindCore,
       outcomes: initialOutcomes.outcomes,
+      // Integration codemods run later, and the run can still abort.
+      reportsUpToDate: false,
     },
   );
   const coreResult =
@@ -1332,6 +1337,17 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
       : agentDocsPlan.summary;
     receipt.agentDocs = completedAgentDocs;
     receipt.agentDocsRefreshed = completedAgentDocs.refreshed;
+  }
+
+  // Core and integration codemods changed nothing and found nothing.
+  if (
+    mergedFilesChanged === 0 &&
+    protectedFiles.length === 0 &&
+    declinedCandidates.length === 0 &&
+    finalOutcomes.length === 0 &&
+    !cliBehindCore
+  ) {
+    logUpToDate({silent: logger.silent});
   }
 
   const registryOk = receipt.registryCompositions?.ok ?? true;
