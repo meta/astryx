@@ -7,6 +7,7 @@ import * as stylex from '@stylexjs/stylex';
 import {Field} from '@astryxdesign/core/Field';
 import {Stack} from '@astryxdesign/core/Layout';
 import {
+  borderVars,
   colorVars,
   radiusVars,
   spacingVars,
@@ -14,9 +15,9 @@ import {
 
 const styles = stylex.create({
   input: {
-    borderWidth: 1,
+    borderWidth: borderVars['--border-width'],
     borderStyle: 'solid',
-    borderColor: colorVars['--color-border-emphasized'],
+    borderColor: colorVars['--color-border-control'],
     borderRadius: radiusVars['--radius-element'],
     paddingBlock: spacingVars['--spacing-2'],
     paddingInline: spacingVars['--spacing-3'],
