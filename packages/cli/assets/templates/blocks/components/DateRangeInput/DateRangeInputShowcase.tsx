@@ -8,19 +8,27 @@ import type {DateRange} from '@astryxdesign/core/DateRangeInput';
 import type {ISODateString} from '@astryxdesign/core/Calendar';
 import {Stack} from '@astryxdesign/core/Layout';
 
-function daysAgo(n: number): ISODateString {
-  const d = new Date();
-  d.setDate(d.getDate() - n);
-  return d.toISOString().slice(0, 10) as ISODateString;
+// Builds the date from local fields: toISOString() is UTC, which late in
+// the day west of UTC already reads as tomorrow.
+function toISODate(date: Date): ISODateString {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}` as ISODateString;
 }
 
-function today(): ISODateString {
-  return new Date().toISOString().slice(0, 10) as ISODateString;
+// The range counts both endpoints, so the last n days end today and start
+// n - 1 days back.
+function lastDays(n: number): DateRange {
+  const end = new Date();
+  const start = new Date();
+  start.setDate(end.getDate() - (n - 1));
+  return {start: toISODate(start), end: toISODate(end)};
 }
 
 const presets = [
-  {label: 'Last 7 days', getRange: () => ({start: daysAgo(7), end: today()})},
-  {label: 'Last 30 days', getRange: () => ({start: daysAgo(30), end: today()})},
+  {label: 'Last 7 days', getRange: () => lastDays(7)},
+  {label: 'Last 30 days', getRange: () => lastDays(30)},
 ];
 
 export default function DateRangeInputShowcase() {

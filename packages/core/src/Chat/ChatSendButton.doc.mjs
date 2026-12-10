@@ -17,7 +17,8 @@ export const docs = {
     {
       name: 'isDisabled',
       type: 'boolean',
-      description: 'Whether the send button is disabled. Defaults to !canSend from context.',
+      description:
+        'Whether the send button is disabled. Defaults to !canSend from ChatComposer context. Without that context it defaults to true, so pass isDisabled={false} to a standalone button.',
     },
     {
       name: 'onSend',
@@ -121,7 +122,8 @@ export const docsZh = {
   description: '编写器的圆形发送/停止切换按钮。默认从 ChatComposerContext 读取状态，在 ChatComposer 内自动工作。所有上下文值均可通过 props 覆盖以用于独立使用。',
   propDescriptions: {
     isStopShown: '是否显示停止按钮。默认使用上下文值。',
-    isDisabled: '发送按钮是否禁用。默认使用上下文的 !canSend。',
+    isDisabled:
+      '发送按钮是否禁用。默认使用 ChatComposer 上下文的 !canSend。没有该上下文时默认为 true，因此独立使用时请传入 isDisabled={false}。',
     onSend: '用户点击发送时调用。默认使用上下文的 onSubmit。',
     onStop: '流式响应期间用户点击停止时调用。默认使用上下文的 onStop。',
     sendIcon: '发送状态的自定义图标。仅当值为 undefined 时才使用 chat-send-button-send 插槽，无映射时使用 arrowUp。传入 null 会隐藏图标，而图标是按钮唯一的可见内容；屏幕阅读器仍会读出“发送”。仅当主题或调用方通过按钮自身的样式（主题 components 样式或 xstyle）绘制发送图形时才使用 null，不要用于没有其他样式的按钮。请用 background-image 以外的属性绘制（background-image 承载悬停和按下的叠加层），并且只在显示发送状态时绘制（isStopShown 时不绘制）。',
@@ -138,7 +140,7 @@ export const docsDense = {
   description: 'circular send/stop toggle btn for composer; reads ChatComposerContext; all context vals overridable via props',
   propDescriptions: {
     isStopShown: 'stop button visibility; defaults to context',
-    isDisabled: 'disabled; defaults to !canSend from context',
+    isDisabled: 'disabled; defaults to !canSend from context, true without ChatComposer (pass isDisabled={false} standalone)',
     onSend: 'send click handler; defaults to context onSubmit',
     onStop: 'stop click handler; defaults to context onStop',
     sendIcon: 'custom send icon > chat-send-button-send > arrowUp; default: arrowUp icon; only undefined falls through; null hides the only visible content (name kept): use only with theme/xstyle-painted affordance, not via background-image (hover/press overlay), send state only',
