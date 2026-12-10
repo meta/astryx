@@ -11,7 +11,7 @@
 
 import {readFileSync} from 'node:fs';
 import {createRef, type ComponentPropsWithRef} from 'react';
-import {describe, it, expect, vi} from 'vitest';
+import {describe, it, expect, onTestFinished, vi} from 'vitest';
 import {
   render,
   screen,
@@ -1390,6 +1390,124 @@ describe('Button', () => {
     expect(inspect).toHaveBeenCalledTimes(2);
     fireEvent.keyDown(button, {key: 'Escape'});
     expect(activate).toHaveBeenCalledOnce();
+  });
+});
+
+describe('Button long press under a finger', () => {
+  /** Makes the primary pointer coarse, as on a phone, for this test. */
+  function makePointerCoarse(): void {
+    const matchMedia = window.matchMedia.bind(window);
+    vi.spyOn(window, 'matchMedia').mockImplementation(query => {
+      const list = matchMedia(query);
+      return query === '(pointer: coarse)'
+        ? Object.assign(Object.create(list) as MediaQueryList, {matches: true})
+        : list;
+    });
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+  }
+
+  /** Sends the long press's contextmenu, as Android Chrome does. */
+  function holdMenu(target: Element): MouseEvent {
+    const menu = new MouseEvent('contextmenu', {
+      bubbles: true,
+      cancelable: true,
+    });
+    target.dispatchEvent(menu);
+    return menu;
+  }
+
+  function lift(target: Element): void {
+    target.dispatchEvent(
+      new Event('pointerup', {bubbles: true, cancelable: true}),
+    );
+  }
+
+  function runTimers(): void {
+    act(() => {
+      vi.runAllTimers();
+    });
+  }
+
+  it('prevents the long-press menu and clicks the Button once on the lift when the browser sends no click, as on Android', () => {
+    makePointerCoarse();
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const onClick = vi.fn();
+    render(<Button label="Archive" onClick={onClick} />);
+    const label = screen.getByText('Archive');
+    expect(holdMenu(label).defaultPrevented).toBe(true);
+    lift(label);
+    runTimers();
+    expect(onClick).toHaveBeenCalledTimes(1);
+    lift(label);
+    runTimers();
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('runs the Button once when the browser clicks for the lift itself', () => {
+    makePointerCoarse();
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const onClick = vi.fn();
+    render(<Button label="Archive" onClick={onClick} />);
+    const button = screen.getByRole('button', {name: 'Archive'});
+    holdMenu(button);
+    lift(button);
+    fireEvent.click(button);
+    runTimers();
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a long press that an element around the Button handles, such as a context menu trigger, to that element', () => {
+    makePointerCoarse();
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const onClick = vi.fn();
+    const onMenu = vi.fn();
+    render(
+      <div
+        onContextMenu={event => {
+          event.preventDefault();
+          onMenu();
+        }}>
+        <Button label="Archive" onClick={onClick} />
+      </div>,
+    );
+    const label = screen.getByText('Archive');
+    holdMenu(label);
+    lift(label);
+    runTimers();
+    expect(onMenu).toHaveBeenCalledTimes(1);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('keeps the browser menu and clicks nothing for a mouse, and for a link Button under a finger', () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const onClick = vi.fn();
+    const {unmount} = render(<Button label="Archive" onClick={onClick} />);
+    const button = screen.getByRole('button', {name: 'Archive'});
+    expect(holdMenu(button).defaultPrevented).toBe(false);
+    lift(button);
+    runTimers();
+    unmount();
+    makePointerCoarse();
+    render(<Button label="Docs" href="#docs" onClick={onClick} />);
+    const link = screen.getByText('Docs');
+    expect(holdMenu(link).defaultPrevented).toBe(false);
+    lift(link);
+    runTimers();
+    expect(onClick).not.toHaveBeenCalled();
   });
 });
 
