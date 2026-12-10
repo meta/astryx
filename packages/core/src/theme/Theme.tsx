@@ -58,9 +58,10 @@ import {
   typeScaleVars,
   typographyVars,
 } from './tokens.stylex';
-import {isDefinedTheme, type DefinedTheme} from './defineTheme';
+import type {DefinedTheme} from './defineTheme';
+import {isDefinedTheme} from './isDefinedTheme';
 import {themeColorsMarkProps} from '../privateAttributes/themeColors';
-import {generateThemeCSS, resolvedAdaptationRules} from './generateThemeRules';
+import {runtimeThemeRules} from './runtimeThemeRules';
 import {registerTheme} from './themeRegistry';
 import {dataAttr} from '../naming';
 import {syncReaderTextSize} from './dynamicType';
@@ -125,8 +126,10 @@ function setsCoreColors(theme: DefinedTheme | null): boolean {
     return true;
   }
   if (!theme.__built) {
-    return resolvedAdaptationRules(theme).some(rule =>
-      Object.keys(rule.tokens).some(isCoreColor),
+    return (
+      runtimeThemeRules()
+        ?.resolvedAdaptationRules(theme)
+        .some(rule => Object.keys(rule.tokens).some(isCoreColor)) ?? false
     );
   }
   if (theme.__adaptationRules != null) {
@@ -228,7 +231,19 @@ const injectedThemes = new Map<string, InjectedTheme>();
 const THEME_LAYER_ORDER = '@layer reset, astryx-base, astryx-theme;';
 
 function writeThemeStyles(theme: DefinedTheme, id: string): HTMLStyleElement[] {
-  const {prose, component} = generateThemeCSS(theme);
+  const rules = runtimeThemeRules();
+  // A theme that is not built comes from defineTheme(), which fills the slot.
+  if (rules == null) {
+    warnOnce(
+      `theme-no-rules:${theme.name}`,
+      'Theme',
+      `"${theme.name}" is not a built theme, and defineTheme() has not run, so ` +
+        'Theme has no CSS for it. Make the theme with defineTheme(), or use its ' +
+        'built module.',
+    );
+    return [];
+  }
+  const {prose, component} = rules.generateThemeCSS(theme);
   const styles: HTMLStyleElement[] = [];
 
   // Prose defaults go into @layer reset — lowest priority, scoped to

@@ -140,6 +140,9 @@ import {deepMergeComponents} from './mergeComponents';
 import {tokenDefaults} from './tokenDefaults';
 import type {SyntaxThemeDefinition} from './syntax';
 import {registerTheme} from './themeRegistry';
+import {generateThemeCSS, resolvedAdaptationRules} from './generateThemeRules';
+import {provideRuntimeThemeRules} from './runtimeThemeRules';
+import {isDefinedTheme} from './isDefinedTheme';
 import {resolveLocalTokenContract} from './localTokens';
 
 // =============================================================================
@@ -1081,6 +1084,9 @@ export function defineTheme<
   };
 
   registerTheme(theme);
+  // A theme made here is not built, so Theme generates its CSS at render. Only
+  // this module brings the generator, so a page of built themes loads none.
+  provideRuntimeThemeRules({generateThemeCSS, resolvedAdaptationRules});
   return theme;
 }
 
@@ -1188,13 +1194,4 @@ function readThemeIconNodes(
 // Type guard
 // =============================================================================
 
-/** Check if a theme object was created with defineTheme */
-export function isDefinedTheme(theme: unknown): theme is DefinedTheme {
-  return (
-    typeof theme === 'object' &&
-    theme !== null &&
-    'name' in theme &&
-    'tokens' in theme &&
-    !('styles' in theme)
-  );
-}
+export {isDefinedTheme};
