@@ -228,14 +228,7 @@ const FIXTURES: Readonly<Record<string, (probe: Probe) => ReactElement>> = {
     </Core.ContextMenuRadioGroup>
   ),
   CodeDiff: probe => (
-    <Core.CodeDiff
-      file={Core.createCodeDiffFile({
-        oldValue: 'a\n',
-        newValue: 'b\n',
-        path: 'a.ts',
-      })}
-      {...probe}
-    />
+    <Core.CodeDiff before={'a\n'} after={'b\n'} path="a.ts" {...probe} />
   ),
   DropdownMenuRadioItem: probe => (
     <Core.DropdownMenuRadioGroup label="Pick" value="a" onChange={noop}>

@@ -4,7 +4,7 @@
  * @file CodeDiff.tsx
  * @input React, StyleX, theme tokens, CodeBlock's tokenizer, languages and
  *   syntax-theme slots, useScrollableArea, useCollapsible, and Core parts
- * @output Exports CodeDiff, CodeDiffProps, CodeDiffViewMode,
+ * @output Exports CodeDiff, CodeDiffProps, CodeDiffLineRef, CodeDiffViewMode,
  *   CodeDiffChangeIndicator, CodeDiffInlineHighlight
  * @position Core component; read-only file diff for code review surfaces.
  *
@@ -76,14 +76,12 @@ import {rtlStyles} from '../utils/rtlStyles';
 import {themeProps} from '../utils/themeProps';
 import {VisuallyHidden} from '../VisuallyHidden/VisuallyHidden';
 
-import type {
-  CodeDiffFile,
-  CodeDiffFileStatus,
-  CodeDiffLine,
-  CodeDiffLineRef,
-  CodeDiffSide,
-} from './diffTypes';
+import {warnOnce} from '../utils/devWarning';
+
+import {diffTexts} from './diffTexts';
+import type {DiffFile, DiffFileStatus, DiffLine} from './diffTypes';
 import {diffInlineRanges, type InlineRange} from './inlineDiff';
+import {readUnifiedDiff} from './readUnifiedDiff';
 
 registerEnglishFallback(english);
 
@@ -103,14 +101,70 @@ export type CodeDiffChangeIndicator = 'classic' | 'bars' | 'none';
  */
 export type CodeDiffInlineHighlight = 'word' | 'char' | 'none';
 
-export interface CodeDiffProps extends BaseProps<HTMLDivElement> {
+/** Which version of the file a line number belongs to. */
+type CodeDiffSide = 'old' | 'new';
+
+/**
+ * Identifies one line of a rendered diff for annotations and line-number
+ * clicks. Every line has exactly one ref, the same in unified and split view,
+ * so `side` + `lineNumber` is a stable anchor (e.g. for a review comment): an
+ * added line is `new`, a removed line is `old`, and a context line is `new`.
+ */
+export interface CodeDiffLineRef {
+  /** `old` is the original file (left in split view), `new` the changed one. */
+  side: CodeDiffSide;
+  /** 1-based line number on `side`. */
+  lineNumber: number;
+  /** Whether the line was added, removed, or kept unchanged. */
+  kind: 'added' | 'removed' | 'context';
+  /** The line's text without its diff glyph. */
+  text: string;
+}
+
+/** Two versions of one file, diffed by CodeDiff. */
+interface CodeDiffTextsInput {
+  /**
+   * The original text; `null` when the file was added. Pass with `after`.
+   */
+  before: string | null;
+  /** The changed text; `null` when the file was deleted. Pass with `before`. */
+  after: string | null;
+  /**
+   * Unchanged lines kept around each change. Changes closer together than
+   * twice this share one hunk.
+   * @default 3
+   */
+  contextLines?: number;
+  patch?: never;
+}
+
+/** One file's unified diff, read as written. */
+interface CodeDiffPatchInput {
+  /**
+   * One file's unified diff, with or without its file header: the text
+   * `git diff` prints for one file, or a code-review service's patch.
+   * CodeDiff reads its hunks as written. For a whole `git diff`, split it
+   * with `splitUnifiedDiff` and render one CodeDiff per file.
+   */
+  patch: string;
+  before?: never;
+  after?: never;
+  contextLines?: never;
+}
+
+interface CodeDiffBaseProps extends BaseProps<HTMLDivElement> {
   /** Ref forwarded to the root element. */
   ref?: Ref<HTMLDivElement>;
   /**
-   * The file to render. Build one from two versions of a text with
-   * `createCodeDiffFile({oldValue, newValue})`.
+   * Path of the file, shown in the header and used to infer the language.
+   * With `patch`, it wins over the path in the patch header.
    */
-  file: CodeDiffFile;
+  path?: string;
+  /**
+   * Path before the change. One that differs from `path` marks the file
+   * renamed. With `patch`, it wins over the patch header.
+   */
+  oldPath?: string;
   /**
    * `unified` shows one column with removed lines above their replacements;
    * `split` shows the old file on the left and the new file on the right,
@@ -217,6 +271,82 @@ export interface CodeDiffProps extends BaseProps<HTMLDivElement> {
   syntaxTheme?: SyntaxThemeDefinition;
 }
 
+/**
+ * Props of CodeDiff: the shared options and exactly one input, two texts
+ * (`before` and `after`) or one file's `patch`.
+ */
+export type CodeDiffProps = CodeDiffBaseProps &
+  (CodeDiffTextsInput | CodeDiffPatchInput);
+
+// ---------------------------------------------------------------------------
+// Input
+// ---------------------------------------------------------------------------
+
+interface InputOptions {
+  before: string | null | undefined;
+  after: string | null | undefined;
+  patch: string | undefined;
+  path: string | undefined;
+  oldPath: string | undefined;
+  contextLines: number | undefined;
+}
+
+/**
+ * The internal file model for CodeDiff's input. A patch is read as written,
+ * with `path` and `oldPath` over its header; two texts are diffed.
+ */
+function readInput({
+  before,
+  after,
+  patch,
+  path,
+  oldPath,
+  contextLines,
+}: InputOptions): DiffFile {
+  if (patch == null) {
+    return diffTexts({
+      before: before ?? null,
+      after: after ?? null,
+      path,
+      oldPath,
+      contextLines,
+    });
+  }
+  const entries = readUnifiedDiff(patch);
+  if (entries.length > 1) {
+    warnOnce(
+      'code-diff:multi-file-patch',
+      'CodeDiff',
+      '`patch` holds more than one file, so only the first is shown. Split the text with `splitUnifiedDiff` and render one CodeDiff per file.',
+    );
+  }
+  const read = entries[0]?.file ?? {
+    oldPath: null,
+    newPath: null,
+    status: 'modified',
+    isBinary: false,
+    hunks: [],
+  };
+  if (path == null && oldPath == null) {
+    return read;
+  }
+  const newPath = read.status === 'deleted' ? null : (path ?? read.newPath);
+  // A header rename keeps its old path unless `oldPath` replaces it; any
+  // other file's old path follows `path`.
+  const headerOldPath =
+    read.status === 'renamed' ? read.oldPath : (path ?? read.oldPath);
+  const previousPath =
+    read.status === 'added' ? null : (oldPath ?? headerOldPath);
+  let status: DiffFileStatus = read.status;
+  if (status === 'modified' || status === 'renamed') {
+    status =
+      previousPath != null && newPath != null && previousPath !== newPath
+        ? 'renamed'
+        : 'modified';
+  }
+  return {...read, oldPath: previousPath, newPath, status};
+}
+
 // ---------------------------------------------------------------------------
 // Language inference
 // ---------------------------------------------------------------------------
@@ -247,7 +377,7 @@ function inferLanguage(
 // ---------------------------------------------------------------------------
 
 interface LineCell {
-  line: CodeDiffLine;
+  line: DiffLine;
   ref: CodeDiffLineRef;
   tokens: TokenLine;
   /** Changed character ranges to highlight inside the line. */
@@ -281,31 +411,48 @@ type SplitRow =
   | {type: 'pair'; key: string; old: LineCell | null; new: LineCell | null}
   | FoldRow;
 
-/**
- * The caller's annotation for a line, or null when it renders nothing. An
- * annotation row is drawn only for a note that renders, so
- * `hasThread && <Thread />` adds no empty row.
- */
-function lineAnnotation(
-  renderLineAnnotation: (ref: CodeDiffLineRef) => ReactNode,
-  ref: CodeDiffLineRef,
-): ReactNode {
-  const note = renderLineAnnotation(ref);
-  return isRenderable(note) ? note : null;
+function lineRef(line: DiffLine): CodeDiffLineRef | null {
+  const isRemoved = line.kind === 'removed';
+  const lineNumber = isRemoved ? line.oldLineNumber : line.newLineNumber;
+  return lineNumber == null
+    ? null
+    : {
+        side: isRemoved ? 'old' : 'new',
+        lineNumber,
+        kind: line.kind,
+        text: line.content,
+      };
 }
 
-function lineRef(
-  line: CodeDiffLine,
-  hunkIndex: number,
-): CodeDiffLineRef | null {
-  if (line.kind === 'removed') {
-    return line.oldLineNumber == null
-      ? null
-      : {side: 'old', lineNumber: line.oldLineNumber, line, hunkIndex};
+function refKey(ref: CodeDiffLineRef): string {
+  return `${ref.side}:${ref.lineNumber}`;
+}
+
+/**
+ * The caller's annotation for every line, keyed by its anchor: one
+ * `renderLineAnnotation` call per line and render. Only a note that renders
+ * is kept, so `hasThread && <Thread />` adds no empty row.
+ */
+function collectAnnotations(
+  file: DiffFile,
+  renderLineAnnotation: ((ref: CodeDiffLineRef) => ReactNode) | undefined,
+): ReadonlyMap<string, ReactNode> {
+  const notes = new Map<string, ReactNode>();
+  if (renderLineAnnotation == null) {
+    return notes;
   }
-  return line.newLineNumber == null
-    ? null
-    : {side: 'new', lineNumber: line.newLineNumber, line, hunkIndex};
+  for (const hunk of file.hunks) {
+    for (const line of hunk.lines) {
+      const ref = lineRef(line);
+      if (ref != null) {
+        const note = renderLineAnnotation(ref);
+        if (isRenderable(note)) {
+          notes.set(refKey(ref), note);
+        }
+      }
+    }
+  }
+  return notes;
 }
 
 /**
@@ -357,11 +504,11 @@ const MAX_UNFOLDED_CHANGED_LINES = 2000;
  * a line starts open, so a review comment is never hidden.
  */
 function findAnnotatedHunks(
-  file: CodeDiffFile,
-  renderLineAnnotation: ((ref: CodeDiffLineRef) => ReactNode) | undefined,
+  file: DiffFile,
+  notes: ReadonlyMap<string, ReactNode>,
 ): Set<number> {
   const hunks = new Set<number>();
-  if (renderLineAnnotation == null) {
+  if (notes.size === 0) {
     return hunks;
   }
   file.hunks.forEach((hunk, hunkIndex) => {
@@ -370,8 +517,8 @@ function findAnnotatedHunks(
       if (hunk.isReplacedBlock === true && line.kind === 'context') {
         return false;
       }
-      const ref = lineRef(line, hunkIndex);
-      return ref != null && lineAnnotation(renderLineAnnotation, ref) != null;
+      const ref = lineRef(line);
+      return ref != null && notes.has(refKey(ref));
     });
     if (isAnnotated) {
       hunks.add(hunkIndex);
@@ -387,7 +534,7 @@ function findAnnotatedHunks(
  * renders from.
  */
 function tokenizeRun(
-  lines: ReadonlyArray<CodeDiffLine>,
+  lines: ReadonlyArray<DiffLine>,
   language: string | CodeLanguage,
 ): TokenLine[] {
   if (language === 'plaintext') {
@@ -419,17 +566,17 @@ function tokenizeRun(
  * context around it, and its changed lines are not tokenized.
  */
 function buildCells(
-  file: CodeDiffFile,
+  file: DiffFile,
   language: string | CodeLanguage,
   inlineHighlight: CodeDiffInlineHighlight,
   expandedBlocks: ReadonlySet<number>,
 ): HunkCells[] {
   return file.hunks.map((hunk, hunkIndex) => {
     const cells: LineCell[] = [];
-    const addRun = (lines: ReadonlyArray<CodeDiffLine>) => {
+    const addRun = (lines: ReadonlyArray<DiffLine>) => {
       const tokens = tokenizeRun(lines, language);
       lines.forEach((line, i) => {
-        const ref = lineRef(line, hunkIndex);
+        const ref = lineRef(line);
         if (ref != null) {
           cells.push({line, ref, tokens: tokens[i], emphasis: []});
         }
@@ -471,10 +618,7 @@ function buildCells(
   });
 }
 
-function buildUnifiedRows(
-  file: CodeDiffFile,
-  cells: HunkCells[],
-): UnifiedRow[] {
+function buildUnifiedRows(file: DiffFile, cells: HunkCells[]): UnifiedRow[] {
   const rows: UnifiedRow[] = [];
   file.hunks.forEach((hunk, h) => {
     rows.push({type: 'hunk', key: `h${h}`, header: hunk.header});
@@ -496,7 +640,7 @@ function buildUnifiedRows(
  * Pair each run of removed lines with the run of added lines that follows it,
  * row by row; context lines appear on both sides of one row.
  */
-function buildSplitRows(file: CodeDiffFile, cells: HunkCells[]): SplitRow[] {
+function buildSplitRows(file: DiffFile, cells: HunkCells[]): SplitRow[] {
   const rows: SplitRow[] = [];
   file.hunks.forEach((hunk, h) => {
     rows.push({type: 'hunk', key: `h${h}`, header: hunk.header});
@@ -1113,7 +1257,7 @@ const dynamicStyles = stylex.create({
 
 // File status is a category of change, not an alert, so it is a coloured
 // Token rather than a status Badge.
-const STATUS_COLORS: Partial<Record<CodeDiffFileStatus, TokenColor>> = {
+const STATUS_COLORS: Partial<Record<DiffFileStatus, TokenColor>> = {
   added: 'green',
   deleted: 'red',
   renamed: 'blue',
@@ -1206,13 +1350,18 @@ function widestLine(lines: Iterable<string>): string {
  *
  * @example
  * ```
- * const file = createCodeDiffFile({oldValue: before, newValue: after, path: 'src/app.ts'});
- * <CodeDiff file={file} viewMode="split" />
+ * <CodeDiff before={before} after={after} path="src/app.ts" viewMode="split" />
+ * <CodeDiff patch={patch} />
  * ```
  */
 export function CodeDiff({
   ref,
-  file,
+  before,
+  after,
+  patch,
+  path: pathProp,
+  oldPath: oldPathProp,
+  contextLines,
   viewMode = 'unified',
   language: languageProp,
   codeLanguages,
@@ -1241,6 +1390,18 @@ export function CodeDiff({
     ensureHighlightStyles();
   }, []);
 
+  const file = useMemo(
+    () =>
+      readInput({
+        before,
+        after,
+        patch,
+        path: pathProp,
+        oldPath: oldPathProp,
+        contextLines,
+      }),
+    [before, after, patch, pathProp, oldPathProp, contextLines],
+  );
   const path = file.newPath ?? file.oldPath;
   const language = languageProp ?? inferLanguage(path, codeLanguages);
   const displayPath =
@@ -1273,16 +1434,15 @@ export function CodeDiff({
     }
   }
   const isLargeFile = unfoldedChangedLines > MAX_UNFOLDED_CHANGED_LINES;
+  const notes = collectAnnotations(file, renderLineAnnotation);
   const annotatedHunks =
-    isLargeFile || hasReplacedBlock
-      ? findAnnotatedHunks(file, renderLineAnnotation)
-      : null;
+    isLargeFile || hasReplacedBlock ? findAnnotatedHunks(file, notes) : null;
 
   // A large file and a replaced block start folded unless a line they would
   // hide is annotated. The reader's toggles are kept per file; a new file
   // starts over.
   const [fileToggle, setFileToggle] = useState<{
-    file: CodeDiffFile;
+    file: DiffFile;
     isExpanded: boolean;
   } | null>(null);
   const isFileFolded =
@@ -1295,7 +1455,7 @@ export function CodeDiff({
   };
 
   const [blockToggles, setBlockToggles] = useState<{
-    file: CodeDiffFile;
+    file: DiffFile;
     isExpanded: ReadonlyMap<number, boolean>;
   } | null>(null);
   const toggles = blockToggles?.file === file ? blockToggles.isExpanded : null;
@@ -1382,7 +1542,7 @@ export function CodeDiff({
     isPinned &&
     offset != null && [styles.sticky, dynamicStyles.stickyAt(offset)];
 
-  const tint = (kind: CodeDiffLine['kind'] | undefined) =>
+  const tint = (kind: DiffLine['kind'] | undefined) =>
     hasChangeBackground &&
     (kind === 'added' ? styles.added : kind === 'removed' && styles.removed);
 
@@ -1558,9 +1718,7 @@ export function CodeDiff({
   );
 
   const annotationFor = (cell: LineCell | null): ReactNode =>
-    cell == null || renderLineAnnotation == null
-      ? null
-      : lineAnnotation(renderLineAnnotation, cell.ref);
+    cell == null ? null : (notes.get(refKey(cell.ref)) ?? null);
 
   // Name every column so a screen reader moving across a row hears which
   // number is which (and, in split view, which side's code it is in).

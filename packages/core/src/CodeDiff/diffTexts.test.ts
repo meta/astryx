@@ -1,11 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {describe, it, expect} from 'vitest';
-import {createCodeDiffFile} from './createCodeDiffFile';
-import type {CodeDiffFile} from './diffTypes';
+import {diffTexts, editScript} from './diffTexts';
+import type {DiffFile} from './diffTypes';
 
 /** Rebuild both sides from the hunks of a full-context diff. */
-function sides(file: CodeDiffFile) {
+function sides(file: DiffFile) {
   const oldSide: string[] = [];
   const newSide: string[] = [];
   for (const hunk of file.hunks) {
@@ -46,16 +46,16 @@ function createRandom(seed: number): () => number {
   };
 }
 
-describe('createCodeDiffFile', () => {
+describe('diffTexts', () => {
   it('returns no hunks for identical text', () => {
-    const file = createCodeDiffFile({oldValue: 'a\nb\n', newValue: 'a\nb\n'});
+    const file = diffTexts({before: 'a\nb\n', after: 'a\nb\n'});
     expect(file).toMatchObject({status: 'modified', hunks: []});
   });
 
   it('finds a minimal change with numbered lines and a header', () => {
-    const file = createCodeDiffFile({
-      oldValue: 'a\nb\nc\n',
-      newValue: 'a\nB\nc\n',
+    const file = diffTexts({
+      before: 'a\nb\nc\n',
+      after: 'a\nB\nc\n',
       path: 'x.txt',
     });
     expect(file.oldPath).toBe('x.txt');
@@ -79,12 +79,12 @@ describe('createCodeDiffFile', () => {
   });
 
   it('round-trips both texts with enough context', () => {
-    const oldValue = 'one\ntwo\nthree\nfour\nfive\nsix\n';
-    const newValue = 'zero\none\nthree\nfour\n4.5\nfive\nsix\nseven\n';
-    const file = createCodeDiffFile({oldValue, newValue, contextLines: 100});
+    const before = 'one\ntwo\nthree\nfour\nfive\nsix\n';
+    const after = 'zero\none\nthree\nfour\n4.5\nfive\nsix\nseven\n';
+    const file = diffTexts({before, after, contextLines: 100});
     const {oldSide, newSide} = sides(file);
-    expect(oldSide).toEqual(oldValue.trimEnd().split('\n'));
-    expect(newSide).toEqual(newValue.trimEnd().split('\n'));
+    expect(oldSide).toEqual(before.trimEnd().split('\n'));
+    expect(newSide).toEqual(after.trimEnd().split('\n'));
   });
 
   it('splits distant changes into separate hunks', () => {
@@ -92,9 +92,9 @@ describe('createCodeDiffFile', () => {
     const next = [...base];
     next[1] = 'changed 2';
     next[25] = 'changed 26';
-    const file = createCodeDiffFile({
-      oldValue: base.join('\n'),
-      newValue: next.join('\n'),
+    const file = diffTexts({
+      before: base.join('\n'),
+      after: next.join('\n'),
       contextLines: 2,
     });
     expect(file.hunks.map(h => h.header)).toEqual([
@@ -103,21 +103,19 @@ describe('createCodeDiffFile', () => {
     ]);
   });
 
-  it('marks added and deleted files from a null path', () => {
-    const added = createCodeDiffFile({
-      oldValue: '',
-      newValue: 'a\nb\n',
-      oldPath: null,
-      newPath: 'new.txt',
+  it('marks added and deleted files from a null side', () => {
+    const added = diffTexts({
+      before: null,
+      after: 'a\nb\n',
+      path: 'new.txt',
     });
     expect(added).toMatchObject({status: 'added', oldPath: null});
     expect(added.hunks[0].header).toBe('@@ -0,0 +1,2 @@');
 
-    const deleted = createCodeDiffFile({
-      oldValue: 'a\n',
-      newValue: '',
-      oldPath: 'old.txt',
-      newPath: null,
+    const deleted = diffTexts({
+      before: 'a\n',
+      after: null,
+      path: 'old.txt',
     });
     expect(deleted).toMatchObject({status: 'deleted', newPath: null});
     expect(deleted.hunks[0].header).toBe('@@ -1 +0,0 @@');
@@ -128,9 +126,9 @@ describe('createCodeDiffFile', () => {
     const next = [...base];
     next[999] = 'changed 1000';
     next.splice(2000, 1);
-    const file = createCodeDiffFile({
-      oldValue: base.join('\n'),
-      newValue: next.join('\n'),
+    const file = diffTexts({
+      before: base.join('\n'),
+      after: next.join('\n'),
       contextLines: 0,
     });
     expect(file.hunks.map(h => h.header)).toEqual([
@@ -145,9 +143,9 @@ describe('createCodeDiffFile', () => {
     const lineCount = 6000;
     const oldLines = Array.from({length: lineCount}, (_, i) => `old ${i}`);
     const newLines = Array.from({length: lineCount}, (_, i) => `new ${i}`);
-    const file = createCodeDiffFile({
-      oldValue: ['head', ...oldLines, 'tail'].join('\n'),
-      newValue: ['head', ...newLines, 'tail'].join('\n'),
+    const file = diffTexts({
+      before: ['head', ...oldLines, 'tail'].join('\n'),
+      after: ['head', ...newLines, 'tail'].join('\n'),
       contextLines: 1,
     });
     expect(file.hunks).toHaveLength(1);
@@ -167,7 +165,7 @@ describe('createCodeDiffFile', () => {
   });
 
   it('does not mark a minimal diff as a replaced block', () => {
-    const file = createCodeDiffFile({oldValue: 'a\nb\n', newValue: 'a\nB\n'});
+    const file = diffTexts({before: 'a\nb\n', after: 'a\nB\n'});
     expect(file.hunks[0].isReplacedBlock).toBeUndefined();
   });
 
@@ -175,9 +173,9 @@ describe('createCodeDiffFile', () => {
     // Only additions: adding every new line is already the minimal diff.
     const lineCount = 6000;
     const added = Array.from({length: lineCount}, (_, i) => `new ${i}`);
-    const file = createCodeDiffFile({
-      oldValue: ['head', 'tail'].join('\n'),
-      newValue: ['head', ...added, 'tail'].join('\n'),
+    const file = diffTexts({
+      before: ['head', 'tail'].join('\n'),
+      after: ['head', ...added, 'tail'].join('\n'),
     });
     expect(file.hunks).toHaveLength(1);
     expect(file.hunks[0].isReplacedBlock).toBeUndefined();
@@ -196,9 +194,9 @@ describe('createCodeDiffFile', () => {
         );
       const a = text();
       const b = text();
-      const file = createCodeDiffFile({
-        oldValue: a.join('\n'),
-        newValue: b.join('\n'),
+      const file = diffTexts({
+        before: a.join('\n'),
+        after: b.join('\n'),
         contextLines: 100,
       });
       const lines = file.hunks.flatMap(hunk => hunk.lines);
@@ -227,9 +225,9 @@ describe('createCodeDiffFile', () => {
         Array.from({length: 1200}, () => `line ${Math.floor(random() * 40)}`);
       const a = text();
       const b = text();
-      const file = createCodeDiffFile({
-        oldValue: a.join('\n'),
-        newValue: b.join('\n'),
+      const file = diffTexts({
+        before: a.join('\n'),
+        after: b.join('\n'),
         contextLines: 10_000,
       });
       const expected = minimalEditCount(a, b);
@@ -252,9 +250,9 @@ describe('createCodeDiffFile', () => {
       i % 13 === 5 ? `${line} changed` : line,
     );
     const changedPairs = base.filter((_, i) => i % 13 === 5).length;
-    const file = createCodeDiffFile({
-      oldValue: base.join('\n'),
-      newValue: next.join('\n'),
+    const file = diffTexts({
+      before: base.join('\n'),
+      after: next.join('\n'),
       contextLines: 0,
     });
     expect(file.hunks.some(hunk => hunk.isReplacedBlock)).toBe(false);
@@ -271,9 +269,9 @@ describe('createCodeDiffFile', () => {
       const next = base.map((line, i) =>
         i % step === 1 ? `${line} changed` : line,
       );
-      return createCodeDiffFile({
-        oldValue: base.join('\n'),
-        newValue: next.join('\n'),
+      return diffTexts({
+        before: base.join('\n'),
+        after: next.join('\n'),
       });
     };
     expect(changes(20_000).hunks.some(hunk => hunk.isReplacedBlock)).toBe(
@@ -286,9 +284,9 @@ describe('createCodeDiffFile', () => {
     const rewrite = (lineCount: number) => {
       const oldLines = Array.from({length: lineCount}, (_, i) => `old ${i}`);
       const newLines = Array.from({length: lineCount}, (_, i) => `new ${i}`);
-      return createCodeDiffFile({
-        oldValue: ['head', ...oldLines, 'tail'].join('\n'),
-        newValue: ['head', ...newLines, 'tail'].join('\n'),
+      return diffTexts({
+        before: ['head', ...oldLines, 'tail'].join('\n'),
+        after: ['head', ...newLines, 'tail'].join('\n'),
       });
     };
     expect(rewrite(5000).hunks[0].isReplacedBlock).toBeUndefined();
@@ -303,9 +301,9 @@ describe('createCodeDiffFile', () => {
     const next = [...base];
     next[0] = 'first changed';
     next[lineCount - 1] = 'last changed';
-    const file = createCodeDiffFile({
-      oldValue: base.join('\n'),
-      newValue: next.join('\n'),
+    const file = diffTexts({
+      before: base.join('\n'),
+      after: next.join('\n'),
       contextLines: 1,
     });
     expect(file.hunks.map(h => h.header)).toEqual([
@@ -315,21 +313,43 @@ describe('createCodeDiffFile', () => {
   });
 
   it('uses the default context when contextLines is NaN', () => {
-    const file = createCodeDiffFile({
-      oldValue: 'a\nb\nc',
-      newValue: 'a\nB\nc',
+    const file = diffTexts({
+      before: 'a\nb\nc',
+      after: 'a\nB\nc',
       contextLines: NaN,
     });
     expect(file.hunks.map(h => h.header)).toEqual(['@@ -1,3 +1,3 @@']);
   });
 
   it('marks a rename when the paths differ', () => {
-    const file = createCodeDiffFile({
-      oldValue: 'a',
-      newValue: 'a',
+    const file = diffTexts({
+      before: 'a',
+      after: 'a',
+      oldPath: 'a.ts',
+      path: 'b.ts',
+    });
+    expect(file).toMatchObject({
+      status: 'renamed',
       oldPath: 'a.ts',
       newPath: 'b.ts',
+      hunks: [],
     });
-    expect(file.status).toBe('renamed');
+    expect(diffTexts({before: 'a', after: 'a', path: 'a.ts'}).status).toBe(
+      'modified',
+    );
+  });
+});
+
+describe('editScript', () => {
+  it('serves sequences of words as well as lines', () => {
+    const {ops, isReplacedBlock} = editScript(
+      ['let', ' ', 'qty', ' ', '=', ' ', '1'],
+      ['let', ' ', 'quantity', ' ', '=', ' ', '1'],
+    );
+    expect(isReplacedBlock).toBe(false);
+    expect(ops.filter(op => op.kind !== 'context')).toEqual([
+      {kind: 'removed', a: 2},
+      {kind: 'added', b: 2},
+    ]);
   });
 });

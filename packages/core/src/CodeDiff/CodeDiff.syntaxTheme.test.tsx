@@ -19,11 +19,12 @@ import {
 import {allSyntaxPresets, dracula, githubLight} from '../theme/syntax/presets';
 import {syntaxTokenDefaults} from '../theme/syntax/tokens';
 import {CodeDiff} from './CodeDiff';
-import type {CodeDiffFile} from './diffTypes';
+import type {DiffFile} from './diffTypes';
+import {patchOf} from './__tests__/patchOf';
 
 const HUNK_HEADER = '@@ -1,2 +1,2 @@';
 
-const FILE: CodeDiffFile = {
+const FILE: DiffFile = {
   oldPath: 'cart.ts',
   newPath: 'cart.ts',
   status: 'modified',
@@ -173,7 +174,9 @@ const THEMES: ReadonlyArray<[string, SyntaxThemeDefinition | undefined]> = [
 
 describe('CodeDiff syntax themes', () => {
   it.each(THEMES)('paints every hunk-area colour from %s', (_, theme) => {
-    const {container} = render(<CodeDiff file={FILE} syntaxTheme={theme} />);
+    const {container} = render(
+      <CodeDiff patch={patchOf(FILE)} syntaxTheme={theme} />,
+    );
     const added = codeCell('Added');
     const removed = codeCell('Removed');
 
@@ -233,14 +236,16 @@ describe('CodeDiff syntax themes', () => {
   });
 
   it('repaints the same rows when the syntaxTheme prop changes', () => {
-    const {rerender} = render(<CodeDiff file={FILE} syntaxTheme={dracula} />);
+    const {rerender} = render(
+      <CodeDiff patch={patchOf(FILE)} syntaxTheme={dracula} />,
+    );
     const added = codeCell('Added');
     const keyword = added.querySelector('.astryx-token-keyword') as Element;
     expect(paint(keyword, 'color')).toBe(
       slotValue(dracula, '--color-syntax-keyword'),
     );
 
-    rerender(<CodeDiff file={FILE} syntaxTheme={githubLight} />);
+    rerender(<CodeDiff patch={patchOf(FILE)} syntaxTheme={githubLight} />);
     expect(codeCell('Added')).toBe(added);
     expect(added.querySelector('.astryx-token-keyword')).toBe(keyword);
     expect(paint(keyword, 'color')).toBe(
@@ -254,7 +259,7 @@ describe('CodeDiff syntax themes', () => {
   it('repaints the same rows when an enclosing SyntaxTheme switches', () => {
     const {rerender} = render(
       <SyntaxTheme theme={dracula}>
-        <CodeDiff file={FILE} />
+        <CodeDiff patch={patchOf(FILE)} />
       </SyntaxTheme>,
     );
     const added = codeCell('Added');
@@ -262,7 +267,7 @@ describe('CodeDiff syntax themes', () => {
 
     rerender(
       <SyntaxTheme theme={githubLight}>
-        <CodeDiff file={FILE} />
+        <CodeDiff patch={patchOf(FILE)} />
       </SyntaxTheme>,
     );
     expect(codeCell('Added')).toBe(added);

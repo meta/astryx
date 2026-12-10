@@ -99,12 +99,12 @@ export const docs = {
   usage: {
     anatomy,
     description:
-      'Read-only, syntax-highlighted diff of one file for code review surfaces. Renders a file header (path, Added/Deleted/Renamed token, +/− line counts, an endContent slot, and an optional disclosure) over the file\'s hunks in unified or split (side-by-side) view. Every code and diff-marking colour in the hunk area (code tokens, row tints, line numbers, change glyphs and bars, hunk headers, and inline change marks) comes from the CodeBlock syntax-theme slots, so a syntax theme styles CodeDiff and a CodeBlock with isDiff alike. Borders use the border colour and annotation rows use page colours. Going from one syntax theme to another repaints the rows without a remount; adding or removing syntaxTheme remounts them and their annotation content. renderLineAnnotation adds a full-width row under any line (for review comments) and onLineNumberClick turns line numbers into buttons. Build the file model with createCodeDiffFile({oldValue, newValue}) from two versions of a text, or build a CodeDiffFile from your own patch data. Display options cover how a change is marked (classic +/− glyphs, bars, or none), whether changed rows are tinted, and word- or character-level highlighting of what changed inside each removed/added line pair. Each changed line carries a visually hidden "Added"/"Removed" label, so the change reads without colour in every mode. Unwrapped, line numbers and change indicators stay pinned while the code scrolls; in split view each side is its own scroller, so the split stays fixed at half and half, the sides scroll sideways in lockstep, and a row is as tall as its taller side. While a split pane\'s code overflows sideways, its sideways overscroll is contained, so a trackpad neither swipes the browser back nor scrolls the page sideways from that pane. In right-to-left pages the hunk area stays left-to-right, like a code editor: annotation content reads in the page direction, and annotation rows scroll with the code. When a change is too large to compare line by line, createCodeDiffFile marks its hunk with isReplacedBlock: it lists every old line as removed and every new line as added. CodeDiff folds those lines behind a "Large change: N lines" row, where N counts the block\'s removed plus added lines, with a Show full diff button. A file with more than 2,000 other changed lines starts folded the same way, because every row costs render time. Its line diff is still there when the reader opens it. A fold opens by itself when a line it would hide has an annotation, so no review comment is hidden. Rows are plain DOM with no virtualization: collapse or window very large files.',
+      'Read-only, syntax-highlighted diff of one file for code review surfaces. Renders a file header (path, Added/Deleted/Renamed token, +/− line counts, an endContent slot, and an optional disclosure) over the file\'s hunks in unified or split (side-by-side) view. Every code and diff-marking colour in the hunk area (code tokens, row tints, line numbers, change glyphs and bars, hunk headers, and inline change marks) comes from the CodeBlock syntax-theme slots, so a syntax theme styles CodeDiff and a CodeBlock with isDiff alike. Borders use the border colour and annotation rows use page colours. Going from one syntax theme to another repaints the rows without a remount; adding or removing syntaxTheme remounts them and their annotation content. renderLineAnnotation adds a full-width row under any line (for review comments) and onLineNumberClick turns line numbers into buttons. Pass the two versions of a file as before and after (null for the side of an added or deleted file), or one file\'s unified diff, the text git diff prints, as patch; for a whole git diff, splitUnifiedDiff(text) returns one patch per file. Display options cover how a change is marked (classic +/− glyphs, bars, or none), whether changed rows are tinted, and word- or character-level highlighting of what changed inside each removed/added line pair. Each changed line carries a visually hidden "Added"/"Removed" label, so the change reads without colour in every mode. Unwrapped, line numbers and change indicators stay pinned while the code scrolls; in split view each side is its own scroller, so the split stays fixed at half and half, the sides scroll sideways in lockstep, and a row is as tall as its taller side. While a split pane\'s code overflows sideways, its sideways overscroll is contained, so a trackpad neither swipes the browser back nor scrolls the page sideways from that pane. In right-to-left pages the hunk area stays left-to-right, like a code editor: annotation content reads in the page direction, and annotation rows scroll with the code. When two texts differ too much to compare line by line within a bounded amount of work, CodeDiff lists every old line as removed and every new line as added. CodeDiff folds those lines behind a "Large change: N lines" row, where N counts the block\'s removed plus added lines, with a Show full diff button. A file with more than 2,000 other changed lines starts folded the same way, because every row costs render time. Its line diff is still there when the reader opens it. A fold opens by itself when a line it would hide has an annotation, so no review comment is hidden. Rows are plain DOM with no virtualization: collapse or window very large files.',
     bestPractices: [
       {
         guidance: true,
         description:
-          'Render one CodeDiff per file and lay out the list yourself; files.map(file => <CodeDiff key={file.newPath ?? file.oldPath} file={file} />) is the multi-file case.',
+          'Render one CodeDiff per file and lay out the list yourself; for a whole git diff, splitUnifiedDiff(text).map(file => <CodeDiff key={file.newPath ?? file.oldPath} patch={file.patch} />) is the multi-file case.',
       },
       {
         guidance: true,
@@ -126,19 +126,23 @@ export const docs = {
 
   examples: [
     {
-      label: 'Split view',
-      code: '<CodeDiff file={file} viewMode="split" />',
+      label: 'Diff two versions of a text',
+      code: '<CodeDiff before={before} after={after} path="src/app.ts" viewMode="split" />',
     },
     {
-      label: 'Diff two versions of a text',
-      code: `const file = createCodeDiffFile({oldValue: before, newValue: after, path: 'src/app.ts'});
-
-<CodeDiff file={file} />`,
+      label: "One file's patch",
+      code: '<CodeDiff patch={patch} />',
+    },
+    {
+      label: 'A whole git diff',
+      code: `splitUnifiedDiff(gitDiff).map((file) => (
+  <CodeDiff key={file.newPath ?? file.oldPath} patch={file.patch} />
+))`,
     },
     {
       label: 'Bars, character highlighting, no row tint',
       code: `<CodeDiff
-  file={file}
+  patch={patch}
   viewMode="split"
   changeIndicator="bars"
   inlineHighlight="char"
@@ -148,7 +152,7 @@ export const docs = {
     {
       label: 'Review comments',
       code: `<CodeDiff
-  file={file}
+  patch={patch}
   onLineNumberClick={(ref) => startComment(ref.side, ref.lineNumber)}
   renderLineAnnotation={(ref) => {
     const thread = threads.get(\`\${ref.side}:\${ref.lineNumber}\`);
@@ -160,11 +164,41 @@ export const docs = {
 
   props: [
     {
-      name: 'file',
-      type: 'CodeDiffFile',
+      name: 'before',
+      type: 'string | null',
       description:
-        "The file to render: paths, status ('added', 'deleted', 'modified', or 'renamed'), binary flag, and hunks of numbered lines, each of kind 'added', 'removed', or 'context'. Build it with createCodeDiffFile, or from your own patch data.",
-      required: true,
+        'The original text of the file, diffed by CodeDiff against after; null when the file was added. Pass before and after, or patch, never both.',
+    },
+    {
+      name: 'after',
+      type: 'string | null',
+      description:
+        'The changed text of the file; null when the file was deleted. Pass with before.',
+    },
+    {
+      name: 'patch',
+      type: 'string',
+      description:
+        "One file's unified diff, with or without its file header: the text git diff prints for one file, or a code-review service's patch. CodeDiff reads its hunks as written; paths, status, and binary come from the header. A patch with more than one file shows its first file and warns in development: split a whole git diff with splitUnifiedDiff.",
+    },
+    {
+      name: 'path',
+      type: 'string',
+      description:
+        'Path of the file, shown in the header and used to infer the language. With patch, it wins over the path in the header.',
+    },
+    {
+      name: 'oldPath',
+      type: 'string',
+      description:
+        'Path before the change; one that differs from path marks the file renamed. With patch, it wins over the header.',
+    },
+    {
+      name: 'contextLines',
+      type: 'number',
+      default: '3',
+      description:
+        'With before and after: unchanged lines kept around each change. Changes closer together than twice this share one hunk.',
     },
     {
       name: 'viewMode',
@@ -236,13 +270,13 @@ export const docs = {
       name: 'renderLineAnnotation',
       type: '(ref: CodeDiffLineRef) => ReactNode',
       description:
-        "Render content in a full-width row under a line, such as review comments; return null for lines with nothing to show. In split view the row sits under the line's own side. The ref names the side ('old' or 'new'), the line number, the line (of kind 'added', 'removed', or 'context'), and its hunk index.",
+        "Render content in a full-width row under a line, such as review comments; return null for lines with nothing to show. In split view the row sits under the line's own side. The ref names the side ('old' or 'new'), the line number, the kind ('added', 'removed', or 'context'), and the line's text without its diff glyph.",
     },
     {
       name: 'onLineNumberClick',
       type: '(ref: CodeDiffLineRef, event: MouseEvent<HTMLButtonElement>) => void',
       description:
-        "Makes each line's number a button, for example to start a comment on that line. The button is the number the line is anchored to: the original number of a removed line, and the changed-file number of an added or unchanged line (an unchanged line's original number stays plain text). Each line number is its own Tab stop. The ref names the side ('old' or 'new'), the line number, the line (of kind 'added', 'removed', or 'context'), and its hunk index.",
+        "Makes each line's number a button, for example to start a comment on that line. The button is the number the line is anchored to: the original number of a removed line, and the changed-file number of an added or unchanged line (an unchanged line's original number stays plain text). Each line number is its own Tab stop. The ref names the side ('old' or 'new'), the line number, the kind ('added', 'removed', or 'context'), and the line's text without its diff glyph.",
     },
     {
       name: 'maxHeight',
@@ -273,12 +307,12 @@ export const docsDense = {
   description: 'read-only, syntax-highlighted diff of one file for code review',
   usage: {
     description:
-      'One file per CodeDiff: a header (path, Added/Deleted/Renamed token, +/− counts, endContent, optional disclosure) over its hunks in unified or split view. Build the file with createCodeDiffFile({oldValue, newValue}) or from your own patch data. Every code and diff-marking colour in the hunk area comes from the CodeBlock syntax-theme slots. renderLineAnnotation adds a row under a line (review comments); onLineNumberClick makes line numbers buttons. Every changed line carries a hidden "Added"/"Removed" label. The hunk area stays left-to-right in RTL. A change too large to compare, and a file with more than 2,000 other changed lines, start folded. No virtualization: window or collapse very large files.',
+      'One file per CodeDiff: a header (path, Added/Deleted/Renamed token, +/− counts, endContent, optional disclosure) over its hunks in unified or split view. Input: before/after texts (null for an added or deleted side), or one file\'s unified diff as patch; splitUnifiedDiff(text) splits a whole git diff. Every code and diff-marking colour in the hunk area comes from the CodeBlock syntax-theme slots. renderLineAnnotation adds a row under a line (review comments); onLineNumberClick makes line numbers buttons. Every changed line carries a hidden "Added"/"Removed" label. The hunk area stays left-to-right in RTL. A change too large to compare, and a file with more than 2,000 other changed lines, start folded. No virtualization: window or collapse very large files.',
     bestPractices: [
       {
         guidance: true,
         description:
-          'One CodeDiff per file; lay out the list yourself: files.map(file => <CodeDiff key={file.newPath ?? file.oldPath} file={file} />).',
+          'One CodeDiff per file; lay out the list yourself: splitUnifiedDiff(text).map(file => <CodeDiff key={file.newPath ?? file.oldPath} patch={file.patch} />).',
       },
       {
         guidance: true,
@@ -298,7 +332,12 @@ export const docsDense = {
     ],
   },
   propDescriptions: {
-    file: 'the file to render; build with createCodeDiffFile or from patch data',
+    before: 'original text; null for an added file; pass with after',
+    after: 'changed text; null for a deleted file',
+    patch: "one file's unified diff, read as written",
+    path: 'file path; wins over a patch header',
+    oldPath: 'path before the change; differs from path for a rename',
+    contextLines: 'with before/after: unchanged lines around each change',
     viewMode: 'unified (one column) | split (old left, new right)',
     language:
       'built-in id or CodeBlock language value; default inferred from the path',

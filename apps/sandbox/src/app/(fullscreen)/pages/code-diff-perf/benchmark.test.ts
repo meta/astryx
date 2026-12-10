@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {describe, expect, it} from 'vitest';
-import {createCodeDiffFile} from '../../../../../../../packages/core/src/CodeDiff/createCodeDiffFile';
+import {diffTexts} from '../../../../../../../packages/core/src/CodeDiff/diffTexts';
 import {
   countLines,
   createMultiFileWorkload,
@@ -15,9 +15,9 @@ import {
 /** Added plus removed lines in the diff CodeDiff renders, per file. */
 function diffChangedLines(workload: DiffBenchmarkWorkload): number[] {
   return workload.files.map(file => {
-    const diff = createCodeDiffFile({
-      oldValue: file.oldContents ?? '',
-      newValue: file.newContents ?? '',
+    const diff = diffTexts({
+      before: file.oldContents ?? '',
+      after: file.newContents ?? '',
     });
     let changed = 0;
     for (const hunk of diff.hunks) {

@@ -6,8 +6,8 @@
  * @file page.tsx
  * @input Deterministic diff workloads (multi-file presets from typical to the
  *   upper bound, or one file), view mode, and syntax highlighting on or off
- * @output Interactive CodeDiff benchmark: diff-model time, first file on
- *   screen, total render, long tasks, DOM size, heap, scroll frames, and the
+ * @output Interactive CodeDiff benchmark: first file on screen, total
+ *   render (the line diff included), long tasks, DOM size, heap, scroll frames, and the
  *   cost of collapse, expand, and view switches; files mount on screen by
  *   default, or all at once
 
@@ -39,12 +39,7 @@ import {
 } from '@astryxdesign/core/SegmentedControl';
 import {HStack, VStack} from '@astryxdesign/core/Stack';
 import {Heading, Text} from '@astryxdesign/core/Text';
-import {
-  createCodeDiffFile,
-  CodeDiff,
-  type CodeDiffFile,
-  type CodeDiffViewMode,
-} from '@astryxdesign/core/CodeDiff';
+import {CodeDiff, type CodeDiffViewMode} from '@astryxdesign/core/CodeDiff';
 import {
   createMultiFileWorkload,
   createSingleFileWorkload,
@@ -83,7 +78,6 @@ interface RunSubject {
 
 interface RunMetrics {
   subject: RunSubject | null;
-  prepareMs: number | null;
   firstFileMs: number | null;
   renderMs: number | null;
   longTasks: number | null;
@@ -115,7 +109,6 @@ function describeView({viewMode, syntax}: ViewContext): string {
 
 const EMPTY_RUN: RunMetrics = {
   subject: null,
-  prepareMs: null,
   firstFileMs: null,
   renderMs: null,
   longTasks: null,
@@ -151,22 +144,15 @@ function afterNextPaint(start: number, done: (ms: number) => void) {
   });
 }
 
-function toDiffFile(file: DiffBenchmarkFile): CodeDiffFile {
-  return createCodeDiffFile({
-    oldValue: file.oldContents ?? '',
-    newValue: file.newContents ?? '',
-    oldPath: file.oldContents == null ? null : file.path,
-    newPath: file.newContents == null ? null : file.path,
-  });
+function lineCount(text: string | null): number {
+  return text == null || text === '' ? 0 : text.split('\n').length;
 }
 
-/** Lines across every hunk: a removed and an added line count separately. */
-function diffLineCount(files: ReadonlyArray<CodeDiffFile>): number {
+/** Lines across both sides of every file, as the reader's input. */
+function inputLineCount(files: ReadonlyArray<DiffBenchmarkFile>): number {
   let lines = 0;
   for (const file of files) {
-    for (const hunk of file.hunks) {
-      lines += hunk.lines.length;
-    }
+    lines += lineCount(file.oldContents) + lineCount(file.newContents);
   }
   return lines;
 }
@@ -178,16 +164,18 @@ const BenchmarkFile = memo(function BenchmarkFile({
   isCollapsed,
   onToggle,
 }: {
-  file: CodeDiffFile;
+  file: DiffBenchmarkFile;
   viewMode: CodeDiffViewMode;
   language: string | undefined;
   isCollapsed: boolean;
   onToggle: (path: string, isCollapsed: boolean) => void;
 }) {
-  const path = file.newPath ?? file.oldPath ?? '';
+  const {path} = file;
   return (
     <CodeDiff
-      file={file}
+      before={file.oldContents}
+      after={file.newContents}
+      path={path}
       viewMode={viewMode}
       language={language}
       collapsible={{
@@ -198,15 +186,21 @@ const BenchmarkFile = memo(function BenchmarkFile({
   );
 });
 
-/** A file's height before it has rendered: its header, plus each diff row. */
-function estimateFileHeight(file: CodeDiffFile, isCollapsed: boolean): number {
+/**
+ * A file's height before it has rendered: its header, plus a row for each
+ * line of its longer side, an upper bound on its diff rows.
+ */
+function estimateFileHeight(
+  file: DiffBenchmarkFile,
+  isCollapsed: boolean,
+): number {
   if (isCollapsed) {
     return FILE_HEADER_PX;
   }
-  let rows = 0;
-  for (const hunk of file.hunks) {
-    rows += hunk.lines.length + 1;
-  }
+  const rows = Math.max(
+    lineCount(file.oldContents),
+    lineCount(file.newContents),
+  );
   return FILE_HEADER_PX + rows * DIFF_ROW_PX;
 }
 
@@ -309,7 +303,7 @@ export default function CodeDiffPerfPage() {
   const [viewMode, setViewMode] = useState<CodeDiffViewMode>('unified');
   const [syntax, setSyntax] = useState<Syntax>('on');
   const [mount, setMount] = useState<Mount>('visible');
-  const [files, setFiles] = useState<ReadonlyArray<CodeDiffFile>>([]);
+  const [files, setFiles] = useState<ReadonlyArray<DiffBenchmarkFile>>([]);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [run, setRun] = useState<RunMetrics>(EMPTY_RUN);
   const [scroll, setScroll] = useState<ScrollMetrics | null>(null);
@@ -334,7 +328,7 @@ export default function CodeDiffPerfPage() {
   }, [scenario, preset, lineCount, change]);
 
   const language = syntax === 'on' ? undefined : 'plaintext';
-  const diffLines = useMemo(() => diffLineCount(files), [files]);
+  const inputLines = useMemo(() => inputLineCount(files), [files]);
 
   const runBenchmark = useCallback(() => {
     const subject: RunSubject = {
@@ -356,9 +350,7 @@ export default function CodeDiffPerfPage() {
     requestAnimationFrame(() => {
       setTimeout(() => {
         const heapBefore = usedHeapBytes();
-        const prepareStart = performance.now();
-        const prepared = workload.files.map(toDiffFile);
-        const prepareMs = performance.now() - prepareStart;
+        const prepared = workload.files;
         const stopLongTasks = watchLongTasks();
         const renderStart = performance.now();
         // Both readings are taken after a paint; the run is published once
@@ -375,7 +367,6 @@ export default function CodeDiffPerfPage() {
           const heapAfter = usedHeapBytes();
           setRun({
             subject,
-            prepareMs,
             firstFileMs,
             renderMs: rendered.renderMs,
             longTasks: rendered.longTasks?.count ?? null,
@@ -476,7 +467,7 @@ export default function CodeDiffPerfPage() {
   const currentView: ViewContext = {viewMode, syntax};
   const collapseAll = () =>
     timeInteraction('Collapse all', currentView, () =>
-      setCollapsed(new Set(files.map(f => f.newPath ?? f.oldPath ?? ''))),
+      setCollapsed(new Set(files.map(f => f.path))),
     );
   const expandAll = () =>
     timeInteraction('Expand all', currentView, () => setCollapsed(new Set()));
@@ -682,7 +673,7 @@ export default function CodeDiffPerfPage() {
                 <Badge
                   label={`${shown.totalLines.toLocaleString()} file lines`}
                 />
-                <Badge label={`${diffLines.toLocaleString()} diff lines`} />
+                <Badge label={`${inputLines.toLocaleString()} input lines`} />
                 <Badge label={shown.viewMode} />
                 <Badge
                   label={shown.syntax === 'on' ? 'highlighted' : 'plain'}
@@ -696,10 +687,6 @@ export default function CodeDiffPerfPage() {
                 />
               </HStack>
               <Grid columns={2} gap={3}>
-                <Metric
-                  label="Diff model (createCodeDiffFile)"
-                  value={formatDuration(run.prepareMs)}
-                />
                 <Metric
                   label="First file on screen"
                   value={formatDuration(run.firstFileMs)}
@@ -771,7 +758,7 @@ export default function CodeDiffPerfPage() {
               height={616}>
               <VStack gap={3}>
                 {files.map(file => {
-                  const path = file.newPath ?? file.oldPath ?? '';
+                  const {path} = file;
                   const fileProps = {
                     file,
                     viewMode,

@@ -15,7 +15,10 @@ verified_by:
   [
     packages/core/src/CodeDiff/CodeDiff.test.tsx,
     packages/core/src/CodeDiff/CodeDiff.syntaxTheme.test.tsx,
-    packages/core/src/CodeDiff/createCodeDiffFile.test.ts,
+    packages/core/src/CodeDiff/CodeDiff.replacedBlock.test.tsx,
+    packages/core/src/CodeDiff/diffTexts.test.ts,
+    packages/core/src/CodeDiff/readUnifiedDiff.test.ts,
+    packages/core/src/CodeDiff/splitUnifiedDiff.test.ts,
     packages/core/src/CodeDiff/inlineDiff.test.ts,
     packages/core/src/CodeDiff/__tests__/CodeDiff.a11y.chromium.spec.ts,
     packages/core/src/CodeDiff/__tests__/CodeDiffForcedColors.a11y.chromium.spec.ts,
@@ -46,7 +49,7 @@ system_specs: [spec:AST-020, spec:AST-025, spec:AST-094]
 | Behavior                | One read-only, syntax-highlighted file diff in unified or split view, with a file header, a non-colour change cue on every changed line, inline change marks, caller annotation rows, optional line-number buttons, and folds for changes too large to show line by line. Code and diff-marking colours (syntax tokens, row tints, change markers, hunk-header fills, and inline change marks) paint only from CodeBlock's syntax-theme slots (FR4).                                                                                                                                                                                                                                                           |
 | End-user impact         | Readers on a mouse, keyboard, or screen reader scan what changed, hear each change named, open and close a file, and reach every line-number button; changes stay visible under forced colours; a diff reads in the same syntax colours as the code blocks beside it in every shipped syntax theme. Touch readers get no enlarged hit area, and Gothic readers get low-contrast line counts (the gaps below).                                                                                                                                                                                                                                                                                                  |
 | Builder impact          | Pass the two versions of a file as `before` and `after`, or one file's unified diff (the text `git diff` prints) as `patch`; for a whole `git diff`, `splitUnifiedDiff` returns one patch per file, and the product renders one `CodeDiff` per file. A syntax theme that styles CodeBlock styles CodeDiff with no extra setup.                                                                                                                                                                                                                                                                                                                                                                                 |
-| Compatibility/readiness | Additive Core component; Stable lifecycle. No other package exports it under any name (DEC-2). `spec:AST-094` FR42 gap, AR5 gap (Gothic line counts), and density gap (no `size`) below. OQ1 (the owner's approval of the input API, DEC-8) is open.                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Compatibility/readiness | Additive Core component; Stable lifecycle. No other package exports it under any name (DEC-2). `spec:AST-094` FR42 gap, AR5 gap (Gothic line counts), and density gap (no `size`) below.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | Review checks           | Reject a code or diff-marking colour that comes from anywhere but a syntax-theme slot, a changed line whose change reads only through colour, a second disclosure vocabulary beside `collapsible`, a line-number button off its anchor side, a fold that hides an annotated line, a hunk area that follows the page direction, a new public or private `data-*` attribute, or a CodeDiff export from any package other than Core.                                                                                                                                                                                                                                                                              |
 | Governing rules         | `component:CodeBlock` FR9, FR12, FR13, DEC-1 (tokenizer, languages, syntax-theme slots); `architecture:theme-tokens` (syntax slot defaults); `architecture:public-component-api` INV2, INV19, INV21, INV23, DEC-2; `architecture:component-theming-surface`; `spec:AST-020` FR1, FR2; `spec:AST-025`; `spec:AST-094` FR42; WCAG 2.2 SC 1.4.1, 1.4.3, 2.5.8, 4.1.2.                                                                                                                                                                                                                                                                                                                                             |
 
@@ -304,14 +307,7 @@ beside a `size="sm"` CodeBlock, CodeDiff's code reads one type step larger.
 
 ## Current-state impact
 
-- **Input API gap (FR15, FR17, FR18, PR4, DEC-8, Line anchor).** The shipped
-  code still takes the file model: it exports `createCodeDiffFile`,
-  `CreateCodeDiffFileOptions`, and the `CodeDiffFile`, `CodeDiffFileStatus`,
-  `CodeDiffHunk`, `CodeDiffLine`, `CodeDiffLineKind`, and `CodeDiffSide` types,
-  its `CodeDiffLineRef` carries `line` and `hunkIndex` in place of `kind` and
-  `text`, it takes no `before`, `after`, or `patch`, it has no
-  `splitUnifiedDiff`, and it runs two diff routines. FR15, FR17, FR18, PR4,
-  DEC-8, and the Line anchor row describe the API this record defines.
+None.
 
 ## Decision log
 
@@ -390,7 +386,7 @@ styles CodeBlock diff rows styles inline marks with no change.
 ### DEC-8 — Input is two texts or unified-diff text; the file model is internal
 
 **Reference:** `component:CodeDiff/DEC-8`
-**Decider:** agent, proposed for `cixzhang`, `2026-12-03`
+**Decider:** `cixzhang`, `2026-12-10`
 
 A builder starts from what they have: two versions of a file, or the
 unified-diff text that git and code-review services hand out. CodeDiff takes
@@ -412,8 +408,7 @@ not say what it parses).
 
 ## Open questions
 
-- **OQ1 — Does the FR18 input API, two texts or one file's patch, with
-  `splitUnifiedDiff` for a whole git diff, meet the launch bar?** (`human-api`)
+None.
 
 ## Content boundary
 

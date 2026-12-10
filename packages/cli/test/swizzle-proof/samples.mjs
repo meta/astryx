@@ -561,15 +561,12 @@ export const samples = {
         onSubmit: noop,
       }),
     ),
-  core__CodeDiff: ({C, React, mod, Pkg}) => {
-    const create = mod.createCodeDiffFile ?? Pkg.createCodeDiffFile;
-    const file = create({
-      oldValue: 'const a = 1;\nconst b = 2;\n',
-      newValue: 'const a = 1;\nconst b = 3;\n',
+  core__CodeDiff: ({C, React}) =>
+    React.createElement(C, {
+      before: 'const a = 1;\nconst b = 2;\n',
+      after: 'const a = 1;\nconst b = 3;\n',
       path: 'a.ts',
-    });
-    return React.createElement(C, {file});
-  },
+    }),
   lab__ListInput: ({C, React, Core}) =>
     React.createElement(C, {
       label: 'Tags',

@@ -7,13 +7,14 @@ import {createRef} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {rtlStyles} from '../utils/rtlStyles';
 import {CodeDiff} from './CodeDiff';
-import type {CodeDiffFile, CodeDiffLineRef} from './diffTypes';
-import {createCodeDiffFile} from './createCodeDiffFile';
+import type {CodeDiffLineRef} from './CodeDiff';
+import type {DiffFile} from './diffTypes';
+import {patchOf} from './__tests__/patchOf';
 import {dockerfile} from '../CodeBlock/languages/dockerfile';
 import {graphql} from '../CodeBlock/languages/graphql';
 import {createCodeLanguage} from '../CodeBlock/grammar';
 
-const FILE: CodeDiffFile = {
+const FILE: DiffFile = {
   oldPath: 'src/greet.ts',
   newPath: 'src/greet.ts',
   status: 'modified',
@@ -129,7 +130,7 @@ function emptyMarkers(container: HTMLElement) {
 }
 
 /** A file whose one line `removed` became `added`. */
-function pairOf(removed: string, added: string): CodeDiffFile {
+function pairOf(removed: string, added: string): DiffFile {
   return {
     oldPath: 'a.ts',
     newPath: 'a.ts',
@@ -167,7 +168,7 @@ function changedText(container: HTMLElement, kind: 'added' | 'removed') {
 
 describe('CodeDiff', () => {
   it('renders the path, the change counts, and every line', () => {
-    render(<CodeDiff file={FILE} />);
+    render(<CodeDiff patch={patchOf(FILE)} />);
     expect(screen.getByText('src/greet.ts')).toBeInTheDocument();
     expect(screen.getByText('+2')).toBeInTheDocument();
     expect(screen.getByText('−1')).toBeInTheDocument();
@@ -179,7 +180,7 @@ describe('CodeDiff', () => {
   });
 
   it('keeps code text intact through syntax highlighting', () => {
-    const {container} = render(<CodeDiff file={FILE} />);
+    const {container} = render(<CodeDiff patch={patchOf(FILE)} />);
     const removed = changedCodeCells(container, 'removed')[0] ?? null;
     expect(removed?.textContent).toBe("  return 'Hello ' + name;");
     // ts inferred from the extension: tokens are painted with span classes.
@@ -191,33 +192,33 @@ describe('CodeDiff', () => {
       Array.from(root.querySelectorAll('.astryx-token-keyword')).map(
         node => node.textContent,
       );
-    const schema = createCodeDiffFile({
-      oldValue: 'type User {}\n',
-      newValue: 'type User { name: String }\n',
-      newPath: 'api/schema.graphql',
-    });
+    const schema = {
+      before: 'type User {}\n',
+      after: 'type User { name: String }\n',
+      path: 'api/schema.graphql',
+    };
 
     it('takes a language value as language', () => {
-      const plain = render(<CodeDiff file={schema} language="graphql" />);
+      const plain = render(<CodeDiff {...schema} language="graphql" />);
       expect(keywords(plain.container)).toEqual([]);
-      const {container} = render(<CodeDiff file={schema} language={graphql} />);
+      const {container} = render(<CodeDiff {...schema} language={graphql} />);
       expect(keywords(container)).toContain('type');
     });
 
     it('infers a listed value from the file extension or name', () => {
-      const unlisted = render(<CodeDiff file={schema} />);
+      const unlisted = render(<CodeDiff {...schema} />);
       expect(keywords(unlisted.container)).toEqual([]);
       const listed = render(
-        <CodeDiff file={schema} codeLanguages={[dockerfile, graphql]} />,
+        <CodeDiff {...schema} codeLanguages={[dockerfile, graphql]} />,
       );
       expect(keywords(listed.container)).toContain('type');
-      const docker = createCodeDiffFile({
-        oldValue: 'FROM node:20\n',
-        newValue: 'FROM node:22\n',
-        newPath: 'Dockerfile',
-      });
+      const docker = {
+        before: 'FROM node:20\n',
+        after: 'FROM node:22\n',
+        path: 'Dockerfile',
+      };
       const byName = render(
-        <CodeDiff file={docker} codeLanguages={[graphql, dockerfile]} />,
+        <CodeDiff {...docker} codeLanguages={[graphql, dockerfile]} />,
       );
       expect(keywords(byName.container)).toContain('FROM');
     });
@@ -229,30 +230,28 @@ describe('CodeDiff', () => {
         fileExtensions: ['zig'],
         tokenize: () => [{type: 'keyword', start: 0, end: 3}],
       });
-      const file = createCodeDiffFile({
-        oldValue: 'pub a\n',
-        newValue: 'pub b\n',
-        newPath: 'src/main.zig',
-      });
-      const {container} = render(
-        <CodeDiff file={file} codeLanguages={[zig]} />,
-      );
+      const file = {
+        before: 'pub a\n',
+        after: 'pub b\n',
+        path: 'src/main.zig',
+      };
+      const {container} = render(<CodeDiff {...file} codeLanguages={[zig]} />);
       expect(keywords(container)).toContain('pub');
     });
 
     it('infers the newer built-ins from their extensions', () => {
-      const rust = createCodeDiffFile({
-        oldValue: 'fn a() {}\n',
-        newValue: 'fn b() {}\n',
-        newPath: 'src/lib.rs',
-      });
-      const {container} = render(<CodeDiff file={rust} />);
+      const rust = {
+        before: 'fn a() {}\n',
+        after: 'fn b() {}\n',
+        path: 'src/lib.rs',
+      };
+      const {container} = render(<CodeDiff {...rust} />);
       expect(keywords(container)).toContain('fn');
     });
   });
 
   it('marks changed lines for assistive technology', () => {
-    const {container} = render(<CodeDiff file={FILE} />);
+    const {container} = render(<CodeDiff patch={patchOf(FILE)} />);
     const addedCells = changedCodeCells(container, 'added');
     expect(addedCells).toHaveLength(2);
     expect(screen.getAllByText('Added')).toHaveLength(2);
@@ -260,13 +259,15 @@ describe('CodeDiff', () => {
   });
 
   it('renders one row per line plus the hunk header in unified view', () => {
-    const {container} = render(<CodeDiff file={FILE} />);
+    const {container} = render(<CodeDiff patch={patchOf(FILE)} />);
     // 1 hunk header + 6 lines.
     expect(codeRows(container)).toHaveLength(7);
   });
 
   it('pairs removed and added lines side by side in split view', () => {
-    const {container} = render(<CodeDiff file={FILE} viewMode="split" />);
+    const {container} = render(
+      <CodeDiff patch={patchOf(FILE)} viewMode="split" />,
+    );
     // Each pane: 1 hunk header + context + 2 paired change rows + 2 context.
     const oldRows = paneRows(container, 'old');
     const newRows = paneRows(container, 'new');
@@ -282,7 +283,9 @@ describe('CodeDiff', () => {
   });
 
   it('gives each split-view side its own labelled, sideways-scrolling table', () => {
-    const {container} = render(<CodeDiff file={FILE} viewMode="split" />);
+    const {container} = render(
+      <CodeDiff patch={patchOf(FILE)} viewMode="split" />,
+    );
     const oldPane = screen.getByRole('group', {name: 'Original code'});
     const newPane = screen.getByRole('group', {name: 'Changed code'});
     expect(within(oldPane).getByRole('table')).toBeInTheDocument();
@@ -295,7 +298,9 @@ describe('CodeDiff', () => {
   });
 
   it('hides the line-number gutters when hasLineNumbers is false', () => {
-    const {container} = render(<CodeDiff file={FILE} hasLineNumbers={false} />);
+    const {container} = render(
+      <CodeDiff patch={patchOf(FILE)} hasLineNumbers={false} />,
+    );
     const firstLine = codeRows(container)[1];
     expect(firstLine.querySelectorAll('td')).toHaveLength(2);
   });
@@ -304,7 +309,7 @@ describe('CodeDiff', () => {
     const user = userEvent.setup();
     const onOpenChange = vi.fn();
     const {container} = render(
-      <CodeDiff file={FILE} collapsible={{onOpenChange}} />,
+      <CodeDiff patch={patchOf(FILE)} collapsible={{onOpenChange}} />,
     );
     const toggle = screen.getByRole('button', {name: 'src/greet.ts'});
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
@@ -325,7 +330,7 @@ describe('CodeDiff', () => {
   it('starts collapsed with defaultIsOpen false', async () => {
     const user = userEvent.setup();
     const {container} = render(
-      <CodeDiff file={FILE} collapsible={{defaultIsOpen: false}} />,
+      <CodeDiff patch={patchOf(FILE)} collapsible={{defaultIsOpen: false}} />,
     );
     const toggle = screen.getByRole('button', {name: 'src/greet.ts'});
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
@@ -338,7 +343,7 @@ describe('CodeDiff', () => {
 
   it('rotates the chevron glyph itself, inside one mirroring box', async () => {
     const user = userEvent.setup();
-    render(<CodeDiff file={FILE} />);
+    render(<CodeDiff patch={patchOf(FILE)} />);
     const toggle = screen.getByRole('button', {name: 'src/greet.ts'});
     const box = toggle.firstElementChild as HTMLElement;
     const glyph = box.firstElementChild as Element;
@@ -367,7 +372,10 @@ describe('CodeDiff', () => {
     const user = userEvent.setup();
     const onOpenChange = vi.fn();
     const {container} = render(
-      <CodeDiff file={FILE} collapsible={{isOpen: false, onOpenChange}} />,
+      <CodeDiff
+        patch={patchOf(FILE)}
+        collapsible={{isOpen: false, onOpenChange}}
+      />,
     );
     await user.click(screen.getByRole('button', {name: 'src/greet.ts'}));
     expect(onOpenChange).toHaveBeenCalledWith(true);
@@ -376,7 +384,9 @@ describe('CodeDiff', () => {
   });
 
   it('renders the path as plain text when not collapsible', () => {
-    const {container} = render(<CodeDiff file={FILE} collapsible={false} />);
+    const {container} = render(
+      <CodeDiff patch={patchOf(FILE)} collapsible={false} />,
+    );
     expect(
       screen.queryByRole('button', {name: 'src/greet.ts'}),
     ).not.toBeInTheDocument();
@@ -405,7 +415,7 @@ describe('CodeDiff', () => {
     for (const viewMode of ['unified', 'split'] as const) {
       const {container, unmount} = render(
         <CodeDiff
-          file={FILE}
+          patch={patchOf(FILE)}
           viewMode={viewMode}
           onLineNumberClick={() => {}}
           renderLineAnnotation={ref =>
@@ -423,7 +433,7 @@ describe('CodeDiff', () => {
     const seen: CodeDiffLineRef[] = [];
     const {container} = render(
       <CodeDiff
-        file={FILE}
+        patch={patchOf(FILE)}
         renderLineAnnotation={ref => {
           seen.push(ref);
           return ref.side === 'new' && ref.lineNumber === 2 ? (
@@ -433,11 +443,13 @@ describe('CodeDiff', () => {
       />,
     );
     expect(screen.getByText('Nice rename')).toBeInTheDocument();
-    // Called for every line, with the canonical side (deduped: a render may
-    // repeat).
-    expect([
-      ...new Set(seen.map(ref => `${ref.side}${ref.lineNumber}`)),
-    ]).toEqual(['new1', 'old2', 'new2', 'new3', 'new4', 'new5']);
+    // Called once for every line in each render, with the canonical side.
+    const keys = seen.map(ref => `${ref.side}${ref.lineNumber}`);
+    const lines = ['new1', 'old2', 'new2', 'new3', 'new4', 'new5'];
+    expect(keys.length % lines.length).toBe(0);
+    for (let i = 0; i < keys.length; i += lines.length) {
+      expect(keys.slice(i, i + lines.length)).toEqual(lines);
+    }
     const rows = codeRows(container);
     const noteRow = rows.findIndex(row => row.textContent === 'Nice rename');
     expect(changedCodeCells(rows[noteRow - 1], 'added')[0]?.textContent).toBe(
@@ -449,7 +461,7 @@ describe('CodeDiff', () => {
     for (const viewMode of ['unified', 'split'] as const) {
       const {container, unmount} = render(
         <CodeDiff
-          file={FILE}
+          patch={patchOf(FILE)}
           viewMode={viewMode}
           renderLineAnnotation={ref =>
             ref.side === 'new' && ref.lineNumber === 2 && <p>Only note</p>
@@ -471,7 +483,7 @@ describe('CodeDiff', () => {
   it('places split-view annotations on their own side', () => {
     const {container} = render(
       <CodeDiff
-        file={FILE}
+        patch={patchOf(FILE)}
         viewMode="split"
         renderLineAnnotation={ref =>
           ref.side === 'old' && ref.lineNumber === 2 ? <p>Old note</p> : null
@@ -495,12 +507,18 @@ describe('CodeDiff', () => {
   it('makes line numbers buttons that report their line', async () => {
     const user = userEvent.setup();
     const onLineNumberClick = vi.fn();
-    render(<CodeDiff file={FILE} onLineNumberClick={onLineNumberClick} />);
+    render(
+      <CodeDiff patch={patchOf(FILE)} onLineNumberClick={onLineNumberClick} />,
+    );
     await user.click(screen.getByRole('button', {name: 'Changed line 3'}));
     expect(onLineNumberClick).toHaveBeenCalledTimes(1);
     const [ref] = onLineNumberClick.mock.calls[0] as [CodeDiffLineRef];
-    expect(ref).toMatchObject({side: 'new', lineNumber: 3, hunkIndex: 0});
-    expect(ref.line.kind).toBe('added');
+    expect(ref).toEqual({
+      side: 'new',
+      lineNumber: 3,
+      kind: 'added',
+      text: '  return `${greeting}, ${name}`;',
+    });
 
     await user.click(screen.getByRole('button', {name: 'Original line 2'}));
     expect(onLineNumberClick.mock.calls[1][0]).toMatchObject({
@@ -515,7 +533,7 @@ describe('CodeDiff', () => {
       const onLineNumberClick = vi.fn();
       const {unmount} = render(
         <CodeDiff
-          file={FILE}
+          patch={patchOf(FILE)}
           viewMode={viewMode}
           onLineNumberClick={onLineNumberClick}
         />,
@@ -538,7 +556,7 @@ describe('CodeDiff', () => {
   });
 
   it('names every column for assistive technology', () => {
-    const {unmount} = render(<CodeDiff file={FILE} />);
+    const {unmount} = render(<CodeDiff patch={patchOf(FILE)} />);
     expect(
       screen.getAllByRole('columnheader').map(th => th.textContent),
     ).toEqual([
@@ -549,7 +567,13 @@ describe('CodeDiff', () => {
     ]);
     unmount();
 
-    render(<CodeDiff file={FILE} viewMode="split" hasLineNumbers={false} />);
+    render(
+      <CodeDiff
+        patch={patchOf(FILE)}
+        viewMode="split"
+        hasLineNumbers={false}
+      />,
+    );
     expect(
       screen.getAllByRole('columnheader').map(th => th.textContent),
     ).toEqual(['Change', 'Original code', 'Change', 'Changed code']);
@@ -557,7 +581,7 @@ describe('CodeDiff', () => {
 
   it('keeps every line-number button in the Tab order with no arrow-key movement', async () => {
     const user = userEvent.setup();
-    render(<CodeDiff file={FILE} onLineNumberClick={() => {}} />);
+    render(<CodeDiff patch={patchOf(FILE)} onLineNumberClick={() => {}} />);
     const buttons = lineButtons();
     expect(buttons.length).toBeGreaterThan(2);
     expect(buttons.every(b => b.tabIndex === 0)).toBe(true);
@@ -570,7 +594,9 @@ describe('CodeDiff', () => {
   });
 
   it('scrolls the split panes sideways in lockstep when unwrapped', () => {
-    const {container} = render(<CodeDiff file={FILE} viewMode="split" />);
+    const {container} = render(
+      <CodeDiff patch={patchOf(FILE)} viewMode="split" />,
+    );
     const oldPane = pane(container, 'old');
     const newPane = pane(container, 'new');
     oldPane.scrollLeft = 120;
@@ -586,7 +612,9 @@ describe('CodeDiff', () => {
   });
 
   it('lays out the hunk header with the same width on both split sides', () => {
-    const {container} = render(<CodeDiff file={FILE} viewMode="split" />);
+    const {container} = render(
+      <CodeDiff patch={patchOf(FILE)} viewMode="split" />,
+    );
     const [oldHeader, newHeader] = (['old', 'new'] as const).map(
       side => paneRows(container, side)[0],
     );
@@ -600,7 +628,7 @@ describe('CodeDiff', () => {
 
   it('sizes both split panes to the widest line of either side', () => {
     const {container, rerender} = render(
-      <CodeDiff file={FILE} viewMode="split" />,
+      <CodeDiff patch={patchOf(FILE)} viewMode="split" />,
     );
     const widest = 'export function greet(name: string) {';
     // The sizer is the hidden child of a pane's table that is not a row.
@@ -614,7 +642,7 @@ describe('CodeDiff', () => {
       expect(sizers(side).map(sizer => sizer.textContent)).toEqual([widest]);
     }
     // Wrapped panes never scroll sideways: no sizer row.
-    rerender(<CodeDiff file={FILE} viewMode="split" isWrapped />);
+    rerender(<CodeDiff patch={patchOf(FILE)} viewMode="split" isWrapped />);
     for (const side of ['old', 'new'] as const) {
       expect(sizers(side)).toHaveLength(0);
     }
@@ -661,7 +689,7 @@ describe('CodeDiff', () => {
       });
     }
     try {
-      const {container, rerender} = render(<CodeDiff file={FILE} />);
+      const {container, rerender} = render(<CodeDiff patch={patchOf(FILE)} />);
       const viewport = container.querySelector<HTMLElement>(
         '[data-scroll-axis="both"]',
       );
@@ -675,7 +703,9 @@ describe('CodeDiff', () => {
       measure(viewport, 180);
       expect(viewport.style.overscrollBehaviorX).toBe('auto');
 
-      rerender(<CodeDiff file={FILE} viewMode="split" maxHeight={100} />);
+      rerender(
+        <CodeDiff patch={patchOf(FILE)} viewMode="split" maxHeight={100} />,
+      );
       // Split view's shared viewport only scrolls vertically.
       const blockViewport = container.querySelector<HTMLElement>(
         '[data-scroll-axis="block"]',
@@ -705,7 +735,7 @@ describe('CodeDiff', () => {
       'const total = price * qty;',
       'const total = price * quantity;',
     );
-    const {container} = render(<CodeDiff file={file} />);
+    const {container} = render(<CodeDiff patch={patchOf(file)} />);
     expect(changedText(container, 'removed')).toEqual(['qty']);
     expect(changedText(container, 'added')).toEqual(['quantity']);
     // Highlighting keeps the line's text and its syntax paint intact.
@@ -720,7 +750,7 @@ describe('CodeDiff', () => {
       'call(alpha beta, x, y, z)',
       'call(gamma delta, x, y, z)',
     );
-    const {container} = render(<CodeDiff file={file} />);
+    const {container} = render(<CodeDiff patch={patchOf(file)} />);
     expect(changedText(container, 'removed')).toEqual(['alpha beta']);
     expect(changedText(container, 'added')).toEqual(['gamma delta']);
   });
@@ -728,7 +758,11 @@ describe('CodeDiff', () => {
   it('highlights changed characters with inlineHighlight="char"', () => {
     const file = pairOf('let qty = 1;', 'let quantity = 1;');
     const {container} = render(
-      <CodeDiff file={file} inlineHighlight="char" viewMode="split" />,
+      <CodeDiff
+        patch={patchOf(file)}
+        inlineHighlight="char"
+        viewMode="split"
+      />,
     );
     expect(changedText(container, 'removed')).toEqual([]);
     expect(changedText(container, 'added').join('')).toHaveLength(5);
@@ -736,12 +770,16 @@ describe('CodeDiff', () => {
 
   it('skips the inline highlight for unrelated lines and when turned off', () => {
     const unrelated = pairOf('foo()', 'return 42;');
-    const {container, unmount} = render(<CodeDiff file={unrelated} />);
+    const {container, unmount} = render(
+      <CodeDiff patch={patchOf(unrelated)} />,
+    );
     expect(highlights(container)).toHaveLength(0);
     unmount();
 
     const file = pairOf('let a = 1;', 'let a = 2;');
-    const view = render(<CodeDiff file={file} inlineHighlight="none" />);
+    const view = render(
+      <CodeDiff patch={patchOf(file)} inlineHighlight="none" />,
+    );
     expect(highlights(view.container)).toHaveLength(0);
   });
 
@@ -749,7 +787,7 @@ describe('CodeDiff', () => {
     let barClasses: string[] = [];
     for (const changeIndicator of ['bars', 'none'] as const) {
       const {container, unmount} = render(
-        <CodeDiff file={FILE} changeIndicator={changeIndicator} />,
+        <CodeDiff patch={patchOf(FILE)} changeIndicator={changeIndicator} />,
       );
       const glyphs = Array.from(
         container.querySelectorAll('span[aria-hidden="true"]'),
@@ -774,27 +812,27 @@ describe('CodeDiff', () => {
     // With no bars on screen, every empty hidden marker is forced-colors-only.
     const forcedOnly = emptyMarkers;
     const {container, rerender} = render(
-      <CodeDiff file={FILE} changeIndicator="none" />,
+      <CodeDiff patch={patchOf(FILE)} changeIndicator="none" />,
     );
     // One per changed line, hidden until forced colors drop the tint.
     expect(forcedOnly(container)).toHaveLength(3);
     // Without the tint, nothing marks the change on screen in any mode.
     rerender(
       <CodeDiff
-        file={FILE}
+        patch={patchOf(FILE)}
         changeIndicator="none"
         hasChangeBackground={false}
       />,
     );
     expect(forcedOnly(container)).toHaveLength(0);
-    rerender(<CodeDiff file={FILE} changeIndicator="classic" />);
+    rerender(<CodeDiff patch={patchOf(FILE)} changeIndicator="classic" />);
     expect(forcedOnly(container)).toHaveLength(0);
   });
 
   it('drops the row tint when hasChangeBackground is false', () => {
-    const {container, rerender} = render(<CodeDiff file={FILE} />);
+    const {container, rerender} = render(<CodeDiff patch={patchOf(FILE)} />);
     const tinted = changedCodeCells(container, 'added')[0]?.className;
-    rerender(<CodeDiff file={FILE} hasChangeBackground={false} />);
+    rerender(<CodeDiff patch={patchOf(FILE)} hasChangeBackground={false} />);
     const plain = changedCodeCells(container, 'added')[0]?.className;
     expect(plain).not.toBe(tinted);
     // The change is still marked in text.
@@ -802,176 +840,26 @@ describe('CodeDiff', () => {
   });
 
   it('shows the file status and the rename path', () => {
-    const renamed = createCodeDiffFile({
-      oldValue: 'same\n',
-      newValue: 'same\n',
+    const renamed = {
+      before: 'same\n',
+      after: 'same\n',
       oldPath: 'a.ts',
-      newPath: 'b.ts',
-    });
-    render(<CodeDiff file={renamed} />);
+      path: 'b.ts',
+    };
+    render(<CodeDiff {...renamed} />);
     expect(screen.getByText('Renamed')).toBeInTheDocument();
     expect(screen.getByText('a.ts → b.ts')).toBeInTheDocument();
     expect(screen.getByText('No content changes')).toBeInTheDocument();
   });
 
-  describe('replaced blocks', () => {
-    // The shape createCodeDiffFile gives a change too large to compare line by
-    // line: shared context, every old line removed, every new line added.
-    const LINE_COUNT = 3;
-    const numbers = Array.from({length: LINE_COUNT}, (_, i) => i);
-    const REPLACED: CodeDiffFile = {
-      oldPath: 'big.txt',
-      newPath: 'big.txt',
-      status: 'modified',
-      isBinary: false,
-      hunks: [
-        {
-          header: `@@ -1,${LINE_COUNT + 2} +1,${LINE_COUNT + 2} @@`,
-          oldStart: 1,
-          oldLines: LINE_COUNT + 2,
-          newStart: 1,
-          newLines: LINE_COUNT + 2,
-          isReplacedBlock: true,
-          lines: [
-            {
-              kind: 'context',
-              content: 'head',
-              oldLineNumber: 1,
-              newLineNumber: 1,
-            },
-            ...numbers.map(i => ({
-              kind: 'removed' as const,
-              content: `old ${i}`,
-              oldLineNumber: i + 2,
-              newLineNumber: null,
-            })),
-            ...numbers.map(i => ({
-              kind: 'added' as const,
-              content: `new ${i}`,
-              oldLineNumber: null,
-              newLineNumber: i + 2,
-            })),
-            {
-              kind: 'context',
-              content: 'tail',
-              oldLineNumber: LINE_COUNT + 2,
-              newLineNumber: LINE_COUNT + 2,
-            },
-          ],
-        },
-      ],
-    };
-
-    it('folds the changed lines behind a labeled control', () => {
-      const {container} = render(<CodeDiff file={REPLACED} />);
-      expect(screen.getByText('Large change: 6 lines')).toBeTruthy();
-      const button = screen.getByRole('button', {name: 'Show full diff'});
-      expect(button.getAttribute('aria-expanded')).toBe('false');
-      // The hunk header, the leading context, the fold, the trailing context.
-      expect(codeRows(container)).toHaveLength(4);
-      expect(changedCodeCells(container, 'removed')[0] ?? null).toBeNull();
-      expect(screen.getByText('head')).toBeTruthy();
-      expect(screen.getByText('tail')).toBeTruthy();
-      // The header still counts the whole change.
-      expect(screen.getByText('3 lines added, 3 lines removed')).toBeTruthy();
-    });
-
-    it('shows and hides the full diff from the keyboard', async () => {
-      const user = userEvent.setup();
-      const {container} = render(<CodeDiff file={REPLACED} />);
-      const button = screen.getByRole('button', {name: 'Show full diff'});
-      button.focus();
-      await user.keyboard('{Enter}');
-      const hide = screen.getByRole('button', {name: 'Hide full diff'});
-      expect(hide.getAttribute('aria-expanded')).toBe('true');
-      expect(hide).toBe(document.activeElement);
-      expect(changedCodeCells(container, 'removed')).toHaveLength(LINE_COUNT);
-      expect(changedCodeCells(container, 'added')).toHaveLength(LINE_COUNT);
-      await user.keyboard(' ');
-      expect(
-        screen
-          .getByRole('button', {name: 'Show full diff'})
-          .getAttribute('aria-expanded'),
-      ).toBe('false');
-      expect(changedCodeCells(container, 'added')[0] ?? null).toBeNull();
-    });
-
-    it('gives the expanded block no inline highlight', async () => {
-      const user = userEvent.setup();
-      const {container} = render(<CodeDiff file={REPLACED} />);
-      await user.click(screen.getByRole('button', {name: 'Show full diff'}));
-      expect(changedText(container, 'removed')).toEqual([]);
-      expect(changedText(container, 'added')).toEqual([]);
-    });
-
-    it('puts one control in split view and labels the fold on both sides', async () => {
-      const user = userEvent.setup();
-      const {container} = render(<CodeDiff file={REPLACED} viewMode="split" />);
-      expect(
-        screen.getAllByRole('button', {name: 'Show full diff'}),
-      ).toHaveLength(1);
-      for (const side of ['old', 'new'] as const) {
-        const rows = paneRows(container, side);
-        // The hunk header, the leading context, the fold, the trailing context.
-        expect(rows).toHaveLength(4);
-        expect(rows[2].textContent).toContain('Large change: 6 lines');
-      }
-      await user.click(screen.getByRole('button', {name: 'Show full diff'}));
-      expect(paneRows(container, 'old')).toHaveLength(4 + LINE_COUNT);
-      expect(paneRows(container, 'new')).toHaveLength(4 + LINE_COUNT);
-    });
-
-    it('folds the block again for a new file', async () => {
-      const user = userEvent.setup();
-      const {rerender} = render(<CodeDiff file={REPLACED} />);
-      await user.click(screen.getByRole('button', {name: 'Show full diff'}));
-      rerender(<CodeDiff file={{...REPLACED}} />);
-      expect(screen.getByRole('button', {name: 'Show full diff'})).toBeTruthy();
-    });
-
-    it('opens a block that holds an annotated line, and can still fold it', async () => {
-      const user = userEvent.setup();
-      const {container} = render(
-        <CodeDiff
-          file={REPLACED}
-          renderLineAnnotation={ref =>
-            ref.side === 'old' && ref.lineNumber === 3 ? (
-              <span>Why was this removed?</span>
-            ) : null
-          }
-        />,
-      );
-      expect(screen.getByText('Why was this removed?')).toBeTruthy();
-      const hide = screen.getByRole('button', {name: 'Hide full diff'});
-      expect(hide.getAttribute('aria-expanded')).toBe('true');
-      await user.click(hide);
-      expect(screen.queryByText('Why was this removed?')).toBeNull();
-      expect(changedCodeCells(container, 'removed')[0] ?? null).toBeNull();
-    });
-
-    it('keeps a block folded when its annotations render nothing', () => {
-      render(
-        <CodeDiff
-          file={REPLACED}
-          renderLineAnnotation={ref => (ref.side === 'old' ? '' : false)}
-        />,
-      );
-      expect(
-        screen
-          .getByRole('button', {name: 'Show full diff'})
-          .getAttribute('aria-expanded'),
-      ).toBe('false');
-    });
-
-    it('shows no fold for an ordinary diff', () => {
-      render(<CodeDiff file={FILE} />);
-      expect(screen.queryByRole('button', {name: 'Show full diff'})).toBeNull();
-    });
+  it('shows no fold for an ordinary diff', () => {
+    render(<CodeDiff patch={patchOf(FILE)} />);
+    expect(screen.queryByRole('button', {name: 'Show full diff'})).toBeNull();
   });
 
   describe('large files', () => {
     /** One hunk that adds `count` lines to an empty file. */
-    function addedFile(count: number): CodeDiffFile {
+    function addedFile(count: number): DiffFile {
       return {
         oldPath: null,
         newPath: 'generated.txt',
@@ -997,7 +885,7 @@ describe('CodeDiff', () => {
 
     it('folds a file with more than 2,000 changed lines until the reader opens it', async () => {
       const user = userEvent.setup();
-      const {container} = render(<CodeDiff file={addedFile(2001)} />);
+      const {container} = render(<CodeDiff patch={patchOf(addedFile(2001))} />);
       expect(screen.getByText('Large change: 2,001 lines')).toBeTruthy();
       expect(container.querySelector('table')).toBeNull();
       // The header still counts every line.
@@ -1016,7 +904,7 @@ describe('CodeDiff', () => {
     });
 
     it('shows a file with 2,000 changed lines without a fold', () => {
-      const {container} = render(<CodeDiff file={addedFile(2000)} />);
+      const {container} = render(<CodeDiff patch={patchOf(addedFile(2000))} />);
       expect(screen.queryByRole('button', {name: 'Show full diff'})).toBeNull();
       expect(changedCodeCells(container, 'added')).toHaveLength(2000);
     });
@@ -1024,7 +912,7 @@ describe('CodeDiff', () => {
     it('opens a large file that has an annotated line', () => {
       render(
         <CodeDiff
-          file={addedFile(2001)}
+          patch={patchOf(addedFile(2001))}
           renderLineAnnotation={ref =>
             ref.lineNumber === 1500 ? <span>Generated?</span> : null
           }
@@ -1040,21 +928,21 @@ describe('CodeDiff', () => {
   });
 
   it('shows a message for binary files', () => {
-    const binary: CodeDiffFile = {
+    const binary: DiffFile = {
       oldPath: 'x.png',
       newPath: 'x.png',
       status: 'modified',
       isBinary: true,
       hunks: [],
     };
-    render(<CodeDiff file={binary} />);
+    render(<CodeDiff patch={patchOf(binary)} />);
     expect(screen.getByText('Binary file not shown')).toBeInTheDocument();
   });
 
   it('renders the endContent slot', () => {
     render(
       <CodeDiff
-        file={FILE}
+        patch={patchOf(FILE)}
         endContent={<button type="button">Viewed</button>}
       />,
     );
@@ -1068,16 +956,13 @@ describe('CodeDiff', () => {
   });
 
   it('renders no header for a file with no path and nothing in endContent', () => {
-    const file = createCodeDiffFile({oldValue: 'a\n', newValue: 'b\n'});
+    const file = {before: 'a\n', after: 'b\n'};
     const {container, rerender} = render(
-      <CodeDiff file={file} endContent={false} />,
+      <CodeDiff {...file} endContent={false} />,
     );
     expect(container.querySelector('.astryx-code-diff-header')).toBeNull();
     rerender(
-      <CodeDiff
-        file={file}
-        endContent={<button type="button">Viewed</button>}
-      />,
+      <CodeDiff {...file} endContent={<button type="button">Viewed</button>} />,
     );
     expect(container.querySelector('.astryx-code-diff-header')).not.toBeNull();
   });
@@ -1098,11 +983,13 @@ describe('CodeDiff', () => {
       // Generated ids differ from one render to the next.
       const withoutIds = (html: string) =>
         html.replace(/ (id|aria-controls|aria-labelledby)="[^"]*"/g, '');
-      const omitted = render(<CodeDiff file={FILE} />);
+      const omitted = render(<CodeDiff patch={patchOf(FILE)} />);
       const omittedHtml = withoutIds(omitted.container.innerHTML);
       omitted.unmount();
 
-      const {container} = render(<CodeDiff file={FILE} {...slotProps} />);
+      const {container} = render(
+        <CodeDiff patch={patchOf(FILE)} {...slotProps} />,
+      );
       if (value === 0) {
         expect(within(container).getAllByText('0').length).toBeGreaterThan(0);
       } else {
@@ -1116,7 +1003,7 @@ describe('CodeDiff', () => {
     render(
       <CodeDiff
         ref={ref}
-        file={FILE}
+        patch={patchOf(FILE)}
         className="custom"
         data-testid="viewer"
         viewMode="split"
@@ -1127,5 +1014,86 @@ describe('CodeDiff', () => {
     expect(root).toHaveClass('custom');
     expect(root).toHaveClass('astryx-code-diff');
     expect(root).toHaveAttribute('data-view-mode', 'split');
+  });
+
+  describe('input (FR18)', () => {
+    /** The status token in the file header, if any. */
+    const statusOf = () => {
+      const header = document.querySelector('.astryx-code-diff-header');
+      return header == null
+        ? []
+        : ['Added', 'Deleted', 'Renamed'].filter(
+            label => within(header as HTMLElement).queryByText(label) != null,
+          );
+    };
+
+    it('diffs two texts and names the file from path', () => {
+      render(<CodeDiff before={'a\nb\nc\n'} after={'a\nB\nc\n'} path="x.ts" />);
+      expect(screen.getByText('x.ts')).toBeInTheDocument();
+      expect(screen.getByText('1 line added, 1 line removed')).toBeTruthy();
+      expect(statusOf()).toEqual([]);
+    });
+
+    it('marks a file added, deleted, or renamed from the texts and paths', () => {
+      const added = render(
+        <CodeDiff before={null} after={'a\n'} path="n.ts" />,
+      );
+      expect(statusOf()).toEqual(['Added']);
+      added.unmount();
+      const deleted = render(
+        <CodeDiff before={'a\n'} after={null} path="o.ts" />,
+      );
+      expect(statusOf()).toEqual(['Deleted']);
+      deleted.unmount();
+      render(
+        <CodeDiff before={'a\n'} after={'b\n'} oldPath="a.ts" path="b.ts" />,
+      );
+      expect(statusOf()).toEqual(['Renamed']);
+      expect(screen.getByText('a.ts → b.ts')).toBeInTheDocument();
+    });
+
+    it('reads a patch as written, without diffing it again', () => {
+      const {container} = render(
+        <CodeDiff patch={'@@ -1,1 +1,1 @@\n-same\n+same\n'} path="x.ts" />,
+      );
+      expect(changedCodeCells(container, 'removed')).toHaveLength(1);
+      expect(changedCodeCells(container, 'added')).toHaveLength(1);
+    });
+
+    it('takes paths and status from the patch header, and path and oldPath over it', () => {
+      const patch = patchOf(FILE);
+      const fromHeader = render(<CodeDiff patch={patch} />);
+      expect(screen.getByText('src/greet.ts')).toBeInTheDocument();
+      fromHeader.unmount();
+      const renamed = render(<CodeDiff patch={patch} path="src/hello.ts" />);
+      expect(screen.getByText('src/hello.ts')).toBeInTheDocument();
+      expect(statusOf()).toEqual([]);
+      renamed.unmount();
+      render(<CodeDiff patch={patch} oldPath="src/old.ts" />);
+      expect(screen.getByText('src/old.ts → src/greet.ts')).toBeInTheDocument();
+      expect(statusOf()).toEqual(['Renamed']);
+    });
+
+    it('shows the first file of a multi-file patch and warns in development', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const second = patchOf({...FILE, oldPath: 'b.ts', newPath: 'b.ts'});
+      render(<CodeDiff patch={patchOf(FILE) + second} />);
+      expect(screen.getByText('src/greet.ts')).toBeInTheDocument();
+      expect(screen.queryByText('b.ts')).toBeNull();
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('splitUnifiedDiff'),
+      );
+      warn.mockRestore();
+    });
+
+    it('takes exactly one input shape', () => {
+      // @ts-expect-error: both shapes together.
+      void (<CodeDiff before="a" after="b" patch="@@ -1 +1 @@" />);
+      // @ts-expect-error: no input.
+      void (<CodeDiff path="a.ts" />);
+      // @ts-expect-error: contextLines belongs to two texts.
+      void (<CodeDiff patch="@@ -1 +1 @@" contextLines={1} />);
+      expect(true).toBe(true);
+    });
   });
 });

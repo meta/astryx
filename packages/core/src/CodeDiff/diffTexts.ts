@@ -1,39 +1,31 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file createCodeDiffFile.ts
- * @input Two versions of a text (old and new) plus optional paths
- * @output Exports createCodeDiffFile(options) → CodeDiffFile and
- *   CreateCodeDiffFileOptions
- * @position Core utility; computes a line diff (Myers) when the caller has two
- *   texts rather than a patch
+ * @file diffTexts.ts
+ * @input Two versions of a text (`before` and `after`, `null` for a side with
+ *   no file) plus optional paths, or two sequences of strings
+ * @output Exports diffTexts(options) → DiffFile, DiffTextsOptions, and
+ *   editScript(a, b), the one diff routine CodeDiff uses for both lines and
+ *   inline change marks
+ * @position Internal to CodeDiff; computes a line diff (Myers) when the
+ *   caller passes two texts rather than a patch
  *
  * SYNC: When modified, update:
- * - /packages/core/src/CodeDiff/createCodeDiffFile.test.ts
- * - /packages/core/src/CodeDiff/CodeDiff.doc.mjs (utilities section)
+ * - /packages/core/src/CodeDiff/diffTexts.test.ts
+ * - /packages/core/src/CodeDiff/inlineDiff.ts (the other caller)
  */
 
-import type {
-  CodeDiffFile,
-  CodeDiffFileStatus,
-  CodeDiffHunk,
-  CodeDiffLine,
-} from './diffTypes';
+import type {DiffFile, DiffFileStatus, DiffHunk, DiffLine} from './diffTypes';
 
-export interface CreateCodeDiffFileOptions {
-  /** The original text. */
-  oldValue: string;
-  /** The changed text. */
-  newValue: string;
-  /**
-   * Path of the file on both sides. `oldPath` / `newPath` take precedence
-   * when they are given.
-   */
+export interface DiffTextsOptions {
+  /** The original text; `null` when the file was added. */
+  before: string | null;
+  /** The changed text; `null` when the file was deleted. */
+  after: string | null;
+  /** Path of the file. */
   path?: string;
-  /** Path before the change; pass `null` to mark the file as added. */
-  oldPath?: string | null;
-  /** Path after the change; pass `null` to mark the file as deleted. */
-  newPath?: string | null;
+  /** Path before the change, when it differs from `path` (a rename). */
+  oldPath?: string;
   /**
    * Unchanged lines kept around each change. Changes closer together than
    * twice this share one hunk. `NaN` falls back to the default.
@@ -42,7 +34,7 @@ export interface CreateCodeDiffFileOptions {
   contextLines?: number;
 }
 
-type Op =
+export type EditOp =
   | {kind: 'context'; a: number; b: number}
   | {kind: 'removed'; a: number}
   | {kind: 'added'; b: number};
@@ -80,8 +72,8 @@ const MAX_SEARCH_WORK = 1_000_000_000;
  */
 const TRACED_SEARCH_LIMIT = 1000;
 
-interface EditScript {
-  ops: Op[];
+export interface EditScript {
+  ops: EditOp[];
   /** True when the middle was replaced as a whole, not compared line by line. */
   isReplacedBlock: boolean;
 }
@@ -94,7 +86,10 @@ interface EditScript {
  * stays under MAX_SEARCH_WORK. The traced search runs first; the linear-space
  * search takes over when the change is larger than TRACED_SEARCH_LIMIT.
  */
-function diffLines(a: string[], b: string[]): EditScript {
+export function editScript(
+  a: ReadonlyArray<string>,
+  b: ReadonlyArray<string>,
+): EditScript {
   let head = 0;
   while (head < a.length && head < b.length && a[head] === b[head]) {
     head++;
@@ -106,7 +101,7 @@ function diffLines(a: string[], b: string[]): EditScript {
     tailB--;
   }
 
-  const ops: Op[] = [];
+  const ops: EditOp[] = [];
   for (let i = 0; i < head; i++) {
     ops.push({kind: 'context', a: i, b: i});
   }
@@ -158,15 +153,15 @@ function diffLines(a: string[], b: string[]): EditScript {
  * integer ids.
  */
 function shortestEditScript(
-  a: string[],
-  b: string[],
+  a: ReadonlyArray<string>,
+  b: ReadonlyArray<string>,
   start: number,
   endA: number,
   endB: number,
   maxEdits: number,
-): Op[] | null {
+): EditOp[] | null {
   const ids = new Map<string, number>();
-  const toIds = (lines: string[], end: number) => {
+  const toIds = (lines: ReadonlyArray<string>, end: number) => {
     const out = new Int32Array(end - start);
     for (let i = start; i < end; i++) {
       let id = ids.get(lines[i]);
@@ -203,7 +198,7 @@ function shortestEditScript(
   const offset = oldIds.length + newIds.length + 1;
   const forward = new Int32Array(2 * offset + 1);
   const backward = new Int32Array(2 * offset + 1);
-  const ops: Op[] = [];
+  const ops: EditOp[] = [];
 
   // A point on a shortest path through the box, or null when the path needs
   // more than `limit` edits.
@@ -344,9 +339,9 @@ function shortestEditScript(
  * Put the removals of each run of changes before its additions, so split view
  * pairs each removed line with the added line that replaced it.
  */
-function removalsFirst(ops: Op[]): Op[] {
-  const sorted: Op[] = [];
-  const added: Op[] = [];
+function removalsFirst(ops: EditOp[]): EditOp[] {
+  const sorted: EditOp[] = [];
+  const added: EditOp[] = [];
   for (const op of ops) {
     if (op.kind === 'added') {
       added.push(op);
@@ -373,13 +368,13 @@ function removalsFirst(ops: Op[]): Op[] {
  * back, so its memory grows with the square of the edits.
  */
 function tracedEditScript(
-  a: string[],
-  b: string[],
+  a: ReadonlyArray<string>,
+  b: ReadonlyArray<string>,
   start: number,
   endA: number,
   endB: number,
   maxEdits: number,
-): Op[] | null {
+): EditOp[] | null {
   const n = endA - start;
   const m = endB - start;
   const max = n + m;
@@ -410,7 +405,7 @@ function tracedEditScript(
     }
   }
 
-  const ops: Op[] = [];
+  const ops: EditOp[] = [];
   let x = n;
   let y = m;
   for (let d = trace.length - 1; d >= 0; d--) {
@@ -446,41 +441,36 @@ function formatRange(start: number, count: number): string {
 }
 
 /**
- * Compute a {@link CodeDiffFile} from two versions of a text, for callers
- * that hold file contents rather than a patch.
- *
- * @example
- * ```
- * const file = createCodeDiffFile({oldValue: before, newValue: after, path: 'src/app.ts'});
- * <CodeDiff file={file} />
- * ```
+ * The internal file model for two versions of a text: a line diff with
+ * `contextLines` unchanged lines around each change. A `null` side marks the
+ * file added or deleted; an `oldPath` that differs from `path` marks it
+ * renamed.
  */
-export function createCodeDiffFile({
-  oldValue,
-  newValue,
+export function diffTexts({
+  before,
+  after,
   path,
   oldPath: oldPathOption,
-  newPath: newPathOption,
   contextLines = 3,
-}: CreateCodeDiffFileOptions): CodeDiffFile {
-  const oldPath = oldPathOption === undefined ? (path ?? null) : oldPathOption;
-  const newPath = newPathOption === undefined ? (path ?? null) : newPathOption;
+}: DiffTextsOptions): DiffFile {
+  const newPath = path ?? null;
+  const oldPath = oldPathOption ?? newPath;
   const context = Number.isNaN(contextLines)
     ? 3
     : Math.max(0, Math.floor(contextLines));
 
-  let status: CodeDiffFileStatus = 'modified';
-  if (oldPathOption === null) {
+  let status: DiffFileStatus = 'modified';
+  if (before === null && after !== null) {
     status = 'added';
-  } else if (newPathOption === null) {
+  } else if (after === null && before !== null) {
     status = 'deleted';
   } else if (oldPath != null && newPath != null && oldPath !== newPath) {
     status = 'renamed';
   }
 
-  const a = splitLines(oldValue);
-  const b = splitLines(newValue);
-  const {ops, isReplacedBlock} = diffLines(a, b);
+  const a = splitLines(before ?? '');
+  const b = splitLines(after ?? '');
+  const {ops, isReplacedBlock} = editScript(a, b);
 
   const changed: number[] = [];
   ops.forEach((op, i) => {
@@ -489,7 +479,7 @@ export function createCodeDiffFile({
     }
   });
 
-  const hunks: CodeDiffHunk[] = [];
+  const hunks: DiffHunk[] = [];
   let g = 0;
   while (g < changed.length) {
     let last = changed[g];
@@ -501,7 +491,7 @@ export function createCodeDiffFile({
     const start = Math.max(0, changed[g] - context);
     const end = Math.min(ops.length - 1, last + context);
 
-    const lines: CodeDiffLine[] = [];
+    const lines: DiffLine[] = [];
     let oldCount = 0;
     let newCount = 0;
     for (let i = start; i <= end; i++) {

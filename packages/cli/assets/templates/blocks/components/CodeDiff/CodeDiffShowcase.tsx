@@ -3,24 +3,20 @@
 'use client';
 
 /**
- * @input Two versions of a file, compared with createCodeDiffFile
+ * @input Two versions of a file, passed to CodeDiff as before and after
  * @output One CodeDiff with a unified/split toggle and click-to-comment line numbers
  * @position CodeDiff's docsite showcase and copyable CLI block
  */
 
 import {useState} from 'react';
-import {
-  CodeDiff,
-  createCodeDiffFile,
-  type CodeDiffLineRef,
-} from '@astryxdesign/core/CodeDiff';
+import {CodeDiff, type CodeDiffLineRef} from '@astryxdesign/core/CodeDiff';
 import {Button} from '@astryxdesign/core/Button';
 import {HStack, StackItem, VStack} from '@astryxdesign/core/Stack';
 import {Text} from '@astryxdesign/core/Text';
 
-const FILE = createCodeDiffFile({
-  path: 'src/cart/total.ts',
-  oldValue: `import type {CartItem} from './types';
+const PATH = 'src/cart/total.ts';
+
+const BEFORE = `import type {CartItem} from './types';
 
 export function cartTotal(items: CartItem[], discount = 0) {
   let total = 0;
@@ -29,8 +25,9 @@ export function cartTotal(items: CartItem[], discount = 0) {
   }
   return total;
 }
-`,
-  newValue: `import type {CartItem} from './types';
+`;
+
+const AFTER = `import type {CartItem} from './types';
 import {roundCurrency} from '../money';
 
 export function cartTotal(items: CartItem[], discount = 0): number {
@@ -40,8 +37,7 @@ export function cartTotal(items: CartItem[], discount = 0): number {
   );
   return roundCurrency(subtotal * (1 - discount));
 }
-`,
-});
+`;
 
 export default function CodeDiffShowcase() {
   const [viewMode, setViewMode] = useState<'unified' | 'split'>('unified');
@@ -66,7 +62,9 @@ export default function CodeDiffShowcase() {
         />
       </HStack>
       <CodeDiff
-        file={FILE}
+        before={BEFORE}
+        after={AFTER}
+        path={PATH}
         viewMode={viewMode}
         onLineNumberClick={ref => setSelected(ref)}
         renderLineAnnotation={ref =>

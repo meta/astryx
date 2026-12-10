@@ -2,8 +2,9 @@
 
 /**
  * @file index.ts
- * @input Imports from CodeDiff.tsx, createCodeDiffFile.ts, diffTypes.ts
- * @output Exports CodeDiff, createCodeDiffFile, and the diff model types
+ * @input Imports from CodeDiff.tsx and splitUnifiedDiff.ts
+ * @output Exports CodeDiff, its props, line anchor and value types, and
+ *   splitUnifiedDiff with UnifiedDiffFile
  * @position Entry point for @astryxdesign/core/CodeDiff; re-exported by
  *   /packages/core/src/index.ts
  *
@@ -14,17 +15,9 @@ export {CodeDiff} from './CodeDiff';
 export type {
   CodeDiffChangeIndicator,
   CodeDiffInlineHighlight,
+  CodeDiffLineRef,
   CodeDiffProps,
   CodeDiffViewMode,
 } from './CodeDiff';
-export {createCodeDiffFile} from './createCodeDiffFile';
-export type {CreateCodeDiffFileOptions} from './createCodeDiffFile';
-export type {
-  CodeDiffFile,
-  CodeDiffFileStatus,
-  CodeDiffHunk,
-  CodeDiffLine,
-  CodeDiffLineKind,
-  CodeDiffLineRef,
-  CodeDiffSide,
-} from './diffTypes';
+export {splitUnifiedDiff} from './splitUnifiedDiff';
+export type {UnifiedDiffFile} from './splitUnifiedDiff';

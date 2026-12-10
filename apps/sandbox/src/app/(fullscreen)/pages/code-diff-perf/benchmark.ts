@@ -143,7 +143,7 @@ interface EditedLines {
 
 /**
  * Most changed lines in a sparse-edited file. It stays under the limit past
- * which `createCodeDiffFile` shows one replaced block, so sparse edits always get
+ * which CodeDiff's line diff shows one replaced block, so sparse edits always get
  * a line diff.
  */
 const DIFF_EDIT_LIMIT = 2000;

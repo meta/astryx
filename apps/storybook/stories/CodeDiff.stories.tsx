@@ -4,8 +4,7 @@ import type {Meta, StoryObj} from '@storybook/react';
 import {useState} from 'react';
 import {
   CodeDiff,
-  createCodeDiffFile,
-  type CodeDiffFile,
+  splitUnifiedDiff,
   type CodeDiffLineRef,
 } from '@astryxdesign/core/CodeDiff';
 import {Button} from '@astryxdesign/core/Button';
@@ -50,9 +49,9 @@ export function formatTotal(total: number, currency: string) {
 }
 `;
 
-const TOTAL_FILE = createCodeDiffFile({
+const TOTAL = {
   path: 'src/cart/total.ts',
-  oldValue: `import type {CartItem} from './types';
+  before: `import type {CartItem} from './types';
 
 /**
  * Sum the price of every item in the cart.
@@ -65,7 +64,7 @@ export function cartTotal(items: CartItem[], discount = 0) {
   return total;
 }
 ${TOTAL_TAIL.replace('DIGITS', '3')}`,
-  newValue: `import type {CartItem} from './types';
+  after: `import type {CartItem} from './types';
 import {roundCurrency} from '../money';
 
 /**
@@ -80,34 +79,37 @@ export function cartTotal(items: CartItem[], discount = 0): number {
   return roundCurrency(subtotal * (1 - discount));
 }
 ${TOTAL_TAIL.replace('DIGITS', '2')}`,
-});
+};
 
-const FILES: ReadonlyArray<CodeDiffFile> = [
-  TOTAL_FILE,
-  createCodeDiffFile({
-    oldPath: null,
-    newPath: 'src/money.ts',
-    oldValue: '',
-    newValue: `/** Round to whole cents. */
-export function roundCurrency(value: number): number {
-  return Math.round(value * 100) / 100;
-}
-`,
-  }),
-  createCodeDiffFile({
-    oldPath: 'src/cart/legacy.ts',
-    newPath: 'src/cart/legacyTotals.ts',
-    oldValue: 'export {cartTotal as legacyTotal} from "./total";\n',
-    newValue: 'export {cartTotal as legacyTotal} from "./total";\n',
-  }),
-  {
-    oldPath: 'public/receipt.png',
-    newPath: 'public/receipt.png',
-    status: 'modified',
-    isBinary: true,
-    hunks: [],
-  },
-];
+/** A change set as `git diff` prints it: an edit, an added file, a rename, and a binary file. */
+const CHANGE_SET = `diff --git a/src/cart/total.ts b/src/cart/total.ts
+index 3b18e51..a9c2f7d 100644
+--- a/src/cart/total.ts
++++ b/src/cart/total.ts
+@@ -1,3 +1,4 @@
+ import type {CartItem} from './types';
++import {roundCurrency} from '../money';
+ /**
+- * Sum the price of every item in the cart.
++ * Sum the price of every item in the cart, rounded to whole cents.
+diff --git a/src/money.ts b/src/money.ts
+new file mode 100644
+index 0000000..e69de29
+--- /dev/null
++++ b/src/money.ts
+@@ -0,0 +1,4 @@
++/** Round to whole cents. */
++export function roundCurrency(value: number): number {
++  return Math.round(value * 100) / 100;
++}
+diff --git a/src/cart/legacy.ts b/src/cart/legacyTotals.ts
+similarity index 100%
+rename from src/cart/legacy.ts
+rename to src/cart/legacyTotals.ts
+diff --git a/public/receipt.png b/public/receipt.png
+index 1111111..2222222 100644
+Binary files a/public/receipt.png and b/public/receipt.png differ
+`;
 
 const meta: Meta<typeof CodeDiff> = {
   title: 'Core/CodeDiff',
@@ -116,9 +118,7 @@ const meta: Meta<typeof CodeDiff> = {
   parameters: {
     layout: 'padded',
   },
-  args: {
-    file: TOTAL_FILE,
-  },
+  args: TOTAL,
   decorators: [
     Story => (
       <div style={{maxWidth: 1080, padding: 16}}>
@@ -139,19 +139,19 @@ export const Split: Story = {
   args: {viewMode: 'split'},
 };
 
-const LONG_LINE_FILE = createCodeDiffFile({
+const LONG_LINES = {
   path: 'src/cart/discounts.ts',
-  oldValue: `import type {CartItem} from './types';
+  before: `import type {CartItem} from './types';
 export const discountFor = (item: CartItem, rules: ReadonlyArray<{sku: string; percent: number}>) => rules.find(rule => rule.sku === item.sku)?.percent ?? 0;
 
 export const NO_DISCOUNT = 0;
 `,
-  newValue: `import type {CartItem} from './types';
+  after: `import type {CartItem} from './types';
 export const discountFor = (item: CartItem, rules: ReadonlyArray<{sku: string; percent: number; expiresAt?: number}>) => rules.find(rule => rule.sku === item.sku && (rule.expiresAt == null || rule.expiresAt > Date.now()))?.percent ?? 0;
 
 export const NO_DISCOUNT = 0;
 `,
-});
+};
 
 /**
  * Unwrapped split view with lines wider than their side: the split stays
@@ -160,7 +160,7 @@ export const NO_DISCOUNT = 0;
  */
 export const SplitIndependentScroll: Story = {
   args: {
-    file: LONG_LINE_FILE,
+    ...LONG_LINES,
     viewMode: 'split',
     changeIndicator: 'bars',
   },
@@ -231,7 +231,7 @@ export const Wrapped: Story = {
  */
 export const RightToLeft: Story = {
   args: {
-    file: LONG_LINE_FILE,
+    ...LONG_LINES,
     viewMode: 'split',
     renderLineAnnotation: (ref: CodeDiffLineRef) => {
       if (ref.side === 'old' && ref.lineNumber === 2) {
@@ -252,40 +252,47 @@ export const RightToLeft: Story = {
   ],
 };
 
-/** A change set: one CodeDiff per file, incl. added, renamed, and binary files. */
+/**
+ * A whole `git diff`: `splitUnifiedDiff` returns one patch per file, and each
+ * file gets its own CodeDiff, incl. added, renamed, and binary files.
+ */
 export const MultiFilePatch: Story = {
-  render: args => (
+  render: ({viewMode, changeIndicator, inlineHighlight}) => (
     <VStack gap={3}>
-      {FILES.map(file => (
-        <CodeDiff key={file.newPath ?? file.oldPath} {...args} file={file} />
+      {splitUnifiedDiff(CHANGE_SET).map(file => (
+        <CodeDiff
+          key={file.newPath ?? file.oldPath}
+          patch={file.patch}
+          viewMode={viewMode}
+          changeIndicator={changeIndicator}
+          inlineHighlight={inlineHighlight}
+        />
       ))}
     </VStack>
   ),
 };
 
-/** Diff two versions of a text with createCodeDiffFile. */
+/** Two versions of a text, passed as `before` and `after`. */
 export const FromTwoTexts: Story = {
   args: {
-    file: createCodeDiffFile({
-      path: 'config/flags.yaml',
-      oldValue: [
-        'flags:',
-        '  checkout_v2: false',
-        '  dark_mode: true',
-        '  search_suggestions: false',
-        '  # owner: payments',
-        '  retries: 3',
-      ].join('\n'),
-      newValue: [
-        'flags:',
-        '  checkout_v2: true',
-        '  dark_mode: true',
-        '  search_suggestions: false',
-        '  # owner: payments',
-        '  retries: 5',
-        '  timeout_ms: 2000',
-      ].join('\n'),
-    }),
+    path: 'config/flags.yaml',
+    before: [
+      'flags:',
+      '  checkout_v2: false',
+      '  dark_mode: true',
+      '  search_suggestions: false',
+      '  # owner: payments',
+      '  retries: 3',
+    ].join('\n'),
+    after: [
+      'flags:',
+      '  checkout_v2: true',
+      '  dark_mode: true',
+      '  search_suggestions: false',
+      '  # owner: payments',
+      '  retries: 5',
+      '  timeout_ms: 2000',
+    ].join('\n'),
   },
 };
 
@@ -295,25 +302,23 @@ export const FromTwoTexts: Story = {
  */
 export const LargeChange: Story = {
   args: {
-    file: createCodeDiffFile({
-      path: 'src/generated/schema.ts',
-      oldValue: [
-        '// Generated file. Do not edit.',
-        ...Array.from(
-          {length: 6000},
-          (_, i) => `export const field${i} = 'v1-${i}';`,
-        ),
-        'export default {};',
-      ].join('\n'),
-      newValue: [
-        '// Generated file. Do not edit.',
-        ...Array.from(
-          {length: 6000},
-          (_, i) => `export const field${i} = 'v2-${i}';`,
-        ),
-        'export default {};',
-      ].join('\n'),
-    }),
+    path: 'src/generated/schema.ts',
+    before: [
+      '// Generated file. Do not edit.',
+      ...Array.from(
+        {length: 6000},
+        (_, i) => `export const field${i} = 'v1-${i}';`,
+      ),
+      'export default {};',
+    ].join('\n'),
+    after: [
+      '// Generated file. Do not edit.',
+      ...Array.from(
+        {length: 6000},
+        (_, i) => `export const field${i} = 'v2-${i}';`,
+      ),
+      'export default {};',
+    ].join('\n'),
   },
 };
 
