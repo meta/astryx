@@ -125,6 +125,12 @@ const MENU_POPUPS: ReadonlySet<string> = new Set(['true', 'menu', 'listbox']);
  * https://stylexjs.com/docs/learn/styling-ui/defining-styles#pseudo-classes
  */
 const styles = stylex.create({
+  // Under a coarse primary pointer, a finger held on a button selects none of
+  // its label, so the lift still activates it. A mouse keeps selection.
+  noHoldSelection: {
+    userSelect: {default: null, '@media (pointer: coarse)': 'none'},
+    WebkitUserSelect: {default: null, '@media (pointer: coarse)': 'none'},
+  },
   base: {
     // Kept as a public themeable var (documented in Button.doc.mjs) even though
     // it now defaults to the shared token: removing it would break any theme
@@ -950,6 +956,7 @@ export function Button({
     rowPressLayerStyles.cellOnImage,
     controlPressLayerStyles.control,
     isGroupTracked && styles.trackedOverlay,
+    !renderAsLink && styles.noHoldSelection,
     buttonDisabled && styles.inactive,
     isTrueDisabled && styles.disabled,
     buttonDisabled && styles.ariaDisabled,
