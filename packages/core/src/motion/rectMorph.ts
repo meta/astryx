@@ -185,8 +185,10 @@ export interface RectMorph {
   ): MotionHandle;
   /**
    * Plays `path` back to its source on `options.target` on `motion`, from the
-   * rect the element presents now (or the dismissal in flight) with its
-   * velocity. The element is left as laid out unless it is the target.
+   * rect the element presents now (or the dismissal in flight). While a
+   * motion plays it keeps that velocity; with nothing in flight, a timed
+   * dismissal starts on its easing's own slope. The element is left as laid
+   * out unless it is the target.
    */
   dismiss(
     path: MorphPath,

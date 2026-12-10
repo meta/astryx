@@ -3,14 +3,11 @@
 /**
  * @file progress.ts
  * @input A spring, a normalized progress, an animator's presented velocities
- * @output Exports `progressCurve`, a spring's progress from 0 to 1 as a
- *   MotionCurve. Exports `easedProgress`, the progress for a duration and an
- *   easing, and `timedCurve`, a timed motion on values that keeps a
- *   retargeted velocity. Exports
- *   `mapProgress`, one curve as a function of another, and `mapRange`, the
- *   clamped linear map most companions use. Exports
- *   `presentedProgressVelocity`, the progress velocity that continues what
- *   an animator shows
+ * @output Exports `progressCurve` (a spring's progress from 0 to 1),
+ *   `easedProgress` (a duration and an easing), `timedCurve` (a timed motion
+ *   that keeps a retargeted velocity), `mapProgress`, `mapRange` and
+ *   `presentedProgressVelocity` (the velocity that continues what an
+ *   animator shows)
  * @position Shared by the motion building blocks that move several channels
  *   along one path and by companion motion (a
  *   scrim's dim following a sheet): one velocity unit, one curve mapping and
