@@ -303,7 +303,12 @@ export const GlidingRows: StoryObj<{
   },
 };
 
-type LongTableArgs = {glide?: boolean; rows?: number};
+type LongTableArgs = {
+  glide?: boolean;
+  rows?: number;
+  /** SCRATCH (do not merge): a diagnostic variant of the glide. */
+  glideVariant?: 'default' | 'noHold' | 'pauseHold' | 'willChange';
+};
 
 /**
  * A long table (2,000 rows by default, not virtualized) with an
@@ -312,11 +317,17 @@ type LongTableArgs = {glide?: boolean; rows?: number};
  * renders fewer rows, to measure how a cost grows with the table's size.
  */
 export const GlidingRowsLongTable: StoryObj<LongTableArgs> = {
-  args: {glide: true, rows: 2000},
+  args: {glide: true, rows: 2000, glideVariant: 'default'},
   argTypes: {
     rows: {control: 'select', options: [250, 500, 1000, 2000]},
+    glideVariant: {
+      control: 'select',
+      options: ['default', 'noHold', 'pauseHold', 'willChange'],
+    },
   },
-  render: ({glide, rows = 2000}) => {
+  render: ({glide, rows = 2000, glideVariant = 'default'}) => {
+    (globalThis as {__astryxGlideVariant?: string}).__astryxGlideVariant =
+      glideVariant;
     const containerRef = useRef<HTMLDivElement>(null);
     const animatedLayout = useAnimatedLayout({containerRef});
     const [expandedKeys, setExpandedKeys] = useState<Set<string>>(

@@ -739,10 +739,22 @@ function safeAnimate(
     return null;
   }
   let animation: Animation;
+  if (glideVariant() === 'willChange') {
+    const style = (element as HTMLElement).style;
+    style.willChange = 'translate, transform';
+  }
   try {
     animation = (element as HTMLElement).animate(keyframes, options);
   } catch {
     return null;
+  }
+  if (glideVariant() === 'willChange') {
+    const style = (element as HTMLElement).style;
+    void animation.finished
+      .catch(() => {})
+      .then(() => {
+        style.willChange = '';
+      });
   }
   ours.add(animation);
   const doc = element.ownerDocument;
@@ -760,7 +772,7 @@ function safeAnimate(
         ? change
         : startFor(doc, Number(now));
     start.last = clockOf(doc);
-    if (start.waiting != null) {
+    if (start.waiting != null && glideVariant() !== 'noHold') {
       holdForFirstFrame(animation, Number(now));
       start.waiting.add(animation);
     } else {
@@ -884,7 +896,21 @@ const holds = sharedWeakMap<
  * An engine can run that task before the frame, on a clock from before a long
  * task, and the motion then skips ahead.
  */
+// SCRATCH (do not merge): a story arg picks a diagnostic variant.
+function glideVariant(): string {
+  return (
+    (globalThis as {__astryxGlideVariant?: string}).__astryxGlideVariant ??
+    'default'
+  );
+}
+
 function holdForFirstFrame(animation: Animation, now: number): void {
+  if (glideVariant() === 'pauseHold') {
+    holds.set(animation, {startTime: Number.NaN, fill: undefined});
+    animation.pause();
+    animation.currentTime = 0;
+    return;
+  }
   const fill = animation.effect?.getTiming?.().fill;
   const startTime = now + HOLD_AHEAD_MS;
   holds.set(animation, {startTime, fill});
@@ -901,6 +927,9 @@ function holdForFirstFrame(animation: Animation, now: number): void {
  * as the same.
  */
 function isStillHeld(animation: Animation, held: number): boolean {
+  if (Number.isNaN(held)) {
+    return animation.playState === 'paused';
+  }
   const {startTime} = animation;
   return (
     animation.playState !== 'idle' &&
