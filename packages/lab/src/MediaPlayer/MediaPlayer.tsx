@@ -90,6 +90,8 @@ export interface MediaPlayerProps extends Omit<
   ref?: Ref<HTMLDivElement>;
 }
 
+const FULLSCREEN_ERROR_EVENTS = ['fullscreenerror', 'webkitfullscreenerror'];
+
 /**
  * Whether the target sits in a timeline marker's popover. Its events reach the
  * player through the React tree, also from a portal.
@@ -317,6 +319,7 @@ export function MediaPlayer({
     toggleControls,
   } = visibility;
   const announce = useAnnounce({hasReplace: true});
+  const stopFullscreenAnnouncementRef = useRef<(() => void) | null>(null);
   const t = useTranslator();
   const locale = useLocale();
 
@@ -327,7 +330,7 @@ export function MediaPlayer({
   // inside the media event, so each callback fires once per transition.
   useEffect(() => {
     let previous = store.getState();
-    return store.subscribe(() => {
+    const unsubscribe = store.subscribe(() => {
       const next = store.getState();
       const callbacks = callbacksRef.current;
       if (previous.isPaused && !next.isPaused) {
@@ -345,6 +348,12 @@ export function MediaPlayer({
       }
       previous = next;
     });
+    return () => {
+      unsubscribe();
+      // A full screen announcement still waiting for its change stops with
+      // the player.
+      stopFullscreenAnnouncementRef.current?.();
+    };
   }, [store, announce, t]);
 
   const focusPlayer = useCallback(() => {
@@ -415,6 +424,35 @@ export function MediaPlayer({
         }),
       );
     };
+    // The browser can refuse full screen, so announce only once the state
+    // changes, and drop the announcement on a full screen error.
+    const announceFullscreenChange = (isEntering: boolean) => {
+      stopFullscreenAnnouncementRef.current?.();
+      const message = t(
+        isEntering
+          ? '@astryx.mediaPlayer.announceFullscreenOn'
+          : '@astryx.mediaPlayer.announceFullscreenOff',
+      );
+      const unsubscribe = store.subscribe(() => {
+        if (store.getState().isFullscreen === isEntering) {
+          stop();
+          announce(message);
+        }
+      });
+      const stop = () => {
+        unsubscribe();
+        for (const type of FULLSCREEN_ERROR_EVENTS) {
+          document.removeEventListener(type, stop);
+        }
+        if (stopFullscreenAnnouncementRef.current === stop) {
+          stopFullscreenAnnouncementRef.current = null;
+        }
+      };
+      for (const type of FULLSCREEN_ERROR_EVENTS) {
+        document.addEventListener(type, stop);
+      }
+      stopFullscreenAnnouncementRef.current = stop;
+    };
     const togglePaused = () => {
       if (state.isPaused || state.isEnded) {
         // The browser can refuse playback, so announce only once it plays.
@@ -479,14 +517,8 @@ export function MediaPlayer({
         if (!state.canFullscreen) {
           return;
         }
+        announceFullscreenChange(!state.isFullscreen);
         actions.toggleFullscreen();
-        announce(
-          t(
-            state.isFullscreen
-              ? '@astryx.mediaPlayer.announceFullscreenOff'
-              : '@astryx.mediaPlayer.announceFullscreenOn',
-          ),
-        );
         break;
       case 'c':
       case 'C':

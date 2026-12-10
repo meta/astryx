@@ -323,7 +323,7 @@ describe('VideoPlayer', () => {
       await user.keyboard(' ');
       expect(announce).toHaveBeenLastCalledWith('Paused');
       await user.keyboard('f');
-      expect(announce).toHaveBeenLastCalledWith('Full screen on');
+      expect(announce).toHaveBeenLastCalledWith('Paused');
       Object.defineProperty(document, 'fullscreenElement', {
         configurable: true,
         value: player,
@@ -331,8 +331,50 @@ describe('VideoPlayer', () => {
       act(() => {
         document.dispatchEvent(new Event('fullscreenchange'));
       });
+      expect(announce).toHaveBeenLastCalledWith('Full screen on');
       await user.keyboard('f');
+      Reflect.deleteProperty(document, 'fullscreenElement');
+      act(() => {
+        document.dispatchEvent(new Event('fullscreenchange'));
+      });
       expect(announce).toHaveBeenLastCalledWith('Full screen off');
+    } finally {
+      Reflect.deleteProperty(document, 'fullscreenElement');
+      restoreFullscreen();
+    }
+  });
+
+  it('announces nothing when the browser refuses full screen from a shortcut', async () => {
+    const restoreFullscreen = allowFullscreen();
+    const refusedFullscreen = vi.fn(() => {
+      document.dispatchEvent(new Event('fullscreenerror'));
+      return Promise.reject(new TypeError('Full screen refused'));
+    });
+    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', {
+      configurable: true,
+      value: refusedFullscreen,
+    });
+    try {
+      const user = userEvent.setup();
+      const {player, video} = renderVideoPlayer();
+      fakePlayback(video);
+      act(() => player.focus());
+      await user.keyboard('f');
+      expect(refusedFullscreen).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(announce).not.toHaveBeenCalled();
+      // A later full screen change that the shortcut did not cause stays
+      // quiet too.
+      Object.defineProperty(document, 'fullscreenElement', {
+        configurable: true,
+        value: player,
+      });
+      act(() => {
+        document.dispatchEvent(new Event('fullscreenchange'));
+      });
+      expect(announce).not.toHaveBeenCalled();
     } finally {
       Reflect.deleteProperty(document, 'fullscreenElement');
       restoreFullscreen();
