@@ -33,6 +33,13 @@ export const doc = {
       required: true,
     },
     {
+      name: 'options',
+      type: 'IconAddOptions',
+      description:
+        'Where the icon comes from and how it is added: the `options.*` fields below. Pass an object, even when it names no field.',
+      required: true,
+    },
+    {
       name: 'options.from',
       type: 'string',
       description: 'The module the icon is exported from.',

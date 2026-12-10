@@ -28,6 +28,13 @@ export const docs = {
       required: true,
     },
     {
+      name: 'options',
+      type: 'SnapDragOptions',
+      description:
+        'The snap points and drag behavior: the `options.*` fields below.',
+      required: true,
+    },
+    {
       name: 'options.axis',
       type: "'x' | 'y'",
       description: 'The axis the element moves along.',
