@@ -33,6 +33,48 @@ function formatDeadline(value: Deadline) {
   return presetLabels[value.preset];
 }
 
+function DeadlineEditor({
+  value,
+  onApply,
+}: {
+  value: Deadline;
+  onApply: (next: Deadline) => void;
+}) {
+  const [draft, setDraft] = useState(value);
+  const set = (patch: Partial<Deadline>) =>
+    setDraft(previous => ({...previous, ...patch}));
+
+  return (
+    <VStack gap={4} style={{width: 320}}>
+      <RadioList
+        label="When is it due?"
+        value={draft.preset}
+        onChange={preset => set({preset: preset as Deadline['preset']})}>
+        <RadioListItem label="Today" value="today" />
+        <RadioListItem label="Next week" value="next-week" />
+        <RadioListItem label="Custom date" value="custom" />
+      </RadioList>
+
+      {draft.preset === 'custom' && (
+        <VStack gap={3}>
+          <DateInput
+            label="Date"
+            value={draft.date}
+            onChange={date => date && set({date})}
+          />
+          <TimeInput
+            label="Time"
+            value={draft.time}
+            onChange={time => time && set({time})}
+          />
+        </VStack>
+      )}
+
+      <Button label="Apply" variant="primary" onClick={() => onApply(draft)} />
+    </VStack>
+  );
+}
+
 export default function ComplexSelectorDeadlinePicker() {
   const [value, setValue] = useState<Deadline>({
     preset: 'today',
@@ -48,40 +90,19 @@ export default function ComplexSelectorDeadlinePicker() {
       onChange={setValue}
       triggerLabel={formatDeadline(value)}
       controlStyle={{width: 320}}>
-      {(selectedValue, onChange, close) => {
-        const set = (patch: Partial<Deadline>) =>
-          onChange({...selectedValue, ...patch});
-
-        return (
-          <VStack gap={4} style={{width: 320}}>
-            <RadioList
-              label="When is it due?"
-              value={selectedValue.preset}
-              onChange={preset => set({preset: preset as Deadline['preset']})}>
-              <RadioListItem label="Today" value="today" />
-              <RadioListItem label="Next week" value="next-week" />
-              <RadioListItem label="Custom date" value="custom" />
-            </RadioList>
-
-            {selectedValue.preset === 'custom' && (
-              <VStack gap={3}>
-                <DateInput
-                  label="Date"
-                  value={selectedValue.date}
-                  onChange={date => date && set({date})}
-                />
-                <TimeInput
-                  label="Time"
-                  value={selectedValue.time}
-                  onChange={time => time && set({time})}
-                />
-              </VStack>
-            )}
-
-            <Button label="Apply" variant="primary" onClick={close} />
-          </VStack>
-        );
-      }}
+      {(selectedValue, onChange, close, {isOpen}) => (
+        // The popup content stays mounted while closed. A new key on each
+        // open starts the draft from the committed value, so a dismissed
+        // edit is discarded.
+        <DeadlineEditor
+          key={isOpen ? 'open' : 'closed'}
+          value={selectedValue}
+          onApply={next => {
+            onChange(next);
+            close();
+          }}
+        />
+      )}
     </ComplexSelector>
   );
 }

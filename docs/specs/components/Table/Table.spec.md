@@ -49,6 +49,7 @@ modules:
     module:Table/useTableLoadingState,
     module:Table/useTableCellPlaceholder,
     module:Table/useTableErrorBoundary,
+    module:Table/useTableStickyColumns,
   ]
 families: []
 design_specs: []

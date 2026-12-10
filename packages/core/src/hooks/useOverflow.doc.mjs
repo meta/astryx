@@ -44,6 +44,20 @@ export const docs = {
       required: false,
     },
     {
+      name: 'options.maxVisibleItems',
+      type: 'number',
+      description:
+        'Maximum number of items to show, even if they all fit. Omit for no cap. When it is less than minVisibleItems, the minimum wins and a development warning is logged.',
+      required: false,
+    },
+    {
+      name: 'options.maxRows',
+      type: 'number',
+      description:
+        'Wrap items across up to this many rows before the rest collapse into the overflow indicator. Omit it, or pass 1, for a single line. Assumes rows of equal height.',
+      required: false,
+    },
+    {
       name: 'options.collapseFrom',
       type: "'start' | 'end'",
       description: 'which end to collapse items from.',
@@ -82,6 +96,16 @@ export const docs = {
       description:
         'Whether any items are overflowing (visibleCount < itemCount).',
     },
+    {
+      name: 'rows',
+      type: 'number',
+      description: 'Number of rows the visible items occupy; 1 on a single line.',
+    },
+    {
+      name: 'rowHeight',
+      type: 'number',
+      description: 'Tallest measured item height in pixels. Use it with rows to size a multi-row container.',
+    },
   ],
   usage: {
     description:
@@ -104,7 +128,7 @@ export const docs = {
       },
     ],
   },
-  relatedComponents: ['OverflowList', 'Breadcrumb'],
+  relatedComponents: ['OverflowList', 'Breadcrumbs'],
   relatedHooks: ['useScrollOverflow'],
   importPath: '@astryxdesign/core/hooks',
   category: 'layout',
@@ -120,6 +144,10 @@ export const docsDense = {
     'options.gap': 'gap between items in px. Used in width calculations.',
     'options.minVisibleItems':
       "min # items to always show, even if they don't fit.",
+    'options.maxVisibleItems':
+      'max # items to show even if all fit. Omit = no cap. Below minVisibleItems → min wins + dev warning.',
+    'options.maxRows':
+      'wrap across up to N rows before collapsing rest into indicator. Omit / 1 = single line. Assumes equal row height.',
     'options.collapseFrom': 'which end to collapse items from.',
     'options.behavior':
       "which element to observe for overflow calculations. 'observeParent' uses container's parent element width, allowing visible container to remain content-sized.",
@@ -130,6 +158,8 @@ export const docsDense = {
       'ref callback for hidden measurement container holding all items.',
     visibleCount: '# items that fit in visible container.',
     hasOverflow: 'whether any items overflowing (visibleCount < itemCount).',
+    rows: '# rows visible items occupy (1 on single line).',
+    rowHeight: 'tallest measured item height px; size multi-row container from it.',
   },
   usage: {
     description:
