@@ -807,5 +807,9 @@ export const docsDense = {
       'StyleX styles for layout customization. Must be stylex.create() value.',
     presentation:
       "'adaptive' (default: sheet on compact touch, else popover; SSR/hydration render popover) | 'popover' (tokenizer field + editor popover, every device) | 'bottom-sheet' (one trigger with display-only tokens + stacked Filters / Add filter / value sheets; rows remove inline; Clear all confirms, keeps read-only; list values via Tokenizer's sheet). Sheet: menuWidth/tokenOverflowBehavior inert (dev warning). presentation=\"popover\" keeps the popover on every device.",
+    disabledMessage: 'why disabled; w/ isDisabled shows tooltip on hover/focus, input stays focusable via aria-disabled; use instead of Tooltip wrapper',
+    tokenOverflowBehavior: 'how tokens overflow a narrow container; forwarded to Tokenizer',
+    onFocus: 'focus enters the search input',
+    onBlur: 'focus leaves the search input',
   },
 };

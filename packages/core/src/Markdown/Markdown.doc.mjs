@@ -1057,5 +1057,7 @@ export const docsDense = {
     className: 'CSS class. Prefer xstyle.',
     style: 'Inline styles. Prefer xstyle.',
     'data-testid': 'Test selector.',
+    display: "display type; default block; 'inline' for markdown spans inside text",
+    codeLanguages: 'CodeBlock languages a fence may name (imported one by one or from createCodeLanguage); listed one wins over a built-in, later entry wins; pass the same list to RichTextEditor/RichTextView',
   },
 };

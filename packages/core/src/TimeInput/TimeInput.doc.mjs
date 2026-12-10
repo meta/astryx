@@ -542,6 +542,8 @@ export const docsZh = {
       type: 'CSSProperties',
       description: '可见控件框的内联样式，作用目标同 controlXstyle。',
     },
+    {name: 'hasAutoFocus', type: 'boolean', description: '挂载时自动聚焦输入框。', default: 'false'},
+    {name: 'width', type: 'SizeValue', description: '字段宽度（数字为像素，字符串原样使用，如 "100%"）。设置整个字段（标签、控件和状态）的宽度，使三者保持对齐。'},
   ],
   theming: {
     targets: [
@@ -752,5 +754,6 @@ export const docsDense = {
       'class name for the visual control box; same target as controlXstyle',
     controlStyle:
       'inline styles for the visual control box; same target as controlXstyle',
+    width: 'field width: number=px, string as-is (e.g. "100%"); sizes label+control+status together',
   },
 };

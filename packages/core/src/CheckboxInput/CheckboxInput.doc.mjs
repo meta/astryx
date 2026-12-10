@@ -406,6 +406,7 @@ export const docsZh = {
       description:
         '状态指示器。在复选框下方显示彩色消息框，错误时设置 aria-invalid。',
     },
+    {name: 'width', type: 'SizeValue', description: '字段宽度（数字为像素，字符串原样使用，如 "100%"）。设置整个字段（标签、控件和状态）的宽度，使三者保持对齐。'},
   ],
   theming: {
     targets: [
@@ -507,5 +508,8 @@ export const docsDense = {
     onBlur: 'callback on blur',
     labelIcon: 'built-in meaning or custom content before label text',
     status: 'error/warning/success with message; sets aria-invalid on error',
+    disabledMessage: 'why disabled; w/ isDisabled shows tooltip on hover/focus, stays focusable via aria-disabled (toggle blocked); use instead of Tooltip wrapper',
+    isReadOnly: 'read-only: shows state at full opacity, blocks interaction; not dimmed like isDisabled',
+    width: 'field width: number=px, string as-is (e.g. "100%"); sizes label+control+status together',
   },
 };

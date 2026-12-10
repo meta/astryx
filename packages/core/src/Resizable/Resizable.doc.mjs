@@ -407,6 +407,7 @@ export const docsDense = {
           'which side of divider pill sits on. auto = panel side (derived from isReversed), other side while collapsed; start = left/top, end = right/bottom, center = centered on divider. Moves only the pill (still draggable); grab zone stays on the divider',
         label: 'accessible label for separator',
         resizable: 'useResizable output or its props: connects handle to panel; omitted = resizes nothing',
+        children: 'custom handle content; replaces the default pill + divider',
       },
     },
   ],

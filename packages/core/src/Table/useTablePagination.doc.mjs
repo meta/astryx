@@ -154,6 +154,12 @@ export const docsZh = {
       description: '分页控件相对于表格的渲染位置。只有一页且 hasMore 不为 true 时，不渲染分页控件。',
       default: "'below'",
     },
+    {name: 'totalPages', type: 'number', description: '总页数。在知道页数但不知道条目数时使用。'},
+    {name: 'hasMore', type: 'boolean', description: '是否还有更多页。用于总数未知的游标分页。'},
+    {name: 'onPageSizeChange', type: '(pageSize: number) => void', description: '用户更改每页条数时调用。与 pageSizeOptions 一起提供时显示每页条数下拉框。'},
+    {name: 'pageSizeOptions', type: 'number[]', description: '可选的每页条数。提供时显示每页条数选择器。'},
+    {name: 'align', type: "'start' | 'center' | 'end'", description: '分页控件的水平对齐方式。', default: "'center'"},
+    {name: 'label', type: 'string', description: "分页 nav 地标的无障碍名称。position='both' 时两个 nav 获得不同名称（标签后缀为 '(top)' 和 '(bottom)'），使同类地标保持唯一（axe landmark-unique）。", default: "'Table pagination'"},
   ],
 };
 
@@ -170,5 +176,10 @@ export const docsDense = {
     size: "Pagination size: 'sm'|'md'. Default 'md'.",
     position: "Render position: 'below'|'above'|'both'|'none'. Not rendered for exactly one page w/o hasMore.",
     label: "Accessible name for the nav landmark; position='both' emits '<label> (top)' / '<label> (bottom)'.",
+    totalPages: 'total pages, when the page count is known but not the item count',
+    hasMore: 'more pages exist; cursor pagination with unknown total',
+    onPageSizeChange: 'page size changed; with pageSizeOptions shows the page size dropdown',
+    pageSizeOptions: 'page size options; shows the page size selector',
+    align: 'horizontal alignment of the controls',
   },
 };
