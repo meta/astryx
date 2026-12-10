@@ -409,7 +409,7 @@ validate` and `integration check` list it as an `unknown_manifest_key` note
   Core's component styles; that warning becomes a failure in the next minor
   release, as its own `[breaking]` change. `doctor --built` also warns
   (`built-color-scheme`) when built styles use `light-dark()` or its lowered
-  `--lightningcss-*` variables but none declares `color-scheme: light dark`,
+  `--lightningcss-*` variables but none declares it on `html` or `:root`,
   since a bundler lowering `light-dark()` then
   emits undefined toggle variables and surfaces render transparent in system
   mode. An app that compiles Core's styles

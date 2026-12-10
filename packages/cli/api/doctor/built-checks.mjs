@@ -16,7 +16,7 @@
  *   component styles, so its components render unstyled; an app that compiles
  *   Core from source is not checked. `built-color-scheme`: warns when built
  *   styles use `light-dark()` or its lowered `--lightningcss-*` variables but
- *   none declares `color-scheme: light dark`; left out when no built style
+ *   none declares it on `html` or `:root`; left out when no built style
  *   uses either. `built-astryx-purity`: warns with the
  *   findings of the source check in `astryx docs is-my-code-good` (raw
  *   elements Astryx has a component for, raw SVG and icon-library icons,
@@ -274,7 +274,7 @@ const ICON_PACKAGES = [
  * @property {string[]} lightDarkStyles built stylesheets and pages with a
  *   `light-dark()` value or one of its lowered `--lightningcss-*` variables
  * @property {boolean} declaresLightDarkScheme whether any built stylesheet
- *   or page declares `color-scheme: light dark`
+ *   or page declares `color-scheme: light dark` on `html` or `:root`
  * @property {BuiltFinding[]} findings
  * @property {boolean} truncated whether the file limit cut the read short
  * @property {number} unread source files over the size limit, unreadable, or
@@ -765,7 +765,7 @@ export function scanBuilt(target, packages, {fileLimit} = {}) {
         ) {
           scan.lightDarkStyles.push(rel);
         }
-        if (/color-scheme\s*:\s*(?:light\s+dark|dark\s+light)\b/.test(styles)) {
+        if (declaresRootLightDarkScheme(styles)) {
           scan.declaresLightDarkScheme = true;
         }
       }
@@ -941,14 +941,71 @@ function coreStylesCheck(scan, target, cwd, sourceBuild) {
 }
 
 /**
+ * Split a selector list on its top-level commas (commas inside `:where()` or
+ * attribute selectors stay with their branch).
+ * @param {string} selector
+ * @returns {string[]}
+ */
+function selectorBranches(selector) {
+  const branches = [];
+  let depth = 0;
+  let start = 0;
+  for (let index = 0; index < selector.length; index += 1) {
+    const char = selector[index];
+    if (char === '(' || char === '[') depth += 1;
+    else if (char === ')' || char === ']') depth -= 1;
+    else if (char === ',' && depth === 0) {
+      branches.push(selector.slice(start, index));
+      start = index + 1;
+    }
+  }
+  branches.push(selector.slice(start));
+  return branches;
+}
+
+const ROOT_QUALIFIER = String.raw`(?:\[[^\]]*\]|:(?:not|where|is)\((?:[^()]|\([^()]*\))*\))`;
+const ROOT_SELECTOR = new RegExp(
+  `^(?:(?:html|:root)(?:${ROOT_QUALIFIER})*|:(?:where|is)\\((?:html|:root)(?:${ROOT_QUALIFIER})*\\))(?:${ROOT_QUALIFIER})*$`,
+  'i',
+);
+
+/**
+ * Whether a stylesheet or page declares `color-scheme: light dark` on `html`
+ * or `:root` â€” bare, inside `:where()` or `:is()`, or with a qualifier such
+ * as `:not([data-theme])`, the forms the reset stylesheet uses. A scoped
+ * declaration (Core's styles carry one for nested system themes) defines no
+ * root toggles and does not count.
+ * @param {string} styles comment-stripped text of one built file
+ * @returns {boolean}
+ */
+function declaresRootLightDarkScheme(styles) {
+  const declaration =
+    /color-scheme\s*:\s*(?:light\s+dark|dark\s+light)\b/i;
+  const rule = /([^{}]+)\{([^{}]*)\}/g;
+  let match;
+  while ((match = rule.exec(styles)) !== null) {
+    if (!declaration.test(match[2])) continue;
+    if (
+      selectorBranches(match[1]).some(branch =>
+        ROOT_SELECTOR.test(branch.trim()),
+      )
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * Whether built output that uses `light-dark()` also declares the scheme it
- * follows. A bundler that lowers `light-dark()` for older targets emits the
- * toggle variables only where the bundle declares a `color-scheme`; a theme
- * build declares one scheme per forced mode (`data-theme="light"` or
+ * follows on the root. A bundler that lowers `light-dark()` for older targets
+ * emits the toggle variables only where the bundle declares a `color-scheme`;
+ * a theme build declares one scheme per forced mode (`data-theme="light"` or
  * `"dark"`), never the light-dark pair a system-following page needs. Without
- * `color-scheme: light dark` (Core's reset stylesheet declares it) the lowered
- * values are undefined and themed surfaces render transparent. It warns, and
- * is left out when no built stylesheet or page uses `light-dark()`.
+ * `color-scheme: light dark` on `html` or `:root` (Core's reset stylesheet
+ * declares it) the lowered values are undefined and themed surfaces render
+ * transparent. It warns, and is left out when no built stylesheet or page
+ * uses `light-dark()` or its lowered variables.
  * @param {BuiltScan} scan
  * @returns {import('./doctor.type.mjs').DoctorCheck | null}
  */
@@ -965,14 +1022,14 @@ function colorSchemeCheck(scan) {
       id: 'built-color-scheme',
       label,
       status: 'pass',
-      message: `Built styles use light-dark() or its lowered lightningcss variables in ${shown}${more}, and a built stylesheet or page declares color-scheme: light dark.`,
+      message: `Built styles use light-dark() or its lowered lightningcss variables in ${shown}${more}, and a built stylesheet or page declares color-scheme: light dark on html or :root.`,
     };
   }
   return {
     id: 'built-color-scheme',
     label,
     status: 'warn',
-    message: `Built styles use light-dark() or its lowered lightningcss variables in ${shown}${more}, but no built stylesheet or page declares color-scheme: light dark. A bundler that lowers light-dark() for older targets then emits toggle variables nothing defines, and themed surfaces render transparent in system mode.`,
+    message: `Built styles use light-dark() or its lowered lightningcss variables in ${shown}${more}, but no built stylesheet or page declares color-scheme: light dark on html or :root. A bundler that lowers light-dark() for older targets then emits toggle variables nothing defines, and themed surfaces render transparent in system mode.`,
     fix: "Import Core's reset stylesheet once (`@import '@astryxdesign/core/reset.css';`), or declare `html { color-scheme: light dark; }` in the app's global stylesheet. Then build again.",
   };
 }

@@ -285,6 +285,14 @@ describe('built-color-scheme', () => {
     expect(check('dist').scheme).toBeUndefined();
   });
 
+  it('warns when only a scoped rule declares the scheme, as Core styles do', () => {
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS + CORE_CSS + '.x108lcm5{color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('warn');
+  });
+
   it('warns when built CSS carries the variables a bundler lowers light-dark() to', () => {
     write({
       'dist/assets/index.css':
