@@ -41,7 +41,10 @@
 import {useId, useLayoutEffect, type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import * as stylex from '@stylexjs/stylex';
-import {InteractiveHostContext} from '../internal/interactiveHost';
+import {
+  InteractiveHostContext,
+  StaticInteractiveHost,
+} from '../internal/interactiveHost';
 
 import {
   colorVars,
@@ -1283,9 +1286,7 @@ export function Step({
             }),
             stylex.props(styles.icon, iconColorStyle),
           )}>
-          <InteractiveHostContext value={true}>
-            {iconContent}
-          </InteractiveHostContext>
+          <StaticInteractiveHost>{iconContent}</StaticInteractiveHost>
         </div>
       );
     }

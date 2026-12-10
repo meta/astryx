@@ -25,7 +25,10 @@ import {Tooltip} from '../Tooltip/Tooltip';
 import {useTooltip} from '../Tooltip/useTooltip';
 import {TooltipDescribesContext} from '../Tooltip/tooltipPresentInterest';
 import {VisuallyHidden} from '../VisuallyHidden/VisuallyHidden';
-import {useIsInsideInteractiveHost} from '../internal/interactiveHost';
+import {
+  useHostOwnsTap,
+  useIsInsideInteractiveHost,
+} from '../internal/interactiveHost';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {isRenderable, mergeProps} from '../utils';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
@@ -267,8 +270,9 @@ export function StatusDot({
 }
 
 /**
- * A dot with a tooltip inside a control. The tooltip previews on hover only,
- * because focus and a tap belong to the control. Its text joins the name of a
+ * A dot with a tooltip inside a control or a static slot. The tooltip
+ * previews on hover, and on a tap only in a static slot, because focus and a
+ * tap belong to a control. Its text joins the name of a
  * control named by its content, so a screen reader hears the status with the
  * control.
  */
@@ -283,10 +287,13 @@ function HostedStatusDot({
   callerRef: Ref<HTMLSpanElement> | undefined;
   renderDot: (dotRef: Ref<HTMLSpanElement>) => ReactNode;
 }) {
+  // Inside a control, a tap belongs to the control. In a static slot, a tap
+  // still opens the tooltip, as for a standalone dot.
+  const ownsTap = useHostOwnsTap();
   const hoverTooltip = useTooltip({
     placement: 'above',
     focusTrigger: 'never',
-    touchTrigger: 'none',
+    ...(ownsTap ? {touchTrigger: 'none' as const} : {}),
   });
   const dotRef = useMergedRefs(callerRef, hoverTooltip.ref);
   return (

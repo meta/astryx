@@ -29,7 +29,10 @@ import {
 } from 'react';
 import type {BaseProps} from '../BaseProps';
 import * as stylex from '@stylexjs/stylex';
-import {InteractiveHostContext} from '../internal/interactiveHost';
+import {
+  InteractiveHostContext,
+  StaticInteractiveHost,
+} from '../internal/interactiveHost';
 import {avatarRing} from './avatarRing.stylex';
 import {
   colorVars,
@@ -941,9 +944,7 @@ export function Avatar({
         data-testid={testId}
         {...describedByProp}
         {...rootStylexProps}>
-        <InteractiveHostContext value={true}>
-          {visualContent}
-        </InteractiveHostContext>
+        <StaticInteractiveHost>{visualContent}</StaticInteractiveHost>
       </div>
     );
   }

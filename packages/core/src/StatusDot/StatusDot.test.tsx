@@ -3,7 +3,7 @@
 import {afterEach, describe, it, expect, onTestFinished, vi} from 'vitest';
 import type {ReactNode} from 'react';
 import userEvent from '@testing-library/user-event';
-import {render, screen} from '@testing-library/react';
+import {fireEvent, render, screen} from '@testing-library/react';
 import * as stylex from '@stylexjs/stylex';
 import {colorVars} from '../theme/tokens.stylex';
 import {StatusDot} from './StatusDot';
@@ -912,6 +912,28 @@ describe('StatusDot tooltip placement', () => {
       expect(
         screen.getByRole('img', {name: 'Busy', hidden: true}),
       ).toHaveAttribute('tabindex', '0');
+    });
+
+    const tap = (element: HTMLElement) => {
+      fireEvent.pointerEnter(element, {pointerType: 'touch'});
+      fireEvent.pointerDown(element, {pointerType: 'touch'});
+      fireEvent.pointerUp(element, {pointerType: 'touch'});
+      fireEvent.click(element);
+    };
+
+    it('opens the tooltip on a tap of a dot in a static slot', async () => {
+      render(<Banner status="info" title="Heads up" icon={dot} />);
+      tap(screen.getByRole('img', {name: 'Busy', hidden: true}));
+      expect(
+        await screen.findByRole('tooltip', {hidden: true}),
+      ).toHaveTextContent('In a meeting');
+    });
+
+    it('leaves a tap on a dot inside a control to the control', async () => {
+      render(<Button label="Ana">Ana {dot}</Button>);
+      tap(screen.getByRole('img', {name: 'Busy', hidden: true}));
+      await new Promise(resolve => setTimeout(resolve, 50));
+      expect(screen.queryByRole('tooltip', {hidden: true})).toBeNull();
     });
 
     it('keeps the stop of a dot in a TopNavMenu drawer item that is not a control', () => {

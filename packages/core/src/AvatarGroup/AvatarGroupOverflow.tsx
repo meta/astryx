@@ -16,7 +16,10 @@
 
 import React, {type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {InteractiveHostContext} from '../internal/interactiveHost';
+import {
+  InteractiveHostContext,
+  StaticInteractiveHost,
+} from '../internal/interactiveHost';
 import {
   colorVars,
   typographyVars,
@@ -238,7 +241,7 @@ export function AvatarGroupOverflow({
         className,
         style,
       )}>
-      <InteractiveHostContext value={true}>{content}</InteractiveHostContext>
+      <StaticInteractiveHost>{content}</StaticInteractiveHost>
     </span>
   );
 }
