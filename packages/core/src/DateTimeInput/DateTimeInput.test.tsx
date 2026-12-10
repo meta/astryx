@@ -3745,14 +3745,58 @@ describe('DateTimeInput onEntryErrorChange', () => {
     expect(screen.queryByText('Late in the year')).not.toBeInTheDocument();
   });
 
-  it('without the callback, the rejection replaces an error status as it always has', () => {
-    render(field({status: {type: 'error', message: 'HOST MESSAGE'}}));
-    fireEvent.change(screen.getByRole('combobox'), {
-      target: {value: '01/05/2027'},
+  it('without the callback, shows a caller error message in place of the date message, and the date alert announces the rejection once', async () => {
+    const announced = recordAssertiveAnnouncements();
+    const {container} = render(
+      field({status: {type: 'error', message: 'HOST MESSAGE'}}),
+    );
+    await waitFor(() => {
+      expect(announced).toEqual(['HOST MESSAGE']);
     });
-    expect(screen.getByText(OUT_OF_RANGE_MESSAGE)).toBeInTheDocument();
-    expect(screen.queryByText('HOST MESSAGE')).not.toBeInTheDocument();
+    const dateInput = screen.getByRole('combobox');
+    const [dateAlert] = within(container).getAllByRole('alert');
+    const shownStatus = () =>
+      container.querySelector('.astryx-field-status')?.textContent ?? '';
+    expect(dateAlert).toHaveTextContent('');
+
+    fireEvent.change(dateInput, {target: {value: '01/05/2027'}});
+    expect(shownStatus()).toBe('HOST MESSAGE');
+    expect(dateInput).toHaveAttribute('aria-invalid', 'true');
+    expect(dateAlert).toHaveTextContent(OUT_OF_RANGE_MESSAGE);
+
+    // An edit that leaves the text rejected keeps the rejection, so the alert
+    // keeps its text and announces nothing again.
+    fireEvent.change(dateInput, {target: {value: '01/05/202'}});
+    expect(dateAlert).toHaveTextContent(OUT_OF_RANGE_MESSAGE);
+
+    // The caller's status does not change, so Field announces it only once.
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(announced).toEqual(['HOST MESSAGE']);
+
+    fireEvent.change(dateInput, {target: {value: '01/05/2026'}});
+    expect(dateAlert).toHaveTextContent('');
+    expect(shownStatus()).toBe('HOST MESSAGE');
   });
+
+  it.each([
+    ['a warning status', {type: 'warning', message: 'Late in the year'}],
+    ['a success status', {type: 'success', message: 'Looks good'}],
+    ['an error status without a message', {type: 'error'}],
+  ] as const)(
+    'without the callback, %s never replaces the date message',
+    (_case, status) => {
+      const {container} = render(field({status}));
+      const dateInput = screen.getByRole('combobox');
+      fireEvent.change(dateInput, {target: {value: '01/05/2027'}});
+      expect(container.querySelector('.astryx-field-status')).toHaveTextContent(
+        OUT_OF_RANGE_MESSAGE,
+      );
+      expect(dateInput).toHaveAttribute('aria-invalid', 'true');
+      // The field's status announces itself, so the date alert stays empty.
+      const [dateAlert] = within(container).getAllByRole('alert');
+      expect(dateAlert).toHaveTextContent('');
+    },
+  );
 
   it('without the callback, shows the caller status while the native date control replaces a kept rejection', () => {
     vi.stubGlobal(
@@ -3763,7 +3807,7 @@ describe('DateTimeInput onEntryErrorChange', () => {
         disconnect() {}
       },
     );
-    const status = {type: 'error', message: 'HOST MESSAGE'} as const;
+    const status = {type: 'warning', message: 'HOST MESSAGE'} as const;
     const {rerender} = render(field({presentation: 'popover', status}));
     fireEvent.change(screen.getByRole('combobox'), {
       target: {value: '01/05/2027'},
@@ -4067,6 +4111,84 @@ describe('DateTimeInput date segment rejected entries', () => {
     expect(alert).toHaveTextContent('Pick a date this month');
     vi.unstubAllGlobals();
   });
+
+  it('without onEntryErrorChange, shows a caller error message in place of a refused native date, and the date alert announces the refused date', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: /pointer:\s*coarse/.test(query),
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    }));
+    const {container} = render(
+      <DateTimeInput
+        label="Starts"
+        presentation="native"
+        value={'2026-03-15T10:00' as ISODateTimeString}
+        max={'2026-03-20T17:00' as ISODateTimeString}
+        status={{type: 'error', message: 'Pick a date this month'}}
+        onChange={() => {}}
+      />,
+    );
+    const dateInput =
+      container.querySelector<HTMLInputElement>('input[type="date"]')!;
+    const alert = within(dateInput.closest('div') as HTMLElement).getByRole(
+      'alert',
+    );
+    expect(alert).toHaveTextContent('');
+    fireEvent.change(dateInput, {target: {value: '2026-03-25'}});
+    fireEvent.keyDown(dateInput, {key: 'Enter'});
+
+    expect(statusText(container)).toBe('Pick a date this month');
+    expect(dateInput).toHaveAttribute('aria-invalid', 'true');
+    expect(alert).toHaveTextContent('Enter a date on or before March 20, 2026');
+
+    fireEvent.change(dateInput, {target: {value: '2026-03-18'}});
+    expect(alert).toHaveTextContent('');
+    expect(statusText(container)).toBe('Pick a date this month');
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ['a warning status', {type: 'warning', message: 'Busy week'}],
+    ['an error status without a message', {type: 'error'}],
+  ] as const)(
+    'without onEntryErrorChange, %s never replaces a refused native date',
+    (_case, status) => {
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: /pointer:\s*coarse/.test(query),
+        media: query,
+        onchange: null,
+        addListener: () => {},
+        removeListener: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        dispatchEvent: () => false,
+      }));
+      const {container} = render(
+        <DateTimeInput
+          label="Starts"
+          presentation="native"
+          value={'2026-03-15T10:00' as ISODateTimeString}
+          max={'2026-03-20T17:00' as ISODateTimeString}
+          status={status}
+          onChange={() => {}}
+        />,
+      );
+      const dateInput =
+        container.querySelector<HTMLInputElement>('input[type="date"]')!;
+      fireEvent.change(dateInput, {target: {value: '2026-03-25'}});
+      fireEvent.keyDown(dateInput, {key: 'Enter'});
+      expect(statusText(container)).toBe(
+        'Enter a date on or before March 20, 2026',
+      );
+      expect(dateInput).toHaveAttribute('aria-invalid', 'true');
+      vi.unstubAllGlobals();
+    },
+  );
 });
 
 describe('DateTimeInput entryErrorBehavior', () => {

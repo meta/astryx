@@ -340,8 +340,8 @@ export interface UseTypedDateFieldOptions extends UseTypedDateOptions {
   isDisabled: boolean;
   /**
    * The caller's status. A shown rejection shows its own error instead,
-   * except that a caller with `onEntryErrorChange` words the error: its error
-   * status shows in place of the field's own message.
+   * except that a caller `error` status with a message shows in place of the
+   * field's own message.
    */
   status?: InputStatus;
   /** Whether the shown status announces itself, as Field's status does. */
@@ -480,7 +480,6 @@ export function useTypedDateField({
     rejectionMessage: errorMessage,
     status,
     isStatusAnnounced,
-    callerErrorPrecedence: 'withCallback',
     onEntryErrorChange,
   });
 
@@ -699,11 +698,14 @@ export interface UseNativeDateRejectionOptions {
   isLocked: boolean;
   /**
    * The caller's status. A shown rejection shows its own error instead,
-   * except that a caller with `onEntryErrorChange` words the error: its error
-   * status with a message shows in place of the field's own message.
+   * except that a caller `error` status with a message shows in place of the
+   * field's own message.
    */
   status?: InputStatus;
-  /** Whether the caller passes `onEntryErrorChange`. */
+  /**
+   * Whether the caller passes `onEntryErrorChange`. The alert then announces
+   * the caller's error message, and the rejection's own message without it.
+   */
   hasEntryErrorCallback: boolean;
   /** Whether the shown status announces itself, as Field's status does. */
   isStatusAnnounced: boolean;
@@ -781,13 +783,12 @@ export function useNativeDateRejection({
         })
       : null;
   const callerErrorMessage =
-    hasEntryErrorCallback && status?.type === 'error' && status.message
-      ? status.message
-      : null;
+    status?.type === 'error' && status.message ? status.message : null;
 
   // A rejection that starts under the caller's error message changes no
-  // status, so the alert announces that message once. A later change of the
-  // caller's message ends the repeat, because Field announces the change.
+  // status, so the alert announces that message once for a caller with the
+  // callback. A later change of the caller's message ends the repeat, because
+  // Field announces the change.
   const isRejected = message != null;
   const [repeat, setRepeat] = useState<{
     isRejected: boolean;
@@ -801,12 +802,11 @@ export function useNativeDateRejection({
 
   let alertMessage = '';
   if (message != null) {
-    if (!isStatusAnnounced) {
-      alertMessage = callerErrorMessage ?? message;
-    } else if (
-      callerErrorMessage != null &&
-      callerErrorMessage === repeat.message
-    ) {
+    if (callerErrorMessage == null) {
+      alertMessage = isStatusAnnounced ? '' : message;
+    } else if (!hasEntryErrorCallback) {
+      alertMessage = message;
+    } else if (!isStatusAnnounced || callerErrorMessage === repeat.message) {
       alertMessage = callerErrorMessage;
     }
   }

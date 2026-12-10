@@ -4,8 +4,8 @@
 
 /**
  * @file useEntryErrorReport.ts
- * @input A field's rejection of typed text and its message, the caller's
- *   status and onEntryErrorChange, and the member's status precedence
+ * @input A field's rejection of typed text and its message, and the caller's
+ *   status and onEntryErrorChange
  * @output The status the field shows, the message its alert announces, and
  *   the report of each changed rejection to the caller
  * @position Shared internal hook of the input-field family; used by
@@ -54,16 +54,13 @@ export interface UseEntryErrorReportOptions<E extends EntryError> {
   entryError: E | null;
   /** The field's message for the rejection it shows, or null when it shows none. */
   rejectionMessage: string | null;
-  /** The caller's status. */
+  /**
+   * The caller's status. An `error` status with a message shows in place of
+   * the field's message. A `warning` or `success` status never replaces it.
+   */
   status: InputStatus | undefined;
   /** Whether the shown status announces itself, as Field's status does. */
   isStatusAnnounced: boolean;
-  /**
-   * When a caller `error` status with a message shows in place of the field's
-   * message: `'always'`, or only `'withCallback'`, when the caller receives
-   * the rejections. A `warning` or `success` status never replaces it.
-   */
-  callerErrorPrecedence: 'always' | 'withCallback';
   onEntryErrorChange: ((error: E | null) => void) | undefined;
 }
 
@@ -89,7 +86,6 @@ export function useEntryErrorReport<E extends EntryError>(
     rejectionMessage,
     status,
     isStatusAnnounced,
-    callerErrorPrecedence,
     onEntryErrorChange,
   } = options;
   // The rejection that the caller last received. Handlers report a rejection
@@ -105,11 +101,7 @@ export function useEntryErrorReport<E extends EntryError>(
   const isCallerBehind =
     hasEntryErrorCallback && !isSameEntryError(entryError, heardEntryError);
   const callerErrorMessage =
-    (callerErrorPrecedence === 'always' || hasEntryErrorCallback) &&
-    status?.type === 'error' &&
-    status.message
-      ? status.message
-      : null;
+    status?.type === 'error' && status.message ? status.message : null;
   const fieldStatus: InputStatus | undefined =
     rejectionMessage == null || isCallerBehind || callerErrorMessage != null
       ? status

@@ -241,7 +241,6 @@ export function useTypedTime({
     rejectionMessage: isRejected ? errorMessage : null,
     status,
     isStatusAnnounced,
-    callerErrorPrecedence: 'always',
     onEntryErrorChange,
   });
 

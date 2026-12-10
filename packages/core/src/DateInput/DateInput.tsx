@@ -341,10 +341,10 @@ export interface DateInputProps extends Omit<
    *
    * For a date the field rejects, typed or picked in the native control, and
    * for unreadable or unfinished text that Enter or blur keeps, the field
-   * shows its own error message in place of `status`. With `onEntryErrorChange`, an
-   * `error` status with a message shows instead, and the field's own message
-   * applies only without one. A `warning` or `success` status never replaces
-   * a rejection.
+   * shows its own error message in place of `status`. An `error` status with
+   * a message shows in place of the field's message, with or without
+   * `onEntryErrorChange`. A `warning` or `success` status, or an `error`
+   * status without a message, never replaces a rejection.
    */
   status?: InputStatus;
 
@@ -360,10 +360,12 @@ export interface DateInputProps extends Omit<
    * calendar pick, disabling the field, or Enter or blur changes the
    * rejection, and never twice for the same rejection. It reports `null` when
    * the typed field leaves while its rejection stands, as when a presentation
-   * or pointer change shows the native or touch picker. Passing it lets an
-   * `error` `status` word the rejection (see `status`). A rejection that
-   * starts under an unchanged error message announces that message once. The
-   * native and touch pickers take no typed text, so they report no rejection.
+   * or pointer change shows the native or touch picker. Use the reported
+   * `kind` to word an `error` `status` for the rejection (see `status`). With
+   * the callback, a rejection that starts under an unchanged error message
+   * announces that message once; without it, the field announces the
+   * rejection's own message. The native and touch pickers take no typed text,
+   * so they report no rejection.
    *
    * @example
    * ```

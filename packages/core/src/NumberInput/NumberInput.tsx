@@ -822,7 +822,6 @@ export function NumberInput({
     rejectionMessage: shownEntryError != null ? invalidNumberMessage : null,
     status,
     isStatusAnnounced: !inputGroup,
-    callerErrorPrecedence: 'always',
     onEntryErrorChange,
   });
 
