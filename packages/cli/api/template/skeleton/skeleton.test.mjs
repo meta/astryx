@@ -196,6 +196,54 @@ export default function Page() {
     );
   });
 
+  it('expands a helper that calls itself once on each path', () => {
+    const skeleton = skeletonOf(`
+function renderNode(node) {
+  return <VStack gap={1}>{node.children.map(renderNode)}</VStack>;
+}
+export default function Page() {
+  return <Card>{renderNode(tree)}</Card>;
+}
+`);
+    expect(skeleton).toBe(
+      ['<Card>', '  <VStack gap={1} />', '</Card>'].join('\n'),
+    );
+  });
+
+  it('reads every return of a helper, and leaves data that holds JSX out', () => {
+    const skeleton = skeletonOf(`
+const ICONS = {done: <Icon icon={Check} />};
+function panelBody(view) {
+  switch (view) {
+    case 'list':
+      return <List />;
+    default:
+      return <Table />;
+  }
+}
+const renderField = field => <TextInput key={field.id} />;
+export default function Page() {
+  return (
+    <Layout icons={ICONS}>
+      {sources.map(source => <Citation key={source.id} icon={source.icon} />)}
+      {panelBody(view)}
+      {FIELDS.map(renderField)}
+    </Layout>
+  );
+}
+`);
+    expect(skeleton).toBe(
+      [
+        '<Layout>',
+        '  <Citation />',
+        '  <List />',
+        '  <Table />',
+        '  <TextInput />',
+        '</Layout>',
+      ].join('\n'),
+    );
+  });
+
   it('prints a prop written over several lines on one line', () => {
     const skeleton = skeletonOf(`
 export default function Page() {

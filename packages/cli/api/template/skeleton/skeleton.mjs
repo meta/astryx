@@ -76,10 +76,6 @@ const DIV_STYLE_PROPS = [
 
 const MAX_LINES = 35;
 
-/** @param {any} node */
-const isJsx = node =>
-  node?.type === 'JSXElement' || node?.type === 'JSXFragment';
-
 /**
  * The JSX element name as authored; a member name such as `Foo.Bar` is
  * printed whole.
@@ -93,13 +89,6 @@ function elementName(name) {
   }
   return `${name.namespace.name}:${name.name.name}`;
 }
-
-const SKIPPED_KEYS = new Set([
-  'loc',
-  'leadingComments',
-  'trailingComments',
-  'innerComments',
-]);
 
 /**
  * The declaration each identifier in `file` reads, from the parser's scope:
@@ -141,8 +130,9 @@ function isHookCall(node) {
 }
 
 /**
- * What a function returns as the page reads it: its expression body, or the
- * argument of the last return statement in its own body.
+ * What the default export renders: its expression body, or the argument of
+ * the last return statement in its own body, so an early return (a loading
+ * state) or a return inside an Effect is never read as the page.
  * @param {any} fn
  * @returns {any}
  */
@@ -157,36 +147,67 @@ function returnedValue(fn) {
 }
 
 /**
- * A reader of the outermost JSX nodes inside an expression, such as the
- * element a `.map()` callback or a `cond && <X />` returns. A name bound by a
- * `const` reads as its value, so `const sideNav = <SideNav />` or
- * `const cards = items.map(...)` reads as that JSX, unless the value is a
- * function or a hook's result. A call to a function the source declares reads
- * as what that function returns.
+ * Every value a helper function can return: its expression body, or the
+ * argument of each return statement in its body, a `switch` case's
+ * included, but not one inside a nested function.
+ * @param {any} fn
+ * @returns {any[]}
+ */
+function returnedValues(fn) {
+  const body = fn?.body;
+  if (!body) return [];
+  if (body.type !== 'BlockStatement') return [body];
+  /** @type {any[]} */
+  const found = [];
+  /** @param {any} node */
+  const visit = node => {
+    if (node == null || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      node.forEach(visit);
+      return;
+    }
+    if (isFunction(node) || node.type === 'ClassMethod') return;
+    if (node.type === 'ReturnStatement') {
+      if (node.argument) found.push(node.argument);
+      return;
+    }
+    for (const [key, value] of Object.entries(node)) {
+      if (key === 'loc' || key.endsWith('Comments')) continue;
+      if (value && typeof value === 'object') visit(value);
+    }
+  };
+  visit(body.body);
+  return found;
+}
+
+/** The list methods whose callback's result is what the call renders. */
+const RENDERING_METHODS = new Set(['map', 'flatMap']);
+
+/**
+ * A reader of the JSX an expression renders: an element or fragment, either
+ * branch of `?:`, the right side of `&&`, an array's elements, what a
+ * `.map()` callback returns, a `const` holding any of these, and what a
+ * function the source declares returns when it is called (or passed to
+ * `.map()`). Data does not render: a member read, an object, a parameter, a
+ * function value and a hook's result read as nothing. Each element it
+ * returns remembers the helpers expanded to reach it, so a helper that calls
+ * itself is expanded once on each path.
  * @param {WeakMap<object, {kind: string, node: any}>} refs
- * @returns {(node: any) => any[]}
+ * @returns {{jsxIn: (node: any, path?: ReadonlySet<object>) => any[], pathOf: (node: any) => ReadonlySet<object>}}
  */
 function jsxReader(refs) {
-  /** @type {Set<object>} */
-  const following = new Set();
+  /** @type {ReadonlySet<object>} */
+  const NONE = new Set();
+  /** @type {WeakMap<object, ReadonlySet<object>>} */
+  const paths = new WeakMap();
+  /** @param {any} node */
+  const pathOf = node => paths.get(node) ?? NONE;
   /**
-   * @param {object} declaration
-   * @param {any} value
-   * @returns {any[]}
+   * The function a name refers to, when the source declares it.
+   * @param {any} node
    */
-  const follow = (declaration, value) => {
-    if (value == null || following.has(declaration)) return [];
-    following.add(declaration);
-    const found = jsxIn(value);
-    following.delete(declaration);
-    return found;
-  };
-  /**
-   * The function a callee names, when the source declares it.
-   * @param {any} callee
-   */
-  const declaredFunction = callee => {
-    const binding = callee?.type === 'Identifier' ? refs.get(callee) : null;
+  const declaredFunction = node => {
+    const binding = node?.type === 'Identifier' ? refs.get(node) : null;
     if (!binding) return null;
     if (binding.node.type === 'FunctionDeclaration') return binding.node;
     if (
@@ -197,44 +218,82 @@ function jsxReader(refs) {
     return null;
   };
   /**
-   * @param {any} node
+   * @param {any} fn
+   * @param {ReadonlySet<object>} path
    * @returns {any[]}
    */
-  const jsxIn = node => {
-    if (node == null || typeof node !== 'object') return [];
-    if (Array.isArray(node)) return node.flatMap(jsxIn);
-    if (isJsx(node)) return [node];
-    if (node.type === 'Identifier') {
-      const binding = refs.get(node);
-      const declarator = binding?.node;
-      if (
-        binding?.kind !== 'const' ||
-        declarator?.type !== 'VariableDeclarator' ||
-        isFunction(declarator.init) ||
-        isHookCall(declarator.init)
-      ) {
-        return [];
-      }
-      return follow(declarator, declarator.init);
-    }
-    if (node.type === 'CallExpression') {
-      const fn = declaredFunction(node.callee);
-      if (fn) return follow(fn, returnedValue(fn));
-    }
-    if (node.type === 'MemberExpression' && !node.computed) {
-      return jsxIn(node.object);
-    }
-    /** @type {any[]} */
-    const found = [];
-    for (const [key, value] of Object.entries(node)) {
-      if (SKIPPED_KEYS.has(key)) continue;
-      if (key === 'key' && node.type === 'ObjectProperty' && !node.computed)
-        continue;
-      if (value && typeof value === 'object') found.push(...jsxIn(value));
-    }
-    return found;
+  const expand = (fn, path) => {
+    if (path.has(fn)) return [];
+    const inner = new Set(path).add(fn);
+    return returnedValues(fn).flatMap(value => jsxIn(value, inner));
   };
-  return jsxIn;
+  /**
+   * @param {any} node
+   * @param {ReadonlySet<object>} [path]
+   * @returns {any[]}
+   */
+  const jsxIn = (node, path = NONE) => {
+    if (node == null || typeof node !== 'object') return [];
+    switch (node.type) {
+      case 'JSXElement':
+      case 'JSXFragment':
+        paths.set(node, path);
+        return [node];
+      case 'JSXExpressionContainer':
+      case 'ParenthesizedExpression':
+      case 'TSAsExpression':
+      case 'TSSatisfiesExpression':
+      case 'TSNonNullExpression':
+        return jsxIn(node.expression, path);
+      case 'ConditionalExpression':
+        return [
+          ...jsxIn(node.consequent, path),
+          ...jsxIn(node.alternate, path),
+        ];
+      case 'LogicalExpression':
+        return node.operator === '&&'
+          ? jsxIn(node.right, path)
+          : [...jsxIn(node.left, path), ...jsxIn(node.right, path)];
+      case 'ArrayExpression':
+        return node.elements.flatMap((/** @type {any} */ e) => jsxIn(e, path));
+      case 'Identifier': {
+        const binding = refs.get(node);
+        const declarator = binding?.node;
+        if (
+          binding?.kind !== 'const' ||
+          declarator?.type !== 'VariableDeclarator' ||
+          isFunction(declarator.init) ||
+          isHookCall(declarator.init) ||
+          path.has(declarator)
+        ) {
+          return [];
+        }
+        return jsxIn(declarator.init, new Set(path).add(declarator));
+      }
+      case 'CallExpression': {
+        const {callee} = node;
+        if (
+          callee.type === 'MemberExpression' &&
+          !callee.computed &&
+          RENDERING_METHODS.has(callee.property.name)
+        ) {
+          const callback = node.arguments[0];
+          if (isFunction(callback)) {
+            return returnedValues(callback).flatMap(value =>
+              jsxIn(value, path),
+            );
+          }
+          const fn = declaredFunction(callback);
+          return fn ? expand(fn, path) : [];
+        }
+        const fn = declaredFunction(callee);
+        return fn ? expand(fn, path) : [];
+      }
+      default:
+        return [];
+    }
+  };
+  return {jsxIn, pathOf};
 }
 
 /**
@@ -330,7 +389,7 @@ function extractSkeleton(source) {
   } catch {
     refs = new WeakMap();
   }
-  const jsxIn = jsxReader(refs);
+  const {jsxIn, pathOf} = jsxReader(refs);
   const roots = renderedJsx(defaultExportFunction(file.program), jsxIn);
   /** @type {string[]} */
   const out = [];
@@ -347,15 +406,12 @@ function extractSkeleton(source) {
     out.push('  '.repeat(depth) + line);
   };
 
-  /** @param {any[]} children */
-  const childJsx = children =>
-    children.flatMap((/** @type {any} */ c) =>
-      isJsx(c)
-        ? [c]
-        : c.type === 'JSXExpressionContainer'
-          ? jsxIn(c.expression)
-          : [],
-    );
+  /**
+   * The elements a parent's children render, on the parent's path.
+   * @param {any} parent
+   */
+  const childJsx = parent =>
+    parent.children.flatMap((/** @type {any} */ c) => jsxIn(c, pathOf(parent)));
 
   /**
    * Whether a layout component (a structural one or a stack) sits at or below
@@ -372,23 +428,25 @@ function extractSkeleton(source) {
       if (STRUCTURAL.has(name) || STACKS.has(name)) return true;
       const slotNodes = node.openingElement.attributes.flatMap(
         (/** @type {any} */ a) =>
-          a.type === 'JSXAttribute' && a.value ? jsxIn(a.value) : [],
+          a.type === 'JSXAttribute' && a.value
+            ? jsxIn(a.value, pathOf(node))
+            : [],
       );
       if (slotNodes.some(holdsLayout)) return true;
     }
-    return childJsx(node.children).some(holdsLayout);
+    return childJsx(node).some(holdsLayout);
   };
 
   /** @param {any} node @param {number} depth */
   const walk = (node, depth) => {
     if (full) return;
     if (node.type === 'JSXFragment') {
-      for (const child of childJsx(node.children)) walk(child, depth);
+      for (const child of childJsx(node)) walk(child, depth);
       return;
     }
     const opening = node.openingElement;
     const authored = elementName(opening.name);
-    const children = childJsx(node.children);
+    const children = childJsx(node);
     if (!/^[A-Z]/.test(authored)) {
       const style = divStyle(opening, source);
       if (style.length > 0)
@@ -404,12 +462,7 @@ function extractSkeleton(source) {
     for (const attr of opening.attributes) {
       if (attr.type !== 'JSXAttribute') continue;
       const name = attr.name.type === 'JSXIdentifier' ? attr.name.name : '';
-      const expression = attr.value?.expression;
-      const slotJsx = expression
-        ? jsxIn(expression)
-        : isJsx(attr.value)
-          ? [attr.value]
-          : [];
+      const slotJsx = jsxIn(attr.value, pathOf(node));
       if (slotJsx.length > 0 && !SPATIAL_PROPS.has(name)) {
         slots.push({name, nodes: slotJsx});
       } else if (SPATIAL_PROPS.has(name)) {
