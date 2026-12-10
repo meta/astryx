@@ -218,7 +218,13 @@ Consumer migration instructions belong in consumer docs and release notes.
   by hover, focus, tap, `isOpen`, or `show()`, in the same commit as that
   show, and then stays mounted. A tooltip that has never opened adds no layer,
   so a page with a tooltip on every row mounts none; its description (AR1) is
-  in the page from the first render.
+  in the page from the first render. The layer's code loads at the trigger's
+  first intent (`architecture:component-import-boundaries` INV1, INV2). A
+  first hover still counts `delay` from its first move and opens when that
+  time ends or when the code has loaded, whichever is later. A first focus, a
+  first tap or a first open request opens when the code has loaded. If the
+  load fails, no tooltip opens, the description stays, and the next intent
+  loads again.
 
 ## Accessibility contract
 
