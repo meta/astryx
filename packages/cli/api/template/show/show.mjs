@@ -14,6 +14,7 @@ import {ERROR_CODES} from '../../../foundation/response/error-codes.mjs';
 import {
   answeredComponentsInSource,
   componentsInSource,
+  setIconImports,
   pkgOf,
   replaceTemplateDemos,
 } from '../../../foundation/discovery/template-adapter.mjs';
@@ -66,8 +67,11 @@ export function templateShow(
       description: match.description,
       type: match.type,
       // With no set, the copy is the filled template: its components are the
-      // template's own, read with each placeholder as the icon it draws.
-      components: componentsInSource(icons ? source : withMedia),
+      // template's own, read with each placeholder as the icon it draws. With
+      // a set, each placeholder reads as the set's icon the copy imports.
+      components: icons
+        ? componentsInSource(source, setIconImports(icons))
+        : componentsInSource(withMedia),
       componentsToRead: answeredComponentsInSource(source, components),
       source,
       demoMediaReplaced,

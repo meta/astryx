@@ -222,7 +222,7 @@ describe('extractComponents — other Astryx packages and member tags', () => {
 });
 
 describe('extractComponents — filled placeholders', () => {
-  it('lists a filled placeholder and an icon set mapping, and not a relative or unaliased import', () => {
+  it('lists a filled placeholder, and not a placeholder-named import from elsewhere', () => {
     const file = writePage(
       'filled',
       `import {TrashIcon as DeleteIcon} from '@heroicons/react/24/outline';
@@ -234,11 +234,24 @@ describe('extractComponents — filled placeholders', () => {
         return <><DeleteIcon /><StarIcon /><CheckIcon /><FavoriteIcon /><RemoveIcon /></>;
       }`,
     );
-    expect(extractComponents(file)).toEqual([
-      'BinIcon',
-      'StarIcon',
-      'TrashIcon',
+    expect(extractComponents(file)).toEqual(['TrashIcon']);
+  });
+});
+
+describe('parsedComponents — icon set mapping', () => {
+  it('reads an icon a set maps a placeholder to by the name the copy imports it by', async () => {
+    const {parsedComponents, setIconImports} =
+      await import('./template-adapter.mjs');
+    const source =
+      "import {Bin} from '@acme/icons/outline';\nimport {Card} from '@astryxdesign/core/Card';\nexport default () => <Card><Bin /></Card>;\n";
+    const icons = {
+      mapped: [{target: {module: '@acme/icons/outline', export: 'Bin'}}],
+    };
+    expect(parsedComponents(source, setIconImports(icons))).toEqual([
+      'Bin',
+      'Card',
     ]);
+    expect(parsedComponents(source)).toEqual(['Card']);
   });
 });
 

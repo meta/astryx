@@ -1837,15 +1837,36 @@ export function extractComponents(pagePath) {
  * source lists the components of that source, so a component the rewrite
  * removed is not listed. A template Astryx ships answers from its stored list
  * (TEMPLATE_COMPONENTS_FILE), which holds what parsing it returns; any other
- * source, such as an integration's template, is parsed.
+ * source, such as an integration's template, is parsed, and so is a source
+ * an icon set mapped.
  * @param {string} src
+ * @param {ReadonlySet<string>} [setIcons] {@link setIconImports}
  * @returns {string[]}
  */
-export function componentsInSource(src) {
+export function componentsInSource(src, setIcons = NO_SET_ICONS) {
+  if (setIcons.size > 0) return parsedComponents(src, setIcons);
   const known = readStore(TEMPLATE_COMPONENTS_FILE).get(storedKey(src));
   if (known) return [...known];
   return parsedComponents(src);
 }
+
+/**
+ * The icons an icon set draws a template's placeholders with, as the set
+ * mapping of a copy imports them (`spec:AST-084` FR9): each `<module>\0<export>`
+ * pair, which the component list reads as that icon.
+ * @param {{mapped?: Array<{target: {module: string, export: string}}>} | undefined} icons
+ * @returns {ReadonlySet<string>}
+ */
+export function setIconImports(icons) {
+  return new Set(
+    (icons?.mapped ?? []).map(
+      ({target}) => `${target.module}\0${target.export}`,
+    ),
+  );
+}
+
+/** No icon set maps the source's placeholders. */
+const NO_SET_ICONS = /** @type {ReadonlySet<string>} */ (new Set());
 
 /**
  * The components a template source renders that `astryx component` answers
@@ -1997,11 +2018,13 @@ export {TEMPLATE_COMPONENTS_FILE} from './template-source-tree.mjs';
  * aliased or filled, as the library icon that draws it (spec:AST-084 FR22).
  * A tag no import binds (a helper the file declares), one from another
  * library (a chart's `Tooltip`, React's `Fragment`), and text in a comment do
- * not count.
+ * not count. An icon an icon set maps a placeholder to counts by its
+ * imported name when `setIcons` names its import.
  * @param {string} src
+ * @param {ReadonlySet<string>} [setIcons] {@link setIconImports}
  * @returns {string[]}
  */
-export function parsedComponents(src) {
+export function parsedComponents(src, setIcons = NO_SET_ICONS) {
   /** @type {ReturnType<typeof templateSyntax>} */
   let syntax;
   try {
@@ -2028,7 +2051,10 @@ export function parsedComponents(src) {
         const meaning = placeholderMeaning(imported);
         const drawn = meaning == null ? null : placeholderSource(meaning, look);
         names.set(local, drawn?.export ?? imported);
-      } else if (fillsPlaceholder(local, module, imported)) {
+      } else if (
+        fillsPlaceholder(local, module, imported) ||
+        setIcons.has(`${module}\0${imported}`)
+      ) {
         // A filled placeholder (`TrashIcon as DeleteIcon`) reads as the library
         // icon it imports, as the unfilled template does.
         names.set(local, imported);
@@ -2108,13 +2134,10 @@ function catalogNames(names) {
 }
 
 /**
- * Whether an import draws an icon placeholder: its local name is a
- * placeholder's, and it is either the icon the placeholder table draws that
- * meaning with, from that look's library (a filled placeholder, such as
- * `TrashIcon as DeleteIcon` from `@heroicons/react/24/outline`), or an icon
- * a package exports under the placeholder's name (an icon set's mapping,
- * such as `BinIcon as DeleteIcon` from the set's package). A relative import,
- * or a package icon imported under its own name, draws no placeholder.
+ * Whether an import is a filled placeholder, as a copy writes it: the local
+ * name is a placeholder's, and the module and the imported name are the
+ * library and the icon the table draws that placeholder's meaning with in
+ * one look (`TrashIcon as DeleteIcon` from `@heroicons/react/24/outline`).
  * @param {string} local
  * @param {string} module
  * @param {string} imported
@@ -2122,8 +2145,7 @@ function catalogNames(names) {
  */
 function fillsPlaceholder(local, module, imported) {
   const meaning = placeholderMeaning(local);
-  if (meaning == null || module.startsWith('.')) return false;
-  if (local !== imported) return true;
+  if (meaning == null) return false;
   const {looks} = placeholderTable();
   return Object.keys(looks).some(
     look =>

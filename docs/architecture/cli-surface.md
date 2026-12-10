@@ -808,11 +808,12 @@ validate` and `integration check` list it as an `unknown_manifest_key` note
 - **INV46 — A template's component summary names Astryx components.** The
   `components` that `template.show` returns and that `template.skeleton`
   prints on its `# Components:` line list, sorted and each once, every tag the
-  source renders that a named import binds to an `@astryxdesign/*` module, and
-  every package import that draws an icon placeholder under its name: the icon
-  the placeholder table draws its meaning with, from that look's library (a
-  filled placeholder), or an icon a package exports under the placeholder's
-  name (an icon set's mapping). An icon placeholder, aliased, filled or mapped
+  source renders that a named import binds to an `@astryxdesign/*` module,
+  every filled icon placeholder (the icon the placeholder table draws its
+  meaning with, imported from that look's library under the name the
+  template's placeholder import binds), and, in a project with an icon set,
+  the icon the set maps each placeholder to (`spec:AST-084` FR9), under the
+  name the copy imports it by. An icon placeholder, aliased, filled or mapped
   by an icon set (`spec:AST-084` FR22), reads as the icon that draws it. Any
   other Core tag is named by its own name when Core documents it, else by its
   family root (the last folder of the module it comes from, when the name
