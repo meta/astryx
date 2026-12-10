@@ -509,6 +509,41 @@ describe('useChatDictation', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it('emits nothing from a composer that drops handleRef as it is disabled', () => {
+    const handle = createRef<ChatComposerInputHandle>();
+    const onChange = vi.fn();
+    const laterOnChange = vi.fn();
+    const {container, rerender} = render(
+      <ChatComposerInput handleRef={handle} onChange={onChange} />,
+    );
+    const editable = container.querySelector<HTMLElement>(
+      '[contenteditable="true"]',
+    )!;
+    const inputRef = {current: handle.current};
+    const {result} = renderHook(() => useChatDictation({inputRef}));
+    const interim = (transcript: string) =>
+      act(() => {
+        lastInstance?.onresult?.({
+          resultIndex: 0,
+          results: {length: 1, 0: {isFinal: false, length: 1, 0: {transcript}}},
+        });
+      });
+    act(() => {
+      result.current.start();
+    });
+    interim('hel');
+    const span = editable.querySelector('[data-astryx-dictation-interim]')!;
+    act(() => {
+      editable.insertBefore(document.createTextNode('ok '), span);
+      fireEvent.input(editable);
+    });
+    onChange.mockClear();
+    rerender(<ChatComposerInput onChange={laterOnChange} isDisabled />);
+    interim('hello');
+    expect(onChange).not.toHaveBeenCalled();
+    expect(laterOnChange).not.toHaveBeenCalled();
+  });
+
   it('emits no change for a partial result after the draft is sent', () => {
     const handle = createRef<ChatComposerInputHandle>();
     const onChange = vi.fn();
