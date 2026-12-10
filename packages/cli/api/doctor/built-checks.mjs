@@ -14,9 +14,10 @@
  *   stylesheet in built CSS or HTML. `built-astryx-styles`: warns when output
  *   that uses Astryx holds built stylesheets or pages but none carries Core's
  *   component styles, so its components render unstyled; an app that compiles
- *   Core from source is not checked. `built-color-scheme`: warns when built
- *   styles use `light-dark()` or its lowered `--lightningcss-*` variables but
- *   no rule in a built stylesheet or a page's `<style>` declares
+ *   Core from source is not checked. `built-color-scheme`: warns when
+ *   output that uses Astryx has built styles that use `light-dark()` or its
+ *   lowered `--lightningcss-*` variables but no rule in a built stylesheet
+ *   or a page's `<style>` declares
  *   `color-scheme: light dark` on `html` or `:root`; left out when no built
  *   style
  *   uses either. Lowered output passes only when that rule also sets
@@ -954,12 +955,49 @@ function coreStylesCheck(scan, target, cwd, sourceBuild) {
   };
 }
 
+const ROOT_QUALIFIER = String.raw`(?:\[[^\]]*\]|[.#][\w-]+|:[A-Za-z][\w-]*(?:\((?:[^()]|\([^()]*\))*\))?)`;
+const ROOT_SELECTOR = new RegExp(`^(?:html|:root)(?:${ROOT_QUALIFIER})*$`, 'i');
+const ROOT_REST = new RegExp(`^(?:${ROOT_QUALIFIER})*$`, 'i');
 
-const ROOT_QUALIFIER = String.raw`(?:\[[^\]]*\]|[.#][\w-]+|:(?:not|where|is|has|lang)\((?:[^()]|\([^()]*\))*\))`;
-const ROOT_SELECTOR = new RegExp(
-  `^(?:(?:html|:root)(?:${ROOT_QUALIFIER})*|:(?:where|is)\\((?:html|:root)(?:${ROOT_QUALIFIER})*\\))(?:${ROOT_QUALIFIER})*$`,
-  'i',
-);
+/**
+ * Whether one selector branch targets the root: `html` or `:root` bare or
+ * qualified (`html.app`, `html:root`, `:root:dir(ltr)`), or one root branch
+ * of a leading `:where()`/`:is()` list (`:where(html, body)`), with only
+ * qualifiers after it.
+ * @param {string} branch one comma-separated selector branch
+ * @returns {boolean}
+ */
+function isRootSelectorBranch(branch) {
+  const selector = branch.trim();
+  const wrapper = /^:(?:where|is)\(/i.exec(selector);
+  if (wrapper) {
+    let depth = 0;
+    let end = -1;
+    for (
+      let index = wrapper[0].length - 1;
+      index < selector.length;
+      index += 1
+    ) {
+      if (selector[index] === '\\') {
+        index += 1;
+      } else if (selector[index] === '(') {
+        depth += 1;
+      } else if (selector[index] === ')') {
+        depth -= 1;
+        if (depth === 0) {
+          end = index;
+          break;
+        }
+      }
+    }
+    if (end < 0) return false;
+    if (!ROOT_REST.test(selector.slice(end + 1))) return false;
+    return splitSelectors(selector.slice(wrapper[0].length, end)).some(
+      argument => isRootSelectorBranch(argument),
+    );
+  }
+  return ROOT_SELECTOR.test(selector);
+}
 
 /**
  * The text a root scheme declaration can live in: a page's `<style>`
@@ -983,7 +1021,7 @@ function schemeScanText(styles, ext) {
 
 /**
  * Whether a rule targets the root for a declaration on `html`
- * or `:root` — bare, inside `:where()` or `:is()`, or with a qualifier such
+ * or `:root` — bare, as a root branch of a `:where()` or `:is()` list, or with a qualifier such
  * as `:not([data-theme])`, the forms the reset stylesheet uses. A scoped
  * declaration (Core's styles carry one for nested system themes) defines no
  * root toggles and does not count.
@@ -995,11 +1033,7 @@ function rootRuleBodies(text) {
   const bodies = [];
   let match;
   while ((match = rule.exec(text)) !== null) {
-    if (
-      splitSelectors(match[1]).some(branch =>
-        ROOT_SELECTOR.test(branch.trim()),
-      )
-    ) {
+    if (splitSelectors(match[1]).some(branch => isRootSelectorBranch(branch))) {
       bodies.push(match[2]);
     }
   }

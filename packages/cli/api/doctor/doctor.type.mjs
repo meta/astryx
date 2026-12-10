@@ -48,9 +48,10 @@
  * @property {string} [built] A finished build to check for Astryx use: a
  *   project folder, a build output folder, or one built file. Adds the
  *   `built-astryx-usage`, `built-astryx-styles` (when the output uses
- *   Astryx), `built-color-scheme` (when built styles use `light-dark()` or
- *   its lowered form, with a root rule declaring the pair and, when lowered,
- *   setting `--lightningcss-light`) and `built-astryx-purity` checks.
+ *   Astryx), `built-color-scheme` (when the output uses Astryx and its
+ *   built styles use `light-dark()` or its lowered form, with a root rule
+ *   declaring the pair and, when lowered, setting `--lightningcss-light`)
+ *   and `built-astryx-purity` checks.
  */
 
 export {};

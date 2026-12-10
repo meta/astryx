@@ -373,6 +373,45 @@ describe('built-color-scheme', () => {
     });
     expect(check('dist').scheme?.status).toBe('pass');
   });
+
+  it('passes on a root rule in a :where() or :is() list', () => {
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS +
+        CORE_CSS +
+        ':where(html, body){color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS + CORE_CSS + ':is(:root, html){color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS + CORE_CSS + ':where( html ){color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS + CORE_CSS + 'html:root{color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS + CORE_CSS + ':root:dir(ltr){color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+  });
+
+  it('passes on lowered output whose :where(html, body) rule sets the toggles', () => {
+    write({
+      'dist/assets/index.css':
+        '@layer astryx-base{.x1a{display:flex}.x{background:var(--lightningcss-light, #fff) var(--lightningcss-dark, #000)}}' +
+        ':where(html,body){--lightningcss-light:initial;--lightningcss-dark: ;color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+  });
 });
 
 describe('built-astryx-purity', () => {
