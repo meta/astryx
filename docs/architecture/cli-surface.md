@@ -816,20 +816,20 @@ validate` and `integration check` list it as an `unknown_manifest_key` note
   import binds. In the copy `template.show` returns in a project with an icon
   set, each placeholder rendered as a tag is listed instead as the icon that
   copy imports for it (`spec:AST-084` FR9). A placeholder the copy draws with
-  the local placeholder of `spec:AST-084` FR19, because the set has no icon
-  for it, is not listed. Any other Core tag is named by its own name when Core
-  documents it, else by its family root (the last folder of the module it
-  comes from, when the name starts with it) when Core documents that; a Core
-  tag Core documents under neither name is not listed, and where no Core can
-  be read the imported name stays. Any other tag, from another
-  `@astryxdesign/*` package, keeps its imported name, and any other aliased
-  import is listed by its imported name. A placeholder passed as a prop value,
-  a member tag (such as `Context.Provider`), a tag an import from any other
-  module binds, a tag no import binds, and text in a comment are not listed,
-  and neither are theme wrappers (`Theme`, `ThemeProvider`) and the parts
-  almost every template uses (`Text`, `Heading`, `Button`, `HStack`, `VStack`,
-  `Link`, `StackItem`, `Icon`). The skeleton, page-template search and `astryx
-build`'s page ranking read the template's list with no icon set.
+  the local placeholder of `spec:AST-084` FR19 is not listed. Any other Core
+  tag is named by its own name when Core documents it, else by its family root
+  (the last folder of the module it comes from, when the name starts with it)
+  when Core documents that; a Core tag Core documents under neither name is
+  not listed, and where no Core can be read the imported name stays. Any other
+  tag, from another `@astryxdesign/*` package, keeps its imported name, and
+  any other aliased import is listed by its imported name. A placeholder
+  passed as a prop value, a member tag (such as `Context.Provider`), a tag an
+  import from any other module binds, a tag no import binds, and text in a
+  comment are not listed, and neither are theme wrappers (`Theme`,
+  `ThemeProvider`) and the parts almost every template uses (`Text`,
+  `Heading`, `Button`, `HStack`, `VStack`, `Link`, `StackItem`, `Icon`). The
+  skeleton, page-template search and `astryx build`'s page ranking read the
+  template's list with no icon set.
 
 - **INV30 — A host's package set fills only what the project leaves open, from
   one root.** A package set is a package root whose `node_modules` holds a CLI,
