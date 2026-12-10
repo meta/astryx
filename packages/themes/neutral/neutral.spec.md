@@ -190,9 +190,8 @@ rules: [
 FR1 gap: Neutral's source declares rule 1 only, and `defineTheme` accepts no
 `platform` field, so no Neutral output carries rules 2 and 3.
 
-FR4 gap: no current record defines how a native bar leaves rules 2 and 3 out
-or takes the touch values on every width; the rules alone give a native bar
-Neutral's root values, such as body 14 / 20.
+FR4 gap: on a native screen as wide as `lg` or wider, such as an iPad in
+landscape, a bar draws Neutral's root text values, such as body 14 / 20.
 
 ## Theme-local role definitions
 
