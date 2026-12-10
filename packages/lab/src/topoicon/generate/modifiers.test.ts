@@ -8,17 +8,29 @@
  * @position Internal to Lab; colocated test for modifiers.ts and modifierRaster.ts
  */
 
+import fs from 'node:fs';
+import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 
+import * as V3 from '../format/decoder';
 import {lucideModel} from '../__tests__/harness';
 import {slivers} from './modifierRaster';
-import type {Knock} from './modifierRaster';
-import {composeOnSVG, fitStrokeWidth, render} from './modifiers';
+import type {Knock, Rect} from './modifierRaster';
+import {composeOnSVG, fitStrokeWidth, loopsOfD, render} from './modifiers';
 import type {ModifierResult, RenderOptions} from './modifiers';
 import * as R from './renderer';
 import type {Loop, Point} from '../format/types';
 
 const model = lucideModel();
+const exactModel = V3.decodeModel(
+  V3.parse(
+    new Uint8Array(
+      fs.readFileSync(
+        path.join(__dirname, '..', '__fixtures__', 'exact', 'exact-v4.bin'),
+      ),
+    ),
+  ),
+);
 
 const CASES: Array<[string, string]> = [
   ['bell', 'slash'],
@@ -36,6 +48,55 @@ const run = (
   opts?: Partial<RenderOptions>,
 ): ModifierResult =>
   render({renderer: R, icon: model.icons[name], modifier, ...opts});
+
+const boxOf = (loop: Loop): Rect => [
+  Math.min(...loop.map(p => p[0])),
+  Math.min(...loop.map(p => p[1])),
+  Math.max(...loop.map(p => p[0])),
+  Math.max(...loop.map(p => p[1])),
+];
+
+const areaOf = (loop: Loop): number =>
+  Math.abs(
+    loop.reduce((a, p, i) => {
+      const q = loop[(i + 1) % loop.length];
+      return a + p[0] * q[1] - q[0] * p[1];
+    }, 0),
+  ) / 2;
+
+/** The largest drawn loop that sits inside another drawn loop: the cavity. */
+function drawnCavity(loops: Loop[]): Rect {
+  const boxes = loops.map(boxOf);
+  const holes = loops.filter((_, i) =>
+    boxes.some(
+      (o, j) =>
+        j !== i &&
+        o[0] < boxes[i][0] &&
+        o[1] < boxes[i][1] &&
+        o[2] > boxes[i][2] &&
+        o[3] > boxes[i][3],
+    ),
+  );
+  holes.sort((a, b) => areaOf(b) - areaOf(a));
+  if (!holes.length) {
+    throw new Error('no drawn cavity');
+  }
+  return boxOf(holes[0]);
+}
+
+/** Distance from a point to the segment a-b. */
+function segmentDistance(p: Point, a: Point, b: Point): number {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const t = Math.max(
+    0,
+    Math.min(
+      1,
+      ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy),
+    ),
+  );
+  return Math.hypot(a[0] + t * dx - p[0], a[1] + t * dy - p[1]);
+}
 
 const sq = (x0: number, y0: number, x1: number, y1: number): Loop => [
   [x0, y0],
@@ -264,6 +325,113 @@ describe('modifiers', () => {
       const out = run('battery', modifier, {variant: 'duotone', level: 0.5});
       expect(out.svg).toMatch(/<path /);
     }
+  });
+
+  it('the level fill keeps its gap to the drawn cavity walls below 24 px', () => {
+    // The live area and containment grow and move the drawn icon below
+    // 24 px. Each fill edge is the gap from its wall, rounded inward to a
+    // whole pixel. Emitted path data has two decimals.
+    for (const size of [12, 16, 20]) {
+      for (const weight of [0, 0.5]) {
+        const out = run('battery', 'level', {size, weight});
+        const g = out.geometry;
+        if (g?.kind !== 'level') {
+          throw new Error('expected a level fill');
+        }
+        const cav = drawnCavity(out.loops);
+        const gaps = [
+          g.rect[0] - cav[0],
+          g.rect[1] - cav[1],
+          cav[2] - g.rect[2],
+          cav[3] - g.rect[3],
+        ];
+        for (const gap of gaps) {
+          const at = `${size}px w${weight}: gaps ${gaps.join(', ')}`;
+          expect(gap, at).toBeGreaterThanOrEqual(g.gap - 0.02);
+          expect(gap, at).toBeLessThanOrEqual(g.gap + 24 / size + 0.02);
+        }
+      }
+    }
+  });
+
+  it('modifiers read the stored exact path that an exact master draws', () => {
+    const heart = exactModel.icons.heart;
+    const master = heart.variants.filled;
+    if (!master || !('surfaces' in master)) {
+      throw new Error('expected a filled heart master');
+    }
+    const topology = master.surfaces.flatMap(sf => [sf.outer, ...sf.holes]);
+    for (const modifier of ['slash', 'badge']) {
+      const out = render({
+        renderer: R,
+        icon: heart,
+        modifier,
+        variant: 'filled',
+      });
+      expect(out.base && 'exact' in out.base && out.base.exact).toBe(true);
+      // The curves and arcs flatten to one outline on the topology outline.
+      expect(out.loops.length, modifier).toBe(1);
+      const drawn = boxOf(out.loops[0]);
+      const topo = boxOf(topology[0]);
+      drawn.forEach((v, i) =>
+        expect(Math.abs(v - topo[i]), `${modifier} box ${i}`).toBeLessThan(0.1),
+      );
+      const reference = composeOnSVG({
+        modifier,
+        inner: '',
+        loops: topology,
+        markStroke: out.stroke,
+        baseStroke: out.baseStroke,
+      });
+      expect(out.flags, modifier).toEqual(reference.flags);
+      const g = out.geometry;
+      if (g?.kind === 'strokes') {
+        // A knocked-out rectangle stays in the slash band, one pixel of
+        // sliver growth included.
+        const [a, b] = g.strokes[0];
+        for (const r of g.extra ?? []) {
+          const centre: Point = [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2];
+          expect(segmentDistance(centre, a, b)).toBeLessThanOrEqual(
+            g.knockoutWidth / 2 + 1,
+          );
+        }
+        expect(g.direction).toBe(
+          reference.geometry?.kind === 'strokes'
+            ? reference.geometry.direction
+            : null,
+        );
+      }
+    }
+    expect(
+      loopsOfD('M2 2h8a2 2 0 0 1 2 2v6H2zm2 2h4v4H4z').map(l => l.length),
+    ).toEqual([1 + 1 + 8 + 1 + 1, 4]);
+  });
+
+  it('an exact master in its own units draws in the 24-unit frame of the marks', () => {
+    // A 20-unit master at 20 px: its outline 2..18 and cavity 6..14 are
+    // 2.4..21.6 and 7.2..16.8 in the frame.
+    const icon = {
+      variants: {
+        outline: {
+          surfaces: [{outer: sq(2, 2, 18, 18), holes: [sq(6, 6, 14, 14)]}],
+          exact: [{d: 'M2 2H18V18H2ZM6 6V14H14V6Z', rule: 'evenodd'}],
+          axes: {weight: null, size: 20},
+        },
+      },
+    };
+    const slash = render({renderer: R, icon, modifier: 'slash', size: 20});
+    expect(slash.svg).toContain('viewBox="0 0 24 24"');
+    expect(slash.svg).toContain('<g transform="scale(1.2)">');
+    expect(boxOf(slash.loops[0]).map(v => +v.toFixed(6))).toEqual([
+      2.4, 2.4, 21.6, 21.6,
+    ]);
+    const level = render({renderer: R, icon, modifier: 'level', size: 20});
+    const g = level.geometry;
+    if (g?.kind !== 'level') {
+      throw new Error('expected a level fill');
+    }
+    expect(g.gap).toBeCloseTo(2.4, 9);
+    expect(g.rect.map(v => +v.toFixed(6))).toEqual([9.6, 9.6, 14.4, 14.4]);
   });
 
   it('the level fill is at least one stroke thick; its gap is the base stroke unless clamped and flagged', () => {
