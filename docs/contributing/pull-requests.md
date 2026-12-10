@@ -259,9 +259,9 @@ in part, as it says) and lists each finding at its file and line.
   ([Writing specification records](spec-writing.md)).
 - **h. Churn (observation).** The report shows the pull request's churn: the
   files, added lines and removed lines a person wrote, without lockfiles,
-  snapshots, or generated files. A review or accept summary that shows size
-  shows this churn. Churn is an observation, never a finding, and size alone is
-  never a reason to split. A large churn is a smell: read the change for a
+  snapshots, or generated files. When the review bot's summary notes show size,
+  they show this churn. In review, churn is an observation, never a finding, and
+  size alone is never a reason to split. A large churn is a smell: read the change for a
   second intent or a tagalong, and split only for that. For a stacked pull
   request, pass `--base` the branch below it, so the churn covers only its own
   lines.

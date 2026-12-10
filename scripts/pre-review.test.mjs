@@ -19,6 +19,16 @@ import {
 
 const repoRoot = path.resolve(import.meta.dirname, '..');
 
+/** The text of the former size guideline and its split advice. */
+const SIZE_ADVICE = [
+  /\b2,?000\b/,
+  /guideline/i,
+  /prefer (?:pull requests )?under/i,
+  /suggest a split/i,
+  /consider splitting/i,
+  /authored lines/i,
+];
+
 /** A unified diff that adds `lines` to `file`. */
 function diffAdding(file, lines) {
   return [
@@ -244,13 +254,15 @@ describe('formatReport', () => {
     );
   });
 
-  it('reports a large change as churn, not as a finding or a split', () => {
+  it('reports a large change as churn, with no size advice', () => {
     const text = formatReport({
       base: 'origin/main',
       head: 'working tree',
       mergeBase: 'a'.repeat(40),
       scope: 'changes include another surface',
-      files: [{file: 'packages/core/src/A/A.tsx', class: 'x'}],
+      files: [
+        {file: 'packages/core/src/Resizable/window-splitter.ts', class: 'x'},
+      ],
       records: [],
       claims: [],
       baselines: {command: null, claims: []},
@@ -260,10 +272,16 @@ describe('formatReport', () => {
       checks: [],
       checklist: 'docs/contributing/pull-requests.md#pre-review-checklist',
     });
-    expect(text).toContain(
+    const lines = text.split('\n');
+    const at = lines.findIndex(line => line.startsWith('Churn: '));
+    expect(lines[at]).toBe(
       'Churn: 40 files, +9000 −1200 (lockfiles, snapshots, and generated files excluded; an observation, not a finding)',
     );
-    expect(text).not.toMatch(/split|guideline/i);
+    // No advice line follows the churn.
+    expect(lines[at + 1]).toBe('Merge into origin/main: clean');
+    // A path may hold "split"; the advice text may not appear anywhere.
+    expect(text).toContain('window-splitter.ts');
+    for (const advice of SIZE_ADVICE) expect(text).not.toMatch(advice);
     expect(text).toContain('Findings in this change (0):\n  none');
   });
 });
@@ -275,10 +293,26 @@ describe('formatChurn', () => {
 });
 
 describe('item h', () => {
-  it('reports churn and never asks for a split by size', () => {
+  /** The item h bullet of the checklist, up to item i. */
+  function checklistItemH() {
+    const doc = fs.readFileSync(
+      path.join(repoRoot, 'docs/contributing/pull-requests.md'),
+      'utf8',
+    );
+    return doc.slice(doc.indexOf('- **h. '), doc.indexOf('- **i. '));
+  }
+
+  it('reports churn in the report and sets no size guideline or split advice', () => {
     expect(CHECKS.h).toMatch(/^Churn \(observation\)/);
     expect(CHECKS.h).toContain('never a finding');
-    expect(CHECKS.h).not.toMatch(/guideline|prefer under/);
+    for (const advice of SIZE_ADVICE) expect(CHECKS.h).not.toMatch(advice);
+  });
+
+  it('reports churn in the checklist and sets no size guideline or split advice', () => {
+    const item = checklistItemH();
+    expect(item).toMatch(/^- \*\*h\. Churn \(observation\)\.\*\*/);
+    expect(item).toContain('never a finding');
+    for (const advice of SIZE_ADVICE) expect(item).not.toMatch(advice);
   });
 });
 
