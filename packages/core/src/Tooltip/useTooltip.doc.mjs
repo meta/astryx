@@ -68,6 +68,13 @@ export const docs = {
       default: 'false',
     },
     {
+      name: 'maxWidth',
+      type: 'SizeValue',
+      description:
+        'Maximum width of the tooltip, padding included, before its content wraps. A number is pixels; a string is a plain positive length, a number and a unit, such as `24rem`. Any other value keeps the default 300 px cap: a number that is not positive and finite, or a string such as a percentage, a keyword, a function (`calc()`, `var()`), a zero or negative length, a number without a unit, or a unit the browser rejects.',
+      default: '300',
+    },
+    {
       name: 'onShow',
       type: '() => void',
       description:
@@ -177,6 +184,8 @@ export const docsDense = {
     isOpen:
       'controlled open state: true force-show, false force-hide, undefined unmanaged.',
     isDefaultOpen: 'show on mount.',
+    maxWidth:
+      'max width before wrapping; number = px, string = plain positive length like 24rem. Anything else keeps 300.',
     onShow: 'fires when tooltip becomes visible.',
     onHide: 'fires when tooltip hides.',
   },

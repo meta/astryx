@@ -41,6 +41,7 @@ import {createTriggerFocusGate, isFocusOnTrigger} from '../utils/triggerFocus';
 import {getInteractionModality} from '../utils/interactionModality';
 import {NON_TEXT_INPUT_TYPES} from '../keyboard/keyboardHeight';
 import * as stylex from '@stylexjs/stylex';
+import type {SizeValue} from '../utils/types';
 import {
   noInvoker,
   useLayerInternal,
@@ -90,6 +91,43 @@ function isTextField(element: HTMLElement): boolean {
  * the tooltip surface without the tooltip disappearing (WCAG 1.4.13 hoverable).
  */
 const HOVER_BRIDGE_DELAY = 100;
+
+const dynamicStyles = stylex.create({
+  contentMaxWidth: (maxWidth: string) => ({maxWidth}),
+});
+
+/** An unsigned number and letters, such as `24rem`: no sign, exponent or function. */
+const PLAIN_LENGTH = /^(?:\d+\.?\d*|\.\d+)[a-z]+$/i;
+
+/**
+ * Resolves `maxWidth` to a CSS length, or `null` to keep the default cap.
+ * Only a plain positive length is used. A browser drops a `max-width` it
+ * rejects, and a percentage, a keyword or a function can resolve to no cap at
+ * all, so the surface would grow to the page width. Engines without
+ * `CSS.supports`, such as jsdom, skip the unit check. The layer content never
+ * renders on the server.
+ */
+function resolveMaxWidth(maxWidth: SizeValue | undefined): string | null {
+  if (typeof maxWidth === 'number') {
+    return Number.isFinite(maxWidth) && maxWidth > 0 ? `${maxWidth}px` : null;
+  }
+  if (maxWidth == null) {
+    return null;
+  }
+  const value = maxWidth.trim();
+  const leadingNumber = Number.parseFloat(value);
+  if (
+    !PLAIN_LENGTH.test(value) ||
+    !(Number.isFinite(leadingNumber) && leadingNumber > 0)
+  ) {
+    return null;
+  }
+  const canParse =
+    typeof CSS === 'undefined' ||
+    typeof CSS.supports !== 'function' ||
+    CSS.supports('max-width', value);
+  return canParse ? value : null;
+}
 
 const styles = stylex.create({
   // The same inverted surface Toast paints, so the two match in every theme.
@@ -199,6 +237,17 @@ export interface TooltipOptions {
    * The tooltip is still dismissible — this just opens it initially.
    */
   isDefaultOpen?: boolean;
+
+  /**
+   * Maximum width of the tooltip, padding included, before its content wraps.
+   * A number is pixels. A string is a plain positive length, a number and a
+   * unit, such as `'24rem'` or `'50vw'`. Any other value keeps the default
+   * cap: a number that is not positive and finite, or a string such as a
+   * percentage, a keyword, a function (`calc()`, `var()`), a zero or negative
+   * length, a number without a unit, or a unit the browser rejects.
+   * @default 300
+   */
+  maxWidth?: SizeValue;
 
   /**
    * Callback fired when tooltip is shown. Under `isOpen={false}`, it reports
@@ -395,9 +444,11 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     isEnabled = true,
     isOpen,
     isDefaultOpen = false,
+    maxWidth,
     onShow,
     onHide,
   } = options;
+  const maxWidthValue = resolveMaxWidth(maxWidth);
 
   // A tooltip stays open while its trigger is hovered, so it must never settle
   // over the trigger: content taller than the room above and below opens
@@ -1196,7 +1247,11 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
               // readable: its text is announced and the pinning button
               // controls it.
               aria-hidden={describes || isHoldShown ? undefined : true}
-              {...stylex.props(styles.content)}>
+              {...stylex.props(
+                styles.content,
+                maxWidthValue != null &&
+                  dynamicStyles.contentMaxWidth(maxWidthValue),
+              )}>
               {children}
             </div>,
             {
@@ -1221,6 +1276,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       renderLayer,
       placement,
       alignment,
+      maxWidthValue,
       popoverXstyle,
       cancelHide,
       scheduleHide,
