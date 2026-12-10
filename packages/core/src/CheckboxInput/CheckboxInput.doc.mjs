@@ -357,7 +357,7 @@ export const docsZh = {
       name: 'disabledMessage',
       type: 'string',
       description:
-        'Explains why the checkbox is disabled. With isDisabled, shows a tooltip on hover/keyboard focus and keeps the checkbox focusable via aria-disabled (toggling stays blocked). Use this instead of wrapping a disabled CheckboxInput in Tooltip: disabled controls swallow the hover events an external Tooltip needs.',
+        '说明复选框被禁用的原因。与 isDisabled 一起使用时，在悬停或键盘聚焦时显示提示，并通过 aria-disabled 让复选框保持可聚焦（切换仍被阻止）。请用它代替用 Tooltip 包裹禁用的 CheckboxInput：禁用的控件会吞掉外层 Tooltip 需要的悬停事件。',
     },
     {
       name: 'isReadOnly',

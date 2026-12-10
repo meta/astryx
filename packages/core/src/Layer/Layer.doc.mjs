@@ -123,5 +123,13 @@ export const docsDense = {
           'persistent bar over a viewport edge, declared once for layers and toasts',
       },
     },
+    {
+      name: 'LayerDepthProvider',
+      description:
+        "wraps a custom layer's content so a layer opened inside counts as nested (the dismissal stack closes the inner one first); no element, adds one to the ambient depth",
+      propDescriptions: {
+        children: 'the layer content',
+      },
+    },
   ],
 };
