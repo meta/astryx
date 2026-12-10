@@ -39,8 +39,8 @@ describe('a translated read of a family doc keeps its members’ props', () => {
 
 describe('a dense read matches member translations by name only', () => {
   it('keeps the English text for a member the dense translation leaves out', async () => {
-    const english = await runCli(['component', 'Stack', '--json'], {cwd});
-    const dense = await runCli(['component', 'Stack', '--dense', '--json'], {
+    const english = await runCli(['component', 'Stepper', '--json'], {cwd});
+    const dense = await runCli(['component', 'Stepper', '--dense', '--json'], {
       cwd,
     });
     expect(dense.status, dense.stderr).toBe(0);
@@ -49,11 +49,9 @@ describe('a dense read matches member translations by name only', () => {
       JSON.parse(out).data.components.find(
         (/** @type {any} */ c) => c.name === member,
       );
-    expect(entry(dense.stdout, 'Stack')).toEqual(
-      entry(english.stdout, 'Stack'),
-    );
-    expect(entry(dense.stdout, 'HStack')).not.toEqual(
-      entry(english.stdout, 'HStack'),
+    expect(entry(dense.stdout, 'Step')).toEqual(entry(english.stdout, 'Step'));
+    expect(entry(dense.stdout, 'Stepper')).not.toEqual(
+      entry(english.stdout, 'Stepper'),
     );
   });
 });
