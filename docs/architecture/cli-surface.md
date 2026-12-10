@@ -640,8 +640,6 @@ validate` and `integration check` list it as an `unknown_manifest_key` note
   `exports` map makes every path it does not list private. The integration
   beside the current package.json replaces the same installed package in place,
   preserving its configured order while making working bytes authoritative.
-- INV16 gap: a component or template add with no `exports` field returns no
-  `notes` and prints no note.
 - **INV17 — Pack verification examines the artifact consumers receive.**
   `integration verify` runs the package lifecycle through `npm pack`,
   compares the required file inventory with the actual tarball, extracts that
