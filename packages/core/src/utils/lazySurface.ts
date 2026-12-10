@@ -29,6 +29,8 @@ declare const process: {readonly env: {readonly NODE_ENV?: string}};
 // surface that failed with it load again: surfaces that share one chunk request
 // fail with one error. Only these errors are caught; an error while the
 // surface renders is not.
+// Per copy of Core on purpose: see this binding's entry in
+// `scripts/shared-identity.baseline.json`.
 const retries = new WeakMap<object, (() => void)[]>();
 
 /**

@@ -777,9 +777,13 @@ const CREATABLE_ID_PREFIX = '__xds_create__';
 // presentation loads its chunk as soon as it is active, so the first press
 // does not wait for the network, while nothing of the sheet is rendered until
 // a press (`architecture:component-style-authoring` INV7).
-const loadTokenizerBottomSheet = async () => import('./TokenizerBottomSheet');
+const importTokenizerBottomSheet = async () => import('./TokenizerBottomSheet');
+// The preload: a failed preload is silent, and the press asks for the sheet
+// again.
+const loadTokenizerBottomSheet = async () =>
+  importTokenizerBottomSheet().catch(() => {});
 const LazyTokenizerBottomSheet = lazySurface(async () =>
-  loadTokenizerBottomSheet().then(module => ({
+  importTokenizerBottomSheet().then(module => ({
     default: module.TokenizerBottomSheet,
   })),
 );
@@ -1187,8 +1191,7 @@ export function Tokenizer<T extends SearchableItem>({
   // first press opens without waiting for the network; nothing renders.
   useEffect(() => {
     if (isSheetPresentation) {
-      // A failed preload is silent: the press asks for the sheet again.
-      loadTokenizerBottomSheet().catch(() => {});
+      void loadTokenizerBottomSheet();
     }
   }, [isSheetPresentation]);
   const triggerRef = useRef<HTMLButtonElement>(null);
