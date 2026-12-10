@@ -1339,9 +1339,10 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
     receipt.agentDocsRefreshed = completedAgentDocs.refreshed;
   }
 
-  // Core and integration codemods changed nothing and found nothing.
+  // Nothing was written, every source was read, and no codemod found anything.
   if (
-    mergedFilesChanged === 0 &&
+    receipt.modifiedFiles.length === 0 &&
+    sourcePathFound &&
     protectedFiles.length === 0 &&
     declinedCandidates.length === 0 &&
     finalOutcomes.length === 0 &&

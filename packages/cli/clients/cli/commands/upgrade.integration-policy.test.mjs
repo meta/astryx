@@ -527,6 +527,17 @@ describe('upgrade up-to-date line', () => {
     );
   });
 
+  it('is not printed when the source folder does not exist', async () => {
+    scaffoldIntegration(dropFoo);
+    writeInstalledCore('0.2.0');
+    writeSource();
+
+    const output = await runText(['--from', '0.1.0', '--path', 'app']);
+
+    expect(output).toMatch(/no source files were scanned/);
+    expect(output).not.toMatch(/No changes needed/);
+  });
+
   it('is not printed by a run that aborts on an unknown codemod', async () => {
     scaffoldIntegration(dropFoo);
     writeInstalledCore('0.2.0');
