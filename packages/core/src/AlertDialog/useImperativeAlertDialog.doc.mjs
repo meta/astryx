@@ -1,14 +1,13 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-/** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
-
+/** @type {import('@astryxdesign/cli/authoring').HookDoc} */
 export const docs = {
   name: 'useImperativeAlertDialog',
-  subComponentOf: 'AlertDialog',
   displayName: 'useImperativeAlertDialog',
-  description:
-    'Hook for showing an alert dialog without managing open state. Call alert.show(options) to open and alert.hide() to close. Render alert.element in your JSX tree.',
-  props: [
+  group: 'Dialog',
+  keywords: ['alert', 'dialog', 'confirm', 'imperative', 'show', 'hide'],
+  params: [],
+  returns: [
     {
       name: 'show',
       type: "(options: Omit<AlertDialogProps, 'isOpen' | 'onOpenChange'>) => void",
@@ -31,13 +30,20 @@ export const docs = {
       description: 'The dialog element: render this in your JSX tree.',
     },
   ],
+  usage: {
+    description:
+      'Hook for showing an alert dialog without managing open state. Call alert.show(options) to open and alert.hide() to close. Render alert.element in your JSX tree.',
+  },
+  relatedComponents: ['AlertDialog'],
+  importPath: '@astryxdesign/core/AlertDialog',
 };
 
+/** @type {import('@astryxdesign/cli/authoring').HookTranslationDoc} */
 export const docsDense = {
   name: 'useImperativeAlertDialog',
   description:
     'Hook to show alert dialog w/o managing open state. Call alert.show(options) to open, alert.hide() to close; render alert.element in JSX tree.',
-  propDescriptions: {
+  returnDescriptions: {
     show: 'show dialog w/ options; same as AlertDialog props minus isOpen/onOpenChange',
     hide: 'hide dialog',
     isOpen: 'dialog currently open?',

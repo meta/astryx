@@ -47,6 +47,7 @@ import {firstSentence} from '../../../foundation/text/string-utils.mjs';
 import {warnOnIntegrationIssues} from '../../../foundation/integrations/integration-warnings.mjs';
 import {doc as searchCommand} from './search.doc.mjs';
 import {doc as searchFn} from '../../../api/search/search.doc.mjs';
+import {limitArg} from '../lib/limit-arg.mjs';
 
 /**
  * @param {import('commander').Command} program
@@ -70,10 +71,9 @@ export function registerSearch(program) {
         // Never let the nudge break the command.
       }
 
-      // Number(), not parseInt(): parseInt truncates `1.5` and `5abc` into
-      // integers the API would reject. The API validates the value, so the
-      // flag and `search({limit})` accept and refuse the same inputs.
-      const limit = options.limit != null ? Number(options.limit) : 20;
+      // The API validates the value, so the flag and `search({limit})` accept
+      // and refuse the same inputs.
+      const limit = options.limit != null ? limitArg(options.limit) : 20;
 
       /** @type {import('../../../api/search/search.type.mjs').SearchResponse} */
       let result;

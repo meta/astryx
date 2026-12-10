@@ -32,12 +32,12 @@ export const docs = {
     {
       name: 'linkLabel',
       type: 'string',
-      description: 'CTA link text.',
+      description: 'CTA link text. The link renders only when linkHref is also set.',
     },
     {
       name: 'linkHref',
       type: 'string',
-      description: 'CTA link URL.',
+      description: 'CTA link URL. The link renders only when linkLabel is also set.',
     },
     {
       name: 'children',
@@ -76,12 +76,12 @@ export const docsZh = {
     {
       name: 'linkLabel',
       type: 'string',
-      description: 'CTA 链接文本。',
+      description: 'CTA 链接文本。仅在同时设置 linkHref 时渲染链接。',
     },
     {
       name: 'linkHref',
       type: 'string',
-      description: 'CTA 链接 URL。',
+      description: 'CTA 链接 URL。仅在同时设置 linkLabel 时渲染链接。',
     },
     {
       name: 'children',
@@ -100,8 +100,8 @@ export const docsDense = {
     description: 'Description below title.',
     image: 'Image URL above body.',
     imageAlt: 'Image alt text. Omitted → explicitly decorative (hidden from screen readers); usually correct since card has visible title.',
-    linkLabel: 'CTA link text.',
-    linkHref: 'CTA link URL.',
+    linkLabel: 'CTA link text; renders only with linkHref.',
+    linkHref: 'CTA link URL; renders only with linkLabel.',
     children: 'Custom content below standard body.',
   },
 };

@@ -10,5 +10,5 @@ export const doc = {
     'Selector with a clear button to reset the selected value.',
   isReady: true,
   aspectRatio: 16 / 9,
-  componentsUsed: ['Selector', 'Center'],
+  componentsUsed: ['Selector'],
 };
