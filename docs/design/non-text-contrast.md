@@ -31,7 +31,8 @@ block that, so it does not have to reach the non-text threshold itself.
 - **DR1 — Contrast follows the necessary visual information.** For WCAG 2.2
   1.4.11, the 3:1 threshold applies to the visual information a person needs to
   identify a component or a state, and to the parts of a graphic a person needs
-  to understand its content.
+  to understand its content. DR9 names the one treatment exempt from that
+  threshold.
 - **DR2 — Suppression decides what is necessary.** A review MUST suppress the
   treatment under review, or inspect an equivalent rendering without it. The
   treatment carries necessary information only when the remaining presentation
@@ -45,7 +46,8 @@ block that, so it does not have to reach the non-text threshold itself.
   text.
 - **DR4 — One qualifying cue is always present.** At least one cue that
   identifies each component or state MUST meet its applicable threshold.
-  Several cues below their thresholds MUST NOT exempt one another.
+  Several cues below their thresholds MUST NOT exempt one another. The
+  selected state of a row that DR9 covers is the one exception.
 - **DR6 — Resting controls are reviewed in their complete context.** Visible
   labels, placeholder or entered text, icons, placement, and surrounding
   context can identify a control without a contrasting boundary. A field is
@@ -75,6 +77,13 @@ block that, so it does not have to reach the non-text threshold itself.
   presentation lacks a qualifying cue, review reports the specific unmet
   requirement for the author to resolve. Author choice does not waive DR3,
   DR4, or the applicable contrast thresholds.
+- **DR9 — Exception: the selected-row highlight.** The selected-row highlight
+  (List, TreeList, CommandPalette and similar) is exempt from the 3:1 non-text
+  contrast bar, by the owner's decision (DEC-1); a selected row must still be
+  identifiable. The exception covers the selection highlight only. It does not
+  cover a field edge, labeled or not, a checkbox or radio box, a focus
+  indicator, or any other treatment; DR1 to DR8 apply to them unchanged. The
+  exception lasts until a follow-up record states what marks a selected row.
 
 ## Anatomy and hierarchy
 
@@ -90,6 +99,7 @@ block that, so it does not have to reach the non-text threshold itself.
 | ---------------- | -------------------------------------------------------------------- | ------------------------------------------------------------ |
 | resting boundary | The control is findable from at least one cue at its threshold       | A sub-threshold boundary when DR3 names the qualifying cue   |
 | selected or on   | The state is identifiable from at least one cue at its threshold     | A sub-threshold fill when an indicator or text carries state |
+| selected row     | The selected row is identifiable (DR9)                               | A selected-row highlight below 3:1                           |
 | graphic part     | Each part needed to understand the graphic meets 3:1, or DR3 applies | Decorative parts have no threshold                           |
 | inactive control | WCAG's inactive-component exception applies                          | Any contrast                                                 |
 
@@ -103,6 +113,9 @@ block that, so it does not have to reach the non-text threshold itself.
   test that computes their contrast in each mode and state it names. For a
   treatment exempted under DR3, the scripted check verifies the independent
   cue's applicable threshold; it does not impose 3:1 on the exempted treatment.
+  A scripted check does not impose 3:1 on a selected-row highlight under DR9,
+  and it cites DR9 where it skips that highlight. The skip covers that
+  highlight only; a field edge keeps its check.
   A visual or manual review covers only what such a test cannot compute,
   such as the DR2 suppression judgment.
 
@@ -114,16 +127,18 @@ WCAG 2.2 completeness review in `spec:AST-020` and the theme evidence in
 
 ## Representative examples
 
-| Presentation                                                                                                     | Assessment                                                                                                                                                |
-| ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A borderless button whose visible action text and placement identify it                                          | The text meets WCAG 1.4.3; no additional 3:1 border or background is required.                                                                            |
-| A labeled field with a subtle border, whose label and layout still identify the field with the border suppressed | The identifying text meets WCAG 1.4.3; the resting border need not meet 3:1.                                                                              |
-| A field whose placeholder or entered text identifies the editable control without its boundary                   | The text meets WCAG 1.4.3. The empty state is checked separately when that text is absent.                                                                |
-| An empty field with no visible label, text, icon, or other identifying cue                                       | Its identifying boundary or background meets 3:1 against adjacent colors. An accessible name alone does not exempt it.                                    |
-| A selected row with a qualifying visible checkmark, filled radio dot, changed state icon, or explicit state text | The selection fill may be subtle; the independent state cue meets its own threshold. No text-weight change is required merely because the fill is subtle. |
-| A checked task row whose checkmark remains visible with its row background suppressed                            | The checkmark conveys checked state. Review the mark and its adjacent colors, not an unchanged row label or decorative fill.                              |
-| A selected row with an icon that is identical in selected and unselected states                                  | The unchanged icon does not convey selection. Another visible state cue must qualify.                                                                     |
-| A row whose unchanged label names the item but whose fill is the only visible indication of selection            | The label does not exempt the selection indicator. Selection is assessed separately from the row's resting identification.                                |
+| Presentation                                                                                                     | Assessment                                                                                                                                                                 |
+| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A borderless button whose visible action text and placement identify it                                          | The text meets WCAG 1.4.3; no additional 3:1 border or background is required.                                                                                             |
+| A labeled field with a subtle border, whose label and layout still identify the field with the border suppressed | The identifying text meets WCAG 1.4.3; the resting border need not meet 3:1.                                                                                               |
+| A field whose placeholder or entered text identifies the editable control without its boundary                   | The text meets WCAG 1.4.3. The empty state is checked separately when that text is absent.                                                                                 |
+| An empty field with no visible label, text, icon, or other identifying cue                                       | Its identifying boundary or background meets 3:1 against adjacent colors. An accessible name alone does not exempt it.                                                     |
+| A selected row with a qualifying visible checkmark, filled radio dot, changed state icon, or explicit state text | The selection fill may be subtle; the independent state cue meets its own threshold. No text-weight change is required merely because the fill is subtle.                  |
+| A checked task row whose checkmark remains visible with its row background suppressed                            | The checkmark conveys checked state. Review the mark and its adjacent colors, not an unchanged row label or decorative fill.                                               |
+| A selected row with an icon that is identical in selected and unselected states                                  | The unchanged icon does not convey selection. Another visible state cue must qualify, except for a selected-row highlight under DR9.                                       |
+| A row whose unchanged label names the item but whose fill is the only visible indication of selection            | The label does not exempt the selection indicator. Selection is assessed separately from the row's resting identification. A selected-row highlight is assessed under DR9. |
+| A selected List, TreeList, or CommandPalette row whose highlight is below 3:1 against the surface                | DR9 exempts the highlight from 3:1. The selected row must still be identifiable.                                                                                           |
+| A labeled field whose edge is below 3:1 against the surface                                                      | DR9 does not apply. DR6 decides whether the edge is necessary.                                                                                                             |
 
 ## Visual references
 
@@ -138,7 +153,19 @@ None.
 
 ## Decision log
 
-None.
+### DEC-1 — The selected-row highlight is exempt from the 3:1 bar
+
+**Reference:** `design:non-text-contrast/DEC-1`
+**Decider:** `cixzhang`, 2026-12-09
+
+> "Yeah let's mark an exception for the accessibility contrast" … "for the
+> selection highlight" — Owner decision, 2026-12-09 (Cindy)
+
+The owner's intent: "mark an exception for it so it can go through and not get
+munged". A subtle selected-row highlight stays as designed; review and checks
+do not darken it to reach 3:1. DR9 states the exception, its scope (the
+selection highlight only, not field edges), and its end: a follow-up record
+that states what marks a selected row.
 
 ## Open questions
 
