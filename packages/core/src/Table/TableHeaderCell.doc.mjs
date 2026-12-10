@@ -14,6 +14,17 @@ export const docs = {
       type: 'ReactNode',
       description: 'Header cell content.',
     },
+    {
+      name: 'scope',
+      type: "'col' | 'row' | 'colgroup' | 'rowgroup'",
+      description: 'The cells this header cell relates to.',
+    },
+    {
+      name: 'contextMenuActions',
+      type: 'TableContextActions',
+      description:
+        'Right-click actions, shown as a context menu around the cell content. Empty or undefined renders no menu.',
+    },
   ],
 };
 

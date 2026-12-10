@@ -282,7 +282,7 @@ jobs:
         timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 125 || 13 }}
         with:
           phase: room
-          peak: ${{ github.event_name == 'workflow_dispatch' && 48 || 19 }}
+          peak: ${{ github.event_name == 'workflow_dispatch' && 48 || 20 }}
           main: ${{ github.event_name == 'workflow_dispatch' }}
           max-wait-minutes: ${{ github.event_name == 'workflow_dispatch' && 120 || 12 }}
           max-looks: ${{ github.event_name == 'workflow_dispatch' && 30 || 2 }}
@@ -371,7 +371,7 @@ jobs:
           looks: ${{ needs.room.outputs.looks }}
           next: ${{ needs.room.outputs.next }}
           wide: ${{ needs.room.outputs.wide }}
-          peak: ${{ github.event_name == 'workflow_dispatch' && 48 || 19 }}
+          peak: ${{ github.event_name == 'workflow_dispatch' && 48 || 20 }}
           main: ${{ github.event_name == 'workflow_dispatch' }}
           max-wait-minutes: ${{ github.event_name == 'workflow_dispatch' && 120 || 12 }}
           max-looks: ${{ github.event_name == 'workflow_dispatch' && 30 || 2 }}
@@ -2483,6 +2483,92 @@ jobs:
           ASTRYX_SHADCN_USE_PUBLISHED_PACKAGES: '1'
         run: node internal/shadcn-registry/verify-full-catalog.mjs --mode ${{ matrix.mode }}
 
+  # No new Effects (architecture:react-component-runtime INV3, INV3a): a
+  # component takes no new Effect; an Effect added in a hook needs its reason
+  # comment directly above it; a hook that held no Effect at the merge base
+  # must be on the record's approved-hook list. It runs the base's copy of
+  # the script, or main's tip copy when the base's predates main's list, and
+  # takes the approved hooks from the base's record and main's tip; a pull
+  # request that leaves this workflow unchanged cannot change the check or the
+  # list that judge it. Only the pull request that adds the script runs its
+  # own copy. The test join fails when it fails.
+  no-new-effects:
+    needs: [admission, heavy-ci]
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && needs.admission.result == 'success' && github.event_name == 'pull_request') }}
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the base
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Check for new Effects
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          MERGE_BASE=$(curl -fsSL --retry 2 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' "https://api.github.com/repos/$REPO/compare/$BASE_SHA...$HEAD_SHA" | node -e "process.stdout.write(JSON.parse(require('fs').readFileSync(0, 'utf8')).merge_base_commit.sha)")
+          git fetch --no-tags --depth=1 origin "$MERGE_BASE" "$HEAD_SHA"
+          script=.github/scripts/no-new-effects.mjs
+          bootstrap=
+          if [ ! -f "$script" ]; then
+            # A branch cut before the check landed has it on neither side.
+            if ! git cat-file -e "$HEAD_SHA:$script" 2>/dev/null; then
+              echo "No new Effects: neither the base nor the head has $script, so there is nothing to check." | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            git show "$HEAD_SHA:$script" > "$RUNNER_TEMP/no-new-effects.mjs"
+            script=$RUNNER_TEMP/no-new-effects.mjs
+            bootstrap=--bootstrap
+          fi
+          # The parser only, at the lockfile's exact version, with no install scripts.
+          ts_version=$(sed -nE 's/^  typescript@([0-9][0-9.]*):$/\1/p' pnpm-lock.yaml | head -1)
+          npm install --prefix "$RUNNER_TEMP/ts" --no-save --ignore-scripts --no-audit --no-fund --loglevel=error "typescript@$ts_version"
+          # The approved hooks come from the base and from main's tip, never the head. A release branch is cut
+          # from an older commit, so main's tip adds an approval the branch lacks. If main's record cannot be read,
+          # the base's list stands alone, which is stricter.
+          record_main=()
+          if git fetch --no-tags --depth=1 origin refs/heads/main:refs/remotes/origin/main &&
+            git show origin/main:docs/architecture/react-component-runtime.md > "$RUNNER_TEMP/record-main.md"; then
+            record_main=(--record-main "$RUNNER_TEMP/record-main.md")
+          else
+            echo "::warning title=No new Effects::main's react-component-runtime record could not be read; the approved hooks come from the base alone."
+          fi
+          # A base cut before this list was read (a release branch) has a copy that ignores --record-main. Main's tip
+          # copy reads it; main's tip is not the pull request's, so it keeps the guarantee above.
+          if [ "${#record_main[@]}" -gt 0 ] && [ -z "$bootstrap" ] && ! grep -q -- '--record-main' "$script"; then
+            if git show origin/main:.github/scripts/no-new-effects.mjs > "$RUNNER_TEMP/no-new-effects-main.mjs" &&
+              grep -q -- '--record-main' "$RUNNER_TEMP/no-new-effects-main.mjs"; then
+              script=$RUNNER_TEMP/no-new-effects-main.mjs
+              echo "No new Effects: the base's copy of this check predates main's approved-hook list, so this run uses main's copy." | tee -a "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::warning title=No new Effects::the base's copy of this check ignores main's approved hooks, and main's copy could not be read; the approved hooks come from the base alone."
+            fi
+          fi
+          node "$script" --base "$MERGE_BASE" --head "$HEAD_SHA" \
+            --typescript "$RUNNER_TEMP/ts" \
+            --record docs/architecture/react-component-runtime.md "${record_main[@]}" \
+            --out "$RUNNER_TEMP/no-new-effects.json" $bootstrap
+      - name: Keep the flagged sites
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: no-new-effects
+          path: ${{ runner.temp }}/no-new-effects.json
+          if-no-files-found: ignore
+          retention-days: 30
+
   # Historical required check name. The Vitest lanes, the Build test owner,
   # native Swift and the interaction proofs (Chromium and WebKit) always
   # report (each skips its own work outside its scope), so this join projects
@@ -2507,6 +2593,7 @@ jobs:
         a11y-dependent-audits-plan,
         pr-a11y-dependent-audits,
         pr-visual,
+        no-new-effects,
       ]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name != 'workflow_dispatch' && always() && !cancelled()) }}
     runs-on: ubuntu-slim
@@ -2696,6 +2783,14 @@ jobs:
             exit 1
           fi
           echo "pr-visual ended ($VISUAL_JOB) before it decided; blocking is off, so this reports only."
+
+      - name: Fail on new Effects
+        if: github.event_name == 'pull_request' && needs.no-new-effects.result != 'success'
+        env:
+          RESULT: ${{ needs.no-new-effects.result }}
+        run: |
+          echo "::error title=New Effects::no-new-effects ended '$RESULT': this pull request adds an Effect that does not pass, or the check could not run. Its summary lists each site and what to do (architecture:react-component-runtime INV3, INV3a)."
+          exit 1
 
       - name: Require expected test-owner outcomes
         if: steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true'

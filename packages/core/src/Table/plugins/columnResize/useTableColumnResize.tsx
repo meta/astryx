@@ -69,14 +69,15 @@ export interface UseTableColumnResizeConfig {
   columnWidths?: Record<string, number>;
 
   /**
-   * Called when a resize operation completes (pointerup / Enter key).
-   * Consumer updates their `columnWidths` state here.
-   */
-  /**
-   * Called when a resize operation completes (pointerup / Enter key).
-   * Receives a map of ALL column keys that changed width — the resized column
-   * plus any other columns that were committed to pixel widths to prevent
-   * layout shift. Consumer should merge these into their columnWidths state.
+   * Called on pointerup after a drag, and on each ArrowLeft, ArrowRight, Home
+   * or End keypress (End only when `maxWidth` is finite). A cancelled drag
+   * calls nothing.
+   * Receives the pixel widths of every resizable header column Table has
+   * rendered except the last of them, which flexes: every rendered header
+   * column the `columns` config does not mark `resizable: false`, including a
+   * column a plugin adds; with column virtualization, only mounted columns. When that leaves no
+   * column, nothing is called. Consumer should merge these into their
+   * columnWidths state.
    */
   onColumnResizeEnd?: (updates: Record<string, number>) => void;
 

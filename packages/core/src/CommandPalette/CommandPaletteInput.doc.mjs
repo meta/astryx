@@ -118,6 +118,12 @@ export const docs = {
         'Called when search value changes. When omitted inside CommandPalette, writes to context.',
     },
     {
+      name: 'onChange',
+      type: '(e: ChangeEvent<HTMLInputElement>) => void',
+      description:
+        'Native change handler for the input element. Runs on every edit, after onValueChange (or the palette\'s own search state) receives the new value.',
+    },
+    {
       name: 'xstyle',
       type: 'StyleXStyles',
       description:

@@ -1,5 +1,13 @@
 # @astryxdesign/cli
 
+# 0.7.22
+
+---
+
+# 0.7.21
+
+---
+
 # 0.7.20
 
 #### Experimental APIs

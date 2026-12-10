@@ -488,6 +488,7 @@ function callBeforeLayerHandlers(
 // SelectableCard>` the standalone interface that wrappers extend: it reads
 // the last signature. Each call still takes standalone or member props,
 // never both and never neither.
+
 /**
  * A SelectableCard that is a member of the card group around it: a `value`
  * in place of `isSelected` and `onChange`.
@@ -574,8 +575,10 @@ export function SelectableCard({
   // enable a card that disables itself.
   const isDisabled = isStray || (group?.isDisabled ?? false) || isDisabledProp;
   // A radio only selects: a native radio stays checked when it is clicked
-  // again.
+  // again. In a clearable group, activating the checked radio clears it.
   const isRadio = group?.inputType === 'radio';
+  const clearsWhenChecked =
+    isRadio && isSelected && group?.isClearable === true;
   const requestChange = useCallback(() => {
     if (memberValue == null) {
       onChange?.(!isSelected);
@@ -585,6 +588,8 @@ export function SelectableCard({
       group.onMemberChange(memberValue, !isSelected);
     } else if (!isSelected) {
       group.onMemberChange(memberValue, true);
+    } else if (group.isClearable) {
+      group.onMemberChange(memberValue, false);
     }
   }, [group, isRadio, isSelected, onChange, memberValue]);
 
@@ -598,7 +603,8 @@ export function SelectableCard({
   );
 
   // A native checkbox or radio reacts to Space but not to Enter. This handler
-  // adds Enter. Space is not handled here, because it would act twice.
+  // adds Enter. On a checked radio that clears, the browser sends no click for
+  // Space, so this handler sends one, and the clear follows the click.
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLInputElement>) => {
       if (isImeKeyEvent(event.nativeEvent)) {
@@ -612,10 +618,16 @@ export function SelectableCard({
       }
       if (event.key === 'Enter') {
         event.preventDefault();
-        requestChange();
+        // Enter never clears.
+        if (!clearsWhenChecked) {
+          requestChange();
+        }
+      } else if (event.key === ' ' && clearsWhenChecked) {
+        event.preventDefault();
+        event.currentTarget.click();
       }
     },
-    [isDisabled, requestChange],
+    [isDisabled, requestChange, clearsWhenChecked],
   );
 
   const {onClick, onMouseUp, onPointerDown} = useClickableContainerProxy({
@@ -695,7 +707,20 @@ export function SelectableCard({
           xstyleProp,
         ] as unknown as StyleXStyles
       }
-      onClick={!isDisabled ? composedOnClick : undefined}
+      onClick={
+        isDisabled
+          ? undefined
+          : clearsWhenChecked
+            ? (event: MouseEvent<HTMLDivElement>) => {
+                composedOnClick(event);
+                // A click on a checked radio fires no change, so the clear
+                // reads the click, after the caller's onClick.
+                if (event.target === interactiveRef.current) {
+                  requestChange();
+                }
+              }
+            : composedOnClick
+      }
       onMouseUp={!isDisabled ? composedOnMouseUp : undefined}
       onPointerDown={
         !isDisabled
@@ -722,6 +747,9 @@ export function SelectableCard({
         // checkbox card submits nothing, so it leaves the form too.
         form={group != null && (isRadio || isDisabled) ? '' : undefined}
         checked={isSelected}
+        // The checked radio is the group's tab stop, also after a clear took
+        // it out of the tab order.
+        tabIndex={isRadio && isSelected ? 0 : undefined}
         {...focusOwnerProps}
         aria-label={label}
         aria-disabled={isDisabled ? 'true' : undefined}
