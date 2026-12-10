@@ -764,6 +764,49 @@ describe('an unstamped guide', () => {
   );
 });
 
+describe("an integration doc's translation with an object list item", () => {
+  it(
+    'reads in that language as it did before images, with no image to lower',
+    async () => {
+      scaffold({
+        '@acme/kit': {
+          'acme-steps.doc.mjs': {
+            type: 'generic',
+            name: 'acme-steps',
+            title: 'Steps',
+            description: 'Some steps.',
+            sections: [
+              {
+                id: 'steps',
+                title: 'Steps',
+                content: [{type: 'list', style: 'do', items: ['One.', 'Two.']}],
+              },
+            ],
+          },
+          'acme-steps.doc.zh.mjs': zh({
+            description: '一些步骤。',
+            sections: [
+              {
+                section: 'Steps',
+                title: '步骤',
+                content: [{type: 'list', items: [{text: '一。'}, '二。']}],
+              },
+            ],
+          }),
+        },
+      });
+      for (const images of [false, true]) {
+        const doc = await read('acme-steps', undefined, {zh: true, images});
+        expect(doc.sections[0].content[0].items).toEqual([
+          {text: '一。'},
+          '二。',
+        ]);
+      }
+    },
+    SLOW,
+  );
+});
+
 describe('an integration doc that authors an image', () => {
   /** @param {object} doc */
   const kitWith = doc =>

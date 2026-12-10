@@ -44,12 +44,21 @@ const ITEM_IMAGE_FIELDS = ['src', 'darkSrc', 'alt', 'decorative'];
 const TOKEN = /\{@(?!@)/;
 
 /**
- * Whether a list item carries its own image.
+ * @param {unknown} value
+ * @returns {value is Record<string, any>}
+ */
+const isRecord = value =>
+  value != null && typeof value === 'object' && !Array.isArray(value);
+
+/**
+ * Whether a list item carries its own image: an object whose `image` is one.
+ * Any other object item (an integration translation may write `{text}`) is
+ * read as it always was.
  * @param {unknown} item
  * @returns {item is {text: string, image: any}}
  */
 export function isImageItem(item) {
-  return item != null && typeof item === 'object' && !Array.isArray(item);
+  return isRecord(item) && isRecord(item.image);
 }
 
 /**
@@ -59,7 +68,7 @@ export function isImageItem(item) {
  */
 export function itemText(item) {
   if (typeof item === 'string') return item;
-  if (isImageItem(item) && typeof item.text === 'string') return item.text;
+  if (isRecord(item) && typeof item.text === 'string') return item.text;
   return '';
 }
 
@@ -193,7 +202,7 @@ export function listItemProblems(block, at, docName) {
           problems.push(`${itemAt}: expected a non-empty string`);
         return;
       }
-      if (!isImageItem(item)) {
+      if (!isRecord(item)) {
         problems.push(`${itemAt}: expected a string`);
         return;
       }
