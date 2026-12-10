@@ -2008,32 +2008,41 @@ export function parsedComponents(src) {
   }
   /** @type {Map<string, string | null>} */
   const names = new Map();
-  for (const [local, module, imported] of syntax.imports) {
-    if (module.startsWith(ASTRYX_PACKAGE_SCOPE)) {
-      const look = placeholderLook(module);
-      if (look == null) {
-        names.set(
-          local,
-          UBIQUITOUS.has(imported)
-            ? null
-            : componentDocName({module, imported}),
-        );
-        continue;
+  // One operation for every import: each Core doc lookup lists a folder once.
+  withListingCache(() => {
+    for (const [local, module, imported] of syntax.imports) {
+      if (module.startsWith(ASTRYX_PACKAGE_SCOPE)) {
+        const look = placeholderLook(module);
+        if (look == null) {
+          names.set(
+            local,
+            UBIQUITOUS.has(imported)
+              ? null
+              : componentDocName({module, imported}),
+          );
+          continue;
+        }
+        const meaning = placeholderMeaning(imported);
+        const drawn = meaning == null ? null : placeholderSource(meaning, look);
+        names.set(local, drawn?.export ?? imported);
+      } else if (drawsPlaceholder(local, imported)) {
+        // A filled placeholder (`TrashIcon as DeleteIcon`) reads as the library
+        // icon it imports, as the unfilled template does.
+        names.set(local, imported);
       }
-      const meaning = placeholderMeaning(imported);
-      const drawn = meaning == null ? null : placeholderSource(meaning, look);
-      names.set(local, drawn?.export ?? imported);
-    } else if (drawsPlaceholder(local, imported)) {
-      // A filled placeholder (`TrashIcon as DeleteIcon`) reads as the library
-      // icon it imports, as the unfilled template does.
-      names.set(local, imported);
     }
-  }
+  });
   return catalogNames(syntax.tags.map(tag => names.get(tag) ?? ''));
 }
 
 /** @type {string | null | undefined} */
 let coreDocDir;
+/**
+ * Whether Core documents each name looked up so far, as Core's docs do not
+ * change while a run reads them.
+ * @type {Map<string, boolean>}
+ */
+const coreDocNames = new Map();
 
 /**
  * Whether Core documents a component by `name`, as `astryx component` finds
@@ -2050,7 +2059,12 @@ function coreDocuments(name) {
     }
   }
   if (coreDocDir == null) return null;
-  return findComponentReadme(coreDocDir, name) != null;
+  let documented = coreDocNames.get(name);
+  if (documented === undefined) {
+    documented = findComponentReadme(coreDocDir, name) != null;
+    coreDocNames.set(name, documented);
+  }
+  return documented;
 }
 
 /**
