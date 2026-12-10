@@ -40,11 +40,13 @@ affects_consumer_docs:
 
 ## Intent
 
-When an input that checks its own entries refuses an entry, the person learns
-it once, in words they hear and see, and keeps what they typed so they can
-correct it. An entry the person has not finished is
-never flagged, so a lone `-` never flashes an error. Apps change no code: the
-committed value, `onChange`, and what a form posts keep working as they do.
+When an input that checks its own entries refuses an entry, the person learns it
+in words they hear and see, and keeps what they typed so they can correct it.
+The words are announced once, with the one repeat that AR2 states, and they show
+in every case but the one that the AR3 gap names. An entry the person has not
+finished is never flagged, so a lone `-` never flashes an error. Apps change no
+code: the committed value, `onChange`, and what a form posts keep working as
+they do.
 
 ## Members
 
@@ -389,7 +391,8 @@ behavior made for accessibility conformance to FR53.
 - Behavior it ships, in all four members: in a standalone field, a visible
   message tied to the field by `aria-describedby` (FR5, FR7); inside an
   InputGroup, for `DateInput`, `TimeInput`, and `NumberInput`, the same message
-  as the group's status (FR5, FR7); rejected text
+  as the group's status, except a rejection that FR7 leaves to the member's own
+  `error` status (FR5, FR7, AR3 gap); rejected text
   kept in the field at commit and never reverted, and a native restore that
   keeps its rejection revealed (FR4); and no invalid state or alert while an
   entry is unfinished, with unreadable text revealed at commit (FR1–FR3).
@@ -400,13 +403,14 @@ behavior made for accessibility conformance to FR53.
   rule out, which `DateInput` and `DateTimeInput` keep after blur, and a
   `NumberInput` without `formatValue` or a `TimeInput` draft that Enter submits
   before blur (FR4, DEC-13).
-- Two screens an app chose change, as part of the same fix:
+- Three screens an app chose change, as part of the same fix:
   - A `NumberInput`, `TimeInput`, or time segment with a caller `warning` or
     `success` status shows the rejection's message in place of that status
     while a rejection stands, because a field marked invalid must say why
-    (WCAG 2.2 3.3.1), as `DateInput` already does (FR7). An InputGroup with a
-    `warning` or `success` status does the same for a grouped member's
-    rejection (FR7).
+    (WCAG 2.2 3.3.1), as `DateInput` already does (FR7).
+  - An InputGroup with a `warning` or `success` status, or an `error` status
+    without a message, shows a grouped member's rejection message in place of
+    that status while the rejection stands (FR7).
   - Unreadable `DateInput` and `DateTimeInput` date text stays at commit, and
     its message replaces a caller `status` while it stays, following the
     shipped `DateInput` rule that the field's own message wins; on the latest
@@ -572,6 +576,10 @@ on `NumberInput` and `TimeInput` (DEC-5), and what a form posts does not change
 the fix: a `warning` or `success` status gives way to a rejection's message
 (DEC-11), and unreadable `DateInput` text stays at commit with its message in
 place of a caller status, as the field's message already wins there.
+
+Amended by DEC-15: a third screen changes. An InputGroup's `warning` or
+`success` status, or its `error` status without a message, gives way to a
+grouped member's rejection message.
 
 ### DEC-9 — A native control restores its value and keeps the rejection
 

@@ -307,7 +307,8 @@ Consumer migration instructions belong in consumer docs and release notes.
   or `success` status never replaces a rejection. A rejection that a prop change
   starts keeps the caller's status until the caller receives it, so the field's
   message never shows just before the caller's message. Each message is
-  announced once: a shown status announces itself, and the field's alert carries
+  announced once, and inside an InputGroup once more where `spec:AST-118` AR2
+  states: a shown status announces itself, and the field's alert carries
   only the message that no status announces. A rejection that starts under an
   unchanged caller error message changes no status, so the alert announces that
   message once; the repeat ends when the shown message changes, because the
