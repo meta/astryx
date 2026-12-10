@@ -365,6 +365,7 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
     isTouchHover,
     handleMouseArrival,
     handleMouseDeparture,
+    syncPointerStream,
   } = useTouchTriggerInternal({
     touchTrigger,
     isEnabled,
@@ -602,6 +603,7 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
       }
 
       triggerRef.current = el;
+      syncPointerStream();
       if (el != null && el.ownerDocument !== triggerDocumentRef.current) {
         triggerDocumentRef.current = el.ownerDocument;
         setTriggerDocumentKey(key => key + 1);
@@ -615,6 +617,7 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
       handleFocusOut,
       handlePointerEnter,
       handlePointerDown,
+      syncPointerStream,
     ],
   );
 

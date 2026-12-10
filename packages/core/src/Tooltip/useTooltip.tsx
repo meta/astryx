@@ -518,6 +518,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     answerTap,
     handleMouseArrival,
     handleMouseDeparture,
+    syncPointerStream,
   } = useTouchTriggerInternal(
     {
       touchTrigger,
@@ -982,6 +983,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       el.addEventListener('focusout', onHeldFocusOut);
       triggerRef.current = el;
       syncMouseMoveHold();
+      syncPointerStream();
 
       // A trigger that attaches again after its wiring was removed
       // (DropdownMenu's Button as its menu closes) missed the focus that
@@ -1051,6 +1053,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
           // same commit. The release waits for that, so the window keeps the
           // mouse's last point.
           queueMicrotask(syncMouseMoveHold);
+          queueMicrotask(syncPointerStream);
         }
         // This cleanup runs before the commit's insertion Effects write the
         // flags, so the detach settles once they are written.
@@ -1060,7 +1063,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       detachTriggerRef.current = detach;
       return detach;
     },
-    [handlersRef, settleDetach, syncMouseMoveHold],
+    [handlersRef, settleDetach, syncMouseMoveHold, syncPointerStream],
   );
 
   // Combined ref - shorthand for calling both positionRef and interactionRef

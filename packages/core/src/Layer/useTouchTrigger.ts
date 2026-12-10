@@ -316,6 +316,13 @@ export interface UseTouchTriggerInternalReturn extends UseTouchTriggerReturn {
   handleMouseArrival: () => boolean;
   /** Call on the trigger's mouse departure: the tap that arrived has ended. */
   handleMouseDeparture: () => void;
+  /**
+   * Call from the trigger's ref callback each time it sets or clears the
+   * trigger. It holds the input stream's pointer events for
+   * `isTouchHover()` while a trigger is attached, and releases them when
+   * none is.
+   */
+  syncPointerStream: () => void;
 }
 
 /**
@@ -505,16 +512,17 @@ export function useTouchTriggerInternal(
   // Releases the outside-dismiss listener on unmount.
   useEffect(() => disarmOutsideDismiss, [disarmOutsideDismiss]);
 
-  // Syncs the shared input stream: while a hover trigger is mounted, the
-  // stream hears `pointerover` and `pointerdown` in its window, so it knows
-  // the last pointer's type. A trigger that moves to another window
-  // subscribes there.
+  // While a hover trigger is attached, the shared input stream hears
+  // `pointerover` and `pointerdown` in the trigger's window, so it knows the
+  // last pointer's type. A trigger that moves to another window subscribes
+  // there.
   const pointerStreamRef = useRef<{
     view: Window;
     release: () => void;
   } | null>(null);
-  useEffect(() => {
-    const view = windowOf(triggerRef.current);
+  const syncPointerStream = useCallback(() => {
+    const trigger = triggerRef.current;
+    const view = trigger == null ? null : windowOf(trigger);
     const held = pointerStreamRef.current;
     if (held?.view === view) {
       return;
@@ -533,15 +541,7 @@ export function useTouchTriggerInternal(
         releaseDown();
       },
     };
-  });
-  // Releases the stream subscription on unmount.
-  useEffect(
-    () => () => {
-      pointerStreamRef.current?.release();
-      pointerStreamRef.current = null;
-    },
-    [],
-  );
+  }, [triggerRef]);
   // A finger's compatibility arrival on a trigger that saw no pointer of its
   // own: a tap moved the trigger under the finger.
   const isFingerArrivalRef = useRef(false);
@@ -688,5 +688,6 @@ export function useTouchTriggerInternal(
     isTouchHover,
     handleMouseArrival,
     handleMouseDeparture,
+    syncPointerStream,
   };
 }
