@@ -50,6 +50,9 @@ describe('extractComponents — JSX tags', () => {
     const file = writePage(
       'basic',
       `'use client';
+      import {Layout} from '@astryxdesign/core/Layout';
+      import {Dialog} from '@astryxdesign/core/Dialog';
+      import {TreeList} from '@astryxdesign/core/TreeList';
       export default function Page() {
         return (
           <Layout content={<Dialog><TreeList /></Dialog>} />
@@ -65,25 +68,31 @@ describe('extractComponents — JSX tags', () => {
   it('extracts a component opening a JSX expression, not just a statement', () => {
     const file = writePage(
       'mapped',
-      `export default function Page() {
-        return <List>{rows.map(r => <ListRow key={r.id} />)}</List>;
+      `import {List} from '@astryxdesign/core/List';
+      import {Avatar} from '@astryxdesign/core/Avatar';
+      export default function Page() {
+        return <List>{rows.map(r => <Avatar key={r.id} />)}</List>;
       }`,
     );
-    expect(extractComponents(file)).toContain('ListRow');
+    expect(extractComponents(file)).toContain('Avatar');
   });
 
   it('drops ubiquitous primitives so they do not drown the signal', () => {
     const file = writePage(
       'ubiquitous',
-      `export default function Page() {
-        return <VStack><Text>hi</Text><Button /><Kanban /></VStack>;
+      `import {VStack} from '@astryxdesign/core/Stack';
+      import {Text} from '@astryxdesign/core/Text';
+      import {Button} from '@astryxdesign/core/Button';
+      import {Card} from '@astryxdesign/core/Card';
+      export default function Page() {
+        return <VStack><Text>hi</Text><Button /><Card /></VStack>;
       }`,
     );
     const got = extractComponents(file);
     expect(got).not.toContain('VStack');
     expect(got).not.toContain('Text');
     expect(got).not.toContain('Button');
-    expect(got).toContain('Kanban');
+    expect(got).toContain('Card');
   });
 });
 
@@ -92,6 +101,7 @@ describe('extractComponents — TypeScript generics are not components', () => {
     const file = writePage(
       'generics',
       `import type {ComponentType, SVGProps} from 'react';
+      import {Dialog} from '@astryxdesign/core/Dialog';
       type Phase = 'a' | 'b';
       export default function Page() {
         const [sel, setSel] = useState<ReadonlySet<string>>(new Set());
@@ -119,7 +129,8 @@ describe('extractComponents — TypeScript generics are not components', () => {
   it('still ignores a generic when the JSX it precedes is valid', () => {
     const file = writePage(
       'mixed',
-      `export default function Page() {
+      `import {Banner} from '@astryxdesign/core/Banner';
+      export default function Page() {
         const m = new Map<string, Severity>();
         return <Banner />;
       }`,
@@ -132,11 +143,67 @@ describe('extractComponents — TypeScript generics are not components', () => {
   it('does not treat a closing tag as a component', () => {
     const file = writePage(
       'closing',
-      `export default function Page() {
+      `import {Card} from '@astryxdesign/core/Card';
+      export default function Page() {
         return <Card>x</Card>;
       }`,
     );
     expect(extractComponents(file)).toEqual(['Card']);
+  });
+});
+
+describe('extractComponents — only Astryx components', () => {
+  it('leaves out tags from other libraries, React, comments and local helpers', () => {
+    const file = writePage(
+      'foreign',
+      `import {Fragment} from 'react';
+      import {BarChart, Bar, Tooltip, XAxis} from 'recharts';
+      import {Bookmark} from 'lucide-react';
+      import {Card} from '@astryxdesign/core/Card';
+      import {Table} from '@astryxdesign/core/Table';
+      function TrendTooltip() {
+        return <Tooltip />;
+      }
+      export default function Page() {
+        // A <HoverCard> could show the details here.
+        return (
+          <Fragment>
+            <Card>
+              <BarChart><Bar /><XAxis /><Tooltip content={<TrendTooltip />} /></BarChart>
+              <Bookmark />
+            </Card>
+            <Table />
+          </Fragment>
+        );
+      }`,
+    );
+    expect(extractComponents(file)).toEqual(['Card', 'Table']);
+  });
+
+  it('names a part by its family root, and leaves providers out', () => {
+    const file = writePage(
+      'parts',
+      `import {TableHeaderCell} from '@astryxdesign/core/Table';
+      import {Breadcrumbs, BreadcrumbItem} from '@astryxdesign/core/Breadcrumbs';
+      import {SizeProvider} from '@astryxdesign/core/SizeContext';
+      import {Card as Panel} from '@astryxdesign/core';
+      export default function Page() {
+        return (
+          <SizeProvider size="small">
+            <Panel>
+              <Breadcrumbs><BreadcrumbItem /></Breadcrumbs>
+              <TableHeaderCell />
+            </Panel>
+          </SizeProvider>
+        );
+      }`,
+    );
+    expect(extractComponents(file)).toEqual([
+      'BreadcrumbItem',
+      'Breadcrumbs',
+      'Card',
+      'Table',
+    ]);
   });
 });
 

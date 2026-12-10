@@ -9,6 +9,7 @@ import {storedKey} from '../doc-compiler/stored-docs.mjs';
 import {parsedSpecifiers} from './template-needs.mjs';
 import {fillTemplatePlaceholders} from './template-placeholders.mjs';
 import {templateComponentsText} from '../../scripts/generate-template-components.mjs';
+import {findComponentReadme} from './component-discovery.mjs';
 
 // The file is written at `prepack`, so a checkout has none. Its text is read
 // here in memory: writing it into the tree would change what other suites,
@@ -85,7 +86,7 @@ describe('stored template component lists', () => {
 
   it('parse a source that is not shipped, such as an integration template', () => {
     const source =
-      "import {Card as Panel} from '@astryxdesign/core';\nfunction Local() { return null; }\nexport default () => <Panel><Local /><Badge /></Panel>;\n";
+      "import {Card as Panel} from '@astryxdesign/core';\nimport {Badge} from '@astryxdesign/core/Badge';\nfunction Local() { return null; }\nexport default () => <Panel><Local /><Badge /></Panel>;\n";
     expect(stored[storedKey(source)]).toBeUndefined();
     expect(componentsInSource(source)).toEqual(['Badge', 'Card']);
   });
@@ -102,5 +103,31 @@ describe('stored template component lists', () => {
     const source = fs.readFileSync(file, 'utf-8');
     componentsInSource(source).push('Changed');
     expect(componentsInSource(source)).toEqual(parsedComponents(source));
+  });
+});
+
+describe('shipped template component lists', () => {
+  it('name only components that astryx component opens', () => {
+    const coreDir = path.join(CLI_ROOT, '..', 'core');
+    /** @type {string[]} */
+    const unopened = [];
+    for (const sub of ['pages', 'blocks']) {
+      const files = fs.readdirSync(
+        path.join(CLI_ROOT, 'assets', 'templates', sub),
+        {
+          recursive: true,
+        },
+      );
+      for (const rel of files) {
+        if (typeof rel !== 'string' || !rel.endsWith('.tsx')) continue;
+        if (/\.(test|stories)\.tsx$/.test(rel)) continue;
+        const file = path.join(CLI_ROOT, 'assets', 'templates', sub, rel);
+        for (const name of parsedComponents(fs.readFileSync(file, 'utf-8'))) {
+          if (!findComponentReadme(coreDir, name))
+            unopened.push(`${rel}: ${name}`);
+        }
+      }
+    }
+    expect(unopened).toEqual([]);
   });
 });

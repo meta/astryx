@@ -177,20 +177,16 @@ describe('fillTemplatePlaceholders', () => {
 });
 
 describe('placeholder imports in derived component names', () => {
-  it('read as the library icon that draws them, as the copy renders it', async () => {
+  it('name no component, as the library icons the copy renders name none', async () => {
     const {parsedComponents} = await import('./template-adapter.mjs');
-    const before = parsedComponents(
-      "import {Search, Trash2} from 'lucide-react';\nexport default () => <><Search /><Trash2 /></>;\n",
+    const placeholders = parsedComponents(
+      "import {SearchIcon} from '@astryxdesign/template-icons/lucide';\nimport {XMarkIcon} from '@heroicons/react/24/outline';\nimport {Card} from '@astryxdesign/core/Card';\nexport default () => <Card><SearchIcon /><XMarkIcon /></Card>;\n",
     );
-    const after = parsedComponents(
-      "import {SearchIcon} from '@astryxdesign/template-icons/lucide';\nimport {XMarkIcon} from '@heroicons/react/24/outline';\nexport default () => <><SearchIcon /><XMarkIcon /></>;\n",
+    const icons = parsedComponents(
+      "import {Search} from 'lucide-react';\nimport {XMarkIcon} from '@heroicons/react/24/outline';\nimport {Card} from '@astryxdesign/core/Card';\nexport default () => <Card><Search /><XMarkIcon /></Card>;\n",
     );
-    expect(after).toEqual(
-      parsedComponents(
-        "import {Search} from 'lucide-react';\nimport {XMarkIcon} from '@heroicons/react/24/outline';\nexport default () => <><Search /><XMarkIcon /></>;\n",
-      ),
-    );
-    expect(before).toContain('Search');
+    expect(placeholders).toEqual(['Card']);
+    expect(icons).toEqual(['Card']);
   });
 });
 
@@ -352,13 +348,15 @@ describe('the fill without a parse', () => {
     const root = path.join(CLI_DIR, 'assets/templates');
     /** @param {string} dir @returns {string[]} */
     const tsx = dir =>
-      fs.readdirSync(dir, {withFileTypes: true}).flatMap(entry =>
-        entry.isDirectory()
-          ? tsx(path.join(dir, entry.name))
-          : entry.name.endsWith('.tsx')
-            ? [path.join(dir, entry.name)]
-            : [],
-      );
+      fs
+        .readdirSync(dir, {withFileTypes: true})
+        .flatMap(entry =>
+          entry.isDirectory()
+            ? tsx(path.join(dir, entry.name))
+            : entry.name.endsWith('.tsx')
+              ? [path.join(dir, entry.name)]
+              : [],
+        );
     const differ = [];
     for (const file of tsx(root)) {
       const source = fs.readFileSync(file, 'utf8');

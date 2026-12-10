@@ -241,7 +241,15 @@ describe('componentNameBound', () => {
       expectBound(
         'function TimelineSection() {\n  return null;\n}\nexport default () => <TimelineSection />;',
       ),
-    ).toContain('Timeline');
+    ).toContain('TimelineSection');
+  });
+
+  it('holds the family root a part reads as', () => {
+    expect(
+      expectBound(
+        "import {TableHeaderCell} from '@astryxdesign/core/Table';\nexport default () => <TableHeaderCell />;",
+      ),
+    ).toContain('Table');
   });
 
   it('is null for a source with an escape it cannot read', () => {
