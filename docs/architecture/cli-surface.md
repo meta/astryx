@@ -177,9 +177,9 @@ and remains available through explicit Core package selection.
   A hook read prints the hook's import at every level: an import block at
   `full` and `compact`, and the import hint on the `brief` signature line.
   A hook whose doc lists its options as props prints that doc in the
-  component read's layout at each level, with the import line that the
-  component read of the same name prints, and its JSON names that import as
-  `importPath`; at `full` it prints each prop description whole and both
+  component read's layout at each level, with the component read's import
+  line in place of the import block and hint, and its JSON names that import
+  as `importPath`; at `full` it prints each prop description whole and both
   its description and its usage text.
   INV4 gap: a hook read prints its import only at `compact` and `brief`; a
   hook whose doc lists its options as props prints no import at any level,
