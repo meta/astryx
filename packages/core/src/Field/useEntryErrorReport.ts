@@ -6,8 +6,9 @@
  * @file useEntryErrorReport.ts
  * @input A field's rejection of typed text and its message, and the caller's
  *   status and onEntryErrorChange
- * @output The status the field shows, the message its alert announces, and
- *   the report of each changed rejection to the caller
+ * @output The status the field shows, the message its alert announces, the
+ *   report of each changed rejection to the caller, and the caller error
+ *   message that shows in place of the field's own
  * @position Shared internal hook of the input-field family; used by
  *   DateInput/useTypedDate.ts (DateInput, DateTimeInput), NumberInput.tsx, and
  *   TimeInput/useTypedTime.ts (TimeInput, DateTimeInput)
@@ -47,6 +48,16 @@ export function isSameEntryError<E extends EntryError>(
     }
   }
   return true;
+}
+
+/**
+ * The message of a caller `error` status that has one, or null. This message
+ * shows in place of the field's own message for a rejection.
+ */
+export function getCallerErrorMessage(
+  status: InputStatus | undefined,
+): string | null {
+  return status?.type === 'error' && status.message ? status.message : null;
 }
 
 export interface UseEntryErrorReportOptions<E extends EntryError> {
@@ -100,8 +111,7 @@ export function useEntryErrorReport<E extends EntryError>(
   const hasEntryErrorCallback = onEntryErrorChange != null;
   const isCallerBehind =
     hasEntryErrorCallback && !isSameEntryError(entryError, heardEntryError);
-  const callerErrorMessage =
-    status?.type === 'error' && status.message ? status.message : null;
+  const callerErrorMessage = getCallerErrorMessage(status);
   const isOwnMessageShown =
     rejectionMessage != null && !isCallerBehind && callerErrorMessage == null;
   const fieldStatus: InputStatus | undefined = isOwnMessageShown

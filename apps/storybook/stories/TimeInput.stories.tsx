@@ -630,7 +630,6 @@ export const InAForm: Story = {
         <div style={{display: 'grid', gap: 16, width: 200}}>
           <TimeInput
             {...args}
-            {...{name: 'start'}}
             label="Start time"
             value={start}
             onChange={setStart}

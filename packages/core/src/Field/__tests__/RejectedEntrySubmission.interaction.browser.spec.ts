@@ -38,7 +38,8 @@ const members = [
     rejected: '25:99',
     valid: '2:30 PM',
     message: 'Invalid time',
-    posted: 'start',
+    // TimeInput types no `name` prop, so its story posts no time.
+    posted: null,
   },
 ] as const;
 
@@ -149,15 +150,35 @@ for (const member of members) {
       ).toBe(member.message);
     });
 
-    test('form.submit() posts the typed text of a rejected entry', async ({
+    test('inside an InputGroup, Space on Save repeats the message after Tab revealed the rejection', async ({
+      page,
+    }) => {
+      const grouped = groupedField(page);
+      await grouped.pressSequentially(member.rejected);
+      await grouped.press('Tab');
+      await expect(save(page)).toBeFocused();
+      await expect.poll(async () => alertText(grouped)).toBe(member.message);
+
+      await page.keyboard.press('Space');
+      await expect(grouped).toBeFocused();
+      await expect
+        .poll(async () => alertText(grouped))
+        .toBe(`${member.message}\u00A0`);
+      await expect(submissions(page)).toHaveText('Submissions: 0');
+    });
+
+    test('form.submit() submits a rejected entry, and posts its typed text', async ({
       page,
     }) => {
       await field(page).pressSequentially(member.rejected);
       await field(page).press('Enter');
       await expect(page.getByText(member.message).first()).toBeVisible();
       await page.evaluate(() => document.querySelector('form')?.submit());
-      await page.waitForURL(
-        url => url.searchParams.get(member.posted) === member.rejected,
+      // The submission replaces the story's query with what the form posts.
+      await page.waitForURL(url =>
+        member.posted == null
+          ? !url.searchParams.has('id')
+          : url.searchParams.get(member.posted) === member.rejected,
       );
     });
 
@@ -174,10 +195,12 @@ for (const member of members) {
       await expect(submissions(page)).toHaveText('Submissions: 0');
     });
 
-    test('a script reportValidity() in another task keeps the browser report', async ({
+    test("a script reportValidity() in a task after a person's submission keeps the browser report", async ({
       page,
     }) => {
       await field(page).pressSequentially(member.rejected);
+      await field(page).press('Enter');
+      await expect(page.getByText(member.message).first()).toBeVisible();
       await save(page).focus();
       const canceled = await recordInvalid(page);
       const isValid = await page.evaluate(

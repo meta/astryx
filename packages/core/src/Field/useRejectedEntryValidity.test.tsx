@@ -12,7 +12,7 @@
  */
 
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {useMemo, type RefCallback} from 'react';
+import {useMemo, type FormEvent, type RefCallback} from 'react';
 import {act, fireEvent, render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {mergeRefs} from '../utils/mergeRefs';
@@ -27,6 +27,7 @@ interface MemberProps {
   message?: string | null;
   form?: string;
   isRequired?: boolean;
+  isReadOnly?: boolean;
   commitRejectedEntry?: () => boolean;
   callerRef?: RefCallback<HTMLInputElement>;
   /** A new key mounts a new control and keeps the rest of the member. */
@@ -40,6 +41,7 @@ function Member({
   message = null,
   form,
   isRequired,
+  isReadOnly,
   commitRejectedEntry = rejectNothing,
   callerRef,
   controlKey,
@@ -62,6 +64,7 @@ function Member({
         ref={controlRef}
         form={form}
         required={isRequired}
+        readOnly={isReadOnly}
       />
       <div role="alert" ref={validity.validityRef}>
         {validity.alertMessage}
@@ -166,6 +169,99 @@ describe('useRejectedEntryValidity', () => {
     rerender(tree(null));
     rerender(tree('Rejected'));
     expect(screen.getByRole('alert').textContent).toBe('');
+  });
+
+  it('ends the repeat when the message changes, so the first message comes back without a repeat', () => {
+    const tree = (message: string) => (
+      <form>
+        <Member label="First" message={message} />
+        <button type="submit">Save</button>
+      </form>
+    );
+    const {rerender} = render(tree('First message'));
+    act(() => input('First').focus());
+    fireEvent.keyDown(input('First'), {key: 'Enter'});
+    fireEvent.click(screen.getByRole('button', {name: 'Save'}));
+    expect(screen.getByRole('alert').textContent).toBe('First message\u00A0');
+    rerender(tree('Second message'));
+    rerender(tree('First message'));
+    expect(screen.getByRole('alert').textContent).toBe('');
+  });
+
+  it('judges no member whose control takes no part in validation', () => {
+    const judge = vi.fn(() => true);
+    const onSubmit = vi.fn((event: FormEvent) => event.preventDefault());
+    const {container} = render(
+      <form onSubmit={onSubmit}>
+        <Member label="First" commitRejectedEntry={judge} isReadOnly />
+      </form>,
+    );
+    act(() =>
+      (container.querySelector('form') as HTMLFormElement).requestSubmit(),
+    );
+    expect(judge).not.toHaveBeenCalled();
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the form listeners in place while the control detaches and attaches in one render, and removes them after the last member', async () => {
+    const judge = vi.fn(() => false);
+    const tree = (labels: string[]) => (
+      <form onSubmit={event => event.preventDefault()}>
+        {labels.map(label => (
+          <Member
+            key={label}
+            label={label}
+            commitRejectedEntry={judge}
+            callerRef={() => {}}
+          />
+        ))}
+      </form>
+    );
+    const {container, rerender} = render(tree(['First']));
+    const form = container.querySelector('form') as HTMLFormElement;
+    const lateListener = vi.fn((event: Event) =>
+      event.stopImmediatePropagation(),
+    );
+    form.addEventListener('submit', lateListener, true);
+    rerender(tree(['First']));
+    act(() => form.requestSubmit());
+    // The member still hears the event before the later listener stops it.
+    expect(judge).toHaveBeenCalledTimes(1);
+
+    // After the last member, the listeners go: a new member adds one set.
+    form.removeEventListener('submit', lateListener, true);
+    rerender(tree([]));
+    await act(async () => Promise.resolve());
+    rerender(tree(['Second']));
+    act(() => form.requestSubmit());
+    expect(judge).toHaveBeenCalledTimes(2);
+  });
+
+  it('counts a blur for the pointer press on the submit button, and for one submission only', async () => {
+    const tree = (message: string | null) => (
+      <>
+        <form>
+          <Member label="First" message={message} />
+          <button type="submit">Save</button>
+        </form>
+        <input aria-label="Outside" />
+      </>
+    );
+    const {rerender} = render(tree(null));
+    const control = input('First');
+    const save = screen.getByRole('button', {name: 'Save'});
+    act(() => control.focus());
+    fireEvent.pointerDown(save);
+    commitRejectedEntryValidity(control, 'Rejected', save);
+    rerender(tree('Rejected'));
+    // A key outside the form is no new gesture in the form.
+    fireEvent.keyDown(input('Outside'), {key: 'a'});
+    fireEvent.click(save);
+    expect(screen.getByRole('alert').textContent).toBe('');
+
+    await act(async () => new Promise(resolve => setTimeout(resolve, 0)));
+    fireEvent.click(save);
+    expect(screen.getByRole('alert').textContent).toBe('Rejected\u00A0');
   });
 
   it('counts a press on a submit button that belongs to the form from outside it', async () => {

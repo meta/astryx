@@ -345,5 +345,29 @@ export function describeRejectedEntrySubmission({
       expect(control()).toHaveFocus();
       expect(alertOf(control())?.textContent).toBe(message + NO_BREAK_SPACE);
     });
+
+    it('inside an InputGroup, repeats the message for a click on Save that no key or pointer press starts', async () => {
+      const {save, user} = renderForm(
+        <InputGroup label="Group">{renderMember({label: 'First'})}</InputGroup>,
+      );
+      await user.type(control(), rejectedText);
+      await user.tab();
+      // Assistive technology can activate a button with a click alone.
+      fireEvent.click(save);
+      expect(control()).toHaveFocus();
+      expect(alertOf(control())?.textContent).toBe(message + NO_BREAK_SPACE);
+    });
+
+    it('keeps its place before a later capture listener while a caller ref changes at each render', async () => {
+      const inlineRef = () => renderMember({label: 'First', ref: () => {}});
+      const {form, onSubmit, user, rerender} = renderForm(inlineRef());
+      const lateListener = vi.fn();
+      form.addEventListener('submit', lateListener, true);
+      rerender(inlineRef());
+      await user.type(control(), rejectedText);
+      act(() => form.requestSubmit());
+      expect(lateListener).not.toHaveBeenCalled();
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
   });
 }

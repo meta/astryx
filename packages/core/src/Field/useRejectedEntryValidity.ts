@@ -21,6 +21,7 @@ import {useCallback, useRef, useState, type RefCallback} from 'react';
 import {useCommittedRef} from '../hooks/useCommittedRef';
 import {sharedWeakMap} from '../utils/sharedRealm';
 import type {InputStatus} from './types';
+import {getCallerErrorMessage} from './useEntryErrorReport';
 
 /** What a member's listeners read when an event arrives. */
 interface MemberBehavior {
@@ -34,7 +35,10 @@ interface Member {
   message: string;
   /** The person's submission whose commit revealed the message. */
   revealedIn: PersonSubmission | null;
-  /** The submit button that took focus at the blur that revealed the message. */
+  /**
+   * The submit button whose pointer press moved focus to it, where that blur
+   * revealed the message.
+   */
   revealedByPress: Element | null;
   behavior: {readonly current: MemberBehavior};
   announceAgain: (message: string) => void;
@@ -48,6 +52,10 @@ interface PersonSubmission {
 
 interface FormListeners {
   memberCount: number;
+  /** The submit button that the latest pointer press is on. */
+  pressedSubmitter: Element | null;
+  /** The member whose message the blur of that press revealed. */
+  revealedByPress: Member | null;
   remove: () => void;
 }
 
@@ -76,9 +84,7 @@ export function rejectedEntryMessage(
   rejectionMessage: string,
   status: InputStatus | undefined,
 ): string {
-  return status?.type === 'error' && status.message
-    ? status.message
-    : rejectionMessage;
+  return getCallerErrorMessage(status) ?? rejectionMessage;
 }
 
 function writeValidity(
@@ -110,40 +116,45 @@ function submitButtonOf(
   return isSubmitButton ? button : null;
 }
 
+/** Whether an event's target is a control of the form or is inside it. */
+function isInForm(target: EventTarget | null, form: HTMLFormElement): boolean {
+  const element = target as Partial<HTMLInputElement> | null;
+  return element?.form === form || element?.closest?.('form') === form;
+}
+
+function forgetPressReveal(listeners: FormListeners | undefined): void {
+  if (listeners?.revealedByPress != null) {
+    listeners.revealedByPress.revealedByPress = null;
+    listeners.revealedByPress = null;
+  }
+}
+
 function endPersonSubmission(
   form: HTMLFormElement,
   submission: PersonSubmission,
 ): void {
-  if (personSubmissions.get(form) !== submission) {
-    return;
-  }
-  personSubmissions.delete(form);
-  for (const control of Array.from(form.elements)) {
-    const member = members.get(control);
-    if (member?.revealedIn === submission) {
-      member.revealedIn = null;
-    }
-    if (member != null && member.revealedByPress === submission.submitter) {
-      member.revealedByPress = null;
-    }
+  if (personSubmissions.get(form) === submission) {
+    personSubmissions.delete(form);
+    forgetPressReveal(formListeners.get(form));
   }
 }
 
 /**
- * A new key or pointer press ends the person's submission before it. A blur
- * that an earlier gesture caused, such as Tab to the submit button, then
- * counts for no later press.
+ * A new key or pointer press in the form ends the person's submission before
+ * it, and the press that an earlier blur belongs to.
  */
-function startGesture(form: HTMLFormElement): void {
+function startGesture(
+  form: HTMLFormElement,
+  pressedSubmitter: Element | null,
+): void {
   const live = personSubmissions.get(form);
   if (live != null) {
     endPersonSubmission(form, live);
   }
-  for (const control of Array.from(form.elements)) {
-    const member = members.get(control);
-    if (member != null) {
-      member.revealedByPress = null;
-    }
+  const listeners = formListeners.get(form);
+  forgetPressReveal(listeners);
+  if (listeners != null) {
+    listeners.pressedSubmitter = pressedSubmitter;
   }
 }
 
@@ -233,7 +244,11 @@ function stopRejectedSubmission(
   }
   let isRejected = false;
   for (const control of Array.from(form.elements)) {
-    if (members.get(control)?.behavior.current.commitRejectedEntry() === true) {
+    // A control that is barred from validation, as a read-only one is, stops
+    // no submission.
+    const isJudged = (control as Partial<HTMLInputElement>).willValidate;
+    const member = isJudged === true ? members.get(control) : undefined;
+    if (member?.behavior.current.commitRejectedEntry() === true) {
       isRejected = true;
     }
   }
@@ -260,8 +275,8 @@ function retainFormListeners(form: HTMLFormElement): () => void {
     };
     const handleKey = (event: Event) => {
       const key = event as KeyboardEvent;
-      if (key.type === 'keydown') {
-        startGesture(form);
+      if (key.type === 'keydown' && isInForm(key.target, form)) {
+        startGesture(form, null);
       }
       const field = key.target as Partial<HTMLInputElement> | null;
       if (
@@ -274,7 +289,12 @@ function retainFormListeners(form: HTMLFormElement): () => void {
         submission.isReported ||= key.repeat;
       }
     };
-    const handlePointerDown = () => startGesture(form);
+    const handlePointerDown = (event: Event) => {
+      const pressed = submitButtonOf(event.target, form);
+      if (pressed != null || isInForm(event.target, form)) {
+        startGesture(form, pressed);
+      }
+    };
     const handleSubmit = (event: Event) =>
       stopRejectedSubmission(event as SubmitEvent, form);
     root.addEventListener('click', handleClick, true);
@@ -286,6 +306,8 @@ function retainFormListeners(form: HTMLFormElement): () => void {
     form.addEventListener('submit', handleSubmit, true);
     listeners = {
       memberCount: 0,
+      pressedSubmitter: null,
+      revealedByPress: null,
       remove: () => {
         root.removeEventListener('click', handleClick, true);
         root.removeEventListener('pointerdown', handlePointerDown, true);
@@ -326,10 +348,20 @@ export function commitRejectedEntryValidity(
   const form = control.form;
   const live = form == null ? undefined : personSubmissions.get(form);
   member.revealedIn = isRevealed && live != null ? live : null;
-  member.revealedByPress =
-    isRevealed && live == null && form != null
-      ? submitButtonOf(focusTarget, form)
-      : null;
+  // A pointer press on a submit button moves focus to it before its click.
+  // Focus that moves there another way, as Tab moves it, is no press.
+  const listeners = form == null ? undefined : formListeners.get(form);
+  const pressed = listeners?.pressedSubmitter ?? null;
+  const isRevealedByPress =
+    isRevealed &&
+    live == null &&
+    form != null &&
+    pressed != null &&
+    submitButtonOf(focusTarget, form) === pressed;
+  member.revealedByPress = isRevealedByPress ? pressed : null;
+  if (listeners != null && isRevealedByPress) {
+    listeners.revealedByPress = member;
+  }
 }
 
 export interface UseRejectedEntryValidityOptions {
@@ -380,9 +412,9 @@ export function useRejectedEntryValidity(
   });
   const controlNodeRef = useRef<HTMLInputElement | null>(null);
   const [repeat, setRepeat] = useState({message: '', count: 0});
-  // The repeat ends with the rejection, so a later rejection is announced
-  // once, by the status or by the alert.
-  if (message == null && repeat.count > 0) {
+  // The repeat ends when the rejection ends or its message changes, so a
+  // later rejection is announced once, by the status or by the alert.
+  if (repeat.count > 0 && repeat.message !== message) {
     setRepeat({message: '', count: 0});
   }
 
@@ -416,7 +448,12 @@ export function useRejectedEntryValidity(
       return () => {
         controlNodeRef.current = null;
         control.removeEventListener('invalid', handleInvalid);
-        releaseFormListeners?.();
+        // A caller's ref that changes detaches and attaches the control in
+        // one commit. The release waits, so the form's listeners keep their
+        // place before the listeners an app added since the control mounted.
+        if (releaseFormListeners != null) {
+          queueMicrotask(releaseFormListeners);
+        }
       };
     },
     [behavior],
