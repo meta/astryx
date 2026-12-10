@@ -78,7 +78,7 @@ export const docs = {
       name: 'status',
       type: "{type: 'warning' | 'error' | 'success', message?: string}",
       description:
-        'Validation status. Its message shows below the group. The group border does not change; a theme can style the row from `data-status`.',
+        'Validation status. Its message shows below the group. The group border does not change; a theme can style the row from `data-status`. While a grouped DateInput, TimeInput, or NumberInput rejects its own entry, the message of that rejection shows here as an error status. An error status with a message that the app passes stays shown in its place.',
     },
     {
       name: 'labelTooltip',

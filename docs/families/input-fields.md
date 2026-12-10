@@ -132,7 +132,11 @@ another implementation helper.
   message no shown status announces, and the `onEntryErrorChange` report
   (`spec:AST-118` FR5, FR7, FR8). Each member passes its rejection, its
   message, and whether a caller `error` status wins without the callback; when
-  an entry is rejected and what its message says stay with the member.
+  an entry is rejected and what its message says stay with the member. The
+  same file's `useGroupRejectionMessage` hands a grouped member's own message
+  to its InputGroup, whose status shows it (`component:InputGroup` FR7), and
+  keeps the member's alert silent once a status has announced the rejection
+  (`spec:AST-118` FR5).
 - The internal hook `useValueReplacesEntry`
   (`packages/core/src/Field/useValueReplacesEntry.ts`) decides, for the same
   members, when a new `value` replaces a kept entry: a `value` that arrives in
@@ -454,7 +458,8 @@ DEC-6 does not require unrelated components to add a new floor.
   through `spec:AST-099` FR9, apart from the missing scroll range (its Gap 11),
   a modal BottomSheet shorter than `tall` (its Gap 19), and Back in Firefox for
   Android (its Gap 21). For the other members, `spec:AST-099` lists each gap.
-- **Rejected entries (FR15):** Inside an InputGroup, a member's own rejection
+- **Rejected entries (FR15):** Inside an InputGroup, a rejection whose message
+  the member's own `error` status with a message replaces (`spec:AST-118` FR7)
   shows no visible message. `spec:AST-118` lists each gap.
 - **Verification coverage:** current unit tests prove composition, semantics, and
   individual state behavior, but do not yet provide the complete real-browser

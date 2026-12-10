@@ -454,21 +454,16 @@ behavior made for accessibility conformance to FR53.
 - `component:InputGroup` FR7 shows a grouped member's rejection as the group's
   status, and `component:DateInput` FR25, `component:TimeInput` FR14, and
   `component:NumberInput` FR15 point to it.
-- The `.doc.mjs` files of the four members describe when a rejection shows,
-  that rejected text stays at commit, and which message wins over a caller
-  `status`; the `NumberInput` and `TimeInput` docs describe
-  `onEntryErrorChange`.
+- The `.doc.mjs` files of `DateInput`, `DateTimeInput`, `TimeInput`, and
+  `NumberInput` describe when a rejection shows, that rejected text stays at
+  commit, and which message wins over a caller `status`; the `NumberInput` and
+  `TimeInput` docs describe `onEntryErrorChange`. The `InputGroup` doc and the
+  `status` entries of the `DateInput`, `TimeInput`, and `NumberInput` docs say
+  that a grouped rejection shows as the group's status.
 
 Requirement gaps, each a WCAG 2.2 Level A mismatch that FR53 fixes unless it
 says otherwise:
 
-- AR3 gap (WCAG 2.2 3.3.1): inside an InputGroup, a member's own rejection is
-  announced and sets `aria-invalid` but shows no visible message.
-- FR5 gap: an InputGroup's status never shows a grouped member's rejection.
-  The group shows only its own `status`, and the member's alert announces the
-  rejection.
-- FR7 gap: an InputGroup's `warning` or `success` status, or its `error` status
-  without a message, stays shown while a grouped member's rejection stands.
 - AR3 gap (WCAG 2.2 3.3.1), outside this fix: inside an InputGroup, a rejection
   whose message the member's own `error` status with a message replaces (FR7)
   shows no visible message, because a grouped member's own `status` shows
@@ -482,7 +477,7 @@ says otherwise:
 | FR2, FR3      | Keystroke-by-keystroke suites                 | Each value and text rejection of each member; native date year typing; pasted text                                                                                                                                                  | A rejection appears before the entry is complete, a text rejection appears while typing, or a complete value rejection waits                                        |
 | FR4           | Enter and blur suites; native form submission | Each rejection kind; empty entry; `NumberInput` past a bound; a kept `NumberInput` draft in a decimal-comma locale, posted focused and unfocused; a native restore; a form posted after Enter and after blur on each kept rejection | Text reverts or commits, `onChange` fires, a form posts other than FR4 says, a native restore drops its rejection, or a clamp is reported                           |
 | FR5, FR7      | Accessibility-tree and live-region assertions | Standalone, horizontal-labels; each status placement; no caller `status`; an `error`, `warning`, and `success` status; callback or none                                                                                             | The signals appear or clear apart, a `warning` or `success` status hides a rejection, the wrong message wins, or an announcement repeats                            |
-| FR5–FR7, FR10 | TBD (gap)                                     | Each grouped member, typed and native; a second rejected member; no group `status`; a group `error` status with and without a message, `warning`, and `success`; a member's own `error` status; clearing; disabled                  | The message is missing below the row, the wrong message shows, the row or a grouped input is not described by it, or it is announced again other than as AR2 states |
+| FR5–FR7, FR10 | `InputGroup.memberRejection.test.tsx` cases   | Each grouped member, typed and native; a second rejected member; no group `status`; a group `error` status with and without a message, `warning`, and `success`; a member's own `error` status; clearing; disabled                  | The message is missing below the row, the wrong message shows, the row or a grouped input is not described by it, or it is announced again other than as AR2 states |
 | FR6           | Edit suites after a shown rejection           | Edit to valid; to empty; to incomplete; to another rejection; caller `value` change, and one at each commit that keeps the entry; calendar pick                                                                                     | A fixed entry keeps its rejection, an incomplete edit clears it or announces it again, or a pick leaves it                                                          |
 | FR8           | `NumberInput` and `TimeInput` callback suites | Each kind; the rejection ending by typing, a new `value`, or a new bound; disabling; unmount; an unchanged rejection; native and sheet surfaces                                                                                     | A report is missing, repeats an unchanged rejection, carries the wrong `kind` or `value`, or comes from a surface with no typed text                                |
 | FR9           | Enter suites in a form                        | `TimeInput` and the `DateTimeInput` time segment with a rejected draft, a valid draft, and no draft; the preset-time list open                                                                                                      | Enter reveals nothing for a rejected draft, a closed time field prevents the form's submission, or Enter in the open list submits                                   |
