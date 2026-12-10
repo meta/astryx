@@ -31,7 +31,10 @@ block that, so it does not have to reach the non-text threshold itself.
 - **DR1 — Contrast follows the necessary visual information.** For WCAG 2.2
   1.4.11, the 3:1 threshold applies to the visual information a person needs to
   identify a component or a state, and to the parts of a graphic a person needs
-  to understand its content.
+  to understand its content. Measure the necessary cue against its adjacent
+  colors in the rendered state. WCAG 2.2 1.4.11 does not require 3:1 between
+  separate renderings of the same control in different states, such as
+  selected and unselected.
 - **DR2 — Suppression decides what is necessary.** A review MUST suppress the
   treatment under review, or inspect an equivalent rendering without it. The
   treatment carries necessary information only when the remaining presentation
