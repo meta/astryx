@@ -88,7 +88,10 @@ docs-only server that the docs site runs (FR7).
   value is a boolean; an option that takes a value is a string, limited to the
   choices the manifest lists for it; an option that takes several values, or
   whose default is a list (it collects one value each time it is given), is a
-  list; an option whose value is optional is a boolean or a string. The input of
+  list; an option whose value is optional is a boolean or a string. A command
+  option that its `CommandDoc` marks `textOnly` (it changes only the text
+  output, and the manifest carries the mark) is no input, because every call
+  runs with `--json` (FR4). The input of
   an argument or a command option carries the description the manifest gives it,
   and the server instructions describe the root options once (FR5). Every root
   option except `--json` and `--version` is an input of every tool, as the CLI
@@ -177,6 +180,10 @@ docs-only server that the docs site runs (FR7).
   `mcp-server` section ("If your AI tool needs MCP") of
   `astryx docs working-with-ai`; the README command table.
 - The docs site's MCP endpoint serves FR7 and has no tools of its own.
+- `CommandDoc` options and the manifest carry the `textOnly` mark FR3 reads.
+- FR3 gap: no option carries `textOnly`, so `discover --components`, whose
+  help says it has no effect on `--json` output, is an input of the `discover`
+  tool.
 
 ## Verification
 
