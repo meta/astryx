@@ -116,7 +116,7 @@ export const docs = {
   ],
   usage: {
     description:
-      'The press model of macOS and iOS menus, for any pointer: the row under the pointer when it is RELEASED is the row that acts, the highlight follows the pointer while it is held, a mouse opens the menu on press and can drag straight into it, and a finger or a pen opens it while still down: as it presses with no delay given, picking a row only after moving 10 px, or else once it is held for the delay. The pointer is tracked at document level by pointerId, so a finger that slid off the row it landed on is still followed; the click the browser reports at the end of a touch, aimed at the row where the touch began, is swallowed so nothing acts twice. DropdownMenu, ContextMenu, DropdownMenuSubMenu, Selector and the menu bottom sheet already mount it; reach for it directly only when building a menu-like surface of your own.',
+      'The press model of macOS and iOS menus, for any pointer: the row under the pointer when it is RELEASED is the row that acts, the highlight follows the pointer while it is held, a mouse opens the menu on press and can drag straight into it, and a finger or a pen opens it while still down: as it presses with no delay given, picking a row only after moving 10 px, or else once it is held for the delay. The pointer is tracked at document level by pointerId, so a finger that slid off the row it landed on is still followed; the click the browser reports at the end of a touch, aimed at the row where the touch began, is swallowed so nothing acts twice. DropdownMenu, ContextMenu, DropdownMenuSubMenu, Selector and the menu bottom sheet already mount it; reach for it directly only when building a menu-like surface of your own. `MENU_PRESS_MARKER` is the attribute name the hook puts on the menu root (`data-astryx-menu-press`). For a surface that runs its own pointer events, `menuPressStep(gesture, event)` is the same press model as a pure function: it returns the next gesture and the effect to apply. `MENU_PRESS_SETTLE_MS` (300) is how long the opening press must last before its release may act, unless the pointer entered the menu.',
     bestPractices: [
       {
         guidance: true,
@@ -184,7 +184,7 @@ export const docsDense = {
   },
   usage: {
     description:
-      'Release decides; highlight follows the pointer; mouse press-opens; a finger or pen opens on press (no delay given) or after its hold. Use directly only for a menu-like surface of your own.',
+      'Release decides; highlight follows the pointer; mouse press-opens; a finger or pen opens on press (no delay given) or after its hold. Use directly only for a menu-like surface of your own. `MENU_PRESS_MARKER` = menu-root attr name (data-astryx-menu-press). `menuPressStep(gesture, event)` → {gesture, effect}: same model as pure fn for own pointer handling. `MENU_PRESS_SETTLE_MS` (300): opening press must last this long (or enter menu) before release acts.',
     bestPractices: [
       {
         guidance: true,

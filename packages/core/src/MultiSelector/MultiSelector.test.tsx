@@ -998,6 +998,101 @@ describe('MultiSelector', () => {
     expect(activeId).toBeTruthy();
   });
 
+  function FruitHost({hasSearch = false}: {hasSearch?: boolean}) {
+    const [value, setValue] = useState<string[]>([]);
+    return (
+      <MultiSelector
+        label="Fruit"
+        options={['Apple', 'Banana', 'Orange', 'Blueberry']}
+        value={value}
+        onChange={setValue}
+        hasSearch={hasSearch}
+      />
+    );
+  }
+
+  it('keeps focus on the trigger after a mouse press on an option, so arrows still move the highlight', async () => {
+    const user = userEvent.setup();
+    render(<FruitHost />);
+    const trigger = screen.getByRole('combobox');
+    await user.tab();
+    await user.keyboard('{ArrowDown}');
+    await user.click(
+      screen.getByRole('option', {name: 'Banana', hidden: true}),
+    );
+    expect(
+      screen.getByRole('option', {name: 'Banana', hidden: true}),
+    ).toHaveAttribute('aria-selected', 'true');
+    expect(trigger).toHaveFocus();
+    const before = trigger.getAttribute('aria-activedescendant');
+    await user.keyboard('{ArrowDown}');
+    expect(trigger.getAttribute('aria-activedescendant')).not.toBe(before);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('keeps focus in the search input after a mouse press on an option, so typing still filters', async () => {
+    const user = userEvent.setup();
+    render(<FruitHost hasSearch />);
+    await user.click(screen.getByRole('button', {name: 'Fruit'}));
+    // Opening moves focus into the search input.
+    const search = document.activeElement as HTMLElement;
+    expect(search.tagName).toBe('INPUT');
+    await user.click(screen.getByRole('option', {name: 'Apple', hidden: true}));
+    expect(search).toHaveFocus();
+    await user.keyboard('Blue');
+    expect(
+      screen.getAllByRole('option', h).map(option => option.textContent),
+    ).toEqual(['Blueberry']);
+  });
+
+  it.each(['caller trigger', 'bottom sheet'] as const)(
+    'keeps focus in the search input after a mouse press on an option with a %s',
+    async setup => {
+      const user = userEvent.setup();
+      function Host() {
+        const [value, setValue] = useState<string[]>([]);
+        const shared = {
+          label: 'Fruit',
+          options: ['Apple', 'Banana', 'Orange', 'Blueberry'],
+          value,
+          onChange: setValue,
+          hasSearch: true,
+        };
+        return setup === 'bottom sheet' ? (
+          <MultiSelector {...shared} presentation="bottom-sheet" />
+        ) : (
+          <MultiSelector
+            {...shared}
+            renderTrigger={props => (
+              <button type="button" {...props}>
+                Pick fruit
+              </button>
+            )}
+          />
+        );
+      }
+      render(<Host />);
+      await user.click(
+        screen.getByRole('button', {
+          name: setup === 'bottom sheet' ? 'Fruit' : 'Pick fruit',
+        }),
+      );
+      const search = await waitFor(() => {
+        const active = document.activeElement as HTMLElement;
+        expect(active.tagName).toBe('INPUT');
+        return active;
+      });
+      await user.click(
+        screen.getByRole('option', {name: 'Apple', hidden: true}),
+      );
+      expect(search).toHaveFocus();
+      await user.keyboard('Blue');
+      expect(
+        screen.getAllByRole('option', h).map(option => option.textContent),
+      ).toEqual(['Blueberry']);
+    },
+  );
+
   it('End/Home jump the highlight to the last/first option (non-search)', async () => {
     const user = userEvent.setup();
     render(
@@ -4151,6 +4246,49 @@ describe('MultiSelector built-in trigger focus on close', () => {
 describe('MultiSelector light dismiss focus', () => {
   const OPTIONS = ['Apple', 'Banana', 'Cherry'];
 
+  function closeByLightDismiss() {
+    const popover = document.querySelector('[popover]') as HTMLElement;
+    act(() => {
+      popover.dispatchEvent(
+        Object.assign(new Event('toggle'), {
+          oldState: 'open',
+          newState: 'closed',
+        }),
+      );
+    });
+  }
+
+  it('returns focus to the trigger when a tap on a focusable container moves focus after the list closed', async () => {
+    const user = userEvent.setup();
+    render(
+      <div tabIndex={-1} data-testid="container">
+        <MultiSelector
+          label="Fruits"
+          options={OPTIONS}
+          value={[]}
+          onChange={() => {}}
+        />
+      </div>,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    const container = screen.getByTestId('container');
+    // A busy device: the tap's lift closes the list, and the close's focus
+    // check runs, before the tap's compat mousedown moves focus.
+    fireEvent.pointerDown(container, {pointerType: 'touch', pointerId: 9});
+    fireEvent.pointerUp(container, {pointerType: 'touch', pointerId: 9});
+    closeByLightDismiss();
+    act(() => {
+      container.focus();
+    });
+    fireEvent.click(container, {detail: 1});
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+
+    expect(trigger).toHaveFocus();
+  });
+
   it('returns focus to the trigger after a press on a focusable container around the list', async () => {
     const user = userEvent.setup();
     render(
@@ -4201,8 +4339,10 @@ describe('MultiSelector light dismiss focus', () => {
     await user.click(
       screen.getByRole('option', {name: 'Banana', hidden: true}),
     );
-    // The press on the option moved focus to the container, and the list
-    // stays open.
+    // The press on the option keeps focus on the trigger. A press outside
+    // the rows then moves focus to the container, and the list stays open.
+    expect(trigger).toHaveFocus();
+    act(() => screen.getByTestId('container').focus());
     expect(screen.getByTestId('container')).toHaveFocus();
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
 
@@ -4333,6 +4473,10 @@ describe('MultiSelector light dismiss focus', () => {
     await user.click(
       screen.getByRole('option', {name: 'Banana', hidden: true}),
     );
+    // The press keeps focus on the trigger; a press outside the rows moves
+    // it to the container.
+    expect(trigger).toHaveFocus();
+    act(() => screen.getByTestId('container').focus());
     expect(screen.getByTestId('container')).toHaveFocus();
     const popover = document.querySelector('[popover]') as HTMLElement;
     act(() => {
@@ -4365,6 +4509,10 @@ describe('MultiSelector light dismiss focus', () => {
     await user.click(
       screen.getByRole('option', {name: 'Banana', hidden: true}),
     );
+    // The press keeps focus on the trigger; a press outside the rows moves
+    // it to the container.
+    expect(trigger).toHaveFocus();
+    act(() => screen.getByTestId('container').focus());
     expect(screen.getByTestId('container')).toHaveFocus();
     // The key moves focus from the container, so the list stays open.
     await user.tab();
@@ -5325,6 +5473,25 @@ describe('MultiSelector option actions (grid)', () => {
   ];
   beforeEach(() => {
     edit.mockClear();
+  });
+
+  it('lets a press on an action cell move focus to its control', async () => {
+    const user = userEvent.setup();
+    render(
+      <MultiSelector
+        label="Labels"
+        options={OPTIONS}
+        value={[]}
+        onChange={() => {}}
+      />,
+    );
+    await user.click(screen.getByRole('combobox'));
+    const editButton = screen.getByRole('button', {
+      name: 'Edit Bug',
+      hidden: true,
+    });
+    await user.click(editButton);
+    expect(editButton).toHaveFocus();
   });
 
   it('stays a listbox when no option carries an action, and action: null is none', async () => {

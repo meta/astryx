@@ -29,8 +29,15 @@ export const doc = {
       name: 'exportName',
       type: 'string | undefined',
       description:
-        'The export the set exposes the icon as, such as `Bin`; the set exports it as `<Name>Icon`. Omitted with `options.all`.',
-      required: false,
+        'The export the set exposes the icon as, such as `Bin`; the set exports it as `<Name>Icon`. Pass `undefined` with `options.all`.',
+      required: true,
+    },
+    {
+      name: 'options',
+      type: 'IconAddOptions',
+      description:
+        'Where the icon comes from and how it is added: the `options.*` fields below.',
+      required: true,
     },
     {
       name: 'options.from',
@@ -118,7 +125,7 @@ export const doc = {
     },
     {
       code: 'ERR_INVALID_ARGUMENT',
-      when: "the export is data rather than a component, a new meaning is named like an Astryx one, or the variant is not one the set declares, is the variant each icon's own export already draws, or is no look word of a library whose export names carry look words, or `id` starts with a digit",
+      when: "the export is data rather than a component, a new meaning is named like an Astryx one, or the variant is not one the set declares, is the look each icon's own export already draws, or is no look word of a library whose export names carry look words, or `id` starts with a digit",
     },
     {code: 'ERR_FILE_EXISTS', when: 'another icon already has the id'},
     {

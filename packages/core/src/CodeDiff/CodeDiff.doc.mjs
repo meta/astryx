@@ -152,7 +152,7 @@ export const docs = {
   onLineNumberClick={(ref) => startComment(ref.side, ref.lineNumber)}
   renderLineAnnotation={(ref) => {
     const thread = threads.get(\`\${ref.side}:\${ref.lineNumber}\`);
-    return thread ? <CommentThread thread={thread} /> : null;
+    return thread ? <CommentThread comment={thread} /> : null;
   }}
 />`,
     },

@@ -72,6 +72,12 @@ export const docs = {
       description:
         'StyleX styles for the view root. Must be a stylex.create() value, not an inline style object.',
     },
+    {
+      name: 'ref',
+      type: 'Ref<HTMLDivElement>',
+      description:
+        "Ref to the view's root element, also while it shows errorFallback.",
+    },
   ],
   usage: {
     description:

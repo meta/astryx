@@ -66,10 +66,6 @@
     "reason": "BottomSheetSwitcher owns no direction-sensitive visual or interaction. Its shared dialog spans both axes symmetrically; sheet handoff, close, swipe, and alignment motion use only the block axis; and it owns no directional glyph, inline ordering, horizontal scroll action, or arrow-key behavior. Each child BottomSheet retains its own independently verified logical layout."
   },
   {
-    "component": "charts/ChartAxis",
-    "reason": "ChartAxis renders Cartesian data coordinates on physical top, right, bottom, or left plot edges. Tick lines, labels, and value order stay tied to the data scale rather than reading direction; it owns no directional glyph, logical overlay, scroll, drag, or horizontal keyboard behavior."
-  },
-  {
     "component": "charts/ChartGrid",
     "reason": "ChartGrid renders direction-neutral horizontal and vertical Cartesian guide lines inside the plot. It owns no text, directional glyph, inline-axis ordering, overlay placement, scroll, drag, or keyboard behavior."
   },
@@ -94,12 +90,8 @@
     "reason": "The ThreeD documentation family renders Cartesian x/y/z data visualizations in SVG and WebGL. Its axes and pointer-drag rotation are physical data-space interactions that intentionally remain invariant across writing directions; it has no reading-order controls, inline-start/end placement, directional glyphs, or overlays to mirror."
   },
   {
-    "component": "core/Button",
-    "reason": "Button lays out icon, label, and end content in an inline flex row with logical gap and `paddingInline` only; its source carries no physical `left`/`right`, margin, padding, border, or inset anywhere, and the loading overlay is pinned with `insetInlineStart`/`insetInlineEnd`. Nothing is side-specific, nothing scrolls or drags, and the only positioned affordance is the disabled-reason tooltip, which sits on the block axis (above) rather than to a side. The icon slot mirrors with the flex row by construction, and the glyphs the stories use are non-directional. Verified by the audit's own detectors over every Button and IconButton story: D1 icon-mirror, D5 positional-mirror, and the decoration pass all returned N-A with zero not-RTL findings."
-  },
-  {
     "component": "core/IconButton",
-    "reason": "IconButton is a thin wrapper that renders Button with `isIconOnly`, adding no layout, no positioning, and no directional affordance of its own, so it inherits `core/Button`'s verification above exactly. Its single icon is centred in a square control, which has no reading direction to mirror."
+    "reason": "IconButton is a thin wrapper that renders Button with `isIconOnly`, adding no layout, no positioning, and no directional affordance of its own. Its single icon is centred in a square control, which has no reading direction to mirror."
   },
   {
     "component": "core/InfoTip",
@@ -379,8 +371,8 @@
     "reason": "EmojiPicker is a search field above CSS grids of emoji whose columns follow CSS direction, with sticky group headings and a footer preview in logical-property flex rows; its search glyph is radially symmetric. Its one direction-sensitive behavior, horizontal arrow keys, comes from core useGridFocus, which resolves direction per keydown with isRtlElement; that hook's RTL tests and EmojiPicker's own right-to-left keyboard test cover it, and no audit dimension measures keyboard direction."
   },
   {
-    "component": "lab/CommentPin",
-    "reason": "CommentPin sets its fixed 4px speech-bubble corner with the logical border-end-start-radius longhand (the other corners use logical longhands too), so it mirrors under RTL by construction, and switches transform origin from left-bottom to right-bottom. Absolute examples place the inline-start edge at the anchor and translate only on the block axis, so bottom-start placement mirrors without a physical inline offset. Its flex row, avatar overlap, and padding use logical properties; avatars and the numeric count have no directional glyph or keyboard semantics to reverse."
+    "component": "core/CommentPin",
+    "reason": "CommentPin sets its fixed 2px speech-bubble corner with the logical border-end-start-radius longhand (the other corners use logical longhands too), so it mirrors under RTL by construction, and switches transform origin from left-bottom to right-bottom. A pin in a margin column places its inline-start edge at the anchor and translates only on the block axis, so its bottom-start placement mirrors with the layout. A pin over a photo, which does not mirror, uses a physical anchor and moves back by its own width in RTL, so its bottom-start corner stays on the same spot of the photo (component:CommentPin AV2). Its flex row, avatar overlap, and padding use logical properties; avatars and the numeric count have no directional glyph or keyboard semantics to reverse."
   },
   {
     "component": "lab/CommentComposer",
@@ -464,6 +456,15 @@
       "apps/storybook/stories/VisuallyHidden.stories.tsx": "sha256:c163e87a911bc4d9413c86b24f9a6dc878a71fdab648bc4475a14b7305a9721e",
       "packages/core/src/VisuallyHidden/VisuallyHidden.tsx": "sha256:28385fc054e66d4b10ef30cef41954342dce9363d97a283b94ebcd765ef7b992",
       "packages/core/src/VisuallyHidden/index.ts": "sha256:e33d2b0f24e30a768df6b4347eddb0261157a57bb98018048ba60112f4134905"
+    }
+  },
+  {
+    "component": "core/Skeleton",
+    "reason": "Skeleton renders one childless, aria-hidden block sized by its width and height props. It has no text, icon, glyph, positioned part, control order, keyboard handling, scrolling or dragging. Its corner radius is the same on every corner, and its pulse changes only opacity, so nothing in it depends on the inline direction. Its stories lay blocks out in logical stacks with gap only.",
+    "evidence": {
+      "apps/storybook/stories/Skeleton.stories.tsx": "sha256:1a56f132f13cdadbd3935375abe42ead459b1a53d6a2259dcca799554a28d569",
+      "packages/core/src/Skeleton/Skeleton.tsx": "sha256:da844f0bd2eb3de8361fc272c26427c09a2fb53b314415fa8c78e4257694e279",
+      "packages/core/src/Skeleton/index.ts": "sha256:151b4088a3a984893e2a9b23cf37dfb3e8081cbc4a7824925d9186701e87f44f"
     }
   }
 ]

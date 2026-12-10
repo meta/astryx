@@ -12,6 +12,8 @@
  */
 
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import yaml from 'yaml';
 import {ungated} from './ci-pr-gate.mjs';
@@ -26,12 +28,14 @@ import {
   foundationChanges,
   hasFailure,
   ownerIdentity,
+  rankedVisualComponents,
   resolveTouchedScope,
   rtlResult,
   summaryMarkdown,
   visualResult,
   wideReport,
 } from './touched-components.mjs';
+import {sharedModules} from './a11y-pr-contracts.mjs';
 import {withoutCheckoutRetries} from './lib/checkout-retries.mjs';
 
 const ci = yaml.parse(
@@ -310,6 +314,24 @@ describe('wide changes', () => {
       /`ci:run-a11y` or `ci:run-rtl` to run the full suite/,
     );
   });
+
+  it('tells a wide pull request that its visual check runs, capped, and only accessibility and RTL skip (spec:AST-030 FR12)', () => {
+    const scope = owners(9);
+    const text = summaryMarkdown(
+      wideReport({
+        headSha: 'abc',
+        scope,
+        decision: decideWideChange(scope, []),
+      }),
+    );
+    expect(text).toContain(
+      'the accessibility and RTL checks did not run because',
+    );
+    expect(text).toContain(
+      'The visual check runs on its touched components, or every Core folder with a baseline story for a shared-style change, most affected first, up to 120 screenshots.',
+    );
+    expect(text).not.toContain('the touched-components check did not run');
+  });
 });
 
 describe('per-component results', () => {
@@ -431,8 +453,9 @@ describe('per-component results', () => {
         },
       ]),
     ).toEqual({result: 'fail', detail: 'RTL coverage-gap'});
-    // A verified-N/A reason that an applicable check now contradicts needs a
-    // new look when that check passes, and still fails when it fails.
+    // A verified-N/A reason that an applicable check now contradicts fails,
+    // whether that check passes or fails, until the entry is removed or
+    // replaced (architecture:rtl-audit-evidence OQ1, INV8).
     const stale = verdict => [
       {
         autoDiscovery: {
@@ -444,12 +467,12 @@ describe('per-component results', () => {
       },
     ];
     expect(rtlResult(button, stale('pass'))).toEqual({
-      result: 'reverify',
+      result: 'fail',
       detail: 'RTL stale-verified-na',
     });
     expect(rtlResult(button, stale('fail'))).toEqual({
       result: 'fail',
-      detail: '1 RTL check(s) failed',
+      detail: 'RTL stale-verified-na',
     });
     expect(rtlResult(button, [], 'failure').result).toBe('fail');
     expect(rtlResult(button, [], 'success').result).toBe('not-run');
@@ -602,10 +625,11 @@ describe('pr-touched-components routing', () => {
       ASTRYX_PR_BASE_SHA: '${{ github.event.pull_request.base.sha }}',
       ASTRYX_VISUAL_SCOPE: 'touched',
     });
-    // A scope with nothing to compare leaves no verdict instead of failing.
-    expect(check.run).toContain(
-      'planned no shots|no stable visual representative',
-    );
+    // Only exit 3, a scope with nothing to capture, leaves no verdict; any
+    // other failure fails the check (spec:AST-030 FR12).
+    expect(check.run).toContain('3) rm -f .visual-run/verdict.json ;;');
+    expect(check.run).not.toContain('planned no shots');
+    expect(check.run).not.toMatch(/^\s*1\)/m);
   });
 
   it('reads the accessibility baseline from the head that built the audited Storybook', () => {
@@ -734,7 +758,7 @@ describe('pr-component-a11y-contracts routing', () => {
     "Run the touched components' accessibility contracts",
   );
   const ran =
-    "steps.touched.outputs.contract_owners != '' || steps.specs.outputs.has_specs == 'true'";
+    "steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true'";
 
   it('starts after the Storybook build, beside the test owners, never after pr-visual or the touched check', () => {
     expect(contracts.needs).toEqual([
@@ -897,7 +921,7 @@ describe('pr-component-a11y-contracts routing', () => {
       'git show "$WORKFLOW_SHA:.github/scripts/a11y-pr-contracts.mjs" > "$runner"',
     );
     expect(runStep.run).toContain(
-      'node "$runner" --changed-only "$SPECS_PATH" --changed-files "$FILES_PATH" --owned-by "$OWNERS" --dependents-of "$FOLDERS"',
+      'node "$runner" --changed-only "$SPECS_PATH" --changed-files "$FILES_PATH" --owned-by "$OWNERS" --dependents-of "$FOLDERS" --shared-modules "$SHARED"',
     );
     // Every changed path, not only the changed specs: a change in a
     // component folder owns that folder's specs.
@@ -911,6 +935,9 @@ describe('pr-component-a11y-contracts routing', () => {
     );
     expect(runStep.env.FOLDERS).toBe(
       '${{ steps.touched.outputs.contract_folders }}',
+    );
+    expect(runStep.env.SHARED).toBe(
+      '${{ steps.touched.outputs.contract_shared }}',
     );
     expect(runStep.env.A11Y_CONTRACT_WORKERS).toBe(4);
     expect(runStep.env.WORKFLOW_SHA).toBe('${{ github.sha }}');
@@ -1086,11 +1113,111 @@ describe('the audit of changed stories no other audit covers', () => {
       );
       expect(outputs.wide_change).toBe('true');
       expect(outputs.has_components).toBe('false');
+      // The visual check still runs, within its cap (spec:AST-030 FR12).
+      expect(outputs.visual_shot_cap).toBe('120');
       expect(outputs.contract_owners.split(',')).toEqual([...owners].sort());
       expect(outputs.contract_folders.split(',')).toContain('core/Spinner');
       expect(outputs.contract_folders.split(',')).toContain('lab/Schedule');
     } finally {
       fs.rmSync(dir, {recursive: true, force: true});
     }
+  });
+});
+
+describe('rankedVisualComponents (spec:AST-030 FR12)', () => {
+  const narrow = {wideChange: false, foundations: []};
+  it('ranks the touched components by how many changed files name them, then by name', () => {
+    const files = [
+      'packages/core/src/Table/Table.tsx',
+      'packages/core/src/Table/TableRow.tsx',
+      'packages/core/src/Button/Button.tsx',
+      'packages/core/src/Avatar/Avatar.tsx',
+    ];
+    expect(
+      rankedVisualComponents(
+        {visualComponents: ['Avatar', 'Button', 'Table', 'Card']},
+        files,
+        {wideChange: true, foundations: []},
+        {},
+      ),
+    ).toEqual(['Table', 'Avatar', 'Button', 'Card']);
+  });
+
+  it('checks every Core component folder with a baseline story when a foundation changes, and only the touched ones otherwise', () => {
+    // Shaped like the committed baseline manifest: a story id, no component.
+    const shots = {
+      'core-badge--a__neutral-light': {
+        storyId: 'core-badge--a',
+        packageName: '@astryxdesign/core',
+      },
+      'core-forms-avatar--b__neutral-light': {
+        storyId: 'core-forms-avatar--b',
+        packageName: '@astryxdesign/core',
+      },
+      'richtext-editor--a__neutral-light': {
+        storyId: 'richtext-editor--a',
+        packageName: '@astryxdesign/richtext',
+      },
+    };
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ranked-visual-'));
+    try {
+      for (const folder of ['Avatar', 'Badge', 'Card', 'hooks'])
+        fs.mkdirSync(path.join(root, 'packages/core/src', folder), {
+          recursive: true,
+        });
+      const files = ['packages/core/src/theme/tokens.stylex.ts'];
+      expect(
+        rankedVisualComponents(
+          {visualComponents: []},
+          files,
+          {wideChange: true, foundations: files},
+          shots,
+          root,
+        ),
+      ).toEqual(['Avatar', 'Badge']);
+      expect(
+        rankedVisualComponents(
+          {visualComponents: ['Badge']},
+          [],
+          narrow,
+          shots,
+          root,
+        ),
+      ).toEqual(['Badge']);
+    } finally {
+      fs.rmSync(root, {recursive: true, force: true});
+    }
+  });
+});
+
+describe('sharedModules (spec:AST-030 FR12)', () => {
+  it('lists changed hooks and utils that components import, never a test, story, doc or declaration', () => {
+    expect(
+      sharedModules([
+        'packages/core/src/hooks/useAnnounce.ts',
+        'packages/core/src/utils/clamp.tsx',
+        'packages/core/src/hooks/__tests__/useAnnounce.test.ts',
+        'packages/core/src/utils/clamp.stories.tsx',
+        'packages/core/src/utils/clamp.doc.mjs',
+        'packages/core/src/hooks/useAnnounce.a11y.chromium.spec.ts',
+        'packages/core/src/utils/types.d.ts',
+        'packages/core/src/hooks/useThing.d.mts',
+        'packages/core/src/utils/types.d.cts',
+        'packages/core/src/utils/theme.d.css.ts',
+        'packages/core/src/Button/Button.tsx',
+        'packages/lab/src/hooks/useLab.ts',
+      ]),
+    ).toEqual([
+      'packages/core/src/hooks/useAnnounce.ts',
+      'packages/core/src/utils/clamp.tsx',
+    ]);
+  });
+
+  it('gives the contract job the shared modules as their own output', () => {
+    const source = fs.readFileSync(
+      new URL('./touched-components.mjs', import.meta.url),
+      'utf8',
+    );
+    expect(source).toContain("contract_shared: sharedModules(files).join(',')");
   });
 });

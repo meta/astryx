@@ -476,6 +476,9 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
   const runSearch = useCallback(
     (query: string) => {
       searchSource.cancel?.();
+      // A new search ends every search that still waits, so their
+      // transitions settle.
+      abandonSearches(abandonSearchesRef.current);
       const version = ++searchVersionRef.current;
       // A highlight belongs to the query that created it. Clear it before any
       // optimistic narrowing so aria-activedescendant never shifts to a
@@ -586,13 +589,10 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
   const runSearchRef = useRef(runSearch);
   runSearchRef.current = runSearch;
 
-  // Ends the searches still waiting when the palette unmounts, so no
-  // transition it started stays pending.
-  useEffect(() => endPendingSearches, [endPendingSearches]);
-
   // Syncs the caller's search source with the open palette. Opening runs the
   // bootstrap; a new source while open runs the shown query again. Cleanup
-  // cancels the source's pending request when it is replaced or closed.
+  // ends the waiting searches, open or closed. No transition from this palette
+  // then stays pending after a new source or an unmount.
   const openSourceRef = useRef<SearchSource<T> | null>(null);
   useEffect(() => {
     if (!isOpen) {
@@ -600,13 +600,18 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
       // A close the app makes ends the waiting searches too, as handleClose
       // does for the palette's own closes.
       endPendingSearches();
-      return;
+      // Slot content can start a search while the palette is closed. This
+      // cleanup ends it at the next source, at open or at unmount.
+      return endPendingSearches;
     }
     const isNewSourceWhileOpen =
       openSourceRef.current !== null && openSourceRef.current !== searchSource;
     openSourceRef.current = searchSource;
     runSearchRef.current(isNewSourceWhileOpen ? currentQueryRef.current : '');
-    return () => searchSource.cancel?.();
+    return () => {
+      searchSource.cancel?.();
+      endPendingSearches();
+    };
   }, [isOpen, searchSource, endPendingSearches]);
 
   // Wrap combobox's onKeyDown to preserve inline-preview Escape handling and

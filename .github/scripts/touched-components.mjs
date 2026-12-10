@@ -6,14 +6,14 @@
  *   report and RTL reports a touched-components run wrote
  * @output `scope`: GitHub step outputs naming what each suite audits.
  *   `report`: touched-components.json, one row per touched component with a
- *   pass/fail/changed/reverify/not-run result for each suite (reverify: an
- *   applicable RTL check contradicts a verified-N/A reason, and every
- *   applicable check passes), for the pull-request
+ *   pass/fail/changed/not-run result for each suite, for the pull-request
  *   comment; a step summary; exit 1 when visual or accessibility failed
  *   (RTL findings are soft, as in pr-rtl).
- * @position Default pull-request check (spec:AST-030 FR12). It audits only the
- *   components a change touches and never widens to a full suite; full suites
- *   run behind their `ci:run-<suite>` labels and in the release check.
+ * @position Default pull-request check (spec:AST-030 FR12). It audits the
+ *   components a change touches (for a wide change's visual part, every Core
+ *   folder with a baseline story when a shared style changed) and never widens
+ *   to a full suite; full suites run behind their `ci:run-<suite>` labels and
+ *   in the release check.
  */
 
 import fs from 'node:fs';
@@ -21,6 +21,8 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {createRequire} from 'node:module';
 import {changedFolderMembers} from './a11y-pr-scope.mjs';
+import {sharedModules} from './a11y-pr-contracts.mjs';
+import {WIDE_SHOT_CAP} from './visual-gate/lib/blocking.mjs';
 
 const require = createRequire(import.meta.url);
 const {diffAgainstBaseline} = require('./lib/a11y-baseline.js');
@@ -31,8 +33,9 @@ const SUITES = ['visual', 'a11y', 'rtl'];
  * The most components the default check audits. Over the merged pull requests
  * of the two weeks before this check, a pull request that touched components
  * touched one at the median, two at the 90th percentile and three at the
- * 95th; 2.1% touched more than five. A wider change is a wide change: the
- * full suites behind the ci:run-<suite> labels are the check for it.
+ * 95th; 2.1% touched more than five. A wider change is a wide change: its
+ * accessibility and RTL checks are the full suites behind the ci:run-<suite>
+ * labels, and its visual check runs within WIDE_SHOT_CAP shots.
  */
 export const MAX_TOUCHED_COMPONENTS = 5;
 
@@ -65,9 +68,10 @@ export function foundationChanges(files) {
 }
 
 /**
- * Whether the default check runs: at most MAX_TOUCHED_COMPONENTS touched
- * component folders and no foundation changed. A wide change skips it;
- * nothing starts a full suite on its own. Folders are counted, as the
+ * Whether a change is wide: more than MAX_TOUCHED_COMPONENTS touched component
+ * folders, or a foundation change. A wide change skips the touched
+ * accessibility and RTL checks, and its visual check runs within WIDE_SHOT_CAP
+ * shots; nothing starts a full suite on its own. Folders are counted, as the
  * threshold's data counted them, so one change inside a multi-component
  * folder such as Chat is one component.
  */
@@ -80,6 +84,56 @@ export function decideWideChange(scope, files) {
     wideChange:
       componentCount > MAX_TOUCHED_COMPONENTS || foundations.length > 0,
   };
+}
+
+/**
+ * The components the visual check covers, most affected first: for a wide
+ * change, the touched components with a baseline shot, or every Core component
+ * with one when a foundation changed; ranked by how many changed files name
+ * the component (its folder or a file named for it), then by name. A shared
+ * style reaches every Core component folder with a baseline shot; the baseline
+ * manifest names each shot's story, not its component, so a folder counts when
+ * a Core story id ends in its name, as withVisualBaseline reads it. A wide
+ * change is checked within WIDE_SHOT_CAP shots in this order
+ * (spec:AST-030 FR12).
+ * @param {{visualComponents: string[]}} scope
+ * @param {string[]} files
+ * @param {{wideChange: boolean, foundations: string[]}} decision
+ * @param {Record<string, any> | undefined} baselineShots
+ * @param {string} [repoRoot]
+ */
+export function rankedVisualComponents(
+  scope,
+  files,
+  decision,
+  baselineShots,
+  repoRoot = process.cwd(),
+) {
+  let names = scope.visualComponents;
+  if (decision.wideChange && decision.foundations.length > 0) {
+    const src = path.join(repoRoot, 'packages/core/src');
+    const folders = fs.existsSync(src)
+      ? fs
+          .readdirSync(src, {withFileTypes: true})
+          .filter(entry => entry.isDirectory() && /^[A-Z]/.test(entry.name))
+          .map(entry => entry.name)
+      : [];
+    names = [
+      ...scope.visualComponents,
+      ...withVisualBaseline({visualComponents: folders}, baselineShots)
+        .visualComponents,
+    ];
+  }
+  const weight = name =>
+    files.filter(
+      file =>
+        file.includes(`/${name}/`) ||
+        path.basename(file).startsWith(`${name}.`),
+    ).length;
+  return [...new Set(names)]
+    .map(name => ({name, weight: weight(name)}))
+    .sort((a, b) => b.weight - a.weight || a.name.localeCompare(b.name))
+    .map(entry => entry.name);
 }
 
 /** `core/Button` → its package and name. */
@@ -364,15 +418,10 @@ export function rtlResult(identity, reports, stepOutcome = null) {
   if (coverage?.status === 'coverage-gap') {
     return {result: 'fail', detail: 'RTL coverage-gap'};
   }
-  // A verified-N/A reason that an applicable check now contradicts needs a new
-  // look when every applicable check passes; a failing check still fails.
+  // A verified-N/A reason that an applicable check now contradicts fails until
+  // the entry is removed or replaced, even when that check passes.
   if (coverage?.status === 'stale-verified-na') {
-    const failing = mine.filter(
-      result => result.verdict !== 'pass' && result.verdict !== 'N-A',
-    );
-    return failing.length > 0
-      ? {result: 'fail', detail: `${failing.length} RTL check(s) failed`}
-      : {result: 'reverify', detail: 'RTL stale-verified-na'};
+    return {result: 'fail', detail: 'RTL stale-verified-na'};
   }
   if (mine.length === 0) {
     return stepOutcome === 'failure'
@@ -530,7 +579,7 @@ export function summaryMarkdown(report) {
       report.foundations?.length > 0
         ? `it changes shared styles (${report.foundations.join(', ')})`
         : `it touches ${report.componentCount} components (more than ${MAX_TOUCHED_COMPONENTS})`;
-    return `### Touched components\n\nWide change (${report.componentCount} components): the touched-components check did not run because ${reason}. Each label runs only its own full suite: \`ci:run-visual\` for Visual, \`ci:run-a11y\` for Accessibility, \`ci:run-rtl\` for RTL.\n`;
+    return `### Touched components\n\nWide change (${report.componentCount} components): the accessibility and RTL checks did not run because ${reason}. The visual check runs on its touched components, or every Core folder with a baseline story for a shared-style change, most affected first, up to ${WIDE_SHOT_CAP} screenshots. Each label runs only its own full suite: \`ci:run-visual\` for Visual, \`ci:run-a11y\` for Accessibility, \`ci:run-rtl\` for RTL.\n`;
   }
   if (report.components.length === 0) {
     return '### Touched components\n\nNo component changed.\n';
@@ -575,10 +624,12 @@ export function main(argv = process.argv.slice(2)) {
   const analysis = readJson(arg(argv, 'analysis')) ?? {};
   const baselinePath = arg(argv, 'baseline-manifest');
   const resolved = resolveTouchedScope(analysis);
+  const baselineShots =
+    baselinePath == null ? undefined : readJson(baselinePath)?.shots;
   const scope =
     baselinePath == null
       ? resolved
-      : withVisualBaseline(resolved, readJson(baselinePath)?.shots);
+      : withVisualBaseline(resolved, baselineShots);
   if (command === 'scope') {
     const filesPath = arg(argv, 'files');
     const files =
@@ -617,13 +668,20 @@ export function main(argv = process.argv.slice(2)) {
       // A changed story no other audit covers is audited on its own (FR12),
       // wide change or not.
       changed_stories: String(files.some(file => STORY_FILE.test(file))),
-      visual_components: scope.visualComponents.join(','),
+      visual_components: rankedVisualComponents(
+        scope,
+        files,
+        decision,
+        baselineShots,
+      ).join(','),
+      visual_shot_cap: decision.wideChange ? String(WIDE_SHOT_CAP) : '',
       a11y_owners: scope.a11yOwners.join(','),
       // The contract job runs the touched components' own specs, and those of
       // the folders that render them, wide change or not, inside its own
       // budget (spec:AST-030 FR12).
       contract_owners: scope.touched.join(','),
       contract_folders: scope.folders.join(','),
+      contract_shared: sharedModules(files).join(','),
       rtl_packages: Object.keys(scope.rtlOwnersByPackage).join(','),
       rtl_owners: scope.touched.join(','),
     });

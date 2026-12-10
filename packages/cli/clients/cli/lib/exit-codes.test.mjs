@@ -109,4 +109,18 @@ describe('command exit codes', () => {
       );
     }
   });
+  it('an extra argument fails with ERR_INVALID_ARGUMENT, and a group still names its subcommands', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-exit-extra-'));
+    try {
+      for (const args of [['manifest', 'extra'], ['hook', 'useFocusTrap', 'extra'], ['build', 'analytics', 'dashboard']]) {
+        const run = await runCli([...args, '--json'], {cwd: dir});
+        expect(run.status, args.join(' ')).toBe(1);
+        expect(JSON.parse(run.stdout).code, args.join(' ')).toBe('ERR_INVALID_ARGUMENT');
+      }
+      const group = await runCli(['theme', 'bogus', '--json'], {cwd: dir});
+      expect(JSON.parse(group.stdout).code).toBe('ERR_UNKNOWN_SUBCOMMAND');
+    } finally {
+      fs.rmSync(dir, {recursive: true, force: true});
+    }
+  });
 });

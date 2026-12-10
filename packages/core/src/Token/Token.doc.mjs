@@ -23,7 +23,7 @@ export const docs = {
     {
       name: 'color',
       type: "'default' | 'red' | 'orange' | 'yellow' | 'green' | 'teal' | 'cyan' | 'blue' | 'purple' | 'pink' | 'gray'",
-      description: 'Color variant of the token.',
+      description: 'Color variant of the token. Themes can add colors by augmenting the TokenColorMap interface from @astryxdesign/core/Token.',
       default: "'default'",
     },
     {
@@ -55,7 +55,7 @@ export const docs = {
       name: 'href',
       type: 'string',
       description:
-        'Link URL. When provided, the token renders as an <a> element. The destination follows the shared navigation rule described on the Link `href` prop.',
+        'Link URL. When provided, the token renders as an <a> element. With onRemove, the root is a <span> that holds the link and the remove button as siblings. A disabled Token that has onClick, or that is a Popover trigger, renders a button instead of a link. The destination follows the shared navigation rule described on the Link `href` prop.',
     },
     {
       name: 'description',
@@ -133,7 +133,7 @@ export const docsZh = {
     {
       name: 'color',
       type: "'default' | 'red' | 'orange' | 'yellow' | 'green' | 'teal' | 'cyan' | 'blue' | 'purple' | 'pink' | 'gray'",
-      description: '标记的颜色变体。',
+      description: '标记的颜色变体。主题可以通过扩展 @astryxdesign/core/Token 中的 TokenColorMap 接口来添加颜色。',
       default: "'default'",
     },
     {
@@ -164,7 +164,7 @@ export const docsZh = {
       name: 'href',
       type: 'string',
       description:
-        '链接 URL。提供时，标记渲染为 <a> 元素。',
+        '链接 URL。提供时，标记渲染为 <a> 元素。同时提供 onRemove 时，根元素是 <span>，链接和移除按钮是其中的同级元素。禁用且提供 onClick 或作为 Popover 触发器的标记会渲染按钮而不是链接。',
     },
     {
       name: 'description',
@@ -239,12 +239,12 @@ export const docsDense = {
   propDescriptions: {
     label: 'Text label inside token.',
     size: "Token size; 'sm', 'md', or 'lg'.",
-    color: 'Color variant of token.',
+    color: 'Color variant of token. Themes add colors by augmenting TokenColorMap from @astryxdesign/core/Token.',
     icon: 'Optional icon before label.',
     isDisabled: 'Reduces opacity, blocks interactions.',
     onRemove: 'Fired on remove button click. Renders X button when provided.',
     onClick: 'Click handler. Renders <span> w/ invisible <button> inside for a11y.',
-    href: 'Link URL. Renders as <a> element. Follows the shared navigation rule (see Link href).',
+    href: 'Link URL. Renders as <a> element; w/ onRemove the root is a <span> holding link + remove btn as siblings; disabled w/ onClick or as a Popover trigger renders a button, no link. Follows the shared navigation rule (see Link href).',
     description: 'A11y description via aria-description on root.',
     endContent: 'Content after label, before remove button.',
     isLabelHidden: 'Visually hides label w/ screen-reader-only clip; stays accessible.',

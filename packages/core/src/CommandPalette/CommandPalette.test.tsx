@@ -13,6 +13,7 @@ import userEvent from '@testing-library/user-event';
 import {Component, useState, type ReactNode} from 'react';
 import {CommandPalette} from './CommandPalette';
 import {CommandPaletteInput} from './CommandPaletteInput';
+import {useCommandPaletteContext} from './CommandPaletteContext';
 import {getFocusableElements} from '../hooks/useFocusTrap';
 import {useLayerDismissal} from '../Layer/useLayerDismissal';
 import {createStaticSource} from '@astryxdesign/core/Typeahead';
@@ -796,6 +797,92 @@ describe('CommandPalette', () => {
     );
   });
 
+  it('ends a search started while closed when it unmounts, so a later palette still settles its own', async () => {
+    // A closed palette keeps its content mounted, so slot content can start
+    // a search through the context.
+    const waiting: SearchSource = {
+      bootstrap: () => [],
+      async search(): Promise<SearchableItem[]> {
+        return new Promise<SearchableItem[]>(() => {});
+      },
+    };
+    function SearchWhileClosed() {
+      const ctx = useCommandPaletteContext();
+      return (
+        <button
+          type="button"
+          onClick={() => {
+            void ctx?.setSearch('a');
+          }}>
+          Search while closed
+        </button>
+      );
+    }
+    const first = render(
+      <CommandPalette
+        isOpen={false}
+        onOpenChange={() => {}}
+        searchSource={waiting}
+        input={<SearchWhileClosed />}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole('button', {name: 'Search while closed', hidden: true}),
+    );
+    first.unmount();
+
+    render(
+      <CommandPalette
+        isOpen={true}
+        onOpenChange={() => {}}
+        searchSource={createStaticSource([{id: 'git-add', label: 'git add'}])}
+      />,
+    );
+    fireEvent.change(screen.getByRole('combobox'), {target: {value: 'git'}});
+    expect(
+      await screen.findByRole('option', {name: 'git add'}),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(document.querySelector('.astryx-spinner')).toBeNull(),
+    );
+  });
+
+  it('ends the waiting searches of a source it replaces while open, so the new source settles', async () => {
+    // A search left waiting on the old source would hold the new source's
+    // results, because React keeps a transition's updates while an earlier
+    // async transition is in flight.
+    const waiting: SearchSource = {
+      bootstrap: () => [],
+      async search(): Promise<SearchableItem[]> {
+        return new Promise<SearchableItem[]>(() => {});
+      },
+    };
+    const {rerender} = render(
+      <CommandPalette
+        isOpen={true}
+        onOpenChange={() => {}}
+        searchSource={waiting}
+      />,
+    );
+    fireEvent.change(screen.getByRole('combobox'), {target: {value: 'git'}});
+    await waitFor(() =>
+      expect(document.querySelector('.astryx-spinner')).not.toBeNull(),
+    );
+    rerender(
+      <CommandPalette
+        isOpen={true}
+        onOpenChange={() => {}}
+        searchSource={createStaticSource([{id: 'git-add', label: 'git add'}])}
+      />,
+    );
+    expect(
+      await screen.findByRole('option', {name: 'git add'}),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(document.querySelector('.astryx-spinner')).toBeNull(),
+    );
+  });
+
   it('does not move the highlight while typing in the search input', async () => {
     // The palette's input already filters; letting the shared combobox
     // typeahead also chase prefixes would drag the highlight — and Enter —
@@ -1262,6 +1349,32 @@ describe('CommandPalette', () => {
       expect(await screen.findByText('About')).toBeInTheDocument();
       expect(screen.getByRole('combobox')).toHaveValue('ab');
       expect(screen.queryByText('No results')).not.toBeInTheDocument();
+      expect(spinner()).not.toBeInTheDocument();
+    });
+
+    it('stops being busy when the current query settles while a superseded one still waits', async () => {
+      const pending = new Map<string, (items: SearchableItem[]) => void>();
+      renderInsideBoundary({
+        bootstrap: () => [],
+        search: async query =>
+          new Promise<SearchableItem[]>(resolve => {
+            pending.set(query, resolve);
+          }),
+      });
+
+      const input = screen.getByRole('combobox');
+      fireEvent.change(input, {target: {value: 'a'}});
+      await waitFor(() => expect(pending.has('a')).toBe(true));
+      fireEvent.change(input, {target: {value: 'ab'}});
+      await waitFor(() => expect(pending.has('ab')).toBe(true));
+
+      // Only the current query answers; the superseded one never does.
+      await act(async () => {
+        pending.get('ab')?.([{id: 'about', label: 'About'}]);
+      });
+
+      expect(await screen.findByText('About')).toBeInTheDocument();
+      expect(screen.getByRole('combobox')).toHaveValue('ab');
       expect(spinner()).not.toBeInTheDocument();
     });
   });
