@@ -602,6 +602,10 @@
       "status": "allowed",
       "reason": "A memo cache; a second cache per copy changes no result."
     },
+    "packages/lab/src/IconNext/glyphComponent.tsx:cache": {
+      "status": "allowed",
+      "reason": "A memo cache of drawn glyph components for one copy; a second cache per copy draws the same SVG, and no copy compares components with another."
+    },
     "packages/lab/src/LineClamp/LineClamp.tsx:deferredSyncs": {
       "status": "open",
       "group": "triage"
