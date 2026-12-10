@@ -276,7 +276,8 @@ export function render(
   }
   let svg: string;
   if (pixelGrid) {
-    const m = glyph.variants[variant];
+    // A coloring has no surfaces: the pixel grid draws its base master.
+    const m = glyph.variants[coloringBase(glyph, variant) ?? variant];
     const px = pixelate(m && 'surfaces' in m ? m : {surfaces: []}, {
       grid: pixelGrid,
       stroke: 2 + 2 * delta,

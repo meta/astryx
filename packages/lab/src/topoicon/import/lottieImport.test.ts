@@ -137,6 +137,20 @@ describe('Lottie import', () => {
     );
   });
 
+  it('writes only finite positive numbers for the view box and size', () => {
+    const hostile = {
+      ...load('heart'),
+      w: '24" onload="x' as unknown as number,
+      h: -5,
+    };
+    const svg = compile(hostile, {
+      name: 'h',
+      size: '1" onload="y' as unknown as number,
+    }).svg;
+    expect(svg).toContain('viewBox="0 0 24 24" width="24" height="24"');
+    expect(svg).not.toContain('onload');
+  });
+
   it('a segment stops at its end, at the current speed', () => {
     vi.useFakeTimers();
     const {el, anim, tick} = fakeElement();
