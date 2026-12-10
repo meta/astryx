@@ -846,5 +846,6 @@ export const docsDense = {
       'class name for the visual control box; same target as controlXstyle',
     controlStyle:
       'inline styles for the visual control box; same target as controlXstyle',
+    width: 'field width: number=px, string as-is (e.g. "100%"); sizes label+control+status together',
   },
 };

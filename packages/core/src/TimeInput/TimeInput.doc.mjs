@@ -194,7 +194,7 @@ export const docs = {
     {
       name: 'hasSeconds',
       type: 'boolean',
-      description: 'Includes seconds in the time display and parsing.',
+      description: 'Includes seconds in the time display and parsing. presentation="native" keeps the browser/OS time control, which takes no seconds, so seconds cannot be entered there.',
       default: 'false',
     },
     {
@@ -427,7 +427,7 @@ export const docsZh = {
     {
       name: 'hasSeconds',
       type: 'boolean',
-      description: '在时间显示和解析中包含秒。',
+      description: '在时间显示和解析中包含秒。presentation="native" 保留浏览器/操作系统时间控件，该控件不接受秒，因此无法输入秒。',
       default: 'false',
     },
     {
@@ -542,6 +542,8 @@ export const docsZh = {
       type: 'CSSProperties',
       description: '可见控件框的内联样式，作用目标同 controlXstyle。',
     },
+    {name: 'hasAutoFocus', type: 'boolean', description: '挂载时自动聚焦输入框。', default: 'false'},
+    {name: 'width', type: 'SizeValue', description: '字段宽度（数字为像素，字符串原样使用，如 "100%"）。设置整个字段（标签、控件和状态）的宽度，使三者保持对齐。'},
   ],
   theming: {
     targets: [
@@ -716,7 +718,7 @@ export const docsDense = {
       'Loading state w/ spinner. Typed field stays editable; bottom-sheet surface locks (aria-disabled, no sheet, no clear button).',
     min: 'Min selectable time in ISO format. Out-of-range rejected.',
     max: 'Max selectable time in ISO format. Out-of-range rejected.',
-    hasSeconds: 'Includes seconds in display+parsing.',
+    hasSeconds: 'Includes seconds in display+parsing; presentation="native" keeps the native time control, so no seconds there.',
     hasClear:
       'Shows clear button when value set+not disabled (bottom-sheet: also hidden while loading).',
     hourFormat:
@@ -752,5 +754,6 @@ export const docsDense = {
       'class name for the visual control box; same target as controlXstyle',
     controlStyle:
       'inline styles for the visual control box; same target as controlXstyle',
+    width: 'field width: number=px, string as-is (e.g. "100%"); sizes label+control+status together',
   },
 };

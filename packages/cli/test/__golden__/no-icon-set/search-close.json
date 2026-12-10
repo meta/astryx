@@ -3,7 +3,7 @@
   "type": "search",
   "data": {
     "query": "close",
-    "matchCount": 60,
+    "matchCount": 61,
     "results": [
       {
         "domain": "hook",
@@ -148,7 +148,7 @@
         "score": "<text>",
         "reason": "<text>",
         "description": "<text>",
-        "import": "@astryxdesign/core/hooks",
+        "import": "@astryxdesign/core/AlertDialog",
         "command": "astryx hook useImperativeAlertDialog",
         "mentions": []
       },
@@ -159,7 +159,7 @@
         "score": "<text>",
         "reason": "<text>",
         "description": "<text>",
-        "import": "@astryxdesign/core/hooks",
+        "import": "@astryxdesign/core/Dialog",
         "command": "astryx hook useImperativeDialog",
         "mentions": []
       },
