@@ -279,12 +279,14 @@ anatomy-theming map.
   shown only by color and an icon (WCAG 2.2 3.3.1), the color-only `detached` status without a message (WCAG 2.2 1.4.1),
   and the grouped description reference that `component:TextInput` records
   apply here.
-- **Rejected-entry submission (FR18).** The field also handles a validation
+- **Rejected-entry submission (FR18).** After an app's own
+  `setCustomValidity()` call on the input, the input reports what the app set
+  until the field's message next changes. The field also handles a validation
   that follows a script `click()` on a submit button, or that script runs in
   the task of an Enter that starts no submission, and an input that joins its
   form after it mounts is not judged at the `submit` event unless another
-  NumberInput or TimeInput mounted in that form (`spec:AST-120` FR2 and FR3
-  gaps).
+  NumberInput or TimeInput mounted in that form and is still in it
+  (`spec:AST-120` FR1, FR2, and FR3 gaps).
 - **Stepper icon key.** The steppers resolve their icon through the
   `numberInput:stepperDown` extension key rather than the component-slot model,
   the known deviation `architecture:icon-resolution-and-component-slots` names;
