@@ -314,10 +314,9 @@ describe('built-color-scheme', () => {
   it('passes when the root rule follows a @charset statement', () => {
     write({
       'dist/assets/index.css':
-        '@charset "UTF-8";' +
+        '@charset "UTF-8";:root{color-scheme:light dark}' +
         LIGHT_DARK_CSS +
-        CORE_CSS +
-        ':root{color-scheme:light dark}',
+        CORE_CSS,
     });
     expect(check('dist').scheme?.status).toBe('pass');
   });
@@ -336,7 +335,9 @@ describe('built-color-scheme', () => {
       'dist/index.html':
         '<!doctype html><style>:root{color-scheme:light dark}</style>',
       'dist/assets/index.css':
-        '@layer astryx-base{.x1a{display:flex}.x{background:var(--lightningcss-light, #fff) var(--lightningcss-dark, #000)}}',
+        '@layer astryx-base{.x1a{display:flex}.x{background:var(--lightningcss-light, #fff) var(--lightningcss-dark, #000)}}' +
+        'html[data-theme="light"]{color-scheme:light;--lightningcss-light:#fff;--lightningcss-dark:#000}' +
+        'html[data-theme="dark"]{color-scheme:dark;--lightningcss-light:#fff;--lightningcss-dark:#000}',
     });
     expect(check('dist').scheme?.status).toBe('warn');
   });
@@ -344,7 +345,31 @@ describe('built-color-scheme', () => {
   it('passes when a root rule sets the lowered toggles', () => {
     write({
       'dist/assets/index.css':
-        '@layer astryx-base{.x1a{display:flex}.x{background:var(--lightningcss-light, #fff) var(--lightningcss-dark, #000)}}:root{color-scheme:light dark;--lightningcss-light:#fff;--lightningcss-dark:#000}',
+        '@layer astryx-base{.x1a{display:flex}.x{background:var(--lightningcss-light, #fff) var(--lightningcss-dark, #000)}}' +
+        'html[data-theme="light"]{color-scheme:light;--lightningcss-light:#fff;--lightningcss-dark:#000}' +
+        'html[data-theme="dark"]{color-scheme:dark;--lightningcss-light:#fff;--lightningcss-dark:#000}' +
+        ':root{color-scheme:light dark;--lightningcss-light:#fff;--lightningcss-dark:#000}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+  });
+  it('passes on a root declaration after a statement in a page style element', () => {
+    write({
+      'dist/index.html':
+        '<!doctype html><style>@import "x.css";:root{color-scheme:light dark}</style>',
+      'dist/assets/index.css': LIGHT_DARK_CSS + CORE_CSS,
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+  });
+
+  it('passes on a qualified root selector', () => {
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS + CORE_CSS + 'html.app{color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS + CORE_CSS + ':root:has(body){color-scheme:light dark}',
     });
     expect(check('dist').scheme?.status).toBe('pass');
   });

@@ -19,7 +19,8 @@
  *   no rule in a built stylesheet or a page's `<style>` declares
  *   `color-scheme: light dark` on `html` or `:root`; left out when no built
  *   style
- *   uses either. `built-astryx-purity`: warns with the
+ *   uses either. Lowered output passes only when that rule also sets
+ *   `--lightningcss-light`. `built-astryx-purity`: warns with the
  *   findings of the source check in `astryx docs is-my-code-good` (raw
  *   elements Astryx has a component for, raw SVG and icon-library icons,
  *   inline styles, classes, StyleX declarations and imported stylesheets,
@@ -41,6 +42,7 @@ import {
   resolveBuiltPath,
 } from './_adapter.mjs';
 import {formatCliCommand} from '../../foundation/env/package-manager.mjs';
+import {splitSelectors} from '../../foundation/render/css-cut.mjs';
 import {babelParse as parseModule} from '../../foundation/runtime/lazy-dependencies.mjs';
 import {compareText} from '../../foundation/text/compare-text.mjs';
 import * as path from 'node:path';
@@ -279,8 +281,8 @@ const ICON_PACKAGES = [
  *   or page declares `color-scheme: light dark` on `html` or `:root`
  * @property {string[]} loweredStyles built stylesheets and pages carrying
  *   `--lightningcss-*` references
- * @property {boolean} declaresLightningToggles whether a root rule sets
- *   `--lightningcss-light`
+ * @property {boolean} declaresLightningToggles whether one root rule
+ *   declares the pair and sets `--lightningcss-light`
  * @property {BuiltFinding[]} findings
  * @property {boolean} truncated whether the file limit cut the read short
  * @property {number} unread source files over the size limit, unreadable, or
@@ -952,30 +954,8 @@ function coreStylesCheck(scan, target, cwd, sourceBuild) {
   };
 }
 
-/**
- * Split a selector list on its top-level commas (commas inside `:where()` or
- * attribute selectors stay with their branch).
- * @param {string} selector
- * @returns {string[]}
- */
-function selectorBranches(selector) {
-  const branches = [];
-  let depth = 0;
-  let start = 0;
-  for (let index = 0; index < selector.length; index += 1) {
-    const char = selector[index];
-    if (char === '(' || char === '[') depth += 1;
-    else if (char === ')' || char === ']') depth -= 1;
-    else if (char === ',' && depth === 0) {
-      branches.push(selector.slice(start, index));
-      start = index + 1;
-    }
-  }
-  branches.push(selector.slice(start));
-  return branches;
-}
 
-const ROOT_QUALIFIER = String.raw`(?:\[[^\]]*\]|:(?:not|where|is)\((?:[^()]|\([^()]*\))*\))`;
+const ROOT_QUALIFIER = String.raw`(?:\[[^\]]*\]|[.#][\w-]+|:(?:not|where|is|has|lang)\((?:[^()]|\([^()]*\))*\))`;
 const ROOT_SELECTOR = new RegExp(
   `^(?:(?:html|:root)(?:${ROOT_QUALIFIER})*|:(?:where|is)\\((?:html|:root)(?:${ROOT_QUALIFIER})*\\))(?:${ROOT_QUALIFIER})*$`,
   'i',
@@ -983,8 +963,8 @@ const ROOT_SELECTOR = new RegExp(
 
 /**
  * The text a root scheme declaration can live in: a page's `<style>`
- * contents for built pages (an inline `style` attribute is outside it), or
- * a stylesheet minus its statement at-rules (`@layer`, `@charset`,
+ * contents for built pages (an inline `style` attribute is outside it),
+ * minus statement at-rules in either source (`@layer`, `@charset`,
  * `@import`), whose preludes would otherwise be read as the next rule's
  * selector.
  * @param {string} styles comment-stripped text of one built file
@@ -995,7 +975,8 @@ function schemeScanText(styles, ext) {
   if (ext === '.html' || ext === '.htm') {
     return [...styles.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)]
       .map(match => match[1])
-      .join('\n');
+      .join('\n')
+      .replace(/@[\w-]+[^;{}]*;/g, '');
   }
   return styles.replace(/@[\w-]+[^;{}]*;/g, '');
 }
@@ -1015,7 +996,7 @@ function rootRuleBodies(text) {
   let match;
   while ((match = rule.exec(text)) !== null) {
     if (
-      selectorBranches(match[1]).some(branch =>
+      splitSelectors(match[1]).some(branch =>
         ROOT_SELECTOR.test(branch.trim()),
       )
     ) {
@@ -1036,14 +1017,16 @@ function declaresRootLightDarkScheme(text) {
 }
 
 /**
- * Whether a root rule sets `--lightningcss-light`, the toggle a bundler
- * emits for lowered `light-dark()` values.
+ * Whether a single root rule both declares `color-scheme: light dark` and
+ * sets `--lightningcss-light`, the toggle a bundler emits for lowered
+ * `light-dark()` values in the rule it lowers.
  * @param {string} text stylesheet or `<style>` text to scan
  * @returns {boolean}
  */
 function declaresRootLightningToggles(text) {
-  return rootRuleBodies(text).some(body =>
-    /--lightningcss-light\s*:/.test(body),
+  const declaration = /color-scheme\s*:\s*(?:light\s+dark|dark\s+light)\b/i;
+  return rootRuleBodies(text).some(
+    body => declaration.test(body) && /--lightningcss-light\s*:/.test(body),
   );
 }
 
@@ -1056,7 +1039,7 @@ function declaresRootLightningToggles(text) {
  * `color-scheme: light dark` on `html` or `:root` (Core's reset stylesheet
  * declares it) the lowered values are undefined and themed surfaces render
  * transparent. For output already lowered, a root declaration counts only
- * when it also sets `--lightningcss-light`, the toggle the lowered values
+ * when that same rule also sets `--lightningcss-light`, the toggle the lowered values
  * read; a scheme declared outside the bundle that lowered the CSS (a page's
  * `<style>`) sets no toggle. It warns, and is left out when no built
  * stylesheet or page uses `light-dark()` or its lowered variables.

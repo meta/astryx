@@ -49,7 +49,8 @@
  *   project folder, a build output folder, or one built file. Adds the
  *   `built-astryx-usage`, `built-astryx-styles` (when the output uses
  *   Astryx), `built-color-scheme` (when built styles use `light-dark()` or
- *   its lowered form) and `built-astryx-purity` checks.
+ *   its lowered form, with a root rule declaring the pair and, when lowered,
+ *   setting `--lightningcss-light`) and `built-astryx-purity` checks.
  */
 
 export {};

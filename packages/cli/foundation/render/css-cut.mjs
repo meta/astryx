@@ -65,7 +65,7 @@ export function requiredClasses(selector) {
  * @param {string} list
  * @returns {string[]}
  */
-function splitSelectors(list) {
+export function splitSelectors(list) {
   /** @type {string[]} */
   const out = [];
   let depth = 0;
