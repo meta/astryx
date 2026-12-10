@@ -29,7 +29,7 @@ Review is also a loop, not a step. A PR that gets changes requested goes back to
 
 ![Attempt 1: I review PRs with my agent, it records my decisions as rules, a reviewer bot applies them, and a critic checks each review.](/blog/automating-reviews/attempt-1-watching-me.png)
 
-In the first version, I spent a weekend in July reviewing PRs with my agent and having it record all my feedback and decisions: 100 reviews across 89 PRs, and by my memory over 100 rules. Then we set a reviewer to work with those rules, plus a critic loop that rejected reviews that didn’t meet content standards.
+In the first version, I spent a weekend in July reviewing PRs with my agent and having it record all my feedback and decisions: 100 reviews across 89 PRs, and [a rule set](https://github.com/cixzhang/astryx/wiki/Critic-Rules) that passed 100 rules within a month (142 at its peak). Then we set a reviewer to work with those rules, plus a critic loop that rejected reviews that didn’t meet content standards.
 
 The results were mixed. The agent approved PRs I would have stopped, and requested changes too aggressively on PRs that only needed a rebase and a CI update. With long contexts, the model drifted into its own language and the output was hard to read. As we added more human reviews and more trials, the rule list grew until it contradicted itself. Watching a human didn’t give the agent judgement.
 
@@ -59,15 +59,15 @@ We started on Aug 30, 2026. The first specs were about how to write specs, plus 
 
 ![Every PR lands in one of three buckets: accept (30% of reviews), reject (55%) or needs human (14%).](/blog/automating-reviews/three-buckets.png)
 
-It worked. The reviewer sorts PRs into three buckets: accept, because it meets the spec; reject, because it doesn’t; and needs human, because no spec covers it yet. In the week of Nov 30, across 2,402 AI reviews on 407 PRs, 30% approved, 55% requested changes and 14% went to a person. That last bucket matters most: it’s how we keep human oversight on the system and keep our contracts clean.
+It worked. The reviewer sorts PRs into three buckets: accept, because it meets the spec; reject, because it doesn’t; and needs human, because no spec covers it yet. In the week of Nov 30, across 2,402 AI reviews on the 407 PRs it approved at least once, 30% approved, 55% requested changes and 14% went to a person. That last bucket matters most: it’s how we keep human oversight on the system and keep our contracts clean.
 
 ## How it’s going
 
 ![Merged PRs per week rose from about 121 before AI review to about 454 now, while median time from open to merge dropped to 3.3 to 5.5 hours.](/blog/automating-reviews/merged-prs-per-week.png)
 
-We now have 370 specs, 322 of them approved, and 181 of our 184 documented core components have a component spec. Merged PRs per week went from about 121 before AI review to about 454 now. Median time from open to merge went from 31–43 hours with AI review but no specs, to 3.3–5.5 hours today. That’s close to where we were before AI review, 1–8.5 hours when nearly every PR came from the core team, at almost four times the merged volume.
+We now have 372 specs, 323 of them approved, and 181 of our 184 documented core components have a component spec. Merged PRs per week went from about 121 before AI review to about 454 now. Median time from open to merge went from 31–43 hours with AI review but no specs, to 3.3–5.5 hours today. That’s close to where we were before AI review, 1–8.5 hours when nearly every PR came from the core team, at almost four times the merged volume.
 
-Specs also let us rebuild Astryx for iOS, using the specs plus web behavior and appearance as the guide. Our Swift native package has more than 100 merged PRs, 104 so far, built against just 17 specs. The review agent loops with the build agent until each PR meets them. The steward, the maintainer who owns that part of the system, only needs to set the constraints, the API contracts and the behavior.
+Specs also let us rebuild Astryx for iOS, using the specs plus web behavior and appearance as the guide. Our Swift native package has more than 100 merged PRs, 106 so far, built against just 17 specs. The review agent loops with the build agent until each PR meets them. The steward, the maintainer who owns that part of the system, only needs to set the constraints, the API contracts and the behavior.
 
 ## From my session to automated review
 
