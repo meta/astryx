@@ -185,8 +185,11 @@ owns its contract.
   static stand-in for content a person must see or for an action that is
   the only path to a task (`architecture:interaction-modality` INV7).
   Development builds warn once per load. A later intent asks the loader
-  again, and the failure behavior holds until a load succeeds. Whether that
-  ask fetches the chunk again is the browser's: in a build that loads
+  again, and the failure behavior holds until a load succeeds. A `fallback`
+  load also asks again at a reconnect and on a short bounded backoff
+  (`module:LayerProvider/moduleLoader` FR4). Whether an ask fetches the
+  chunk again is the browser's, so a retry recovers only where the engine
+  fetches a failed URL again: in a build that loads
   chunks as native ES modules, Chromium 159 and WebKit 27.2 fetch it again
   and the surface recovers, while Chromium 149, Firefox 151 and WebKit 26.5
   keep the failed module for that URL, so the failure behavior holds until
@@ -673,8 +676,9 @@ and the loader catches its failure, so a failed load never reaches React
 rendering or the page (INV6, INV12). Each load has one failure behavior
 from a closed set that `module:LayerProvider/moduleLoader` FR3 defines:
 `omit` the surface, or render a static `fallback`. The behavior holds until
-a later intent loads the module, and in an engine that keeps a failed
-module, until the page reloads (INV6). The second direction leaves open
+a later ask loads the module: the next intent, and for a `fallback` also a
+reconnect or a short bounded backoff. In an engine that keeps a failed
+module, it holds until the page reloads (INV6). The second direction leaves open
 whether each callsite declares its load's failure behavior or the system
 sets it (`module:LayerProvider/moduleLoader` OQ1).
 
