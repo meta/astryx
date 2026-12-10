@@ -25,7 +25,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'This page will cover how charts respond to the size of their container, to the amount of data, and to pointer, touch and keyboard input. Meanwhile, the [Chart component docs](/components/Chart) describe the tooltip and interaction props. For page layout across screen widths, see {@link generic:responsive}.',
+          text: 'This page will cover how charts respond to the size of their container, to the amount of data, and to pointer, touch and keyboard input. Meanwhile, the [Chart component docs](https://github.com/meta/astryx/blob/main/packages/charts/src/Chart.doc.mjs) describe the tooltip and interaction props. For page layout across screen widths, see {@link generic:responsive}.',
         },
       ],
     },

@@ -25,7 +25,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: "This page will cover how to make charts work with screen readers, keyboards and other assistive technology. For now, the accessibility notes in the [Chart component docs](/components/Chart) explain the chart's accessible name and its hidden data table for small datasets.",
+          text: "This page will cover how to make charts work with screen readers, keyboards and other assistive technology. For now, the accessibility notes in the [Chart component docs](https://github.com/meta/astryx/blob/main/packages/charts/src/Chart.doc.mjs) explain the chart's accessible name and its hidden data table for small datasets.",
         },
       ],
     },

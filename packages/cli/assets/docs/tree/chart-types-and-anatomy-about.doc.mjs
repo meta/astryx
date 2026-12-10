@@ -25,7 +25,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'This page will cover when to use a chart, how to pick a chart type, and what each part of a chart does. Until it is written, the [Chart component docs](/components/Chart) show the parts a chart renders and every prop.',
+          text: 'This page will cover when to use a chart, how to pick a chart type, and what each part of a chart does. Until it is written, the [Chart component docs](https://github.com/meta/astryx/blob/main/packages/charts/src/Chart.doc.mjs) show the parts a chart renders and every prop.',
         },
       ],
     },

@@ -40,8 +40,8 @@ export function isGuidanceList(
 
 /**
  * A section that holds only do and don't lists, which the page shows as one
- * guidance table under its heading. A section with no content is not one: it
- * shows its heading alone.
+ * guidance table under its heading. A section with no content is not one:
+ * unless a view overrides it, it shows its heading alone.
  */
 export function isBestPracticesSection(section: DocSection): boolean {
   return section.content.length > 0 && section.content.every(isGuidanceList);
@@ -51,8 +51,9 @@ export function isBestPracticesSection(section: DocSection): boolean {
  * Whether a page shows its section headings and its outline. A simple page
  * does not: one section that has content but no heading blocks. The page
  * title already heads it, so a second heading and a one-item outline only
- * repeat it. This holds for a section of prose and for a section of do and
- * don't lists alike. A lone section with heading blocks keeps its heading and
+ * repeat it. ReferenceDocView applies this to the sections it renders, of
+ * prose or of do and don't lists. A section that a view overrides renders
+ * its own heading. A lone section with heading blocks keeps its heading and
  * its outline, which lists those blocks. A lone empty section keeps its
  * heading, because the heading is all it shows.
  */

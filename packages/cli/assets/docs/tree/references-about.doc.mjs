@@ -25,7 +25,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'This page will collect the token and API reference for charts in one place. For now, {@link generic:tokens-data} lists the data visualization tokens, and the [Chart component docs](/components/Chart) list the chart props.',
+          text: 'This page will collect the token and API reference for charts in one place. For now, {@link generic:tokens-data} lists the data visualization tokens, and the [Chart component docs](https://github.com/meta/astryx/blob/main/packages/charts/src/Chart.doc.mjs) list the chart props.',
         },
       ],
     },
