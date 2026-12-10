@@ -77,7 +77,8 @@ the application's calendar system, and the range stays Gregorian ISO dates.
 
 ## Compatibility and migration
 
-- Released default preserved: `yes` under a fine primary pointer; `no` under a
+- Released default preserved: `yes` under a fine primary pointer, except under a
+  provider locale with an explicit `-u-ca-` keyword; `no` under a
   coarse primary pointer, where the omitted `presentation` opens the bottom
   sheet in place of the Popover (FR7)
 - Compatibility class: a touch presentation as the default
@@ -87,8 +88,9 @@ the application's calendar system, and the range stays Gregorian ISO dates.
   additive
 - The `calendar` prop is additive; it defaults to the provider's calendar, else
   `gregory`, so a field without a provider calendar keeps its Gregorian text. A
-  provider locale with a `-u-ca-` keyword keeps Gregorian dates (`spec:AST-111`
-  DEC-2); set `calendar` to choose one
+  provider locale with an explicit `-u-ca-` keyword shows that calendar.
+  Breaking (`spec:AST-017` FR1): an application that wants Gregorian dates sets
+  `calendar="gregory"`
 - 0.7.0 removes the `date-range-input-clear-icon` alias; the shared clear glyph
   remains available through `input-clear-icon`
 - The preset constraint correction remains unchanged
@@ -96,7 +98,8 @@ the application's calendar system, and the range stays Gregorian ISO dates.
 - Migration decision: replace the removed theme key and CSS class with
   `input-clear-icon` and `.astryx-input-clear-icon`, or run
   `astryx upgrade --from 0.6.3 --apply --path .`; keep the Popover under a
-  coarse pointer with `presentation="popover"`
+  coarse pointer with `presentation="popover"`; set `calendar="gregory"` to
+  keep Gregorian dates under a `-u-ca-` locale
 
 Consumer migration instructions belong in consumer docs and release notes.
 
