@@ -321,9 +321,8 @@ export interface ComponentPlaygroundConfig {
   appShellMobile?: boolean;
   /** Props merged over `defaults` for a second render at a phone viewport
    *  for a component whose layout changes at phone width (AppShell's mobile
-   *  layout: its menu button in the top bar, its drawer). The theme editor's
-   *  part census renders it as one more item, so a theme reaches the parts
-   *  only that layout draws. Values are primitives, plain config objects or
+   *  layout: its menu button in the top bar, its drawer). Values are
+   *  primitives, plain config objects or
    *  ElementDescriptors, as in `defaults`.
    *
    *  @example
@@ -501,6 +500,12 @@ export interface ComponentThemingDerivedVar {
    *  (e.g. TextArea's flush wrapper drives the inner textarea's inline
    *  padding). Without this, the property is emitted alongside the var. */
   replaces?: boolean;
+  /** On a `borderRadius` entry of a rounded container host (a Card, a
+   *  Dialog): the theme pipeline also writes every corner of the radius to
+   *  the container's corner variables (from the shorthand or a physical or
+   *  logical longhand), so a radius of different corners reaches the host's
+   *  full-bleed child, corner by corner. */
+  corners?: boolean;
 }
 
 /**

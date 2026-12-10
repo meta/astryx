@@ -64,33 +64,13 @@ const RUNNERS = {
     runs: "recorded built theme modules through the shared app-theme loader, and the app's package manager to install the Astryx packages a shared theme imports",
     sites: ['child_process.spawnSync', 'importThemeArtifact'],
   },
-  'api/theme-edit/_context.mjs': {
-    runs: "the project's installed Core registry of the variables a part's plain corners or padding also write, to refuse a state they would miss",
-    sites: ['import(<computed>)'],
-  },
-  'api/theme-edit/_css.mjs': {
-    runs: "the current specifications' grammar patches for css-tree, resolved when the module loads and loaded on the first CSS name or value check, so other commands do not load them",
-    sites: ['require(<computed>)'],
-  },
-  'api/theme-edit/_preview.mjs': {
-    runs: 'the picture process for a Playwright the project has installed, or a Chrome found on the machine, only with --png',
-    sites: ['child_process.spawn'],
-  },
-  'api/theme-edit/_project.mjs': {
-    runs: "the project's installed Core theme module and a built-in theme it builds on, to check and resolve tokens",
-    sites: ['import(<computed>) ×2', 'require'],
-  },
-  'api/theme-edit/_settings.mjs': {
-    runs: 'the built theme module, to read its resolved tokens after a build',
-    sites: ['import(<computed>)'],
-  },
   'api/theme/build/build.mjs': {
-    runs: "theme source modules, and a built theme module that imports a module of its theme's folder, through jiti, with the stylesheets their modules import loaded as empty modules; the project's installed Core, and a Core's root entry once a theme imports it; a family build drops the modules it loaded from require.cache when it ends",
+    runs: "theme source modules, and a built theme module that imports a module of its theme's folder, through jiti, with the stylesheets their modules import loaded as empty modules; the project's installed Core, and a Core's root entry once a theme imports it; a base theme package a theme imports whole, to name the themes it exports by name; a family build drops the modules it loaded from require.cache when it ends",
     sites: [
       '.evalModule() ×2',
       '.import() ×2',
       'createJiti ×7',
-      'import(<computed>) ×2',
+      'import(<computed>) ×3',
       'require(<computed>)',
       'require.cache',
       'withEmptyStylesheets ×6',
@@ -163,45 +143,18 @@ const RUNNERS = {
     runs: SELF_DOCS,
     sites: ['import ../experimental.doc.mjs'],
   },
-  'clients/cli/commands/experimental/theme.mjs': {
-    runs: SELF_DOCS,
-    sites: [
-      'import ../../../../api/theme-edit/themeEditHow.doc.mjs',
-      'import ../../../../api/theme-edit/themeEditNew.doc.mjs',
-      'import ../../../../api/theme-edit/themeEditPreviewAdd.doc.mjs',
-      'import ../../../../api/theme-edit/themeEditPreviewApp.doc.mjs',
-      'import ../../../../api/theme-edit/themeEditPreviewList.doc.mjs',
-      'import ../../../../api/theme-edit/themeEditPreviewRemove.doc.mjs',
-      'import ../../../../api/theme-edit/themeEditSet.doc.mjs',
-      'import ../../../../api/theme-edit/themeEditShow.doc.mjs',
-      'import ../../../../api/theme-edit/themeEditUndo.doc.mjs',
-      'import ../experimental-theme-add.doc.mjs',
-      'import ../experimental-theme-compile.doc.mjs',
-      'import ../experimental-theme-editor-how.doc.mjs',
-      'import ../experimental-theme-editor-new.doc.mjs',
-      'import ../experimental-theme-editor-set.doc.mjs',
-      'import ../experimental-theme-editor-show.doc.mjs',
-      'import ../experimental-theme-editor-undo.doc.mjs',
-      'import ../experimental-theme-editor.doc.mjs',
-      'import ../experimental-theme-eject.doc.mjs',
-      'import ../experimental-theme-list.doc.mjs',
-      'import ../experimental-theme-preview-add.doc.mjs',
-      'import ../experimental-theme-preview-app.doc.mjs',
-      'import ../experimental-theme-preview-list.doc.mjs',
-      'import ../experimental-theme-preview-remove.doc.mjs',
-      'import ../experimental-theme-preview.doc.mjs',
-      'import ../experimental-theme-remove.doc.mjs',
-      'import ../experimental-theme-targets.doc.mjs',
-      'import ../experimental-theme-template.doc.mjs',
-      'import ../experimental-theme-use.doc.mjs',
-      'import ../experimental-theme.doc.mjs',
-    ],
-  },
   'clients/cli/commands/experimental/export.mjs': {
     runs: SELF_DOCS,
     sites: [
       'import ../../../../api/render/render.doc.mjs',
       'import ../experimental-export.doc.mjs',
+    ],
+  },
+  'clients/cli/commands/experimental/import.mjs': {
+    runs: SELF_DOCS,
+    sites: [
+      'import ../../../../api/render/render.doc.mjs',
+      'import ../experimental-import.doc.mjs',
     ],
   },
   'clients/cli/commands/manifest.mjs': {
@@ -351,13 +304,6 @@ const RUNNERS = {
     runs: 'the command modules, to register each command',
     sites: ['import(<computed>)'],
   },
-  'clients/cli/lib/cli-error.mjs': {
-    runs: 'the experimental theme editor and preview command docs, for the subcommand names an unknown-command refusal suggests',
-    sites: [
-      'import ../commands/experimental-theme-editor.doc.mjs',
-      'import ../commands/experimental-theme-preview.doc.mjs',
-    ],
-  },
   'clients/cli/lib/manifest.mjs': {
     runs: 'the manifest command doc, for the exit codes the manifest reports',
     sites: ['import ../commands/manifest.doc.mjs'],
@@ -378,6 +324,14 @@ const RUNNERS = {
     runs: 'astryx.config, through the config parser',
     sites: ['loadModuleWithParser(..., parseConfig)'],
   },
+  'foundation/discovery/integration-skills.mjs': {
+    runs: "each configured integration's doc modules, to read the skills they declare",
+    sites: ['docsRootFiles', 'loadTopicModule'],
+  },
+  'foundation/agent-docs/skill-place-files.mjs': {
+    runs: 'astryx.config, through the config parser, to read the skill places it saves (only the config, not its integrations)',
+    sites: ['loadModuleWithParser(..., parseConfig)'],
+  },
   'foundation/agent-docs/agent-docs.mjs': {
     runs: 'git, sl or hg, to read whether the repository ignores an untracked agent file',
     sites: ['child_process.spawnSync'],
@@ -387,8 +341,17 @@ const RUNNERS = {
     sites: ['module.registerHooks'],
   },
   'foundation/fs/file-protection.mjs': {
-    runs: 'the ignore matcher (CommonJS), loaded when a resolver first reads an ignore file',
-    sites: ['require(ignore)'],
+    runs: "the ignore matcher (CommonJS), loaded when a resolver first reads an ignore file; and a fixed one-line script, in its own vm context, that tests a path against the .hgignore file's compiled regexps under a time limit",
+    sites: [
+      '.runInContext()',
+      'require(ignore)',
+      'vm.Script',
+      'vm.createContext',
+    ],
+  },
+  'foundation/discovery/official-list.mjs': {
+    runs: "the CLI's own official-list generator, in a checkout with no packed list, to derive the list from the repository",
+    sites: ['child_process.execFileSync'],
   },
   'foundation/discovery/copied-passages.mjs': {
     runs: "the CLI's own guides and the package's topics, to compare their prose for passages two topics repeat",
@@ -449,8 +412,12 @@ const RUNNERS = {
     runs: 'authored doc files, each one handed to the compiler, with the loader its reader has always used',
     sites: ['importDocModule', 'importNativeModule ×3', 'importTemplateModule'],
   },
+  'foundation/pictures/pictures.mjs': {
+    runs: "the picture process for a Playwright the project has installed, or a Chrome found on the machine, for an export's pictures (--pictures), and a require at the project's folder to find that Playwright",
+    sites: ['child_process.spawn', 'createRequire'],
+  },
   'foundation/render/page-worker.mjs': {
-    runs: "the page `astryx experimental export` renders, its local modules, React, and the StyleX compiler, in a worker thread of the render host process (React DOM's client first, with a small document in place, so it reads the features a browser has), then React DOM and the recharts settings to draw its charts and the overlays it shows or opens (placed after it, or where the page asked through the global it installs for that); outside a project, Node resolves the packages its folder lacks, and React and StyleX for every module (resolve hooks for ES modules), from the package set the CLI runs from; and the esbuild the CLI depends on, to bundle the page's script; and the Babel parser, to read which imports the page's own TypeScript modules use as values, and the modules the page's named imports come from, to check that each name the page uses exists",
+    runs: "the page `astryx experimental export` renders, its local modules, React, and the StyleX compiler, in a worker thread of the render host process (React DOM's client first, with a small document in place, so it reads the features a browser has), then React DOM and the recharts settings to draw its charts and the overlays it shows or opens (placed after it, or where the page asked through the global it installs for that); outside a project, Node resolves the packages its folder lacks, and React and StyleX for every module (resolve hooks for ES modules), from the package set the CLI runs from; an in-thread resolve hook that resolves imports between the files of an installed package by path; and the esbuild the lookup chooses (a native esbuild in the CLI's esbuild-wasm range, else that esbuild-wasm), to bundle the page's script; and the Babel parser, to read which imports the page's own TypeScript modules use as values, and the modules the page's named imports come from, to check that each name the page uses exists",
     sites: [
       '.import() ×12',
       'createJiti ×2',
@@ -458,6 +425,7 @@ const RUNNERS = {
       'import(<computed>)',
       'module',
       'module.register',
+      'module.registerHooks',
       'require(@babel/parser)',
       'require(@stylexjs/babel-plugin)',
     ],
@@ -471,16 +439,21 @@ const RUNNERS = {
     sites: ['g[<computed>] ×4'],
   },
   'foundation/render/picture-chrome.mjs': {
-    runs: 'a Chrome found on the machine, over its DevTools pipe, to picture a preview only with --png',
+    runs: 'a Chrome found on the machine, over its DevTools pipe, to picture a page only with --pictures',
     sites: ['child_process.spawn'],
   },
   'foundation/render/picture-playwright.mjs': {
-    runs: 'the Playwright the project has installed, in its own process, to picture a preview only with --png',
+    runs: 'the Playwright the project has installed, in its own process, to picture a page only with --pictures',
     sites: ['import(<computed>)'],
   },
   'foundation/render/render-page.mjs': {
-    runs: 'the render host process, so a page that never finishes can be stopped and a crash of Node ends only that process, and a one-line Intl.Segmenter check after a crash',
-    sites: ['child_process.fork', 'child_process.spawnSync'],
+    runs: "the render host process, so a page that never finishes can be stopped and a crash of Node ends only that process, a one-line Intl.Segmenter check after a crash, the naming module of the page's own Core, to keep the theme rules for the class names Core builds while the page runs, and a parse check of the page's script once it reads its images from the first paint",
+    sites: [
+      'child_process.fork',
+      'child_process.spawnSync',
+      'importUrl',
+      'vm.Script',
+    ],
   },
   'foundation/render/page-host.mjs': {
     runs: 'the render worker, in a thread of the host process, so the host can exit with the CLI or at its own time limit while a page loops',
@@ -533,8 +506,8 @@ const RUNNERS = {
     sites: ['require(@babel/parser)'],
   },
   'foundation/release/cache.mjs': {
-    runs: 'npm (under npm-guard.mjs), to install and look up CLI releases in the per-user cache; each installed release once, to check it starts and reports its version; and ps (tasklist on Windows), to confirm the process a stale lock records is node or npm before ending it',
-    sites: ['child_process.spawnSync ×5'],
+    runs: "npm (under npm-guard.mjs), to install and look up CLI releases in the per-user cache, and once per run to read npm's own noproxy setting; each installed release once, to check it starts and reports its version; and ps (tasklist on Windows), to confirm the process a stale lock records is node or npm before ending it",
+    sites: ['child_process.spawnSync ×6'],
   },
   'foundation/release/npm-guard.mjs': {
     runs: 'npm, in a process group of its own that it ends at the time limit, on Ctrl-C, or when the run that started it goes away',
@@ -558,10 +531,11 @@ const RUNNERS = {
     ],
   },
   'foundation/runtime/lazy-dependencies.mjs': {
-    runs: 'Babel, jscodeshift, postcss and postcss-selector-parser (CommonJS), each on first use rather than when a module that may use it is imported',
+    runs: "Babel, jscodeshift, postcss and postcss-selector-parser (CommonJS), each on first use rather than when a module that may use it is imported, and the Babel parser's package.json, for its release",
     sites: [
       'require(@babel/core)',
       'require(@babel/parser)',
+      'require(@babel/parser/package.json)',
       'require(jscodeshift)',
       'require(postcss)',
       'require(postcss-selector-parser)',
@@ -578,6 +552,10 @@ const RUNNERS = {
   'scripts/generate-cli-readme.mjs': {
     runs: '`astryx manifest` and the error-code and response-type docs, to write the README tables (build time, not shipped)',
     sites: ['child_process.spawnSync', 'import(<computed>)'],
+  },
+  'scripts/migrate-template-icons.mjs': {
+    runs: 'Prettier, to format a template file the migration rewrites when the file was formatted before (build tooling, not shipped)',
+    sites: ['require(prettier)'],
   },
   'scripts/generate-manifest.mjs': {
     runs: "`astryx manifest --json`, from a folder beside each package manager's lockfile, to store the manifest at `prepack` (build time)",
@@ -637,6 +615,7 @@ const LOADER_MODULES = {
     'mergeTopic',
     'mergeTopicReport',
     'problemsInTopic',
+    'sectionContributor',
     'withoutPosition',
     'withSourceTitle',
   ],

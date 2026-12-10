@@ -25,6 +25,7 @@ export const docs = {
       {name: 'Banner frame', required: true, description: 'Outer frame that groups the status surface and optional content surface. It carries whole-banner elevation and, for elevated card banners, the radius that shapes that silhouette.'},
       {name: 'Status surface', required: true, description: 'The primary painted surface. It communicates status and contains the icon, title, description, actions, and controls.'},
       {name: 'Icon', required: true, description: 'Automatically set based on the status (info, warning, error, success).'},
+      {name: 'Message', required: true, description: 'Holds the title and the description. Themes can lay the two out on one line.'},
       {name: 'Title', required: true, description: 'The main message. Always required.'},
       {name: 'Description', required: false, description: 'Additional detail below the title.'},
       {name: 'Action button', required: false, description: 'A button for the user to act on the message, like "Review" or "Retry".'},
@@ -111,7 +112,7 @@ function SaveSettings() {
       name: 'dismissLabel',
       type: 'string',
       description:
-        'Accessible name and visible tooltip for the dismiss button (pass it already translated). Defaults to "Dismiss <title>" for a string title, so stacked banners are distinguishable; set it when the title is a ReactNode.',
+        'Accessible name and visible tooltip for the dismiss button (pass it already translated). When set, it is both. Without it, the accessible name is "Dismiss <title>" for a string title, so stacked banners are distinguishable, and the tooltip is "Dismiss"; set it when the title is a ReactNode.',
     },
     {
       name: 'endContent',
@@ -170,8 +171,11 @@ function SaveSettings() {
       {className: 'astryx-banner-frame', visualProps: ['container', 'elevation']},
       {className: 'astryx-banner', visualProps: ['container', 'status']},
       {className: 'astryx-banner-icon', visualProps: ['status']},
+      {className: 'astryx-banner-message'},
+      {className: 'astryx-banner-title'},
       {className: 'astryx-banner-description'},
       {className: 'astryx-banner-content', visualProps: ['container', 'status']},
+      {className: 'astryx-banner-close'},
     ],
     vars: [
       {name: '--_banner-radius', description: 'Border radius of the card container (header, content area and the elevated root silhouette)', default: 'var(--radius-container)', private: true},
@@ -203,6 +207,7 @@ export const docsZh = {
       {name: 'Banner frame', required: true, description: 'Outer frame that groups the status surface and optional content surface. It carries whole-banner elevation and, for elevated card banners, the radius that shapes that silhouette.'},
       {name: 'Status surface', required: true, description: 'The primary painted surface. It communicates status and contains the icon, title, description, actions, and controls.'},
       {name: 'Icon', required: true, description: 'Automatically set based on the status (info, warning, error, success).'},
+      {name: 'Message', required: true, description: 'Holds the title and the description. Themes can lay the two out on one line.'},
       {name: 'Title', required: true, description: 'The main message. Always required.'},
       {name: 'Description', required: false, description: 'Additional detail below the title.'},
       {name: 'Action button', required: false, description: 'A button for the user to act on the message, like "Review" or "Retry".'},
@@ -217,7 +222,7 @@ export const docsZh = {
     {name: 'icon', type: 'ReactNode', description: '覆盖默认的状态图标。'},
     {name: 'isDismissable', type: 'boolean', description: '横幅是否可被用户关闭。', default: 'false'},
     {name: 'onDismiss', type: '() => void', description: '点击关闭按钮时调用；无论是否提供此回调，横幅都会自动隐藏。'},
-    {name: 'dismissLabel', type: 'string', description: '关闭按钮的无障碍名称和可见工具提示（请传入已翻译的字符串）。字符串标题默认生成“关闭 <标题>”；富文本标题请设置此属性。'},
+    {name: 'dismissLabel', type: 'string', description: '关闭按钮的无障碍名称和可见工具提示（请传入已翻译的字符串）。设置后两者都使用该值。未设置时，字符串标题的无障碍名称为“关闭 <标题>”，工具提示为“关闭”；富文本标题请设置此属性。'},
     {name: 'endContent', type: 'ReactNode', description: '渲染在头部区域末端对齐的操作内容，通常是按钮或链接。头部过窄时会整体换行到文本下方，自成一行。'},
     {name: 'container', type: "'card' | 'section'", description: '视觉变体：card 带圆角；section 无圆角全宽，适用于页面级场景。', default: "'card'"},
     {name: 'elevation', type: "'none' | 'low' | 'med' | 'high'", description: '静止阴影深度。用于悬浮于内容之上的浮动横幅；none 为默认内联横幅。', default: "'none'"},
@@ -253,6 +258,12 @@ export const docsZh = {
         ],
       },
       {
+        className: 'astryx-banner-message',
+      },
+      {
+        className: 'astryx-banner-title',
+      },
+      {
         className: 'astryx-banner-description',
       },
       {
@@ -261,6 +272,9 @@ export const docsZh = {
           'container',
           'status',
         ],
+      },
+      {
+        className: 'astryx-banner-close',
       },
     ],
     vars: [
@@ -292,6 +306,7 @@ export const docsDense = {
       {name: 'Banner frame', required: true, description: 'Outer frame grouping the status and optional content surfaces; owns whole-banner elevation and its elevated-card silhouette.'},
       {name: 'Status surface', required: true, description: 'Primary painted surface communicating status and containing the message and controls.'},
       {name: 'Icon', required: true, description: 'Set automatically from status.'},
+      {name: 'Message', required: true, description: 'Title plus description; themeable as one line.'},
       {name: 'Title', required: true, description: 'Main message text.'},
       {name: 'Description', required: false, description: 'Detail below title.'},
       {name: 'Action button', required: false, description: 'CTA like Review or Retry.'},
@@ -307,7 +322,7 @@ export const docsDense = {
     isDismissable: 'user can dismiss banner',
     onDismiss: 'dismiss callback; banner self-hides regardless',
     dismissLabel:
-      'a11y name + visible tooltip for dismiss; defaults to "Dismiss <title>"',
+      'a11y name + visible tooltip for dismiss when set. Unset: name "Dismiss <title>" (string title), tooltip "Dismiss"',
     endContent: 'end-aligned action in header, typically button/link; wraps to its own row when the header is too narrow',
     container: 'card=border-radius; section=full-width no radius for page-level',
     elevation: 'resting shadow depth: none|low|med|high; raise for a floating banner',

@@ -79,7 +79,7 @@ export const docs = {
     {
       name: 'isLabelHidden',
       type: 'boolean',
-      description: 'Visually hide the label (still accessible to screen readers).',
+      description: 'Visually hide the label and the description (both stay available to screen readers).',
       default: 'false',
     },
     {
@@ -96,7 +96,7 @@ export const docs = {
     {
       name: 'descriptionID',
       type: 'string',
-      description: 'ID for the description element (use for aria-describedby on the input).',
+      description: 'ID for the description element (use for aria-describedby on the input). Defaults to `${inputID}-desc` when description is set.',
     },
     {
       name: 'isOptional',
@@ -113,7 +113,7 @@ export const docs = {
     {
       name: 'labelIcon',
       type: 'ReactNode | IconType',
-      description: 'Icon to display before the label text. See `astryx docs icons` for valid semantic names.',
+      description: 'Icon to display before the label text; pass a built-in meaning such as \'search\' (see `astryx docs icons`), an icon component, or an icon element.',
     },
     {
       name: 'labelTooltip',
@@ -124,7 +124,7 @@ export const docs = {
     {
       name: 'status',
       type: "{type: 'warning' | 'error' | 'success', message?: string, messageID?: string}",
-      description: 'Status indicator with type and optional message. When message is set, displays a colored status box. messageID is for wiring aria-describedby on the input.',
+      description: 'Status indicator with type and optional message. When message is set, displays a colored status box. messageID is for wiring aria-describedby on the input; it defaults to `${inputID}-status` when message is set.',
     },
     {
       name: 'statusVariant',
@@ -135,7 +135,7 @@ export const docs = {
     {
       name: 'width',
       type: 'SizeValue',
-      description: 'Width of the field (number = pixels, string used as-is, e.g. "100%"). Sizes the whole field (label, control, and status) so they stay aligned. Prefer this over setting width via xstyle/className/style, which only size the inner control box. Without a width, a row can shrink the whole field below the natural width of its control, so filter bars shrink instead of overflowing.',
+      description: 'Width of the field (number = pixels, string used as-is, e.g. "100%"). Sizes the whole field (label, control, and status) so they stay aligned. No effect in a horizontal-labels FormLayout. Prefer this over setting width via xstyle/className/style, which only size the inner control box. Without a width, a row can shrink the whole field below the natural width of its control, so filter bars shrink instead of overflowing.',
     },
     {
       name: 'ref',
@@ -161,6 +161,18 @@ export const docs = {
   components: [
     {name: 'FieldLabel'},
     {name: 'FieldStatus'},
+    {
+      name: "InputClearButton",
+      displayName: "Input Clear Button",
+      description:
+        "The clear button the built-in inputs use, for a custom input that needs the same themed clear action. It shows the localized \"Clear\" tooltip and takes its accessible name from label.",
+      props: [
+        {name: "label", type: "string", description: "Accessible name, such as \"Clear search\". The tooltip always reads \"Clear\".", required: true},
+        {name: "onClick", type: "(e: React.MouseEvent<HTMLButtonElement>) => void", description: "Called when the button is pressed.", required: true},
+        {name: "xstyle", type: "StyleXStyles", description: "StyleX styles for the button."},
+        {name: "iconClassName", type: "string", description: "Extra class names on the clear glyph."},
+      ],
+    },
   ],
   usage: {
     description: 'Field is a low-level wrapper for custom, native, or third-party controls that do not already provide field label, description, and status UI. Use it when you need the Field shell around a control you own; use styled Astryx inputs like TextInput, Typeahead, and Select directly when they already expose label, description, and validation props.',

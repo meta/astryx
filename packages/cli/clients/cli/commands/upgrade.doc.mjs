@@ -18,7 +18,8 @@ export const doc = {
   description:
     'Migrates project source from a previous Astryx version to the installed one by ' +
     'running the registered codemods, and refreshes the fully rendered managed ' +
-    'agent-docs block when Core or configured integration guidance changes. ' +
+    'agent-docs block when Core or configured integration guidance changes, and the Astryx skill in every place astryx.config `skills.to` saves ' +
+    '(`init --to`; an edited skill file is kept). ' +
     'Dry-run by default. --apply writes codemod and receipt changes, runs hooks, then refreshes agent docs. ' +
     'Anything a post-codemod hook prints goes to stderr, so stdout carries only the result. ' +
     'Run from a folder inside a project, it upgrades that project and names files in the result relative to the folder you ran it in. ' +
@@ -158,6 +159,7 @@ export const doc = {
         'a `.gitattributes` file marks it `linguist-generated` or `linguist-vendored`',
         'its leading comment says `@generated`, `@partially-generated`, or `Code generated ... DO NOT EDIT.`',
         'a `.gitignore`, or the `.hgignore` at the project root, excludes it',
+        'a rule in that `.hgignore` takes longer than 100 ms to match its path; the refusal names the file, line and pattern',
         'it is an installed dependency (such as anything in `node_modules`), is inside `.git`, `.hg`, or `.sl`, is a symbolic link, or is outside the project',
       ],
     },

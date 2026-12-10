@@ -13,8 +13,9 @@
  *   width. The Main workflow's `main-commit` runs it with `--main` for the
  *   unit run's test-node matrix: as many legs as shorten the slowest leg
  *   (DEC-17), whose legs also run the swizzle proof's slices. Each leg's Vitest sequencer (scripts/vitest-shard-sequencer.mjs)
- *   splits the files with the same cost function (`nodeFileCost`), so the
- *   legs it plans are the legs that run. Node built-ins and repository
+ *   splits the files with the same cost function (`nodeFileCost`) and the
+ *   same real-Chrome legs (`nodeLegsApart`), so the legs it plans are the
+ *   legs that run. Node built-ins and repository
  *   modules only: `room` has no installed dependencies.
  */
 
@@ -50,8 +51,9 @@ export const JOB_LIMIT_SECONDS = 15 * 60;
 // VITEST_SHARD_WATCHDOG_SECONDS), so a leg that runs long names its files.
 export const WATCHDOG_MARGIN_SECONDS = 60;
 // The longest a leg takes from its job's start until Vitest starts:
-// checkout, install, the Core build and a scoped run's two listings. Measured
-// at most 96 s to the test step and 21 s of listing in it, over 65 legs.
+// checkout, install, unpacking build-core's Core build and a scoped run's two
+// listings. Measured at most 96 s to the test step and 21 s of listing in it,
+// over 65 legs that still built Core themselves.
 export const SETUP_SECONDS = 120;
 // Recorded test seconds a leg's Vitest finishes per second of wall time on
 // the four-core runner (three test files at once): 2.62 to 2.89 over 21 legs.
@@ -74,9 +76,10 @@ export const LEG_BUDGET_SECONDS =
 // The most Node legs Main's unit run starts (spec:AST-030 FR22, DEC-17). Main
 // runs about once an hour, so it may hold more of the ceiling to finish inside
 // its legs' limit: on the recorded suite with the swizzle proof's slices,
-// twelve legs keep the slowest under about eleven minutes on a runner 1.28
-// times slower than measured, where eight legs reach the fifteen-minute limit.
-export const MAX_MAIN_NODE_LEGS = 12;
+// fifteen legs keep the slowest at about ten minutes on a runner 1.28 times
+// slower than measured, where twelve legs reach twelve minutes and leave no
+// room for a new test file with no recorded time.
+export const MAX_MAIN_NODE_LEGS = 15;
 
 // The most Node legs a pull request's run starts: as many as Main's, so a
 // suite that grows past one count of legs takes more legs instead of failing
@@ -139,6 +142,90 @@ export function nodeFileCost(files, seconds, {idle = new Set()} = {}) {
   return file => (idle.has(file) ? 0 : recorded(file)) + PER_FILE_SECONDS;
 }
 
+// A Node test file that draws pages in a real Chrome says so with
+// `realRenders(true)`.
+const REAL_CHROME_SOURCE = /\brealRenders\(\s*true\s*\)/;
+
+// A real-Chrome file whose one picture run is near its browser bound even
+// beside other real-Chrome files says so with this line, and takes a Node
+// leg of its own.
+const OWN_LEG_SOURCE = /^\/\/ node-leg: own\b/m;
+
+// The most seconds a file may plan to join the real-Chrome files' leg.
+// Packing, conformance and other heavy files take the CPU that Chrome's
+// picture scans need, and the pictures have a fixed time bound.
+export const BESIDE_REAL_CHROME_SECONDS = 10;
+
+// A test that packs the CLI (`packed-*.test.mjs`) never joins that leg, even
+// when its recorded time is short: a cold pack cache packs again.
+const PACKING_TEST = /(^|\/)packed-[^/]*\.test\.mjs$/;
+
+/** @type {Map<string, string>} */
+const sources = new Map();
+
+/** A test file's source, or '' when it cannot be read. */
+function sourceOf(file, root) {
+  const key = `${root}\0${file}`;
+  if (!sources.has(key)) {
+    let source = '';
+    try {
+      source = fs.readFileSync(path.join(root, file), 'utf8');
+    } catch {
+      // Not in this checkout.
+    }
+    sources.set(key, source);
+  }
+  return /** @type {string} */ (sources.get(key));
+}
+
+/**
+ * Whether a Node test file draws pages in a real Chrome, from its source.
+ * A file that cannot be read does not.
+ * @param {string} file repository-relative
+ * @param {string} [root]
+ */
+export function drawsInRealChrome(file, root = ROOT) {
+  return REAL_CHROME_SOURCE.test(sourceOf(file, root));
+}
+
+/**
+ * Whether a real-Chrome Node test file takes a Node leg of its own, from its
+ * `// node-leg: own` line. A file that cannot be read does not.
+ * @param {string} file repository-relative
+ * @param {string} [root]
+ */
+export function takesOwnNodeLeg(file, root = ROOT) {
+  const source = sourceOf(file, root);
+  return REAL_CHROME_SOURCE.test(source) && OWN_LEG_SOURCE.test(source);
+}
+
+/**
+ * How a Node split keeps the real-Chrome files apart: they share the last
+ * leg, except a file that takes a leg of its own (`// node-leg: own`), and
+ * only files that plan at most `BESIDE_REAL_CHROME_SECONDS` and pack nothing
+ * join either leg. The planners and the sequencer use the same rule.
+ * @param {(file: string) => number} cost
+ * @param {{root?: string, realChrome?: (file: string) => boolean, ownLeg?: (file: string) => boolean}} [options]
+ * @returns {import('./lib/duration-split.mjs').KeptApart}
+ */
+export function nodeLegsApart(
+  cost,
+  {
+    root = ROOT,
+    realChrome = file => drawsInRealChrome(file, root),
+    ownLeg = file => takesOwnNodeLeg(file, root),
+  } = {},
+) {
+  return {
+    together: realChrome,
+    alone: ownLeg,
+    besideTogether: file =>
+      !realChrome(file) &&
+      !PACKING_TEST.test(file) &&
+      cost(file) <= BESIDE_REAL_CHROME_SECONDS,
+  };
+}
+
 /**
  * The fewest legs, up to `MAX_NODE_LEGS`, whose every leg plans at most
  * `LEG_BUDGET_SECONDS`, split as the sequencer splits.
@@ -152,6 +239,7 @@ export function planNodeLegs(files, seconds) {
   const plan = fitLegsToBudget(files, cost, {
     budget: LEG_BUDGET_SECONDS,
     maxLegs: MAX_NODE_LEGS,
+    ...nodeLegsApart(cost),
   });
   const legs = Math.max(1, plan.count);
   const fits = plan.longest <= LEG_BUDGET_SECONDS;
@@ -180,7 +268,7 @@ export function planMainNodeLegs(files, seconds) {
   const longestAt = count =>
     Math.max(
       0,
-      ...splitByDuration(files, count, cost).map(leg =>
+      ...splitByDuration(files, count, cost, [], nodeLegsApart(cost)).map(leg =>
         leg.reduce((sum, file) => sum + cost(file), 0),
       ),
     );
@@ -301,6 +389,7 @@ export function planMinNodeLegs(files, seconds) {
   const plan = fitLegsToBudget(files, cost, {
     budget: MIN_NODE_LEG_BUDGET_SECONDS,
     maxLegs: MAX_MIN_NODE_LEGS,
+    ...nodeLegsApart(cost),
   });
   const legs = Math.max(1, plan.count);
   const fits = plan.longest <= MIN_NODE_LEG_BUDGET_SECONDS;

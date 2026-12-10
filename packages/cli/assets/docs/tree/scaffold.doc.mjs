@@ -47,6 +47,7 @@ export const docs = {
           items: [
             'Build content-first and wrap each section in a Card, producing a padded scroll column',
             'Stretch prose, forms, or lists across a wide region instead of capping with contentWidth',
+            "Carry a template's 1440 frame or three-column grid over to a single short form, instead of capping the form at 640 in its own column",
             'SideNav when the nav is really filters or controls, or must hold wide elements like breadcrumbs',
             'TopNav when top-slot ownership is unclear, or the hierarchy is deep or still growing',
             'Both bars when the ecosystem layer is thin, so the second only wastes space',
@@ -122,13 +123,19 @@ export const docs = {
           lang: 'tsx',
           label: 'Navigation passed to AppShell',
           code: `// Default: product nav on the side.
-<AppShell sideNav={<SideNav>{/* items */}</SideNav>} />
+<AppShell sideNav={<SideNav><SideNavItem label="Home" href="/" /></SideNav>}>
+  {page}
+</AppShell>
 
 // Shallow, stable nav on a control-heavy page.
-<AppShell topNav={<TopNav>{/* items */}</TopNav>} />
+<AppShell topNav={<TopNav>{/* items */}</TopNav>}>{page}</AppShell>
 
 // Suite: ecosystem concerns on top, product nav on the side.
-<AppShell topNav={<TopNav />} sideNav={<SideNav />} />`,
+<AppShell
+  topNav={<TopNav />}
+  sideNav={<SideNav><SideNavItem label="Home" href="/" /></SideNav>}>
+  {page}
+</AppShell>`,
         },
         {
           type: 'prose',

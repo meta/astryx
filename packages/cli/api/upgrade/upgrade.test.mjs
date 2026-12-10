@@ -500,6 +500,33 @@ describe('upgrade() — receipts', () => {
   });
 });
 
+describe('upgrade() — up-to-date line', () => {
+  it('is not printed while a copied composition has an update', async () => {
+    writePkg(tmpDir);
+    writeInstalledCore(tmpDir, '0.0.15');
+    writeRegistryFixture(tmpDir, {
+      base: "export const value = 'old';\n",
+      latest: "export const value = 'new';\n",
+      version: '0.0.15',
+    });
+    const lines = [];
+    vi.spyOn(console, 'log').mockImplementation((...a) =>
+      lines.push(a.join(' ')),
+    );
+    logger.setSilent(false);
+
+    const res = await upgrade(
+      {from: '0.0.14', apply: false, path: 'src'},
+      {cwd: tmpDir},
+    );
+
+    expect(res).toMatchObject({
+      data: {modifiedFiles: [], registryCompositions: {wouldUpdate: 1}},
+    });
+    expect(lines.join('\n')).not.toMatch(/No changes needed/);
+  });
+});
+
 describe('upgrade() — honors cwd for codemod scanning (no chdir)', () => {
   it('scans the cwd source tree, not process.cwd()', async () => {
     // Fixture lives in tmpDir; process.cwd() stays the repo root (NO chdir).
@@ -547,6 +574,15 @@ describe('upgrade() — errors throw AstryxError', () => {
     });
     await expect(upgrade({}, {cwd: tmpDir})).rejects.toThrow(
       /Missing required --from/,
+    );
+  });
+
+  it('missing --from outside a project → names the project, keeps ERR_INVALID_ARGUMENT', async () => {
+    const err = await upgrade({}, {cwd: tmpDir}).catch(e => e);
+    expect(err).toBeInstanceOf(AstryxError);
+    expect(err.code).toBe(ERROR_CODES.ERR_INVALID_ARGUMENT);
+    expect(err.message).toBe(
+      'This folder is outside a project, so there is no code to upgrade. Run upgrade with `--from <old version>` in the folder of the app that installs @astryxdesign/core.',
     );
   });
 

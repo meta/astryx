@@ -23,6 +23,7 @@ import {
   tempDir,
   writeJson,
 } from '../../test-utils/release-fixtures.mjs';
+import {userCacheDir, userConfigDir} from '../env/user-dirs.mjs';
 
 const BIN = fileURLToPath(
   new URL('../../clients/cli/bin/astryx.mjs', import.meta.url),
@@ -35,6 +36,39 @@ const SELF_VERSION = JSON.parse(
 ).version;
 
 afterEach(cleanupFixtures);
+
+/**
+ * The per-user folder settings of a run with `home` and `cache`.
+ * @param {string} home
+ * @param {string} cache
+ */
+function userFolders(home, cache) {
+  return {
+    HOME: home,
+    USERPROFILE: home,
+    XDG_CACHE_HOME: cache,
+    LOCALAPPDATA: cache,
+    XDG_CONFIG_HOME: path.join(home, '.config'),
+    APPDATA: path.join(home, 'AppData', 'Roaming'),
+  };
+}
+
+/**
+ * The CLI's cache folder in a run with `home` and `cache`. On macOS it is
+ * under the home, and the cache setting is not read.
+ * @param {string} home
+ * @param {string} cache
+ */
+const cacheDirOf = (home, cache) =>
+  userCacheDir({home, env: userFolders(home, cache)});
+
+/**
+ * The CLI's configuration folder in a run with `home` and `cache`.
+ * @param {string} home
+ * @param {string} cache
+ */
+const configDirOf = (home, cache) =>
+  userConfigDir({home, env: userFolders(home, cache)});
 
 /**
  * Run this copy's bin in `cwd` with a private home and cache.
@@ -58,12 +92,7 @@ function run(cwd, args, options = {}) {
           ([key]) => !/^(?:npm_|CI$|NO_UPDATE_NOTIFIER$)/iu.test(key),
         ),
       ),
-      HOME: home,
-      USERPROFILE: home,
-      XDG_CACHE_HOME: cache,
-      LOCALAPPDATA: cache,
-      XDG_CONFIG_HOME: path.join(home, '.config'),
-      APPDATA: path.join(home, 'AppData', 'Roaming'),
+      ...userFolders(home, cache),
       NO_COLOR: '1',
       ...options.env,
     },
@@ -116,10 +145,14 @@ describe('hand-off to the project CLI', () => {
     installCore(root, '0.6.8');
     installStandInCli(root, '0.6.8', {bin: false});
     const offline = {npm_config_registry: 'http://127.0.0.1:9'};
-    const json = run(root, ['docs', '--json'], {env: offline});
+    // One machine, one cache: the second run reads the failed install the
+    // first one remembered and starts no npm install of its own.
+    const cache = tempDir('cache');
+    const home = tempDir('home');
+    const json = run(root, ['docs', '--json'], {env: offline, cache, home});
     expect(json.status).toBe(0);
     expect(JSON.parse(json.stdout).meta.answeredBy.copy).toBe('fallback');
-    const text = run(root, ['--version'], {env: offline});
+    const text = run(root, ['--version'], {env: offline, cache, home});
     expect(text.status).toBe(0);
     expect(text.stdout.trim()).toBe(SELF_VERSION);
     expect(text.stderr).toMatch(
@@ -131,11 +164,12 @@ describe('hand-off to the project CLI', () => {
 describe('hand-off to the matched release', () => {
   it("runs the project's own CLI even when its version differs from the project's Core", () => {
     const cache = tempDir('cache');
-    seedRelease(path.join(cache, 'astryx'), '0.7.0');
+    const home = tempDir('home');
+    seedRelease(cacheDirOf(home, cache), '0.7.0');
     const root = project(tempDir(), {'@astryxdesign/core': '0.7.0'});
     installCore(root, '0.7.0');
     installStandInCli(root, '0.6.8');
-    const result = run(root, ['upgrade', '--from', '0.6.8'], {cache});
+    const result = run(root, ['upgrade', '--from', '0.6.8'], {cache, home});
     expect(result.status).toBe(0);
     expect(result.report()).toMatchObject({
       version: '0.6.8',
@@ -145,11 +179,12 @@ describe('hand-off to the matched release', () => {
 
   it("runs the cached release equal to the project's Core when the project's own CLI cannot start", () => {
     const cache = tempDir('cache');
-    seedRelease(path.join(cache, 'astryx'), '0.7.0');
+    const home = tempDir('home');
+    seedRelease(cacheDirOf(home, cache), '0.7.0');
     const root = project(tempDir(), {'@astryxdesign/core': '0.7.0'});
     installCore(root, '0.7.0');
     installStandInCli(root, '0.6.8', {bin: false});
-    const result = run(root, ['upgrade', '--from', '0.6.8'], {cache});
+    const result = run(root, ['upgrade', '--from', '0.6.8'], {cache, home});
     expect(result.status).toBe(0);
     expect(result.report()).toMatchObject({
       version: '0.7.0',
@@ -163,18 +198,19 @@ describe('hand-off to the matched release', () => {
 
   it('answers a Core-only project itself, as released, with no line and no install', () => {
     const cache = tempDir('cache');
+    const home = tempDir('home');
     const root = project(tempDir(), {'@astryxdesign/core': '0.7.0'});
     installCore(root, '0.7.0');
-    const result = run(root, ['docs', '--json'], {cache});
+    const result = run(root, ['docs', '--json'], {cache, home});
     expect(result.status).toBe(0);
     expect(JSON.parse(result.stdout).meta.answeredBy).toEqual({
       cli: SELF_VERSION,
       core: '0.7.0',
       copy: 'starting',
     });
-    expect(fs.existsSync(path.join(cache, 'astryx', 'releases', '0.7.0'))).toBe(
-      false,
-    );
+    expect(
+      fs.existsSync(path.join(cacheDirOf(home, cache), 'releases', '0.7.0')),
+    ).toBe(false);
   });
 });
 
@@ -253,7 +289,7 @@ describe('update notices through the real bin (FR10)', () => {
     writeJson(path.join(root, 'package-lock.json'), {lockfileVersion: 3});
     const cache = tempDir('cache');
     const home = tempDir('home');
-    writeJson(path.join(home, '.config', 'astryx', 'state.json'), {
+    writeJson(path.join(configDirOf(home, cache), 'state.json'), {
       latest: newest,
       checkOkAt: 1,
     });

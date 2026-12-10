@@ -131,6 +131,30 @@ describe('progressive reads', () => {
     expect(stdout).toMatch(/^## Wrap your app in a theme/m);
   }, SLOW);
 
+  it("installs the theme at the Core release the reader's project names", async () => {
+    const app = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-docs-pin-'));
+    try {
+      fs.writeFileSync(
+        path.join(app, 'package.json'),
+        JSON.stringify({
+          name: 'app',
+          dependencies: {'@astryxdesign/core': '0.7.10'},
+        }),
+      );
+      fs.writeFileSync(path.join(app, 'package-lock.json'), '{}');
+      const {status, stdout} = await runCli(
+        ['docs', 'use-a-theme', 'quick-start'],
+        app,
+      );
+      expect(status).toBe(0);
+      expect(stdout).toContain(
+        'npm install -E @astryxdesign/theme-neutral@0.7.10',
+      );
+    } finally {
+      fs.rmSync(app, {recursive: true, force: true});
+    }
+  }, SLOW);
+
   it('prints a topic whole by default; --index lists its sections', async () => {
     const whole = await runCli(['docs', 'theme']);
     expect(whole.status).toBe(0);
@@ -470,4 +494,21 @@ describe('text width in every language', () => {
     expect(status).toBe(0);
     expect(widest(stdout)).toBeLessThanOrEqual(120);
   }, SLOW);
+});
+
+describe('docs <topic> <section> with part of more than one title', () => {
+  it('prints the first match; the docs() reference says so, and help no longer lists it as a failure', async () => {
+    const read = await runCli(['docs', 'theme', 'a', '--json']);
+    expect(read.status).toBe(0);
+    expect(JSON.parse(read.stdout).type).toBe('docs.detail.section');
+
+    const help = await runCli(['docs', '--help']);
+    expect(help.stdout).not.toMatch(/no section or more than one/);
+    expect(help.stdout).toMatch(/on a namespace, a section more than one guide below it has/);
+    const {doc: docsFn} = await import('../../../api/docs/docs.doc.mjs');
+    const sectionParam = docsFn.params.find(p => p.name === 'section');
+    expect(sectionParam?.description).toMatch(/returns the first of them/);
+    const unknown = docsFn.throws.find(e => e.code === 'ERR_UNKNOWN_SECTION');
+    expect(unknown?.when).not.toMatch(/matches more than one;/);
+  }, 60_000);
 });

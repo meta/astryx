@@ -7,9 +7,8 @@ export const doc = {
   name: 'HoverCard — Profile Preview',
   displayName: 'HoverCard — Profile Preview',
   description:
-    'Shows a user profile summary on hover with name, role, and bio. Use on usernames, avatars, or mentions to let users preview a profile without navigating away.',
+    'Shows a user profile summary on hover with avatar, handle, bio, and join date. Use on usernames, avatars, or mentions to let users preview a profile without navigating away.',
   isReady: true,
   aspectRatio: 16 / 9,
-  componentsUsed: ['HoverCard', 'Button', 'Layout', 'Text'],
-  icons: {CalendarIcon: 'calendar'},
+  componentsUsed: ['HoverCard', 'Avatar', 'Button', 'Icon', 'Layout', 'Text'],
 };

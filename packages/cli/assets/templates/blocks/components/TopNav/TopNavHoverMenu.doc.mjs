@@ -10,13 +10,5 @@ export const doc = {
     'Navigation bar with a hover-triggered dropdown menu showing product items with icons and descriptions.',
   isReady: true,
   aspectRatio: 16 / 9,
-  componentsUsed: ['TopNav', 'TopNavMenu', 'NavIcon', 'Button'],
-  icons: {
-    BoltIcon: 'bolt',
-    ChartBarIcon: 'chart',
-    CodeBracketIcon: 'code',
-    CubeIcon: 'package',
-    ShieldCheckIcon: 'shield',
-    UserCircleIcon: 'userCircle',
-  },
+  componentsUsed: ['TopNav', 'TopNavMenu', 'NavIcon', 'Button', 'TopNavHeading', 'TopNavItem', 'Icon'],
 };

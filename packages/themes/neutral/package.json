@@ -1,9 +1,9 @@
 {
   "name": "@astryxdesign/theme-neutral",
-  "version": "0.7.17",
+  "version": "0.7.23",
   "displayName": "Neutral Theme",
   "private": false,
-  "description": "Restrained warm grays. Minimal and quiet, so the content stays the focus.",
+  "description": "Restrained, true-neutral grays. Minimal and quiet, so the content stays the focus.",
   "author": "Meta Open Source",
   "license": "MIT",
   "homepage": "https://github.com/meta/astryx#readme",
@@ -58,6 +58,7 @@
     "src",
     "fonts.css",
     "fonts.css.d.ts",
+    "fonts",
     "theme.css.d.ts",
     "palette.config.json",
     "!**/*.test.*",
@@ -81,11 +82,11 @@
     "lucide-react": "^1.66.0"
   },
   "peerDependencies": {
-    "@astryxdesign/core": "0.7.17",
+    "@astryxdesign/core": "0.7.23",
     "react": ">=19"
   },
   "devDependencies": {
-    "@astryxdesign/cli": "0.7.17"
+    "@astryxdesign/cli": "0.7.23"
   },
   "module": "./dist/source.mjs"
 }

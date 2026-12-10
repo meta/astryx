@@ -3,7 +3,10 @@
 /**
  * @file Grades one workspace: type check, build, then the task probe in Chromium.
  * @input a workspace, its arm, its task, and a shared browser
- * @output a pass or fail with the reason, probe steps, screenshots, axe counts
+ * @output a pass or fail with the reason, probe steps, screenshots, axe counts,
+ *   the font requests whose fetch failed, the requests that Playwright could
+ *   not continue, fulfill or abort, and the font aborts it refused as already
+ *   answered. Every error it keeps leaves out Playwright's call log.
  * @position Called by run.mjs after each agent run, and by its self-test
  */
 
@@ -11,6 +14,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import {createRequire} from 'node:module';
 import path from 'node:path';
+import {safeFetchError} from './fetch-error.mjs';
 import {loadProbe} from './tasks.mjs';
 import {run, tscErrorsIn} from './workspace.mjs';
 import {runSteps} from './probe-kit.mjs';
@@ -23,6 +27,18 @@ const VIEWPORTS = {
 };
 
 const ACTION_TIMEOUT_MS = 5000;
+
+// The probe steps wait at most ACTION_TIMEOUT_MS. Probes that share the browser
+// at the same time can miss that limit because of each other, not because of
+// the app, so the probes of concurrent runs take turns.
+let browserTurn = Promise.resolve();
+
+/** Runs `probe` after every probe that started before it has settled. */
+export function inBrowserTurn(probe) {
+  const result = browserTurn.then(probe);
+  browserTurn = result.catch(() => {});
+  return result;
+}
 
 const CONTENT_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -110,16 +126,109 @@ async function axeCounts(page) {
 /** A font host that accepts a connection but never answers must not stall the page load. */
 const FONT_TIMEOUT_MS = 3000;
 
-/** Blocks every request and socket except the local server and the allowed font hosts. */
-async function localOnly(context, origin) {
+/**
+ * Playwright refuses to abort a route that another handler already answered.
+ * That refusal is expected. Aborting, continuing or fulfilling a route whose
+ * page, context or browser has closed resolves without an error, but a fetch
+ * rejects then. grade-playwright-pins.mjs checks the refusal and the three
+ * resolves in Chromium.
+ */
+export const ALREADY_HANDLED = 'Route is already handled';
+
+/** Whether `error` is Playwright's refusal to abort a route that is already answered. */
+export function isAlreadyHandled(error) {
+  return String(error?.message ?? error)
+    .replace(/^route\.abort: /, '')
+    .startsWith(ALREADY_HANDLED);
+}
+
+/**
+ * The text of an error that the grade can keep: its first line, at most 300
+ * characters, and the method, address and status of the last request in its
+ * call log. Each address keeps only its origin and path. A Playwright error can
+ * carry a call log with request headers, which this leaves out.
+ */
+export function safeErrorText(error) {
+  return safeFetchError(error).message;
+}
+
+/** The address without its query: the grade keeps only where a request went. */
+function originAndPath(url) {
+  try {
+    const {origin, pathname} = new URL(url);
+    return `${origin}${pathname}`;
+  } catch {
+    return url.split(/[?#]/)[0];
+  }
+}
+
+/**
+ * The contexts that the grader is closing. A font fetch that the close cuts
+ * off rejects, but that says nothing about the font host.
+ */
+const closingContexts = new WeakSet();
+
+async function closeContext(context) {
+  closingContexts.add(context);
+  await context.close();
+}
+
+/**
+ * Blocks every request and socket except the local server and the allowed font
+ * hosts. `routeLog` records each font request whose fetch fails in
+ * `fontFailures`, and the grader then aborts it. When the fetch succeeds but
+ * the answer cannot reach the page, the grader aborts the route too. When
+ * Playwright refuses that abort because the route is already answered,
+ * `routeLog` records the address in `alreadyHandledAborts`. Every other failure
+ * to continue, fulfill or abort a request goes to `routeFailures`. A route
+ * handler's error reaches no caller, so the handler records each one instead.
+ */
+async function localOnly(context, origin, routeLog) {
   await context.route('**/*', async route => {
     const url = route.request().url();
-    if (url.startsWith(origin)) return route.continue();
-    if (!isAllowedRequest(url, origin)) return route.abort();
+    const address = originAndPath(url);
+    const failed = action => error =>
+      routeLog.routeFailures.push({
+        action,
+        url: address,
+        message: safeErrorText(error),
+      });
+    const abortFailed = error => {
+      if (isAlreadyHandled(error)) routeLog.alreadyHandledAborts.push(address);
+      else failed('abort')(error);
+    };
+    if (url.startsWith(origin))
+      return route.continue().catch(failed('continue'));
+    if (!isAllowedRequest(url, origin))
+      return route.abort().catch(failed('abort'));
+    let response;
     try {
-      await route.fulfill({response: await route.fetch({timeout: FONT_TIMEOUT_MS})});
-    } catch {
-      await route.abort().catch(() => {});
+      response = await route.fetch({timeout: FONT_TIMEOUT_MS});
+    } catch (error) {
+      if (!closingContexts.has(context)) {
+        routeLog.fontFailures.push({
+          url: address,
+          message: safeErrorText(error),
+        });
+      }
+      await route.abort().catch(abortFailed);
+      return;
+    }
+    try {
+      await route.fulfill({response});
+    } catch (error) {
+      // The host answered, so the font that never reached the page is the grader's failure.
+      await route.abort().then(
+        () => failed('fulfill')(error),
+        abortError => {
+          if (isAlreadyHandled(abortError)) {
+            routeLog.alreadyHandledAborts.push(address);
+            return;
+          }
+          failed('fulfill')(error);
+          failed('abort')(abortError);
+        },
+      );
     }
   });
   const socketOrigin = origin.replace(/^http/, 'ws');
@@ -130,10 +239,10 @@ async function localOnly(context, origin) {
 }
 
 /** A context that reaches only allowed hosts and fails fast like the probe steps. */
-async function openContext(browser, options, origin) {
+async function openContext(browser, options, origin, routeLog) {
   const context = await browser.newContext(options);
   context.setDefaultTimeout(ACTION_TIMEOUT_MS);
-  await localOnly(context, origin);
+  await localOnly(context, origin, routeLog);
   return context;
 }
 
@@ -148,7 +257,7 @@ function watchErrors(page, origin, pageErrors, consoleErrors) {
   });
 }
 
-async function probeInBrowser({browser, url, task, outDir}) {
+async function probeInBrowser({browser, url, task, outDir, routeLog}) {
   const steps = await loadProbe(task);
   const screenshots = {};
   const pageErrors = [];
@@ -156,7 +265,7 @@ async function probeInBrowser({browser, url, task, outDir}) {
   let axe;
   let probe;
 
-  const desktop = await openContext(browser, VIEWPORTS.desktop, url);
+  const desktop = await openContext(browser, VIEWPORTS.desktop, url, routeLog);
   try {
     const page = await desktop.newPage();
     watchErrors(page, url, pageErrors, consoleErrors);
@@ -165,15 +274,15 @@ async function probeInBrowser({browser, url, task, outDir}) {
     await page.waitForTimeout(300);
     screenshots.desktopInitial = path.join(outDir, 'desktop-initial.png');
     await page.screenshot({path: screenshots.desktopInitial, fullPage: true});
-    axe = await axeCounts(page).catch(error => ({error: String(error)}));
+    axe = await axeCounts(page).catch(error => ({error: safeErrorText(error)}));
     probe = await runSteps(steps(page));
     screenshots.desktopFinal = path.join(outDir, 'desktop-final.png');
     await page.screenshot({path: screenshots.desktopFinal, fullPage: true});
   } finally {
-    await desktop.close();
+    await closeContext(desktop);
   }
 
-  const mobile = await openContext(browser, VIEWPORTS.mobile, url);
+  const mobile = await openContext(browser, VIEWPORTS.mobile, url, routeLog);
   try {
     const phone = await mobile.newPage();
     watchErrors(phone, url, pageErrors, consoleErrors);
@@ -183,16 +292,22 @@ async function probeInBrowser({browser, url, task, outDir}) {
     screenshots.mobileInitial = path.join(outDir, 'mobile-initial.png');
     await phone.screenshot({path: screenshots.mobileInitial, fullPage: true});
   } finally {
-    await mobile.close();
+    await closeContext(mobile);
   }
 
   return {probe, axe, pageErrors, consoleErrors, screenshots};
 }
 
 /**
- * Pass means: the type check and the build exit 0, every probe step passes,
- * and the page throws no uncaught error. The arm's own commands decide the
- * first two, so a broken config cannot pass by printing nothing.
+ * Pass means: the type check and the build exit 0, Playwright continues,
+ * fulfills or aborts every request as the grader routes it, every probe step
+ * passes, and the page throws no uncaught error. The arm's own commands decide
+ * the first two, so a broken config cannot pass by printing nothing. A font
+ * request whose fetch failed is kept in `fontFailures` as evidence for the
+ * screenshots, and decides nothing: only a run that passes the build reaches
+ * the font host, so a verdict from it would lower the pass rate of the arm
+ * that loads web fonts. An abort that Playwright refused because the route was
+ * already answered is recorded and fails nothing.
  */
 export async function gradeWorkspace({workspace, arm, task, browser, outDir}) {
   fs.mkdirSync(outDir, {recursive: true});
@@ -220,14 +335,34 @@ export async function gradeWorkspace({workspace, arm, task, browser, outDir}) {
   }
 
   const server = await serveStatic(dist);
+  const routeLog = {
+    fontFailures: [],
+    alreadyHandledAborts: [],
+    routeFailures: [],
+  };
+  let thrown = null;
   try {
-    Object.assign(grade, await probeInBrowser({browser, url: server.url, task, outDir}));
+    Object.assign(
+      grade,
+      await inBrowserTurn(() =>
+        probeInBrowser({browser, url: server.url, task, outDir, routeLog}),
+      ),
+    );
   } catch (error) {
-    grade.failure ??= 'browser';
-    grade.browserError = String(error);
-    return grade;
+    thrown = {error};
   } finally {
     await server.close();
+  }
+  // A route handler's error reaches no caller, so the grade reads the route
+  // log here, also after a probe that threw.
+  grade.fontFailures = routeLog.fontFailures;
+  grade.routeFailures = routeLog.routeFailures;
+  grade.alreadyHandledAborts = routeLog.alreadyHandledAborts;
+  if (grade.routeFailures.length > 0) grade.failure ??= 'route';
+  if (thrown !== null) {
+    grade.failure ??= 'browser';
+    grade.browserError = String(safeFetchError(thrown.error));
+    return grade;
   }
   if (!grade.probe.passed) grade.failure ??= 'probe';
   if (grade.pageErrors.length > 0) grade.failure ??= 'page-error';

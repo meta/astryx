@@ -100,25 +100,22 @@ export function mergeTranslation(docs, translation) {
 
   // Merge sub-component translations
   if (translation.components && merged.components) {
-    merged.components = merged.components.map(
-      (/** @type {any} */ comp, /** @type {any} */ i) => {
-        const trans =
-          translation.components.find(
-            (/** @type {any} */ t) => t.name === comp.name,
-          ) || translation.components[i];
-        if (!trans) return comp;
+    merged.components = merged.components.map((/** @type {any} */ comp) => {
+      const trans = translation.components.find(
+        (/** @type {any} */ t) => t.name === comp.name,
+      );
+      if (!trans) return comp;
 
-        const mergedComp = {...comp};
-        if (trans.description) mergedComp.description = trans.description;
-        if (trans.propDescriptions && comp.props) {
-          mergedComp.props = comp.props.map((/** @type {any} */ prop) => {
-            const desc = trans.propDescriptions[prop.name];
-            return desc != null ? {...prop, description: desc} : prop;
-          });
-        }
-        return mergedComp;
-      },
-    );
+      const mergedComp = {...comp};
+      if (trans.description) mergedComp.description = trans.description;
+      if (trans.propDescriptions && comp.props) {
+        mergedComp.props = comp.props.map((/** @type {any} */ prop) => {
+          const desc = trans.propDescriptions[prop.name];
+          return desc != null ? {...prop, description: desc} : prop;
+        });
+      }
+      return mergedComp;
+    });
   }
 
   return merged;
@@ -184,7 +181,10 @@ function overlayComponentDoc(docs, translation) {
     usage: mergeUsage(docs.usage, translation.usage),
   };
 
-  merged.props = overlayProps(docs.props, translation.props);
+  // A doc without props of its own keeps none: a `props` key, even an
+  // undefined one, makes readers treat the doc as its own entry.
+  if (docs.props === undefined) delete merged.props;
+  else merged.props = overlayProps(docs.props, translation.props);
 
   if (docs.components) {
     const tByName = new Map(
@@ -193,12 +193,14 @@ function overlayComponentDoc(docs, translation) {
     merged.components = docs.components.map((/** @type {any} */ base) => {
       const t = tByName.get(base.name);
       if (!t) return base;
-      return {
+      const component = {
         ...base,
         ...t,
         usage: mergeUsage(base.usage, t.usage),
-        props: overlayProps(base.props, t.props),
       };
+      if (base.props === undefined) delete component.props;
+      else component.props = overlayProps(base.props, t.props);
+      return component;
     });
   }
 
