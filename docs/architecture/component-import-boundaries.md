@@ -658,11 +658,10 @@ immediately visible, deferred load is an allowed strategy. Such a surface joins
 INV1's list in the pull request that adds its load, which reports the payload
 work it weighed first. A listed surface loads at its first intent or at a
 moment its own record names (INV2). Every other Core module loads statically
-(INV11). This narrows
-the second amendment's "never by deferring" to modules that are neither
-tooltips nor layers that are not immediately visible, and it replaces the
-third amendment's "the list grows only by an owner decision recorded in DEC-6"
-with this rule.
+(INV11). This narrows the second amendment's ban on deferring to modules that are
+neither tooltips nor layers that are not immediately visible, and it replaces
+the third amendment's rule that the list grows only by an owner decision
+recorded in DEC-6 with this rule.
 
 ## Open questions
 

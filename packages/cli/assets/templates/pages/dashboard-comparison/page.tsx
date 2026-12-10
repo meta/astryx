@@ -399,7 +399,7 @@ function DeltaValue({label, value}: {label: string; value: number}) {
 // unlabelled chart.
 function MiniSparkline({data, color}: {data: SparkPoint[]; color: string}) {
   return (
-    <div aria-hidden="true">
+    <VStack aria-hidden="true">
       <ResponsiveContainer width="100%" height={48}>
         <LineChart
           data={data}
@@ -417,7 +417,7 @@ function MiniSparkline({data, color}: {data: SparkPoint[]; color: string}) {
           />
         </LineChart>
       </ResponsiveContainer>
-    </div>
+    </VStack>
   );
 }
 

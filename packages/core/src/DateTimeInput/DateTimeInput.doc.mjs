@@ -65,7 +65,7 @@ export const docs = {
       name: 'value',
       type: 'ISODateTimeString',
       description:
-        'Selected datetime in ISO 8601 format (YYYY-MM-DDTHH:MM or YYYY-MM-DDTHH:MM:SS).',
+        'Selected datetime in ISO 8601 format (YYYY-MM-DDTHH:MM or YYYY-MM-DDTHH:MM:SS). `ISODateTimeString` is a branded string type exported from `@astryxdesign/core/DateTimeInput`: cast a literal, as in `\'2026-01-25T09:00\' as ISODateTimeString`.',
     },
     {
       name: 'onChange',
@@ -90,25 +90,25 @@ export const docs = {
       name: 'min',
       type: 'ISODateTimeString',
       description:
-        'Minimum selectable datetime. Constrains both date and time selection.',
+        'Minimum selectable datetime. Constrains both date and time selection. Same branded type as `value`: cast a literal with `as ISODateTimeString`.',
     },
     {
       name: 'max',
       type: 'ISODateTimeString',
       description:
-        'Maximum selectable datetime. Constrains both date and time selection.',
+        'Maximum selectable datetime. Constrains both date and time selection. Same branded type as `value`: cast a literal with `as ISODateTimeString`.',
     },
     {
       name: 'dateConstraints',
-      type: 'Array<(date: Date) => boolean>',
+      type: 'ReadonlyArray<(date: Date) => boolean>',
       description:
-        'Array of custom constraint functions that disable specific dates.',
+        'Array of custom constraint functions. Each function returns true for an allowed date; a date is disabled when any function returns false.',
     },
     {
       name: 'hasSeconds',
       type: 'boolean',
       description:
-        "Include seconds in the time portion. Keeps Astryx's time field even when nativePicker selects native surfaces, because iOS has no seconds wheel.",
+        "Include seconds in the time portion. Under presentation 'adaptive-native' on a coarse pointer (and the deprecated nativePicker 'always'), it keeps Astryx's time field, because the iOS time picker has no seconds wheel. presentation=\"native\" keeps the browser/OS time control, which takes no seconds, so seconds cannot be entered there.",
       default: 'false',
     },
     {
@@ -122,14 +122,14 @@ export const docs = {
       name: 'timeIncrement',
       type: '1 | 5 | 10 | 15 | 30',
       description:
-        "Minute step for arrow keys in Astryx's typed time field. A non-default value keeps the Astryx time field in nativePicker modes because iOS treats native step as validation, not picker cadence. Ignored by the Astryx touch sheet, which uses wheels.",
+        "Minute step for arrow keys in Astryx's typed time field. Under presentation 'adaptive-native' on a coarse pointer (and the deprecated nativePicker 'always'), a non-default value keeps the Astryx time field, because iOS treats native step as validation, not picker cadence. presentation=\"native\" ignores it. Ignored by the Astryx touch sheet, which uses wheels.",
       default: '1',
     },
     {
       name: 'timeOptionInterval',
       type: '5 | 10 | 15 | 30 | 60',
       description:
-        "Minute cadence for the preset-time combobox on Astryx's fine-pointer time field. Setting it keeps that Astryx time field even in nativePicker modes because the OS picker has no equivalent preset list. The Astryx touch sheet uses wheels.",
+        "Minute cadence for the preset-time combobox on Astryx's fine-pointer time field. Under presentation 'adaptive-native' on a coarse pointer (and the deprecated nativePicker 'always'), setting it keeps that Astryx time field, because the OS picker has no equivalent preset list. presentation=\"native\" shows no preset list. The Astryx touch sheet uses wheels.",
     },
     {
       name: 'hasClear',
@@ -237,10 +237,34 @@ export const docs = {
         'StyleX styles for the Field box around the label, control, and status. containerClassName and containerStyle take a class name and inline styles for the same box. No effect (development warning) where no Field box renders: inside InputGroup (style the group) and in a horizontal-labels FormLayout.',
     },
     {
+      name: 'containerClassName',
+      type: 'string',
+      description:
+        'Class name for the Field box. Same targeting as containerXstyle.',
+    },
+    {
+      name: 'containerStyle',
+      type: 'CSSProperties',
+      description:
+        'Inline styles for the Field box. Same targeting as containerXstyle.',
+    },
+    {
       name: 'controlXstyle',
       type: 'StyleXStyles',
       description:
         'StyleX styles for the visual control box: the row that holds the bordered date and time segments with their icons and end controls, never a native input. controlClassName and controlStyle take a class name and inline styles for the same box. Replaces root xstyle, className, and style, which this component does not accept.',
+    },
+    {
+      name: 'controlClassName',
+      type: 'string',
+      description:
+        'Class name for the visual control box. Same targeting as controlXstyle.',
+    },
+    {
+      name: 'controlStyle',
+      type: 'CSSProperties',
+      description:
+        'Inline styles for the visual control box. Same targeting as controlXstyle.',
     },
   ],
   theming: {
@@ -354,7 +378,7 @@ export const docs = {
         name: 'Time input',
         required: true,
         description:
-          'A real input type=time for the default minute-precision native mode, a text/combobox time field when seconds, custom increments, or preset options are requested, or a read-only segment opening accessible time wheels under presentation="adaptive-bottom-sheet" on a coarse pointer.',
+          'The time segment, by surface. On the native surface (presentation="native", and "adaptive-native" on a coarse pointer), a real input type=time; "adaptive-native" and the deprecated nativePicker "always" keep the typed time field instead when seconds, a custom increment, or preset options are requested. On the popover surface ("popover" on every pointer, and a fine pointer under "adaptive-native" and "adaptive-bottom-sheet"), a typed text/combobox time field. On the bottom sheet ("bottom-sheet" on every pointer, "adaptive-bottom-sheet" on a coarse pointer), a read-only segment that opens accessible time wheels. A calendar other than gregory or iso8601 never uses the native surface.',
       },
       {
         name: 'Clock icon',
@@ -366,7 +390,7 @@ export const docs = {
         name: 'Time options popover',
         required: false,
         description:
-          "A list of preset times at the timeOptionInterval cadence. Setting the prop retains Astryx's text/combobox time field even when nativePicker otherwise selects native controls; the Astryx touch sheet uses wheels instead.",
+          "A list of preset times at the timeOptionInterval cadence. Under presentation=\"adaptive-native\" on a coarse pointer, setting the prop keeps Astryx's text/combobox time field; presentation=\"native\" shows no preset list, and the Astryx touch sheet uses wheels instead.",
       },
       {
         name: 'Time option',
@@ -394,57 +418,51 @@ export const docsZh = {
   displayName: 'Date Time Input',
   usage: {
     description:
-      'DateTimeInput combines date and time selection in one field. With presentation="adaptive-native" (the default), mouse/trackpad devices use Astryx typed fields and popovers, while coarse-pointer devices use browser/OS date and time controls in the same two-segment field. presentation="native" uses both native controls on every pointer; presentation="adaptive-bottom-sheet" keeps Astryx\'s own surfaces — pointer fields on fine pointers and the coordinated Date/Time bottom sheet on coarse pointers; "popover" and "bottom-sheet" force one Astryx surface on every pointer. The closed segments stay side by side when at least 400px is available and wrap into full-width rows below 400px, independent of viewport width. Use it for scheduling, event creation, deadline setting, or any form field that needs a specific datetime.',
+      'DateTimeInput 在一个字段中同时选择日期和时间。presentation="adaptive-native"（默认）时，鼠标/触控板设备使用 Astryx 可输入字段和弹出层，粗指针设备在同一个双分段字段中使用浏览器/操作系统的日期和时间控件。presentation="native" 在所有指针上使用两个原生控件；presentation="adaptive-bottom-sheet" 保留 Astryx 自己的界面：精细指针上为指针字段，粗指针上为协调的日期/时间底部面板；"popover" 与 "bottom-sheet" 在所有指针上强制使用一种 Astryx 界面。关闭状态下，可用宽度至少 400px 时两个分段并排显示，不足 400px 时换行为整宽行，与视口宽度无关。用于日程安排、创建活动、设置截止时间，或任何需要具体日期时间的表单字段。',
     bestPractices: [
       {
         guidance: true,
         description:
-          "Base props such as ref, id, data-*, aria-*, and DOM event handlers go to the date input, the element that is focused and announced. A DOM handler runs after DateTimeInput's own handler for the same event and still receives events it handled (including ones it called preventDefault on), so it cannot cancel built-in behavior.",
+          '基础属性（如 ref、id、data-*、aria-* 和 DOM 事件处理器）作用于日期输入框，即获得焦点并被朗读的元素。DOM 处理器在 DateTimeInput 自身对同一事件的处理之后运行，并且仍会收到已处理的事件（包括已调用 preventDefault 的事件），因此无法取消内置行为。',
+      },
+      {
+        guidance: true,
+        description: '提供清晰的标签和描述，让用户明白需要什么日期时间。',
+      },
+      {
+        guidance: true,
+        description: '使用 min 和 max 将可选日期时间限制在有效范围内。',
       },
       {
         guidance: true,
         description:
-          'Provide clear labels and descriptions so users understand what datetime is expected.',
+          '在佛历或民国历字段上设置 min 和 max，这样误输入的公历年份会显示错误，而不是相差数百年的日期。',
+      },
+      {
+        guidance: true,
+        description: '日期时间为可选项时使用 hasClear，以便用户重置。',
       },
       {
         guidance: true,
         description:
-          'Use min and max to restrict selectable datetimes to valid ranges.',
+          "不设置 hourFormat，让字段遵循 InternationalizationProvider 区域设置的小时制（en-US 为 12 小时制，en-GB 或 de-DE 为 24 小时制）。仅当字段本身需要固定格式时才设置；用户自己的 12/24 小时制偏好应放在提供者的区域标签上（例如 'en-US-u-hc-h23'），而不是放在每个字段上。",
       },
       {
-        guidance: true,
-        description:
-          'Set min and max on a Buddhist or Minguo calendar field, so a Gregorian year typed by mistake shows an error instead of a date centuries away.',
+        guidance: false,
+        description: '只需要日期时使用 DateTimeInput；请改用 DateInput。',
       },
       {
-        guidance: true,
-        description:
-          'Use hasClear when the datetime is optional so the user can reset it.',
+        guidance: false,
+        description: '只需要时间时使用 DateTimeInput；请改用 TimeInput。',
       },
       {
-        guidance: true,
-        description:
-          "Leave hourFormat unset so the field follows the InternationalizationProvider locale's hour cycle (12-hour in en-US, 24-hour in en-GB or de-DE). Set it only when the field itself needs a fixed format, and carry a person's own 12/24-hour preference on the provider locale (e.g. 'en-US-u-hc-h23') rather than on each field.",
+        guidance: false,
+        description: '在没有上下文说明字段用途的情况下隐藏标签。',
       },
       {
         guidance: false,
         description:
-          'Use DateTimeInput when only a date is needed; use DateInput instead.',
-      },
-      {
-        guidance: false,
-        description:
-          'Use DateTimeInput when only a time is needed; use TimeInput instead.',
-      },
-      {
-        guidance: false,
-        description:
-          'Hide the label without surrounding context that makes the field purpose obvious.',
-      },
-      {
-        guidance: false,
-        description:
-          'Wrap a disabled DateTimeInput in Tooltip to explain why it is disabled. Use the disabledMessage prop instead, which ties the reason to the field.',
+          '将禁用的 DateTimeInput 包在 Tooltip 中来解释禁用原因。请改用 disabledMessage 属性，它会把原因关联到字段。',
       },
     ],
   },
@@ -489,7 +507,8 @@ export const docsZh = {
     {
       name: 'value',
       type: 'ISODateTimeString',
-      description: '选中的日期时间，ISO 8601 格式。',
+      description:
+        '选中的日期时间，ISO 8601 格式（YYYY-MM-DDTHH:MM 或 YYYY-MM-DDTHH:MM:SS）。`ISODateTimeString` 是从 `@astryxdesign/core/DateTimeInput` 导出的品牌字符串类型：字面量需要转换，例如 `\'2026-01-25T09:00\' as ISODateTimeString`。',
     },
     {
       name: 'onChange',
@@ -512,23 +531,25 @@ export const docsZh = {
     {
       name: 'min',
       type: 'ISODateTimeString',
-      description: '可选择的最早日期时间。同时约束日期和时间选择。',
+      description:
+        '可选择的最早日期时间。同时约束日期和时间选择。类型与 `value` 相同：字面量用 `as ISODateTimeString` 转换。',
     },
     {
       name: 'max',
       type: 'ISODateTimeString',
-      description: '可选择的最晚日期时间。同时约束日期和时间选择。',
+      description:
+        '可选择的最晚日期时间。同时约束日期和时间选择。类型与 `value` 相同：字面量用 `as ISODateTimeString` 转换。',
     },
     {
       name: 'dateConstraints',
-      type: 'Array<(date: Date) => boolean>',
-      description: '自定义约束函数数组，用于禁用特定日期。',
+      type: 'ReadonlyArray<(date: Date) => boolean>',
+      description: '自定义约束函数数组。每个函数对允许的日期返回 true；任一函数返回 false 时该日期被禁用。',
     },
     {
       name: 'hasSeconds',
       type: 'boolean',
       description:
-        '在时间部分包含秒。即使 nativePicker 选择原生界面，也会保留 Astryx 时间字段，因为 iOS 没有秒滚轮。',
+        "在时间部分包含秒。presentation 为 'adaptive-native' 且在粗指针上时（以及已弃用的 nativePicker 'always'），会保留 Astryx 时间字段，因为 iOS 时间选择器没有秒滚轮。presentation=\"native\" 保留浏览器/操作系统时间控件，该控件不接受秒，因此无法输入秒。",
       default: 'false',
     },
     {
@@ -542,8 +563,14 @@ export const docsZh = {
       name: 'timeIncrement',
       type: '1 | 5 | 10 | 15 | 30',
       description:
-        'Astryx 可输入时间字段中箭头键的分钟步长。非默认值会在 nativePicker 模式下保留 Astryx 时间字段，因为 iOS 将原生 step 视为验证规则，而不是选择器步长。Astryx 触摸面板使用滚轮。',
+        "Astryx 可输入时间字段中箭头键的分钟步长。presentation 为 'adaptive-native' 且在粗指针上时（以及已弃用的 nativePicker 'always'），非默认值会保留 Astryx 时间字段，因为 iOS 将原生 step 视为验证规则，而不是选择器步长。presentation=\"native\" 会忽略它。Astryx 触摸面板使用滚轮。",
       default: '1',
+    },
+    {
+      name: 'timeOptionInterval',
+      type: '5 | 10 | 15 | 30 | 60',
+      description:
+        "Astryx 精细指针时间字段中预设时间组合框的分钟间隔。presentation 为 'adaptive-native' 且在粗指针上时（以及已弃用的 nativePicker 'always'），设置后会保留该 Astryx 时间字段，因为操作系统选择器没有对应的预设列表。presentation=\"native\" 不显示预设列表。Astryx 触摸面板使用滚轮。",
     },
     {
       name: 'hasClear',
@@ -638,16 +665,42 @@ export const docsZh = {
       default: "'touch'",
     },
     {
+      name: 'width',
+      type: 'SizeValue',
+      description:
+        '字段宽度（数字为像素，字符串按原样使用，如 "100%"）。作用于整个字段（标签、控件和状态），使它们保持对齐。',
+    },
+    {
       name: 'containerXstyle',
       type: 'StyleXStyles',
       description:
         '作用于包含标签、控件和状态的 Field 容器的 StyleX 样式；containerClassName 与 containerStyle 以类名和内联样式作用于同一容器。没有 Field 容器时（InputGroup 内或 horizontal-labels FormLayout 中）不生效，并在开发环境发出警告。',
     },
     {
+      name: 'containerClassName',
+      type: 'string',
+      description: 'Field 容器的类名，作用目标同 containerXstyle。',
+    },
+    {
+      name: 'containerStyle',
+      type: 'CSSProperties',
+      description: 'Field 容器的内联样式，作用目标同 containerXstyle。',
+    },
+    {
       name: 'controlXstyle',
       type: 'StyleXStyles',
       description:
         '作用于可见控件框（容纳带边框的日期与时间分段及其图标和末端控件的行，而非原生 input）的 StyleX 样式；controlClassName 与 controlStyle 以类名和内联样式作用于同一元素。本组件不接受根级 xstyle、className 和 style。',
+    },
+    {
+      name: 'controlClassName',
+      type: 'string',
+      description: '可见控件框的类名，作用目标同 controlXstyle。',
+    },
+    {
+      name: 'controlStyle',
+      type: 'CSSProperties',
+      description: '可见控件框的内联样式，作用目标同 controlXstyle。',
     },
   ],
   theming: {
@@ -742,21 +795,21 @@ export const docsDense = {
     isDisabled: 'disable input+picker',
     disabledMessage:
       'reason shown in a tooltip on hover/focus when disabled; describes the fields',
-    value: 'selected datetime ISO 8601',
+    value: "selected datetime ISO 8601; ISODateTimeString is a branded string from @astryxdesign/core/DateTimeInput, cast literals ('2026-01-25T09:00' as ISODateTimeString)",
     onChange: 'callback on datetime change',
     changeAction: 'async action after onChange; drives optimistic UI',
     isLoading: 'loading state; disables interaction, shows spinner',
-    min: 'min selectable datetime (ISO)',
-    max: 'max selectable datetime (ISO)',
-    dateConstraints: 'custom constraint fns to disable specific dates',
+    min: 'min selectable datetime (ISO); branded type, cast literals `as ISODateTimeString`',
+    max: 'max selectable datetime (ISO); branded type, cast literals `as ISODateTimeString`',
+    dateConstraints: 'custom constraint fns; each returns true for an allowed date; any false disables the date',
     hasSeconds:
-      'include seconds; retains Astryx time field because iOS native picker has no seconds wheel',
+      "include seconds; under 'adaptive-native' on coarse (and deprecated nativePicker 'always') keeps the Astryx time field (iOS has no seconds wheel); presentation=\"native\" keeps the native time control, so no seconds there",
     hourFormat:
       "display format. '12h' shows the locale's day period; '24h' uses 24-hour. Unset follows the provider locale's hour cycle (a -u-hc- tag carries a user preference)",
     timeIncrement:
-      'minute step for Astryx typed field; non-default retains Astryx time field in native modes because iOS native step is validation-only',
+      "minute step for Astryx typed field; under 'adaptive-native' on coarse (and deprecated nativePicker 'always') a non-default value keeps the Astryx time field (iOS step is validation-only); ignored by presentation=\"native\"",
     timeOptionInterval:
-      'preset-time combobox cadence; setting it retains Astryx time field because native pickers have no equivalent list',
+      "preset-time combobox cadence; under 'adaptive-native' on coarse (and deprecated nativePicker 'always') setting it keeps the Astryx time field (native pickers have no list); no list under presentation=\"native\"",
     hasClear: 'Shows clear button when datetime is set',
     placeholder: 'date-portion placeholder when empty',
     calendar:
@@ -783,7 +836,16 @@ export const docsDense = {
       "deprecated, use presentation: 'touch'='adaptive-native', 'always'='native', 'never'='adaptive-bottom-sheet'. still works as released, except that a calendar other than gregory or iso8601 never shows the native control; presentation wins if both set.",
     containerXstyle:
       'Field box (label+control+status); also containerClassName/containerStyle. no effect in InputGroup or horizontal-labels FormLayout',
+    containerClassName:
+      'class name for the Field box; same target as containerXstyle',
+    containerStyle:
+      'inline styles for the Field box; same target as containerXstyle',
     controlXstyle:
       'visual control box = the row holding the date and time segments, never a native input; also controlClassName/controlStyle. no root xstyle/className/style',
+    controlClassName:
+      'class name for the visual control box; same target as controlXstyle',
+    controlStyle:
+      'inline styles for the visual control box; same target as controlXstyle',
+    width: 'field width: number=px, string as-is (e.g. "100%"); sizes label+control+status together',
   },
 };
