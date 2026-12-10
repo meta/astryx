@@ -33,7 +33,7 @@ import {sharedSequence} from '../utils/sharedRealm';
 
 /**
  * The same registered context that `Theme` declares. It keeps `theme/Theme`
- * and its rule generator out of this module. `useToast.themeNesting.test.ts`
+ * and its rule generator out of this module. `useToast.themeNesting.shared.test.tsx`
  * fails when the two declarations differ.
  */
 const ThemeNestingContext = createSharedContext(

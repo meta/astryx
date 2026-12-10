@@ -190,7 +190,7 @@ const wrapperStyles = stylex.create({
  * if it were the app's root Theme.
  * @internal Not exported from the theme barrel. useToast declares the same
  * registered context so that it does not load this module;
- * `useToast.themeNesting.test.ts` fails when the two declarations differ.
+ * `useToast.themeNesting.shared.test.tsx` fails when the two declarations differ.
  */
 export const ThemeNestingContext = createSharedContext(
   'ThemeNestingContext',
