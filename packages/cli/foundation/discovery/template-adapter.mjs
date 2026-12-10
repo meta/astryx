@@ -1771,8 +1771,43 @@ export async function findShowcase(componentName, cwd, options) {
 /** The npm scope of every Astryx package. */
 const ASTRYX_PACKAGE_SCOPE = '@astryxdesign/';
 
-/** The braces of a named import, such as `{Card, Text as T}`. */
-const NAMED_IMPORTS = /\bimport\s+(?:type\s+)?\{([^}]*)\}\s*from\b/gu;
+/** The start of a named import's braces, such as `import {` or `import type {`. */
+const NAMED_IMPORT_START = /\bimport\s+(?:type\s+)?\{/gu;
+
+/**
+ * The text inside each named import's braces, without its comments: a scan
+ * that skips comments and strings, so a `}` inside either does not end it.
+ * @param {string} src
+ * @returns {string[]}
+ */
+function namedImportBraces(src) {
+  /** @type {string[]} */
+  const found = [];
+  for (const start of src.matchAll(NAMED_IMPORT_START)) {
+    let text = '';
+    let i = (start.index ?? 0) + start[0].length;
+    while (i < src.length && src[i] !== '}') {
+      if (src.startsWith('/*', i)) {
+        const end = src.indexOf('*/', i + 2);
+        i = end < 0 ? src.length : end + 2;
+        text += ' ';
+      } else if (src.startsWith('//', i)) {
+        const end = src.indexOf('\n', i);
+        i = end < 0 ? src.length : end;
+      } else if (src[i] === "'" || src[i] === '"') {
+        const end = src.indexOf(src[i], i + 1);
+        const stop = end < 0 ? src.length : end + 1;
+        text += src.slice(i, stop);
+        i = stop;
+      } else {
+        text += src[i];
+        i += 1;
+      }
+    }
+    found.push(text);
+  }
+  return found;
+}
 
 /** The last folder of an Astryx module specifier, such as `Table`. */
 const ASTRYX_MODULE_ROOT = /['"]@astryxdesign\/[^'"\n]*\/([A-Z][\w]*)['"]/g;
@@ -1871,8 +1906,9 @@ export function setIconImports(icons, template) {
 }
 
 /**
- * The library icon each placeholder a source imports is filled with, as
- * `<module>\0<export>` pairs (`spec:AST-084` FR22).
+ * The library icon each placeholder a source renders as a tag is filled with,
+ * as `<module>\0<export>` pairs (`spec:AST-084` FR22). A placeholder passed
+ * only as a prop is not listed, so its fill is not either.
  * @param {string} src
  * @returns {Set<string>}
  */
@@ -1886,7 +1922,9 @@ function placeholderFills(src) {
   } catch {
     return fills;
   }
-  for (const [, module, imported] of syntax.imports) {
+  const rendered = new Set(syntax.tags);
+  for (const [local, module, imported] of syntax.imports) {
+    if (!rendered.has(local)) continue;
     const look = placeholderLook(module);
     const meaning = look == null ? null : placeholderMeaning(imported);
     const drawn =
@@ -2237,18 +2275,15 @@ export function componentNameBound(src) {
   // Every name a named import brings in, and every icon a placeholder name
   // can draw, so a tag the JSX_TAG scan misses (after a word, as in
   // `return<Card />`) still reads through its import.
-  const importedNames = Array.from(src.matchAll(NAMED_IMPORTS), m =>
-    m[1]
-      .replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/gu, ' ')
-      .split(',')
-      .flatMap(part =>
-        part
-          .replace(/\btype\b/gu, ' ')
-          .split(/\bas\b/u)
-          .map(word => word.trim().replace(/^['"]|['"]$/gu, ''))
-          .filter(Boolean),
-      ),
-  ).flat();
+  const importedNames = namedImportBraces(src).flatMap(braces =>
+    braces.split(',').flatMap(part =>
+      part
+        .replace(/\btype\b/gu, ' ')
+        .split(/\bas\b/u)
+        .map(word => word.trim().replace(/^['"]|['"]$/gu, ''))
+        .filter(Boolean),
+    ),
+  );
   roots.push(...importedNames, ...importedNames.flatMap(placeholderDrawnNames));
   if (!pairs) return catalogNames([...tags, ...drawnIcons, ...roots]);
   /** @type {string[]} */

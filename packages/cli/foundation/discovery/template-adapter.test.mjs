@@ -280,6 +280,33 @@ describe('parsedComponents — icon set mapping', () => {
   });
 });
 
+describe('setIconImports — a placeholder passed only as a prop', () => {
+  it('leaves out a library icon the template renders itself when the same icon fills a placeholder used only as a prop', async () => {
+    const {parsedComponents, setIconImports} =
+      await import('./template-adapter.mjs');
+    const template = [
+      "import {DeleteIcon} from '@astryxdesign/template-icons';",
+      "import {TrashIcon} from '@heroicons/react/24/outline';",
+      "import {Icon} from '@astryxdesign/core/Icon';",
+      'export default () => <><Icon icon={DeleteIcon} /><TrashIcon /></>;',
+      '',
+    ].join('\n');
+    const mapped =
+      "import {TrashIcon as Bin} from '@acme/glyphs';\nexport default () => <><Bin /></>;\n";
+    const icons = {
+      mapped: [
+        {
+          source: {module: '@heroicons/react/24/outline', export: 'TrashIcon'},
+          target: {module: '@acme/glyphs', export: 'TrashIcon'},
+        },
+      ],
+    };
+    expect(parsedComponents(mapped, setIconImports(icons, template))).toEqual(
+      [],
+    );
+  });
+});
+
 describe('stripTemplateAssetRefs', () => {
   it('uses the last extension on dotted demo asset names', () => {
     const src = 'src="/template-assets/clip.min.mp4"';

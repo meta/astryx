@@ -260,6 +260,14 @@ describe('componentNameBound', () => {
     ).toEqual(expect.arrayContaining(['Card']));
   });
 
+  it('holds a name after an import comment that holds a closing brace', () => {
+    expect(
+      expectBound(
+        "import {Badge, /* } */ Card, // }\n Avatar} from '@astryxdesign/core';\nexport default () => <Text>Total<Card /><Text>x<Avatar /></Text></Text>;",
+      ),
+    ).toEqual(expect.arrayContaining(['Card', 'Avatar']));
+  });
+
   it('holds a name whose tag follows a word', () => {
     expect(
       expectBound(
