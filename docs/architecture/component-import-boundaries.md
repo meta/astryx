@@ -278,7 +278,7 @@ one pending load per module, caches a success, and resets after a failure.
 
   Named entry: the lazy-surface boundary (`utils/lazySurface`), which keeps
   the page mounted when a surface that loads through `React.lazy` fails to
-  import (INV6), costs under 0.4 KB gzip on a page that renders DropdownMenu
+  import (INV6), costs under 0.45 KB gzip on a page that renders DropdownMenu
   or ContextMenu without its bottom sheet, on a page that renders Timestamp
   without its details card, and on the table page. The table page reaches it
   through the `Table/tableContextMenu` → `ContextMenu` allowlist row (INV10)
@@ -359,8 +359,8 @@ an allowlist row does.
   their description.
 - INV6 gap: a menu holding an essential action has no path to that action
   when its module fails to load (`architecture:interaction-modality` INV7).
-- INV6 gap: ProgressBar's mark tooltip loads again only when the bar mounts
-  again.
+- INV6 gap: after a failed import, ProgressBar's mark tooltip does not load
+  again until the page reloads.
 - INV9 gap: the check does not measure INV7's wiring allowance. An entry's
   wiring for a capability it does not import can exceed 0.3 KB gzip, and the
   check does not fail.
@@ -617,7 +617,7 @@ in DEC-6. Rejected: loading the sheet with the field, which adds its months,
 its list windows, and BottomSheet's touch runtime to the first load of every
 page that renders the field.
 
-### DEC-7 — The lazy-surface boundary's cost on the table page
+### DEC-7 — The lazy-surface boundary's cost on pages that do not use it
 
 **Reference:** `architecture:component-import-boundaries/DEC-7`
 **Decider:** `PLACEHOLDER-OWNER`, `PLACEHOLDER-DATE`
@@ -630,8 +630,8 @@ the whole app, against INV6. `utils/lazySurface` puts an error boundary around
 each such surface. The boundary shows the surface's fallback, closes an open
 sheet, gives one right-click or long press back to the browser after a failed
 ContextMenu sheet, and lets the next intent import again. On pages that do not
-use these surfaces it costs, in gzip: 367 B on the menu page, 380 B on the
-table page, 389 B on a page that renders only ContextMenu, and 358 B on a page
+use these surfaces it costs, in gzip: 413 B on the menu page, 402 B on the
+table page, 429 B on a page that renders only ContextMenu, and 358 B on a page
 that renders only Timestamp, each over INV10's 307 B allowance; and 303 B on a
 page that renders only Item, within it. The cost belongs to surfaces that load
 through `React.lazy`; a surface that loads through the shared module loader

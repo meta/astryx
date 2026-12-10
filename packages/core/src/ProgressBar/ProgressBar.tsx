@@ -60,7 +60,9 @@ import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 // a product without Node's types type-check this file.
 declare const process: {readonly env: {readonly NODE_ENV?: string}};
 // A failed import leaves the bare mark, which keeps its accessible name, and
-// keeps the page mounted. The tooltip loads again when the bar mounts again.
+// keeps the page mounted. `lazy` keeps that result, so the tooltip does not
+// load again until the page reloads: a retry per render would download again
+// on every progress update.
 const LazyProgressBarMarkTooltip = lazy(async () =>
   import('./ProgressBarMarkTooltip').catch((error: unknown) => {
     if (process.env.NODE_ENV !== 'production') {
