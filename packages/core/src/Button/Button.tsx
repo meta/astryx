@@ -117,6 +117,13 @@ const POPUP_OPEN: string =
   '[aria-expanded="true"][aria-haspopup]:not([aria-haspopup="false"])';
 
 /** `aria-haspopup` values of a trigger that keeps its own press and opening. */
+/**
+ * A device whose pointers are all coarse: a phone or a tablet with no mouse
+ * or trackpad. Typed `string`, so StyleX reads it as a computed key.
+ */
+const TOUCH_ONLY: string =
+  '@media (pointer: coarse) and (not (any-pointer: fine))';
+
 const MENU_POPUPS: ReadonlySet<string> = new Set(['true', 'menu', 'listbox']);
 
 /**
@@ -125,6 +132,13 @@ const MENU_POPUPS: ReadonlySet<string> = new Set(['true', 'menu', 'listbox']);
  * https://stylexjs.com/docs/learn/styling-ui/defining-styles#pseudo-classes
  */
 const styles = stylex.create({
+  // On a touch-only device, a finger held on a Button selects none of its
+  // label, so the lift still activates it. A device with a mouse or a
+  // trackpad keeps the label's selection.
+  noHoldSelection: {
+    userSelect: {default: null, [TOUCH_ONLY]: 'none'},
+    WebkitUserSelect: {default: null, [TOUCH_ONLY]: 'none'},
+  },
   base: {
     // Kept as a public themeable var (documented in Button.doc.mjs) even though
     // it now defaults to the shared token: removing it would break any theme
@@ -950,6 +964,7 @@ export function Button({
     rowPressLayerStyles.cellOnImage,
     controlPressLayerStyles.control,
     isGroupTracked && styles.trackedOverlay,
+    !renderAsLink && styles.noHoldSelection,
     buttonDisabled && styles.inactive,
     isTrueDisabled && styles.disabled,
     buttonDisabled && styles.ariaDisabled,
