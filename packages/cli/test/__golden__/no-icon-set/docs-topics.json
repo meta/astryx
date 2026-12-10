@@ -101,9 +101,10 @@
         "icon-registry",
         "building-a-theme-family",
         "token-utilities",
+        "theme-api-reference",
         "usetheme-hook"
       ],
-      "skeleton": "ba37b49619ea6c9c1fe6151d2f5584d4f6bee0a5e473254ca089958757c132fc",
+      "skeleton": "b1998b47b0625d29ecb2426fe852087d740a4d336d902317ffdd70cb9e08d461",
       "mentions": []
     },
     "browser-support": {

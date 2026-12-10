@@ -480,6 +480,11 @@
       ]
     },
     {
+      "name": "component-input-clear-button",
+      "path": "components/input-clear-button",
+      "aliases": []
+    },
+    {
       "name": "component-input-group",
       "path": "components/input-group",
       "aliases": []
@@ -857,6 +862,11 @@
       "aliases": []
     },
     {
+      "name": "component-layer-depth-provider",
+      "path": "components/layer-depth-provider",
+      "aliases": []
+    },
+    {
       "name": "component-layer-provider",
       "path": "components/layer-provider",
       "aliases": []
@@ -914,6 +924,11 @@
     {
       "name": "component-markdown",
       "path": "components/markdown",
+      "aliases": []
+    },
+    {
+      "name": "component-markdown-plugin-node-renderer",
+      "path": "components/markdown-plugin-node-renderer",
       "aliases": []
     },
     {
@@ -999,6 +1014,16 @@
     {
       "name": "component-power-search",
       "path": "components/power-search",
+      "aliases": []
+    },
+    {
+      "name": "component-power-search-filter-editor",
+      "path": "components/power-search-filter-editor",
+      "aliases": []
+    },
+    {
+      "name": "component-power-search-token",
+      "path": "components/power-search-token",
       "aliases": []
     },
     {
@@ -4385,6 +4410,16 @@
       "aliases": []
     },
     {
+      "name": "hook-use-avatar-group",
+      "path": "hooks/use-avatar-group",
+      "aliases": []
+    },
+    {
+      "name": "hook-use-button-group",
+      "path": "hooks/use-button-group",
+      "aliases": []
+    },
+    {
       "name": "hook-use-calendar-constraints",
       "path": "hooks/use-calendar-constraints",
       "aliases": []
@@ -4400,8 +4435,28 @@
       "aliases": []
     },
     {
+      "name": "hook-use-chat-composer-context",
+      "path": "hooks/use-chat-composer-context",
+      "aliases": []
+    },
+    {
+      "name": "hook-use-chat-composer-tokens",
+      "path": "hooks/use-chat-composer-tokens",
+      "aliases": []
+    },
+    {
       "name": "hook-use-chat-dictation",
       "path": "hooks/use-chat-dictation",
+      "aliases": []
+    },
+    {
+      "name": "hook-use-chat-layout-context",
+      "path": "hooks/use-chat-layout-context",
+      "aliases": []
+    },
+    {
+      "name": "hook-use-chat-new-messages",
+      "path": "hooks/use-chat-new-messages",
       "aliases": []
     },
     {
@@ -4435,6 +4490,11 @@
       "aliases": []
     },
     {
+      "name": "hook-use-command-palette-context",
+      "path": "hooks/use-command-palette-context",
+      "aliases": []
+    },
+    {
       "name": "hook-use-container-reveal",
       "path": "hooks/use-container-reveal",
       "aliases": []
@@ -4452,6 +4512,11 @@
     {
       "name": "hook-use-drag-to-snap-points",
       "path": "hooks/use-drag-to-snap-points",
+      "aliases": []
+    },
+    {
+      "name": "hook-use-dropdown-menu-context",
+      "path": "hooks/use-dropdown-menu-context",
       "aliases": []
     },
     {
@@ -4500,6 +4565,11 @@
       "aliases": []
     },
     {
+      "name": "hook-use-indicator",
+      "path": "hooks/use-indicator",
+      "aliases": []
+    },
+    {
       "name": "hook-use-indicator-focus-ring",
       "path": "hooks/use-indicator-focus-ring",
       "aliases": []
@@ -4507,6 +4577,11 @@
     {
       "name": "hook-use-input-container",
       "path": "hooks/use-input-container",
+      "aliases": []
+    },
+    {
+      "name": "hook-use-input-group",
+      "path": "hooks/use-input-group",
       "aliases": []
     },
     {
@@ -4580,6 +4655,16 @@
       "aliases": []
     },
     {
+      "name": "hook-use-nav-heading-close-context",
+      "path": "hooks/use-nav-heading-close-context",
+      "aliases": []
+    },
+    {
+      "name": "hook-use-nav-heading-menu-context",
+      "path": "hooks/use-nav-heading-menu-context",
+      "aliases": []
+    },
+    {
       "name": "hook-use-outline-from-dom",
       "path": "hooks/use-outline-from-dom",
       "aliases": []
@@ -4640,6 +4725,21 @@
       "aliases": []
     },
     {
+      "name": "hook-use-selected-item-offset",
+      "path": "hooks/use-selected-item-offset",
+      "aliases": []
+    },
+    {
+      "name": "hook-use-side-nav-collapse",
+      "path": "hooks/use-side-nav-collapse",
+      "aliases": []
+    },
+    {
+      "name": "hook-use-side-nav-render-mode",
+      "path": "hooks/use-side-nav-render-mode",
+      "aliases": []
+    },
+    {
       "name": "hook-use-snap-paging",
       "path": "hooks/use-snap-paging",
       "aliases": []
@@ -4650,6 +4750,11 @@
       "aliases": []
     },
     {
+      "name": "hook-use-stepper-context",
+      "path": "hooks/use-stepper-context",
+      "aliases": []
+    },
+    {
       "name": "hook-use-streaming-text",
       "path": "hooks/use-streaming-text",
       "aliases": []
@@ -4657,6 +4762,11 @@
     {
       "name": "hook-use-syntax-theme",
       "path": "hooks/use-syntax-theme",
+      "aliases": []
+    },
+    {
+      "name": "hook-use-tab-list-context",
+      "path": "hooks/use-tab-list-context",
       "aliases": []
     },
     {
@@ -4777,6 +4887,11 @@
     {
       "name": "hook-use-tooltip",
       "path": "hooks/use-tooltip",
+      "aliases": []
+    },
+    {
+      "name": "hook-use-top-nav-render-mode",
+      "path": "hooks/use-top-nav-render-mode",
       "aliases": []
     },
     {
