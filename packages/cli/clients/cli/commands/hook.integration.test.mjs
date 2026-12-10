@@ -142,6 +142,32 @@ describe('hook <name> reads an integration hook doc', () => {
     expect(JSON.parse(run.stdout).code).toBe('ERR_UNKNOWN_HOOK');
   });
 
+  it('answers from Core alone when the config cannot load', async () => {
+    const broken = fs.mkdtempSync(
+      path.join(os.tmpdir(), 'astryx-hook-broken-config-'),
+    );
+    try {
+      fs.mkdirSync(path.join(broken, 'packages'), {recursive: true});
+      fs.symlinkSync(findCoreDir(), path.join(broken, 'packages', 'core'));
+      fs.writeFileSync(
+        path.join(broken, 'package.json'),
+        JSON.stringify({name: 'broken-app', version: '1.0.0'}),
+      );
+      fs.writeFileSync(
+        path.join(broken, 'astryx.config.mjs'),
+        "throw new Error('config fails');\n",
+      );
+      const core = await runCli(['hook', 'useFocusTrap', '--json'], broken);
+      expect(core.code, core.stderr).toBe(0);
+      expect(JSON.parse(core.stdout).package).toBe('@astryxdesign/core');
+      const miss = await runCli(['hook', 'useWidgetState', '--json'], broken);
+      expect(miss.code).toBe(1);
+      expect(JSON.parse(miss.stdout).code).toBe('ERR_UNKNOWN_HOOK');
+    } finally {
+      fs.rmSync(broken, {recursive: true, force: true});
+    }
+  });
+
   it('still reads a Core hook as Core’s', async () => {
     const run = await runCli(['hook', 'useFocusTrap', '--json'], fixtureDir);
     expect(run.code, run.stderr).toBe(0);
