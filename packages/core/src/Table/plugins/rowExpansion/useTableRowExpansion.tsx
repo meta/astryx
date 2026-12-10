@@ -1049,6 +1049,13 @@ export function useTableRowExpansion<T extends Record<string, unknown>>(
     // The glide starts in the microtask the module queued in animate(); this
     // one runs after it, before the frame paints, and only writes.
     queueMicrotask(() => {
+      // SCRATCH (do not merge): skip the gliding divider marks.
+      if (
+        (globalThis as {__astryxGlideVariant?: string}).__astryxGlideVariant ===
+        'noDividerSwap'
+      ) {
+        return;
+      }
       const stopped = Promise.all(
         moved.map(async ({row, panel, entrance, panelOffset, edges}) =>
           markGlidingRows(

@@ -307,7 +307,15 @@ type LongTableArgs = {
   glide?: boolean;
   rows?: number;
   /** SCRATCH (do not merge): a diagnostic variant of the glide. */
-  glideVariant?: 'default' | 'noHold' | 'pauseHold' | 'willChange';
+  glideVariant?:
+    | 'default'
+    | 'noHold'
+    | 'pauseHold'
+    | 'willChange'
+    | 'noDividerSwap'
+    | 'dividersNone'
+    | 'separateBorders'
+    | 'cvAuto';
 };
 
 /**
@@ -322,7 +330,16 @@ export const GlidingRowsLongTable: StoryObj<LongTableArgs> = {
     rows: {control: 'select', options: [250, 500, 1000, 2000]},
     glideVariant: {
       control: 'select',
-      options: ['default', 'noHold', 'pauseHold', 'willChange'],
+      options: [
+        'default',
+        'noHold',
+        'pauseHold',
+        'willChange',
+        'noDividerSwap',
+        'dividersNone',
+        'separateBorders',
+        'cvAuto',
+      ],
     },
   },
   render: ({glide, rows = 2000, glideVariant = 'default'}) => {
@@ -352,7 +369,19 @@ export const GlidingRowsLongTable: StoryObj<LongTableArgs> = {
         ref={containerRef}
         data-testid="gliding-rows-long"
         style={{maxWidth: 720, height: 520, overflow: 'auto'}}>
-        <Table data={data} columns={columns} idKey="id" plugins={{expansion}} />
+        {glideVariant === 'separateBorders' ? (
+          <style>{`[data-testid="gliding-rows-long"] table { border-collapse: separate !important; border-spacing: 0 !important; }`}</style>
+        ) : null}
+        {glideVariant === 'cvAuto' ? (
+          <style>{`[data-testid="gliding-rows-long"] tbody > tr { content-visibility: auto; contain-intrinsic-size: auto 41px; }`}</style>
+        ) : null}
+        <Table
+          data={data}
+          columns={columns}
+          idKey="id"
+          plugins={{expansion}}
+          dividers={glideVariant === 'dividersNone' ? 'none' : undefined}
+        />
       </div>
     );
   },
