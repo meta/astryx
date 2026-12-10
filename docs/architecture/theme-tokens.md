@@ -338,17 +338,20 @@ decision).
 > "New control-border role" — Owner decision, 2026-11-13 (Cindy)
 
 A field shell and a checkbox or radio box use their own border role,
-`--color-border-control`. Its contrast requirement follows the identifying
-cue under INV13 and `design:non-text-contrast`; the role does not declare that
-an edge is always necessary. Core's defaults and colour-scale generation
-provide a 3:1 edge as a fallback. Cards, dividers and other surfaces keep their
-lighter roles (`--color-border` or `--color-border-emphasized`).
+`--color-border-control`. Core's defaults, every first-party CLI theme template,
+and colour-scale generation keep this fallback token at 3:1 or more against
+their surface, page-body, and card backgrounds in both modes. A component's
+rendered resting edge may differ from the fallback; its necessity and any
+independent-cue exemption follow `design:non-text-contrast`. The token role
+does not declare that an edge is always necessary. Cards, dividers and other
+surfaces keep their lighter roles (`--color-border` or
+`--color-border-emphasized`).
 
 Rejected: raising `--color-border-emphasized` to 3:1, because about twenty other
 surfaces would darken with it.
 Rejected: pointing fields at `--color-border-gray`, because it ties fields to
-badge theming and does not reliably meet 3:1 when the edge is necessary under
-INV13.
+badge theming and does not reliably provide the contrasting control-edge
+fallback.
 
 ## Verification
 
