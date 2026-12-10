@@ -91,7 +91,8 @@ browser/OS date picker selected by the public presentation contract.
 
 ## Compatibility and migration
 
-- Released default preserved: `yes`
+- Released default preserved: `yes`, except under a provider locale with an
+  explicit `-u-ca-` keyword
 - Compatibility class: additive `calendar` prop with a Gregorian default; under
   a finger the sheet wheels' markup changes and the calendar renders
   MonthPager's month panes, and in a sheet wheel, under every pointer, keys step
@@ -105,8 +106,9 @@ browser/OS date picker selected by the public presentation contract.
   The `onEntryErrorChange` prop and the `DateInputEntryError` type are
   additive, and a field without the prop shows and announces rejections as AR3
   states.
-  A provider locale with a `-u-ca-` keyword keeps Gregorian dates
-  (`spec:AST-111` DEC-2); set `calendar` to choose one. `entryErrorBehavior` is
+  A provider locale with an explicit `-u-ca-` keyword shows that calendar.
+  Breaking (`spec:AST-017` FR1): an application that wants Gregorian dates sets
+  `calendar="gregory"`. `entryErrorBehavior` is
   additive; its default, `'complete'`, is the shipped behavior (FR24,
   `spec:AST-117`). Unreadable text waits for Enter or blur and then stays with
   its message, which replaces a caller `status` as the field's other rejections
@@ -118,7 +120,8 @@ browser/OS date picker selected by the public presentation contract.
   `value`, with `undefined` representing no selected date
 - Migration decision: `spec:AST-043/DEC-1` and `spec:AST-043/DEC-2` own the
   `presentation` vocabulary, default, deprecated `nativePicker` mapping, and
-  precedence
+  precedence; set `calendar="gregory"` to keep Gregorian dates under a `-u-ca-`
+  locale
 
 Consumer migration instructions belong in consumer docs and release notes.
 
