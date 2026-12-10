@@ -10,7 +10,6 @@
  *   useContextMenu.tsx
  */
 
-import {useRef} from 'react';
 import {renderToString} from 'react-dom/server';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {useContextMenu} from './useContextMenu';
@@ -20,11 +19,10 @@ afterEach(() => {
 });
 
 function Row() {
-  const ref = useRef<HTMLLIElement>(null);
-  useContextMenu(ref, {items: [{label: 'Archive'}]});
+  const menu = useContextMenu({items: [{label: 'Archive'}]});
   return (
     <ul>
-      <li ref={ref}>Inbox</li>
+      <li ref={menu.ref}>Inbox</li>
     </ul>
   );
 }

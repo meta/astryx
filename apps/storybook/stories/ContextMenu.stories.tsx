@@ -13,6 +13,7 @@ import {
 import {Button} from '@astryxdesign/core/Button';
 import {Divider} from '@astryxdesign/core/Divider';
 import {List, ListItem} from '@astryxdesign/core/List';
+import {useMergedRefs} from '@astryxdesign/core/hooks';
 import {
   PencilIcon,
   TrashIcon,
@@ -683,8 +684,6 @@ const headlessStyles = stylex.create({
  */
 function HeadlessRows() {
   const plainRowRef = useRef<HTMLLIElement>(null);
-  const hookRowRef = useRef<HTMLLIElement>(null);
-  const contentRowRef = useRef<HTMLLIElement>(null);
   const [log, setLog] = useState<ReadonlyArray<string>>([]);
   const record = (entry: string) => setLog(entries => [...entries, entry]);
   useEffect(() => {
@@ -702,11 +701,11 @@ function HeadlessRows() {
     });
     return () => menu.destroy();
   }, []);
-  useContextMenu(hookRowRef, {
+  const sentMenu = useContextMenu({
     label: 'Sent actions',
     items: [{label: 'Forward', onClick: () => record('forward')}],
   });
-  useContextMenu(contentRowRef, {
+  const archiveMenu = useContextMenu({
     label: 'Archive actions',
     menuContent: (
       <ContextMenuItem label="Restore" onClick={() => record('restore')} />
@@ -727,14 +726,14 @@ function HeadlessRows() {
           Inbox
         </li>
         <li
-          ref={hookRowRef}
+          ref={sentMenu.ref}
           tabIndex={0}
           data-testid="hook-row"
           {...stylex.props(headlessStyles.row)}>
           Sent
         </li>
         <li
-          ref={contentRowRef}
+          ref={archiveMenu.ref}
           tabIndex={0}
           data-testid="hook-content-row"
           {...stylex.props(headlessStyles.row)}>
@@ -761,15 +760,14 @@ export const HeadlessOnAListRow: Story = {
 
 /** A ListItem whose row menu attaches to its own `li`. */
 function RowWithMenu({label}: {label: string}) {
-  const rowRef = useRef<HTMLLIElement>(null);
-  useContextMenu(rowRef, {
+  const menu = useContextMenu({
     label: `Actions for ${label}`,
     items: [
       {label: 'Archive', onClick: () => {}},
       {label: 'Delete', variant: 'destructive', onClick: () => {}},
     ],
   });
-  return <ListItem ref={rowRef} label={label} />;
+  return <ListItem ref={menu.ref} label={label} />;
 }
 
 export const HeadlessOnListItems: Story = {
@@ -797,7 +795,7 @@ function DialogWithMenu() {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [log, setLog] = useState<string[]>([]);
   const note = (entry: string) => setLog(current => [...current, entry]);
-  useContextMenu(dialogRef, {
+  const menu = useContextMenu({
     label: 'Message actions',
     items: [
       {label: 'Archive', onClick: () => note('archive')},
@@ -811,7 +809,10 @@ function DialogWithMenu() {
         label="Open message"
         onClick={() => dialogRef.current?.showModal()}
       />
-      <dialog ref={dialogRef} aria-label="Message" data-testid="menu-dialog">
+      <dialog
+        ref={useMergedRefs(dialogRef, menu.ref)}
+        aria-label="Message"
+        data-testid="menu-dialog">
         <p>Right click here, or hold a finger, for the message&apos;s menu.</p>
         <Button label="Close" onClick={() => dialogRef.current?.close()} />
       </dialog>
@@ -826,7 +827,7 @@ export const HeadlessOnAModalDialog: Story = {
     docs: {
       description: {
         story:
-          'A modal dialog passes its ref to useContextMenu. A modal dialog leaves everything outside it inert, so the menu lives inside the dialog, and it takes focus and keys there.',
+          'A modal dialog takes the ref useContextMenu returns. A modal dialog leaves everything outside it inert, so the menu lives inside the dialog, and it takes focus and keys there.',
       },
     },
   },
@@ -835,15 +836,14 @@ export const HeadlessOnAModalDialog: Story = {
 
 /** A row with its own menu inside a ContextMenu region. */
 function RowInsideContextMenu() {
-  const rowRef = useRef<HTMLDivElement>(null);
-  useContextMenu(rowRef, {
+  const rowMenu = useContextMenu({
     label: 'Row menu',
     items: [{label: 'Archive'}, {label: 'Delete'}],
   });
   return (
     <ContextMenu items={[{label: 'Region action'}]} label="Region menu">
       <div {...stylex.props(headlessStyles.region)}>
-        <div ref={rowRef} tabIndex={0} data-testid="nested-row">
+        <div ref={rowMenu.ref} tabIndex={0} data-testid="nested-row">
           A row with its own menu
         </div>
       </div>

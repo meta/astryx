@@ -4,10 +4,9 @@
 
 /**
  * @file useContextMenu.tsx
- * @input A ref to the element, and createContextMenu's options with a
- *   ReactNode `menuContent`
+ * @input createContextMenu's options with a ReactNode `menuContent`
  * @output useContextMenu: the React wrapper over createContextMenu,
- *   returning `{open, close}`
+ *   returning `{ref, open, close}`; `ref` attaches the menu to its element
  * @position Public hook, exported from the hooks and ContextMenu entry
  *   points. It portals `menuContent` into the menu's container at the first
  *   open (contextMenuRows.tsx) and carries the caller's Core providers there
@@ -15,12 +14,11 @@
 
 import {
   useCallback,
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   type ReactNode,
-  type RefObject,
+  type RefCallback,
 } from 'react';
 import {createPortal} from 'react-dom';
 import {createRoot} from 'react-dom/client';
@@ -62,6 +60,12 @@ export type UseContextMenuOptions = UseContextMenuSharedOptions &
 
 /** What useContextMenu returns. */
 export interface UseContextMenuResult {
+  /**
+   * A ref callback for the element the menu attaches to. The menu opens on
+   * that element's context request, follows the ref to a new element, and
+   * goes when the element does.
+   */
+  ref: RefCallback<HTMLElement>;
   /** Opens the menu at `at`, client coordinates; at the element without it. */
   open: (at?: ContextMenuPoint) => void;
   /** Closes the menu. */
@@ -118,9 +122,10 @@ function createMenuContentPortal(doc: Document): MenuContentPortal {
     },
     unmount() {
       slot.host.remove();
-      // Called from an effect's cleanup: React cannot unmount a root while
-      // it commits another, so this one renders nothing instead, an update
-      // React takes in its own time, and is dropped with its node.
+      // Called from the ref callback's cleanup, inside React's commit: React
+      // cannot unmount a root while it commits another, so this one renders
+      // nothing instead, an update React takes in its own time, and is
+      // dropped with its node.
       root.render(null);
     },
   };
@@ -142,20 +147,12 @@ function factoryOptions(
     : {...shared, items: options.items ?? []};
 }
 
-/** The element the hook's menu is attached to, and how to detach it. */
-interface Attached {
-  element: HTMLElement;
-  hasContent: boolean;
-  detach: () => void;
-}
-
 /**
- * Attaches a context menu to the element `ref` points at:
- * it opens on that element's context request, and unmounting removes it.
- * When the ref moves to another element, the menu moves with it.
+ * Attaches a context menu to the element its `ref` is on: it opens on that
+ * element's context request. When the ref moves to another element, the menu
+ * moves with it, and it goes when the element does.
  */
 export function useContextMenu(
-  ref: RefObject<HTMLElement | null>,
   options: UseContextMenuOptions,
 ): UseContextMenuResult {
   const wrap = useCoreBridge();
@@ -163,7 +160,6 @@ export function useContextMenu(
   const latestRef = useCommittedRef({options, wrap});
   const controllerRef = useRef<ContextMenuController | null>(null);
   const portalRef = useRef<MenuContentPortal | null>(null);
-  const attachedRef = useRef<Attached | null>(null);
   const handleOpenChange = useCallback(
     (isOpen: boolean) => {
       latestRef.current.options.onOpenChange?.(isOpen);
@@ -188,62 +184,44 @@ export function useContextMenu(
     }
   });
 
-  // Effect: synchronizes the factory's menu with the element the caller's ref object points at. Not a callback, ref callback or CSS because the hook takes a ref object. Its element is known only after commit, and it changes with no callback.
-  useEffect(() => {
-    const element = ref.current;
-    const attached = attachedRef.current;
-    if (
-      attached != null &&
-      attached.element === element &&
-      attached.hasContent === hasContent
-    ) {
-      return;
-    }
-    attached?.detach();
-    attachedRef.current = null;
-    if (element == null) {
-      return;
-    }
-    const latest = latestRef.current;
-    const portal = hasContent
-      ? createMenuContentPortal(element.ownerDocument)
-      : null;
-    portal?.draw(latest.options.menuContent, latest.wrap);
-    const controller = createContextMenu(
-      element,
-      factoryOptions(latest.options, handleOpenChange, portal),
-    );
-    bridgeContextMenu(controller, latest.wrap);
-    controllerRef.current = controller;
-    portalRef.current = portal;
-    attachedRef.current = {
-      element,
-      hasContent,
-      detach: () => {
+  // The menu attaches to the element the ref receives, and its cleanup
+  // detaches it, so a replaced element moves the menu. A switch between
+  // `items` and `menuContent` attaches it anew.
+  const ref = useCallback(
+    (element: HTMLElement | null) => {
+      if (element == null) {
+        return;
+      }
+      const latest = latestRef.current;
+      const portal = hasContent
+        ? createMenuContentPortal(element.ownerDocument)
+        : null;
+      portal?.draw(latest.options.menuContent, latest.wrap);
+      const controller = createContextMenu(
+        element,
+        factoryOptions(latest.options, handleOpenChange, portal),
+      );
+      bridgeContextMenu(controller, latest.wrap);
+      controllerRef.current = controller;
+      portalRef.current = portal;
+      return () => {
         destroyContextMenuFromReact(controller);
         portal?.unmount();
         if (controllerRef.current === controller) {
           controllerRef.current = null;
           portalRef.current = null;
         }
-      },
-    };
-  });
-
-  // Effect: synchronizes the factory's menu and its listeners with this component's mount. Not a callback, ref callback or CSS because the caller's ref object gives no callback when its element goes. Unmount is the only signal left.
-  useEffect(
-    () => () => {
-      attachedRef.current?.detach();
-      attachedRef.current = null;
+      };
     },
-    [],
+    [hasContent, latestRef, handleOpenChange],
   );
 
   return useMemo(
     () => ({
+      ref,
       open: (at?: ContextMenuPoint) => controllerRef.current?.open(at),
       close: () => controllerRef.current?.close(),
     }),
-    [],
+    [ref],
   );
 }

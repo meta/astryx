@@ -12,7 +12,6 @@
  */
 
 import {act, render} from '@testing-library/react';
-import {useRef} from 'react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {ContextMenu} from '../../ContextMenu/ContextMenu';
 import {useContextMenu} from '../../ContextMenu/useContextMenu';
@@ -35,12 +34,11 @@ afterEach(() => {
 });
 
 function RowWithMenu({label}: {label: string}) {
-  const rowRef = useRef<HTMLLIElement>(null);
-  useContextMenu(rowRef, {
+  const menu = useContextMenu({
     label: `Actions for ${label}`,
     items: [{label: 'Archive'}, {label: 'Delete'}],
   });
-  return <ListItem ref={rowRef} label={label} />;
+  return <ListItem ref={menu.ref} label={label} />;
 }
 
 function listOf(container: HTMLElement): HTMLUListElement {

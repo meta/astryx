@@ -16,13 +16,6 @@ export const docs = {
   ],
   params: [
     {
-      name: 'ref',
-      type: 'RefObject<HTMLElement | null>',
-      description:
-        'A ref to the element that owns the menu, such as a list row. The menu adds no wrapper: it renders outside the element. Only on a dialog, a popover, `<body>` or `<html>` does its container go inside the element. While attached, the element carries a touch-action mark.',
-      required: true,
-    },
-    {
       name: 'options.items',
       type: 'ContextMenuOption[]',
       description:
@@ -60,6 +53,12 @@ export const docs = {
   ],
   returns: [
     {
+      name: 'ref',
+      type: 'RefCallback<HTMLElement>',
+      description:
+        'Put it on the element that owns the menu, such as a list row. The menu adds no wrapper: it renders outside the element. Only on a dialog, a popover, `<body>` or `<html>` does its container go inside the element. While attached, the element carries a touch-action mark. A new element moves the menu, and the menu goes when the element does.',
+    },
+    {
       name: 'open',
       type: '(at?: {x: number, y: number}) => void',
       description:
@@ -73,7 +72,7 @@ export const docs = {
   ],
   usage: {
     description:
-      'The React wrapper over `createContextMenu`: it attaches the same menu to the element its ref points at, and unmounting removes it. Use it to give an element you already render, such as a list row, a context menu without wrapping it. When a wrapper element is fine, use the ContextMenu component.',
+      'The React wrapper over `createContextMenu`: it attaches the same menu to the element its `ref` is on, and removes it when the element goes. Use it to give an element you already render, such as a list row, a context menu without wrapping it. When a wrapper element is fine, use the ContextMenu component.',
     bestPractices: [
       {
         guidance: true,
@@ -116,7 +115,6 @@ export const docsDense = {
   description:
     "React wrapper over createContextMenu: ContextMenu's menu on an element you render, without a wrapper.",
   paramDescriptions: {
-    ref: 'The element that owns the menu.',
     'options.items': "ContextMenu's rows. Give items or menuContent.",
     'options.menuContent':
       "Custom content as JSX, rendered at the first open; an app's own contexts do not reach it.",
@@ -126,12 +124,13 @@ export const docsDense = {
     'options.presentation': "As ContextMenu's presentation.",
   },
   returnDescriptions: {
+    ref: 'Put it on the element that owns the menu.',
     open: '(at?) => void.',
     close: '() => void.',
   },
   usage: {
     description:
-      'Attaches the same menu as createContextMenu; unmounting removes it.',
+      'Attaches the same menu as createContextMenu to the element its ref is on; it goes with the element.',
     bestPractices: [
       {guidance: true, description: 'Keep each action reachable another way.'},
       {guidance: false, description: 'Attach two menus to one element.'},

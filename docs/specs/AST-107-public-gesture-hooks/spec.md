@@ -226,8 +226,8 @@ onOpenChange?, presentation?}) → {open(at?), close(), destroy()}`
   move between rows, Home and End jump to the ends, Escape closes, a press
   outside the menu closes it (skipping the compatibility mouse events a
   finger's press sends; under a finger, as `spec:AST-094` FR32, FR33 and FR35
-  say), and focus returns to the element on close. `destroy()` closes the menu if it is open and removes every listener, observer, container and attribute `createContextMenu` added (including `data-astryx-touch-action`), so the element is as it was before the attach. Page-wide listeners Core shares across components (input modality, the gesture counter) and React's own document listeners stay, as they do for any Core component. `useContextMenu(ref, options) →
-{open, close}` is its thin React wrapper (FR6): it takes custom content as
+  say), and focus returns to the element on close. `destroy()` closes the menu if it is open and removes every listener, observer, container and attribute `createContextMenu` added (including `data-astryx-touch-action`), so the element is as it was before the attach. Page-wide listeners Core shares across components (input modality, the gesture counter) and React's own document listeners stay, as they do for any Core component. `useContextMenu(options) →
+{ref, open, close}`, where `ref` is a ref callback for the element, is its thin React wrapper (FR6): it takes custom content as
   `menuContent` JSX, as `component:ContextMenu` does, and hands the factory a
   `render` that portals it into the container, its only work, and `component:ContextMenu`
   is built on it (FR7): one API at two layers

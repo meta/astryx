@@ -57,11 +57,11 @@ afterEach(() => {
 let controls: {open: (at?: {x: number; y: number}) => void; close: () => void};
 
 function Row(props: UseContextMenuOptions) {
-  const ref = useRef<HTMLLIElement>(null);
-  controls = useContextMenu(ref, props);
+  const menu = useContextMenu(props);
+  controls = menu;
   return (
     <ul>
-      <li ref={ref} tabIndex={0}>
+      <li ref={menu.ref} tabIndex={0}>
         Inbox
       </li>
     </ul>
@@ -165,10 +165,10 @@ describe('useContextMenu', () => {
     }
     const menus: {close: () => void}[] = [];
     function MenuRow({label}: {label: string}) {
-      const ref = useRef<HTMLLIElement>(null);
-      menus.push(useContextMenu(ref, {menuContent: <Content />}));
+      const menu = useContextMenu({menuContent: <Content />});
+      menus.push(menu);
       return (
-        <li ref={ref} tabIndex={0}>
+        <li ref={menu.ref} tabIndex={0}>
           {label}
         </li>
       );
@@ -305,18 +305,20 @@ describe('useContextMenu: its element and its React roots', () => {
     expect(hooks.useContextMenu).toBe(useContextMenu);
   });
 
-  it('attaches to the element its ref points at now, when that element changes', () => {
+  it('attaches to the element its ref is on now, when that element changes, and leaves the old one', () => {
     function Switching({which}: {which: 'a' | 'b'}) {
-      const ref = useRef<HTMLLIElement>(null);
-      useContextMenu(ref, {items: [{label: 'Rename'}], label: 'Row actions'});
+      const menu = useContextMenu({
+        items: [{label: 'Rename'}],
+        label: 'Row actions',
+      });
       return (
         <ul>
           {which === 'a' ? (
-            <li key="a" ref={ref} tabIndex={0} data-testid="row-a">
+            <li key="a" ref={menu.ref} tabIndex={0} data-testid="row-a">
               A
             </li>
           ) : (
-            <li key="b" ref={ref} tabIndex={0} data-testid="row-b">
+            <li key="b" ref={menu.ref} tabIndex={0} data-testid="row-b">
               B
             </li>
           )}
@@ -324,10 +326,61 @@ describe('useContextMenu: its element and its React roots', () => {
       );
     }
     const view = render(<Switching which="a" />);
+    const rowA = screen.getByTestId('row-a');
     view.rerender(<Switching which="b" />);
+    expect(rightClick(rowA).defaultPrevented).toBe(false);
     const request = rightClick(screen.getByTestId('row-b'));
     expect(request.defaultPrevented).toBe(true);
     expect(isOpen()).toBe(true);
+    expect(document.querySelectorAll('[role="menu"]')).toHaveLength(1);
+  });
+
+  it('attaches when its element first renders, after the component mounted', () => {
+    function Later({isShown}: {isShown: boolean}) {
+      const menu = useContextMenu({
+        items: [{label: 'Rename'}],
+        label: 'Row actions',
+      });
+      return (
+        <ul>
+          {isShown ? (
+            <li ref={menu.ref} tabIndex={0} data-testid="row">
+              Row
+            </li>
+          ) : null}
+        </ul>
+      );
+    }
+    const view = render(<Later isShown={false} />);
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    view.rerender(<Later isShown />);
+    expect(rightClick(screen.getByTestId('row')).defaultPrevented).toBe(true);
+    expect(isOpen()).toBe(true);
+  });
+
+  it('detaches when its element leaves while the component stays: the menu and its listeners go', () => {
+    function Leaving({isShown}: {isShown: boolean}) {
+      const menu = useContextMenu({
+        items: [{label: 'Rename'}],
+        label: 'Row actions',
+      });
+      return (
+        <ul>
+          {isShown ? (
+            <li ref={menu.ref} tabIndex={0} data-testid="row">
+              Row
+            </li>
+          ) : null}
+        </ul>
+      );
+    }
+    const view = render(<Leaving isShown />);
+    const row = screen.getByTestId('row');
+    rightClick(row);
+    expect(isOpen()).toBe(true);
+    view.rerender(<Leaving isShown={false} />);
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    expect(rightClick(row).defaultPrevented).toBe(false);
   });
 
   it('unmounting leaves React no root to unmount during its own commit, so it logs no error', () => {
