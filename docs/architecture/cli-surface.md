@@ -879,8 +879,10 @@ the known gaps.
 - INV44 gap: an upgrade that names an integration whose codemods in its range
   cannot load runs none of them and still reports success: `complete: true`
   with no `errors` and exit 0, or `status: no_codemods` when no Core codemod
-  is in the range. With `--codemod` naming one of that package's codemods, it
-  exits 1 with `ERR_UNKNOWN_CODEMOD` instead.
+  is in the range. When Core has codemods in the range, a run whose
+  `--codemod` names one of that package's codemods, or whose `--skip-codemod`
+  names every Core codemod in the range, exits 1 with `ERR_UNKNOWN_CODEMOD`
+  instead.
 - INV44 gap: a broken version folder outside the range, or a broken codemod
   that the run's `--skip-codemod` names, drops the package's valid codemods
   in the range, so the upgrade runs none of them.
