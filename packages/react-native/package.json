@@ -1,0 +1,435 @@
+{
+  "name": "@astryxdesign/react-native",
+  "version": "0.0.1-rc.61",
+  "private": true,
+  "description": "Astryx for React Native: components, the native platform layer with opt-in capabilities, and its configuration plugin.",
+  "bin": {
+    "astryx-react-native": "platform/cli/index.js"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "sideEffects": [
+    "./platform/src/testing/jest-setup.ts",
+    "./src/preview/index.ts",
+    "./src/preview/shims.ts"
+  ],
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "react-native": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./storage": {
+      "types": "./platform/src/storage/index.ts",
+      "react-native": "./platform/src/storage/index.ts",
+      "default": "./platform/src/storage/index.ts"
+    },
+    "./network": {
+      "types": "./platform/src/network/index.ts",
+      "react-native": "./platform/src/network/index.ts",
+      "default": "./platform/src/network/index.ts"
+    },
+    "./updates": {
+      "types": "./platform/src/updates/index.ts",
+      "react-native": "./platform/src/updates/index.ts",
+      "default": "./platform/src/updates/index.ts"
+    },
+    "./camera": {
+      "types": "./platform/src/camera/index.ts",
+      "react-native": "./platform/src/camera/index.ts",
+      "default": "./platform/src/camera/index.ts"
+    },
+    "./media": {
+      "types": "./platform/src/media/index.ts",
+      "react-native": "./platform/src/media/index.ts",
+      "default": "./platform/src/media/index.ts"
+    },
+    "./web": {
+      "types": "./platform/src/web/index.ts",
+      "react-native": "./platform/src/web/index.ts",
+      "default": "./platform/src/web/index.ts"
+    },
+    "./microphone": {
+      "types": "./platform/src/microphone/index.ts",
+      "react-native": "./platform/src/microphone/index.ts",
+      "default": "./platform/src/microphone/index.ts"
+    },
+    "./pdf": {
+      "types": "./platform/src/pdf/index.ts",
+      "react-native": "./platform/src/pdf/index.ts",
+      "default": "./platform/src/pdf/index.ts"
+    },
+    "./photos": {
+      "types": "./platform/src/photos/index.ts",
+      "react-native": "./platform/src/photos/index.ts",
+      "default": "./platform/src/photos/index.ts"
+    },
+    "./controls": {
+      "types": "./platform/src/controls/index.ts",
+      "react-native": "./platform/src/controls/index.ts",
+      "default": "./platform/src/controls/index.ts"
+    },
+    "./navigation": {
+      "types": "./src/navigation/index.ts",
+      "react-native": "./src/navigation/index.ts",
+      "default": "./src/navigation/index.ts"
+    },
+    "./navigation-legacy": {
+      "types": "./src/navigation-legacy/index.ts",
+      "react-native": "./src/navigation-legacy/index.ts",
+      "default": "./src/navigation-legacy/index.ts"
+    },
+    "./navigation-legacy/core": {
+      "types": "./src/navigation-legacy/core/index.ts",
+      "react-native": "./src/navigation-legacy/core/index.ts",
+      "default": "./src/navigation-legacy/core/index.ts"
+    },
+    "./testing": {
+      "types": "./platform/src/testing/index.ts",
+      "react-native": "./platform/src/testing/index.ts",
+      "default": "./platform/src/testing/index.ts"
+    },
+    "./testing/jest-setup": {
+      "types": "./platform/src/testing/jest-setup.ts",
+      "react-native": "./platform/src/testing/jest-setup.ts",
+      "default": "./platform/src/testing/jest-setup.ts"
+    },
+    "./testing/behaviour": {
+      "types": "./src/testing/behaviour/index.ts",
+      "react-native": "./src/testing/behaviour/index.ts",
+      "default": "./src/testing/behaviour/index.ts"
+    },
+    "./contract-runner": {
+      "types": "./platform/src/contracts/entry.ts",
+      "react-native": "./platform/src/contracts/entry.ts",
+      "default": "./platform/src/contracts/entry.ts"
+    },
+    "./theme": {
+      "types": "./src/theme/index.ts",
+      "react-native": "./src/theme/index.ts",
+      "default": "./src/theme/index.ts"
+    },
+    "./styles": {
+      "types": "./src/styles/index.ts",
+      "react-native": "./src/styles/index.ts",
+      "default": "./src/styles/index.ts"
+    },
+    "./i18n": {
+      "types": "./src/i18n/index.ts",
+      "react-native": "./src/i18n/index.ts",
+      "default": "./src/i18n/index.ts"
+    },
+    "./markdown": {
+      "types": "./src/markdown-parser/index.ts",
+      "react-native": "./src/markdown-parser/index.ts",
+      "default": "./src/markdown-parser/index.ts"
+    },
+    "./host": {
+      "types": "./src/host/index.ts",
+      "react-native": "./src/host/index.ts",
+      "default": "./src/host/index.ts"
+    },
+    "./shell": {
+      "types": "./src/shell/index.ts",
+      "react-native": "./src/shell/index.ts",
+      "default": "./src/shell/index.ts"
+    },
+    "./shell/plural-data/*": {
+      "types": "./src/shell/plural-data/*.ts",
+      "react-native": "./src/shell/plural-data/*.ts",
+      "default": "./src/shell/plural-data/*.ts"
+    },
+    "./simulation": {
+      "types": "./platform/src/simulation/index.ts",
+      "react-native": "./platform/src/simulation/index.ts",
+      "default": "./platform/src/simulation/index.ts"
+    },
+    "./platform": {
+      "types": "./src/platform/index.ts",
+      "react-native": "./src/platform/index.ts",
+      "default": "./src/platform/index.ts"
+    },
+    "./internal": {
+      "types": "./src/internal/index.ts",
+      "react-native": "./src/internal/index.ts",
+      "default": "./src/internal/index.ts"
+    },
+    "./contract": {
+      "types": "./src/contract/index.ts",
+      "react-native": "./src/contract/index.ts",
+      "default": "./src/contract/index.ts"
+    },
+    "./examples": {
+      "types": "./src/examples/index.ts",
+      "react-native": "./src/examples/index.ts",
+      "default": "./src/examples/index.ts"
+    },
+    "./coverage.json": "./src/coverage.json",
+    "./internal/config-plugin": {
+      "types": "./platform/plugin/internal.d.ts",
+      "default": "./platform/plugin/internal.js"
+    },
+    "./babel": {
+      "default": "./babel/index.js"
+    },
+    "./babel/config": {
+      "default": "./babel/config.js"
+    },
+    "./declarations": "./platform/declarations/index.json",
+    "./declarations/*": "./platform/declarations/*.json",
+    "./contracts.json": "./contracts.json",
+    "./contracts/normalize": {
+      "types": "./platform/contracts/normalize.d.mts",
+      "default": "./platform/contracts/normalize.mjs"
+    },
+    "./cli": "./platform/cli/index.js",
+    "./cli/io": "./platform/cli/io.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "babel/",
+    "!babel/*.test.*",
+    "src/",
+    "!src/**/*.test.*",
+    "!src/**/__tests__",
+    "!src/**/__snapshots__",
+    "!src/**/*.typecheck.ts",
+    "!src/**/*.typecheck.*.ts",
+    "AstryxPlatform.podspec",
+    "Package.swift",
+    "react-native.config.js",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "astryx.integration.mjs",
+    "astryx.integration.d.ts",
+    "contracts.json",
+    "docs/accepted-gaps.md",
+    "docs/getting-started.md",
+    "docs/custom-themes.md",
+    "platform/src/",
+    "!platform/src/**/*.test.*",
+    "!platform/src/**/__tests__",
+    "!platform/src/**/*.typecheck.ts",
+    "!platform/src/**/*.typecheck.*.ts",
+    "platform/ios/",
+    "!platform/ios/**/tests",
+    "!platform/ios/Tests",
+    "!platform/ios/HostedTests",
+    "platform/android/",
+    "!platform/android/build",
+    "!platform/android/src/test",
+    "!platform/android/src/*/test",
+    "!platform/android/src/androidTest",
+    "platform/resources/",
+    "platform/include/",
+    "platform/common/",
+    "!platform/common/**/tests",
+    "platform/scripts/podfile/",
+    "platform/scripts/hermes/build-shermes.sh",
+    "platform/scripts/hermes/static-hermes/",
+    "!platform/scripts/hermes/static-hermes/*.test.*",
+    "platform/README.md",
+    "platform/seam/README.md",
+    "platform/plugin/",
+    "!platform/plugin/*.test.*",
+    "platform/cli/",
+    "!platform/cli/*.test.*",
+    "platform/cli/verbs/",
+    "!platform/cli/verbs/*.test.*",
+    "platform/shell/",
+    "!platform/shell/*.test.*",
+    "!platform/shell/*.fixtures.*",
+    "platform/declarations/",
+    "platform/contracts/",
+    "platform/docs/"
+  ],
+  "dependencies": {
+    "@formatjs/intl-pluralrules": "6.3.1"
+  },
+  "peerDependencies": {
+    "@react-native/virtualized-lists": ">=0.88.0 <0.89.0",
+    "react": ">=19.0.0",
+    "react-native": ">=0.88.0 <0.89.0",
+    "react-native-safe-area-context": ">=5.0.0 <6.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@react-native/virtualized-lists": {
+      "optional": true
+    },
+    "react-native-safe-area-context": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@astryxdesign/core": "workspace:*",
+    "@babel/core": "^7.25.2",
+    "@babel/runtime": "^7.25.0",
+    "@react-native/babel-preset": "0.88.0",
+    "@react-native/eslint-config": "0.88.0",
+    "@react-native/jest-preset": "0.88.0",
+    "@react-native/metro-config": "0.88.0",
+    "@react-native/typescript-config": "0.88.0",
+    "@react-native/virtualized-lists": "0.88.0",
+    "@types/jest": "^29.5.13",
+    "@types/node": "26.6.5",
+    "@types/react": "^19.2.0",
+    "@types/react-test-renderer": "^19.1.0",
+    "ajv": "6.15.0",
+    "babel-jest": "29.7.0",
+    "eslint": "^8.19.0",
+    "jest": "^29.6.3",
+    "prettier": "3.9.10",
+    "react": "19.3.0",
+    "react-native": "0.88.0",
+    "react-native-safe-area-context": "5.11.1",
+    "react-test-renderer": "19.3.0",
+    "tsx": "4.23.15",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "generate": "node scripts/generate-index.mjs && node scripts/generate-plural-data.mjs && node scripts/generate-contracts.mjs && node scripts/generate-component-capabilities.mjs && node scripts/theme/generate-icon-paths.mjs && node scripts/generate-public-exports.mjs && node scripts/generate-create-templates.mjs",
+    "check:generated": "node scripts/generate-index.mjs --check && node scripts/generate-plural-data.mjs --check && node scripts/generate-contracts.mjs --check && node --test scripts/contracts-normalize.test.mjs && node --test scripts/same-code.test.mjs && node --test scripts/native-seam.test.mjs && node --test scripts/generate-component-capabilities.test.mjs && node scripts/generate-component-capabilities.mjs --check && node scripts/theme/generate-icon-paths.mjs --check && node scripts/generate-public-exports.mjs --check && node --test scripts/generate-create-templates.test.mjs && node scripts/generate-create-templates.mjs --check && node scripts/doc-app.mjs @app/scripts/generate-docs-data.mjs --check",
+    "docs-data": "node scripts/doc-app.mjs @app/scripts/generate-docs-data.mjs",
+    "contracts": "tsx scripts/contracts/generate.ts",
+    "contracts:check": "tsx scripts/contracts/generate.ts --check",
+    "theme": "node scripts/theme/generate-rn-theme.mjs",
+    "theme:check": "node scripts/theme/generate-rn-theme.mjs --check",
+    "icons": "node scripts/theme/generate-icon-paths.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.ios.json --noEmit && tsc -p tsconfig.android.json --noEmit",
+    "lint": "eslint --no-eslintrc -c .eslintrc.cjs --ext .js,.mjs,.cjs,.ts,.tsx src test scripts babel jest.config.cjs",
+    "format": "node scripts/format.mjs",
+    "format:check": "node scripts/format.mjs --check",
+    "test": "jest -c jest.projects.cjs",
+    "test:sharded": "node scripts/test-sharded.mjs",
+    "check:source": "node --test scripts/format.test.mjs scripts/check-source-rules.test.mjs scripts/check-slice-in-loop.test.mjs scripts/check-deprecated-use.test.mjs scripts/check-rn-exports.test.mjs scripts/check-json-duplicate-keys.test.mjs scripts/check-js-motion.test.mjs scripts/check-app-imports.test.mjs scripts/check-rn-only-props.test.mjs && node scripts/check-source-rules.mjs && node scripts/check-js-motion.mjs && node scripts/check-app-imports.mjs && node scripts/check-shipped-names.mjs && node scripts/check-rn-exports.mjs && node scripts/check-json-duplicate-keys.mjs && node scripts/check-rn-only-props.mjs && node scripts/check-deprecated-use.mjs && node scripts/format.mjs --check",
+    "check:rn-only-props": "node --test scripts/check-rn-only-props.test.mjs && node scripts/check-rn-only-props.mjs",
+    "check:deprecated-use": "node --test scripts/check-deprecated-use.test.mjs && node scripts/check-deprecated-use.mjs",
+    "check:json-keys": "node --test scripts/check-json-duplicate-keys.test.mjs && node scripts/check-json-duplicate-keys.mjs",
+    "template:gems": "node scripts/refresh-template-gemfile-lock.mjs",
+    "template:gems:check": "node scripts/refresh-template-gemfile-lock.mjs --check",
+    "check:app-imports": "node --test scripts/check-app-imports.test.mjs && node scripts/check-app-imports.mjs",
+    "check:rn-exports": "node --test scripts/check-rn-exports.test.mjs && node scripts/check-rn-exports.mjs",
+    "check:shipped-names": "node --test scripts/check-shipped-names.test.mjs && node scripts/check-shipped-names.mjs",
+    "check:public-safe": "node --test ../../scripts/check-public-safe.test.mjs && node ../../scripts/check-public-safe.mjs --tree",
+    "hooks:install": "sh ../../scripts/install-hooks.sh",
+    "check:metro-resolution": "node --test scripts/check-metro-resolution.test.mjs && node scripts/check-metro-resolution.mjs",
+    "check:release-graph": "node --test scripts/check-release-graph.test.mjs && node scripts/doc-app.mjs --test @app/scripts/bundle-composition.test.mjs @app/scripts/bundle-reach.test.mjs && node scripts/check-release-graph.mjs",
+    "check:gesture-a11y": "node --test scripts/check-gesture-a11y.test.mjs && node scripts/check-gesture-a11y.mjs",
+    "check:js-motion": "node scripts/check-js-motion.mjs",
+    "check:accepted-gaps": "node ../../scripts/check-accepted-gaps.mjs",
+    "check:podlock": "node ../../scripts/check-podlock.mjs",
+    "accepted-gaps": "node ../../scripts/check-accepted-gaps.mjs --write",
+    "check:batch": "node scripts/check-batch.mjs",
+    "coverage": "node scripts/doc-app.mjs @app/scripts/export-coverage.cjs",
+    "parity": "PARITY_WRITE=1 npm test -- --runInBand --selectProjects library --testPathPattern scripts/parity/parity.test",
+    "parity:check": "npm test -- --runInBand --selectProjects library --testPathPattern scripts/parity/",
+    "verify": "npm run generate && npm run contracts && npm run check:generated && npm run contracts:check && npm run theme:check && npm run typecheck && npm run check:metro-resolution && npm run check:release-graph && npm run lint && npm run check:source && npm run check:gesture-a11y && npm run check:accepted-gaps && npm run parity:check && npm run test:sharded && npm run platform:verify",
+    "bench:inspect": "INSPECT_BENCH=1 npm test -- --runInBand --selectProjects library --testPathPattern platform/inspect/inspect.bench",
+    "bench:styles": "STYLES_BENCH=1 NODE_OPTIONS=--expose-gc npm test -- --runInBand --selectProjects library --testPathPattern styles/createStyles.bench",
+    "bench:examples": "EXAMPLES_BENCH=1 NODE_OPTIONS=--expose-gc npm test -- --runInBand --selectProjects library --testPathPattern examples/registry.bench",
+    "inspect:codemod": "node scripts/inspect/codemod.mjs",
+    "platform:test": "jest -c platform/jest.config.cjs --runInBand",
+    "platform:typecheck": "tsc -p platform/tsconfig.json --noEmit",
+    "platform:lint": "eslint --no-eslintrc -c .eslintrc.cjs --ext .js,.cjs,.ts,.tsx platform/src platform/jest.config.cjs",
+    "platform:check:spec-rules": "node platform/scripts/check-spec-rules.mjs",
+    "platform:check:deprecations": "node platform/scripts/check-deprecations.mjs",
+    "platform:check:host-state": "node platform/scripts/check-host-state.mjs --quiet",
+    "platform:check:privacy": "node platform/scripts/check-privacy-manifest.mjs",
+    "platform:test:scripts": "node --test platform/scripts/check-host-state.test.mjs platform/scripts/generate-readme-api.test.mjs platform/scripts/check-privacy-manifest.test.mjs platform/scripts/revision-history.test.mjs platform/scripts/hermes/static-hermes/static-hermes.test.mjs scripts/owned-dir.test.mjs",
+    "platform:check:gesture-a11y": "node scripts/check-gesture-a11y.mjs --scope=platform,ios,android --quiet",
+    "platform:check:readme-api": "node platform/scripts/generate-readme-api.mjs --check",
+    "platform:generate:readme-api": "node platform/scripts/generate-readme-api.mjs",
+    "platform:check:capabilities": "node ../../scripts/check-platform-capabilities.mjs --quiet",
+    "platform:check:shell": "node platform/shell/templates/record.mjs && node platform/shell/schema.mjs && node scripts/doc-app.mjs platform/shell/cli.js --app @app --ensure",
+    "platform:check:accepted-gaps": "node ../../scripts/check-accepted-gaps.mjs --quiet",
+    "platform:check:peers": "node --test ../../scripts/release/peer-ranges.test.mjs",
+    "platform:test:release-smoke": "node --test ../../scripts/release/hosted-bundle-entry-check.test.mjs ../../scripts/release/package-manager-flow.test.mjs ../../scripts/release/showcase-templates.test.mjs",
+    "platform:check:consumer-types": "node platform/scripts/check-consumer-types.mjs",
+    "platform:test:plugin": "node --test platform/plugin/plugin.test.cjs platform/plugin/internal.test.cjs platform/plugin/swiftpm.test.cjs platform/shell/shell.test.cjs platform/shell/icon.test.cjs platform/cli/cli.test.cjs platform/cli/packageManager.test.cjs platform/cli/extensions.test.cjs platform/cli/semver.test.cjs platform/cli/literalData.test.cjs platform/cli/capabilityUse.test.cjs platform/cli/verbs/*.test.cjs astryx.integration.test.mjs platform/shell/hermetic.test.cjs babel/babel.test.mjs platform/shell/fonts.test.cjs",
+    "platform:test:size-report": "node --test ../../scripts/report-capability-size.test.mjs",
+    "platform:test:native-ios": "sh platform/scripts/media-test-native-ios.sh && sh platform/scripts/engine-neutral-compile-ios.sh",
+    "platform:test:native-cpp": "sh platform/scripts/safe-area-test-native-cpp.sh",
+    "platform:test:android": "sh platform/scripts/android-jvm-tests.sh",
+    "platform:verify": "npm run platform:typecheck && npm run platform:lint && npm run platform:check:spec-rules && npm run platform:check:deprecations && npm run platform:check:host-state && npm run platform:check:privacy && npm run platform:check:gesture-a11y && npm run platform:check:readme-api && npm run platform:check:capabilities && npm run platform:check:accepted-gaps && npm run platform:check:shell && npm run platform:check:consumer-types && npm run platform:test && npm run platform:test:plugin && npm run platform:test:scripts && npm run platform:test:size-report && npm run platform:test:native-ios && npm run platform:test:native-cpp && npm run platform:check:peers && npm run platform:test:release-smoke",
+    "build:lib": "node scripts/build-lib.mjs"
+  },
+  "swiftpmConfig": {
+    "name": "AstryxPlatform"
+  },
+  "codegenConfig": {
+    "name": "AstryxPlatformSpec",
+    "type": "all",
+    "jsSrcsDir": "./platform/src/specs",
+    "android": {
+      "javaPackageName": "org.astryx.platform"
+    },
+    "ios": {
+      "componentProvider": {
+        "AstryxGestureOwnerView": "AstryxGestureOwnerView",
+        "AstryxGestureRootView": "AstryxGestureRootView",
+        "AstryxTouchShieldView": "AstryxTouchShieldView",
+        "AstryxSymbolView": "AstryxSymbolView",
+        "AstryxMaterialView": "AstryxMaterialView",
+        "AstryxGlassContainerView": "AstryxGlassContainerView",
+        "AstryxScrollEdgeView": "AstryxScrollEdgeView",
+        "AstryxGlassView": "AstryxGlassView",
+        "AstryxSystemMenu": "AstryxSystemMenu",
+        "AstryxPresentationHost": "AstryxPresentationHostView",
+        "AstryxIconView": "AstryxIconView",
+        "AstryxImageView": "AstryxImageView",
+        "AstryxDragItem": "AstryxDragItem",
+        "AstryxDropZone": "AstryxDropZone",
+        "AstryxSelectableText": "AstryxSelectableText",
+        "AstryxVectorView": "AstryxVectorView",
+        "AstryxSafeAreaProvider": "AstryxSafeAreaProviderView",
+        "AstryxSafeAreaView": "AstryxSafeAreaView",
+        "AstryxKeyboardDock": "AstryxKeyboardDockView",
+        "AstryxModalHost": "AstryxModalHostView"
+      },
+      "modulesProvider": {
+        "AstryxHaptics": "AstryxHaptics",
+        "AstryxClipboard": "AstryxClipboard",
+        "AstryxActionSheet": "AstryxActionSheet",
+        "AstryxFilePicker": "AstryxFilePicker",
+        "AstryxImageMarkup": "AstryxImageMarkup",
+        "AstryxStorage": "AstryxStorage",
+        "AstryxSecureStorage": "AstryxSecureStorage",
+        "AstryxFiles": "AstryxFiles",
+        "AstryxNetwork": "AstryxNetwork",
+        "AstryxClientIdentity": "AstryxClientIdentity",
+        "AstryxPermissions": "AstryxPermissions",
+        "AstryxPlatformInfo": "AstryxPlatformInfo",
+        "AstryxCrypto": "AstryxCrypto",
+        "AstryxCrashReports": "AstryxCrashReports",
+        "AstryxIcons": "AstryxIcons",
+        "AstryxImages": "AstryxImages",
+        "AstryxVectorInfo": "AstryxVectorInfo",
+        "AstryxSafeArea": "AstryxSafeArea",
+        "AstryxAccessibilitySettings": "AstryxAccessibilitySettings",
+        "AstryxDailyMetrics": "AstryxDailyMetrics",
+        "AstryxAppearance": "AstryxAppearance"
+      },
+      "modulesConformingToProtocol": {
+        "RCTURLRequestHandler": [
+          "AstryxAppRuntimeHTTPRequestHandler"
+        ]
+      }
+    }
+  },
+  "author": "Meta Open Source",
+  "homepage": "https://github.com/meta/astryx#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/meta/astryx.git",
+    "directory": "packages/react-native"
+  },
+  "bugs": {
+    "url": "https://github.com/meta/astryx/issues"
+  },
+  "astryx": {
+    "canaryOnly": true
+  }
+}

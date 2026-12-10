@@ -1,0 +1,10 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+// check-slice-in-loop fixtures: an escape without a reason does not count.
+// Scanner input, not code: the .txt extension keeps a formatter from moving the lines the markers name.
+
+export function noReason(text: string): number {
+  let n = 0;
+  for (let p = 0; p < text.length; p += 1) n += text.slice(p).length; // slice-ok: // expect: slice-in-loop
+  return n;
+}

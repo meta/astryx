@@ -1,0 +1,101 @@
+{
+  "$comment": "Exceptions to check:js-motion (scripts/check-js-motion.mjs): files with JS-driven motion the rule would refuse, each naming the patterns allowed and the one-sentence reason a reviewer accepted. Paths are relative to packages/react-native. Seeded on 2026-11-12 from the scan at the rule's landing (to be reconciled with the motion audit, a6015156); an entry comes off when the offender is fixed, and an entry whose file no longer has that pattern fails the check. An entry may cover one declaration of the file instead of the whole file: `within` names it (a `const`/`let`/`var` or `function` the file declares), `block` describes it; entries never name line numbers.",
+  "entries": [
+    {
+      "path": "src/BottomSheet/BottomSheet.shared.tsx",
+      "within": "sheetHandlers",
+      "block": "the drawn sheet's responder handlers (move / onResponderMove / panelMove), attached only via `drawnDrag ? sheetHandlers.* : null`",
+      "patterns": [
+        "move-handler-state"
+      ],
+      "reason": "no native view: Jest/recording host only, never on device."
+    },
+    {
+      "path": "src/BottomSheet/BottomSheet.shared.tsx",
+      "within": "onScroll",
+      "block": "the scroll handler setting `contentAtTop` for the drawn sheet",
+      "patterns": [
+        "move-handler-state"
+      ],
+      "reason": "The drawn bottom sheet sets its content-at-top flag from onScroll for the handoff; a native-driver interpolation is on the motion audit, pending."
+    },
+    {
+      "path": "src/Chat/ChatMessageList.tsx",
+      "patterns": [
+        "move-handler-state"
+      ],
+      "reason": "The chat list sets its at-latest flag from onScroll to show or hide the scroll-to-latest button; a native-driver interpolation or an end-reached event is on the motion audit, pending."
+    },
+    {
+      "path": "src/CommandPalette/CommandPalette.tsx",
+      "patterns": [
+        "move-handler-state"
+      ],
+      "reason": "The palette's swipe-to-dismiss sets an Animated.Value from the PanResponder each move; moving it to an Animated.event with the native driver is on the motion audit (a6015156), pending."
+    },
+    {
+      "path": "src/DropdownMenu/internal/MenuViews.tsx",
+      "patterns": [
+        "move-handler-state"
+      ],
+      "reason": "The menu's end-of-list state is set from onScroll at 32 ms to toggle the bottom fade; a native edge-fade or an Animated interpolation is on the motion audit, pending."
+    },
+    {
+      "path": "src/internal/recycler/Recycler.tsx",
+      "patterns": [
+        "move-handler-state",
+        "animated-event-listener"
+      ],
+      "reason": "The recycling engine re-renders from onScroll only when rows it needs are not live (a window tick, not a position: rows keep their places, the scroll is native and sticky rows pin on the native driver); a windowing primitive off the JS thread is on the motion audit, pending."
+    },
+    {
+      "path": "src/Pager/Pager.tsx",
+      "patterns": [
+        "move-handler-state"
+      ],
+      "reason": "The drawn pager mirrors the scroll offset into state each scroll event for its indicator; the native ZoomPager and an Animated.event with the native driver replace it, on the motion audit, pending."
+    },
+    {
+      "path": "src/platform/usePressScale.ts",
+      "patterns": [
+        "native-driver-off"
+      ],
+      "reason": "The press scale runs on the JS driver on Android because Android's native driver dropped the transform there in the Fabric build the library targeted; re-checking on the current React Native is on the motion audit, pending."
+    },
+    {
+      "path": "src/Popover/internal/cappedBody.tsx",
+      "patterns": [
+        "move-handler-state"
+      ],
+      "reason": "The capped popover body sets an end-of-content flag from onScroll at 32 ms for its bottom fade; a native edge-fade or an Animated interpolation is on the motion audit, pending."
+    },
+    {
+      "path": "src/Slider/Slider.tsx",
+      "patterns": [
+        "move-handler-state"
+      ],
+      "reason": "The drawn slider is the fallback for the shapes the platform control lacks (marks, vertical, the tooltip value, a disabled reason) and for Android until its native slider lands; elsewhere Slider and MediaScrubber draw the native slider (AstryxNativeSlider), whose thumb is the platform's. Astryx-theme value bubble (the tooltip value under an Astryx-designed theme on iOS); native-driven thumb follow-up (useNativeDragSnap)."
+    },
+    {
+      "path": "src/Switch/Switch.shared.tsx",
+      "patterns": [
+        "move-handler-state"
+      ],
+      "reason": "The drawn switch moves its thumb under the finger with setValue per responder move; the system switch is the native path and the drawn thumb's native-driver event is on the motion audit, pending."
+    },
+    {
+      "path": "src/Toast/Toast.tsx",
+      "patterns": [
+        "move-handler-state"
+      ],
+      "reason": "The toast's swipe-to-dismiss sets three Animated.Values from onResponderMove; moving them to an Animated.event with the native driver is on the motion audit, pending."
+    },
+    {
+      "path": "src/TopNav/TopNav.tsx",
+      "patterns": [
+        "move-handler-state"
+      ],
+      "reason": "The top navigation's horizontal item strip sets its scroll offset metric from onScroll for the edge fades; a native-driver interpolation of the offset is on the motion audit, pending."
+    }
+  ]
+}

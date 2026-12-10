@@ -1,0 +1,366 @@
+{
+  "note": "Names the deprecated `@astryxdesign/react-native/platform` entry exports that the package root does not: internal, no compatibility promise, gone with the entry in 0.2.0. `entry` is another entry that still exports the name (null: none). `use` is the public replacement. scripts/platform-entry.test.ts keeps this list exactly the difference between the two entries.",
+  "groups": [
+    {
+      "why": "Host plumbing: native hosts and their providers, which AstryxAppRoot mounts.",
+      "use": "AstryxAppRoot (its `nativeHosts` prop: preferences and a host or null per seam); host libraries: ./host",
+      "entry": "./host",
+      "names": [
+        "astryxSystemMenuHost",
+        "createAstryxSystemMenuHost",
+        "NativeGestureOwnerProvider",
+        "NativeHostsProvider",
+        "NativeHostsProviderProps",
+        "NativePresentationProvider",
+        "PlatformAppearanceBridge",
+        "SF_SYMBOL_DEFAULTS"
+      ]
+    },
+    {
+      "why": "The library's composition of the platform's views and objects (controls, media, web view, sign-in, symbols, glass, status probes).",
+      "use": "the components, the capability hooks at the root (useHaptics, useAuthSession, usePlatformStatus, useAudioPlayer, useVideoPlayer, PlatformSymbol), or the capability entries (./controls, ./media, ./web)",
+      "entry": "./host",
+      "names": [
+        "controlsPackage",
+        "DATE_PICKER_CONTROLS",
+        "datePickerVersion",
+        "GlassContainerProps",
+        "GlassShape",
+        "GlassViewProps",
+        "iconSetScale",
+        "iconSetUris",
+        "isDatePickerAvailable",
+        "isPlatformStatusEnabled",
+        "mediaPackage",
+        "nativeAudio",
+        "nativeAuthSession",
+        "NativeButtonHostProps",
+        "nativeControl",
+        "nativeVideoView",
+        "platformStatus",
+        "platformSymbolFor",
+        "prefetchIconSet",
+        "probePlatform",
+        "ResolvePresentationOptions",
+        "ScrollEdgeProps",
+        "toAuthSessionResult",
+        "useMediaPlayer",
+        "useNativeAudio",
+        "useNativeVideoView",
+        "useNativeWebView",
+        "usePlatformEnabled",
+        "usePlatformSymbolName",
+        "useSymbolViewProps",
+        "videoViewAvailable",
+        "WebEngineViewHandle",
+        "WebEngineViewProps",
+        "webViewAvailable"
+      ]
+    },
+    {
+      "why": "The gesture views' availability probes and the drawn pager's own hooks.",
+      "use": "useNativeDragSnap and useNativeZoomPager (null where the view is absent), at the root",
+      "entry": "./host",
+      "names": [
+        "isNativeGestureAvailable",
+        "nativeDragSnapView",
+        "NativeGesturePrimitive",
+        "nativeSwipeRowView",
+        "nativeZoomPagerView",
+        "useZoomPagerDismissRight",
+        "useZoomPagerDoubleTapCenters",
+        "useZoomPagerGlide",
+        "useZoomPagerTwoFingerPan",
+        "ZOOM_PAGER_GLIDE_REVISION"
+      ]
+    },
+    {
+      "why": "Drag and drop: the hosts and rules the library's lists and drawn drag share.",
+      "use": "the components' reorder and drop props",
+      "entry": "./host",
+      "names": [
+        "autoScrollStep",
+        "DRAG_AUTO_SCROLL_EDGE",
+        "DRAG_AUTO_SCROLL_MAX_STEP",
+        "DRAG_LIFT_DELAY_MS",
+        "DRAG_LIFT_SLOP",
+        "DragEnd",
+        "DragOperation",
+        "DropLocation",
+        "DropOperation",
+        "DropPerform",
+        "insertionIndex",
+        "landingIndex",
+        "NativeDragDrop",
+        "NativeDragItemProps",
+        "NativeDropZoneProps",
+        "useNativeDragDrop",
+        "zoneAccepts"
+      ]
+    },
+    {
+      "why": "React contexts: the root carries no *Context by convention.",
+      "use": "the hooks and providers at the root; host libraries: ./host",
+      "entry": "./host",
+      "names": [
+        "ActionSheetHostContext",
+        "GestureOwnerContext",
+        "PresentationHostContext"
+      ]
+    },
+    {
+      "why": "Keyboard plumbing of sheets and scroll-to-reveal.",
+      "use": "useKeyboardFrame, useKeyboardInset, useKeyboardOverlap at the root",
+      "entry": "./host",
+      "names": [
+        "keyboardLayoutAnimation",
+        "KeyboardOverlapModeProvider",
+        "KeyboardOverlapModeProviderProps",
+        "nativeSheetKeyboardOverlapMode",
+        "useKeyboardOverlapMode",
+        "useRevealScrollerContext"
+      ]
+    },
+    {
+      "why": "A test helper: whether a press target runs the shared press controller.",
+      "use": "./host (internal) in tests",
+      "entry": "./host",
+      "names": [
+        "isPressControlled"
+      ]
+    },
+    {
+      "why": "Safe-area contexts (the root carries no *Context).",
+      "use": "./safe-area-context",
+      "entry": "./safe-area-context",
+      "names": [
+        "SafeAreaFrameContext",
+        "SafeAreaInsetsContext"
+      ]
+    },
+    {
+      "why": "The router's chrome-inset report.",
+      "use": "./navigation",
+      "entry": "./navigation",
+      "names": [
+        "InsetEdge",
+        "useReportChromeInset"
+      ]
+    },
+    {
+      "why": "React contexts and their library-internal state.",
+      "use": "the hooks at the root",
+      "entry": null,
+      "names": [
+        "BarsRegistryContext",
+        "ChromeScrollAnchorContext",
+        "GestureOwnerViewContext",
+        "PressHoldScopeContext",
+        "SystemMenuContext"
+      ]
+    },
+    {
+      "why": "Platform checks.",
+      "use": "React Native's Platform (`Platform.OS`, `Platform.Version`, `Platform.isPad`)",
+      "entry": null,
+      "names": [
+        "isAndroid",
+        "isIOS",
+        "isIOSAtLeast",
+        "isPad",
+        "KEYBOARD_FAMILY",
+        "KeyboardFamily"
+      ]
+    },
+    {
+      "why": "The press controller's internals and press timing.",
+      "use": "Pressable, usePressControl, usePressFeedback, useRowPressFeedback at the root",
+      "entry": null,
+      "names": [
+        "createPressHoldScope",
+        "createPressTracker",
+        "DIM_PRESS_OPACITY",
+        "longPressDelay",
+        "PRESS_CONTROLLED",
+        "PRESS_FLASH_MS",
+        "PRESS_ONSET_MS",
+        "PRESS_RELEASE_EASING",
+        "PRESS_RETENTION_OFFSET",
+        "PRESS_SCALE",
+        "PressHoldMember",
+        "PressHoldScope",
+        "PressPhase",
+        "PressTracker",
+        "PressTrackerCallbacks",
+        "useCornerRadii",
+        "usePressHoldScope"
+      ]
+    },
+    {
+      "why": "The press-scale model of the library's buttons.",
+      "use": "usePressFeedback (the fill), or Animated with useMotion's `fast` duration",
+      "entry": null,
+      "names": [
+        "PressScale",
+        "PressScaleOptions",
+        "usePressScale"
+      ]
+    },
+    {
+      "why": "The settings the root provider subscribes to.",
+      "use": "useAccessibilitySettings, useMotion (`reduced`), useScreenReaderEnabled at the root",
+      "entry": null,
+      "names": [
+        "DEFAULT_SYSTEM_SETTINGS",
+        "settingQueries",
+        "SystemSettings",
+        "useSystemSettings"
+      ]
+    },
+    {
+      "why": "Touch-target measurement by ref.",
+      "use": "useHitSlopLayout or hitSlopFor at the root",
+      "entry": null,
+      "names": [
+        "useHitSlop"
+      ]
+    },
+    {
+      "why": "Drag-ownership internals.",
+      "use": "useDragOwner, ownsFrom, useOwnerFrameComponent at the root",
+      "entry": null,
+      "names": [
+        "NO_OWNS",
+        "resolveBackGesture",
+        "scrollOwns",
+        "useAnimatedOwnerViewComponent",
+        "useStableOwns"
+      ]
+    },
+    {
+      "why": "The docked composer's report side and store (ChatLayout's dock reports its top).",
+      "use": "BottomAccessoryProvider and useBottomAccessoryTop at the root",
+      "entry": null,
+      "names": [
+        "BottomAccessoryStore",
+        "createBottomAccessoryStore",
+        "useBottomAccessoryReport"
+      ]
+    },
+    {
+      "why": "Navigation chrome internals (bars, chrome scroll, window insets, back routing, screen focus).",
+      "use": "the router (./navigation), useChromeScroll, useInsets, useBackHandler at the root",
+      "entry": null,
+      "names": [
+        "BarsRegistry",
+        "BarsReport",
+        "canConsumeBack",
+        "ChromeInsetReporter",
+        "ChromeInsetReportOptions",
+        "ChromeInsetReportProvider",
+        "ChromeInsetReportProviderProps",
+        "ChromeScrollAnchor",
+        "ChromeScrollBoundsProps",
+        "chromeScrollRegistrySize",
+        "countDirectBackHandlerListeners",
+        "isZeroInsets",
+        "maxInsets",
+        "measuredWindowInsets",
+        "peekKeyedChromeScroll",
+        "resetChromeScrollWarnings",
+        "resetMeasuredWindowInsetsForTesting",
+        "rootsChanged",
+        "sameInsets",
+        "ScreenFocusProvider",
+        "ScreenFocusProviderProps",
+        "useBarsRegistry",
+        "useIsScreenFocused",
+        "useKeptWindowInsets",
+        "useWarnUnfedChromeScroll",
+        "useWindowInsetsSnapshot",
+        "WindowInsetsProvider",
+        "WindowInsetsRestore",
+        "WindowInsetsSnapshot",
+        "ZERO_INSETS"
+      ]
+    },
+    {
+      "why": "Keyboard internals and test resets.",
+      "use": "useKeyboardFrame, useKeyboardInset, useKeyboardOverlap at the root",
+      "entry": null,
+      "names": [
+        "anchorsToBottom",
+        "KEYBOARD_BACK_WINDOW_MS",
+        "keyboardOwnsBack",
+        "resetKeyboardFrameForTesting",
+        "retainKeyboardFrame",
+        "REVEAL_SETTLE_MS",
+        "setKeyboardFrameForTesting"
+      ]
+    },
+    {
+      "why": "Presentation settling between sheets and dialogs.",
+      "use": "the components (they wait for each other)",
+      "entry": null,
+      "names": [
+        "beginDismissal",
+        "DISMISS_CAP_MS",
+        "DISMISS_SETTLE_MS",
+        "isDismissing",
+        "markSheetOpen",
+        "presentationMayWait",
+        "resetPresentationSettle",
+        "whenPresentationsSettle"
+      ]
+    },
+    {
+      "why": "Drawn menu metrics and roles.",
+      "use": "Menu, DropdownMenu, ContextMenu",
+      "entry": null,
+      "names": [
+        "DrawnMenuLook",
+        "drawnMenuLook",
+        "listTriggerRole",
+        "MATERIAL_MENU_METRICS",
+        "menuRowNativeRole",
+        "UIMENU_METRICS"
+      ]
+    },
+    {
+      "why": "Text shrink-to-fit props.",
+      "use": "Text's own props",
+      "entry": null,
+      "names": [
+        "shrinkToFitProps"
+      ]
+    },
+    {
+      "why": "Drag-snap and zoom-pager tuning helpers no app uses (kept internal so their tuning stays free).",
+      "use": "useNativeDragSnap, dragSnapBand, dragSnapRelease, DRAG_SNAP_FREE, useNativeZoomPager and its zoom/pager rules at the root",
+      "entry": "./host",
+      "names": [
+        "dismissAxisOf",
+        "dismissDragX",
+        "dismissProgressOf",
+        "dismissRelease",
+        "DRAG_SNAP_UNBOUNDED",
+        "dragSnapHandoff",
+        "dragSnapRubber",
+        "ZOOM_GLIDE_SPRING",
+        "ZOOM_GLIDE_STOP",
+        "zoomClamp",
+        "zoomRubber"
+      ]
+    },
+    {
+      "why": "Shape and touch-target helpers no app uses.",
+      "use": "usePressFeedback / useRowPressFeedback (they resolve the fill's corners), useHitSlopLayout",
+      "entry": null,
+      "names": [
+        "concentricRadius",
+        "cornerRadiiOf",
+        "hitSlopFor"
+      ]
+    }
+  ]
+}

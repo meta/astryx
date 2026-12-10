@@ -1,0 +1,62 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * Android Button md: Material 3's 40 dp common button, so two
+ * md buttons stacked 8 dp apart (the Preview confirm's Open and Cancel) pad to the 48 dp touch floor by 4 dp each side and
+ * their touch targets tile the 8 dp gap exactly: no overlap, a touch in the gap goes to the nearer one. At the old 32 dp
+ * each padded 8 dp and they overlapped by 8.
+ */
+import React from 'react';
+import {Platform} from 'react-native';
+import renderer, {act} from 'react-test-renderer';
+import type {ReactTestRenderer} from 'react-test-renderer';
+import {themedElement} from '../../test/render';
+import {findByTestID, isHost} from '../../test/tree';
+import {Button} from './Button';
+import {ANDROID_MD_BUTTON_HEIGHT} from './Button.styles';
+import {hitSlopFor} from '../platform/hitTarget';
+
+const ANDROID_FLOOR = 48;
+
+describe('Android Button md', () => {
+  it('is 40 dp (Material 3); iOS keeps its token (under 40)', () => {
+    const original = Platform.OS;
+    const heightOf = (os: 'ios' | 'android') => {
+      Object.defineProperty(Platform, 'OS', {value: os, configurable: true});
+      let t: ReactTestRenderer | undefined;
+      act(() => {
+        t = renderer.create(
+          themedElement(<Button id="b" label="Go" onClick={() => undefined} />),
+        );
+      });
+      const host = findByTestID(t!.root, 'b');
+      const node = isHost(host) ? host : host.findAll(n => isHost(n))[0]!;
+      const style = Object.assign(
+        {},
+        ...[node.props.style].flat(Infinity).filter(Boolean),
+      ) as {minHeight?: number};
+      act(() => t!.unmount());
+      return style.minHeight;
+    };
+    try {
+      expect(heightOf('android')).toBe(ANDROID_MD_BUTTON_HEIGHT);
+      expect(heightOf('ios')).toBeLessThan(ANDROID_MD_BUTTON_HEIGHT);
+    } finally {
+      Object.defineProperty(Platform, 'OS', {
+        value: original,
+        configurable: true,
+      });
+    }
+  });
+
+  it("two md buttons 8 dp apart: each pads 4 dp toward the other, so their touch targets meet at the gap's middle (no overlap); at 32 dp they overlapped by 8", () => {
+    const gap = 8;
+    const padded = (height: number) =>
+      hitSlopFor(200, height, ANDROID_FLOOR) as {top: number; bottom: number};
+    const now = padded(ANDROID_MD_BUTTON_HEIGHT);
+    expect(now.bottom + now.top).toBeLessThanOrEqual(gap);
+    expect(now.bottom).toBe(4);
+    const before = padded(32);
+    expect(before.bottom + before.top - gap).toBe(8);
+  });
+});

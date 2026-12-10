@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Exploration-only. The Material date and time picker dialogs' colours (astryx_date_picker.xml): Astryx's default
+     (Neutral) theme, light mode — accent, onAccent, accentMuted, textPrimary and backgroundCard. Material reads its colours from
+     theme resources, so a theme the app switches to at run time does not reach the dialogs. -->
+<resources>
+    <color name="astryx_picker_accent">#FF1B1B1B</color>
+    <color name="astryx_picker_on_accent">#FFFFFFFF</color>
+    <color name="astryx_picker_accent_muted">#FFF1F1F1</color>
+    <color name="astryx_picker_on_accent_muted">#FF000000</color>
+    <color name="astryx_picker_surface">#FFFFFFFF</color>
+</resources>

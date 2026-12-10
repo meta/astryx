@@ -1,0 +1,104 @@
+# The Android sources another engine can compile without React Native: every file listed here imports no React Native
+# package and names no React Native type, and every Astryx class it reaches is listed here too or is the generated seam
+# (src/main/java/org/astryx/platform/seam/). React Native's view managers and Turbo Native Modules are thin wrappers in
+# their own files around these classes. Enforced by scripts/check-repository.py and EngineNeutralSourcesTest.
+# One path per line, relative to this directory.
+#
+# Every Android module's work class (src/**/Astryx*Work.kt) is React-free in its own file (check-repository), but these
+# are not listed yet: what they reach still imports React Native, so another engine cannot compile them alone yet.
+#   AstryxFilesWork, AstryxNetworkWork: AstryxProjectNetworking (React Native's networking module and WebSocket scope, the
+#     app's HTTP client)
+#   AstryxAudioWork: AstryxVideoView (a React Native view) and AstryxProjectNetworking
+#   AstryxPlatformInfoWork: AstryxPlatformRegistry and AstryxCapabilityRegistrations (React Native packages)
+#   AstryxStorageWork: AstryxPlatformRegistry (clearNamespace)
+#   AstryxBackWork: AstryxRootBack (app/AstryxShellHooks.kt, beside the React Native activity hooks)
+#   AstryxSafeAreaWork: SafeAreaSnapshot (React Native's DisplayMetricsHolder)
+#   AstryxScreenCaptureWork: AstryxScreenCaptureHolds (walks React Native's Modal host views)
+#   AstryxPreviewHostModuleWork: AstryxPreviewCapabilities (the Preview package's React Native module tables)
+
+# Logging
+src/main/java/org/astryx/platform/LogRedaction.kt
+
+# Icon: the view (AstryxIconView), its mask cache and the Preview source rule
+src/main/java/org/astryx/platform/icons/AstryxIconView.kt
+src/main/java/org/astryx/platform/icons/AstryxIconCache.kt
+src/main/java/org/astryx/platform/icons/AstryxIconSource.kt
+
+# Vector: the view (AstryxVectorView), the scene reader and the bitmap drawer
+src/main/java/org/astryx/platform/vector/AstryxVectorView.kt
+src/main/java/org/astryx/platform/vector/AstryxVectorScene.kt
+src/main/java/org/astryx/platform/vector/AstryxVectorBitmap.kt
+
+# PDF: the view (AstryxPdfView) and its renderer pieces
+src/pdf/java/org/astryx/platform/pdf/AstryxPdfView.kt
+src/pdf/java/org/astryx/platform/pdf/PdfDocumentSlot.kt
+src/pdf/java/org/astryx/platform/pdf/PdfFindCursor.kt
+src/pdf/java/org/astryx/platform/pdf/PdfPageCache.kt
+src/pdf/java/org/astryx/platform/pdf/PdfPageJobs.kt
+src/pdf/java/org/astryx/platform/pdf/PdfRenderPool.kt
+
+# Module work: what a work class asks of its engine (AstryxModuleHost; React Native's AstryxReactModuleHost.kt is not
+# listed), the Preview boundary's vocabulary, the storage space, the cache generations and the local-file rule
+src/main/java/org/astryx/platform/AstryxModuleHost.kt
+src/main/java/org/astryx/platform/AstryxPreviewCapability.kt
+src/main/java/org/astryx/platform/network/AstryxProjectFiles.kt
+src/main/java/org/astryx/platform/storage/AstryxFilesGeneration.kt
+src/main/java/org/astryx/platform/storage/StorageSpace.kt
+
+# A picked photo's or video's details (AstryxFilePickerWork, feature media-details)
+src/main/java/org/astryx/platform/MediaDetails.kt
+
+# Module work behind the seam (Astryx<Name>Work): the work classes whose whole closure is React-free
+src/camera/java/org/astryx/platform/camera/AstryxBarcodeWork.kt
+src/controls/java/org/astryx/platform/controls/AstryxDatePickerWork.kt
+src/main/java/org/astryx/platform/AstryxClipboardWork.kt
+src/main/java/org/astryx/platform/AstryxFilePickerWork.kt
+src/main/java/org/astryx/platform/AstryxHapticsWork.kt
+src/main/java/org/astryx/platform/appearance/AstryxAppearanceWork.kt
+src/main/java/org/astryx/platform/crypto/AstryxCryptoWork.kt
+src/main/java/org/astryx/platform/icons/AstryxIconsWork.kt
+src/main/java/org/astryx/platform/permissions/AstryxPermissionsWork.kt
+src/main/java/org/astryx/platform/storage/AstryxSecureStorageWork.kt
+src/main/java/org/astryx/platform/vector/AstryxVectorInfoWork.kt
+src/microphone/java/org/astryx/platform/microphone/AstryxAudioRecorderWork.kt
+src/pdf/java/org/astryx/platform/pdf/AstryxPdfModuleWork.kt
+src/preview/java/org/astryx/platform/preview/AstryxPreviewChannelWork.kt
+src/web/java/org/astryx/platform/web/AstryxPageSnapshotsWork.kt
+src/web/java/org/astryx/platform/web/AstryxWebBundlesWork.kt
+src/web/java/org/astryx/platform/web/AstryxWebDataWork.kt
+src/web/java/org/astryx/platform/web/AstryxWebSessionsWork.kt
+src/web/java/org/astryx/platform/web/AstryxWebViewInfoWork.kt
+
+# The rules those work classes use
+src/camera/java/org/astryx/platform/camera/AstryxCodeFormats.kt
+src/main/java/org/astryx/platform/appearance/AstryxAppearanceStore.kt
+src/main/java/org/astryx/platform/appearance/AstryxApplicationNightMode.kt
+src/main/java/org/astryx/platform/network/AstryxCookieRules.kt
+src/main/java/org/astryx/platform/network/AstryxPublicSuffix.kt
+src/microphone/java/org/astryx/platform/microphone/CaptureEngines.kt
+src/microphone/java/org/astryx/platform/microphone/RecorderRules.kt
+src/web/java/org/astryx/platform/web/AstryxEmbedSession.kt
+src/web/java/org/astryx/platform/web/AstryxWebBundleRequests.kt
+src/web/java/org/astryx/platform/web/AstryxWebBundleServer.kt
+src/web/java/org/astryx/platform/web/AstryxWebHardening.kt
+src/web/java/org/astryx/platform/web/AstryxWebStoreRule.kt
+
+# Drag and drop: the item and zone controllers (the payload lives with the item's)
+src/main/java/org/astryx/platform/dragdrop/AstryxDragItemController.kt
+src/main/java/org/astryx/platform/dragdrop/AstryxDropZoneController.kt
+
+# Keyboard dock: the controller, its arithmetic and the transcript drag-down rule
+src/main/java/org/astryx/platform/keyboard/AstryxKeyboardDockController.kt
+src/main/java/org/astryx/platform/keyboard/KeyboardDockMath.kt
+src/main/java/org/astryx/platform/keyboard/TranscriptDragDismiss.kt
+
+# Selectable text: the view, its text build, span recorder and faces, and the detached-layout guard it uses
+src/main/java/org/astryx/platform/selectableText/AstryxSelectableText.kt
+src/main/java/org/astryx/platform/selectableText/SelectableTextBuild.kt
+src/main/java/org/astryx/platform/selectableText/SpanRecorder.kt
+src/main/java/org/astryx/platform/selectableText/AstryxTypefaces.kt
+src/main/java/org/astryx/platform/DetachedTextView.kt
+
+# Photo library: the module work and its paging rules
+src/photos/java/org/astryx/platform/photos/AstryxPhotoLibraryWork.kt
+src/photos/java/org/astryx/platform/photos/PhotoPages.kt

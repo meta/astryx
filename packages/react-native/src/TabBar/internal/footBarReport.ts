@@ -1,0 +1,14 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+/**
+ * Where a bar laid over the foot of a set of screens reports its measured height (a drawn tab bar: `TabBar` with
+ * `placement="screen"`, floating at the bottom with its own foot clear of the home indicator). The bar is absolutely
+ * positioned, so its container measures 0; the router's drawn tabs view provides this report and passes the height to
+ * every tab screen's insets (`useScreenInsets().bottom`, `useTabBarHeight()`, `ScreenScroll`), nested stacks included.
+ * Outside such a view there is nowhere to report: the bar reports nothing. `null` withdraws the report (the bar left).
+ * One floating bar per tabs view: a second one's reports (and its withdrawal) replace the first's.
+ */
+import {createContext} from 'react';
+
+export const FootBarReportContext = createContext<
+  ((height: number | null) => void) | null
+>(null);

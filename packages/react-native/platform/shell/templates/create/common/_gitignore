@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+# Ruby gems for CocoaPods (Bundler installs them here, per .bundle/config — never into the machine's global gem dir)
+vendor/bundle/
+
+# The native shells: generated from package.json (astryx.shell) by `{{pmExec}} astryx-react-native shell`, never edited
+# by hand. The committed CocoaPods lock lives in shell/ios/Podfile.lock (`astryx-react-native shell --save-lock`).
+ios/
+android/
+
+# Local Astryx state (Preview and tooling caches), and the working files the CLI writes beside the project while
+# Metro runs (`astryx-react-native preview`, `preview bundle`, `run`); each is removed when its command ends.
+.astryx/
+.astryx-run-*
+
+# Build output and local configuration
+build/
+*.log
+.DS_Store
+.xcode.env.local
+local.properties

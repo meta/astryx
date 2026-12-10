@@ -233,7 +233,7 @@ describe('Lab-only lane (spec:AST-030 FR26)', () => {
     // Interaction proofs and native Swift read `applies`, which a Lab-only
     // change turns false in the scope action itself.
     expect(read('.github/actions/test-scope/action.yml')).toContain(
-      "['spec_only', 'docsite_only', 'tooling_only', 'lab_only'].some(key => classified[key] === 'true')",
+      "['spec_only', 'docsite_only', 'tooling_only', 'lab_only', 'rn_only'].some(key => classified[key] === 'true')",
     );
     expect(String(ci.jobs['pr-touched-components'].if)).toContain(
       "needs.build-storybook.outputs.lab_only != 'true'",
@@ -257,7 +257,7 @@ describe('Lab-only lane (spec:AST-030 FR26)', () => {
     );
     expect(decide.env.LAB_ONLY).toBe('${{ steps.scope.outputs.lab_only }}');
     expect(decide.run).toContain(
-      'if [ "$SPEC_ONLY" = true ] || [ "$LAB_ONLY" = true ] || [ "$RELEASE_CRITICAL" = true ] || [ "$REVIEW_PASSES" = true ]; then',
+      'if [ "$SPEC_ONLY" = true ] || [ "$LAB_ONLY" = true ] || [ "$RN_ONLY" = true ] || [ "$RELEASE_CRITICAL" = true ] || [ "$REVIEW_PASSES" = true ]; then',
     );
   });
 

@@ -1,0 +1,51 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <!-- The file picker: on Android 11 and 12 (API 30-32) without the system Photo Picker, ask Google Play services
+             to install its back-ported Photo Picker (AndroidX's PickVisualMedia uses it when present, else it opens the
+             document picker). No storage or media permission is declared: both pickers grant access per file. -->
+        <service
+            android:name="com.google.android.gms.metadata.ModuleDependencies"
+            android:enabled="false"
+            android:exported="false"
+            tools:ignore="MissingClass">
+            <intent-filter>
+                <action android:name="com.google.android.gms.metadata.MODULE_DEPENDENCIES" />
+            </intent-filter>
+            <meta-data
+                android:name="photopicker_activity:0:required"
+                android:value="" />
+        </service>
+        <!-- The platform's process-start initializer (AstryxPlatformInitializer.kt): the app's live activities, and the
+             plain-http rule for every React Native client before Application.onCreate, without app code (install hooks). On when linked; the app's
+             meta-data org.astryx.platform.cleartextPolicy=disabled opts out. Not exported; the authority is per
+             app. initOrder 100: before the Preview package's initializer (50), whose image client needs the rule. -->
+        <provider
+            android:name="org.astryx.platform.AstryxPlatformInitializer"
+            android:authorities="${applicationId}.astryx-platform-init"
+            android:exported="false"
+            android:initOrder="100" />
+        <!-- The app runtime's client identity (identity/AstryxAppRuntimeIdentity.kt): disabled by default, so it is never
+             instantiated. An app opts in by overriding the bool `astryx_app_runtime_identity` to true; the provider is then
+             created before Application.onCreate and turns the `app` identities on in React Native's OkHttp client factory.
+             Not exported; the authority is per app. -->
+        <provider
+            android:name="org.astryx.platform.identity.AstryxAppRuntimeIdentityInitializer"
+            android:authorities="${applicationId}.astryx-app-runtime-identity"
+            android:enabled="@bool/astryx_app_runtime_identity"
+            android:exported="false"
+            android:initOrder="100" />
+        <!-- AstryxFiles (storage/AstryxFilesModule.kt): shares a file from the app's cache or files directory with the
+             share sheet as a content:// URI with a one-off read grant. The authority is per app, so two apps that link
+             this package never clash; its own subclass, so an app or library with its own FileProvider never merges into it. -->
+        <provider
+            android:name="org.astryx.platform.storage.AstryxFileProvider"
+            android:authorities="${applicationId}.astryxfiles"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/astryx_files_paths" />
+        </provider>
+    </application>
+</manifest>

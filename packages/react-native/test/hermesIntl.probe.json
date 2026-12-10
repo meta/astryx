@@ -1,0 +1,24 @@
+{
+  "name": "Intl",
+  "source": "test/hermesIntl.ts (on-device probe 2026-11-06, iOS simulator and Android emulator Release builds; iOS re-probed 2026-11-10) on hermes-engine 260318099.0.4 (OSS Release Version)",
+  "platforms": ["android", "ios"],
+  "features": {
+    "Collator": "required",
+    "DateTimeFormat": "required",
+    "DateTimeFormat.formatRange": "absent",
+    "DateTimeFormat.formatRangeToParts": "absent",
+    "DateTimeFormat.formatToParts": {"status": "required", "note": "iOS (Apple Intl): part types are unreliable in some patterns (3 of 8 probed and a Hebrew long date mislabelled); the library checks parts before trusting them"},
+    "DisplayNames": "absent",
+    "ListFormat": "absent",
+    "Locale": "absent",
+    "NumberFormat": {"status": "required", "note": "iOS: digits follow the locale's region default (ar Latin; ar-EG, ar-SA and fa native); the -u-nu- extension is ignored and resolvedOptions() has no numberingSystem"},
+    "NumberFormat.formatRange": "absent",
+    "NumberFormat.formatRangeToParts": "absent",
+    "NumberFormat.formatToParts": {"android": "required", "ios": "absent"},
+    "PluralRules": "polyfilled",
+    "RelativeTimeFormat": "absent",
+    "Segmenter": "absent",
+    "getCanonicalLocales": "required",
+    "supportedValuesOf": "absent"
+  }
+}

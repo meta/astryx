@@ -1,0 +1,175 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Options of the @astryxdesign/react-native config plugin",
+  "description": "The options of the package.json `astryx` block, and the second element of a host adapter's config plugin entry in the app config: [\"<adapter package>\", {…}]. normalize() (plugin/index.js) checks the options against this schema at prebuild and refuses anything outside it — an unknown key fails with the allowed keys listed — then checks what a schema cannot say: the capability names are declarations/<capability>.json's, each permissions key is a usage-string option some capability declares, each privacy key is an app-reason option some capability declares, the callback scheme is a lower-case URL scheme, each project callback host's authorize prefixes are https endpoints. The TypeScript view of this file is plugin/index.d.ts (AstryxPluginOptions).",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "capabilities": {
+      "description": "The capabilities the app opts in (declarations/<capability>.json; `./declarations` lists them): their native code is linked and their host declarations written. Order and case do not matter; a name listed twice counts once. `preview` is host-only (the host app's project host): another app listing it gets a warning and no compatibility promise.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "permissions": {
+      "description": "Purpose strings by option name (`camera`, `localNetwork`, `microphone`: each capability's `ios.usageStrings[].option`), overriding the declaration's default and the app's own Info.plist value. A string per key; `{default, locales}` is reserved for a later release.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "privacy": {
+      "description": "Privacy-manifest reason codes the app needs because of what it does with a value a capability hands it, by option name (`displaysAvailableBytes`: core's `ios.privacy.accessedApiTypes[].appReasons[].option`); `true` has the shell generator merge the code into the app's PrivacyInfo.xcprivacy. The platform's own codes are merged always; these are the app's.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "boolean"
+      }
+    },
+    "web": {
+      "description": "The web capability's sign-in options (ignored, with a warning, when `web` is not listed).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "callbackScheme": {
+          "description": "The dedicated callback URL scheme (lower-case; letters, digits, `+ . -`): the plugin's own CFBundleURLTypes entry (unless the app's own entry already carries the scheme) and the Android redirect activity's filter. Keep it apart from the app's own URL scheme.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9+.-]*$"
+        },
+        "callbackHosts": {
+          "description": "The app's own callback hosts on that scheme, beside `oauth` (project callbacks) and each project callback host.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "statelessCallbackHosts": {
+          "description": "Hosts a project may wait on without state (Info.plist AstryxAuthStatelessCallbackHosts; the redirect activity's meta-data), merged with the app's.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "claimsOpenURL": {
+          "description": "Deprecated, read for one minor: no Info.plist key turns the sign-in's URL claim on (the app's delegates make the call). With a framework's adapter package, false leaves its open-URL claim edits out of the app's delegates. Removed in 0.2.0.",
+          "type": "boolean"
+        },
+        "projectCallbackHosts": {
+          "description": "The project callback table (Info.plist AstryxAuthProjectCallbackHosts; the redirect activity's meta-data), merged by host with the app's entries; each host joins the redirect filter.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/projectCallbackHost"
+          }
+        },
+        "privateHardening": {
+          "description": "Info.plist AstryxWebViewPrivateHardening: the web view's private WebKit hardening switches.",
+          "type": "boolean"
+        }
+      }
+    },
+    "ios": {
+      "description": "iOS shell options.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "prebuiltCore": {
+          "description": "React Native's core: `false` (the default) builds it from source, so a Release build compiles out the prebuilt core's assertions (RCTViewComponentView's O(n²) unmount checks, which the watchdog kills a Release app over when a long list unmounts; README \"Opting in\"); `true` links React Native's prebuilt core for build speed (`astryx_capabilities(…, prebuilt_core: true)` in the Podfile) and keeps those checks in Release. A developer's RCT_USE_PREBUILT_RNCORE set for a pod install wins either way.",
+          "type": "boolean"
+        },
+        "hermes": {
+          "description": "Hermes for Release builds: `\"tuned\"` (the default) gives Release the same Hermes tag React Native ships, built at -O3 + ThinLTO, when a tuned engine is available (the engine package @astryxdesign/hermes-engine-ios installed in the app, or ASTRYX_HERMES_ENGINE_TARBALL); `\"stock\"` keeps React Native's prebuilt Release engine (`astryx_capabilities(…, hermes: :stock)` in the Podfile). Debug builds always keep React Native's debug engine. `ASTRYX_HERMES=stock|tuned pod install` wins either way.",
+          "enum": ["tuned", "stock"]
+        }
+      }
+    },
+    "android": {
+      "description": "Android shell options.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fontScaleInPlace": {
+          "description": "Adds `fontScale` to MainActivity's configChanges: only for an app whose activity relayouts itself on a font-scale change instead of letting Android recreate it.",
+          "type": "boolean"
+        },
+        "cleartextPolicy": {
+          "description": "The plain-http rule for every React Native OkHttp client (core's install hook; on when the package is linked). `false` writes the `<application>` meta-data org.astryx.platform.cleartextPolicy = disabled, `true` writes on; unset leaves the app's own entry. `false` is warned about at prebuild: it widens every client to plain http.",
+          "type": "boolean"
+        },
+        "previewImagePipeline": {
+          "description": "Deprecated (one minor): the image pipeline's set-up moved to core — set `android.imagePipeline`. Still writes the old meta-data org.astryx.platform.preview.imagePipeline when the preview capability is listed; the runtime reads both keys. `false` is refused with the preview capability listed, as `imagePipeline: false` is.",
+          "type": "boolean"
+        },
+        "imagePipeline": {
+          "description": "The app's image pipeline with the project guard (core's install hook, set up by the generated shell's AstryxReactApplication or the Preview initializer; on when the package is linked). `false` writes the `<application>` meta-data org.astryx.platform.imagePipeline = disabled (the app then configures Fresco itself, AstryxImagePipeline.config in hand), `true` writes on; unset leaves the app's own entry. `false` is refused when the preview capability is listed: the project host's per-project image cache depends on it.",
+          "type": "boolean"
+        }
+      }
+    },
+    "appearance": {
+      "description": "The appearance override's options (core: AstryxAppearance).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "launchLinkParameter": {
+          "description": "Opts in to the launch link's appearance (AstryxAppearance): the name of a URL query parameter (`\"mode\"`). A link on one of the app's own schemes whose parameter is `light`, `dark` or `system` is applied natively for this run only — from the first frame for a cold link, at once for a warm one — exactly as `setOverride(value, {persist: false})`; nothing is saved. Written as Info.plist `AstryxAppearanceLaunchLinkParameter` and the Android `<application>` meta-data `org.astryx.platform.appearance.launchLinkParameter`; unset leaves the app's own entry. The Android 12+ splash still follows the saved choice.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.~-]+$"
+        }
+      }
+    },
+    "extensions": {
+      "description": "Platform extensions the app uses: package names or app-relative directories whose package.json names an `astryxExtension` declaration (format 2 of declarations/schema.json). Each is resolved from the app and validated at prebuild; its permissions are written like a capability's, nothing is linked (autolinking's job).",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "definitions": {
+    "projectCallbackHost": {
+      "description": "One project callback host: where a project's namespace-less callback may come from.",
+      "type": "object",
+      "required": [
+        "host",
+        "authorize",
+        "ownClientIds"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "host": {
+          "description": "The callback host on the scheme (lower-case).",
+          "type": "string",
+          "pattern": "^[a-z0-9_][a-z0-9_.-]*$"
+        },
+        "authorize": {
+          "description": "The sign-in URL prefixes that may name it: https endpoints with a path (http only to this device), no query, fragment or user info.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "clientParameter": {
+          "description": "The query parameter carrying the client id on those endpoints (letters, digits, underscore).",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_]+$"
+        },
+        "ownClientIds": {
+          "description": "Every client id the app itself signs in with on that host (a project may not use them).",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "clientShape": {
+          "description": "A regular expression a project's client id must match.",
+          "type": "string"
+        }
+      }
+    }
+  }
+}

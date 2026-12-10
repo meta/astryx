@@ -1,0 +1,112 @@
+{
+  "$schema": "./schema.json",
+  "schemaVersion": 1,
+  "capability": "web",
+  "summary": "NativeWebView, AstryxWebSessions, AstryxWebData, AstryxWebBundles (bundled web folders from a private origin) and AstryxAuthSession (web sign-in).",
+  "testing": {
+    "interface": {
+      "entry": "./web",
+      "name": "WebCapabilityModule"
+    },
+    "double": {
+      "entry": "./testing",
+      "name": "mockWebCapability"
+    },
+    "contract": {
+      "entry": "./testing",
+      "name": "describeWebContract"
+    }
+  },
+  "ios": {
+    "frameworks": [
+      "WebKit"
+    ],
+    "usageStrings": [],
+    "backgroundModes": [],
+    "infoPlist": [
+      {
+        "key": "AstryxAuthStatelessCallbackHosts",
+        "value": [],
+        "option": "web.statelessCallbackHosts",
+        "owner": "plugin",
+        "note": "Merged with the app's."
+      },
+      {
+        "key": "AstryxAuthProjectCallbackHosts",
+        "value": [],
+        "option": "web.projectCallbackHosts",
+        "owner": "plugin",
+        "note": "Only when the option is given (shape checked); merged by host with the app's entries. Android: the redirect activity's meta-data org.astryx.platform.auth.projectCallbackHosts."
+      },
+      {
+        "key": "AstryxWebViewPrivateHardening",
+        "value": false,
+        "option": "web.privateHardening",
+        "owner": "plugin",
+        "note": "The web view's private WebKit hardening switches."
+      },
+      {
+        "key": "AstryxAuthCallbackSchemes",
+        "value": [],
+        "owner": "app",
+        "note": "Optional: the callback schemes the sign-in accepts; without it, the app's CFBundleURLTypes."
+      }
+    ],
+    "urlScheme": {
+      "option": "web.callbackScheme",
+      "default": "",
+      "urlName": "org.astryx.platform.auth"
+    },
+    "privacy": {
+      "accessedApiTypes": []
+    }
+  },
+  "android": {
+    "libraries": [
+      "androidx.browser:browser"
+    ],
+    "permissions": [],
+    "components": [
+      "org.astryx.platform.web.AstryxAuthRedirectActivity",
+      "org.astryx.platform.web.AstryxWebStartup"
+    ],
+    "features": [],
+    "redirectActivity": {
+      "activity": "org.astryx.platform.web.AstryxAuthRedirectActivity",
+      "hostsOption": "web.callbackHosts",
+      "defaultHosts": [
+        "oauth"
+      ],
+      "schemeOption": "web.callbackScheme",
+      "note": "A host-limited intent filter on the redirect activity only (oauth, web.callbackHosts, each web.projectCallbackHosts host); never a scheme-wide filter on MainActivity. The activity is merged: the app's other children stay."
+    },
+    "manifestEntries": [
+      {
+        "kind": "meta-data",
+        "name": "org.astryx.platform.auth.callbackScheme",
+        "on": "AstryxAuthRedirectActivity",
+        "value": "—",
+        "option": "web.callbackScheme",
+        "owner": "plugin"
+      },
+      {
+        "kind": "meta-data",
+        "name": "org.astryx.platform.auth.statelessCallbackHosts",
+        "on": "AstryxAuthRedirectActivity",
+        "value": [],
+        "option": "web.statelessCallbackHosts",
+        "owner": "plugin",
+        "note": "A comma list."
+      },
+      {
+        "kind": "meta-data",
+        "name": "org.astryx.platform.auth.projectCallbackHosts",
+        "on": "AstryxAuthRedirectActivity",
+        "value": [],
+        "option": "web.projectCallbackHosts",
+        "owner": "plugin",
+        "note": "A JSON array."
+      }
+    ]
+  }
+}

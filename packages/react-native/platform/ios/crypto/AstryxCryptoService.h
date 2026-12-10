@@ -1,0 +1,18 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+// Exploration-only. AstryxCryptoService: AstryxCrypto's work behind its engine-neutral seam protocol, with no React
+// Native dependency. React Native's Turbo Native Module (AstryxCrypto.mm) holds one and forwards to it; another engine
+// links AstryxCryptoService.mm and calls it directly.
+#import <Foundation/Foundation.h>
+#import "AstryxCryptoModule.h"
+
+NS_ASSUME_NONNULL_BEGIN
+
+/**
+ * The module's work, behind the engine-neutral seam (AstryxCryptoModule): the React Native module forwards here, and
+ * another engine calls it directly. Any thread.
+ */
+@interface AstryxCryptoService : NSObject <AstryxCryptoModule>
+@end
+
+NS_ASSUME_NONNULL_END

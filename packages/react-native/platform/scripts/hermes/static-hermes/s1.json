@@ -1,0 +1,1 @@
+{"include": ["/node_modules/react/(index|jsx-runtime)\\.js$", "/node_modules/react/cjs/react(-jsx-runtime)?\\.production\\.js$", "/node_modules/scheduler/", "/node_modules/react-native/Libraries/Renderer/"]}

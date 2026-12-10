@@ -99,6 +99,7 @@ export function dependentAudits(specs, folders) {
 /** Every browser accessibility spec file in the tree, with its routing mode. */
 export function listAuditSpecs(root) {
   return execFileSync('git', ['ls-files', '--', 'packages'], {
+    maxBuffer: 1 << 28,
     cwd: root,
     encoding: 'utf8',
   })

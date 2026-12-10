@@ -1,0 +1,150 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * The app's navigation surface on both platforms: the Astryx router (`@astryxdesign/react-native/navigation`) and the
+ * library's own safe-area insets (root entry). Screens import navigation hooks, actions, types, screen helpers and
+ * insets from here only (`src/nav`), never from a navigation package, so the bundle reaches no React Navigation,
+ * react-native-screens or react-native-safe-area-context module (`__tests__/ios-navigation-graph.test.ts`).
+ */
+import {Platform} from 'react-native';
+import type {
+  NavigatorRender,
+  ParamListBase,
+  StackOptions,
+  StackScreenProps as RouterStackScreenProps,
+  RouteProp as RouterRouteProp,
+} from '@astryxdesign/react-native/navigation';
+
+export {
+  CommonActions,
+  DockedBarBand,
+  LinkingContext,
+  ScreenScroll,
+  ScreenView,
+  StackActions,
+  TabActions,
+  chatScreenOptions,
+  getActionFromState,
+  getPathFromState,
+  getStateFromPath,
+  searchBarOptions,
+  sheetOptions,
+  stackOptions,
+  themed,
+  titleMenuOptions,
+  useDockedBar,
+  useFocusEffect,
+  useHeaderHeight,
+  useIsFocused,
+  useLinkTo,
+  useNavigation,
+  useNavigationOptions,
+  useNavigationState,
+  useOptionalNavigation,
+  useOptionalRoute,
+  usePreventRemove,
+  useReportChromeInset,
+  useRoute,
+  useScreenContentStyle,
+  useScreenInsets,
+  useScreenScrollProps,
+  useScrollToTop,
+  useTabBarHeight,
+} from '@astryxdesign/react-native/navigation';
+export type {
+  BarItem,
+  DockedBarOptions,
+  DockedBarPlacement,
+  LinkingOptions,
+  NavigationAction,
+  NavigationIcon,
+  NavigationMenu,
+  NavigationProp,
+  NavigatorScreenParams,
+  NavigatorState,
+  ParamListBase,
+  PartialNavigatorState,
+  ScreenRefresh,
+  ScreenScrollProps,
+  SearchBarOptions,
+  StackNavigationProp,
+  StackOptions,
+  TabsNavigationProp,
+  TabsOptions,
+} from '@astryxdesign/react-native/navigation';
+export {
+  SafeAreaProvider,
+  SafeAreaView,
+  initialWindowMetrics,
+  useSafeAreaFrame,
+  useSafeAreaInsets,
+} from '@astryxdesign/react-native';
+export type {EdgeInsets, Metrics} from '@astryxdesign/react-native';
+
+/**
+ * A route of `ParamList[Name]`: `params` is required when the screen's params are (React Navigation's typing; the
+ * router's `Route` keeps `params` optional everywhere).
+ */
+export type RouteProp<
+  ParamList extends ParamListBase = ParamListBase,
+  Name extends keyof ParamList = keyof ParamList,
+> = Omit<RouterRouteProp<ParamList, Name>, 'params'> &
+  (undefined extends ParamList[Name]
+    ? {readonly params?: ParamList[Name]}
+    : {readonly params: ParamList[Name]});
+
+/** A stack screen's props with the stack's options type bound (what `setOptions` accepts) and typed params. */
+export type StackScreenProps<
+  ParamList extends ParamListBase,
+  Name extends keyof ParamList = keyof ParamList,
+> = Omit<RouterStackScreenProps<ParamList, Name, StackOptions>, 'route'> & {
+  route: RouteProp<ParamList, Name>;
+};
+
+/** Which navigation implementation this build runs (tests and dev readouts). */
+export const NAVIGATION_IMPLEMENTATION = 'astryx' as const;
+
+/**
+ * Which bars a navigator shows: on iOS the system's (UINavigationBar, UITabBar), elsewhere the library's drawn header and
+ * tab bar (`render` unset: the router draws AppHeader.ForNavigation / TabBar.ForNavigation from the options). Navigators
+ * with a header or tab bar pass `render={APP_CHROME_RENDER}`.
+ */
+export const APP_CHROME_RENDER: NavigatorRender | undefined =
+  Platform.OS === 'ios' ? 'system' : undefined;
+
+/**
+ * Stack options the library's drawn header does not draw when a screen sets its own (the system bar's styling, bar views,
+ * toolbar; the theme's defaults pass silently). The drawn chrome's screens leave them out.
+ */
+export const SYSTEM_BAR_STACK_KEYS = [
+  'headerLargeSubtitle',
+  'headerTitleStyle',
+  'headerLargeTitleStyle',
+  'headerStyle',
+  'headerTransparent',
+  'headerBackTitle',
+  'headerBackButtonMenuEnabled',
+  'headerLeft',
+  'headerRight',
+  'toolbarItems',
+  'toolbarShown',
+  'toolbarHidesOnScroll',
+  'hidesTabBarWhenPushed',
+  'scrollEdgeEffects',
+  'backPreview',
+] as const satisfies ReadonlyArray<keyof StackOptions>;
+
+/**
+ * A screen's own stack options for an APP_CHROME_RENDER navigator, without the system bar's keys it names in `drop`
+ * when the chrome is drawn (Android): an explicit list, so no screen loses an option it means to show. Under the system
+ * bar (iOS) the options are returned as they are. A key the drawn header does draw is never dropped.
+ */
+export function chromeStackOptions<T extends StackOptions>(
+  options: T,
+  drop: ReadonlyArray<(typeof SYSTEM_BAR_STACK_KEYS)[number]>,
+): T {
+  if (APP_CHROME_RENDER !== undefined || drop.length === 0) return options;
+  const out = {...options} as Record<string, unknown>;
+  for (const key of drop) delete out[key];
+  return out as T;
+}

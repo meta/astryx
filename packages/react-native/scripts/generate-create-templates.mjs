@@ -1,0 +1,568 @@
+#!/usr/bin/env node
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+// The showcase templates of `astryx-react-native create --template <name>`: platform/shell/templates/create/<name>/,
+// GENERATED from the doc app's showcase source (its src/showcase/apps/<app>), never copied by hand.
+// `--check` fails when a committed template differs from what this writes (a source change not regenerated, or a hand
+// edit), so the templates follow the app. A template folder is written whole: its App.tsx and README.md
+// (scripts/create-templates/_showcase/, filled from the spec), the showcase app's files under src/showcase/apps/<app>/,
+// the app modules its imports reach (src/nav, shared/*, …; a stand-in module from scripts/create-templates/<name>/
+// stand-ins/ where one replaces an app file) and the pieces of shared files it uses (extracted by name). The tree
+// keeps the app's layout, so the showcase's relative imports resolve unchanged.
+//
+// A created app uses this package's PUBLIC API only. Every import is checked as it is written:
+// - `@astryxdesign/react-native/<entry>`: only the documented public entries (PUBLIC_ENTRIES); the deprecated
+//   `./platform` alias and the internal `./internal` and `./contract` entries are rewritten to the package root, and every name imported
+//   through them must be a root export in public-exports.json — else generation fails, naming the gap (make it public
+//   if it belongs in the API, or give the template a stand-in module for that file);
+// - a relative import must land on a file the template writes;
+// - any other bare import must be react, react-native or the package itself.
+// A source comment that names the source tree, its tools or its process is dropped (dropDeniedComments); the output is
+// then scanned for such names anywhere (a template ships in the public tarball) and for `{{word}}`, which create would
+// read as a placeholder.
+//
+// Usage: node scripts/generate-create-templates.mjs [--check] [--quiet]
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+import {createRequire} from 'node:module';
+
+import {INTERNAL_NAMES} from './check-shipped-names.mjs';
+import {docAppFolder, docAppPaths} from './docApp.mjs';
+import {formatSources} from './prettier.mjs';
+import {sameGenerated} from './same-code.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+export const PACKAGE_ROOT = path.resolve(here, '..');
+export const SHOWCASE = path.resolve(PACKAGE_ROOT, '..', '..', docAppPaths('src/showcase')[0] ?? 'showcase');
+export const APP_SRC = path.dirname(SHOWCASE);
+export const INPUTS = path.join(here, 'create-templates');
+export const TEMPLATES_DIR = path.join(PACKAGE_ROOT, 'platform', 'shell', 'templates', 'create');
+const PACKAGE = '@astryxdesign/react-native';
+
+/** The package entries a created app may import (README "Entries", minus deprecated and internal ones). */
+export const PUBLIC_ENTRIES = ['', 'navigation', 'storage', 'network', 'updates', 'camera', 'media', 'web', 'microphone', 'pdf', 'photos', 'controls', 'theme', 'styles', 'i18n', 'markdown', 'testing'];
+/** Entries rewritten to the root (the deprecated alias, the internal entries): each name must then be a root export. */
+export const TO_ROOT = ['platform', 'internal', 'contract'];
+/** Bare modules a template may import besides the package. */
+const ALLOWED_BARE = ['react', 'react-native'];
+/** Source-tree, tool and process names that must not ship in a template (on top of the shipped-names list). */
+/**
+ * The repository check's rules for shipped package docs, which read every file of a create template: its TRACKER_LABEL
+ * (tracker and decision numbers, lane, wave and review labels) and INTERNAL_NAME (internal routes and tools) patterns,
+ * read from scripts/check-repository.py so the two never drift (and so this file names none of them).
+ */
+export function shippedDocRules(file = path.resolve(PACKAGE_ROOT, '..', '..', 'scripts', 'check-repository.py')) {
+  // A checkout of the package alone has no repository check to read: its sources carry none of those names (the export
+  // scan holds them to that), so there is nothing extra to strip.
+  if (!fs.existsSync(file)) return [];
+  const python = fs.readFileSync(file, 'utf8');
+  return ['TRACKER_LABEL', 'INTERNAL_NAME'].map(name => {
+    const start = python.indexOf(`\n${name} = re.compile(`);
+    if (start < 0) throw new Error(`scripts/check-repository.py: no ${name} = re.compile(…) to read`);
+    // The definition: one line ending in `)`, or the opening line, `r'…'` lines (with comments) and a line of `)`.
+    const lines = python.slice(start + 1).split('\n');
+    const taken = [lines[0]];
+    if (!/\)\s*$/.test(lines[0].replace(/\s+#.*$/, ''))) {
+      for (const line of lines.slice(1)) {
+        if (line.trim() === ')') break;
+        taken.push(line);
+      }
+    }
+    const source = taken.map(line => /^\s*r'((?:[^'\\]|\\.)*)'/.exec(line.replace(/^.*?re\.compile\(/, ''))?.[1] ?? '').join('');
+    if (!source) throw new Error(`scripts/check-repository.py: ${name} has no r'…' pattern`);
+    return new RegExp(source);
+  });
+}
+const SHIPPED_DOC_DENY = shippedDocRules();
+// The doc app's folder name never reaches a template.
+const DOC_APP_NAME = docAppFolder() && path.basename(docAppFolder());
+export const TEMPLATE_DENY = [...(DOC_APP_NAME ? [new RegExp(`\\b${DOC_APP_NAME.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`)] : []), /\bdocs\/showcase\b/, /\bpackages\/react-native\b/, /\bsrc\/internal\b/, /\brn-library\.md\b/, /\bStage\b/, /\bowner \d\d-\d\d\b/, /\bbuild \d{2,}\b/, /\bdoc site\b/i];
+const appRequire = createRequire(path.join(PACKAGE_ROOT, 'package.json'));
+let typescript;
+function ts() {
+  if (!typescript) {
+    try {
+      typescript = appRequire('typescript');
+    } catch {
+      typescript = createRequire(import.meta.url)('typescript');
+    }
+  }
+  return typescript;
+}
+
+/** Whether `text` holds a name a template must not ship. */
+const denied = text => [...INTERNAL_NAMES, ...TEMPLATE_DENY, ...SHIPPED_DOC_DENY].some(pattern => pattern.test(text));
+
+/**
+ * `text` without the comments that name the source tree, its tools or its process (TEMPLATE_DENY, the shipped-names
+ * list): the comment goes whole (its lines too, when nothing else is on them); every other comment stays. Comments are
+ * found by the TypeScript parser (the leading and trailing comment ranges of every node), so JSX text and strings are
+ * never read as comments.
+ */
+export function dropDeniedComments(text, fileName) {
+  const t = ts();
+  const source = t.createSourceFile(fileName, text, t.ScriptTarget.Latest, true, fileName.endsWith('.tsx') ? t.ScriptKind.TSX : t.ScriptKind.TS);
+  const ranges = new Map();
+  const visit = node => {
+    for (const range of [...(t.getLeadingCommentRanges(text, node.pos) ?? []), ...(t.getTrailingCommentRanges(text, node.end) ?? [])]) ranges.set(range.pos, range);
+    // A JSX comment (`{/* … */}`): an expression container holding only the comment, cut whole.
+    if (t.isJsxExpression(node) && !node.expression) ranges.set(node.getStart(source), {pos: node.getStart(source), end: node.end});
+    t.forEachChild(node, visit);
+  };
+  visit(source);
+  for (const range of t.getLeadingCommentRanges(text, source.endOfFileToken.pos) ?? []) ranges.set(range.pos, range);
+  const cuts = [...ranges.values()].filter(range => denied(text.slice(range.pos, range.end))).sort((a, b) => b.pos - a.pos);
+  let out = text;
+  for (const {pos, end} of cuts) {
+    const lineStart = out.lastIndexOf('\n', pos - 1) + 1;
+    const lineEndAt = out.indexOf('\n', end);
+    const lineEnd = lineEndAt < 0 ? out.length : lineEndAt;
+    const before = out.slice(lineStart, pos);
+    const after = out.slice(end, lineEnd);
+    if (before.trim() === '' && after.trim() === '') out = out.slice(0, lineStart) + out.slice(lineEndAt < 0 ? lineEnd : lineEnd + 1);
+    else out = out.slice(0, pos).replace(/[ \t]+$/, '') + out.slice(end);
+  }
+  return out;
+}
+
+/** Where create reads a placeholder (`{{word}}`; in a script file not after `=`, where it is a JSX object shorthand). */
+const {placeholdersIn} = createRequire(import.meta.url)('../platform/cli/verbs/create.js');
+
+/**
+ * The templates generated from showcase apps. `app`: the folder under showcase/apps (copied whole, minus its README);
+ * `component`: what its index exports and App.tsx renders; `title`, `summary`, `components`: the README's words. The
+ * app modules its files import (src/nav, showcase/shared/*, showcase/headers.ts…) follow from the imports and are
+ * copied whole; `extract`: generated modules (showcase-relative path) holding named declarations from showcase files
+ * whose other contents a template must not take (with the imports they need); `standIns`: app-relative files replaced by
+ * the template's authored module of the same path under scripts/create-templates/<name>/stand-ins/; the app's
+ * index.tsx drops its showcase registry record (the template's App.tsx renders the app component itself). App.tsx and
+ * README.md come from scripts/create-templates/_showcase/ with the spec's words, unless the template has its own.
+ */
+const TONES = {
+  'registry.ts': {imports: [], take: [{file: 'registry.ts', name: 'ShowcaseTone'}]},
+  'styles.ts': {
+    imports: ["import type {ColorValue} from 'react-native';", "import type {Astryx} from '@astryxdesign/react-native';", "import type {ShowcaseTone} from './registry';"],
+    take: [{file: 'styles.ts', name: 'toneColors'}],
+  },
+};
+export const SPECS = {
+  chat: {
+    app: 'chat',
+    component: 'ChatApp',
+    title: 'Chat',
+    summary: "a conversation list with search and filters, a thread with the library's chat bubbles, reactions in the context menu, timestamps on a leftward drag, swipe a bubble to reply, a keyboard-docked composer, a details page and a New message sheet",
+    components: '`ChatLayout`, `ChatMessageList`, `ChatComposer`, `Tokenizer`, `ContextMenu`',
+    extract: TONES,
+  },
+  assistant: {
+    app: 'assistant',
+    component: 'AssistantApp',
+    title: 'AI assistant',
+    summary: 'a chat with an AI helper: a model picker in the header, suggestion chips, scripted streaming replies with Markdown and code blocks, message actions, attachments, a mode picker and a history panel with search',
+    components: '`ChatMessage`, `ChatMessageBubble`, `ContextMenu`, `Chip`, `BottomSheet`',
+    extract: TONES,
+  },
+  'notes-feed': {
+    app: 'notes-feed',
+    component: 'NotesFeedApp',
+    title: 'Notes feed',
+    summary: 'a staggered two-column feed of notes on native tabs (Home and Me), with note pages and profiles pushed over the tabs',
+    components: '`TabList`, `Avatar`, `PlaceholderArt`, `Toast`, `Timestamp`',
+    extract: TONES,
+  },
+  video: {
+    app: 'video',
+    component: 'VideoApp',
+    title: 'Video',
+    summary: 'a video feed, a watch page with a simulated player, channels, a comments sheet, a full-screen player and a mini player docked over every page',
+    components: '`MediaTheme`, `PlaceholderArt`, `ToggleButton`, `Avatar`, `Divider`',
+    extract: TONES,
+  },
+  gallery: {
+    app: 'gallery',
+    component: 'GalleryApp',
+    title: 'Gallery',
+    summary: "a photo library grid and a zoomable full-screen pager over it, with a toolbar and photo details; with photo access, the person's own photos page in (the `./photos` entry)",
+    components: '`Toolbar`, `BottomSheet`, `MetadataListItem`, `PlaceholderArt`, the `./photos` entry',
+    capabilities: ['photos'],
+    permissions: {photoLibrary: 'Allow $(PRODUCT_NAME) to show your photos in the gallery when you choose to use them. They stay on this device.'},
+    extract: TONES,
+  },
+  'social-feed': {
+    app: 'social-feed',
+    component: 'SocialFeedApp',
+    title: 'Social feed',
+    summary: 'posts, reactions and threaded comments on five native tabs, each a native stack, with stories, a create-post sheet, a share sheet and marketplace and group pages',
+    components: '`Avatar`, `Item`, `MoreMenu`, `Timestamp`, `PlaceholderArt`',
+    extract: TONES,
+  },
+  'text-feed': {
+    app: 'threads',
+    component: 'TextFeedApp',
+    title: 'Text feed',
+    summary: 'short text posts with replies, quotes and reposts on five native tabs, each a native stack, with a photo viewer and a compose sheet',
+    components: '`Avatar`, `Timestamp`, `MoreMenu`, `Item`, `PlaceholderArt`',
+    extract: TONES,
+  },
+  maps: {
+    app: 'maps',
+    component: 'MapsApp',
+    title: 'Maps',
+    summary: 'a stylised full-bleed map (no map service) with one sheet over it for search, results, a place card and directions, floating map controls, pins that follow the sheet, a route preview and a navigating view',
+    components: '`RadioList`, `Popover`, `MaterialBackdrop`, `PlaceholderArt`',
+    extract: TONES,
+  },
+  music: {
+    app: 'music',
+    component: 'MusicApp',
+    title: 'Music',
+    summary: 'a music player on native tabs (Listen Now, Browse, Library, Search) with album and playlist pages, a mini player docked above the tab bar, a full-screen Now Playing panel and a queue sheet',
+    components: '`List`, `ListItem`, `EmptyState`, `PlaceholderArt`',
+    extract: TONES,
+  },
+  'photo-feed': {
+    app: 'photo-feed',
+    component: 'PhotoFeedApp',
+    title: 'Photo feed',
+    summary: "photo posts, stories and a profile grid on five native tabs, with a story viewer and comment and create sheets; the create sheet picks several of the person's photos with photo access (the `./photos` entry)",
+    components: '`Avatar`, `Timestamp`, `PlaceholderArt`, `IconButton`, the `./photos` entry',
+    capabilities: ['photos'],
+    permissions: {photoLibrary: 'Allow $(PRODUCT_NAME) to show your photos when you choose ones to post. They stay on this device.'},
+    extract: TONES,
+  },
+  calendar: {
+    app: 'calendar',
+    component: 'CalendarApp',
+    title: 'Calendar',
+    summary: 'month, week, day and list views with search, an event page and an event editor in a full-height sheet, with events kept in memory',
+    components: '`Calendar`, `SegmentedControl`, `DateInput`, `TimeInput`, `ActionSheet`',
+    extract: TONES,
+  },
+  camera: {
+    app: 'camera',
+    component: 'CameraApp',
+    title: 'Camera',
+    summary: "a phone camera: the platform's camera viewfinder (simulated where there is no camera), modes, pinch zoom and tap to focus, a timer, video with sound and review",
+    components: '`MediaTheme`, `Toolbar`, `Timer`, `Badge`, the `./camera` entry',
+    capabilities: ['camera', 'microphone'],
+    extract: TONES,
+  },
+};
+
+/** The root names public-exports.json records (the committed snapshot `npm run generate` keeps current), minus the deprecated ones (gone in a coming minor). */
+function rootExports() {
+  const snapshot = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'public-exports.json'), 'utf8'));
+  return new Set(Object.entries(snapshot.entries['.'] ?? {}).filter(([, record]) => !record?.deprecated).map(([name]) => name));
+}
+
+/** Every file under `dir` (posix relative paths), sorted. */
+function walk(dir, prefix = '') {
+  if (!fs.existsSync(dir)) return [];
+  const out = [];
+  for (const entry of fs.readdirSync(dir, {withFileTypes: true}).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+    if (entry.name === '.DS_Store') continue;
+    const relative = prefix ? `${prefix}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) out.push(...walk(path.join(dir, entry.name), relative));
+    else out.push(relative);
+  }
+  return out;
+}
+
+/** A declaration named `name` in `text` (with the doc comment right above it): `export type X = …;` or `export function X(…) {…}`. */
+export function extractDeclaration(text, name, where) {
+  const lines = text.split('\n');
+  const start = lines.findIndex(line => new RegExp(`^export (?:type|interface|function|const) ${name}\\b`).test(line));
+  if (start < 0) throw new Error(`${where}: no top-level \`export … ${name}\` to extract`);
+  let end = start;
+  if (/^export type /.test(lines[start]) && lines[start].trimEnd().endsWith(';')) end = start;
+  else {
+    end = lines.findIndex((line, index) => index > start && /^}/.test(line));
+    if (end < 0) throw new Error(`${where}: \`${name}\` has no closing brace at column 0`);
+  }
+  let first = start;
+  if (first > 0 && /\*\/\s*$/.test(lines[first - 1])) {
+    while (first > 0 && !/^\s*\/\*\*/.test(lines[first])) first -= 1;
+  }
+  return lines.slice(first, end + 1).join('\n');
+}
+
+/** `text` without the showcase registry record: the `ShowcaseApp` type import and the `export const entry: ShowcaseApp = {…};` block. */
+export function dropRegistryEntry(text, where) {
+  const importLine = /^import type \{ShowcaseApp\} from '[./]+registry';\n/m;
+  if (!importLine.test(text)) throw new Error(`${where}: no \`import type {ShowcaseApp} from '…/registry'\` to drop`);
+  const lines = text.replace(importLine, '').split('\n');
+  const start = lines.findIndex(line => /^export const entry: ShowcaseApp = \{/.test(line));
+  if (start < 0) throw new Error(`${where}: no \`export const entry: ShowcaseApp = {\` to drop`);
+  const end = lines.findIndex((line, index) => index > start && /^};\s*$/.test(line));
+  if (end < 0) throw new Error(`${where}: the registry entry has no closing \`};\``);
+  // The record's `Component` is what the template's App.tsx renders: exported, if the app kept it module-local.
+  const component = /^\s*Component:\s*([A-Za-z_$][\w$]*)\s*,?\s*$/m.exec(lines.slice(start, end + 1).join('\n'))?.[1];
+  let from = start;
+  while (from > 0 && lines[from - 1].trim() === '') from -= 1;
+  let out = [...lines.slice(0, from), ...lines.slice(end + 1)].join('\n').replace(/\n*$/, '\n');
+  if (component && !new RegExp(`^export (?:function|const) ${component}\\b`, 'm').test(out)) {
+    const local = new RegExp(`^(function|const) ${component}\\b`, 'm');
+    if (!local.test(out)) throw new Error(`${where}: the registry record's Component ${component} is not a top-level function or const here`);
+    out = out.replace(local, `export $1 ${component}`);
+  }
+  return out;
+}
+
+/** The import specifiers of a module (static imports and re-exports), with the named bindings of each. */
+export function importsOf(text) {
+  const out = [];
+  const re = /(?:^|\n)\s*(?:import|export)\s+(type\s+)?([^'";]*?)\s*from\s+'([^']+)'|(?:^|\n)\s*import\s+'([^']+)'/g;
+  for (const match of text.matchAll(re)) {
+    const spec = match[3] ?? match[4];
+    const clause = match[2] ?? '';
+    const braces = /\{([^}]*)\}/.exec(clause);
+    const names = braces ? braces[1].split(',').map(part => part.trim().replace(/^type\s+/, '').split(/\s+as\s+/)[0].trim()).filter(Boolean) : [];
+    out.push({spec, names, clause});
+  }
+  return out;
+}
+
+/** `text` with `@astryxdesign/react-native/<platform|internal>` imports pointed at the root, each name checked against the root's exports. */
+export function rewriteEntries(text, where, root) {
+  for (const {spec, names} of importsOf(text)) {
+    if (spec === PACKAGE) {
+      const stale = names.filter(name => !root.has(name));
+      if (stale.length) throw new Error(`${where}: ${stale.join(', ')} from the root of ${PACKAGE} ${stale.length > 1 ? 'are' : 'is'} deprecated or not exported (a template must outlive the deprecation)`);
+      continue;
+    }
+    if (!spec.startsWith(`${PACKAGE}/`)) continue;
+    const entry = spec.slice(PACKAGE.length + 1);
+    if (TO_ROOT.includes(entry)) {
+      const missing = names.filter(name => !root.has(name));
+      if (missing.length) throw new Error(`${where}: ${missing.join(', ')} from '${spec}' ${missing.length > 1 ? 'are not root exports' : 'is not a root export'} of ${PACKAGE}: make ${missing.length > 1 ? 'them' : 'it'} public if it belongs in the API, or give the template a stand-in module for this file`);
+    } else if (!PUBLIC_ENTRIES.includes(entry)) {
+      throw new Error(`${where}: '${spec}' is not a public entry of ${PACKAGE} (${PUBLIC_ENTRIES.filter(Boolean).map(name => `./${name}`).join(', ')})`);
+    }
+  }
+  return text.replace(new RegExp(`'${PACKAGE.replace('/', '\\/')}\\/(?:${TO_ROOT.join('|')})'`, 'g'), `'${PACKAGE}'`);
+}
+
+/** Problems in one written file: bare imports outside the allowed set, relative imports that leave the template, denied names, placeholders. */
+export function scanFile(relative, text, written) {
+  const problems = [];
+  for (const {spec} of importsOf(text)) {
+    if (spec.startsWith('.')) {
+      const base = path.posix.normalize(path.posix.join(path.posix.dirname(relative), spec));
+      const candidates = ['', '.ts', '.tsx', '.js', '/index.ts', '/index.tsx', '/index.js'].map(ext => `${base}${ext}`);
+      if (!candidates.some(candidate => written.has(candidate))) problems.push(`${relative}: import '${spec}' resolves to no file the template writes`);
+    } else if (!ALLOWED_BARE.includes(spec) && spec !== PACKAGE && !spec.startsWith(`${PACKAGE}/`)) {
+      problems.push(`${relative}: imports '${spec}', which a created app does not depend on`);
+    } else if (spec.startsWith(`${PACKAGE}/`) && !PUBLIC_ENTRIES.includes(spec.slice(PACKAGE.length + 1))) {
+      problems.push(`${relative}: imports '${spec}', not a public entry`);
+    }
+  }
+  text.split('\n').forEach((line, index) => {
+    for (const pattern of [...INTERNAL_NAMES, ...TEMPLATE_DENY, ...SHIPPED_DOC_DENY]) {
+      const match = pattern.exec(line);
+      if (match) problems.push(`${relative}:${index + 1}: "${match[0]}" (a source-tree or internal name; the template ships in the public package)`);
+    }
+  });
+  if (!['README.md', 'App.tsx', '_package.json'].includes(relative)) {
+    for (const {key, index} of placeholdersIn(text, relative)) problems.push(`${relative}:${text.slice(0, index).split('\n').length}: "{{${key}}}" would be read as a create placeholder`);
+  }
+  return problems;
+}
+
+/** Files that are bytes, copied as they are (never scanned or rewritten). */
+const BINARY_FILE = /\.(?:png|jpe?g|gif|webp|ttf|otf)$/i;
+/** App-folder files a template does not take: the app's own notes and its maintenance scripts (Node, not the app). */
+const skipAppFile = relative => path.posix.basename(relative) === 'README.md' || relative.endsWith('.mjs');
+const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.js'];
+
+/** The files a relative import from `from` names (absolute paths): the module, plus its `.ios`/`.android` twins. */
+export function resolveImport(from, spec) {
+  const base = path.resolve(path.dirname(from), spec);
+  const found = [];
+  for (const stem of [base, path.join(base, 'index')]) {
+    for (const ext of SOURCE_EXTENSIONS) {
+      for (const variant of ['', '.ios', '.android']) {
+        const file = `${stem}${variant}${ext}`;
+        if (fs.existsSync(file) && fs.statSync(file).isFile()) found.push(file);
+      }
+    }
+    if (found.length) return found;
+  }
+  if (fs.existsSync(base) && fs.statSync(base).isFile()) return [base];
+  return found;
+}
+
+/**
+ * `{{name}}`-free words for App.tsx and README.md from scripts/create-templates/_showcase/ (or the template's own file):
+ * each `$KEY$` is the spec's value. The token reads the same through Prettier in both files (an identifier in
+ * TypeScript, inline math in Markdown, where `__KEY__` would become `**KEY**`).
+ */
+function frameFiles(name, spec) {
+  const out = new Map();
+  for (const file of ['App.tsx', 'README.md']) {
+    const own = path.join(INPUTS, name, file);
+    const text = fs.readFileSync(fs.existsSync(own) ? own : path.join(INPUTS, '_showcase', file), 'utf8');
+    out.set(file, text.replace(/\$([A-Z]+)\$/g, (match, key) => {
+      const value = {TEMPLATE: name, APP: spec.app, COMPONENT: spec.component, TITLE: spec.title, SUMMARY: spec.summary, COMPONENTS: spec.components}[key];
+      if (value === undefined) throw new Error(`scripts/create-templates: ${file} asks for ${match}, which the spec of ${name} does not give`);
+      return value;
+    }));
+  }
+  return out;
+}
+
+/** The files of one template as cut from the showcase, before formatting and the scan. */
+function cutTemplate(name, spec, root) {
+  const out = new Map(frameFiles(name, spec));
+  const standInsDir = path.join(INPUTS, name, 'stand-ins');
+  const appDir = path.join(SHOWCASE, 'apps', spec.app);
+  // An extracted module stands in for its source file: an import of it may name only what was extracted.
+  const extracted = new Map(Object.entries(spec.extract ?? {}).map(([relative, {take}]) => [path.join(SHOWCASE, relative), new Set(take.map(entry => entry.name))]));
+  const registry = path.join(SHOWCASE, 'registry.ts');
+  const standIns = new Set(spec.standIns ?? []);
+  const queue = walk(appDir).filter(relative => !skipAppFile(relative)).map(relative => path.join(appDir, relative));
+  const seen = new Set(queue);
+  while (queue.length) {
+    const file = queue.shift();
+    const relative = path.relative(APP_SRC, file).split(path.sep).join('/');
+    if (relative.startsWith('..')) throw new Error(`${name}: ${file} is outside the app's src/`);
+    const target = `src/${relative}`;
+    if (BINARY_FILE.test(file)) {
+      out.set(target, fs.readFileSync(file));
+      continue;
+    }
+    const appRelative = path.relative(appDir, file).split(path.sep).join('/');
+    let text;
+    if (standIns.has(appRelative)) {
+      const own = path.join(standInsDir, appRelative);
+      if (!fs.existsSync(own)) throw new Error(`${relative}: listed as a stand-in, but scripts/create-templates/${name}/stand-ins/${appRelative} is missing`);
+      text = fs.readFileSync(own, 'utf8');
+      standIns.delete(appRelative);
+    } else {
+      text = fs.readFileSync(file, 'utf8');
+      if (file === path.join(appDir, 'index.tsx')) {
+        text = dropRegistryEntry(text, relative);
+        if (!new RegExp(`^export (?:function|const) ${spec.component}\\b`, 'm').test(text)) throw new Error(`${relative}: exports no ${spec.component}, which the template's App.tsx renders`);
+      }
+    }
+    text = rewriteEntries(dropDeniedComments(text, file), relative, root);
+    out.set(target, text);
+    for (const {spec: specifier, names} of importsOf(text)) {
+      if (!specifier.startsWith('.')) continue;
+      const targets = resolveImport(file, specifier);
+      if (!targets.length) throw new Error(`${relative}: import '${specifier}' resolves to no file`);
+      for (const next of targets) {
+        if (extracted.has(next)) {
+          const missing = names.filter(imported => !extracted.get(next).has(imported));
+          if (missing.length) throw new Error(`${relative}: imports ${missing.join(', ')} from '${specifier}', which the template's extract of that file does not take`);
+          continue;
+        }
+        if (next === registry) throw new Error(`${relative}: imports the showcase registry ('${specifier}'); extract the names it needs (spec.extract) instead`);
+        if (seen.has(next)) continue;
+        seen.add(next);
+        queue.push(next);
+      }
+    }
+  }
+  if (standIns.size) throw new Error(`${name}: stand-ins for files the app does not have: ${[...standIns].join(', ')}`);
+  if (spec.capabilities?.length) {
+    // The template's package.json: common's, with the capabilities the app uses (create layers it over common's).
+    const pkg = JSON.parse(fs.readFileSync(path.join(TEMPLATES_DIR, 'common', '_package.json'), 'utf8'));
+    pkg.astryx.capabilities = [...new Set([...pkg.astryx.capabilities, ...spec.capabilities])];
+    // The purpose strings the app's capabilities ask with (the config plugin's `permissions.<option>`), in the app's words.
+    if (spec.permissions) pkg.astryx = {capabilities: pkg.astryx.capabilities, permissions: {...pkg.astryx.permissions, ...spec.permissions}, ...Object.fromEntries(Object.entries(pkg.astryx).filter(([key]) => key !== 'capabilities' && key !== 'permissions'))};
+    out.set('_package.json', `${JSON.stringify(pkg, null, 2)}\n`);
+  }
+  for (const [relative, {imports, take}] of Object.entries(spec.extract ?? {})) {
+    const parts = take.map(({file, name: declaration}) => dropDeniedComments(extractDeclaration(fs.readFileSync(path.join(SHOWCASE, file), 'utf8'), declaration, `showcase/${file}`), file));
+    out.set(`src/showcase/${relative}`, `// Copyright (c) Meta Platforms, Inc. and affiliates.\n\n${imports.length ? `${imports.join('\n')}\n\n` : ''}${parts.join('\n\n')}\n`);
+  }
+  return out;
+}
+
+/**
+ * The files of each named template: `Map<name, Map<relative path, string | Buffer>>`. The copies are written as the
+ * repository's Prettier formats them at their place under templates/create (the showcase sources keep the doc app's own
+ * style), all in one batch, and the scan reads the text that ships.
+ */
+export function generateTemplates(names = Object.keys(SPECS), {root = rootExports(), specs = SPECS} = {}) {
+  const cut = names.map(name => [name, cutTemplate(name, specs[name], root)]);
+  const texts = cut.flatMap(([name, out]) => [...out].filter(([, text]) => typeof text === 'string').map(([relative, text]) => ({name, relative, file: path.join(TEMPLATES_DIR, name, relative), text})));
+  formatSources(texts).forEach((text, index) => cut.find(([name]) => name === texts[index].name)[1].set(texts[index].relative, text));
+  return new Map(cut.map(([name, out]) => {
+    const written = new Set(out.keys());
+    const problems = [...out].filter(([, text]) => typeof text === 'string').flatMap(([relative, text]) => scanFile(relative, text, written));
+    if (problems.length) throw new Error(`template ${name}:\n  ${problems.join('\n  ')}`);
+    return [name, new Map([...out].sort(([a], [b]) => (a < b ? -1 : 1)))];
+  }));
+}
+
+/** The files of one template: `Map<relative path, string | Buffer>`. */
+export function generateTemplate(name, spec = SPECS[name], {root = rootExports()} = {}) {
+  return generateTemplates([name], {root, specs: {[name]: spec}}).get(name);
+}
+
+/**
+ * The showcase templates' index (platform/shell/templates/create-showcase.json), GENERATED with the templates: the names
+ * `create` lists as the showcase apps. They ship in this package beside the core templates (common/, versions.json,
+ * starter, tabs, artifacts-lite), so `create --template <name>` needs no other package and no network.
+ */
+export const SHOWCASE_INDEX = path.join(PACKAGE_ROOT, 'platform', 'shell', 'templates', 'create-showcase.json');
+export function showcaseIndex(names = Object.keys(SPECS)) {
+  const index = {
+    note: 'Generated by scripts/generate-create-templates.mjs (do not edit): the showcase templates of `create --template <name>`, which ship in this package beside the core templates.',
+    templates: [...names].sort(),
+  };
+  return `${JSON.stringify(index, null, 2)}\n`;
+}
+
+function main(argv) {
+  const check = argv.includes('--check');
+  const quiet = argv.includes('--quiet');
+  // The templates are cut from the doc app's showcase: a checkout without the doc app keeps them as shipped.
+  if (check && !fs.existsSync(SHOWCASE)) {
+    if (!quiet) console.log('create-templates: skipped (no doc app showcase in this checkout; the templates are kept as shipped)');
+    return 0;
+  }
+  const stale = [];
+  const index = showcaseIndex();
+  if (!fs.existsSync(SHOWCASE_INDEX) || fs.readFileSync(SHOWCASE_INDEX, 'utf8') !== index) {
+    if (check) stale.push(path.relative(path.dirname(TEMPLATES_DIR), SHOWCASE_INDEX).split(path.sep).join('/'));
+    else fs.writeFileSync(SHOWCASE_INDEX, index);
+  }
+  const generated = generateTemplates();
+  for (const [name, files] of generated) {
+    const dir = path.join(TEMPLATES_DIR, name);
+    const existing = walk(dir);
+    const extra = existing.filter(relative => !files.has(relative));
+    // A committed TypeScript file is current when it is the same code (tokens and comments) as the generated one: a
+    // formatter may lay the same code out differently (scripts/same-code.mjs); other files compare as bytes.
+    const changed = [...files].filter(([relative, content]) => !sameGenerated(relative, fs.existsSync(path.join(dir, relative)) ? fs.readFileSync(path.join(dir, relative)) : null, content)).map(([relative]) => relative);
+    if (check) {
+      for (const relative of [...changed, ...extra]) stale.push(`templates/create/${name}/${relative}`);
+      continue;
+    }
+    for (const relative of extra) fs.rmSync(path.join(dir, relative));
+    for (const relative of changed) {
+      fs.mkdirSync(path.dirname(path.join(dir, relative)), {recursive: true});
+      fs.writeFileSync(path.join(dir, relative), files.get(relative));
+    }
+    if (!quiet) console.log(`create-templates: ${name}: ${files.size} files (${changed.length} written, ${extra.length} removed)`);
+  }
+  if (check && stale.length) {
+    console.error(`create-templates: out of date (run \`node scripts/generate-create-templates.mjs\` in packages/react-native):\n  ${stale.join('\n  ')}`);
+    return 1;
+  }
+  if (check && !quiet) console.log(`create-templates: ${Object.keys(SPECS).join(', ')} current`);
+  return 0;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    process.exitCode = main(process.argv.slice(2));
+  } catch (error) {
+    console.error(`create-templates: ${error.message}`);
+    process.exitCode = 1;
+  }
+}

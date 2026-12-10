@@ -1,0 +1,18 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "moduleSuffixes": [
+      ".ios",
+      ""
+    ]
+  },
+  "include": [
+    "src/**/*",
+    "test/**/*",
+    "scripts/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "**/*.android.*"
+  ]
+}

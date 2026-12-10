@@ -1,0 +1,190 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * Scroll-to-reveal above the software keyboard: how a field that opens a suggestions panel (Typeahead, Tokenizer,
+ * PowerSearch's input, a searchable Selector — every anchored picker, Selector/internal/picker) gets itself and its
+ * panel above the keyboard by scrolling the screen's scroll view first, before the panel is placed.
+ *
+ * - A scroll owner (the navigation tier's `ScreenScrollTarget` / `ScreenScroll`, or any app scroll view) installs a
+ *   `RevealScroller` with `useRevealScroller()`: it spreads `scrollProps` (ref, onScroll) on its ScrollView, FlatList or
+ *   SectionList (a list scrolls through the ScrollView under it, `getNativeScrollRef`) and provides
+ *   `scroller` through `RevealScrollerProvider` around it. Without one nothing scrolls and the panel still fits above
+ *   the keyboard (it flips or caps its height: Popover/internal/fit).
+ * - `reveal(rect, below)` scrolls only when the field's window rect plus `below` (the panel's height and gap) reaches
+ *   past the visible area's bottom — the keyboard's top or the scroll view's own bottom, whichever is higher — and never
+ *   so far that the field's top passes the visible top (the scroll view's top plus `topInset`: the header under a
+ *   transparent navigation bar). It resolves once the scroll has settled, so the caller can measure its field again.
+ * - Reduce Motion: the scroll jumps instead of animating.
+ * Render-model facts; what UIKit and Android do with the offset is the platform's.
+ */
+import React from 'react';
+import type {
+  HostInstance,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+} from 'react-native';
+import {keyboardFrame} from './keyboard';
+import {useMotion} from './useMotion';
+
+/** A rectangle in window coordinates: the platform's `Rect` (the safe-area module's, the same shape). */
+import type {Rect} from '../../platform/src/safeArea/types';
+export type {Rect};
+
+export interface RevealScroller {
+  /**
+   * Scrolls so `rect` (window coordinates) and `below` dp under it sit above the keyboard; resolves true once a scroll
+   * settled, false when none was needed or possible.
+   */
+  reveal(rect: Rect, below: number): Promise<boolean>;
+}
+
+const RevealScrollerContext = React.createContext<RevealScroller | null>(null);
+RevealScrollerContext.displayName = 'AstryxRevealScrollerContext';
+
+export const RevealScrollerProvider = RevealScrollerContext.Provider;
+
+/** The nearest scroll owner's scroller, or null. */
+export function useRevealScrollerContext(): RevealScroller | null {
+  return React.useContext(RevealScrollerContext);
+}
+
+/** Distance kept between the revealed content and the keyboard (and the visible top). */
+export const REVEAL_MARGIN = 8;
+/** How long a programmatic animated scroll is given to settle before the caller measures again. */
+export const REVEAL_SETTLE_MS = 320;
+
+/**
+ * How far to scroll (dp, positive = content moves up) so `rect` plus `below` clears `visibleBottom`, without moving the
+ * rect's top above `visibleTop`. Zero when it already clears.
+ */
+export function revealShift(
+  rect: Rect,
+  below: number,
+  visibleTop: number,
+  visibleBottom: number,
+  margin: number = REVEAL_MARGIN,
+): number {
+  const need = rect.y + rect.height + below + margin - visibleBottom;
+  if (need <= 0) return 0;
+  const room = rect.y - (visibleTop + margin);
+  return Math.max(0, Math.min(need, room));
+}
+
+type ScrollViewLike = HostInstance & {
+  scrollTo?: (options: {y: number; animated?: boolean}) => void;
+  /** FlatList / SectionList / VirtualizedList: the ScrollView underneath. */
+  getNativeScrollRef?: () => ScrollViewLike | null;
+};
+
+/** The view that measures and scrolls: the scroll view itself, or the one under a list (FlatList, SectionList). */
+function scrollTarget(view: ScrollViewLike | null): ScrollViewLike | null {
+  if (view == null) return null;
+  if (
+    typeof view.measureInWindow === 'function' &&
+    typeof view.scrollTo === 'function'
+  )
+    return view;
+  const inner =
+    typeof view.getNativeScrollRef === 'function'
+      ? view.getNativeScrollRef()
+      : null;
+  return inner != null &&
+    typeof inner.measureInWindow === 'function' &&
+    typeof inner.scrollTo === 'function'
+    ? inner
+    : null;
+}
+
+export interface RevealScrollerOwner {
+  readonly scroller: RevealScroller;
+  readonly scrollProps: {
+    ref: React.RefCallback<ScrollViewLike | null>;
+    onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
+    scrollEventThrottle: number;
+  };
+}
+
+/**
+ * For a scroll owner: the scroller to provide and the props for its ScrollView. `topInset` is the part of the scroll
+ * view's top the page's chrome covers (a transparent header); `ownRef` and `onScroll` are the owner's own, composed.
+ */
+export function useRevealScroller({
+  topInset = 0,
+  ownRef,
+  onScroll,
+}: {
+  topInset?: number;
+  ownRef?: React.Ref<ScrollViewLike | null> | undefined;
+  onScroll?:
+    ((event: NativeSyntheticEvent<NativeScrollEvent>) => void) | undefined;
+} = {}): RevealScrollerOwner {
+  const node = React.useRef<ScrollViewLike | null>(null);
+  const offset = React.useRef(0);
+  const motion = useMotion();
+  const settings = React.useRef({topInset, reduced: motion.reduced});
+  settings.current = {topInset, reduced: motion.reduced};
+  const own = React.useRef(ownRef);
+  own.current = ownRef;
+  const ownScroll = React.useRef(onScroll);
+  ownScroll.current = onScroll;
+
+  const scroller = React.useMemo<RevealScroller>(
+    () => ({
+      reveal: (rect, below) =>
+        new Promise<boolean>(resolve => {
+          const view = scrollTarget(node.current);
+          const keyboardTop = keyboardFrame().top;
+          if (view == null) {
+            resolve(false);
+            return;
+          }
+          view.measureInWindow((_x, y, _width, height) => {
+            const visibleBottom =
+              keyboardTop === null
+                ? y + height
+                : Math.min(y + height, keyboardTop);
+            const shift = revealShift(
+              rect,
+              below,
+              y + settings.current.topInset,
+              visibleBottom,
+            );
+            if (shift <= 0) {
+              resolve(false);
+              return;
+            }
+            const animated = !settings.current.reduced;
+            view.scrollTo?.({y: offset.current + shift, animated});
+            setTimeout(() => resolve(true), animated ? REVEAL_SETTLE_MS : 0);
+          });
+        }),
+    }),
+    [],
+  );
+
+  const ref = React.useCallback<React.RefCallback<ScrollViewLike | null>>(
+    instance => {
+      node.current = instance;
+      const outer = own.current;
+      if (typeof outer === 'function') outer(instance);
+      else if (outer != null)
+        (outer as React.MutableRefObject<ScrollViewLike | null>).current =
+          instance;
+    },
+    [],
+  );
+  const handleScroll = React.useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      offset.current = event.nativeEvent.contentOffset.y;
+      ownScroll.current?.(event);
+    },
+    [],
+  );
+  return React.useMemo(
+    () => ({
+      scroller,
+      scrollProps: {ref, onScroll: handleScroll, scrollEventThrottle: 16},
+    }),
+    [scroller, ref, handleScroll],
+  );
+}

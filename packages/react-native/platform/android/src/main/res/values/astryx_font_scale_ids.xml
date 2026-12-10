@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Meta Platforms, Inc. and affiliates. -->
+<!-- View tags of core's font-scale finish (app/AstryxFontScale.kt): a navigation bar its owner rebuilds at a new font size itself. -->
+<resources>
+    <item name="astryx_sizes_itself_with_font_scale" type="id" />
+</resources>

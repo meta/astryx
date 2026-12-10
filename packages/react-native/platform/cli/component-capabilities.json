@@ -1,0 +1,343 @@
+{
+  "format": "astryx-component-capabilities/1",
+  "generator": "scripts/generate-component-capabilities.mjs",
+  "capabilities": [
+    "camera",
+    "controls",
+    "media",
+    "microphone",
+    "navigation",
+    "pdf",
+    "photos",
+    "web"
+  ],
+  "native": {
+    "camera": [
+      "AstryxBarcode",
+      "AstryxCameraView"
+    ],
+    "controls": [
+      "AstryxDatePicker",
+      "AstryxDatePicker",
+      "AstryxDragSnap",
+      "AstryxNativeButton",
+      "AstryxNativeSlider",
+      "AstryxNativeTextField",
+      "AstryxPanZoomView",
+      "AstryxPasteControl",
+      "AstryxPinchScaleView",
+      "AstryxSegmentedControl",
+      "AstryxSwipeRow",
+      "AstryxZoomPager"
+    ],
+    "media": [
+      "AstryxAudio",
+      "AstryxVideoView"
+    ],
+    "microphone": [
+      "AstryxAudioRecorder"
+    ],
+    "navigation": [
+      "AstryxHeaderSlot",
+      "AstryxStackHost",
+      "AstryxStackScreen",
+      "AstryxTabAccessory",
+      "AstryxTabScreen",
+      "AstryxTabsHost"
+    ],
+    "pdf": [
+      "AstryxPdfModule",
+      "AstryxPdfView"
+    ],
+    "photos": [
+      "AstryxPhotoLibrary",
+      "AstryxPhotoThumbnailView"
+    ],
+    "web": [
+      "AstryxAuthSession",
+      "AstryxPageSnapshots",
+      "AstryxWebBundles",
+      "AstryxWebData",
+      "AstryxWebSessions",
+      "AstryxWebView",
+      "AstryxWebViewInfo"
+    ]
+  },
+  "entries": {
+    "./camera": "camera",
+    "./controls": "controls",
+    "./media": "media",
+    "./microphone": "microphone",
+    "./pdf": "pdf",
+    "./photos": "photos",
+    "./web": "web"
+  },
+  "names": {
+    "BottomSheet": {
+      "entry": ".",
+      "capabilities": [
+        "controls"
+      ],
+      "via": {
+        "controls": [
+          "src/BottomSheet/BottomSheet.tsx",
+          "src/BottomSheet/BottomSheet.shared.tsx",
+          "src/platform/gestures/dragSnap.ts",
+          "src/platform/gestures/native.ts"
+        ]
+      }
+    },
+    "Button": {
+      "entry": ".",
+      "capabilities": [
+        "controls"
+      ],
+      "via": {
+        "controls": [
+          "src/Button/Button.tsx",
+          "src/platform/presentation/usePresentation.ts",
+          "src/platform/hosts/controls.tsx"
+        ]
+      }
+    },
+    "createStack": {
+      "entry": "./navigation",
+      "capabilities": [
+        "navigation"
+      ],
+      "via": {
+        "navigation": [
+          "src/navigation/stack/createStack.tsx",
+          "platform/src/navigation/index.ts",
+          "platform/src/specs/navigation/AstryxTabAccessoryNativeComponent.ts"
+        ]
+      }
+    },
+    "createTabs": {
+      "entry": "./navigation",
+      "capabilities": [
+        "navigation"
+      ],
+      "via": {
+        "navigation": [
+          "src/navigation/tabs/createTabs.tsx",
+          "platform/src/navigation/index.ts",
+          "platform/src/specs/navigation/AstryxTabAccessoryNativeComponent.ts"
+        ]
+      },
+      "renderModes": [
+        "system"
+      ]
+    },
+    "DateInput": {
+      "entry": ".",
+      "capabilities": [
+        "controls"
+      ],
+      "via": {
+        "controls": [
+          "src/DateInput/DateInput.tsx",
+          "src/Calendar/internal/presentation.ts",
+          "src/platform/presentation/usePresentation.ts",
+          "src/platform/hosts/controls.tsx"
+        ]
+      }
+    },
+    "DateRangeInput": {
+      "entry": ".",
+      "capabilities": [
+        "controls"
+      ],
+      "via": {
+        "controls": [
+          "src/DateRangeInput/DateRangeInput.tsx",
+          "src/Calendar/internal/presentation.ts",
+          "src/platform/presentation/usePresentation.ts",
+          "src/platform/hosts/controls.tsx"
+        ]
+      }
+    },
+    "DateTimeInput": {
+      "entry": ".",
+      "capabilities": [
+        "controls"
+      ],
+      "via": {
+        "controls": [
+          "src/DateTimeInput/DateTimeInput.tsx",
+          "src/Calendar/internal/presentation.ts",
+          "src/platform/presentation/usePresentation.ts",
+          "src/platform/hosts/controls.tsx"
+        ]
+      }
+    },
+    "FileInput": {
+      "entry": ".",
+      "capabilities": [],
+      "via": {
+        "photos": [
+          "src/FileInput/FileInput.tsx"
+        ]
+      },
+      "enhancedBy": [
+        "photos"
+      ]
+    },
+    "Item": {
+      "entry": ".",
+      "capabilities": [
+        "controls"
+      ],
+      "via": {
+        "controls": [
+          "src/Item/Item.tsx",
+          "src/platform/gestures/useNativeSwipeRow.ts",
+          "src/platform/gestures/native.ts"
+        ]
+      }
+    },
+    "Lightbox": {
+      "entry": ".",
+      "capabilities": [
+        "controls"
+      ],
+      "via": {
+        "controls": [
+          "src/Lightbox/Lightbox.tsx",
+          "src/platform/gestures/zoomPager.ts",
+          "src/platform/gestures/native.ts"
+        ]
+      }
+    },
+    "PasteButton": {
+      "entry": ".",
+      "capabilities": [
+        "controls"
+      ],
+      "via": {
+        "controls": [
+          "src/internal/pasteButton/PasteButton.tsx",
+          "src/platform/hosts/controls.tsx"
+        ]
+      }
+    },
+    "SearchInput": {
+      "entry": ".",
+      "capabilities": [
+        "controls"
+      ],
+      "via": {
+        "controls": [
+          "src/SearchInput/SearchInput.tsx",
+          "src/platform/presentation/usePresentation.ts",
+          "src/platform/hosts/controls.tsx"
+        ]
+      }
+    },
+    "SegmentedControl": {
+      "entry": ".",
+      "capabilities": [
+        "controls"
+      ],
+      "via": {
+        "controls": [
+          "src/SegmentedControl/SegmentedControl.tsx",
+          "src/platform/presentation/usePresentation.ts",
+          "src/platform/hosts/controls.tsx"
+        ]
+      }
+    },
+    "Slider": {
+      "entry": ".",
+      "capabilities": [
+        "controls"
+      ],
+      "via": {
+        "controls": [
+          "src/Slider/Slider.tsx",
+          "src/platform/presentation/usePresentation.ts",
+          "src/platform/hosts/controls.tsx"
+        ]
+      }
+    },
+    "Switch": {
+      "entry": ".",
+      "capabilities": [
+        "controls"
+      ],
+      "via": {
+        "controls": [
+          "src/Switch/Switch.tsx",
+          "src/Switch/Switch.shared.tsx",
+          "src/platform/presentation/usePresentation.ts",
+          "src/platform/hosts/controls.tsx"
+        ]
+      }
+    },
+    "TextInput": {
+      "entry": ".",
+      "capabilities": [
+        "controls"
+      ],
+      "via": {
+        "controls": [
+          "src/TextInput/TextInput.tsx",
+          "src/TextInput/TextInput.shared.tsx",
+          "src/platform/presentation/usePresentation.ts",
+          "src/platform/hosts/controls.tsx"
+        ]
+      }
+    },
+    "TimeInput": {
+      "entry": ".",
+      "capabilities": [
+        "controls"
+      ],
+      "via": {
+        "controls": [
+          "src/TimeInput/TimeInput.tsx",
+          "src/Calendar/internal/presentation.ts",
+          "src/platform/presentation/usePresentation.ts",
+          "src/platform/hosts/controls.tsx"
+        ]
+      }
+    },
+    "Toast": {
+      "entry": ".",
+      "capabilities": [
+        "controls"
+      ],
+      "via": {
+        "controls": [
+          "src/Toast/Toast.tsx",
+          "src/platform/gestures/dragSnap.ts",
+          "src/platform/gestures/native.ts"
+        ]
+      }
+    },
+    "WebContent": {
+      "entry": ".",
+      "capabilities": [
+        "web"
+      ],
+      "via": {
+        "web": [
+          "src/WebContent/WebContent.tsx",
+          "src/platform/capabilities/useWebView.ts"
+        ]
+      }
+    },
+    "WebView": {
+      "entry": ".",
+      "capabilities": [
+        "web"
+      ],
+      "via": {
+        "web": [
+          "src/WebView/WebView.tsx",
+          "src/platform/capabilities/useWebView.ts"
+        ]
+      }
+    }
+  }
+}

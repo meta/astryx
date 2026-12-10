@@ -1,0 +1,111 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+package org.astryx.platform
+
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.OnBackPressedDispatcher
+import org.astryx.platform.AstryxDialogBack.KeyOutcome
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/**
+ * AstryxDialogBack: a React Native Modal's back key reaches the dialog's dispatcher exactly once. On API 36 the key's
+ * DOWN and UP reach the key listener AFTER the OnBackInvoked path gave the press to the dispatcher (the R2 runs), so the
+ * listener decides on whether the dispatcher answered this press — marked by our callbacks, or by the guard in front of
+ * React Native's own callback — not on whether it saw the DOWN.
+ */
+class AstryxDialogBackTest {
+  @After fun clear() = AstryxBackOrder.clearForTesting()
+
+  private fun up(handledAt: Long?) = AstryxDialogBack.outcome(isBackKey = true, isUp = true, downTime = 1000, handledAt = handledAt)
+
+  @Test
+  fun aPressTheDispatcherAnsweredIsConsumed() {
+    assertEquals(KeyOutcome.CONSUMED, up(handledAt = 1040))
+    assertEquals(KeyOutcome.CONSUMED, up(handledAt = 1000))
+  }
+
+  @Test
+  fun aPressTheDispatcherNeverSawGoesToItOnce() {
+    // API 32 and lower, or an app that opted out: the key path is the only path.
+    assertEquals(KeyOutcome.DISPATCHER, up(handledAt = null))
+    // An earlier press's mark does not count for this one.
+    assertEquals(KeyOutcome.DISPATCHER, up(handledAt = 900))
+  }
+
+  // Measured (API 36, Chat thread in the Showcase's Modal): the IME's own back callback hid the keyboard and marked nothing of
+  // ours; the key's UP then went to the dispatcher, into JavaScript, whose keyboard rule (its frame not yet down) called
+  // Keyboard.dismiss() and blurred the composer. A press the IME took is the IME's: consumed.
+  @Test
+  fun aPressTheKeyboardTookIsConsumed() {
+    // The UP arrives while the window's insets still show the IME (the hide has not been dispatched yet).
+    assertEquals(KeyOutcome.CONSUMED, AstryxDialogBack.outcome(isBackKey = true, isUp = true, downTime = 1000, handledAt = null, imeShown = true))
+    // The hide was already laid out when the UP arrived: it went down at or after the key's down.
+    assertEquals(KeyOutcome.CONSUMED, AstryxDialogBack.outcome(isBackKey = true, isUp = true, downTime = 1000, handledAt = null, imeShown = false, imeHiddenAt = 1003))
+    assertEquals(KeyOutcome.CONSUMED, AstryxDialogBack.outcome(isBackKey = true, isUp = true, downTime = 1000, handledAt = 900, imeShown = false, imeHiddenAt = 1000))
+  }
+
+  @Test
+  fun aKeyboardThatWentDownBeforeThePressDoesNotTakeIt() {
+    // The next Back, the keyboard already down: the press goes to the dispatcher (the field's screen goes back).
+    assertEquals(KeyOutcome.DISPATCHER, AstryxDialogBack.outcome(isBackKey = true, isUp = true, downTime = 5000, handledAt = null, imeShown = false, imeHiddenAt = 1003))
+    assertEquals(KeyOutcome.PASS, AstryxDialogBack.outcome(isBackKey = true, isUp = false, downTime = 1000, handledAt = null, imeShown = true))
+    assertEquals(KeyOutcome.ACTIVITY, AstryxDialogBack.outcome(isBackKey = false, isUp = true, downTime = 1000, handledAt = null, imeShown = true))
+  }
+
+  @Test
+  fun otherKeysAndDownsAreReactNativesBehaviour() {
+    assertEquals(KeyOutcome.ACTIVITY, AstryxDialogBack.outcome(isBackKey = false, isUp = true, downTime = 1000, handledAt = null))
+    assertEquals(KeyOutcome.PASS, AstryxDialogBack.outcome(isBackKey = true, isUp = false, downTime = 1000, handledAt = null))
+  }
+
+  // dc2682a0: when React Native's own dialog callback answers (an app Modal whose stack is at its root, or a Preview
+  // project at its root), the press must still be marked, or the key's UP would dispatch it a second time (two
+  // onRequestClose). The guard sits between React Native's callback and ours: it marks and hands the press on.
+  @Test
+  fun theGuardMarksAPressReactNativesCallbackAnswersAndHandsItOn() {
+    var now = 1040L
+    AstryxBackOrder.clock = { now }
+    val dispatcher = OnBackPressedDispatcher(null)
+    var closes = 0
+    val reactNative = object : OnBackPressedCallback(true) {
+      override fun handleOnBackPressed() {
+        closes++
+      }
+    }
+    dispatcher.addCallback(reactNative)
+    dispatcher.addCallback(AstryxDialogBack.Guard(dispatcher))
+    var pops = 0
+    val stack = object : OnBackPressedCallback(false) {
+      override fun handleOnBackPressed() {
+        AstryxBackOrder.markHandled()
+        pops++
+      }
+    }
+    dispatcher.addCallback(stack)
+    // The stack at its root (its callback off): React Native's callback answers, once, and the press is marked.
+    dispatcher.onBackPressed()
+    assertEquals(1, closes)
+    assertEquals(1040L, AstryxBackOrder.handledAt())
+    assertEquals(KeyOutcome.CONSUMED, up(AstryxBackOrder.handledAt()))
+    // A page pushed (its callback on): the stack answers; React Native's callback does not.
+    now = 2040L
+    stack.isEnabled = true
+    dispatcher.onBackPressed()
+    assertEquals(1, pops)
+    assertEquals(1, closes)
+    assertEquals(KeyOutcome.CONSUMED, AstryxDialogBack.outcome(isBackKey = true, isUp = true, downTime = 2000, handledAt = AstryxBackOrder.handledAt()))
+  }
+
+  @Test
+  fun ourCallbacksStampThePress() {
+    var now = 5000L
+    AstryxBackOrder.clock = { now }
+    AstryxBackOrder.markHandled()
+    assertEquals(5000L, AstryxBackOrder.handledAt())
+    now = 6000L
+    AstryxBackOrder.markHandled()
+    assertEquals(6000L, AstryxBackOrder.handledAt())
+  }
+}

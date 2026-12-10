@@ -1,0 +1,306 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+// Exploration-only Android module of @astryxdesign/react-native/native (one package, native capabilities
+// opted in per app). Core (src/main: haptics, clipboard, the file picker, storage, secure storage, files, network and
+// cookies, client identities, the gesture owner and touch shield, AstryxPlatformRegistry) is always built. Each
+// capability (camera, media, web, pdf, controls, preview) is a source set under src/<capability>/ that builds only when
+// the app lists it in the Gradle property `astryxCapabilities` (gradle.properties, e.g.
+// `astryxCapabilities=camera,pdf`; the config plugin writes it; absent = core only): its Kotlin, resources,
+// manifest fragment (components, queries and `uses-feature required=false`, never a permission — the app declares those)
+// and libraries. Kotlin over React Native codegen; no framework dependency beyond React Native. Built by the app that autolinks it; the app's root
+// buildscript supplies the Android, Kotlin and React Native Gradle plugins, and the app's settings own the repositories
+// (React Native's Gradle plugin adds Maven Central and Google to every project): this module declares none, so an app
+// whose settings fail on project repositories builds too. Current Gradle DSL throughout (`compileSdk`, `minSdk`,
+// `layout.buildDirectory`; `gradlew --warning-mode all` is the check for what a later Gradle removes).
+apply plugin: 'com.android.library'
+
+def agpMajor = com.android.Version.ANDROID_GRADLE_PLUGIN_VERSION.tokenize('.')[0].toInteger()
+def builtInKotlinProperty = providers.gradleProperty('android.builtInKotlin').orNull
+def builtInKotlin = agpMajor >= 9 && (builtInKotlinProperty == null || builtInKotlinProperty.toBoolean())
+if (!builtInKotlin) {
+    apply plugin: 'org.jetbrains.kotlin.android'
+}
+apply plugin: 'com.facebook.react'
+// This module is the library's platform/android, so the package.json the plugin looks for beside it (../) does
+// not exist; the codegen settings are the library's codegenConfig, restated here (check-platform-capabilities C15).
+react {
+    libraryName = 'AstryxPlatformSpec'
+    codegenJavaPackageName = 'org.astryx.platform'
+    jsRootDir = file('../src/specs')
+}
+
+def rootExt(String name, fallback) {
+    return rootProject.ext.has(name) ? rootProject.ext.get(name) : fallback
+}
+
+// ---- Opted-in capabilities ----------------------------------------------------------------------------------------
+// The capabilities, from the package's declarations/<capability>.json (one source; adding one is a declarations entry and
+// its folders).
+def astryxDeclarationFiles = file('../declarations').listFiles().findAll { it.name.endsWith('.json') && !(it.name in ['schema.json', 'index.json', 'core.json']) }
+// A declaration with `status: "reserved"` (a name held for a later release, no sources): the name is accepted and links nothing.
+def astryxReservedCapabilities = astryxDeclarationFiles.findAll { new groovy.json.JsonSlurper().parse(it).status == 'reserved' }.collect { it.name - '.json' }.sort()
+def astryxAllCapabilities = astryxDeclarationFiles.collect { it.name - '.json' }.sort() - astryxReservedCapabilities
+// `astryxPlatformCapabilities` is the name the canary shipped (renamed with the one package): read until 0.2.0.
+def astryxLegacyProperty = rootProject.findProperty('astryxPlatformCapabilities') ?: findProperty('astryxPlatformCapabilities')
+if (astryxLegacyProperty != null) logger.warn('[astryx] astryxPlatformCapabilities is deprecated: set astryxCapabilities. Removed in 0.2.0.')
+def astryxCapabilitiesRaw = (rootProject.findProperty('astryxCapabilities') ?: findProperty('astryxCapabilities') ?: astryxLegacyProperty ?: '').toString()
+def astryxListed = astryxCapabilitiesRaw.split(',').collect { it.trim().toLowerCase() }.findAll { !it.isEmpty() }.unique().sort()
+def astryxUnknown = astryxListed - astryxAllCapabilities - astryxReservedCapabilities
+if (!astryxUnknown.isEmpty()) {
+    throw new GradleException("astryxCapabilities names ${astryxUnknown.join(', ')}; the capabilities are ${astryxAllCapabilities.join(', ')}")
+}
+def astryxCapabilities = astryxListed - astryxReservedCapabilities
+ext.astryxCapabilities = astryxCapabilities
+logger.lifecycle("[astryx] capabilities: ${astryxCapabilities.isEmpty() ? '(core only)' : astryxCapabilities.join(', ')}${(astryxListed - astryxCapabilities).isEmpty() ? '' : ' (reserved, nothing linked: ' + (astryxListed - astryxCapabilities).join(', ') + ')'}")
+
+def astryxGenerated = layout.buildDirectory.dir('generated/astryx').get().asFile
+def astryxManifest = new File(astryxGenerated, 'AndroidManifest.xml')
+def astryxRegistrations = new File(astryxGenerated, 'java/org/astryx/platform/AstryxCapabilityRegistrations.java')
+
+// The opted-in capabilities' ReactPackages, for core's AstryxPlatformPackage, and their names, for AstryxPlatformInfo.
+// By convention: org.astryx.platform.<capability>.AstryxPlatform<Capability>Package.
+def astryxPackageClass = astryxAllCapabilities.collectEntries { [(it): "org.astryx.platform.${it}.AstryxPlatform${it.capitalize()}Package"] }
+
+// Everything under the generated directory but the two outputs (files, and symbolic links, removed themselves and never
+// followed), and its directories: what the write removes and what keeps the task from being up to date. A generated
+// directory that is itself a link is left alone.
+def astryxStaleEntries = {
+    def keep = [astryxManifest.absolutePath, astryxRegistrations.absolutePath] as Set
+    def stale = []
+    def directories = []
+    def walk
+    walk = { File dir ->
+        dir.listFiles()?.each { File f ->
+            if (java.nio.file.Files.isSymbolicLink(f.toPath())) stale << f
+            else if (f.isDirectory()) { directories << f; walk(f) }
+            else if (!keep.contains(f.absolutePath)) stale << f
+        }
+    }
+    if (astryxGenerated.isDirectory() && !java.nio.file.Files.isSymbolicLink(astryxGenerated.toPath())) walk(astryxGenerated)
+    [stale, directories]
+}
+
+/**
+ * Writes the two generated files (only when their content changes) and removes anything else under the generated
+ * directory (a stale file from an earlier build): the manifest the module builds with — core's
+ * (src/main) plus each opted-in capability's fragment (src/<capability>/; AGP takes one manifest per source set;
+ * fragments add components, queries and uses-feature and never a permission, scripts/check-platform-capabilities.mjs) —
+ * and AstryxCapabilityRegistrations.java. Run by the `generateAstryxCapabilities` task before every build (preBuild,
+ * which an IDE sync's source generation runs too), never at configuration time: the configuration cache then keys on
+ * the declarations and the capability list only, and `clean` followed by a build in one invocation regenerates them.
+ */
+// Resolved here, at configuration time: the closure below touches only these plain values (Gradle's configuration cache
+// refuses a script object — file(), project, logger — reached at execution time).
+def astryxCoreManifest = file('src/main/AndroidManifest.xml')
+def astryxFragments = astryxCapabilities.collectEntries { [(it): file("src/${it}/AndroidManifest.xml")] }
+def astryxWriteGenerated = {
+    def strip = { String text -> text.replaceAll(/(?s)<!--.*?-->/, '') }
+    def merged = strip(astryxCoreManifest.text)
+    def top = new StringBuilder()
+    def application = new StringBuilder()
+    def namespaces = [] as LinkedHashSet
+    astryxCapabilities.each { cap ->
+        File fragmentFile = astryxFragments[cap]
+        if (!fragmentFile.exists()) return
+        def fragment = strip(fragmentFile.text)
+        def nsMatcher = (fragment =~ /xmlns:(\w+)="([^"]+)"/)
+        while (nsMatcher.find()) {
+            if (nsMatcher.group(1) != 'android') namespaces << ('xmlns:' + nsMatcher.group(1) + '="' + nsMatcher.group(2) + '"')
+        }
+        def body = fragment.replaceFirst(/(?s)^.*?<manifest[^>]*>/, '').replaceFirst(/(?s)<\/manifest>.*$/, '')
+        if (body =~ /<application\s+[^>]*\w+=/) throw new GradleException("src/${cap}/AndroidManifest.xml: a fragment's <application> carries attributes (only core's may)")
+        def app = (body =~ /(?s)<application\s*>(.*?)<\/application>/)
+        if (app.find()) application.append('\n        <!-- ' + cap + ' -->').append(app.group(1))
+        top.append(body.replaceAll(/(?s)<application[^>]*>.*?<\/application>/, '').replaceAll(/(?s)<application[^>]*\/>/, ''))
+    }
+    namespaces.each { ns -> if (!merged.contains(ns)) merged = merged.replaceFirst(/<manifest /, '<manifest ' + ns + ' ') }
+    def open = (merged =~ /<application\b[^>]*?(\/?)>/)
+    def hasApplication = open.find()
+    if (hasApplication && open.group(1) == '/') throw new GradleException('src/main/AndroidManifest.xml: a self-closing <application/>; give it a body')
+    if (hasApplication) {
+        merged = merged.substring(0, open.start()) + top.toString().trim() + '\n    ' + merged.substring(open.start())
+        def end = merged.lastIndexOf('</application>')
+        merged = merged.substring(0, end) + application.toString() + '\n    ' + merged.substring(end)
+    } else {
+        def end = merged.lastIndexOf('</manifest>')
+        merged = merged.substring(0, end) + top.toString().trim() + '\n    <application>' + application.toString() + '\n    </application>\n' + merged.substring(end)
+    }
+    // Anything else under the generated directory is stale — an earlier build's output, such as the registrations under
+    // the package's name before the rename (org/astryx/exploration/platform/…) in a reused build directory — and javac
+    // would compile it beside the current file. Removed before writing; the two outputs themselves are still written only
+    // when their content changes.
+    def (staleEntries, directories) = astryxStaleEntries()
+    staleEntries.each { it.delete() }
+    directories.sort { -it.path.length() }.each { d -> if (d.list()?.length == 0) d.delete() }
+    astryxGenerated.mkdirs()
+    if (!astryxManifest.exists() || astryxManifest.text != merged) astryxManifest.text = merged
+
+    def names = astryxCapabilities.collect { '"' + it + '"' }.join(', ')
+    def news = astryxCapabilities.collect { 'new ' + astryxPackageClass[it] + '()' }.join(', ')
+    def source = [
+        '// Generated by android/build.gradle from the Gradle property astryxCapabilities. Do not edit.',
+        'package org.astryx.platform;',
+        '',
+        'import com.facebook.react.BaseReactPackage;',
+        'import java.util.Arrays;',
+        'import java.util.Collections;',
+        'import java.util.List;',
+        '',
+        'public final class AstryxCapabilityRegistrations {',
+        '  private AstryxCapabilityRegistrations() {}',
+        '',
+        '  /** The capabilities this build links, sorted. */',
+        '  public static final List<String> NAMES = Collections.unmodifiableList(Arrays.<String>asList(' + names + '));',
+        '',
+        '  /** A new ReactPackage for each linked capability. */',
+        '  public static List<BaseReactPackage> packages() {',
+        '    return Arrays.<BaseReactPackage>asList(' + news + ');',
+        '  }',
+        '}',
+        '',
+    ].join('\n')
+    astryxRegistrations.parentFile.mkdirs()
+    if (!astryxRegistrations.exists() || astryxRegistrations.text != source) astryxRegistrations.text = source
+}
+
+// Whether the generated directory holds only the task's two outputs. Gradle does not count a file added to an output
+// directory as a change (measured: a planted stale file left the task UP-TO-DATE, so nothing removed it), so the task
+// is up to date only while this holds; with a stale file there it runs and the write removes it.
+def astryxOnlyOutputs = { astryxStaleEntries()[0].isEmpty() }
+def astryxGenerate = tasks.register('generateAstryxCapabilities') {
+    description = 'Writes the merged manifest and AstryxCapabilityRegistrations for astryxCapabilities.'
+    inputs.property('capabilities', astryxCapabilities.join(','))
+    inputs.files(fileTree('src') { include '*/AndroidManifest.xml' })
+    outputs.dir(astryxGenerated)
+    outputs.upToDateWhen { astryxOnlyOutputs() }
+    doLast { astryxWriteGenerated() }
+}
+tasks.matching { it.name == 'preBuild' }.configureEach { dependsOn astryxGenerate }
+
+android {
+    namespace 'org.astryx.platform'
+    // The app's root `ext` values (React Native's template names them compileSdkVersion / minSdkVersion), else these.
+    compileSdk = rootExt('compileSdkVersion', 36)
+
+    defaultConfig {
+        minSdk = rootExt('minSdkVersion', 24)
+        // The members the platform reaches by reflection, kept in an app that minifies (consumer-rules.pro).
+        consumerProguardFiles 'consumer-rules.pro'
+        // No targetSdk: a library's is the app's (the manifest merger takes the app's; Android Gradle Plugin 8 made it a
+        // library deprecation). The instrumentation tests' APK gets one through testOptions below.
+        // The instrumentation tests (src/androidTest: the selectable text's scaling on a device's own text framework),
+        // run on an emulator with `:astryxdesign_react-native:connectedDebugAndroidTest`; never part of a build.
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+
+    testOptions {
+        targetSdk = rootExt('targetSdkVersion', 35)
+    }
+    // `-PastryxTestBuildType=release` runs the instrumentation tests against the release build (default: debug).
+    testBuildType = project.findProperty('astryxTestBuildType') ?: 'debug'
+
+    sourceSets.main {
+        // Codegen output (the module specs' Java base classes), generated by the React Native Gradle plugin.
+        java.srcDirs += [layout.buildDirectory.dir('generated/source/codegen/java').get().asFile]
+        // The public suffix table (resources/public-suffix.txt) as a Java resource: network/AstryxPublicSuffix.kt
+        // reads it with getResourceAsStream, in the app and in the JVM tests alike.
+        resources.srcDirs += ["${projectDir}/../resources"]
+        // The opted-in capabilities' sources and resources, the generated registrations and the merged manifest.
+        java.srcDirs += astryxCapabilities.collect { "src/${it}/java" } + ["${astryxGenerated}/java"]
+        res.srcDirs += astryxCapabilities.collect { "src/${it}/res" }.findAll { file(it).exists() }
+        manifest.srcFile astryxManifest
+    }
+    sourceSets.test {
+        java.srcDirs += astryxCapabilities.collect { "src/${it}/test" }.findAll { file(it).exists() }
+        // Test vectors both platforms' tests read (platform/test-vectors/*.json; iOS: the test spec's resources). Tests only.
+        resources.srcDirs += ["${projectDir}/../test-vectors"]
+    }
+    testOptions {
+        // The two-host JVM tests (src/test, src/media/test) build two React Native host contexts over the Android stub
+        // classes (ContextWrapper's constructor, Context.getApplicationContext): the stubs answer defaults instead of
+        // throwing. The pure-logic tests never relied on a stub throwing.
+        unitTests.returnDefaultValues = true
+    }
+}
+
+// ---- Public API -----------------------------------------------------------------------------------------------------
+// Explicit API mode: every public Kotlin declaration in the AAR carries `public` and is deliberate — the host contract
+// (the packages, the manifest components, the modules and view managers React Native creates, AstryxPlatform,
+// AstryxPlatformRegistry and its types, the install hooks); everything else is `internal`. The surface is listed in
+// api/public-api.txt and checked by src/test/…/PublicApiSurfaceTest.kt (a new public symbol is a reviewed line there;
+// under the package's 0.x rule a released one is deprecated for one minor before it goes). Tests are exempt.
+if (!builtInKotlin) {
+    kotlin { explicitApi() }
+} else {
+    tasks.matching { it.name ==~ /compile\w*Kotlin/ && !(it.name =~ /UnitTest|AndroidTest/) }.configureEach { task ->
+        task.compilerOptions.freeCompilerArgs.add('-Xexplicit-api=strict')
+    }
+}
+tasks.withType(Test).configureEach {
+    // The source-reading tests (public API surface, served components) find the module here; `-PastryxWritePublicApi=true`
+    // rewrites api/public-api.txt from the sources, keeping each line's reason.
+    systemProperty 'astryx.moduleDir', projectDir.absolutePath
+    systemProperty 'astryx.writePublicApi', (findProperty('astryxWritePublicApi') ?: 'false').toString()
+}
+
+dependencies {
+    // JVM unit tests of pure logic (src/test): host binding rules.
+    testImplementation 'junit:junit:4.13.2'
+    // The instrumentation runner (seeded offline beside androidx.test's other artifacts) and JUnit 4 for src/androidTest.
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'junit:junit:4.13.2'
+    implementation 'com.facebook.react:react-android'
+    // The file picker: the Activity Result APIs (PickVisualMedia, OpenDocument). React Native's appcompat 1.7.0 already
+    // brings androidx.activity 1.8.0; named here because the module compiles against it directly.
+    implementation 'androidx.activity:activity:1.8.0'
+    // The shell activity (app/AstryxReactActivity.kt) subclasses AppCompatActivity directly (revision 2: ReactActivity's job
+    // with one gated back callback). The version React Native 0.88 brings (react-android's own appcompat), so the offline
+    // Gradle seed already has it.
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    // AstryxFiles' share path (storage/AstryxFileProvider.kt): androidx.core's FileProvider. Already on the classpath
+    // through appcompat; named because the module subclasses it directly.
+    implementation 'androidx.core:core:1.13.1'
+    // Per-namespace cookie stores (network/AstryxProjectNetworking.kt), and the web and Preview capabilities' profiles:
+    // AndroidX WebKit's ProfileStore, where the installed WebView supports multiple profiles.
+    implementation 'androidx.webkit:webkit:1.12.1'
+    // Selectable text (selectableText/AstryxSelectableText.kt): ExploreByTouchHelper for its per-block accessibility nodes.
+    implementation 'androidx.customview:customview:1.1.0'
+
+    // Each opted-in capability's libraries (a core-only app pulls none of them).
+    if (astryxCapabilities.contains('camera')) {
+        // CameraX (the camera view: preview, photos and, with camera-video, video recording) and ZXing (live code
+        // detection and codes in a still image), Apache-2.0.
+        def cameraxVersion = '1.5.3'
+        implementation "androidx.camera:camera-camera2:${cameraxVersion}"
+        implementation "androidx.camera:camera-lifecycle:${cameraxVersion}"
+        implementation "androidx.camera:camera-view:${cameraxVersion}"
+        implementation "androidx.camera:camera-video:${cameraxVersion}"
+        implementation 'com.google.zxing:core:3.5.3'
+    }
+    if (astryxCapabilities.contains('media')) {
+        // Media3: ExoPlayer, the media session and the player view.
+        def media3Version = '1.11.1'
+        implementation "androidx.media3:media3-exoplayer:${media3Version}"
+        implementation "androidx.media3:media3-session:${media3Version}"
+        implementation "androidx.media3:media3-ui:${media3Version}"
+        // HLS (adaptive streaming): Media3's own HLS module, same version.
+        implementation "androidx.media3:media3-exoplayer-hls:${media3Version}"
+    }
+    if (astryxCapabilities.contains('web')) {
+        // The Auth Tab / Custom Tabs sign-in.
+        implementation 'androidx.browser:browser:1.9.0'
+    }
+    if (astryxCapabilities.contains('controls') || astryxCapabilities.contains('preview') || astryxCapabilities.contains('navigation')) {
+        // Material 3 (controls: button, text field, date pickers; preview: its consent sheet; navigation: the top app
+        // bar, search, the navigation bar/rail and the shared-axis transition — MaterialSharedAxis is seekable from 1.12 on
+        // androidx.transition 1.5+, so predictive back can scrub it).
+        implementation 'com.google.android.material:material:1.14.0'
+    }
+    if (astryxCapabilities.contains('navigation')) {
+        // The stack host: screens are fragments on a FragmentManager back stack (predictive back from
+        // fragment 1.7+) with seekable AndroidX transitions (1.5+). A normal dependency (an app may resolve a newer
+        // fragment): the predictive-back bridge (AstryxFragmentBackBridge) falls back to a plain pop if one lacks its calls.
+        implementation 'androidx.fragment:fragment-ktx:1.8.9'
+        implementation 'androidx.transition:transition:1.7.2'
+    }
+}

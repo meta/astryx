@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Exploration-only. Themes for Material 3's date and time picker dialogs (AstryxDatePickerModule.kt).
+     A React Native app's theme is usually AppCompat (Theme.AppCompat.DayNight.NoActionBar), and Material components
+     refuse to inflate without a Material 3 theme. The dialogs therefore get a whole Material 3 dialog theme (applied
+     over the activity's theme by the dialog's ContextThemeWrapper) plus the picker overlay's own items, copied from
+     ThemeOverlay.Material3.MaterialCalendar / MaterialTimePicker (material 1.14.0). Day/night follows the app's
+     configuration. Colours: the Astryx accent (astryx_date_picker_colors.xml) for every role the dialogs paint with
+     (`AstryxPlatform.PickerColors`); without it the AppCompat theme's colorAccent (magenta) reached the dialog buttons
+     and the period chip while the selection was Material's purple. A ThemeOverlay.Material3.MaterialCalendar /
+     MaterialTimePicker parent alone cannot be used: over an AppCompat app theme the Material components refuse to
+     inflate (no Material theme attributes), so the overlays' items are copied into a whole Material 3 dialog theme. -->
+<resources>
+    <!-- The colour roles Material's date and time pickers paint with, from the Astryx accent. -->
+    <style name="AstryxPlatform.PickerColors" parent="Theme.Material3.DayNight.Dialog">
+        <item name="colorPrimary">@color/astryx_picker_accent</item>
+        <item name="colorOnPrimary">@color/astryx_picker_on_accent</item>
+        <!-- The selected hour or minute box: filled with the accent, as Astryx marks a selection. -->
+        <item name="colorPrimaryContainer">@color/astryx_picker_accent</item>
+        <item name="colorOnPrimaryContainer">@color/astryx_picker_on_accent</item>
+        <item name="colorSecondary">@color/astryx_picker_accent</item>
+        <item name="colorOnSecondary">@color/astryx_picker_on_accent</item>
+        <!-- The range band and the selected AM/PM (tertiary): the accent's muted fill. -->
+        <item name="colorSecondaryContainer">@color/astryx_picker_accent_muted</item>
+        <item name="colorOnSecondaryContainer">@color/astryx_picker_on_accent_muted</item>
+        <item name="colorTertiary">@color/astryx_picker_accent</item>
+        <item name="colorOnTertiary">@color/astryx_picker_on_accent</item>
+        <item name="colorTertiaryContainer">@color/astryx_picker_accent_muted</item>
+        <item name="colorOnTertiaryContainer">@color/astryx_picker_on_accent_muted</item>
+        <item name="colorAccent">@color/astryx_picker_accent</item>
+        <item name="colorControlActivated">@color/astryx_picker_accent</item>
+        <item name="android:colorAccent">@color/astryx_picker_accent</item>
+        <!-- The dialogs' footer buttons are plain <Button>s; an AppCompat activity inflates them without the Material
+             button's theme overlay, so the text-button roles are set here (the AppCompat colorAccent showed otherwise). -->
+        <item name="colorOnContainer">@color/astryx_picker_accent</item>
+        <item name="colorContainer">@android:color/transparent</item>
+        <!-- The dialog and the time display's unselected boxes / clock face: Astryx's card and muted fills. -->
+        <item name="colorSurface">@color/astryx_picker_surface</item>
+        <item name="colorSurfaceContainerHigh">@color/astryx_picker_surface</item>
+        <item name="colorSurfaceContainerHighest">@color/astryx_picker_accent_muted</item>
+        <item name="elevationOverlayEnabled">false</item>
+    </style>
+
+    <!-- The time picker's keyboard / dial toggle: a bare icon (Material's style resolves a filled primary pill through
+         the filled-button overlay). -->
+    <style name="AstryxPlatform.TimePicker.ModeButton" parent="Widget.Material3.MaterialTimePicker.ImageButton">
+        <item name="materialThemeOverlay">@style/ThemeOverlay.Material3.Button.TextButton</item>
+        <item name="backgroundTint">@android:color/transparent</item>
+    </style>
+
+    <style name="AstryxPlatform.DatePicker" parent="AstryxPlatform.PickerColors">
+        <item name="materialCalendarStyle">@style/Widget.Material3.MaterialCalendar</item>
+        <item name="materialCalendarHeaderLayout">@style/Widget.Material3.MaterialCalendar.HeaderLayout</item>
+        <item name="materialCalendarHeaderDivider">@style/Widget.Material3.MaterialCalendar.HeaderDivider</item>
+        <item name="materialCalendarHeaderTitle">@style/Widget.Material3.MaterialCalendar.HeaderTitle</item>
+        <item name="materialCalendarHeaderSelection">@style/Widget.Material3.MaterialCalendar.HeaderSelection</item>
+        <item name="materialCalendarHeaderCancelButton">@style/Widget.Material3.MaterialCalendar.HeaderCancelButton</item>
+        <item name="materialCalendarHeaderConfirmButton">@style/Widget.Material3.Button.TextButton</item>
+        <item name="materialCalendarHeaderToggleButton">@style/Widget.Material3.MaterialCalendar.HeaderToggleButton</item>
+        <item name="materialCalendarYearNavigationButton">@style/Widget.Material3.MaterialCalendar.YearNavigationButton</item>
+        <item name="materialCalendarMonthNavigationButton">@style/Widget.Material3.MaterialCalendar.MonthNavigationButton</item>
+        <item name="materialCalendarDayOfWeekLabel">@style/Widget.Material3.MaterialCalendar.DayOfWeekLabel</item>
+        <item name="materialCalendarDay">@style/Widget.Material3.MaterialCalendar.DayTextView</item>
+        <item name="materialCalendarMonth">@style/Widget.Material3.MaterialCalendar.MonthTextView</item>
+        <item name="buttonBarPositiveButtonStyle">@style/Widget.Material3.Button.TextButton.Dialog</item>
+        <item name="buttonBarNegativeButtonStyle">@style/Widget.Material3.Button.TextButton.Dialog</item>
+    </style>
+
+    <style name="AstryxPlatform.TimePicker" parent="AstryxPlatform.PickerColors">
+        <item name="chipStyle">@style/Widget.Material3.MaterialTimePicker.Display</item>
+        <item name="textInputStyle">@style/Widget.Material3.MaterialTimePicker.Display.TextInputLayout</item>
+        <item name="materialDisplayDividerStyle">@style/Widget.Material3.MaterialTimePicker.Display.Divider</item>
+        <item name="materialButtonOutlinedStyle">@style/Widget.Material3.MaterialTimePicker.Button</item>
+        <item name="materialClockStyle">@style/Widget.Material3.MaterialTimePicker.Clock</item>
+        <item name="materialTimePickerStyle">@style/Widget.Material3.MaterialTimePicker</item>
+        <item name="imageButtonStyle">@style/AstryxPlatform.TimePicker.ModeButton</item>
+        <item name="materialTimePickerTitleStyle">@style/TextAppearance.Material3.MaterialTimePicker.Title</item>
+    </style>
+</resources>

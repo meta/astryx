@@ -8,6 +8,7 @@ import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import eslintReact from '@eslint-react/eslint-plugin';
 import reactCompiler from 'eslint-plugin-react-compiler';
+import reactHooks from 'eslint-plugin-react-hooks';
 import astryxPlugin from './internal/eslint-plugin-astryx/index.js';
 import {scope as internalBarrelScope} from './internal/eslint-plugin-astryx/no-internal-barrel-import.js';
 import {scope as nullishGuardScope} from './internal/eslint-plugin-astryx/no-nullish-jsx-guard.js';
@@ -1095,6 +1096,73 @@ export default defineConfig(
         reactSeverity,
         {baseline: commentProvenanceBaseline, root: import.meta.dirname},
       ],
+    },
+  },
+  // React Native packages. Their .js and .cjs files (the command line, the
+  // configuration plugin, Metro and Babel helpers, Jest setup) are CommonJS
+  // that runs in Node, and their components load images and platform modules
+  // with `require`, the way React Native resolves assets.
+  {
+    files: ['packages/react-native/**/*.{js,cjs}', 'packages/react-native-expo/**/*.{js,cjs}'],
+    languageOptions: {
+      sourceType: 'commonjs',
+      globals: {
+        AbortController: 'readonly',
+        AbortSignal: 'readonly',
+        Buffer: 'readonly',
+        URL: 'readonly',
+        URLSearchParams: 'readonly',
+        __dirname: 'readonly',
+        __filename: 'readonly',
+        clearImmediate: 'readonly',
+        clearInterval: 'readonly',
+        clearTimeout: 'readonly',
+        console: 'readonly',
+        exports: 'writable',
+        fetch: 'readonly',
+        global: 'readonly',
+        module: 'writable',
+        process: 'readonly',
+        queueMicrotask: 'readonly',
+        require: 'readonly',
+        setImmediate: 'readonly',
+        setInterval: 'readonly',
+        setTimeout: 'readonly',
+      },
+    },
+  },
+  {
+    files: ['packages/react-native/**/*.{js,cjs,ts,tsx}', 'packages/react-native-expo/**/*.{js,cjs,ts,tsx}'],
+    plugins: {
+      'react-hooks': reactHooks,
+    },
+    rules: {
+      '@typescript-eslint/no-require-imports': 'off',
+      'react-hooks/rules-of-hooks': 'error',
+    },
+  },
+  // React Native packages — the pre-existing backlog these rules find in code
+  // that was written outside this configuration, held at `warn` while it is
+  // worked off, the way the richtext block holds its backlog. Every other rule
+  // applies at full strength, so new drift of other kinds is an error from
+  // the first push. Remove an entry here as its backlog closes.
+  {
+    files: ['packages/react-native/**/*.{js,cjs,ts,tsx}', 'packages/react-native-expo/**/*.{js,cjs,ts,tsx}'],
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'warn',
+      'react-hooks/exhaustive-deps': 'warn',
+      'no-regex-spaces': 'warn',
+      'no-useless-assignment': 'warn',
+      '@typescript-eslint/no-unused-vars': 'warn',
+      '@typescript-eslint/no-empty-object-type': 'warn',
+      'preserve-caught-error': 'warn',
+      '@typescript-eslint/no-unused-expressions': 'warn',
+      'no-control-regex': 'warn',
+      'no-redeclare': 'warn',
+      'no-dupe-keys': 'warn',
+      'no-useless-escape': 'warn',
+      '@typescript-eslint/no-namespace': 'warn',
+      'prefer-const': 'warn',
     },
   },
   // richtext — the pre-existing backlog, held at `warn` while it is worked

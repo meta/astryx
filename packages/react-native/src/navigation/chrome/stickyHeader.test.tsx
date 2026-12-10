@@ -1,0 +1,255 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+/**
+ * A stack screen's sticky section headers (chrome/stickyScroll, chrome/stickyHeader): the virtual scroll value whose pin
+ * line is the bottom of what covers the content, and the header that reads it. Checked with the platform's JS stand-in
+ * hosts and a scripted chrome scroll source — not what a device draws.
+ */
+import React from 'react';
+import {Animated, StyleSheet, Text, View} from 'react-native';
+import renderer, {act} from 'react-test-renderer';
+import type {ReactTestInstance, ReactTestRenderer} from 'react-test-renderer';
+import {mockNavigationHosts} from '../../../platform/src/testing';
+import type {NavigationHostsMock} from '../../../platform/src/testing';
+import {themedElement} from '../../../test/render';
+import {peekKeyedChromeScroll} from '../../platform/chromeScroll';
+import {NavigationRoot, ScreenScroll, createStack} from '../index';
+import type {StackOptions} from '../index';
+import {LARGE_TITLE_TRAVEL} from '../stack/HeaderSearchField';
+import {ScreenStickyHeader, stickyTranslateRange} from './stickyHeader';
+import {StickyScrollContext, stickyScrollValue} from './stickyScroll';
+import type {StickyScroll} from './stickyScroll';
+
+let hosts: NavigationHostsMock;
+beforeEach(() => {
+  jest.clearAllTimers();
+  hosts = mockNavigationHosts();
+});
+afterEach(() => hosts.restore());
+
+function mount(element: React.ReactElement): ReactTestRenderer {
+  let tree: ReactTestRenderer | undefined;
+  act(() => {
+    tree = renderer.create(element);
+  });
+  return tree!;
+}
+
+const valueOf = (node: unknown) =>
+  Math.round((node as {__getValue(): number}).__getValue() * 100) / 100;
+
+describe('stickyScrollValue (pure)', () => {
+  it('travel less the large title collapse, plus the row band and other drawn chrome', () => {
+    const L = LARGE_TITLE_TRAVEL;
+    expect(stickyScrollValue(0, L, 52, 0)).toBe(52);
+    expect(stickyScrollValue(30, L, 52, 0)).toBe(52);
+    expect(stickyScrollValue(L + 100, L, 0, 0)).toBe(100);
+    expect(stickyScrollValue(-40, L, 52, 0)).toBe(12);
+    // No large title: the pin line moves with every point of travel; a drawn header adds its band.
+    expect(stickyScrollValue(30, 0, 0, 60)).toBe(90);
+  });
+});
+
+describe('stickyTranslateRange (pure)', () => {
+  it('0 until the value reaches the header, then its travel past it, held where the next header pushes it off', () => {
+    expect(stickyTranslateRange(100, 30, 400)).toEqual({
+      inputRange: [99, 100, 370, 371],
+      outputRange: [0, 0, 270, 270],
+    });
+    // No next header (the last one): it keeps following.
+    expect(stickyTranslateRange(100, 30, undefined)).toEqual({
+      inputRange: [99, 100, 101],
+      outputRange: [0, 0, 1],
+    });
+    // A next header closer than this one's height: no hold point.
+    expect(stickyTranslateRange(100, 30, 120)).toEqual({
+      inputRange: [99, 100, 101],
+      outputRange: [0, 0, 1],
+    });
+  });
+
+  it("inverted (React Native's rule): sticks at the viewport's bottom past layoutY + height − viewport, held at the next header; never in the first viewport or before the viewport is known", () => {
+    // Viewport 600: a header at 1000 (height 30) starts sticking at 430 and is pushed off by the next at 1500 (collision 870).
+    expect(stickyTranslateRange(1000, 30, 1500, true, 600)).toEqual({
+      inputRange: [-1, 0, 430, 431, 870, 871],
+      outputRange: [0, 0, 0, 1, 440, 440],
+    });
+    // No next header: it keeps sticking.
+    expect(stickyTranslateRange(1000, 30, undefined, true, 600)).toEqual({
+      inputRange: [-1, 0, 430, 431],
+      outputRange: [0, 0, 0, 1],
+    });
+    // In the first viewport: never sticks. Viewport unknown: never sticks.
+    expect(stickyTranslateRange(200, 30, 1500, true, 600)).toEqual({
+      inputRange: [-1, 0],
+      outputRange: [0, 0],
+    });
+    expect(stickyTranslateRange(1000, 30, 1500, true, undefined)).toEqual({
+      inputRange: [-1, 0],
+      outputRange: [0, 0],
+    });
+  });
+});
+
+function header(tree: ReactTestRenderer, testID: string) {
+  return tree.root.findAll(
+    n =>
+      typeof n.type !== 'string' &&
+      n.props.testID === undefined &&
+      n.props.collapsable === false &&
+      n.findAll(c => c.props.testID === testID).length > 0,
+  )[0]!;
+}
+
+function translateOf(node: ReactTestInstance): number {
+  const style = StyleSheet.flatten(node.props.style as never) as {
+    transform: Array<{translateY: unknown}>;
+  };
+  const value = style.transform[0]!.translateY;
+  return typeof value === 'number' ? value : valueOf(value);
+}
+
+describe('ScreenStickyHeader', () => {
+  it("outside a stack screen it reads the list's own scroll value, as React Native's header does; inside, the screen's", () => {
+    const own = new Animated.Value(0);
+    const onLayout = jest.fn();
+    const tree = mount(
+      <ScreenStickyHeader
+        scrollAnimatedValue={own}
+        nextHeaderLayoutY={400}
+        onLayout={onLayout}
+        inverted={false}
+        scrollViewHeight={undefined}>
+        <View testID="h1" />
+      </ScreenStickyHeader>,
+    );
+    const node = header(tree, 'h1');
+    act(() =>
+      node.props.onLayout({
+        nativeEvent: {layout: {x: 0, y: 100, width: 390, height: 30}},
+      }),
+    );
+    expect(onLayout).toHaveBeenCalled();
+    act(() => own.setValue(50));
+    expect(translateOf(header(tree, 'h1'))).toBe(0);
+    act(() => own.setValue(150));
+    expect(translateOf(header(tree, 'h1'))).toBe(50);
+    act(() => own.setValue(380));
+    expect(translateOf(header(tree, 'h1'))).toBe(270);
+
+    // A screen's value (the pin line under the row): the list's own value is not read.
+    const screen = new Animated.Value(52);
+    const inScreen = mount(
+      <StickyScrollContext.Provider value={Animated.add(screen, 0)}>
+        <ScreenStickyHeader
+          scrollAnimatedValue={own}
+          nextHeaderLayoutY={undefined}
+          onLayout={() => undefined}
+          inverted={false}
+          scrollViewHeight={undefined}>
+          <View testID="h2" />
+        </ScreenStickyHeader>
+      </StickyScrollContext.Provider>,
+    );
+    act(() =>
+      header(inScreen, 'h2').props.onLayout({
+        nativeEvent: {layout: {x: 0, y: 52, width: 390, height: 30}},
+      }),
+    );
+    act(() => own.setValue(999));
+    expect(translateOf(header(inScreen, 'h2'))).toBe(0);
+    act(() => screen.setValue(80));
+    expect(translateOf(header(inScreen, 'h2'))).toBe(28);
+  });
+
+  it("an inverted list reads its own scroll value with React Native's inverted rule, even inside a stack screen", () => {
+    const own = new Animated.Value(0);
+    const tree = mount(
+      <StickyScrollContext.Provider
+        value={Animated.add(new Animated.Value(9999), 0)}>
+        <ScreenStickyHeader
+          scrollAnimatedValue={own}
+          nextHeaderLayoutY={1500}
+          onLayout={() => undefined}
+          inverted
+          scrollViewHeight={600}>
+          <View testID="inv" />
+        </ScreenStickyHeader>
+      </StickyScrollContext.Provider>,
+    );
+    act(() =>
+      header(tree, 'inv').props.onLayout({
+        nativeEvent: {layout: {x: 0, y: 1000, width: 390, height: 30}},
+      }),
+    );
+    act(() => own.setValue(400));
+    expect(translateOf(header(tree, 'inv'))).toBe(0);
+    act(() => own.setValue(500));
+    expect(translateOf(header(tree, 'inv'))).toBe(70);
+    act(() => own.setValue(900));
+    expect(translateOf(header(tree, 'inv'))).toBe(440);
+  });
+
+  it("sets setNextHeaderY on its instance (React Native's ScrollView reports the next header through it)", () => {
+    const ref = React.createRef<{setNextHeaderY?: (y: number) => void}>();
+    mount(
+      <ScreenStickyHeader
+        ref={ref as never}
+        scrollAnimatedValue={new Animated.Value(0)}
+        nextHeaderLayoutY={undefined}
+        onLayout={() => undefined}
+        inverted={false}
+        scrollViewHeight={undefined}>
+        <View />
+      </ScreenStickyHeader>,
+    );
+    expect(typeof ref.current?.setNextHeaderY).toBe('function');
+  });
+});
+
+describe('a stack screen without a header search row', () => {
+  it("its sticky headers pin at the native bar's edge, which follows the content over a large title's collapse", () => {
+    const sticky: {value: StickyScroll | null} = {value: null};
+    function Page() {
+      sticky.value = React.useContext(StickyScrollContext);
+      return (
+        <ScreenScroll testID="page-scroll">
+          <Text>rows</Text>
+        </ScreenScroll>
+      );
+    }
+    const S = createStack<{Page: undefined}>();
+    const options: StackOptions = {headerLargeTitleEnabled: true};
+    const tree = mount(
+      themedElement(
+        <NavigationRoot>
+          <S.Navigator render="system">
+            <S.Screen name="Page" component={Page} options={options} />
+          </S.Navigator>
+        </NavigationRoot>,
+      ),
+    );
+    const key = tree.root
+      .findAll(
+        n =>
+          typeof n.props.testID === 'string' &&
+          n.props.testID.startsWith('astryx-stack-screen:'),
+      )[0]!
+      .props.testID.split(':')[1];
+    act(() =>
+      hosts.screenInsets(key, {top: 150, right: 0, bottom: 34, left: 0}),
+    );
+    const source = peekKeyedChromeScroll(key);
+    act(() => source.scrollY.setValue(-150));
+    expect(valueOf(sticky.value)).toBe(0);
+    act(() => source.scrollY.setValue(-150 + 30));
+    expect(valueOf(sticky.value)).toBe(0);
+    act(() => source.scrollY.setValue(-150 + 500));
+    expect(valueOf(sticky.value)).toBe(500 - LARGE_TITLE_TRAVEL);
+    const scroll = tree.root.findAll(
+      n =>
+        n.props.testID === 'page-scroll' &&
+        typeof n.props.nativeID === 'string',
+    )[0]!;
+    expect(scroll.props.StickyHeaderComponent).toBe(ScreenStickyHeader);
+  });
+});

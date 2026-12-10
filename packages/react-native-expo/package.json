@@ -1,0 +1,54 @@
+{
+  "name": "@astryxdesign/react-native-expo",
+  "version": "0.0.1-rc.61",
+  "private": true,
+  "description": "Expo support for @astryxdesign/react-native: the Expo config plugin, which links the listed capabilities, writes their host declarations and the library's app-lifecycle calls into Expo's project at prebuild. No native code of its own. List it in app.json \"plugins\".",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "main": "app.plugin.js",
+  "types": "plugin/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./plugin/index.d.ts",
+      "default": "./app.plugin.js"
+    },
+    "./app.plugin.js": {
+      "types": "./plugin/index.d.ts",
+      "default": "./app.plugin.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "app.plugin.js",
+    "plugin/",
+    "!plugin/*.test.*",
+    "docs/",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "peerDependencies": {
+    "@astryxdesign/react-native": "0.0.1-rc.61",
+    "expo": ">=58.0.0"
+  },
+  "scripts": {
+    "test": "node --test plugin/*.test.cjs",
+    "format": "node ../react-native/scripts/format.mjs .",
+    "format:check": "node ../react-native/scripts/format.mjs --check ."
+  },
+  "author": "Meta Open Source",
+  "homepage": "https://github.com/meta/astryx#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/meta/astryx.git",
+    "directory": "packages/react-native-expo"
+  },
+  "bugs": {
+    "url": "https://github.com/meta/astryx/issues"
+  },
+  "astryx": {
+    "canaryOnly": true
+  }
+}

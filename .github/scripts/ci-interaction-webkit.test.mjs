@@ -203,7 +203,7 @@ describe('WebKit interaction proof routing', () => {
     const specs = execFileSync(
       'git',
       ['ls-files', '*.interaction.browser.spec.ts'],
-      {cwd: root, encoding: 'utf8'},
+      {maxBuffer: 1 << 28, cwd: root, encoding: 'utf8'},
     )
       .split('\n')
       .filter(Boolean);

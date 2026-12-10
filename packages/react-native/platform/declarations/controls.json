@@ -1,0 +1,37 @@
+{
+  "$schema": "./schema.json",
+  "schemaVersion": 1,
+  "capability": "controls",
+  "summary": "The native button, text field and date pickers behind the library's presentation seam, and the swipe row, drag snap, zoom pager, pan and zoom surface and pinch source around a scroll view.",
+  "testing": {
+    "interface": {
+      "entry": "./controls",
+      "name": "ControlsCapabilityModule"
+    },
+    "double": {
+      "entry": "./testing",
+      "name": "mockControlsCapability"
+    },
+    "contract": {
+      "entry": "./testing",
+      "name": "describeControlsContract"
+    }
+  },
+  "ios": {
+    "frameworks": [],
+    "usageStrings": [],
+    "backgroundModes": [],
+    "infoPlist": [],
+    "privacy": {
+      "accessedApiTypes": []
+    }
+  },
+  "android": {
+    "libraries": [
+      "com.google.android.material:material"
+    ],
+    "permissions": [],
+    "components": [],
+    "features": []
+  }
+}

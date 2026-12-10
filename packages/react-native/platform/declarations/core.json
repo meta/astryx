@@ -1,0 +1,228 @@
+{
+  "$schema": "./schema.json",
+  "schemaVersion": 1,
+  "capability": "core",
+  "summary": "Always on: storage, secure storage, files, network and cookies, permissions, client identity, haptics, clipboard, symbols, material and glass, the gesture views, the safe area, appearance, accessibility settings, platform info.",
+  "testing": [
+    {
+      "interface": {
+        "entry": ".",
+        "name": "CoreCapabilityModule"
+      },
+      "double": {
+        "entry": "./testing",
+        "name": "mockCoreCapability"
+      },
+      "contract": {
+        "entry": "./testing",
+        "name": "describeCoreContract"
+      }
+    },
+    {
+      "interface": {
+        "entry": "./storage",
+        "name": "StorageCapabilityModule"
+      },
+      "double": {
+        "entry": "./testing",
+        "name": "mockStorageCapability"
+      },
+      "contract": {
+        "entry": "./testing",
+        "name": "describeStorageContract"
+      }
+    },
+    {
+      "interface": {
+        "entry": "./network",
+        "name": "NetworkCapabilityModule"
+      },
+      "double": {
+        "entry": "./testing",
+        "name": "mockNetworkCapability"
+      },
+      "contract": {
+        "entry": "./testing",
+        "name": "describeNetworkContract"
+      }
+    },
+    {
+      "interface": {
+        "entry": "./updates",
+        "name": "UpdatesCapabilityModule"
+      },
+      "double": {
+        "entry": "./testing",
+        "name": "mockUpdatesCapability"
+      },
+      "contract": {
+        "entry": "./testing",
+        "name": "describeUpdatesContract"
+      }
+    }
+  ],
+  "ios": {
+    "frameworks": [
+      "AVFoundation",
+      "ImageIO",
+      "PhotosUI",
+      "UniformTypeIdentifiers",
+      "Security",
+      "Network",
+      "LocalAuthentication",
+      "Accessibility",
+      "MetricKit"
+    ],
+    "usageStrings": [],
+    "backgroundModes": [],
+    "infoPlist": [
+      {
+        "key": "AstryxAppRuntimeClientIdentity",
+        "value": false,
+        "owner": "app",
+        "note": "The app runtime presents the app's client identity."
+      },
+      {
+        "key": "AstryxCrashReports",
+        "value": false,
+        "owner": "app",
+        "note": "Keep the app's own crash reports on the device (MetricKit, uncaught exceptions, fatal signals)."
+      },
+      {
+        "key": "AstryxDailyMetrics",
+        "value": false,
+        "owner": "app",
+        "note": "Keep MetricKit's daily payload on the device (AstryxDailyMetrics.latest()): the platform's own MXMetricManager subscriber is added only with this true."
+      },
+      {
+        "key": "AstryxCrashReportsTestTrigger",
+        "value": false,
+        "owner": "app",
+        "profileOnly": true,
+        "note": "crashReports.crashForTest(kind) crashes the app on purpose only with this true: a test build's key, set only in a shell profile (e.g. `testing`), never in the base manifest or a shipped build."
+      },
+      {
+        "key": "AstryxBackup",
+        "value": "system",
+        "option": "shell.ios.backup",
+        "owner": "shell",
+        "note": "What iOS may back up of the app's data: `system` (absent: the system's defaults) or `none` (the start pass excludes Documents and Library from backup; Caches never is). Written by the shell generator from `astryx.shell.ios.backup`."
+      },
+      {
+        "key": "AstryxHTTPCache",
+        "value": "disk",
+        "option": "shell.ios.httpCache",
+        "owner": "shell",
+        "note": "Where the app's HTTP responses may be cached: `disk` (absent: the app runtime's own URL cache, in memory and on disk under Caches) or `memory` (that cache is memory-only, as ephemeral sessions have; an earlier launch's disk store is emptied). NSURLCache.sharedURLCache stays the app's either way. Written by the shell generator from `astryx.shell.ios.httpCache`; docs/architecture/http-cache-policy.md."
+      },
+      {
+        "key": "AstryxAppearanceLaunchLinkParameter",
+        "value": "off",
+        "option": "appearance.launchLinkParameter",
+        "owner": "plugin",
+        "note": "Absent: off. The name of the URL query parameter whose `light` / `dark` / `system`, on a link with one of the app's own URL schemes, is applied for this run only (AstryxAppearance: before the first scene window is shown for a cold link, at once for a warm one; nothing saved). Written only through the option; without it the app's own entry stays."
+      }
+    ],
+    "privacy": {
+      "accessedApiTypes": [
+        {
+          "category": "NSPrivacyAccessedAPICategoryFileTimestamp",
+          "reasons": [
+            "C617.1"
+          ],
+          "note": "Files inside the app container only: the file picker reads a picked file size with FileManager.attributesOfItem on the copy it made (ios/filePicker); AstryxFiles marks a cache file used by setting NSFileModificationDate and reads NSURLContentModificationDateKey to list and evict its own cache (ios/files)."
+        },
+        {
+          "category": "NSPrivacyAccessedAPICategoryDiskSpace",
+          "reasons": [
+            "E174.1"
+          ],
+          "note": "AstryxStorage getInfo reads the volume capacity for important usage (ios/storage), so an app can tell whether a value will fit before it writes it; the platform sends nothing off the device.",
+          "appReasons": [
+            {
+              "reason": "85F4.1",
+              "option": "displaysAvailableBytes",
+              "note": "The app shows info().availableBytes to the person (a storage lab, a settings row): display is 85F4.1, which E174.1 (the write-space check) does not cover. Neither code allows the value to leave the device: an app that sends it in a report has no code to declare and must not."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "android": {
+    "libraries": [
+      "androidx.activity:activity",
+      "androidx.core:core",
+      "androidx.customview:customview",
+      "androidx.webkit:webkit"
+    ],
+    "permissions": [
+      {
+        "name": "android.permission.ACCESS_NETWORK_STATE",
+        "owner": "plugin",
+        "note": "AstryxNetwork's state; without it the module answers `unavailable` naming the permission."
+      }
+    ],
+    "components": [
+      "org.astryx.platform.AstryxPlatformInitializer",
+      "org.astryx.platform.identity.AstryxAppRuntimeIdentityInitializer",
+      "org.astryx.platform.storage.AstryxFileProvider",
+      "com.google.android.gms.metadata.ModuleDependencies"
+    ],
+    "features": [],
+    "manifestEntries": [
+      {
+        "kind": "resource",
+        "name": "@bool/astryx_app_runtime_identity",
+        "value": false,
+        "owner": "app",
+        "note": "The app runtime presents the app's client identity."
+      },
+      {
+        "kind": "meta-data",
+        "name": "org.astryx.platform.cleartextPolicy",
+        "on": "application",
+        "value": "on",
+        "option": "android.cleartextPolicy",
+        "owner": "plugin",
+        "note": "Absent means on. `disabled` turns the plain-http policy off for the whole app (all-or-nothing; iOS ATS has per-domain exceptions). Written only through the option: `false` writes `disabled`, `true` writes `on`; without it the app's own entry stays."
+      },
+      {
+        "kind": "configChanges",
+        "name": "fontScale",
+        "on": "MainActivity",
+        "value": "not added",
+        "option": "android.fontScaleInPlace",
+        "owner": "plugin",
+        "note": "Only for an app whose activity relayouts itself on a font-scale change."
+      },
+      {
+        "kind": "meta-data",
+        "name": "org.astryx.platform.imagePipeline",
+        "on": "application",
+        "value": "on",
+        "option": "android.imagePipeline",
+        "owner": "plugin",
+        "note": "Absent means on: the app's image pipeline with the project guard is set up from core (the generated shell's AstryxReactApplication.onCreate, or the Preview capability's initializer before it). `disabled` leaves Fresco to the app (AstryxImagePipeline.config in hand). Written only through the option: `false` writes `disabled`, `true` writes `on`; without it the app's own entry stays."
+      },
+      {
+        "kind": "meta-data",
+        "name": "org.astryx.platform.httpCache",
+        "on": "application",
+        "value": "disk",
+        "option": "shell.android.httpCache",
+        "owner": "shell",
+        "note": "Absent means `disk`: React Native's OkHttp cache (one shared cache for the app's clients) and Fresco's disk caches. `memory`: the app's clients get no OkHttp cache, the platform's image pipeline runs with Fresco's disk caches off, and what an earlier launch left in both is deleted at process start (AstryxPlatformInitializer). Written by the shell generator from `astryx.shell.android.httpCache`; docs/architecture/http-cache-policy.md."
+      },
+      {
+        "kind": "meta-data",
+        "name": "org.astryx.platform.appearance.launchLinkParameter",
+        "on": "application",
+        "value": "off",
+        "option": "appearance.launchLinkParameter",
+        "owner": "plugin",
+        "note": "Absent: off. The name of the URL query parameter whose `light` / `dark` / `system`, on an ACTION_VIEW link one of the app's own intent filters opens, is applied for this run only (AstryxAppearance: in AstryxReactActivity before super.onCreate for a cold link, in onNewIntent for a warm one; AppCompat's default night mode only, nothing saved, never UiModeManager.setApplicationNightMode). Written only through the option; without it the app's own entry stays."
+      }
+    ]
+  }
+}

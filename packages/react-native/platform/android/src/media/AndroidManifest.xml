@@ -1,0 +1,25 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- AstryxVideoView's picture-in-picture window (AstryxPictureInPictureActivity.kt): its own task, so the app's
+             activity is left alone; it finishes when the window closes or is expanded. -->
+        <activity
+            android:name="org.astryx.platform.media.AstryxPictureInPictureActivity"
+            android:configChanges="orientation|screenLayout|screenSize|smallestScreenSize"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:resizeableActivity="true"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+        <!-- The media session service (AstryxAudioService.kt): Now Playing, remote commands, playback in the background. -->
+        <service
+            android:name="org.astryx.platform.media.AstryxAudioService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

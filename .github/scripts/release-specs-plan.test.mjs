@@ -237,6 +237,7 @@ describe('planReleaseSpecs', () => {
 
 describe('the release specs of this repository', () => {
   const listed = execFileSync('git', ['-C', ROOT, 'ls-files'], {
+    maxBuffer: 1 << 28,
     encoding: 'utf8',
   })
     .split('\n')

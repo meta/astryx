@@ -34,7 +34,7 @@ const BROAD_ONLY =
   "steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'";
 // The Build package's contracts skip a Lab-only change too (spec:AST-030
 // FR26); the Node lane runs its scoped share and guards.
-const BROAD_NOT_LAB = `${BROAD_ONLY} && steps.scope.outputs.lab_only != 'true'`;
+const BROAD_NOT_LAB = `${BROAD_ONLY} && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'`;
 
 // The Build package's test directory: an opt-in test there (one that runs only
 // with an `ASTRYX_*=1` switch) must run in test-build, with its switch set.

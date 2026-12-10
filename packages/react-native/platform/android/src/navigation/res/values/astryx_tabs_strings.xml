@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Meta Platforms, Inc. and affiliates. -->
+<!-- The Android tabs host's own words (navigation/tabs/AstryxTabsHostView.kt): the More destination that lists the tabs
+     beyond the bar's (or rail's) destinations, and what TalkBack reads for badges. -->
+<resources>
+    <string name="astryx_tabs_more">More</string>
+    <string name="astryx_tabs_more_badge">a tab under More has a badge</string>
+    <string name="astryx_tabs_badge">%1$s</string>
+    <string name="astryx_tabs_more_row_badge">%1$s, %2$s</string>
+</resources>

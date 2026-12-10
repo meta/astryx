@@ -1,0 +1,1444 @@
+{
+  "about": "Accepted gaps between the components this library draws itself and the operating-system control that plays the same role (UIKit or SwiftUI on iOS, Material 3 on Android). One entry per drawn component and platform. `gaps` lists what the drawn surface does differently from the OS control and is accepted as it stands; `costPerOsRelease` says what must be re-checked when that OS ships a major (`none`: nothing; `visual`: the look against the new control; `behavioural`: motion, gestures, haptics and accessibility against the new control; `api`: the OS gained or changed an API that could close the gap or move the control into the native path). `reviewedAt` is the OS version a reviewed entry was last read against (compared by major: 26.2 and 26.3 are one major); `scripts/check-accepted-gaps.mjs` fails a reviewed entry whose major is older than `osMajors`, a component that no longer exists, a drawn component with a known counterpart and no row, and a stale accepted-gaps.md, and reports the `unreviewed` backlog (`gaps: []`, nothing documented yet). `withoutCounterpart` records, per platform, the components the derivation flags whose role has no OS control, with the reason.",
+  "osMajors": {"ios": "26.2", "android": "16"},
+  "drawnModes": {
+    "default": "the drawn surface is what the component shows unless an app or theme opts into the native control",
+    "fallback": "the drawn surface shows only where the native path cannot (no platform host, a theme or props the OS control cannot show, an explicit drawn presentation)",
+    "always": "there is no native path; the component is always drawn"
+  },
+  "entries": [
+    {
+      "component": "ActionSheet",
+      "platform": "ios",
+      "counterpart": "UIAlertController (action sheet style)",
+      "drawn": "fallback",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/ActionSheet/ActionSheet.tsx", "packages/react-native/src/coverage.json"],
+      "gaps": [
+        {"area": "appearance", "gap": "Without the platform's action-sheet host the choices are a drawn hugging bottom sheet of library buttons, not the system's grouped translucent sheet with its separate Cancel card."},
+        {"area": "behaviour", "gap": "The drawn sheet can be closed from code; the system sheet cannot once shown (the host keeps that difference, so callers see both)."}
+      ]
+    },
+    {
+      "component": "ActionSheet",
+      "platform": "android",
+      "counterpart": "Material 3 modal bottom sheet (list of actions)",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"android": "16"},
+      "sources": ["packages/react-native/src/ActionSheet/ActionSheet.tsx", "packages/react-native/src/coverage.json"],
+      "gaps": [
+        {"area": "appearance", "gap": "One choice is presented as the library's alert dialog; two or more as a drawn modal bottom sheet of buttons. Android has no action-sheet component, so the sheet's rows are Astryx buttons, not Material list items, and carry no icons."}
+      ]
+    },
+    {
+      "component": "AlertDialog",
+      "platform": "ios",
+      "counterpart": "UIAlertController (alert style; SwiftUI alert)",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "behavioural",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/AlertDialog/AlertDialog.tsx", "packages/react-native/src/coverage.json", "docs/research/hig/audit.md"],
+      "gaps": [
+        {"area": "behaviour", "gap": "The action does not close the dialog (the design system's rule, so a loading action can stay open); the system alert dismisses on any button."},
+        {"area": "appearance", "gap": "Astryx's card, type and button looks (variants, a loading action) instead of the system alert's material, centred title and stacked system buttons."},
+        {"area": "behaviour", "gap": "Each button tracks its own press; the system alert (and core) tracks the buttons as one group where the highlight follows the finger."},
+        {"area": "a11y", "gap": "The dialog is not named by its title and description (React Native has no labelled-by relation); the system alert reads its title as the alert's name."}
+      ]
+    },
+    {
+      "component": "AlertDialog",
+      "platform": "android",
+      "counterpart": "Material 3 basic dialog (AlertDialog)",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"android": "16"},
+      "sources": ["packages/react-native/src/AlertDialog/AlertDialog.tsx", "packages/react-native/src/coverage.json"],
+      "gaps": [
+        {"area": "appearance", "gap": "Astryx's card radius, type and buttons (filled variants) instead of the Material dialog's 28 dp container and trailing text buttons."},
+        {"area": "behaviour", "gap": "The action does not close the dialog (the design system's rule); the caller closes it."}
+      ]
+    },
+    {
+      "component": "BarButton",
+      "platform": "ios",
+      "counterpart": "UIBarButtonItem",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "api",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/BarButton/BarButton.tsx"],
+      "gaps": [
+        {"area": "appearance", "gap": "A bar button item exists only inside a bar the system draws; the drawn button imitates the iOS 26 item (a 44 pt or 36 pt glass circle with a 20 pt glyph, a capsule for words) on the library's glass surface. The glass is the platform's glass view where present, else a solid stand-in."},
+        {"area": "behaviour", "gap": "The menu form opens the system menu only where the platform's menu host exists; otherwise the library's drawn popover."}
+      ]
+    },
+    {
+      "component": "BarButton",
+      "platform": "android",
+      "counterpart": "Material 3 top app bar action (icon button)",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"android": "16"},
+      "sources": ["packages/react-native/src/BarButton/BarButton.tsx"],
+      "gaps": [
+        {"area": "appearance", "gap": "Drawn as the top app bar's icon button (48 dp target, 40 dp state layer, 24 dp glyph) from tokens; no Material theme attributes or motion scheme."}
+      ]
+    },
+    {
+      "component": "BarButtonGroup",
+      "platform": "ios",
+      "counterpart": "UIBarButtonItemGroup (iOS 26 shared glass)",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "api",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/BarButtonGroup/BarButtonGroup.tsx"],
+      "gaps": [
+        {"area": "appearance", "gap": "Neighbouring items share one drawn 44 pt glass capsule; the capsules blend in one glass group only where the platform's glass container view exists (iOS 26 UIGlassContainerEffect), else they stand apart."}
+      ]
+    },
+    {
+      "component": "BarTitleCapsule",
+      "platform": "ios",
+      "counterpart": "UINavigationBar title view (Messages' contact title)",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/BarTitleCapsule/BarTitleCapsule.tsx"],
+      "gaps": [
+        {"area": "appearance", "gap": "Messages' contact title is the app's own title view on the system bar; the drawn capsule imitates it (a 36 pt chrome-glass capsule, a 20 pt picture, the bar title's type at its fixed size) on the library's glass surface. The glass is the platform's glass view where present, else the library's material; under Reduce Transparency and Increase Contrast a solid surface with an edge."},
+        {"area": "behaviour", "gap": "No morph from the conversation list's row as the thread opens (Messages grows the title out of the avatar); the capsule appears with the bar."}
+      ]
+    },
+    {
+      "component": "BarTitleCapsule",
+      "platform": "android",
+      "counterpart": "Material 3 top app bar title",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"android": "16"},
+      "sources": ["packages/react-native/src/BarTitleCapsule/BarTitleCapsule.tsx"],
+      "gaps": [
+        {"area": "appearance", "gap": "Material's top app bar title is words only; the drawn row adds the leading picture on a transparent capsule (no glass, no fill) with a 48 dp target, and its words grow with the text size as Material's title does."}
+      ]
+    },
+    {
+      "component": "BottomAccessory",
+      "platform": "ios",
+      "counterpart": "UITabAccessory (iOS 26)",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "api",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/BottomAccessory/BottomAccessory.tsx"],
+      "gaps": [
+        {"area": "appearance", "gap": "A tab accessory belongs to a tab bar controller the system draws; the drawn capsule (48 pt expanded, 44 pt inline) imitates it on the library's glass surface above the drawn tab bar."},
+        {"area": "motion", "gap": "The move between the expanded and inline placements is the library's layout change, not the system's accessory morph."}
+      ]
+    },
+    {
+      "component": "BottomSheet",
+      "platform": "ios",
+      "counterpart": "UISheetPresentationController (system sheet)",
+      "drawn": "fallback",
+      "status": "reviewed",
+      "costPerOsRelease": "behavioural",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/BottomSheet/BottomSheet.shared.tsx", "docs/architecture/upstream-gaps.md", "docs/research/native-sheet-2026-11-05.md", "docs/research/sheet-stack-switch-2026-11-06.md"],
+      "gaps": [
+        {"area": "appearance", "gap": "The drawn sheet imitates the system sheet's look (grabber, page radius, UIKit-style springs, rubber band, scrim tied to position) from tokens: no system material (iOS 26 glass on partial heights), no card effect behind a full-height page sheet, the theme's radius and shadow instead of the system's."},
+        {"area": "motion", "gap": "A covered drawn sheet recedes in place at its own height with a dim; the system tucks a covered sheet behind the new one from the large detent only. The replace handoff runs the design system's sequence (rise, align, fade), not UIKit's presentation."},
+        {"area": "behaviour", "gap": "Drawn sheets share one Modal window on iOS (React Native refuses a second sibling presentation), so a stacked sheet reads every context but its theme at the host's place."}
+      ]
+    },
+    {
+      "component": "BottomSheet",
+      "platform": "android",
+      "counterpart": "Material 3 modal bottom sheet",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"android": "16"},
+      "sources": ["packages/react-native/src/BottomSheet/BottomSheet.shared.tsx", "docs/architecture/upstream-gaps.md"],
+      "gaps": [
+        {"area": "appearance", "gap": "The drawn sheet keeps the iOS sheet's look (grabber, page radius, spring and rubber-band physics) on every platform rather than Material 3's 28 dp top corners and drag handle metrics; it keeps Material's behaviours (drag handle, scrim, back dismisses with the exit motion)."}
+      ]
+    },
+    {
+      "component": "Button",
+      "platform": "ios",
+      "counterpart": "UIButton (UIButton.Configuration filled / tinted / plain)",
+      "drawn": "default",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/Button/Button.tsx", "packages/react-native/src/platform/presentation/controls.ts", "docs/architecture/upstream-gaps.md", "docs/research/hig/audit.md"],
+      "gaps": [
+        {"area": "appearance", "gap": "Astryx shapes, type and fills from tokens instead of the system's filled, tinted and plain configurations; a floating button draws the theme's shadow, not iOS 26 Liquid Glass (the native path takes glass)."},
+        {"area": "motion", "gap": "Press feedback is a 0.98 shrink with the platform overlay; the system button dims its content and plays no scale."},
+        {"area": "appearance", "gap": "Loading and disabled looks are the design system's (a spinner in place of the label, a muted fill), not the system's activity indicator and disabled tint."}
+      ]
+    },
+    {
+      "component": "Button",
+      "platform": "android",
+      "counterpart": "Material 3 Button (filled / tonal / text)",
+      "drawn": "default",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"android": "16"},
+      "sources": ["packages/react-native/src/Button/Button.tsx", "packages/react-native/src/platform/presentation/controls.ts", "docs/architecture/upstream-gaps.md", "docs/research/hig/audit.md"],
+      "gaps": [
+        {"area": "appearance", "gap": "Astryx shapes, type and fills instead of Material 3's full-round filled, tonal and text buttons and their colour roles."},
+        {"area": "motion", "gap": "The press scale never draws on Android (the ripple does); Material 3 has no press scale, so the ripple-only press is the closer feel, by accident of the renderer rather than by rule."}
+      ]
+    },
+    {
+      "component": "ButtonGroup",
+      "platform": "android",
+      "counterpart": "Material 3 button group (connected)",
+      "drawn": "always",
+      "status": "unreviewed",
+      "costPerOsRelease": "visual",
+      "sources": ["packages/react-native/src/ButtonGroup/ButtonGroup.tsx", "docs/research/component-gaps-2026-11-05.md"],
+      "gaps": []
+    },
+    {
+      "component": "Calendar",
+      "platform": "ios",
+      "counterpart": "UICalendarView (single or multiple dates)",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "api",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/Calendar/Calendar.tsx", "docs/research/input-controls-audit-2026-11-06.md"],
+      "gaps": [
+        {"area": "behaviour", "gap": "An inline month grid with range mode, week numbers, outside days and several months at once is beyond the system calendar view (single or multiple dates, no span), so the grid is drawn; the system view could serve single-date mode only."},
+        {"area": "appearance", "gap": "Day discs, weekday heads and the month header are the design system's and fit the width they are given; the system calendar keeps fixed cell sizes and its own type."}
+      ]
+    },
+    {
+      "component": "Calendar",
+      "platform": "android",
+      "counterpart": "Material 3 date picker (calendar view)",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"android": "16"},
+      "sources": ["packages/react-native/src/Calendar/Calendar.tsx", "docs/research/input-controls-audit-2026-11-06.md"],
+      "gaps": [
+        {"area": "appearance", "gap": "The Material date picker is a dialog, not an inline grid; the inline Astryx grid keeps its own header, day discs and range fill and has no Material text-input mode."}
+      ]
+    },
+    {
+      "component": "Card",
+      "platform": "android",
+      "counterpart": "Material 3 Card (elevated / filled / outlined)",
+      "drawn": "always",
+      "status": "unreviewed",
+      "costPerOsRelease": "visual",
+      "sources": ["packages/react-native/src/Card/Card.tsx"],
+      "gaps": []
+    },
+    {
+      "component": "Carousel",
+      "platform": "android",
+      "counterpart": "Material 3 Carousel",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"android": "16"},
+      "sources": ["packages/react-native/src/Carousel/Carousel.tsx", "docs/architecture/upstream-gaps.md"],
+      "gaps": [
+        {"area": "appearance", "gap": "A horizontal scroll view of items sized by the library's rules (auto, peek, shelf, page) with optional page dots; Material's carousel masks items into its multi-browse and hero shapes as they scroll, which the drawn row does not."}
+      ]
+    },
+    {
+      "component": "ChatLayout",
+      "platform": "ios",
+      "counterpart": "UIKit inputAccessoryView (the keyboard-attached input bar iOS 26.2 Messages docks its composer in)",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "behavioural",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/Chat/ChatLayout.tsx", "packages/react-native/src/KeyboardAccessoryView/KeyboardAccessoryView.tsx", "packages/react-native/platform/ios/keyboard/AstryxKeyboardDockView.mm", "packages/react-native/platform/ios/keyboard/AstryxDockSideAnimator.mm"],
+      "gaps": [
+        {"area": "motion", "gap": "restingDockInset's width change after an interactive dismissal dragged fully off screen starts when the keyboard leaves, not at the touch-up. Messages (its composer is the keyboard's input accessory, so the keyboard stays up until the finger lifts) holds the keyboard-up width through the drag and runs the change over ~0.3 s from the touch-up (cloud capture new-348b). The library's dock is not an input accessory: UIKit completes the dismissal and ends the transcript's touch as soon as the keyboard is off screen while the finger still holds (dock trace, cloud capture new-363c: at the width commit the transcript's pan is back to possible, tracking is false and the dock's passive finger counter reads 0), so nothing in the app can see the finger; the change then runs Messages' touch-up spring from that moment (up to ~0.7 s before the finger lifts). Every other path matches: a show or hide moves the width with the keyboard frame for frame, a cancelled drag changes nothing, and a side change that lands while the transcript still has the finger waits for the touch-up."}
+      ]
+    },
+    {
+      "component": "CheckboxInput",
+      "platform": "android",
+      "counterpart": "Material 3 Checkbox",
+      "drawn": "always",
+      "status": "unreviewed",
+      "costPerOsRelease": "visual",
+      "sources": ["packages/react-native/src/CheckboxInput/CheckboxInput.tsx"],
+      "gaps": []
+    },
+    {
+      "component": "Chip",
+      "platform": "android",
+      "counterpart": "Material 3 Chips (filter / assist / suggestion)",
+      "drawn": "always",
+      "status": "unreviewed",
+      "costPerOsRelease": "visual",
+      "sources": ["packages/react-native/src/Chip/Chip.tsx", "docs/research/component-gaps-2026-11-05.md"],
+      "gaps": []
+    },
+    {
+      "component": "ClickableCard",
+      "platform": "android",
+      "counterpart": "Material 3 Card (clickable)",
+      "drawn": "always",
+      "status": "unreviewed",
+      "costPerOsRelease": "visual",
+      "sources": ["packages/react-native/src/ClickableCard/ClickableCard.tsx"],
+      "gaps": []
+    },
+    {
+      "component": "Collapsible",
+      "platform": "ios",
+      "counterpart": "SwiftUI DisclosureGroup",
+      "drawn": "always",
+      "status": "unreviewed",
+      "costPerOsRelease": "visual",
+      "sources": ["packages/react-native/src/Collapsible/Collapsible.tsx", "docs/swiftui-component-style-map/swiftui-component-style-map.json"],
+      "gaps": []
+    },
+    {
+      "component": "ContextMenu",
+      "platform": "ios",
+      "counterpart": "UIContextMenuInteraction (UIMenu)",
+      "drawn": "fallback",
+      "status": "reviewed",
+      "costPerOsRelease": "behavioural",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/ContextMenu/ContextMenu.tsx", "packages/react-native/src/DropdownMenu/internal/presentation.ts", "docs/research/hig/audit.md"],
+      "gaps": [
+        {"area": "motion", "gap": "The drawn menu (no menu host, or rows the system menu cannot describe) opens without the system's lifted preview of the pressed content and its dimmed backdrop."},
+        {"area": "behaviour", "gap": "No press-drag-release selection: the finger lifts, then taps a row. The library reads the long press itself from raw touches."}
+      ]
+    },
+    {
+      "component": "ContextMenu",
+      "platform": "android",
+      "counterpart": "Material 3 Menu (context menu)",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"android": "16"},
+      "sources": ["packages/react-native/src/ContextMenu/ContextMenu.tsx", "packages/react-native/src/DropdownMenu/internal/presentation.ts"],
+      "gaps": [
+        {"area": "appearance", "gap": "The menu is the library's drawn surface (Astryx rows, radius and shadow), not the platform's popup menu; Android has no system menu host in this library."}
+      ]
+    },
+    {
+      "component": "DateInput",
+      "platform": "ios",
+      "counterpart": "UIDatePicker (compact / inline / wheels)",
+      "drawn": "default",
+      "status": "reviewed",
+      "costPerOsRelease": "behavioural",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/DateInput/DateInput.tsx", "packages/react-native/src/Calendar/internal/presentation.ts", "docs/research/input-controls-audit-2026-11-06.md", "docs/architecture/upstream-gaps.md"],
+      "gaps": [
+        {"area": "behaviour", "gap": "Drawn by default: the library's default presentation is adaptive-bottom-sheet (core's is adaptive-native), so the Astryx field and sheet calendar shows unless a theme or the provider opts into the native control or `presentation` asks for it."},
+        {"area": "appearance", "gap": "The drawn surface is a bordered typed field with a calendar glyph that opens the Astryx calendar in a sheet; the system shows a compact pill in the system's date style that opens its own popover calendar."},
+        {"area": "behaviour", "gap": "The drawn field can be empty and typed into with the system keyboard; the system picker always holds a value (the native path draws a placeholder pill for the empty state)."},
+        {"area": "dynamic-type", "gap": "The drawn field scales with the text size through the design system's ramp; the pill follows Dynamic Type with the system's own metrics."}
+      ]
+    },
+    {
+      "component": "DateInput",
+      "platform": "android",
+      "counterpart": "Material 3 date picker (MaterialDatePicker)",
+      "drawn": "default",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"android": "16"},
+      "sources": ["packages/react-native/src/DateInput/DateInput.tsx", "docs/research/input-controls-audit-2026-11-06.md", "docs/architecture/upstream-gaps.md"],
+      "gaps": [
+        {"area": "behaviour", "gap": "Drawn by default: the library's default presentation is adaptive-bottom-sheet (core's is adaptive-native), so the Astryx field and sheet calendar shows unless a theme or the provider opts into the native control or `presentation` asks for it."},
+        {"area": "appearance", "gap": "The drawn surface opens the Astryx calendar in a drawn bottom sheet; the Material picker is a dialog with its own header, calendar and text-input mode, coloured from the app's Material theme (so a theme switched at run time does not reach it)."}
+      ]
+    },
+    {
+      "component": "DateRangeInput",
+      "platform": "ios",
+      "counterpart": "Two UIDatePicker compact pills (the Calendar app's Starts / Ends rows) in a system sheet",
+      "drawn": "default",
+      "status": "reviewed",
+      "costPerOsRelease": "behavioural",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/DateRangeInput/DateRangeInput.tsx", "docs/architecture/upstream-gaps.md", "docs/research/input-controls-audit-2026-11-06.md"],
+      "gaps": [
+        {"area": "behaviour", "gap": "Drawn by default: the library's default presentation is adaptive-bottom-sheet (core's is adaptive-native), so the Astryx range calendar shows unless a theme or the provider opts into the native control or `presentation` asks for it."},
+        {"area": "behaviour", "gap": "iOS has no system range picker. The drawn surface is the Astryx range calendar (both ends on one grid, presets, span limits, non-Gregorian calendars); the native path composes two compact pickers, so presets and limits always keep the drawn calendar."}
+      ]
+    },
+    {
+      "component": "DateRangeInput",
+      "platform": "android",
+      "counterpart": "Material 3 date range picker (MaterialDatePicker range)",
+      "drawn": "default",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"android": "16"},
+      "sources": ["packages/react-native/src/DateRangeInput/DateRangeInput.tsx", "docs/architecture/upstream-gaps.md"],
+      "gaps": [
+        {"area": "behaviour", "gap": "Drawn by default: the library's default presentation is adaptive-bottom-sheet (core's is adaptive-native), so the Astryx range calendar shows unless a theme or the provider opts into the native control or `presentation` asks for it."},
+        {"area": "behaviour", "gap": "Presets, span limits and non-Gregorian calendars keep the drawn Astryx range calendar; the Material range picker shows none of them."},
+        {"area": "appearance", "gap": "The drawn calendar is a bottom sheet with the design system's grid; the Material range picker is a full-screen dialog with scrolling months."}
+      ]
+    },
+    {
+      "component": "DateTimeInput",
+      "platform": "ios",
+      "counterpart": "UIDatePicker (date and time mode)",
+      "drawn": "default",
+      "status": "reviewed",
+      "costPerOsRelease": "behavioural",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/DateTimeInput/DateTimeInput.tsx", "docs/research/input-controls-audit-2026-11-06.md", "docs/architecture/upstream-gaps.md"],
+      "gaps": [
+        {"area": "behaviour", "gap": "Drawn by default: the library's default presentation is adaptive-bottom-sheet (core's is adaptive-native), so the Astryx segments shows unless a theme or the provider opts into the native control or `presentation` asks for it."},
+        {"area": "appearance", "gap": "Two typed segments (date, time) with glyphs instead of the system's single compact control that draws two pills."},
+        {"area": "behaviour", "gap": "Seconds and a time increment the system cannot step by keep the drawn segments; the system picker has neither."}
+      ]
+    },
+    {
+      "component": "DateTimeInput",
+      "platform": "android",
+      "counterpart": "Material 3 date picker then time picker",
+      "drawn": "default",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"android": "16"},
+      "sources": ["packages/react-native/src/DateTimeInput/DateTimeInput.tsx", "docs/architecture/upstream-gaps.md"],
+      "gaps": [
+        {"area": "behaviour", "gap": "Drawn by default: the library's default presentation is adaptive-bottom-sheet (core's is adaptive-native), so the Astryx segments shows unless a theme or the provider opts into the native control or `presentation` asks for it."},
+        {"area": "behaviour", "gap": "The drawn surface edits both parts in place; Android has no combined control, so the native path runs the date dialog then the time dialog and clamps a time outside the bounds."}
+      ]
+    },
+    {
+      "component": "Dialog",
+      "platform": "ios",
+      "counterpart": "System sheet / full-screen cover (UISheetPresentationController, SwiftUI sheet)",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/Dialog/Dialog.tsx", "docs/research/hig/audit.md"],
+      "gaps": [
+        {"area": "appearance", "gap": "A centred drawn card over a scrim inside a transparent system Modal; iOS presents comparable content as a sheet or full-screen cover with the system material and card effect."},
+        {"area": "behaviour", "gap": "An informational dialog dismisses on a scrim tap, Android back or the screen reader's escape; a system sheet dismisses by a swipe down, which the drawn card has no gesture for."}
+      ]
+    },
+    {
+      "component": "Dialog",
+      "platform": "android",
+      "counterpart": "Material 3 dialog (basic / full-screen)",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"android": "16"},
+      "sources": ["packages/react-native/src/Dialog/Dialog.tsx"],
+      "gaps": [
+        {"area": "appearance", "gap": "The design system's card radius, inset and type instead of the Material dialog's 28 dp container and headline/body roles; the full-screen variant slides up like Material's but keeps Astryx chrome."}
+      ]
+    },
+    {
+      "component": "Divider",
+      "platform": "android",
+      "counterpart": "Material 3 Divider",
+      "drawn": "always",
+      "status": "unreviewed",
+      "costPerOsRelease": "none",
+      "sources": ["packages/react-native/src/Divider/Divider.tsx"],
+      "gaps": []
+    },
+    {
+      "component": "DockedBar",
+      "platform": "ios",
+      "counterpart": "UITabAccessory (iOS 26)",
+      "drawn": "fallback",
+      "status": "reviewed",
+      "costPerOsRelease": "api",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/DockedBar/DockedBar.tsx"],
+      "gaps": [
+        {"area": "appearance", "gap": "Where the navigation tier's native tabs are absent the floating bar is drawn (inset, container radius, medium shadow, surface material) instead of the system tab accessory's glass."}
+      ]
+    },
+    {
+      "component": "Drawer",
+      "platform": "android",
+      "counterpart": "Material 3 modal navigation drawer / side sheet",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"android": "16"},
+      "sources": ["packages/react-native/src/Drawer/Drawer.tsx", "docs/research/hig/audit.md"],
+      "gaps": [
+        {"area": "appearance", "gap": "A drawn panel slid in over a scrim inside a system Modal, with the design system's width budget (400 dp; below 640 dp the window less a 56 dp reveal); Material's drawer is 360 dp with its own container shape and the side sheet has a header and divider."}
+      ]
+    },
+    {
+      "component": "DropdownMenu",
+      "platform": "ios",
+      "counterpart": "UIMenu (pull-down button)",
+      "drawn": "fallback",
+      "status": "reviewed",
+      "costPerOsRelease": "behavioural",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/DropdownMenu/DropdownMenu.tsx", "packages/react-native/src/DropdownMenu/internal/presentation.ts", "docs/research/native-overlays-2026-11-05.md"],
+      "gaps": [
+        {"area": "appearance", "gap": "A menu with a React header or footer, rows the system menu cannot describe as data, or no menu host draws the library's anchored popover (Astryx rows, radius, shadow) instead of the system menu's material and row metrics."},
+        {"area": "motion", "gap": "The drawn menu fades and scales from its anchor on the theme's motion; the system menu's spring, dimming and scroll-into-view are UIKit's only on the native path."}
+      ]
+    },
+    {
+      "component": "DropdownMenu",
+      "platform": "android",
+      "counterpart": "Material 3 Menu (dropdown)",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"android": "16"},
+      "sources": ["packages/react-native/src/DropdownMenu/DropdownMenu.tsx", "packages/react-native/src/DropdownMenu/internal/presentation.ts", "docs/architecture/upstream-gaps.md"],
+      "gaps": [
+        {"area": "appearance", "gap": "Android has no system menu host in this library: every menu is the drawn anchored surface, or a bottom sheet on a compact window, instead of Material's elevated dropdown menu."}
+      ]
+    },
+    {
+      "component": "EmptyState",
+      "platform": "ios",
+      "counterpart": "UIContentUnavailableConfiguration (SwiftUI ContentUnavailableView, iOS 17)",
+      "drawn": "always",
+      "status": "unreviewed",
+      "costPerOsRelease": "visual",
+      "sources": ["packages/react-native/src/EmptyState/EmptyState.tsx"],
+      "gaps": []
+    },
+    {
+      "component": "FloatingHeader",
+      "platform": "ios",
+      "counterpart": "UINavigationBar (large title)",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "behavioural",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/FloatingHeader/FloatingHeader.tsx"],
+      "gaps": [
+        {"area": "motion", "gap": "The system's large title collapses into a bar with a background and keeps its buttons in place; this header has no bar and morphs its controls as the content scrolls (every motion an interpolation of the scroll offset)."},
+        {"area": "appearance", "gap": "With the platform's glass view (iOS 26) each part's glass reshapes natively between its rest and collapsed frames; without it the drawn glass moves by transforms and fades, and the collapsed title pill fades in at its collapsed width."}
+      ]
+    },
+    {
+      "component": "FloatingHeader",
+      "platform": "android",
+      "counterpart": "Material 3 large top app bar (collapsing)",
+      "drawn": "always",
+      "status": "unreviewed",
+      "costPerOsRelease": "visual",
+      "sources": ["packages/react-native/src/FloatingHeader/FloatingHeader.tsx"],
+      "gaps": []
+    },
+    {
+      "component": "FloatingTabBar",
+      "platform": "ios",
+      "counterpart": "UITabBar (iOS 26 floating tab bar)",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "api",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/FloatingTabBar/FloatingTabBar.tsx"],
+      "gaps": [
+        {"area": "appearance", "gap": "A 62 pt glass pill of tabs with a separate accessory circle beside it, which the system bar cannot hold; the glass is the platform's glass view and container where present, else a solid stand-in."},
+        {"area": "behaviour", "gap": "The bar never minimizes on scroll (the system bar does); a badge may be a dot or a count where the system badges with text only."}
+      ]
+    },
+    {
+      "component": "FloatingTabBar",
+      "platform": "android",
+      "counterpart": "Material 3 Navigation bar",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"android": "16"},
+      "sources": ["packages/react-native/src/FloatingTabBar/FloatingTabBar.tsx"],
+      "gaps": [
+        {"area": "appearance", "gap": "Drawn as the navigation bar pattern (equal tabs, the selected glyph in a neutral active indicator) with the accessory as a floating action button above its end; no Material theme attributes."}
+      ]
+    },
+    {
+      "component": "AppHeader",
+      "platform": "ios",
+      "counterpart": "UINavigationBar",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "api",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/AppHeader/AppHeader.tsx"],
+      "gaps": [
+        {"area": "appearance", "gap": "The system bar is the navigator's to draw and takes only its own items; this header is drawn with the library's parts on the platform's glass and asks the platform for the scroll edge effect (a drawn page-colour band where that view is absent)."},
+        {"area": "motion", "gap": "Scroll-linked motion (the large title rising away, the bar title fading in, the search capsule reshaping) is the library's interpolation of the scroll offset; under Reduce Motion each part swaps halfway."}
+      ]
+    },
+    {
+      "component": "AppHeader",
+      "platform": "android",
+      "counterpart": "Material 3 top app bar",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"android": "16"},
+      "sources": ["packages/react-native/src/AppHeader/AppHeader.tsx"],
+      "gaps": [
+        {"area": "appearance", "gap": "Drawn as the top app bar pattern (64 dp; large: an 88 dp expanded row collapsing with the scroll; the container turns muted once content passes under) from tokens, not the Material component."}
+      ]
+    },
+    {
+      "component": "IconBadge",
+      "platform": "ios",
+      "counterpart": "UITabBarItem badge",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "none",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/IconBadge/IconBadge.tsx"],
+      "gaps": [
+        {"area": "appearance", "gap": "The system badge is bound to its own bar item; this badge is drawn on any anchor (icon, avatar, tab glyph) with a ring, a dot form and a capped count."}
+      ]
+    },
+    {
+      "component": "IconBadge",
+      "platform": "android",
+      "counterpart": "Material 3 Badge (BadgedBox)",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "none",
+      "reviewedAt": {"android": "16"},
+      "sources": ["packages/react-native/src/IconBadge/IconBadge.tsx"],
+      "gaps": [
+        {"area": "appearance", "gap": "Material's badge is bound to its own bars; this badge is drawn on any anchor with a ring, a dot form and a capped count."}
+      ]
+    },
+    {
+      "component": "IconButton",
+      "platform": "ios",
+      "counterpart": "UIButton (plain or filled configuration with an image)",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/IconButton/IconButton.tsx", "packages/react-native/src/IconButton/IconButton.styles.ts", "packages/react-native/src/Button/Button.tsx", "docs/architecture/upstream-gaps.md", "docs/research/hig/audit.md"],
+      "gaps": [
+        {"area": "appearance", "gap": "Square or circle, fill and glyph from tokens (Button's engine) instead of the system's plain or filled image button; the floating glass form is opt-in (`surface=\"glass\"`: a circle at least the 44 pt target, 48 pt at xl, on the platform's glass material) rather than the system's default for a bar button."},
+        {"area": "motion", "gap": "Press feedback is Button's 0.98 shrink with the platform overlay; the system button dims its image and plays no scale."}
+      ]
+    },
+    {
+      "component": "IconButton",
+      "platform": "android",
+      "counterpart": "Material 3 icon button (standard / filled / tonal / outlined)",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"android": "16"},
+      "sources": ["packages/react-native/src/IconButton/IconButton.tsx", "packages/react-native/src/IconButton/IconButton.styles.ts", "docs/research/hig/audit.md"],
+      "gaps": [
+        {"area": "appearance", "gap": "Square sizes and fills from tokens instead of Material's 40 dp state layer in a 48 dp target with its colour roles; the ripple is the platform's, the press scale never draws on Android (Material has none)."}
+      ]
+    },
+    {
+      "component": "Item",
+      "platform": "ios",
+      "counterpart": "UITableViewCell / UICollectionViewListCell (swipe actions)",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "behavioural",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/Item/Item.tsx", "docs/architecture/upstream-gaps.md", "docs/research/hig/audit.md"],
+      "gaps": [
+        {"area": "behaviour", "gap": "Swipe actions run on the platform's UI-thread swipe row where the controls capability is installed and on a drawn responder otherwise; outside a system list the row cannot take the system's own swipe configuration."},
+        {"area": "behaviour", "gap": "A row press cancels when the finger travels past the slop (the library owns that rule); the system cell unhighlights only when the scroll view starts panning."}
+      ]
+    },
+    {
+      "component": "Item",
+      "platform": "android",
+      "counterpart": "Material 3 list item",
+      "drawn": "always",
+      "status": "unreviewed",
+      "costPerOsRelease": "visual",
+      "sources": ["packages/react-native/src/Item/Item.tsx"],
+      "gaps": []
+    },
+    {
+      "component": "List",
+      "platform": "ios",
+      "counterpart": "UITableView / UICollectionView list layout",
+      "drawn": "always",
+      "status": "unreviewed",
+      "costPerOsRelease": "visual",
+      "sources": ["packages/react-native/src/List/List.tsx", "docs/swiftui-component-style-map/swiftui-component-style-map.json"],
+      "gaps": []
+    },
+    {
+      "component": "List",
+      "platform": "android",
+      "counterpart": "Material 3 Lists",
+      "drawn": "always",
+      "status": "unreviewed",
+      "costPerOsRelease": "visual",
+      "sources": ["packages/react-native/src/List/List.tsx"],
+      "gaps": []
+    },
+    {
+      "component": "MobileNav",
+      "platform": "android",
+      "counterpart": "Material 3 modal navigation drawer",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"android": "16"},
+      "sources": ["packages/react-native/src/MobileNav/MobileNav.tsx", "docs/research/hig/audit.md"],
+      "gaps": [
+        {"area": "appearance", "gap": "Drawer's panel (the design system's width rule and rows) rather than Material's 360 dp drawer with active-indicator items."}
+      ]
+    },
+    {
+      "component": "MoreMenu",
+      "platform": "ios",
+      "counterpart": "UIMenu (pull-down from an icon button)",
+      "drawn": "fallback",
+      "status": "reviewed",
+      "costPerOsRelease": "behavioural",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/MoreMenu/MoreMenu.tsx", "packages/react-native/src/DropdownMenu/internal/presentation.ts"],
+      "gaps": [
+        {"area": "appearance", "gap": "As DropdownMenu: without a menu host, or with rows the system menu cannot describe, the library's drawn popover opens from the icon button instead of the system menu."}
+      ]
+    },
+    {
+      "component": "MoreMenu",
+      "platform": "android",
+      "counterpart": "Material 3 Menu (overflow)",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"android": "16"},
+      "sources": ["packages/react-native/src/MoreMenu/MoreMenu.tsx", "packages/react-native/src/DropdownMenu/internal/presentation.ts"],
+      "gaps": [
+        {"area": "appearance", "gap": "As DropdownMenu: the drawn anchored surface, or a bottom sheet on a compact window, instead of Material's overflow menu."}
+      ]
+    },
+    {
+      "component": "NavHeadingMenu",
+      "platform": "ios",
+      "counterpart": "UIMenu (pull-down from a heading)",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/NavMenu/NavHeadingMenu.tsx"],
+      "gaps": [
+        {"area": "appearance", "gap": "The rows are the library's drawn menu rows in the heading's popover or sheet, never the system menu: the heading menus do not take the system-menu host."}
+      ]
+    },
+    {
+      "component": "NavHeadingMenu",
+      "platform": "android",
+      "counterpart": "Material 3 Menu (dropdown)",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"android": "16"},
+      "sources": ["packages/react-native/src/NavMenu/NavHeadingMenu.tsx"],
+      "gaps": [
+        {"area": "appearance", "gap": "Drawn menu rows in the library's popover or a bottom sheet instead of Material's elevated dropdown menu."}
+      ]
+    },
+    {
+      "component": "PageDots",
+      "platform": "ios",
+      "counterpart": "UIPageControl",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/Pager/PageDots.tsx"],
+      "gaps": [
+        {"area": "motion", "gap": "The long dot grows over the theme's fast duration on the JavaScript driver (at once under Reduce Motion); the system control swaps its current indicator with its own animation."},
+        {"area": "behaviour", "gap": "A press on the row is the press surface (one adjustable element); the system control's taps on either half step the page and it can scrub continuously."}
+      ]
+    },
+    {
+      "component": "Pagination",
+      "platform": "ios",
+      "counterpart": "UIPageControl (the dots variant)",
+      "drawn": "always",
+      "status": "unreviewed",
+      "costPerOsRelease": "visual",
+      "sources": ["packages/react-native/src/Pagination/Pagination.tsx"],
+      "gaps": []
+    },
+    {
+      "component": "Popover",
+      "platform": "ios",
+      "counterpart": "UIPopoverPresentationController (SwiftUI popover)",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "behavioural",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/Popover/Popover.tsx", "packages/react-native/src/Popover/Popover.styles.ts", "docs/architecture/upstream-gaps.md", "docs/research/hig/audit.md"],
+      "gaps": [
+        {"area": "appearance", "gap": "The anchored surface floats in the library's layer, not in a system popover: no system material, arrow or dimming."},
+        {"area": "behaviour", "gap": "On a compact window (under 768 by 500 dp) the adaptive presentation is the library's bottom sheet; the system adapts a popover to a full-screen or sheet presentation on its own rules."}
+      ]
+    },
+    {
+      "component": "ProgressBar",
+      "platform": "ios",
+      "counterpart": "UIProgressView",
+      "drawn": "always",
+      "status": "unreviewed",
+      "costPerOsRelease": "visual",
+      "sources": ["packages/react-native/src/ProgressBar/ProgressBar.tsx", "docs/swiftui-component-style-map/swiftui-component-style-map.json"],
+      "gaps": []
+    },
+    {
+      "component": "ProgressBar",
+      "platform": "android",
+      "counterpart": "Material 3 linear progress indicator",
+      "drawn": "always",
+      "status": "unreviewed",
+      "costPerOsRelease": "visual",
+      "sources": ["packages/react-native/src/ProgressBar/ProgressBar.tsx"],
+      "gaps": []
+    },
+    {
+      "component": "RadioList",
+      "platform": "android",
+      "counterpart": "Material 3 Radio button",
+      "drawn": "always",
+      "status": "unreviewed",
+      "costPerOsRelease": "visual",
+      "sources": ["packages/react-native/src/RadioList/RadioList.tsx"],
+      "gaps": []
+    },
+    {
+      "component": "SearchBar",
+      "platform": "ios",
+      "counterpart": "UISearchBar / UISearchTextField (iOS 26 search in the bar)",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "api",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/SearchBar/SearchBar.tsx"],
+      "gaps": [
+        {"area": "appearance", "gap": "A 44 pt glass capsule that collapses into a circle, drawn on the library's glass; the system search field exists only in a bar the system draws (or as a plain field with no glass and no collapse). The text itself is React Native's text input."},
+        {"area": "motion", "gap": "The collapse reshapes the platform's glass view where present; otherwise the capsule fades out as the circle fades in."}
+      ]
+    },
+    {
+      "component": "SearchBar",
+      "platform": "android",
+      "counterpart": "Material 3 Search bar",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"android": "16"},
+      "sources": ["packages/react-native/src/SearchBar/SearchBar.tsx"],
+      "gaps": [
+        {"area": "appearance", "gap": "Drawn as the search bar pattern (56 dp muted capsule; collapsed, a 48 dp icon button); no Material search view with its docked results."}
+      ]
+    },
+    {
+      "component": "SearchField",
+      "platform": "ios",
+      "counterpart": "UISearchTextField",
+      "drawn": "always",
+      "status": "unreviewed",
+      "costPerOsRelease": "visual",
+      "sources": ["packages/react-native/src/SearchField/SearchField.tsx"],
+      "gaps": []
+    },
+    {
+      "component": "SearchField",
+      "platform": "android",
+      "counterpart": "Material 3 Search bar (field form)",
+      "drawn": "always",
+      "status": "unreviewed",
+      "costPerOsRelease": "visual",
+      "sources": ["packages/react-native/src/SearchField/SearchField.tsx"],
+      "gaps": []
+    },
+    {
+      "component": "SearchInput",
+      "platform": "ios",
+      "counterpart": "UISearchTextField",
+      "drawn": "default",
+      "status": "unreviewed",
+      "costPerOsRelease": "visual",
+      "sources": ["packages/react-native/src/SearchInput/SearchInput.tsx", "packages/react-native/src/SearchField/internal/SearchBox.tsx"],
+      "gaps": []
+    },
+    {
+      "component": "SearchInput",
+      "platform": "android",
+      "counterpart": "Material 3 Search bar (field form)",
+      "drawn": "default",
+      "status": "unreviewed",
+      "costPerOsRelease": "visual",
+      "sources": ["packages/react-native/src/SearchInput/SearchInput.tsx", "packages/react-native/src/SearchField/internal/SearchBox.tsx"],
+      "gaps": []
+    },
+    {
+      "component": "SegmentedControl",
+      "platform": "ios",
+      "counterpart": "UISegmentedControl",
+      "drawn": "default",
+      "status": "reviewed",
+      "costPerOsRelease": "behavioural",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/SegmentedControl/SegmentedControl.tsx", "packages/react-native/platform/src/controls/NativeSegmentedControl.tsx", "packages/react-native/platform/ios/controls/AstryxSegmentedControl.mm", "packages/react-native/src/platform/presentation/controls.ts", "packages/react-native/src/coverage.json", "docs/research/input-controls-audit-2026-11-06.md"],
+      "gaps": [
+        {"area": "appearance", "gap": "Drawn by default (track, raised pill and type from tokens). UISegmentedControl draws only under a native opt-in (a theme that prefers platform controls, iOS Default, or the provider's nativePresentation), below AX1, while its titles fit, and without a disabled reason."},
+        {"area": "motion", "gap": "The drawn selection moves at once; the system control slides its selected segment (the native path is UIKit's)."},
+        {"area": "behaviour", "gap": "On the drawn control, dragging the selected segment to another one does not carry the selection; a tap selects."},
+        {"area": "a11y", "gap": "Drawn: each segment is its own screen-reader element (a radio in a group); the system control reads as one element with the selected segment's position."},
+        {"area": "dynamic-type", "gap": "At AX1 and up, or whenever a title would not fit, the drawn control is used and segments that do not fit wrap onto a new row; the system control keeps 13 pt titles in one row (its Large Content Viewer serves large text) and cuts a scaled title."}
+      ]
+    },
+    {
+      "component": "SegmentedControl",
+      "platform": "android",
+      "counterpart": "Material 3 Segmented button",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"android": "16"},
+      "sources": ["packages/react-native/src/SegmentedControl/SegmentedControl.tsx", "docs/research/input-controls-audit-2026-11-06.md"],
+      "gaps": [
+        {"area": "appearance", "gap": "Material's segmented buttons are an outlined row of equal buttons with a check on the selected one; the drawn control keeps the design system's muted track and raised pill, which is closer to the web control than to Material."},
+        {"area": "motion", "gap": "The selection moves at once (Material animates the selected container)."}
+      ]
+    },
+    {
+      "component": "SelectableCard",
+      "platform": "android",
+      "counterpart": "Material 3 Card (selectable)",
+      "drawn": "always",
+      "status": "unreviewed",
+      "costPerOsRelease": "visual",
+      "sources": ["packages/react-native/src/SelectableCard/SelectableCard.tsx"],
+      "gaps": []
+    },
+    {
+      "component": "Selector",
+      "platform": "ios",
+      "counterpart": "UIMenu (pop-up button)",
+      "drawn": "fallback",
+      "status": "reviewed",
+      "costPerOsRelease": "behavioural",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/Selector/Selector.shared.tsx", "docs/research/native-overlays-2026-11-05.md", "docs/research/hig/audit.md"],
+      "gaps": [
+        {"area": "appearance", "gap": "Only a short plain list (no search, no clear button, not loading) under an iOS menu style opens as the system menu; longer, searchable or clearable lists, and the default style, open the drawn anchored panel or a bottom sheet instead of the system pop-up menu."}
+      ]
+    },
+    {
+      "component": "Selector",
+      "platform": "android",
+      "counterpart": "Material 3 exposed dropdown menu",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"android": "16"},
+      "sources": ["packages/react-native/src/Selector/Selector.shared.tsx"],
+      "gaps": [
+        {"area": "appearance", "gap": "The control box is the design system's field with a chevron and the options a drawn anchored panel or a bottom sheet (menu style); Material's exposed dropdown is a text field with an anchored menu."}
+      ]
+    },
+    {
+      "component": "SideNav",
+      "platform": "ios",
+      "counterpart": "UISplitViewController sidebar (SwiftUI NavigationSplitView)",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/SideNav/SideNav.tsx", "docs/architecture/upstream-gaps.md"],
+      "gaps": [
+        {"area": "appearance", "gap": "A fixed 260 dp column (the web default) with a collapsible icon rail, drawn with the design system's rows; the system sidebar is a navigation container with its own column width, material and selection rows."}
+      ]
+    },
+    {
+      "component": "SideNav",
+      "platform": "android",
+      "counterpart": "Material 3 Navigation drawer / Navigation rail",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"android": "16"},
+      "sources": ["packages/react-native/src/SideNav/SideNav.tsx", "docs/architecture/upstream-gaps.md"],
+      "gaps": [
+        {"area": "appearance", "gap": "The collapsed rail and the expanded column are the design system's (260 dp, Astryx rows and hairlines), not Material's 80 dp rail with active indicators or its 360 dp drawer."}
+      ]
+    },
+    {
+      "component": "Slider",
+      "platform": "ios",
+      "counterpart": "UISlider",
+      "drawn": "default",
+      "status": "reviewed",
+      "costPerOsRelease": "api",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/Slider/Slider.tsx", "packages/react-native/platform/src/controls/NativeSlider.tsx", "packages/react-native/platform/ios/controls/AstryxNativeSlider.mm", "packages/react-native/src/platform/presentation/controls.ts", "packages/react-native/src/coverage.json", "docs/research/input-controls-audit-2026-11-06.md"],
+      "gaps": [
+        {"area": "appearance", "gap": "Drawn by default: track, fill, marks and thumb from tokens. UISlider draws only under a native opt-in (a theme that prefers platform controls, iOS Default, or the provider's nativePresentation) and only for the shapes it has: horizontal, no marks, no disabled reason, and the tooltip value only under a platform-preferring theme (where it shows no bubble, as iOS)."},
+        {"area": "motion", "gap": "The drawn thumb moves per responder move and a release does not coast; on the native path the thumb is UIKit's (moving the drawn thumb onto the native drag primitive is a follow-up)."},
+        {"area": "haptics", "gap": "The drawn slider plays only the edge moment at its ends; the native path plays none of its own (UIKit's)."},
+        {"area": "appearance", "gap": "Marks, the vertical orientation, the tooltip bubble under an Astryx-designed theme and a disabled reason keep the drawn slider (UISlider has no marks, no vertical form, no value bubble, no place for the reason)."}
+      ]
+    },
+    {
+      "component": "Slider",
+      "platform": "android",
+      "counterpart": "Material 3 Slider",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"android": "16"},
+      "sources": ["packages/react-native/src/Slider/Slider.tsx", "docs/research/input-controls-audit-2026-11-06.md"],
+      "gaps": [
+        {"area": "appearance", "gap": "Material's slider draws a tall inset track with a gap around a handle bar and tick marks; the drawn control keeps the design system's thin track, round thumb and tooltip value bubble."},
+        {"area": "behaviour", "gap": "Range mode is not offered (the mixed value type has no portable form); Material's range slider is not reachable either way."}
+      ]
+    },
+    {
+      "component": "Spinner",
+      "platform": "ios",
+      "counterpart": "UIActivityIndicatorView",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/Spinner/Spinner.tsx"],
+      "gaps": [
+        {"area": "appearance", "gap": "The system indicator draws its petal wheel in two sizes only; the drawn ring meets the design system's four sizes, arc and shades (border arcs turned on the native driver)."}
+      ]
+    },
+    {
+      "component": "Spinner",
+      "platform": "android",
+      "counterpart": "Material 3 circular progress indicator (indeterminate)",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"android": "16"},
+      "sources": ["packages/react-native/src/Spinner/Spinner.tsx"],
+      "gaps": [
+        {"area": "motion", "gap": "A constant-speed turn of a fixed arc; Material's indeterminate indicator grows and shrinks its arc as it turns."}
+      ]
+    },
+    {
+      "component": "Switch",
+      "platform": "ios",
+      "counterpart": "UISwitch (SwiftUI Toggle)",
+      "drawn": "default",
+      "status": "reviewed",
+      "costPerOsRelease": "behavioural",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/Switch/Switch.shared.tsx", "packages/react-native/src/Switch/Switch.styles.ts", "packages/react-native/src/Switch/internal/drag.ts", "packages/react-native/src/coverage.json", "docs/architecture/upstream-gaps.md", "docs/research/input-controls-audit-2026-11-06.md"],
+      "gaps": [
+        {"area": "appearance", "gap": "Drawn by default: core's track and thumb boxes from tokens (a pill, or square under a theme whose full radius is none). The system switch draws only under a native opt-in (a theme that prefers platform controls, or the provider's nativePresentation) and only where the full radius is a pill."},
+        {"area": "motion", "gap": "The drawn thumb slides at the theme's fast duration (at once under Reduce Motion); the system switch slides on its own curve and widens the thumb while pressed."},
+        {"area": "behaviour", "gap": "The drawn thumb drags as UISwitch's does (it follows the finger; a release past the midpoint or a flick commits, with one change event; a tap and the screen reader's activate toggle as before). The release thresholds are the Material switch's (the midpoint, or 125 dp/s), since UISwitch's are not public, and a drag that starts in the screen-edge back-swipe band yields to the system's back swipe."},
+        {"area": "sizing", "gap": "The drawn track and thumb follow the design system's size steps; the system switch keeps its platform metrics whatever `size` asks."},
+        {"area": "haptics", "gap": "A tap or a drag's commit plays the library's toggle moment through the platform's haptics module where present; the system switch plays its own feedback always."}
+      ]
+    },
+    {
+      "component": "Switch",
+      "platform": "android",
+      "counterpart": "Material 3 Switch",
+      "drawn": "default",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"android": "16"},
+      "sources": ["packages/react-native/src/Switch/Switch.shared.tsx", "packages/react-native/src/Switch/Switch.styles.ts", "packages/react-native/src/Switch/internal/drag.ts", "packages/react-native/src/coverage.json", "docs/research/input-controls-audit-2026-11-06.md"],
+      "gaps": [
+        {"area": "appearance", "gap": "Drawn by default: core's track and thumb boxes from tokens, not Material 3's larger switch with the icon in its handle. Under a native opt-in the system switch React Native provides is the AppCompat switch, not Material 3's."},
+        {"area": "motion", "gap": "The drawn thumb slides at the theme's fast duration (at once under Reduce Motion); Material's handle grows on press and its track recolours with the state layer."},
+        {"area": "behaviour", "gap": "The drawn thumb drags as Material's does (it follows the finger; a release past the midpoint or a 125 dp/s flick commits, with one change event; a tap and the screen reader's activate toggle as before). A drag that starts in the system back-gesture zone at a screen edge yields to the back gesture."}
+      ]
+    },
+    {
+      "component": "TabBar",
+      "platform": "ios",
+      "counterpart": "UITabBar (iOS 26)",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "api",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/TabBar/TabBar.tsx"],
+      "gaps": [
+        {"area": "appearance", "gap": "The system tab bar is a router's to draw and cannot hold a separate accessory circle beside the pill; this bar is drawn on the library's chrome glass (the platform's glass view and container where present, else a solid stand-in)."},
+        {"area": "motion", "gap": "Minimizing follows the screen's scroll through the library's springs; the system bar's minimize is UIKit's. With the platform's glass view the pill's glass springs between layouts; without it the layouts swap."},
+        {"area": "a11y", "gap": "Minimize never runs while a screen reader is on so every tab stays reachable; the system bar exposes its minimized state to the reader itself."}
+      ]
+    },
+    {
+      "component": "TabBar",
+      "platform": "android",
+      "counterpart": "Material 3 Navigation bar",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"android": "16"},
+      "sources": ["packages/react-native/src/TabBar/TabBar.tsx"],
+      "gaps": [
+        {"area": "appearance", "gap": "Drawn as the navigation bar pattern (equal tabs, the selected glyph in a neutral active indicator) with the accessory as a floating action button; minimize slides the bar away on the native driver instead of Material's hide-on-scroll behaviour."}
+      ]
+    },
+    {
+      "component": "TabList",
+      "platform": "ios",
+      "counterpart": "UITabBar (the fill layout with icon tabs) / UISegmentedControl (in-page switching)",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "behavioural",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/TabList/TabList.tsx", "docs/research/hig/audit.md", "docs/research/hig/rules.md"],
+      "gaps": [
+        {"area": "appearance", "gap": "A content tab strip with an accent underline (the Material pattern) on iOS too; the platform switches in-page views with a segmented control and app sections with the tab bar. The fill layout with icon tabs draws a phone tab bar (glyph above a supporting label, accent tint, no underline)."},
+        {"area": "motion", "gap": "The underline slides to the selected tab on the theme's motion and stays still under Reduce Motion; the system controls have no underline."},
+        {"area": "a11y", "gap": "The strip carries no tab-list trait on iOS (React Native maps none); tabs expose their selected state and position."}
+      ]
+    },
+    {
+      "component": "TabList",
+      "platform": "android",
+      "counterpart": "Material 3 Tabs (TabRow)",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"android": "16"},
+      "sources": ["packages/react-native/src/TabList/TabList.tsx"],
+      "gaps": [
+        {"area": "appearance", "gap": "The strip, underline and tab type come from tokens rather than Material's tab row with its primary indicator and scrollable-tabs metrics; an overflowing strip scrolls with no edge fades."}
+      ]
+    },
+    {
+      "component": "TextArea",
+      "platform": "ios",
+      "counterpart": "UITextView",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "behavioural",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/TextArea/TextArea.tsx", "packages/react-native/src/TextArea/TextArea.styles.ts", "packages/react-native/src/Field/Field.styles.ts"],
+      "gaps": [
+        {"area": "dynamic-type", "gap": "React Native's text inputs do not use UIKit's Dynamic Type mechanism: the view's font is a fixed point size times React Native's own text-size multiplier, set from JavaScript, and `adjustsFontForContentSizeCategory` is never set. The text does grow with the setting (React Native re-renders at the new size, and the rows grow with it), but not the UIKit way, so XCUITest's `.dynamicType` audit flags the view once it holds text at accessibility sizes (\"Dynamic Type font sizes are unsupported\" on RCTUITextView; an empty field passes, its placeholder being a separate label). Measured with XCUITest's accessibility audit (`.dynamicType`) on iOS 26.2, 2026-11-10: no issue for an empty TextArea at L and AX-XXXL, one with 12 lines at AX-XXXL. A platform-owned text-input host with a UIFontMetrics-scaled font, which closes it, is planned (no date)."},
+        {"area": "appearance", "gap": "The box is drawn from tokens (border, radius, surface fill, status colours) around the platform's text view, the same field box as TextInput; the system has no bordered multi-line field style to match."},
+        {"area": "sizing", "gap": "The view is `rows` body lines tall (the line height grown with the text size) and scrolls past them, as core's `rows`; it does not grow with its content."}
+      ]
+    },
+    {
+      "component": "TextArea",
+      "platform": "android",
+      "counterpart": "Material 3 text field (multiline)",
+      "drawn": "always",
+      "status": "unreviewed",
+      "costPerOsRelease": "visual",
+      "sources": ["packages/react-native/src/TextArea/TextArea.tsx"],
+      "gaps": []
+    },
+    {
+      "component": "TextInput",
+      "platform": "ios",
+      "counterpart": "UITextField (rounded-rect border style)",
+      "drawn": "default",
+      "status": "reviewed",
+      "costPerOsRelease": "behavioural",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/TextInput/TextInput.shared.tsx", "packages/react-native/src/platform/presentation/controls.ts", "packages/react-native/src/Field/Field.styles.ts", "docs/architecture/upstream-gaps.md", "docs/research/input-controls-audit-2026-11-06.md"],
+      "gaps": [
+        {"area": "appearance", "gap": "The box is drawn from tokens (border, radius, surface fill, status colours) around the platform's text field; the system's bordered field style, focus look and tint are used only on the native path."},
+        {"area": "appearance", "gap": "The clear button is the library's icon button placed in the box; the system field's own clear button (shown while editing) is used only on the native path."},
+        {"area": "sizing", "gap": "A single-line field carries no paragraph line height on iOS because the system field puts all extra leading above the glyphs; the box height is the design system's size step, not the system field's intrinsic height."},
+        {"area": "dynamic-type", "gap": "On the drawn path (the default) the field takes its font the same React Native way as TextArea (a fixed point size times React Native's multiplier, no `adjustsFontForContentSizeCategory`): it grows by re-render, not the UIKit way. The native path (`presentation=\"native\"`, the platform's UITextField) scales with UIKit. The `.dynamicType` audit ran on the multi-line view only (see TextArea); expect the same finding on the drawn path."}
+      ]
+    },
+    {
+      "component": "TextInput",
+      "platform": "android",
+      "counterpart": "Material 3 text field (TextInputLayout, outlined)",
+      "drawn": "default",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"android": "16"},
+      "sources": ["packages/react-native/src/TextInput/TextInput.shared.tsx", "packages/react-native/src/platform/presentation/controls.ts", "docs/architecture/upstream-gaps.md"],
+      "gaps": [
+        {"area": "appearance", "gap": "The label sits above the box and the status message below, in the design system's type; Material's floating label, outline cutout and supporting text are used only on the native path (and there, the label and status stay Astryx's)."},
+        {"area": "appearance", "gap": "No Material state layers or clear-text end icon; the clear button is the library's icon button."}
+      ]
+    },
+    {
+      "component": "TimeInput",
+      "platform": "ios",
+      "counterpart": "UIDatePicker (time mode)",
+      "drawn": "default",
+      "status": "reviewed",
+      "costPerOsRelease": "behavioural",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/TimeInput/TimeInput.tsx", "docs/research/input-controls-audit-2026-11-06.md", "docs/architecture/upstream-gaps.md"],
+      "gaps": [
+        {"area": "behaviour", "gap": "Drawn by default: the library's default presentation is adaptive-bottom-sheet (core's is adaptive-native), so the Astryx typed field shows unless a theme or the provider opts into the native control or `presentation` asks for it."},
+        {"area": "appearance", "gap": "The drawn surface is a typed field with the numbers keyboard; the system control is a compact time pill (or wheels in a sheet). The design system's touch time wheels are not built, so the drawn surface is always the typed field."},
+        {"area": "behaviour", "gap": "Seconds, and an increment the system cannot step by, keep the typed field; the system picker steps by its minute interval only."}
+      ]
+    },
+    {
+      "component": "TimeInput",
+      "platform": "android",
+      "counterpart": "Material 3 time picker (MaterialTimePicker)",
+      "drawn": "default",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"android": "16"},
+      "sources": ["packages/react-native/src/TimeInput/TimeInput.tsx", "docs/architecture/upstream-gaps.md"],
+      "gaps": [
+        {"area": "behaviour", "gap": "Drawn by default: the library's default presentation is adaptive-bottom-sheet (core's is adaptive-native), so the Astryx typed field shows unless a theme or the provider opts into the native control or `presentation` asks for it."},
+        {"area": "behaviour", "gap": "A field with min or max bounds, or an increment other than one minute, keeps the typed field: the Material time picker takes no bounds or step."},
+        {"area": "appearance", "gap": "The typed field is the design system's box; the Material picker is a dial dialog with a keyboard input mode."}
+      ]
+    },
+    {
+      "component": "Toast",
+      "platform": "android",
+      "counterpart": "Material 3 Snackbar",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "behavioural",
+      "reviewedAt": {"android": "16"},
+      "sources": ["packages/react-native/src/Toast/Toast.tsx", "docs/architecture/upstream-gaps.md", "docs/research/hig/audit.md"],
+      "gaps": [
+        {"area": "appearance", "gap": "The card carries the theme, an action and a dismiss button; a snackbar has one action and an optional dismiss icon on the inverse surface."},
+        {"area": "layout", "gap": "Toasts take the layer's toast position (any edge; the default is the bottom end) and several may show at once; a snackbar is one at a time at the bottom centre."},
+        {"area": "behaviour", "gap": "Auto-hide pauses while a finger is on the card; a swipe toward the edge or sideways past the travel or flick threshold dismisses (the snackbar swipes sideways only)."}
+      ]
+    },
+    {
+      "component": "ToggleButton",
+      "platform": "ios",
+      "counterpart": "UIButton toggle (changesSelectionAsPrimaryAction; SwiftUI Toggle with the button style)",
+      "drawn": "always",
+      "status": "unreviewed",
+      "costPerOsRelease": "visual",
+      "sources": ["packages/react-native/src/ToggleButton/ToggleButton.tsx", "docs/swiftui-component-style-map/swiftui-component-style-map.json"],
+      "gaps": []
+    },
+    {
+      "component": "ToggleButton",
+      "platform": "android",
+      "counterpart": "Material 3 toggle icon button / toggle button",
+      "drawn": "always",
+      "status": "unreviewed",
+      "costPerOsRelease": "visual",
+      "sources": ["packages/react-native/src/ToggleButton/ToggleButton.tsx"],
+      "gaps": []
+    },
+    {
+      "component": "ToggleButtonGroup",
+      "platform": "ios",
+      "counterpart": "UISegmentedControl (single-select; no multiple mode)",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/ToggleButton/ToggleButtonGroup.tsx"],
+      "gaps": [
+        {"area": "behaviour", "gap": "The group offers single and multiple selection; the system segmented control is single-select only, so the multiple mode has no system form and both modes draw ToggleButtons in the shared group frame."},
+        {"area": "a11y", "gap": "Members are toggle buttons with a pressed state in a named group; the system control reads as one element with the selected segment's position."}
+      ]
+    },
+    {
+      "component": "ToggleButtonGroup",
+      "platform": "android",
+      "counterpart": "Material 3 segmented buttons (multi-select)",
+      "drawn": "always",
+      "status": "unreviewed",
+      "costPerOsRelease": "visual",
+      "sources": ["packages/react-native/src/ToggleButton/ToggleButtonGroup.tsx"],
+      "gaps": []
+    },
+    {
+      "component": "Token",
+      "platform": "android",
+      "counterpart": "Material 3 input chip",
+      "drawn": "always",
+      "status": "unreviewed",
+      "costPerOsRelease": "visual",
+      "sources": ["packages/react-native/src/Token/Token.tsx"],
+      "gaps": []
+    },
+    {
+      "component": "Tokenizer",
+      "platform": "ios",
+      "counterpart": "UISearchTextField tokens (UISearchToken)",
+      "drawn": "always",
+      "status": "unreviewed",
+      "costPerOsRelease": "visual",
+      "sources": ["packages/react-native/src/Tokenizer/Tokenizer.tsx"],
+      "gaps": []
+    },
+    {
+      "component": "Toolbar",
+      "platform": "ios",
+      "counterpart": "UIToolbar",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/Toolbar/Toolbar.tsx", "docs/architecture/upstream-gaps.md"],
+      "gaps": [
+        {"area": "appearance", "gap": "A plain row of library controls in three aligned slots; the system toolbar carries only its own bar items on its own material. At large text sizes the slots wrap onto their own lines, which the system toolbar never does."}
+      ]
+    },
+    {
+      "component": "Toolbar",
+      "platform": "android",
+      "counterpart": "Material 3 bottom app bar / toolbar",
+      "drawn": "always",
+      "status": "unreviewed",
+      "costPerOsRelease": "visual",
+      "sources": ["packages/react-native/src/Toolbar/Toolbar.tsx"],
+      "gaps": []
+    },
+    {
+      "component": "Tooltip",
+      "platform": "android",
+      "counterpart": "Material 3 plain tooltip",
+      "drawn": "always",
+      "status": "unreviewed",
+      "costPerOsRelease": "visual",
+      "sources": ["packages/react-native/src/Tooltip/Tooltip.tsx"],
+      "gaps": []
+    },
+    {
+      "component": "TopNav",
+      "platform": "ios",
+      "counterpart": "UINavigationBar",
+      "drawn": "always",
+      "status": "unreviewed",
+      "costPerOsRelease": "visual",
+      "sources": ["packages/react-native/src/TopNav/TopNav.tsx"],
+      "gaps": []
+    },
+    {
+      "component": "TopNav",
+      "platform": "android",
+      "counterpart": "Material 3 top app bar",
+      "drawn": "always",
+      "status": "unreviewed",
+      "costPerOsRelease": "visual",
+      "sources": ["packages/react-native/src/TopNav/TopNav.tsx"],
+      "gaps": []
+    },
+    {
+      "component": "TopNavMenu",
+      "platform": "ios",
+      "counterpart": "UIMenu (pull-down from a bar item)",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"ios": "26.2"},
+      "sources": ["packages/react-native/src/TopNav/TopNavMenu.tsx"],
+      "gaps": [
+        {"area": "appearance", "gap": "DropdownMenu's drawn internals under a drawn trigger, never the system menu (the trigger is a navigation item, not a menu button with a host); on a compact window the menu is a bottom sheet."}
+      ]
+    },
+    {
+      "component": "TopNavMenu",
+      "platform": "android",
+      "counterpart": "Material 3 Menu (dropdown)",
+      "drawn": "always",
+      "status": "reviewed",
+      "costPerOsRelease": "visual",
+      "reviewedAt": {"android": "16"},
+      "sources": ["packages/react-native/src/TopNav/TopNavMenu.tsx"],
+      "gaps": [
+        {"area": "appearance", "gap": "DropdownMenu's drawn internals, or a bottom sheet on a compact window, instead of Material's elevated dropdown menu."}
+      ]
+    },
+    {
+      "component": "TreeList",
+      "platform": "ios",
+      "counterpart": "UICollectionView outline (SwiftUI OutlineGroup)",
+      "drawn": "always",
+      "status": "unreviewed",
+      "costPerOsRelease": "visual",
+      "sources": ["packages/react-native/src/TreeList/TreeList.tsx", "docs/swiftui-component-style-map/swiftui-component-style-map.json"],
+      "gaps": []
+    }
+  ],
+  "withoutCounterpart": [
+    {"component": "Badge", "platform": "ios", "reason": "An inline label chip; the system badge is the count dot on tab and bar items (see IconBadge)."},
+    {"component": "Badge", "platform": "android", "reason": "An inline label; Material 3's Badge is the count dot on navigation items (see IconBadge) and its chips are inputs, filters and actions (see Chip and Token)."},
+    {"component": "BarButtonGroup", "platform": "android", "reason": "Material 3 top app bar actions are individual icon buttons; there is no grouped bar item with a shared background."},
+    {"component": "BottomAccessory", "platform": "android", "reason": "Material 3 has no tab-bar accessory; the component draws a card above the navigation bar."},
+    {"component": "ButtonGroup", "platform": "ios", "reason": "UISegmentedControl is a selector, not a group of actions; UIKit has no connected action group."},
+    {"component": "Card", "platform": "ios", "reason": "iOS has no card control; grouped content sits on the system's grouped backgrounds, which are a list style, not a component."},
+    {"component": "Carousel", "platform": "ios", "reason": "iOS has no carousel component; horizontal paging is the scroll view, which the component already uses."},
+    {"component": "ChatLayout", "platform": "android", "reason": "Android has no keyboard-attached input bar control: an app pads its layout by the IME's insets (WindowInsetsAnimation), which the library's Android keyboard dock does on the UI thread; restingDockInset is not applied there (dockInset in both states)."},
+    {"component": "CheckboxIndicator", "platform": "ios", "reason": "iOS has no checkbox control; the indicator is the picture inside an owning control."},
+    {"component": "CheckboxIndicator", "platform": "android", "reason": "The picture only (box, check, indeterminate bar); the Material 3 Checkbox control is compared under CheckboxInput."},
+    {"component": "CheckboxInput", "platform": "ios", "reason": "iOS has no checkbox control (SwiftUI's checkbox toggle style is macOS-only); a toggle row or a checkmark list is the iOS pattern."},
+    {"component": "Chip", "platform": "ios", "reason": "iOS has no chip control; filter and assist chips are a Material pattern."},
+    {"component": "ClickableCard", "platform": "ios", "reason": "iOS has no card control; grouped content sits on the system's grouped backgrounds."},
+    {"component": "Collapsible", "platform": "android", "reason": "Material 3 has no disclosure component; an expandable list is a pattern built from list items."},
+    {"component": "Divider", "platform": "ios", "reason": "UIKit has no divider view (table separators belong to the table); SwiftUI's Divider is a plain hairline with nothing to accept."},
+    {"component": "DockedBar", "platform": "android", "reason": "Android has no persistent bar docked above the navigation bar; Material 3's pattern is drawn."},
+    {"component": "Drawer", "platform": "ios", "reason": "iOS has no side sheet or navigation drawer; a hamburger drawer is a Material pattern (the interaction audit keeps it for Android and web parity)."},
+    {"component": "EmptyState", "platform": "android", "reason": "Material 3 has no empty-state component."},
+    {"component": "FileInput", "platform": "ios", "reason": "The OS has pickers (PHPicker, the document picker), which the component uses as they are through the platform's file picker; it has no file field control to compare the drawn trigger and list with."},
+    {"component": "FileInput", "platform": "android", "reason": "The OS has pickers (the Photo Picker, the open-document intent), used as they are; Material 3 has no file field."},
+    {"component": "LayoutPanel", "platform": "ios", "reason": "A region of the library's Layout; UISplitViewController is a navigation container (SplitView is the library's list-detail frame), not a region inside a screen."},
+    {"component": "LayoutPanel", "platform": "android", "reason": "A region of the library's Layout; Material 3's list-detail pane is a scaffold for a whole screen, not a region inside one."},
+    {"component": "MobileNav", "platform": "ios", "reason": "iOS navigation is tab bars and sidebars; there is no system navigation drawer."},
+    {"component": "NumberInput", "platform": "ios", "reason": "The number keyboard is the native part; UIStepper is a separate plus/minus control, and the design system hides its steppers on touch screens."},
+    {"component": "NumberInput", "platform": "android", "reason": "The numeric keyboard is the native part; Material 3 has no number field or stepper."},
+    {"component": "PageDots", "platform": "android", "reason": "Android has no page control; Material 3 pagers and carousels carry no indicator component."},
+    {"component": "Pager", "platform": "ios", "reason": "The pager is the system scroll view with paging (React Native's ScrollView is UIScrollView); UIPageViewController is a container the component does not imitate."},
+    {"component": "Pager", "platform": "android", "reason": "The pager is the platform's horizontal scroll view with snapping; Compose's HorizontalPager is a container the component does not imitate."},
+    {"component": "Pagination", "platform": "android", "reason": "Material 3 has no pagination component."},
+    {"component": "Popover", "platform": "android", "reason": "Material 3 has no popover; its anchored surfaces are menus and tooltips, and the compact presentation is a sheet."},
+    {"component": "RadioList", "platform": "ios", "reason": "iOS has no radio button; single choice is a checkmark list or an inline picker."},
+    {"component": "Section", "platform": "ios", "reason": "A grouped table section (UITableView inset grouped) is a list row container with its own insets and cannot hold arbitrary content; the component is a content section."},
+    {"component": "Section", "platform": "android", "reason": "A Material list section holds list items only; the component is a content section."},
+    {"component": "SelectableCard", "platform": "ios", "reason": "iOS has no card control; a selectable card is a list-selection pattern on iOS."},
+    {"component": "Stepper", "platform": "ios", "reason": "A progress indicator through ordered steps; UIStepper is a plus/minus value control. The presentation seam lists the name with no host."},
+    {"component": "Stepper", "platform": "android", "reason": "Material 3 has no stepper or progress-steps component."},
+    {"component": "Thumbnail", "platform": "ios", "reason": "No system attachment chip or thumbnail control."},
+    {"component": "Thumbnail", "platform": "android", "reason": "No Material 3 attachment chip or thumbnail component."},
+    {"component": "Toast", "platform": "ios", "reason": "iOS has no toast; the platform prefers in-place status and explicit dismissal. The library draws its toast on iOS too, which the interaction audit records as a deliberate deviation."},
+    {"component": "Token", "platform": "ios", "reason": "iOS has no chip control; token fields are a search-field feature (see Tokenizer)."},
+    {"component": "Tokenizer", "platform": "android", "reason": "Material 3 has no token field; input chips inside a text field are a pattern, not a component."},
+    {"component": "Tooltip", "platform": "ios", "reason": "iOS has no tooltips on touch; UIToolTipInteraction is pointer-only on iPadOS. On touch the words are the accessibility hint."},
+    {"component": "TreeList", "platform": "android", "reason": "Material 3 has no tree or outline component."}
+  ]
+}

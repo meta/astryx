@@ -24,6 +24,7 @@ import {execFileSync} from 'node:child_process';
 // `git ls-files -s` reports the tracked index mode (100644/100755), which is
 // what CI checkouts receive — independent of the local filesystem.
 const lines = execFileSync('git', ['ls-files', '-s', '--', '*.sh'], {
+  maxBuffer: 1 << 28,
   encoding: 'utf-8',
 })
   .split('\n')

@@ -92,6 +92,11 @@ outputs:
       The PR changes only the Lab package (and Changesets): it runs the Lab
       tests and the Storybook build, nothing else (spec:AST-030 FR26).
     value: ${{ steps.scope.outputs.lab_only }}
+  rn_only:
+    description: >-
+      The PR changes only the React Native packages (and Changesets): it runs
+      the React Native lane, nothing else.
+    value: ${{ steps.scope.outputs.rn_only }}
   full_suite:
     description: The import graph cannot scope this change; run every test.
     value: ${{ steps.scope.outputs.full_suite }}
@@ -178,6 +183,7 @@ runs:
             docsite_only: 'false',
             tooling_only: 'false',
             lab_only: 'false',
+            rn_only: 'false',
             full_suite: 'true',
             vitest_full_suite: 'true',
             release_bump: 'false',
@@ -356,7 +362,7 @@ runs:
               touches = String(files.some(f => pattern.test(f.filename) || (f.previous_filename != null && pattern.test(f.previous_filename))));
             }
             // A base whose classifier predates lab_only reports none: false.
-            const specialized = ['spec_only', 'docsite_only', 'tooling_only', 'lab_only'].some(key => classified[key] === 'true');
+            const specialized = ['spec_only', 'docsite_only', 'tooling_only', 'lab_only', 'rn_only'].some(key => classified[key] === 'true');
             // A Lab-only change skips Lab source, but a changed file the job
             // names (an interaction spec) still runs, alone.
             const labOnly =

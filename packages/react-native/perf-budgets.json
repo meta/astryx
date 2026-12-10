@@ -1,0 +1,153 @@
+{
+  "format": "astryx-perf-budgets/1",
+  "notes": [
+    "Budgets for the library's performance marks (packages/react-native/src/platform/performance/marks.ts), per metric and platform, in milliseconds.",
+    "p50Ms / p95Ms bound the nearest-rank percentiles of a scenario run's measures; maxCount bounds how many measures a run may contain (long tasks).",
+    "required: true marks the metrics the Labs scenario produces by design on ios and android; a dump without them fails (astryx.navigation.push/pop join once the nested-stack stage is proven on a simulator; interaction and runtime entries stay optional). A platform whose dumps carry no astryx.* measure at all fails whatever the rows say.",
+    "A metric with fewer than minSamples measures in a dump is reported as no data, and fails only where its platform row says required.",
+    "Calibration: `node scripts/check-perf-budgets.mjs --dump <file> --suggest` prints the values a run supports; the numbers below are provisional until a Release simulator run of the Labs scenario replaces them.",
+    "clocks names the clock each platform's rows are sized on: a dump on another clock fails as not comparable.",
+    "astryx.text.selectable-layout is sized on the Labs Performance large document at 2,000 blocks (a few hundred KB of prose) on a Release simulator build: a selectable run's first render to its first layout at a height was 237 ms there on 2026-11-10 (87 ms at 500 blocks, 1.9 s at 5,000). Optional on every platform: the scenario set does not mount it by design; a dump that carries it is judged against the row.",
+    "astryx.launch.* rows bound the platform's launch measures (platform/src/performance/launch.ts): the first read of a native module's constants on the JavaScript thread, one measure per runtime (pool the dumps of several launches to reach minSamples). The native records are seeded on the main thread at launch, so a read is a lock and a small dictionary: 0.02-0.03 ms on the iPhone 17 simulator (iOS 27, Release, 6 launches); the synchronous main-queue path it replaced took 0.1-2.2 ms there with an idle main thread and depends on how busy the main thread is. The ios rows are set from that run; a value past them means the read fell back to the synchronous path. android rows are provisional (unmeasured).",
+    "astryx.launch.first-frame: the first content frame from React Native's startup start (the host's creation), reported by the app's first screen (the doc app: Components). The ios rows are a tripwire set from the first Release simulator run (iPhone 17, iOS 27, 12 launches: 254-344 ms, p50 ~270 ms) with room for a slower host; a device sets its own numbers. android rows are provisional (unmeasured)."
+  ],
+  "minSamples": 3,
+  "clocks": {
+    "ios": "performance.now",
+    "android": "performance.now"
+  },
+  "metrics": {
+    "astryx.screen.first-content": {
+      "ios": {
+        "p50Ms": 120,
+        "p95Ms": 250,
+        "required": true
+      },
+      "android": {
+        "p50Ms": 160,
+        "p95Ms": 320,
+        "required": true
+      }
+    },
+    "astryx.navigation.push": {
+      "ios": {
+        "p50Ms": 500,
+        "p95Ms": 700
+      },
+      "android": {
+        "p50Ms": 450,
+        "p95Ms": 650
+      }
+    },
+    "astryx.navigation.pop": {
+      "ios": {
+        "p50Ms": 500,
+        "p95Ms": 700
+      },
+      "android": {
+        "p50Ms": 450,
+        "p95Ms": 650
+      }
+    },
+    "astryx.sheet.open": {
+      "ios": {
+        "p50Ms": 550,
+        "p95Ms": 750,
+        "required": true
+      },
+      "android": {
+        "p50Ms": 500,
+        "p95Ms": 700,
+        "required": true
+      }
+    },
+    "astryx.menu.open": {
+      "ios": {
+        "p50Ms": 150,
+        "p95Ms": 300,
+        "required": true
+      },
+      "android": {
+        "p50Ms": 180,
+        "p95Ms": 350,
+        "required": true
+      }
+    },
+    "astryx.popover.open": {
+      "ios": {
+        "p50Ms": 120,
+        "p95Ms": 250,
+        "required": true
+      },
+      "android": {
+        "p50Ms": 150,
+        "p95Ms": 300,
+        "required": true
+      }
+    },
+    "astryx.list.first-rows": {
+      "ios": {
+        "p50Ms": 80,
+        "p95Ms": 160,
+        "required": true
+      },
+      "android": {
+        "p50Ms": 110,
+        "p95Ms": 220,
+        "required": true
+      }
+    },
+    "astryx.text.selectable-layout": {
+      "ios": {
+        "p50Ms": 300,
+        "p95Ms": 600
+      }
+    },
+    "astryx.interaction.tap-to-frame": {
+      "ios": {
+        "p50Ms": 50,
+        "p95Ms": 100
+      },
+      "android": {
+        "p50Ms": 70,
+        "p95Ms": 140
+      }
+    },
+    "astryx.runtime.long-task": {
+      "ios": {
+        "maxCount": 2,
+        "p95Ms": 200
+      },
+      "android": {
+        "maxCount": 3,
+        "p95Ms": 250
+      }
+    },
+    "astryx.launch.safe-area-constants": {
+      "ios": {
+        "p50Ms": 0.5,
+        "p95Ms": 1
+      },
+      "android": {
+        "p50Ms": 2,
+        "p95Ms": 4
+      }
+    },
+    "astryx.launch.accessibility-settings-constants": {
+      "ios": {
+        "p50Ms": 0.5,
+        "p95Ms": 1
+      }
+    },
+    "astryx.launch.first-frame": {
+      "ios": {
+        "p50Ms": 500,
+        "p95Ms": 800
+      },
+      "android": {
+        "p50Ms": 2000,
+        "p95Ms": 3000
+      }
+    }
+  }
+}

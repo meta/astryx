@@ -1,0 +1,19 @@
+import React from 'react';
+import renderer, {act} from 'react-test-renderer';
+import {AstryxAppRoot} from '@astryxdesign/react-native';
+import App from '../App';
+
+test('the app renders under the app root', async () => {
+  let tree: renderer.ReactTestRenderer | undefined;
+  await act(async () => {
+    tree = renderer.create(
+      <AstryxAppRoot>
+        <App />
+      </AstryxAppRoot>,
+    );
+  });
+  expect(tree?.toJSON()).not.toBeNull();
+  await act(async () => {
+    tree?.unmount();
+  });
+});

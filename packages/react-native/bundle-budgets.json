@@ -1,0 +1,61 @@
+{
+  "format": "astryx-bundle-budgets/1",
+  "notes": [
+    "Bundle budgets for a consumer's first app, measured by the release-graph gate (packages/react-native/scripts/check-release-graph.mjs --budgets): a Metro release bundle (dev false, minified, iOS) of each consumer fixture app, its bytes and its image assets (Metro asset modules; each ships at the scales it has, so the file count is about three times the asset count).",
+    "A tripwire, not a cap: a fixture over its maxBytes or maxAssets fails the gate, so growth is a decision made in a diff that raises the row and says why; a cut that lands lowers the row to the new number. maxBytes is the measured number plus a small allowance (~2 %) for build-to-build noise (minifier, Metro and dependency versions); maxAssets has no allowance on purpose \u2014 an asset count does not drift, so one more image asset in a one-button app is always a decision.",
+    "one-button: AstryxAppRoot + Button + neutralTheme from the package root, what a first app imports. Metro bundles every module the root barrel re-exports, so this number moves only with the barrel's reach or a per-component entry point.",
+    "one-button-deep: the same components by their own modules (the library's internal reach, without the root barrel): what a per-component entry point would cost today, and the number the library's own import-graph cuts move.",
+    "one-button-babel: the one-button fixture with the package's Babel import rewrite (`@astryxdesign/react-native/babel`, the one line a consumer adds to babel.config.js): the number a consumer gets today without changing an import. Its row sits beside one-button-deep's: the rewrite reaches the same modules.",
+    "2026-11-11, vector icons: the built-in icons are a path table drawn by the platform's vector view, so every fixture ships 0 image assets (they shipped 132 assets / 396 PNG files, about 274 KiB, outside these byte counts) and ~130 fewer modules; the JavaScript grows by the table (about +20 KB minified in each fixture), which lifts the deep and babel rows over their 1,360,000 \u2014 raised to 1,388,000 (measured + ~2 %). maxAssets is 0 from here: an image asset in a one-button app is a decision.",
+    "2026-11-11, Intl.PluralRules polyfill: @formatjs/intl-pluralrules 6.3.1 (installed only where the runtime lacks PluralRules; every fixture reaches it through i18n/numbers, and Metro bundles the whole of ecma402-abstract) adds about 125 KB to each fixture; the rows are raised to the measured numbers plus the allowance. Follow-up (P2): a trimmed polyfill (only the plural rules the library's locales need) lowers them again.",
+    "2026-11-11, the library's own Intl.PluralRules (src/i18n/internal/pluralRulesLite.ts) replaces formatjs's code (its CLDR data modules stay): about 71 KB off one-button and 105 KB off the deep and babel fixtures, measured 3,234,252 / 1,379,695 / 1,379,696 B; the rows come back down to the measured numbers plus the allowance.",
+    "2026-11-12, PDF page image, inert page snapshot, web view link menu: one-button measured 3,292,192 B / 1941 modules before the change (+57,940 since the 11-11 measurement, inside the allowance) and 3,301,276 B / 1948 with it: +2,698 AstryxPdfModule (pdf/pdfModule.ts and its spec and handles), +2,983 AstryxPageSnapshots (web/pageSnapshots.ts and its spec), +3,403 the link menu (web/linkMenu.ts, NativeWebView props). Each is a capability's JavaScript, which every app ships by design: AstryxPlatform.capability() requires each capability's subpath statically (platform/src/platform.ts load()), so Metro bundles them whatever the app imports. The row is raised to the measured number + ~2 % (3,367,000); lazy capability loading (a subpath an app imports, not one core requires) is the cut that would lower it. The deep and babel rows do not reach the capabilities and stay.",
+    "2026-11-12, Button surface=\"glass\" (a labelled Liquid Glass capsule): Button now reaches IconButton's glass path (IconButton/internal/glass, platform GlassSurface and its paint), so a deep one-button import carries it: the full gate measured one-button-deep 1,422,734 B and one-button-babel 1,422,735 B, over their 1,408,000. The deep and babel rows are raised to the measured number + ~2 % (1,452,000); one-button (3,333,242 B) stays inside its row. A glass entry Button reaches only when asked (a separate GlassButton module) would lower them again.",
+    "2026-11-12, PasteButton (a new root-barrel component, its platform view wrapper NativePasteControl in the controls capability and the string `paste`): one-button measured 3,369,437 B / 1974 modules, 2,437 B over 3,367,000 after the day's changes had used the allowance. Every root export ships in one-button by design (the note above); the row is raised to the measured number + ~2 % (3,437,000). The deep and babel rows do not reach PasteButton and stay.",
+    "2026-11-13, the deep and babel fixtures crossed 1,452,000 after the day's changes (the full gate measured one-button-deep 1,453,201 B and one-button-babel 1,453,202 B: +30,467 since the glass-path measurement, from Button/IconButton/SearchField reach changes including the surface-aware SearchField fill and its nearest-surface context). The two rows are raised to the measured number + ~2 % (1,482,000); one-button stays inside its row.",
+    "2026-11-13, PanZoomView (AstryxPanZoomView 1, a new controls view reached by the controls capability) and the evening's PasteButton display/shape, Large Content glyph and InlineSheet band changes: the full gate measured one-button 3,439,399 B, one-button-deep 1,488,706 B and one-button-babel 1,488,707 B. Rows raised to the measured number + ~2 % (one-button 3,508,000; deep/babel 1,519,000).",
+    "2026-11-17, List/press/screen-scroll changes (the press controller checking travel at release, every library press target; the screen-scroll bottom inset; List row one stop) took the deep and babel fixtures past 1,519,000: the release-graph gate measured one-button-deep 1,522,197 B and one-button-babel 1,522,198 B (+3.2 KB; an A/B). one-button stays 2 KB inside its row. The two rows are raised to the measured number + ~2 % (1,553,000).",
+    "2026-11-19, List's reorder hold (a List keeps its rows' order while a row is mid-swipe on Android; src/List/internal/reorderHold.ts, reached from every swipe row through Item): the release-graph gate measured one-button 3,508,957 B, 957 B over 3,508,000 after the days since the last raise used its allowance. The row is raised to the measured number + ~2 % (3,579,000). The deep and babel rows stay inside 1,553,000 (measured 1,484,132 / 1,484,133 B)."
+  ],
+  "fixtures": {
+    "one-button": {
+      "entry": "scripts/fixtures/one-button/index.js",
+      "platform": "ios",
+      "maxBytes": 3579000,
+      "maxAssets": 0,
+      "measured": {
+        "bytes": 3369437,
+        "assets": 0,
+        "assetFiles": 0,
+        "modules": 1974,
+        "at": "2026-11-12"
+      }
+    },
+    "one-button-deep": {
+      "entry": "scripts/fixtures/one-button-deep/index.js",
+      "platform": "ios",
+      "maxBytes": 1553000,
+      "maxAssets": 0,
+      "measured": {
+        "bytes": 1379695,
+        "assets": 0,
+        "assetFiles": 0,
+        "modules": 803,
+        "at": "2026-11-11"
+      }
+    },
+    "one-button-babel": {
+      "entry": "scripts/fixtures/one-button-babel/index.js",
+      "platform": "ios",
+      "maxBytes": 1553000,
+      "maxAssets": 0,
+      "measured": {
+        "bytes": 1379696,
+        "assets": 0,
+        "assetFiles": 0,
+        "modules": 803,
+        "at": "2026-11-11"
+      }
+    }
+  }
+}
