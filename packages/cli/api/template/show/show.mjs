@@ -70,7 +70,7 @@ export function templateShow(
       // template's own, read with each placeholder as the icon it draws. With
       // a set, each placeholder reads as the set's icon the copy imports.
       components: icons
-        ? componentsInSource(source, setIconImports(icons))
+        ? componentsInSource(source, setIconImports(icons, withMedia))
         : componentsInSource(withMedia),
       componentsToRead: answeredComponentsInSource(source, components),
       source,

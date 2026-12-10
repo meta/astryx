@@ -252,6 +252,14 @@ describe('componentNameBound', () => {
     ).toContain('Table');
   });
 
+  it('holds a name after a comment inside import braces', () => {
+    expect(
+      expectBound(
+        "import {Badge, /* panel */ Card} from '@astryxdesign/core';\nexport default () => <Text>Total<Card /></Text>;",
+      ),
+    ).toEqual(expect.arrayContaining(['Card']));
+  });
+
   it('holds a name whose tag follows a word', () => {
     expect(
       expectBound(

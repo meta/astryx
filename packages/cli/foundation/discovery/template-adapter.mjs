@@ -1853,17 +1853,47 @@ export function componentsInSource(src, setIcons = NO_SET_ICONS) {
 /**
  * The icons an icon set draws a template's placeholders with, as the set
  * mapping of a copy imports them (`spec:AST-084` FR9): each `<module>\0<export>`
- * pair, which the component list reads as that icon. An icon the template
- * imports from a library, which the set also maps, is not a placeholder's.
- * @param {{mapped?: Array<{source: {module: string}, target: {module: string, export: string}}>} | undefined} icons
+ * pair, which the component list reads as that icon. The copy fills each
+ * placeholder with its library icon before it maps icons, so a mapped icon is
+ * a placeholder's when its source is the fill of a placeholder the template
+ * imports; an icon the template imports from a library itself is not.
+ * @param {{mapped?: Array<{source: {module: string, export: string}, target: {module: string, export: string}}>} | undefined} icons
+ * @param {string} template the template source before icons are filled
  * @returns {ReadonlySet<string>}
  */
-export function setIconImports(icons) {
+export function setIconImports(icons, template) {
+  const fills = placeholderFills(template);
   return new Set(
     (icons?.mapped ?? [])
-      .filter(({source}) => placeholderLook(source.module) != null)
+      .filter(({source}) => fills.has(`${source.module}\0${source.export}`))
       .map(({target}) => `${target.module}\0${target.export}`),
   );
+}
+
+/**
+ * The library icon each placeholder a source imports is filled with, as
+ * `<module>\0<export>` pairs (`spec:AST-084` FR22).
+ * @param {string} src
+ * @returns {Set<string>}
+ */
+function placeholderFills(src) {
+  /** @type {Set<string>} */
+  const fills = new Set();
+  /** @type {ReturnType<typeof templateSyntax>} */
+  let syntax;
+  try {
+    syntax = templateSyntax(src);
+  } catch {
+    return fills;
+  }
+  for (const [, module, imported] of syntax.imports) {
+    const look = placeholderLook(module);
+    const meaning = look == null ? null : placeholderMeaning(imported);
+    const drawn =
+      look == null || meaning == null ? null : placeholderSource(meaning, look);
+    if (drawn) fills.add(`${drawn.module}\0${drawn.export}`);
+  }
+  return fills;
 }
 
 /** No icon set maps the source's placeholders. */
@@ -2208,13 +2238,16 @@ export function componentNameBound(src) {
   // can draw, so a tag the JSX_TAG scan misses (after a word, as in
   // `return<Card />`) still reads through its import.
   const importedNames = Array.from(src.matchAll(NAMED_IMPORTS), m =>
-    m[1].split(',').flatMap(part =>
-      part
-        .replace(/\btype\b/gu, ' ')
-        .split(/\bas\b/u)
-        .map(word => word.trim().replace(/^['"]|['"]$/gu, ''))
-        .filter(Boolean),
-    ),
+    m[1]
+      .replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/gu, ' ')
+      .split(',')
+      .flatMap(part =>
+        part
+          .replace(/\btype\b/gu, ' ')
+          .split(/\bas\b/u)
+          .map(word => word.trim().replace(/^['"]|['"]$/gu, ''))
+          .filter(Boolean),
+      ),
   ).flat();
   roots.push(...importedNames, ...importedNames.flatMap(placeholderDrawnNames));
   if (!pairs) return catalogNames([...tags, ...drawnIcons, ...roots]);

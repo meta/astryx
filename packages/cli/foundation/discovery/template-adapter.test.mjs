@@ -239,31 +239,44 @@ describe('extractComponents — filled placeholders', () => {
 });
 
 describe('parsedComponents — icon set mapping', () => {
-  it('reads an icon a set maps a placeholder to by the name the copy imports it by', async () => {
+  it("lists each rendered placeholder as the set's icon the copy imports, and leaves a library icon the set maps out", async () => {
     const {parsedComponents, setIconImports} =
       await import('./template-adapter.mjs');
-    const source =
-      "import {Bin, X} from '@acme/icons/outline';\nimport {Card} from '@astryxdesign/core/Card';\nexport default () => <Card><Bin /><X /></Card>;\n";
-    const icons = {
-      mapped: [
-        {
-          source: {
-            module: '@astryxdesign/template-icons',
-            export: 'DeleteIcon',
-          },
-          target: {module: '@acme/icons/outline', export: 'Bin'},
-        },
-        {
-          source: {module: '@heroicons/react/24/outline', export: 'XMarkIcon'},
-          target: {module: '@acme/icons/outline', export: 'X'},
-        },
-      ],
+    const {mapTemplateIcons} = await import('./template-icons.mjs');
+    const {glyphsData} = await import('../../test-utils/icon-set-fixture.mjs');
+    const set = {
+      name: 'glyphs',
+      package: '@acme/glyphs',
+      license: 'MIT',
+      data: {
+        ...glyphsData(),
+        module: '@acme/glyphs',
+        map: {close: 'x', search: 'search', delete: 'trash', home: 'home'},
+      },
     };
-    expect(parsedComponents(source, setIconImports(icons))).toEqual([
-      'Bin',
+    const template = [
+      "import {DeleteIcon} from '@astryxdesign/template-icons';",
+      "import {CloseGlyph} from '@acme/library';",
+      "import {Card} from '@astryxdesign/core/Card';",
+      'export default function Page() {',
+      '  return <Card><DeleteIcon /><CloseGlyph /></Card>;',
+      '}',
+      '',
+    ].join('\n');
+    const {source, icons} = mapTemplateIcons(
+      template,
+      /** @type {any} */ ({
+        sets: [set],
+        choice: {status: 'selected', set, reason: 'only set'},
+      }),
+      {CloseGlyph: 'close'},
+    );
+    expect(source).toContain("from '@acme/glyphs'");
+    expect(icons?.mapped).toHaveLength(2);
+    expect(parsedComponents(source, setIconImports(icons, template))).toEqual([
       'Card',
+      'TrashIcon',
     ]);
-    expect(parsedComponents(source)).toEqual(['Card']);
   });
 });
 
