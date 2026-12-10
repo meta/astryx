@@ -1417,6 +1417,21 @@ describe('a replaced Core id left out by --type or --package', () => {
     30_000,
   );
 
+  it('names the other command for a replaced id that is a component name', async () => {
+    // The shared not-found rule answers `astryx component Table` for a
+    // typed name that is a component, as the unknown-name path does.
+    const pkgDir = installWidgets(tmpDir);
+    writeTemplate(pkgDir, 'acme-table', {kind: 'page'});
+    declareReplaces(pkgDir, {'acme-table': 'table'});
+    const error = await template('table', {cwd: tmpDir, type: 'block'}).catch(
+      e => e,
+    );
+    expect(error.message).toBe('No block template "table"');
+    expect(error.suggestions).toEqual([
+      {name: 'astryx component Table', reason: 'a component, not a template'},
+    ]);
+  }, 30_000);
+
   it('lists the Core original by its own id under --package @astryxdesign/core', async () => {
     replaceDashboard();
     const error = await template('dashboard', {

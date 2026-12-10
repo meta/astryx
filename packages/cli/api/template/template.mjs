@@ -21,6 +21,7 @@ import {
   discoverAllUnresolved,
   pkgOf,
   matchTemplateName,
+  templateLookupIds,
 } from '../../foundation/discovery/template-adapter.mjs';
 import {
   docPackageManager,
@@ -249,30 +250,35 @@ async function templateRead(name, options = {}) {
   if (name && candidates.length === 0) {
     /** @param {{dirName: string, name?: string}} t */
     const namesOf = t => [t.dirName, t.name];
-    // When a template has exactly this id, only outside --type or --package,
-    // say so and list those templates with their kind and package: the
-    // filters left it out, not the name. Outside --package @astryxdesign/core
-    // the catalog drops a Core original an active integration template
-    // replaces, so that replacement, which the bare id selects, stands in
-    // for it; the Core-only catalog keeps the original and lists it by its
-    // own id. Anything else, an unsupported --type included, is an unknown
-    // name as before.
+    // A filter, not the name, can leave out a template with this id.
+    // Name the filter and list those templates.
+    // Outside --package @astryxdesign/core, the catalog drops a Core
+    // template that an active integration template replaces. List that
+    // replacement: the bare id selects it.
     const replacedHere = packageFilter !== '@astryxdesign/core';
     const outside =
       type === 'page' ||
       type === 'block' ||
       (type === undefined && packageFilter)
-        ? templates.filter(
-            t => t.dirName === name || (replacedHere && t.replaces === name),
+        ? templates.filter(t =>
+            replacedHere
+              ? templateLookupIds(t).includes(name)
+              : t.dirName === name,
           )
         : [];
     if (outside.length > 0) {
+      const listed = outside.map(t => ({
+        name: t.dirName,
+        reason: `${t.type} template in ${pkgOf(t)}${t.dirName === name ? '' : ` that replaces ${name}`}`,
+      }));
+      /** @type {Map<import('../../foundation/response/base').Suggestion, (typeof outside)[number]>} */
+      const listedFrom = new Map(listed.map((s, i) => [s, outside[i]]));
       throw new AstryxError(
         `No ${type ? `${type} ` : ''}template "${name}"${packageFilter ? ` in package "${packageFilter}"` : ''}`,
-        outside.map(t => ({
-          name: t.dirName,
-          reason: `${t.type} template in ${pkgOf(t)}${t.dirName === name ? '' : ` that replaces ${name}`}`,
-        })),
+        await withOtherCommandHint(name, listed, cwd, s => {
+          const template = listedFrom.get(s);
+          return template ? namesOf(template) : [s.name];
+        }),
         ERROR_CODES.ERR_UNKNOWN_TEMPLATE,
       );
     }
