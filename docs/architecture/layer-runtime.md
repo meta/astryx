@@ -290,10 +290,11 @@ runtime reads and writes.
   coordinate, so CSS anchor positioning alone keeps the layer on its anchor
   (INV21). The entrance takes its side after the first post-adjust write.
 - **Adjustment notification.** `useLayer`'s internal `onAdjusted` option is
-  called after each scroll-stop re-placement of the open anchored layer. It is
-  a notification only: it carries no value, the runtime reads nothing for it,
+  called after each scroll-stop re-placement of the open anchored layer. It is a notification only: it carries no value, the runtime reads nothing for it,
   and the placement is already done. A post-adjusted layer is not read again
-  at a scroll stop; the re-placement resolves the same clamp again.
+  at a scroll stop; the re-placement resolves the same clamp again in Chrome
+  144 and later. In Chrome 134 to 143 a post-adjusted layer stays where the
+  `spec:AST-059` FR4 gap says.
 
 ### Current browser support behavior
 
