@@ -2,5 +2,5 @@
 '@astryxdesign/core': patch
 ---
 
-[fix] useChatDictation: each partial transcript shows in the ChatComposerInput whose handle inputRef holds when the result arrives (none while that composer is disabled), not in whichever composer has focus or comes first on the page. (#14679)
+[fix] useChatDictation: while the ChatComposerInput whose handle inputRef holds is mounted, each partial transcript shows in that composer, not in whichever composer has focus or comes first on the page; while it is disabled it shows none, and words already shown go at the next recognition result. (#14679)
 @imdreamrunner

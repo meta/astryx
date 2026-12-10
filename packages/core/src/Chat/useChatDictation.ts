@@ -445,8 +445,8 @@ export function useChatDictation(
           callbacksRef.current.onResultProp?.(transcript);
           insertInterimSpan();
         } else {
-          // Each partial result goes to the editor behind inputRef now. The
-          // editor can change, or become disabled, between results.
+          // The editor behind inputRef can change, or become disabled,
+          // between results.
           const editable = getEditable();
           if (interimSpanRef.current?.parentElement !== editable) {
             removeInterimSpan();
