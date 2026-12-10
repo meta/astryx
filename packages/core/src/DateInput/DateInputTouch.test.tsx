@@ -39,7 +39,7 @@ import {
 import {readFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {useState} from 'react';
+import {Profiler, useState} from 'react';
 import type {ISODateString} from '../utils';
 import {InputGroup} from '../InputGroup';
 import {InternationalizationProvider} from '../i18n';
@@ -867,6 +867,36 @@ describe('DateInput — field parity', () => {
 // ---------------------------------------------------------------------------
 
 describe('DateInput — calendar surface', () => {
+  it('shows an in-range month in the same commit that narrows max under a browsed month', () => {
+    withLayout(() => {
+      const heading = () =>
+        ['February', 'March', 'April', 'May', 'June']
+          .map(month => `${month} 2026`)
+          .find(label => screen.queryByText(label) != null) ?? '';
+      const frames: string[] = [];
+      const ui = (max: ISODateString) => (
+        <Profiler id="field" onRender={() => frames.push(heading())}>
+          <Controlled initial="2026-03-21" max={max} />
+        </Profiler>
+      );
+      const {rerender} = render(ui('2026-12-31'));
+      fireEvent.click(field());
+      const next = screen.getByRole('button', {name: 'Next month'});
+      fireEvent.click(next);
+      fireEvent.click(next);
+      fireEvent.click(next);
+      expect(screen.getByText('June 2026')).toBeInTheDocument();
+
+      frames.length = 0;
+      rerender(ui('2026-04-30'));
+
+      expect(frames.length).toBeGreaterThan(0);
+      expect(frames).not.toContain('June 2026');
+      expect(screen.getByText('April 2026')).toBeInTheDocument();
+      expect(pane('April 2026')).toBeInTheDocument();
+    });
+  });
+
   it('opens on the selected month', () => {
     renderAndOpen();
     expect(pane('March 2026')).toBeInTheDocument();

@@ -761,8 +761,20 @@ export function TouchDateField({
       ? null
       : clampIndex(anchoredMonthIndex, minMonthIndex, maxMonthIndex),
   );
+  // min/max can narrow underneath the mounted sheet. Keep the visible month in
+  // range during render, so no commit shows an out-of-range month; the month
+  // scroller is keyed on the range and remounts at the clamped month.
+  const clampedChosenMonthIndex =
+    chosenMonthIndex == null
+      ? null
+      : clampIndex(chosenMonthIndex, minMonthIndex, maxMonthIndex);
+  // Object.is: a NaN index would otherwise never compare equal and re-render
+  // forever.
+  if (!Object.is(clampedChosenMonthIndex, chosenMonthIndex)) {
+    setMonthIndex(clampedChosenMonthIndex);
+  }
   const monthIndex =
-    chosenMonthIndex ??
+    clampedChosenMonthIndex ??
     clampIndex(anchorMonthIndex, minMonthIndex, maxMonthIndex);
 
   const weekdayHeaders = useMemo(
