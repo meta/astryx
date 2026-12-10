@@ -40,6 +40,10 @@ components:
     component:ListItem,
     component:TreeList,
     component:CommandPaletteItem,
+    component:ComplexSelector,
+    component:Pagination,
+    component:ToggleButton,
+    component:Calendar,
   ]
 families: []
 deciding_specs: []
@@ -54,10 +58,11 @@ consistent feedback on the surface being manipulated. The feedback must not impl
 that a disabled control responded, and it must not erase a persistent selected
 surface.
 
-A person sees which row in a list, tree, or result list is selected without
-relying on its fill. A selected row's label turns semibold, and its icon fills
-where the icon has a filled look, so the row's fill is free to stay subtle and
-the state stays visible when the row is also highlighted.
+A person sees which row, page, day, or toggle is selected without relying on
+its fill. Where no other marker shows the state, a selected label turns
+semibold, and its icon fills where the icon has a filled look, so the fill is
+free to stay subtle and the state stays visible when a row is also
+highlighted.
 
 ## Design principles
 
@@ -73,27 +78,51 @@ the state stays visible when the row is also highlighted.
   as UISegmentedControl's does (`component:SegmentedControl` FR14); under a fine
   primary pointer it stays unchanged. Its press timing follows `spec:AST-094`
   FR11.
-- **DR6 — A selected row's label is semibold.** In List, TreeList, and
-  CommandPalette, Core's default cue for a selected row is its label in
-  semibold weight (`--font-weight-semibold`). Only the label changes: the
-  row's description and other supporting text keep their weight, and an
-  unselected row's label stays regular. The weight change is the visible cue
-  that identifies selection (`design:non-text-contrast` DR7), so the row's
+- **DR6 — A selected state with no other qualifying cue has a semibold
+  label.** In Core, a selected state with no other cue that meets
+  `design:non-text-contrast` DR7 uses a semibold label
+  (`--font-weight-semibold`). Only the label changes: a description and other
+  supporting text keep their weight, and an unselected label stays regular.
+  The weight change is the visible cue that identifies selection, so the
   selected fill is decorative and has no non-text threshold. The label keeps
-  WCAG 2.2 1.4.3 contrast on the selected fill and on the surface.
-- **DR7 — A selected row's icon is filled where it has a filled look.** When
-  the row's icon is a registry Icon whose active theme lists the `filled`
-  variant (`component:Icon` FR6), a selected row draws that icon filled and an
-  unselected row draws its normal artwork. An icon without a filled variant
-  stays as it is, and the semibold label alone carries the state. The filled
-  icon adds to the label's cue; it is never the only cue
-  (`design:iconography` DEC-1).
+  WCAG 2.2 1.4.3 contrast on the selected fill and on the surface. DR6 covers
+  these states:
+
+  | Component       | Selected state                     |
+  | --------------- | ---------------------------------- |
+  | List            | A selected row                     |
+  | TreeList        | A selected row, at every depth     |
+  | CommandPalette  | A selected item                    |
+  | ComplexSelector | A selected tree item               |
+  | Pagination      | The current page                   |
+  | ToggleButton    | The pressed state                  |
+  | Calendar        | An in-range day and a selected day |
+
+  A component whose own marker meets `design:non-text-contrast` DR7 keeps that
+  cue and its label weight:
+  Selector's and MultiSelector's check, RadioList's dot, CheckboxList's and
+  CheckboxInput's box, TabList's and TabBar's indicator, SelectableCard's
+  indicator, the navigation components' current-page markers, and Table's
+  checkbox column. Calendar's current day is not a selected state and is
+  outside DR6.
+
+- **DR7 — A selected icon is filled where it has a filled look.** When the
+  selected state's icon is a registry Icon whose active theme lists the
+  `filled` variant (`component:Icon` FR6), the selected state draws that icon
+  filled and the unselected state draws its normal artwork. An icon without a
+  filled variant stays as it is. The filled icon adds to the label's or the
+  colour's cue; it is never the only cue (`design:iconography` DEC-1).
 - **DR8 — A colour change is an accepted alternative cue.** A theme may mark a
-  selected row's label with a colour change instead of the weight change,
-  through the `data-selected` state the row's theme target already reflects
-  (`item`, `tree-list-item`, `command-palette-item`). The changed label keeps
-  WCAG 2.2 1.4.3 contrast on the selected fill and on the surface. DR6 and DR7
-  add no attribute, theme target, or indicator part.
+  selected state's label with a colour change instead of the weight change,
+  through the state its theme target already reflects (for rows,
+  `data-selected` on `item`, `tree-list-item`, and `command-palette-item`).
+  Where a label weight change does not fit, a colour change is the cue: an
+  icon-only ToggleButton while pressed, and Calendar's in-range and selected
+  days. The colour change meets its own threshold under
+  `design:non-text-contrast` DR7, and a changed label keeps WCAG 2.2 1.4.3
+  contrast on the selected fill and on the surface. A labelled ToggleButton
+  keeps its semibold label while pressed (`component:ToggleButton` FR8). DR6
+  to DR8 add no attribute, theme target, or indicator part.
 - **DR9 — Selection and highlight are separate cues.** A selected row that is
   also highlighted shows both: the highlight's own look, and the selected
   label. The selected fill does not cover the highlight. What the highlight
@@ -106,9 +135,9 @@ the state stays visible when the row is also highlighted.
 | interaction target          | Receives the pointer hold or drag        | Owns or controls the paint surface named in the matrix                           |
 | pressed overlay             | Confirms the active manipulation         | Composes over the existing fill without replacing content or persistent state    |
 | persistent selected surface | Communicates an already-selected segment | Takes no pressed overlay during pointer hold; lifts under the touch presentation |
-| selected label              | Identifies a selected row                | Semibold; the description keeps its weight (DR6), or a theme's colour (DR8)      |
-| selected icon               | Adds to the label's cue                  | Filled when the theme lists the `filled` variant (DR7)                           |
-| selected fill               | Decorates a selected row                 | No non-text threshold (DR6; `design:non-text-contrast` DR7)                      |
+| selected label              | Identifies a selected state              | Semibold; the description keeps its weight (DR6), or a colour change (DR8)       |
+| selected icon               | Adds to the label's or colour's cue      | Filled when the theme lists the `filled` variant (DR7); never the only cue       |
+| selected fill               | Decorates a selected state               | No non-text threshold when another cue carries the state (DR6, DR8)              |
 
 ## State representation
 
@@ -123,11 +152,15 @@ the state stays visible when the row is also highlighted.
 | RadioList        | Indicator paints `--color-overlay-pressed`                                                                                           | Indicator remains unchanged and selection does not change      |
 | SegmentedControl | An unselected item paints `--color-overlay-pressed`; the selected item keeps its raised surface, lifted under the touch presentation | Item surface remains unchanged and selection does not change   |
 
-| Component          | Selected cue                                                | Selected and highlighted                                                                                |
-| ------------------ | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| List (ListItem)    | Semibold label; filled icon where available                 | Semibold label and the highlight's look                                                                 |
-| TreeList           | Semibold label, at every depth; filled icon where available | Semibold label and the highlight's look; the focus ring stays above the fill (`component:TreeList` DD3) |
-| CommandPaletteItem | Semibold label; filled icon where available                 | Semibold label and the highlight's look                                                                 |
+| Component                           | Selected cue                                                                    | Selected and highlighted                                                                                |
+| ----------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| List (ListItem)                     | Semibold label; filled icon where available                                     | Semibold label and the highlight's look                                                                 |
+| TreeList                            | Semibold label, at every depth; filled icon where available                     | Semibold label and the highlight's look; the focus ring stays above the fill (`component:TreeList` DD3) |
+| CommandPaletteItem                  | Semibold label; filled icon where available                                     | Semibold label and the highlight's look                                                                 |
+| ComplexSelector tree item           | Semibold label; filled icon where available                                     | Outside this record                                                                                     |
+| Pagination current page             | Semibold page label                                                             | Outside this record                                                                                     |
+| ToggleButton pressed                | Semibold label (`component:ToggleButton` FR8); icon-only: a colour change (DR8) | Outside this record                                                                                     |
+| Calendar in-range and selected days | A colour change (DR8)                                                           | Outside this record                                                                                     |
 
 These tables are the complete current claim. They do not approve pressed
 treatment or a selected cue for other components or settle their state
@@ -171,6 +204,11 @@ to explain why it is unavailable.
   draws it filled; the same row unselected draws the outlined artwork.
 - A CommandPalette picker whose chosen value is also the highlighted result
   shows the semibold label and the highlight together.
+- Pagination's current page shows a semibold page label; the other pages stay
+  regular.
+- An icon-only ToggleButton while pressed shows a colour change that meets its
+  own threshold; a labelled ToggleButton while pressed shows a semibold label.
+- A selected Selector option keeps its check and its label weight.
 
 ## Visual references
 
@@ -182,10 +220,13 @@ viewport, story IDs, hashes, and exact PR-head SHA in the
 `pressed-state-evidence` artifact. Generated evidence validates this record but
 is not a normative design asset.
 
-DR6–DR9 evidence gap: no test compares a selected row's label weight with an
-unselected row's label and with its own description, no test checks a filled
-icon on a selected row whose theme lists `filled`, and no CommandPalette
-fixture shows a chosen value beside a different highlighted result.
+DR6–DR9 evidence gap: no test compares a selected label's weight with an
+unselected label and with its own description in List, TreeList,
+CommandPalette, ComplexSelector, or Pagination; no test checks a filled icon
+on a selected state whose theme lists `filled`; no test measures the colour
+change of an icon-only pressed ToggleButton or a Calendar in-range or selected
+day against its threshold; and no CommandPalette fixture shows a chosen value
+beside a different highlighted result.
 
 ## Component contract links
 
@@ -193,6 +234,8 @@ The `components` frontmatter list is the machine-readable adoption matrix for
 DR1–DR5 and for DR6–DR9. Component records do not duplicate these
 cross-component decisions; `component:Item` FR11, `component:TreeList` FR12,
 and `component:CommandPaletteItem` FR6 state how each draws the selected cue.
+The ComplexSelector, Pagination, ToggleButton, and Calendar records keep their
+own lines; DR6 to DR8 state the rule their selected states follow.
 
 ## Decision log
 
@@ -221,10 +264,12 @@ The device's primary pointer decides the timing, so Tab on a tablet with a hardw
 **Decider:** `rubyycheung` (design), 2026-12-09
 
 Ruby (design) decided, per Cindy's delegation. A weight change is enough to
-mark a selected row: the label goes semibold, its description does not
-change, and an unselected label stays regular. Where the icon set has a filled
-look, a selected row's icon is filled. A colour change is also acceptable as
-the cue. The selection fill stays decorative under `design:non-text-contrast`
+mark a selected state that has no other qualifying cue: the label goes
+semibold, its description does not change, and an unselected label stays
+regular. Where the icon set has a filled look, the selected icon is filled, in
+addition to the label. A colour change is also acceptable as the cue, and it is
+the cue where a label weight change does not fit. A state whose own marker
+already qualifies keeps that marker. The selection fill stays decorative under `design:non-text-contrast`
 DR7. The owner exempted the selection highlight from the 3:1 bar on
 2026-12-09: "Yeah let's mark an exception for the accessibility contrast",
 "for the selection highlight".
@@ -243,7 +288,7 @@ record's current claim.
 
 This file defines the approved cross-component pressed-state intent and its
 bounded adoption matrix, a tapped text field's focus timing (DEC-2), and how
-List, TreeList, and CommandPalette show a selected row (DR6–DR9, DEC-3).
+a selected state with no other qualifying cue shows (DR6–DR9, DEC-3).
 Component implementations own selectors and event mechanics; architecture
 records own interaction modality and token behavior; tests and CI artifacts own
 current conformance evidence.
