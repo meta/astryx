@@ -27,7 +27,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Set `calendar` on `<InternationalizationProvider>` for a subtree, or on `Calendar` itself; without it, `Calendar` is Gregorian. Values stay Gregorian ISO dates (`YYYY-MM-DD`) in every calendar.',
+          text: 'Set `calendar` on `<InternationalizationProvider>` for a subtree, or on `Calendar` itself; without it, a `-u-ca-` keyword in the provider `locale`, such as `th-TH-u-ca-buddhist`, selects the calendar, and otherwise `Calendar` is Gregorian. Values stay Gregorian ISO dates (`YYYY-MM-DD`) in every calendar.',
         },
         {
           type: 'code',

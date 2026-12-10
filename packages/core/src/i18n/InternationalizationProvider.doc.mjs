@@ -53,7 +53,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Set `calendar`, or a `-u-ca-` keyword in `locale` such as `th-TH-u-ca-buddhist`, to show `Calendar`, `DateInput`, `DateRangeInput`, and `DateTimeInput` in another calendar system and write Timestamp, PowerSearch, and Schedule dates in it. A locale alone never changes the calendar: `fa-IR` shows Gregorian dates until you set `calendar="persian"`. Set `calendar="gregory"` to keep Gregorian dates under a `-u-ca-` locale. Date values stay Gregorian ISO strings.',
+          'Set `calendar`, or a `-u-ca-` keyword in `locale` such as `th-TH-u-ca-buddhist`, to show `Calendar`, `DateInput`, `DateRangeInput`, and `DateTimeInput` in another calendar system and write Timestamp, PowerSearch, and Schedule dates in it. A locale without the keyword never changes the calendar: `fa-IR` shows Gregorian dates until you set `calendar="persian"`. Set `calendar="gregory"` to keep Gregorian dates under a `-u-ca-` locale. Date values stay Gregorian ISO strings.',
       },
       {
         guidance: false,

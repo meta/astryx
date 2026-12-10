@@ -87,10 +87,10 @@ the application's calendar system, and the range stays Gregorian ISO dates.
   and DEC-23 name. The `presentation` prop and the Apply catalog message are
   additive
 - The `calendar` prop is additive; it defaults to the provider's calendar, else
-  `gregory`, so a field without a provider calendar keeps its Gregorian text. A
-  provider locale with an explicit `-u-ca-` keyword shows that calendar.
-  Breaking (`spec:AST-017` FR1): an application that wants Gregorian dates sets
-  `calendar="gregory"`
+  `gregory`, so a field whose provider has no `calendar` and no `-u-ca-` keyword
+  keeps its Gregorian text. A provider locale with an explicit `-u-ca-` keyword
+  shows that calendar. Breaking (`spec:AST-017` FR1): an application that wants
+  Gregorian dates sets `calendar="gregory"`
 - 0.7.0 removes the `date-range-input-clear-icon` alias; the shared clear glyph
   remains available through `input-clear-icon`
 - The preset constraint correction remains unchanged
