@@ -11,7 +11,7 @@
  *   no network, router or cache code
  */
 
-import {useEffect, useMemo, type FocusEvent, type PointerEvent} from 'react';
+import {useMemo, type FocusEvent, type PointerEvent} from 'react';
 import type {TablePlugin, TableRenderProps} from '@astryxdesign/core/Table';
 import {useCommittedRef} from '@astryxdesign/core/internal/committed-ref';
 import {composeEventHandlers, mergeRefs} from '@astryxdesign/core/utils';
@@ -62,17 +62,23 @@ export interface UseTablePrefetchOptions<T> {
 interface RowEntry<T> {
   readonly item: T;
   readonly rowKey: string | number;
+  /** The plugin instance that registered the row. */
+  readonly token: object;
 }
 
 interface Target<T> {
   readonly id: string;
   readonly item: T;
   readonly unit: string;
+  readonly row: Element;
+  readonly token: object;
   readonly request: Omit<TablePrefetchRequest<T>, 'trigger'>;
 }
 
 interface Wait {
   readonly id: string;
+  readonly row: Element;
+  readonly token: object;
   readonly timer: ReturnType<typeof setTimeout>;
 }
 
@@ -237,6 +243,8 @@ export function useTablePrefetch<T extends Record<string, unknown>>({
             id: columnKey == null ? rowId : `${rowId}\u0000${columnKey}`,
             item: entry.item,
             unit: columnKey ?? '',
+            row: element,
+            token: entry.token,
             request: {
               item: entry.item,
               rowKey: entry.rowKey,
@@ -297,11 +305,42 @@ export function useTablePrefetch<T extends Record<string, unknown>>({
       }
       waits[kind] = {
         id: target.id,
+        row: target.row,
+        token: target.token,
         timer: setTimeout(() => {
           waits[kind] = null;
-          report(target, kind);
+          // The row must still be registered by the plugin that started the
+          // wait: a row that left the table, or a plugin that was disabled in
+          // between, reports nothing.
+          if (rows.get(target.row)?.token === target.token) {
+            report(target, kind);
+          }
         }, ms),
       };
+    };
+
+    // A row ref's cleanup runs when the row unmounts, when the plugin is
+    // disabled or replaced, and when another plugin gives the row a new ref.
+    // In the last case the same plugin registers the row again in the same
+    // commit, so the check waits for the commit to end. A wait whose row
+    // the starting plugin no longer registers then stops its timer.
+    const release = (row: Element) => {
+      rows.delete(row);
+      if (waits.hover?.row !== row && waits.focus?.row !== row) {
+        return;
+      }
+      queueMicrotask(() => {
+        for (const kind of ['hover', 'focus'] as const) {
+          const current = waits[kind];
+          if (
+            current != null &&
+            current.row === row &&
+            rows.get(row)?.token !== current.token
+          ) {
+            cancel(kind);
+          }
+        }
+      });
     };
 
     const leave = (
@@ -382,20 +421,18 @@ export function useTablePrefetch<T extends Record<string, unknown>>({
       onPointerCancel(event: PointerEvent<HTMLTableElement>) {
         taps.delete(event.pointerId);
       },
-      dispose() {
-        cancel('hover');
-        cancel('focus');
-      },
+      release,
     };
   }, [scope]);
 
-  // Effect: synchronizes the browser timers of pending waits with the runtime
-  // and `isEnabled`: unmount, a new scope or a change of `isEnabled` clears
-  // them. Not a callback, ref callback or CSS because the timers outlive the
-  // event that started them, and unmounting or a new option fires no event.
-  useEffect(() => runtime.dispose, [runtime, isEnabled]);
-
   return useMemo((): TablePlugin<T> => {
+    // A disabled plugin adds no handler and registers no row, so the row
+    // refs' cleanup releases every pending wait.
+    if (!isEnabled) {
+      return {rowModel: 'flat'};
+    }
+    // Each enabled plugin instance marks the rows it registers.
+    const token = {};
     const plugin: TablePlugin<T> = {
       rowModel: 'flat',
       transformTable: (props: TableRenderProps): TableRenderProps => ({
@@ -436,15 +473,21 @@ export function useTablePrefetch<T extends Record<string, unknown>>({
         if (context != null && context.kind !== 'product') {
           return props;
         }
-        const entry: RowEntry<T> = {item, rowKey: context?.key ?? index};
+        const entry: RowEntry<T> = {
+          item,
+          rowKey: context?.key ?? index,
+          token,
+        };
         const register = (node: HTMLTableRowElement | null) => {
-          if (node != null) {
-            runtime.rows.set(node, entry);
+          if (node == null) {
+            return undefined;
           }
+          runtime.rows.set(node, entry);
+          return () => runtime.release(node);
         };
         return {...props, ref: mergeRefs(props.ref, register)};
       },
     };
     return plugin;
-  }, [runtime]);
+  }, [runtime, isEnabled]);
 }

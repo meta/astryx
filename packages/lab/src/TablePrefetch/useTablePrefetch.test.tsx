@@ -641,6 +641,84 @@ describe('useTablePrefetch', () => {
     expect(onPrefetch).not.toHaveBeenCalled();
   });
 
+  it('releases the timer of a pending wait when the table unmounts', async () => {
+    const onPrefetch = vi.fn();
+    const {unmount} = render(<Fixture onPrefetch={onPrefetch} />);
+    const set = vi.spyOn(globalThis, 'setTimeout');
+    const clear = vi.spyOn(globalThis, 'clearTimeout');
+
+    pointer('pointerover', cell('Open'));
+    const timer = set.mock.results.at(-1)?.value;
+    expect(timer).toBeDefined();
+    unmount();
+    await act(async () => {});
+    expect(clear).toHaveBeenCalledWith(timer);
+    advance(1000);
+    expect(onPrefetch).not.toHaveBeenCalled();
+  });
+
+  it('releases the timer of a pending wait when it is disabled', async () => {
+    const onPrefetch = vi.fn();
+    const {rerender} = render(<Fixture onPrefetch={onPrefetch} />);
+    const set = vi.spyOn(globalThis, 'setTimeout');
+    const clear = vi.spyOn(globalThis, 'clearTimeout');
+
+    pointer('pointerover', cell('Open'));
+    const timer = set.mock.results.at(-1)?.value;
+    rerender(<Fixture onPrefetch={onPrefetch} isEnabled={false} />);
+    await act(async () => {});
+    expect(clear).toHaveBeenCalledWith(timer);
+    rerender(<Fixture onPrefetch={onPrefetch} />);
+    advance(1000);
+    expect(onPrefetch).not.toHaveBeenCalled();
+  });
+
+  it('keeps a pending wait while its row renders again with a new ref', async () => {
+    const onPrefetch = vi.fn();
+    // A new plugin object each render makes Table render the rows again,
+    // and this plugin gives each row a new ref every time.
+    const churn = (): TablePlugin<Row> => ({
+      rowModel: 'flat',
+      transformBodyRow: props => ({...props, ref: () => {}}),
+    });
+    const {rerender} = render(
+      <Fixture onPrefetch={onPrefetch} extraPlugins={{churn: churn()}} />,
+    );
+
+    pointer('pointerover', cell('Open'));
+    advance(50);
+    rerender(
+      <Fixture onPrefetch={onPrefetch} extraPlugins={{churn: churn()}} />,
+    );
+    await act(async () => {});
+    rerender(
+      <Fixture onPrefetch={onPrefetch} extraPlugins={{churn: churn()}} />,
+    );
+    await act(async () => {});
+    advance(1000);
+    expect(onPrefetch.mock.calls).toEqual([[request('a', 'hover')]]);
+  });
+
+  it('drops a pending wait when its row leaves the table', () => {
+    const onPrefetch = vi.fn();
+    const {rerender} = render(<Fixture onPrefetch={onPrefetch} />);
+
+    pointer('pointerover', cell('Closed'));
+    rerender(<Fixture onPrefetch={onPrefetch} data={[rows[0]]} />);
+    advance(1000);
+    expect(onPrefetch).not.toHaveBeenCalled();
+  });
+
+  it('drops a pending wait when the scope changes', () => {
+    const onPrefetch = vi.fn();
+    const {rerender} = render(<Fixture onPrefetch={onPrefetch} />);
+
+    pointer('pointerover', cell('Open'));
+    rerender(<Fixture onPrefetch={onPrefetch} scope="cell" />);
+    advance(1000);
+    expect(onPrefetch).not.toHaveBeenCalled();
+  });
+
   it('reports nothing while it is disabled', () => {
     const onPrefetch = vi.fn();
     render(<Fixture onPrefetch={onPrefetch} isEnabled={false} />);
@@ -649,6 +727,17 @@ describe('useTablePrefetch', () => {
     advance(1000);
     pointer('pointerdown', cell('Open'));
     expect(onPrefetch).not.toHaveBeenCalled();
+  });
+
+  it('adds nothing to the table while it is disabled', () => {
+    let plugin: TablePlugin<Row> | undefined;
+    function Probe() {
+      plugin = useTablePrefetch<Row>({onPrefetch: () => {}, isEnabled: false});
+      return null;
+    }
+    render(<Probe />);
+    expect(plugin?.transformTable).toBeUndefined();
+    expect(plugin?.transformBodyRow).toBeUndefined();
   });
 
   it('adds no handler to a row', () => {

@@ -12,7 +12,7 @@ export default {
       name: 'options',
       type: 'UseTablePrefetchOptions<T>',
       description:
-        "Pass onPrefetch, called with {item, rowKey, columnKey, trigger} when a person shows intent to open a row. Start your own prefetch there, through your router or data cache, and return its promise: a rejected promise or a thrown error stays silent, and the next intent reports that row again. scope is 'row' (default) or 'cell'; 'cell' reports each cell with the column key that Table writes on the header cell above it. delay (default 150) is how many milliseconds a mouse or pen pointer, or keyboard focus, rests on a row before it reports. Set isEnabled to false to stop reporting and clear any pending wait.",
+        "Pass onPrefetch, called with {item, rowKey, columnKey, trigger} when a person shows intent to open a row. Start your own prefetch there, through your router or data cache, and return its promise: a rejected promise or a thrown error stays silent, and the next intent reports that row again. scope is 'row' (default) or 'cell'; 'cell' reports each cell with the column key that Table writes on the header cell above it. delay (default 150) is how many milliseconds a mouse or pen pointer, or keyboard focus, rests on a row before it reports. Set isEnabled to false to stop reporting and clear any pending wait. A wait for a row that leaves the table reports nothing.",
     },
   ],
   returns: [
