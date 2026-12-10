@@ -2,6 +2,8 @@
 /**
  * @file Thin family packaging over existing compiler output.
  */
+import {LOWERED_SCHEME_DEFAULT_CSS} from './lowered-scheme-default.mjs';
+
 const THEME_SCOPE_TO = '[data-astryx-theme]';
 /** @param {string} a @param {string} b */
 const compareText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -474,6 +476,7 @@ export function generateFamilyCSS(members) {
     ...factorSections(members, 'onMedia'),
   ].filter(Boolean);
   const parts = [];
+  if (schemes.themed.length > 0) parts.push(LOWERED_SCHEME_DEFAULT_CSS);
   if (prose.length > 0) parts.push(`@layer reset {\n${prose.join('\n\n')}\n}`);
   const base = [root.css.base, ...schemes.base].filter(Boolean);
   if (base.length > 0)

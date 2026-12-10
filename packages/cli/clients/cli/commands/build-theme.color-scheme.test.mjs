@@ -33,6 +33,7 @@ import * as path from 'node:path';
 import * as os from 'node:os';
 import {ensureCoreBuilt} from './ensure-core-built.mjs';
 import {runCli} from '../../../test-utils/run-cli.mjs';
+import {LOWERED_SCHEME_DEFAULT_CSS} from '../../../api/theme/build/lowered-scheme-default.mjs';
 
 const COLOR_SCHEME_ROOT_DECL = ':root { color-scheme: light dark; }';
 const COLOR_SCHEME_LIGHT_DECL =
@@ -108,6 +109,10 @@ describe('theme build color-scheme output', () => {
     const themeLayerBody = css.slice(themeLayerStart);
     expect(themeLayerBody).toContain(COLOR_SCHEME_LIGHT_DECL);
     expect(themeLayerBody).toContain(COLOR_SCHEME_DARK_DECL);
+
+    // A bundler that lowers light-dark() needs the light switches on a root
+    // that declares no scheme. They come once, with no color-scheme.
+    expect(css.split(LOWERED_SCHEME_DEFAULT_CSS).length - 1).toBe(1);
   });
 
   it('omits all color-scheme rules for a theme with no light-dark() tokens', async () => {
@@ -132,5 +137,6 @@ describe('theme build color-scheme output', () => {
     expect(css).not.toContain(COLOR_SCHEME_ROOT_DECL);
     expect(css).not.toContain(COLOR_SCHEME_LIGHT_DECL);
     expect(css).not.toContain(COLOR_SCHEME_DARK_DECL);
+    expect(css).not.toContain('--lightningcss-');
   });
 });

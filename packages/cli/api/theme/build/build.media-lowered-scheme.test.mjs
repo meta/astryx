@@ -1,12 +1,14 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file Media surfaces resolve scheme tokens after a bundler lowers light-dark().
+ * @file Built themes resolve scheme tokens after a bundler lowers light-dark().
  * @input Real themeBuild calls on each published theme package's source, and
  *   lightningcss with browser targets that lower `light-dark()`.
  * @output Each color-scheme-dependent token inside each `[data-astryx-media]`
  *   surface, in a light and a dark page, resolves under the surface's scheme
  *   in the lowered CSS, as `light-dark()` does in the CSS the build writes.
+ *   On a page that declares no color scheme, each token on the theme root
+ *   resolves to its light value, as a native `light-dark()` does there.
  * @position Built-theme check for consumers whose bundler lowers
  *   `light-dark()` to `var()` switches. A custom property resolves its `var()`
  *   references on the element that declares it, so a token the surface does
@@ -237,6 +239,100 @@ describe('media surfaces after light-dark() lowering', () => {
         });
       }
     }
+  }
+});
+
+/** A root selector that matches `html` with no attribute. */
+const PAGE_ROOT_SELECTORS = new Set([
+  ':root',
+  'html',
+  ':where(:root)',
+  ':where(html)',
+]);
+
+/**
+ * The scheme switches the lowered CSS defines on a page root that declares no
+ * color scheme and carries no `data-theme`, with the at-rules around each
+ * definition.
+ */
+function pageRootSwitches(source) {
+  /** @type {Record<string, string>} */
+  const switches = {};
+  /** @type {string[][]} */
+  const contexts = [];
+  for (const match of source.matchAll(/([^{};]+)\{([^{}]*)\}/g)) {
+    if (
+      !selectorList(match[1]).some(selector =>
+        PAGE_ROOT_SELECTORS.has(selector),
+      )
+    ) {
+      continue;
+    }
+    const found = Object.entries(declarations(match[2])).filter(([name]) =>
+      name.startsWith('--lightningcss-'),
+    );
+    if (found.length === 0) continue;
+    Object.assign(switches, Object.fromEntries(found));
+    contexts.push(enclosingAtRules(source, match.index));
+  }
+  return {switches, contexts};
+}
+
+/** The at-rule preludes that enclose an offset, outermost first. */
+function enclosingAtRules(source, offset) {
+  /** @type {string[]} */
+  const stack = [];
+  let start = 0;
+  for (let i = 0; i < offset; i++) {
+    if (source[i] === '{') {
+      stack.push(source.slice(start, i).trim());
+      start = i + 1;
+    } else if (source[i] === '}') {
+      stack.pop();
+      start = i + 1;
+    } else if (source[i] === ';') {
+      start = i + 1;
+    }
+  }
+  return stack;
+}
+
+describe('a page that declares no color scheme, after light-dark() lowering', () => {
+  for (const name of THEMES) {
+    it(`${name}: every scheme token on the theme root takes its light value`, () => {
+      const {lowered} = css.get(name);
+      const {root} = blocks(lowered);
+      const {switches} = pageRootSwitches(lowered);
+      const computed = token =>
+        root[token] === undefined
+          ? switches[token]
+          : substitute(root[token], computed);
+      const light = token =>
+        root[token] === undefined
+          ? SCHEME_SWITCHES.light[token]
+          : substitute(root[token], light);
+      const tokens = schemeTokens(lowered);
+      expect(tokens.length).toBeGreaterThan(0);
+      const mismatches = tokens
+        .filter(token => computed(token) !== light(token))
+        .map(
+          token => `${token}: ${computed(token)} instead of ${light(token)}`,
+        );
+      expect(mismatches).toEqual([]);
+    });
+
+    it(`${name}: the root's switches lose to any color-scheme the page or reset.css declares`, () => {
+      const {lowered} = css.get(name);
+      const {contexts} = pageRootSwitches(lowered);
+      // A sublayer of the first layer, `reset`, loses to every rule in `reset`
+      // itself, in a later layer, and in no layer, in any load order. A theme
+      // with no `light-dark()` value reads no switch and defines none.
+      expect(contexts).toEqual(
+        lowered.includes('var(--lightningcss-light')
+          ? [['@layer reset', '@layer lowered-scheme-default']]
+          : [],
+      );
+    });
   }
 });
 

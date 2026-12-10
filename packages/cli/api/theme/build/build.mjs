@@ -170,6 +170,7 @@ import {
   parsedSpecifiers,
 } from '../../../foundation/discovery/template-needs.mjs';
 import {generateFamilyCSS, resolveThemeFamily} from './family.mjs';
+import {LOWERED_SCHEME_DEFAULT_CSS} from './lowered-scheme-default.mjs';
 import {resolveIconImports} from './icon-imports.mjs';
 import {selfContainedImports} from './self-contained.mjs';
 import {importSpecifier} from './import-specifier.mjs';
@@ -5784,6 +5785,9 @@ async function themeBuildInternal(
       adaptationCss.component.includes('light-dark(')
         ? '  html[data-theme="light"] { color-scheme: light; }\n  html[data-theme="dark"] { color-scheme: dark; }\n\n'
         : '';
+    if (colorSchemeDecl) {
+      cssParts.push(LOWERED_SCHEME_DEFAULT_CSS);
+    }
     if (colorSchemeDecl || componentScope) {
       cssParts.push(
         `@layer astryx-theme {\n${colorSchemeDecl}${componentScope}\n}`,

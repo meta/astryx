@@ -315,8 +315,25 @@ dark` on the page root or on a theme's own scope: a theme follows the page's
   `reset.css` or the host's own `color-scheme` on `html`. A host with no scheme
   of its own keeps it when it loads a theme stylesheet. Family aggregation
   pins each member's scope to a mode `html` forces, and declares nothing when
-  `html` forces none. These environment declarations do not permit theme build
-  to emit data defaults globally.
+  `html` forces none. A bundle with `light-dark()` values also emits, once,
+  the light scheme switches that a bundler which lowers `light-dark()`
+  (lightningcss) reads, in a sublayer of `reset`:
+
+  ```text
+  @layer reset {
+    @layer lowered-scheme-default {
+      :where(:root) { --lightningcss-light: initial; --lightningcss-dark: ; }
+    }
+  }
+  ```
+
+  The bundler defines the switches only where CSS declares `color-scheme`, so
+  without this rule a host with no scheme of its own gets invalid lowered
+  colors. The rule gives the light value that a native `light-dark()` takes
+  there, and declares no `color-scheme`. Every rule in `reset` itself, in a
+  later layer, or in no layer wins over it, so each scheme that `reset.css`,
+  the host or a mode pin declares keeps its own switches. These environment
+  declarations do not permit theme build to emit data defaults globally.
 
 ### Compatibility, migration, and documentation
 
@@ -390,7 +407,7 @@ guarantees. Beyond that guarantee, `spec:AST-080` governs `@astryxdesign/build`.
 | FR4–FR5   | source audit, compiler fixture, component tests, real Chromium                                   | direct SVG fill/stroke; DOM style; Canvas concrete resolution; explicit props; canonical green/red; authored override                                                                            | literal construction remains; direct CSS value does not retain definitions; Canvas receives `var()`; body paints black or wick disappears                                                   |
 | FR6–FR7   | runtime/static/family structure and layer-order tests                                            | zero/one/many authored names; all 56 canonical names; `:root`/html/body scan; theme CSS before/after component CSS                                                                               | omitted default serialized; authored value outside donut; raw defaults remain; layer order flips                                                                                            |
 | FR8–FR11  | real-browser cascade matrix                                                                      | same/different nesting; parent/child subsets; siblings; dynamic switch; light/dark/system/MediaTheme; portals; layered and unlayered source CSS                                                  | omission resets; sibling leaks; order/mode changes winner; unlayered root silently claims override parity                                                                                   |
-| FR12–FR16 | compiler/runtime/build parity and environment-policy tests                                       | no data consumer; retained layered group; runtime and built themes; standalone and family color-scheme composition                                                                               | Theme presence emits defaults; built/runtime differ; family repeats defaults; global policy diverges                                                                                        |
+| FR12–FR16 | compiler/runtime/build parity and environment-policy tests                                       | no data consumer; retained layered group; runtime and built themes; standalone and family color-scheme composition; every published theme lowered by lightningcss on a root with no scheme       | Theme presence emits defaults; built/runtime differ; family repeats defaults; global policy diverges; a lowered token on a root with no scheme is invalid                                   |
 | FR17–FR20 | Changeset, codemod, CLI check, docs, and regeneration fixtures                                   | literal component/fixture use; raw CSS with/without fallback in prebuilt and source builds; old root artifact; ordinary/family build                                                             | no breaking note; unsafe auto-rewrite; stale artifact passes; raw use fails upgrade; docs claim theme CSS supplies defaults or token-granular pruning                                       |
 
 Real-browser verification MUST independently assert canonical and authored values,

@@ -11,6 +11,7 @@ import * as path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {defineTheme as defineCoreTheme} from '@astryxdesign/core/theme';
 import {themeBuild, themeBuildFamily} from './build.mjs';
+import {LOWERED_SCHEME_DEFAULT_CSS} from './lowered-scheme-default.mjs';
 import {logger} from '../../logger.mjs';
 import {interceptCore} from './core-interception.mjs';
 import {ensureCoreBuilt} from '../../../clients/cli/commands/ensure-core-built.mjs';
@@ -179,6 +180,8 @@ describe('themeBuildFamily()', () => {
     for (const text of [':where(:scope:not([data-theme]):is(html[data-theme="dark"] *))', 'html[data-theme="dark"]:where([data-astryx-theme="ocean-calm"], [data-astryx-theme="ocean-calm-deep"])']) expect(css).toContain(text);
     // A member follows the page's scheme: no root or scope `light dark`.
     expect(css).not.toMatch(/color-scheme:\s*light dark/);
+    // The light switches a lowering bundler needs come once for the family.
+    expect(count(css, LOWERED_SCHEME_DEFAULT_CSS)).toBe(1);
     expect(css).not.toContain(':root:where(');
     // prettier-ignore
     expect(css).not.toContain('@scope (:where([data-astryx-theme="ocean-calm-deep"]))');
