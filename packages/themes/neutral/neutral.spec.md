@@ -128,12 +128,16 @@ an existing component indicator or compose another presentation within the
 component contract; no particular fill, text weight, or marker is mandated by
 `design:non-text-contrast` DR8.
 
-A qualifying checkmark, radio dot, changed icon, or other state marker can carry
-selection with the background suppressed (`design:non-text-contrast` DR3 and
-DR7). An unchanged decorative icon does not convey state. In either mode, the
-restored row fill does not itself meet the state-cue threshold against the
-Neutral surface or page. A presentation without another qualifying state cue
-therefore has an unmet DR4 requirement; author choice and an ARIA attribute
+A qualifying checkmark, radio dot, changed state icon, font-weight change,
+explicit state text, or other chosen visible cue can carry selection with the
+background suppressed (`design:non-text-contrast` DR3 and DR7). A font-weight
+change must visibly distinguish selected from unselected items and communicate
+selection; the text still meets WCAG 1.4.3. This can exempt the background from
+3:1, not the requirement to convey state. Neutral does not add or require that
+weight change. An unchanged decorative icon does not convey state. In either
+mode, the restored row fill does not itself meet the state-cue threshold against
+the Neutral surface or page. A presentation without another qualifying state
+cue therefore has an unmet DR4 requirement; author choice and an ARIA attribute
 alone do not close it. This does not exempt or fail every row that shares the
 mapping: evidence names the actual presentation and its chosen cue.
 
