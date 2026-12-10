@@ -105,5 +105,6 @@ export const docsDense = {
   propDescriptions: {
     theme:
       'syntax highlighting theme: preset from @astryxdesign/core/theme/syntax or custom theme created w/ defineSyntaxTheme()',
+    children: 'subtree whose CodeBlocks use this syntax theme',
   },
 };

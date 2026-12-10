@@ -226,7 +226,7 @@ export const docsZh = {
       name: 'panelId',
       type: 'string',
       description:
-        'Id of the panel this tab controls, wired up as aria-controls where the TabList speaks the tabs pattern. Put the same id on the panel element. No effect under the navigation pattern, and a development warning says so.',
+        '此标签页控制的面板的 id；TabList 使用标签页模式时，它作为 aria-controls 连接。请在面板元素上使用同一个 id。在导航模式下无效，开发环境会给出警告。',
     },
     {
       name: 'as',

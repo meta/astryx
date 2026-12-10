@@ -224,6 +224,8 @@ export const docsZh = {
       description:
         '用于布局自定义的 StyleX 样式。必须是 stylex.create() 的值。',
     },
+    {name: 'defaultIndex', type: 'number', description: '非受控用法下画廊模式的初始图片索引。', default: '0'},
+    {name: 'hasAutoPlay', type: 'boolean', description: '显示视频媒体项时自动开始播放。', default: 'false'},
   ],
   theming: {
     targets: [{className: 'astryx-lightbox', visualProps: []}],
@@ -305,5 +307,7 @@ export const docsDense = {
     hasZoom:
       'Enable zoom (pinch or ctrl-wheel, double-tap or double-click, Enter/Space, or +/-; 0 resets) and pan (drag, trackpad scroll, or arrow keys) for images.',
     xstyle: 'StyleX styles for layout customization.',
+    defaultIndex: 'initial gallery index (uncontrolled)',
+    hasAutoPlay: 'auto-play a video item when shown',
   },
 };

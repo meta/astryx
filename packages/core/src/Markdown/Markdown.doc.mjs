@@ -924,6 +924,18 @@ export const docsZh = {
       },
     ],
   },
+  components: [
+    {
+      name: 'MarkdownPluginNodeRenderer',
+      displayName: 'Markdown Plugin Node Renderer',
+      description:
+        '按 Markdown 的方式渲染一个已解析的扩展节点，自身不渲染元素；从 `@astryxdesign/core/Markdown/plugin-renderer` 导入。没有插件渲染该节点时，显示节点源文本；节点没有源文本时显示其插件文本。',
+      props: [
+        {name: 'plugins', type: 'ReadonlyArray<MarkdownPluginEntry>', description: '解析该节点时使用的插件，与传给 Markdown 的相同。', required: true},
+        {name: 'node', type: 'MarkdownExtensionNode', description: '用这些插件解析得到的一个扩展节点。', required: true},
+      ],
+    },
+  ],
 };
 
 export const docsDense = {
@@ -1065,5 +1077,18 @@ export const docsDense = {
     className: 'CSS class. Prefer xstyle.',
     style: 'Inline styles. Prefer xstyle.',
     'data-testid': 'Test selector.',
+    display: "display type; default block; 'inline' for markdown spans inside text",
+    codeLanguages: 'CodeBlock languages a fence may name (imported one by one or from createCodeLanguage); listed one wins over a built-in, later entry wins; pass the same list to RichTextEditor/RichTextView',
   },
+  components: [
+    {
+      name: 'MarkdownPluginNodeRenderer',
+      description:
+        'renders one parsed extension node as Markdown does, no element of its own; import from @astryxdesign/core/Markdown/plugin-renderer; unrendered node shows its source (or plugin text)',
+      propDescriptions: {
+        plugins: 'the plugins the node was parsed with, as passed to Markdown',
+        node: 'one extension node from a parse with those plugins',
+      },
+    },
+  ],
 };
