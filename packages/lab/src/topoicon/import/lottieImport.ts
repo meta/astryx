@@ -69,6 +69,9 @@ export interface LottieShape extends LottieTransform {
   e?: LottieProp;
   lc?: number;
   lj?: number;
+  hd?: boolean;
+  /** Stroke dashes. */
+  d?: unknown[];
   [key: string]: unknown;
 }
 
@@ -87,6 +90,9 @@ export interface LottieLayer {
   tm?: unknown;
   ks?: LottieTransform;
   shapes?: LottieShape[];
+  hd?: boolean;
+  ef?: unknown[];
+  bm?: number;
   [key: string]: unknown;
 }
 
@@ -484,6 +490,13 @@ export interface CompileResult {
   duration: number;
 }
 
+/** Lottie layer types that never compile, by type number. */
+const LAYER_KINDS: Record<number, string> = {
+  1: 'solid layer',
+  6: 'audio layer',
+  13: 'camera layer',
+};
+
 const LINE_CAPS = ['butt', 'butt', 'round', 'square'];
 const LINE_JOINS = ['miter', 'miter', 'round', 'bevel'];
 
@@ -689,6 +702,10 @@ export function compile(
           'bake the expression to keyframes in After Effects (Bodymovin: "Convert expressions to keyframes")',
         );
       }
+      if (it.hd) {
+        flag('hidden shape', w, 'skipped');
+        return;
+      }
       switch (it.ty) {
         case 'sh':
         case 'el':
@@ -697,7 +714,12 @@ export function compile(
           geo.push({kind: it.ty, it, where: w});
           break;
         case 'fl':
+          paints.push(it);
+          break;
         case 'st':
+          if (Array.isArray(it.d) && it.d.length) {
+            flag('stroke dashes', w, 'not compiled: draws a solid stroke');
+          }
           paints.push(it);
           break;
         case 'tm':
@@ -722,6 +744,9 @@ export function compile(
         case 'gf':
         case 'gs':
           flag('gradient', w, 'flattened to its first stop colour');
+          if (it.ty === 'gs' && Array.isArray(it.d) && it.d.length) {
+            flag('stroke dashes', w, 'not compiled: draws a solid stroke');
+          }
           paints.push(it);
           break;
         default:
@@ -816,6 +841,10 @@ export function compile(
           styles.push(
             'fill:' + role + (op0 !== 1 ? ';fill-opacity:' + r3(op0) : ''),
           );
+          // On a fill, `r` is the fill rule: 2 is even-odd; 1 and unset are nonzero.
+          if ((pt.r as unknown) === 2) {
+            styles.push('fill-rule:evenodd');
+          }
         } else {
           const w0 = Number(valueAt0(pt.w, 1));
           if (!styles.some(x => /^fill:/.test(x))) {
@@ -950,6 +979,24 @@ export function compile(
     // A null layer acts only through parenting.
     if (layer.ty === 3) {
       return;
+    }
+    if (layer.ty !== 4) {
+      flag(
+        LAYER_KINDS[layer.ty ?? -1] || 'layer type ' + layer.ty,
+        where,
+        'skipped: only shape layers compile',
+      );
+      return;
+    }
+    if (layer.hd) {
+      flag('hidden layer', where, 'skipped');
+      return;
+    }
+    if (Array.isArray(layer.ef) && layer.ef.length) {
+      flag('layer effects', where, 'not compiled: bake them into the shapes');
+    }
+    if (layer.bm) {
+      flag('blend mode', where, 'not compiled: draws as normal');
     }
     if (layer.ddd) {
       flag('3D layer', where, 'flattened to 2D');
