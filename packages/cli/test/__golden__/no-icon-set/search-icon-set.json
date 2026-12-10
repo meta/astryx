@@ -3,7 +3,7 @@
   "type": "search",
   "data": {
     "query": "icon set",
-    "matchCount": 407,
+    "matchCount": 409,
     "results": [
       {
         "domain": "doc",
@@ -68,6 +68,19 @@
         "description": "<text>",
         "import": "@astryxdesign/core/Icon",
         "command": "astryx component Icon",
+        "mentions": []
+      },
+      {
+        "domain": "template",
+        "name": "ChatComposerFlat",
+        "package": "@astryxdesign/core",
+        "score": "<text>",
+        "reason": "<text>",
+        "description": "<text>",
+        "displayName": "<text>",
+        "kind": "block",
+        "command": "astryx template ChatComposerFlat --type block",
+        "isReady": true,
         "mentions": []
       },
       {
@@ -233,17 +246,6 @@
         "description": "<text>",
         "import": "@astryxdesign/core/Chat",
         "command": "astryx component ChatLayout",
-        "mentions": []
-      },
-      {
-        "domain": "component",
-        "name": "ChatMessageList",
-        "package": "@astryxdesign/core",
-        "score": "<text>",
-        "reason": "<text>",
-        "description": "<text>",
-        "import": "@astryxdesign/core/Chat",
-        "command": "astryx component ChatMessageList",
         "mentions": []
       }
     ]
