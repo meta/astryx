@@ -1,4 +1,4 @@
-Results for "close" (20 of 56)
+Results for "close" (20 of 57)
 name:        AlertDialog
 domain:      component
 package:     @astryxdesign/core
