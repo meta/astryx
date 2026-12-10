@@ -115,13 +115,13 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ### Representative states
 
-| State                       | Required invariant                                                                                                                          | Allowed variation |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| Prefix text + TextInput     | One row; outer corners only; input named by group and own label.                                                                            | Size.             |
-| Input + Button suffix       | Button full height, square toward the input.                                                                                                | Variant.          |
-| With description and status | Group and inputs described by both; message detached below.                                                                                 | —                 |
-| Hidden label                | Label visually hidden; still names the group.                                                                                               | —                 |
-| Member rejection            | Its message shows below the row as an `error` status, except a rejection that `spec:AST-118` FR7 leaves to the member's own `error` status. | Group `status`.   |
+| State                       | Required invariant                                                                                                                                                                                                    | Allowed variation |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| Prefix text + TextInput     | One row; outer corners only; input named by group and own label.                                                                                                                                                      | Size.             |
+| Input + Button suffix       | Button full height, square toward the input.                                                                                                                                                                          | Variant.          |
+| With description and status | Group and inputs described by both; message detached below.                                                                                                                                                           | —                 |
+| Hidden label                | Label visually hidden; still names the group.                                                                                                                                                                         | —                 |
+| Member rejection            | Its message shows below the row as an `error` status, unless the group's own `error` status with a message, or a member's own `error` status that `spec:AST-118` FR7 leaves the rejection to, takes its place (ORD3). | Group `status`.   |
 
 ### Transformation and precedence order
 
