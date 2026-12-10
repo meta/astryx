@@ -19,7 +19,9 @@ describe('the eval folder without the rest of the repository', () => {
   let copyDir;
 
   beforeAll(() => {
-    copyRoot = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'vibe-eval-alone-')));
+    copyRoot = fs.realpathSync(
+      fs.mkdtempSync(path.join(os.tmpdir(), 'vibe-eval-alone-')),
+    );
     // A copy inside the repository could resolve repository files and pass
     // for the wrong reason.
     if (!path.relative(fs.realpathSync(REPO_ROOT), copyRoot).startsWith('..')) {
@@ -37,7 +39,11 @@ describe('the eval folder without the rest of the repository', () => {
     const url = pathToFileURL(path.join(copyDir, entry)).href;
     const result = spawnSync(
       process.execPath,
-      ['--input-type=module', '-e', `const m = await import(${JSON.stringify(url)}); console.log(Object.keys(m).length);`],
+      [
+        '--input-type=module',
+        '-e',
+        `const m = await import(${JSON.stringify(url)}); console.log(Object.keys(m).length);`,
+      ],
       {cwd: copyDir, encoding: 'utf8'},
     );
     expect(result.stderr).toBe('');

@@ -26,25 +26,56 @@ const CALL_LOG = [
 
 const INPUTS = [
   ['a call log with a redirect', new Error(CALL_LOG)],
-  ['a request with no answer', new Error('page.goto: net::ERR_FAILED\nCall log:\n  - → GET http://a.example/x?q=1')],
-  ['a named error', timeoutError('locator.waitFor: Timeout 5000ms exceeded.\nCall log:\n  - waiting for x')],
+  [
+    'a request with no answer',
+    new Error(
+      'page.goto: net::ERR_FAILED\nCall log:\n  - → GET http://a.example/x?q=1',
+    ),
+  ],
+  [
+    'a named error',
+    timeoutError(
+      'locator.waitFor: Timeout 5000ms exceeded.\nCall log:\n  - waiting for x',
+    ),
+  ],
   ['a long first line', new Error(`boom ${'x'.repeat(400)}`)],
   ['a value that is not an error', 'plain text http://u:p@h.example/p?q#f'],
-  ['an address that does not parse, with credentials', new Error('page.goto: failed http://user:FAKE-PASS@[zz]/p?q=FAKE')],
-  ['a request address over 200 characters', new Error(`page.goto: failed\nCall log:\n  - → GET http://a.example/${'x'.repeat(300)}`)],
-  ['a status with no request before it', new Error('apiRequestContext.get: failed\nCall log:\n  - ← 503 Service Unavailable')],
+  [
+    'an address that does not parse, with credentials',
+    new Error('page.goto: failed http://user:FAKE-PASS@[zz]/p?q=FAKE'),
+  ],
+  [
+    'a request address over 200 characters',
+    new Error(
+      `page.goto: failed\nCall log:\n  - → GET http://a.example/${'x'.repeat(300)}`,
+    ),
+  ],
+  [
+    'a status with no request before it',
+    new Error(
+      'apiRequestContext.get: failed\nCall log:\n  - ← 503 Service Unavailable',
+    ),
+  ],
   [
     'a status before the last request and none after it',
-    new Error('page.goto: failed\nCall log:\n  - → GET http://a.example/1\n  - ← 302 Found\n  - → GET http://a.example/2'),
+    new Error(
+      'page.goto: failed\nCall log:\n  - → GET http://a.example/1\n  - ← 302 Found\n  - → GET http://a.example/2',
+    ),
   ],
 ];
 
 describe('safeFetchError, the eval copy', () => {
-  it.each(INPUTS)('gives the same error as the repository copy for %s', (_name, input) => {
-    const ours = safeFetchError(input);
-    const theirs = repositoryCopy.safeFetchError(input);
-    expect({name: ours.name, message: ours.message}).toEqual({name: theirs.name, message: theirs.message});
-  });
+  it.each(INPUTS)(
+    'gives the same error as the repository copy for %s',
+    (_name, input) => {
+      const ours = safeFetchError(input);
+      const theirs = repositoryCopy.safeFetchError(input);
+      expect({name: ours.name, message: ours.message}).toEqual({
+        name: theirs.name,
+        message: theirs.message,
+      });
+    },
+  );
 
   it('drops the call log and keeps the last request and its status', () => {
     const {message} = safeFetchError(new Error(CALL_LOG));
