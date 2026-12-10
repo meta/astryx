@@ -18,7 +18,7 @@ import type {ChatComposerInputHandle} from './ChatComposerInput';
 import {useSpeechRecognition} from './useSpeechRecognition';
 import {
   getComposerInputEditable,
-  refreshComposerInputEmpty,
+  refreshComposerInput,
 } from './composerInputEditable';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 
@@ -395,6 +395,7 @@ export function useChatDictation(
 
   const removeInterimSpan = useCallback(() => {
     const span = interimSpanRef.current;
+    const editable = span?.parentElement;
     if (span?.isConnected) {
       try {
         span.remove();
@@ -403,12 +404,16 @@ export function useChatDictation(
       }
     }
     interimSpanRef.current = null;
-    // The editor the words leave shows its placeholder again when it is
-    // empty. The value does not change, so no change is emitted.
+    // The editor the words leave updates its placeholder and its value.
     const handle = interimHandleRef.current;
     interimHandleRef.current = null;
-    if (handle) {
-      refreshComposerInputEmpty(handle);
+    if (!editable) {
+      return;
+    }
+    if (handle && getComposerInputEditable(handle) === editable) {
+      refreshComposerInput(handle);
+    } else {
+      editable.dispatchEvent(new Event('input', {bubbles: true}));
     }
   }, []);
 
@@ -493,10 +498,6 @@ export function useChatDictation(
       }
       if (inputRef) {
         removeInterimSpan();
-        const editable = getEditable();
-        if (editable) {
-          editable.dispatchEvent(new Event('input', {bubbles: true}));
-        }
       }
       callbacksRef.current.onEndProp?.();
     },

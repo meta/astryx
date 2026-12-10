@@ -9,7 +9,13 @@ import {
   type RefObject,
 } from 'react';
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
-import {act, render, renderHook, screen} from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+} from '@testing-library/react';
 import {ChatComposerInput} from './ChatComposerInput';
 import {InternationalizationProvider} from '../i18n';
 import {useSpeechRecognition} from './useSpeechRecognition';
@@ -437,6 +443,97 @@ describe('useChatDictation', () => {
     // value does not change, so it emits no change.
     expect(screen.getAllByText('Type here')).toHaveLength(1);
     expect(onFirstChange).not.toHaveBeenCalled();
+  });
+
+  it('emits the new value of a composer the partial transcript leaves', () => {
+    const first = createRef<ChatComposerInputHandle>();
+    const second = createRef<ChatComposerInputHandle>();
+    const onFirstChange = vi.fn();
+    const {container} = render(
+      <>
+        <ChatComposerInput handleRef={first} onChange={onFirstChange} />
+        <ChatComposerInput handleRef={second} />
+      </>,
+    );
+    const [firstEditable] = Array.from(
+      container.querySelectorAll<HTMLElement>('[contenteditable="true"]'),
+    );
+    const inputRef = {current: first.current};
+    const {result} = renderHook(() => useChatDictation({inputRef}));
+    const interim = (transcript: string) =>
+      act(() => {
+        lastInstance?.onresult?.({
+          resultIndex: 0,
+          results: {length: 1, 0: {isFinal: false, length: 1, 0: {transcript}}},
+        });
+      });
+    act(() => {
+      result.current.start();
+    });
+    interim('hel');
+    // The person types beside the partial words.
+    const span = firstEditable.querySelector(
+      '[data-astryx-dictation-interim]',
+    )!;
+    act(() => {
+      firstEditable.insertBefore(document.createTextNode('ok '), span);
+      fireEvent.input(firstEditable);
+    });
+    const typedValue = onFirstChange.mock.lastCall?.[0];
+    expect(typedValue).toContain('hel');
+    onFirstChange.mockClear();
+    inputRef.current = second.current;
+    interim('hello');
+    expect(onFirstChange).toHaveBeenCalledTimes(1);
+    expect(onFirstChange.mock.lastCall?.[0]).not.toContain('hel');
+    expect(onFirstChange.mock.lastCall?.[0]).toContain('ok');
+    // Stop emits nothing more for the composer the words left.
+    act(() => {
+      lastInstance?.onend?.();
+    });
+    expect(onFirstChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the placeholder again in a composer the fallback drew in when the words move', () => {
+    const second = createRef<ChatComposerInputHandle>();
+    render(
+      <>
+        <ChatComposerInput placeholder="Type here" />
+        <ChatComposerInput handleRef={second} placeholder="Type here" />
+      </>,
+    );
+    // A handle that ChatComposerInput did not make draws in the first
+    // composer on the page.
+    const callerHandle = {
+      focus: () => {},
+      insertText: () => {},
+      insertToken: () => {},
+      expandToken: () => {},
+      getValue: () => '',
+    } satisfies ChatComposerInputHandle;
+    const inputRef: {current: ChatComposerInputHandle | null} = {
+      current: callerHandle,
+    };
+    const {result} = renderHook(() => useChatDictation({inputRef}));
+    const interim = (transcript: string) =>
+      act(() => {
+        lastInstance?.onresult?.({
+          resultIndex: 0,
+          results: {length: 1, 0: {isFinal: false, length: 1, 0: {transcript}}},
+        });
+      });
+    act(() => {
+      result.current.start();
+    });
+    interim('hel');
+    expect(screen.getAllByText('Type here')).toHaveLength(1);
+    inputRef.current = second.current;
+    interim('hello');
+    expect(screen.getAllByText('Type here')).toHaveLength(1);
+    act(() => {
+      lastInstance?.onend?.();
+    });
+    expect(screen.getAllByText('Type here')).toHaveLength(2);
   });
 
   it('shows the placeholder again in a composer disabled during dictation', () => {

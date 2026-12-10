@@ -2,9 +2,9 @@
 
 /**
  * @file composerInputEditable.ts
- * @input A ChatComposerInput handle, its editable element and its empty state
+ * @input A ChatComposerInput handle, its editable element and its value
  * @output Links a handle to its input; finds the editable and refreshes the
- *   empty state for a handle
+ *   input for a handle
  * @position Internal; ChatComposerInput writes the link, useChatDictation reads it
  *
  * The public handle does not expose a DOM node. Dictation still must write
@@ -17,8 +17,11 @@ import {sharedWeakMap} from '../utils/sharedRealm';
 
 interface ComposerInputLink {
   getEditable: () => HTMLDivElement | null;
-  /** Reads the editor's content again and updates the empty state only. */
-  refreshEmpty: () => void;
+  /**
+   * Reads the editor's content again: updates the empty state, and emits
+   * the value when it differs from the last emitted value.
+   */
+  refresh: () => void;
 }
 
 const linkByHandle = sharedWeakMap<ChatComposerInputHandle, ComposerInputLink>(
@@ -45,11 +48,11 @@ export function getComposerInputEditable(
 }
 
 /**
- * Updates the empty state, and so the placeholder, of the input behind a
- * handle that ChatComposerInput made. It emits no change.
+ * Reads the content of the input behind a handle that ChatComposerInput made
+ * again. Returns false for a handle that ChatComposerInput did not make.
  */
-export function refreshComposerInputEmpty(
-  handle: ChatComposerInputHandle,
-): void {
-  linkByHandle.get(handle)?.refreshEmpty();
+export function refreshComposerInput(handle: ChatComposerInputHandle): boolean {
+  const link = linkByHandle.get(handle);
+  link?.refresh();
+  return link !== undefined;
 }

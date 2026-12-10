@@ -454,6 +454,7 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
   // caret and drop the newer text. Only the oldest one matches, because a
   // parent can also set a later one on purpose, such as an empty draft.
   const pendingEchoesRef = useRef<string[]>([]);
+  const lastEmittedValueRef = useRef('');
   const controlledValueRef = useRef<string | undefined>(undefined);
   const queueEcho = useCallback((value: string) => {
     const committedValue = controlledValueRef.current;
@@ -560,10 +561,19 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
   useImperativeHandle(handleRef, () => {
     linkComposerInput(handle, {
       getEditable: () => editableRef.current,
-      refreshEmpty: () => {
-        if (editableRef.current) {
-          setIsEmpty(isEditableEmpty(editableRef.current));
+      refresh: () => {
+        const editable = editableRef.current;
+        if (!editable) {
+          return;
         }
+        const text = serialize(editable);
+        const empty = isEditableEmpty(editable, text);
+        // A disabled input emits no change, and an unchanged value needs none.
+        if (isDisabled || (empty ? '' : text) === lastEmittedValueRef.current) {
+          setIsEmpty(empty);
+          return;
+        }
+        emitChange();
       },
     });
     return handle;
@@ -645,6 +655,7 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
     const trimmedEmpty = isEditableEmpty(editableRef.current, text);
     const nextValue = trimmedEmpty ? '' : text;
     queueEcho(nextValue);
+    lastEmittedValueRef.current = nextValue;
     setIsEmpty(trimmedEmpty);
     emitChangeVersionRef.current += 1;
     onChange?.(nextValue);
