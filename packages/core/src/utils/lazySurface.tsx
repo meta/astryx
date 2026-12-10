@@ -25,6 +25,25 @@ import {warnOnce} from './devWarning';
 // knows a failure that another copy's surface marked.
 const LOAD_FAILED = Symbol.for('astryx.lazySurface.loadFailed');
 
+// The errors browsers and bundlers raise for a chunk that did not download.
+// A module that throws while it runs raises its own error, which is not one.
+const DOWNLOAD_FAILURE =
+  /dynamically imported module|importing a module script failed|loading (?:css )?chunk [^ ]+ failed/i;
+
+function isDownloadFailure(error: unknown): boolean {
+  let current: unknown = error;
+  for (let depth = 0; depth < 4 && current instanceof Error; depth++) {
+    if (
+      current.name === 'ChunkLoadError' ||
+      DOWNLOAD_FAILURE.test(current.message)
+    ) {
+      return true;
+    }
+    current = current.cause;
+  }
+  return false;
+}
+
 // The mark holds the function that lets the failed surface load again.
 function markLoadFailure(error: unknown, retry: () => void): Error {
   if (typeof error === 'object' && error !== null) {
@@ -50,10 +69,10 @@ function retryOf(error: unknown): (() => void) | null {
 
 /**
  * A component that loads its module on first render, as `React.lazy` does.
- * A failed load is marked for `LazySurfaceBoundary`, which can let it load
- * again: the surface keeps the failure until then, so React's own retry of
- * the render sees the same failure instead of starting another load. Render
- * it inside a `LazySurfaceBoundary`.
+ * A failed download is marked for `LazySurfaceBoundary`. The surface keeps
+ * the failure until that boundary has caught it, so React's own retry of the
+ * render sees the same failure instead of starting another download; then
+ * the next render downloads again. Render it inside a `LazySurfaceBoundary`.
  */
 export function lazySurface<T extends ComponentType<never>>(
   load: () => Promise<{default: T}>,
@@ -63,6 +82,9 @@ export function lazySurface<T extends ComponentType<never>>(
       try {
         return (await load()) as unknown as {default: ComponentType<object>};
       } catch (error) {
+        if (!isDownloadFailure(error)) {
+          throw error;
+        }
         throw markLoadFailure(error, () => {
           if (current === surface) {
             current = create();
@@ -84,8 +106,14 @@ interface LazySurfaceBoundaryProps {
   component: string;
   /** Shows while the surface loads and after its load fails. Default: nothing. */
   fallback?: ReactNode;
-  /** A new value (a new intent) renders the surface again, so it loads again. */
+  /**
+   * The surface's open state. After a failed download, the next open (a new
+   * truthy value) renders the surface again, so it downloads again. Without
+   * it, the fallback stays until the page reloads.
+   */
   resetKey?: unknown;
+  /** Called when the download fails, for example to close the surface's host. */
+  onLoadFailure?: () => void;
   children?: ReactNode;
 }
 
@@ -95,10 +123,10 @@ interface LazySurfaceBoundaryState {
 }
 
 /**
- * Renders a lazy surface in Suspense. When the surface's load fails, it shows
- * the fallback, warns once in development builds, and keeps the rest of the
- * page mounted. A new `resetKey` tries the surface again. An error
- * that is not a failed load passes up the tree, as before.
+ * Renders a lazy surface in Suspense. When the surface's download fails, it
+ * shows the fallback, calls `onLoadFailure`, warns once in development builds,
+ * and keeps the rest of the page mounted. The next truthy `resetKey` tries
+ * the surface again. Any other error passes up the tree, as before.
  */
 export class LazySurfaceBoundary extends Component<
   LazySurfaceBoundaryProps,
@@ -116,22 +144,29 @@ export class LazySurfaceBoundary extends Component<
   }
 
   componentDidCatch(error: unknown): void {
-    if (retryOf(error) !== null) {
-      warnOnce(
-        `lazy-surface:${this.props.component}`,
-        this.props.component,
-        'Part of this component could not load, so it is not shown. A later use tries again.',
-      );
+    const retry = retryOf(error);
+    if (retry === null) {
+      return;
     }
+    // Caught, so the next render of the surface downloads again.
+    retry();
+    warnOnce(
+      `lazy-surface:${this.props.component}`,
+      this.props.component,
+      this.props.resetKey === undefined
+        ? 'Part of this component could not load, so it is not shown. A page reload tries again.'
+        : 'Part of this component could not load, so it is not shown. The next open tries again.',
+    );
+    this.props.onLoadFailure?.();
   }
 
-  // A new intent lets a failed surface load again, then renders it.
+  // The next open renders a failed surface again.
   componentDidUpdate(previous: LazySurfaceBoundaryProps): void {
     if (
       this.state.hasFailed &&
-      !Object.is(previous.resetKey, this.props.resetKey)
+      !Object.is(previous.resetKey, this.props.resetKey) &&
+      Boolean(this.props.resetKey)
     ) {
-      retryOf(this.state.error)?.();
       this.setState({hasFailed: false, error: null});
     }
   }

@@ -803,7 +803,10 @@ function TokenizerSheetHost<T extends SearchableItem>(
     TokenizerBottomSheetProps<T>
   >;
   return (
-    <LazySurfaceBoundary component="Tokenizer" resetKey={props.isOpen}>
+    <LazySurfaceBoundary
+      component="Tokenizer"
+      resetKey={props.isOpen}
+      onLoadFailure={() => props.onOpenChange(false)}>
       <Sheet {...props} />
     </LazySurfaceBoundary>
   );
@@ -1181,7 +1184,8 @@ export function Tokenizer<T extends SearchableItem>({
   // first press opens without waiting for the network; nothing renders.
   useEffect(() => {
     if (isSheetPresentation) {
-      void loadTokenizerBottomSheet();
+      // A failed preload is silent: the press asks for the sheet again.
+      loadTokenizerBottomSheet().catch(() => {});
     }
   }, [isSheetPresentation]);
   const triggerRef = useRef<HTMLButtonElement>(null);

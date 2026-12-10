@@ -325,7 +325,10 @@ function PowerSearchSheetHost(
     return null;
   }
   return (
-    <LazySurfaceBoundary component="PowerSearch" resetKey={props.isOpen}>
+    <LazySurfaceBoundary
+      component="PowerSearch"
+      resetKey={props.isOpen}
+      onLoadFailure={() => props.onOpenChange(false)}>
       <LazyPowerSearchBottomSheet {...props} editors={SHEET_EDITORS} />
     </LazySurfaceBoundary>
   );
@@ -880,7 +883,8 @@ export function PowerSearch({
       // The sheet presentation preloads the flow's chunk, so the first press
       // opens without waiting for the network; nothing renders.
       if (isSheetRoot) {
-        void loadPowerSearchBottomSheet();
+        // A failed preload is silent: the press asks for the flow again.
+        loadPowerSearchBottomSheet().catch(() => {});
       }
       if (isSheetRoot && isPopoverOpenRef.current) {
         isPopoverOpenRef.current = false;

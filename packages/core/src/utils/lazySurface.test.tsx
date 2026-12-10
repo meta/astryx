@@ -84,6 +84,93 @@ describe('LazySurfaceBoundary', () => {
     expect(load).toHaveBeenCalledTimes(2);
   });
 
+  it('closes its host on a failed download, and the next open downloads again', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const load = vi
+      .fn<() => Promise<{default: typeof Surface}>>()
+      .mockRejectedValueOnce(new TypeError('Importing a module script failed.'))
+      .mockResolvedValue({default: Surface});
+    const Lazy = lazySurface(load);
+    const onOpenChange = vi.fn<(isOpen: boolean) => void>();
+    const tree = (isOpen: boolean) => (
+      <LazySurfaceBoundary
+        component="Example"
+        resetKey={isOpen}
+        onLoadFailure={() => onOpenChange(false)}>
+        <Lazy label="Loaded" />
+      </LazySurfaceBoundary>
+    );
+    const {rerender} = render(tree(true));
+    await flush();
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    rerender(tree(false));
+    await flush();
+    expect(load).toHaveBeenCalledTimes(1);
+    rerender(tree(true));
+    await flush();
+    expect(screen.getByText('Loaded')).toBeTruthy();
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it('downloads again in a new boundary after a failure was caught', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const load = vi
+      .fn<() => Promise<{default: typeof Surface}>>()
+      .mockRejectedValueOnce(
+        new TypeError('Failed to fetch dynamically imported module'),
+      )
+      .mockResolvedValue({default: Surface});
+    const Lazy = lazySurface(load);
+    const first = render(
+      <LazySurfaceBoundary component="Example">
+        <Lazy label="Loaded" />
+      </LazySurfaceBoundary>,
+    );
+    await flush();
+    first.unmount();
+    render(
+      <LazySurfaceBoundary component="Example">
+        <Lazy label="Loaded" />
+      </LazySurfaceBoundary>,
+    );
+    await flush();
+    expect(screen.getByText('Loaded')).toBeTruthy();
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it('passes a module that throws while it runs up the tree', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    class Outer extends Component<{children: ReactNode}, {caught: string}> {
+      state = {caught: ''};
+      static getDerivedStateFromError(error: Error) {
+        return {caught: error.message};
+      }
+      render(): ReactNode {
+        return this.state.caught ? (
+          <p>Outer caught: {this.state.caught}</p>
+        ) : (
+          this.props.children
+        );
+      }
+    }
+    const Lazy = lazySurface<typeof Surface>(async () => {
+      throw new ReferenceError('window is not defined');
+    });
+    render(
+      <Outer>
+        <LazySurfaceBoundary component="Example">
+          <Lazy label="Loaded" />
+        </LazySurfaceBoundary>
+      </Outer>,
+    );
+    await flush();
+    expect(
+      screen.getByText('Outer caught: window is not defined'),
+    ).toBeTruthy();
+  });
+
   it('passes an error that is not a failed load up the tree', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     class Outer extends Component<{children: ReactNode}, {caught: string}> {

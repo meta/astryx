@@ -103,7 +103,11 @@ export function MenuBottomSheet(
   }
   return createElement(
     LazySurfaceBoundary,
-    {component: 'DropdownMenu', resetKey: props.isOpen},
+    {
+      component: 'DropdownMenu',
+      resetKey: props.isOpen,
+      onLoadFailure: () => props.onOpenChange(false),
+    },
     createElement(LazyMenuBottomSheet, props),
   );
 }
@@ -117,7 +121,11 @@ export function MenuBottomSheetWithoutActionList(
   }
   return createElement(
     LazySurfaceBoundary,
-    {component: 'DropdownMenu', resetKey: props.isOpen},
+    {
+      component: 'DropdownMenu',
+      resetKey: props.isOpen,
+      onLoadFailure: () => props.onOpenChange(false),
+    },
     createElement(LazyMenuBottomSheetWithoutActionList, props),
   );
 }

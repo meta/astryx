@@ -672,7 +672,7 @@ export function Timestamp({
         {content}
       </Text>
       {showTooltip && (
-        <LazySurfaceBoundary component="Timestamp" resetKey={trigger.count}>
+        <LazySurfaceBoundary component="Timestamp">
           <LazyTimestampHoverCard
             key={trigger.count}
             getLines={getLines}
