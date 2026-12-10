@@ -122,9 +122,6 @@ import english from '../i18n/generated-english/ContextMenu/ContextMenu.generated
 
 registerEnglishFallback(english);
 
-// The hold that makes a touch a long press: useLongPress's default delay.
-const LONG_PRESS_MS = 500;
-
 const styles = stylex.create({
   // Trigger wrapper: suppress the iOS long-press callout/selection so the
   // long-press opens our context menu instead of the native text/callout UI.
@@ -420,9 +417,6 @@ export function ContextMenu({
   // browser's own (its menu, or the iOS callout); the one after it asks for
   // the sheet again.
   const [isSheetUnavailable, setIsSheetUnavailable] = useState(false);
-  // When the current touch on the trigger started, to tell a long press,
-  // which the browser takes, from a tap.
-  const touchStartRef = useRef(0);
   // An open from the trigger moves focus into the menu once it shows: a frame
   // after the show, which for a first open comes as its layer attaches.
   const focusOnShowRef = useRef(false);
@@ -738,9 +732,15 @@ export function ContextMenu({
     onTouchEnd: handleLongPressTouchEnd,
     onTouchCancel: handleLongPressTouchCancel,
   } = useLongPress({
-    disabled: isDisabled || isAndroidPlatform() || isSheetUnavailable,
+    disabled: isDisabled || isAndroidPlatform(),
     onLongPress: useCallback(
       (point: {x: number; y: number}) => {
+        // The browser takes this long press (its callout); the next one
+        // asks for the sheet again. A tap or a scroll is no long press.
+        if (isSheetUnavailable) {
+          setIsSheetUnavailable(false);
+          return;
+        }
         const rect = getAnchorBaseRect();
         // The finger is still down: the compatibility mousedown iOS sends
         // mid-hold, or Chromium as it lifts, belongs to this press.
@@ -751,7 +751,7 @@ export function ContextMenu({
           triggerRef.current,
         );
       },
-      [openAtLocalPoint, getAnchorBaseRect],
+      [isSheetUnavailable, openAtLocalPoint, getAnchorBaseRect],
     ),
   });
 
@@ -767,7 +767,6 @@ export function ContextMenu({
   );
   const handleTriggerTouchStart = useCallback(
     (event: React.TouchEvent<HTMLElement>) => {
-      touchStartRef.current = event.timeStamp;
       handleLongPressTouchStart(event);
       onTouchStartProp?.(event);
     },
@@ -780,34 +779,19 @@ export function ContextMenu({
     },
     [handleLongPressTouchMove, onTouchMoveProp],
   );
-  // A long press that the browser took (its callout) ends: the next one asks
-  // for the sheet again. A tap keeps the hand-off.
-  const endBrowserLongPress = useCallback(
-    (event: React.TouchEvent<HTMLElement>) => {
-      if (
-        isSheetUnavailable &&
-        event.timeStamp - touchStartRef.current >= LONG_PRESS_MS
-      ) {
-        setIsSheetUnavailable(false);
-      }
-    },
-    [isSheetUnavailable],
-  );
   const handleTriggerTouchEnd = useCallback(
     (event: React.TouchEvent<HTMLElement>) => {
       handleLongPressTouchEnd(event);
-      endBrowserLongPress(event);
       onTouchEndProp?.(event);
     },
-    [handleLongPressTouchEnd, endBrowserLongPress, onTouchEndProp],
+    [handleLongPressTouchEnd, onTouchEndProp],
   );
   const handleTriggerTouchCancel = useCallback(
     (event: React.TouchEvent<HTMLElement>) => {
       handleLongPressTouchCancel(event);
-      endBrowserLongPress(event);
       onTouchCancelProp?.(event);
     },
-    [handleLongPressTouchCancel, endBrowserLongPress, onTouchCancelProp],
+    [handleLongPressTouchCancel, onTouchCancelProp],
   );
 
   const popoverXstyle = menuWidth

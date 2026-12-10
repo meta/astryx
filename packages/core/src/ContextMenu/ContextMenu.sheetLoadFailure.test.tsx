@@ -6,8 +6,8 @@
  *   a sibling, with a spy on its open-state callback
  * @output Tests that the failed import keeps the page, reports no close for a
  *   sheet that never opened, gives the next right-click to the browser's own
- *   menu even after a tap, and that the right-click after it asks for the sheet
- *   again and opens it once the import succeeds
+ *   menu even after a tap or a slow scroll, and that the right-click after it
+ *   asks for the sheet again and opens it once the import succeeds
  * @position Core tests; validates ContextMenu.tsx with
  *   DropdownMenu/lazyMenuBottomSheet.ts and utils/lazySurface.ts
  */
@@ -89,6 +89,15 @@ it('gives the next right-click to the browser after a failed sheet import, then 
   // A tap keeps the hand-off: only a long press uses it.
   fireEvent.touchStart(trigger, {touches: [{clientX: 5, clientY: 5}]});
   fireEvent.touchEnd(trigger, {changedTouches: [{clientX: 5, clientY: 5}]});
+  await settle();
+  // So does a slow scroll that starts on the trigger: it moves too far to be
+  // a long press, however long it lasts.
+  fireEvent.touchStart(trigger, {touches: [{clientX: 5, clientY: 5}]});
+  fireEvent.touchMove(trigger, {touches: [{clientX: 5, clientY: 45}]});
+  await act(async () => {
+    await new Promise(resolve => setTimeout(resolve, 650));
+  });
+  fireEvent.touchEnd(trigger, {changedTouches: [{clientX: 5, clientY: 45}]});
   await settle();
   // fireEvent returns false when a handler prevented the default.
   expect(fireEvent.contextMenu(trigger)).toBe(true);
