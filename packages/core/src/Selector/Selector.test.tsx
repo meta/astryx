@@ -17,6 +17,7 @@ import {
   beforeAll,
   beforeEach,
   afterEach,
+  onTestFinished,
 } from 'vitest';
 import {readFileSync} from 'node:fs';
 import {
@@ -585,6 +586,46 @@ describe('Selector', () => {
 
     await user.click(screen.getByRole('combobox'));
     expect(screen.getByTestId('option-badge')).toHaveTextContent('Owner');
+  });
+
+  it('keeps the option id when a SelectorOption row takes a caller id', async () => {
+    const user = userEvent.setup();
+    render(
+      <Selector
+        label="Role"
+        options={[
+          {value: 'admin', label: 'Admin'},
+          {value: 'viewer', label: 'Viewer'},
+        ]}
+        value={undefined}
+        onChange={() => {}}
+        renderOption={option => (
+          <SelectorOption
+            id={`caller-${option.value}`}
+            label={option.label}
+            {...({tabIndex: 0} as unknown as Record<string, never>)}
+          />
+        )}
+      />,
+    );
+
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    await user.keyboard('{ArrowDown}');
+    const options = screen.getAllByRole('option', h);
+    const active = trigger.getAttribute('aria-activedescendant');
+    // The active-descendant reference names the option element, whose id is
+    // the Selector's own; the caller's id sits on the content row inside it.
+    expect(active).not.toBeNull();
+    expect(options.map(option => option.id)).toContain(active);
+    expect(active?.startsWith('caller-')).toBe(false);
+    const row = document.getElementById('caller-admin');
+    expect(row).not.toBeNull();
+    expect(options[0]).toContainElement(row);
+    // A caller tabIndex adds no tab stop inside the listbox.
+    expect(
+      screen.getByRole('listbox', h).querySelectorAll('[tabindex="0"]'),
+    ).toHaveLength(0);
   });
 
   it('exposes the popup as a listbox, not a modal dialog', () => {
@@ -3086,6 +3127,19 @@ describe('Selector', () => {
     });
 
     it('shows the reason tooltip on keyboard focus', async () => {
+      // jsdom guesses `:focus-visible` from the key and focus events that it
+      // saw earlier in this file, so an earlier case can make this Tab focus
+      // look like a pointer focus. A browser shows focus that Tab moves as
+      // focus-visible, so this case states that rule.
+      const matches = HTMLElement.prototype.matches;
+      const focusVisible = vi
+        .spyOn(HTMLElement.prototype, 'matches')
+        .mockImplementation(function (this: HTMLElement, selector: string) {
+          return selector === ':focus-visible'
+            ? this === this.ownerDocument.activeElement
+            : matches.call(this, selector);
+        });
+      onTestFinished(() => focusVisible.mockRestore());
       const user = userEvent.setup();
       render(
         <Selector
@@ -4850,6 +4904,114 @@ describe('Selector light dismiss focus (spec:Popover AR4)', () => {
     closeByLightDismiss();
 
     expect(trigger).toHaveFocus();
+  });
+
+  it('returns focus to the trigger when a tap on a focusable container moves focus after the list closed', async () => {
+    const user = userEvent.setup();
+    render(
+      <div tabIndex={-1} data-testid="container">
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {}}
+          placement="below"
+        />
+      </div>,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    const container = screen.getByTestId('container');
+    // A busy device: the tap's lift closes the list, and the close's focus
+    // check runs, before the tap's compat mousedown moves focus.
+    fireEvent.pointerDown(container, {pointerType: 'touch', pointerId: 9});
+    fireEvent.pointerUp(container, {pointerType: 'touch', pointerId: 9});
+    closeByLightDismiss();
+    expect(trigger).toHaveFocus();
+    act(() => {
+      container.focus();
+    });
+    fireEvent.click(container, {detail: 1});
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+
+    expect(trigger).toHaveFocus();
+  });
+
+  it('returns focus to the trigger when a tapped control moves focus to the container in its click, after the list closed', async () => {
+    const user = userEvent.setup();
+    render(
+      <div tabIndex={-1} data-testid="container">
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {}}
+          placement="below"
+        />
+        <button
+          type="button"
+          onClick={() => screen.getByTestId('container').focus()}>
+          Show details
+        </button>
+      </div>,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    const details = screen.getByRole('button', {
+      name: 'Show details',
+      hidden: true,
+    });
+    fireEvent.pointerDown(details, {pointerType: 'touch', pointerId: 9});
+    fireEvent.pointerUp(details, {pointerType: 'touch', pointerId: 9});
+    closeByLightDismiss();
+    act(() => {
+      details.focus();
+    });
+    // The button's click moves focus to the container.
+    fireEvent.click(details, {detail: 1});
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+
+    expect(trigger).toHaveFocus();
+  });
+
+  it('leaves focus on the container after a later tap on it, once the list is closed', async () => {
+    const user = userEvent.setup();
+    render(
+      <div tabIndex={-1} data-testid="container">
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {}}
+          placement="below"
+        />
+      </div>,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    const container = screen.getByTestId('container');
+    // The tap closes the list and brings no click: the finger slid off.
+    fireEvent.pointerDown(container, {pointerType: 'touch', pointerId: 9});
+    fireEvent.pointerUp(container, {pointerType: 'touch', pointerId: 9});
+    closeByLightDismiss();
+    expect(trigger).toHaveFocus();
+    // A later tap on the container, with no list open, focuses it and clicks.
+    // It is a new press, so the closed list's check does not run for it.
+    fireEvent.pointerDown(container, {pointerType: 'touch', pointerId: 10});
+    fireEvent.pointerUp(container, {pointerType: 'touch', pointerId: 10});
+    act(() => {
+      container.focus();
+    });
+    fireEvent.click(container, {detail: 1});
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+
+    expect(container).toHaveFocus();
   });
 
   it('leaves focus on a field a press moved it to inside the same focusable container', async () => {

@@ -8,15 +8,29 @@
  *   the rule, and the fix. Size advice for item h, which is never a finding.
  * @position Called by `scripts/pre-review.mjs`. SYNC: keep each rule in step
  *   with its item in `docs/contributing/pull-requests.md#pre-review-checklist`.
+ *   Item j's Core and Lab Effect rule is CI's own, imported from
+ *   `.github/scripts/no-new-effects.mjs`: the same calls, component test and
+ *   reason sentence. Item j reads one changed line at a time; only CI pairs
+ *   calls with the merge base, so only CI judges a new governing hook, and an
+ *   Effect a change only edits can get an item j line that CI passes.
  */
 import path from 'node:path';
 import {createRequire} from 'node:module';
 import {parseFrontmatter} from '../check-changesets.mjs';
+import {
+  RULES as EFFECT_RULES,
+  analyze as analyzeEffects,
+  isCheckedFile as isEffectRecordFile,
+} from '../../.github/scripts/no-new-effects.mjs';
 
 const require = createRequire(import.meta.url);
 const {parseEntry} = require('../changeset-entry-format.cjs');
 
 export const SIZE_GUIDELINE = 2000;
+
+let typescriptModule;
+/** The TypeScript parser, loaded on first use. */
+const typescript = () => (typescriptModule ??= require('typescript'));
 
 const LOCKFILE =
   /(?:^|\/)(?:pnpm-lock\.yaml|package-lock\.json|npm-shrinkwrap\.json|yarn\.lock)$/;
@@ -162,10 +176,51 @@ const COMMITTED_REF_HOOKS = `\`useCommittedRef\` or \`useCommittedRefInto\` (\`$
 const DOM_STATE =
   /\buseState\s*<[^>]*(?<![\w$.])(?:(?:HTML|SVG)\w*Element|Element|Node|NodeList|HTMLCollection)\b/;
 
+// A keyword, not a property (`counts.new`) or an identifier part (`$in`).
+const REGEX_PREFIX_KEYWORD =
+  /(?<![\w$.#])(?:return|typeof|void|delete|in|instanceof|new|throw|case|yield|await|else|do)$/;
+
 /**
- * Yield each non-comment, non-string code index in `source` from `start`,
- * tracking template-literal `${...}` nesting. Recognizes strings, comments,
- * and template literals, and no other syntax (such as regex literals).
+ * True when a `/` at `index` starts a regular expression literal rather than
+ * division: at the start of a line, after an opening/operator punctuation
+ * token, or after a keyword that precedes an expression. A `/` after `<`
+ * closes a JSX tag, and so does a `/>` after `}` or at the start of a line.
+ * After `}`, a `>` other than `=>`, or a `!` right after an identifier
+ * character in the Basic Multilingual Plane, `$`, `)` or `]` (`size!`,
+ * `list[0]!`, `get()!`), a `/` divides or is JSX text.
+ */
+function canStartRegex(source, index, lineStart) {
+  let j = index - 1;
+  while (
+    j >= lineStart &&
+    (source[j] === ' ' || source[j] === '\t' || source[j] === '\r')
+  ) {
+    j -= 1;
+  }
+  // `/>` closes a self-closing JSX tag after an expression attribute or at the
+  // start of a line.
+  if (source[index + 1] === '>' && (j < lineStart || source[j] === '}')) {
+    return false;
+  }
+  if (j < lineStart) return true;
+  const prev = source[j];
+  // `</` closes a JSX tag; a regex never follows a bare `<` in practice.
+  if (prev === '<') return false;
+  // `!` right after an identifier character, `$`, `)` or `]` is a non-null
+  // assertion, so a `/` after it divides.
+  if (prev === '!') return !/[\p{ID_Continue}$)\]]/u.test(source[j - 1] ?? '');
+  // After `}` a `/` divides, or is JSX text after an expression.
+  if (prev === '}') return false;
+  // `>` precedes an expression only in `=>`; otherwise it ends a JSX tag.
+  if (prev === '>') return source[j - 1] === '=';
+  if ('(,=:[&|?{;~^%*'.includes(prev)) return true;
+  if (prev === '+' || prev === '-') return source[j - 1] !== prev;
+  return REGEX_PREFIX_KEYWORD.test(source.slice(lineStart, j + 1));
+}
+
+/**
+ * Yield each non-comment, non-string, non-regex code index in `source` from
+ * `start`, tracking template-literal `${...}` nesting.
  *
  * @param {string} source
  * @param {number} [start]
@@ -175,38 +230,78 @@ function* scanCode(source, start = 0) {
   const modes = ['code'];
   // One brace depth for each open `${…}`, so its own `}` ends it.
   const interpolationDepths = [];
+  let lineStart = start;
+  let inRegexClass = false;
   for (let i = start; i < source.length; i += 1) {
     const char = source[i];
     const next = source[i + 1];
     const mode = modes.at(-1);
     if (mode === 'line-comment') {
-      if (char === '\n') modes.pop();
+      if (char === '\n') {
+        modes.pop();
+        lineStart = i + 1;
+      }
       continue;
     }
     if (mode === 'block-comment') {
       if (char === '*' && next === '/') {
         modes.pop();
         i += 1;
+      } else if (char === '\n') {
+        lineStart = i + 1;
       }
       continue;
     }
     if (mode === "'" || mode === '"') {
-      if (char === '\\') i += 1;
-      else if (char === mode || char === '\n') modes.pop();
+      if (char === '\\') {
+        if (next === '\n') lineStart = i + 2;
+        i += 1;
+      } else if (char === mode || char === '\n') {
+        modes.pop();
+        if (char === '\n') lineStart = i + 1;
+      }
+      continue;
+    }
+    if (mode === 'regex') {
+      if (char === '\\') {
+        if (next === '\n') {
+          inRegexClass = false;
+          modes.pop();
+          lineStart = i + 2;
+        }
+        i += 1;
+      } else if (char === '\n') {
+        inRegexClass = false;
+        modes.pop();
+        lineStart = i + 1;
+      } else if (char === '[' && !inRegexClass) {
+        inRegexClass = true;
+      } else if (char === ']' && inRegexClass) {
+        inRegexClass = false;
+      } else if (char === '/' && !inRegexClass) {
+        modes.pop();
+      }
       continue;
     }
     if (mode === '`') {
-      if (char === '\\') i += 1;
-      else if (char === '`') modes.pop();
-      else if (char === '$' && next === '{') {
+      if (char === '\\') {
+        if (next === '\n') lineStart = i + 2;
+        i += 1;
+      } else if (char === '`') {
+        modes.pop();
+      } else if (char === '$' && next === '{') {
         modes.push('code');
         interpolationDepths.push(0);
         yield {index: i + 1, char: '{', templateOpened: true};
         i += 1;
+      } else if (char === '\n') {
+        lineStart = i + 1;
       }
       continue;
     }
-    if (char === '/' && next === '/') {
+    if (char === '\n') {
+      lineStart = i + 1;
+    } else if (char === '/' && next === '/') {
       modes.push('line-comment');
       i += 1;
     } else if (char === '/' && next === '*') {
@@ -214,6 +309,9 @@ function* scanCode(source, start = 0) {
       i += 1;
     } else if (char === "'" || char === '"' || char === '`') {
       modes.push(char);
+    } else if (char === '/' && canStartRegex(source, i, lineStart)) {
+      modes.push('regex');
+      inRegexClass = false;
     } else {
       const top = interpolationDepths.length - 1;
       if (modes.length > 1 && char === '{') interpolationDepths[top] += 1;
@@ -232,8 +330,8 @@ function* scanCode(source, start = 0) {
 /**
  * The body of the arrow function an Effect starts on line `index`, or null
  * when the Effect takes a named function or an expression body. The scan
- * reads text; it recognizes strings, comments, and template literals, and no
- * other syntax.
+ * reads text; it recognizes strings, comments, template literals, and regex
+ * literals.
  */
 export function effectBody(lines, index) {
   const source = lines.slice(index, index + 400).join('\n');
@@ -373,8 +471,8 @@ function guardsLazyInit(text, ref) {
  * or in an inline `useMemo`, `useState` or `useReducer` callback. A use in an
  * Effect, a handler or another nested function does not run during render.
  * With `lazyCounts`, lazy initialization (`if (ref.current == null) …`) does
- * not count either. The scan reads text. It recognizes strings, comments and
- * template literals, and no other syntax.
+ * not count either. The scan reads text. It recognizes strings, comments,
+ * template literals, and regex literals.
  */
 function renderUses(source, uses, {lazyCounts}) {
   const found = [];
@@ -429,8 +527,8 @@ function renderUses(source, uses, {lazyCounts}) {
  * or in an inline `useMemo`, `useState` or `useReducer` callback. A write in an
  * Effect, a handler or another nested function, and lazy initialization
  * (`if (ref.current == null) ref.current = …`), are not render writes. The scan
- * reads text. It recognizes strings, comments and template literals, and no
- * other syntax.
+ * reads text. It recognizes strings, comments, template literals, and regex
+ * literals.
  */
 export function renderRefWrites(source) {
   const writes = new Map();
@@ -499,6 +597,28 @@ export function effectFindings(addedLines, readHead) {
     }
     return renderUsesByFile.get(file);
   };
+  const analyses = new Map();
+  // The CI check's verdict for the Effect call on this line: 'component', 'no-hook',
+  // 'helper', 'no-reason' or 'ok'; null outside Core and Lab, or when no call
+  // starts on the line.
+  const effectRuleOf = (file, line) => {
+    if (!isEffectRecordFile(file)) return null;
+    if (!analyses.has(file)) {
+      const source = sources.get(file) ?? readHead(file);
+      sources.set(file, source);
+      analyses.set(
+        file,
+        source == null ? null : analyzeEffects(typescript(), file, source),
+      );
+    }
+    const analysis = analyses.get(file);
+    const call = analysis?.calls.find(item => item.line === line);
+    if (call == null) return null;
+    if (analysis.component) return 'component';
+    if (call.inComponent) return 'helper';
+    if (call.owner == null) return 'no-hook';
+    return call.reason ? 'ok' : 'no-reason';
+  };
   for (const {file, line, text} of addedLines) {
     if (!file.startsWith('packages/') || COMMENT.test(text)) continue;
     if (DOM_STATE.test(text)) {
@@ -529,11 +649,19 @@ export function effectFindings(addedLines, readHead) {
         );
       }
     }
-    if (!EFFECT.test(text)) continue;
+    // In Core and Lab source the check's own parse finds the calls (an alias
+    // or a local forwarder included); elsewhere the line pattern does.
+    const ruled = effectRuleOf(file, line);
+    if (ruled == null && !EFFECT.test(text)) continue;
     const lines = linesOf(file);
     if (lines == null) continue;
-    const body = effectBody(lines, line - 1);
+    // effectBody reads an Effect the line pattern names; an alias or a
+    // forwarder gets no body scan.
+    const body = EFFECT.test(text) ? effectBody(lines, line - 1) : null;
     const hasNote = hasEffectNote(lines, line - 1, body);
+    // A ref or state copy is named first, whatever file holds it; then, in
+    // Core and Lab source, the CI check's own rule (INV3a): no Effect in a
+    // component, and INV3a's reason sentence above a hook's.
     if (body != null && copiesIntoRef(body)) {
       if (file !== COMMITTED_REF_MODULE) {
         add(
@@ -550,7 +678,29 @@ export function effectFindings(addedLines, readHead) {
         'The Effect only copies a value into state',
         `Derive the value during render, or set the state in the handler that changes it (${RUNTIME} INV1 and INV2).`,
       );
-    } else if (!hasNote) {
+    } else if (
+      ruled === 'component' ||
+      ruled === 'helper' ||
+      ruled === 'no-hook'
+    ) {
+      add(
+        file,
+        line,
+        ruled === 'component'
+          ? 'The Effect is in a component file'
+          : ruled === 'helper'
+            ? "The Effect is in a hook file's helper component"
+            : 'The Effect is outside every hook',
+        `A component holds no Effects: use an event callback, a ref callback or CSS, or move the work into the hook that governs the behavior (${RUNTIME} INV3a). CI's no-new-effects check fails it when the change adds it.`,
+      );
+    } else if (ruled === 'no-reason') {
+      add(
+        file,
+        line,
+        'The new Effect has no reason comment directly above it',
+        `Write ${EFFECT_RULES.reasonFormat} directly above it, or remove the Effect when no external system is involved (${RUNTIME} INV3a). CI's no-new-effects check fails a hook's new Effect without it.`,
+      );
+    } else if (ruled == null && !hasNote) {
       add(
         file,
         line,

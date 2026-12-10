@@ -59,8 +59,8 @@ import {
 } from '../MobileNav/MobileNavToggle';
 import {SideNavRenderContext} from '../SideNav/SideNavRenderContext';
 import {SideNavShellContext, type SideNavShell} from '../SideNav/railMotion';
-import {useAnimatedLayout} from '../hooks/useAnimatedLayout';
 import {
+  createAnimatedLayout,
   holdLayoutSwap,
   landLayoutGlide,
   layoutMotionFor,
@@ -244,7 +244,8 @@ export interface AppShellProps extends BaseProps<HTMLDivElement> {
   banner?: ReactNode;
 
   /**
-   * Main content area (rendered as `<main>`).
+   * Main content area, rendered in the main landmark: a div with
+   * `role="main"`, not a `<main>` element.
    */
   children: ReactNode;
 
@@ -1018,7 +1019,11 @@ export function AppShell({
   // that, under `fill`, makes main a keyboard stop.
   const mainRefs = useMergedRefs(mainRef, setMainNode);
   const backdropRef = useRef<HTMLDivElement>(null);
-  const contentLayout = useAnimatedLayout({containerRef: shellRef});
+  // The shell's own handle carries no List calls. No List receives it.
+  const contentLayout = useMemo(
+    () => createAnimatedLayout(() => shellRef.current),
+    [],
+  );
   const pendingContentRef = useRef<{
     /** The column's glide, reported only for a spring motion. */
     change: LayoutChange | null;

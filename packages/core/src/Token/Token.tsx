@@ -45,9 +45,13 @@ import {
 } from '../privateAttributes/focusOwner.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
-import {cancelNestedPress} from '../hooks/useClickableContainer';
+import {
+  cancelNestedPress,
+  hasInteractiveAncestor,
+} from '../hooks/useClickableContainer';
 import type {TokenColorMap} from './index';
 import {disabledInteractionProps} from '../utils/disabledInteraction';
+import {isSafeDestination} from '../utils/safeUrl';
 import {TokenNamingContext} from './TokenNamingContext';
 import {cutTextDirection, truncatedTextStyles} from '../utils/textDirection';
 import {
@@ -451,7 +455,10 @@ export function Token({
         ref={ref as React.Ref<HTMLAnchorElement>}
         role="link"
         aria-disabled={true}
-        tabIndex={0}
+        // Disabling keeps the tab order. A destination the shared link
+        // component rejects has no tab stop, so the anchor stays focusable
+        // but out of the tab order.
+        tabIndex={isSafeDestination(href) ? 0 : -1}
         {...mergeProps(
           themeProps('token', {color, size, disabled: 'disabled'}),
           focusOutlineProps.focusVisible(
@@ -571,9 +578,14 @@ export function Token({
   }
 
   if (effectiveOnClick != null) {
-    const handleContainerClick = (e: React.MouseEvent) => {
-      const target = e.target as HTMLElement;
-      if (target.closest('button, a')) {
+    // A click on the token's own button, or on a control in end content,
+    // belongs to that control. The click asks the same question as the
+    // press, so the two always agree.
+    const handleContainerClick = (e: React.MouseEvent<HTMLElement>) => {
+      if (
+        e.target instanceof Element &&
+        hasInteractiveAncestor(e.target, e.currentTarget)
+      ) {
         return;
       }
       effectiveOnClick(e);

@@ -204,12 +204,12 @@ export const docs = {
           name: 'placeholder',
           type: 'string',
           description: 'Placeholder text shown when no value is selected.',
-          default: "'Select...'",
+          default: "'Select…'",
         },
         {
           name: 'size',
           type: "'sm' | 'md' | 'lg'",
-          description: 'Size variant for the selector.',
+          description: 'Size variant for the selector. Without it, takes the surrounding size (from a SizeProvider, ButtonGroup, Toolbar, or InputGroup), else md.',
           default: "'md'",
         },
         {
@@ -259,7 +259,7 @@ export const docs = {
           name: 'searchPlaceholder',
           type: 'string',
           description: 'Placeholder text for the search input.',
-          default: "'Search...'",
+          default: "'Search…'",
         },
         {
           name: 'emptyText',
@@ -549,7 +549,7 @@ export const docsZh = {
         onChange: '选择变化时触发的回调。',
         changeAction: '变化时的异步操作，在 onChange 之后触发。',
         placeholder: '未选择值时显示的占位文本。',
-        size: '选择器的尺寸变体。',
+        size: '选择器的尺寸变体。未设置时使用外层尺寸（来自 SizeProvider、ButtonGroup、Toolbar 或 InputGroup），否则为 md。',
         variant:
           '触发器的视觉样式：input 为表单使用的带边框输入样式；secondary 与当前主题的次要按钮一致（默认无边框、中性填充），用于导航和工具栏；ghost 无边框、透明，与幽灵按钮一致，用于工具栏。',
         triggerDisplay: '在触发器中显示选中项的方式。',
@@ -730,7 +730,7 @@ export const docsDense = {
         onChange: 'callback on selection change',
         changeAction: 'async; fires after onChange',
         placeholder: 'text when nothing selected',
-        size: 'size variant',
+        size: 'size variant; else surrounding size (SizeProvider/ButtonGroup/Toolbar/InputGroup), else md',
         variant:
           'visual trigger style: input bordered control, secondary control matching the theme secondary buttons, or ghost transparent control',
         triggerDisplay: 'how to show selected in trigger',

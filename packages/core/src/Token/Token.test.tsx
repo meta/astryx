@@ -408,6 +408,55 @@ describe('Token accessibility', () => {
     expect(onRemove).not.toHaveBeenCalled();
   });
 
+  it('keeps a link token with a rejected destination out of the tab order before and after disablement (spec:AST-085 FR1)', async () => {
+    const user = userEvent.setup();
+    // Spread so the JSX stays lint-clean: the test is about this URL.
+    const rejected = {href: 'javascript:alert(1)'};
+    const view = (isDisabled: boolean) => (
+      <>
+        <button type="button">Before</button>
+        <Token label="Script" {...rejected} isDisabled={isDisabled} />
+        <Token
+          label="Script remove"
+          {...rejected}
+          isDisabled={isDisabled}
+          onRemove={() => {}}
+        />
+        <button type="button">After</button>
+      </>
+    );
+    const anchorOf = (label: string) =>
+      screen.getByText(label).closest('a') as HTMLAnchorElement;
+    const tabStops = async () => {
+      screen.getByRole('button', {name: 'Before'}).focus();
+      const stops: Element[] = [];
+      for (let index = 0; index < 4; index++) {
+        await user.tab();
+        if (document.activeElement === document.body) {
+          break;
+        }
+        stops.push(document.activeElement as Element);
+      }
+      return stops;
+    };
+
+    const {rerender} = render(view(false));
+    for (const label of ['Script', 'Script remove']) {
+      expect(anchorOf(label), label).not.toHaveAttribute('tabindex');
+      expect(await tabStops(), label).not.toContain(anchorOf(label));
+    }
+
+    rerender(view(true));
+    for (const label of ['Script', 'Script remove']) {
+      const anchor = anchorOf(label);
+      expect(anchor, label).toHaveAttribute('aria-disabled', 'true');
+      expect(anchor, label).not.toHaveAttribute('href');
+      // Focusable, as a disabled control stays, but out of the tab order.
+      expect(anchor, label).toHaveAttribute('tabindex', '-1');
+      expect(await tabStops(), label).not.toContain(anchor);
+    }
+  });
+
   it("passes other keys to a disabled link token's onKeyDown, but not Enter or Space", async () => {
     const user = userEvent.setup();
     const onKeyDown = vi.fn();
@@ -551,6 +600,74 @@ describe('Token link onClick', () => {
 
     fireEvent.click(link);
     expect(handleClick).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [
+      'a disclosure summary',
+      <details key="summary">
+        <summary>Nested</summary>
+        More
+      </details>,
+    ],
+    [
+      'a checkbox',
+      <input key="checkbox" type="checkbox" aria-label="Nested" />,
+    ],
+  ])(
+    'does not call a clickable token onClick for a click on %s in its end content',
+    (_name, endContent) => {
+      const handleClick = vi.fn();
+      render(
+        <Token label="Tag" onClick={handleClick} endContent={endContent} />,
+      );
+      fireEvent.click(
+        screen.queryByRole('checkbox', {name: 'Nested'}) ??
+          screen.getByText('Nested'),
+      );
+      expect(handleClick).not.toHaveBeenCalled();
+    },
+  );
+
+  it('calls a clickable token onClick for a click on a read-only checkbox in its end content, as its press paints the token', () => {
+    const handleClick = vi.fn();
+    render(
+      <Token
+        label="Tag"
+        onClick={handleClick}
+        endContent={
+          <input
+            type="checkbox"
+            aria-label="Read-only"
+            aria-readonly="true"
+            readOnly
+          />
+        }
+      />,
+    );
+    fireEvent.click(screen.getByRole('checkbox', {name: 'Read-only'}));
+    expect(handleClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not call a link-and-remove token onClick for a click on a disclosure summary in its end content', () => {
+    const handleClick = vi.fn();
+    render(
+      <Token
+        label="Tag"
+        href="/test"
+        onClick={handleClick}
+        onRemove={() => {}}
+        endContent={
+          <details>
+            <summary>Nested</summary>
+            More
+          </details>
+        }
+      />,
+    );
+    stopNavigation(screen.getByRole('link', {name: 'Tag'}));
+    fireEvent.click(screen.getByText('Nested'));
+    expect(handleClick).not.toHaveBeenCalled();
   });
 
   it('calls a caller onClick once when the surface of a removable token is clicked', () => {

@@ -66,6 +66,7 @@ import {computeTargetAndRel} from '../Link/computeTargetAndRel';
 import {useLinkComponent} from '../Link/useLinkComponent';
 import {
   cancelNestedPress,
+  delegatePressToRow,
   pressBelongsToControl,
   PRESSABLE_CONTAINER_ATTRIBUTE,
   useClickableContainerProxy,
@@ -723,6 +724,7 @@ export function Item({
       event,
       event.currentTarget,
       href != null ? actionLinkRef.current : actionButtonRef.current,
+      pressBelongsToControl,
     );
 
   // The bridge the swipe layer fills, on a row given `swipe` and on the
@@ -819,6 +821,19 @@ export function Item({
         control.removeAttribute('aria-current');
       }
     };
+  });
+
+  // Syncs the row's press with the caller's delegated control, a DOM node the
+  // row does not render and cannot see mount or change. A press on it is the
+  // row's, so the row paints it and the control does not. On each commit the
+  // row marks the control while the row takes presses; cleanup frees it, also
+  // when the ref moves to another node or the row unmounts.
+  useIsomorphicLayoutEffect(() => {
+    const control = interactiveRef?.current;
+    if (!isDelegate || isDisabled || control == null) {
+      return;
+    }
+    return delegatePressToRow(control);
   });
 
   // The description element's id, published through ItemDescriptionContext so a
@@ -1027,7 +1042,9 @@ export function Item({
   const primaryOnClick = isDelegate
     ? containerOnClick
     : hasParentRole
-      ? onClick
+      ? isDisabled
+        ? undefined
+        : onClick
       : isInteractive
         ? handleContainerClick
         : undefined;
@@ -1048,17 +1065,19 @@ export function Item({
       {...restProps}
       {...swipeHandlers}
       {...linkRootProps}
+      // The row's press rule runs in the capture phase. So it still sees a
+      // press that a nested control stops, such as a List Reorder handle's.
       {...(isDelegate
         ? {
-            onPointerDown: chainEventHandlers(
-              restProps.onPointerDown,
+            onPointerDownCapture: chainEventHandlers(
+              restProps.onPointerDownCapture,
               delegatedOnPointerDown,
             ),
           }
         : hasOwnAction && !isDisabled
           ? {
-              onPointerDown: chainEventHandlers(
-                restProps.onPointerDown,
+              onPointerDownCapture: chainEventHandlers(
+                restProps.onPointerDownCapture,
                 pressOnRow,
               ),
             }

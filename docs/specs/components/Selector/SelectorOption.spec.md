@@ -13,6 +13,7 @@ review_triggers: [public-api, layout, theming]
 verified_by:
   [
     packages/core/src/Selector/Selector.test.tsx,
+    packages/core/src/Selector/SelectorOption.test.tsx,
     apps/storybook/rtl-audit/targets.json,
   ]
 modules: []
@@ -34,7 +35,7 @@ system_specs: []
 | Behavior                | Renders one Item row of an optional icon, the label, an optional description, and optional end content, with the row's own padding and corner radius removed so its host row lays it out.               |
 | End-user impact         | People see custom Selector options and the selected value in the same row shape as built-in options, and a long string label ellipsizes instead of overflowing a narrow popover.                        |
 | Builder impact          | Builders return it from `renderOption` or `renderValue` to keep the `selector-option` target and the shared row layout while choosing the content.                                                      |
-| Compatibility/readiness | Records shipped behavior; no API, default, or DOM change. The missing `ref` and DOM props are listed under Current-state impact.                                                                        |
+| Compatibility/readiness | Additive: `ref` and DOM props now reach the row. `role`, `tabIndex`, `onClick`, and the selected, disabled, and current state are not accepted. No other DOM change.                                    |
 | Review checks           | Reject a dropped icon, description, or end content, a layout that ignores the caller outside an InputGroup or stays stacked as a Selector trigger value inside one, or a lost `selector-option` target. |
 | Governing rules         | `architecture:component-theming-surface`; `architecture:public-component-api` INV5, INV8; `component:Item` for the row it composes.                                                                     |
 
@@ -48,8 +49,8 @@ target as the built-in options, without owning option semantics or selection.
 ## Compatibility and migration
 
 - Released default preserved: yes
-- Compatibility class: records shipped behavior; no public prop, default,
-  export, or DOM change
+- Compatibility class: additive; `ref` and DOM props reach the row, with no
+  export or other DOM change
 - Controlled/uncontrolled behavior: not applicable; SelectorOption holds no
   state
 - Migration decision: none
@@ -88,7 +89,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 | FR1 | SelectorOption renders one `component:Item` row: `icon` in the start slot when present (a semantic icon name or icon component as a small secondary Icon, other ReactNode content as given), `label`, `description` when present, and `endContent` when present. Selector's default option renderer draws each option through SelectorOption too. | Current source and tests                                       |
 | FR2 | The row uses the caller's `layout` (`stacked` by default). When its host pins the row height (a Selector trigger inside an InputGroup), the row is `inline` whatever the caller passed.                                                                                                                                                           | Current source and tests                                       |
 | FR3 | The row carries the `selector-option` target. Its own block and inline padding and corner radius are zero and its minimum width is zero, so a long string label ellipsizes inside a narrow host (a ReactNode label wraps). Caller `xstyle` merges after these base styles; `className` and `style` reach the row.                                 | `architecture:component-theming-surface`; current source       |
-| FR4 | SelectorOption MUST accept a `ref` connected to its row and pass supported DOM props to it (`architecture:public-component-api` INV5, INV8). Implementation gap: it accepts neither a `ref` nor other DOM props.                                                                                                                                  | `architecture:public-component-api` INV5, INV8; current source |
+| FR4 | SelectorOption accepts a `ref` connected to its row and passes supported DOM, data, ARIA, and event props to it. The Selector option row and listbox own `role`, `tabIndex`, `onClick`, and the selected, disabled, and current state (AR1); Item keeps the data attributes it writes (`architecture:public-component-api` INV5, INV8).           | `architecture:public-component-api` INV5, INV8; current source |
 
 ### Allowed variation
 
@@ -150,15 +151,14 @@ map.
 | -------------------- | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
 | FR1                  | `Selector.test.tsx` "renders custom option endContent" and "renders the selected option through renderValue"    | Option with end content; value with icon and description | A dropped end content, label, description, or icon fails. Evidence gap: no test asserts the small secondary presentation of a semantic icon name or icon component.             | `audit:SelectorOption/anatomy`  |
 | FR2                  | `Selector.test.tsx` "follows the caller's SelectorOption layout, but folds inline in a group"                   | Standalone trigger; trigger in an InputGroup             | A stacked row in an InputGroup, or an inline row standalone by default, fails. Evidence gap: no test passes `layout="inline"` outside an InputGroup.                            | `audit:SelectorOption/layout`   |
-| FR3                  | `Selector.test.tsx` "lets a narrow list shrink an option so its label can ellipsize"                            | Default option in a narrow list                          | A missing `selector-option` row or a nonzero minimum width fails. Evidence gap: no test asserts the padding and radius reset, or `xstyle`, `className`, and `style` on the row. | `audit:SelectorOption/theming`  |
-| ORD1, ORD2, PR1, AR1 | ORD1 is covered by the FR2 row. Evidence gap: no test asserts ORD2, PR1, or the decorative icon                 | —                                                        | —                                                                                                                                                                               | `audit:SelectorOption/behavior` |
-| FR4                  | Evidence gap: no test, matching the FR4 gap                                                                     | —                                                        | —                                                                                                                                                                               | `audit:SelectorOption/api`      |
+| FR3                  | `Selector.test.tsx` "lets a narrow list shrink an option so its label can ellipsize"                            | Default option in a narrow list                          | A missing `selector-option` row or a nonzero minimum width fails. Evidence gap: no test asserts the padding and radius reset values; the ORD row covers a caller `xstyle` here. | `audit:SelectorOption/theming`  |
+| ORD1, ORD2, PR1, AR1 | ORD1: FR2 row. ORD2 `xstyle` step: `SelectorOption.test.tsx` xstyle-order case. Gap: rest of ORD2, PR1, icon    | —                                                        | A caller `xstyle` that sits beside the base reset instead of replacing it fails.                                                                                                | `audit:SelectorOption/behavior` |
+| FR4                  | `SelectorOption.test.tsx` ref, DOM-prop, and owned-prop cases; `Selector.test.tsx` option-id case               | Ref; DOM props; owned and Item props; caller id          | A ref off the row, a dropped DOM prop, an owned prop or Item prop (`href`, `isSelected`) on the row, or a caller id replacing the option id fails.                              | `audit:SelectorOption/api`      |
 | RTL relation         | RTL audit curated D2 target (`apps/storybook/rtl-audit/targets.json`) on `Selector / With icons` (popup opened) | Icon and label in an open option; LTR and RTL            | An option icon that is not at the inline start of its label fails D2.                                                                                                           | `audit:SelectorOption/i18n-rtl` |
 
 ## Current-state impact
 
-- **No ref or DOM props (FR4).** SelectorOption accepts neither a `ref` nor
-  other DOM props, against `architecture:public-component-api` INV5 and INV8.
+None.
 
 ## Decision log
 

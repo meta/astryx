@@ -4,7 +4,7 @@
 
 export const docsZh = {
   description:
-    'Astryx 主题的工作方式：用主题包裹应用，并用 `astryx experimental theme editor new <name> --like neutral` 创建或修改主题（让应用更紧凑或更宽松、修改某一类部件，也用它）。下面先给出步骤，然后说明如何发布主题供其他团队使用。',
+    '如何使用和创建主题：请参阅"使用主题"了解如何应用主题，参阅"创作主题"了解如何创建和自定义主题。',
   sections: [
     {
       section: 'Make or change a theme',
@@ -12,7 +12,7 @@ export const docsZh = {
       content: [
         {
           type: 'prose',
-          text: '请使用实验性主题编辑器：`astryx experimental theme editor new <name> --like neutral`，然后使用 `editor set` / `editor how "<你想要的效果>"`，并用 `astryx theme add <name>` 接入应用。',
+          text: '在主题文件中创建或修改主题，不要写在页面代码里。要修改已安装的主题，请扩展它（在 `defineTheme` 中使用 `extends`）；要新建主题，`{@command theme template <path>}` 会写出一个带注释、解释每个字段的主题文件。每次修改后用 `{@command theme build <file>}` 构建。步骤：{@link generic:author-a-theme}。',
         },
       ],
     },
@@ -22,7 +22,7 @@ export const docsZh = {
       content: [
         {
           type: 'prose',
-          text: '每次修改后用 `astryx experimental theme editor show <name> --png` 查看（生成真实组件的图片，不改动应用）：看过图片之前，主题修改不算完成。',
+          text: '每次修改后，重新构建并在两种颜色模式下查看应用，包括你没有写的状态：查看之前，主题修改不算完成。`{@command doctor}` 会检查已添加的本地主题中每项设置都按所写的样子显示。',
         },
       ],
     },
@@ -32,7 +32,7 @@ export const docsZh = {
       content: [
         {
           type: 'prose',
-          text: '更紧凑或更宽松的应用也是主题修改，而不是页面代码：`astryx experimental theme editor set <name> spacing tight`（或 `roomy`），然后再查看一次。',
+          text: '更紧凑或更宽松的应用也是主题修改，而不是页面代码：在主题中修改间距和控件高度令牌（`tokens` 中的 `--spacing-*`、`--size-element-*`），或在 `components` 中修改容器的 `padding`，然后重新构建并再次查看。参见 {@link generic:layout-spacing}。',
         },
       ],
     },
@@ -42,17 +42,7 @@ export const docsZh = {
       content: [
         {
           type: 'prose',
-          text: '修改某一类部件（侧边栏、它的选中项、表单中的间距）也是主题修改，而不是某个页面上的属性或样式：`astryx experimental theme editor how "<要求>"` 会给出对应的 `set … --on <part>` 命令。',
-        },
-      ],
-    },
-    {
-      section: 'The values a part shows',
-      title: '部件显示的值',
-      content: [
-        {
-          type: 'prose',
-          text: '在修改主题中的某个部件之前，先用 CLI（而不是阅读包源码）查看它现在的绘制效果（卡片的内边距、按钮的圆角和颜色）：`astryx experimental theme editor show <theme> --on <part>` 给出每个值（两种模式不同时分别给出）、其背后的 token，以及由 Core、基础主题还是主题本身设置。它不写入任何文件。',
+          text: '修改某一类部件（侧边栏、它的选中项、表单中的间距）也是主题修改，而不是某个页面上的属性或样式：在主题的 `components` 块中为该组件设置样式（`base`、`variant:<value>`，或 `:hover` 等状态），然后重新构建。`{@command component <Name> --detail full}` 会列出组件读取的公开 CSS 变量。',
         },
       ],
     },
@@ -62,7 +52,7 @@ export const docsZh = {
       content: [
         {
           type: 'prose',
-          text: '`astryx experimental theme preview app <dir>` 会创建一个展示该主题的入门应用。如何使用和创建主题：请参阅"使用主题"了解如何应用主题，参阅"创作主题"了解如何创建和自定义主题。',
+          text: '主题只在应用中显示。创建一个 React 应用，在其中运行 `{@command init}`，用 `{@command template <name> <path>}` 搭建页面，并用主题包裹该页面。如何使用和创建主题：请参阅"使用主题"了解如何应用主题，参阅"创作主题"了解如何创建和自定义主题。',
         },
       ],
     },
@@ -92,8 +82,14 @@ export const docsZh = {
       content: [
         {
           type: 'prose',
-          text: "使用 `defineTheme` 进行令牌覆盖、比例配置和组件样式覆盖。新建完整调色板时，请运行 `astryx theme palette generate palette.config.json --out palette.generated.ts`，审核并提交生成的模块和收据，再使用 `import {palette} from './palette.generated';` 导入调色板，让语义令牌引用稳定的色阶，例如 `palette.neutral.light[100]` 和 `palette.neutral.dark[15]`。重新生成已接受的调色板时，所有保留这些引用的映射令牌会一并更新；生成操作不会自动修改主题。完整指南请参阅 {@link generic:author-a-theme}。",
+          text: '使用 `defineTheme` 进行令牌覆盖、比例配置和组件样式覆盖。完整指南——调色板生成、扩展主题、自适应规则、自定义变体和生产构建——请参阅 {@link generic:author-a-theme}。',
         },
+        null,
+        {
+          type: 'prose',
+          text: '要新建一套协调的颜色系统，请运行 `{@command theme palette generate palette.config.json --out palette.generated.ts}`。审核并提交生成的调色板模块和收据，导入它的 `palette` 导出，再让语义令牌引用稳定的色阶。重新生成已接受的调色板时，所有保留这些引用的映射令牌会一并更新；生成操作不会改写主题。',
+        },
+        null,
       ],
     },
     {
@@ -114,6 +110,16 @@ export const docsZh = {
         {
           type: 'prose',
           text: "在令牌值中使用 [浅色, 深色] 元组来自动切换模式。在 Theme 上使用 mode='system'（默认）来跟随操作系统偏好。完整指南：{@link generic:use-a-theme}。",
+        },
+      ],
+    },
+    {
+      section: 'Integration themes',
+      title: '集成主题',
+      content: [
+        {
+          type: 'prose',
+          text: '安装集成后，Astryx 会自动发现它的主题。用 `{@command theme add <name> --package <integration>}` 导入其中一个。只有需要独立的源码分支时才使用 `theme eject`。完整步骤请参阅 {@link generic:use-a-theme}。',
         },
       ],
     },

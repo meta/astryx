@@ -54,7 +54,7 @@ export const docs = {
       name: 'placeholder',
       type: 'string',
       description: 'Placeholder text shown when no filters are selected.',
-      default: "'Search...'",
+      default: "'Search…'",
     },
     {
       name: 'hasAutoFocus',
@@ -169,7 +169,7 @@ export const docs = {
     {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
-      description: 'Size of the search input and tokens.',
+      description: 'Size of the search input and tokens. Without it, takes the surrounding size (from a SizeProvider, ButtonGroup, Toolbar, or InputGroup), else md.',
       default: "'md'",
     },
     {
@@ -211,8 +211,50 @@ export const docs = {
   ],
   examples: [
     {
+      label: 'Suggest complete filters from a typed value',
+      code: `import type {PowerSearchConfig} from '@astryxdesign/core/PowerSearch';
+
+// isValueOnlyMatchAllowed: typing "fiction" with no field label offers
+// "Genre is Fiction", and typing "jane" asks the owner source and offers
+// "Owner is any of Jane Doe". A field shows at most three such rows. A field
+// with more ends with "More Genre matching 'fiction'", which opens Genre's
+// editor. An editor that searches, such as the owner's, opens on the text.
+const config: PowerSearchConfig = {
+  name: 'Books',
+  fields: [
+    {
+      key: 'genre',
+      label: 'Genre',
+      operators: [
+        {
+          key: 'is',
+          label: 'is',
+          value: {type: 'enum', values: genres},
+          isValueOnlyMatchAllowed: true,
+        },
+      ],
+    },
+    {
+      key: 'owner',
+      label: 'Owner',
+      operators: [
+        {
+          key: 'is_any_of',
+          label: 'is any of',
+          value: {type: 'entity_list', searchSource: peopleSource},
+          isValueOnlyMatchAllowed: true,
+        },
+      ],
+    },
+  ],
+};
+<PowerSearch config={config} filters={filters} onChange={setFilters} />`,
+    },
+    {
       label: 'Keep the popover on every device',
-      code: `const [filters, setFilters] = useState([]);
+      code: `import type {PowerSearchFilter} from '@astryxdesign/core/PowerSearch';
+
+const [filters, setFilters] = useState<readonly PowerSearchFilter[]>([]);
 <PowerSearch
   config={config}
   filters={filters}
@@ -266,6 +308,41 @@ export const docs = {
       ],
     },
   },
+  components: [
+    {
+      name: "PowerSearchToken",
+      displayName: "PowerSearch Token",
+      description:
+        "The built-in filter token. Render it from a custom `components.Token` override to keep the default pill and change only part of it.",
+      props: [
+        {name: "config", type: "PowerSearchConfig", description: "The search configuration.", required: true},
+        {name: "filter", type: "PowerSearchFilter", description: "The filter the token shows.", required: true},
+        {name: "field", type: "PowerSearchField", description: "The filter field.", required: true},
+        {name: "operator", type: "PowerSearchOperator", description: "The filter operator.", required: true},
+        {name: "maxLength", type: "number", description: "Maximum value length before it truncates.", required: true},
+        {name: "onClick", type: "() => void", description: "Called when the token is clicked."},
+        {name: "onRemove", type: "() => void", description: "Called when the token is removed."},
+        {name: "isDisabled", type: "boolean", description: "Whether the token is disabled."},
+        {name: "timezoneID", type: "string", description: "The zone the field reads date values in; see PowerSearch timezoneID."},
+      ],
+    },
+    {
+      name: "PowerSearchFilterEditor",
+      displayName: "PowerSearch Filter Editor",
+      description:
+        "The built-in filter editor: field, operator and value controls with save and cancel. Render it from a custom `components.Editor` override to keep the default editor.",
+      props: [
+        {name: "config", type: "PowerSearchConfig", description: "The search configuration.", required: true},
+        {name: "filter", type: "PartialFilter", description: "The filter being created or edited.", required: true},
+        {name: "mode", type: "'create' | 'edit'", description: "Whether the editor creates a filter or edits one.", required: true},
+        {name: "onSave", type: "(filter: PowerSearchFilter | null) => void", description: "Called with the saved filter.", required: true},
+        {name: "onCancel", type: "() => void", description: "Called when editing is cancelled.", required: true},
+        {name: "saveButtonLabel", type: "string", description: "Label of the save button."},
+        {name: "isReadOnly", type: "boolean", description: "Whether the editor is read-only."},
+        {name: "timezoneID", type: "string", description: "The zone the field reads date values in."},
+      ],
+    },
+  ],
   usage: {
     description:
       'PowerSearch is a structured filter bar where each token represents a field, operator, and value. Use it for complex multi-dimensional filtering when users need to combine multiple search criteria. For simple single-field search, use a text input instead. Host `data-*` attributes, `data-testid` included, reach the primary control: the combobox input in the popover presentation and the trigger button in the sheet presentation. The `components.Token` and `components.Editor` defaults, `PowerSearchToken` and `PowerSearchFilterEditor`, pass them to the token and the editor root.',
@@ -403,7 +480,7 @@ export const docsZh = {
       name: 'placeholder',
       type: 'string',
       description: '未选择过滤器时显示的占位文本。',
-      default: "'Search...'",
+      default: "'Search…'",
     },
     {
       name: 'hasAutoFocus',
@@ -433,7 +510,7 @@ export const docsZh = {
       name: 'disabledMessage',
       type: 'string',
       description:
-        'Explains why the search is disabled. With isDisabled, shows a tooltip on hover/keyboard focus and keeps the input focusable via aria-disabled (input stays blocked). Use this instead of wrapping a disabled PowerSearch in Tooltip. Disabled controls swallow the hover events an external Tooltip needs.',
+        '说明搜索被禁用的原因。与 isDisabled 一起使用时，在悬停或键盘聚焦时显示提示，并通过 aria-disabled 让输入框保持可聚焦（输入仍被阻止）。请用它代替用 Tooltip 包裹禁用的 PowerSearch：禁用的控件会吞掉外层 Tooltip 需要的悬停事件。',
     },
     {
       name: 'status',
@@ -511,7 +588,7 @@ export const docsZh = {
     {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
-      description: '搜索输入框和标记的尺寸。',
+      description: '搜索输入框和标记的尺寸。未设置时使用外层尺寸（来自 SizeProvider、ButtonGroup、Toolbar 或 InputGroup），否则为 md。',
       default: "'md'",
     },
     {
@@ -618,6 +695,41 @@ export const docsZh = {
       },
     ],
   },
+  components: [
+    {
+      name: 'PowerSearchToken',
+      displayName: 'PowerSearch Token',
+      description:
+        '内置的筛选标记。在自定义 `components.Token` 覆盖中渲染它，可保留默认胶囊样式，只改其中一部分。',
+      props: [
+        {name: 'config', type: 'PowerSearchConfig', description: '搜索配置。', required: true},
+        {name: 'filter', type: 'PowerSearchFilter', description: '标记显示的筛选条件。', required: true},
+        {name: 'field', type: 'PowerSearchField', description: '筛选字段。', required: true},
+        {name: 'operator', type: 'PowerSearchOperator', description: '筛选运算符。', required: true},
+        {name: 'maxLength', type: 'number', description: '值截断前的最大长度。', required: true},
+        {name: 'onClick', type: '() => void', description: '点击标记时调用。'},
+        {name: 'onRemove', type: '() => void', description: '移除标记时调用。'},
+        {name: 'isDisabled', type: 'boolean', description: '标记是否禁用。'},
+        {name: 'timezoneID', type: 'string', description: '字段读取日期值所用的时区；见 PowerSearch 的 timezoneID。'},
+      ],
+    },
+    {
+      name: 'PowerSearchFilterEditor',
+      displayName: 'PowerSearch Filter Editor',
+      description:
+        '内置的筛选编辑器：字段、运算符和值控件，以及保存和取消。在自定义 `components.Editor` 覆盖中渲染它，可保留默认编辑器。',
+      props: [
+        {name: 'config', type: 'PowerSearchConfig', description: '搜索配置。', required: true},
+        {name: 'filter', type: 'PartialFilter', description: '正在创建或编辑的筛选条件。', required: true},
+        {name: 'mode', type: "'create' | 'edit'", description: '编辑器是创建筛选条件还是编辑已有条件。', required: true},
+        {name: 'onSave', type: '(filter: PowerSearchFilter | null) => void', description: '以保存的筛选条件调用。', required: true},
+        {name: 'onCancel', type: '() => void', description: '取消编辑时调用。', required: true},
+        {name: 'saveButtonLabel', type: 'string', description: '保存按钮的标签。'},
+        {name: 'isReadOnly', type: 'boolean', description: '编辑器是否只读。'},
+        {name: 'timezoneID', type: 'string', description: '字段读取日期值所用的时区。'},
+      ],
+    },
+  ],
 };
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentTranslationDoc} */
@@ -729,10 +841,47 @@ export const docsDense = {
       'Content at end of input row. Useful for action buttons or controls.',
     resultCount:
       'Result count matching current filters. Number formatted as "N results"; string displayed as-is.',
-    size: 'Search input+token size.',
+    size: 'Search input+token size; else surrounding size (SizeProvider/ButtonGroup/Toolbar/InputGroup), else md.',
     xstyle:
       'StyleX styles for layout customization. Must be stylex.create() value.',
     presentation:
       "'adaptive' (default: sheet on compact touch, else popover; SSR/hydration render popover) | 'popover' (tokenizer field + editor popover, every device) | 'bottom-sheet' (one trigger with display-only tokens + stacked Filters / Add filter / value sheets; rows remove inline; Clear all confirms, keeps read-only; list values via Tokenizer's sheet). Sheet: menuWidth/tokenOverflowBehavior inert (dev warning). presentation=\"popover\" keeps the popover on every device.",
+    disabledMessage: 'why disabled; w/ isDisabled shows tooltip on hover/focus, input stays focusable via aria-disabled; use instead of Tooltip wrapper',
+    tokenOverflowBehavior: 'how tokens overflow a narrow container; forwarded to Tokenizer',
+    onFocus: 'focus enters the search input',
+    onBlur: 'focus leaves the search input',
   },
+  components: [
+    {
+      name: 'PowerSearchToken',
+      description:
+        'built-in filter token; render it from a custom components.Token override to keep the default pill and change part of it',
+      propDescriptions: {
+        config: 'the search config',
+        filter: 'the filter the token shows',
+        field: 'the filter field',
+        operator: 'the filter operator',
+        maxLength: 'max value length before truncation',
+        onClick: 'token clicked',
+        onRemove: 'token removed',
+        isDisabled: 'disabled',
+        timezoneID: 'zone the field reads dates in; see PowerSearch timezoneID',
+      },
+    },
+    {
+      name: 'PowerSearchFilterEditor',
+      description:
+        'built-in filter editor (field, operator, value controls + save/cancel); render it from a custom components.Editor override to keep the default',
+      propDescriptions: {
+        config: 'the search config',
+        filter: 'the filter being created or edited',
+        mode: 'create or edit',
+        onSave: 'called with the saved filter',
+        onCancel: 'editing cancelled',
+        saveButtonLabel: 'save button label',
+        isReadOnly: 'read-only',
+        timezoneID: 'zone the field reads dates in',
+      },
+    },
+  ],
 };

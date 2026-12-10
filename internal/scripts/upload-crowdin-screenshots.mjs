@@ -816,7 +816,7 @@ const TARGETS = [
   // ==========================================================================
   {
     name: 'transferlist-default',
-    storyId: 'lab-transferlist--default',
+    storyId: 'core-transferlist--default',
     viewport: {width: 1200, height: 800},
     interact: async () => {},
     selector: null,
@@ -910,9 +910,9 @@ const TARGETS = [
     interact: async () => {},
     selector: null,
     manualTags: [
-      t('astryx.listInput.addItem', 'visibleText', "Add a subscriber to get started."),
-      t('astryx.listInput.emptyDescription', 'visibleText', "Add a subscriber to get started."),
-      t('astryx.listInput.emptyTitle', 'visibleText', "No subscribers yet"),
+      t('astryx.listInput.addItem', 'visibleText', "Add subscriber"),
+      t('astryx.listInput.emptyDescription', 'visibleText', "Each subscriber you add appears here."),
+      t('astryx.listInput.emptyTitle', 'visibleText', "No subscriber added yet"),
     ],
   },
   {
@@ -1042,7 +1042,7 @@ const TARGETS = [
   },
   {
     name: 'transferlist-searchable',
-    storyId: 'lab-transferlist--searchable',
+    storyId: 'core-transferlist--searchable',
     viewport: {width: 1200, height: 800},
     interact: async () => {},
     selector: null,

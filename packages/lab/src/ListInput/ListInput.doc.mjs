@@ -65,7 +65,7 @@ export const docs = {
       name: 'itemName',
       type: 'string',
       description:
-        'Singular noun used in built-in action labels and live announcements, such as "guest" in "Add guest".',
+        'Singular noun used in built-in action labels and live announcements, such as "guest" in "Add guest". Without it, ListInput uses the translated catalog noun, "item" in English.',
     },
     {
       name: 'description',
@@ -138,10 +138,46 @@ export const docs = {
         'Displays a required indicator beside the collection label and exposes the requirement to assistive technology. Mutually exclusive with isOptional.',
       default: 'false',
     },
+    {
+      name: 'containerXstyle',
+      type: 'StyleXStyles',
+      description:
+        'StyleX styles for the field container (label, list, and status together). No effect inside InputGroup (style the InputGroup instead) or in a `horizontal-labels` FormLayout. Root `xstyle`, `className`, and `style` are not accepted.',
+    },
+    {
+      name: 'containerClassName',
+      type: 'string',
+      description:
+        'Class name for the field container. Same targeting as `containerXstyle`.',
+    },
+    {
+      name: 'containerStyle',
+      type: 'CSSProperties',
+      description:
+        'Inline styles for the field container. Same targeting as `containerXstyle`.',
+    },
+    {
+      name: 'controlXstyle',
+      type: 'StyleXStyles',
+      description:
+        'StyleX styles for the role="group" element, which holds the records and the Add action. That element also takes `ref`, `id`, `aria-*`, `data-*`, and event handlers.',
+    },
+    {
+      name: 'controlClassName',
+      type: 'string',
+      description:
+        'Class name for the role="group" element. Same targeting as `controlXstyle`.',
+    },
+    {
+      name: 'controlStyle',
+      type: 'CSSProperties',
+      description:
+        'Inline styles for the role="group" element. Same targeting as `controlXstyle`.',
+    },
   ],
   usage: {
     description:
-      'ListInput edits a compact, ordered collection of records with consistent fields, built-in add and remove actions, and optional reordering. Standard Astryx controls rendered in its columns inherit the medium control size so inputs align with the Add, remove, reorder, and validation affordances; an explicit field size still takes precedence. Pointer activation measures Add before pointer-down blur or validation can change layout, then keeps it at that viewport position by adjusting available vertical scroll containers from nearest to outermost. The correction is interaction-scoped and rechecked for one animation frame without persistent scroll or resize observation. Added rows enter with tokenized translate motion; after removal, surviving rows animate into their new positions when their geometry stays stable. Motion never delays onChange, focus handoff, or the announcement, while reduced-motion preferences and unsupported browsers use an instant change. Use it for lists with fewer than seven records and up to three simple fields per record, such as guests, travelers, or tag options. Use a Table for larger collections and a card or step-based form when records need many, complex, or inconsistent fields.',
+      'ListInput edits a compact, ordered collection of records with consistent fields, built-in add and remove actions, and optional reordering. Standard Astryx controls rendered in its columns inherit the medium control size so inputs align with the Add, remove, reorder, and validation affordances; an explicit field size still takes precedence. Pointer activation measures Add before pointer-down blur or validation can change layout, then keeps it at that viewport position by adjusting available vertical scroll containers from nearest to outermost. The correction is interaction-scoped and rechecked for one animation frame without persistent scroll or resize observation. Added rows enter with tokenized translate motion; after removal, surviving rows animate into their new positions when their geometry stays stable. Motion never delays onChange, focus handoff, or the announcement, while reduced-motion preferences and unsupported browsers use an instant change. An add or a removal is announced, and moves focus, once the value you pass back applies it: the added key is in value, or the removed key is gone. Your value may order or replace the other records. Each change waits on its own record, so changes that you apply later, in any order, are each announced. A change you refuse is not announced and moves no focus. Use it for lists with fewer than seven records and up to three simple fields per record, such as guests, travelers, or tag options. Use a Table for larger collections and a card or step-based form when records need many, complex, or inconsistent fields.',
     bestPractices: [
       {
         guidance: true,
@@ -171,7 +207,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Keep collection motion informational and non-blocking. Added live rows translate into place; removed rows disappear immediately while stable-size survivors close the gap. onChange, focus, and announcements run without waiting, and reduced-motion preferences remain instant.',
+          'Keep collection motion informational and non-blocking. Added live rows translate into place; removed rows disappear immediately while stable-size survivors close the gap. Motion never delays onChange, focus, or announcements, and reduced-motion preferences remain instant.',
       },
       {
         guidance: true,
@@ -212,7 +248,7 @@ export const docs = {
         name: 'Remove action',
         required: true,
         description:
-          'Removes its record immediately, moves focus to a predictable neighboring control, and animates surviving rows into their new positions when supported. It is revealed while the record is hovered or contains keyboard focus and stays visible on touch screens; at rest it is transparent but keeps its column and its place in the tab order, so the fields never shift. In the stacked layout, it aligns beside the first field at the top of the record.',
+          'Asks onChange to remove its record and, once the value you pass back drops it, moves focus to a predictable neighboring control, and animates surviving rows into their new positions when supported. It is revealed while the record is hovered or contains keyboard focus and stays visible on touch screens; at rest it is transparent but keeps its column and its place in the tab order, so the fields never shift. In the stacked layout, it aligns beside the first field at the top of the record.',
       },
       {
         name: 'Reorder handle',
@@ -230,13 +266,13 @@ export const docs = {
         name: 'Empty state',
         required: false,
         description:
-          'When no records exist, a centered compact EmptyState names the empty collection and directs users to the Add action.',
+          'When no records exist, a centered compact EmptyState says that no record is added yet, above the Add action that adds the first one.',
       },
       {
         name: 'Add action',
         required: true,
         description:
-          'Fills the record-fields width, uses the inherited medium control size shared by ListInput fields and actions, and immediately appends a new record created by createItem unless maxItems has been reached. On pointer activation, available vertical scroll containers offset the inserted height from nearest to outermost so the action remains under the pointer; keyboard activation keeps the normal focus behavior, and newly focused field visibility always wins. The live row uses tokenized translate entrance motion when supported, and focus moves to its first field without waiting for the animation.',
+          'Fills the record-fields width, uses the inherited medium control size shared by ListInput fields and actions, and asks onChange to append a new record created by createItem unless maxItems has been reached. On pointer activation, available vertical scroll containers offset the inserted height from nearest to outermost so the action remains under the pointer; keyboard activation keeps the normal focus behavior, and newly focused field visibility always wins. The live row uses tokenized translate entrance motion when supported, and focus moves to its first field once the value you pass back holds it, without waiting for the animation.',
       },
       {
         name: 'Validation messages',
@@ -259,6 +295,7 @@ export const docs = {
       label: 'Tag options',
       code: `import {createReorderable} from '@astryxdesign/core';
 import {Selector} from '@astryxdesign/core/Selector';
+import type {ListInputColumn} from '@astryxdesign/lab';
 import {proportional} from '@astryxdesign/core/Table';
 import {TextInput} from '@astryxdesign/core/TextInput';
 
@@ -305,7 +342,7 @@ const reorderable = useMemo(
   () =>
     createReorderable({
       onReorder: ({key, to}) =>
-        setTags(tags => {
+        setTags((tags: TagOption[]) => {
           const rest = tags.filter(tag => tag.id !== key);
           return [...rest.slice(0, to), ...tags.filter(tag => tag.id === key), ...rest.slice(to)];
         }),
@@ -319,7 +356,7 @@ const reorderable = useMemo(
   value={tags}
   onChange={setTags}
   getItemKey={tag => tag.id}
-  createItem={() => ({id: crypto.randomUUID(), color: 'blue', label: ''})}
+  createItem={(): TagOption => ({id: crypto.randomUUID(), color: 'blue', label: ''})}
   columns={columns}
   reorderable={reorderable}
   status={
@@ -338,6 +375,7 @@ const reorderable = useMemo(
       label: 'Controlled guest list',
       code: `import {createReorderable} from '@astryxdesign/core';
 import {proportional} from '@astryxdesign/core/Table';
+import type {ListInputColumn} from '@astryxdesign/lab';
 
 type Guest = {id: string; name: string; email: string};
 
@@ -384,7 +422,7 @@ const reorderable = useMemo(
   () =>
     createReorderable({
       onReorder: ({key, to}) =>
-        setGuests(guests => {
+        setGuests((guests: Guest[]) => {
           const rest = guests.filter(guest => guest.id !== key);
           return [...rest.slice(0, to), ...guests.filter(guest => guest.id === key), ...rest.slice(to)];
         }),
@@ -398,7 +436,7 @@ const reorderable = useMemo(
   value={guests}
   onChange={setGuests}
   getItemKey={guest => guest.id}
-  createItem={() => ({id: crypto.randomUUID(), name: '', email: ''})}
+  createItem={(): Guest => ({id: crypto.randomUUID(), name: '', email: ''})}
   columns={columns}
   reorderable={reorderable}
   maxItems={6}
@@ -417,6 +455,7 @@ const reorderable = useMemo(
     {
       label: 'Mailing list',
       code: `import {TextInput} from '@astryxdesign/core/TextInput';
+import type {ListInputColumn} from '@astryxdesign/lab';
 
 type Subscriber = {id: string; email: string};
 
@@ -426,7 +465,7 @@ type Subscriber = {id: string; email: string};
   value={subscribers}
   onChange={setSubscribers}
   getItemKey={subscriber => subscriber.id}
-  createItem={() => ({id: crypto.randomUUID(), email: ''})}
+  createItem={(): Subscriber => ({id: crypto.randomUUID(), email: ''})}
   columns={[
     {
       key: 'email',
@@ -459,6 +498,7 @@ type Subscriber = {id: string; email: string};
       code: `import {NumberInput} from '@astryxdesign/core/NumberInput';
 import {Selector} from '@astryxdesign/core/Selector';
 import {pixel, proportional} from '@astryxdesign/core/Table';
+import type {ListInputColumn} from '@astryxdesign/lab';
 
 type Allocation = {id: string; team: string; percent: number | null};
 
@@ -509,7 +549,7 @@ const columns = [
   value={allocations}
   onChange={setAllocations}
   getItemKey={allocation => allocation.id}
-  createItem={() => ({id: crypto.randomUUID(), team: '', percent: null})}
+  createItem={(): Allocation => ({id: crypto.randomUUID(), team: '', percent: null})}
   columns={columns}
   maxItems={4}
   status={
@@ -525,6 +565,15 @@ const columns = [
 import {Selector} from '@astryxdesign/core/Selector';
 import {pixel, proportional} from '@astryxdesign/core/Table';
 import {TextInput} from '@astryxdesign/core/TextInput';
+import type {ISODateString} from '@astryxdesign/core/utils';
+import type {ListInputColumn} from '@astryxdesign/lab';
+
+type FamilyMember = {
+  id: string;
+  fullName: string;
+  relationship: string;
+  dateOfBirth: ISODateString | undefined;
+};
 
 const columns = [
   {
@@ -584,7 +633,7 @@ const columns = [
   value={members}
   onChange={setMembers}
   getItemKey={member => member.id}
-  createItem={() => ({
+  createItem={(): FamilyMember => ({
     id: crypto.randomUUID(),
     fullName: '',
     relationship: '',
@@ -617,17 +666,26 @@ export const docsDense = {
       'Per-field resolver; complete status plus tooltip variant are forwarded to the rendered input.',
     reorderable:
       "createReorderable object keyed by getItemKey: core List's reorder handle at each record's end (after Remove), revealed on hover/focus, shown on touch: hold then drag (touch), drag (mouse), activate for reorder mode then arrows (keys), with a hint showing the moves and Done; the record dims while a copy follows and a line marks the drop, the other records stay still; each move goes to the object's onReorder({key, to}); its isReorderable keeps a record in place; handles stay focusable but inert while disabled or loading.",
-    isDisabled: 'Disables collection, actions, and rendered inputs.',
+    isDisabled:
+      'Disables collection + built-in actions; passes isDisabled to renderers (forward it to the input).',
     isLoading: 'Marks busy and prevents changes.',
     maxItems: 'Makes Add unavailable at the limit.',
     isLabelHidden: 'Visually hides label only.',
     isOptional: 'Shows Optional; exclusive with isRequired.',
     isRequired:
       'Shows Required + accessible requirement; exclusive with isOptional.',
+    containerXstyle:
+      'StyleX styles for the Field box; no root xstyle/className/style',
+    containerClassName: 'class name for the Field box',
+    containerStyle: 'inline styles for the Field box',
+    controlXstyle:
+      'StyleX styles for the role="group" element; ref, id, aria-*, data-*, and handlers reach it too',
+    controlClassName: 'class name for the role="group" element',
+    controlStyle: 'inline styles for the role="group" element',
   },
   usage: {
     description:
-      'Use for compact ordered records: fewer than 7 items and up to 3 simple consistent fields. Add/remove motion does not delay onChange or focus and becomes instant under reduced motion. Use Table or a dedicated flow for larger or complex data.',
+      'Use for compact ordered records: fewer than 7 items and up to 3 simple consistent fields. Add/remove motion does not delay onChange or focus and becomes instant under reduced motion. An add/remove is announced and moves focus once value applies it (added key present, removed key gone), each on its own record; a refused change announces nothing. Use Table or a dedicated flow for larger or complex data.',
     bestPractices: [
       {
         guidance: true,

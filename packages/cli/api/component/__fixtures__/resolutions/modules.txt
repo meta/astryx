@@ -57,7 +57,6 @@ PowerSearchFilterEditor PowerSearchFilterEditor PowerSearch/PowerSearch.doc.mjs 
 PowerSearchToken PowerSearchToken PowerSearch/PowerSearch.doc.mjs PowerSearch/PowerSearchToken.tsx
 PowerSearchValueEditor PowerSearchValueEditor PowerSearch/PowerSearch.doc.mjs PowerSearch/PowerSearchValueEditor.tsx
 ProgressBarMarkTooltip ProgressBarMarkTooltip ProgressBar/ProgressBar.doc.mjs ProgressBar/ProgressBarMarkTooltip.tsx
-ProgressBarTouch ProgressBarTouch ProgressBar/ProgressBar.doc.mjs ProgressBar/ProgressBarTouch.ts
 RadioIndicator RadioIndicator Indicator/Indicator.doc.mjs Indicator/RadioIndicator.tsx
 RadioListReasonContext RadioListReasonContext RadioList/RadioList.doc.mjs RadioList/RadioListReasonContext.ts
 ResizeHandle ResizeHandle Resizable/Resizable.doc.mjs Resizable/ResizeHandle.tsx
@@ -249,11 +248,11 @@ useBusyAnnouncement useBusyAnnouncement hooks/useAnimatedLayout.doc.mjs hooks/us
 useCalendarConstraints useCalendarConstraints Calendar/useCalendarConstraints.doc.mjs Calendar/hooks/useCalendarConstraints.ts
 useCalendarDays useCalendarDays Calendar/useCalendarDays.doc.mjs Calendar/hooks/useCalendarDays.ts
 useCalendarNavigation useCalendarNavigation Calendar/useCalendarNavigation.doc.mjs Calendar/hooks/useCalendarNavigation.ts
-useChatComposerTokens useChatComposerTokens Chat/Chat.doc.mjs Chat/useChatComposerTokens.ts
+useChatComposerTokens useChatComposerTokens Chat/useChatComposerTokens.doc.mjs Chat/useChatComposerTokens.ts
 useChatDictation useChatDictation Chat/useChatDictation.doc.mjs Chat/useChatDictation.ts
-useChatNewMessages useChatNewMessages Chat/Chat.doc.mjs Chat/useChatNewMessages.ts
+useChatNewMessages useChatNewMessages Chat/useChatNewMessages.doc.mjs Chat/useChatNewMessages.ts
 useChatPasteAsToken useChatPasteAsToken Chat/useChatPasteAsToken.doc.mjs Chat/useChatPasteAsToken.ts
-useChatStreamScroll useChatStreamScroll Chat/Chat.doc.mjs Chat/useChatStreamScroll.ts
+useChatStreamScroll useChatStreamScroll Chat/useChatStreamScroll.doc.mjs Chat/useChatStreamScroll.ts
 useCloseMobileDrawerOnActivate useCloseMobileDrawerOnActivate AppShell/AppShell.doc.mjs AppShell/useCloseMobileDrawerOnActivate.ts
 useComponentTranslator useComponentTranslator i18n/InternationalizationProvider.doc.mjs i18n/useComponentTranslator.ts
 useDirection useDirection i18n/useDirection.doc.mjs i18n/useDirection.ts
@@ -263,7 +262,7 @@ useFieldStatusAnnouncement useFieldStatusAnnouncement FieldStatus/FieldStatus.do
 useFocusReturnVisibility useFocusReturnVisibility hooks/useAnimatedLayout.doc.mjs hooks/useFocusReturnVisibility.ts
 useHighlightedOptionScroll useHighlightedOptionScroll hooks/useAnimatedLayout.doc.mjs hooks/useHighlightedOptionScroll.ts
 useIcon useIcon Icon/useIcon.doc.mjs Icon/useIcon.ts
-useIndicator useIndicator Indicator/Indicator.doc.mjs Indicator/useIndicator.ts
+useIndicator useIndicator Indicator/useIndicator.doc.mjs Indicator/useIndicator.ts
 useInternalConfig useInternalConfig PowerSearch/PowerSearch.doc.mjs PowerSearch/useInternalConfig.ts
 useIsHydrating useIsHydrating hooks/useAnimatedLayout.doc.mjs hooks/useIsHydrating.ts
 useIsomorphicLayoutEffect useIsomorphicLayoutEffect hooks/useAnimatedLayout.doc.mjs hooks/useIsomorphicLayoutEffect.ts

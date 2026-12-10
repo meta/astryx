@@ -69,9 +69,7 @@ export function PackageActions({
           variant="primary"
         />
       </Popover>
-      {cta && (
-        <Button label={cta.label} href={cta.href} variant="secondary" />
-      )}
+      {cta && <Button label={cta.label} href={cta.href} variant="secondary" />}
     </HStack>
   );
 }

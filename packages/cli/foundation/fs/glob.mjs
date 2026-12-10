@@ -53,10 +53,10 @@ function segmentRegex(segment) {
  * names them.
  * @param {string} pattern
  * @param {string} cwd
- * @param {{limit?: number}} [options]
+ * @param {{limit?: number, ignore?: string[]}} [options] names to skip at every depth
  * @returns {string[]}
  */
-export function expandGlob(pattern, cwd, {limit = 200} = {}) {
+export function expandGlob(pattern, cwd, {limit = 200, ignore = []} = {}) {
   const segments = pattern.split('/').filter(s => s !== '' && s !== '.');
   const absolute = path.isAbsolute(pattern);
   /** @type {Set<string>} */
@@ -72,7 +72,8 @@ export function expandGlob(pattern, cwd, {limit = 200} = {}) {
         if (
           entry.isDirectory() &&
           !entry.name.startsWith('.') &&
-          entry.name !== 'node_modules'
+          entry.name !== 'node_modules' &&
+          !ignore.includes(entry.name)
         )
           walk(path.join(dir, entry.name), at);
       return;
@@ -81,7 +82,7 @@ export function expandGlob(pattern, cwd, {limit = 200} = {}) {
     const re = segmentRegex(segment);
     const last = at === segments.length - 1;
     for (const entry of entries(dir)) {
-      if (!re.test(entry.name)) continue;
+      if (ignore.includes(entry.name) || !re.test(entry.name)) continue;
       if (entry.name.startsWith('.') && !segment.startsWith('.')) continue;
       const full = path.join(dir, entry.name);
       if (last) {

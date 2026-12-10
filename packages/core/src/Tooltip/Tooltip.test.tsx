@@ -71,6 +71,12 @@ afterAll(() => {
   (HTMLElement.prototype as any).matches = originalMatches;
 });
 
+// The interaction modality is document-global: a press in one case must not
+// decide whether keyboard focus opens the tooltip in the next.
+beforeEach(() => {
+  __resetInteractionModalityForTest();
+});
+
 describe('useTooltip identity', () => {
   it('keeps callback refs stable across unchanged rerenders', () => {
     const {result, rerender} = renderHook(() => useTooltip());
@@ -563,12 +569,6 @@ describe('Tooltip', () => {
     });
   });
   describe('touch', () => {
-    // The modality is document-global; a tap in one case must not decide the
-    // next one's answer.
-    beforeEach(() => {
-      __resetInteractionModalityForTest();
-    });
-
     /**
      * A tap, in the order a browser dispatches it: the finger's pointer events,
      * then the hover it synthesizes, then the `click` that says the touch was a
@@ -1474,10 +1474,6 @@ describe('Tooltip sibling mode (anchorRef)', () => {
 });
 
 describe('script focus after a pointer press that focused nothing', () => {
-  beforeEach(() => {
-    __resetInteractionModalityForTest();
-  });
-
   // Script focus matches `:focus-visible` in a real browser after a press on
   // page text; jsdom does not model it, so the case stands it up.
   function focusByScript(element: HTMLElement) {
@@ -1693,10 +1689,6 @@ describe('Tooltip surface press', () => {
 });
 
 describe('Tooltip on every input (component:Tooltip FR5)', () => {
-  beforeEach(() => {
-    __resetInteractionModalityForTest();
-  });
-
   /** An info-only trigger: a span, or a button. */
   function setup(
     touchTrigger?: 'auto' | 'tap' | 'none',

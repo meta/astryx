@@ -738,6 +738,15 @@
     "dims": []
   },
   {
+    "component": "richtext/RichTextView",
+    "storyId": "richtext-richtexteditor--view-digit-tasks",
+    "dims": ["D4"],
+    "selectors": {
+      "overlay": "[data-richtext-task-checkbox]",
+      "overlayRoot": "[data-lexical-editor] li"
+    }
+  },
+  {
     "component": "ScrollableArea",
     "storyId": "core-scrollablearea--rtl-behavior-probe",
     "dims": ["D3"],
@@ -1131,7 +1140,7 @@
   },
   {
     "component": "TransferList",
-    "storyId": "lab-transferlist--default",
+    "storyId": "core-transferlist--default",
     "dims": ["D2"],
     "selectors": {
       "prev": ".astryx-transfer-list-panel >> nth=0",
@@ -1140,7 +1149,7 @@
   },
   {
     "component": "TransferListSelector",
-    "storyId": "lab-transferlistselector--default",
+    "storyId": "core-transferlistselector--default",
     "dims": ["D2"],
     "selectors": {
       "prev": ".astryx-complex-selector button span:text-is(\"3 visible fields\")",
