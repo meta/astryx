@@ -72,6 +72,19 @@
       },
       {
         "domain": "template",
+        "name": "ChatComposerFlat",
+        "package": "@astryxdesign/core",
+        "score": "<text>",
+        "reason": "<text>",
+        "description": "<text>",
+        "displayName": "<text>",
+        "kind": "block",
+        "command": "astryx template ChatComposerFlat --type block",
+        "isReady": true,
+        "mentions": []
+      },
+      {
+        "domain": "template",
         "name": "ToolbarTableFilter",
         "package": "@astryxdesign/core",
         "score": "<text>",
@@ -233,17 +246,6 @@
         "description": "<text>",
         "import": "@astryxdesign/core/Chat",
         "command": "astryx component ChatLayout",
-        "mentions": []
-      },
-      {
-        "domain": "component",
-        "name": "ChatMessageList",
-        "package": "@astryxdesign/core",
-        "score": "<text>",
-        "reason": "<text>",
-        "description": "<text>",
-        "import": "@astryxdesign/core/Chat",
-        "command": "astryx component ChatMessageList",
         "mentions": []
       }
     ]
