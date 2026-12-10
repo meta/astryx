@@ -134,15 +134,15 @@ control's `validity` and `validationMessage`, its `invalid` event, and the
 - **FR1 — A rejected entry fails constraint validation.** While a member holds a
   rejected entry, its control fails constraint validation: `validity.valid` is
   false, `validity.customError` is true, and `validationMessage` is the
-  rejection's message, or the caller's when FR5 shows it. That holds inside an
-  InputGroup too, where the field shows no message (`spec:AST-118` FR5). The
-  control carries no custom error the moment the member holds no rejected
-  entry. A member holds no rejected entry while it reveals no rejection: while
-  an entry is unfinished or waits for commit and no rejection shows, or while
-  the member is disabled or busy (`spec:AST-118` FR1–FR3, FR10). An edit that
-  keeps a shown rejection keeps the custom error, and the edit that clears the
-  rejection clears it (`spec:AST-118` FR6). Each segment of `DateTimeInput` is
-  judged on its own entry.
+  rejection's message, or the caller's `error` message where FR5 puts it in
+  place of the field's. That holds inside an InputGroup too, where the field
+  shows no message (`spec:AST-118` FR5). The control carries no custom error the
+  moment the member holds no rejected entry. A member holds no rejected entry
+  while it reveals no rejection: while an entry is unfinished or waits for
+  commit and no rejection shows, or while the member is disabled or busy
+  (`spec:AST-118` FR1–FR3, FR10). An edit that keeps a shown rejection keeps the
+  custom error, and the edit that clears the rejection clears it (`spec:AST-118`
+  FR6). Each segment of `DateTimeInput` is judged on its own entry.
 - **FR2 — A rejected entry stops a native submission.** A native submission
   judges each member's entry that is not committed as a commit would, and a
   member that rejects its entry commits it, which reveals the rejection
@@ -156,18 +156,19 @@ control's `validity` and `validationMessage`, its `invalid` event, and the
   validates before a commit, as for `requestSubmit()` while focus stays in the
   field, or for a press that moves no focus, the member judges its entry at the
   `submit` event. When it rejects the entry, it commits it and stops the event:
-  the form's own listeners do not receive it and the form posts nothing, while a
-  capture-phase listener above the form still receives it. The browser fires no
-  `invalid` event for a submission that stops there, so no bubble shows and no
-  focus moves. `reportValidity()` and `checkValidity()` commit nothing and judge
-  each member on the rejected entry it holds (FR1). FR2 limit: Astryx cannot
-  judge an entry that waits for commit where the browser validates with no
-  earlier event. `reportValidity()` and `checkValidity()` therefore count that
-  member valid while focus stays in its field, and a submission that another
-  invalid control stops fires no `submit` event, so the entry stays uncommitted.
-  A native date or time control that holds a value outside `min` or `max` fails
-  the browser's own range check before the member reveals a rejection; the
-  browser handles that failure, with its own message.
+  the form posts nothing, and the form's own listeners do not receive the event,
+  except a capture-phase listener that the app added to the form before the
+  member mounted; a capture-phase listener above the form still receives it. The
+  browser fires no `invalid` event for a submission that stops there, so no
+  bubble shows and no focus moves. `reportValidity()` and `checkValidity()`
+  commit nothing and judge each member on the rejected entry it holds (FR1). FR2
+  limit: Astryx cannot judge an entry that waits for commit where the browser
+  validates with no earlier event. `reportValidity()` and `checkValidity()`
+  therefore count that member valid while focus stays in its field, and a
+  submission that another invalid control stops fires no `submit` event, so the
+  entry stays uncommitted. A native date or time control that holds a value
+  outside `min` or `max` fails the browser's own range check before the member
+  reveals a rejection; the browser handles that failure, with its own message.
 - **FR3 — After a person's submission, focus moves to the first rejected field,
   with no bubble.** A member handles its control's `invalid` event only in a
   person's submission. When script starts the validation, the member leaves the
@@ -184,9 +185,10 @@ control's `validity` and `validationMessage`, its `invalid` event, and the
      there. Focus that moves to a standalone field reads the field's message as
      its description (`spec:AST-118` FR5), so the field makes no new
      announcement. Inside an InputGroup, or when focus does not move, a
-     submission that reveals no new rejection in that field has the field's
-     alert announce the message FR1 states. A submission that Enter starts again
-     in a field that shows its rejection therefore announces the message again.
+     submission whose commit announces no rejection for that field has the
+     field's alert announce the message FR1 states. A submission that Enter
+     starts again in a field that shows its rejection therefore announces the
+     message again.
   3. When any other control of the form is invalid, no member moves focus or
      announces again: the browser moves focus to the first such control and
      shows its bubble there, also when a member's control comes before it.
