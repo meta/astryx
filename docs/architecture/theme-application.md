@@ -12,6 +12,7 @@ owners: [cixzhang, imdreamrunner]
 applies_to:
   [
     packages/core/src/theme/Theme.tsx,
+    packages/core/src/theme/themeNestingContext.ts,
     packages/core/src/theme/MediaTheme.tsx,
     packages/core/src/theme/useTheme.ts,
     packages/core/src/theme/themeRegistry.ts,
