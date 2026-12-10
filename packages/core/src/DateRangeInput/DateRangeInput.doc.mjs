@@ -355,7 +355,7 @@ export const docs = {
 /** @type {import('@astryxdesign/cli/authoring').ComponentTranslationDoc} */
 export const docsZh = {
   description:
-    '日期范围选择器：双月日历弹出层（粗指针下为纵向滚动月份的底部面板），并支持预设范围。',
+    '日期范围选择器：双月日历弹出层（粗指针下为滚动月份的底部面板：紧凑屏幕纵向滚动，较宽屏幕两个月并排），并支持预设范围。',
   usage: {
     description:
       'DateRangeInput 让用户在双月日历弹出层中选择开始和结束日期；在手机或平板上，则在滚动月份的底部面板中选择。用于按时间段筛选数据、生成报表、分析看板和预订流程。',
