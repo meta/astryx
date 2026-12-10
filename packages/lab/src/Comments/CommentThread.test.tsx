@@ -28,19 +28,31 @@ vi.mock('../EmojiPicker/emojiData', () => ({
 }));
 
 import * as stylex from '@stylexjs/stylex';
+import {Card} from '@astryxdesign/core/Card';
 import {Popover} from '@astryxdesign/core/Popover';
 import {focusVars} from '@astryxdesign/core/theme/tokens.stylex';
+import {EmojiPicker} from '../EmojiPicker/EmojiPicker';
+import {Comment} from './Comment';
+import {CommentActions} from './CommentActions';
+import {
+  CommentComposer,
+  CommentComposerEmojiButton,
+  CommentComposerFooter,
+  useCommentComposer,
+} from './CommentComposer';
 import {CommentThread, type CommentThreadProps} from './CommentThread';
 import {
   unsavedDraftOf,
   useCommentThreadDismissal,
   type UnsavedDraft,
 } from './useCommentThreadDismissal';
-import type {
-  CommentComposerRenderProps,
-  CommentThreadData,
-  CommentUser,
-} from './types';
+import type {CommentThreadData, CommentUser} from './types';
+
+/** The product's picker in the composer's emoji button. */
+function Picker() {
+  const {insertText} = useCommentComposer();
+  return <EmojiPicker onSelect={insertText} />;
+}
 
 const VIEWER: CommentUser = {id: 'avery', name: 'Avery Kim'};
 const OTHER: CommentUser = {id: 'maya', name: 'Maya Chen'};
@@ -118,7 +130,11 @@ async function settle() {
 
 describe('CommentThread', () => {
   it('renders one thread with its quoted passage, collapsed replies, and no rules', () => {
-    render(<CommentThread comment={THREAD} container="card" />);
+    render(
+      <Card padding={0}>
+        <CommentThread comment={THREAD} />
+      </Card>,
+    );
     const surface = document.querySelector('[data-thread-id="margin"]');
     expect(surface?.getAttribute('data-thread-surface')).toBe('section');
     expect(screen.getByText(THREAD.anchor?.quote ?? '')).toBeTruthy();
@@ -313,16 +329,6 @@ describe('CommentThread', () => {
   it('forwards the reply draft lifecycle through a standalone thread', async () => {
     const onComposerDraftChange = vi.fn();
     const onSubmit = vi.fn().mockResolvedValue(undefined);
-    const renderComposer = (props: CommentComposerRenderProps) => (
-      <section aria-label="Live reply">
-        <button type="button" onClick={() => props.onChange('Live reply body')}>
-          Set live draft
-        </button>
-        <button type="button" onClick={() => props.onSubmit(props.value)}>
-          Submit live draft
-        </button>
-      </section>
-    );
     render(
       <CommentThread
         comment={THREAD}
@@ -330,7 +336,6 @@ describe('CommentThread', () => {
         isSelected
         onSubmit={onSubmit}
         onComposerDraftChange={onComposerDraftChange}
-        renderComposer={renderComposer}
       />,
     );
     await settle();
@@ -341,18 +346,20 @@ describe('CommentThread', () => {
       repliedToCommentId: 'margin',
     };
     fireEvent.click(
-      within(screen.getByRole('article', {name: 'Maya Chen'})).getByRole(
+      within(screen.getByRole('article', {name: /^Maya Chen/})).getByRole(
         'button',
         {name: 'Reply'},
       ),
     );
     await settle();
-    fireEvent.click(screen.getByText('Set live draft'));
+    const textbox = screen.getByRole('textbox', {name: 'Reply to Maya Chen…'});
+    textbox.textContent = 'Live reply body';
+    fireEvent.input(textbox);
     expect(onComposerDraftChange).toHaveBeenLastCalledWith(
       'Live reply body',
       context,
     );
-    fireEvent.click(screen.getByText('Submit live draft'));
+    fireEvent.click(screen.getByRole('button', {name: 'Send'}));
     await settle();
     expect(onSubmit).toHaveBeenCalledWith('Live reply body', 'margin');
     expect(onComposerDraftChange).toHaveBeenLastCalledWith('', context);
@@ -431,7 +438,7 @@ describe('CommentThread dismissal', () => {
   async function openReply({hidden = false} = {}) {
     fireEvent.click(
       within(
-        screen.getByRole('article', {name: 'Maya Chen', hidden}),
+        screen.getByRole('article', {name: /^Maya Chen/, hidden}),
       ).getByRole('button', {name: 'Reply', hidden}),
     );
     await settle();
@@ -600,11 +607,19 @@ describe('CommentThread dismissal', () => {
 
   it('counts a press in a layer the thread portals elsewhere as inside', async () => {
     const {onDismiss, container} = renderThread({
-      renderAdditionalActions: () =>
-        createPortal(
-          <button type="button">Portaled action</button>,
-          document.body,
-        ),
+      children: (
+        <>
+          <Comment comment={THREAD}>
+            <CommentActions>
+              {createPortal(
+                <button type="button">Portaled action</button>,
+                document.body,
+              )}
+            </CommentActions>
+          </Comment>
+          <CommentComposer />
+        </>
+      ),
     });
     await settle();
     const portaled = screen.getAllByRole('button', {
@@ -619,7 +634,20 @@ describe('CommentThread dismissal', () => {
   });
 
   it('leaves an outside press to an open emoji picker above the thread', async () => {
-    const {onDismiss} = renderThread();
+    const {onDismiss} = renderThread({
+      children: (
+        <>
+          <Comment comment={THREAD} />
+          <CommentComposer>
+            <CommentComposerFooter>
+              <CommentComposerEmojiButton>
+                <Picker />
+              </CommentComposerEmojiButton>
+            </CommentComposerFooter>
+          </CommentComposer>
+        </>
+      ),
+    });
     await settle();
     typeDraft(await openReply(), 'Draft');
     fireEvent.click(screen.getByRole('button', {name: 'Add emoji'}));
@@ -651,7 +679,20 @@ describe('CommentThread dismissal', () => {
   });
 
   it('closes an open emoji picker on Escape before the thread', async () => {
-    const {onDismiss} = renderThread();
+    const {onDismiss} = renderThread({
+      children: (
+        <>
+          <Comment comment={THREAD} />
+          <CommentComposer>
+            <CommentComposerFooter>
+              <CommentComposerEmojiButton>
+                <Picker />
+              </CommentComposerEmojiButton>
+            </CommentComposerFooter>
+          </CommentComposer>
+        </>
+      ),
+    });
     await settle();
     await openReply();
     const emoji = screen.getByRole('button', {name: 'Add emoji'});
@@ -729,7 +770,6 @@ describe('CommentThread dismissal', () => {
               comment={THREAD}
               currentUser={VIEWER}
               isSelected
-              container="card"
               onSubmit={vi.fn()}
               onDismiss={() => setIsOpen(false)}
             />

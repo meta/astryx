@@ -8,20 +8,23 @@
  *   Badge, Banner, Blockquote, Button, Card, Dialog, EmptyState, Item, Link,
  *   Section, Skeleton, Text, Thumbnail, Timestamp, Tooltip), plus Lab's
  *   loading-message and shared status-announcement helpers
- * @output Exports the presentational parts of a comment row: author name and
- *   avatar, metadata, quoted passages, progress, clamped body, error banner,
- *   reply rail, activity event row, edit history dialog, and loading skeletons
- * @position Internal building blocks of the Comments family
+ * @output Exports the public parts CommentQuote, CommentEvent,
+ *   CommentHistoryVersion and CommentAvatarColumn, and the internal pieces of
+ *   a comment: author name and avatar, metadata, progress, clamped body, error
+ *   banner, reply rail, edit history dialog, and loading skeletons
+ * @position Building blocks of the Comments family
  */
 
 import {
   useRef,
   useState,
   type CSSProperties,
+  type MouseEvent,
   type ReactNode,
   type Ref,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
+import type {BaseProps} from '@astryxdesign/core';
 import {Avatar} from '@astryxdesign/core/Avatar';
 import {Badge} from '@astryxdesign/core/Badge';
 import {Banner} from '@astryxdesign/core/Banner';
@@ -48,6 +51,7 @@ import {Timestamp} from '@astryxdesign/core/Timestamp';
 import {Tooltip} from '@astryxdesign/core/Tooltip';
 import {VisuallyHidden} from '@astryxdesign/core/VisuallyHidden';
 import {useTranslator} from '@astryxdesign/core/i18n';
+import {mergeProps, themeProps} from '@astryxdesign/core/utils';
 import {
   borderVars,
   colorVars,
@@ -57,6 +61,9 @@ import {
   spacingVars,
 } from '@astryxdesign/core/theme/tokens.stylex';
 import {CommentIcon} from './icons';
+import {CommentMarkdown} from './CommentMarkdown';
+import {useOptionalCommentsContext} from './CommentsScope';
+import {useOptionalCommentThreadContext} from './CommentThreadContext';
 import {eventAnchorId, type AnyComment} from './utils';
 import type {
   CommentAnchor,
@@ -451,32 +458,53 @@ export function QuotedPassage({
   );
 }
 
-/** The passage an inline comment discusses, quoted under its author's name. */
-export function CommentAnchorQuote({
-  anchor,
-  highlightColor,
-  isResolved,
-}: {
+export interface CommentQuoteProps extends BaseProps<HTMLElement> {
+  /** The passage, and whether edits removed it. */
   anchor: CommentAnchor;
-  highlightColor: CommentHighlightColor;
-  /** A resolved thread's passage leaves the host's highlights. */
-  isResolved: boolean;
-}) {
+}
+
+/**
+ * The passage an inline comment discusses, quoted under its author's name. Its
+ * rule takes the provider's highlight color; a resolved thread's quote and an
+ * orphaned one, marked Outdated, take a neutral rule.
+ *
+ * @example
+ * ```
+ * <CommentQuote anchor={{quote: 'The final cohort completes rollout in two days.'}} />
+ * ```
+ */
+export function CommentQuote({
+  anchor,
+  xstyle,
+  className,
+  style,
+  ...rest
+}: CommentQuoteProps) {
   const t = useTranslator();
+  const scope = useOptionalCommentsContext();
+  const thread = useOptionalCommentThreadContext();
+  const isResolved = thread?.isResolved === true;
   const isOrphaned = anchor.status === 'orphaned';
   return (
     <HStack
       gap={2}
       align="center"
       width="100%"
-      xstyle={partStyles.threadQuote}
-      style={isResolved ? RESOLVED_TEXT_STYLE : undefined}
-      data-comment-anchor={isOrphaned ? 'orphaned' : 'anchored'}>
+      data-comment-anchor={isOrphaned ? 'orphaned' : 'anchored'}
+      {...rest}
+      {...mergeProps(
+        themeProps('comment-quote'),
+        stylex.props(partStyles.threadQuote, xstyle),
+        className,
+        isResolved ? {...RESOLVED_TEXT_STYLE, ...style} : style,
+      )}>
       <StackItem size={isOrphaned ? undefined : 'fill'}>
         <QuotedPassage
           quote={anchor.quote}
           highlightColor={
-            !isOrphaned && !isResolved ? highlightColor : undefined
+            !isOrphaned && !isResolved
+              ? (scope?.highlightColor ?? 'yellow')
+              : undefined
           }
         />
       </StackItem>
@@ -489,6 +517,8 @@ export function CommentAnchorQuote({
     </HStack>
   );
 }
+
+CommentQuote.displayName = 'CommentQuote';
 
 /** A comment its author is still writing: what it is doing, and where to watch. */
 export function CommentProgressStatus({progress}: {progress: CommentProgress}) {
@@ -671,29 +701,106 @@ export function AvatarSpacer() {
   );
 }
 
-export function ActivityEventRow({
-  event,
-  renderEvent,
-}: {
+export interface CommentAvatarColumnProps extends BaseProps<HTMLDivElement> {
+  /** What lines up with the avatars, centered in the column. */
+  children?: ReactNode;
+}
+
+/**
+ * The column a thread's avatars sit in. Place it first in a row inside a
+ * `CommentThread`, before what lines up with the comment text: what it holds
+ * centers under the avatars, with no width to pass.
+ *
+ * @example
+ * ```
+ * <HStack gap={2} align="center">
+ *   <CommentAvatarColumn><Icon icon="info" /></CommentAvatarColumn>
+ *   <Text>Waiting for a reviewer</Text>
+ * </HStack>
+ * ```
+ */
+export function CommentAvatarColumn({
+  children,
+  xstyle,
+  className,
+  style,
+  ...rest
+}: CommentAvatarColumnProps) {
+  return (
+    <Center
+      {...rest}
+      {...mergeProps(
+        themeProps('comment-avatar-column'),
+        stylex.props(partStyles.avatarSpacer, xstyle),
+        className,
+        style,
+      )}>
+      {children}
+    </Center>
+  );
+}
+
+CommentAvatarColumn.displayName = 'CommentAvatarColumn';
+
+export interface CommentEventProps extends BaseProps<HTMLElement> {
+  /** The activity: what happened, who did it, and when. */
   event: CommentActivityEvent;
-  renderEvent?: (event: CommentActivityEvent) => ReactNode;
-}) {
+  /**
+   * A row you draw yourself, in place of the default one. It keeps the
+   * event's link target.
+   */
+  children?: ReactNode;
+}
+
+/**
+ * An activity row in a comment timeline, such as a status change: its icon in
+ * the avatar column, what happened, who did it, and a time that links to the
+ * row.
+ *
+ * @example
+ * ```
+ * <CommentEvent event={{id: 'status', label: 'Status changed to Ready', createdAt}} />
+ * ```
+ */
+export function CommentEvent({
+  event,
+  children,
+  xstyle,
+  className,
+  style,
+  ...rest
+}: CommentEventProps) {
   const anchorId = eventAnchorId(event.id);
   const href = event.href ?? `#${anchorId}`;
-  if (renderEvent != null) {
+  if (children != null) {
     return (
-      <VStack id={anchorId} width="100%" data-comments-event-id={event.id}>
-        {renderEvent(event)}
+      <VStack
+        id={anchorId}
+        width="100%"
+        data-comments-event-id={event.id}
+        {...rest}
+        {...mergeProps(
+          themeProps('comment-event'),
+          stylex.props(xstyle),
+          className,
+          style,
+        )}>
+        {children}
       </VStack>
     );
   }
+  const {onClick, ...itemRest} = rest;
   return (
     <Item
       id={anchorId}
       data-comments-event-id={event.id}
+      {...itemRest}
+      onClick={onClick as ((event: MouseEvent<Element>) => void) | undefined}
       density="compact"
       align="start"
-      xstyle={partStyles.eventRow}
+      xstyle={[partStyles.eventRow, xstyle]}
+      className={className}
+      style={style}
       startContent={
         <Center xstyle={partStyles.avatarSpacer} aria-hidden="true">
           <CommentIcon name="event" size="md" />
@@ -727,6 +834,8 @@ export function ActivityEventRow({
   );
 }
 
+CommentEvent.displayName = 'CommentEvent';
+
 export type HistoryState = {
   comment: AnyComment;
   versions: readonly CommentVersion[];
@@ -734,14 +843,81 @@ export type HistoryState = {
   error?: string;
 };
 
+export interface CommentHistoryVersionProps extends BaseProps<HTMLElement> {
+  /** The version: its body, when it was saved, and who saved it. */
+  version: CommentVersion;
+  /** A body you draw yourself, in place of the version's Markdown. */
+  children?: ReactNode;
+}
+
+/**
+ * One version in a comment's edit history: when it was saved, who saved it,
+ * whether it is the current text, and its body. The current version takes a
+ * muted fill.
+ *
+ * @example
+ * ```
+ * <CommentHistoryVersion version={version} />
+ * ```
+ */
+export function CommentHistoryVersion({
+  version,
+  children,
+  xstyle,
+  className,
+  style,
+  ...rest
+}: CommentHistoryVersionProps) {
+  const t = useTranslator();
+  const scope = useOptionalCommentsContext();
+  return (
+    <Section
+      variant={version.isCurrent === true ? 'muted' : 'transparent'}
+      padding={2}
+      {...rest}
+      {...mergeProps(
+        themeProps('comment-history-version'),
+        stylex.props(xstyle),
+        className,
+        style,
+      )}>
+      <VStack gap={1.5}>
+        <HStack gap={1} align="center" wrap="wrap">
+          <Timestamp value={version.editedAt} format="date_time" />
+          {version.author != null && (
+            <Text type="supporting" color="secondary">
+              {t('@astryx.comments.versionAuthor', {
+                name: version.author.name,
+              })}
+            </Text>
+          )}
+          {version.isCurrent === true && (
+            <Text type="supporting" weight="semibold">
+              {t('@astryx.comments.currentVersion')}
+            </Text>
+          )}
+        </HStack>
+        {children ?? (
+          <CommentMarkdown
+            body={version.body}
+            agentCommands={scope?.agentCommands ?? []}
+            plugins={scope?.markdownPlugins}
+            inlinePlugins={scope?.markdownInlinePlugins}
+          />
+        )}
+      </VStack>
+    </Section>
+  );
+}
+
+CommentHistoryVersion.displayName = 'CommentHistoryVersion';
+
 export function HistoryDialog({
   history,
   onClose,
-  renderVersionBody,
 }: {
   history: HistoryState | null;
   onClose: () => void;
-  renderVersionBody: (version: CommentVersion) => ReactNode;
 }) {
   const t = useTranslator();
   if (history == null) {
@@ -769,10 +945,9 @@ export function HistoryDialog({
               isBusy={history.isLoading}
               message={t('@astryx.comments.historyLoading')}
             />
-            {/* The shared channel is not exposed while a native modal is open
-                (spec:AST-086), so a failure here is delivered by a persistent
-                alert slot inside the dialog. The slot is mounted empty and the
-                Banner is added to it (FR3). */}
+            {/* The shared channel is not exposed while a native modal is
+                open, so a persistent alert slot inside the dialog delivers a
+                failure. The slot mounts empty and the Banner is added to it. */}
             <div role="alert">
               {!history.isLoading && history.error != null && (
                 <Banner
@@ -797,34 +972,7 @@ export function HistoryDialog({
             ) : (
               <VStack gap={3}>
                 {history.versions.map(version => (
-                  <Section
-                    key={version.id}
-                    variant={
-                      version.isCurrent === true ? 'muted' : 'transparent'
-                    }
-                    padding={2}>
-                    <VStack gap={1.5}>
-                      <HStack gap={1} align="center" wrap="wrap">
-                        <Timestamp
-                          value={version.editedAt}
-                          format="date_time"
-                        />
-                        {version.author != null && (
-                          <Text type="supporting" color="secondary">
-                            {t('@astryx.comments.versionAuthor', {
-                              name: version.author.name,
-                            })}
-                          </Text>
-                        )}
-                        {version.isCurrent === true && (
-                          <Text type="supporting" weight="semibold">
-                            {t('@astryx.comments.currentVersion')}
-                          </Text>
-                        )}
-                      </HStack>
-                      {renderVersionBody(version)}
-                    </VStack>
-                  </Section>
+                  <CommentHistoryVersion key={version.id} version={version} />
                 ))}
               </VStack>
             )}

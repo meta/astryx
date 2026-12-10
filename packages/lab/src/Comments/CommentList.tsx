@@ -3,17 +3,18 @@
 'use client';
 
 /**
- * @file Comments.tsx
+ * @file CommentList.tsx
  * @input Uses React, StyleX, ChatLayout, ChatMessageList, Banner, Button,
- *   EmptyState, and the Comments family's controller, rows, and composer
- * @output Exports Comments and CommentsProps
- * @position The comments on one item: its comment threads and activity
- *   events in time order, with a composer for new comments. A pane that fills
- *   its container and scrolls, or an embedded block at its content's height.
+ *   EmptyState, and the Comments family's provider, thread and event parts
+ * @output Exports CommentList and CommentListProps
+ * @position The comments on one item: its threads and activity events in
+ *   time order, in a labelled log region, with the composer for new
+ *   comments. A pane that fills its container and scrolls, or an embedded
+ *   block at its content's height.
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/lab/src/Comments/index.ts (exports)
- * - /packages/lab/src/Comments/Comments.doc.mjs
+ * - /packages/lab/src/Comments/CommentList.doc.mjs
  * - /packages/lab/blocks/CommentsShowcase.tsx
  */
 
@@ -36,34 +37,34 @@ import {VStack} from '@astryxdesign/core/Layout';
 import {spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
 import {mergeProps, themeProps} from '@astryxdesign/core/utils';
 import {useTranslator} from '@astryxdesign/core/i18n';
-import {CommentComposerBase} from './CommentComposer';
 import {
-  ActivityEventRow,
   CommentComposerLoadingSkeleton,
+  CommentEvent,
   CommentThreadLoadingSkeleton,
   ErrorBanner,
 } from './CommentParts';
-import {CommentRow, THREAD_DIVIDERS, type ThreadDivider} from './CommentRow';
-import {useStatusAnnouncement} from '../useStatusAnnouncement';
 import {
-  CommentsContextProvider,
-  useCommentsController,
-} from './CommentsContext';
+  CommentThread,
+  THREAD_DIVIDERS,
+  type ThreadDivider,
+} from './CommentThread';
+import {CommentsDialogsOutlet, CommentsScopeBoundary} from './CommentsProvider';
+import {useCommentsContext} from './CommentsScope';
+import {CommentListContext, useCommentSurface} from './commentSurface';
+import {useStatusAnnouncement} from '../useStatusAnnouncement';
 import {timelineTime} from './utils';
 import type {
-  CommentAnchor,
-  CommentComposerContext,
-  CommentThreadData,
-  CommentThreadSharedProps,
   CommentActivityEvent,
+  CommentThreadData,
+  CommentsBehaviorProps,
 } from './types';
 
-export interface CommentsProps
+export interface CommentListProps
   extends
-    CommentThreadSharedProps,
+    CommentsBehaviorProps,
     Omit<
       BaseProps<HTMLElement>,
-      keyof CommentThreadSharedProps | 'onChange' | 'onSubmit'
+      keyof CommentsBehaviorProps | 'onChange' | 'onSubmit'
     > {
   /** Ref forwarded to the root element. */
   ref?: Ref<HTMLElement>;
@@ -72,21 +73,32 @@ export interface CommentsProps
    * replies. Shown in time order with `events`, oldest first unless the list
    * itself runs newest first.
    */
-  comments: readonly CommentThreadData[];
+  comments?: readonly CommentThreadData[];
   /** Activity on the item, interleaved with the threads by time. */
   events?: readonly CommentActivityEvent[];
-  /** Accessible name of the Comments region. Defaults to the localized
+  /**
+   * The list's content, in place of a `CommentThread` for each of `comments`
+   * and a `CommentEvent` for each of `events`: your threads, with the pieces
+   * you place in them, your activity rows, and your own content when there
+   * are no threads. Keep passing `comments` so an embedded list on a card
+   * knows its first and last thread.
+   */
+  children?: ReactNode;
+  /**
+   * The composer for new comments, usually a `CommentComposer`. A pane docks
+   * it below the scrolling threads; an embedded list shows it after them.
+   */
+  composer?: ReactNode;
+  /** Accessible name of the list's region. Defaults to the localized
    *  "Comments". */
   label?: string;
-  /** Where the composer for new comments renders. @default 'bottom' */
-  composerPosition?: 'top' | 'bottom' | 'none';
   /** @default 'balanced' */
   density?: 'compact' | 'balanced';
   /**
    * `pane` fills its container and scrolls, with the composer docked at the
    * bottom: a comments panel. `embedded` takes its content's height inside
    * a host surface such as a Card or Popover: no scroll area or dock, and on
-   * a card parent no rule above the first thread or below the last.
+   * a card no rule above the first thread or below the last.
    * @default 'pane'
    */
   layout?: 'pane' | 'embedded';
@@ -95,24 +107,11 @@ export interface CommentsProps
    * highlight the selected thread's passage, or select a thread from its
    * highlight. Host selection opens the body and replies and scrolls the thread
    * into view without moving focus or opening the reply composer. Omit it to
-   * let the panel own selection.
+   * let the list own selection.
    */
   selectedThreadId?: string | null;
   /** Called when the viewer selects (`threadId`) or deselects (`null`) a thread. */
   onSelectedThreadChange?: (threadId: string | null) => void;
-  /**
-   * The passage a new comment will attach to, such as the viewer's text
-   * selection. The composer quotes it and takes focus; the host attaches it
-   * on submit and clears it afterwards.
-   */
-  composerAnchor?: CommentAnchor;
-  /** Adds Remove quoted text to the composer's quoted passage. */
-  onComposerAnchorDismiss?: () => void;
-  /**
-   * Product-owned controls in the new-comment composer's footer, after its
-   * attach and emoji buttons. Keep it to one short control.
-   */
-  composerControls?: ReactNode;
   /** Shows comment-shaped placeholders instead of the threads. */
   isLoading?: boolean;
   /** Shows an error Banner; with `onRetryLoad`, a Retry action. */
@@ -123,20 +122,22 @@ export interface CommentsProps
   isLoadingOlder?: boolean;
   /** Loads the previous page; the host prepends it to `comments`. */
   onLoadOlder?: () => void | Promise<void>;
-  /** Host-owned error for the new-comment composer. */
-  composerError?: string;
-  /** Replaces the default no-comments state. */
-  emptyState?: ReactNode;
-  /** Replaces the default activity event row. */
-  renderEvent?: (event: CommentActivityEvent) => ReactNode;
 }
 
 type TimelineEntry =
   | {kind: 'comment'; value: CommentThreadData}
   | {kind: 'event'; value: CommentActivityEvent};
 
+const NO_COMMENTS: readonly CommentThreadData[] = [];
 const NO_EVENTS: readonly CommentActivityEvent[] = [];
 
+/** Empty children, as ChatLayout reads them: nothing, or an empty array. */
+function hasContent(children: ReactNode): boolean {
+  if (children == null || children === false) {
+    return false;
+  }
+  return !(Array.isArray(children) && children.length === 0);
+}
 const styles = stylex.create({
   root: {
     minHeight: 0,
@@ -167,83 +168,45 @@ const styles = stylex.create({
   },
 });
 
-/**
- * The comments on one item: comment threads with one level of replies,
- * reactions, edit history, inline-comment quotes, and activity events, with
- * a composer for new comments. Controlled: the host owns the data and every
- * mutation; the panel owns presentation, selection, and focus.
- *
- * @example
- * ```
- * <Comments
- *   comments={comments}
- *   events={events}
- *   currentUser={viewer}
- *   onSubmit={post}
- *   onReact={toggleReaction}
- * />
- * ```
- */
-export function Comments({
+function CommentListView({
   comments,
-  events = NO_EVENTS,
+  events,
+  children,
+  composer,
   label: labelProp,
-  composerPosition = 'bottom',
-  density = 'balanced',
-  layout = 'pane',
-  selectedThreadId,
-  onSelectedThreadChange,
-  composerAnchor,
-  onComposerAnchorDismiss,
-  composerControls,
-  isLoading = false,
+  density,
+  layout,
+  isLoading,
   loadError,
   onRetryLoad,
-  hasOlderComments = false,
-  isLoadingOlder = false,
+  hasOlderComments,
+  isLoadingOlder,
   onLoadOlder,
-  composerError,
-  emptyState,
-  renderEvent,
-  currentUser,
-  mode = 'interactive',
-  container = 'section',
-  composerPlaceholder,
-  highlightColor = 'yellow',
-  reactionOptions,
-  agentCommands,
-  composerTriggers,
-  markdownPlugins,
-  markdownInlinePlugins,
-  getReplyMention,
-  hasEmojiPicker = true,
-  isSubmitting,
-  onComposerDraftChange,
-  onSubmit,
-  onSaveEdit,
-  onDelete,
-  onReact,
-  onRetryComment,
-  onResolveThread,
-  onReopenThread,
-  loadVersions,
-  onUploadImages,
-  renderAnchor,
-  renderBody,
-  renderVersionBody,
-  renderAdditionalActions,
-  renderComposer,
-  ref,
-  xstyle,
-  className,
-  style,
-  ...rest
-}: CommentsProps) {
+  rootRef,
+  setRootRef,
+  rootProps,
+}: {
+  comments: readonly CommentThreadData[];
+  events: readonly CommentActivityEvent[];
+  children?: ReactNode;
+  composer?: ReactNode;
+  label?: string;
+  density: 'compact' | 'balanced';
+  layout: 'pane' | 'embedded';
+  isLoading: boolean;
+  loadError?: string;
+  onRetryLoad?: () => void | Promise<void>;
+  hasOlderComments: boolean;
+  isLoadingOlder: boolean;
+  onLoadOlder?: () => void | Promise<void>;
+  rootRef: React.RefObject<HTMLElement | null>;
+  setRootRef: (element: HTMLElement | null) => void;
+  rootProps: Omit<BaseProps<HTMLElement>, 'onChange' | 'onSubmit'>;
+}) {
   const t = useTranslator();
+  const scope = useCommentsContext();
+  const surface = useCommentSurface();
   const label = labelProp ?? t('@astryx.comments.label');
-  const [draft, setDraft] = useState('');
-  const draftRef = useRef('');
-  const [topComposerError, setTopComposerError] = useState<string>();
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [olderError, setOlderError] = useState<string>();
   const [olderFailureCount, setOlderFailureCount] = useState(0);
@@ -251,8 +214,7 @@ export function Comments({
   const loadOlderButtonRef = useRef<HTMLButtonElement>(null);
   const olderRetryRef = useRef<HTMLButtonElement>(null);
   // The load-failure Banner carries no live role: it mounts already holding
-  // its text. It is announced once, assertively, through the shared channel
-  // (spec:AST-086 FR2, FR5).
+  // its text. It is announced once, assertively, through the shared channel.
   const loadErrorRef = useRef<HTMLDivElement>(null);
   useStatusAnnouncement(
     loadError != null
@@ -263,18 +225,6 @@ export function Comments({
       : null,
     'assertive',
     {ref: loadErrorRef},
-  );
-  const rootRef = useRef<HTMLElement | null>(null);
-  const setRootRef = useCallback(
-    (element: HTMLElement | null) => {
-      rootRef.current = element;
-      if (typeof ref === 'function') {
-        ref(element);
-      } else if (ref != null) {
-        ref.current = element;
-      }
-    },
-    [ref],
   );
 
   const timelineEntries = useMemo<TimelineEntry[]>(() => {
@@ -294,91 +244,6 @@ export function Comments({
           timelineTime(second.value.createdAt)),
     );
   }, [comments, events]);
-  const roots = useMemo(
-    () =>
-      timelineEntries.flatMap(entry =>
-        entry.kind === 'comment' ? [entry.value] : [],
-      ),
-    [timelineEntries],
-  );
-  const topComposerContext: CommentComposerContext =
-    composerAnchor != null
-      ? {kind: 'comment', anchor: composerAnchor}
-      : {kind: 'comment'};
-
-  const {value, dialogs, submit} = useCommentsController({
-    currentUser,
-    mode,
-    container,
-    composerPlaceholder,
-    highlightColor,
-    reactionOptions,
-    agentCommands,
-    composerTriggers,
-    markdownPlugins,
-    markdownInlinePlugins,
-    getReplyMention,
-    hasEmojiPicker,
-    isSubmitting,
-    onComposerDraftChange,
-    onSubmit,
-    onSaveEdit,
-    onDelete,
-    onReact,
-    onRetryComment,
-    onResolveThread,
-    onReopenThread,
-    loadVersions,
-    onUploadImages,
-    renderAnchor,
-    renderBody,
-    renderVersionBody,
-    renderAdditionalActions,
-    renderComposer,
-    selectedThreadId,
-    onSelectedThreadChange,
-    roots,
-    rootRef,
-  });
-
-  // An anchor the panel mounts with is restored state, not a selection
-  // the viewer just made, so it shows without moving focus; an anchor that
-  // arrives while the panel is on screen takes focus.
-  const [mountedAnchorQuote, setMountedAnchorQuote] = useState(
-    composerAnchor?.quote,
-  );
-  if (
-    mountedAnchorQuote != null &&
-    composerAnchor?.quote !== mountedAnchorQuote
-  ) {
-    setMountedAnchorQuote(undefined);
-  }
-  const anchorFocusKey =
-    composerAnchor != null && composerAnchor.quote !== mountedAnchorQuote
-      ? `anchor:${composerAnchor.quote}`
-      : undefined;
-
-  const submitComment = async (
-    content: string,
-    context: CommentComposerContext,
-  ) => {
-    const submitted = content.trim();
-    setTopComposerError(undefined);
-    const result = await submit(content);
-    if (result === 'posted') {
-      // Text typed while the post was in flight stays in the draft.
-      if (draftRef.current.trim() === submitted) {
-        draftRef.current = '';
-        setDraft('');
-        onComposerDraftChange?.('', context);
-      }
-    } else if (result === 'failed') {
-      draftRef.current = submitted;
-      setDraft(submitted);
-      onComposerDraftChange?.(submitted, context);
-      setTopComposerError(t('@astryx.comments.postFailed'));
-    }
-  };
 
   const loadOlder = async () => {
     if (onLoadOlder == null || loadingOlderRef.current) {
@@ -423,83 +288,73 @@ export function Comments({
   };
 
   const canCompose =
-    mode !== 'read-only' && composerPosition !== 'none' && onSubmit != null;
-  const composer = canCompose ? (
-    <CommentComposerBase
-      context={topComposerContext}
-      anchor={composerAnchor}
-      onAnchorDismiss={onComposerAnchorDismiss}
-      focusKey={anchorFocusKey}
-      value={draft}
-      onChange={next => {
-        draftRef.current = next;
-        setDraft(next);
-        setTopComposerError(undefined);
-        onComposerDraftChange?.(next, topComposerContext);
-      }}
-      onSubmit={next => void submitComment(next, topComposerContext)}
-      placeholder={
-        composerPlaceholder ?? t('@astryx.commentComposer.placeholder')
-      }
-      isSubmitting={value.isSubmitting}
-      error={topComposerError ?? composerError}
-      onRetryError={
-        topComposerError != null
-          ? () => void submitComment(draft, topComposerContext)
-          : undefined
-      }
-      highlightColor={highlightColor}
-      triggers={composerTriggers ?? []}
-      agentCommands={value.agentCommands}
-      hasEmojiPicker={hasEmojiPicker}
-      controls={composerControls}
-      onActionPendingChange={value.composerActionPendingChange}
-      onUploadImages={
-        onUploadImages == null
-          ? undefined
-          : files => onUploadImages(files, topComposerContext)
-      }
-      renderComposer={renderComposer}
-    />
-  ) : null;
+    scope.mode !== 'read-only' && composer != null && scope.can.submit;
   const loadingComposer =
-    isLoading && mode !== 'read-only' && composerPosition !== 'none' ? (
+    isLoading && scope.mode !== 'read-only' && composer != null ? (
       <CommentComposerLoadingSkeleton
-        actionCount={
-          (onUploadImages == null ? 0 : 1) + (hasEmojiPicker ? 1 : 0)
-        }
+        actionCount={(scope.onUploadImages == null ? 0 : 1) + 1}
       />
     ) : null;
-  const visibleComposer = isLoading ? loadingComposer : composer;
+  const visibleComposer = isLoading
+    ? loadingComposer
+    : canCompose
+      ? composer
+      : null;
 
   const isEmbedded = layout === 'embedded';
-  // A pane bleeds a card parent's Sections to the panel edge through the
-  // message list's padding; an embedded list has no list padding to cross.
-  const bleedsToPanelEdge = container === 'card' && !isEmbedded;
+  const isCardSurface = surface === 'card';
+  // A pane bleeds a card's Sections to the panel edge through the message
+  // list's padding; an embedded list has no list padding to cross.
+  const bleedsToPanelEdge = isCardSurface && !isEmbedded;
+  const threadIndex = useMemo(
+    () =>
+      new Map(
+        timelineEntries.flatMap((entry, index) =>
+          entry.kind === 'comment' ? [[entry.value.id, index] as const] : [],
+        ),
+      ),
+    [timelineEntries],
+  );
   // Inside a host's Card or Popover, its border bounds the list, so the first
   // and last threads drop their outer rules.
-  const dividersAt = (index: number): readonly ThreadDivider[] =>
-    isEmbedded && container === 'card'
-      ? THREAD_DIVIDERS.filter(
-          divider =>
-            !(divider === 'top' && index === 0 && !hasOlderComments) &&
-            !(divider === 'bottom' && index === timelineEntries.length - 1),
-        )
-      : THREAD_DIVIDERS;
-  const renderedEmptyState =
-    emptyState === undefined ? (
-      <EmptyState
-        title={t('@astryx.comments.emptyTitle')}
-        description={
-          canCompose
-            ? t('@astryx.comments.emptyDescription')
-            : t('@astryx.comments.emptyReadOnlyDescription')
-        }
-        isCompact
-      />
-    ) : (
-      emptyState
+  const dividersFor = (threadId: string): readonly ThreadDivider[] => {
+    if (!isCardSurface) {
+      return [];
+    }
+    const index = threadIndex.get(threadId);
+    if (!isEmbedded || index == null) {
+      return THREAD_DIVIDERS;
+    }
+    return THREAD_DIVIDERS.filter(
+      divider =>
+        !(divider === 'top' && index === 0 && !hasOlderComments) &&
+        !(divider === 'bottom' && index === timelineEntries.length - 1),
     );
+  };
+  const content =
+    children !== undefined
+      ? children
+      : timelineEntries.map(entry =>
+          entry.kind === 'event' ? (
+            <CommentEvent key={`event-${entry.value.id}`} event={entry.value} />
+          ) : (
+            <CommentThread
+              key={`comment-${entry.value.id}`}
+              comment={entry.value}
+            />
+          ),
+        );
+  const emptyState = (
+    <EmptyState
+      title={t('@astryx.comments.emptyTitle')}
+      description={
+        canCompose
+          ? t('@astryx.comments.emptyDescription')
+          : t('@astryx.comments.emptyReadOnlyDescription')
+      }
+      isCompact
+    />
+  );
   const timelineXstyle = [
     styles.timeline,
     bleedsToPanelEdge &&
@@ -510,13 +365,13 @@ export function Comments({
     <VStack
       width={bleedsToPanelEdge ? undefined : '100%'}
       xstyle={timelineXstyle}>
-      <CommentThreadLoadingSkeleton container={container} />
+      <CommentThreadLoadingSkeleton container={surface} />
     </VStack>
   );
   const timelineStack = (
     <VStack
       width={bleedsToPanelEdge ? undefined : '100%'}
-      gap={container === 'card' ? 0 : density === 'compact' ? 2 : 4}
+      gap={isCardSurface ? 0 : density === 'compact' ? 2 : 4}
       xstyle={timelineXstyle}>
       {hasOlderComments && (
         <VStack gap={1} align="center" width="100%">
@@ -544,30 +399,14 @@ export function Comments({
           )}
         </VStack>
       )}
-      {timelineEntries.map((entry, index) =>
-        entry.kind === 'event' ? (
-          <ActivityEventRow
-            key={`event-${entry.value.id}`}
-            event={entry.value}
-            renderEvent={renderEvent}
-          />
-        ) : (
-          <CommentRow
-            key={`comment-${entry.value.id}`}
-            comment={entry.value}
-            depth={0}
-            threadId={entry.value.id}
-            dividers={dividersAt(index)}
-          />
-        ),
-      )}
+      {content}
     </VStack>
   );
-  const listDensity = density === 'compact' ? 'compact' : 'balanced';
-  const isEmpty = timelineEntries.length === 0 && !hasOlderComments;
+  const isEmpty = !hasContent(content) && !hasOlderComments;
+  const {xstyle, className, style, ...restRootProps} = rootProps;
 
   return (
-    <CommentsContextProvider value={value}>
+    <CommentListContext value={{dividersFor}}>
       <VStack
         as="section"
         ref={setRootRef}
@@ -577,9 +416,9 @@ export function Comments({
         gap={3}
         width="100%"
         height={isEmbedded ? undefined : '100%'}
-        {...rest}
+        {...restRootProps}
         {...mergeProps(
-          themeProps('comments', {layout, density, container}),
+          themeProps('comment-list', {layout, density, container: surface}),
           stylex.props(!isEmbedded && styles.root, xstyle),
           className,
           style,
@@ -604,8 +443,6 @@ export function Comments({
           />
         )}
 
-        {composerPosition === 'top' && visibleComposer}
-
         {isEmbedded ? (
           <>
             {isLoading
@@ -613,25 +450,25 @@ export function Comments({
               : isEmpty
                 ? loadError != null
                   ? null
-                  : renderedEmptyState
+                  : emptyState
                 : timelineStack}
-            {composerPosition === 'bottom' && visibleComposer}
+            {visibleComposer}
           </>
         ) : (
           <ChatLayout
             composer={
-              composerPosition === 'bottom' && visibleComposer != null ? (
+              visibleComposer != null ? (
                 <VStack width="100%" xstyle={styles.composerDock}>
                   {visibleComposer}
                 </VStack>
               ) : null
             }
-            density={listDensity}
-            emptyState={loadError != null ? null : renderedEmptyState}>
+            density={density}
+            emptyState={loadError != null ? null : emptyState}>
             {isLoading ? (
               <ChatMessageList
                 align="top"
-                density={listDensity}
+                density={density}
                 gap={0}
                 isStreaming
                 aria-label={t('@astryx.comments.commentsLabel', {label})}>
@@ -640,7 +477,7 @@ export function Comments({
             ) : isEmpty ? null : (
               <ChatMessageList
                 align="top"
-                density={listDensity}
+                density={density}
                 gap={0}
                 aria-label={t('@astryx.comments.commentsLabel', {label})}>
                 {timelineStack}
@@ -649,10 +486,133 @@ export function Comments({
           </ChatLayout>
         )}
 
-        {dialogs}
+        <CommentsDialogsOutlet />
       </VStack>
-    </CommentsContextProvider>
+    </CommentListContext>
   );
 }
 
-Comments.displayName = 'Comments';
+/**
+ * The comments on one item: comment threads with one level of replies,
+ * reactions, edit history, inline-comment quotes, and activity events in
+ * time order, in a labelled log region, with the composer for new comments.
+ * It renders a `CommentThread` for each thread and a `CommentEvent` for each
+ * event; place your own parts as its children to arrange it yourself.
+ * Controlled: the host owns the data and every mutation; the list owns
+ * presentation, selection, and focus.
+ *
+ * @example
+ * ```
+ * <CommentList
+ *   comments={comments}
+ *   events={events}
+ *   currentUser={viewer}
+ *   onSubmit={post}
+ *   onReact={toggleReaction}
+ *   composer={<CommentComposer />}
+ * />
+ * ```
+ */
+export function CommentList({
+  comments = NO_COMMENTS,
+  events = NO_EVENTS,
+  children,
+  composer,
+  label,
+  density = 'balanced',
+  layout = 'pane',
+  selectedThreadId,
+  onSelectedThreadChange,
+  isLoading = false,
+  loadError,
+  onRetryLoad,
+  hasOlderComments = false,
+  isLoadingOlder = false,
+  onLoadOlder,
+  currentUser,
+  mode,
+  composerPlaceholder,
+  highlightColor,
+  reactionOptions,
+  agentCommands,
+  composerTriggers,
+  markdownPlugins,
+  markdownInlinePlugins,
+  getReplyMention,
+  isSubmitting,
+  onComposerDraftChange,
+  onSubmit,
+  onSaveEdit,
+  onDelete,
+  onReact,
+  onRetryComment,
+  onResolveThread,
+  onReopenThread,
+  loadVersions,
+  onUploadImages,
+  ref,
+  ...rootProps
+}: CommentListProps) {
+  const rootRef = useRef<HTMLElement | null>(null);
+  const setRootRef = useCallback(
+    (element: HTMLElement | null) => {
+      rootRef.current = element;
+      if (typeof ref === 'function') {
+        ref(element);
+      } else if (ref != null) {
+        ref.current = element;
+      }
+    },
+    [ref],
+  );
+  return (
+    <CommentsScopeBoundary
+      rootRef={rootRef}
+      behavior={{
+        currentUser,
+        mode,
+        composerPlaceholder,
+        highlightColor,
+        reactionOptions,
+        agentCommands,
+        composerTriggers,
+        markdownPlugins,
+        markdownInlinePlugins,
+        getReplyMention,
+        isSubmitting,
+        onComposerDraftChange,
+        onSubmit,
+        onSaveEdit,
+        onDelete,
+        onReact,
+        onRetryComment,
+        onResolveThread,
+        onReopenThread,
+        loadVersions,
+        onUploadImages,
+        selectedThreadId,
+        onSelectedThreadChange,
+      }}>
+      <CommentListView
+        comments={comments}
+        events={events}
+        composer={composer}
+        label={label}
+        density={density}
+        layout={layout}
+        isLoading={isLoading}
+        loadError={loadError}
+        onRetryLoad={onRetryLoad}
+        hasOlderComments={hasOlderComments}
+        isLoadingOlder={isLoadingOlder}
+        onLoadOlder={onLoadOlder}
+        rootRef={rootRef}
+        setRootRef={setRootRef}
+        rootProps={rootProps}>
+        {children}
+      </CommentListView>
+    </CommentsScopeBoundary>
+  );
+}
+
+CommentList.displayName = 'CommentList';

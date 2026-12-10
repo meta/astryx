@@ -100,13 +100,13 @@ vi.mock('@astryxdesign/core/OverflowList', async () => {
   };
 });
 
-import {Comments} from './Comments';
-import type {
-  CommentComposerRenderProps,
-  CommentData,
-  CommentThreadData,
-  CommentUser,
-} from './types';
+import {Card} from '@astryxdesign/core/Card';
+import {ChatTypingIndicator} from '../Chat/ChatTypingIndicator';
+import {Comment} from './Comment';
+import {CommentComposer} from './CommentComposer';
+import {CommentList} from './CommentList';
+import {CommentThread, useCommentThread} from './CommentThread';
+import type {CommentThreadData, CommentUser} from './types';
 
 const VIEWER: CommentUser = {id: 'avery', name: 'Avery Kim'};
 const OTHER: CommentUser = {id: 'maya', name: 'Maya Chen'};
@@ -124,21 +124,13 @@ const COMMENTS: readonly CommentThreadData[] = [
     body: 'The final states are **ready** for review.',
     createdAt: '2026-09-30T19:00:00Z',
     isEdited: true,
-    previousVersions: [
-      {
-        id: 'root-1-v1',
-        body: 'Earlier wording',
-        editedAt: '2026-09-30T18:00:00Z',
-        author: VIEWER,
-      },
-    ],
     reactions: [
       {
         key: 'like',
-        label: '👍',
-        description: 'Like',
+        emoji: '👍',
+        label: 'Like',
         count: 2,
-        reactedByViewer: true,
+        isSelected: true,
         actors: [VIEWER, OTHER],
       },
     ],
@@ -162,42 +154,42 @@ function bannerByData(attribute: string): HTMLElement {
   return banner;
 }
 
-/** A plain composer standing in for the contenteditable one. */
-function TestComposer(props: CommentComposerRenderProps) {
-  return (
-    <section
-      aria-label={props.contextLabel ?? 'New comment'}
-      data-placeholder={props.placeholder}>
-      <output>{props.value}</output>
-      <button
-        type="button"
-        onClick={() =>
-          props.onChange(
-            props.context.kind === 'reply'
-              ? `${props.value}Reply body`
-              : props.context.kind === 'edit'
-                ? 'Edited comment body'
-                : 'New comment body',
-          )
-        }>
-        Set draft
-      </button>
-      <button type="button" onClick={() => props.onSubmit(props.value)}>
-        Submit composer
-      </button>
-      {props.error != null && <p role="alert">{props.error}</p>}
-      {props.onCancel != null && (
-        <button type="button" onClick={props.onCancel}>
-          Cancel composer
-        </button>
-      )}
-    </section>
-  );
+const NEW_COMMENT = 'Write a comment…';
+
+/** A composer's input, by its name: the composer's placeholder. */
+function textbox(name: string): HTMLElement {
+  return screen.getByRole('textbox', {name});
 }
 
-const renderComposer = (props: CommentComposerRenderProps) => (
-  <TestComposer {...props} />
-);
+function composerOf(name: string): HTMLElement {
+  const root = textbox(name).closest<HTMLElement>('.astryx-comment-composer');
+  if (root == null) {
+    throw new Error(`Composer not found: ${name}`);
+  }
+  return root;
+}
+
+/** Types a whole draft into a composer, as the contenteditable reports it. */
+async function typeInto(name: string, text: string) {
+  const input = textbox(name);
+  await act(async () => {
+    input.textContent = text;
+    fireEvent.input(input);
+    await Promise.resolve();
+  });
+}
+
+async function postFrom(name: string) {
+  await click(within(composerOf(name)).getByRole('button', {name: 'Send'}));
+}
+
+/** A typing line placed in a thread, from the people `useCommentThread` gives. */
+function TypingLine() {
+  const {isOpen, typingUsers} = useCommentThread();
+  return isOpen && typingUsers.length > 0 ? (
+    <ChatTypingIndicator names={typingUsers.map(user => user.name)} />
+  ) : null;
+}
 
 function articleByAuthor(name: string): HTMLElement {
   const article = Array.from(document.querySelectorAll('article')).find(
@@ -338,7 +330,7 @@ describe('Comments rendering', () => {
   it('renders threads, Markdown bodies, reactions, and a collapsed reply', () => {
     render(
       <Sized>
-        <Comments comments={COMMENTS} currentUser={VIEWER} />
+        <CommentList comments={COMMENTS} currentUser={VIEWER} />
       </Sized>,
     );
 
@@ -356,7 +348,12 @@ describe('Comments rendering', () => {
   it('renders the empty state when there is nothing to show', () => {
     render(
       <Sized>
-        <Comments comments={[]} currentUser={VIEWER} onSubmit={vi.fn()} />
+        <CommentList
+          composer={<CommentComposer />}
+          comments={[]}
+          currentUser={VIEWER}
+          onSubmit={vi.fn()}
+        />
       </Sized>,
     );
     expect(screen.getByText('No comments yet')).toBeTruthy();
@@ -368,7 +365,7 @@ describe('Comments rendering', () => {
   it('interleaves activity events with threads by time', () => {
     render(
       <Sized>
-        <Comments
+        <CommentList
           comments={[
             {
               id: 'early',
@@ -406,7 +403,8 @@ describe('Comments rendering', () => {
   it('marks agents with a badge and shows a comment still being written as its progress', () => {
     render(
       <Sized>
-        <Comments
+        <CommentList
+          composer={<CommentComposer />}
           comments={[
             {
               id: 'agent-root',
@@ -444,7 +442,9 @@ describe('Comments rendering', () => {
   it('removes the fading New badge from layout when its animation ends', () => {
     render(
       <Sized>
-        <Comments comments={[{...COMMENTS[0], isUnread: true, replies: []}]} />
+        <CommentList
+          comments={[{...COMMENTS[0], isUnread: true, replies: []}]}
+        />
       </Sized>,
     );
     const badge = document.querySelector('[data-comment-unread-badge="true"]');
@@ -459,7 +459,7 @@ describe('Comments rendering', () => {
     const onSelectedThreadChange = vi.fn();
     render(
       <Sized>
-        <Comments
+        <CommentList
           comments={[
             {
               ...COMMENTS[0],
@@ -475,7 +475,6 @@ describe('Comments rendering', () => {
             },
           ]}
           currentUser={VIEWER}
-          composerPosition="none"
           onSubmit={vi.fn()}
           onSelectedThreadChange={onSelectedThreadChange}
         />
@@ -483,15 +482,10 @@ describe('Comments rendering', () => {
     );
 
     expect(threadSurface('root-1').getAttribute('data-selected')).toBe('false');
-    const reveal = document.querySelector(
-      '[data-unread-replies-revealed="true"]',
-    );
-    expect(reveal).not.toBeNull();
-    expect(
-      within(reveal as HTMLElement).getByText('A new unseen reply.'),
-    ).toBeTruthy();
-    expect(within(reveal as HTMLElement).getByText('New')).toBeTruthy();
-    expect(screen.queryByRole('button', {name: 'Hide replies'})).toBeNull();
+    const reveal = articleByAuthor('Maya Chen');
+    expect(within(reveal).getByText('A new unseen reply.')).toBeTruthy();
+    expect(within(reveal).getByText('New')).toBeTruthy();
+    expect(screen.queryByText('Hide replies')).toBeNull();
     expect(document.querySelector('[data-reply-composer]')).toBeNull();
     expect(onSelectedThreadChange).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(document.body);
@@ -500,7 +494,8 @@ describe('Comments rendering', () => {
   it('shows read-only reactions but no control that changes data', () => {
     render(
       <Sized>
-        <Comments
+        <CommentList
+          composer={<CommentComposer />}
           comments={COMMENTS}
           currentUser={VIEWER}
           mode="read-only"
@@ -527,7 +522,8 @@ describe('Comments rendering', () => {
   it('keeps reply and react in non-editable mode, without edit or delete', () => {
     render(
       <Sized>
-        <Comments
+        <CommentList
+          composer={<CommentComposer />}
           comments={COMMENTS}
           currentUser={VIEWER}
           mode="non-editable"
@@ -550,10 +546,12 @@ describe('Comments rendering', () => {
     ).toBeNull();
   });
 
-  it('uses divider-bounded Sections inside a card parent', () => {
+  it('derives divider-bounded Sections from a surrounding Card', () => {
     render(
       <Sized>
-        <Comments comments={COMMENTS} container="card" />
+        <Card padding={0}>
+          <CommentList comments={COMMENTS} />
+        </Card>
       </Sized>,
     );
     expect(threadSurface('root-1').getAttribute('data-thread-surface')).toBe(
@@ -563,12 +561,9 @@ describe('Comments rendering', () => {
 
   it('renders embedded at content height, without the chat layout', () => {
     render(
-      <Comments
-        comments={COMMENTS}
-        container="card"
-        layout="embedded"
-        composerPosition="none"
-      />,
+      <Card padding={0}>
+        <CommentList comments={COMMENTS} layout="embedded" />
+      </Card>,
     );
     const region = screen.getByRole('region', {name: 'Comments'});
     expect(region.getAttribute('data-layout')).toBe('embedded');
@@ -578,7 +573,8 @@ describe('Comments rendering', () => {
   it('shows the loading shape while loading', () => {
     render(
       <Sized>
-        <Comments
+        <CommentList
+          composer={<CommentComposer />}
           comments={[]}
           isLoading
           currentUser={VIEWER}
@@ -594,46 +590,45 @@ describe('Comments rendering', () => {
 });
 
 describe('Comments live collaboration seams', () => {
-  it('shows typing only after the thread opens and keeps seen-by metadata hidden by default', async () => {
-    const seenBy = [OTHER, AGENT] as const;
-    const renderBody = vi.fn((comment: CommentData) => (
-      <span>{comment.body}</span>
-    ));
+  it('shows a typing line composed into a thread once it opens, without the viewer or repeats', async () => {
+    const thread: CommentThreadData = {
+      ...COMMENTS[0],
+      replies: [],
+      typingUsers: [VIEWER, OTHER, OTHER, AGENT],
+    };
     render(
       <Sized>
-        <Comments
-          comments={[
-            {
-              ...COMMENTS[0],
-              replies: [],
-              typingUsers: [VIEWER, OTHER, OTHER, AGENT],
-              seenBy,
-            },
-          ]}
-          currentUser={VIEWER}
-          renderBody={renderBody}
-        />
+        <CommentList comments={[thread]} currentUser={VIEWER}>
+          <CommentThread comment={thread}>
+            <Comment comment={thread} />
+            <TypingLine />
+          </CommentThread>
+        </CommentList>
       </Sized>,
     );
 
     expect(
       screen.queryByText('Maya Chen and Release Assistant are typing…'),
     ).toBeNull();
-    expect(screen.queryByText('Seen by')).toBeNull();
-    expect(document.querySelector('[data-comment-seen-by]')).toBeNull();
-    expect(renderBody).toHaveBeenCalledWith(expect.objectContaining({seenBy}));
 
     await click(screen.getByRole('button', {name: 'Thread by Avery Kim'}));
     const typingStatus = screen
       .getByText('Maya Chen and Release Assistant are typing…')
-      .closest('.astryx-chat-typing-indicator');
+      .closest<HTMLElement>('.astryx-chat-typing-indicator');
     expect(typingStatus).not.toBeNull();
     expect(typingStatus).not.toHaveAttribute('role');
+    // The thread lines the dots up with the avatars; nothing passes a width.
     expect(
-      (typingStatus as HTMLElement).style.getPropertyValue(
+      (typingStatus?.parentElement as HTMLElement).style.getPropertyValue(
         '--astryx-chat-typing-indicator-dots-column-width',
       ),
     ).not.toBe('');
+    // The list's log delivers the line; nothing announces it again.
+    expect(typingStatus?.closest('[role="log"]')).not.toBeNull();
+    expect(announce).not.toHaveBeenCalledWith(
+      'Maya Chen and Release Assistant are typing…',
+      expect.anything(),
+    );
   });
 
   it('reports a new-comment draft with its anchor and clears it after posting', async () => {
@@ -642,24 +637,22 @@ describe('Comments live collaboration seams', () => {
     const anchor = {quote: 'The rollout completes on Friday.'};
     render(
       <Sized>
-        <Comments
+        <CommentList
+          composer={<CommentComposer anchor={anchor} />}
           comments={COMMENTS}
           currentUser={VIEWER}
-          composerAnchor={anchor}
           onSubmit={onSubmit}
           onComposerDraftChange={onComposerDraftChange}
-          renderComposer={renderComposer}
         />
       </Sized>,
     );
 
-    const composer = screen.getByRole('region', {name: 'New comment'});
-    await click(within(composer).getByText('Set draft'));
+    await typeInto(NEW_COMMENT, 'New comment body');
     expect(onComposerDraftChange).toHaveBeenLastCalledWith('New comment body', {
       kind: 'comment',
       anchor,
     });
-    await click(within(composer).getByText('Submit composer'));
+    await postFrom(NEW_COMMENT);
     await flush();
     expect(onComposerDraftChange).toHaveBeenLastCalledWith('', {
       kind: 'comment',
@@ -671,19 +664,18 @@ describe('Comments live collaboration seams', () => {
     const onComposerDraftChange = vi.fn();
     render(
       <Sized>
-        <Comments
+        <CommentList
+          composer={<CommentComposer />}
           comments={COMMENTS}
           currentUser={VIEWER}
           onSubmit={vi.fn().mockRejectedValue(new Error('offline'))}
           onComposerDraftChange={onComposerDraftChange}
-          renderComposer={renderComposer}
         />
       </Sized>,
     );
 
-    const composer = screen.getByRole('region', {name: 'New comment'});
-    await click(within(composer).getByText('Set draft'));
-    await click(within(composer).getByText('Submit composer'));
+    await typeInto(NEW_COMMENT, 'New comment body');
+    await postFrom(NEW_COMMENT);
     await flush();
     expect(onComposerDraftChange).toHaveBeenLastCalledWith('New comment body', {
       kind: 'comment',
@@ -698,26 +690,24 @@ describe('Comments threads', () => {
   it('opens a pressed thread into its reply composer and shows its replies', async () => {
     render(
       <Sized>
-        <Comments
+        <CommentList
+          composer={<CommentComposer />}
           comments={COMMENTS}
           currentUser={VIEWER}
           onSubmit={vi.fn()}
-          renderComposer={renderComposer}
         />
       </Sized>,
     );
     await click(screen.getByRole('button', {name: 'Thread by Avery Kim'}));
     expect(threadSurface('root-1').getAttribute('data-selected')).toBe('true');
     expect(screen.getByText('A one-level reply')).toBeTruthy();
-    expect(
-      screen.getByRole('region', {name: 'Replying to Avery Kim'}),
-    ).toHaveAttribute('data-placeholder', 'Reply to Avery Kim…');
+    expect(textbox('Reply to Avery Kim…')).toBeTruthy();
   });
 
   it('keeps one thread selected at a time', async () => {
     render(
       <Sized>
-        <Comments
+        <CommentList
           comments={[
             {
               id: 'a',
@@ -747,13 +737,13 @@ describe('Comments threads', () => {
     const onComposerDraftChange = vi.fn();
     render(
       <Sized>
-        <Comments
+        <CommentList
+          composer={<CommentComposer />}
           comments={COMMENTS}
           currentUser={VIEWER}
           onSubmit={onSubmit}
           onComposerDraftChange={onComposerDraftChange}
           getReplyMention={author => `@${author.id} `}
-          renderComposer={renderComposer}
         />
       </Sized>,
     );
@@ -761,10 +751,7 @@ describe('Comments threads', () => {
     await click(
       within(articleByAuthor('Maya Chen')).getByRole('button', {name: 'Reply'}),
     );
-    const composer = screen.getByRole('region', {
-      name: 'Replying to Maya Chen',
-    });
-    expect(composer.querySelector('output')?.textContent).toBe('@maya ');
+    expect(textbox('Reply to Maya Chen…').textContent).toBe('@maya ');
     const replyContext = {
       kind: 'reply' as const,
       parentCommentId: 'root-1',
@@ -774,17 +761,17 @@ describe('Comments threads', () => {
       '@maya ',
       replyContext,
     );
-    await click(within(composer).getByText('Set draft'));
+    await typeInto('Reply to Maya Chen…', '@maya Reply body');
     expect(onComposerDraftChange).toHaveBeenLastCalledWith(
       '@maya Reply body',
       replyContext,
     );
-    await click(within(composer).getByText('Submit composer'));
+    await postFrom('Reply to Maya Chen…');
     await flush();
     expect(onSubmit).toHaveBeenCalledWith('@maya Reply body', 'root-1');
     expect(onComposerDraftChange).toHaveBeenLastCalledWith('', replyContext);
     expect(
-      screen.queryByRole('region', {name: 'Replying to Maya Chen'}),
+      screen.queryByRole('textbox', {name: 'Reply to Maya Chen…'}),
     ).toBeNull();
   });
 
@@ -792,42 +779,38 @@ describe('Comments threads', () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined);
     render(
       <Sized>
-        <Comments
+        <CommentList
+          composer={<CommentComposer />}
           comments={COMMENTS}
           currentUser={VIEWER}
           onSubmit={onSubmit}
-          renderComposer={renderComposer}
         />
       </Sized>,
     );
-    const composer = screen.getByRole('region', {name: 'New comment'});
-    await click(within(composer).getByText('Set draft'));
-    await click(within(composer).getByText('Submit composer'));
+    await typeInto(NEW_COMMENT, 'New comment body');
+    await postFrom(NEW_COMMENT);
     await flush();
     expect(onSubmit).toHaveBeenCalledWith('New comment body', undefined);
-    expect(composer.querySelector('output')?.textContent).toBe('');
+    expect(textbox(NEW_COMMENT).textContent).toBe('');
   });
 
   it('restores a rejected draft and shows a generic error', async () => {
     const onSubmit = vi.fn().mockRejectedValue(new Error('backend detail'));
     render(
       <Sized>
-        <Comments
+        <CommentList
+          composer={<CommentComposer />}
           comments={COMMENTS}
           currentUser={VIEWER}
           onSubmit={onSubmit}
-          renderComposer={renderComposer}
         />
       </Sized>,
     );
-    const composer = screen.getByRole('region', {name: 'New comment'});
-    await click(within(composer).getByText('Set draft'));
-    await click(within(composer).getByText('Submit composer'));
+    await typeInto(NEW_COMMENT, 'New comment body');
+    await postFrom(NEW_COMMENT);
     await flush();
-    expect(composer.querySelector('output')?.textContent).toBe(
-      'New comment body',
-    );
-    expect(within(composer).getByRole('alert').textContent).toBe(
+    expect(textbox(NEW_COMMENT).textContent).toBe('New comment body');
+    expect(bannerByData('data-composer-error').textContent).toContain(
       "Your comment couldn't be posted.",
     );
     expect(document.body.textContent).not.toContain('backend detail');
@@ -838,13 +821,12 @@ describe('Comments threads', () => {
     const onComposerDraftChange = vi.fn();
     render(
       <Sized>
-        <Comments
+        <CommentList
           comments={COMMENTS}
           currentUser={VIEWER}
           onSaveEdit={onSaveEdit}
           onComposerDraftChange={onComposerDraftChange}
           onDelete={vi.fn()}
-          renderComposer={renderComposer}
         />
       </Sized>,
     );
@@ -855,29 +837,28 @@ describe('Comments threads', () => {
     );
     await flush();
     await click(menuItem('Edit'));
-    const editor = screen.getByRole('region', {name: 'Editing comment'});
     const editContext = {kind: 'edit' as const, commentId: 'root-1'};
     expect(onComposerDraftChange).toHaveBeenLastCalledWith(
       COMMENTS[0].body,
       editContext,
     );
-    await click(within(editor).getByText('Set draft'));
+    await typeInto('Edit comment', 'Edited comment body');
     expect(onComposerDraftChange).toHaveBeenLastCalledWith(
       'Edited comment body',
       editContext,
     );
-    await click(within(editor).getByText('Submit composer'));
+    await postFrom('Edit comment');
     await flush();
     expect(onSaveEdit).toHaveBeenCalledWith('root-1', 'Edited comment body');
     expect(onComposerDraftChange).toHaveBeenLastCalledWith('', editContext);
-    expect(screen.queryByRole('region', {name: 'Editing comment'})).toBeNull();
+    expect(screen.queryByRole('textbox', {name: 'Edit comment'})).toBeNull();
   });
 
   it('confirms a deletion before calling the host', async () => {
     const onDelete = vi.fn().mockResolvedValue(undefined);
     render(
       <Sized>
-        <Comments
+        <CommentList
           comments={COMMENTS}
           currentUser={VIEWER}
           onDelete={onDelete}
@@ -908,7 +889,11 @@ describe('Comments threads', () => {
     const onReact = vi.fn().mockResolvedValue(undefined);
     render(
       <Sized>
-        <Comments comments={COMMENTS} currentUser={VIEWER} onReact={onReact} />
+        <CommentList
+          comments={COMMENTS}
+          currentUser={VIEWER}
+          onReact={onReact}
+        />
       </Sized>,
     );
     const article = articleByAuthor('Avery Kim');
@@ -922,7 +907,7 @@ describe('Comments threads', () => {
     expect(onReact).toHaveBeenLastCalledWith(
       'root-1',
       'celebrate',
-      expect.objectContaining({key: 'celebrate', label: '🎉'}),
+      expect.objectContaining({key: 'celebrate', emoji: '🎉'}),
     );
   });
 
@@ -933,7 +918,11 @@ describe('Comments threads', () => {
       .mockResolvedValue(undefined);
     render(
       <Sized>
-        <Comments comments={COMMENTS} currentUser={VIEWER} onReact={onReact} />
+        <CommentList
+          comments={COMMENTS}
+          currentUser={VIEWER}
+          onReact={onReact}
+        />
       </Sized>,
     );
     await click(
@@ -954,7 +943,7 @@ describe('Comments threads', () => {
   it('copies a link to the comment', async () => {
     render(
       <Sized>
-        <Comments
+        <CommentList
           comments={[{...COMMENTS[0], replies: []}]}
           currentUser={OTHER}
         />
@@ -974,7 +963,7 @@ describe('Comments threads', () => {
     writeText.mockRejectedValueOnce(new Error('clipboard denied'));
     render(
       <Sized>
-        <Comments
+        <CommentList
           comments={[{...COMMENTS[0], replies: []}]}
           currentUser={OTHER}
         />
@@ -1001,7 +990,7 @@ describe('Comments threads', () => {
       writeText.mockRejectedValueOnce(new Error('clipboard denied'));
       const {unmount} = render(
         <Sized>
-          <Comments
+          <CommentList
             comments={[{...COMMENTS[0], replies: []}]}
             currentUser={OTHER}
           />
@@ -1038,7 +1027,7 @@ describe('Comments threads', () => {
     try {
       render(
         <Sized>
-          <Comments
+          <CommentList
             comments={[{...COMMENTS[0], replies: []}]}
             currentUser={OTHER}
           />
@@ -1068,11 +1057,11 @@ describe('Comments threads', () => {
     const onSubmit = vi.fn();
     render(
       <Sized>
-        <Comments
+        <CommentList
+          composer={<CommentComposer />}
           comments={[{...COMMENTS[0], replies: []}]}
           currentUser={OTHER}
           onSubmit={onSubmit}
-          renderComposer={renderComposer}
         />
       </Sized>,
     );
@@ -1105,7 +1094,7 @@ describe('Comments threads', () => {
     ]);
     render(
       <Sized>
-        <Comments comments={COMMENTS} loadVersions={loadVersions} />
+        <CommentList comments={COMMENTS} loadVersions={loadVersions} />
       </Sized>,
     );
     await click(screen.getByRole('button', {name: 'View edit history'}));
@@ -1119,7 +1108,7 @@ describe('Comments threads', () => {
     const loadVersions = vi.fn(() => new Promise<never>(() => {}));
     render(
       <Sized>
-        <Comments comments={COMMENTS} loadVersions={loadVersions} />
+        <CommentList comments={COMMENTS} loadVersions={loadVersions} />
       </Sized>,
     );
     await click(screen.getByRole('button', {name: 'View edit history'}));
@@ -1142,7 +1131,7 @@ describe('Comments threads', () => {
     const onRetryComment = vi.fn().mockResolvedValue(undefined);
     render(
       <Sized>
-        <Comments
+        <CommentList
           comments={[
             {
               id: 'failed',
@@ -1173,7 +1162,7 @@ describe('Comments threads', () => {
       .mockResolvedValue(undefined);
     render(
       <Sized>
-        <Comments
+        <CommentList
           comments={COMMENTS}
           hasOlderComments
           onLoadOlder={onLoadOlder}
@@ -1200,7 +1189,7 @@ describe('Comments resolved and inline threads', () => {
     const onReopenThread = vi.fn().mockResolvedValue(undefined);
     render(
       <Sized>
-        <Comments
+        <CommentList
           comments={[
             {
               id: 'open',
@@ -1241,7 +1230,7 @@ describe('Comments resolved and inline threads', () => {
       const [isResolved, setIsResolved] = useState(false);
       return (
         <Sized>
-          <Comments
+          <CommentList
             comments={[
               {
                 id: 'open',
@@ -1283,7 +1272,7 @@ describe('Comments resolved and inline threads', () => {
       const [isResolved, setIsResolved] = useState(false);
       return (
         <Sized>
-          <Comments
+          <CommentList
             comments={[
               {
                 id: 'open',
@@ -1323,7 +1312,7 @@ describe('Comments resolved and inline threads', () => {
       const [isResolved, setIsResolved] = useState(true);
       return (
         <Sized>
-          <Comments
+          <CommentList
             comments={[
               {
                 id: 'open',
@@ -1368,7 +1357,7 @@ describe('Comments resolved and inline threads', () => {
       const [isResolved, setIsResolved] = useState(true);
       return (
         <Sized>
-          <Comments
+          <CommentList
             comments={[
               {
                 id: 'open',
@@ -1413,7 +1402,7 @@ describe('Comments resolved and inline threads', () => {
       const [isResolved, setIsResolved] = useState(true);
       return (
         <Sized>
-          <Comments
+          <CommentList
             comments={[
               {
                 id: 'open',
@@ -1449,7 +1438,7 @@ describe('Comments resolved and inline threads', () => {
       const [isResolved, setIsResolved] = useState(false);
       return (
         <Sized>
-          <Comments
+          <CommentList
             comments={[
               {
                 id: 'open',
@@ -1495,7 +1484,7 @@ describe('Comments resolved and inline threads', () => {
       resolve = () => setIsResolved(true);
       return (
         <Sized>
-          <Comments
+          <CommentList
             comments={[
               {
                 id: 'open',
@@ -1528,7 +1517,7 @@ describe('Comments resolved and inline threads', () => {
       const [isResolved, setIsResolved] = useState(false);
       return (
         <Sized>
-          <Comments
+          <CommentList
             comments={[
               {
                 id: 'open',
@@ -1571,7 +1560,7 @@ describe('Comments resolved and inline threads', () => {
   it('quotes anchored passages and marks orphaned ones Outdated', () => {
     render(
       <Sized>
-        <Comments
+        <CommentList
           highlightColor="blue"
           comments={[
             {
@@ -1614,13 +1603,13 @@ describe('Comments resolved and inline threads', () => {
             Select from document
           </button>
           <output data-testid="selected">{selected ?? 'none'}</output>
-          <Comments
+          <CommentList
+            composer={<CommentComposer />}
             comments={COMMENTS}
             currentUser={VIEWER}
             selectedThreadId={selected}
             onSelectedThreadChange={setSelected}
             onSubmit={vi.fn()}
-            renderComposer={renderComposer}
           />
         </Sized>
       );
@@ -1638,12 +1627,16 @@ describe('Comments resolved and inline threads', () => {
     const onDismiss = vi.fn();
     render(
       <Sized>
-        <Comments
+        <CommentList
+          composer={
+            <CommentComposer
+              anchor={{quote: 'Guardrail alerts page within five minutes.'}}
+              onAnchorDismiss={onDismiss}
+            />
+          }
           comments={[]}
           currentUser={VIEWER}
           onSubmit={vi.fn()}
-          composerAnchor={{quote: 'Guardrail alerts page within five minutes.'}}
-          onComposerAnchorDismiss={onDismiss}
         />
       </Sized>,
     );
@@ -1670,13 +1663,13 @@ describe('Comments keyboard and focus', () => {
   it('opens a thread selected at mount without taking focus', async () => {
     render(
       <Sized>
-        <Comments
+        <CommentList
+          composer={<CommentComposer />}
           comments={COMMENTS}
           currentUser={VIEWER}
           onSubmit={vi.fn()}
           selectedThreadId="root-1"
           onSelectedThreadChange={vi.fn()}
-          renderComposer={renderComposer}
         />
       </Sized>,
     );
@@ -1690,11 +1683,11 @@ describe('Comments keyboard and focus', () => {
     const user = userEvent.setup();
     render(
       <Sized>
-        <Comments
+        <CommentList
+          composer={<CommentComposer />}
           comments={COMMENTS}
           currentUser={VIEWER}
           onSubmit={vi.fn()}
-          renderComposer={renderComposer}
         />
       </Sized>,
     );
@@ -1711,12 +1704,11 @@ describe('Comments keyboard and focus', () => {
     const user = userEvent.setup();
     render(
       <Sized>
-        <Comments
+        <CommentList
           comments={COMMENTS}
           currentUser={VIEWER}
           onSaveEdit={vi.fn()}
           onDelete={vi.fn()}
-          renderComposer={renderComposer}
         />
       </Sized>,
     );
@@ -1726,10 +1718,9 @@ describe('Comments keyboard and focus', () => {
     await click(actions);
     await flush();
     await click(menuItem('Edit'));
-    const editor = screen.getByRole('region', {name: 'Editing comment'});
-    await user.click(within(editor).getByText('Cancel composer'));
+    await user.click(within(composerOf('Edit comment')).getByText('Cancel'));
     await nextFrame();
-    expect(screen.queryByRole('region', {name: 'Editing comment'})).toBeNull();
+    expect(screen.queryByRole('textbox', {name: 'Edit comment'})).toBeNull();
     // The header remounts after the edit; its new actions button has focus.
     expect(
       within(articleByAuthor('Avery Kim')).getByRole('button', {
@@ -1742,7 +1733,7 @@ describe('Comments keyboard and focus', () => {
     const onDelete = vi.fn().mockRejectedValue(new Error('offline'));
     render(
       <Sized>
-        <Comments
+        <CommentList
           layout="embedded"
           comments={COMMENTS}
           currentUser={OTHER}
@@ -1783,7 +1774,7 @@ describe('Comments keyboard and focus', () => {
     });
     render(
       <Sized>
-        <Comments
+        <CommentList
           layout="embedded"
           comments={COMMENTS}
           currentUser={OTHER}
@@ -1822,7 +1813,7 @@ describe('Comments keyboard and focus', () => {
     const onDelete = vi.fn().mockRejectedValue(new Error('offline'));
     render(
       <Sized>
-        <Comments
+        <CommentList
           layout="embedded"
           comments={[
             {
@@ -1872,7 +1863,7 @@ describe('Comments keyboard and focus', () => {
       .mockResolvedValue(undefined);
     render(
       <Sized>
-        <Comments
+        <CommentList
           comments={COMMENTS}
           currentUser={OTHER}
           onDelete={onDelete}
@@ -1920,7 +1911,7 @@ describe('Comments keyboard and focus', () => {
       .mockResolvedValue(undefined);
     render(
       <Sized>
-        <Comments
+        <CommentList
           comments={COMMENTS}
           hasOlderComments
           onLoadOlder={onLoadOlder}
@@ -1959,7 +1950,7 @@ describe('Comments status announcements (spec:AST-086)', () => {
   it('announces a load failure once, assertively, and the Banner has no live role', async () => {
     const {rerender} = render(
       <Sized>
-        <Comments comments={[]} loadError="Server unreachable" />
+        <CommentList comments={[]} loadError="Server unreachable" />
       </Sized>,
     );
     await flush();
@@ -1976,7 +1967,7 @@ describe('Comments status announcements (spec:AST-086)', () => {
 
     rerender(
       <Sized>
-        <Comments comments={[]} loadError="Server unreachable" />
+        <CommentList comments={[]} loadError="Server unreachable" />
       </Sized>,
     );
     await flush();
@@ -1986,7 +1977,7 @@ describe('Comments status announcements (spec:AST-086)', () => {
   it('leaves an in-timeline failure to the chat log', async () => {
     render(
       <Sized>
-        <Comments comments={[FAILED_COMMENT]} currentUser={VIEWER} />
+        <CommentList comments={[FAILED_COMMENT]} currentUser={VIEWER} />
       </Sized>,
     );
     const banner = bannerByData('data-comment-delivery-error');
@@ -1997,7 +1988,7 @@ describe('Comments status announcements (spec:AST-086)', () => {
   it('announces a failure itself when no chat log wraps it', async () => {
     render(
       <Sized>
-        <Comments
+        <CommentList
           layout="embedded"
           comments={[FAILED_COMMENT]}
           currentUser={VIEWER}
@@ -2015,7 +2006,7 @@ describe('Comments status announcements (spec:AST-086)', () => {
     const onRetryComment = vi.fn().mockRejectedValue(new Error('offline'));
     render(
       <Sized>
-        <Comments
+        <CommentList
           layout="embedded"
           comments={[FAILED_COMMENT]}
           currentUser={VIEWER}
@@ -2048,18 +2039,17 @@ describe('Comments status announcements (spec:AST-086)', () => {
     const onSubmit = vi.fn(() => new Promise<void>(r => (finishPost = r)));
     render(
       <Sized>
-        <Comments
+        <CommentList
+          composer={<CommentComposer />}
           layout="embedded"
           comments={[FAILED_COMMENT]}
           currentUser={VIEWER}
           onSubmit={onSubmit}
-          renderComposer={renderComposer}
         />
       </Sized>,
     );
-    const composer = screen.getByRole('region', {name: 'New comment'});
-    await click(within(composer).getByText('Set draft'));
-    await click(within(composer).getByText('Submit composer'));
+    await typeInto(NEW_COMMENT, 'New comment body');
+    await postFrom(NEW_COMMENT);
     await act(async () => finishPost());
     await flush();
     expect(announce.mock.calls).toEqual([
@@ -2070,7 +2060,7 @@ describe('Comments status announcements (spec:AST-086)', () => {
   it('announces a comment still being written, politely, outside a chat log', async () => {
     render(
       <Sized>
-        <Comments
+        <CommentList
           layout="embedded"
           comments={[
             {
@@ -2096,7 +2086,7 @@ describe('Comments status announcements (spec:AST-086)', () => {
     );
     render(
       <Sized>
-        <Comments comments={COMMENTS} loadVersions={loadVersions} />
+        <CommentList comments={COMMENTS} loadVersions={loadVersions} />
       </Sized>,
     );
     await click(screen.getByRole('button', {name: 'View edit history'}));
