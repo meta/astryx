@@ -65,8 +65,10 @@ export const docs = {
     {
       label: 'Default overflow count',
       code: `
+type User = {id: string; name: string; src: string};
+
 <AvatarGroup size="lg">
-  {users.slice(0, 3).map(user => (
+  {users.slice(0, 3).map((user: User) => (
     <Avatar key={user.id} src={user.src} name={user.name} />
   ))}
   <AvatarGroupOverflow count={users.length - 3} />
@@ -76,8 +78,10 @@ export const docs = {
     {
       label: 'Custom count text',
       code: `
+type User = {id: string; name: string; src: string};
+
 <AvatarGroup size="lg">
-  {users.slice(0, 3).map(user => (
+  {users.slice(0, 3).map((user: User) => (
     <Avatar key={user.id} src={user.src} name={user.name} />
   ))}
   <AvatarGroupOverflow count={12}>12+</AvatarGroupOverflow>

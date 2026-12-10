@@ -922,6 +922,12 @@ async function discoverBlocks() {
       ...(typeof doc?.exampleFor === 'string'
         ? {exampleFor: doc.exampleFor}
         : {}),
+      ...(doc?.alsoExampleFor?.length
+        ? {alsoExampleFor: doc.alsoExampleFor}
+        : {}),
+      ...(doc?.alsoShowcaseFor?.length
+        ? {alsoShowcaseFor: doc.alsoShowcaseFor}
+        : {}),
       filePath: tsxPath,
       docPath,
       category: relPath,
@@ -1692,10 +1698,14 @@ async function declaredReplacement(docPath, id) {
  */
 export async function findRelatedBlocks(componentName, cwd) {
   const blocks = await discoverAllBlocks(cwd);
-  return blocks.filter(b =>
-    (b.componentsUsed ?? []).some(
-      c => c.toLowerCase() === componentName.toLowerCase(),
-    ),
+  const lc = componentName.toLowerCase();
+  const names = (/** @type {string[] | undefined} */ list) =>
+    (list ?? []).some(c => c.toLowerCase() === lc);
+  return blocks.filter(
+    b =>
+      names(b.componentsUsed) ||
+      names(b.alsoExampleFor) ||
+      names(b.alsoShowcaseFor),
   );
 }
 
@@ -1742,6 +1752,15 @@ export async function findShowcase(componentName, cwd, options) {
     (b.componentsUsed ?? []).some(c => c.toLowerCase() === lc),
   );
   if (usedMatch) return toResult(usedMatch);
+
+  // Priority 3: a block that names the component in alsoShowcaseFor, which
+  // reuses another component's block as this page's showcase.
+  const alsoMatch = blocks.find(
+    b =>
+      (!packageFilter || b.package === packageFilter) &&
+      (b.alsoShowcaseFor ?? []).some(c => c.toLowerCase() === lc),
+  );
+  if (alsoMatch) return toResult(alsoMatch);
 
   return null;
 }
