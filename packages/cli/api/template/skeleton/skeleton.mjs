@@ -126,18 +126,61 @@ function isHookCall(node) {
     node?.type !== 'OptionalCallExpression'
   )
     return false;
-  const callee =
-    node.callee.type === 'MemberExpression' ||
-    node.callee.type === 'OptionalMemberExpression'
-      ? node.callee.property
-      : node.callee;
+  const callee = unwrapExpression(node.callee);
   const name =
-    callee?.type === 'Identifier'
-      ? callee.name
-      : callee?.type === 'StringLiteral'
-        ? callee.value
+    callee?.type === 'MemberExpression' ||
+    callee?.type === 'OptionalMemberExpression'
+      ? propertyName(callee)
+      : callee?.type === 'Identifier'
+        ? callee.name
         : '';
-  return /^use[A-Z]/.test(name);
+  return /^use[A-Z]/.test(name ?? '');
+}
+
+/**
+ * An expression without the TypeScript assertions and parentheses around it,
+ * such as `React.useMemo` in `(React.useMemo as any)` or `React.useMemo!`.
+ * @param {any} node
+ * @returns {any}
+ */
+function unwrapExpression(node) {
+  let current = node;
+  while (
+    current?.type === 'TSAsExpression' ||
+    current?.type === 'TSSatisfiesExpression' ||
+    current?.type === 'TSNonNullExpression' ||
+    current?.type === 'TSTypeAssertion' ||
+    current?.type === 'ParenthesizedExpression'
+  ) {
+    current = current.expression;
+  }
+  return current;
+}
+
+/**
+ * The name a key or a member read names when it is written as text: an
+ * identifier, a string, a number or a template literal with no expressions.
+ * A computed key held in a variable names nothing.
+ * @param {any} key
+ * @param {boolean} computed
+ * @returns {string | null}
+ */
+function keyName(key, computed) {
+  if (!computed && key?.type === 'Identifier') return key.name;
+  if (key?.type === 'StringLiteral' || key?.type === 'NumericLiteral')
+    return String(key.value);
+  if (key?.type === 'TemplateLiteral' && key.expressions.length === 0)
+    return key.quasis.map((/** @type {any} */ q) => q.value.cooked).join('');
+  return null;
+}
+
+/**
+ * The property a member read names, as {@link keyName} reads it.
+ * @param {any} member
+ * @returns {string | null}
+ */
+function propertyName(member) {
+  return keyName(member.property, member.computed);
 }
 
 /**
@@ -370,6 +413,20 @@ function defaultExportFunction(program) {
 }
 
 /**
+ * The function a `memo(...)` or `forwardRef(...)` default export wraps, such
+ * as `memo(() => <Card />)`; any other call wraps no page.
+ * @param {any} node
+ * @returns {any}
+ */
+function wrappedPage(node) {
+  if (node?.type !== 'CallExpression') return null;
+  const callee = unwrapExpression(node.callee);
+  const name =
+    callee?.type === 'MemberExpression' ? propertyName(callee) : callee?.name;
+  return name === 'memo' || name === 'forwardRef' ? node.arguments[0] : null;
+}
+
+/**
  * The JSX the default export renders: what the last return statement in its
  * own body returns, so a return inside an Effect or a callback is never read
  * as the page.
@@ -378,7 +435,7 @@ function defaultExportFunction(program) {
  * @returns {any[]}
  */
 function renderedJsx(fn, jsxIn) {
-  const page = fn?.type === 'CallExpression' ? fn.arguments[0] : fn;
+  const page = isFunction(wrappedPage(fn)) ? wrappedPage(fn) : fn;
   const last = returnedValue(page);
   // A page that ends in `if`/`else` or `switch` has no top-level return;
   // then every return it makes is the page.
@@ -406,12 +463,12 @@ function divStyle(opening, source) {
       (/** @type {any} */ p) =>
         p.type === 'ObjectProperty' &&
         DIV_STYLE_PROPS.some(name =>
-          String(p.key.name ?? p.key.value ?? '').startsWith(name),
+          (keyName(p.key, p.computed) ?? '').startsWith(name),
         ),
     )
     .map(
       (/** @type {any} */ p) =>
-        `${p.key.name ?? p.key.value}: ${source.slice(p.value.start, p.value.end).replace(/\s+/g, ' ')}`,
+        `${keyName(p.key, p.computed)}: ${source.slice(p.value.start, p.value.end).replace(/\s+/g, ' ')}`,
     );
 }
 
@@ -511,7 +568,7 @@ function extractSkeleton(source) {
       if (attr.type !== 'JSXAttribute') continue;
       const name = attr.name.type === 'JSXIdentifier' ? attr.name.name : '';
       const slotJsx = jsxIn(attr.value, pathOf(node));
-      if (slotJsx.length > 0 && !SPATIAL_PROPS.has(name)) {
+      if (slotJsx.length > 0) {
         slots.push({name, nodes: slotJsx});
       } else if (SPATIAL_PROPS.has(name)) {
         props.push(source.slice(attr.start, attr.end).replace(/\s+/g, ' '));

@@ -347,6 +347,45 @@ export default function Page() {
     );
   });
 
+  it('prints JSX in a layout prop as a slot, reads hook and style keys written as text, and finds the page a memo wraps', () => {
+    expect(
+      skeletonOf(`
+export default memo(function Page() {
+  return (
+    <Layout width={<HStack><Text /></HStack>}>
+      <div style={{[\`margin\`]: 5}} />
+      {React[\`useMemo\`](() => <Card />, [])}
+      {React.useMemo!(() => <Card />, [])}
+      {(React.useMemo as any)(() => <Card />, [])}
+    </Layout>
+  );
+});
+`),
+    ).toBe(
+      [
+        '<Layout>',
+        '  /* width: */',
+        '  <HStack>',
+        '    <Text />',
+        '  </HStack>',
+        '  /* children: */',
+        '  /* div: margin: 5 */',
+        '</Layout>',
+      ].join('\n'),
+    );
+  });
+
+  it('never reads a callback passed ahead of the page as the page', () => {
+    expect(
+      skeletonOf(`
+function Page() {
+  return <Card />;
+}
+export default withFallback(() => <Spinner />, Page);
+`),
+    ).toBe('');
+  });
+
   it('prints a prop written over several lines on one line', () => {
     const skeleton = skeletonOf(`
 export default function Page() {
