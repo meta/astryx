@@ -60,7 +60,7 @@ export const doc = {
       name: 'section',
       type: 'string',
       description:
-        "Section to return: its key (from the topic's index), its title, or a unique part of its title (case-insensitive).",
+        "Section to return: its key (from the topic's index), its title, or part of its title (case-insensitive). Part of a title that more than one section of a topic has returns the first of them; on a namespace, the section must be in one guide below it.",
     },
     {
       name: 'options.lang',
@@ -76,7 +76,7 @@ export const doc = {
       name: 'options.dense',
       type: 'boolean',
       description:
-        'Return the token-efficient dense doc variant. It is written to be read whole, so it returns the whole doc.',
+        "Return the topic's dense variant when it has one, and the default text when it has none. A dense variant is written to be read whole, so it returns the whole doc.",
     },
     {
       name: 'options.list',
@@ -135,6 +135,16 @@ export const doc = {
       description:
         "A namespace or typed doc in the docs tree, read by its route: {id, route, kind, package, title, summary, breadcrumb, slots, content}. A namespace lists each slot's children one level down, or as deep as depth asks, each child carrying its own slots, childCount where the read stops, and its text at compact or full detail; a typed doc carries its content.",
     },
+    {
+      type: 'docs.skills',
+      description:
+        "With topic 'skills' (when no doc holds that name): every Astryx skill, {name, description, package}[], the project skill in a project, the computer-level skill, then each integration skill.",
+    },
+    {
+      type: 'docs.skill',
+      description:
+        "With topic 'skills/<name>': one skill's {name, description, text}, the body agents read. An unknown name throws ERR_UNKNOWN_TOPIC with the skills as suggestions.",
+    },
   ],
   throws: [
     {
@@ -151,7 +161,7 @@ export const doc = {
     },
     {
       code: 'ERR_UNKNOWN_SECTION',
-      when: 'a section is requested but is empty, matches no section, or matches more than one; asked of a docs-tree namespace, when no guide below it or more than one has the section (suggestions name those guides); or asked of a typed doc, which has no sections',
+      when: 'a section is requested but is empty or matches no section; asked of a docs-tree namespace, when no guide below it or more than one has the section (suggestions name those guides); or asked of a typed doc, which has no sections',
     },
   ],
   examples: [

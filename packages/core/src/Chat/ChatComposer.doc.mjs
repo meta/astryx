@@ -7,7 +7,7 @@ export const docs = {
   subComponentOf: 'Chat',
   displayName: 'Chat Composer',
   description:
-    'Layout shell for a chat composer. Arranges named slots (drawer, header, input, footer, send) with page-radius container, elevation, a keyboard-only editor focus ring, and concentric inner radius for child elements.',
+    'Layout shell for a chat composer. Arranges named slots (drawer, header, input, footer, send) with chat-radius container, elevation, a keyboard-only editor focus ring, and concentric inner radius for child elements.',
   usage: {
     description:
       'ChatComposer is the message-entry shell for a chat surface. It coordinates a controlled or uncontrolled draft, provides a default token-capable input and send/stop action, and arranges optional drawer, header, footer, and status content. Custom inputs and send controls can join the same value, submission, disabled, stop, and focus contract through useChatComposerContext().',
@@ -56,8 +56,9 @@ export const docs = {
     {
       name: 'placeholder',
       type: 'string',
-      description: 'Placeholder text shown when the input is empty.',
-      default: "'Type a message...'",
+      description:
+        'Placeholder text shown when the input is empty. The default text is translated for the active locale.',
+      default: "'Type a message…'",
     },
     {
       name: 'isDisabled',
@@ -197,14 +198,14 @@ export const docs = {
 export const docsZh = {
   name: 'ChatComposer',
   displayName: 'Chat Composer',
-  description: '聊天编写器布局外壳。排列命名插槽（附件、标题栏、输入、页脚、发送），带有页面圆角容器和同心内圆角。',
+  description: '聊天编写器布局外壳。排列命名插槽（附件、标题栏、输入、页脚、发送），带有聊天圆角容器和同心内圆角。',
   propDescriptions: {
     onSubmit: '用户提交消息时调用。',
     onStop: '用户请求停止生成时调用。',
     isStopShown: '是否显示停止按钮。',
     value: '受控输入值。',
     onChange: '受控模式的输入值变更时调用。序列化字符串包含标记占位符。',
-    placeholder: '输入为空时显示的占位文本。',
+    placeholder: '输入为空时显示的占位文本。默认文本会按当前区域设置翻译。',
     isDisabled: '禁用编写器。',
     density: '视觉密度。',
     elevation:
@@ -224,14 +225,14 @@ export const docsZh = {
 export const docsDense = {
   name: 'ChatComposer',
   displayName: 'Chat Composer',
-  description: 'composer layout shell; named slots (drawer/header/input/footer/send) w/ page-radius + concentric inner radius',
+  description: 'composer layout shell; named slots (drawer/header/input/footer/send) w/ chat-radius + concentric inner radius',
   propDescriptions: {
     onSubmit: 'submit msg handler',
     onStop: 'stop generation handler',
     isStopShown: 'whether the stop button is shown',
     value: 'controlled input value',
     onChange: 'controlled change handler',
-    placeholder: 'placeholder when empty',
+    placeholder: 'placeholder when empty; default translated "Type a message…"',
     isDisabled: 'disabled; use during streaming or unmet prereqs',
     density: 'visual density',
     elevation:

@@ -17,7 +17,7 @@ export const docs = {
   theming: {
     targets: [
       {className: 'astryx-toggle-button-group'},
-      {className: 'astryx-toggle-button', states: ['isPressed'], visualProps: ['elevation']},
+      {className: 'astryx-toggle-button', states: ['isPressed', 'grouped'], visualProps: ['elevation']},
     ],
   },
   description: 'A button that toggles between pressed and unpressed states. Thin wrapper over Button with controlled toggle pattern, icon swap, and font weight emphasis.',
@@ -35,7 +35,7 @@ export const docs = {
     },
     {
       name: 'onPressedChange',
-      type: '(isPressed: boolean, event: MouseEvent) => void',
+      type: '(isPressed: boolean, event: React.MouseEvent<HTMLButtonElement>) => void',
       description: 'Called synchronously when pressed state should change. Receives the next state and the click event; call event.preventDefault() to skip pressedChangeAction. Without an Action, the callback produces no Action-pending feedback. Ignored for a ToggleButtonGroup member with a value.',
     },
     {
@@ -46,7 +46,7 @@ export const docs = {
     {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
-      description: 'Button size. Defaults to group size when inside a group.',
+      description: 'Button size. Defaults to group size when inside a group, else md. It does not read an outer size provider such as Toolbar or SizeProvider, so set it explicitly there.',
       default: "'md'",
     },
     {

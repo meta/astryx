@@ -3,8 +3,7 @@
 /**
  * @file The answer to an option a command does not take: the options the
  * command takes, and the command as meant when the option points at one of
- * them. Every command gets it, except the theme editor commands, which have
- * their own reader.
+ * them. Every command gets it.
  *
  * @input the Commander command that refused the option, Commander's message,
  *   and the words of the run after the program name
@@ -54,7 +53,7 @@ function pathOf(cmd) {
  * @param {(option: OptionLike) => boolean} keep
  * @returns {OptionLike[]}
  */
-function optionsInReach(cmd, keep) {
+export function optionsInReach(cmd, keep) {
   /** @type {OptionLike[]} */
   const options = [];
   for (
@@ -279,6 +278,39 @@ function runAsMeant(cmd, path, stray, message, words, offered) {
 }
 
 /**
+ * Options a command no longer takes, which older docs and agents still pass:
+ * each answers what to do instead, not only that it is unknown.
+ * @type {Record<string, Record<string, string>>}
+ */
+const REMOVED_OPTIONS = {
+  'experimental export': {
+    '--static': "--static is no longer an option: every render carries the page's script now. Drop the flag and run the command again.",
+    '--interactive':
+      "--interactive is no longer an option: every render carries the page's script now. Drop the flag and run the command again.",
+  },
+};
+
+/**
+ * Options that answer a question in other tools. No Astryx command asks one,
+ * so the run without the option is the run as meant.
+ */
+const CONFIRM_OPTIONS = new Set([
+  '--yes',
+  '-y',
+  '--assume-yes',
+  '--non-interactive',
+  '--no-interactive',
+  '--no-input',
+]);
+
+/**
+ * The option that lets a command write, on a command that only previews
+ * without it. A `--yes` there means "go ahead", so the answer names it.
+ * @type {Record<string, string>}
+ */
+const APPROVAL_OPTIONS = {upgrade: '--apply'};
+
+/**
  * The answer to an option a command does not take.
  *
  * The message names the options the command takes, and a group's
@@ -303,6 +335,51 @@ export function strayOptionAnswer(
   const stray = /unknown option '([^']+)'/.exec(message)?.[1];
   if (!stray) return undefined;
   const path = pathOf(cmd);
+  const removed = REMOVED_OPTIONS[path.join(' ')]?.[stray.split('=')[0]];
+  if (removed) {
+    const run = words.filter(word => word.split('=')[0] !== stray.split('=')[0]);
+    return {
+      message: removed,
+      suggestions: [
+        {
+          name: formatCliCommand(run.map(w => quoteCommandArgument(w)).join(' ')),
+          reason: 'the same command without the flag',
+        },
+      ],
+    };
+  }
+  if (CONFIRM_OPTIONS.has(stray.split('=')[0])) {
+    const flag = stray.split('=')[0];
+    const run = words.filter(word => word.split('=')[0] !== flag);
+    const line = (/** @type {string[]} */ w) =>
+      formatCliCommand(w.map(x => quoteCommandArgument(x)).join(' '));
+    const approval = APPROVAL_OPTIONS[path.join(' ')];
+    // A listing run writes nothing, so it takes no approval.
+    const approved =
+      approval && !run.includes(approval) && !run.includes('--list')
+        ? [...run, approval]
+        : null;
+    if (
+      approved &&
+      runParses(rootOf(cmd), approved) &&
+      runParses(rootOf(cmd), run)
+    )
+      return {
+        message: `${flag} is not needed: Astryx commands never ask questions. ${path.join(' ')} writes only with ${approval}.`,
+        suggestions: [
+          {name: line(approved), reason: 'do this instead: write the changes'},
+          {
+            name: line(run),
+            reason: `without ${approval}: see what it would change first`,
+          },
+        ],
+      };
+    if (runParses(rootOf(cmd), run))
+      return {
+        message: `${flag} is not needed: Astryx commands never ask questions. Drop it and run the command again.`,
+        suggestions: [{name: line(run), reason: 'do this instead'}],
+      };
+  }
   const json = path.length === 0 || jsonSupported(path.join(' '));
   const offered = optionsInReach(
     cmd,
@@ -332,9 +409,22 @@ export function strayOptionAnswer(
     own.length ? prose(own) : '',
     subcommands.length ? `a subcommand: ${subcommands.join(', ')}` : '',
   ].filter(Boolean);
-  const sentence = takes.length
-    ? `${label} takes ${takes.join(', or ')}`
-    : `${label} takes no options`;
+  // A command also takes the program's options (--detail, --lang, ...), which
+  // its own help does not list: name where they are.
+  const globals =
+    path.length > 0 &&
+    optionsInReach(
+      rootOf(cmd),
+      o =>
+        !o.hidden &&
+        Boolean(o.long) &&
+        !['--help', '--version', '--json'].includes(/** @type {string} */ (o.long)),
+    ).length > 0;
+  const sentence =
+    (takes.length
+      ? `${label} takes ${takes.join(', or ')}`
+      : `${label} takes no options`) +
+    (globals ? `; global options: ${formatCliCommand('help')}` : '');
 
   /** @type {Array<{name: string, reason: string}>} */
   const suggestions = [];

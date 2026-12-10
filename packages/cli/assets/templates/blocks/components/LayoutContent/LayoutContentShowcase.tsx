@@ -31,7 +31,7 @@ export default function LayoutContentShowcase() {
           </LayoutPanel>
         }
         content={
-          <LayoutContent role="main">
+          <LayoutContent>
             <VStack gap={3}>
               <Heading level={5}>Main Content Area</Heading>
               <Text type="body" color="secondary">

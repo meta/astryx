@@ -3,6 +3,7 @@
 import type {Meta, StoryObj} from '@storybook/react';
 import {expect, waitFor} from 'storybook/test';
 import {useState} from 'react';
+import {Badge} from '@astryxdesign/core/Badge';
 import {Button} from '@astryxdesign/core/Button';
 import {FormLayout} from '@astryxdesign/core/FormLayout';
 import {InputGroup, InputGroupText} from '@astryxdesign/core/InputGroup';
@@ -188,6 +189,37 @@ export const BottomSheetPresentation: Story = {
       <Selector
         label="Team"
         options={['Design', 'Engineering', 'Marketing', 'Operations']}
+        value={value}
+        onChange={setValue}
+        presentation="bottom-sheet"
+      />
+    );
+  },
+};
+
+/**
+ * A bottom sheet whose value is its last option. The sheet's list shows fewer
+ * rows than it has, so that option starts below them. The sheet opens with the
+ * option scrolled into view.
+ */
+export const BottomSheetSelectedLast: Story = {
+  render: () => {
+    const [value, setValue] = useState<string | undefined>('0.75x');
+    return (
+      <Selector
+        label="Playback speed"
+        options={[
+          'Default',
+          '0.8x',
+          '1x',
+          '1.25x',
+          '1.5x',
+          '1.75x',
+          '2x',
+          '2.5x',
+          '3x',
+          '0.75x',
+        ]}
         value={value}
         onChange={setValue}
         presentation="bottom-sheet"
@@ -1137,6 +1169,50 @@ export const OverlayBesideKeyboard: Story = {
   },
 };
 
+/**
+ * Overlay Beside Keyboard with nine options, so the open list must rise to
+ * end above a software keyboard. On a phone, focus the field so that its
+ * keyboard rises, then open the Selector. The list ends above the keyboard.
+ * The trigger sits where Overlay Beside Keyboard's does. On an iPhone with the
+ * keyboard up, a tap on a trigger just above Safari's bottom bars closed the
+ * keyboard and opened nothing.
+ */
+export const FlippedOverlayBesideKeyboard: Story = {
+  parameters: {layout: 'fullscreen'},
+  render: () => {
+    const [name, setName] = useState('');
+    const [value, setValue] = useState<string | undefined>('Banana');
+    return (
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 16,
+          padding: '96px 24px 0',
+        }}>
+        <TextInput label="Name" value={name} onChange={setName} />
+        <div style={{height: 64}} />
+        <Selector
+          label="Fruit"
+          options={[
+            'Apple',
+            'Banana',
+            'Cherry',
+            'Date',
+            'Elderberry',
+            'Fig',
+            'Grape',
+            'Honeydew',
+            'Kiwi',
+          ]}
+          value={value}
+          onChange={v => setValue(v)}
+        />
+      </div>
+    );
+  },
+};
+
 // All variations
 export const AllVariations: Story = {
   render: () => {
@@ -1773,4 +1849,58 @@ export const InsideFocusableContainer: Story = {
 export const InsideTabStopContainer: Story = {
   tags: ['!autodocs'],
   render: () => <SelectorInContainer tabIndex={0} />,
+};
+
+/**
+ * Custom options drawn with SelectorOption: stacked with end content, and
+ * inline outside an InputGroup.
+ */
+export const OptionLayouts: Story = {
+  tags: ['!autodocs'],
+  render: () => {
+    const people = [
+      {value: 'alice', label: 'Alice Johnson', role: 'Owner', count: '3'},
+      {value: 'bob', label: 'Bob Smith', role: 'Editor', count: '12'},
+    ];
+    const [stacked, setStacked] = useState<string | undefined>('alice');
+    const [inline, setInline] = useState<string | undefined>('alice');
+    return (
+      <VStack gap={4}>
+        <Selector
+          label="Stacked, with end content"
+          options={people}
+          value={stacked}
+          onChange={setStacked}
+          renderOption={option => {
+            const person = people.find(item => item.value === option.value);
+            return (
+              <SelectorOption
+                icon={UserIcon}
+                label={person?.label ?? option.value}
+                description={person?.role}
+                endContent={<Badge label={person?.count ?? ''} />}
+              />
+            );
+          }}
+        />
+        <Selector
+          label="Inline"
+          options={people}
+          value={inline}
+          onChange={setInline}
+          renderOption={option => {
+            const person = people.find(item => item.value === option.value);
+            return (
+              <SelectorOption
+                icon={UserIcon}
+                label={person?.label ?? option.value}
+                description={person?.role}
+                layout="inline"
+              />
+            );
+          }}
+        />
+      </VStack>
+    );
+  },
 };

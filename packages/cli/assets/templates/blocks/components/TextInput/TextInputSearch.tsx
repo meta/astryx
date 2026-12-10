@@ -5,7 +5,7 @@
 import {useState} from 'react';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {Stack} from '@astryxdesign/core/Layout';
-import {MagnifyingGlassIcon} from '@heroicons/react/24/outline';
+import {SearchIcon} from '@astryxdesign/template-icons';
 
 export default function TextInputSearch() {
   const [query, setQuery] = useState('');
@@ -15,19 +15,21 @@ export default function TextInputSearch() {
     <div style={{width: 300}}>
       <Stack direction="vertical" gap={3}>
         <TextInput
-          label="Search field"
+          label="Search projects"
+          isLabelHidden
           value={query}
           onChange={setQuery}
           placeholder="Search projects…"
-          startIcon={MagnifyingGlassIcon}
+          startIcon={SearchIcon}
           hasClear
         />
         <TextInput
-          label="Search field with value"
+          label="Filter projects"
+          isLabelHidden
           value={filter}
           onChange={setFilter}
           placeholder="Filter…"
-          startIcon={MagnifyingGlassIcon}
+          startIcon={SearchIcon}
           hasClear
         />
       </Stack>

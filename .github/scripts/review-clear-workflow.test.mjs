@@ -35,6 +35,9 @@ const execute = new Function(
 // than the decision helper.
 const trustedSha = 'cccccccccccccccccccccccccccccccccccccccc';
 const oldBaseSha = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+// Each head was pushed at PUSHED_AT (its first check suite); reviews come after.
+const PUSHED_AT = '2026-11-20T10:00:00Z';
+const REVIEWED_AT = '2026-11-20T11:00:00Z';
 const helperPath = '.github/scripts/review-signal-decision.cjs';
 const head1 = '1111111111111111111111111111111111111111';
 const head2 = '2222222222222222222222222222222222222222';
@@ -43,6 +46,7 @@ const review = (state, commitId = head2) => ({
   user: {login: 'engineer'},
   state,
   commit_id: commitId,
+  submitted_at: REVIEWED_AT,
 });
 const gateStatus = (state, description) => ({
   context: 'review-required',
@@ -62,6 +66,7 @@ const appReview = (state, commitId = head2) => ({
   user: {login: APP, type: 'Bot'},
   state,
   commit_id: commitId,
+  submitted_at: REVIEWED_AT,
 });
 const ungatedSuccess = gateStatus('success', 'No code review required.');
 // The spec-owner job's decision for a PR that changes no spec record.
@@ -83,6 +88,9 @@ function harness(
     reviewApp = '',
     permission = 'write',
     author = {login: 'author', type: 'User'},
+    // The pull request's changed files; an Error makes the list read fail.
+    files = [{filename: 'README.md', status: 'modified'}],
+    changedFiles = files instanceof Error ? 1 : files.length,
   } = {},
 ) {
   const calls = [];
@@ -93,6 +101,7 @@ function harness(
     base: {sha: oldBaseSha},
     user: author,
     labels: labels.map(name => ({name})),
+    changed_files: changedFiles,
   };
   const methods = {
     listCommitStatusesForRef: async () => ({data: [...statuses, specOk]}),
@@ -112,9 +121,17 @@ function harness(
           };
         },
         list: async () => ({data: []}),
+        listFiles: async () => {
+          calls.push('files');
+          if (files instanceof Error) throw files;
+          return {data: files};
+        },
         listReviews: methods.listReviews,
       },
       repos: {
+        getCommit: async () => ({
+          data: {commit: {committer: {date: '2026-11-19T08:00:00Z'}}},
+        }),
         getContent: async ({ref, path: filePath}) => {
           // The shared rate-limit wait, read before anything else.
           if (filePath === '.github/scripts/lib/rate-limit-backoff.cjs') {
@@ -155,6 +172,9 @@ function harness(
         removeLabel: async input => calls.push({type: 'remove-label', input}),
       },
       checks: {
+        listSuitesForRef: async () => ({
+          data: {check_suites: [{created_at: PUSHED_AT}]},
+        }),
         listForRef: async () => ({data: {check_runs: []}}),
         update: async input => calls.push({type: 'check-update', input}),
       },
@@ -555,6 +575,114 @@ describe('review-clear review-app approval for write-access authors', () => {
   it("keeps an engineering owner's exact-head request for changes over an app approval", async () => {
     const h = harness([review('CHANGES_REQUESTED'), appReview('APPROVED')], {
       reviewApp: APP,
+    });
+
+    await run(h);
+
+    expect(statusesOf(h.calls)).toEqual([
+      expect.objectContaining({state: 'pending'}),
+    ]);
+  });
+});
+
+describe('review-clear: only an engineering owner clears a change in React Native lab', () => {
+  const statusesOf = calls =>
+    calls.filter(call => call?.type === 'status').map(call => call.input);
+  const nativeFile = {
+    filename: 'packages/react-native/src/Button/Button.tsx',
+    status: 'modified',
+  };
+
+  it("does not clear a write-access author's pull request on the review app's approval", async () => {
+    const h = harness([appReview('APPROVED')], {
+      reviewApp: APP,
+      files: [nativeFile],
+    });
+
+    await run(h);
+
+    expect(h.calls).toContain('files');
+    expect(mutations(h.calls)).toEqual([]);
+  });
+
+  it("does not clear a mixed-path pull request on the review app's approval", async () => {
+    const h = harness([appReview('APPROVED')], {
+      reviewApp: APP,
+      files: [{filename: 'README.md', status: 'modified'}, nativeFile],
+    });
+
+    await run(h);
+
+    expect(mutations(h.calls)).toEqual([]);
+  });
+
+  it('reads a rename out of React Native lab as a change there', async () => {
+    const h = harness([appReview('APPROVED')], {
+      reviewApp: APP,
+      files: [
+        {
+          filename: 'packages/core/src/Toast/Toast.tsx',
+          previous_filename: 'packages/react-native/src/Toast/Toast.tsx',
+          status: 'renamed',
+        },
+      ],
+    });
+
+    await run(h);
+
+    expect(mutations(h.calls)).toEqual([]);
+  });
+
+  it("clears it on an engineering owner's exact-head approval", async () => {
+    const h = harness([appReview('APPROVED'), review('APPROVED')], {
+      reviewApp: APP,
+      files: [nativeFile],
+    });
+
+    await run(h);
+
+    expect(statusesOf(h.calls)).toEqual([
+      expect.objectContaining({
+        state: 'success',
+        description: 'Cleared by code-owner approval.',
+      }),
+    ]);
+  });
+
+  it('fails closed when the file list cannot be read', async () => {
+    const h = harness([appReview('APPROVED')], {
+      reviewApp: APP,
+      files: new Error('503'),
+    });
+
+    await run(h);
+
+    expect(mutations(h.calls)).toEqual([]);
+    expect(h.calls).toContainEqual(
+      expect.stringContaining('warning:Could not read the changed files'),
+    );
+  });
+
+  it('fails closed when GitHub returns only part of the file list', async () => {
+    const h = harness([appReview('APPROVED')], {
+      reviewApp: APP,
+      changedFiles: 2,
+    });
+
+    await run(h);
+
+    expect(mutations(h.calls)).toEqual([]);
+    expect(h.calls).toContainEqual(
+      expect.stringContaining('GitHub returned 1 of 2 changed files'),
+    );
+  });
+
+  it('restores an app-cleared gate once the pull request changes React Native lab', async () => {
+    const h = harness([appReview('APPROVED')], {
+      reviewApp: APP,
+      files: [nativeFile],
+      labels: [],
+      statuses: [appClearedGate],
     });
 
     await run(h);

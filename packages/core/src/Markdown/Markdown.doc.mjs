@@ -29,7 +29,7 @@ const anatomy = [
     name: 'Code block',
     required: false,
     description:
-      'Fenced code block; long lines wrap rather than scroll sideways. A custom code renderer replaces the default part.',
+      'Fenced code block; long lines wrap rather than scroll sideways. A fence that shows a language label and has 10 or more lines gets a collapse toggle in its header; it starts expanded. A custom code renderer replaces the default part.',
   },
   {
     name: 'Blockquote',
@@ -238,6 +238,18 @@ export const docs = {
       },
     ],
   },
+  components: [
+    {
+      name: "MarkdownPluginNodeRenderer",
+      displayName: "Markdown Plugin Node Renderer",
+      description:
+        "Renders one parsed extension node exactly as Markdown renders it, with no element of its own; import it from `@astryxdesign/core/Markdown/plugin-renderer`. When no plugin renders the node, it shows the node source, or its plugin text for a node with no source.",
+      props: [
+        {name: "plugins", type: "ReadonlyArray<MarkdownPluginEntry>", description: "The plugins the node was parsed with, as passed to Markdown.", required: true},
+        {name: "node", type: "MarkdownExtensionNode", description: "One extension node from a parse with those plugins.", required: true},
+      ],
+    },
+  ],
   usage: {
     anatomy,
     description:
@@ -390,7 +402,7 @@ const headingLinks = createMarkdownHeadingLinks({
 });
 const plugins = [headingLinks];
 
-function Guide({source}) {
+function Guide({source}: {source: string}) {
   const items = useOutlineFromMarkdown(source, {plugins});
   return (
     <>
@@ -553,11 +565,13 @@ import {createMarkdownPlugin} from '@astryxdesign/core/Markdown/plugins';
 import {createMarkdownRemarkTransform} from '@astryxdesign/core/Markdown/remark';
 
 // A synchronous transform-only Remark plugin in the usual attacher shape.
+type TreeNode = {type: string; value?: string; children?: TreeNode[]};
+
 const remarkRename =
-  ({from, to}) =>
-  tree => {
-    const rename = node => {
-      if (node.type === 'text') {
+  ({from, to}: {from: string; to: string}) =>
+  (tree: TreeNode) => {
+    const rename = (node: TreeNode) => {
+      if (node.type === 'text' && node.value != null) {
         node.value = node.value.split(from).join(to);
       }
       node.children?.forEach(rename);
@@ -585,7 +599,7 @@ import {Link} from '@astryxdesign/core/Link';
 const entityPlugins = [
   {
     pattern: /\\b([A-Z][A-Z0-9]+-\\d+)\\b/g,
-    render: (match, key) => (
+    render: (match: RegExpMatchArray, key: string) => (
       <Link key={key} href={\`/entities/\${match[1]}\`}>
         {match[0]}
       </Link>
@@ -603,7 +617,13 @@ const entityPlugins = [
       code: `
 import {BlockMath, InlineMath} from 'react-katex';
 
-function MathExpression({value, display}) {
+function MathExpression({
+  value,
+  display,
+}: {
+  value: string;
+  display: 'inline' | 'block';
+}) {
   const Component = display === 'block' ? BlockMath : InlineMath;
   return <Component math={value} />;
 }
@@ -904,6 +924,18 @@ export const docsZh = {
       },
     ],
   },
+  components: [
+    {
+      name: 'MarkdownPluginNodeRenderer',
+      displayName: 'Markdown Plugin Node Renderer',
+      description:
+        '按 Markdown 的方式渲染一个已解析的扩展节点，自身不渲染元素；从 `@astryxdesign/core/Markdown/plugin-renderer` 导入。没有插件渲染该节点时，显示节点源文本；节点没有源文本时显示其插件文本。',
+      props: [
+        {name: 'plugins', type: 'ReadonlyArray<MarkdownPluginEntry>', description: '解析该节点时使用的插件，与传给 Markdown 的相同。', required: true},
+        {name: 'node', type: 'MarkdownExtensionNode', description: '用这些插件解析得到的一个扩展节点。', required: true},
+      ],
+    },
+  ],
 };
 
 export const docsDense = {
@@ -997,7 +1029,7 @@ export const docsDense = {
       {
         guidance: true,
         description:
-          'Install createMarkdownHeadingLinks() through plugins to add all-depth stable IDs and inline trailing # copy buttons to built-in headings. useContainerReveal keeps each button hidden at fine-pointer rest and keyboard/touch reachable. Unmodified activation copies the canonical URL without navigation, hash mutation, or scrolling and shows a 1.5-second check; failures stay silent. Pass the same plugin entry to Markdown-derived Outline; use headingIdPrefix for multiple instances.',
+          'Install createMarkdownHeadingLinks() through plugins to add all-depth stable IDs and inline trailing # copy buttons to built-in headings. useContainerReveal keeps each button hidden at fine-pointer rest and keyboard/touch reachable. Unmodified activation copies the canonical URL without navigation, hash mutation, or scrolling and shows a 1.5-second check; a failed copy shows a cross and the name "Failed to copy value to clipboard." for the same time and announces it once. Pass the same plugin entry to Markdown-derived Outline; use headingIdPrefix for multiple instances.',
       },
       {
         guidance: false,
@@ -1045,5 +1077,18 @@ export const docsDense = {
     className: 'CSS class. Prefer xstyle.',
     style: 'Inline styles. Prefer xstyle.',
     'data-testid': 'Test selector.',
+    display: "display type; default block; 'inline' for markdown spans inside text",
+    codeLanguages: 'CodeBlock languages a fence may name (imported one by one or from createCodeLanguage); listed one wins over a built-in, later entry wins; pass the same list to RichTextEditor/RichTextView',
   },
+  components: [
+    {
+      name: 'MarkdownPluginNodeRenderer',
+      description:
+        'renders one parsed extension node as Markdown does, no element of its own; import from @astryxdesign/core/Markdown/plugin-renderer; unrendered node shows its source (or plugin text)',
+      propDescriptions: {
+        plugins: 'the plugins the node was parsed with, as passed to Markdown',
+        node: 'one extension node from a parse with those plugins',
+      },
+    },
+  ],
 };

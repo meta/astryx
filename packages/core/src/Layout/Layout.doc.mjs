@@ -52,9 +52,9 @@ export const docs = {
   theming: {
     targets: [
       {className: 'astryx-layout', visualProps: ['height']},
-      {className: 'astryx-layout-content'},
-      {className: 'astryx-layout-footer'},
-      {className: 'astryx-layout-header'},
+      {className: 'astryx-layout-content', visualProps: ['container']},
+      {className: 'astryx-layout-footer', visualProps: ['container']},
+      {className: 'astryx-layout-header', visualProps: ['container']},
       {className: 'astryx-layout-panel'},
     ],
   },
@@ -148,7 +148,7 @@ export const docs = {
       name: 'children',
       type: 'ReactNode',
       description:
-        'Shorthand for the content slot: `<Layout>{main}</Layout>` is the same as `<Layout content={main} />`. When both are given, `content` wins.',
+        'Shorthand for the content slot: `<Layout>{main}</Layout>` is the same as `<Layout content={main} />`. When `content` is set to anything other than `null` or `undefined`, it wins; to hide the content region while children are present, pass `content={false}`.',
     },
     {
       name: 'ref',
@@ -176,7 +176,7 @@ export const docs = {
     bestPractices: [
       { guidance: true, description: 'Use Layout when content needs named header, start, content, end, or footer regions.' },
       { guidance: true, description: 'Use HStack and VStack for simple directional stacking within a content area.' },
-      { guidance: true, description: 'Hide a region by passing `false`, `null`, or `undefined` to its slot, for example `isOpen && <LayoutPanel />`. The slot counts as empty, so the neighbouring regions move out to the layout edge.' },
+      { guidance: true, description: 'Hide a region by passing `false`, `null`, or `undefined` to its slot, for example `isOpen && <LayoutPanel />`. The slot counts as empty, so the neighbouring regions move out to the layout edge. The content slot falls back to children when `content` is `null` or `undefined`, so with children present only `content={false}` hides it.' },
       { guidance: true, description: 'Give a region a landmark role and label on the region component when it is a page landmark, for example `<LayoutPanel role="navigation" label="Sections">`. Layout adds no role or name.' },
       { guidance: false, description: 'Use Layout for simple stacking layouts; use HStack or VStack instead.' },
       { guidance: false, description: 'Use Layout as the page shell or for app-wide navigation; use AppShell for that responsibility.' },
@@ -243,7 +243,7 @@ export const docsZh = {
     bestPractices: [
       { guidance: true, description: 'Use Layout when content needs named header, start, content, end, or footer regions.' },
       { guidance: true, description: 'Use HStack and VStack for simple directional stacking within a content area.' },
-      { guidance: true, description: 'Hide a region by passing `false`, `null`, or `undefined` to its slot, for example `isOpen && <LayoutPanel />`. The slot counts as empty, so the neighbouring regions move out to the layout edge.' },
+      { guidance: true, description: '向插槽传入 `false`、`null` 或 `undefined` 即可隐藏该区域，例如 `isOpen && <LayoutPanel />`。该插槽被视为空，相邻区域会移到布局边缘。当 `content` 为 `null` 或 `undefined` 时，内容插槽会回退为 children，因此存在 children 时只有 `content={false}` 能隐藏它。' },
       { guidance: true, description: 'Give a region a landmark role and label on the region component when it is a page landmark, for example `<LayoutPanel role="navigation" label="Sections">`. Layout adds no role or name.' },
       { guidance: false, description: 'Use Layout for simple stacking layouts; use HStack or VStack instead.' },
       { guidance: false, description: 'Use Layout as the page shell or for app-wide navigation; use AppShell for that responsibility.' },
@@ -261,7 +261,7 @@ export const docsDense = {
     bestPractices: [
       { guidance: true, description: 'Use Layout when content needs named header, start, content, end, or footer regions.' },
       { guidance: true, description: 'Use HStack and VStack for simple directional stacking within a content area.' },
-      { guidance: true, description: 'Hide a region by passing `false`, `null`, or `undefined` to its slot, for example `isOpen && <LayoutPanel />`. The slot counts as empty, so the neighbouring regions move out to the layout edge.' },
+      { guidance: true, description: 'Hide a region with `false`, `null`, or `undefined` in its slot (e.g. `isOpen && <LayoutPanel />`); neighbours move to the edge. Content falls back to children on null/undefined, so with children only `content={false}` hides it.' },
       { guidance: true, description: 'Give a region a landmark role and label on the region component when it is a page landmark, for example `<LayoutPanel role="navigation" label="Sections">`. Layout adds no role or name.' },
       { guidance: false, description: 'Use Layout for simple stacking layouts; use HStack or VStack instead.' },
       { guidance: false, description: 'Use Layout as the page shell or for app-wide navigation; use AppShell for that responsibility.' },

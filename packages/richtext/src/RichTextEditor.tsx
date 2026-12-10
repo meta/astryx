@@ -82,6 +82,7 @@ import {CodeBackspacePlugin} from './internal/CodeBackspacePlugin';
 import {CodeBlockHeaderPlugin} from './internal/CodeBlockHeaderPlugin';
 import {CodePastePlugin} from './internal/CodePastePlugin';
 import {CodeSyntaxPlugin} from './internal/CodeSyntaxPlugin';
+import {BlockDirectionPlugin} from './internal/BlockDirectionPlugin';
 import {CodeTabPlugin} from './internal/CodeTabPlugin';
 import {MarkdownExtensionsPlugin} from './internal/MarkdownExtensionsPlugin';
 import type {RichTextMarkdownExtension} from './markdownExtensions';
@@ -197,6 +198,10 @@ const styles = stylex.create({
     color: colorVars['--color-text-secondary'],
   },
   editorRoot: {
+    // The document's own direction, read where the surface sits. A block
+    // whose text decides nothing reads this rather than inheriting, so a
+    // list or table that reads the other way cannot change it.
+    '--_richtext-document-direction': {default: 'ltr', ':dir(rtl)': 'rtl'},
     position: 'relative',
     width: '100%',
     // ContentEditable and Lexical's sibling placeholder inherit one shared
@@ -425,8 +430,8 @@ export interface RichTextEditorProps extends Omit<
   plugins?: ReactNode;
   /**
    * Whether to enable Markdown shortcut typing (e.g. `# ` for a heading,
-   * `- ` for a list). Uses the `transformers` prop (defaults to the standard
-   * `@lexical/markdown` transformers plus GFM tables). At the start of a list
+   * `- ` for a list). Uses the `transformers` prop (by default the Astryx
+   * set; see `transformers`). At the start of a list
    * item, `- `, `1. `, or `[ ] ` switches its list between bullets, numbers,
    * and tasks, and `# ` or `> ` takes a top-level item out of its list as a
    * heading or a quote.
@@ -435,21 +440,18 @@ export interface RichTextEditorProps extends Omit<
   hasMarkdownShortcuts?: boolean;
   /**
    * Markdown transformers — the single source of truth for markdown behaviour.
-   * Defaults to the standard `@lexical/markdown` `TRANSFORMERS` plus GFM
-   * tables. A custom array replaces the default, tables included.
+   * Defaults to the Astryx set: thematic breaks, task list items, `~~~`
+   * fences, the standard `@lexical/markdown` `TRANSFORMERS` changed to keep
+   * the source form, hard line breaks, and GFM tables. A custom array replaces
+   * the whole default: passing `TRANSFORMERS` drops tables, task lists and
+   * thematic breaks.
    *
-   * The same array drives all three markdown operations in Lexical (see the
-   * lexical-playground reference, where one `PLAYGROUND_TRANSFORMERS` array
-   * feeds each):
-   *  - shortcut typing        — `registerMarkdownShortcuts` (wired here today)
-   *  - markdown -> state       — `$convertFromMarkdownString` (future import API)
-   *  - state -> markdown       — `$convertToMarkdownString` (future `getMarkdown`)
-   *
-   * Pass a custom array to support additional node types (e.g. custom
-   * transformers layered in via the `nodes` extension point) consistently
-   * across all three. Shortcut typing is only applied when
-   * `hasMarkdownShortcuts` is true; the array is still the intended input for
-   * the serialization APIs added in later phases.
+   * The array drives shortcut typing and `getMarkdown()`. Pass the same array
+   * to `markdownToEditorStateJSON` and `editorStateJSONToMarkdown` so a
+   * document converts the same way everywhere. Pass a custom array to support
+   * additional node types (e.g. custom transformers layered in via the `nodes`
+   * extension point). Shortcut typing is only applied when
+   * `hasMarkdownShortcuts` is true.
    */
   transformers?: ReadonlyArray<Transformer>;
   /**
@@ -738,6 +740,7 @@ export const RichTextEditor = function RichTextEditor({
               <TablePastePlugin />
               <CodeBlockHeaderPlugin codeLanguages={codeLanguages} />
               <CodeSyntaxPlugin codeLanguages={codeLanguages} />
+              <BlockDirectionPlugin />
               {/* Backspace at the very start of a code block makes it a
                   paragraph, instead of merging it into the block above. */}
               <CodeBackspacePlugin />

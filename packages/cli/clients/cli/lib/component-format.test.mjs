@@ -5,8 +5,10 @@ import {
   formatBestPractices,
   formatBrief,
   formatCompact,
+  shortUsage,
   formatFull,
   formatProps,
+  importNames,
 } from './component-format.mjs';
 
 describe('component accessibility guidance', () => {
@@ -78,6 +80,23 @@ describe('formatFull sub-component rendering', () => {
     expect(out).not.toContain('### XDSRadioListItem');
   });
 
+  it('names every bare sub-component in one batch read in the short answer', () => {
+    const docs = {
+      name: 'Table',
+      description: 'Rows and columns.',
+      components: [
+        {name: 'TableHeader'},
+        {name: 'TableRow', props: [{name: 'id', type: 'string'}]},
+        {name: 'useTableSortable'},
+      ],
+    };
+    const out = formatCompact(docs, 'Table', '');
+    expect(out).toContain('### TableRow');
+    expect(out).toMatch(
+      /^TableHeader, useTableSortable: read them in one call with `.* component TableHeader useTableSortable`\.$/m,
+    );
+  });
+
   it('names consecutive bare sub-components on one line, in order', () => {
     const docs = {
       name: 'Table',
@@ -90,7 +109,7 @@ describe('formatFull sub-component rendering', () => {
         {name: 'useTableSortable'},
       ],
     };
-    for (const out of [formatFull(docs), formatCompact(docs, 'Table', '')]) {
+    for (const out of [formatFull(docs)]) {
       const lines = out.split('\n');
       const shared = lines.filter(l => l.startsWith('Read each with'));
       expect(shared).toHaveLength(2);
@@ -133,6 +152,45 @@ describe('formatFull sub-component rendering', () => {
     expect(out).not.toContain('undefined');
     // With real props, it should NOT emit the "see docs" pointer.
     expect(out).not.toContain('astryx component XDSButtonGroup');
+  });
+});
+
+describe('a read scoped to one family member', () => {
+  const docs = {
+    name: 'VStack',
+    description: 'Family description.',
+    props: [{name: 'gap', type: 'number', description: 'Space between items.'}],
+    components: [
+      {
+        name: 'VStack',
+        description: 'Vertical stack.',
+        props: [
+          {name: 'gap', type: 'number', description: 'Space between items.'},
+        ],
+      },
+    ],
+  };
+
+  it('prints its props once in full output', () => {
+    const out = formatFull(docs);
+    expect(out.match(/^- `gap`: /gm)).toHaveLength(1);
+    expect(out).toContain('### VStack\n\nVertical stack.');
+    expect(out).not.toContain('for props and usage');
+  });
+
+  it('still prints the props of other members', () => {
+    const out = formatFull({
+      ...docs,
+      components: [
+        ...docs.components,
+        {
+          name: 'StackItem',
+          description: 'One item.',
+          props: [{name: 'size', type: 'string', description: 'Item size.'}],
+        },
+      ],
+    });
+    expect(out).toContain('### StackItem\n\nOne item.\n\n- `size`:');
   });
 });
 
@@ -486,5 +544,215 @@ describe('theming override example', () => {
     expect(formatFull(docs)).toContain(
       "Override in defineTheme: `components: {'table': {base: {/* CSS properties */}, 'density:value': {/* variant-specific */}}, 'table-cell': {base: {/* CSS properties */}, 'hover': {/* state-specific */}}}`",
     );
+  });
+
+  it('quotes the component key in the derived-property example', () => {
+    const docs = {
+      name: 'HoverCard',
+      description: 'A card.',
+      theming: {
+        targets: [{className: 'astryx-hover-card'}],
+        vars: [{name: '--_radius', private: true}],
+        derived: [{property: 'borderRadius', vars: ['--_radius']}],
+      },
+    };
+
+    expect(formatFull(docs)).toContain(
+      "component overrides: `components: {'hover-card': {base: {borderRadius: '...'}}}`",
+    );
+  });
+});
+
+describe('import line', () => {
+  const family = {
+    name: 'Chat',
+    description: 'A family.',
+    components: [
+      {name: 'ChatMessage', props: []},
+      {name: 'ChatComposer', props: []},
+    ],
+  };
+
+  it('imports the members of a family doc whose name is not a member', () => {
+    expect(importNames(family, 'Chat')).toEqual([
+      'ChatMessage',
+      'ChatComposer',
+    ]);
+    expect(formatCompact(family, 'Chat', '@acme/ui/Chat')).toContain(
+      "**Import:** `import { ChatMessage, ChatComposer } from '@acme/ui/Chat';`",
+    );
+    expect(formatFull(family, {importHint: '@acme/ui/Chat'})).toContain(
+      "**Import:** `import {ChatMessage, ChatComposer} from '@acme/ui/Chat';`",
+    );
+  });
+
+  it('imports the read name when a member or the doc itself carries it', () => {
+    expect(importNames(family, 'ChatMessage')).toEqual(['ChatMessage']);
+    const table = {
+      name: 'Table',
+      components: [{name: 'Table'}, {name: 'TableRow'}],
+    };
+    expect(importNames(table, 'Table')).toEqual(['Table']);
+    const own = {
+      name: 'Menu',
+      props: [{name: 'items'}],
+      components: [{name: 'MenuItem'}],
+    };
+    expect(importNames(own, 'Menu')).toEqual(['Menu']);
+    expect(importNames({name: 'Button', props: []}, 'Button')).toEqual([
+      'Button',
+    ]);
+  });
+
+  it('imports the export’s spelling for a name typed in another case', () => {
+    expect(importNames(family, 'chatmessage')).toEqual(['ChatMessage']);
+    const nav = {
+      name: 'MobileNav',
+      description: 'A nav.',
+      components: [{name: 'MobileNav'}, {name: 'MobileNavToggle'}],
+    };
+    expect(formatCompact(nav, 'mobilenav', '@acme/ui/MobileNav')).toContain(
+      "**Import:** `import { MobileNav } from '@acme/ui/MobileNav';`",
+    );
+    expect(
+      formatCompact({name: 'Button', props: []}, 'button', '@acme/ui/Button'),
+    ).toContain("**Import:** `import { Button } from '@acme/ui/Button';`");
+  });
+});
+
+describe('short answer (compact)', () => {
+  const docs = {
+    name: 'Widget',
+    description: 'A widget.\n\nA second paragraph the short answer leaves out.',
+    props: [
+      {
+        name: 'label',
+        type: 'string',
+        required: true,
+        description:
+          'Visible label. More text that only the props read prints, long enough that cutting it saves more than the line that names that read costs.',
+      },
+      {
+        name: 'size',
+        type: "'sm' | 'md'",
+        default: "'md'",
+        description: 'Size.',
+      },
+      {name: 'children', type: 'ReactNode', required: true},
+    ],
+  };
+
+  it('prints the first paragraph, each prop with its first sentence, and the routes to the rest', () => {
+    const out = formatCompact(docs, 'Widget', '@acme/w/Widget', {
+      propsCommand: 'component Widget --props',
+      fullCommand: 'component Widget --detail full',
+    });
+    expect(out).toContain('A widget.');
+    expect(out).not.toContain('second paragraph');
+    expect(out).toContain("- `size`: `'sm' | 'md'` = `'md'` - Size.");
+    expect(out).toContain('Visible label.');
+    expect(out).not.toContain('More text that only the props read prints');
+    expect(out).toMatch(/component Widget --props`$/m);
+    expect(out).toMatch(/component Widget --detail full`$/m);
+  });
+
+  it('builds the usage from the required props when no short example exists', () => {
+    expect(shortUsage(docs, 'Widget')).toBe('<Widget label="...">...</Widget>');
+  });
+
+  it('uses a short demo example as the usage', () => {
+    const withExample = {
+      ...docs,
+      examples: [{code: '<Widget label="Save" />'}],
+    };
+    expect(shortUsage(withExample, 'Widget')).toBe('<Widget label="Save" />');
+  });
+
+  it('skips an example longer than the short answer allows', () => {
+    const long = Array.from({length: 30}, (_, i) => `line ${i}`).join('\n');
+    expect(shortUsage({...docs, examples: [{code: long}]}, 'Widget')).toBe(
+      '<Widget label="...">...</Widget>',
+    );
+  });
+
+  it('prints no usage for a component with no example and no required prop', () => {
+    const optional = {
+      name: 'Spacer',
+      props: [{name: 'size', type: "'sm' | 'md'"}],
+    };
+    expect(shortUsage(optional, 'Spacer')).toBeNull();
+    expect(formatCompact(optional, 'Spacer', '@acme/s')).not.toContain(
+      '## Usage',
+    );
+  });
+
+  it('prints no usage for a hook without examples', () => {
+    expect(shortUsage({name: 'useThing', props: []}, 'useThing')).toBeNull();
+  });
+});
+
+describe('a doc with returns (a hook)', () => {
+  const docs = {
+    name: 'useThing',
+    usage: {description: 'Reads a thing.'},
+    params: [],
+    returns: [{name: 'thing', type: 'Thing', description: 'The thing.'}],
+  };
+  const row = '| `thing` | `Thing` | The thing. |';
+
+  it('prints a Returns section in full output', () => {
+    expect(formatFull(docs)).toContain(
+      `## Returns\n\n| Field | Type | Description |\n|---|---|---|\n${row}`,
+    );
+  });
+
+  it('prints a Returns section in compact output', () => {
+    expect(formatCompact(docs, 'useThing')).toContain(row);
+  });
+
+  it('names the returns in the brief signature', () => {
+    expect(formatBrief(docs, 'useThing').split('\n')[0]).toBe(
+      'useThing(): { thing }',
+    );
+  });
+
+  it('prints no Returns section for a component', () => {
+    const out = formatFull({name: 'Box', description: 'A box.', props: []});
+    expect(out).not.toContain('## Returns');
+  });
+});
+
+describe('a doc with params (a hook)', () => {
+  const docs = {
+    name: 'useThing',
+    usage: {description: 'Reads a thing.'},
+    params: [
+      {name: 'id', type: 'string', required: true, description: 'The id.'},
+    ],
+    returns: [{name: 'thing', type: 'Thing', description: 'The thing.'}],
+  };
+  const row = '| `id` | `string` | - | The id. **(required)** |';
+
+  it('prints a Parameters section before Returns in full output', () => {
+    const out = formatFull(docs);
+    expect(out).toContain(
+      `## Parameters\n\n| Param | Type | Default | Description |\n|---|---|---|---|\n${row}`,
+    );
+    expect(out.indexOf('## Parameters')).toBeLessThan(
+      out.indexOf('## Returns'),
+    );
+  });
+
+  it('prints each parameter as a props-style line in compact output', () => {
+    const out = formatCompact(docs, 'useThing');
+    expect(out).toContain(
+      '## Parameters\n\n- `id`: `string` **(required)** - The id.',
+    );
+    expect(out).not.toContain(row);
+  });
+
+  it('prints no Parameters section for a component', () => {
+    const out = formatFull({name: 'Box', description: 'A box.', props: []});
+    expect(out).not.toContain('## Parameters');
   });
 });

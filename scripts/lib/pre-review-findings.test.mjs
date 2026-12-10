@@ -7,13 +7,13 @@ import {
   RENDER_WRITE_EXCEPTIONS,
   SHARED_OWNERS,
   addsDocumentListener,
-  authoredLineCount,
+  authoredChurn,
   changesetFindings,
+  effectBody,
   effectFindings,
   mergeFindings,
   recordGapFindings,
   sharedOwnerFindings,
-  sizeAdvice,
 } from './pre-review-findings.mjs';
 import {readDiff} from './review-diff.mjs';
 
@@ -31,7 +31,7 @@ function diffOf(file, added, removed = []) {
   ].join('\n');
 }
 
-const counted = diff => readDiff(diff).changedCountByFile;
+const churnOf = diff => readDiff(diff).churnByFile;
 
 function addedLinesOf(file, lines) {
   return readDiff(diffOf(file, lines)).addedLines;
@@ -39,11 +39,13 @@ function addedLinesOf(file, lines) {
 
 const lines = count => Array.from({length: count}, (_, i) => `line ${i}`);
 
-describe('authoredLineCount', () => {
-  it('counts added and removed lines', () => {
-    expect(authoredLineCount(counted(diffOf('a.ts', lines(3), lines(2))))).toBe(
-      5,
-    );
+describe('authoredChurn', () => {
+  it('counts files, added lines and removed lines', () => {
+    expect(authoredChurn(churnOf(diffOf('a.ts', lines(3), lines(2))))).toEqual({
+      files: 1,
+      added: 3,
+      removed: 2,
+    });
   });
 
   it('leaves out lockfiles, snapshots, and generated files', () => {
@@ -54,26 +56,16 @@ describe('authoredLineCount', () => {
       diffOf('packages/core/src/A/A.tsx', lines(7)),
     ].join('\n');
     expect(
-      authoredLineCount(counted(diff), file => file.endsWith('.generated.ts')),
-    ).toBe(7);
+      authoredChurn(churnOf(diff), file => file.endsWith('.generated.ts')),
+    ).toEqual({files: 1, added: 7, removed: 0});
   });
 
   it('counts a removed line that starts with dashes', () => {
-    expect(authoredLineCount(counted(diffOf('a.md', ['++ b'], ['-- a'])))).toBe(
-      2,
-    );
-  });
-});
-
-describe('sizeAdvice', () => {
-  it('says nothing at the guideline', () => {
-    expect(sizeAdvice(2000)).toBeNull();
-  });
-
-  it('advises a split above the guideline, and is never a finding', () => {
-    expect(sizeAdvice(9000)).toBe(
-      'Over 2,000 authored lines: consider splitting if a smaller change would review more easily.',
-    );
+    expect(authoredChurn(churnOf(diffOf('a.md', ['++ b'], ['-- a'])))).toEqual({
+      files: 1,
+      added: 1,
+      removed: 1,
+    });
   });
 });
 
@@ -150,7 +142,11 @@ describe('sharedOwnerFindings', () => {
 });
 
 describe('effectFindings', () => {
-  const file = 'packages/core/src/Tooltip/useTooltip.ts';
+  // The scanning cases run outside Core and Lab, where the INV3 note rule
+  // applies; inside, CI's INV3a rule decides (its own case below).
+  const file = 'packages/richtext/src/internal/useSync.ts';
+  const outside = file;
+  const core = 'packages/core/src/Tooltip/useTooltip.ts';
 
   function findingsFor(source, at = file) {
     const sourceLines = source.split('\n');
@@ -159,7 +155,7 @@ describe('effectFindings', () => {
     ).map(f => [f.line, f.rule]);
   }
 
-  it('flags a new Effect with no note', () => {
+  it('flags a new Effect with no note outside Core and Lab', () => {
     expect(
       findingsFor(
         [
@@ -167,13 +163,69 @@ describe('effectFindings', () => {
           '  return subscribe(onChange);',
           '}, [onChange]);',
         ].join('\n'),
+        outside,
       ),
     ).toEqual([
       [1, 'The new Effect has no note that names the system it syncs'],
     ]);
   });
 
-  it('accepts a note above the Effect or at the top of its body', () => {
+  it("judges a Core or Lab Effect by CI's rule: no Effect in a component, INV3a's reason above a hook's", () => {
+    const reason =
+      '// Effect: synchronizes the document title. Not a callback, ref callback or CSS because the title lives outside React.';
+    expect(
+      findingsFor(
+        [
+          'export function useTitle(title) {',
+          '  // Syncs the title.',
+          '  useEffect(() => {',
+          '    document.title = title;',
+          '  }, [title]);',
+          `  ${reason}`,
+          '  useLayoutEffect(() => {',
+          '    document.title = title;',
+          '  }, [title]);',
+          '}',
+        ].join('\n'),
+        core,
+      ),
+    ).toEqual([[3, 'The new Effect has no reason comment directly above it']]);
+    expect(
+      findingsFor(
+        [
+          'export function Button() {',
+          `  ${reason}`,
+          '  useEffect(() => {});',
+          '  return <button />;',
+          '}',
+        ].join('\n'),
+        'packages/core/src/Button/Button.tsx',
+      ),
+    ).toEqual([[3, 'The Effect is in a component file']]);
+  });
+
+  it("finds a Core component's aliased Effect, and names a ref copy before the component rule", () => {
+    expect(
+      findingsFor(
+        [
+          "import {useEffect as useMount} from 'react';",
+          'export function Button() {',
+          '  useMount(() => {});',
+          '  useLayoutEffect(() => {',
+          '    onPanRef.current = onPan;',
+          '  });',
+          '  return <button />;',
+          '}',
+        ].join('\n'),
+        'packages/core/src/Button/Button.tsx',
+      ),
+    ).toEqual([
+      [3, 'The Effect is in a component file'],
+      [4, 'The Effect only copies a value into a ref'],
+    ]);
+  });
+
+  it('accepts a note above the Effect or at the top of its body outside Core and Lab', () => {
     expect(
       findingsFor(
         [
@@ -188,6 +240,7 @@ describe('effectFindings', () => {
           '  return subscribe(onChange);',
           '}, [onChange]);',
         ].join('\n'),
+        outside,
       ),
     ).toEqual([]);
   });
@@ -452,8 +505,17 @@ describe('effectFindings', () => {
       '  return null;',
       '}',
     ];
+    // ToastViewport.tsx is Core source, so CI's rule judges this snippet's
+    // Effect too; this case checks only that the commit sync is no ref copy
+    // and no render write.
     expect(
-      effectFindings(addedLinesOf(toast, lines), () => lines.join('\n')),
+      effectFindings(addedLinesOf(toast, lines), () => lines.join('\n')).filter(
+        finding =>
+          ![
+            'The new Effect has no reason comment directly above it',
+            'The Effect is outside every hook',
+          ].includes(finding.rule),
+      ),
     ).toEqual([]);
   });
 
@@ -524,6 +586,254 @@ describe('effectFindings', () => {
       ),
     ).toEqual([[1, 'A DOM node is kept in React state']]);
   });
+
+  it('ignores braces inside strings, template literals, and comments when scanning Effect bodies', () => {
+    expect(
+      findingsFor(
+        [
+          '// Syncs brace delimiters to the external listener.',
+          'useEffect(() => {',
+          "  onPanRef.current = '}';",
+          '  // Closing brace } inside a comment',
+          '  const tag = `${ok ? "{a}" : "{b}"}`;',
+          '  const s = `}`;',
+          "  node.addEventListener('input', onInput);",
+          '}, [onPan, ok]);',
+        ].join('\n'),
+      ),
+    ).toEqual([]);
+  });
+
+  it('reads a closing brace inside a template literal as text', () => {
+    expect(
+      findingsFor(
+        [
+          '// Keeps the committed label, then syncs the listener.',
+          'useEffect(() => {',
+          '  labelRef.current = `}`;',
+          '  sync();',
+          '});',
+        ].join('\n'),
+      ),
+    ).toEqual([]);
+  });
+
+  it('scans past a regex literal holding a backtick inside an Effect', () => {
+    expect(
+      findingsFor(
+        [
+          '// Strips backticks into the label ref.',
+          'useEffect(() => {',
+          "  labelRef.current = text.replace(/`/g, '');",
+          '});',
+        ].join('\n'),
+      ),
+    ).toEqual([[2, 'The Effect only copies a value into a ref']]);
+  });
+
+  it('scans past a regex literal holding a quote inside an Effect', () => {
+    const lines = [
+      '// Syncs quote handling with the external listener.',
+      'useEffect(() => {',
+      "  if (/'/.test(text)) {",
+      '    sync();',
+      '  }',
+      '});',
+    ];
+    expect(effectBody(lines, 1)).toBe(
+      "\n  if (/'/.test(text)) {\n    sync();\n  }\n",
+    );
+    expect(findingsFor(lines.join('\n'))).toEqual([]);
+  });
+
+  it('reads a JSX closing tag as markup, not as a regex', () => {
+    // `</button>)}` must not swallow its `)}`: the write after the component
+    // ends is not a render write.
+    expect(
+      findingsFor(
+        [
+          'function Test() {',
+          '  return (',
+          '    <>',
+          '      {popover.render(<button type="button">Inside</button>)}',
+          '    </>',
+          '  );',
+          '}',
+          'anchorRef.current = null;',
+        ].join('\n'),
+      ),
+    ).toEqual([]);
+  });
+
+  it('reads a self-closing JSX tag as markup, not as a regex', () => {
+    // `/>` after `}` must not swallow the `)}` that follows it.
+    expect(
+      findingsFor(
+        [
+          'function Test() {',
+          '  return (',
+          '    <>',
+          '      {popover.render(<Button onPress={close} />)}',
+          '    </>',
+          '  );',
+          '}',
+          'anchorRef.current = null;',
+        ].join('\n'),
+      ),
+    ).toEqual([]);
+  });
+
+  it('still reads a regex after a prefix `!` or an arrow', () => {
+    expect(
+      effectBody(
+        [
+          'useEffect(() => {',
+          "  if (!/'/.test(a)) {",
+          '    b();',
+          '  }',
+          '});',
+        ],
+        0,
+      ),
+    ).toBe("\n  if (!/'/.test(a)) {\n    b();\n  }\n");
+    expect(
+      effectBody(
+        [
+          'useEffect(() => {',
+          "  if ([a].some(x => /'/.test(x))) {",
+          '    b();',
+          '  }',
+          '});',
+        ],
+        0,
+      ),
+    ).toBe("\n  if ([a].some(x => /'/.test(x))) {\n    b();\n  }\n");
+  });
+
+  it('reads a slash after a non-null assertion as division', () => {
+    expect(
+      findingsFor(
+        [
+          'function Panel({size, limit, value}) {',
+          '  const latestRef = useRef(value);',
+          '  if (size! / 2 > limit) {',
+          '    grow();',
+          '  }',
+          '  latestRef.current = value;',
+          '  return null;',
+          '}',
+        ].join('\n'),
+      ),
+    ).toEqual([[6, '`latestRef.current` is written during render']]);
+  });
+
+  it('reads a slash in JSX text after an expression or a tag as text', () => {
+    expect(
+      findingsFor(
+        [
+          'function Count({items, total, value}) {',
+          '  const latestRef = useRef(value);',
+          '  const view = (',
+          '    <p>',
+          '      {items.length}/{total} {items.map(item => (',
+          '        <span key={item}>{item}</span>',
+          '      ))}',
+          '      <b>/{items.map(item => (',
+          '        <i key={item}>{item}</i>',
+          '      ))}</b>',
+          '    </p>',
+          '  );',
+          '  latestRef.current = value;',
+          '  return view;',
+          '}',
+        ].join('\n'),
+      ),
+    ).toEqual([[13, '`latestRef.current` is written during render']]);
+  });
+
+  it('reads a slash after a non-ASCII operand, a property or an identifier part as division', () => {
+    expect(
+      findingsFor(
+        [
+          'function Panel({café, counts, $in, limit, value}) {',
+          '  const latestRef = useRef(value);',
+          '  if (café! / 2 > limit) {',
+          '    grow();',
+          '  }',
+          '  if (counts.new / counts.total > limit) {',
+          '    grow();',
+          '  }',
+          '  if ($in / 2 > limit) {',
+          '    grow();',
+          '  }',
+          '  latestRef.current = value;',
+          '  return null;',
+          '}',
+        ].join('\n'),
+      ),
+    ).toEqual([[12, '`latestRef.current` is written during render']]);
+  });
+
+  it('reads a self-closing tag at the start of a line as markup', () => {
+    expect(
+      findingsFor(
+        [
+          'function Test() {',
+          '  return (',
+          '    <>',
+          '      {popover.render(',
+          '        <Button onPress={close}',
+          '        />)}',
+          '    </>',
+          '  );',
+          '}',
+          'anchorRef.current = null;',
+        ].join('\n'),
+      ),
+    ).toEqual([]);
+  });
+
+  it('ends a template interpolation at its own closing brace', () => {
+    expect(
+      findingsFor(
+        [
+          '// Keeps the committed label for the key handlers.',
+          'useEffect(() => {',
+          '  labelRef.current = `${prefix}-${name}`;',
+          '});',
+          'export function Label({prefix, name}) {',
+          '  const id = `${prefix}-${name}`;',
+          '  labelRef.current = id;',
+          '  return null;',
+          '}',
+        ].join('\n'),
+      ),
+    ).toEqual([
+      [2, 'The Effect only copies a value into a ref'],
+      [7, '`labelRef.current` is written during render'],
+    ]);
+  });
+
+  it('reports every non-exempt ref write or committed-ref read on the same line', () => {
+    expect(
+      findingsFor(
+        [
+          'export function Markdown({children}: Props) {',
+          '  badRef.current = 1; boundariesRef.current = next;',
+          '  const aRef = useCommittedRef(children);',
+          '  const bRef = useCommittedRef(children);',
+          '  const pair = [aRef.current, bRef.current];',
+          '  return null;',
+          '}',
+        ].join('\n'),
+        'packages/core/src/Markdown/Markdown.tsx',
+      ),
+    ).toEqual([
+      [2, '`badRef.current` is written during render'],
+      [5, '`aRef.current` is read during render'],
+      [5, '`bRef.current` is read during render'],
+    ]);
+  });
 });
 
 describe('changesetFindings', () => {
@@ -580,6 +890,34 @@ describe('changesetFindings', () => {
     expect(
       findingsFor({shipped: [], changesets: [changeset('chore')]}),
     ).toEqual([]);
+  });
+
+  it('advises removing only the non-shipping package when a Changeset also covers a shipping package', () => {
+    const cli = '@astryxdesign/cli';
+    const findings = changesetFindings({
+      coverage: {
+        required: new Map([
+          [
+            core,
+            new Map([['source', ['packages/core/src/Button/Button.tsx']]]),
+          ],
+        ]),
+        covered: new Set([core]),
+      },
+      changesets: [
+        {
+          file: '.changeset/multi.md',
+          text: `---\n'${core}': patch\n'${cli}': patch\n---\n\n[fix] Update button.\n\n@someone\n`,
+        },
+      ],
+    });
+    expect(findings).toHaveLength(1);
+    expect(findings[0].rule).toBe(
+      `\`[fix]\` names ${cli}, but nothing ${cli} ships changes`,
+    );
+    expect(findings[0].fix).toBe(
+      `Remove \`${cli}\` from the Changeset frontmatter. Tests, stories, fixtures, and tooling need none.`,
+    );
   });
 });
 

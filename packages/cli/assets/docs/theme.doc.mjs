@@ -22,7 +22,7 @@ export const docs = {
     'accent color',
   ],
   description:
-    'How Astryx themes work: wrap your app in a theme, and create or change one (also to make the app denser or roomier, or to change one kind of part) with `astryx experimental theme editor new <name> --like neutral`. The steps follow, then how to publish a theme so other teams can use it.',
+    'How to use and create themes: see Use a theme for applying themes, and Author a theme for creating and customizing them.',
 
   sections: [
     {
@@ -31,7 +31,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Use the experimental theme editor: `astryx experimental theme editor new <name> --like neutral`, then `editor set` / `editor how "<what you want>"`, and wire it with `astryx theme add <name>`.',
+          text: 'Make or change a theme in its theme file, never in page code. To change an installed theme, extend it (`extends` in `defineTheme`); to start a new one, `{@command theme template <path>}` writes an annotated theme file that explains every field. Build it with `{@command theme build <file>}` after every edit. Steps: {@link generic:author-a-theme}.',
         },
       ],
     },
@@ -41,7 +41,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'After each change look at it with `astryx experimental theme editor show <name> --png` (takes pictures of real components): a theme change is not done until you have looked.',
+          text: 'After each change, rebuild and look at the app in both color modes, including the states you did not write: a theme change is not done until you have looked. `{@command doctor}` checks that every setting of an added local theme shows as written.',
         },
       ],
     },
@@ -51,7 +51,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'A denser or roomier app is a theme change too, not page code: `astryx experimental theme editor set <name> spacing tight` (or `roomy`), then look again.',
+          text: 'A denser or roomier app is a theme change too, not page code: change the spacing and control-height tokens in the theme (`--spacing-*`, `--size-element-*` in `tokens`), or `padding` on a container in `components`, then rebuild and look again. See {@link generic:layout-spacing}.',
         },
       ],
     },
@@ -61,7 +61,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'A change to one kind of part (the sidebar, its selected item, the gaps in a form) is a theme change too, not props or styles on one page: `astryx experimental theme editor how "<ask>"` names the `set … --on <part>` line.',
+          text: "A change to one kind of part (the sidebar, its selected item, the gaps in a form) is a theme change too, not props or styles on one page: style that component in the theme's `components` block (`base`, a `variant:<value>`, a state such as `:hover`), then rebuild. `{@command component <Name> --detail full}` lists the public CSS vars a component reads.",
         },
       ],
     },
@@ -71,7 +71,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: '`astryx experimental theme preview app <dir>` makes a starter app that shows the theme. How to use and create themes: see Use a theme for applying themes, and Author a theme for creating and customizing them.',
+          text: 'A theme shows only inside an app. Make a React app, run `{@command init}` in it, scaffold a page with `{@command template <name> <path>}`, and wrap the page in the theme. How to use and create themes: see Use a theme for applying themes, and Author a theme for creating and customizing them.',
         },
       ],
     },

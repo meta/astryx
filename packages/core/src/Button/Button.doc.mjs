@@ -105,7 +105,7 @@ export const docs = {
     {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
-      description: 'Size variant.',
+      description: 'Size variant. Without it, takes the surrounding size (from a SizeProvider, ButtonGroup, Toolbar, or InputGroup), else md.',
       default: "'md'",
     },
     {
@@ -172,7 +172,7 @@ export const docs = {
       name: 'width',
       type: 'SizeValue',
       description:
-        "Width of the button. Numbers are treated as pixels, strings are used as-is (e.g., '100%' for a full-width button). By default the button sizes to its content, never grows past its container, and truncates its label with an ellipsis when a row is too narrow; icon-only buttons stay square.",
+        "Width of the button. Numbers are treated as pixels, strings are used as-is (e.g., '100%' for a full-width button). By default the button sizes to its content, never grows past its container, and truncates its label with an ellipsis when a row is too narrow, showing the full label in a tooltip on keyboard focus; icon-only buttons stay square.",
     },
     {
       name: 'children',
@@ -182,9 +182,9 @@ export const docs = {
     },
     {
       name: 'endContent',
-      type: 'ReactElement<IconProps> | ReactElement<BadgeProps>',
+      type: 'ReactNode',
       description:
-        'Trailing icon or badge rendered after the label. Ignored when isIconOnly is true. Color is inherited from the button variant.',
+        'Trailing content rendered after the label, typically an Icon or Badge. Ignored when isIconOnly is true. Color is inherited from the button variant.',
       slotElements: [
         {__element: 'Icon', props: {icon: 'chevronDown', size: 'sm'}},
         {__element: 'Badge', props: {label: '3'}},
@@ -193,7 +193,8 @@ export const docs = {
     {
       name: 'tooltip',
       type: 'string',
-      description: 'Tooltip text shown on hover.',
+      description:
+        'Tooltip text shown on hover. The text shows above the button; for another side, rich content, or control over when it shows, wrap the button in `Tooltip` instead (`placement`, `content`, `isOpen`).',
     },
     {
       name: 'onClick',
@@ -218,6 +219,12 @@ export const docs = {
       type: 'ComponentType',
       description:
         'Custom link component to use when href is provided (e.g. Next.js Link).',
+    },
+    {
+      name: 'ref',
+      type: 'Ref<HTMLButtonElement>',
+      description:
+        'In link mode (with `href` and not disabled) the ref receives the link element, the anchor or the link component\'s element, although the type names `HTMLButtonElement`; otherwise it receives the button.',
     },
     {
       name: 'target',
@@ -341,7 +348,7 @@ export const docsZh = {
       description: '视觉样式变体。',
       default: "'secondary'",
     },
-    {name: 'size', type: "'sm' | 'md' | 'lg'", description: '尺寸变体。', default: "'md'"},
+    {name: 'size', type: "'sm' | 'md' | 'lg'", description: '尺寸变体。未设置时使用外层尺寸（来自 SizeProvider、ButtonGroup、Toolbar 或 InputGroup），否则为 md。', default: "'md'"},
     {name: 'elevation', type: "'none' | 'low' | 'med' | 'high'", description: '浮动按钮（如 FAB）的静止阴影深度。`none` 为默认扁平按钮；在 ButtonGroup 内忽略。', default: "'none'"},
     {name: 'type', type: "'button' | 'submit' | 'reset'", description: 'HTML 按钮类型属性。', default: "'button'"},
     {name: 'name', type: 'string', description: '表单提交的 HTML name 属性。'},
@@ -354,22 +361,33 @@ export const docsZh = {
       description: '禁用按钮。使用 aria-disabled 代替原生 disabled 以保持可聚焦。',
       default: 'false',
     },
-    {name: 'icon', type: 'ReactNode', description: '图标元素。未显式指定尺寸的 Astryx Icon 在 sm/md 按钮中默认为 sm，在 lg 按钮中默认为 md。仅提供 icon 而不提供 children 时，按钮渲染为正方形的纯图标按钮。'},
-    {name: 'width', type: 'SizeValue', description: "按钮宽度。数字按像素处理，字符串按原样使用（如 '100%' 表示全宽按钮）。默认按内容自适应宽度，不会超出容器；行宽不足时标签以省略号截断；纯图标按钮保持正方形。"},
+    {name: 'icon', type: 'ReactNode', description: '图标元素。未显式指定尺寸的 Astryx Icon 在 sm/md 按钮中默认为 sm，在 lg 按钮中默认为 md。'},
+    {name: 'isIconOnly', type: 'boolean', description: '设为 true 时渲染为正方形纯图标按钮，label 用作 aria-label。需要 icon。提示：如需专用的纯图标按钮组件，请改用 \'@astryxdesign/core/IconButton\' 中的 IconButton。', default: 'false'},
+    {name: 'width', type: 'SizeValue', description: "按钮宽度。数字按像素处理，字符串按原样使用（如 '100%' 表示全宽按钮）。默认按内容自适应宽度，不会超出容器；行宽不足时标签以省略号截断，键盘聚焦时在提示中显示完整标签；纯图标按钮保持正方形。"},
     {name: 'children', type: 'ReactNode', description: '可选的可见内容覆盖；label 仍然是必需的（用于无障碍名称）。大多数情况使用 <Button label="Save" />。'},
     {
       name: 'endContent',
-      type: 'ReactElement<IconProps> | ReactElement<BadgeProps>',
+      type: 'ReactNode',
       description:
-        '标签后方渲染的尾部图标或徽章。仅接受 <Icon> 或 <Badge>。纯图标按钮时忽略。颜色继承自按钮变体。',
+        '标签后方渲染的尾部内容，通常是 <Icon> 或 <Badge>。纯图标按钮时忽略。颜色继承自按钮变体。',
     },
-    {name: 'tooltip', type: 'string', description: '悬停时显示的提示文本。'},
+    {
+      name: 'tooltip',
+      type: 'string',
+      description:
+        '悬停时显示的提示文本，显示在按钮上方。要改变位置、使用富内容或控制显示时机，请改用 `Tooltip` 包裹按钮（`placement`、`content`、`isOpen`）。',
+    },
     {name: 'onClick', type: '(e: MouseEvent) => void', description: '标准点击处理函数（从 ButtonHTMLAttributes 透传）。'},
     {
       name: 'clickAction',
       type: '(e: MouseEvent) => void | Promise<void>',
       description: '异步点击处理函数。返回的 Promise 处于 pending 状态时显示加载状态。',
     },
+    {name: 'isInterruptible', type: 'boolean', description: '在 clickAction 进行中保持按钮可点击：仍显示旋转器和 aria-busy，但按钮不禁用、操作不去重，再次点击会用新操作中断进行中的操作。', default: 'false'},
+    {name: 'href', type: 'string', description: '设置后按钮渲染为链接元素（<a> 或自定义链接组件）。目标地址遵循 Link `href` 属性所述的共享导航规则。'},
+    {name: 'as', type: 'ComponentType', description: '设置 href 时使用的自定义链接组件（如 Next.js Link）。'},
+    {name: 'target', type: 'string', description: '渲染为链接时的 HTML target 属性（如 "_blank"）。'},
+    {name: 'rel', type: 'string', description: '渲染为链接时的 HTML rel 属性（如 "noopener noreferrer"）。'},
   ],
   theming: {
     targets: [
@@ -414,22 +432,27 @@ export const docsDense = {
   propDescriptions: {
     label: 'accessible label; visible text by default, aria-label when isIconOnly',
     variant: 'visual style variant',
-    size: 'size variant',
+    size: 'size variant; else surrounding size (SizeProvider/ButtonGroup/Toolbar/InputGroup), else md',
     elevation: 'resting shadow depth for floating buttons/FABs: none|low|med|high; ignored inside ButtonGroup',
     type: 'HTML button type; defaults to "button"',
     name: 'HTML name for form submission',
-    displayName: 'HTML name for form submission',
     value: 'HTML value for form submission',
     form: 'associates button with form element by ID',
     isLoading: 'shows spinner, blocks re-activation but stays focusable (aria-disabled, not native disabled); announces via live region',
     icon: 'icon element rendered before label text; unsized Astryx Icon defaults to sm for sm/md buttons and md for lg',
     isIconOnly: 'when true, renders square icon-only button; label becomes aria-label',
-    width: "Width of button. Numbers=pixels, strings=as-is (e.g. '100%' for full-width). Default: content width, capped at the container; label truncates w/ ellipsis in a narrow row; icon-only stays square.",
+    width: "Width of button. Numbers=pixels, strings=as-is (e.g. '100%' for full-width). Default: content width, capped at the container; label truncates w/ ellipsis in a narrow row (full label in a tooltip); icon-only stays square.",
     children: 'optional visible override; label is still required for a11y. Prefer <Button label="Save" /> over using children',
-    endContent: 'trailing icon/badge after label; ignored when isIconOnly; color inherited',
-    tooltip: 'tooltip on hover',
+    endContent: 'trailing content after label (typically icon/badge); ignored when isIconOnly; color inherited',
+    tooltip:
+      'tooltip text on hover, shown above; other side, rich content or open control: wrap in Tooltip instead, without this prop (placement, content, isOpen)',
     onClick: 'standard click handler; fires before clickAction',
     clickAction: 'async click handler; shows loading while promise pending',
     isDisabled: 'disables button; uses aria-disabled instead of native disabled',
+    isInterruptible: 'keep clickable while clickAction pending: spinner + aria-busy shown, not disabled, no dedupe; re-click interrupts the in-flight action',
+    href: 'renders as a link (<a> or custom link component); destination follows the Link href navigation rule',
+    as: 'custom link component when href is set (e.g. Next.js Link)',
+    target: 'HTML target when rendered as a link (e.g. "_blank")',
+    rel: 'HTML rel when rendered as a link (e.g. "noopener noreferrer")',
   },
 };
