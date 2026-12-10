@@ -223,6 +223,27 @@ describe('useToast plain fallback', () => {
     expect(announcements.count).toBe(1);
   });
 
+  it('shows a plain toast only while its queue holds it: an ignored namesake never shows, and an overwrite replaces the old one', async () => {
+    vi.doMock('./ToastViewport', () => {
+      throw new Error('Failed to fetch dynamically imported module');
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const showToast = await renderApp();
+    const ignore = '[data-astryx-live-region], script, style';
+    showToast({body: 'First save', uniqueID: 'save', isAutoHide: false});
+    await screen.findByText('First save', {ignore});
+    showToast({
+      body: 'Ignored save',
+      uniqueID: 'save',
+      collisionBehavior: 'ignore',
+      isAutoHide: false,
+    });
+    showToast({body: 'Latest save', uniqueID: 'save', isAutoHide: false});
+    await screen.findByText('Latest save', {ignore});
+    expect(screen.queryByText('First save', {ignore})).toBeNull();
+    expect(screen.queryByText('Ignored save', {ignore})).toBeNull();
+  });
+
   it('hides an auto-hiding plain toast after its duration and reports onHide auto', async () => {
     vi.doMock('./ToastViewport', () => {
       throw new Error('Failed to fetch dynamically imported module');
