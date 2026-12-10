@@ -469,9 +469,10 @@ function inheritedDefaultRule(selector, {name, inherited, value}, indent) {
  * where a stylesheet declares `color-scheme`. Without one, every lowered
  * value holds both sides and is invalid. The probe reads as both sides only
  * when lowering happened; then, where no switch is defined, the body's
- * children and each theme root get the light switches, and the body's
- * children declare each listed default again where they inherit it
- * unchanged. A page that declares a scheme defines the switches, so none of
+ * children and each theme root get the light switches. Under a theme on
+ * `html`, the body's children declare each listed default again where they
+ * inherit it unchanged. A page with no theme on `html` keeps the defaults it
+ * inherits, so a default never lands without the defaults it pairs with. A page that declares a scheme defines the switches, so none of
  * this applies. A theme declares its own scheme-dependent tokens again
  * (generateLoweredSchemeCSS, packages/core/src/theme/generateThemeRules.ts).
  * A graph-based build that compiles only some of Core's defaults (`strict`
@@ -499,7 +500,11 @@ function coreLoweredSchemeRules(css, tokens, {strict = true} = {}) {
   const redeclared = tokens
     .filter(matches)
     .map(token =>
-      inheritedDefaultRule(':where(html) > body > *', token, '    '),
+      inheritedDefaultRule(
+        ':where(html[data-astryx-theme]) > body > *',
+        token,
+        '    ',
+      ),
     )
     .join('');
   return (

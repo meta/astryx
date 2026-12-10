@@ -362,27 +362,29 @@ var(--text-body-leading)` for its own theme (`component:Theme` FR1), so text
   dark switches only where a stylesheet declares `color-scheme`, so on a page
   with no scheme every lowered value is invalid. Core's stylesheet, prebuilt
   or compiled from source by any `@astryxdesign/build` integration, declares
-  a probe token whose lowered value holds both sides. Only then, and only where no switch is defined, the rules
-  below apply. The body's children and each theme root get the light
-  switches. The theme compiler, which runtime Theme and the theme build
-  share (`generateLoweredSchemeCSS`), declares each theme's scheme-dependent
-  root tokens again on the body's children. Core's stylesheet declares its
-  listed defaults again there (`theme/loweredSchemeCoreTokens.json`, which a
-  script generates: the scheme-dependent defaults that not every first-party
-  theme names), each only where the body's children inherit Core's own lowered
-  default unchanged, so a value the page, a family or another theme sets is
-  kept. A scheme on `html` or `body`, from `reset.css` or the page's own CSS
-  in any layer, defines the switches, so that page renders as it does
+  a probe token whose lowered value holds both sides. Only then, and only
+  where no switch is defined, the rules below apply. The body's children and
+  each theme root get the light switches. The theme compiler, which runtime
+  Theme and the theme build share (`generateLoweredSchemeCSS`), declares
+  each theme's scheme-dependent root tokens again on the body's children.
+  Under a theme on `html`, Core's stylesheet declares its listed defaults
+  again there (`theme/loweredSchemeCoreTokens.json`, which a script
+  generates: the scheme-dependent defaults that not every first-party theme
+  names), each only where the body's children inherit Core's own lowered
+  default unchanged, so a listed default the page, a family or another theme
+  sets is kept. A scheme on `html` or `body`, from `reset.css` or the page's
+  own CSS in any layer, defines the switches, so that page renders as it does
   without these rules. These rules make `--lightningcss-light` and
   `--lightningcss-dark`, the switch names Lightning CSS reads, public custom
   properties of `astryx.css`. No rule declares `color-scheme`, and an
-  unlowered page is unchanged. INV23 gap: a family build, a theme on a
-  wrapper read from a portal outside it, a page with only Core's
-  stylesheet, a theme on `html` that a page overrides on `:root`, the focus
-  ring under a theme that sets its accent, a dark scheme the page sets on an
-  element below `body` in a layer before `astryx-base`, and browsers without
-  container style queries on custom properties (Safari before 18, Firefox
-  before 151) keep the invalid values.
+  unlowered page is unchanged. INV23 gap: a token a page overrides on `:root`
+  under a theme on `html` takes the theme's value on the body's children
+  instead of the page's. A family build, a theme on a wrapper read from a
+  portal outside it, a page with no theme on `html`, the focus ring under a
+  theme that sets its accent, a dark scheme the page sets on an element below
+  `body` in a layer before `astryx-base`, and browsers without container
+  style queries on custom properties (Safari before 18, Firefox before 151)
+  keep the invalid values.
 
 This record does not own:
 
