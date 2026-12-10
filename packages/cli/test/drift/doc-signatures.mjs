@@ -145,9 +145,11 @@ export async function signatureFindings() {
   const checker = program.getTypeChecker();
   /** @param {any} decl */
   const inPackage = decl =>
-    decl
-      .getSourceFile()
-      .fileName.startsWith(`${path.join(REPO, 'packages')}${path.sep}`);
+    path
+      .relative(REPO, decl.getSourceFile().fileName)
+      .split(path.sep)
+      .join('/')
+      .startsWith('packages/');
   const findings = [];
   for (const d of docs) {
     const sf = program.getSourceFile(d.probe);
@@ -173,6 +175,7 @@ export async function signatureFindings() {
     }
     // An overloaded export is held to the overload its doc describes best,
     // and a documented param is in the code when any overload has it.
+    // Returns are held to the kept overload alone.
     const perSig = sigs.map((/** @type {any} */ sig) =>
       compareSignature(d, sig, decl, checker, inPackage),
     );
@@ -180,6 +183,7 @@ export async function signatureFindings() {
     for (const [issue, detail] of best) {
       const elsewhere =
         issue === 'not_in_code' &&
+        detail.startsWith('documented param ') &&
         perSig.some(found => !found.some(f => f[1] === detail));
       if (!elsewhere) add(issue, detail);
     }
