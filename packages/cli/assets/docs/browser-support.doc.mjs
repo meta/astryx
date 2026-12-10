@@ -49,7 +49,7 @@ export const docs = {
               'Tier 2: Functional',
               'Baseline − 2 years (2024)',
               'Chrome 123+, Edge 123+, Safari 17.5+, Firefox 125+',
-              'Components open, dismiss, and are fully usable. Anchor positioning is missing, so layered surfaces (tooltips, menus, popovers) may not be positioned next to their trigger. Firefox before 146 also lacks `@scope`, so the theme\'s token, component and adaptation rules do not apply there: components render with Core\'s default tokens instead of the theme.',
+              "Components open, dismiss, and work. Anchor positioning is missing, so layered surfaces (tooltips, menus, popovers) may not be positioned next to their trigger. Firefox 125–145 is a reduced fallback: it lacks `@scope`, so components keep Core's default tokens, with their text contrast, and lose the product's theme, its component overrides and its adaptations.",
             ],
             [
               'Tier 3: Below Tier 2',
@@ -58,6 +58,10 @@ export const docs = {
               'Best-effort. The only guarantee is "does not crash." `light-dark()` or `@scope` is unavailable, so theme colors and theme component overrides may fall back to defaults.',
             ],
           ],
+        },
+        {
+          type: 'prose',
+          text: 'Versions are the first release with each feature in MDN browser-compat-data, read on 2026-12-09.',
         },
       ],
     },
@@ -89,8 +93,8 @@ export const docs = {
             ],
             [
               'CSS `@scope`',
-              'Scopes a theme stylesheet\'s token, component override and adaptation rules to the `Theme` component that renders it. Without it, none of those rules applies.',
-              'Chrome 118, Safari 17.4, Firefox 146: later than the Tier 2 floor in Firefox only.',
+              "Scopes a theme stylesheet's token, component override and adaptation rules to the `Theme` component that renders it. Without it, none of those rules applies.",
+              "Chrome 118, Safari 17.4, Firefox 146: later than the Tier 2 floor in Firefox only. Safari 26.0–26.3 apply no `@scope` rule to `<input>` or `<textarea>` (fixed in 26.4), and Safari before 27 none to slotted shadow-tree elements, so a theme's overrides on those elements are lost there.",
             ],
           ],
         },
@@ -137,7 +141,7 @@ export const docs = {
           items: [
             'Components never throw on missing platform APIs. Where a browser lacks the `Popover` API, layers fall back to plain visibility instead of crashing.',
             'Tier 1 and Tier 2 are officially supported and tested.',
-            'Non-layered components render correctly down to Tier 2, with Core\'s default tokens in place of the theme in Firefox before 146.',
+            "Non-layered components render correctly down to Tier 2. In Firefox 125–145 they render with Core's default tokens in place of the theme.",
           ],
         },
         {
