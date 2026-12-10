@@ -142,7 +142,8 @@ export function namedByEveryTheme() {
     const manifest = path.join(THEMES, name, 'package.json');
     const src = path.join(THEMES, name, 'src');
     if (!fs.existsSync(manifest) || !fs.existsSync(src)) continue;
-    if (JSON.parse(fs.readFileSync(manifest, 'utf8')).private === true) continue;
+    if (JSON.parse(fs.readFileSync(manifest, 'utf8')).private === true)
+      continue;
     const names = new Set();
     for (const file of sourceFiles(src)) {
       for (const match of fs
@@ -235,8 +236,16 @@ export function renderLoweredSchemeCoreTokens(tokens) {
   return `[\n${rows.join(',\n')}\n]\n`;
 }
 
-function main() {
-  const text = renderLoweredSchemeCoreTokens(loweredSchemeCoreTokens());
+async function main() {
+  // Written as Prettier formats it, so the format check and this check agree.
+  const prettier = await import('prettier');
+  const text = await prettier.format(
+    renderLoweredSchemeCoreTokens(loweredSchemeCoreTokens()),
+    {
+      ...(await prettier.resolveConfig(OUTPUT)),
+      filepath: OUTPUT,
+    },
+  );
   if (process.argv.includes('--check')) {
     const current = fs.existsSync(OUTPUT)
       ? fs.readFileSync(OUTPUT, 'utf8')
@@ -254,4 +263,4 @@ function main() {
   console.log(`Wrote ${path.relative(ROOT, OUTPUT)}.`);
 }
 
-if (fileURLToPath(import.meta.url) === process.argv[1]) main();
+if (fileURLToPath(import.meta.url) === process.argv[1]) await main();

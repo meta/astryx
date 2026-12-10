@@ -23,24 +23,25 @@ function isSwizzledSource(filePath: string, memo: Map<string, boolean>) {
 
 // The CommonJS relation keying every stylesheet build shares, loaded on first
 // use from beside babel.js like the marker reader.
-type CoreTrailerFrom = (cwd: string, css: string) => string;
-let coreTrailerReader: CoreTrailerFrom | undefined;
-/** Core's lowered-scheme rules for the app at `cwd` (source-stylesheet.js). */
-function coreTrailerFrom(cwd: string, css: string): string {
-  coreTrailerReader ??= (
-    createRequire(import.meta.url)('./source-stylesheet.js') as {
-      coreTrailerFrom: CoreTrailerFrom;
-    }
-  ).coreTrailerFrom;
-  return coreTrailerReader(cwd, css);
-}
-
 let relationKeyer: typeof import('./keyed-relations.js') | undefined;
 function keyRelations(rules: unknown[]): unknown[] {
   relationKeyer ??= createRequire(import.meta.url)(
     path.resolve(__dirname, 'keyed-relations.js'),
   ) as typeof import('./keyed-relations.js');
   return relationKeyer.keyRelations(rules);
+}
+
+// Core's lowered-scheme rules, from the source build's CommonJS module beside
+// babel.js, loaded on first use like the marker reader.
+type CoreTrailerFrom = (cwd: string, css: string) => string;
+let coreTrailerReader: CoreTrailerFrom | undefined;
+function coreTrailerFrom(cwd: string, css: string): string {
+  coreTrailerReader ??= (
+    createRequire(import.meta.url)(
+      path.resolve(__dirname, 'source-stylesheet.js'),
+    ) as {coreTrailerFrom: CoreTrailerFrom}
+  ).coreTrailerFrom;
+  return coreTrailerReader(cwd, css);
 }
 
 const LIBRARY_PATTERN = 'node_modules/@astryxdesign/';
