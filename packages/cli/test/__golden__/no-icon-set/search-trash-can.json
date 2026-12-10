@@ -3,7 +3,7 @@
   "type": "search",
   "data": {
     "query": "trash can",
-    "matchCount": 3,
+    "matchCount": "<count>",
     "results": [
       {
         "domain": "component",

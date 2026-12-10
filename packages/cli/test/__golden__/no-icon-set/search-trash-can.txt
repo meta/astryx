@@ -1,4 +1,4 @@
-Results for "trash can" (3)
+Results for "trash can" (<count>)
 name:        Icon
 domain:      component
 package:     @astryxdesign/core

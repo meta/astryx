@@ -436,51 +436,107 @@ export async function cliRun(args, cwd) {
 }
 
 /**
+ * What a search's match count becomes in a golden. The count grows whenever
+ * a stable doc gains a query's word, so a golden cannot hold it. Each test
+ * checks it instead: against the search's whole match list, and, with an
+ * icon set, against the same search with no icon set. The shown results stay
+ * in the golden, so a doc that enters a query's first 20 results still
+ * changes that query's golden.
+ */
+export const COUNT = '<count>';
+
+/** A `--limit` above any catalog's size: the whole match list in one read. */
+export const ALL_RESULTS = '100000';
+
+/**
  * The arguments of `astryx search <query>`, for JSON or for text.
  * @param {string} query
  * @param {boolean} json
+ * @param {string} [limit] the `--limit` value; omit for the default
  */
-export function searchArgs(query, json) {
-  return ['search', ...query.split(' '), ...(json ? ['--json'] : [])];
+export function searchArgs(query, json, limit) {
+  return [
+    'search',
+    ...query.split(' '),
+    ...(limit ? ['--limit', limit] : []),
+    ...(json ? ['--json'] : []),
+  ];
 }
 
 /**
- * `astryx search` as a golden: the count, and each result's identity and
- * order, with the sentences that name an experimental surface (the stable
- * icons topic names "the icon set" a theme swaps). No result is experimental,
- * an icon, or an icon definition.
+ * Every search that {@link searchGolden} runs for a query, in its order.
+ * @param {string} query
+ */
+export function searchInvocations(query) {
+  return [
+    searchArgs(query, true),
+    searchArgs(query, false),
+    searchArgs(query, true, ALL_RESULTS),
+  ];
+}
+
+/**
+ * The one stable addition FR18 makes: the field reference's `stability`
+ * field, named by its value. Main has no such field; nothing else may be
+ * added.
+ * @param {any[]} results
+ */
+function withoutStableAddition(results) {
+  return results.filter(result => !isStableAddition(result));
+}
+
+/**
+ * Check that a search result is stable: it is not experimental, an icon, or
+ * an icon definition.
+ * @param {any} result
+ */
+function expectStableResult(result) {
+  // The shareable-page guides are FR27's named search exception.
+  if (SHAREABLE_PAGE_GUIDES.has(result.name)) return;
+  expect(result).not.toHaveProperty('stability');
+  expect(['icon', 'icon-set', 'icon-definition']).not.toContain(result.domain);
+  expect(
+    [result.name, result.command, result.route, result.parent].join(' '),
+  ).not.toMatch(/experimental|icon-definitions|icon-sets?\b/u);
+}
+
+/**
+ * `astryx search` as a golden: each shown result's identity and order, with
+ * the sentences that name an experimental surface (the stable icons topic
+ * names "the icon set" a theme swaps), and {@link COUNT} for the count.
+ * Every match, shown or not, is checked: no match is experimental, an icon,
+ * or an icon definition, and the count is the number of matches. `count`
+ * returns the count, so a test can compare it with the same search in
+ * another project.
  * @param {string} query
  * @param {string} cwd
  * @param {typeof cliRun} [run] how the CLI runs: in this process by default
  */
 export async function searchGolden(query, cwd, run = cliRun) {
-  const json = await run(searchArgs(query, true), cwd);
+  const [jsonArgs, textArgs, allArgs] = searchInvocations(query);
+  const json = await run(jsonArgs, cwd);
   expect(json.status).toBe(0);
   const body = JSON.parse(json.stdout);
-  // The one stable addition FR18 makes: the field reference's `stability`
-  // field, named by its value. Main has no such field; nothing else may be
-  // added.
-  const added = body.data.results.filter(isStableAddition);
-  body.data.results = body.data.results.filter(
-    (/** @type {any} */ result) => !isStableAddition(result),
+  const all = await run(allArgs, cwd);
+  expect(all.status).toBe(0);
+  const every = JSON.parse(all.stdout).data;
+  // The whole match list: as many results as the count, the shown results
+  // first, in the same order.
+  expect(every.results).toHaveLength(every.matchCount);
+  expect(body.data.matchCount).toBe(every.matchCount);
+  expect(every.results.slice(0, body.data.results.length)).toEqual(
+    body.data.results,
   );
-  body.data.matchCount -= added.length;
-  for (const result of body.data.results) {
-    // The shareable-page guides are FR27's named search exception.
-    if (SHAREABLE_PAGE_GUIDES.has(result.name)) continue;
-    expect(result).not.toHaveProperty('stability');
-    expect(['icon', 'icon-set', 'icon-definition']).not.toContain(
-      result.domain,
-    );
-    expect(
-      [result.name, result.command, result.route, result.parent].join(' '),
-    ).not.toMatch(/experimental|icon-definitions|icon-sets?\b/u);
-  }
+  const matches = withoutStableAddition(every.results);
+  matches.forEach(expectStableResult);
+  const count = matches.length;
+  body.data.results = withoutStableAddition(body.data.results);
+  body.data.matchCount = COUNT;
   body.data.results = body.data.results.map((/** @type {any} */ result) => ({
     ...skeleton(result),
     mentions: leakMentions(result),
   }));
-  const text = await run(searchArgs(query, false), cwd);
+  const text = await run(textArgs, cwd);
   // The same addition left out of the text: its block, and its count.
   const blocks = text.stdout
     .split('\n\n')
@@ -491,17 +547,19 @@ export async function searchGolden(query, cwd, run = cliRun) {
           /^section: +authored-doc-graph-fields$/mu.test(block)
         ),
     );
+  const heading = /^(Results for .*\()(\d+)((?: of (\d+))?\))$/mu;
+  const [, , shown, , total] = heading.exec(text.stdout) ?? [];
+  // The text states the count that the JSON states.
+  expect(Number(total ?? shown)).toBe(every.matchCount);
   return {
     json: asGolden(body),
-    // Each result's identity lines and the count; descriptions are prose.
+    // Each result's identity lines; descriptions are prose.
     text: blocks
       .join('\n\n')
-      .replace(
-        /^(Results for .*\()(\d+)((?: of (\d+))?\))$/mu,
-        (_, head, shown, tail, total) =>
-          total
-            ? `${head}${Number(shown)}${tail.replace(total, String(Number(total) - added.length))}`
-            : `${head}${Number(shown) - added.length}${tail}`,
+      .replace(heading, (_, head, shownCount, tail, totalCount) =>
+        totalCount
+          ? `${head}${shownCount}${tail.replace(totalCount, COUNT)}`
+          : `${head}${COUNT}${tail}`,
       )
       .split('\n')
       .filter(line =>
@@ -510,6 +568,7 @@ export async function searchGolden(query, cwd, run = cliRun) {
         ),
       )
       .join('\n'),
+    count,
   };
 }
 
