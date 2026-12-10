@@ -145,6 +145,10 @@ Consumer migration instructions belong in consumer docs and release notes.
   `MonthPane`, one month's grid, and `monthGridKeyTarget` and
   `useMonthGridFocus`, its keys and its focus, with their types. Both calendars
   render this one grid (PR2, AR8).
+- `DateInput/useBrowsedMonth.ts`, the month a touch sheet shows: the opening
+  month until the person moves it, kept within `min` and `max` during render.
+  DateInput's and DateTimeInput's sheets both keep their browsed month through
+  it (FR5, FR22).
 - `DateInput/useOwnScrollGesture.ts`, which keeps a finger that lands on a
   sheet wheel, the month scroller or the month pager off the sheet's pull. It
   builds on none of the shared touch modules
