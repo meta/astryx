@@ -1542,14 +1542,110 @@
   "visualization/references": {
     "type": "docs.node",
     "children": [
-      "visualization/references/references-about"
+      "visualization/references/chart-categorical-colors",
+      "visualization/references/chart-sequential-colors",
+      "visualization/references/chart-reference-colors",
+      "visualization/references/chart-semantic-colors",
+      "visualization/references/chart-diverging-colors",
+      "visualization/references/chart-spectrum-colors",
+      "visualization/references/chart-surface-tokens",
+      "visualization/references/chart-typography-tokens",
+      "visualization/references/chart-axes-and-gridlines-tokens",
+      "visualization/references/chart-marks-tokens",
+      "visualization/references/chart-legends-tokens",
+      "visualization/references/chart-tooltips-tokens",
+      "visualization/references/chart-annotations-tokens"
     ],
     "mentions": []
   },
-  "visualization/references/references-about": {
+  "visualization/references/chart-annotations-tokens": {
     "type": "docs.detail",
     "sections": [
-      "references-about"
+      "annotations"
+    ],
+    "mentions": []
+  },
+  "visualization/references/chart-axes-and-gridlines-tokens": {
+    "type": "docs.detail",
+    "sections": [
+      "axes-and-gridlines"
+    ],
+    "mentions": []
+  },
+  "visualization/references/chart-categorical-colors": {
+    "type": "docs.detail",
+    "sections": [
+      "categorical"
+    ],
+    "mentions": []
+  },
+  "visualization/references/chart-diverging-colors": {
+    "type": "docs.detail",
+    "sections": [
+      "diverging"
+    ],
+    "mentions": []
+  },
+  "visualization/references/chart-legends-tokens": {
+    "type": "docs.detail",
+    "sections": [
+      "legends"
+    ],
+    "mentions": []
+  },
+  "visualization/references/chart-marks-tokens": {
+    "type": "docs.detail",
+    "sections": [
+      "chart-marks"
+    ],
+    "mentions": []
+  },
+  "visualization/references/chart-reference-colors": {
+    "type": "docs.detail",
+    "sections": [
+      "reference"
+    ],
+    "mentions": []
+  },
+  "visualization/references/chart-semantic-colors": {
+    "type": "docs.detail",
+    "sections": [
+      "semantic"
+    ],
+    "mentions": []
+  },
+  "visualization/references/chart-sequential-colors": {
+    "type": "docs.detail",
+    "sections": [
+      "sequential"
+    ],
+    "mentions": []
+  },
+  "visualization/references/chart-spectrum-colors": {
+    "type": "docs.detail",
+    "sections": [
+      "spectrum"
+    ],
+    "mentions": []
+  },
+  "visualization/references/chart-surface-tokens": {
+    "type": "docs.detail",
+    "sections": [
+      "chart-surface"
+    ],
+    "mentions": []
+  },
+  "visualization/references/chart-tooltips-tokens": {
+    "type": "docs.detail",
+    "sections": [
+      "tooltips"
+    ],
+    "mentions": []
+  },
+  "visualization/references/chart-typography-tokens": {
+    "type": "docs.detail",
+    "sections": [
+      "typography"
     ],
     "mentions": []
   },

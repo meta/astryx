@@ -165,6 +165,44 @@ describe('route resolution', () => {
     );
   });
 
+  it('shows the References guides on its page, with each guide slug redirecting into it', () => {
+    const page = pageBySlug.get('visualization-references');
+    const guides = [
+      ['chart-categorical-colors', 'Categorical'],
+      ['chart-sequential-colors', 'Sequential'],
+      ['chart-reference-colors', 'Reference'],
+      ['chart-semantic-colors', 'Semantic'],
+      ['chart-diverging-colors', 'Diverging'],
+      ['chart-spectrum-colors', 'Spectrum'],
+      ['chart-surface-tokens', 'Chart surface'],
+      ['chart-typography-tokens', 'Typography'],
+      ['chart-axes-and-gridlines-tokens', 'Axes and gridlines'],
+      ['chart-marks-tokens', 'Chart marks'],
+      ['chart-legends-tokens', 'Legends'],
+      ['chart-tooltips-tokens', 'Tooltips'],
+      ['chart-annotations-tokens', 'Annotations'],
+    ];
+    // The page opens with its first guide; the namespace has no intro, and
+    // the placeholder guide is gone.
+    expect(page?.sections.map(section => section.title)).toEqual(
+      guides.map(([, title]) => title),
+    );
+    const ids = buildOutline(page?.sections ?? []).sectionIds;
+    for (const [guide, title] of guides) {
+      const anchor = title
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+      expect(ids).toContain(anchor);
+      expect(docRedirects[`visualization-references-${guide}`]).toBe(
+        `/docs/visualization-references#${anchor}`,
+      );
+    }
+    expect(docRedirects['visualization-references-references-about']).toBe(
+      undefined,
+    );
+  });
+
   it('opens the data-colors guide on the Foundations page, from its old slug too', () => {
     const foundations = pageBySlug.get('visualization-foundations');
     expect(foundations?.sections.map(section => section.title)).toContain(

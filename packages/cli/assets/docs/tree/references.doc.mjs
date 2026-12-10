@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file `astryx docs visualization/references`: token and API reference for charts.
+ * @file `astryx docs visualization/references`: Astryx tokens for chart styling.
  */
 
 /** @type {import('@astryxdesign/cli/authoring').NamespaceDoc} */
@@ -10,7 +10,9 @@ export const docs = {
   name: 'references',
   placement: {parent: 'namespace:visualization', slot: 'guides', order: 50},
   title: 'References',
-  summary: 'Token and API reference for charts.',
+  summary:
+    'Astryx tokens for chart styling. See Foundations for guidance on choosing and using chart colors.',
+  keywords: ['chart tokens', 'data visualization tokens', 'chart styling'],
   slots: {
     guides: {title: 'Guides', accepts: {kinds: ['generic']}},
   },
