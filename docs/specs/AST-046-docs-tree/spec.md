@@ -415,7 +415,9 @@ skill `<name>`: <description> Read it with `astryx docs skills/<name>`.``,
     cannot read a file's pixel size, when a file is animated, when an `@2x`
     file has an odd dimension, when `src` and `darkSrc` differ in density
     marker or pixel size, and when a file in the docs image folder is one no
-    image names.
+    image names. That last check passes over a file whose name is exactly one
+    the repository's root `.gitignore` lists, such as `.DS_Store`; every other
+    file in the folder, dotfiles included, is checked.
   - **Where.** Only `sections[].content` holds an image block, and only an
     item of a `do` or `dont` list in it holds an item image. A table cell, a
     caption, a typed doc's `notes`, a component doc, and a namespace doc's
