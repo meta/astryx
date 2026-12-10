@@ -61,7 +61,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'The sample sets a section `id`, so `package.json` needs the CLI peer `"@astryxdesign/cli": ">=0.6.4"`. Published 0.6.3 and earlier reject `id` and hide every doc topic your package ships, and `integration verify` fails without that peer; see {@link generic:versioning}.',
+          text: 'The sample sets a section `id` and writes a `{@@pm …}` doc token, so `package.json` needs the CLI peer `"@astryxdesign/cli": ">=0.7.4"`. Published 0.6.3 and earlier reject `id` and hide every doc topic your package ships, and releases before 0.7.4 print doc tokens as written. `integration verify` fails without the peer and warns when the peer is too low for the tokens; see {@link generic:versioning}.',
         },
         {
           type: 'list',

@@ -29,7 +29,7 @@ const anatomy = [
     name: 'Code block',
     required: false,
     description:
-      'Fenced code block; long lines wrap rather than scroll sideways. A custom code renderer replaces the default part.',
+      'Fenced code block; long lines wrap rather than scroll sideways. A fence that shows a language label and has 10 or more lines gets a collapse toggle in its header; it starts expanded. A custom code renderer replaces the default part.',
   },
   {
     name: 'Blockquote',
@@ -238,6 +238,18 @@ export const docs = {
       },
     ],
   },
+  components: [
+    {
+      name: "MarkdownPluginNodeRenderer",
+      displayName: "Markdown Plugin Node Renderer",
+      description:
+        "Renders one parsed extension node exactly as Markdown renders it, with no element of its own; import it from `@astryxdesign/core/Markdown/plugin-renderer`. When no plugin renders the node, it shows the node source, or its plugin text for a node with no source.",
+      props: [
+        {name: "plugins", type: "ReadonlyArray<MarkdownPluginEntry>", description: "The plugins the node was parsed with, as passed to Markdown.", required: true},
+        {name: "node", type: "MarkdownExtensionNode", description: "One extension node from a parse with those plugins.", required: true},
+      ],
+    },
+  ],
   usage: {
     anatomy,
     description:

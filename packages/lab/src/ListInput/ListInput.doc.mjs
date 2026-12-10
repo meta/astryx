@@ -653,7 +653,8 @@ export const docsDense = {
       'Per-field resolver; complete status plus tooltip variant are forwarded to the rendered input.',
     reorderable:
       "createReorderable object keyed by getItemKey: core List's reorder handle at each record's end (after Remove), revealed on hover/focus, shown on touch: hold then drag (touch), drag (mouse), activate for reorder mode then arrows (keys), with a hint showing the moves and Done; the record dims while a copy follows and a line marks the drop, the other records stay still; each move goes to the object's onReorder({key, to}); its isReorderable keeps a record in place; handles stay focusable but inert while disabled or loading.",
-    isDisabled: 'Disables collection, actions, and rendered inputs.',
+    isDisabled:
+      'Disables collection + built-in actions; passes isDisabled to renderers (forward it to the input).',
     isLoading: 'Marks busy and prevents changes.',
     maxItems: 'Makes Add unavailable at the limit.',
     isLabelHidden: 'Visually hides label only.',

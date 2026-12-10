@@ -223,7 +223,7 @@ export const docs = {
     {
       name: 'density',
       type: "'compact' | 'balanced' | 'spacious'",
-      description: 'Row density controlling cell padding and font size.',
+      description: 'Row density controlling cell padding. The font size is the same at every density.',
       default: "'balanced'",
     },
     {
@@ -257,8 +257,8 @@ export const docs = {
       name: 'textOverflow',
       type: "'wrap' | 'truncate'",
       description:
-        "How cell text behaves when it exceeds the column width. 'wrap' lets text wrap and the row grow taller; 'truncate' clips with an ellipsis (default-rendered cells show a tooltip on hover when truncated). Header cells follow the same mode: under 'wrap' a long heading wraps in a data-driven table, and in children mode its column grows to keep it on one line. When you pass `columns`, a data-driven table sizes them from their definitions, not their content, so under 'wrap' a token longer than its column, such as a code identifier or a URL, breaks inside the token where the line ends. To keep such tokens whole, give that column a floor that fits them, or compose the table in children mode, whose columns follow their content.",
-      default: "'wrap'",
+        "How cell text behaves when it exceeds the column width. 'wrap' lets text wrap and the row grow taller; 'truncate' clips with an ellipsis (default-rendered cells show a tooltip on hover when truncated). Header cells follow the same mode: under 'wrap' a long heading wraps in a data-driven table, and in children mode its column grows to keep it on one line. When you pass `columns`, a data-driven table sizes them from their definitions, not their content, so under 'wrap' a token longer than its column, such as a code identifier or a URL, breaks inside the token where the line ends. To keep such tokens whole, give that column a floor that fits them, or compose the table in children mode, whose columns follow their content. When textOverflow is not set and the table is windowed, or has a columns virtualization capability, cells truncate; a rows capability that falls back to full rendering still wraps.",
+      default: "'wrap'; 'truncate' when windowed or with a columns capability",
     },
     {
       name: 'virtualization',
@@ -291,6 +291,12 @@ export const docs = {
       description:
         'Content that shows when data is an empty array, for example an EmptyState that says no rows match the filters. It renders in one row across all columns. Omit it for a compact "No data" EmptyState. Pass false for an empty body. Table does not know why data is empty: choose the content from your own state, for example "No results" when filters are active and "No users yet" when they are not.',
       default: '<EmptyState title="No data" isCompact />',
+    },
+    {
+      name: 'scrollWrapper',
+      type: 'ComponentType<{children: ReactNode, htmlProps?: HTMLAttributes<HTMLDivElement> & {ref?: Ref<HTMLDivElement>}, xstyle?: StyleXStyles[], beforeTable?: ReactNode, afterTable?: ReactNode}>',
+      description:
+        "Replaces the horizontal scroll container that Table renders around the <table>, inside the plugin layer, so plugin chrome (pagination, toolbars) stays outside the scrolled area. It must spread htmlProps (with its ref) and apply xstyle on its scroll element, so plugins can attach refs and scroll listeners. It also receives the plugins' beforeTable and afterTable chrome.",
     },
     {
       name: 'children',
@@ -508,7 +514,7 @@ export const docsZh = {
 /** @type {import('@astryxdesign/cli/authoring').ComponentTranslationDoc} */
 export const docsDense = {
   description:
-    'Data-driven table w/ rich cell content via renderCell. Compose cells w/ Text, StatusDot, Avatar, layout primitives. BaseTable provides unstyled structural core w/ composable plugin pipeline.',
+    'Data-driven table w/ rich cell content via renderCell. Compose cells w/ Text, StatusDot, Avatar, layout primitives. Plugins compose through the plugins prop.',
   usage: {
     description:
       'Table displays structured data in rows and columns with consistent dimensionality. It supports rich cell content, sorting, selection, pagination, and column management through a composable plugin system. Use Table for data sets with uniform structure; for simpler or inconsistent data, consider a list or card layout instead.',

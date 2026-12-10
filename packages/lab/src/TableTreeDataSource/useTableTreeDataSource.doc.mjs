@@ -10,60 +10,60 @@ export default {
   relatedHooks: ['useTableTreeData', 'useTableTreeState'],
   params: [
     {
-      name: 'data',
+      name: 'config.data',
       type: 'T[]',
       description:
         'The root rows. A row can carry its children already, under childrenKey; such a row loads nothing.',
       required: true,
     },
     {
-      name: 'idKey',
+      name: 'config.idKey',
       type: '(keyof T & string) | ((item: T) => string | number)',
       description: 'The row id: a property name, or a function.',
       required: true,
     },
     {
-      name: 'isItemExpandable',
+      name: 'config.isItemExpandable',
       type: '(item: T) => boolean',
       description:
         'Whether a row without loaded children shows an expander, for example a folder. After its children load, a row shows an expander only when it has children. Define it outside the component, or memoize it, so the tree is not flattened again on each render.',
       required: true,
     },
     {
-      name: 'loadChildren',
+      name: 'config.loadChildren',
       type: '(item: T, options: {signal: AbortSignal}) => Promise<T[]>',
       description:
         'Fetches the children of one row when it expands. Pass the signal to your fetch call: it aborts when the row collapses, when resetKey changes, or when the component that calls the hook unmounts. A hidden Activity aborts it too, and the row loads again when the table shows again.',
       required: true,
     },
     {
-      name: 'resetKey',
+      name: 'config.resetKey',
       type: 'unknown',
       description:
         'Any value, compared with Object.is. When it changes, the hook forgets the loaded children and collapses every row. Pass a string or a stable object rather than a new array on each render.',
     },
     {
-      name: 'loadingLabel',
+      name: 'config.loadingLabel',
       type: 'string',
       description:
         'Shown in the loading row, and announced to assistive technology each time a visible row starts to load. Write it in the language of your application.',
       required: true,
     },
     {
-      name: 'errorLabel',
+      name: 'config.errorLabel',
       type: 'string',
       description:
         'Shown in the error row, and announced to assistive technology each time the load of a visible row fails.',
       required: true,
     },
     {
-      name: 'retryLabel',
+      name: 'config.retryLabel',
       type: 'string',
       description: 'The label of the button that loads the children again.',
       required: true,
     },
     {
-      name: 'childrenKey, sortSiblings, indent, treeColumnKey',
+      name: 'config.childrenKey, config.sortSiblings, config.indent, config.treeColumnKey',
       type: 'UseTableTreeStateConfig<T>',
       description:
         'Passed to useTableTreeState unchanged. A retry looks for the expand button in the treeColumnKey column first.',
