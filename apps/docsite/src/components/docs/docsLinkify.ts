@@ -2,8 +2,7 @@
 
 /**
  * Auto-links bare component and hook names in authored `.doc.mjs` prose to
- * their doc pages, reusing the changelog's `linkifyComponents` so both surfaces
- * share one linkifier and one mental model. Runs on the server, before the
+ * their doc pages with `linkifyComponents`. Runs on the server, before the
  * sections reach renderInlineMarkdown, so nothing extra ships to the client.
  *
  * Labels are emitted as code spans, giving the monospace API references the

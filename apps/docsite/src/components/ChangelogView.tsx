@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @input The changelog's packages, and one page of a package's release notes.
+ * @input The changelog's packages, one page of a package's release notes, and
+ *   the component names those notes link.
  * @output The changelog frame (title and package tabs) and the release notes
  *   with their page navigation.
  * @position Client parts of the docsite changelog routes.
@@ -9,7 +10,7 @@
 
 'use client';
 
-import type {ComponentProps, ReactNode} from 'react';
+import {useMemo, type ComponentProps, type ReactNode} from 'react';
 import Link from 'next/link';
 import {usePathname} from 'next/navigation';
 import * as stylex from '@stylexjs/stylex';
@@ -28,6 +29,7 @@ import {
   type ChangelogPackage,
 } from '../lib/changelogPages';
 import {CHANGELOG_PAGE_TITLE} from '../lib/pageTitles';
+import {createChangelogComponentLinks} from './changelogComponentLinks';
 
 const styles = stylex.create({
   section: {
@@ -137,6 +139,8 @@ export function ChangelogFrame({
 interface ChangelogNotesProps {
   /** The page's releases, ready for the Markdown renderer. */
   markdown: string;
+  /** Component and hook names that the release notes link to their pages. */
+  componentNames: readonly string[];
   page: number;
   pageCount: number;
   slug: string;
@@ -146,14 +150,21 @@ interface ChangelogNotesProps {
 /** One page of a package's release notes, newest first. */
 export function ChangelogNotes({
   markdown,
+  componentNames,
   page,
   pageCount,
   slug,
   defaultSlug,
 }: ChangelogNotesProps) {
+  const plugins = useMemo(() => {
+    const componentLinks = createChangelogComponentLinks(componentNames);
+    return componentLinks == null ? [] : [componentLinks];
+  }, [componentNames]);
   return (
     <VStack gap={8}>
-      <Markdown headingLevelStart={2}>{markdown}</Markdown>
+      <Markdown headingLevelStart={2} plugins={plugins}>
+        {markdown}
+      </Markdown>
       {pageCount > 1 && (
         // Each page control is a link to that page: the link navigates.
         <Pagination
