@@ -159,6 +159,7 @@ export const doc = {
         'a `.gitattributes` file marks it `linguist-generated` or `linguist-vendored`',
         'its leading comment says `@generated`, `@partially-generated`, or `Code generated ... DO NOT EDIT.`',
         'a `.gitignore`, or the `.hgignore` at the project root, excludes it',
+        'a rule in that `.hgignore` takes longer than 100 ms to match its path; the refusal names the file, line and pattern',
         'it is an installed dependency (such as anything in `node_modules`), is inside `.git`, `.hg`, or `.sl`, is a symbolic link, or is outside the project',
       ],
     },

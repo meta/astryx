@@ -23,7 +23,7 @@ import {getTouches, subscribeInput} from '../utils/inputStream';
 import {isElement, isHTMLElement, isNode} from '../utils/nodeType';
 import {layoutViewportHeight} from '../utils/layoutViewport';
 import {PRESS_SLOP_PX} from '../utils/pressGesture';
-import {caretAt} from '../utils/selectionLock';
+import {caretAt} from '../utils/caretAt';
 import {sharedWeakMap} from '../utils/sharedRealm';
 
 // A shortfall smaller than this is rounding, not a keyboard.

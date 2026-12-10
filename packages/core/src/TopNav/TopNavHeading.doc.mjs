@@ -37,6 +37,12 @@ export const docs = {
       description: 'Link for the heading text (e.g. product home). When no menu is present and this is the only href, the whole heading becomes one clickable link.',
     },
     {
+      name: 'logoLabel',
+      type: 'string',
+      description:
+        'Accessible name for the logo when it links (headingHref), for example in a logo-only heading. Without it, a linked logo takes heading as its name when there is one. Ignored when the logo is not a link.',
+    },
+    {
       name: 'superheading',
       type: 'string',
       description: 'Text above the heading (e.g. suite name). Rendered in a smaller secondary style.',

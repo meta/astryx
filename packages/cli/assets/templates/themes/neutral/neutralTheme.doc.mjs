@@ -6,6 +6,6 @@ export default {
   name: 'neutral',
   displayName: 'Neutral',
   description:
-    'Restrained warm grays. Minimal and quiet, so the content stays the focus.',
+    'Restrained, true-neutral grays. Minimal and quiet, so the content stays the focus.',
   maintained: true,
 };

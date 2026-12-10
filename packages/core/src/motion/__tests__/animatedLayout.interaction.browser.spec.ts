@@ -1161,15 +1161,16 @@ test.describe('spec:AST-105 Coverage', () => {
         isVisiblePart: true,
       });
       target.classList.add('open');
-      // Late in the frame: the change's start is the moment it is made.
+      // Late in the frame. A change made from rest starts with the first
+      // frame drawn after its task, however late in its frame it is made.
       const end = performance.now() + 50;
       while (performance.now() < end) {
         // the page's main thread is busy
       }
       report.animate();
-      // As a shell does, it reads the change's start for its own clock. Then
+      // As a shell does, it keeps the change's start for its own clock. Then
       // it plays a swap whose parts ride the row's glide, which flushes first.
-      const startedAt = window.AnimatedLayout.layoutStartFor(document);
+      const startedAt = window.AnimatedLayout.layoutStartReaderFor(document);
       if (swap != null) {
         window.AnimatedLayout.playLayoutSwap(swap, {
           host: container,
@@ -1178,15 +1179,14 @@ test.describe('spec:AST-105 Coverage', () => {
           incoming: [],
         });
       }
-      await new Promise<void>(resolve => {
-        setTimeout(resolve, 0);
-      });
+      // The first frame after the task starts the change.
+      await new Promise<number>(resolve => requestAnimationFrame(resolve));
       const glide = row
         .getAnimations()
         .find(animation => animation.playState !== 'finished');
       const copy = swap?.copy.getAnimations()[0];
       return {
-        startedAt,
+        startedAt: startedAt(),
         glide: glide == null ? null : Number(glide.startTime),
         copy: copy == null ? null : Number(copy.startTime),
       };
@@ -1368,21 +1368,22 @@ test.describe('spec:AST-105 Coverage', () => {
       grow.classList.add('open');
       report.animate();
       window.AnimatedLayout.playLayoutChange(layout, grow);
-      await new Promise<void>(resolve => {
-        queueMicrotask(resolve);
-      });
+      // The frame time on the frame's timeline as the change is made.
+      const changeFrame = Number(doc.timeline.currentTime);
+      // The frame's first frame after the change starts the change.
+      await frame(view);
       const [animation] = (
         doc.getElementById('after') as HTMLElement
       ).getAnimations();
-      // These reads happen as the change commits, before any frame. They take
-      // the glide's start, the last frame time on its timeline, and the
-      // frame's clock. The engines keep these times to the microsecond.
+      // These reads happen at a frame after the one that starts the change.
+      // They take the glide's start and the frame's clock. The engines keep
+      // these times to the microsecond.
       const us = (ms: number) => Math.round(ms * 1000) / 1000;
       return {
         gap: performance.now() - view.performance.now(),
         playState: animation.playState,
         startTime: us(Number(animation.startTime)),
-        frameTime: us(Number(doc.timeline.currentTime)),
+        changeFrame: us(changeFrame),
         now: us(view.performance.now()),
       };
     }, BASE_STYLE);
@@ -1392,11 +1393,14 @@ test.describe('spec:AST-105 Coverage', () => {
     });
     // The frame's clock started well after the page's...
     expect(run.gap).toBeGreaterThan(100);
-    // ...and the row after the change glides from the frame's next frame. Its
-    // start is on the frame's own clock, from that clock's last frame to now.
-    // On the page's clock it would sit `gap` later and hold its old place.
+    // ...and the row after the change glides from the first frame drawn
+    // after it. Its start is on the frame's own clock, from the frame the
+    // change was made in to now. Made in a frame callback, the change can draw
+    // in that same frame, and the browser then dates the start itself, in its
+    // own units. On the page's clock it would sit `gap` later and hold its
+    // old place.
     expect(run.playState).toBe('running');
-    expect(run.startTime).toBeGreaterThanOrEqual(run.frameTime);
+    expect(run.startTime).toBeGreaterThanOrEqual(run.changeFrame - 0.1);
     expect(run.startTime).toBeLessThanOrEqual(run.now);
   });
 
@@ -1427,6 +1431,321 @@ test.describe('spec:AST-105 Coverage', () => {
     expect(
       (await page.evaluate(() => window.motionOf('#innerAfter'))).length,
     ).toBe(0);
+  });
+
+  for (const painted of [false, true]) {
+    test(`an exit in ${painted ? 'a painted' : 'an unpainted'} area that keeps its space: the content after the area stays until the exit ends, then moves once${painted ? ', and the area’s end edge follows the conceal' : ''}`, async ({
+      page,
+    }) => {
+      await open(
+        page,
+        `<div id="area" style="border-radius: 12px; background: #eef; overflow: hidden; padding: 8px">
+          <div id="content" style="height: 120px; background: #fd9">Details</div></div>
+        <div id="outside" class="row"></div>`,
+      );
+      const result = await page.evaluate(async isPainted => {
+        const area = document.querySelector('#area') as HTMLElement;
+        const content = document.querySelector('#content') as HTMLElement;
+        const outside = document.querySelector('#outside') as HTMLElement;
+        const handle = window.AnimatedLayout.createAnimatedLayout(
+          () => area,
+          undefined,
+          {
+            keepsSpace: true,
+            surface: isPainted
+              ? window.AnimatedLayout.paintedSurface
+              : undefined,
+          },
+        );
+        const report = window.AnimatedLayout.reportLayoutChange(
+          handle,
+          () => content,
+        );
+        report.measureBefore();
+        report.animate();
+        const startTop = outside.getBoundingClientRect().top;
+        let isDone = false;
+        const held = window.AnimatedLayout.holdLayoutExit(
+          handle,
+          content,
+          () => {
+            // The component hides it: the one layout that frees its space.
+            content.style.display = 'none';
+            window.AnimatedLayout.releaseLayoutExit(content);
+            isDone = true;
+          },
+        );
+        const margin = content.style.getPropertyValue('margin-block-end');
+        const frames: {
+          top: number;
+          clip: string;
+          inset: {top: number; right: number; bottom: number; left: number};
+          done: boolean;
+        }[] = [];
+        await new Promise<void>(resolve => {
+          let after = 0;
+          const tick = () => {
+            frames.push({
+              top: outside.getBoundingClientRect().top,
+              clip: getComputedStyle(area).clipPath,
+              inset: window.computedInsetOf(area),
+              done: isDone,
+            });
+            after += isDone ? 1 : 0;
+            if (after < 3) {
+              requestAnimationFrame(tick);
+            } else {
+              resolve();
+            }
+          };
+          requestAnimationFrame(tick);
+        });
+        return {held, margin, startTop, frames};
+      }, painted);
+      expect(result.held).toBe(true);
+      expect(result.margin).toBe('');
+      const during = result.frames.filter(frame => !frame.done);
+      const ended = result.frames.filter(frame => frame.done);
+      expect(during.length).toBeGreaterThan(5);
+      // While it conceals, the content after the area does not move.
+      for (const frame of during) {
+        expect(frame.top).toBe(result.startTop);
+      }
+      // When it ends, that content moves once, by the space it gave up.
+      for (const frame of ended) {
+        expect(frame.top).toBeCloseTo(result.startTop - 120, 0);
+      }
+      // Only the end edge is clipped, with the area's corners.
+      const insets = during.map(({clip, inset}) =>
+        clip.endsWith(' round 12px)') &&
+        inset.top === 0 &&
+        inset.right === 0 &&
+        inset.left === 0
+          ? inset.bottom
+          : null,
+      );
+      if (painted) {
+        // The area's end edge follows what the content has concealed, never
+        // past it, and the surface ends at the area's final size.
+        const known = insets.filter((inset): inset is number => inset != null);
+        expect(known).toHaveLength(insets.length);
+        for (let index = 1; index < known.length; index += 1) {
+          expect(known[index]).toBeGreaterThanOrEqual(known[index - 1]);
+        }
+        const last = known.at(-1) ?? 0;
+        expect(last).toBeGreaterThan(100);
+        expect(last).toBeLessThanOrEqual(120);
+      } else {
+        expect(during.every(frame => frame.clip === 'none')).toBe(true);
+      }
+      // Released with the layout that hides the content: no clip is left.
+      expect(ended.every(frame => frame.clip === 'none')).toBe(true);
+    });
+  }
+
+  test('a painted area that keeps an exiting element\u2019s space lays the close out no more often than an unpainted one', async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(
+      browserName !== 'chromium',
+      'Layouts are counted through the Chrome DevTools Protocol.',
+    );
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Performance.enable');
+    const layouts = async () =>
+      (await cdp.send('Performance.getMetrics')).metrics.find(
+        metric => metric.name === 'LayoutCount',
+      )?.value ?? 0;
+    const counts: {painted: number[]; unpainted: number[]} = {
+      painted: [],
+      unpainted: [],
+    };
+    for (let run = 0; run < 3; run += 1) {
+      for (const painted of [false, true]) {
+        await open(
+          page,
+          `<div id="area" style="border-radius: 12px; background: #eef; overflow: hidden; padding: 8px">
+            <div id="content" style="height: 120px; background: #fd9">Details</div></div>
+          <div id="outside" class="row"></div>`,
+        );
+        const before = await layouts();
+        const held = await page.evaluate(isPainted => {
+          const area = document.querySelector('#area') as HTMLElement;
+          const content = document.querySelector('#content') as HTMLElement;
+          const handle = window.AnimatedLayout.createAnimatedLayout(
+            () => area,
+            undefined,
+            {
+              keepsSpace: true,
+              surface: isPainted
+                ? window.AnimatedLayout.paintedSurface
+                : undefined,
+            },
+          );
+          const report = window.AnimatedLayout.reportLayoutChange(
+            handle,
+            () => content,
+          );
+          report.measureBefore();
+          report.animate();
+          return window.AnimatedLayout.holdLayoutExit(
+            handle,
+            content,
+            () => {},
+          );
+        }, painted);
+        expect(held).toBe(true);
+        counts[painted ? 'painted' : 'unpainted'].push(
+          (await layouts()) - before,
+        );
+      }
+    }
+    expect(Math.min(...counts.painted)).toBe(Math.min(...counts.unpainted));
+  });
+
+  test('an exit in an area that keeps its space, opened again mid-exit, ends at once: its conceal and its surface clip stop, and nothing after the area moved', async ({
+    page,
+  }) => {
+    await open(
+      page,
+      `<div id="area" style="border-radius: 12px; background: #eef; overflow: hidden">
+        <div id="content" style="height: 120px; background: #fd9">Details</div></div>
+      <div id="outside" class="row"></div>`,
+    );
+    const result = await page.evaluate(async () => {
+      const area = document.querySelector('#area') as HTMLElement;
+      const content = document.querySelector('#content') as HTMLElement;
+      const outside = document.querySelector('#outside') as HTMLElement;
+      const handle = window.AnimatedLayout.createAnimatedLayout(
+        () => area,
+        undefined,
+        {keepsSpace: true, surface: window.AnimatedLayout.paintedSurface},
+      );
+      const report = window.AnimatedLayout.reportLayoutChange(
+        handle,
+        () => content,
+      );
+      report.measureBefore();
+      report.animate();
+      const startTop = outside.getBoundingClientRect().top;
+      window.AnimatedLayout.holdLayoutExit(handle, content, () => {});
+      await new Promise<void>(resolve => {
+        let count = 0;
+        const tick = () => {
+          count += 1;
+          if (count < 4) {
+            requestAnimationFrame(tick);
+          } else {
+            resolve();
+          }
+        };
+        requestAnimationFrame(tick);
+      });
+      const clipMidExit = getComputedStyle(area).clipPath;
+      const insetMidExit = window.computedInsetOf(area);
+      window.AnimatedLayout.releaseLayoutExit(content);
+      return {
+        startTop,
+        clipMidExit,
+        insetMidExit,
+        clipAfter: getComputedStyle(area).clipPath,
+        contentClip: getComputedStyle(content).clipPath,
+        animations: [area, content].map(
+          element => element.getAnimations().length,
+        ),
+        top: outside.getBoundingClientRect().top,
+        inert: content.hasAttribute('inert'),
+      };
+    });
+    expect(result.clipMidExit.endsWith(' round 12px)')).toBe(true);
+    expect(result.insetMidExit.bottom).toBeGreaterThan(0);
+    expect([
+      result.insetMidExit.top,
+      result.insetMidExit.right,
+      result.insetMidExit.left,
+    ]).toEqual([0, 0, 0]);
+    expect(result.clipAfter).toBe('none');
+    expect(result.contentClip).toBe('none');
+    expect(result.animations).toEqual([0, 0]);
+    expect(result.top).toBe(result.startTop);
+    expect(result.inert).toBe(false);
+  });
+
+  test('an exit whose element plays its own fade gives up its space at once, adds no conceal, and the content after it glides', async ({
+    page,
+  }) => {
+    await open(
+      page,
+      `<div id="area" class="area"><div id="content" style="height: 80px; background: #fd9; transition: opacity 150ms">Details</div>
+        <div id="a" class="row"></div><div id="b" class="row"></div></div>`,
+    );
+    const result = await page.evaluate(async () => {
+      const area = document.querySelector('#area');
+      const content = document.querySelector('#content') as HTMLElement;
+      const handle = window.AnimatedLayout.createAnimatedLayout(() => area);
+      const report = window.AnimatedLayout.reportLayoutChange(
+        handle,
+        () => content,
+      );
+      report.measureBefore();
+      report.animate();
+      // The component plays its own fade.
+      content.style.opacity = '0';
+      let isDone = false;
+      const held = window.AnimatedLayout.holdLayoutExit(
+        handle,
+        content,
+        () => {
+          isDone = true;
+        },
+        {conceals: false},
+      );
+      await new Promise<void>(resolve => {
+        queueMicrotask(resolve);
+      });
+      const followers =
+        window.motionOf('#a').length + window.motionOf('#b').length;
+      const drawn = content
+        .getAnimations()
+        .filter(animation => !(animation instanceof CSSTransition))
+        .flatMap(animation =>
+          (animation.effect as KeyframeEffect)
+            .getKeyframes()
+            .flatMap(frame =>
+              Object.keys(frame).filter(
+                key =>
+                  !['offset', 'computedOffset', 'easing', 'composite'].includes(
+                    key,
+                  ),
+              ),
+            ),
+        );
+      const clips: string[] = [];
+      await new Promise<void>(resolve => {
+        const tick = () => {
+          clips.push(getComputedStyle(content).clipPath);
+          if (!isDone) {
+            requestAnimationFrame(tick);
+          } else {
+            resolve();
+          }
+        };
+        requestAnimationFrame(tick);
+      });
+      return {
+        held,
+        margin: content.style.getPropertyValue('margin-block-end'),
+        drawn,
+        clips,
+        followers,
+      };
+    });
+    expect(result.held).toBe(true);
+    expect(result.margin).toMatch(/^-\d/);
+    expect(result.drawn).toEqual([]);
+    expect(result.clips.every(clip => clip === 'none')).toBe(true);
+    expect(result.followers).toBeGreaterThan(0);
   });
 });
 
@@ -3111,6 +3430,66 @@ test.describe('spec:AST-105 FR9 (the edge reveal)', () => {
       expect(Math.abs(expandStart.shown - lastCollapse.shown)).toBeLessThan(
         1.5,
       );
+    });
+  }
+
+  // The reversal cases above cover a panel at the row's start. These cover a
+  // panel at its end, which rides its inline-start edge.
+  for (const direction of ['ltr', 'rtl'] as const) {
+    test(`mid-motion, the two-state form reports the extent its boxes show (${direction}, the panel at the row\u2019s end)`, async ({
+      page,
+    }) => {
+      await open(
+        page,
+        `<div id="area" class="area" dir="${direction}"><div id="row" style="display: flex; height: 300px"><div id="column" style="flex: 1; background: #efe">The page</div><nav id="panel" style="width: 260px; flex: none; background: #ccf"><span>Projects</span></nav></div></div>`,
+        '#panel.narrow { width: 48px !important; }',
+      );
+      const reads = await page.evaluate(async rtl => {
+        const area = document.querySelector('#area');
+        const panel = document.querySelector('#panel') as HTMLElement;
+        const column = document.querySelector('#column') as HTMLElement;
+        const AL = window.AnimatedLayout;
+        const layout = AL.createAnimatedLayout(() => area);
+        await new Promise<void>(resolve => {
+          requestAnimationFrame(() => resolve());
+        });
+        const hold = AL.holdLayoutEdge(layout, panel, {edge: 'inline-start'});
+        const report = AL.reportLayoutChange(layout, () => panel);
+        report.measureBefore();
+        panel.classList.add('narrow');
+        report.animate();
+        const motion = AL.playLayoutEdge(hold!, panel, layout, {
+          edge: 'inline-start',
+          rideWith: column,
+        });
+        await new Promise<void>(resolve => {
+          queueMicrotask(resolve);
+        });
+        // At the row's end the panel is on the right in LTR and on the left
+        // in RTL. It shows from its outer edge to the column's edge, wherever
+        // the column's glide has it.
+        const out: {ms: number; shown: number | null; boxes: number}[] = [];
+        for (const ms of [0, 20, 40, 60, 80, 100, 120, 160]) {
+          window.holdAt(ms);
+          const own = panel.getBoundingClientRect();
+          const beside = column.getBoundingClientRect();
+          out.push({
+            ms,
+            shown: motion.shown()?.extent ?? null,
+            boxes: rtl ? beside.left - own.left : own.right - beside.right,
+          });
+        }
+        window.resumeAll();
+        return out;
+      }, direction === 'rtl');
+      expect(reads).toHaveLength(8);
+      for (const read of reads) {
+        expect(read.shown, JSON.stringify(read)).not.toBeNull();
+        expect(
+          Math.abs((read.shown ?? 0) - read.boxes),
+          JSON.stringify(read),
+        ).toBeLessThan(0.5);
+      }
     });
   }
 

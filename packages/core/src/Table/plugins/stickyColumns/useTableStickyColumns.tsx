@@ -33,6 +33,7 @@ import type {
   HeaderCellRenderProps,
   BodyCellRenderProps,
   ScrollWrapperRenderProps,
+  TableRenderContext,
 } from '../../types';
 import {resolveColumnFloorWidths} from '../../columnUtils';
 import {
@@ -194,25 +195,52 @@ function countPinnedRuns(
 type StickySide = {edge: 'start' | 'end'; offset: string};
 
 /**
- * Resolve how a single column should be pinned given the start/end configs and
- * the full column list. A key (mis)configured on both edges resolves to start.
- * Returns `null` for columns that should not be pinned.
+ * Resolves how one column is pinned from the precomputed offsets. A key on
+ * both edges resolves to start. Returns `null` for a column that is not
+ * pinned.
  */
 function resolveStickySide(
-  columns: ReadonlyArray<TableColumn<Record<string, unknown>>> | undefined,
+  offsets: PinnedOffsets,
   columnKey: string,
-  startKeys: string[],
-  endKeys: string[],
 ): StickySide | null {
-  const startOffsets = computeStartOffsets(columns, startKeys);
-  if (startOffsets?.has(columnKey)) {
-    return {edge: 'start', offset: startOffsets.get(columnKey) ?? '0px'};
+  if (offsets.start?.has(columnKey)) {
+    return {edge: 'start', offset: offsets.start.get(columnKey) ?? '0px'};
   }
-  const endOffsets = computeEndOffsets(columns, endKeys);
-  if (endOffsets?.has(columnKey)) {
-    return {edge: 'end', offset: endOffsets.get(columnKey) ?? '0px'};
+  if (offsets.end?.has(columnKey)) {
+    return {edge: 'end', offset: offsets.end.get(columnKey) ?? '0px'};
   }
   return null;
+}
+
+interface PinnedOffsets {
+  start: Map<string, string> | null;
+  end: Map<string, string> | null;
+}
+
+/**
+ * Returns a reader of the pinned offsets for a column list. The offsets
+ * depend only on the columns and the pinned keys. Each cell of a render reads
+ * one result.
+ */
+function createPinnedOffsetsReader(
+  startKeys: string[],
+  endKeys: string[],
+): (
+  columns: ReadonlyArray<TableColumn<Record<string, unknown>>> | undefined,
+) => PinnedOffsets {
+  let lastColumns:
+    ReadonlyArray<TableColumn<Record<string, unknown>>> | undefined;
+  let last: PinnedOffsets | undefined;
+  return columns => {
+    if (last === undefined || columns !== lastColumns) {
+      lastColumns = columns;
+      last = {
+        start: computeStartOffsets(columns, startKeys),
+        end: computeEndOffsets(columns, endKeys),
+      };
+    }
+    return last;
+  };
 }
 
 // =============================================================================
@@ -676,6 +704,10 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
     refreshRef.current?.();
   });
 
+  const readOffsets = useMemo(
+    () => createPinnedOffsetsReader(pinned.start, pinned.end),
+    [pinned],
+  );
   const plugin = useMemo(
     (): TablePlugin<T> => ({
       rowModel: 'flat',
@@ -691,8 +723,7 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
         props: HeaderCellRenderProps,
         column: TableColumn<T>,
       ): HeaderCellRenderProps {
-        const {start: s, end: e} = pinned;
-        const side = resolveStickySide(props.columns, column.key, s, e);
+        const side = resolveStickySide(readOffsets(props.columns), column.key);
         if (!side) {
           return props;
         }
@@ -732,8 +763,7 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
         props: BodyCellRenderProps,
         column: TableColumn<T>,
       ): BodyCellRenderProps {
-        const {start: s, end: e} = pinned;
-        const side = resolveStickySide(props.columns, column.key, s, e);
+        const side = resolveStickySide(readOffsets(props.columns), column.key);
         if (!side) {
           return props;
         }
@@ -759,9 +789,14 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
 
       transformScrollWrapper(
         props: ScrollWrapperRenderProps,
+        context?: TableRenderContext,
       ): ScrollWrapperRenderProps {
-        // No pinned edges → nothing to gate; leave the wrapper untouched.
-        if (!stateRef.current.hasStart && !stateRef.current.hasEnd) {
+        // Children mode pins no cell, so the wrapper keeps its fade and gets
+        // no shadow. With no pinned edges there is nothing to gate either.
+        if (
+          context?.mode === 'children' ||
+          (!stateRef.current.hasStart && !stateRef.current.hasEnd)
+        ) {
           return props;
         }
         // Compose with any ref a prior plugin (e.g. virtualization) set on the
@@ -801,10 +836,10 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
         };
       },
     }),
-    // `pinned` keeps its identity while the pinned keys keep their values, and
-    // `attachScrollShadow` is stable, so the plugin object is reused until the
-    // pinned keys change.
-    [attachScrollShadow, pinned],
+    // `attachScrollShadow` is stable, and `readOffsets` changes only with the
+    // pinned keys. So the plugin object changes only when the pinned keys
+    // change.
+    [attachScrollShadow, readOffsets],
   );
   registerPinnedColumnRuns(plugin, columns =>
     countPinnedRuns(columns, pinned.start, pinned.end),

@@ -15,6 +15,13 @@ export const docs = {
       description: 'Row cell elements.',
       required: true,
     },
+    {
+      name: 'isHeaderRow',
+      type: 'boolean',
+      description:
+        'Marks the row as the header row. A header row skips the striped and hover styles of body rows.',
+      default: 'false',
+    },
   ],
 };
 

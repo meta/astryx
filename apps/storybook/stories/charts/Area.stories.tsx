@@ -8,25 +8,37 @@ import {
   ChartGrid,
   ChartAxis,
   compactNumber,
+  useChartColors,
+  type AreaOptions,
 } from '@astryxdesign/charts';
-import {useLocale} from '@astryxdesign/core';
 import {subscriberGrowthData, visitsByDeviceData} from './_data';
 
+/**
+ * `area()` fills the space under a line. This page shows one total filled down
+ * to zero, and a stacked area. Use an area to show a total over time; stack
+ * areas to show how the parts of that total change.
+ */
 const meta: Meta<typeof Chart> = {
   title: 'Charts/Marks/Area',
   component: Chart,
+  tags: ['autodocs'],
+  parameters: {controls: {disable: true}},
 };
 export default meta;
 
+type AreaCurve = NonNullable<AreaOptions['curve']>;
+const AREA_CURVES: readonly AreaCurve[] = [
+  'linear',
+  'monotone',
+  'natural',
+  'step',
+];
+
 function CompactAxes() {
-  const locale = useLocale();
   return (
     <>
       <ChartAxis position="bottom" />
-      <ChartAxis
-        position="left"
-        tickFormat={value => compactNumber(value, locale)}
-      />
+      <ChartAxis position="left" formatTick={compactNumber} />
     </>
   );
 }
@@ -37,22 +49,32 @@ function CompactAxes() {
  * Check: the fill fades from the line toward the x axis, and the y axis
  * starts at 0.
  */
-export const Gradient: StoryObj = {
-  render: () => (
-    <Chart
-      data={subscriberGrowthData}
-      xKey="month"
-      title="Newsletter subscribers"
-      subtitle="Subscribers at the end of each month, January to December"
-      series={[
-        area('subscribers', {color: '#3b82f6', gradient: true}),
-        line('subscribers', {color: '#3b82f6', label: 'Subscribers'}),
-      ]}
-      grid={<ChartGrid />}
-      axes={<CompactAxes />}
-      height={300}
-    />
-  ),
+export const Gradient: StoryObj<{gradient: boolean; curve: AreaCurve}> = {
+  args: {gradient: true, curve: 'linear'},
+  argTypes: {
+    gradient: {control: 'boolean'},
+    curve: {control: 'select', options: AREA_CURVES},
+  },
+  parameters: {controls: {disable: false, include: ['gradient', 'curve']}},
+  render: function GradientStory({gradient, curve}) {
+    // The area and its outline are two series; one palette color keeps them one shape.
+    const [color] = useChartColors().categorical(1);
+    return (
+      <Chart
+        data={subscriberGrowthData}
+        xKey="month"
+        title="Newsletter subscribers"
+        subtitle="Subscribers at the end of each month, January to December"
+        series={[
+          area('subscribers', {color, gradient, curve}),
+          line('subscribers', {color, curve, label: 'Subscribers'}),
+        ]}
+        grid={<ChartGrid />}
+        axes={<CompactAxes />}
+        height={300}
+      />
+    );
+  },
 };
 
 /**
@@ -68,8 +90,8 @@ export const Stacked: StoryObj = {
       title="Website visits by device"
       subtitle="Visits per month, January to December"
       series={[
-        area('mobile', {color: '#3b82f6', stack: 'total', label: 'Mobile'}),
-        area('desktop', {color: '#f59e0b', stack: 'total', label: 'Desktop'}),
+        area('mobile', {stack: 'total', label: 'Mobile'}),
+        area('desktop', {stack: 'total', label: 'Desktop'}),
       ]}
       legend
       grid={<ChartGrid />}

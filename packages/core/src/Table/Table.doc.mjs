@@ -30,7 +30,7 @@ const anatomy = [
     name: 'Sort control',
     required: false,
     description:
-      "Button that wraps a sortable column label and changes that column's sort direction.",
+      "Ghost icon-only Button, 1.25rem tall (20 px at the default text size) and, at the default text size and larger, within the heading's line, beside a sortable column label that changes that column's sort direction. It is the header's one sort tab stop (the label and the cell add none), and a click on its label, or a tap elsewhere in the header cell outside its controls and outside the part the previous header control's touch band reaches (up to 12 px past that control at the default text size), presses it.",
   },
   {
     name: 'Sort indicator glyph',
@@ -155,6 +155,13 @@ export const docs = {
         default: 'unset (a pinned cell shows its base)',
         private: true,
       },
+      {
+        name: '--_table-open-row-divider-width',
+        description:
+          "The divider width of an open expandable row's cells: 0, because the expansion panel below the row draws the divider, so the row and its panel read as one unit.",
+        default: "unset (a cell draws the theme's border width)",
+        private: true,
+      },
     ],
     derived: [{property: 'backgroundColor', vars: ['--table-row-overlay']}],
     componentIcons: [
@@ -173,7 +180,7 @@ export const docs = {
           },
         ],
         whenNull:
-          'Hides the glyph. The Sort control keeps its label and its click and keyboard sorting; the column header keeps `aria-sort`.',
+          'Hides the glyph. The Sort control keeps its size, its label and its click and keyboard sorting; the column header keeps `aria-sort`.',
       },
       {
         slot: 'table-row-expand',
@@ -205,7 +212,7 @@ export const docs = {
       name: 'columns',
       type: 'TableColumn<T>[]',
       description:
-        "Column definitions: each column has {key, header, width?, align?, renderCell?}, and Table has no onRowClick prop: to open a row, put a Link or Button in its main cell's renderCell; on a phone, column floors wider than the screen scroll sideways, so for a phone-first page also render a List and switch with a StyleX `display` rule under `@media` (Best practices). The `header` field sets the column heading text. If omitted, columns are auto-generated from data object keys. The `width` field is typed as `ColumnWidth` (not a number); use `proportional(n)` or `pixel(n)` helpers imported from `@astryxdesign/core/Table`. Omitting `width` keeps an equal flexible share with a compact 60px readability floor. To give one column a different floor, set `width: proportional(1, {minWidth: 80})`; its `minWidth` replaces the 60px floor for that column. Example: `width: pixel(120)` for 120px fixed, `width: proportional(1)` for a flexible column with a 120px default minimum.",
+        "Column definitions: each column has {key, header, width?, align?, renderCell?}, and Table has no onRowClick prop; the supported way to open a dialog, side panel or detail page from a row is a Link or Button in the row's main cell (renderCell) that opens it, and to show a row's details inline on a click anywhere on it, use useTableRowExpansion with hasRowClickExpansion; on a phone, column floors wider than the screen scroll sideways, so for a phone-first page also render one List with `hasDividers` (not a Card per item) and switch with a StyleX `display` rule under `@media` (Best practices). The `header` field sets the column heading text. If omitted, columns are auto-generated from data object keys. The `width` field is typed as `ColumnWidth` (not a number); use `proportional(n)` or `pixel(n)` helpers imported from `@astryxdesign/core/Table`. Omitting `width` keeps an equal flexible share with a compact 60px readability floor. To give one column a different floor, set `width: proportional(1, {minWidth: 80})`; its `minWidth` replaces the 60px floor for that column. Example: `width: pixel(120)` for 120px fixed, `width: proportional(1)` for a flexible column with a 120px default minimum.",
     },
     {
       name: 'idKey',
@@ -216,7 +223,7 @@ export const docs = {
     {
       name: 'density',
       type: "'compact' | 'balanced' | 'spacious'",
-      description: 'Row density controlling cell padding and font size.',
+      description: 'Row density controlling cell padding. The font size is the same at every density.',
       default: "'balanced'",
     },
     {
@@ -250,8 +257,8 @@ export const docs = {
       name: 'textOverflow',
       type: "'wrap' | 'truncate'",
       description:
-        "How cell text behaves when it exceeds the column width. 'wrap' lets text wrap and the row grow taller; 'truncate' clips with an ellipsis (default-rendered cells show a tooltip on hover when truncated). Header cells follow the same mode: under 'wrap' a long heading wraps in a data-driven table, and in children mode its column grows to keep it on one line. When you pass `columns`, a data-driven table sizes them from their definitions, not their content, so under 'wrap' a token longer than its column, such as a code identifier or a URL, breaks inside the token where the line ends. To keep such tokens whole, give that column a floor that fits them, or compose the table in children mode, whose columns follow their content.",
-      default: "'wrap'",
+        "How cell text behaves when it exceeds the column width. 'wrap' lets text wrap and the row grow taller; 'truncate' clips with an ellipsis (default-rendered cells show a tooltip on hover when truncated). Header cells follow the same mode: under 'wrap' a long heading wraps in a data-driven table, and in children mode its column grows to keep it on one line. When you pass `columns`, a data-driven table sizes them from their definitions, not their content, so under 'wrap' a token longer than its column, such as a code identifier or a URL, breaks inside the token where the line ends. To keep such tokens whole, give that column a floor that fits them, or compose the table in children mode, whose columns follow their content. When textOverflow is not set and the table is windowed, or has a columns virtualization capability, cells truncate; a rows capability that falls back to full rendering still wraps.",
+      default: "'wrap'; 'truncate' when windowed or with a columns capability",
     },
     {
       name: 'virtualization',
@@ -284,6 +291,12 @@ export const docs = {
       description:
         'Content that shows when data is an empty array, for example an EmptyState that says no rows match the filters. It renders in one row across all columns. Omit it for a compact "No data" EmptyState. Pass false for an empty body. Table does not know why data is empty: choose the content from your own state, for example "No results" when filters are active and "No users yet" when they are not.',
       default: '<EmptyState title="No data" isCompact />',
+    },
+    {
+      name: 'scrollWrapper',
+      type: 'ComponentType<{children: ReactNode, htmlProps?: HTMLAttributes<HTMLDivElement> & {ref?: Ref<HTMLDivElement>}, xstyle?: StyleXStyles[], beforeTable?: ReactNode, afterTable?: ReactNode}>',
+      description:
+        "Replaces the horizontal scroll container that Table renders around the <table>, inside the plugin layer, so plugin chrome (pagination, toolbars) stays outside the scrolled area. It must spread htmlProps (with its ref) and apply xstyle on its scroll element, so plugins can attach refs and scroll listeners. It also receives the plugins' beforeTable and afterTable chrome.",
     },
     {
       name: 'children',
@@ -329,6 +342,11 @@ export const docs = {
         guidance: true,
         description:
           'Compose rich cell content with Astryx components like Text, StatusDot, and Avatar via renderCell. Pair a StatusDot with Text, and keep a solid Badge for the rare cell that needs attention.',
+      },
+      {
+        guidance: true,
+        description:
+          'A sortable column header can hold its own control, such as a button or link. The control sits beside the Sort control, not inside it, so assistive technology can operate it, and a press on it does not sort when it is a button, link, form field or similar control the shared click rule recognizes.',
       },
       {
         guidance: true,
@@ -496,7 +514,7 @@ export const docsZh = {
 /** @type {import('@astryxdesign/cli/authoring').ComponentTranslationDoc} */
 export const docsDense = {
   description:
-    'Data-driven table w/ rich cell content via renderCell. Compose cells w/ Text, StatusDot, Avatar, layout primitives. BaseTable provides unstyled structural core w/ composable plugin pipeline.',
+    'Data-driven table w/ rich cell content via renderCell. Compose cells w/ Text, StatusDot, Avatar, layout primitives. Plugins compose through the plugins prop.',
   usage: {
     description:
       'Table displays structured data in rows and columns with consistent dimensionality. It supports rich cell content, sorting, selection, pagination, and column management through a composable plugin system. Use Table for data sets with uniform structure; for simpler or inconsistent data, consider a list or card layout instead.',
@@ -550,6 +568,11 @@ export const docsDense = {
         guidance: true,
         description:
           'Phone-first page: below a breakpoint show the data as a List instead of the Table. Render both; switch w/ a StyleX `display` rule under `@media (not (min-width: 768px))` (theme `md` breakpoint; CSS: right layout at first paint, no script). Not `useMediaQuery` (only after script).',
+      },
+      {
+        guidance: true,
+        description:
+          'Sortable column header may hold own control (button or link): sits beside Sort control, not inside; operable by assistive tech; a press on a button, link, form field or similar control the shared click rule recognizes does not sort.',
       },
       {
         guidance: false,

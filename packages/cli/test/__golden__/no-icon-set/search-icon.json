@@ -3,7 +3,7 @@
   "type": "search",
   "data": {
     "query": "icon",
-    "matchCount": 235,
+    "matchCount": 238,
     "results": [
       {
         "domain": "component",
@@ -81,6 +81,19 @@
         "description": "<text>",
         "import": "@astryxdesign/core/hooks",
         "command": "astryx hook useInputStatusIcon",
+        "mentions": []
+      },
+      {
+        "domain": "doc",
+        "name": "icons",
+        "package": "@astryxdesign/cli",
+        "score": "<text>",
+        "reason": "<text>",
+        "description": "<text>",
+        "section": "<text>",
+        "title": "<text>",
+        "command": "astryx docs icons available-names",
+        "parent": "astryx docs icons --index",
         "mentions": []
       },
       {
@@ -238,19 +251,6 @@
         "displayName": "<text>",
         "kind": "block",
         "command": "astryx template CenterHorizontal --type block",
-        "isReady": true,
-        "mentions": []
-      },
-      {
-        "domain": "template",
-        "name": "CenterInsideACard",
-        "package": "@astryxdesign/core",
-        "score": "<text>",
-        "reason": "<text>",
-        "description": "<text>",
-        "displayName": "<text>",
-        "kind": "block",
-        "command": "astryx template CenterInsideACard --type block",
         "isReady": true,
         "mentions": []
       }

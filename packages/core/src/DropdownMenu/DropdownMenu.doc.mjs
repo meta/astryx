@@ -29,7 +29,7 @@ const anatomy = [
     name: 'Icon-rendered item icon',
     required: false,
     description:
-      'Optional semantic or component icon rendered through Icon at the start of an action row.',
+      'Optional built-in meaning or icon component rendered through Icon at the start of an action row.',
   },
   {
     name: 'Caller-rendered item start content',
@@ -121,8 +121,8 @@ export const docs = {
     'menubutton',
   ],
   playground: {
-    // `items` is required; without seeded entries the properties-tab preview
-    // renders an empty trigger button. Provide a few actions so the preview
+    // Without seeded `items` the properties-tab preview renders an empty
+    // trigger button. Provide a few actions so the preview
     // is meaningful.
     defaults: {
       button: {label: 'Actions'},
@@ -169,11 +169,7 @@ export const docs = {
       },
     ],
     derived: [
-      {
-        property: 'borderRadius',
-        vars: ['--_dropdown-menu-radius'],
-        corners: true,
-      },
+      {property: 'borderRadius', vars: ['--_dropdown-menu-radius']},
       {property: 'padding', vars: ['--_dropdown-menu-padding']},
     ],
   },
@@ -198,8 +194,7 @@ export const docs = {
       name: 'items',
       type: 'DropdownMenuOption[]',
       description:
-        'Array of menu entries. Each entry is one of: an action item `{label, onClick?, href?, target?, rel?, icon?, description?, endContent?, isDisabled?, variant?, hasCloseOnSelect?, id?}` (`href` makes the row a real link, so a modified click keeps the browser\'s meaning; variant `"destructive"` renders it in the error color; `endContent` holds trailing content such as a keyboard-shortcut hint; `id` is the row\'s stable React key, needed only when the array reorders or filters), a divider `{type: "divider"}`, or a section `{type: "section", title?, id?, items: [...action items]}`.',
-      required: true,
+        'Array of menu entries. Each entry is one of: an action item `{label, onClick?, href?, target?, rel?, icon?, description?, endContent?, isDisabled?, variant?, hasCloseOnSelect?, id?}` (`href` makes the row a real link, so a modified click keeps the browser\'s meaning; variant `"destructive"` renders it in the error color; `endContent` holds trailing content such as a keyboard-shortcut hint; `id` is the row\'s stable React key, needed only when the array reorders or filters), a divider `{type: "divider"}`, or a section `{type: "section", title?, id?, items: [...action items]}`. Pass `items` or `children`, not both.',
     },
     {
       name: 'presentation',
@@ -211,7 +206,7 @@ export const docs = {
       name: 'isMenuOpen',
       type: 'boolean',
       description:
-        'Controlled open state for the menu. Mounting with true renders the menu open without moving focus into it; focus moves to the first item only when the menu opens after mount.',
+        'Controlled open state for the menu. Mounting with true renders an anchored popover open without moving focus into it; focus moves to the first item only when the popover opens after mount. A menu presented as a bottom sheet is modal and manages its own initial focus, so focus moves inside it whenever it opens, on mount included.',
     },
     {
       name: 'onOpenChange',

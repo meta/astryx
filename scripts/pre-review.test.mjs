@@ -9,6 +9,7 @@ import {createRepository} from './lib/git-fixture.mjs';
 import {
   CHECKS,
   applicableChecks,
+  reportChecks,
   fileClass,
   findingChecks,
   formatReport,
@@ -38,6 +39,43 @@ function idsFor(entries) {
 }
 
 describe('applicableChecks', () => {
+  it('lists item j for a Core or Lab source file whose diff adds an Effect, and not for one whose Effects it leaves alone', () => {
+    const file = 'packages/core/src/Toast/ToastViewport.tsx';
+    expect(idsFor([[file, ['  useLayoutEffect(() => {}, []);']]])).toContain(
+      'j',
+    );
+    expect(idsFor([[file, ['const y = 2;']]])).not.toContain('j');
+    // A call after a leading inline block comment is still an added Effect.
+    expect(idsFor([[file, ['  /* sync */ useEffect(() => {});']]])).toContain(
+      'j',
+    );
+    // So is a call on the line that closes a block comment.
+    expect(idsFor([[file, ['   */ useEffect(() => {']]])).toContain('j');
+    // A line inside a block comment that names an Effect is not.
+    expect(
+      idsFor([[file, ['   * useEffect(() => {}) is not used here.']]]),
+    ).not.toContain('j');
+    // A changed comment that only names an Effect is no added Effect.
+    expect(
+      idsFor([[file, ['  // useLayoutEffect(() => {}) is not needed here.']]]),
+    ).not.toContain('j');
+    // Outside the record's scope, and in a test file, item j is not listed.
+    expect(
+      idsFor([['packages/richtext/src/x.tsx', ['useEffect(() => {});']]]),
+    ).not.toContain('j');
+    expect(
+      idsFor([
+        ['packages/core/src/Toast/Toast.test.tsx', ['useEffect(() => {});']],
+      ]),
+    ).not.toContain('j');
+    // An item the change triggers and that also has findings is listed once.
+    expect(
+      reportChecks([file], diffAdding(file, ['  useEffect(() => {});']), [
+        {item: 'j'},
+      ]).filter(item => item.id === 'j'),
+    ).toHaveLength(1);
+  });
+
   it('always applies the public boundary item', () => {
     expect(idsFor([['README.md', ['text']]])).toEqual(['d']);
   });

@@ -6,7 +6,7 @@
  * @file Item.tsx
  * @input Uses React, ReactNode, StyleXStyles, theme tokens, useClickableContainer,
  *   the shared press overlays and the compositor press layer, and a row's
- *   trailing control (ItemTrailingContext)
+ *   control a row adds at one edge of the slots (ItemTrailingContext)
  * @output Exports Item component, ItemProps type; publishes the shared inline inset.
  *   Only numbered composing rows keep their start/label/end slots in one flex
  *   group, through Item's private exact-marker scope; other marked rows keep
@@ -66,6 +66,8 @@ import {computeTargetAndRel} from '../Link/computeTargetAndRel';
 import {useLinkComponent} from '../Link/useLinkComponent';
 import {
   cancelNestedPress,
+  delegatePressToRow,
+  pressBelongsToControl,
   PRESSABLE_CONTAINER_ATTRIBUTE,
   useClickableContainerProxy,
 } from '../hooks/useClickableContainer';
@@ -416,6 +418,9 @@ const styles = stylex.create({
     // derived var registry, keeping padding and compensation in sync.
     '--_item-inset-inline': spacingVars['--spacing-2'],
     paddingInline: 'var(--_item-inset-inline)',
+    // Room after a list marker for a control the row's neighbours put there.
+    // Every row resets it, so a nested row never takes its parent's room.
+    '--_item-marker-room': '0px',
     position: 'relative',
     boxSizing: 'border-box',
     textAlign: 'start',
@@ -431,6 +436,7 @@ const styles = stylex.create({
     alignItems: 'inherit',
     alignSelf: 'stretch',
     gap: 'inherit',
+    paddingInlineStart: 'var(--_item-marker-room)',
   },
   markerContentFirstLine: {
     // A tall start/end slot moves the first text baseline down. The marker
@@ -718,6 +724,7 @@ export function Item({
       event,
       event.currentTarget,
       href != null ? actionLinkRef.current : actionButtonRef.current,
+      pressBelongsToControl,
     );
 
   // The bridge the swipe layer fills, on a row given `swipe` and on the
@@ -816,6 +823,19 @@ export function Item({
     };
   });
 
+  // Syncs the row's press with the caller's delegated control, a DOM node the
+  // row does not render and cannot see mount or change. A press on it is the
+  // row's, so the row paints it and the control does not. On each commit the
+  // row marks the control while the row takes presses; cleanup frees it, also
+  // when the ref moves to another node or the row unmounts.
+  useIsomorphicLayoutEffect(() => {
+    const control = interactiveRef?.current;
+    if (!isDelegate || isDisabled || control == null) {
+      return;
+    }
+    return delegatePressToRow(control);
+  });
+
   // The description element's id, published through ItemDescriptionContext so a
   // control Item renders in a slot can point at it with `aria-describedby`.
   // `isRenderable` rather than `!= null` so the common empty values — `null`,
@@ -895,7 +915,12 @@ export function Item({
       return;
     }
     const target = e.target as HTMLElement;
-    if (target.closest('button, a, input, select, textarea')) {
+    if (
+      // React bubbles a click through a portal the caller renders from the
+      // row (its own `createPortal`), but its target is not in the row.
+      !e.currentTarget.contains(target) ||
+      pressBelongsToControl(target, e.currentTarget)
+    ) {
       return;
     }
     if (isLinkRow) {
@@ -920,12 +945,15 @@ export function Item({
     onClick?.(e);
   };
 
-  // A control a row adds after the slots, unwrapped (ItemTrailingContext):
-  // a List row's reorder handle when the row has no end content.
-  const trailing = use(ItemTrailingContext);
+  // A control a row adds before or after the slots, unwrapped
+  // (ItemTrailingContext): a List row's reorder handle.
+  const edgeControl = use(ItemTrailingContext);
+  const leading = edgeControl?.edge === 'start' ? edgeControl.control : null;
+  const trailing = edgeControl?.edge === 'end' ? edgeControl.control : null;
 
   const content = (
     <>
+      {leading}
       {isRenderable(startContent) && (
         <span
           {...stylex.props(
@@ -1014,7 +1042,9 @@ export function Item({
   const primaryOnClick = isDelegate
     ? containerOnClick
     : hasParentRole
-      ? onClick
+      ? isDisabled
+        ? undefined
+        : onClick
       : isInteractive
         ? handleContainerClick
         : undefined;
@@ -1035,17 +1065,19 @@ export function Item({
       {...restProps}
       {...swipeHandlers}
       {...linkRootProps}
+      // The row's press rule runs in the capture phase. So it still sees a
+      // press that a nested control stops, such as a List Reorder handle's.
       {...(isDelegate
         ? {
-            onPointerDown: chainEventHandlers(
-              restProps.onPointerDown,
+            onPointerDownCapture: chainEventHandlers(
+              restProps.onPointerDownCapture,
               delegatedOnPointerDown,
             ),
           }
         : hasOwnAction && !isDisabled
           ? {
-              onPointerDown: chainEventHandlers(
-                restProps.onPointerDown,
+              onPointerDownCapture: chainEventHandlers(
+                restProps.onPointerDownCapture,
                 pressOnRow,
               ),
             }

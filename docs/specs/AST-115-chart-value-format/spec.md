@@ -101,8 +101,10 @@ calendar: CalendarSystem) => string | null | undefined`. A format returns the
   it as a read-only `formatValue`, and a custom series definition may set it
   the same way. The format applies to every data key the series reads, so the
   open, high, low, and close values of one candlestick read alike. Utility
-  marks (`band`, `errorBar`, `referenceLine`) take no format, because neither
-  the tooltip nor the data table shows them. The WebGL mark builders take no
+  marks, such as `band`, `errorBar`, `referenceLine`, and `trendLine`,
+  annotate the data rather than plot values a reader compares. They take no format,
+  because neither the tooltip nor the data table shows them. The WebGL mark
+  builders take no
   format (DEC-7); a WebGL series that reads a data key shows that value with
   FR8 and FR9.
 - **FR3 — The chart declares how its x values read.** `Chart` accepts an
@@ -208,16 +210,6 @@ calendar: CalendarSystem) => string | null | undefined`. A format returns the
 - `component:ChartAxis` uses the shared default text for continuous ticks
   without `formatTick` (FR13) and takes `formatTick` (FR15); its record's FR3
   defers to both.
-- FR8 gap: for an empty value, the default tooltip body reads `null` or
-  `undefined`, and the hidden data table shows an empty cell.
-- FR13 gap: `ChartAxis` formats continuous ticks with the d3 default tick
-  format, which groups digits (`2,019`) and uses a typographic minus
-  (`−20,000`).
-- FR14 gap: `heatmapGL` and `streamGL` each add a tooltip row that reads
-  `undefined`.
-- FR15 gap: `ChartAxis` names its tick format `tickFormat`, typed
-  `(value: unknown) => string | null | undefined`, and passes it no locale or
-  calendar.
 - The `Chart`, `ChartTooltip`, and `ChartAxis` consumer docs and the formatter
   docs show the declaration once, with a mixed-unit example and an
   empty-value example.
