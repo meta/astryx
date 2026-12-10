@@ -4,7 +4,7 @@
 
 /**
  * @file Banner.tsx
- * @input Uses React useState/useRef/useId, useCollapsible, Button, Icon (with registry string names), StyleX
+ * @input Uses React useState/useRef, useCollapsible, Button, Icon (with registry string names), StyleX
  * @output Exports Banner component, BannerProps, BannerStatus, BannerContainer types
  * @position Core implementation; consumed by index.ts, tested by Banner.test.tsx
  *
@@ -15,10 +15,12 @@
  * - End area restores the ordinary text context for consumer `endContent`; built-in controls opt back into the status foreground
  * - Content area (themeProps 'banner-content'): card background for additional content (children)
  * - Status icon (themeProps 'banner-icon'): the target rides on the default
- *   <Icon> itself — the element that paints — so 'status:X' overrides reach
- *   the glyph (#4166); for a custom `icon` node it stays on the layout wrapper
- * - Description (themeProps 'banner-description'): the supporting line owns its
- *   own colour and type, and the space between it and the title
+ *   <Icon> itself, a direct header item, so 'status:X' overrides reach the
+ *   glyph and hiding it leaves no gap; a custom `icon` node gets a wrapper
+ *   that carries the target
+ * - Message (themeProps 'banner-message'): the title and description column
+ * - Title (themeProps 'banner-title') and description (themeProps
+ *   'banner-description'): each line owns its own colour and type
  * - The end area carries no target: it is a layout row (flex, wrap, edge
  *   compensation) rather than a painted surface, and a theme that wants the
  *   header to grow around its buttons sets `padding-block` on 'banner'
@@ -50,10 +52,11 @@
  * - /packages/cli/assets/templates/blocks/components/Banner/ (showcase blocks)
  */
 
-import {useId, useRef, useState, type ReactNode} from 'react';
+import {useRef, useState, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {BaseProps} from '../BaseProps';
 import {Button} from '../Button';
+import {ButtonTooltipInNameContext} from '../Button/Button';
 import {Icon} from '../Icon';
 import type {IconName, IconColor} from '../Icon';
 import {
@@ -79,6 +82,7 @@ import {
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/Banner/Banner.generated';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 
 registerEnglishFallback(english);
 
@@ -316,6 +320,9 @@ const styles = stylex.create({
     alignItems: 'center',
     flexShrink: 0,
   },
+  icon: {
+    flexShrink: 0,
+  },
   endArea: {
     display: 'flex',
     alignItems: 'center',
@@ -357,7 +364,7 @@ const styles = stylex.create({
   chevron: {
     transitionProperty: 'transform',
     transitionDuration: {
-      default: durationVars['--duration-fast'],
+      default: `calc(${durationVars['--duration-fast']} * ${reducedMotionTransform.factor})`,
       '@media (prefers-reduced-motion: reduce)': '0s',
     },
     transitionTimingFunction: easeVars['--ease-standard'],
@@ -559,6 +566,7 @@ export function Banner({
     isEnabled: isCollapsible,
     isOpen: isExpanded,
     toggle: handleToggleExpand,
+    regionProps: expandRegionProps,
   } = useCollapsible({
     isCollapsible: collapsible !== false && {
       ...collapsibleConfig,
@@ -575,7 +583,7 @@ export function Banner({
   // (disclosure pattern). The region is conditionally rendered, so aria-controls
   // below is set only while it's mounted to avoid a dangling reference. A
   // non-collapsible banner has no toggle, so neither end of the link is used.
-  const contentId = useId();
+  const contentId = expandRegionProps.id;
   const defaultIconName = defaultIconNames[status];
   const iconColor = statusIconColor[status];
   const hasChildren = isRenderable(children);
@@ -689,52 +697,55 @@ export function Banner({
                 : styles.headerCardStandalone),
           ),
         )}>
-        {/* The 'banner-icon' target rides on the element that paints: the
-            default <Icon> below, or this wrapper when a custom `icon` node
-            is passed (core never injects props into consumer elements, so
-            overrides reach it via inheritance). The wrapper itself stays
-            layout-only. */}
-        <div
-          {...(isRenderable(icon)
-            ? mergeProps(
-                themeProps('banner-icon', {status}),
-                stylex.props(styles.iconWrapper),
-              )
-            : stylex.props(styles.iconWrapper))}
-          aria-hidden="true">
-          {isRenderable(icon) ? (
-            icon
-          ) : defaultIconName != null ? (
-            // Applied to the status <Icon> itself rather than the wrapper, so
-            // the element that paints the glyph is the element a theme
-            // targets — a 'banner-icon' 'status:X' color override beats the
-            // Icon's own variant from @layer astryx-theme (#4166).
-            <Icon
-              icon={defaultIconName}
-              size="md"
-              color={iconColor}
-              {...themeProps('banner-icon', {status})}
-            />
-          ) : null}
-        </div>
+        {/* The default Icon is a direct flex item. A theme that hides
+            'banner-icon' also removes its column gap. A custom `icon` node
+            gets a wrapper, because core never adds props to consumer
+            elements; overrides reach the node through inheritance. */}
+        {isRenderable(icon) ? (
+          <div
+            {...mergeProps(
+              themeProps('banner-icon', {status}),
+              stylex.props(styles.iconWrapper),
+            )}
+            aria-hidden="true">
+            {icon}
+          </div>
+        ) : defaultIconName != null ? (
+          // The target is on the glyph itself, so a 'banner-icon' 'status:X'
+          // color override beats the Icon's own variant.
+          <Icon
+            icon={defaultIconName}
+            size="md"
+            color={iconColor}
+            xstyle={styles.icon}
+            {...themeProps('banner-icon', {status})}
+          />
+        ) : null}
         <div
           role={isUrgentAlert ? 'alert' : undefined}
           {...alertAriaProps}
-          {...stylex.props(
-            styles.headerContent,
-            isRenderable(endContent) && styles.headerContentWithEndContent,
+          {...mergeProps(
+            themeProps('banner-message'),
+            stylex.props(
+              styles.headerContent,
+              isRenderable(endContent) && styles.headerContentWithEndContent,
+            ),
           )}>
           <div
-            {...stylex.props(
-              styles.title,
-              hasStatusStyle(status) && styles.statusForeground,
+            {...mergeProps(
+              themeProps('banner-title'),
+              stylex.props(
+                styles.title,
+                hasStatusStyle(status) && styles.statusForeground,
+              ),
             )}>
             {title}
           </div>
-          {/* A flex container renders no whitespace-only text, so this space
-              only separates the title and the description in the alert's
-              text. */}
-          {isUrgentAlert && isRenderable(description) && ' '}
+          {/* A flex container renders no whitespace-only text, so in the
+              default layout this space only separates the title and the
+              description in the message's text. A theme that lays them out
+              on one line shows it as the gap between them. */}
+          {isRenderable(description) && ' '}
           {isRenderable(description) && (
             <div
               {...mergeProps(
@@ -792,23 +803,25 @@ export function Banner({
               />
             )}
             {isDismissable && (
-              <Button
-                variant="ghost"
-                size="sm"
-                label={dismissName}
-                tooltip={dismissTooltip}
-                icon={<Icon icon="close" size="sm" color="inherit" />}
-                onClick={handleDismiss}
-                className={
-                  mergeProps(
-                    themeProps('banner-close'),
-                    hasStatusStyle(status)
-                      ? stylex.props(statusControlStyles[status])
-                      : {},
-                  ).className
-                }
-                isIconOnly
-              />
+              <ButtonTooltipInNameContext value>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  label={dismissName}
+                  tooltip={dismissTooltip}
+                  icon={<Icon icon="close" size="sm" color="inherit" />}
+                  onClick={handleDismiss}
+                  className={
+                    mergeProps(
+                      themeProps('banner-close'),
+                      hasStatusStyle(status)
+                        ? stylex.props(statusControlStyles[status])
+                        : {},
+                    ).className
+                  }
+                  isIconOnly
+                />
+              </ButtonTooltipInNameContext>
             )}
           </div>
         )}

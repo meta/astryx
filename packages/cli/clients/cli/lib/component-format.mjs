@@ -12,7 +12,11 @@ import {
 import {loadDocs} from '../../../foundation/discovery/component-loader.mjs';
 import {getCliInvocation} from '../../../foundation/env/package-manager.mjs';
 import {firstSentence} from '../../../foundation/text/string-utils.mjs';
-import {buildSignature, formatHookReturns} from './hook-format.mjs';
+import {
+  buildSignature,
+  formatHookParameters,
+  formatHookReturns,
+} from './hook-format.mjs';
 
 /**
  * Derive the `defineTheme` component-override key from a theming target.
@@ -106,6 +110,18 @@ function formatPropsList(props, {whole = false} = {}) {
 }
 
 /**
+ * Whether a family doc's sub-component entry is the read's own component. A
+ * read scoped to one member keeps that member's entry under `components`, and
+ * its props already print under `## Props`.
+ * @param {any} docs
+ * @param {any} comp
+ * @returns {boolean}
+ */
+function isOwnEntry(docs, comp) {
+  return 'props' in docs && comp.name === docs.name;
+}
+
+/**
  * How a read prints prop descriptions: each one's first sentence, under one
  * line that names the command printing them whole, or every one whole. A read
  * prints them whole when it has no such command, or when the cut would save
@@ -120,7 +136,9 @@ function propsPlan(docs, propsCommand) {
   /** @type {import('@astryxdesign/cli/authoring').ComponentPropDoc[]} */
   const props = [
     ...(docs.props ?? []),
-    ...(docs.components ?? []).flatMap((/** @type {any} */ c) => c.props ?? []),
+    ...(docs.components ?? [])
+      .filter((/** @type {any} */ c) => !isOwnEntry(docs, c))
+      .flatMap((/** @type {any} */ c) => c.props ?? []),
   ];
   let saved = 0;
   for (const p of props) {
@@ -185,14 +203,17 @@ export function formatAccessibility(accessibility, heading = '##') {
  * reader at the sub-component's own docs instead of a blank/`undefined` block.
  * @param {any} comp
  * @param {boolean} [whole] - print prop descriptions whole
+ * @param {boolean} [ownProps] - the entry is the read's own component, whose
+ *   props print under `## Props`: print no props list
  * @returns {string[]}
  */
-function formatSubComponent(comp, whole = true) {
+function formatSubComponent(comp, whole = true, ownProps = false) {
   const out = [`### ${comp.name}\n`];
   if (comp.description) {
     out.push(comp.description + '\n');
   }
   out.push(...formatAccessibility(comp.usage?.accessibility, '####'));
+  if (ownProps) return out;
   const list = formatPropsList(comp.props, {whole});
   if (list) {
     out.push(list + '\n');
@@ -226,9 +247,10 @@ function isBareReference(comp) {
  * @param {any[]} components
  * @param {string} [exampleHashes] - heading level for inline examples; none when omitted
  * @param {boolean} [whole] - print prop descriptions whole
+ * @param {any} [docs] - the doc being read, so its own entry prints no props again
  * @returns {string[]}
  */
-function formatSubComponents(components, exampleHashes, whole = true) {
+function formatSubComponents(components, exampleHashes, whole = true, docs) {
   /** @type {string[]} */
   const out = [];
   /** @type {string[]} */
@@ -251,7 +273,13 @@ function formatSubComponents(components, exampleHashes, whole = true) {
       continue;
     }
     flush();
-    out.push(...formatSubComponent(comp, whole));
+    out.push(
+      ...formatSubComponent(
+        comp,
+        whole,
+        docs != null && isOwnEntry(docs, comp),
+      ),
+    );
     if (exampleHashes && comp.examples?.length) {
       for (const ex of comp.examples) {
         out.push(...formatExample(ex, exampleHashes));
@@ -380,6 +408,24 @@ function formatTargetsTable(docs, themeData) {
 }
 
 /**
+ * The names a read's Import line imports. A family doc with no props of its
+ * own and no member under its own name documents a group: its name is not an
+ * export, so the line imports the members the doc lists.
+ * @param {any} docs
+ * @param {string} name - The name the read prints
+ * @returns {string[]}
+ */
+export function importNames(docs, name) {
+  /** @type {any[]} */
+  const members = Array.isArray(docs.components) ? docs.components : [];
+  const hasOwnProps = Array.isArray(docs.props) && docs.props.length > 0;
+  const member = members.find(m => m.name.toLowerCase() === name.toLowerCase());
+  if (member) return [member.name];
+  if (hasOwnProps || !members.length) return [name];
+  return members.map(m => m.name);
+}
+
+/**
  * Format full component docs (default mode, replaces cleanReadme).
  *
  * @param {any} docs - Component doc object
@@ -398,13 +444,12 @@ export function formatFull(docs, options = {}) {
   sections.push(desc + '\n');
 
   if (options.importHint) {
-    // Use the primary export (docs.name) for the import hint, not the first
-    // sub-component (docs.components[0].name). Showing a sub-component caused
-    // agents to conflate the primary with a sub-component and hallucinate props
-    // (origin/main #2860). Bare name per the un-prefix migration (P5a).
-    const displayName = docs.name;
+    // The doc's own name, never its first member: a member name made readers
+    // take the member's props for the doc's. A group doc's name is not an
+    // export, so its line imports the members instead.
+    const names = importNames(docs, docs.name).join(', ');
     sections.push(
-      `**Import:** \`import {${displayName}} from '${options.importHint}';\`\n`,
+      `**Import:** \`import {${names}} from '${options.importHint}';\`\n`,
     );
   }
 
@@ -440,14 +485,21 @@ export function formatFull(docs, options = {}) {
   // Multi-component
   if ('components' in docs) {
     sections.push('## Components\n');
-    if (docs.components.some((/** @type {any} */ c) => c.props?.length)) {
+    if (
+      docs.components.some(
+        (/** @type {any} */ c) => c.props?.length && !isOwnEntry(docs, c),
+      )
+    ) {
       sections.push(...pointer);
     }
-    sections.push(...formatSubComponents(docs.components, '####', plan.whole));
+    sections.push(
+      ...formatSubComponents(docs.components, '####', plan.whole, docs),
+    );
   }
 
-  // A read that resolves to a hook prints what it returns, as `hook <name>` does.
-  sections.push(...formatHookReturns(docs));
+  // A read that resolves to a hook prints what it takes and returns, as
+  // `hook <name>` does.
+  sections.push(...formatHookParameters(docs), ...formatHookReturns(docs));
 
   if (docs.examples?.length) {
     sections.push('## Examples\n');
@@ -558,7 +610,7 @@ export function formatFull(docs, options = {}) {
         const allExamples = [...derivedExamples, ...expandExamples];
         if (allExamples.length) {
           sections.push(
-            `Some properties are set via standard CSS in component overrides: \`components: {${varsKey}: {base: {${allExamples.join(', ')}}}}\`\n`,
+            `Some properties are set via standard CSS in component overrides: \`components: {'${varsKey}': {base: {${allExamples.join(', ')}}}}\`\n`,
           );
         }
       }
@@ -643,8 +695,15 @@ export function formatCompact(docs, componentName, importHint, options = {}) {
     ? componentName.slice(3)
     : componentName;
   if (importHint) {
+    // A name typed in another case imports the export's own spelling.
+    const readName =
+      typeof docs.name === 'string' &&
+      displayName.toLowerCase() === docs.name.toLowerCase()
+        ? docs.name
+        : displayName;
+    const names = importNames(docs, readName).join(', ');
     sections.push(
-      `**Import:** \`import { ${displayName} } from '${importHint}';\`\n`,
+      `**Import:** \`import { ${names} } from '${importHint}';\`\n`,
     );
   }
 
@@ -678,7 +737,7 @@ export function formatCompact(docs, componentName, importHint, options = {}) {
     const bare = [];
     for (const comp of docs.components) {
       // A family doc can list its own entry again; its props are above.
-      if (comp.name === name && 'props' in docs) continue;
+      if (isOwnEntry(docs, comp)) continue;
       if (comp.props?.length) {
         pieces.push(
           `### ${comp.name}\n`,
@@ -697,6 +756,12 @@ export function formatCompact(docs, componentName, importHint, options = {}) {
     }
   }
 
+  // A hook's parameters print as its props do: one line each, with the
+  // description's first sentence; `--detail full` prints them whole.
+  if (docs.params?.length) {
+    sections.push('## Parameters\n');
+    sections.push(formatPropsList(docs.params) + '\n');
+  }
   sections.push(...formatHookReturns(docs));
 
   if (docs.theming?.componentIcons?.length) {

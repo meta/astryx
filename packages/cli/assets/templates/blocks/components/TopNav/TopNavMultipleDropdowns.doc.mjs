@@ -10,10 +10,5 @@ export const doc = {
     'Navigation bar with multiple hover-triggered dropdown menus that auto-close when switching between them.',
   isReady: true,
   aspectRatio: 16 / 9,
-  componentsUsed: ['TopNav', 'TopNavMenu'],
-  icons: {
-    ChartBarIcon: 'chart',
-    CubeIcon: 'package',
-    ShieldCheckIcon: 'shield',
-  },
+  componentsUsed: ['TopNav', 'TopNavMenu', 'TopNavHeading', 'TopNavItem', 'NavIcon', 'Icon'],
 };

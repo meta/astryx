@@ -24,7 +24,7 @@
  */
 
 import fs from 'node:fs';
-import {renderTokens} from '../../foundation/doc-compiler/links.mjs';
+import {linkOwnedTexts} from '../docs/_adapter.mjs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -33,7 +33,10 @@ import {componentKeywords} from '../search/search.mjs';
 import {coreContentDir, findCoreDir} from '../../foundation/fs/paths.mjs';
 import {persistedDerived} from '../../foundation/fs/gather-cache.mjs';
 import {analyzeTemplateNeeds} from '../../foundation/discovery/template-needs.mjs';
-import {extractComponents} from '../../foundation/discovery/template-adapter.mjs';
+import {
+  extractComponents,
+  templateCommand,
+} from '../../foundation/discovery/template-adapter.mjs';
 import {templateDestination} from '../../foundation/discovery/template-destination.mjs';
 import {quoteCommandArgument} from '../../foundation/env/package-manager.mjs';
 import {isWordModel} from './kit/word-model.mjs';
@@ -51,6 +54,7 @@ import {
   readThemeState,
 } from '../../foundation/config/theme-state.mjs';
 import {STARTER_THEME} from '../../foundation/discovery/theme-discovery.mjs';
+import {fillTemplatePlaceholders} from '../../foundation/discovery/template-placeholders.mjs';
 import {AstryxError} from '../error.mjs';
 
 /**
@@ -64,7 +68,7 @@ export {withListingCache} from '../../foundation/fs/listing-cache.mjs';
  * A page template the kit can recommend starting from.
  * @typedef {object} PageTemplate
  * @property {string} name The template's own id, as search reports it.
- * @property {string} command `astryx template <id> --type page`, the command that selects exactly this template: an integration replacement is selected by the Core id it replaces, and `--type page` keeps a block with the same id from making it ambiguous. Search prints template commands the same way.
+ * @property {string} command The typed template command, with a package selector when the ID alone cannot select this page.
  * @property {string} displayName Human-facing name.
  * @property {string} description What the page is and how it is laid out.
  * @property {string} package The npm package that owns this template.
@@ -108,7 +112,7 @@ export async function loadPageTemplates(cwd) {
  * @property {string} package The npm package that owns this block.
  * @property {string} displayName Human-facing name.
  * @property {string} description What the block is.
- * @property {string} command `astryx template <id> --type block`, as search prints it.
+ * @property {string} command The typed template command, as search prints it.
  * @property {boolean} isReady Whether its doc calls it ready, as search reports it.
  */
 
@@ -128,6 +132,13 @@ export async function loadTemplates(cwd) {
   } catch {
     return {pages: [], blocks: [], notReadyPages: []};
   }
+  // Each description as `astryx docs` shows a doc's text: links and doc
+  // tokens rendered, so the kit and its JSON carry the bare command.
+  const described = await linkOwnedTexts(
+    templates.map(t => ({text: t.description || '', package: t.package})),
+    cwd,
+  );
+  const descriptions = new Map(templates.map((t, i) => [t, described[i]]));
   const notReadyPages = templates
     .filter(t => t.type === 'page' && t.isReady === false)
     .map(t => ({
@@ -135,7 +146,7 @@ export async function loadTemplates(cwd) {
       displayName: t.displayName || t.name,
       category: t.category || '',
       keywords: t.keywords ?? [],
-      description: renderTokens(t.description || ''),
+      description: descriptions.get(t) ?? '',
     }));
   const pages = templates
     .filter(t => t.type === 'page' && t.isReady !== false)
@@ -144,16 +155,14 @@ export async function loadTemplates(cwd) {
         {
           name: t.dirName,
           displayName: t.displayName || t.name,
-          description: renderTokens(t.description || ''),
+          description: descriptions.get(t) ?? '',
           package: t.package ?? '@astryxdesign/core',
           category: t.category || '',
           keywords: t.keywords ?? [],
           hidden: t.hidden === true,
           isReady: t.isReady !== false,
           filePath: t.filePath,
-          // The id `template()` resolves back to this entry: an active
-          // replacement owns the Core id it names, so that id selects it.
-          command: `astryx template ${t.replaces ?? t.dirName} --type page`,
+          command: templateCommand(t, templates),
         },
         t.filePath,
       ),
@@ -164,8 +173,8 @@ export async function loadTemplates(cwd) {
       name: t.dirName,
       package: t.package ?? '@astryxdesign/core',
       displayName: t.name,
-      description: renderTokens(t.description || ''),
-      command: `astryx template ${t.replaces ?? t.dirName} --type block`,
+      description: descriptions.get(t) ?? '',
+      command: templateCommand(t, templates),
       isReady: t.isReady !== false,
     }));
   return {pages, blocks, notReadyPages};
@@ -371,7 +380,9 @@ function isBlockPickerWeights(w) {
  */
 export function templateSetupNotes(template, cwd) {
   try {
-    const source = fs.readFileSync(template.filePath, 'utf-8');
+    const {source} = fillTemplatePlaceholders(
+      fs.readFileSync(template.filePath, 'utf-8'),
+    );
     return analyzeTemplateNeeds(source, cwd).notes;
   } catch {
     // Best-effort: a read failure does not break the recommendation.

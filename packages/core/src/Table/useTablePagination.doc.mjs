@@ -8,8 +8,31 @@ export const docs = {
   displayName: 'useTablePagination',
   description: 'Headless pagination plugin for Table. Call with a config object: `useTablePagination({ page, onPageChange, totalItems })`. Returns a TablePlugin to pass to `<Table plugins={{ pagination: paginationPlugin }} />`.',
   usage: {
-    description: 'Call useTablePagination with a config object containing page state and callback. Pass the returned plugin to Table via the plugins prop.',
+    description: 'Call useTablePagination with a config object containing page state and callback. T is the row type; TypeScript cannot infer it from the config, so it defaults to Record<string, unknown>, which a Table with typed rows rejects: pass it, as in `useTablePagination<Walk>(…)` for `<Table<Walk>>`. Pass the returned plugin to Table via the plugins prop.',
   },
+  examples: [
+    {
+      label: 'Typed rows, one page at a time',
+      code: `import type {TableColumn} from '@astryxdesign/core/Table';
+
+interface Walk extends Record<string, unknown> { id: string; name: string; km: number }
+const columns: TableColumn<Walk>[] = [{key: 'name', header: 'Name'}, {key: 'km', header: 'Km'}];
+
+const pageSize = 20;
+const [page, setPage] = useState(1);
+// Pass the row type: TypeScript cannot infer it from the config.
+const paginationPlugin = useTablePagination<Walk>({
+  page,
+  onPageChange: setPage,
+  totalItems: walks.length,
+  pageSize,
+});
+// The plugin draws the page controls; pass only the current page's rows.
+const pageRows = walks.slice((page - 1) * pageSize, page * pageSize);
+
+<Table data={pageRows} columns={columns} idKey="id" plugins={{pagination: paginationPlugin}} />;`,
+    },
+  ],
   props: [
     {
       name: 'page',
@@ -61,9 +84,15 @@ export const docs = {
       default: "'pages'",
     },
     {
+      name: 'size',
+      type: "'sm' | 'md'",
+      description: 'Size of the Pagination controls.',
+      default: "'md'",
+    },
+    {
       name: 'position',
       type: "'below' | 'above' | 'both' | 'none'",
-      description: 'Where to render pagination controls relative to the table.',
+      description: 'Where to render pagination controls relative to the table. The controls are not rendered when there is exactly one page and hasMore is not true.',
       default: "'below'",
     },
     {
@@ -84,7 +113,7 @@ export const docs = {
 export const docsZh = {
   name: 'useTablePagination',
   displayName: 'useTablePagination',
-  description: '无头分页插件。支持客户端切片、服务器端分页和游标分页。自动渲染 Pagination 控件。',
+  description: '无头分页插件。T 是行类型；TypeScript 无法从配置推断它，因此默认为 Record<string, unknown>，带类型行的 Table 不接受：请传入，例如 `useTablePagination<Walk>(…)` 对应 `<Table<Walk>>`。支持客户端切片、服务器端分页和游标分页。自动渲染 Pagination 控件。',
   props: [
     {
       name: 'page',
@@ -116,9 +145,15 @@ export const docsZh = {
       default: "'pages'",
     },
     {
+      name: 'size',
+      type: "'sm' | 'md'",
+      description: 'Pagination 控件的尺寸。',
+      default: "'md'",
+    },
+    {
       name: 'position',
       type: "'below' | 'above' | 'both' | 'none'",
-      description: '分页控件相对于表格的渲染位置。',
+      description: '分页控件相对于表格的渲染位置。只有一页且 hasMore 不为 true 时，不渲染分页控件。',
       default: "'below'",
     },
   ],
@@ -127,14 +162,15 @@ export const docsZh = {
 export const docsDense = {
   name: 'useTablePagination',
   displayName: 'useTablePagination',
-  description: 'Headless pagination plugin. Client-side slicing, server-side, or cursor-based. Auto-renders Pagination above/below/both.',
+  description: 'Headless pagination plugin. T = row type, not inferred from config (defaults to Record<string, unknown>, rejected by typed Table): pass it, e.g. `useTablePagination<Walk>(…)`. Client-side slicing, server-side, or cursor-based. Auto-renders Pagination above/below/both.',
   propDescriptions: {
     page: 'Current page (1-based).',
     onPageChange: 'Called on page change.',
     totalItems: 'Total items across all pages.',
     pageSize: 'Items per page. Default 10.',
     variant: "Pagination variant: 'pages'|'count'|'compact'|'dots'|'none'.",
-    position: "Render position: 'below'|'above'|'both'|'none'.",
+    size: "Pagination size: 'sm'|'md'. Default 'md'.",
+    position: "Render position: 'below'|'above'|'both'|'none'. Not rendered for exactly one page w/o hasMore.",
     label: "Accessible name for the nav landmark; position='both' emits '<label> (top)' / '<label> (bottom)'.",
   },
 };

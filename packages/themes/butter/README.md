@@ -20,6 +20,11 @@ function App() {
 }
 ```
 
+With `astryx theme add butter`, the generated `astryx-themes` module already
+imports `theme.css`. Import it yourself only when you wire the theme by hand,
+or when your toolchain cannot import CSS from a JavaScript module; not in both
+places.
+
 ## Colors
 
 Butter's approved palette is generated from `palette.config.json`. It contains
@@ -55,10 +60,24 @@ copies synchronized.
 
 ## Typography
 
-- **Display**: Sarina (cursive), applied per-page via inline style.
+- **Display**: Sarina (cursive), applied by the theme to display text
+  (`<Text type="display-1">` to `display-3`).
 - **Heading & Body**: Outfit, base 14px, ratio 1.25.
 - **Code**: JetBrains Mono.
 
-Sarina and Outfit ship via Google Fonts. Add the appropriate
-`<link rel="stylesheet" href="...">` to your document `<head>` to avoid
-runtime font fetching.
+The theme's font stylesheet loads Sarina, Outfit and JetBrains Mono from font
+files shipped in this package (in `fonts/`, with their licenses), each with
+`font-display: fallback`, so a page never waits on a network; served from the same
+machine or a fast connection, the text first draws in the theme's fonts (a face
+that takes more than about 3 s leaves that page in the fallback font):
+
+```css
+@import '@astryxdesign/theme-butter/fonts.css';
+```
+
+With `astryx theme add butter`, the generated `astryx-themes` module already
+imports this stylesheet. Import it yourself only when you wire the theme by
+hand, or when your toolchain cannot import CSS from a JavaScript module; not
+in both places: two imports register each font face twice.
+
+To use Google Fonts' CDN instead, add its stylesheet to your page in place of the import: `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&family=Sarina&display=swap" />`.

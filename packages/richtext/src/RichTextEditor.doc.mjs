@@ -129,7 +129,7 @@ export const docs = {
       name: 'hasMarkdownShortcuts',
       type: 'boolean',
       description:
-        'Enable Markdown shortcut typing (e.g. "# " for a heading). Uses the transformers prop (defaults to thematic breaks, the standard @lexical/markdown transformers, hard line breaks, and GFM tables). The same markers work at the start of a list item: "- ", "1. ", or "[ ] " switches its list between bullets, numbers, and tasks (so "- [ ] " typed in a paragraph makes a task item), and "# " or "> " takes a top-level item out of its list as a heading or a quote, the rest of the list continuing after it. Each change is one undo step, back to the marker as typed.',
+        'Enable Markdown shortcut typing (e.g. "# " for a heading). Uses the transformers prop (by default the Astryx set described there). The same markers work at the start of a list item: "- ", "1. ", or "[ ] " switches its list between bullets, numbers, and tasks (so "- [ ] " typed in a paragraph makes a task item), and "# " or "> " takes a top-level item out of its list as a heading or a quote, the rest of the list continuing after it. Each change is one undo step, back to the marker as typed.',
       default: 'true',
     },
     {
@@ -148,8 +148,8 @@ export const docs = {
       name: 'transformers',
       type: 'ReadonlyArray<Transformer>',
       description:
-        'Markdown transformers: the single source of truth for markdown behaviour. Defaults to thematic breaks, the standard @lexical/markdown TRANSFORMERS (with each nested list written at the content column of the item above it, so it reads back nested), hard line breaks (a line break typed with Shift+Enter exports as a backslash before the line ending, so it reads back as a line break), and GFM tables; a custom array replaces the default, thematic breaks and tables included. In Lexical the same array drives all three markdown operations (shortcut typing, markdown->state import, state->markdown export); this prop wires shortcut typing today and is the intended input for the serialization APIs added in later phases. Pass a custom array to support additional node types (e.g. transformers layered in via the nodes extension point) consistently across all three. Shortcut typing is only applied when hasMarkdownShortcuts is true.',
-      default: 'TRANSFORMERS',
+        'Markdown transformers: the single source of truth for markdown behaviour. The default is the Astryx set, not the @lexical/markdown TRANSFORMERS array: thematic breaks, task list items, ~~~ code fences, the standard TRANSFORMERS changed to keep the source form of lists, links, code, quotes and headings (each nested list is written at the content column of the item above it, so it reads back nested), hard line breaks (a line break typed with Shift+Enter exports as a backslash before the line ending, so it reads back as a line break), and GFM tables. A custom array replaces the whole default: passing @lexical/markdown TRANSFORMERS drops tables, task lists and thematic breaks. The array drives shortcut typing and getMarkdown(); pass the same array to markdownToEditorStateJSON and editorStateJSONToMarkdown so a document converts the same way everywhere. Pass a custom array to support additional node types (e.g. transformers layered in via the nodes extension point). Shortcut typing is only applied when hasMarkdownShortcuts is true.',
+      default: 'the Astryx default set (see description)',
     },
     {
       name: 'hasAutoFocus',
@@ -271,6 +271,11 @@ export const docs = {
       {
         guidance: true,
         description:
+          "These Markdown helpers parse no HTML and create no DOM. If your own code parses untrusted HTML with withDOM from @lexical/headless/dom, which creates a happy-dom window when it runs outside the browser with no global window, override happy-dom to 21.0.4 or later in your app's dependencies, because earlier versions have security advisories for untrusted HTML.",
+      },
+      {
+        guidance: true,
+        description:
           "To recognize a Markdown plugin made with createMarkdownPlugin, adopt it with createRichTextExtension(plugin) and pass the result in the extensions option of markdownToEditorStateJSON. Core's parser finds the plugin's syntax, and each node keeps its exact source, which is what it exports; base Markdown inside plugin source stays part of the node. A plugin that declares a transform is refused with a RichTextExtensionError, and so is a configuration that adopts one plugin twice. Without the extension, plugin syntax stays text. createRichTextExtension and the serializers are also exported from @astryxdesign/richtext/markdown for server code. Pass the same extensions to the markdownExtensions prop of RichTextEditor and RichTextView to draw the nodes: each renders as core Markdown renders it, edits as one unit (the caret steps over it; Backspace, cut, copy, and paste take it whole), and exports its exact source.",
       },
       {
@@ -286,12 +291,17 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Auto-linking: render RichTextEditorAutoLinkPlugin in the plugins slot to turn typed/pasted URLs and emails into links automatically. Created links open in a new tab by default (target=_blank, rel=noopener noreferrer, baked into the node). Pass matchers to recognize additional patterns (build them with createLinkMatcherWithRegExp).',
+          'Auto-linking: render RichTextEditorAutoLinkPlugin in the plugins slot to turn typed/pasted URLs and emails into links automatically. Created links open in a new tab by default (target=_blank, rel=noopener noreferrer, baked into the node). Pass matchers to recognize other patterns (build them with createLinkMatcherWithRegExp); the array replaces the URL and email defaults, so spread DEFAULT_LINK_MATCHERS into it to keep them. Links from a custom matcher open in the same tab unless the matcher returns its own target, for example NEW_TAB_LINK_ATTRIBUTES.',
       },
       {
         guidance: true,
         description:
-          "The toolbar's glyphs are themeable. Each control resolves its icon from the core icon registry under a stable richtext:* key (see RICHTEXT_ICON_KEYS), falling back to a bundled inline SVG. A theme restyles any glyph without forking the toolbar by naming its key: defineTheme({icons: {'richtext:bold': <MyBoldIcon />}}). Undo and redo mirror under right-to-left direction, whichever glyph draws them.",
+          "Your own link UI: check and clean a user-entered URL with the rules the toolbar applies, using helpers imported from @astryxdesign/richtext. validateUrl(url: string): boolean returns true when the trimmed URL parses and its scheme is http, https, mailto or tel. sanitizeUrl(url: string): string returns that URL's normalized href, or 'about:blank' when the URL is empty, does not parse, or has another scheme, such as javascript: or data:. Both read a URL with no scheme, such as example.com, as https://example.com.",
+      },
+      {
+        guidance: true,
+        description:
+          "The toolbar's glyphs are themeable. Each control resolves its icon from the theme icons, else the `registerIcons()` registry, under a stable richtext:* key (see RICHTEXT_ICON_KEYS), falling back to a bundled inline SVG. A theme restyles any glyph without forking the toolbar by naming its key: defineTheme({icons: {'richtext:bold': <MyBoldIcon />}}). Undo and redo mirror under right-to-left direction, whichever glyph draws them.",
       },
       {
         guidance: true,

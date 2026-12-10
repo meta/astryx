@@ -14,6 +14,34 @@ export const docs = {
       type: 'ReactNode',
       description: 'Cell content.',
     },
+    {
+      name: 'scope',
+      type: "'col' | 'row' | 'colgroup' | 'rowgroup'",
+      description:
+        'The cells this cell relates to, when a <td> acts as a row header.',
+    },
+    {
+      name: 'headers',
+      type: 'string',
+      description:
+        'Space-separated IDs of the header cells that describe this cell.',
+    },
+    {
+      name: 'colSpan',
+      type: 'number',
+      description: 'Number of columns the cell spans.',
+    },
+    {
+      name: 'rowSpan',
+      type: 'number',
+      description: 'Number of rows the cell spans.',
+    },
+    {
+      name: 'contextMenuActions',
+      type: 'TableContextActions',
+      description:
+        'Right-click actions, shown as a context menu around the cell content. Empty or undefined renders no menu.',
+    },
   ],
 };
 

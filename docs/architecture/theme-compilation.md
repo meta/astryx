@@ -12,11 +12,14 @@ owners: [cixzhang, imdreamrunner]
 applies_to:
   [
     packages/core/src/theme/generateThemeRules.ts,
+    packages/core/src/theme/declarationBoundary.ts,
     packages/core/src/theme/statusRoleDefaults.ts,
     packages/core/src/theme/themeAdaptations.ts,
     packages/core/src/theme/derivedVarRegistry.ts,
     packages/core/src/theme/Theme.tsx,
     packages/core/src/privateAttributes/scheme.ts,
+    packages/core/src/privateAttributes/mediaDarkPage.ts,
+    packages/core/src/theme/invertedSurfaceSide.ts,
     packages/cli/api/theme/build/build.mjs,
     packages/cli/api/theme/build/core-interception.mjs,
     packages/build/,
@@ -31,7 +34,10 @@ verified_by:
     packages/core/src/theme/defineTheme.test.ts,
     packages/core/src/theme/themeAdaptations.test.ts,
     packages/core/src/theme/onMediaTokens.test.ts,
+    packages/cli/api/theme/build/build.media-lowered-scheme.test.mjs,
+    packages/core/src/theme/declarationBoundary.test.ts,
     packages/core/src/theme/Theme.test.tsx,
+    packages/core/src/theme/__tests__/ThemeInheritedText.a11y.chromium.spec.ts,
     packages/core/src/theme/derivedVarRegistry.test.ts,
     packages/cli/clients/cli/commands/build-theme.adaptations.test.mjs,
     packages/cli/api/theme/build/build.test.mjs,
@@ -165,7 +171,27 @@ Platform-specific details stay inside that compiler.
 - **INV12 — Adaptation order is observable.** Root declarations emit first,
   adaptation blocks remain separate in authored order, and media-surface overrides
   emit last. Duplicate conditions and later root-restoring writes are preserved
-  exactly; runtime and static output use the same blocks.
+  exactly; runtime and static output use the same blocks. A media surface
+  re-declares every scheme-dependent value the theme root declares, under the
+  base rules and under each adaptation's query, so it resolves under the
+  surface's color scheme even when a consumer's bundler lowers `light-dark()`.
+  In a re-declared value, a reference to a token the surface declares itself
+  takes the theme's value of that token when that value depends on the
+  scheme, and the token's root alias when it does not. Any other reference in a re-declared value, to a token
+  the surface does not hold with a value of its own (its own tokens, or a
+  re-declaration other than `inherit`), refers to the theme root's private
+  alias of it (`--_theme-root-<name>`), with the reference's fallback, which
+  the root resolves, so the surface reads the value every other descendant
+  reads. Under a query where the surface inherits a token, a value that refers
+  to it is restated with the alias. When the theme does not declare a token the surface declares itself, the surface does not re-declare a token that refers to it. A re-declared value that reaches such a token through another theme token reads that other token's root alias, so a lowering bundler gives it the page's scheme.
+  A token that depends on the color scheme only through tokens the theme does
+  not declare is not re-declared.
+  Where two adaptation queries match together and a surface's re-declared
+  value differs from the value the root resolves under both, the surface
+  inherits that token there, so a lowering bundler gives it the page's scheme
+  under both queries. With `light-dark()` kept, a value an app sets on the theme root, or on an element between it and a media surface, does not reach the tokens the surface re-declares or the scheme-dependent tokens the surface declares itself that they refer to. Every other color follows the app's value through the normal cascade, including a value that reads a token through its `--_theme-root-*` alias and a color that reads a scheme-independent `--color-on-dark`. `substituteVarReferences` in `declarationBoundary.ts` writes those
+  values with the declaration scanner, so a comment or a string never counts as
+  a reference.
 
 - **INV13 — A declaration stays inside its boundary.** The web compiler rejects
   only an authored property name or value that would escape or invalidate its CSS
@@ -277,7 +303,8 @@ Platform-specific details stay inside that compiler.
   base layer's rules in context, applies there as it would without the block.
   A block takes the same derived variables and container padding as the style
   key. On a media surface only the block of the surface's mode is written. A
-  theme without color-mode blocks has no mode rules in its CSS.
+  theme without color-mode blocks has no mode rules in its CSS, apart from
+  INV21's dark-page surface rules.
 - **INV19 — The body font token reaches text outside the theme root.** When a
   theme declares `--font-family-body`, the web compiler gives the theme's scope
   root `font-family: var(--font-family-body)`. Core's reset gives `html` the
@@ -286,16 +313,42 @@ Platform-specific details stay inside that compiler.
   theme root, such as a span that measures a label, uses the font that the
   token names at the page root. A page where no stylesheet defines the token
   keeps the browser's default font. An app's own `html` or `body` font wins.
-- **INV20 — Text inside a Theme that only inherits its size takes the body
-  size token.** Each `Theme` wrapper carries `font-size:
-var(--text-body-size)` for its own theme (`component:Theme` FR1), so text
-  inside it that sets no size of its own (plain text in a card, a quote) draws
-  at the theme's body size and follows a theme that changes it. Core's reset
-  sets no font size on `html` or `body`, so installing Astryx leaves a host's
-  own text outside a Theme at its own size. Text inside a Theme keeps another
-  size through a font-size on the app's own container inside the Theme, or
-  through the theme's `--text-body-size`, which also sizes Core's own body
-  text.
+- **INV20 — Text inside a Theme that only inherits its size and line height
+  takes the body size and body leading tokens.** Each `Theme` wrapper carries
+  `font-size: var(--text-body-size)` and `line-height:
+var(--text-body-leading)` for its own theme (`component:Theme` FR1), so text
+  inside it that sets neither of its own (plain text in a card, a quote, a
+  host's own table cell) draws at the theme's body size on the theme's body lines and
+  follows a theme that changes them. The leading is a multiple of the text's
+  own size, so text that sets only a size keeps the theme's proportion. Core's
+  reset sets no font size on `html` or `body`, so installing Astryx leaves a
+  host's own text outside a Theme at its own size; its line height outside a
+  Theme stays the reset's. Text inside a Theme keeps another size or line
+  height through a font-size or line-height on the app's own container inside
+  the Theme, or through the theme's `--text-body-size` and
+  `--text-body-leading`, which also set Core's own body text.
+- **INV21 — A surface whose side depends on the page's mode is right at the
+  first paint.** A component whose media surface takes one side on a light
+  page and the other on a dark one, by a fill the theme sets, cannot know
+  the side before a script runs on a system-mode page, because the scheme is
+  the reader's. It renders its light-page side and names its dark-page side
+  in a private attribute it owns (`architecture:public-component-api` INV23)
+  until it knows the scheme. The web compiler writes the dark-page side's
+  surface rules again for that attribute, after both sides' own, under the
+  conditions that make the page dark: a dark root, a system root while the
+  page root names dark, and the reader's preference while it names none.
+  The surface still names its light-page side there, so that side's rules
+  that the copy does not write again leave such a surface out on a dark
+  page; the theme root's rules apply to it as they would without them. A
+  root color-mode block follows the dark-page side inside the surface the
+  same way. The compiler
+  picks each side by the rule the painted surface is measured with, from the
+  theme's tokens for each mode, and writes these rules only for a theme whose
+  surfaces take different sides in the two page modes. Toast is the first
+  user: its card's fill is `--color-background-inverted` or
+  `--color-background-error-inverted`, and its attribute's owner is
+  `privateAttributes/mediaDarkPage.ts`, which MediaTheme writes beside its
+  own side when `theme/MediaDarkPage` gives it one.
 
 This record does not own:
 
@@ -368,7 +421,11 @@ This record does not own:
   including portable and theme-local declarations in the same scoped block.
 - `Theme.tsx` mounts compiled CSS for themes that were not built ahead of time.
 - `derivedVarRegistry.ts` owns checked mappings from guaranteed public properties
-  to private component variables.
+  to private component variables. A style key's pseudo-class blocks (`:hover`)
+  lower like its resting rule (derived variables, `replaces`, container
+  padding) at the root, in adaptations and on media surfaces, after the
+  boundary check (INV13) reads their declarations as authored; a
+  pseudo-element block (`::before`) is another box and is written as authored.
 - Component `.doc.mjs` `theming.derived[]` mirrors those mappings;
   `theming.vars[]` distinguishes reviewed public semantic variables from private
   implementation variables.
@@ -406,9 +463,11 @@ tiers.
 | INV9, INV10      | Platform compiler tests when another compiler ships                                                                                                                                                                                                                                                                                                                                                                                                    | CSS details enter shared authoring, or shared theme intent silently disappears                                                                                                                                                                                                                    |
 | INV11            | `defineTheme.test.ts` and `build.test.mjs` local-token fixtures                                                                                                                                                                                                                                                                                                                                                                                        | Runtime/static output rewrites a local name, disagrees, or leaves partial output after failure                                                                                                                                                                                                    |
 | INV12            | `themeAdaptations.test.ts` and CLI adaptation build fixtures                                                                                                                                                                                                                                                                                                                                                                                           | Rule blocks merge/reorder/drop, surfaces lose precedence, or runtime/static CSS diverges                                                                                                                                                                                                          |
-| INV18            | `colorModeBlocks.test.ts` output tests, `build-theme.color-mode-blocks.test.mjs` (CLI-built CSS), and `colorModeBlocks.a11y.chromium.spec.ts` (the ColorModeBlocks story: the Theme's mode, system preference, a mode that is neither, nested Theme, media surfaces one and more deep, explicit Text and Heading props alike at the root and on a surface, a press, Pagination's current page and a text field's status border kept in the other mode) | A mode block applies in the other mode, overrides a base-layer rule there, or changes CSS for a theme without blocks                                                                                                                                                                              |
+| INV12            | `build.media-lowered-scheme.test.mjs` (every published theme built and lowered by lightningcss) and the `onMediaTokens.test.ts` scheme-dependent replay cases                                                                                                                                                                                                                                                                                          | A token inside a light or dark media surface keeps the page's scheme after `light-dark()` lowering, a re-declared value differs from the root's, or a reference to a surface token takes the surface's value                                                                                      |
+| INV18            | `colorModeBlocks.test.ts` output tests, `build-theme.color-mode-blocks.test.mjs` (CLI-built CSS), and `colorModeBlocks.a11y.chromium.spec.ts` (the ColorModeBlocks story: the Theme's mode, system preference, a mode that is neither, nested Theme, media surfaces one and more deep, explicit Text and Heading props alike at the root and on a surface, a press, Pagination's current page and a text field's status border kept in the other mode) | A mode block applies in the other mode, overrides a base-layer rule there, or changes CSS for a theme without blocks beyond INV21's dark-page rules                                                                                                                                               |
 | INV19            | `generateThemeRules.test.ts` (the scope-root font rule), `reset.test.ts` (the `html` font rule, no font on `body`), and `reset.font.a11y.chromium.spec.ts` (a label measured in a span in `body` has its drawn width in the theme root; a page with no token keeps its font)                                                                                                                                                                           | Text measured or drawn in `body` uses a different font from the token at the page root, or a page with no token changes font                                                                                                                                                                      |
-| INV20            | `Theme.test.tsx` (the wrapper's body size) and `reset.test.ts` (no font size on `html` or `body`)                                                                                                                                                                                                                                                                                                                                                      | Text inside a Theme with no size of its own                                                                                                                                                                                                                                                       |
+| INV20            | `ThemeInheritedText.a11y.chromium.spec.ts` (inherited text draws at 14px under Core's default scale and at a theme's own body size), `Theme.test.tsx` (the wrapper's body leading) and `reset.test.ts` (no font size on `html` or `body`)                                                                                                                                                                                                              | Text inside a Theme with no size or line height of its own                                                                                                                                                                                                                                        |
+| INV21            | `generateThemeRules.test.ts` ("a media surface that flips with the page") and `Toast.mediaFallback.test.tsx` (server markup under a system, a forced and a non-flipping theme)                                                                                                                                                                                                                                                                         | A system-mode page's first paint draws a flipping surface on the wrong side, or a theme whose surfaces keep their side gains dark-page rules                                                                                                                                                      |
 | INV13, INV14     | Declaration scanner, generator, Theme mounting, CLI receipt tests, and the existing theme-family Chromium guard                                                                                                                                                                                                                                                                                                                                        | One unsafe declaration corrupts neighbors, valid CSS changes, legacy token generation crashes, or reporting changes CSS                                                                                                                                                                           |
 | Built themes     | Theme and CLI build tests                                                                                                                                                                                                                                                                                                                                                                                                                              | Runtime recompiles a built theme, or built output omits canonical rules                                                                                                                                                                                                                           |
 | INV15            | CLI build fixtures with function entries, slot functions, a variant list, and an inherited entry under a replaced list, compared with runtime resolution                                                                                                                                                                                                                                                                                               | Built and runtime icons differ, a function is dropped silently, or tooling enumerates a variant an entry cannot receive                                                                                                                                                                           |
@@ -445,13 +504,6 @@ shipped behavior does not yet conform and must not be treated as enforcement:
   it. Runtime `defineTheme` has no equivalent validation and accepts them. The
   follow-up must reject direct private variables recursively before CSS
   generation across both paths and prove runtime/static parity.
-- **Nested pseudo component declarations bypass derived expansion.** Top-level
-  component declarations at the root, in adaptations, and under
-  `onDark.components` / `onLight.components` use `derivedVarRegistry`, including
-  `replaces` and container expansion. Nested pseudo declarations on those
-  surfaces still serialize properties directly. The follow-up must route nested
-  pseudos through the same component-declaration lowering path, with parity
-  fixtures for a normal mapping, `replaces`, and container padding.
 - **Guaranteed-property coverage is not machine-complete.** The shared catalog is
   normative, but the component-doc schema has no per-target
   `guaranteedProperties` declarations. CI therefore cannot prove that a target

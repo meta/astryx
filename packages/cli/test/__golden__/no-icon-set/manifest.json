@@ -40,8 +40,7 @@
           "full",
           "compact",
           "brief"
-        ],
-        "default": "<text>"
+        ]
       },
       {
         "flag": "--base <package>",
@@ -348,9 +347,13 @@
           "<text>",
           "<text>",
           "<text>",
+          "<text>",
+          "<text>",
           "<text>"
         ],
         "examples": [
+          "<text>",
+          "<text>",
           "<text>",
           "<text>",
           "<text>",
@@ -730,6 +733,18 @@
             "available": true
           },
           {
+            "flag": "--once",
+            "description": "<text>",
+            "type": "boolean",
+            "available": true
+          },
+          {
+            "flag": "--remove",
+            "description": "<text>",
+            "type": "boolean",
+            "available": true
+          },
+          {
             "flag": "--remove-agents",
             "description": "<text>",
             "type": "boolean",
@@ -762,6 +777,8 @@
           "<text>"
         ],
         "examples": [
+          "<text>",
+          "<text>",
           "<text>",
           "<text>",
           "<text>",
@@ -1272,7 +1289,6 @@
         "json": false,
         "available": true,
         "examples": [
-          "<text>",
           "<text>",
           "<text>",
           "<text>",
@@ -1920,6 +1936,8 @@
         "<text>"
       ],
       "docs": [
+        "<text>",
+        "<text>",
         "<text>",
         "<text>",
         "<text>",

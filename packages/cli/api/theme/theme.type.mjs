@@ -36,8 +36,9 @@
  * from, a requirement of the outputs (null for a local base), and `export` the
  * name the root imports it by (null for a theme the root's file defines).
  * `settingIssues` lists each component setting of the page rules the browser
- * does not show as written (also among `warnings`), with the rule that wins
- * and the fix; onDark, onLight and adaptation rules are not read.
+ * does not show as written (also among `warnings`, except one a generated
+ * file writes: that file gets one entry in `notices`), with the rule that
+ * wins and the fix; onDark, onLight and adaptation rules are not read.
  * @property {{name: string, tokenCount: number, componentCount: number, sizeKB: number, outputs: {css: string, cssDts: string, js: string, dts: string, variantsDts?: string}, warnings: string[], notices: string[], settingIssues: Array<import('./build/setting-effects.mjs').SettingIssueEntry & {line: number | null, file?: string}>, base?: {theme: string, package: string | null, export: string | null}}} data
  */
 
@@ -46,8 +47,9 @@
  * @typedef {object} ThemeBuildCheckResponse
  * @property {'theme.build.check'} type
  * `settingIssues`, present when there are any, is the build receipt's
- * list of settings the browser does not show as written.
- * @property {{name: string, upToDate: boolean, stale: Array<{path: string, reason: 'missing' | 'outdated'}>, checked: string[], code?: 'ERR_THEME_STALE', settingIssues?: Array<import('./build/setting-effects.mjs').SettingIssueEntry & {line: number | null, file?: string}>}} data
+ * list of settings the browser does not show as written; `notices`, one per
+ * generated file whose settings do not show.
+ * @property {{name: string, upToDate: boolean, stale: Array<{path: string, reason: 'missing' | 'outdated'}>, checked: string[], code?: 'ERR_THEME_STALE', settingIssues?: Array<import('./build/setting-effects.mjs').SettingIssueEntry & {line: number | null, file?: string}>, notices?: string[]}} data
  *   `code` is set when the outputs are stale or missing (exit 1).
  */
 
@@ -168,9 +170,10 @@
  * dependencies it added.
  * `undo` is present when `theme remove` removed a theme `theme add` copied
  * from a shared theme: `removed` the files of the copy it deleted, `kept`
- * those changed since the add (left as they are), `uninstalled` the packages
+ * those changed since the add (when one changed, the whole copy stays, with
+ * its receipt), `uninstalled` the packages
  * the add installed that no theme still in the record is owned by or
- * imports, and `uninstallError`
+ * imports (none while the copy stays whole), and `uninstallError`
  * why that uninstall failed.
  * @property {{themes: ThemeAppEntry[], default: string, modulePath: string, change: {action: 'add'|'remove'|'use', slug: string, changed: boolean, firstAdd: boolean, wireModes?: true, moduleRemoved?: true, themeModes?: true}, notes?: string[], appProvider?: {wiredBy: Array<{export: string, from: string, themeProp?: string, modeProp?: string}>, wire: string, themeProp?: string, line?: string}, copy?: {from: string, folder: string, outputDir: string, files: string[], installed: string[], installRan?: false, installCommand: string | null, installGuidance?: string, installError?: string, installRetryCommand?: string, previousDefault?: string, written: string[], config: {module: string, default: string, dependencies: string[]}}, undo?: {removed: string[], kept: string[], uninstalled: string[], uninstallError?: string}}} data
  */
@@ -269,8 +272,8 @@
  * @property {'astryx-oklch-v1' | 'astryx-oklch-v2'} [recipe] The recipe to
  * run: astryx-oklch-v1 when none is named, so a request or config made
  * before v2 keeps its colors; astryx-oklch-v2 makes pale stops
- * follow the vibrancy and the seed's own chroma. New palettes name v2 (the
- * theme editor records it); a config pins its recipe by naming it.
+ * follow the vibrancy and the seed's own chroma. A new config should name
+ * v2; a config pins its recipe by naming it.
  * @property {TonalPaletteFamilyInput[]} families
  * @property {number} [vibrancy] Chroma control from 0 (most muted) through 50
  * (default) to 100 (most vivid).

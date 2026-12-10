@@ -55,7 +55,7 @@ export const docs = {
       name: 'onChange',
       type: '(items: T[], change: TokenizerChange<T>) => void',
       description:
-        "Called when selection changes. The change argument includes the affected item and type ('add' | 'create' | 'remove' | 'reorder'). Additions and removals (including Backspace on an empty input) are announced to screen readers via a polite live region.",
+        "Called when selection changes. The change argument names the affected item and its type: 'add', 'create' or 'remove'. Tokenizer never emits the 'reorder' member of TokenizerChange. Clear all and a bottom-sheet Save can change several items but report one change; Clear all names the last item it removes. Compare items with the previous value to find every change. Additions and removals (including Backspace on an empty input) are announced to screen readers via a polite live region.",
       required: true,
     },
     {
@@ -68,7 +68,7 @@ export const docs = {
       name: 'maxEntries',
       type: 'number',
       description:
-        'Maximum number of selections allowed. Input is hidden when the limit is reached.',
+        'Maximum number of selections allowed. At the limit the input is visually hidden but stays focusable, so Backspace still removes the last token.',
     },
     {
       name: 'hasClear',
@@ -92,14 +92,14 @@ export const docs = {
       name: 'isDisabled',
       type: 'boolean',
       description:
-        'Disables the input and all token interactions. The input keeps its tab stop: it is announced as disabled (aria-disabled), is read-only, and opens and picks nothing. With tokenOverflowBehavior="unfocusedLayer" and no disabledMessage, the input is natively disabled and out of the tab order.',
+        'Disables the input and all token interactions. The input keeps its tab stop: it is announced as disabled (aria-disabled), is read-only, and opens and picks nothing. With tokenOverflowBehavior="unfocusedLayer", the placeholder of the collapsed field keeps that tab stop.',
       default: 'false',
     },
     {
       name: 'htmlName',
       type: 'string',
       description:
-        'The HTML name attribute for form submissions. Renders one hidden input per selected item id.',
+        'The HTML name attribute for form submissions. Renders one hidden input per selected item id. A disabled Tokenizer renders none, so it submits nothing.',
     },
     {
       name: 'disabledMessage',
@@ -192,7 +192,7 @@ export const docs = {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
       description:
-        "Input and token size. Inside an InputGroup the group's size applies instead.",
+        "Input and token size. Inside an InputGroup the group's size applies instead. Without size it takes the surrounding size context (for example a Toolbar's size), else md.",
       default: "'md'",
     },
     {
@@ -206,7 +206,7 @@ export const docs = {
       name: 'hasCreate',
       type: 'boolean',
       description:
-        "Allow users to create new tokens from free-text input. When true, a \"Create\" option appears in the dropdown for typed text that doesn't match existing results. The onChange change type is 'create' for these items.",
+        "Allow users to create new tokens from free-text input. When true, a \"Create\" option appears in the dropdown for typed text that doesn't match existing results. The onChange change type is 'create' for these items. A created item is {id: text, label: text}; map it in onChange when your item type needs more fields.",
       default: 'false',
     },
     {
@@ -218,7 +218,7 @@ export const docs = {
       name: 'startIcon',
       type: 'ReactNode | IconType',
       description:
-        'Icon to display at the start of the input, before any tokens; pass a semantic icon name such as \'search\' (see `astryx docs icons`), an icon component, or an icon element.',
+        'Icon to display at the start of the input, before any tokens; pass a built-in meaning such as \'search\' (see `astryx docs icons`), an icon component, or an icon element.',
       slotElements: [{__element: 'Icon', props: {icon: 'search', size: 'sm'}}],
     },
     {
@@ -264,13 +264,20 @@ export const docs = {
     },
     {
       name: 'onFocus',
-      type: '(e: FocusEvent<HTMLInputElement>) => void',
-      description: 'Fires when focus enters the tokenizer input.',
+      type: '(e: React.FocusEvent) => void',
+      description:
+        'Fires when focus enters the field from outside it: the input, a token control, the clear button or the sheet trigger.',
     },
     {
       name: 'onBlur',
-      type: '(e: FocusEvent<HTMLInputElement>) => void',
-      description: 'Fires when focus leaves the tokenizer input.',
+      type: '(e: React.FocusEvent) => void',
+      description: 'Fires when focus leaves the field entirely.',
+    },
+    {
+      name: 'onKeyDown',
+      type: '(e: KeyboardEvent<HTMLElement>) => void',
+      description:
+        "Key handler. It receives keys from the input and from the field's other controls (the clear button and tokens); in the sheet presentation, from the trigger button. On the input it runs after the built-in key handling, so it cannot cancel navigation, selection or token editing there. Keys on the clear button and tokens reach it first: preventDefault() on Enter there cancels that button's action.",
     },
     {
       name: 'containerXstyle',
@@ -326,6 +333,14 @@ export const docs = {
   usage: {
     description:
       'Tokenizer is a multi-select input that lets users search, select, and manage multiple items displayed as removable chips. Use it when users need to build a set of selections from a searchable data source, like adding team members, applying tags, or choosing filters.',
+    accessibility: [
+      {
+        name: 'Keyboard',
+        category: 'Keyboard',
+        description:
+          "Tab into the field focuses the input, even when focus first lands on a token's remove button. Shift+Tab from the input reaches each token's remove button. Backspace on an empty input removes the last token and announces it; if a composing component has locked that token, nothing is removed.",
+      },
+    ],
     bestPractices: [
       {
         guidance: true,
@@ -370,7 +385,7 @@ export const docs = {
       {
         guidance: false,
         description:
-          'Wrap a disabled Tokenizer in Tooltip to explain why it is disabled; disabled controls swallow the hover events the wrapper needs. Use the disabledMessage prop instead.',
+          'Wrap a disabled Tokenizer in Tooltip to explain why it is disabled; a wrapper Tooltip does not describe the field. Use the disabledMessage prop instead, which attaches the reason to the field itself.',
       },
     ],
     anatomy: [
@@ -390,7 +405,7 @@ export const docs = {
         name: 'Search input',
         required: true,
         description:
-          'The text input where users type to search the data source. Hides when maxEntries is reached.',
+          'The text input where users type to search the data source. At maxEntries it is visually hidden but stays focusable.',
       },
       {
         name: 'Dropdown menu',
@@ -415,6 +430,12 @@ export const docs = {
         required: false,
         description:
           'A button that removes all selected tokens at once. Shown when hasClear is true and tokens are present.',
+      },
+      {
+        name: 'Status icon',
+        required: false,
+        description:
+          'Error, warning, or success icon at the end of the field. With statusVariant tooltip it is a button that reveals the status message.',
       },
     ],
   },
@@ -450,7 +471,7 @@ export const docsZh = {
       name: 'onChange',
       type: '(items: T[], change: TokenizerChange<T>) => void',
       description:
-        "\u9009\u62e9\u53d8\u66f4\u65f6\u8c03\u7528\u3002change \u53c2\u6570\u5305\u542b\u53d7\u5f71\u54cd\u7684\u9879\u76ee\u548c\u7c7b\u578b\uff08'add' | 'create' | 'remove' | 'reorder'\uff09\u3002",
+        "选择变更时调用。change 参数给出受影响的项目及其类型：'add'、'create' 或 'remove'。Tokenizer 不会发出 TokenizerChange 中的 'reorder' 成员。「全部清除」和底部面板的「保存」可能改变多个项目，但只报告一次变更；「全部清除」给出的是最后移除的项目。如需找出每一项变更，请将 items 与之前的值比较。",
       required: true,
     },
     {
@@ -463,7 +484,7 @@ export const docsZh = {
       name: 'maxEntries',
       type: 'number',
       description:
-        '\u5141\u8bb8\u7684\u6700\u5927\u9009\u62e9\u6570\u91cf\u3002\u8fbe\u5230\u9650\u5236\u65f6\u8f93\u5165\u6846\u4f1a\u9690\u85cf\u3002',
+        '允许的最大选择数量。达到限制时输入框在视觉上隐藏，但仍可获得焦点，因此按 Backspace 仍会移除最后一个标记。',
     },
     {
       name: 'hasClear',
@@ -495,7 +516,7 @@ export const docsZh = {
       name: 'htmlName',
       type: 'string',
       description:
-        '用于表单提交的 HTML name 属性。为每个已选项目的 id 渲染一个隐藏输入。',
+        '用于表单提交的 HTML name 属性。为每个已选项目的 id 渲染一个隐藏输入。禁用的 Tokenizer 不渲染这些输入，因此不提交任何内容。',
     },
     {
       name: 'disabledMessage',
@@ -592,7 +613,7 @@ export const docsZh = {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
       description:
-        '\u8f93\u5165\u6846\u548c\u6807\u8bb0\u7684\u5c3a\u5bf8\u3002\u5728 InputGroup \u5185\u5219\u4f7f\u7528\u8be5\u7ec4\u7684\u5c3a\u5bf8\u3002',
+        '输入框和标记的尺寸。在 InputGroup 内则使用该组的尺寸。未设置 size 时，使用外层的尺寸上下文（例如 Toolbar 的尺寸），否则为 md。',
       default: "'md'",
     },
     {
@@ -612,7 +633,7 @@ export const docsZh = {
       name: 'startIcon',
       type: 'ReactNode | IconType',
       description:
-        '在输入框开头（token 之前）显示的图标；可传语义图标名称（如 \'search\'，见 `astryx docs icons`）、图标组件或图标元素。',
+        '在输入框开头（token 之前）显示的图标；可传内置含义（如 \'search\'，见 `astryx docs icons`）、图标组件或图标元素。',
     },
     {
       name: 'endContent',
@@ -690,6 +711,14 @@ export const docsZh = {
   usage: {
     description:
       'Tokenizer is a multi-select input that lets users search, select, and manage multiple items displayed as removable chips. Use it when users need to build a set of selections from a searchable data source, like adding team members, applying tags, or choosing filters.',
+    accessibility: [
+      {
+        name: '键盘',
+        category: 'Keyboard',
+        description:
+          '按 Tab 进入字段时焦点移到输入框，即使焦点先落在标记的移除按钮上也是如此。在输入框中按 Shift+Tab 可到达每个标记的移除按钮。在空输入框中按 Backspace 会移除最后一个标记并进行播报；如果组合组件锁定了该标记，则不会移除任何内容。',
+      },
+    ],
     bestPractices: [
       {
         guidance: true,
@@ -734,7 +763,7 @@ export const docsZh = {
       {
         guidance: false,
         description:
-          'Wrap a disabled Tokenizer in Tooltip to explain why it is disabled; disabled controls swallow the hover events the wrapper needs. Use the disabledMessage prop instead.',
+          '用 Tooltip 包裹禁用的 Tokenizer 来说明禁用原因；外层 Tooltip 不会为字段提供描述。请改用 disabledMessage 属性，它把原因关联到字段本身。',
       },
     ],
     anatomy: [
@@ -754,7 +783,7 @@ export const docsZh = {
         name: 'Search input',
         required: true,
         description:
-          'The text input where users type to search the data source. Hides when maxEntries is reached.',
+          'The text input where users type to search the data source. At maxEntries it is visually hidden but stays focusable.',
       },
       {
         name: 'Dropdown menu',
@@ -780,6 +809,12 @@ export const docsZh = {
         description:
           'A button that removes all selected tokens at once. Shown when hasClear is true and tokens are present.',
       },
+      {
+        name: 'Status icon',
+        required: false,
+        description:
+          'Error, warning, or success icon at the end of the field. With statusVariant tooltip it is a button that reveals the status message.',
+      },
     ],
   },
 };
@@ -791,6 +826,14 @@ export const docsDense = {
   usage: {
     description:
       'Multi-select input for searching and selecting multiple items as removable chips. Use for team members, tags, filters, or any set built from a searchable source.',
+    accessibility: [
+      {
+        name: 'Keyboard',
+        category: 'Keyboard',
+        description:
+          'Tab into field -> input (skips token remove btns); Shift+Tab from input reaches each remove btn; Backspace on empty input removes + announces the last token (nothing if a composing component locked it).',
+      },
+    ],
     bestPractices: [
       {
         guidance: true,
@@ -834,7 +877,7 @@ export const docsDense = {
       {
         guidance: false,
         description:
-          'Wrap a disabled Tokenizer in Tooltip to explain why it is disabled; disabled controls swallow the hover events the wrapper needs. Use the disabledMessage prop instead.',
+          'Wrap a disabled Tokenizer in Tooltip to explain why it is disabled; a wrapper Tooltip does not describe the field. Use the disabledMessage prop instead, which attaches the reason to the field itself.',
       },
     ],
   },
@@ -852,17 +895,17 @@ export const docsDense = {
       'Data source w/ search+bootstrap methods for populating dropdown.',
     value: 'Array of currently selected items.',
     onChange:
-      "Fired on selection change. Change arg includes affected item+type ('add'|'create'|'remove'|'reorder').",
+      "Fired on selection change. Change arg names affected item+type ('add'|'create'|'remove'; 'reorder' never emitted). Clear all and sheet Save report one change for several items (Clear all names the last removed); diff items vs previous value for all changes.",
     hasCreate:
       'Enable free-text token creation. Shows "Create" dropdown option for unmatched typed text.',
     placeholder: 'Input placeholder. Only shown when no tokens selected.',
-    maxEntries: 'Max selections allowed. Input hidden at limit.',
+    maxEntries: 'Max selections allowed. At limit the input is visually hidden but stays focusable; Backspace still removes the last token.',
     hasClear: 'Clear-all button for bulk removal.',
     renderToken:
       'Custom token render. Default renders Token w/ label+onRemove.',
     renderItem: 'Custom dropdown item render. Default renders TypeaheadItem.',
     isDisabled: 'Disables input+all token interactions.',
-    htmlName: 'HTML name attr; one hidden input per selected item id.',
+    htmlName: 'HTML name attr; one hidden input per selected item id. Disabled: none rendered, nothing submitted.',
     status: 'Validation status w/ type+message for error/warning/success.',
     statusVariant:
       'How status message is placed: attached overlaps below input; detached floats below w/ spacing; tooltip shows on status icon.',
@@ -880,7 +923,7 @@ export const docsDense = {
       'Min query length before searching. Menu stays closed below it, except the hasCreate entry.',
     emptySearchText: 'Content when the query matched nothing. ReactNode.',
     hasAutoFocus: 'Auto-focus input on mount.',
-    size: 'Input+token size; the group size applies inside InputGroup.',
+    size: 'Input+token size; the group size applies inside InputGroup. Unset: inherits the surrounding size context (e.g. a Toolbar), else md.',
     debounceMs: 'Search debounce delay ms. 0 for sync sources.',
     onChangeQuery: 'Fired on search query text change.',
     startIcon:

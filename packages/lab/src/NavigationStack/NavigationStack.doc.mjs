@@ -114,6 +114,36 @@ export const docs = {
         },
       ],
     },
+    {
+      name: 'useNavigationStack',
+      displayName: 'useNavigationStack',
+      description:
+        'Returns the enclosing NavigationStack’s navigation API, for a row or control inside one of its screens. Throws when called outside a NavigationStack.',
+      returns: [
+        {
+          name: 'push',
+          type: '(entry: T, options?: {sourceRef?: RefObject<Element | null>}) => void',
+          description:
+            'Pushes a screen for the entry. The control that started the push (the click or key press being handled, or the element options.sourceRef holds) gets focus back when that screen pops.',
+        },
+        {
+          name: 'pop',
+          type: '() => void',
+          description: 'Pops the top screen. Does nothing at the root.',
+        },
+        {
+          name: 'popToRoot',
+          type: '() => void',
+          description: 'Pops back to the root screen.',
+        },
+        {
+          name: 'depth',
+          type: 'number',
+          description: 'How many screens are pushed on top of the root.',
+        },
+      ],
+      relatedComponents: ['NavigationStack'],
+    },
   ],
   usage: {
     description:

@@ -66,11 +66,9 @@ export function registerHook(program) {
       const run = getCliInvocation();
       const zh = program.opts().zh || false;
       const lang = program.opts().lang || null;
-      const detailSource = program.getOptionValueSource('detail');
       const isListView = options.list || options.category || !name;
       // Default detail level is full for single-hook view, brief for list views.
-      let detail = program.opts().detail || 'full';
-      if (isListView && detailSource === 'default') detail = 'brief';
+      const detail = program.opts().detail || (isListView ? 'brief' : 'full');
       const json = program.opts().json || false;
 
       const validDetails = ['full', 'compact', 'brief'];
@@ -166,6 +164,10 @@ export function registerHook(program) {
                 ? formatHookCompact(
                     result.data,
                     result.data.importPath || '@astryxdesign/core/hooks',
+                    {
+                      propsCommand: `component ${result.data.name} --props`,
+                      fullCommand: `hook ${result.data.name} --detail full`,
+                    },
                   )
                 : formatHookFull(result.data);
 
@@ -174,6 +176,9 @@ export function registerHook(program) {
           const related = result.data.relatedComponents ?? [];
           emit(
             record({package: result.package}),
+            // A hook documented with a component names it.
+            'subComponentOf' in result.data &&
+              record(result.data, {fields: ['subComponentOf']}),
             code(doc),
             related.length > 0 &&
               text(

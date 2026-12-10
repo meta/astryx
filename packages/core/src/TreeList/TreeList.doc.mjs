@@ -97,12 +97,12 @@ export const docs = {
       name: 'TreeList',
       displayName: 'Tree List',
       description:
-        'Tree list container. Accepts items data and rendering configuration. Expansion state is managed internally.',      props: [
+        'Tree list container. Accepts items data and rendering configuration. isExpanded in items sets expansion; a row the user toggles keeps the user\'s state.',      props: [
         {
           name: 'items',
           type: 'TreeListItemData[]',
           description:
-            'Recursive tree item data with id, label, optional children and isExpanded, plus optional xstyle, className, and style applied to that item row.',
+            'Recursive tree item data. Each item: id, label, description?, startContent?, endContent?, children?, onClick?, href?, target?, isDisabled?, isSelected?, isExpanded?, plus xstyle?, className? and style? applied to that item row. isExpanded sets the row\'s expansion: changing it in items expands or collapses rows the user has not toggled, and a row the user toggled keeps the user\'s state.',
           required: true,
         },
         {
@@ -122,7 +122,7 @@ export const docs = {
           name: 'animatedLayout',
           type: 'AnimatedLayout',
           description:
-            'The handle from useAnimatedLayout({containerRef}). With it, expanding or collapsing a row glides the rows and content after it, up to that container, on one shared motion role instead of jumping, and the shown rows and the chevron move on the same motion. Without it, the content after the row takes its place at once.',
+            'The handle from useAnimatedLayout({containerRef}). With it, expanding or collapsing a row glides the rows and content after it, up to that container, on one shared motion role instead of jumping, and the shown rows and the chevron move on the same motion. Without it, content after the tree moves at once; under a finger the rows inside the tree still glide.',
         },
         {
           name: 'header',
@@ -144,6 +144,18 @@ export const docs = {
     anatomy,
     description:
       'An expandable tree structure for displaying hierarchical data with branch connector lines. Use it for file explorers, nested category browsers, or any interface that visualizes parent-child relationships. Under a finger, expanding a row glides the rows below it while its children fade in on the same timing, and a collapse plays it back; pass an `animatedLayout` handle for content after the tree to glide too.',
+    accessibility: [
+      {
+        name: 'Accessible name',
+        category: 'Semantics',
+        description: 'Name the tree with header, or with aria-label when it has no header. With a header, aria-label is not used.',
+      },
+      {
+        name: 'Keyboard',
+        category: 'Keyboard',
+        description: 'The tree is one Tab stop, on the selected row or else the first enabled row. Up and Down move between visible rows, and Home and End jump to the first and last. Right expands a row or moves into its first child; Left collapses a row or moves to its parent. Right and Left swap in right-to-left layouts. Typing jumps to the next row whose label starts with the typed text. Enter or Space clicks the first link or button in the row, in this order: a control in startContent, the row\'s own link or onClick, then a control in endContent. A row with none of these toggles.',
+      },
+    ],
     bestPractices: [
       {guidance: true, description: 'Provide meaningful labels and icons for each node to make the hierarchy easy to scan.'},
       {guidance: true, description: 'Pre-expand important branches so users see key content immediately.'},
@@ -183,13 +195,13 @@ export const docsZh = {
       name: 'TreeList',
       displayName: 'Tree List',
       description:
-        '树列表容器。接受 items 数据和渲染配置。展开状态在内部管理。',
+        '树列表容器。接受 items 数据和渲染配置。items 中的 isExpanded 设置展开状态；用户切换过的行保留用户的状态。',
       props: [
         {
           name: 'items',
           type: 'TreeListItemData[]',
           description:
-            '递归树项数据。每项有 id、label、可选 children 数组和可选 isExpanded 布尔值用于设置初始状态。',
+            '递归树项数据。每项包含：id、label、description?、startContent?、endContent?、children?、onClick?、href?、target?、isDisabled?、isSelected?、isExpanded?，以及作用于该项行的 xstyle?、className? 和 style?。isExpanded 设置该行的展开状态：在 items 中修改它会展开或收起用户未切换过的行，用户切换过的行保留用户的状态。',
           required: true,
         },
         {
@@ -209,7 +221,7 @@ export const docsZh = {
           name: 'animatedLayout',
           type: 'AnimatedLayout',
           description:
-            'useAnimatedLayout({containerRef}) 返回的句柄。传入后，展开或收起一行时，该行之后直到该容器内的行和内容会以同一个共享动效角色平滑移动，而不是跳动；新显示的行和箭头也使用同一动效。不传时，该行之后的内容会立即就位。',
+            'useAnimatedLayout({containerRef}) 返回的句柄。传入后，展开或收起一行时，该行之后直到该容器内的行和内容会以同一个共享动效角色平滑移动，而不是跳动；新显示的行和箭头也使用同一动效。不传时，树之后的内容会立即就位；在手指操作下，树内的行仍会平滑移动。',
         },
         {
           name: 'header',
@@ -230,6 +242,18 @@ export const docsZh = {
     anatomy,
     description:
       'An expandable tree structure for displaying hierarchical data with branch connector lines. Use it for file explorers, nested category browsers, or any interface that visualizes parent-child relationships.',
+    accessibility: [
+      {
+        name: '无障碍名称',
+        category: 'Semantics',
+        description: '用 header 为树命名；没有 header 时使用 aria-label。有 header 时不使用 aria-label。',
+      },
+      {
+        name: '键盘',
+        category: 'Keyboard',
+        description: '树只占一个 Tab 停靠点，位于选中的行，否则位于第一个可用行。上下方向键在可见行之间移动，Home 和 End 跳到第一行和最后一行。右方向键展开一行或移入其第一个子项；左方向键收起一行或移到其父项。在从右到左布局中左右方向键互换。输入字符会跳到下一个以所输入文本开头的行。Enter 或 Space 点击该行中的第一个链接或按钮，顺序为：startContent 中的控件、该行自己的链接或 onClick、endContent 中的控件。都没有时切换该行的展开状态。',
+      },
+    ],
     bestPractices: [
       {guidance: true, description: 'Provide meaningful labels and icons for each node to make the hierarchy easy to scan.'},
       {guidance: true, description: 'Pre-expand important branches so users see key content immediately.'},
@@ -248,6 +272,18 @@ export const docsDense = {
     anatomy,
     description:
       'An expandable tree structure for displaying hierarchical data with branch connector lines. Use it for file explorers, nested category browsers, or any interface that visualizes parent-child relationships.',
+    accessibility: [
+      {
+        name: 'Accessible name',
+        category: 'Semantics',
+        description: 'Name via header, else aria-label (ignored when header is set).',
+      },
+      {
+        name: 'Keyboard',
+        category: 'Keyboard',
+        description: 'One Tab stop (selected row, else first enabled); Up/Down/Home/End move; Right expands or enters child; Left collapses or goes to parent (swapped in RTL); typing jumps by label; Enter/Space clicks the row\'s first link/button (startContent control, row link/onClick, endContent control), else toggles.',
+      },
+    ],
     bestPractices: [
       {guidance: true, description: 'Provide meaningful labels and icons for each node to make the hierarchy easy to scan.'},
       {guidance: true, description: 'Pre-expand important branches so users see key content immediately.'},
@@ -257,10 +293,10 @@ export const docsDense = {
     ],
   },
   propDescriptions: {
-    items: 'Recursive tree item data w/ id, label, optional children + isExpanded, plus optional xstyle/className/style on its row.',
+    items: 'Recursive tree item data: id, label, description?, startContent?, endContent?, children?, onClick?, href?, target?, isDisabled?, isSelected?, isExpanded?, xstyle?/className?/style? on its row. isExpanded changes apply to rows the user has not toggled; toggled rows keep the user state.',
     density: 'Spacing density for items.',
     variant: 'Guide-line treatment: lineGuides shows connectors, noGuides hides them (indent kept). Orthogonal to density.',
-    animatedLayout: 'handle from useAnimatedLayout({containerRef}); expand/collapse glides the content after the row inside that container on one shared motion role. Omit: content after the row snaps.',
+    animatedLayout: 'handle from useAnimatedLayout({containerRef}); expand/collapse glides the content after the row inside that container on one shared motion role. Omit: content after the tree snaps; under a finger rows inside the tree still glide.',
     header: 'Header content, linked to tree via aria-labelledby.',
     xstyle: 'StyleX styles for layout. Must be stylex.create() value.',
   },
@@ -268,9 +304,9 @@ export const docsDense = {
     {
       name: 'TreeList',
       displayName: 'Tree List',
-      description: 'Tree list container. Accepts items data + rendering config. Expansion managed internally.',
+      description: 'Tree list container. Accepts items data + rendering config. isExpanded sets expansion; user-toggled rows keep the user state.',
       propDescriptions: {
-        items: 'Recursive tree item data w/ id, label, optional children + isExpanded, plus optional xstyle/className/style on its row.',
+        items: 'Recursive tree item data: id, label, description?, startContent?, endContent?, children?, onClick?, href?, target?, isDisabled?, isSelected?, isExpanded?, xstyle?/className?/style? on its row. isExpanded changes apply to rows the user has not toggled; toggled rows keep the user state.',
         density: 'Spacing density for items.',
         variant: 'Guide-line treatment: lineGuides shows connectors, noGuides hides them (indent kept). Orthogonal to density.',
         header: 'Header content, linked to tree via aria-labelledby.',

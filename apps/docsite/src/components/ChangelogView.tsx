@@ -110,7 +110,7 @@ export function ChangelogFrame({
           <>
             {/* Each tab is a link to the package's page: the link navigates. */}
             <TabList value={active.name} onChange={ignoreTabChange} hasDivider>
-              <Carousel gap={0.5} hasSnap={false}>
+              <Carousel label="Packages" gap={0.5} hasSnap={false}>
                 {packages.map(pkg => (
                   <Tab
                     key={pkg.name}

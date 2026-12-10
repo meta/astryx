@@ -75,11 +75,23 @@ export const docs = {
           label: 'globals.css',
           code: `@import "@astryxdesign/core/reset.css";
 @import "@astryxdesign/core/astryx.css";
-@import "@astryxdesign/theme-neutral/theme.css";`,
+@import "@astryxdesign/theme-neutral/theme.css";
+@import "@astryxdesign/theme-neutral/fonts.css";`,
+        },
+        {
+          type: 'code',
+          lang: 'tsx',
+          label: 'Wrap the app in its theme',
+          code: `import {Theme} from '@astryxdesign/core/theme';
+import {neutralTheme} from '@astryxdesign/theme-neutral/built';
+
+export function Providers({children}: {children: React.ReactNode}) {
+  return <Theme theme={neutralTheme}>{children}</Theme>;
+}`,
         },
         {
           type: 'prose',
-          text: "Done. Components work out of the box \u2014 style them with `className`, `xstyle`, or `style`. Swap `theme-neutral` for any theme package (`{@command theme list}` shows what's available).",
+          text: "The theme's CSS applies only inside `<Theme>`: the token, component and adaptation rules in `theme.css` are scoped to the `data-astryx-theme` attribute that `<Theme>` sets. `fonts.css` loads the theme's webfonts. Done. Components work out of the box \u2014 style them with `className`, `xstyle`, or `style`. To use another theme package (`{@command theme list}` shows what's available), swap `theme-neutral` in both the CSS imports and the `<Theme>` import.",
         },
       ],
     },
@@ -104,12 +116,13 @@ export const docs = {
 @import "@astryxdesign/core/reset.css";
 @import "@astryxdesign/core/astryx.css";
 @import "@astryxdesign/theme-neutral/theme.css";
+@import "@astryxdesign/theme-neutral/fonts.css";
 @import "@astryxdesign/core/tailwind-theme.css";
 @import "tailwindcss/utilities.css" layer(utilities);`,
         },
         {
           type: 'prose',
-          text: 'The `@layer` declaration is critical \u2014 without it, component styles outrank Tailwind utilities and `className` overrides stop working. The bridge (`tailwind-theme.css`) maps classes like `text-primary`, `bg-surface`, and `rounded-lg` to design tokens with no JS.',
+          text: 'The `@layer` declaration is critical \u2014 without it, component styles outrank Tailwind utilities and `className` overrides stop working. The bridge (`tailwind-theme.css`) maps classes like `text-primary`, `bg-surface`, and `rounded-lg` to design tokens with no JS. Wrap the app in `<Theme theme={neutralTheme}>`, as the Plain CSS path shows.',
         },
         {
           type: 'prose',
@@ -137,18 +150,23 @@ export const docs = {
           label: 'globals.css',
           code: `@import "@astryxdesign/core/reset.css";
 @import "@astryxdesign/core/astryx.css";
-@import "@astryxdesign/theme-neutral/theme.css";`,
+@import "@astryxdesign/theme-neutral/theme.css";
+@import "@astryxdesign/theme-neutral/fonts.css";`,
         },
         {
           type: 'prose',
-          text: 'Keep `astryx.css`: Astryx component styles always come from the prebuilt stylesheets. Point the StyleX compiler at your own source only, never at `node_modules/@astryxdesign`. Add the plugin for your bundler:',
+          text: 'Wrap the app in `<Theme theme={neutralTheme}>`, as the Plain CSS path shows. Keep `astryx.css`: Astryx component styles always come from the prebuilt stylesheets. Point the StyleX compiler at your own source only, never at `node_modules/@astryxdesign`. Add the plugin for your bundler:',
         },
         {
           type: 'table',
           headers: ['Bundler', 'Plugin'],
           rows: [
             ['Webpack', '@stylexjs/webpack-plugin'],
-            ['Vite / Rollup', '@stylexjs/rollup-plugin'],
+            [
+              'Vite',
+              '@stylexjs/unplugin: `stylex.vite()` in `vite.config`. Not @stylexjs/rollup-plugin, which fails on `astryx.css` under Vite',
+            ],
+            ['Rollup', '@stylexjs/rollup-plugin'],
             [
               'Babel (any)',
               '@stylexjs/babel-plugin + @stylexjs/postcss-plugin',
@@ -183,7 +201,8 @@ export const docs = {
 @import "@astryxdesign/richtext/richtext.css"; /* Rich Text */
 @import "@astryxdesign/lab/lab.css"; /* Lab */
 @import "@astryxdesign/charts/charts.css"; /* Charts */
-@import "@astryxdesign/theme-neutral/theme.css";`,
+@import "@astryxdesign/theme-neutral/theme.css";
+@import "@astryxdesign/theme-neutral/fonts.css";`,
         },
         {
           type: 'table',
@@ -223,7 +242,12 @@ export const docs = {
             [
               'theme.css',
               'astryx-theme',
-              'Design tokens (colors, spacing, radius, typography) as CSS custom properties. Swap the package for a different theme.',
+              'Design tokens (colors, spacing, radius, typography) as CSS custom properties, scoped to the `<Theme>` that renders the theme. Swap the package, and the theme `<Theme>` renders, for a different theme.',
+            ],
+            [
+              'fonts.css',
+              '\u2014',
+              "The theme's `@font-face` rules. Without it, text falls back to system fonts.",
             ],
             [
               'tailwind-theme.css',

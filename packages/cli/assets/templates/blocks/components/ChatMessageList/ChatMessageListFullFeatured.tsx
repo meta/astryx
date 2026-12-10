@@ -48,21 +48,7 @@ export default function ChatMessageListFullFeatured() {
               {`Sure! Here's the key pattern from **useReducer.ts**:`}
             </Markdown>
           </ChatMessageBubble>
-          <ChatMessageBubble group="last">
-            <Markdown density="compact">
-              {`The reducer is **pure and easy to test** — pass in state and action, assert on the output.`}
-            </Markdown>
-          </ChatMessageBubble>
-          <ChatMessageBubble
-            variant="ghost"
-            group="middle"
-            metadata={
-              <ChatMessageMetadata
-                timestamp={
-                  <Timestamp value="2026-03-15T14:30:30" format="time" />
-                }
-              />
-            }>
+          <ChatMessageBubble variant="ghost" group="middle">
             <CodeBlock
               code={`const [state, dispatch] = useReducer(
   (state, action) => ({
@@ -73,6 +59,19 @@ export default function ChatMessageListFullFeatured() {
 );`}
               language="tsx"
             />
+          </ChatMessageBubble>
+          <ChatMessageBubble
+            group="last"
+            metadata={
+              <ChatMessageMetadata
+                timestamp={
+                  <Timestamp value="2026-03-15T14:30:30" format="time" />
+                }
+              />
+            }>
+            <Markdown density="compact">
+              {`The reducer is **pure and easy to test** — pass in state and action, assert on the output.`}
+            </Markdown>
           </ChatMessageBubble>
         </ChatMessage>
 

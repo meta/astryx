@@ -27,7 +27,7 @@ const anatomy = [
     name: 'Icon-rendered start icon',
     required: false,
     description:
-      'Optional leading semantic icon or icon component rendered through Icon.',
+      'Optional leading icon, by built-in meaning or icon component, rendered through Icon.',
   },
   {
     name: 'Caller-rendered start content',
@@ -124,8 +124,37 @@ export const docs = {
         {
           name: 'placeholder',
           type: 'ReactNode',
-          description: 'Placeholder shown when triggerLabel is omitted.',
-          default: "'Select...'",
+          description:
+            'Placeholder shown when triggerLabel is omitted. The default text is translated for the active locale.',
+          default: "'Select…'",
+        },
+        {
+          name: 'isLabelHidden',
+          type: 'boolean',
+          description: 'Visually hides the label while keeping it accessible.',
+          default: 'false',
+        },
+        {
+          name: 'description',
+          type: 'string',
+          description: 'Helper text displayed below the label.',
+        },
+        {
+          name: 'labelTooltip',
+          type: 'string',
+          description: 'Tooltip text displayed next to the label.',
+        },
+        {
+          name: 'isOptional',
+          type: 'boolean',
+          description: 'Marks the field as optional.',
+          default: 'false',
+        },
+        {
+          name: 'isRequired',
+          type: 'boolean',
+          description: 'Marks the field as required.',
+          default: 'false',
         },
         {
           name: 'isDisabled',
@@ -172,7 +201,7 @@ export const docs = {
         {
           name: 'startIcon',
           type: 'ReactNode | IconType',
-          description: 'Icon displayed at the start of the trigger; pass a semantic icon name such as \'search\' (see `astryx docs icons`), an icon component, or an icon element.',
+          description: 'Icon displayed at the start of the trigger; pass a built-in meaning such as \'search\' (see `astryx docs icons`), an icon component, or an icon element.',
         },
         {
           name: 'width',
@@ -195,7 +224,7 @@ export const docs = {
           name: 'renderTrigger',
           type: '(props: ComplexSelectorRenderTriggerProps) => ReactNode',
           description:
-            "Render the control the popup hangs off — a glyph in a list row, a chip, an icon button — instead of the selector's own field and button. Spread the given props ({ref, id, onClick, onKeyDown, role, aria-haspopup, aria-expanded, aria-controls, aria-busy, aria-required, aria-disabled}) onto it: the control becomes the selector's combobox field, the popup is anchored to it and still labelled by `label`, and a disabled control keeps its tab stop but does not open. The field chrome is not rendered. Pair with handleRef to open from a keystroke elsewhere.",
+            "Render the control the popup hangs off — a glyph in a list row, a chip, an icon button — instead of the selector's own field and button. Spread the given props onto it: every base prop you gave the selector (such as data-* and DOM handlers), then the selector's own {ref, id, onClick, onKeyDown, role, aria-haspopup, aria-expanded, aria-controls, aria-busy, aria-describedby, aria-label, aria-required, aria-disabled}, which win over them. aria-describedby joins your aria-describedby and the disabled reason. With them, the control becomes the selector's combobox field, named by `label` through aria-label unless the selector has aria-label or aria-labelledby; the popup is anchored to it and still labelled by `label`, and a disabled control keeps its tab stop but does not open. The field chrome is not rendered. Pair with handleRef to open from a keystroke elsewhere.",
         },
         {
           name: 'handleRef',
@@ -397,7 +426,7 @@ export const docsDense = {
     triggerLabel: 'Closed trigger label/content.',
     variant:
       'input for forms; secondary beside secondary buttons; ghost beside ghost buttons.',
-    startIcon: 'Leading trigger icon; semantic icon name string OK, e.g. \'search\' (`astryx docs icons`), or icon component/element.',
+    startIcon: 'Leading trigger icon; built-in meaning OK, e.g. \'search\' (`astryx docs icons`), or icon component/element.',
     placement: 'Popup placement.',
     alignment: 'Popup alignment.',
     renderTrigger:
@@ -418,7 +447,5 @@ export const docsDense = {
     controlStyle: 'Inline styles for the visual control box.',
     statusVariant:
       'How status message is placed: attached overlaps below input (detached for secondary and ghost); detached floats below w/ spacing; tooltip shows on status icon.',
-    accessibility:
-      'Custom content must provide its own accessible structure. Use focus hooks and evaluate against WCAG 2.2.',
   },
 };
