@@ -389,6 +389,46 @@ describe('useChatDictation', () => {
     ).toBeNull();
   });
 
+  it('moves the partial transcript when inputRef moves to another composer', () => {
+    const first = createRef<ChatComposerInputHandle>();
+    const second = createRef<ChatComposerInputHandle>();
+    const {container} = render(
+      <>
+        <ChatComposerInput handleRef={first} />
+        <ChatComposerInput handleRef={second} />
+      </>,
+    );
+    const [firstEditable, secondEditable] = Array.from(
+      container.querySelectorAll<HTMLElement>('[contenteditable="true"]'),
+    );
+    const inputRef = {current: first.current};
+    const {result} = renderHook(() => useChatDictation({inputRef}));
+    const interim = (transcript: string) =>
+      act(() => {
+        lastInstance?.onresult?.({
+          resultIndex: 0,
+          results: {length: 1, 0: {isFinal: false, length: 1, 0: {transcript}}},
+        });
+      });
+    act(() => {
+      result.current.start();
+    });
+    interim('hel');
+    expect(
+      firstEditable.querySelector('[data-astryx-dictation-interim]')
+        ?.textContent,
+    ).toBe('hel');
+    inputRef.current = second.current;
+    interim('hello');
+    expect(
+      firstEditable.querySelector('[data-astryx-dictation-interim]'),
+    ).toBeNull();
+    expect(
+      secondEditable.querySelector('[data-astryx-dictation-interim]')
+        ?.textContent,
+    ).toBe('hello');
+  });
+
   it('includes volume, bands, rawBands in return', () => {
     const {result} = renderHook(() => useChatDictation());
     expect(result.current.volume).toBe(0);

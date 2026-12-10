@@ -441,22 +441,15 @@ export function useChatDictation(
           callbacksRef.current.onResultProp?.(transcript);
           insertInterimSpan();
         } else {
-          const span = interimSpanRef.current;
-          if (span) {
-            // A composer disabled during dictation takes no final transcript,
-            // so its partial one goes.
-            if (
-              span.parentElement?.getAttribute('contenteditable') === 'true'
-            ) {
-              span.textContent = transcript;
-            } else {
-              removeInterimSpan();
-            }
-          } else {
+          // Each partial result goes to the editor behind inputRef now. The
+          // editor can change, or become disabled, between results.
+          const editable = getEditable();
+          if (interimSpanRef.current?.parentElement !== editable) {
+            removeInterimSpan();
             insertInterimSpan();
-            if (interimSpanRef.current) {
-              interimSpanRef.current.textContent = transcript;
-            }
+          }
+          if (interimSpanRef.current) {
+            interimSpanRef.current.textContent = transcript;
           }
         }
       }
