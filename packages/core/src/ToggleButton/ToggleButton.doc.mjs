@@ -71,7 +71,7 @@ export const docs = {
     {
       name: 'icon',
       type: 'ReactNode',
-      description: 'Icon shown before the label. An icon alone does not make the button icon-only: the label still shows as text. Set isIconOnly for a square icon-only button.',
+      description: 'Icon element. When provided without children, button becomes icon-only with tooltip from label.',
       slotElements: [
         {
           __element: 'Icon',
@@ -85,7 +85,7 @@ export const docs = {
     {
       name: 'isIconOnly',
       type: 'boolean',
-      description: 'When true, renders as a square icon-only button with `label` as the aria-label. It adds no tooltip of its own; set tooltip to show one on hover.',
+      description: 'When true, renders as a square icon-only button with `label` as the aria-label and an automatic tooltip from the label.',
       default: 'false',
     },
     {
@@ -105,7 +105,7 @@ export const docs = {
     {
       name: 'children',
       type: 'ReactNode',
-      description: 'Visible content shown in place of the label text. Not rendered when isIconOnly is true.',
+      description: 'Visible content. If omitted with icon, button becomes icon-only.',
     },
     {
       name: 'tooltip',
@@ -196,7 +196,7 @@ export const docs = {
     anatomy: [
       {name: 'Icon', required: false, description: 'A leading icon that represents the toggle action, like a star for favorite or bold "B" for formatting.'},
       {name: 'Pressed icon', required: false, description: 'An alternate icon shown when pressed: typically a filled version of the default icon to reinforce the active state.'},
-      {name: 'Label', required: true, description: 'The visible text or accessible name. For icon-only toggles, used as the aria-label.'},
+      {name: 'Label', required: true, description: 'The visible text or accessible name. For icon-only toggles, used as the aria-label and auto-tooltip.'},
       {name: 'Spinner', required: false, description: 'Replaces the icon during async operations triggered by pressedChangeAction.'},
     ],
   },
@@ -218,7 +218,7 @@ export const docsZh = {
     anatomy: [
       {name: 'Icon', required: false, description: 'A leading icon that represents the toggle action, like a star for favorite or bold "B" for formatting.'},
       {name: 'Pressed icon', required: false, description: 'An alternate icon shown when pressed: typically a filled version of the default icon to reinforce the active state.'},
-      {name: 'Label', required: true, description: 'The visible text or accessible name. For icon-only toggles, used as the aria-label.'},
+      {name: 'Label', required: true, description: 'The visible text or accessible name. For icon-only toggles, used as the aria-label and auto-tooltip.'},
       {name: 'Spinner', required: false, description: 'Replaces the icon during async operations triggered by pressedChangeAction.'},
     ],
   },
