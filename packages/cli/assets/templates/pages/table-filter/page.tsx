@@ -2976,9 +2976,8 @@ export default function TableFilterTemplate() {
    * that bar has no filter row to sit in, and without it there would be no way
    * back short of picking a saved view.
    *
-   * `tooltip` is stated rather than left to isIconOnly: the automatic tooltip
-   * the prop documents never reaches Button, so an icon-only toggle shows
-   * nothing on hover without it.
+   * `tooltip` is stated rather than left to isIconOnly: an icon-only toggle
+   * adds no tooltip of its own, so it shows nothing on hover without it.
    */
   const powerSearchToggle = (
     <ToggleButton
