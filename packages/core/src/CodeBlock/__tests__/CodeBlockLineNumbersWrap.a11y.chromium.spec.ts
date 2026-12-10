@@ -79,34 +79,46 @@ test('at 360 px, a wrapped line breaks at its break points, not inside a word', 
 }) => {
   await mount(page, 360);
   const split = await page.evaluate(() => {
-    const code = document.querySelector('[data-line]');
-    const lineBox = code?.getBoundingClientRect();
-    if (code == null || lineBox == null) {
-      throw new Error('No code line');
-    }
-    const splitWords: string[] = [];
-    const lines = new Set<number>();
-    const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const text = node.textContent ?? '';
-      for (const match of text.matchAll(/[A-Za-z]+/g)) {
+    const splitRuns: string[] = [];
+    let wrappedLines = 0;
+    for (const row of document.querySelectorAll('[data-line]')) {
+      // The line's code, without its number: the cell that carries dir.
+      const code = row.querySelector('[dir]') ?? row;
+      const codeWidth = code.getBoundingClientRect().width;
+      const nodes: {node: Text; start: number}[] = [];
+      let text = '';
+      const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        nodes.push({node: node as Text, start: text.length});
+        text += node.textContent ?? '';
+      }
+      const at = (offset: number): [Text, number] => {
+        const entry =
+          [...nodes].reverse().find(({start}) => start <= offset) ?? nodes[0];
+        return [entry.node, offset - entry.start];
+      };
+      const lineTops = new Set<number>();
+      // A run between spaces that fits on a line alone must sit on one line.
+      for (const match of text.matchAll(/\S+/g)) {
         const range = document.createRange();
-        range.setStart(node, match.index);
-        range.setEnd(node, match.index + match[0].length);
+        range.setStart(...at(match.index));
+        range.setEnd(...at(match.index + match[0].length));
         const rects = [...range.getClientRects()].filter(r => r.width > 0);
         const tops = new Set(rects.map(r => Math.round(r.top)));
         for (const top of tops) {
-          lines.add(top);
+          lineTops.add(top);
         }
         const width = rects.reduce((sum, rect) => sum + rect.width, 0);
-        // A word that fits on a line alone must sit on one line.
-        if (tops.size > 1 && width < lineBox.width) {
-          splitWords.push(match[0]);
+        if (tops.size > 1 && width < codeWidth) {
+          splitRuns.push(match[0]);
         }
       }
+      if (lineTops.size > 1) {
+        wrappedLines += 1;
+      }
     }
-    return {splitWords, lineCount: lines.size};
+    return {splitRuns, wrappedLines};
   });
-  expect(split.lineCount, 'the first line wraps').toBeGreaterThan(1);
-  expect(split.splitWords, 'words split across lines').toEqual([]);
+  expect(split.wrappedLines, 'lines that wrap').toBeGreaterThan(0);
+  expect(split.splitRuns, 'runs split across lines').toEqual([]);
 });

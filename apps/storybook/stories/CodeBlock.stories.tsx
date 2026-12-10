@@ -429,7 +429,8 @@ const result = someVeryLongFunctionName(parameterOne, parameterTwo, parameterThr
 };
 
 // A program's output in a narrow column: long lines of prose and paths wrap
-// at their spaces, and only a word wider than the line breaks inside.
+// at their ordinary break points, and only a word wider than the line breaks
+// inside.
 export const WrappedOutput: Story = {
   args: {
     code: `Loading dataset from /data/warehouse/events/2026/12/daily_aggregates.parquet
