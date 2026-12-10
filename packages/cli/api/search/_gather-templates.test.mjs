@@ -284,6 +284,14 @@ describe('componentNameBound', () => {
     ).toEqual(expect.arrayContaining(['Badge', 'Card', 'Avatar']));
   });
 
+  it('reads the import after a commented-out multi-line import, and after a block comment holding an open brace', () => {
+    expect(
+      expectBound(
+        "// import {\n//   BarChart,\n// } from 'recharts';\nimport {Card, Text} from '@astryxdesign/core';\n/* import { */\nimport {CloseIcon} from '@astryxdesign/template-icons';\nexport default () => <Text>Total<Card /><Text>Close<CloseIcon /></Text></Text>;",
+      ),
+    ).toEqual(expect.arrayContaining(['Card', 'XMarkIcon']));
+  });
+
   it('reads many comments in linear time', () => {
     const comments = Array.from(
       {length: 400},

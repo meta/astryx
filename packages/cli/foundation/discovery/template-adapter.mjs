@@ -1771,23 +1771,25 @@ export async function findShowcase(componentName, cwd, options) {
 /** The npm scope of every Astryx package. */
 const ASTRYX_PACKAGE_SCOPE = '@astryxdesign/';
 
-/** An `import` keyword. */
-const IMPORT_KEYWORD = /\bimport\b/gu;
-
 /**
- * The text inside each named import's braces, without its comments. A scan
- * from each `import` skips white space, comments, a default name, `type` and
- * commas up to `{`, then reads to the `}` that is not inside a comment or a
- * string. An `import` inside a span an earlier scan read starts no new scan,
- * so every character is read once and the scan takes linear time.
+ * The text inside each named import's braces, without its comments. One
+ * pass over the source skips comments and strings, so an `import` inside
+ * either starts nothing. From each `import` keyword it skips white space,
+ * comments, a default name, `type` and commas up to `{`, then reads to the
+ * `}` that is not inside a comment or a string. Every character is read once,
+ * so the scan takes linear time.
  * @param {string} src
  * @returns {string[]}
  */
 function namedImportBraces(src) {
   /** @type {string[]} */
   const found = [];
-  /** @param {number} i */
-  const skipComment = i => {
+  /**
+   * The index after the comment or string that starts at `i`, or `i`. A
+   * quoted string ends at its quote or at the end of its line.
+   * @param {number} i
+   */
+  const skip = i => {
     if (src.startsWith('/*', i)) {
       const end = src.indexOf('*/', i + 2);
       return end < 0 ? src.length : end + 2;
@@ -1796,45 +1798,58 @@ function namedImportBraces(src) {
       const end = src.indexOf('\n', i);
       return end < 0 ? src.length : end;
     }
+    const quote = src[i];
+    if (quote === '`') {
+      const end = src.indexOf('`', i + 1);
+      return end < 0 ? src.length : end + 1;
+    }
+    if (quote === "'" || quote === '"') {
+      let k = i + 1;
+      while (k < src.length && src[k] !== quote && src[k] !== '\n') {
+        k += src[k] === '\\' ? 2 : 1;
+      }
+      return Math.min(k + 1, src.length);
+    }
     return i;
   };
-  let scanned = 0;
-  for (const start of src.matchAll(IMPORT_KEYWORD)) {
-    if ((start.index ?? 0) < scanned) continue;
-    let i = (start.index ?? 0) + start[0].length;
-    // Up to the braces: anything but a string, `;`, `*` or `}` may come first.
-    while (i < src.length && src[i] !== '{') {
-      const next = skipComment(i);
-      if (next !== i) {
-        i = next;
-      } else if (/["'`;*}()]/u.test(src[i])) {
-        break;
-      } else {
-        i += 1;
-      }
-    }
-    if (src[i] !== '{') {
-      scanned = i;
+  /** @param {number} i */
+  const startsImport = i =>
+    src.startsWith('import', i) &&
+    !/[\w$]/u.test(src[i - 1] ?? '') &&
+    !/[\w$]/u.test(src[i + 6] ?? '');
+  let i = 0;
+  while (i < src.length) {
+    const next = skip(i);
+    if (next !== i) {
+      i = next;
       continue;
     }
+    if (!startsImport(i)) {
+      i += 1;
+      continue;
+    }
+    i += 6;
+    // Up to the braces: anything but a string, `;`, `*`, `(` or `}` may come
+    // first.
+    while (i < src.length && src[i] !== '{') {
+      const after = /["'`]/u.test(src[i]) ? i : skip(i);
+      if (after !== i) i = after;
+      else if (/["'`;*}()]/u.test(src[i])) break;
+      else i += 1;
+    }
+    if (src[i] !== '{') continue;
     i += 1;
     let text = '';
     while (i < src.length && src[i] !== '}') {
-      const next = skipComment(i);
-      if (next !== i) {
-        text += ' ';
-        i = next;
-      } else if (src[i] === "'" || src[i] === '"') {
-        const end = src.indexOf(src[i], i + 1);
-        const stop = end < 0 ? src.length : end + 1;
-        text += src.slice(i, stop);
-        i = stop;
-      } else {
+      const after = skip(i);
+      if (after === i) {
         text += src[i];
         i += 1;
+      } else {
+        text += /["'`]/u.test(src[i]) ? src.slice(i, after) : ' ';
+        i = after;
       }
     }
-    scanned = i;
     found.push(text);
   }
   return found;
