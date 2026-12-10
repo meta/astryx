@@ -452,8 +452,10 @@ const REACT_CONTAINER_KEY = '__reactContainer$';
  * starts with `__reactContainer$`. An element without props inside an element
  * React marks is awaiting hydration. Where React sets neither key, every
  * surface paints. That covers an element outside React, a root that has not
- * started to hydrate, and a React version that renames the keys. The canary
- * in pressFeedback.hydration.test.tsx fails if React stops setting them.
+ * started to hydrate, and a React version that renames both keys. If React
+ * renames only `__reactProps$`, every surface inside a React root stops
+ * painting. The canary in pressFeedback.hydration.test.tsx fails if React
+ * stops setting either key.
  */
 function isAwaitingHydration(element: Element): boolean {
   if (hasOwnKeyStartingWith(element, REACT_PROPS_KEY)) {

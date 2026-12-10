@@ -17,7 +17,10 @@ import {openStory, withStorybook} from '@astryxdesign/interaction-harness';
 
 const storybook = withStorybook(test);
 
-const FINGER = {pointerType: 'touch', pointerId: 1, isPrimary: true, button: 0};
+// The browser gives the mouse pointer id 1. A finger with that id would read
+// the click on Deliver as the finger sliding off, and that would clear the
+// paint before the boundary hydrates.
+const FINGER = {pointerType: 'touch', pointerId: 2, isPrimary: true, button: 0};
 
 async function fingerDown(target: Locator): Promise<void> {
   await target.dispatchEvent('pointerdown', {...FINGER, buttons: 1});
