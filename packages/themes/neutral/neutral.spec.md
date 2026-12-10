@@ -26,6 +26,7 @@ references:
     spec:AST-006,
     spec:AST-012,
     spec:AST-082,
+    design:mobile-typography,
   ]
 ---
 
@@ -71,7 +72,8 @@ radii, the spacing scale, shadows, and motion keep the values they have
 everywhere else.
 
 - **FR1 — Neutral's adaptation rules.** Neutral's `adaptations.rules` are these
-  three rules, in this order. Rule 1 is its touch type scale. Rules 2 and 3 set
+  three rules, in this order. Rule 1 is its touch type scale, which
+  `design:mobile-typography` DR3 activates below `lg`. Rules 2 and 3 set
   the element sizes so md matches the platform's regular control and lg is one
   step above it at the platform's touch target. They set each text role below
   the display roles to the platform's default text style, named beside each
@@ -80,9 +82,9 @@ everywhere else.
 
 ```ts
 rules: [
-  // 1. Touch type scale: a coarse pointer below `lg`.
+  // 1. Touch type scale below `lg` (design:mobile-typography DR3).
   {
-    when: {pointer: 'coarse', width: {below: 'lg'}},
+    when: {width: {below: 'lg'}},
     value: {typography: {scale: {base: 16, ratio: 1.1736}}},
   },
   // 2. iOS: UIKit control heights and Apple's text styles (pt).
@@ -187,8 +189,9 @@ rules: [
   never match and emit no CSS (`spec:AST-012` FR2), so on every device
   Neutral's web values are its root values and rule 1.
 
-FR1 gap: Neutral's source declares rule 1 only, and `defineTheme` accepts no
-`platform` field, so no Neutral output carries rules 2 and 3.
+FR1 gap: Neutral's source declares rule 1 only, with a coarse pointer added to
+its condition (`{pointer: 'coarse', width: {below: 'lg'}}`), and `defineTheme`
+accepts no `platform` field, so no Neutral output carries rules 2 and 3.
 
 FR4 gap: a native bar draws Neutral's root text values, such as body 14 / 20,
 at every width. Rule 1 names no `platform`, so no native screen applies it, and
