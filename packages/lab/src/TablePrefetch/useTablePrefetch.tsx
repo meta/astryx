@@ -176,9 +176,8 @@ export function useTablePrefetch<T extends Record<string, unknown>>({
 
   const runtime = useMemo(() => {
     const rows = new WeakMap<Element, RowEntry<T>>();
-    // The key is the data item. An item whose fields change reports again; a
-    // new object with the same field values keeps its row and does not. A
-    // dropped item is freed.
+    // The key is the item object. A row reports again once Table renders it
+    // with a new item. A dropped item is freed.
     const reported = new WeakMap<T, Set<string>>();
     const isReported = (target: Target<T>) =>
       reported.get(target.item)?.has(target.unit) === true;
