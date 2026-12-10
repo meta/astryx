@@ -6,9 +6,9 @@
  * so they can be unit tested without rendering the component.
  *
  * `linkifyPRs` / `linkifyContributors` / `stripTitle` are changelog-specific.
- * `linkifyComponents` is shared: the changelog runs it over CHANGELOG text
- * before <Markdown>, and the docs pages run it over `.doc.mjs` prose before
- * renderInlineMarkdown (see docs/docsLinkify.ts).
+ * The docs pages run `linkifyComponents` over `.doc.mjs` prose before
+ * renderInlineMarkdown (see docs/docsLinkify.ts). The changelog links
+ * component names in its Markdown instead (changelogComponentLinks.ts).
  */
 
 import {GITHUB_REPO} from '../constants';
@@ -41,10 +41,9 @@ export function linkifyContributors(markdown: string): string {
  * Spans the component linkifier copies through verbatim: fenced blocks, inline
  * code spans, and existing markdown links. Whatever sits inside one of those is
  * already deliberate authoring, so rewriting it would either double-link it or
- * splice link syntax into a literal. In the changelog this doubles as the
- * author's opt-out — backticking a name suppresses its auto-link. On the docs
- * site, InlineCode still resolves an exact-name code span to its page
- * (codeLinkifiers.ts); this pass stays out of the span either way.
+ * splice link syntax into a literal. InlineCode still resolves an exact-name
+ * code span to its page (codeLinkifiers.ts); this pass stays out of the span
+ * either way.
  *
  * Adjacency lookarounds alone are not enough: they miss `<Theme>` and
  * `packages/core/src/Icon/x.tsx`, where the name is inside the span but not
@@ -55,8 +54,7 @@ const OPAQUE_SPAN = /```[\s\S]*?```|`[^`]+`|\[[^\]]*\]\([^)]*\)/g;
 export interface LinkifyComponentsOptions {
   /**
    * Emit a backticked label — `` [`Button`](/components/Button) `` — so the
-   * auto-link renders as monospace. Off by default; the changelog wants plain
-   * prose labels.
+   * auto-link renders as monospace. Off by default.
    */
   monospace?: boolean;
 }
