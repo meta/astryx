@@ -186,7 +186,7 @@ fixture shows a chosen value beside a different highlighted result.
 
 The `components` frontmatter list is the machine-readable adoption matrix for
 DR1–DR5 and for DR6–DR9. Component records do not duplicate these
-cross-component decisions; `component:Item` FR11, `component:TreeList` FR11,
+cross-component decisions; `component:Item` FR11, `component:TreeList` FR12,
 and `component:CommandPaletteItem` FR6 state how each draws the selection mark.
 
 ## Decision log
