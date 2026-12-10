@@ -24,6 +24,8 @@ verified_by:
     packages/core/src/inputFontFloor.test.ts,
     packages/core/src/Field/useEntryErrorReport.test.tsx,
     packages/core/src/Field/useValueReplacesEntry.test.tsx,
+    packages/core/src/Field/useRejectedEntryValidity.test.tsx,
+    packages/core/src/Field/__tests__/RejectedEntrySubmission.interaction.browser.spec.ts,
   ]
 members:
   [
@@ -139,6 +141,16 @@ another implementation helper.
   the same update as an Enter or blur that keeps rejected text does not
   (`spec:AST-118` FR4, FR6, DEC-14). Each member passes its `value` and a
   signal that changes at each such commit.
+- The internal hook `useRejectedEntryValidity`
+  (`packages/core/src/Field/useRejectedEntryValidity.ts`) owns the shared part
+  of FR16 for NumberInput and TimeInput: the custom validity of the control
+  that holds a rejected entry, the form's listeners that mark a person's
+  submission and judge an entry that is not committed at the `submit` event,
+  and the member's handling of its control's `invalid` event (`spec:AST-120`
+  FR1–FR4). Each member passes the message of the rejected entry its control
+  holds and its judgment of an entry that is not committed, and writes the
+  validity in its Enter and blur handlers; when an entry is rejected stays
+  with the member.
 - The internal hook `useEntryErrorBehavior`
   (`packages/core/src/Field/useEntryErrorBehavior.ts`) resolves FR14 for
   DateInput, DateTimeInput, and TimeInput: the field's own
@@ -460,9 +472,9 @@ DEC-6 does not require unrelated components to add a new floor.
   Android (its Gap 21). For the other members, `spec:AST-099` lists each gap.
 - **Rejected entries (FR15):** Inside an InputGroup, a member's own rejection
   shows no visible message. `spec:AST-118` lists each gap.
-- **Rejected-entry submission (FR16):** no member sets a custom error for a
-  rejected entry, so a native submission runs while typed text is rejected.
-  `spec:AST-120` lists each gap.
+- **Rejected-entry submission (FR16):** DateInput and DateTimeInput set no
+  custom error for a rejected entry, so a native submission runs while their
+  typed text is rejected. `spec:AST-120` lists each gap.
 - **Verification coverage:** current unit tests prove composition, semantics, and
   individual state behavior, but do not yet provide the complete real-browser
   inline-size/end-overlap matrix below. This current record names those
@@ -490,7 +502,7 @@ The exhaustive coverage obligation follows the membership and adoption tables.
 | FR13     | TBD (gap): the per-field keyboard focus tests and simulator evidence `spec:AST-099` FR9 names                                                                                                                                                                                                                            | each member FR13 covers, in the page, a sheet, a docked bar Core moves, a floating bar, and a bar with its own `translate`                           | A focused field left under the keyboard in a scroller (including one inside a fixed container FR9 leaves to the app), a Core host, or a docked bar Core moves, or a public prop for the behavior; a field with no scroller between it and a floating, own-`translate`, or full-viewport host is the app's to position and is not a failure |
 | FR14     | `DateInput.test.tsx`, `DateTimeInput.test.tsx`, `TimeInput.test.tsx`, and `NumberInput.rejectedEntry.test.tsx` entryErrorBehavior cases; `FormLayout.test.tsx` "FormLayout defaultEntryErrorBehavior" cases                                                                                                              | DateInput, DateTimeInput, TimeInput, and NumberInput under each value, standalone and in a FormLayout                                                | A signal appears before commit under `'blur-or-enter'`, `'complete'` differs from the shipped behavior, or a form default outranks a field's own prop                                                                                                                                                                                      |
 | FR15     | `NumberInput.rejectedEntry.test.tsx`; `TimeInput.test.tsx` and `NativeTimeInput.test.tsx` rejected-entry suites; the DateInput and DateTimeInput rejected-entry suites their records name                                                                                                                                | DateInput, DateTimeInput, TimeInput, and NumberInput, typed and native, standalone and grouped                                                       | An unfinished entry is flagged, a commit drops rejected text, a rejection shows no message, or its signals part                                                                                                                                                                                                                            |
-| FR16     | TBD (gap): the form-submission suites `spec:AST-120` names                                                                                                                                                                                                                                                               | Each member with a rejected entry; submit button, Enter, `requestSubmit()`; another invalid control; `noValidate`; `formNoValidate`; `form.submit()` | A submission while a rejected entry stays, or after a person's submission a browser bubble on a rejected member, or focus left elsewhere when no other control is invalid                                                                                                                                                                  |
+| FR16     | `Field/rejectedEntrySubmission.render-testing.tsx` through NumberInput and TimeInput; `Field/__tests__/RejectedEntrySubmission.interaction.browser.spec.ts`; TBD (gap): DateInput and DateTimeInput                                                                                                                      | Each member with a rejected entry; submit button, Enter, `requestSubmit()`; another invalid control; `noValidate`; `formNoValidate`; `form.submit()` | A submission while a rejected entry stays, or after a person's submission a browser bubble on a rejected member, or focus left elsewhere when no other control is invalid                                                                                                                                                                  |
 
 ## Decision links
 

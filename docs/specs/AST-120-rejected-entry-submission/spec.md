@@ -25,6 +25,7 @@ affects_consumer_docs: [DateInput, DateTimeInput, TimeInput, NumberInput]
   "paths": [
     "packages/core/src/DateInput/useTypedDate.ts",
     "packages/core/src/Field/useEntryErrorReport.ts",
+    "packages/core/src/Field/useRejectedEntryValidity.ts",
     "packages/core/src/DateInput/DateInput.tsx",
     "packages/core/src/DateInput/NativeDateField.tsx",
     "packages/core/src/DateTimeInput/**",
@@ -314,11 +315,21 @@ minor.
 
 Requirement gaps:
 
-- FR1–FR3 gap: no member sets a custom error for a rejected entry, so a native
-  submission runs while typed text is rejected, and nothing moves focus. A
-  native date or time control that reveals a rejection and still holds the
-  value fails only the browser's own range check, which shows the browser's
-  bubble.
+- FR1–FR3 gap: `DateInput` and `DateTimeInput` set no custom error for a
+  rejected entry, so a native submission runs while their typed text is
+  rejected, and nothing moves focus. Their native date or time control that
+  reveals a rejection and still holds the value fails only the browser's own
+  range check, which shows the browser's bubble.
+- FR2 gap: `NumberInput` and `TimeInput` find their form when their control
+  mounts. A control that joins a form later, through a `form` attribute that
+  changes or that names a form not in the page at that time, still fails
+  constraint validation (FR1), but its entry is not judged at the `submit`
+  event, and the browser handles its `invalid` event.
+- FR3 gap: `NumberInput` and `TimeInput` cannot tell a person's press or Enter
+  from one that script dispatches, nor an Enter that starts a submission from
+  one that starts none. They therefore also handle a validation that follows a
+  script `click()` on a submit button, and one that script runs in the task of
+  an Enter that starts no submission.
 - AR1 gap: inside an InputGroup, a stopped submission shows no visible message,
   because a grouped member shows none (`spec:AST-118` AR3 gap).
 
