@@ -45,7 +45,8 @@ export interface IconNextProps extends Omit<IconProps, 'icon' | 'variant'> {
   /**
    * For a name, the theme's alternate artwork, as in core Icon. For a glyph,
    * the glyph variant: `'outline'` (default), `'filled'` or `'duotone'`. A
-   * variant the glyph does not ship draws its outline.
+   * variant the glyph does not ship draws its outline (or its first variant)
+   * with the same axes.
    */
   variant?: IconVariant | TopoiconVariant | (string & {});
   /**
@@ -66,7 +67,9 @@ export interface IconNextProps extends Omit<IconProps, 'icon' | 'variant'> {
   set?: IconSet<AxisTypes>;
   /**
    * Glyph only. Values of the glyph's own axes, such as a battery `level`.
-   * Undeclared axes are ignored.
+   * Undeclared axes are ignored. When set, the glyph's value wording (for
+   * example "Battery 60%") becomes the accessible name unless `label` is
+   * given; `label=""` keeps the icon decorative.
    */
   axes?: Readonly<Record<string, number>>;
 }
@@ -98,7 +101,7 @@ export function IconNext({
   }
   const request: GlyphRenderRequest = {
     set: set ?? standard,
-    variant: variant ?? 'outline',
+    variant: shippedVariant(icon, variant ?? 'outline'),
     // An Icon without an explicit size takes its box size from the owning
     // component. Its geometry stays at the 24px drawing, which scales cleanly.
     sizePx: iconProps.size === undefined ? 24 : SIZE_PX[iconProps.size],
@@ -108,10 +111,27 @@ export function IconNext({
   return (
     <Icon
       {...iconProps}
-      label={iconProps.label ?? drawing.label}
+      // A value axis names the icon only when the caller passes its value.
+      label={
+        iconProps.label ?? (axes === undefined ? undefined : drawing.label)
+      }
       icon={drawing.component}
     />
   );
 }
 
 IconNext.displayName = 'IconNext';
+
+/**
+ * The requested variant when the glyph ships it, else the outline, else the
+ * first variant it has. The renderer then applies the axes to that drawing.
+ */
+function shippedVariant(glyph: TopoiconGlyph, requested: string): string {
+  if (requested in glyph.variants) {
+    return requested;
+  }
+  if ('outline' in glyph.variants) {
+    return 'outline';
+  }
+  return Object.keys(glyph.variants)[0] ?? requested;
+}
