@@ -4108,9 +4108,11 @@
       "aliases": []
     },
     {
-      "name": "example-use-table-row-expansion-tree-table",
-      "path": "examples/use-table-row-expansion/tree-table",
-      "aliases": []
+      "name": "example-use-table-row-expansion-order-details",
+      "path": "examples/use-table-row-expansion/order-details",
+      "aliases": [
+        "examples/use-table-row-expansion/tree-table"
+      ]
     },
     {
       "name": "example-use-table-row-index-numbered-rows",
