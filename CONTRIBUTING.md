@@ -972,12 +972,13 @@ Storybook story for anything you added or altered.
   Lab-only change is never deferred, nor a pull request labelled
   `release-critical` when someone with write access applied the label last.
   Once the review app (for an author with write access; in React Native lab,
-  only for an engineering owner) or an engineering owner approves that exact
-  head and the spec gate passes, the
-  `CI review pass` workflow runs that head's run again in full. The `review-required` check can
-  show success earlier, at an engineering owner's own push; that does not start
-  the full run. merge-guard's pre-merge re-run also runs everything. **Re-run
-  all jobs** on the latest run runs everything at that head at once.
+  only for an engineering owner or a fork a maintainer admitted with `ci:run`)
+  or an engineering owner approves that exact head and the spec gate passes,
+  the `CI review pass` workflow runs that head's run again in full. The
+  `review-required` check can show success earlier, at an engineering owner's
+  own push; that does not start the full run. merge-guard's pre-merge re-run
+  also runs everything. **Re-run all jobs** on the latest run runs everything at
+  that head at once.
 
 ## Code Style
 

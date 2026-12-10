@@ -14,7 +14,8 @@
  * head. The app's approval counts for a write-access author and for a fork a
  * maintainer admitted with `ci:run`. In React Native lab, a write-access author
  * who is not an engineering owner needs an engineering owner's approval to
- * start them, as only it clears that author's gate there.
+ * start them, as only it clears that author's gate there, unless a maintainer
+ * admitted the fork with `ci:run`.
  * The heavy turn clears no gate: merging reads `review-required` (DEC-11,
  * unchanged). Then the deferred run is run again
  * in full, and a later attempt runs every suite. merge-guard's pre-merge
@@ -351,8 +352,9 @@ export function reviewAppOn(value) {
  * `review-required`. The spec half of the review gate passes at the head, and a
  * review of that exact head approves the code: an engineering owner, or the
  * review app's latest verdict when the author has write access or the pull
- * request comes from a fork a maintainer admitted with `ci:run`, except in
- * React Native lab for a write-access author who is not an engineering owner.
+ * request comes from a fork a maintainer admitted with `ci:run`. In React
+ * Native lab a write-access author who is not an engineering owner needs an
+ * engineering owner's approval, unless a maintainer admitted the fork.
  * The workflow
  * token cannot see a reader's access (a private organization member shows as
  * a contributor), so the maintainer's label is the access signal. The author's
