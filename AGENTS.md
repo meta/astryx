@@ -250,7 +250,7 @@ astryx template <name> # emit full page source
 astryx template <name> --skeleton # layout skeleton with spatial annotations
 astryx swizzle <Name> # eject component source for deep customization
 astryx upgrade --from <old version> --apply # run version migration codemods
-OPTIONS: --detail brief|compact|full for component, hook and docs reads (lists and docs --depth reads default to brief, a component read to compact, other reads to full) | --zh for component, hook and docs reads and --dense for component and docs reads, where the doc has that variant
+OPTIONS: --detail brief|compact|full for component, hook and docs reads (lists, and each doc below a docs <namespace> --depth read, default to brief; a component read to compact; other reads to full) | --zh for component, hook and docs reads and --dense for component and docs reads, where the doc has that variant
 RULE: always run bootstrap on each branch — docs reflect the branch's actual API
 RULE: always run astryx component <Name> --dense before modifying a component
 RULE: after @astryxdesign/core bump, always run astryx upgrade --from <old version> --apply
