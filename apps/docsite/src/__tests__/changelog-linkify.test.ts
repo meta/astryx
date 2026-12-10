@@ -8,25 +8,11 @@
 
 import {describe, it, expect} from 'vitest';
 import {
-  linkifyPRs,
   linkifyContributors,
   linkifyComponents,
   addEmptyReleasePlaceholders,
   stripTitle,
 } from '../components/changelogLinkify';
-
-describe('linkifyPRs', () => {
-  it('links bare PR references', () => {
-    expect(linkifyPRs('Fix spinner (#2717)')).toBe(
-      'Fix spinner ([#2717](https://github.com/meta/astryx/pull/2717))',
-    );
-  });
-
-  it('leaves already-linked references untouched', () => {
-    const already = '[#2717](https://github.com/meta/astryx/pull/2717)';
-    expect(linkifyPRs(already)).toBe(already);
-  });
-});
 
 describe('linkifyContributors', () => {
   it('links standalone contributor bullets to GitHub profiles', () => {
@@ -209,8 +195,8 @@ describe('full changelog pipeline', () => {
       '- @ejhammond',
     ].join('\n');
 
-    const out = linkifyContributors(linkifyPRs(md));
-    expect(out).toContain('[#2717](https://github.com/meta/astryx/pull/2717)');
+    const out = linkifyContributors(md);
+    expect(out).toContain('- Fix Button spinner (#2717)');
     expect(out).toContain('[@cixzhang](https://github.com/cixzhang)');
     expect(out).toContain('[@ejhammond](https://github.com/ejhammond)');
     // Scoped package bullet must remain a plain bullet.

@@ -5,21 +5,17 @@
  * into a markdown link before it is handed to a renderer. Kept side-effect-free
  * so they can be unit tested without rendering the component.
  *
- * `linkifyPRs` / `linkifyContributors` / `stripTitle` are changelog-specific.
- * The docs pages run `linkifyComponents` over `.doc.mjs` prose before
- * renderInlineMarkdown (see docs/docsLinkify.ts). The changelog links
- * component names in its Markdown instead (changelogComponentLinks.ts).
+ * `linkifyContributors` / `stripTitle` are changelog-specific. The docs pages
+ * run `linkifyComponents` over `.doc.mjs` prose before renderInlineMarkdown
+ * (see docs/docsLinkify.ts). The changelog links component names and
+ * pull-request references in its Markdown instead (changelogComponentLinks.ts,
+ * changelogPullRequestLinks.ts).
  */
 
 import {GITHUB_REPO} from '../constants';
 
 // GitHub profile base, derived from the repo URL (e.g. https://github.com).
 const GITHUB_HOST = new URL(GITHUB_REPO).origin;
-
-/** Turn `#1234` PR references into links to the GitHub PR. */
-export function linkifyPRs(markdown: string): string {
-  return markdown.replace(/(?<!\[)#(\d+)/g, `[#$1](${GITHUB_REPO}/pull/$1)`);
-}
 
 /**
  * Link the `#### Contributors` bullets to GitHub profiles. The changelog
