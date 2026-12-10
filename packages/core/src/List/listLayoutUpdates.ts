@@ -4,14 +4,14 @@
 
 /**
  * @file listLayoutUpdates.ts
- * @input A List's element and its `animatedLayout` handle, which carries the
- *   size-change module's calls (motion/animatedLayout.ts) and the list's row
+ * @input A List's element, its `animatedLayout` handle, which carries the
+ *   size-change module's calls (motion/animatedLayout.ts), and the list's row
  *   tracker (List/listLayoutTracker.ts)
- * @output `useListLayoutUpdates`, which has the handle's tracker report each
- *   row inserted, removed or moved between two renders, and
- *   `keepPresentation`, for a row that leaves the list
- * @position Internal. List calls it with its `animatedLayout` prop. The
- *   tracker comes with the handle, so a List given no handle loads none of it.
+ * @output `useListLayoutUpdates`, which has the tracker report each row
+ *   inserted, removed or moved between two renders, and `keepPresentation`,
+ *   for a row that leaves the list
+ * @position Internal. List calls it with its `animatedLayout` prop. List owns
+ *   its tracker; the handle carries no List code.
  *
  * SYNC: When modified, update List/List.tsx, List/ListItem.tsx and
  * List/listLayoutTracker.ts.
@@ -23,7 +23,10 @@ import type {AnimatedLayout, ListLayoutCalls} from '../motion/animatedLayout';
 import {LIST_LAYOUT} from '../motion/listLayoutKey';
 import {sharedWeakMap} from '../utils/sharedRealm';
 import {keepStyles} from './listKeptStyles';
-import type {ListLayoutMeasurement} from './listLayoutTracker';
+import {
+  listLayoutTracker,
+  type ListLayoutMeasurement,
+} from './listLayoutTracker';
 
 /**
  * The rows each list reported for the commit in progress, the only rows that
@@ -90,11 +93,7 @@ export function keepPresentation(row: HTMLElement): void {
   keepStyles(row, styled);
 }
 
-/**
- * The layout calls a handle carries, or null for a handle made without them.
- * A handle from an older copy of Core carries calls without a tracker; its
- * rows change at once.
- */
+/** The layout calls a handle carries, or null for a handle made without them. */
 function layoutCallsOf(handle: AnimatedLayout): ListLayoutCalls | null {
   return (
     (handle as {readonly [LIST_LAYOUT]?: ListLayoutCalls})[LIST_LAYOUT] ?? null
@@ -115,19 +114,19 @@ export function useListLayoutUpdates(
     measuredRef.current = null;
     const list = listRef.current;
     const calls = animatedLayout == null ? null : layoutCallsOf(animatedLayout);
-    if (list == null || animatedLayout == null || calls?.tracker == null) {
+    if (list == null || animatedLayout == null || calls == null) {
       return;
     }
-    const {tracker} = calls;
-    const measured = tracker.measure(list, animatedLayout, calls);
+    const measured = listLayoutTracker.measure(list, animatedLayout, calls);
     measuredRef.current = measured;
     reportedRows.set(list, measured.reported);
   }, [animatedLayout, listRef]);
 
-  // Syncs with external systems. One is the shared size-change module's batch
-  // for the handle's area, measured before this commit, which this plays. The
-  // other is the rows reported for the commit, which a leaving row reads as
-  // it unmounts, before this runs.
+  // Effect: synchronizes the shared size-change module's batch for the
+  // handle's area and the rows reported for the commit. Not a callback, ref
+  // callback or CSS because the rows are measured before the commit and play
+  // after it, once every row of the commit has attached or detached, and a
+  // leaving row reads the reported rows as it unmounts, before this runs.
   useIsomorphicLayoutEffect(() => {
     const measured = measuredRef.current;
     measuredRef.current = null;
@@ -140,11 +139,11 @@ export function useListLayoutUpdates(
       measured == null ||
       list == null ||
       animatedLayout == null ||
-      calls?.tracker == null
+      calls == null
     ) {
       return;
     }
-    calls.tracker.play(list, animatedLayout, calls, measured);
+    listLayoutTracker.play(list, animatedLayout, calls, measured);
   });
 
   return measure;

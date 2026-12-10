@@ -7,8 +7,8 @@
  * @output `listLayoutTracker`: `measure`, which reads the list's rows before a
  *   commit and reports them to the handle, and `play`, which plays the rows
  *   inserted, removed or moved after it
- * @position Internal. The handle `useAnimatedLayout` makes carries it, so a
- *   List given no handle loads none of it. List/listLayoutUpdates.ts calls it.
+ * @position Internal to List. List/listLayoutUpdates.ts imports and calls it;
+ *   the `animatedLayout` handle carries no List code.
  *
  * SYNC: When modified, update List/listLayoutUpdates.ts and
  * List/__tests__/ListUpdates.interaction.browser.spec.ts.
@@ -508,7 +508,7 @@ function playListLayout(
   markCrossings(measured, now);
 }
 
-/** @internal The row updates a List plays through its handle. */
+/** @internal The row updates a List plays through a handle's layout calls. */
 export interface ListLayoutTracker {
   measure: typeof measureListLayout;
   play: typeof playListLayout;

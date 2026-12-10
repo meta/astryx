@@ -102,7 +102,6 @@ import {
 } from '../utils/sharedRealm';
 import {paintedBackground} from './inertClone';
 import {LIST_LAYOUT} from './listLayoutKey';
-import type {ListLayoutTracker} from '../List/listLayoutTracker';
 import {
   inertCopy,
   isCopyable,
@@ -1264,8 +1263,6 @@ export interface ListLayoutCalls {
   playLayoutChange: typeof playLayoutChange;
   holdLayoutExit: typeof holdLayoutExit;
   landLayoutGlideSideways: typeof landLayoutGlideSideways;
-  /** The row updates the List plays through these calls. */
-  tracker: ListLayoutTracker;
 }
 
 /**

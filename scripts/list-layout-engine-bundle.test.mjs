@@ -5,9 +5,11 @@
  * @input Core's source, bundled with the PR size report's esbuild options
  *   (.github/scripts/lib/component-size.js)
  * @output Pins that a List given no `animatedLayout` handle loads no layout
- *   engine and no row tracker: an import of List or CheckboxList carries no
- *   `motion/animatedLayout` and at most a small row-update bridge, and an app
- *   that creates a handle with `useAnimatedLayout` carries both
+ *   engine: an import of List or CheckboxList carries no
+ *   `motion/animatedLayout`, and an app that creates a handle with
+ *   `useAnimatedLayout` carries it. Also pins that the handle carries no List
+ *   code: an app that gives one to a TreeList or a Collapsible loads no List
+ *   row tracker
  * @position Node test over source, so it needs no build
  */
 
@@ -23,13 +25,6 @@ const esbuild = require('esbuild');
 
 const ENGINE = 'packages/core/src/motion/animatedLayout.ts';
 const TRACKER = 'packages/core/src/List/listLayoutTracker.ts';
-// List's own row-update glue: the hook that hands each commit to the handle's
-// tracker, and what a leaving row keeps.
-const GLUE = [
-  'packages/core/src/List/listLayoutUpdates.ts',
-  'packages/core/src/List/listKeptStyles.ts',
-];
-const GLUE_MAX_BYTES = 2000;
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-list-engine-'));
 afterAll(() => {
@@ -128,18 +123,7 @@ describe('a List given no animatedLayout handle', () => {
     expect(onDemand[ENGINE] ?? 0).toBe(0);
   });
 
-  it.each([
-    ['List', 'packages/core/src/List/List.tsx'],
-    ['CheckboxList', 'packages/core/src/CheckboxList/CheckboxList.tsx'],
-  ])('an import of %s carries no row tracker', (name, entry) => {
-    const {eager, onDemand} = importOf([[name, entry]], `${name}Tracker`);
-    expect(eager[TRACKER] ?? 0).toBe(0);
-    expect(onDemand[TRACKER] ?? 0).toBe(0);
-    const glue = GLUE.reduce((sum, file) => sum + (eager[file] ?? 0), 0);
-    expect(glue).toBeLessThanOrEqual(GLUE_MAX_BYTES);
-  });
-
-  it('an app that creates a handle carries the layout engine and the row tracker', () => {
+  it('an app that creates a handle carries the layout engine', () => {
     const {eager} = importOf(
       [
         ['List', 'packages/core/src/List/List.tsx'],
@@ -148,6 +132,25 @@ describe('a List given no animatedLayout handle', () => {
       'ListWithHandle',
     );
     expect(eager[ENGINE] ?? 0).toBeGreaterThan(0);
-    expect(eager[TRACKER] ?? 0).toBeGreaterThan(0);
   });
+});
+
+describe('the animatedLayout handle', () => {
+  it.each([
+    ['TreeList', 'packages/core/src/TreeList/TreeList.tsx'],
+    ['Collapsible', 'packages/core/src/Collapsible/Collapsible.tsx'],
+  ])(
+    'an app that gives a handle to a %s, and renders no List, carries no List row tracker',
+    (name, entry) => {
+      const {eager, onDemand} = importOf(
+        [
+          [name, entry],
+          ['useAnimatedLayout', 'packages/core/src/hooks/useAnimatedLayout.ts'],
+        ],
+        `${name}WithHandle`,
+      );
+      expect(eager[TRACKER] ?? 0).toBe(0);
+      expect(onDemand[TRACKER] ?? 0).toBe(0);
+    },
+  );
 });

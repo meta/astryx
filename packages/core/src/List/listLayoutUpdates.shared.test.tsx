@@ -5,9 +5,8 @@
  * @input Two loads of listLayoutUpdates, as the package's List and a swizzled
  *   ListItem (or the reverse) each carry one
  * @output Proves a row reported by one load's List reads as reported in the
- *   other load, a leaving row's kept presentation lands where every load
- *   reads it, and a List given an older copy's handle, with no row tracker,
- *   does not throw
+ *   other load, and a leaving row's kept presentation lands where every load
+ *   reads it
  * @position Shared-state tests for listLayoutUpdates.ts (spec:AST-110 FR3)
  */
 
@@ -66,32 +65,5 @@ describe('List layout state shared by the package and a swizzled copy', () => {
       ).get(row),
     ).toBeDefined();
     row.remove();
-  });
-  it("leaves the rows of a List given an older copy's handle to change at once", async () => {
-    const pkg = await load();
-    const motion = await import('../motion/animatedLayout');
-    const list = document.createElement('ul');
-    const row = document.createElement('li');
-    list.append(row);
-    document.body.append(list);
-    const listRef = {current: list};
-    // An older copy's handle carries the layout calls but no row tracker.
-    const olderHandle = motion.createAnimatedLayout(() => list, {
-      reportLayoutChange: motion.reportLayoutChange,
-      playLayoutChange: motion.playLayoutChange,
-      holdLayoutExit: motion.holdLayoutExit,
-      landLayoutGlideSideways: motion.landLayoutGlideSideways,
-    } as unknown as Parameters<typeof motion.createAnimatedLayout>[1]);
-    const {result, rerender} = renderHook(() =>
-      pkg.useListLayoutUpdates(listRef, olderHandle),
-    );
-    expect(() => {
-      act(() => {
-        result.current();
-      });
-      rerender();
-    }).not.toThrow();
-    expect(pkg.isReportedRow(row)).toBe(false);
-    list.remove();
   });
 });
