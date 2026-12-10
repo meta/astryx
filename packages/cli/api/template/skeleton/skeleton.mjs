@@ -345,7 +345,7 @@ function jsxReader(refs) {
           callee.type === 'OptionalMemberExpression'
             ? propertyName(callee)
             : null;
-        if (RENDERING_METHODS.has(method)) {
+        if (method != null && RENDERING_METHODS.has(method)) {
           const callback = unwrapExpression(node.arguments[0]);
           if (isFunction(callback)) {
             return returnedValues(callback).flatMap(value =>
