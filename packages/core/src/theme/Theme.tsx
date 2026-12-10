@@ -67,6 +67,7 @@ import {syncReaderTextSize} from './dynamicType';
 import {
   SystemSchemeContext,
   ThemeContext,
+  ThemeNestingContext,
   ThemeSourceContext,
   createThemeSource,
   ThemeModeContext,
@@ -80,7 +81,6 @@ import {
   ThemeReducesMotionContext,
 } from '../privateAttributes/reducedMotion.stylex';
 import {setRootScheme} from '../privateAttributes/scheme';
-import {ThemeNestingContext} from './themeNestingContext';
 
 /**
  * Theme provider props

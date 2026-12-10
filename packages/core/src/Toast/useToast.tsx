@@ -12,8 +12,7 @@ import {
   ToastQueueConnector,
   type ToastQueue,
 } from '../Layer/toastHost';
-import {ThemeNestingContext} from '../theme/themeNestingContext';
-import {ThemeSourceContext} from '../theme/useTheme';
+import {ThemeNestingContext, ThemeSourceContext} from '../theme/useTheme';
 import {devWarn, warnOnce} from '../utils/devWarning';
 import {createModuleLoader} from '../utils/moduleLoader';
 import {
