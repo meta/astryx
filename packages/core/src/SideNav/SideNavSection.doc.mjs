@@ -34,6 +34,7 @@ export const docs = {
       name: 'children',
       type: 'ReactNode',
       description: 'Section items.',
+      required: true,
       slotElements: [
         {
           __element: 'SideNavItem',

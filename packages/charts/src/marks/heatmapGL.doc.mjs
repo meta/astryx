@@ -1,0 +1,71 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/** @type {import('@astryxdesign/cli/authoring').FunctionDoc} */
+export default {
+  type: 'function',
+  name: 'heatmapGL',
+  displayName: 'heatmapGL()',
+  importPath: '@astryxdesign/charts',
+  signature: 'heatmapGL(options: HeatmapGLOptions): SeriesDef',
+  description:
+    "Creates a heatmap drawn with WebGL: a grid of cells, one per row, colored by a value. Columns use the chart's x categories and rows use the yKey categories, so a left ChartAxis labels the rows. A non-finite value reads as 0.",
+  params: [
+    {
+      name: 'options',
+      type: 'HeatmapGLOptions',
+      description: 'Settings for the mark; its fields follow.',
+      required: true,
+    },
+    {
+      name: 'options.xKey',
+      type: 'string',
+      description: 'Field read for the column category.',
+      required: true,
+    },
+    {
+      name: 'options.yKey',
+      type: 'string',
+      description: 'Field read for the row category.',
+      required: true,
+    },
+    {
+      name: 'options.valueKey',
+      type: 'string',
+      description: 'Field read for the value that sets the cell color.',
+      required: true,
+    },
+    {
+      name: 'options.colorRange',
+      type: 'string[]',
+      description:
+        'Hex colors of the color ramp, from the low end of the domain to the high end.',
+      required: true,
+    },
+    {
+      name: 'options.domain',
+      type: '[number, number]',
+      description: 'Value range that the color ramp covers.',
+      default: 'the extent of the finite values',
+    },
+    {
+      name: 'options.cellGap',
+      type: 'number',
+      description: 'Gap between cells in CSS pixels.',
+      default: '1',
+    },
+  ],
+  returns: [
+    {
+      name: 'value',
+      type: 'SeriesDef',
+      description:
+        'A mark definition for the series array of one Chart. Build a fresh one for each Chart.',
+    },
+  ],
+  relatedComponents: ['Chart'],
+  examples: [
+    {
+      code: "import {heatmapGL} from '@astryxdesign/charts';\n\nheatmapGL({xKey: 'hour', yKey: 'day', valueKey: 'count', colorRange: ['#f0f9ff', '#1e40af']})",
+    },
+  ],
+};

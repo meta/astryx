@@ -5,7 +5,8 @@
 /**
  * @file useTableInfinityVirtualization.tsx
  * @input Row and column providers indexed by position, with fixed or per-item sizes
- * @output Bounded data and an ordinary Table plugin with two logical scroll axes
+ * @output useTableInfinityVirtualization and its TableInfinityOptions type:
+ *   bounded data and an ordinary Table plugin with two logical scroll axes
  * @position Experimental Table windowing in Lab; stable Table stays unchanged
  */
 import {
@@ -92,7 +93,8 @@ function Viewport({
 /** One size in CSS pixels for every item, or each item's size by its zero-based index. */
 type ItemSize = number | ((index: number) => number);
 
-interface TableInfinityOptions<T extends Record<string, unknown>> {
+/** Options of `useTableInfinityVirtualization`. */
+export interface TableInfinityOptions<T extends Record<string, unknown>> {
   rowCount: number;
   columnCount: number;
   rowHeight: ItemSize;
@@ -350,10 +352,16 @@ export function useTableInfinityVirtualization<
     readInlineSign,
     isRowAtEnd,
     refreshRows,
+    startDrag,
+    dragAxis,
+    endDrag,
   } = useTableInfinityScroll(axes, direction, paint);
   const [, refreshScrollbars] = useReducer((count: number) => count + 1, 0);
-  // Effect: gives measured rows the table, the row axis and the scroll
-  // position after each commit, before the browser paints.
+  // Effect: synchronizes the ResizeObserver-backed measured-rows object with
+  // the table, the row axis and the scroll position after each commit, before
+  // the browser paints. Not a callback, ref callback or CSS because every
+  // commit can change them, and the object diffs what it gets, so it runs
+  // idempotently after each commit.
   useLayoutEffect(() => {
     measuredRows?.update({
       table,
@@ -364,8 +372,10 @@ export function useTableInfinityVirtualization<
       refreshScrollbars,
     });
   });
-  // Effect: stops measuring, and removes the written row heights, when the
-  // measured rows change or go.
+  // Effect: releases the measured-rows object's ResizeObserver subscriptions,
+  // pending frame and written row heights when that object changes or goes.
+  // Not a callback, ref callback or CSS because the release follows the
+  // object's identity, which can change while the table frame stays mounted.
   useLayoutEffect(() => () => measuredRows?.detach(), [measuredRows]);
   // A new data generation reads the rows again, even through the same getRow.
   const data = useMemo(
@@ -464,6 +474,9 @@ export function useTableInfinityVirtualization<
                 thumbRef={vertical ? rowThumb : columnThumb}
                 navigate={next => navigateAxis(axis, next)}
                 move={delta => moveAxis(axis, delta)}
+                onDragStart={() => startDrag(axis)}
+                onDrag={next => dragAxis(axis, next)}
+                onDragEnd={() => endDrag(axis)}
                 step={direction =>
                   navigateAxis(
                     axis,
@@ -494,6 +507,8 @@ export function useTableInfinityVirtualization<
     columnScrollbarLabel,
     columnThumbSize,
     direction,
+    dragAxis,
+    endDrag,
     headerHeight,
     id,
     measuredRows,
@@ -506,6 +521,7 @@ export function useTableInfinityVirtualization<
     readInlineSign,
     rowScrollbarLabel,
     rowThumbSize,
+    startDrag,
     viewportHeight,
     viewportLabel,
     viewportWidth,

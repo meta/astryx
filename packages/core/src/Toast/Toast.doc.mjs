@@ -24,6 +24,7 @@ export const docs = {
     // function's 5000.
     defaults: {
       body: 'Changes saved',
+      type: 'info',
       isAutoHide: false,
       autoHideDuration: 5000,
     },
@@ -43,8 +44,8 @@ export const docs = {
       name: 'type',
       type: "'info' | 'error'",
       description:
-        "Toast type controlling background color. useToast()'s show function sets it when it is not given.",
-      default: "'info'",
+        "Toast type controlling background color. useToast()'s show function sets it to 'info' when it is not given.",
+      required: true,
     },
     {
       name: 'isAutoHide',
@@ -203,7 +204,7 @@ export const docs = {
 export const docsZh = {
   propDescriptions: {
     body: '主要消息内容。',
-    type: 'Toast 类型，控制背景颜色。未传入时，由 useToast() 的 show 函数设置。',
+    type: "Toast 类型，控制背景颜色。未传入时，由 useToast() 的 show 函数设为 'info'。",
     isAutoHide:
       '是否自动关闭。未传入时，由 useToast() 的 show 函数按类型设置。',
     autoHideDuration:
@@ -319,7 +320,7 @@ export const docsDense = {
   },
   propDescriptions: {
     body: 'primary message content',
-    type: 'toast type; controls bg color; set by useToast() show when omitted',
+    type: "toast type; controls bg color; useToast() show sets 'info' when omitted",
     isAutoHide: 'auto-dismiss; set by type by useToast() show when omitted',
     autoHideDuration:
       'ms before auto-dismiss; timed content must satisfy WCAG 2.2.1; set by useToast() show when omitted',

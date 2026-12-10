@@ -34,11 +34,10 @@ export interface DerivedVarEntry {
    */
   replaces?: boolean;
   /**
-   * A `borderRadius` entry whose component also reads each corner on its
-   * own. The theme pipeline writes each corner of the radius to its own
-   * variable, `<var>-<corner>` (see `radiusCornerVars`). A radius of
-   * different corners then reaches what the component hands each corner to,
-   * such as a full-bleed child of a Card.
+   * A `borderRadius` entry of a rounded container host (Card, Dialog). The
+   * theme pipeline also writes each corner of the radius to the container's
+   * corner variables (`CONTAINER_RADIUS_CORNER_VARS`). A radius of different
+   * corners then reaches the host's full-bleed child, corner by corner.
    */
   corners?: boolean;
 }
@@ -60,16 +59,51 @@ export const LOGICAL_RADIUS_CORNERS = [
 ] as const;
 
 /**
- * The corner variables the theme pipeline writes for a `corners` entry's
- * variable, physical corners first.
- *
- * @example radiusCornerVars('--_card-radius')[0] -> '--_card-radius-top-left'
+ * The container's radius variable. A rounded container host sets it to its
+ * own radius. The theme pipeline writes each corner of a host's radius to
+ * `<CONTAINER_RADIUS_VAR>-<corner>`.
  */
-export function radiusCornerVars(varName: string): string[] {
-  return [...PHYSICAL_RADIUS_CORNERS, ...LOGICAL_RADIUS_CORNERS].map(
-    corner => `${varName}-${corner}`,
-  );
+export const CONTAINER_RADIUS_VAR = '--_container-radius';
+
+/** The container's corner radius variables, physical corners first. */
+export const CONTAINER_RADIUS_CORNER_VARS = [
+  ...PHYSICAL_RADIUS_CORNERS,
+  ...LOGICAL_RADIUS_CORNERS,
+].map(corner => `${CONTAINER_RADIUS_VAR}-${corner}`);
+
+/**
+ * The inline-side variables of a component whose parts read each inline side
+ * of their padding on its own. `vars` names the start and end variables.
+ * `root` names the root target whose edge math reads the parts' padding, and
+ * its start and end variables.
+ */
+export interface InlineSideVars {
+  vars: readonly [start: string, end: string];
+  root?: {target: string; vars: readonly [start: string, end: string]};
 }
+
+/**
+ * The theme compiler writes each inline side of a target's padding to that
+ * target's side variables, never the value as written, so a two-value
+ * padding never reaches a length calculation. One `paddingInline` value sets
+ * both sides, two values set each, and `paddingInlineStart` or
+ * `paddingInlineEnd` sets its own side. A padding on the base block, with no
+ * prop, state or pseudo-class, also reaches the `root` target, so TabList's
+ * edge math follows the theme's tab padding. The `paddingInline` entries
+ * below name the same variables, as the docs do.
+ */
+export const inlineSideVars: Record<string, InlineSideVars> = {
+  tab: {
+    vars: ['--_tab-inset-inline-start', '--_tab-inset-inline-end'],
+    root: {
+      target: 'tab-list',
+      vars: ['--_tab-list-inset-start', '--_tab-list-inset-end'],
+    },
+  },
+  'tab-menu': {
+    vars: ['--_tab-inset-inline-start', '--_tab-inset-inline-end'],
+  },
+};
 
 /**
  * Component → derived var mappings.
@@ -100,19 +134,11 @@ export const derivedVarRegistry: Record<string, DerivedVarEntry[]> = {
   ],
   drawer: [{property: 'padding', expand: 'container'}],
   'context-menu': [
-    {
-      property: 'borderRadius',
-      vars: ['--_dropdown-menu-radius'],
-      corners: true,
-    },
+    {property: 'borderRadius', vars: ['--_dropdown-menu-radius']},
     {property: 'padding', vars: ['--_dropdown-menu-padding']},
   ],
   'dropdown-menu': [
-    {
-      property: 'borderRadius',
-      vars: ['--_dropdown-menu-radius'],
-      corners: true,
-    },
+    {property: 'borderRadius', vars: ['--_dropdown-menu-radius']},
     {property: 'padding', vars: ['--_dropdown-menu-padding']},
   ],
   field: [{property: 'borderRadius', vars: ['--_field-radius']}],
@@ -142,6 +168,21 @@ export const derivedVarRegistry: Record<string, DerivedVarEntry[]> = {
   'switch-thumb': [
     {property: 'width', vars: ['--_switch-thumb-width'], replaces: true},
     {property: 'height', vars: ['--_switch-thumb-height'], replaces: true},
+  ],
+  // A tab's inline padding, its selected line and the correction an edge tab
+  // makes under TabList's `edge` read the inset of each side. The compiler
+  // writes each side on its own (`inlineSideVars`).
+  tab: [
+    {
+      property: 'paddingInline',
+      vars: ['--_tab-inset-inline-start', '--_tab-inset-inline-end'],
+    },
+  ],
+  'tab-menu': [
+    {
+      property: 'paddingInline',
+      vars: ['--_tab-inset-inline-start', '--_tab-inset-inline-end'],
+    },
   ],
   // A pinned column replays its row's fill from --table-row-overlay: a
   // theme's row background reaches it through the same variable.

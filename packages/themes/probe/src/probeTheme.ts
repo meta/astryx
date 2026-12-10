@@ -1702,6 +1702,56 @@ export const probeTheme = defineTheme({
         outlineColor: 'hsl(274.2 86% 25%)',
       },
     },
+    'comment-pin': {
+      base: {
+        backgroundColor: 'hsl(97.4 74% 64%)',
+        color: 'hsl(220.4 72% 12%)',
+        borderColor: 'hsl(239.0 79% 25%)',
+        outlineColor: 'hsl(132.7 87% 25%)',
+      },
+      'size:sm': {
+        backgroundColor: 'hsl(279.6 83% 62%)',
+        color: 'hsl(210.2 79% 12%)',
+        borderColor: 'hsl(343.3 73% 25%)',
+        outlineColor: 'hsl(201.1 73% 25%)',
+      },
+      'size:md': {
+        backgroundColor: 'hsl(105.5 82% 62%)',
+        color: 'hsl(154.5 81% 12%)',
+        borderColor: 'hsl(282.4 93% 25%)',
+        outlineColor: 'hsl(242.5 85% 25%)',
+      },
+      'size:lg': {
+        backgroundColor: 'hsl(215.3 82% 62%)',
+        color: 'hsl(354.3 94% 12%)',
+        borderColor: 'hsl(353.0 83% 25%)',
+        outlineColor: 'hsl(188.2 90% 25%)',
+      },
+      grouped: {
+        backgroundColor: 'hsl(150.7 86% 58%)',
+        color: 'hsl(295.7 89% 12%)',
+        borderColor: 'hsl(272.6 80% 25%)',
+        outlineColor: 'hsl(339.7 76% 25%)',
+      },
+      unread: {
+        backgroundColor: 'hsl(93.9 83% 63%)',
+        color: 'hsl(139.8 75% 12%)',
+        borderColor: 'hsl(72.2 73% 25%)',
+        outlineColor: 'hsl(270.8 82% 25%)',
+      },
+      highlighted: {
+        backgroundColor: 'hsl(147.9 74% 52%)',
+        color: 'hsl(231.6 74% 12%)',
+        borderColor: 'hsl(134.7 93% 25%)',
+        outlineColor: 'hsl(63.9 72% 25%)',
+      },
+      disabled: {
+        backgroundColor: 'hsl(232.2 93% 52%)',
+        color: 'hsl(310.8 82% 12%)',
+        borderColor: 'hsl(126.4 81% 25%)',
+        outlineColor: 'hsl(207.0 94% 25%)',
+      },
+    },
     'complex-selector': {
       base: {
         backgroundColor: 'hsl(339.2 94% 57%)',
@@ -4361,6 +4411,44 @@ export const probeTheme = defineTheme({
         outlineColor: 'hsl(57.8 86% 25%)',
       },
     },
+    'selectable-card-group': {
+      base: {
+        backgroundColor: 'hsl(104.2 78% 53%)',
+        color: 'hsl(258.0 78% 12%)',
+        borderColor: 'hsl(184.2 73% 25%)',
+        outlineColor: 'hsl(40.8 79% 25%)',
+      },
+      'orientation:horizontal': {
+        backgroundColor: 'hsl(54.1 83% 59%)',
+        color: 'hsl(353.8 81% 12%)',
+        borderColor: 'hsl(104.9 76% 25%)',
+        outlineColor: 'hsl(30.1 88% 25%)',
+      },
+      'orientation:vertical': {
+        backgroundColor: 'hsl(103.7 84% 48%)',
+        color: 'hsl(3.2 75% 12%)',
+        borderColor: 'hsl(116.2 80% 25%)',
+        outlineColor: 'hsl(23.5 79% 25%)',
+      },
+      'type:single': {
+        backgroundColor: 'hsl(104.0 89% 45%)',
+        color: 'hsl(220.7 92% 12%)',
+        borderColor: 'hsl(184.8 83% 25%)',
+        outlineColor: 'hsl(181.2 94% 25%)',
+      },
+      'type:singleClearable': {
+        backgroundColor: 'hsl(281.4 84% 45%)',
+        color: 'hsl(41.6 70% 12%)',
+        borderColor: 'hsl(118.7 80% 25%)',
+        outlineColor: 'hsl(264.5 81% 25%)',
+      },
+      'type:multiple': {
+        backgroundColor: 'hsl(219.3 77% 55%)',
+        color: 'hsl(123.6 79% 12%)',
+        borderColor: 'hsl(101.0 93% 25%)',
+        outlineColor: 'hsl(268.1 72% 25%)',
+      },
+    },
     selector: {
       base: {
         backgroundColor: 'hsl(242.1 74% 46%)',
@@ -6071,6 +6159,30 @@ export const probeTheme = defineTheme({
         color: 'hsl(129.6 90% 12%)',
         borderColor: 'hsl(151.1 74% 25%)',
         outlineColor: 'hsl(341.2 90% 25%)',
+      },
+    },
+    'transfer-list': {
+      base: {
+        backgroundColor: 'hsl(195.8 94% 64%)',
+        color: 'hsl(265.9 85% 12%)',
+        borderColor: 'hsl(265.3 78% 25%)',
+        outlineColor: 'hsl(37.4 77% 25%)',
+      },
+    },
+    'transfer-list-item': {
+      base: {
+        backgroundColor: 'hsl(243.3 76% 64%)',
+        color: 'hsl(280.4 79% 12%)',
+        borderColor: 'hsl(109.4 86% 25%)',
+        outlineColor: 'hsl(193.6 89% 25%)',
+      },
+    },
+    'transfer-list-panel': {
+      base: {
+        backgroundColor: 'hsl(215.5 73% 47%)',
+        color: 'hsl(312.0 71% 12%)',
+        borderColor: 'hsl(202.8 79% 25%)',
+        outlineColor: 'hsl(182.4 81% 25%)',
       },
     },
     'tree-list': {

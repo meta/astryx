@@ -106,6 +106,13 @@ const CONTAINERS: Container[] = [
     sample: box => ({x: box.x + box.width * 0.55, y: box.y + 3}),
   },
   {
+    name: 'List row Reorder handle',
+    id: 'list-reorder',
+    selector: '.astryx-item',
+    nested: /^Reorder/,
+    sample: box => ({x: box.x + box.width * 0.55, y: box.y + 3}),
+  },
+  {
     name: 'Token',
     id: 'token',
     selector: '.astryx-token',
