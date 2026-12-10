@@ -35,7 +35,7 @@ export const docs = {
       name: 'items',
       type: 'TopNavMenuItemData[]',
       description:
-        "Menu items to display in the hover popover. Item href values follow the shared navigation rule described on Link; rejected destinations remain visible without navigation. Picking an item with the keyboard, a finger or a pen closes the menu and returns focus to the trigger (a mouse pick leaves it open); set the item's `hasCloseOnSelect` to false to keep the menu open for an action that reports its result on the item.",
+        "Menu items to display in the hover popover. Item href values follow the shared navigation rule described on Link; rejected destinations remain visible without navigation. In the popover an item with a non-empty accepted href is a plain anchor, so a LinkProvider router component does not apply and the browser follows the link itself (a page URL loads a new page); in drawer mode (the AppShell mobile drawer, or a TopNav in drawer render mode) the same item renders through the LinkProvider link. Picking an item with the keyboard, a finger or a pen closes the menu and returns focus to the trigger (a mouse pick leaves it open); set the item's `hasCloseOnSelect` to false to keep the menu open for an action that reports its result on the item.",
       required: true,
     },
     {
@@ -70,7 +70,7 @@ export const docsZh = {
       name: 'items',
       type: 'TopNavMenuItemData[]',
       description:
-        '在悬停弹出框中显示的菜单项。用键盘、手指或触控笔选择一项会关闭菜单并把焦点还给触发按钮（鼠标选择则保持打开）；如需让菜单保持打开，把该项的 `hasCloseOnSelect` 设为 false。',
+        '在悬停弹出框中显示的菜单项。项的 href 遵循 Link 中描述的共享导航规则；被拒绝的目标仍然可见，但不会导航。弹出框中带有非空且已接受 href 的项是普通锚点，LinkProvider 的路由组件不会生效，由浏览器自行打开链接（页面 URL 会加载新页面）；在抽屉模式下（AppShell 移动端抽屉，或处于抽屉渲染模式的 TopNav），同一项通过 LinkProvider 链接渲染。用键盘、手指或触控笔选择一项会关闭菜单并把焦点还给触发按钮（鼠标选择则保持打开）；如需让菜单保持打开，把该项的 `hasCloseOnSelect` 设为 false。',
       required: true,
     },
     {
@@ -96,7 +96,7 @@ export const docsDense = {
   propDescriptions: {
     label: 'Trigger button visible label.',
     items:
-      'Menu items in hover popover. href follows the Link navigation rule; rejected destinations do not navigate. A keyboard/finger/pen pick closes the menu, focus to trigger (mouse keeps it open); item hasCloseOnSelect=false keeps it open.',
+      'Menu items in hover popover. href follows the Link navigation rule; rejected destinations do not navigate. Popover items with a non-empty accepted href are plain <a> (no LinkProvider; browser follows the link); drawer-mode href items use the LinkProvider link. A keyboard/finger/pen pick closes the menu, focus to trigger (mouse keeps it open); item hasCloseOnSelect=false keeps it open.',
     delay: 'Show delay ms on hover.',
     hideDelay: 'Hide delay ms after mouse leaves.',
   },

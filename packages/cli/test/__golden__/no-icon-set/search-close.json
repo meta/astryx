@@ -3,17 +3,39 @@
   "type": "search",
   "data": {
     "query": "close",
-    "matchCount": 57,
+    "matchCount": 60,
     "results": [
       {
-        "domain": "component",
-        "name": "AlertDialog",
+        "domain": "hook",
+        "name": "useDropdownMenuContext",
         "package": "@astryxdesign/core",
         "score": "<text>",
         "reason": "<text>",
         "description": "<text>",
-        "import": "@astryxdesign/core/AlertDialog",
-        "command": "astryx component AlertDialog",
+        "import": "@astryxdesign/core/DropdownMenu",
+        "command": "astryx hook useDropdownMenuContext",
+        "mentions": []
+      },
+      {
+        "domain": "hook",
+        "name": "useNavHeadingCloseContext",
+        "package": "@astryxdesign/core",
+        "score": "<text>",
+        "reason": "<text>",
+        "description": "<text>",
+        "import": "@astryxdesign/core/NavMenu",
+        "command": "astryx hook useNavHeadingCloseContext",
+        "mentions": []
+      },
+      {
+        "domain": "hook",
+        "name": "useNavHeadingMenuContext",
+        "package": "@astryxdesign/core",
+        "score": "<text>",
+        "reason": "<text>",
+        "description": "<text>",
+        "import": "@astryxdesign/core/NavMenu",
+        "command": "astryx hook useNavHeadingMenuContext",
         "mentions": []
       },
       {
@@ -25,6 +47,17 @@
         "description": "<text>",
         "import": "@astryxdesign/core/Drawer",
         "command": "astryx component DrawerHeader",
+        "mentions": []
+      },
+      {
+        "domain": "component",
+        "name": "AlertDialog",
+        "package": "@astryxdesign/core",
+        "score": "<text>",
+        "reason": "<text>",
+        "description": "<text>",
+        "import": "@astryxdesign/core/AlertDialog",
+        "command": "astryx component AlertDialog",
         "mentions": []
       },
       {
@@ -201,46 +234,6 @@
         "command": "astryx docs browser-support how-these-tiers-move-over-time",
         "parent": "astryx docs browser-support --index",
         "mentions": []
-      },
-      {
-        "domain": "doc",
-        "name": "cli/api/functions/build",
-        "package": "@astryxdesign/cli",
-        "score": "<text>",
-        "reason": "<text>",
-        "description": "<text>",
-        "title": "<text>",
-        "command": "astryx docs cli/api/functions/build",
-        "parent": "astryx docs cli/api/functions",
-        "mentions": []
-      },
-      {
-        "domain": "doc",
-        "name": "icons",
-        "package": "@astryxdesign/cli",
-        "score": "<text>",
-        "reason": "<text>",
-        "description": "<text>",
-        "section": "<text>",
-        "title": "<text>",
-        "command": "astryx docs icons available-names",
-        "parent": "astryx docs icons --index",
-        "mentions": []
-      },
-      {
-        "domain": "doc",
-        "name": "icons",
-        "package": "@astryxdesign/cli",
-        "score": "<text>",
-        "reason": "<text>",
-        "description": "<text>",
-        "section": "<text>",
-        "title": "<text>",
-        "command": "astryx docs icons theme-overrides",
-        "parent": "astryx docs icons --index",
-        "mentions": [
-          "This lets you swap the icon set (e.g."
-        ]
       }
     ]
   },

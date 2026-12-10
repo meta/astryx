@@ -1,4 +1,4 @@
-Results for "icon set" (20 of 403)
+Results for "icon set" (20 of 405)
 name:        authoring/building-blocks/templates/build-the-template/template-assets/template-icons
 section:     use-astryx-icon
 domain:      doc
@@ -63,6 +63,12 @@ package:     @astryxdesign/core
 import:      @astryxdesign/core/hooks
 command:     pnpm exec astryx hook useInputStatusIcon
 name:        icons
+section:     available-names
+domain:      doc
+package:     @astryxdesign/cli
+command:     pnpm exec astryx docs icons available-names
+parent:      pnpm exec astryx docs icons --index
+name:        icons
 section:     component-icon-slots
 domain:      doc
 package:     @astryxdesign/cli
@@ -98,8 +104,3 @@ domain:      component
 package:     @astryxdesign/core
 import:      @astryxdesign/core/Chat
 command:     pnpm exec astryx component ChatMessageList
-name:        InternationalizationProvider
-domain:      component
-package:     @astryxdesign/core
-import:      @astryxdesign/core/i18n
-command:     pnpm exec astryx component InternationalizationProvider

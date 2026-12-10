@@ -34,7 +34,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          "Set horizontalOptions.collapsedVariant to 'withLabel' when the page already supplies Back/Continue, or to 'hiddenLabel' when surrounding UI owns both the current-step heading and navigation and only a bare progress track is needed.",
+          "Set horizontalOptions.collapsedVariant to 'withLabel' when the page already supplies Back/Continue, or to 'hiddenLabel' when surrounding UI owns both the current-step heading and navigation and only a bare progress track is needed. horizontalOptions takes both fields, so pass the threshold too: horizontalOptions={{minimumStepWidth: 112, collapsedVariant: 'withLabel'}}.",
       },
       {
         guidance: true,
@@ -207,7 +207,7 @@ export const docs = {
           name: 'horizontalOptions',
           type: "{ minimumStepWidth: number; collapsedVariant: 'withLabelAndControls' | 'withLabel' | 'hiddenLabel' }",
           description:
-            'Options for horizontal collapse. minimumStepWidth is the per-step threshold in pixels. collapsedVariant selects a label with controls, the label alone, or a bare progress track with no compact row. Controls appear only for withLabelAndControls when onStepClick is set, and every step keeps its accessible name.',
+            'Options for horizontal collapse: pass both fields, or omit horizontalOptions for the defaults. minimumStepWidth is the per-step threshold in pixels (112 is the default threshold). collapsedVariant selects a label with controls, the label alone, or a bare progress track with no compact row. Controls appear only for withLabelAndControls when onStepClick is set, and every step keeps its accessible name.',
           default:
             "{ minimumStepWidth: 112, collapsedVariant: 'withLabelAndControls' }",
         },
@@ -258,7 +258,7 @@ export const docsDense = {
       {
         guidance: true,
         description:
-          'Choose horizontalOptions.collapsedVariant when the page owns its own Back/Continue, or both its step heading and navigation.',
+          "Choose horizontalOptions.collapsedVariant when the page owns its own Back/Continue, or both its step heading and navigation. The object needs both fields: {minimumStepWidth: 112, collapsedVariant: 'withLabel'}.",
       },
       {
         guidance: true,
@@ -286,7 +286,7 @@ export const docsDense = {
         density: 'padding of all steps',
         indicatorPosition: 'indicators separated from or on the track',
         horizontalOptions:
-          'horizontal collapse threshold and label/control presentation',
+          'horizontal collapse threshold and label/control presentation; pass both fields or omit for defaults',
         xstyle: 'StyleX layout customization',
       },
     },
@@ -327,7 +327,7 @@ export const docsZh = {
       {
         guidance: true,
         description:
-          "当页面已有返回/继续控件时，将 horizontalOptions.collapsedVariant 设为 'withLabel'；当周围界面同时提供当前步骤标题和导航、只需要裸进度轨道时，将其设为 'hiddenLabel'。",
+          "当页面已有返回/继续控件时，将 horizontalOptions.collapsedVariant 设为 'withLabel'；当周围界面同时提供当前步骤标题和导航、只需要裸进度轨道时，将其设为 'hiddenLabel'。horizontalOptions 需要同时提供两个字段，因此也要传入阈值：horizontalOptions={{minimumStepWidth: 112, collapsedVariant: 'withLabel'}}。",
       },
       {guidance: true, description: '为非线性工作流程提供 onStepClick。'},
       {guidance: false, description: '少于3个步骤时使用步骤器。'},
@@ -425,7 +425,7 @@ export const docsZh = {
           name: 'horizontalOptions',
           type: "{ minimumStepWidth: number; collapsedVariant: 'withLabelAndControls' | 'withLabel' | 'hiddenLabel' }",
           description:
-            '水平布局的收起选项。minimumStepWidth 是每个步骤的像素阈值。collapsedVariant 可选择显示标签和控件、仅显示标签，或只显示裸进度轨道而不显示紧凑行。仅当 collapsedVariant 为 withLabelAndControls 且设置 onStepClick 时显示控件，每个步骤始终保留无障碍名称。',
+            '水平布局的收起选项：同时传入两个字段，或省略 horizontalOptions 以使用默认值。minimumStepWidth 是每个步骤的像素阈值（默认阈值为 112）。collapsedVariant 可选择显示标签和控件、仅显示标签，或只显示裸进度轨道而不显示紧凑行。仅当 collapsedVariant 为 withLabelAndControls 且设置 onStepClick 时显示控件，每个步骤始终保留无障碍名称。',
           default:
             "{ minimumStepWidth: 112, collapsedVariant: 'withLabelAndControls' }",
         },

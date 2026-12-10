@@ -72,6 +72,15 @@ export const docs = {
         },
       ],
     },
+    {
+      name: "LayerDepthProvider",
+      displayName: "Layer Depth Provider",
+      description:
+        "Wraps the content of a custom layer so a layer opened inside it counts as nested: the shared dismissal stack then closes the inner layer first. It renders no element and adds one to the ambient depth.",
+      props: [
+        {name: "children", type: "ReactNode", description: "The layer content.", required: true},
+      ],
+    },
   ],
 };
 
