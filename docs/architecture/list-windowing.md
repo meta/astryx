@@ -106,8 +106,8 @@ row-position accuracy (DEC-3).
   and each consumer, works both inside a container scroll area and with page
   (document) scroll. Table's virtualization windows inside the scroll
   container Table's own option names (`component:Table` FR37): Table's own
-  bounded scroll area by default, the page, or the element its `scrollRef`
-  holds.
+  bounded scroll area by default, the page, or the element a ref in
+  `scrollContainer` holds.
 - **INV5 — Size budget.** The shared windowing engine stays at or under 4.9 KB minified and gzipped (esbuild, ESM, minified, React external, gzip -9), the size of the smallest comparable full-featured virtualizer library on that measure. Each component's adapter stays at or under 2 KB on the same measure. An adapter's size is what windowing adds to a bundle that already holds its host component and the engine: its own code plus the wiring it adds inside the host component, with the engine, React and Core helpers the host already uses left out. A change over either budget needs the owner's decision.
 
 ## Current-state impact
@@ -123,7 +123,7 @@ row-position accuracy (DEC-3).
 - **FR3 gap:** the shared module positions block-axis rows at one shared
   pitch.
 - **INV4 gap:** Table windows only inside its own bounded viewport; with
-  `scrollContainer="page"` or a `scrollRef` (`component:Table` FR37), it
+  `scrollContainer="page"` or a ref (`component:Table` FR37), it
   renders every row.
 - **INV5 gap:** Table's adapter (its virtualization plugin and column
   windowing, with their wiring) measures over 2 KB.
@@ -216,7 +216,7 @@ defines it.
 
 Table's row windowing measures the one scroll container Table's option names
 (`component:Table` FR36, FR37, DEC-13, DEC-14): its own scroll area, the page, or a caller's
-element through `scrollRef`. The engine attaches to whichever element that is.
+element through a ref in `scrollContainer`. The engine attaches to whichever element that is.
 The option is optional, so DEC-2's rule that no scroll-ref API is required
 holds; for Table, a caller may name the scroller with a ref.
 
