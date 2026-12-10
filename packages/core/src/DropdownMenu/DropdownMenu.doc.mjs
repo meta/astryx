@@ -194,7 +194,7 @@ export const docs = {
       name: 'items',
       type: 'DropdownMenuOption[]',
       description:
-        'Array of menu entries. Each entry is one of: an action item `{label, onClick?, href?, target?, rel?, icon?, description?, endContent?, isDisabled?, variant?, hasCloseOnSelect?, id?, items?}` (`items`, nested entries, turns the row into a submenu: in the popover, a flyout beside the row, or a drilled-in view with a Back row when a compact touch display (a narrow or short viewport with a coarse pointer) opened the menu; in the bottom sheet, always its own level with a Back button; `href` makes the row a real link, so a modified click keeps the browser\'s meaning; variant `"destructive"` renders it in the error color; `endContent` holds trailing content such as a keyboard-shortcut hint; `id` is the row\'s stable React key, needed only when the array reorders or filters), a divider `{type: "divider"}`, or a section `{type: "section", title?, id?, items: [...action items]}`. Pass `items` or `children`, not both.',
+        'Array of menu entries; pass `items` or compound `children`, not both. Each entry is one of: an action item `{label, onClick?, href?, target?, rel?, icon?, description?, endContent?, isDisabled?, variant?, hasCloseOnSelect?, id?, items?}` (`items`, nested entries, turns the row into a submenu: in the popover, a flyout beside the row, or a drilled-in view with a Back row when a compact touch display (a narrow or short viewport with a coarse pointer) opened the menu; in the bottom sheet, always its own level with a Back button; `href` makes the row a real link, so a modified click keeps the browser\'s meaning; variant `"destructive"` renders it in the error color; `endContent` holds trailing content such as a keyboard-shortcut hint; `id` is the row\'s stable React key, needed only when the array reorders or filters), a divider `{type: "divider"}`, or a section `{type: "section", title?, id?, items: [...action items]}`.',
     },
     {
       name: 'presentation',
@@ -279,6 +279,18 @@ export const docs = {
     {name: 'DropdownMenuRadioGroup'},
     {name: 'DropdownMenuRadioItem'},
     {name: 'DropdownMenuSubMenu'},
+  ],
+  examples: [
+    {
+      label: 'Data-driven menu',
+      code: `<DropdownMenu
+  button={{label: 'Actions'}}
+  items={[
+    {label: 'Rename', onClick: onRename},
+    {label: 'Delete', variant: 'destructive', onClick: onDelete},
+  ]}
+/>`,
+    },
   ],
   usage: {
     anatomy,
