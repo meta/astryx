@@ -185,6 +185,10 @@ const ACTIVE_FIRST_CELL: string = ':where([data-active="true"]) > :first-child';
  * owner's value survives. */
 const rowsWithModuleCurrentState = new WeakSet<HTMLTableRowElement>();
 
+/** Last tab-stop value this module wrote per row. A live value that differs
+ * belongs to another owner, so later applies leave it alone. */
+const rowsWithModuleTabStop = new WeakMap<HTMLTableRowElement, string>();
+
 /** Bar cell per row. The bar is inline paint on the first cell, so clearing
  * a deactivated row needs the cell without a public marker attribute. */
 const barCells = new WeakMap<HTMLTableRowElement, HTMLTableCellElement>();
@@ -228,15 +232,10 @@ function applyRowActivationStyle(
   if (isActive) {
     // A pre-existing current-state owner keeps its semantics: activation
     // stays off this row rather than overwriting navigation or selection
-    // state it does not own. The declarative snapshot below cannot see the
-    // DOM, so a conflicting row sheds that paint here on mount.
+    // state it does not own. The diagnostic for this lives with the
+    // subscriber below, which sees the row in either plugin order; this
+    // path only sheds the paint on mount.
     if (hasCompetingCurrentOwner(row)) {
-      warnOnce(
-        'table-activation-current-owner',
-        'useTableActivation',
-        'Table row already exposes its own aria-current state, so row activation stays inert for it. ' +
-          'Remove the competing state or the activation plugin for this row.',
-      );
       clearRowActivationStyle(row);
       return;
     }
@@ -553,6 +552,18 @@ export function useTableActivation<T extends Record<string, unknown>>(
           const applyStyle = (eligibleNow: boolean) => {
             const interactive = eligibleNow && !hasCompetingCurrentOwner(row);
             const active = eligibleNow && key === store.getConfig().activeKey;
+            if (eligibleNow && hasCompetingCurrentOwner(row)) {
+              // A current-state owner from either plugin order makes the row
+              // inert: warn here rather than only on the active path, so a
+              // row a later plugin marks current never ignores presses
+              // silently.
+              warnOnce(
+                'table-activation-current-owner',
+                'useTableActivation',
+                'Table row already exposes its own aria-current state, so row activation stays inert for it. ' +
+                  'Remove the competing state or the activation plugin for this row.',
+              );
+            }
             if (active !== lastActive) {
               lastActive = active;
               applyRowActivationStyle(row, active);
@@ -575,14 +586,36 @@ export function useTableActivation<T extends Record<string, unknown>>(
             // The tab stop and key announcements follow liveness. A row that
             // stops taking presses gets back what earlier props declared.
             if (interactive) {
-              row.setAttribute('tabindex', String(ownTabIndex));
+              // The stop is this module's only when the row has none or
+              // carries this module's own write: an explicit -1, an explicit
+              // 0, or another owner's stop (from either plugin order, or a
+              // roving stop that moved after this row's last render)
+              // survives untouched.
+              const liveTabIndex = row.getAttribute('tabindex');
+              if (
+                liveTabIndex == null ||
+                liveTabIndex === rowsWithModuleTabStop.get(row)
+              ) {
+                const nextTabIndex = String(ownTabIndex);
+                if (liveTabIndex !== nextTabIndex) {
+                  row.setAttribute('tabindex', nextTabIndex);
+                }
+                rowsWithModuleTabStop.set(row, nextTabIndex);
+              }
               row.setAttribute('aria-keyshortcuts', ownShortcuts);
               return;
             }
-            if (earlierTabIndex == null) {
-              row.removeAttribute('tabindex');
-            } else {
-              row.setAttribute('tabindex', String(earlierTabIndex));
+            // Only a stop this module wrote comes off: any other live value
+            // belongs to another owner, so it stays.
+            if (
+              row.getAttribute('tabindex') === rowsWithModuleTabStop.get(row)
+            ) {
+              rowsWithModuleTabStop.delete(row);
+              if (earlierTabIndex == null) {
+                row.removeAttribute('tabindex');
+              } else {
+                row.setAttribute('tabindex', String(earlierTabIndex));
+              }
             }
             if (earlierShortcuts == null) {
               row.removeAttribute('aria-keyshortcuts');
