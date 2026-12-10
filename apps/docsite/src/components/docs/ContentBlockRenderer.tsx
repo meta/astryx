@@ -6,6 +6,7 @@ import {ProseBlock} from './ProseBlock';
 import {CodeBlockRenderer} from './CodeBlock';
 import {TableBlock} from './TableBlock';
 import {ListBlock} from './ListBlock';
+import {DocImage} from './DocImage';
 import {Heading} from '@astryxdesign/core/Text';
 import type {ContentBlock} from '../../generated/docsRegistry';
 
@@ -36,7 +37,26 @@ export function ContentBlockRenderer({block}: {block: ContentBlock}) {
         <TableBlock headers={block.headers ?? []} rows={block.rows ?? []} />
       );
     case 'list':
-      return <ListBlock items={block.items ?? []} listStyle={block.style} />;
+      return (
+        <ListBlock
+          items={(block.items ?? []).map(item =>
+            typeof item === 'string' ? item : item.text,
+          )}
+          listStyle={block.style}
+        />
+      );
+    case 'image':
+      return block.src == null ? null : (
+        <DocImage
+          image={{
+            src: block.src,
+            darkSrc: block.darkSrc,
+            alt: block.alt,
+            decorative: block.decorative,
+          }}
+          caption={block.caption}
+        />
+      );
     default: {
       const type = (block as {type?: unknown}).type;
       if (

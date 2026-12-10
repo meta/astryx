@@ -8,7 +8,11 @@ import {ContentBlockRenderer} from './ContentBlockRenderer';
 import {BestPracticesBlock} from './BestPracticesBlock';
 import {DocPageLayout} from './DocPageLayout';
 import {buildOutline, normalizeHeadingLevel} from './docOutline';
-import type {DocSection} from '../../generated/docsRegistry';
+import type {
+  DocImageSource,
+  DocListItem,
+  DocSection,
+} from '../../generated/docsRegistry';
 import type {ReactNode} from 'react';
 
 export type SectionOverrides = Record<
@@ -22,6 +26,19 @@ function isGuidanceList(block: DocSection['content'][number] | undefined) {
   );
 }
 
+/** A do/don't item as the guidance table shows it: its text, and its picture. */
+function guidanceRow(guidance: boolean, item: DocListItem) {
+  return typeof item === 'string'
+    ? {guidance, description: item}
+    : {guidance, description: item.text, image: item.image};
+}
+
+type GuidanceRow = {
+  guidance: boolean;
+  description: string;
+  image?: DocImageSource;
+};
+
 function isBestPracticesSection(section: DocSection): boolean {
   return section.content.every(isGuidanceList);
 }
@@ -33,7 +50,7 @@ function BestPracticesSection({
   section: DocSection;
   id: string;
 }) {
-  const items: {guidance: boolean; description: string}[] = [];
+  const items: GuidanceRow[] = [];
   for (const block of section.content) {
     if (
       block.type === 'list' &&
@@ -41,7 +58,7 @@ function BestPracticesSection({
     ) {
       const isDo = block.style === 'do';
       for (const item of block.items ?? []) {
-        items.push({guidance: isDo, description: item});
+        items.push(guidanceRow(isDo, item));
       }
     }
   }
@@ -104,18 +121,14 @@ export function ReferenceDocView({
                     if (isGuidanceList(section.content[blockIndex - 1])) {
                       return null;
                     }
-                    const items: {guidance: boolean; description: string}[] =
-                      [];
+                    const items: GuidanceRow[] = [];
                     for (let j = blockIndex; j < section.content.length; j++) {
                       const run = section.content[j];
                       if (!isGuidanceList(run)) {
                         break;
                       }
                       for (const item of run.items ?? []) {
-                        items.push({
-                          guidance: run.style === 'do',
-                          description: item,
-                        });
+                        items.push(guidanceRow(run.style === 'do', item));
                       }
                     }
                     return (
