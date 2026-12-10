@@ -19,6 +19,7 @@ import {
   controls,
   sample,
   type LottieAnimation,
+  type LottieProp,
   type LottieShape,
 } from './lottieImport';
 
@@ -295,6 +296,205 @@ describe('Lottie import', () => {
     // The hidden layer and the hidden shape draw nothing: one ellipse is left.
     expect(out.svg.match(/<path /g)?.length).toBe(1);
     expect(out.svg + out.css).toContain('fill-rule:evenodd');
+  });
+
+  it('compiles a position with separate dimensions', () => {
+    const json: LottieAnimation = {
+      fr: 30,
+      ip: 0,
+      op: 10,
+      w: 24,
+      h: 24,
+      layers: [
+        {
+          ty: 4,
+          nm: 'split',
+          ks: {
+            p: {
+              s: true,
+              x: {
+                a: 1,
+                k: [
+                  {
+                    t: 0,
+                    s: [4],
+                    o: {x: [0.5], y: [0.5]},
+                    i: {x: [0.5], y: [0.5]},
+                  },
+                  {t: 10, s: [20]},
+                ],
+              },
+              y: {a: 0, k: 12},
+            } as LottieProp,
+          },
+          shapes: [],
+        },
+      ],
+    };
+    const out = compile(json, {name: 'x'});
+    expect(out.css).not.toContain('NaN');
+    expect(out.css).toContain('translate(4px,12px)');
+    expect(out.css).toContain('translate(20px,12px)');
+    expect(out.report.unsupported).toEqual([]);
+  });
+
+  it('moves keyframes by the layer start time and stretch', () => {
+    const json: LottieAnimation = {
+      fr: 30,
+      ip: 0,
+      op: 20,
+      w: 24,
+      h: 24,
+      layers: [
+        {
+          ty: 4,
+          nm: 'late',
+          st: 10,
+          sr: 0.5,
+          ks: {
+            o: {
+              a: 1,
+              k: [
+                {
+                  t: 0,
+                  s: [0],
+                  o: {x: [0.5], y: [0.5]},
+                  i: {x: [0.5], y: [0.5]},
+                },
+                {t: 10, s: [100]},
+              ],
+            },
+          },
+          shapes: [],
+        },
+      ],
+    };
+    const out = compile(json, {name: 'x'});
+    // Layer time 0 plays at 10 (50%), layer time 10 plays at 15 (75%).
+    expect(out.css).toMatch(/50%\{opacity:0/);
+    expect(out.css).toMatch(/75%\{opacity:1/);
+  });
+
+  it('starts ellipses at the top and rectangles at the top-right, clockwise', () => {
+    const shape = (it: LottieShape): LottieAnimation => ({
+      fr: 30,
+      ip: 0,
+      op: 10,
+      w: 24,
+      h: 24,
+      layers: [
+        {
+          ty: 4,
+          nm: 'l',
+          ks: {},
+          shapes: [
+            {
+              ty: 'gr',
+              it: [
+                it,
+                {
+                  ty: 'st',
+                  c: {a: 0, k: [0, 0, 0, 1]},
+                  o: {a: 0, k: 100},
+                  w: {a: 0, k: 2},
+                },
+                {ty: 'tr'},
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    const ellipse = compile(
+      shape({ty: 'el', p: {a: 0, k: [12, 12]}, s: {a: 0, k: [10, 10]}}),
+      {name: 'x'},
+    ).svg;
+    expect(ellipse).toContain('d="M12 7A5 5 0 1 1 12 17');
+    const rect = compile(
+      shape({
+        ty: 'rc',
+        p: {a: 0, k: [12, 12]},
+        s: {a: 0, k: [10, 10]},
+        r: {a: 0, k: 0},
+      }),
+      {name: 'x'},
+    ).svg;
+    expect(rect).toContain('d="M17 7L17 17L7 17L7 7L17 7Z');
+    const reversed = compile(
+      shape({ty: 'el', p: {a: 0, k: [12, 12]}, s: {a: 0, k: [10, 10]}, d: 3}),
+      {name: 'x'},
+    ).svg;
+    expect(reversed).toContain('d="M12 7A5 5 0 1 0 12 17');
+  });
+
+  it('reports motion paths, auto-orient, skew, individual trims and unknown keys; compiles miter limits', () => {
+    const json: LottieAnimation = {
+      fr: 30,
+      ip: 0,
+      op: 10,
+      w: 24,
+      h: 24,
+      layers: [
+        {
+          ty: 4,
+          nm: 'l',
+          ao: 1,
+          zz: 1,
+          ks: {
+            sk: {a: 0, k: 10},
+            p: {
+              a: 1,
+              k: [
+                {
+                  t: 0,
+                  s: [0, 0],
+                  to: [0, 5],
+                  ti: [0, 5],
+                  o: {x: 0.5, y: 0.5},
+                  i: {x: 0.5, y: 0.5},
+                },
+                {t: 10, s: [10, 0]},
+              ],
+            },
+          },
+          shapes: [
+            {
+              ty: 'gr',
+              it: [
+                {ty: 'el', p: {a: 0, k: [12, 12]}, s: {a: 0, k: [10, 10]}},
+                {
+                  ty: 'st',
+                  ml: 7,
+                  c: {a: 0, k: [0, 0, 0, 1]},
+                  o: {a: 0, k: 100},
+                  w: {a: 0, k: 2},
+                },
+                {
+                  ty: 'tm',
+                  m: 2,
+                  s: {a: 0, k: 0},
+                  e: {a: 0, k: 50},
+                  o: {a: 0, k: 0},
+                },
+                {ty: 'tr'},
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const out = compile(json, {name: 'x'});
+    const features = out.report.unsupported.map(u => u.feature);
+    for (const f of [
+      'motion path',
+      'auto-orient',
+      'layer skew',
+      'individual trim',
+      'property zz',
+    ]) {
+      expect(features, f).toContain(f);
+    }
+    expect(out.svg + out.css).toContain('stroke-miterlimit:7');
   });
 
   it('unsupported features are reported with their handling', () => {
