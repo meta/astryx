@@ -637,6 +637,7 @@ describe('Tooltip', () => {
       fireEvent.mouseLeave(trigger);
       fireEvent.pointerOver(trigger, {pointerType: 'mouse'});
       fireEvent.mouseEnter(trigger);
+      fireEvent.pointerMove(trigger, {pointerType: 'mouse'});
       await waitFor(() => {
         expect(onOpenChange).toHaveBeenCalledWith(true);
       });
@@ -659,6 +660,7 @@ describe('Tooltip', () => {
       const trigger = screen.getByText('Abbreviation');
       fireEvent.pointerOver(trigger, {pointerType: 'mouse'});
       fireEvent.mouseEnter(trigger);
+      fireEvent.pointerMove(trigger, {pointerType: 'mouse'});
       await waitFor(() => {
         expect(onOpenChange).toHaveBeenCalledWith(true);
       });
