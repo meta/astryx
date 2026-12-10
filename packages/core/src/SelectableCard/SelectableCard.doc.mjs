@@ -150,7 +150,7 @@ export const docs = {
   },
   examples: [
     {
-      label: "Core's radio indicator, passed straight through",
+      label: 'Radio indicator through renderIndicator',
       code: `
 // The first argument of renderIndicator is the props RadioIndicator takes.
 <SelectableCardGroup label="Plan" value={plan} onChange={setPlan}>
@@ -164,7 +164,7 @@ export const docs = {
 `,
     },
     {
-      label: "Core's checkbox indicator, passed straight through",
+      label: 'Checkbox indicator through renderIndicator',
       code: `
 // The first argument of renderIndicator is the props CheckboxIndicator takes.
 <SelectableCardGroup
