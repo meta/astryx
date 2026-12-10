@@ -33,10 +33,9 @@ references:
 This record is the current approved palette and Neutral token-mapping record.
 It does not decide cross-theme local-token, palette-generation, compiler, or
 artifact APIs; current `spec:AST-006` owns the accepted local-token contract.
-DEC-2 ratifies the exact palette shipped by this change, and DEC-4 ratifies the
-reviewed Neutral token mappings shipped with it. Proposed local-token roles and
-additional component mappings remain separate work and must not be treated as
-an approved public contract.
+DEC-2 defines the exact palette, and DEC-4 defines the reviewed Neutral token
+mappings. Additional local-token roles and component mappings require their
+own approval before they become part of the public contract.
 
 ## Intent and audience
 
@@ -74,13 +73,13 @@ implementation or Neutral mapping depends on this alias.
 
 ## Tonal palette definitions
 
-Candidate source work contains complete light and dark ramps for neutral, red,
-orange, yellow, green, teal, cyan, blue, purple, and pink. The committed request,
+The palette contains complete light and dark ramps for neutral, red, orange,
+yellow, green, teal, cyan, blue, purple, and pink. The committed request,
 generated module, and receipt make the reviewed `astryx-oklch-v1` result
-reproducible. Draft `spec:AST-018` separately owns the cross-theme authoring and
-validation contract. Regeneration is an explicit reviewed palette change and
-never occurs during a normal theme build. Mapping runtime tokens to these stops
-is reviewed in a separate stacked change.
+reproducible. Draft `spec:AST-018` separately describes the cross-theme authoring
+and validation contract. Regeneration is an explicit reviewed palette change
+and never occurs during a normal theme build. Runtime token mappings use the
+reviewed stops defined in this record.
 
 The approved dark-mode adjustment reduces realized chroma to 50% through stop
 25 for chromatic families, with a 65% family override for yellow, and recovers
@@ -117,9 +116,9 @@ focus, status, and checkbox/radio shapes keep their existing mappings.
 Neutral's shared muted-accent fill, `--color-accent-muted`, is
 `neutral.light[85]` / `neutral.dark[30]` (`#d4d4d4` / `#474747`). Selected
 `item`, `tree-list-item`, and `command-palette-item` rows use
-`neutral.light[95]` / `neutral.dark[15]` (`#f1f1f1` / `#262626`) instead, with
-no change to text weight, indicators, borders, layout, or interaction. Other
-consumers retain the shared role.
+`neutral.light[95]` / `neutral.dark[15]` (`#f1f1f1` / `#262626`). Text weight,
+indicators, borders, layout, and interaction follow each component's contract.
+Other muted-accent consumers use the shared role.
 
 Selection evidence assesses the complete row and the interface author's chosen
 state cue, including existing visible markers, not just its text or background.
@@ -128,18 +127,13 @@ an existing component indicator or compose another presentation within the
 component contract; no particular fill, text weight, or marker is mandated by
 `design:non-text-contrast` DR8.
 
-A qualifying checkmark, radio dot, changed state icon, font-weight change,
-explicit state text, or other chosen visible cue can carry selection with the
-background suppressed (`design:non-text-contrast` DR3 and DR7). A font-weight
-change must visibly distinguish selected from unselected items and communicate
-selection; the text still meets WCAG 1.4.3. This can exempt the background from
-3:1, not the requirement to convey state. Neutral does not add or require that
-weight change. An unchanged decorative icon does not convey state. In either
-mode, the restored row fill does not itself meet the state-cue threshold against
-the Neutral surface or page. A presentation without another qualifying state
-cue therefore has an unmet DR4 requirement; author choice and an ARIA attribute
-alone do not close it. This does not exempt or fail every row that shares the
-mapping: evidence names the actual presentation and its chosen cue.
+Selection-cue qualification, including any background exemption and chosen
+font-weight treatment, follows `design:non-text-contrast` DR3, DR4, DR7, and
+DR8. Neutral does not add or require a weight change or a particular state cue.
+The row fill alone does not meet the state-cue threshold against the Neutral
+surface or page in either mode. A presentation without another qualifying cue
+has an unmet DR4 requirement. Evidence names each actual presentation and its
+chosen cue; sharing this mapping is not a blanket exemption or failure.
 
 Text on the shared fill reads at 4.5:1 or more
 in both modes. In dark mode Neutral lifts `--color-text-secondary` to
@@ -158,19 +152,17 @@ geometry/shadow changes, which are reviewed independently.
 
 ## Compatibility and migration
 
-This record documents the package output shipped by the current Neutral change.
-Existing Neutral authoring and portable token names remain stable while the
-reviewed mappings are emitted through the runtime theme and CLI template.
-Neutral explicitly supplies `localTokens`; the exact names and meanings are
-therefore part of its public compatibility contract.
+The runtime theme and CLI template emit the same reviewed mappings. Neutral
+authoring and portable token names are stable. Neutral explicitly supplies
+`localTokens`; their exact names and meanings are part of its public
+compatibility contract.
 
-Implementation requires the parent AST-006 implementation to ship first,
-followed by complete rendered evidence and exact-head approval for every
-proposed value and mapping. When Neutral ships a definition, its exact name and
-approved semantic meaning become a public compatibility contract of the Neutral
-family. A local-token name, enrolled theme name, or semantic meaning change must
-preserve descendants and consumers through an explicit reviewed migration or
-alias. Compiled CSS does not broaden a role beyond its approved contexts.
+Every value and mapping requires rendered evidence and exact-head approval.
+A definition's exact name and approved semantic meaning are a public
+compatibility contract of the Neutral family. A local-token name, enrolled
+theme name, or semantic meaning change must preserve descendants and consumers
+through an explicit reviewed migration or alias. Compiled CSS does not broaden
+a role beyond its approved contexts.
 
 ## Accessibility and contrast evidence
 
@@ -225,10 +217,9 @@ output, and public APIs.
 
 ## Decision log
 
-The decisions below record settled input for the portions they name. DEC-2
-approves the exact palette, and DEC-4 approves the reviewed token mappings
-shipped by this release. Local-token roles and rendered-evidence questions
-remain subject to the specific approval gates stated in their decisions.
+The decisions below govern the portions they name. DEC-2 defines the exact
+palette, and DEC-4 defines the reviewed token mappings. Local-token roles and
+rendered-evidence requirements follow the approval gates in their decisions.
 
 ### DEC-1 — Own one exact Neutral filled-accent-status role
 
@@ -368,7 +359,7 @@ None.
 This record owns Neutral's intent, factual value inventory, approved local-token
 name and meaning, proposed value, selected mappings, required pairings/states,
 theme-specific exceptions, measured receipts, known gaps, compatibility, and
-package facts. A future current design record owns the cross-theme contrast
+package facts. `design:non-text-contrast` owns the cross-theme contrast
 methodology; shared measurement implementation belongs to
 architecture/tooling. This record does not define cross-theme local-token or
 palette APIs. `spec:AST-006` owns the cross-theme local-token API, namespace,

@@ -80,6 +80,35 @@ describe('neutral contextual field borders', () => {
     },
   );
 
+  it.each([
+    {
+      mode: 'light',
+      edge: light[85],
+      surface: light[100],
+      body: light[95],
+      ratios: [1.48, 1.31],
+    },
+    {
+      mode: 'dark',
+      edge: dark[35],
+      surface: dark[15],
+      body: dark[10],
+      ratios: [1.94, 2.2],
+    },
+  ])(
+    'measures the contextual edge against its adjacent backgrounds in $mode',
+    ({edge, surface, body, ratios}) => {
+      expect(neutralTheme.components?.field?.base?.borderColor).toBe(
+        lightDark(light[85], dark[35]),
+      );
+      for (const [index, background] of [surface, body].entries()) {
+        const ratio = contrastRatio(edge, background);
+        expect(ratio).toBeCloseTo(ratios[index], 2);
+        expect(ratio).toBeLessThan(3);
+      }
+    },
+  );
+
   it('does not roll back independent focus or selection colors', () => {
     expect(neutralTheme.tokens['--color-accent']).toBe(
       lightDark(light[10], dark[95]),
@@ -567,6 +596,58 @@ describe('neutral color-only selected rows', () => {
       )?.[1];
       expect(rule).toContain('background-color: light-dark(#f1f1f1, #262626)');
       expect(rule).not.toMatch(/font-weight|border|box-shadow|padding/);
+    }
+  });
+
+  it('measures selected-fill token pairs at rest and with hover/pressed overlays', () => {
+    const selected = String(
+      neutralTheme.components?.item?.selected?.backgroundColor,
+    );
+    for (const target of ['tree-list-item', 'command-palette-item']) {
+      expect(neutralTheme.components?.[target]?.selected?.backgroundColor).toBe(
+        selected,
+      );
+    }
+    const match = /^light-dark\((#[0-9a-f]{6}), (#[0-9a-f]{6})\)$/i.exec(
+      selected,
+    );
+    expect(match).not.toBeNull();
+    const {light, dark} = neutralPalettes.neutral;
+    const cases = [
+      {
+        fill: match![1],
+        surface: light[100],
+        body: light[95],
+        tint: light[0],
+        ratios: [1.1294908594, 1],
+        hover: [1.259690935, 1.1152732442],
+        pressed: [1.4253032907, 1.2618989156],
+      },
+      {
+        fill: match![2],
+        surface: dark[15],
+        body: dark[10],
+        tint: dark[100],
+        ratios: [1, 1.138160334],
+        hover: [1.1633135947, 1.3240373895],
+        pressed: [1.3719078318, 1.5614510761],
+      },
+    ];
+    for (const {fill, surface, body, tint, ratios, hover, pressed} of cases) {
+      expect(contrastRatio(fill, surface)).toBeCloseTo(ratios[0], 6);
+      expect(contrastRatio(fill, body)).toBeCloseTo(ratios[1], 6);
+      for (const [alpha, expected] of [
+        [0x0d, hover],
+        [0x1a, pressed],
+      ] as const) {
+        const paintedFill = composite(tint, alpha, fill);
+        for (const [index, background] of [surface, body].entries()) {
+          expect(contrastRatio(paintedFill, background)).toBeCloseTo(
+            expected[index],
+            6,
+          );
+        }
+      }
     }
   });
 
