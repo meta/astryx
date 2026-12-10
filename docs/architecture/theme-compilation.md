@@ -362,11 +362,13 @@ var(--text-body-leading)` for its own theme (`component:Theme` FR1), so text
   switches. A page's own scheme, from `reset.css` or its own CSS in any
   layer, still defines the switches, so it wins. A custom property resolves
   its switches on the element that declares it, so each standalone theme
-  build declares its scheme-dependent root tokens again on the body's
-  children, with the Core scheme-dependent defaults it declares in no root
-  block. No rule declares `color-scheme`, and an unlowered page is unchanged.
-  INV22 gap: a family build, a theme on a wrapper read from a portal outside
-  it, and a page with only Core's stylesheet keep the invalid values.
+  build declares its own scheme-dependent root tokens again on the body's
+  children, and Core's stylesheet does the same for the scheme-dependent Core
+  defaults that no first-party theme declares. No rule declares
+  `color-scheme`, and an unlowered page is unchanged. INV22 gap: a family
+  build, a theme on a wrapper read from a portal outside it, a page with only
+  Core's stylesheet, and a theme that leaves another scheme-dependent Core
+  default alone keep the invalid values.
 
 This record does not own:
 

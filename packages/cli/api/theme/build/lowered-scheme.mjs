@@ -114,7 +114,9 @@ function rootTokenBlocks(css, name) {
   for (const match of css.matchAll(/[{}]/g)) {
     if (match[0] === '{') {
       const prelude = css.slice(bufferStart, match.index);
-      const selector = prelude.split(';').at(-1).split('}').at(-1).trim();
+      const selector = (
+        prelude.split(';').at(-1)?.split('}').at(-1) ?? ''
+      ).trim();
       stack.push(selector);
     } else {
       const selector = stack.at(-1);
@@ -170,17 +172,16 @@ export function coreStylesheetDefaults(themeModule) {
 /**
  * The theme part of the lowered-scheme fallback. Under a lowered
  * `light-dark()`, a token keeps the switch values of the element that
- * declares it, so each scheme-dependent token is declared again on the
- * body's children, where Core's probe block sets light switches when the
- * page declares no scheme. It holds the Core defaults the theme leaves alone
- * and the theme's own scheme-dependent tokens. Empty when the theme has
- * none.
+ * declares it, so each scheme-dependent token the theme declares, or that
+ * shadows a scheme-dependent Core default, is declared again on the body's
+ * children, where Core's probe block sets light switches when the page
+ * declares no scheme. Core's own block re-declares the Core defaults themes
+ * leave alone. Empty when the theme has no such token.
  * @param {{css: string, themeName: string, coreDefaults: Record<string, string>}} input
  * @returns {string}
  */
 export function loweredSchemeThemeCss({css, themeName, coreDefaults}) {
   const coreDependent = schemeDependentNames(coreDefaults);
-  const coreNames = Object.keys(coreDefaults).filter(n => coreDependent.has(n));
   const blocks = rootTokenBlocks(css, themeName);
   /** @type {Record<string, string>} */
   const base = {};
@@ -190,16 +191,7 @@ export function loweredSchemeThemeCss({css, themeName, coreDefaults}) {
     }
   }
   const dependent = schemeDependentNames({...coreDefaults, ...base});
-  const declared = new Set(
-    blocks.flatMap(block => block.declarations.map(([n]) => n)),
-  );
-  const coreLeftAlone = coreNames
-    .filter(n => !declared.has(n))
-    .map(n => /** @type {[string, string]} */ ([n, coreDefaults[n]]));
   const rules = [];
-  if (coreLeftAlone.length > 0) {
-    rules.push(rule(':where(html) > body > *', coreLeftAlone, []));
-  }
   for (const block of blocks) {
     const kept = block.declarations.filter(
       ([n, v]) =>

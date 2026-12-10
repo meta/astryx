@@ -147,7 +147,7 @@ describe.skipIf(!RUN).each(ENGINES)('lowered light-dark() in %s', engine => {
     );
     const value = await page.$eval(
       '#surface',
-      element => getComputedStyle(element).backgroundColor,
+      element => window.getComputedStyle(element).backgroundColor,
     );
     await page.close();
     return value;

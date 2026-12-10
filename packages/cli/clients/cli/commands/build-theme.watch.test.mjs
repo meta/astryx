@@ -246,14 +246,14 @@ describe('the wait for a saved edit', () => {
     onTestFinished(() => fs.rmSync(dir, {recursive: true, force: true}));
     const file = path.join(dir, 'a.css');
     const source = path.join(dir, 'a.mjs');
-    fs.writeFileSync(file, '--color-bg: #010203');
+    fs.writeFileSync(file, '--color-bg: #0f1e2d');
     const w = fakeWatcher();
     w.print('Watching a.mjs for changes');
     const wait = saveAndWaitForColor(w.child, w.read, {
       file,
       source,
       content: 'x',
-      color: '#040506',
+      color: '#3c4b5a',
     });
     w.print('Change detected — rebuilding a.mjs...');
     w.print('Watching a.mjs for changes');
@@ -267,7 +267,7 @@ describe('the wait for a saved edit', () => {
     onTestFinished(() => fs.rmSync(dir, {recursive: true, force: true}));
     const file = path.join(dir, 'a.css');
     const source = path.join(dir, 'a.mjs');
-    fs.writeFileSync(file, '--color-bg: #010203');
+    fs.writeFileSync(file, '--color-bg: #0f1e2d');
     const w = fakeWatcher();
     // Armed, but no rebuild ever starts.
     w.print('Watching a.mjs for changes');
@@ -276,7 +276,7 @@ describe('the wait for a saved edit', () => {
         file,
         source,
         content: 'x',
-        color: '#040506',
+        color: '#3c4b5a',
       }),
     ).rejects.toThrow('the watcher missed 3 saves in a row');
   }, 20_000);
@@ -286,7 +286,7 @@ describe('the wait for a saved edit', () => {
     onTestFinished(() => fs.rmSync(dir, {recursive: true, force: true}));
     const file = path.join(dir, 'a.css');
     const source = path.join(dir, 'a.mjs');
-    fs.writeFileSync(file, '--color-bg: #010203');
+    fs.writeFileSync(file, '--color-bg: #0f1e2d');
     const w = fakeWatcher();
     w.print('Watching a.mjs for changes');
     w.print('Change detected — rebuilding a.mjs...');
@@ -294,13 +294,13 @@ describe('the wait for a saved edit', () => {
       file,
       source,
       content: 'x',
-      color: '#040506',
+      color: '#3c4b5a',
     });
     // The rebuild that was running ends with the old color.
     w.print('Watching a.mjs for changes');
     // The rebuild of the save starts, writes the color, and ends.
     w.print('Change detected — rebuilding a.mjs...');
-    fs.writeFileSync(file, '--color-bg: #040506');
+    fs.writeFileSync(file, '--color-bg: #3c4b5a');
     w.print('Watching a.mjs for changes');
     await expect(wait).resolves.toBeUndefined();
     expect(fs.readFileSync(source, 'utf-8')).toBe('x');
@@ -360,7 +360,7 @@ describe('theme build --watch', () => {
       // Change the theme: the token value changes, so the CSS must change.
       // fs.watch can drop an event under load, so the write repeats until the
       // watcher reports the change (an idempotent write).
-      const changed = `export default { name: 'wt', tokens: { '--color-bg': '#010203' } };\n`;
+      const changed = `export default { name: 'wt', tokens: { '--color-bg': '#0f1e2d' } };\n`;
       saveWhole(themeFile, changed);
       await waitForOutput(child, read, 'rebuilding wt\\.mjs', {
         onPoll: () => {
@@ -373,7 +373,7 @@ describe('theme build --watch', () => {
       });
       // The second "Watching" line follows the finished rebuild.
       await waitForOutput(child, read, 'Watching', {count: 2});
-      expect(fs.readFileSync(cssFile, 'utf-8')).toContain('#010203');
+      expect(fs.readFileSync(cssFile, 'utf-8')).toContain('#0f1e2d');
     } finally {
       // SIGINT must stop the watcher and exit cleanly.
       child.kill('SIGINT');
@@ -405,7 +405,7 @@ describe('theme build --watch', () => {
     const read = () => stdout;
     try {
       await waitForOutput(child, read, 'Watching');
-      const changed = `export const BG = '#010203';\n`;
+      const changed = `export const BG = '#0f1e2d';\n`;
       await waitForOutput(child, read, 'rebuilding wi\\.mjs', {
         onPoll: () => {
           try {
@@ -417,7 +417,7 @@ describe('theme build --watch', () => {
       });
       await waitForOutput(child, read, 'Watching', {count: 2});
       expect(fs.readFileSync(path.join(tmpDir, 'wi.css'), 'utf-8')).toContain(
-        '#010203',
+        '#0f1e2d',
       );
     } finally {
       child.kill('SIGINT');
@@ -487,7 +487,7 @@ describe('theme build --watch', () => {
       `import fs from 'node:fs';\n` +
       `await new Promise(resolve => setTimeout(resolve, 20000));\n` +
       `fs.writeFileSync(${JSON.stringify(finished)}, '');\n` +
-      `export default { name: 'ws', tokens: { '--color-bg': '#010203' } };\n`;
+      `export default { name: 'ws', tokens: { '--color-bg': '#0f1e2d' } };\n`;
 
     const child = spawn(
       process.execPath,
@@ -604,7 +604,7 @@ describe('theme build --watch', () => {
         'utf-8',
       );
 
-      const changed = `export default { name: 'w2', tokens: { '--color-bg': '#010203' } };\n`;
+      const changed = `export default { name: 'w2', tokens: { '--color-bg': '#0f1e2d' } };\n`;
       saveWhole(second, changed);
 
       // fs.watch can drop an event under load, so the write repeats until the
@@ -623,7 +623,7 @@ describe('theme build --watch', () => {
         count: 2,
       });
       expect(fs.readFileSync(path.join(tmpDir, 'w2.css'), 'utf-8')).toContain(
-        '#010203',
+        '#0f1e2d',
       );
       expect(stdout).toMatch(/rebuilding w2\.mjs/);
       expect(stdout).not.toMatch(/rebuilding w1\.mjs/);
@@ -682,8 +682,8 @@ describe('theme build --watch', () => {
       try {
         await waitForOutput(child, () => out, 'Watching other\\.mjs');
         // Two rebuilds, each writing into the editor folder again.
-        for (const color of ['#010203', '#040506']) {
-          if (color !== '#010203' && pauseMs)
+        for (const color of ['#0f1e2d', '#3c4b5a']) {
+          if (color !== '#0f1e2d' && pauseMs)
             await new Promise(resolve => setTimeout(resolve, pauseMs));
           await saveAndWaitForColor(child, () => out, {
             file: path.join(editor, 'a.css'),
@@ -693,7 +693,7 @@ describe('theme build --watch', () => {
           });
         }
         expect(fs.readFileSync(path.join(editor, 'a.css'), 'utf-8')).toContain(
-          '#040506',
+          '#3c4b5a',
         );
         expect(
           out.match(/rebuilding other\.mjs/g)?.length,
