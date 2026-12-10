@@ -194,8 +194,10 @@ replace component-owned semantic or interaction props.
   anywhere else is not moved (WCAG 2.2 SC 2.4.3).
 - **AR3 — Row controls are reached through the row.** A focusable control
   that a caller renders in a row's Start content or End content is not a Tab
-  stop, so the tree stays one Tab stop (AR1). F2 on a focused row moves focus
-  to the row's first such control, in DOM order. While focus is on one, Tab
+  stop, so the tree stays one Tab stop (AR1); this covers controls in open
+  shadow roots, and a control inside a closed shadow root, which the tree
+  cannot reach, keeps its own Tab stop. F2 on a focused row moves focus
+  to the row's first such control that can take focus, in DOM order. While focus is on one, Tab
   and Shift+Tab move to the row's next and previous such control; Tab on the
   last one leaves the tree, as Tab on the row does, and Shift+Tab on the first
   one, Escape, and F2 move focus back to the row, which then holds the Tab
