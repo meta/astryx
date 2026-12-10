@@ -130,10 +130,11 @@ export function postAdjustLayer(
   getTarget: () => HTMLElement | null,
   adjust: (signal: LayerPostAdjustSignal) => number | null,
 ): LayerPostAdjustment {
+  // Returns the layer's block size it read, so a caller needs no second read.
   const write = (
     layer: HTMLElement,
     latest: () => LayerPostAdjust | undefined,
-  ): void => {
+  ): number => {
     const current = latest();
     const source = isAdjustment(current) ? current : adjustment;
     const target = source.getTarget();
@@ -150,13 +151,14 @@ export function postAdjustLayer(
           });
     if (distance == null) {
       clearPostAdjust(layer);
-      return;
+      return layerBlockSize;
     }
     layer.style.setProperty(ALIGN_OFFSET_PROPERTY, `${distance}px`);
     layer.style.setProperty(ALIGN_SIZE_PROPERTY, `${layerBlockSize}px`);
     for (const [property, value] of POST_ADJUST_PLACEMENT) {
       layer.style.setProperty(property, value);
     }
+    return layerBlockSize;
   };
   const adjustment: LayerPostAdjustment = {
     getTarget,
@@ -171,15 +173,15 @@ export function postAdjustLayer(
         if (!isStarted) {
           return;
         }
-        write(layer, latest);
+        // The clamp sets only the layer's position, so the size `write`
+        // read is the size after it, and a write never resizes the layer:
+        // the resize watch does not loop.
+        let lastBlockSize = write(layer, latest);
         writeLayerEntranceSide(layer, readLayerEntranceSide(layer, anchor));
-        let lastBlockSize = layer.offsetHeight;
-        // The clamp sets only the layer's position, so a write never resizes
-        // the layer and this does not loop.
         stopResize = observeResize(layer, () => {
-          if (layer.offsetHeight !== lastBlockSize) {
-            lastBlockSize = layer.offsetHeight;
-            write(layer, latest);
+          const blockSize = layer.offsetHeight;
+          if (blockSize !== lastBlockSize) {
+            lastBlockSize = write(layer, latest);
           }
         });
       });
