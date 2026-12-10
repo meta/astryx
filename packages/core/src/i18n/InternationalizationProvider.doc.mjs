@@ -247,7 +247,7 @@ export const docsDense = {
       {
         guidance: true,
         description:
-          'Set `calendar` for a non-Gregorian calendar (e.g. `calendar="persian"`); a locale or a `-u-ca-` keyword never selects it. Dates stay Gregorian ISO strings.',
+          'Set `calendar` for a non-Gregorian calendar (e.g. `calendar="persian"`), or use a `-u-ca-` keyword in `locale`; a locale without the keyword never selects it. Dates stay Gregorian ISO strings.',
       },
       {
         guidance: false,
