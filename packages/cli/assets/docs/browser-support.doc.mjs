@@ -43,7 +43,7 @@ export const docs = {
               'Tier 1: Full fidelity',
               'Current Baseline (2026)',
               'Chrome 125+, Edge 125+, Safari 26+, Firefox 147+',
-              'Everything works, including CSS anchor positioning. This is the reference target.',
+              "Everything works, including CSS anchor positioning. This is the reference target. Two Safari gaps remain: in Safari 26.0–26.3 a theme's overrides that select an `<input>` or `<textarea>` element do not apply, and in Safari 26 its overrides on slotted shadow-tree elements do not apply.",
             ],
             [
               'Tier 2: Functional',
@@ -55,7 +55,7 @@ export const docs = {
               'Tier 3: Below Tier 2',
               'Older than Baseline − 2',
               'Anything older',
-              'Best-effort. The only guarantee is "does not crash." `light-dark()` or `@scope` is unavailable, so theme colors and theme component overrides may fall back to defaults.',
+              'Best-effort. The only guarantee is "does not crash." Without `light-dark()`, no token color applies, Core\'s defaults included, so backgrounds and borders lose their colors. Without `@scope`, the theme\'s rules do not apply.',
             ],
           ],
         },
@@ -70,7 +70,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Only four modern features carry a browser requirement. Everything else Astryx uses (`:has()`, `color-mix()`, container queries, the `<dialog>` element) has been widely available since 2023 or earlier and needs no special handling.',
+          text: 'Only four modern features carry a browser requirement. The layout and structure features Astryx uses (`:has()`, `color-mix()`, container queries, the `<dialog>` element) have been widely available since 2023 or earlier and need no special handling.',
         },
         {
           type: 'table',
@@ -93,14 +93,14 @@ export const docs = {
             ],
             [
               'CSS `@scope`',
-              "Scopes a theme stylesheet's token, component override and adaptation rules to the `Theme` component that renders it. Without it, none of those rules applies.",
+              "Scopes a theme stylesheet's rules (its tokens, prose styles, component overrides and adaptations) to the `Theme` component that renders it. Without it, none of those rules applies.",
               "Chrome 118, Safari 17.4, Firefox 146: later than the Tier 2 floor in Firefox only. Safari 26.0–26.3 apply no `@scope` rule to `<input>` or `<textarea>` (fixed in 26.4), and Safari before 27 none to slotted shadow-tree elements, so a theme's overrides on those elements are lost there.",
             ],
           ],
         },
         {
           type: 'prose',
-          text: 'The gap that matters is between Tier 1 and Tier 2: the `Popover` API and `light-dark()` reached wide availability well before anchor positioning, and `@scope` did everywhere but Firefox. So in Tier 2 browsers, layered surfaces open and dismiss correctly; they just are not positioned. This is the one feature most consumers will need to reason about.',
+          text: 'The gap that matters is between Tier 1 and Tier 2: the `Popover` API and `light-dark()` reached wide availability well before anchor positioning, and `@scope` did everywhere but Firefox. So in Tier 2 browsers, layered surfaces open and dismiss correctly; they just are not positioned. Anchor positioning is the feature most consumers need to reason about; in Firefox 125–145, `@scope` is a second.',
         },
       ],
     },
@@ -141,7 +141,7 @@ export const docs = {
           items: [
             'Components never throw on missing platform APIs. Where a browser lacks the `Popover` API, layers fall back to plain visibility instead of crashing.',
             'Tier 1 and Tier 2 are officially supported and tested.',
-            "Non-layered components render correctly down to Tier 2. In Firefox 125–145 they render with Core's default tokens in place of the theme.",
+            "Non-layered components render correctly down to Tier 2. In Firefox 125–145 they render with Core's default tokens in place of the theme. In Safari 26.0–26.3, theme overrides that select an `<input>` or `<textarea>` element do not apply.",
           ],
         },
         {
