@@ -17,7 +17,10 @@ import {
   pkgOf,
   replaceTemplateDemos,
 } from '../../../foundation/discovery/template-adapter.mjs';
-import {parseTemplateSource} from '../../../foundation/discovery/template-source-tree.mjs';
+import {
+  parseTemplateSource,
+  traverseTemplateSource,
+} from '../../../foundation/discovery/template-source-tree.mjs';
 
 const STRUCTURAL = new Set([
   'AppShell',
@@ -98,24 +101,101 @@ const SKIPPED_KEYS = new Set([
   'innerComments',
 ]);
 
-/** Initializers a name can stand for in the skeleton: JSX, or a choice of it. */
-const JSX_HOLDERS = new Set([
-  'JSXElement',
-  'JSXFragment',
-  'ConditionalExpression',
-  'LogicalExpression',
-]);
+/**
+ * The declaration each identifier in `file` reads, from the parser's scope:
+ * its binding kind (`const`, `param`, `hoisted`, ...) and declaring node.
+ * @param {any} file
+ * @returns {WeakMap<object, {kind: string, node: any}>}
+ */
+function referenceBindings(file) {
+  /** @type {WeakMap<object, {kind: string, node: any}>} */
+  const refs = new WeakMap();
+  traverseTemplateSource(file, {
+    ReferencedIdentifier(/** @type {any} */ path) {
+      if (path.node.type !== 'Identifier') return;
+      const binding = path.scope.getBinding(path.node.name);
+      if (binding)
+        refs.set(path.node, {kind: binding.kind, node: binding.path.node});
+    },
+  });
+  return refs;
+}
+
+/** @param {any} node */
+const isFunction = node =>
+  node?.type === 'ArrowFunctionExpression' ||
+  node?.type === 'FunctionExpression' ||
+  node?.type === 'FunctionDeclaration';
+
+/**
+ * Whether `node` calls a hook, such as `useMemo(...)` or `React.useMemo(...)`.
+ * @param {any} node
+ */
+function isHookCall(node) {
+  if (node?.type !== 'CallExpression') return false;
+  const callee =
+    node.callee.type === 'MemberExpression'
+      ? node.callee.property
+      : node.callee;
+  return callee?.type === 'Identifier' && /^use[A-Z]/.test(callee.name);
+}
+
+/**
+ * What a function returns as the page reads it: its expression body, or the
+ * argument of the last return statement in its own body.
+ * @param {any} fn
+ * @returns {any}
+ */
+function returnedValue(fn) {
+  const body = fn?.body;
+  if (!body) return null;
+  if (body.type !== 'BlockStatement') return body;
+  const returns = body.body.filter(
+    (/** @type {any} */ n) => n.type === 'ReturnStatement' && n.argument,
+  );
+  return returns.at(-1)?.argument ?? null;
+}
 
 /**
  * A reader of the outermost JSX nodes inside an expression, such as the
  * element a `.map()` callback or a `cond && <X />` returns. A name bound by a
- * `const` to JSX, such as `const sideNav = <SideNav />`, reads as that JSX.
- * @param {Map<string, any>} bindings `const` initializers by name
+ * `const` reads as its value, so `const sideNav = <SideNav />` or
+ * `const cards = items.map(...)` reads as that JSX, unless the value is a
+ * function or a hook's result. A call to a function the source declares reads
+ * as what that function returns.
+ * @param {WeakMap<object, {kind: string, node: any}>} refs
  * @returns {(node: any) => any[]}
  */
-function jsxReader(bindings) {
-  /** @type {Set<string>} */
+function jsxReader(refs) {
+  /** @type {Set<object>} */
   const following = new Set();
+  /**
+   * @param {object} declaration
+   * @param {any} value
+   * @returns {any[]}
+   */
+  const follow = (declaration, value) => {
+    if (value == null || following.has(declaration)) return [];
+    following.add(declaration);
+    const found = jsxIn(value);
+    following.delete(declaration);
+    return found;
+  };
+  /**
+   * The function a callee names, when the source declares it.
+   * @param {any} callee
+   */
+  const declaredFunction = callee => {
+    const binding = callee?.type === 'Identifier' ? refs.get(callee) : null;
+    if (!binding) return null;
+    if (binding.node.type === 'FunctionDeclaration') return binding.node;
+    if (
+      binding.node.type === 'VariableDeclarator' &&
+      isFunction(binding.node.init)
+    )
+      return binding.node.init;
+    return null;
+  };
   /**
    * @param {any} node
    * @returns {any[]}
@@ -125,12 +205,21 @@ function jsxReader(bindings) {
     if (Array.isArray(node)) return node.flatMap(jsxIn);
     if (isJsx(node)) return [node];
     if (node.type === 'Identifier') {
-      const init = bindings.get(node.name);
-      if (!init || following.has(node.name)) return [];
-      following.add(node.name);
-      const found = jsxIn(init);
-      following.delete(node.name);
-      return found;
+      const binding = refs.get(node);
+      const declarator = binding?.node;
+      if (
+        binding?.kind !== 'const' ||
+        declarator?.type !== 'VariableDeclarator' ||
+        isFunction(declarator.init) ||
+        isHookCall(declarator.init)
+      ) {
+        return [];
+      }
+      return follow(declarator, declarator.init);
+    }
+    if (node.type === 'CallExpression') {
+      const fn = declaredFunction(node.callee);
+      if (fn) return follow(fn, returnedValue(fn));
     }
     if (node.type === 'MemberExpression' && !node.computed) {
       return jsxIn(node.object);
@@ -146,29 +235,6 @@ function jsxReader(bindings) {
     return found;
   };
   return jsxIn;
-}
-
-/**
- * The `const` names in `statements` bound to JSX, with their initializers.
- * @param {any[]} statements
- * @param {Map<string, any>} into
- */
-function collectJsxBindings(statements, into) {
-  for (const statement of statements) {
-    const node =
-      statement.type === 'ExportNamedDeclaration'
-        ? statement.declaration
-        : statement;
-    if (node?.type !== 'VariableDeclaration' || node.kind !== 'const') continue;
-    for (const declarator of node.declarations) {
-      if (
-        declarator.id.type === 'Identifier' &&
-        JSX_HOLDERS.has(declarator.init?.type)
-      ) {
-        into.set(declarator.id.name, declarator.init);
-      }
-    }
-  }
 }
 
 /**
@@ -201,24 +267,17 @@ function defaultExportFunction(program) {
 }
 
 /**
- * The JSX the default export renders: the argument of the last return
- * statement in its own body, so a return inside an Effect or a callback is
- * never read as the page.
+ * The JSX the default export renders: what the last return statement in its
+ * own body returns, so a return inside an Effect or a callback is never read
+ * as the page.
  * @param {any} fn
- * @param {Map<string, any>} bindings module `const` initializers; the
- *   function's own are added
- * @returns {{roots: any[], jsxIn: (node: any) => any[]}}
+ * @param {(node: any) => any[]} jsxIn
+ * @returns {any[]}
  */
-function renderedJsx(fn, bindings) {
-  const body = fn?.type === 'CallExpression' ? fn.arguments[0]?.body : fn?.body;
-  if (body?.type === 'BlockStatement') collectJsxBindings(body.body, bindings);
-  const jsxIn = jsxReader(bindings);
-  if (!body) return {roots: [], jsxIn};
-  if (body.type !== 'BlockStatement') return {roots: jsxIn(body), jsxIn};
-  const returns = body.body.filter(
-    (/** @type {any} */ n) => n.type === 'ReturnStatement' && n.argument,
+function renderedJsx(fn, jsxIn) {
+  return jsxIn(
+    returnedValue(fn?.type === 'CallExpression' ? fn.arguments[0] : fn),
   );
-  return {roots: jsxIn(returns.at(-1)?.argument), jsxIn};
 }
 
 /**
@@ -264,13 +323,15 @@ function extractSkeleton(source) {
   } catch {
     return '';
   }
-  /** @type {Map<string, any>} */
-  const bindings = new Map();
-  collectJsxBindings(file.program.body, bindings);
-  const {roots, jsxIn} = renderedJsx(
-    defaultExportFunction(file.program),
-    bindings,
-  );
+  /** @type {WeakMap<object, {kind: string, node: any}>} */
+  let refs;
+  try {
+    refs = referenceBindings(file);
+  } catch {
+    refs = new WeakMap();
+  }
+  const jsxIn = jsxReader(refs);
+  const roots = renderedJsx(defaultExportFunction(file.program), jsxIn);
   /** @type {string[]} */
   const out = [];
   let full = false;

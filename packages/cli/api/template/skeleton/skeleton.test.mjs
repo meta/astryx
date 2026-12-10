@@ -173,6 +173,29 @@ export default function Page() {
     );
   });
 
+  it('follows a const built by .map() and a helper the page calls, not a parameter that shares a name', () => {
+    const skeleton = skeletonOf(`
+const footer = <LayoutFooter padding={3} />;
+function renderRows(rows) {
+  const cards = rows.map(footer => <Card key={footer.id} />);
+  return <VStack gap={2}>{cards}</VStack>;
+}
+export default function Page() {
+  const columns = useMemo(() => [<Spinner />], []);
+  return <Layout items={columns}>{renderRows(data)}</Layout>;
+}
+`);
+    expect(skeleton).toBe(
+      [
+        '<Layout>',
+        '  <VStack gap={2}>',
+        '    <Card />',
+        '  </VStack>',
+        '</Layout>',
+      ].join('\n'),
+    );
+  });
+
   it('prints a prop written over several lines on one line', () => {
     const skeleton = skeletonOf(`
 export default function Page() {
