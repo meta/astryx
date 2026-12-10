@@ -234,8 +234,6 @@ export function useTypedTime({
       (revealsComplete && surfaceRejection === 'held'));
   const isRejected = entryError != null || isSurfaceRejectionShown;
 
-  // A caller error with a message always shows in place of the field's own
-  // message.
   const {fieldStatus, alertMessage, reportEntryError} = useEntryErrorReport({
     entryError,
     rejectionMessage: isRejected ? errorMessage : null,

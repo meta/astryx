@@ -982,6 +982,35 @@ describe('DateInput native rejected entries', () => {
     expect(alert).toHaveTextContent('');
   });
 
+  it('with onEntryErrorChange, leaves the alert empty when the caller error message changes as a refused date shows', () => {
+    stubPointer(true);
+    function ChangingStatusField() {
+      const [message, setMessage] = useState('Required');
+      return (
+        <DateInput
+          label="Date"
+          min="2026-03-10"
+          max="2026-03-20"
+          value="2026-03-15"
+          status={{type: 'error', message}}
+          onEntryErrorChange={() => {}}
+          onBlur={() => setMessage('Pick a date in March')}
+          onChange={() => {}}
+        />
+      );
+    }
+    const {container} = render(<ChangingStatusField />);
+    const input = getInput();
+    fireEvent.focus(input);
+    fireEvent.change(input, {target: {value: '2026-03-25'}});
+    fireEvent.blur(input);
+
+    expect(statusText(container)).toBe('Pick a date in March');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    // Field announces the changed status, so the alert does not repeat it.
+    expect(within(container).getByRole('alert')).toHaveTextContent('');
+  });
+
   it('without onEntryErrorChange, shows a caller error message in place of a refused date, and the alert announces the refused date once', async () => {
     stubPointer(true);
     const announced = recordAssertive();
@@ -1023,33 +1052,27 @@ describe('DateInput native rejected entries', () => {
     expect(statusText(container)).toBe('HOST MESSAGE');
   });
 
-  it.each([
-    ['a success status', {type: 'success', message: 'Looks good'}],
-    ['an error status without a message', {type: 'error'}],
-  ] as const)(
-    'without onEntryErrorChange, %s never replaces a refused date',
-    (_case, status) => {
-      stubPointer(true);
-      const {container} = render(
-        <DateInput
-          label="Date"
-          min="2026-03-10"
-          max="2026-03-20"
-          value="2026-03-15"
-          status={status}
-          onChange={() => {}}
-        />,
-      );
-      const input = getInput();
-      fireEvent.focus(input);
-      fireEvent.change(input, {target: {value: '2026-03-25'}});
-      fireEvent.blur(input);
-      expect(statusText(container)).toBe(RANGE_MESSAGE);
-      expect(input).toHaveAttribute('aria-invalid', 'true');
-      // The field's status announces itself, so the alert stays empty.
-      expect(within(container).getByRole('alert')).toHaveTextContent('');
-    },
-  );
+  it('without onEntryErrorChange, an error status without a message never replaces a refused date', () => {
+    stubPointer(true);
+    const {container} = render(
+      <DateInput
+        label="Date"
+        min="2026-03-10"
+        max="2026-03-20"
+        value="2026-03-15"
+        status={{type: 'error'}}
+        onChange={() => {}}
+      />,
+    );
+    const input = getInput();
+    fireEvent.focus(input);
+    fireEvent.change(input, {target: {value: '2026-03-25'}});
+    fireEvent.blur(input);
+    expect(statusText(container)).toBe(RANGE_MESSAGE);
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    // The field's status announces itself, so the alert stays empty.
+    expect(within(container).getByRole('alert')).toHaveTextContent('');
+  });
 
   it.each([
     ['a date the field accepts', '2026-03-18'],

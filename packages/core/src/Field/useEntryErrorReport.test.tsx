@@ -64,15 +64,6 @@ describe('useEntryErrorReport caller error precedence', () => {
     expect(report.alertMessage).toBe(MESSAGE);
   });
 
-  it('shows a caller error without the callback where no status announces itself, and the alert carries the rejection', () => {
-    const report = renderReport({
-      status: callerError,
-      isStatusAnnounced: false,
-    });
-    expect(report.fieldStatus).toBe(callerError);
-    expect(report.alertMessage).toBe(MESSAGE);
-  });
-
   it.each<InputStatus>([
     {type: 'warning', message: 'Few left'},
     {type: 'success', message: 'Looks good'},

@@ -1122,7 +1122,7 @@ function PointerDateTimeField({
     value: valueParts.date,
     isLocked: isEffectivelyDisabled || isBusy,
     status,
-    hasEntryErrorCallback: onEntryErrorChange != null,
+    onEntryErrorChange,
     isStatusAnnounced: true,
   });
   const fieldStatus = usesNativePicker

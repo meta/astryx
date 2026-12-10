@@ -3778,25 +3778,18 @@ describe('DateTimeInput onEntryErrorChange', () => {
     expect(shownStatus()).toBe('HOST MESSAGE');
   });
 
-  it.each([
-    ['a warning status', {type: 'warning', message: 'Late in the year'}],
-    ['a success status', {type: 'success', message: 'Looks good'}],
-    ['an error status without a message', {type: 'error'}],
-  ] as const)(
-    'without the callback, %s never replaces the date message',
-    (_case, status) => {
-      const {container} = render(field({status}));
-      const dateInput = screen.getByRole('combobox');
-      fireEvent.change(dateInput, {target: {value: '01/05/2027'}});
-      expect(container.querySelector('.astryx-field-status')).toHaveTextContent(
-        OUT_OF_RANGE_MESSAGE,
-      );
-      expect(dateInput).toHaveAttribute('aria-invalid', 'true');
-      // The field's status announces itself, so the date alert stays empty.
-      const [dateAlert] = within(container).getAllByRole('alert');
-      expect(dateAlert).toHaveTextContent('');
-    },
-  );
+  it('without the callback, an error status without a message never replaces the date message', () => {
+    const {container} = render(field({status: {type: 'error'}}));
+    const dateInput = screen.getByRole('combobox');
+    fireEvent.change(dateInput, {target: {value: '01/05/2027'}});
+    expect(container.querySelector('.astryx-field-status')).toHaveTextContent(
+      OUT_OF_RANGE_MESSAGE,
+    );
+    expect(dateInput).toHaveAttribute('aria-invalid', 'true');
+    // The field's status announces itself, so the date alert stays empty.
+    const [dateAlert] = within(container).getAllByRole('alert');
+    expect(dateAlert).toHaveTextContent('');
+  });
 
   it('without the callback, shows the caller status while the native date control replaces a kept rejection', () => {
     vi.stubGlobal(

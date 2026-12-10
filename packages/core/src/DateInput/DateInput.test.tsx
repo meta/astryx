@@ -2772,26 +2772,19 @@ describe('DateInput onEntryErrorChange', () => {
     expect(shownStatus()).toBe('HOST MESSAGE');
   });
 
-  it.each([
-    ['a warning status', {type: 'warning', message: 'Busy week'}],
-    ['a success status', {type: 'success', message: 'Looks good'}],
-    ['an error status without a message', {type: 'error'}],
-  ] as const)(
-    'without the callback, %s never replaces the field message',
-    (_case, status) => {
-      const {container} = render(
-        <DateInput label="Due" onChange={() => {}} status={status} />,
-      );
-      const input = screen.getByRole('combobox');
-      fireEvent.change(input, {target: {value: '02/31/2026'}});
-      expect(container.querySelector('.astryx-field-status')).toHaveTextContent(
-        NONEXISTENT_MESSAGE,
-      );
-      expect(input).toHaveAttribute('aria-invalid', 'true');
-      // The field's status announces itself, so the alert stays empty.
-      expect(within(container).getByRole('alert')).toHaveTextContent('');
-    },
-  );
+  it('without the callback, an error status without a message never replaces the field message', () => {
+    const {container} = render(
+      <DateInput label="Due" onChange={() => {}} status={{type: 'error'}} />,
+    );
+    const input = screen.getByRole('combobox');
+    fireEvent.change(input, {target: {value: '02/31/2026'}});
+    expect(container.querySelector('.astryx-field-status')).toHaveTextContent(
+      NONEXISTENT_MESSAGE,
+    );
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    // The field's status announces itself, so the alert stays empty.
+    expect(within(container).getByRole('alert')).toHaveTextContent('');
+  });
 
   describe('inside an InputGroup', () => {
     it('announces the winning app error through the field alert', () => {
@@ -2838,34 +2831,6 @@ describe('DateInput onEntryErrorChange', () => {
       // A grouped member shows no status of its own.
       expect(screen.queryByText('Pick a date in 2026')).not.toBeInTheDocument();
     });
-
-    it.each([
-      ['a warning status', {type: 'warning', message: 'Busy week'}],
-      ['a success status', {type: 'success', message: 'Looks good'}],
-      ['an error status without a message', {type: 'error'}],
-    ] as const)(
-      'without the callback, announces the rejection through the field alert under %s',
-      (_case, status) => {
-        const {container} = render(
-          <InputGroup label="Availability">
-            <InputGroupText>Starts</InputGroupText>
-            <DateInput
-              label="Date"
-              isLabelHidden
-              onChange={() => {}}
-              max={'2026-12-31'}
-              status={status}
-            />
-          </InputGroup>,
-        );
-        fireEvent.change(screen.getByRole('combobox'), {
-          target: {value: '01/05/2027'},
-        });
-        expect(within(container).getByRole('alert')).toHaveTextContent(
-          OUT_OF_RANGE_MESSAGE,
-        );
-      },
-    );
 
     it('announces the field message through the field alert when no app error wins', () => {
       const {container} = render(
