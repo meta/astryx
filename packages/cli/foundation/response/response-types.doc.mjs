@@ -295,7 +295,7 @@ export const doc = {
     {
       value: 'template.show',
       description:
-        "The template's id (template) and source (source, as a copy writes it), with its description, type (page or block), components (a sorted summary, without common ones such as Text), componentsToRead (what it renders, in the form `astryx component` takes, in first-use order), demoMediaReplaced and demoContentReplaced (demo media and content replaced with placeholders), and isReady (false when its doc says so).",
+        "The template's id (template) and source (source, as a copy writes it), with its description, type (page or block), components (a sorted summary of the Astryx components it renders, by the name `astryx component` opens, plus placeholder icons, without common ones such as Text), componentsToRead (what it renders, in the form `astryx component` takes, in first-use order), demoMediaReplaced and demoContentReplaced (demo media and content replaced with placeholders), and isReady (false when its doc says so).",
     },
     {
       value: 'template.skeleton',

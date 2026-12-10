@@ -180,30 +180,26 @@ describe('extractComponents — only Astryx components', () => {
     expect(extractComponents(file)).toEqual(['Card', 'Table']);
   });
 
-  it('names a part by its family root, and leaves providers out', () => {
+  it('names a part with no doc of its own by its family root, and leaves out a provider Core does not document', () => {
     const file = writePage(
       'parts',
-      `import {TableHeaderCell} from '@astryxdesign/core/Table';
-      import {Breadcrumbs, BreadcrumbItem} from '@astryxdesign/core/Breadcrumbs';
+      `import {ChatComposerTrigger} from '@astryxdesign/core/Chat';
+      import {LinkProvider} from '@astryxdesign/core/Link';
       import {SizeProvider} from '@astryxdesign/core/SizeContext';
       import {Card as Panel} from '@astryxdesign/core';
       export default function Page() {
         return (
           <SizeProvider size="small">
-            <Panel>
-              <Breadcrumbs><BreadcrumbItem /></Breadcrumbs>
-              <TableHeaderCell />
-            </Panel>
+            <LinkProvider component={RouterLink}>
+              <Panel>
+                <ChatComposerTrigger />
+              </Panel>
+            </LinkProvider>
           </SizeProvider>
         );
       }`,
     );
-    expect(extractComponents(file)).toEqual([
-      'BreadcrumbItem',
-      'Breadcrumbs',
-      'Card',
-      'Table',
-    ]);
+    expect(extractComponents(file)).toEqual(['Card', 'Chat', 'LinkProvider']);
   });
 });
 

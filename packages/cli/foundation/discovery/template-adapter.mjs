@@ -16,8 +16,8 @@
  * made a cycle across the layer boundary — Project reached up for discovery and
  * this module imported Project back. Nothing here depends on api/; every import
  * is node:*, jiti, foundation/*, or authoring/*, plus a lazily required
- * @babel/parser for extractComponents' local-declaration scan, and Project,
- * imported only when integration templates are discovered.
+ * @babel/parser for extractComponents' import scan, and Project, imported only
+ * when integration templates are discovered.
  *
  * @position packages/cli/foundation/discovery — shared template discovery/IO;
  *   consumed by Project and by the api/template leaves.
@@ -31,7 +31,13 @@ import {readDocView} from '../doc-compiler/read.mjs';
 import {importDocModule} from '../doc-compiler/import.mjs';
 import {readStore, storedKey} from '../doc-compiler/stored-docs.mjs';
 import {quoteCommandArgument} from '../env/package-manager.mjs';
-import {CLI_ROOT, discoverExternalPackages, realDir} from '../fs/paths.mjs';
+import {
+  CLI_ROOT,
+  discoverExternalPackages,
+  findCoreDir,
+  realDir,
+} from '../fs/paths.mjs';
+import {findComponentReadme} from './component-discovery.mjs';
 import {listDirEntries, withListingCache} from '../fs/listing-cache.mjs';
 import {CORE_PROVIDER_ID} from '../identity/providers.mjs';
 import {
@@ -1983,11 +1989,12 @@ export {TEMPLATE_COMPONENTS_FILE} from './template-source-tree.mjs';
 
 /**
  * The components a template source composes, read from its syntax tree (see
- * componentsInSource): each tag a named import binds to an Astryx package,
- * as `astryx component` reads it (componentDocName). A tag no import binds
- * (a helper the file declares), one from another library (a chart's
- * `Tooltip`, an icon, React's `Fragment`), an icon placeholder, and text in a
- * comment do not count.
+ * componentsInSource): each tag a named import binds to an Astryx package, as
+ * `astryx component` reads it (componentDocName), and each icon placeholder,
+ * aliased or filled, as the library icon that draws it (spec:AST-084 FR22).
+ * A tag no import binds (a helper the file declares), one from another
+ * library (a chart's `Tooltip`, React's `Fragment`), and text in a comment do
+ * not count.
  * @param {string} src
  * @returns {string[]}
  */
@@ -1999,53 +2006,99 @@ export function parsedComponents(src) {
   } catch {
     return [];
   }
-  /** @type {Map<string, {module: string, imported: string}>} */
-  const imports = new Map();
+  /** @type {Map<string, string | null>} */
+  const names = new Map();
   for (const [local, module, imported] of syntax.imports) {
-    if (!module.startsWith(ASTRYX_PACKAGE_SCOPE)) continue;
-    if (placeholderLook(module) != null) continue;
-    imports.set(local, {module, imported});
+    if (module.startsWith(ASTRYX_PACKAGE_SCOPE)) {
+      const look = placeholderLook(module);
+      if (look == null) {
+        names.set(
+          local,
+          UBIQUITOUS.has(imported)
+            ? null
+            : componentDocName({module, imported}),
+        );
+        continue;
+      }
+      const meaning = placeholderMeaning(imported);
+      const drawn = meaning == null ? null : placeholderSource(meaning, look);
+      names.set(local, drawn?.export ?? imported);
+    } else if (drawsPlaceholder(local, imported)) {
+      // A filled placeholder (`TrashIcon as DeleteIcon`) reads as the library
+      // icon it imports, as the unfilled template does.
+      names.set(local, imported);
+    }
   }
-  return catalogNames(
-    syntax.tags.flatMap(tag => {
-      const binding = imports.get(tag);
-      if (!binding || isCatalogOmitted(binding.imported)) return [];
-      return [componentDocName(binding)];
-    }),
-  );
+  return catalogNames(syntax.tags.map(tag => names.get(tag) ?? ''));
+}
+
+/** @type {string | null | undefined} */
+let coreDocDir;
+
+/**
+ * Whether Core documents a component by `name`, as `astryx component` finds
+ * it; null when no Core can be read here.
+ * @param {string} name
+ * @returns {boolean | null}
+ */
+function coreDocuments(name) {
+  if (coreDocDir === undefined) {
+    try {
+      coreDocDir = findCoreDir(CLI_ROOT);
+    } catch {
+      coreDocDir = null;
+    }
+  }
+  if (coreDocDir == null) return null;
+  return findComponentReadme(coreDocDir, name) != null;
 }
 
 /**
- * The name `astryx component` reads an imported Astryx tag by: its family
- * root when the tag is a part imported from the root's own module (a
+ * The name `astryx component` reads an imported Astryx tag by: its own name
+ * when Core documents it, else its family root when the tag is a part
+ * imported from the root's own module and Core documents the root (a
  * `TableHeaderCell` from `@astryxdesign/core/Table` reads as `Table`), else
- * the imported name.
+ * null. A tag from another Astryx package, or read where no Core can be read,
+ * keeps its imported name.
  * @param {{module: string, imported: string}} binding
- * @returns {string}
+ * @returns {string | null}
  */
 function componentDocName({module, imported}) {
+  if (packageOf(module) !== '@astryxdesign/core') return imported;
+  const own = coreDocuments(imported);
+  if (own !== false) return imported;
   const root = module.split('/').at(-1) ?? '';
-  return /^[A-Z]/.test(root) && imported.startsWith(root) ? root : imported;
+  if (/^[A-Z]/.test(root) && imported.startsWith(root) && coreDocuments(root))
+    return root;
+  return null;
 }
 
 /**
- * Whether the catalog leaves a name out: a theme wrapper, a context provider,
- * or a part almost every template uses.
- * @param {string} name
- * @returns {boolean}
- */
-function isCatalogOmitted(name) {
-  return name === 'Theme' || name.endsWith('Provider') || UBIQUITOUS.has(name);
-}
-
-/**
- * Component names as the catalog lists them: without the omitted names, each
- * name once, sorted.
- * @param {string[]} names
+ * Component names as the catalog lists them: without theme wrappers and the
+ * parts almost every template uses, each name once, sorted.
+ * @param {Array<string | null>} names
  * @returns {string[]}
  */
 function catalogNames(names) {
-  return [...new Set(names.filter(n => n && !isCatalogOmitted(n)))].sort();
+  return [
+    ...new Set(
+      names.filter(
+        /** @returns {n is string} */ n =>
+          !!n && !['Theme', 'ThemeProvider'].includes(n) && !UBIQUITOUS.has(n),
+      ),
+    ),
+  ].sort();
+}
+
+/**
+ * Whether a placeholder name stands for a library export: the table draws
+ * the placeholder's meaning with that export in some variant.
+ * @param {string} placeholder
+ * @param {string} exportName
+ * @returns {boolean}
+ */
+function drawsPlaceholder(placeholder, exportName) {
+  return placeholderDrawnNames(placeholder).includes(exportName);
 }
 
 /**

@@ -177,16 +177,22 @@ describe('fillTemplatePlaceholders', () => {
 });
 
 describe('placeholder imports in derived component names', () => {
-  it('name no component, as the library icons the copy renders name none', async () => {
+  it('read as the library icon that draws them, as the copy renders it', async () => {
     const {parsedComponents} = await import('./template-adapter.mjs');
     const placeholders = parsedComponents(
-      "import {SearchIcon} from '@astryxdesign/template-icons/lucide';\nimport {XMarkIcon} from '@heroicons/react/24/outline';\nimport {Card} from '@astryxdesign/core/Card';\nexport default () => <Card><SearchIcon /><XMarkIcon /></Card>;\n",
+      "import {SearchIcon} from '@astryxdesign/template-icons/lucide';\nimport {Card} from '@astryxdesign/core/Card';\nexport default () => <Card><SearchIcon /></Card>;\n",
     );
-    const icons = parsedComponents(
-      "import {Search} from 'lucide-react';\nimport {XMarkIcon} from '@heroicons/react/24/outline';\nimport {Card} from '@astryxdesign/core/Card';\nexport default () => <Card><Search /><XMarkIcon /></Card>;\n",
+    const filled = parsedComponents(
+      "import {Search as SearchIcon} from 'lucide-react';\nimport {Card} from '@astryxdesign/core/Card';\nexport default () => <Card><SearchIcon /></Card>;\n",
     );
-    expect(placeholders).toEqual(['Card']);
-    expect(icons).toEqual(['Card']);
+    const direct = parsedComponents(
+      "import {Search} from 'lucide-react';\nimport {Card} from '@astryxdesign/core/Card';\nexport default () => <Card><Search /></Card>;\n",
+    );
+    expect(placeholders).toEqual(['Card', 'Search']);
+    expect(filled).toEqual(placeholders);
+    // An icon imported straight from a library is no placeholder and no
+    // Astryx component.
+    expect(direct).toEqual(['Card']);
   });
 });
 

@@ -10,6 +10,7 @@ import {parsedSpecifiers} from './template-needs.mjs';
 import {fillTemplatePlaceholders} from './template-placeholders.mjs';
 import {templateComponentsText} from '../../scripts/generate-template-components.mjs';
 import {findComponentReadme} from './component-discovery.mjs';
+import {placeholderTable} from './template-placeholders.mjs';
 
 // The file is written at `prepack`, so a checkout has none. Its text is read
 // here in memory: writing it into the tree would change what other suites,
@@ -107,8 +108,17 @@ describe('stored template component lists', () => {
 });
 
 describe('shipped template component lists', () => {
-  it('name only components that astryx component opens', () => {
+  it('name only components that astryx component opens, and placeholder icons', () => {
     const coreDir = path.join(CLI_ROOT, '..', 'core');
+    // A placeholder reads as the library icon that draws it (spec:AST-084
+    // FR22), which is no component.
+    const icons = new Set(
+      Object.values(placeholderTable().meanings ?? {}).flatMap(entry =>
+        Object.values(entry ?? {}).map(drawn =>
+          typeof drawn === 'string' ? drawn : drawn?.export,
+        ),
+      ),
+    );
     /** @type {string[]} */
     const unopened = [];
     for (const sub of ['pages', 'blocks']) {
@@ -123,6 +133,7 @@ describe('shipped template component lists', () => {
         if (/\.(test|stories)\.tsx$/.test(rel)) continue;
         const file = path.join(CLI_ROOT, 'assets', 'templates', sub, rel);
         for (const name of parsedComponents(fs.readFileSync(file, 'utf-8'))) {
+          if (icons.has(name)) continue;
           if (!findComponentReadme(coreDir, name))
             unopened.push(`${rel}: ${name}`);
         }
