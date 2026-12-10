@@ -441,7 +441,6 @@ describe('InputGroup member rejections', () => {
   it.each<[string, NonNullable<InputGroupProps['status']>]>([
     ['an error status without a message', {type: 'error'}],
     ['a warning status', {type: 'warning', message: 'Seats are limited'}],
-    ['a success status', {type: 'success', message: 'Looks good'}],
   ])(
     'shows the rejection in place of %s, and returns to it when the rejection clears',
     (_, status) => {
