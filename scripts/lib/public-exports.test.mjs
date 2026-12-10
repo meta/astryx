@@ -185,6 +185,37 @@ describe('readPublicExports', () => {
     });
   });
 
+  it('judges an uninitialized export, a long alias chain and other calls by name', () => {
+    expect(
+      kinds({
+        'pkg/src/index.ts': "export * from './shapes';",
+        'pkg/src/shapes.tsx': [
+          'export let Panel: FC;',
+          'const A1 = () => null;',
+          'const A2 = A1;',
+          'const A3 = A2;',
+          'const A4 = A3;',
+          'const A5 = A4;',
+          'const A6 = A5;',
+          'const A7 = A6;',
+          'export const Deep = A7;',
+          'export const Sheet = Things.create(SheetImpl);',
+          'const Inner = () => null;',
+          'export const Wrapped = Object.freeze(Inner);',
+          'export const Styles = stylex.create({a: {}});',
+          'export const Ctx2 = React.createContext(null);',
+        ].join('\n'),
+      }),
+    ).toEqual({
+      Ctx2: 'value',
+      Deep: 'component',
+      Panel: 'component',
+      Sheet: 'component',
+      Styles: 'value',
+      Wrapped: 'component',
+    });
+  });
+
   it('judges an export with no readable declaration by its name', () => {
     expect(
       kinds({

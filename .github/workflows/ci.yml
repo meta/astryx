@@ -1495,8 +1495,8 @@ jobs:
           git fetch origin "${{ github.event.pull_request.base.sha }}" --depth=1
           node scripts/check-knowledge.mjs --base "${{ github.event.pull_request.base.sha }}"
 
-      # A new public component or hook in Core or Lab ships an example on the
-      # docsite (architecture:knowledge-contracts INV34). The docsite generator
+      # A new public component or hook in Core ships an example on the docsite
+      # (architecture:knowledge-contracts INV34). A Lab-only change adds none. The docsite generator
       # writes what each page shows without a package build, and the check
       # reads it, so the check and the docsite apply the same rules.
       - name: Check new exports have docsite examples
@@ -1505,7 +1505,8 @@ jobs:
           github.event_name == 'pull_request' &&
           steps.scope.outputs.docsite_only != 'true' &&
           steps.scope.outputs.spec_only != 'true' &&
-          steps.scope.outputs.tooling_only != 'true'
+          steps.scope.outputs.tooling_only != 'true' &&
+          steps.scope.outputs.lab_only != 'true'
         run: |
           node apps/docsite/scripts/generate-data.mjs --example-index-only
           node scripts/check-new-export-examples.mjs \

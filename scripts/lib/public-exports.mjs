@@ -40,9 +40,15 @@ const EXTENSIONS = ['.ts', '.tsx', '/index.ts', '/index.tsx'];
  * @property {ts.Node | null} node the declaration, when this file declares it
  */
 
-/** Calls whose result is a value, not a component, even when PascalCase. */
+/**
+ * Calls whose result is a value, not a component, even when PascalCase. The
+ * whole callee must match, so another object's `create` is not a value.
+ */
 const VALUE_FACTORY =
-  /(^|\.)(createContext|create|defineVars|defineConsts|createTheme|keyframes|positionTry|firstThatWorks|freeze|Symbol)$/;
+  /^((React\.)?createContext|(stylex\.)?(defineVars|defineConsts|createTheme|keyframes|positionTry|firstThatWorks)|stylex\.create|Symbol)$/;
+
+/** Calls that return their first argument, so the argument decides the kind. */
+const PASS_THROUGH = /^Object\.freeze$/;
 
 /**
  * Every PascalCase value export is a component, except a name in capitals, a
@@ -74,7 +80,8 @@ function classify(name, binding, lookup, depth = 0) {
   ) {
     return 'component';
   }
-  if (depth > 5) return 'value';
+  // A chain too long to follow is judged by its name.
+  if (depth > 5) return 'component';
   if (ts.isEnumDeclaration(node)) return 'value';
   if (ts.isClassDeclaration(node) || ts.isClassExpression(node)) {
     const base = node.heritageClauses
@@ -88,7 +95,9 @@ function classify(name, binding, lookup, depth = 0) {
     : ts.isExpression(node)
       ? node
       : undefined;
-  if (!init) return 'value';
+  // A declaration with no initializer, such as `export let Panel: FC;`, is
+  // judged by its name.
+  if (!init) return 'component';
   while (
     ts.isAsExpression(init) ||
     ts.isSatisfiesExpression(init) ||
@@ -117,11 +126,13 @@ function classify(name, binding, lookup, depth = 0) {
     const target = lookup(binding, init.text);
     return target ? classify(name, target, lookup, depth + 1) : 'component';
   }
-  if (
-    ts.isCallExpression(init) &&
-    VALUE_FACTORY.test(init.expression.getText(init.getSourceFile()))
-  ) {
-    return 'value';
+  if (ts.isCallExpression(init)) {
+    const callee = init.expression.getText(init.getSourceFile());
+    if (VALUE_FACTORY.test(callee)) return 'value';
+    const [first] = init.arguments;
+    if (PASS_THROUGH.test(callee) && first != null) {
+      return classify(name, {...binding, node: first}, lookup, depth + 1);
+    }
   }
   return 'component';
 }

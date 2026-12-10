@@ -132,6 +132,25 @@ describe('new public components and hooks need a docsite example', () => {
     );
   });
 
+  it('exempts a new Lab export, and still fails a new Core one', () => {
+    const lab = {
+      'packages/lab/package.json': JSON.stringify({
+        name: '@astryxdesign/lab',
+        exports: {'.': {source: './src/index.ts'}},
+      }),
+      'packages/lab/src/index.ts': [
+        "export * from './Orbit/Orbit';",
+        "export {useOrbit} from './Orbit/useOrbit';",
+      ].join('\n'),
+      'packages/lab/src/Orbit/Orbit.tsx':
+        'export function Orbit() { return null; }\n',
+      'packages/lab/src/Orbit/useOrbit.ts': 'export function useOrbit() {}\n',
+    };
+    expect(gapsFor({...HEAD, ...lab}, {Chip: {live: 1}})).toEqual([
+      'hook useChip: no docsite page',
+    ]);
+  });
+
   it('accepts a setup example for a component, never for a hook', () => {
     expect(
       gapsFor(HEAD, {Chip: {setup: 1}, useChip: {isHook: true, setup: 1}}),

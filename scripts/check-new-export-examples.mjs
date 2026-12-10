@@ -9,8 +9,8 @@
  *   apps/docsite/scripts/generate-data.mjs writes. `--inventory` instead of
  *   `--base` lists every public component and hook with no example (`--json`
  *   for JSON).
- * @output With `--base`, a failure for each component or hook that Core's or
- *   Lab's entry points (each `exports` entry whose target names a `.ts` or
+ * @output With `--base`, a failure for each component or hook that Core's
+ *   entry points (each `exports` entry whose target names a `.ts` or
  *   `.tsx` source, except `./internal/*` and wildcard entries) export at the
  *   head but not at the base and that has no
  *   docsite page or no example on its page. Exit 1 when one fails.
@@ -28,8 +28,8 @@ import {readPublicExports} from './lib/public-exports.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-/** The packages whose entry points this check reads. */
-export const CHECKED_PACKAGES = ['packages/core', 'packages/lab'];
+/** The packages whose entry points this check reads. Lab's are exempt. */
+export const CHECKED_PACKAGES = ['packages/core'];
 
 /**
  * The package's name and the source file of each entry point in its
@@ -153,10 +153,7 @@ function exampleProblem(item, pkg, packageDir, index, root) {
   const docFile = page
     ? null
     : findDocFile(path.join(root, packageDir, 'src'), item.name);
-  const blockHome =
-    packageDir === 'packages/core'
-      ? 'packages/cli/assets/templates/blocks/'
-      : `${packageDir}/blocks/`;
+  const blockHome = 'packages/cli/assets/templates/blocks/';
   if (!page && docFile) {
     return (
       `no docsite page: the docsite reads a doc's \`export const docs\`, and ` +

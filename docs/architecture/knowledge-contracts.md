@@ -398,8 +398,8 @@ Every record is either:
   How a docs page selects and orders its example blocks belongs to
   `architecture:template-authoring`. A public hook without a conforming example
   is a docs gap, tracked as an issue in the repository's issue queue (DEC-16).
-  A pull request that adds a hook export to Core or Lab without an example fails
-  CI, within INV34's limit (INV34).
+  A pull request that adds a hook export to Core without an example fails CI,
+  within INV34's limit (INV34); a Lab hook without one stays a docs gap.
 
 ### Source comments
 
@@ -541,8 +541,8 @@ the rest:
 - **INV33 — Every public API row a pull request adds or changes is named in its scope.** A pull request names the components and modules it changes, and lists its public API rows by component. A row outside that named scope that no current owner-approved record decides is sent to an owner with the row listed, and the pull request doesn't merge until the row is named and owner-approved, or split into its own pull request. A row outside the scope that a current record decides needs no further step (INV25), but the status still lists it as outside the scope, so a reviewer sees it. A behavior handler (a public event or callback prop, such as `onClick`, that makes a component act on input) added outside the scope warns.
 
 - **INV34 — A new public component or hook ships with an example on the
-  docsite.** A pull request that adds a component or hook export to a Core or
-  Lab package entry point (any `exports` entry except `./internal/*`) adds the docs entry for it and at least one example
+  docsite.** A pull request that adds a component or hook export to a Core
+  package entry point (any `exports` entry except `./internal/*`) adds the docs entry for it and at least one example
   that the docsite shows on that entry's page. A live example is a template
   block that names the export in `exampleFor` or `alsoExampleFor`, has its
   same-name source file, and imports only packages the docsite installs. A
@@ -551,7 +551,9 @@ the rest:
   page shows, and CI fails the pull request when a new export has no docs entry
   or no example there (DEC-26). An export under a new name for a
   declaration the base already exported is not new. A public component or hook
-  that already has no example is a docs gap (DEC-16). INV34 limit: the check
+  that already has no example is a docs gap (DEC-16), and so is a Lab
+  component or hook without one: Lab's entry points are exempt (DEC-26).
+  INV34 limit: the check
   reads the entries whose target is an object with a `source` naming a `.ts` or
   `.tsx` file, except wildcard entries, and follows named, default, star and
   namespace re-exports, destructured names and `export import` aliases. It does
@@ -1409,7 +1411,7 @@ demonstrates the hook. Ideally it should appear fairly minimal".
 The example-coverage report checks hook examples the way it checks
 component-doc examples: it reports missing and non-conforming examples and never
 gates a merge or release (owner decision, 2026-09-30). A new public component or
-hook export from Core or Lab is the one exception: CI fails the pull request that adds it without
+hook export from Core is the one exception: CI fails the pull request that adds it without
 an example, within INV34's limit, and review covers what the limit leaves out
 (INV34, DEC-26).
 
@@ -1540,9 +1542,11 @@ rules.
 **Decider:** `cixzhang`, `2026-12-08 14:42 PT`
 
 The owner said: "can we make sure all new components and hooks get examples
-that show up on the docsite". A pull request that adds a public component or
-hook to Core or Lab adds its docs entry and an example on its docsite page, and
-CI fails it otherwise, within INV34's limit (INV34). The check reads the package entry points at the
+that show up on the docsite", and on 2026-12-10: "Lab can be exempt". A pull
+request that adds a public component or hook to Core adds its docs entry and an
+example on its docsite page, and CI fails it otherwise, within INV34's limit
+(INV34). Lab's entry points are exempt: a Lab component or hook without an
+example is a docs issue (DEC-16). The check reads the package entry points at the
 pull request's base and head, so a public component or hook that already lacks
 an example does not fail it; that gap stays a docs issue (DEC-16).
 

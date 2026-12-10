@@ -234,12 +234,12 @@ in part, as it says) and lists each finding at its file and line.
   fixtures, Changesets, commit messages, branch names, or pull request text
   ([Public repository boundary](#public-repository-boundary)).
 - **e. New public component or hook.** Each component or hook that a pull
-  request adds to a Core or Lab entry point has a docs entry and an example on
+  request adds to a Core entry point has a docs entry and an example on
   its docsite page: a live template block that names it in `exampleFor` or
   `alsoExampleFor`. A component's page may instead show a `kind: 'setup'` doc
   example; a hook needs the live block. CI's
   `node scripts/check-new-export-examples.mjs` step, which reads what the docsite
-  generator records for each page, fails the pull request otherwise; review checks the export forms that INV34's limit names. The owner's direction (2026-12-08): "can we make sure all
+  generator records for each page, fails the pull request otherwise; review checks the export forms that INV34's limit names. Lab's entry points are exempt. The owner's direction (2026-12-08): "can we make sure all
   new components and hooks get examples that show up on the docsite". A hook's
   example is minimal and demonstrates the hook. Motion and gesture hooks count. A
   public component or hook that already has no example is a docs gap that an

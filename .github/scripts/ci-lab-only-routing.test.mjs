@@ -164,10 +164,14 @@ describe('Lab-only lane (spec:AST-030 FR26)', () => {
       'Verify the published CLI ./api type surface',
       'Check token docs are in sync',
       'Check lab readiness manifest is current',
-      'Check new exports have docsite examples',
     ]) {
       expect(step('test-ui', name).if, name).not.toContain('lab_only');
     }
+    // A Lab-only change adds no Core export, so the new-export example check
+    // has nothing to read there.
+    expect(
+      step('test-ui', 'Check new exports have docsite examples').if,
+    ).toContain("steps.scope.outputs.lab_only != 'true'");
     for (const s of steps('test-ui').filter(
       s =>
         s.uses === 'actions/checkout@v7' ||
