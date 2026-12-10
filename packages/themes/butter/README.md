@@ -20,6 +20,11 @@ function App() {
 }
 ```
 
+With `astryx theme add butter`, the generated `astryx-themes` module already
+imports `theme.css`. Import it yourself only when you wire the theme by hand,
+or when your toolchain cannot import CSS from a JavaScript module; not in both
+places.
+
 ## Colors
 
 Butter's approved palette is generated from `palette.config.json`. It contains
@@ -69,5 +74,10 @@ that takes more than about 3 s leaves that page in the fallback font):
 ```css
 @import '@astryxdesign/theme-butter/fonts.css';
 ```
+
+With `astryx theme add butter`, the generated `astryx-themes` module already
+imports this stylesheet. Import it yourself only when you wire the theme by
+hand, or when your toolchain cannot import CSS from a JavaScript module; not
+in both places: two imports register each font face twice.
 
 To use Google Fonts' CDN instead, add its stylesheet to your page in place of the import: `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&family=Sarina&display=swap" />`.

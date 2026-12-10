@@ -52,7 +52,9 @@ export const docs = {
     {
       label: 'Streaming line',
       kind: 'setup',
-      code: `const streamRef = useRef<ChartStreamGLHandle>(null);
+      code: `import type {ChartStreamGLHandle} from '@astryxdesign/lab';
+
+const streamRef = useRef<ChartStreamGLHandle>(null);
 const {xDomain, yDomain, push} = useChartRange({xWindow: 300});
 // For each new sample: push(t, value, streamRef);
 

@@ -30,7 +30,7 @@ export const docs = {
 
 <Comment comment={comment}>
   <CommentActions>
-    <IconButton label="Flag" icon={<Icon icon="flag" />} variant="ghost" size="sm" />
+    <IconButton label="Flag" icon={<Icon icon={FlagIcon} />} variant="ghost" size="sm" />
   </CommentActions>
 </Comment>`,
     },

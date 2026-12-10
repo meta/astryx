@@ -475,12 +475,16 @@ export const docs = {
       label: 'Comments panel',
       code: `import {useState} from 'react';
 import {VStack} from '@astryxdesign/core/Layout';
-import {CommentComposer, CommentList} from '@astryxdesign/lab';
+import {
+  CommentComposer,
+  CommentList,
+  type CommentThreadData,
+} from '@astryxdesign/lab';
 
 const viewer = {id: 'avery', name: 'Avery Kim'};
 
 export default function Example() {
-  const [comments, setComments] = useState([
+  const [comments, setComments] = useState<CommentThreadData[]>([
     {
       id: 'root',
       author: {id: 'maya', name: 'Maya Chen'},
@@ -488,7 +492,7 @@ export default function Example() {
       createdAt: '2026-09-30T19:00:00Z',
     },
   ]);
-  const post = (body, parentId) => {
+  const post = (body: string, parentId?: string) => {
     const comment = {
       id: 'comment-' + Date.now(),
       author: viewer,
@@ -568,6 +572,7 @@ import {CommentComposer, CommentList} from '@astryxdesign/lab';
   CommentList,
   CommentThread,
   useCommentThread,
+  type CommentThreadData,
 } from '@astryxdesign/lab';
 
 function TypingLine() {
@@ -585,7 +590,7 @@ function TypingLine() {
     publishTyping({context, isTyping: value.trim() !== ''})
   }
   composer={<CommentComposer />}>
-  {threads.map(thread => (
+  {threads.map((thread: CommentThreadData) => (
     <CommentThread
       key={thread.id}
       comment={{...thread, typingUsers: typingUsersByThread[thread.id] ?? []}}>
@@ -601,10 +606,18 @@ function TypingLine() {
     },
     {
       label: 'Resolved threads',
-      code: `import {CommentComposer, CommentList} from '@astryxdesign/lab';
+      code: `import {
+  CommentComposer,
+  CommentList,
+  type CommentThreadData,
+} from '@astryxdesign/lab';
 
 <CommentList
-  comments={showResolved ? comments : comments.filter(c => !c.isResolved)}
+  comments={
+    showResolved
+      ? comments
+      : comments.filter((c: CommentThreadData) => !c.isResolved)
+  }
   currentUser={viewer}
   onSubmit={post}
   onResolveThread={id => setResolved(id, true)}

@@ -19,6 +19,16 @@ const SAMPLE_COMMENT = {
 };
 
 const ref = () => ({current: null});
+const weightedDot = {
+  name: 'swizzle-proof-dot',
+  layers: [
+    {
+      from: 300,
+      to: 700,
+      paths: [{d: 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16z'}],
+    },
+  ],
+};
 
 /** A small icon for targets whose required `icon` takes any node. */
 const dotIcon = React =>
@@ -508,34 +518,9 @@ export const samples = {
       React.createElement(C, {color: '#0064E0'}),
     ),
   lab__WeightedSVGIcon: ({C, React}) =>
-    React.createElement(C, {
-      icon: {
-        name: 'swizzle-proof-dot',
-        layers: [
-          {
-            from: 300,
-            to: 700,
-            paths: [{d: 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16z'}],
-          },
-        ],
-      },
-      'aria-label': 'Dot',
-    }),
+    React.createElement(C, {icon: weightedDot, 'aria-label': 'Dot'}),
   lab__WeightedIconSprite: ({C, React}) =>
-    React.createElement(C, {
-      icons: [
-        {
-          name: 'swizzle-proof-dot',
-          layers: [
-            {
-              from: 300,
-              to: 700,
-              paths: [{d: 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16z'}],
-            },
-          ],
-        },
-      ],
-    }),
+    React.createElement(C, {icons: [weightedDot]}),
   lab__ChatVirtualizer: ({C, React}) =>
     // A fixed-height frame, so the browser step windows real rows.
     React.createElement(
@@ -925,6 +910,19 @@ export const samples = {
         React.createElement('div', null, 'One'),
         React.createElement('div', null, 'Two'),
       );
+    }
+    return React.createElement(Sample);
+  },
+  // The hook returns a Table plugin, so the sample renders a Table with it.
+  lab__useTablePrefetch: ({React, mod, Core}) => {
+    function Sample() {
+      const prefetch = mod.useTablePrefetch({onPrefetch: noop});
+      return React.createElement(Core.Table, {
+        data: [{id: 'a', name: 'Ana'}],
+        columns: [{key: 'name', header: 'Name'}],
+        idKey: 'id',
+        plugins: {prefetch},
+      });
     }
     return React.createElement(Sample);
   },
