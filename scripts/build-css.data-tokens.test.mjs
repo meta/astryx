@@ -6,7 +6,7 @@
  * @output Proves the prebuilt stylesheet owns exactly one canonical data group,
  *   and that its lowered-scheme block repeats only `:root` values, unchanged
  * @position Distribution regression guard for spec:AST-066 FR3/FR12 and
- *   architecture:theme-compilation INV22
+ *   architecture:theme-compilation INV23
  */
 
 import fs from 'node:fs/promises';

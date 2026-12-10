@@ -316,7 +316,7 @@ dark` on the page root or on a theme's own scope: a theme follows the page's
   of its own keeps it when it loads a theme stylesheet. Family aggregation
   pins each member's scope to a mode `html` forces, and declares nothing when
   `html` forces none. A page with no scheme whose bundler lowers `light-dark()`
-  still gets light values (`architecture:theme-compilation` INV22), with no
+  still gets light values (`architecture:theme-compilation` INV23), with no
   `color-scheme` declaration. These environment declarations do not permit theme build
   to emit data defaults globally.
 
@@ -416,7 +416,7 @@ over a product that does not import `dataVars`, in development and production
 modes, and compare the output with the canonical source: every name and value
 exactly once, declared on `:root` inside `@layer astryx-base`. Distribution verification MUST prove Core's
 prebuilt stylesheet defines all 56 canonical values exactly once on `:root`;
-the lowered-scheme re-declaration of `architecture:theme-compilation` INV22
+the lowered-scheme re-declaration of `architecture:theme-compilation` INV23
 repeats only values `:root` defines, unchanged. It MUST also prove a
 satellite/provider pair does not duplicate the group. A production application
 using only the prebuilt CSS and the compiled public `dataVars` entry MUST paint
