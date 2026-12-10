@@ -51,7 +51,13 @@ const CHECK_MASK =
 // theme target already reflects. The fill values in option A are prototype
 // values, not tokens.
 const PROTOTYPE_CSS = `
-.proto-hover { background-color: var(--color-overlay-hover); }
+/* Hover layers over the row's own fill instead of replacing it. */
+.proto-hover {
+  background-image: linear-gradient(
+    var(--color-overlay-hover),
+    var(--color-overlay-hover)
+  );
+}
 
 .proto-a .astryx-item[data-selected],
 .proto-a .astryx-tree-list-item[data-selected],
@@ -61,11 +67,26 @@ const PROTOTYPE_CSS = `
 
 .proto-b .astryx-item[data-selected],
 .proto-b .astryx-tree-list-item[data-selected] {
-  box-shadow: inset 3px 0 0 currentColor;
+  position: relative;
 }
-.proto-b :dir(rtl) .astryx-item[data-selected],
-.proto-b :dir(rtl) .astryx-tree-list-item[data-selected] {
-  box-shadow: inset -3px 0 0 currentColor;
+/* A straight bar on the row's inline-start edge. It takes no layout space,
+   sits above the row's own children, lets presses through to the row, and is
+   clipped to the row's rounded start corners. */
+.proto-b .astryx-item[data-selected]::before,
+.proto-b .astryx-tree-list-item[data-selected]::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: 3px;
+  background-color: currentColor;
+  z-index: 1;
+  pointer-events: none;
+  clip-path: inset(0 round var(--radius-element, 0px) 0 0 var(--radius-element, 0px));
+}
+.proto-b :dir(rtl) .astryx-item[data-selected]::before,
+.proto-b :dir(rtl) .astryx-tree-list-item[data-selected]::before {
+  clip-path: inset(0 round 0 var(--radius-element, 0px) var(--radius-element, 0px) 0);
 }
 .proto-b .astryx-command-palette-item[data-selected]::after {
   content: '';
