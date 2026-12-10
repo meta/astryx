@@ -313,21 +313,24 @@ another implementation helper.
 - **FR15 — Rejected entries are never flagged early or dropped silently.**
   DateInput, DateTimeInput, TimeInput, and NumberInput reveal a value rejection
   once the entry is complete and a text rejection at commit, show every
-  rejection as a visible message with the invalid state and one announcement,
-  in a standalone field as the field's error status and inside an InputGroup
-  as the group's status (`component:InputGroup` FR7), and keep rejected typed
-  text at commit; a native control
-  restores its committed value at blur and keeps the rejection's message. What a form posts does not change (`spec:AST-118` FR4). A `warning`
-  or `success` caller status, or an `error` status without a message, never
-  hides a rejection's message. A caller `error` status with a message shows in
-  place of it on NumberInput and TimeInput, and on DateInput only with
-  `onEntryErrorChange`, and an InputGroup's `error` status with a message shows
-  in place of a grouped member's message; NumberInput and TimeInput report each
-  rejection through `onEntryErrorChange`. A typed number is complete only at
-  commit, so NumberInput reveals its rejections at Enter or blur and nothing
-  while the person types. `spec:AST-118` owns the rule, including when each
-  kind of entry is complete. FileInput's rejections are of picked files, which
-  it drops from its value, and stay outside this rule.
+  rejection as a visible message with the invalid state and one announcement, in
+  a standalone field as the field's error status and inside an InputGroup as the
+  group's status (`component:InputGroup` FR7), and keep rejected typed text at
+  commit. Inside an InputGroup, `spec:AST-118` AR2 states the one repeat of that
+  announcement, and the `spec:AST-118` AR3 gap names the one rejection that
+  shows no message; a native control restores its committed value at blur and
+  keeps the rejection's message. What a form posts does not change
+  (`spec:AST-118` FR4). A `warning` or `success` caller status, or an `error`
+  status without a message, never hides a rejection's message. A caller `error`
+  status with a message shows in place of it on NumberInput and TimeInput, and
+  on DateInput only with `onEntryErrorChange`, and an InputGroup's `error`
+  status with a message shows in place of a grouped member's message;
+  NumberInput and TimeInput report each rejection through `onEntryErrorChange`.
+  A typed number is complete only at commit, so NumberInput reveals its
+  rejections at Enter or blur and nothing while the person types. `spec:AST-118`
+  owns the rule, including when each kind of entry is complete. FileInput's
+  rejections are of picked files, which it drops from its value, and stay
+  outside this rule.
 
 ## Allowed component variation
 
@@ -479,7 +482,7 @@ The exhaustive coverage obligation follows the membership and adoption tables.
 | FR12     | `Typeahead.test.tsx`, `BaseTypeahead.test.tsx`, `Tokenizer.test.tsx`, `Selector.test.tsx`, and `MultiSelector.test.tsx` cases for both attributes, with Enter keeping its member-owned effect; `SearchKeyboard.interaction.browser.spec.ts` on a touch-emulated phone, where the search input a tap focuses carries both | Typeahead; Tokenizer; Selector and MultiSelector search row; a phone viewport with touch emulation                                | A missing attribute, or an Enter whose effect changes with the label, fails                                                                                                                                                                                                                                                                |
 | FR13     | TBD (gap): the per-field keyboard focus tests and simulator evidence `spec:AST-099` FR9 names                                                                                                                                                                                                                            | each member FR13 covers, in the page, a sheet, a docked bar Core moves, a floating bar, and a bar with its own `translate`        | A focused field left under the keyboard in a scroller (including one inside a fixed container FR9 leaves to the app), a Core host, or a docked bar Core moves, or a public prop for the behavior; a field with no scroller between it and a floating, own-`translate`, or full-viewport host is the app's to position and is not a failure |
 | FR14     | `DateInput.test.tsx`, `DateTimeInput.test.tsx`, `TimeInput.test.tsx`, and `NumberInput.rejectedEntry.test.tsx` entryErrorBehavior cases; `FormLayout.test.tsx` "FormLayout defaultEntryErrorBehavior" cases                                                                                                              | DateInput, DateTimeInput, TimeInput, and NumberInput under each value, standalone and in a FormLayout                             | A signal appears before commit under `'blur-or-enter'`, `'complete'` differs from the shipped behavior, or a form default outranks a field's own prop                                                                                                                                                                                      |
-| FR15     | `NumberInput.rejectedEntry.test.tsx`; `TimeInput.test.tsx` and `NativeTimeInput.test.tsx` rejected-entry suites; the DateInput and DateTimeInput rejected-entry suites their records name                                                                                                                                | DateInput, DateTimeInput, TimeInput, and NumberInput, typed and native, standalone and grouped                                    | An unfinished entry is flagged, a commit drops rejected text, a rejection shows no message, or its signals part                                                                                                                                                                                                                            |
+| FR15     | `NumberInput.rejectedEntry.test.tsx`; `TimeInput.test.tsx` and `NativeTimeInput.test.tsx` rejected-entry suites; the DateInput and DateTimeInput rejected-entry suites their records name                                                                                                                                | DateInput, DateTimeInput, TimeInput, and NumberInput, typed and native, standalone and grouped                                    | An unfinished entry is flagged, a commit drops rejected text, a rejection shows no message, or its signals part. Evidence gap: the grouped cases of these suites assert the alert, not the group's status.                                                                                                                                 |
 
 ## Decision links
 
