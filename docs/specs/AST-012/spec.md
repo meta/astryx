@@ -282,9 +282,8 @@ ContextMenu and MoreMenu consumer docs describe it as "768px and below": a coars
 second the bottom sheet; the release note for that change names `presentation`
 as the way to keep a surface. `PortableTheme` carries no compact definition, and `@astryxdesign/native` has no compact resolver yet; it adopts FR9 when it gains one.
 
-FR2 gap: `when` accepts no `platform` field. FR9 gap: `spec:AST-082` FR18
-places all of `adaptations` in the web part, so `PortableTheme` carries no
-platform rules.
+FR2 gap: `when` accepts no `platform` field. FR9 gap: `PortableTheme` carries
+no platform rules.
 
 ## Verification
 
