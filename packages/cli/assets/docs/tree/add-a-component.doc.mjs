@@ -40,7 +40,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Run `integration add component` in your package with the name. It writes the component and its doc file, and adds the public import apps use only to a `package.json` with an `exports` map.',
+          text: 'Run `integration add component` in your package with the name. It writes the component and its doc file, and adds the public import apps use only to a `package.json` with an `exports` map. Without a map, the receipt names the entry to add as text to copy.',
         },
         {
           type: 'code',
