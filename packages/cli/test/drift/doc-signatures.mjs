@@ -145,9 +145,9 @@ export async function signatureFindings() {
   const checker = program.getTypeChecker();
   /** @param {any} decl */
   const inPackage = decl =>
-    /\/packages\/(core|lab|charts|richtext|vega|cli)\//.test(
-      decl.getSourceFile().fileName,
-    );
+    decl
+      .getSourceFile()
+      .fileName.startsWith(`${path.join(REPO, 'packages')}${path.sep}`);
   const findings = [];
   for (const d of docs) {
     const sf = program.getSourceFile(d.probe);
@@ -349,7 +349,7 @@ function compareSignature(d, sig, decl, checker, inPackage) {
     if (!target) {
       out.push([
         'not_in_code',
-        `documented param '${raw}' is not in ${d.name}(${params.map((/** @type {any} */ x) => x.getName()).join(', ')})`,
+        `documented param '${raw}' is not a parameter or field of ${d.name}`,
       ]);
       continue;
     }
