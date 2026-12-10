@@ -292,6 +292,27 @@ in part, as it says) and lists each finding at its file and line.
   with no Changeset, a `[fix]`, `[feat]`, or `[perf]` Changeset for a package
   where nothing that ships changes, such as a change to tests or tooling only,
   and a gap row left in a record for a claim this change builds are findings.
+  `pnpm check:knowledge --base <base>` fails on one form of the last: a
+  verification-map row whose first cell names claim ids only (no part label)
+  and whose verification cell starts with `Gap:` or `Evidence gap:`, left as
+  it was (table padding aside), when no other verification row of that claim
+  names evidence and the change raises the number of test titles that cite
+  the claim. The check warns, for review, on a requirement gap (`<id> gap:
+…`), a part-labelled row, a gap beside a row that names evidence, and a gap
+  in another cell or after `.`, `;` or `:` later in a cell. A title is the first string of a call
+  to `it`, `test` or `describe` (with `.skip`, `.only`, `test.describe`,
+  `.each`, `.for`, `.skipIf` and similar forms; not `.todo`, `.fails` or
+  `.fixme`), read from the syntax tree, so comments and method calls are not
+  titles. A title cites a claim as `<kind>:<Name> <id>` (spec, component,
+  module, architecture, family, design, theme), as `AST-<n> <id>`, or as a
+  bare id in a test file named for a component record
+  (`SegmentedControl.test.tsx`). Ids are FR, INV, AR, PR, DR, ORD, AV, IR and
+  DEC (`DEC-5`), alone, in lists with commas and "and", or in ranges
+  (`FR1-3`). The check does not read a title that cites no claim, other
+  citation forms such as `spec:AST-094/FR6`, or a change that adds a citing
+  title while it removes another for the same claim, or a gap after `(` in a
+  cell. Delete the gap when the
+  tests close it, or edit it to say what stays unmet.
 - **l. Mergeable (automatic).** A conflict with the base branch is a finding.
   For the working tree, the check merges the last commit. It writes nothing to
   the repository.

@@ -17,6 +17,7 @@ import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 import {collectThemingTargets} from '../packages/cli/foundation/discovery/theming-targets.mjs';
 import {readObjects} from './lib/git-objects.mjs';
+import {gapLinesLeftByTests} from './lib/knowledge-gap-closure.mjs';
 import {parseKnowledgeFrontmatter} from './lib/knowledge-frontmatter.mjs';
 import {
   findStatusPhrases,
@@ -2618,6 +2619,15 @@ async function main() {
         currentSchemaFiles(root),
       ),
     );
+    const {loadKnowledgeIndex} = await import('./specs-for-file.mjs');
+    const gaps = gapLinesLeftByTests(
+      root,
+      baseRevision,
+      loadKnowledgeIndex(root),
+    );
+    if (gaps.skipped) console.warn(gaps.skipped);
+    for (const warning of gaps.warnings) console.warn(warning);
+    problems.push(...gaps.problems);
     const repositoryFiles = repositoryFileList(root);
     const changes = repositoryFiles
       ? approvalLineRewritesSince(root, baseRevision, repositoryFiles)

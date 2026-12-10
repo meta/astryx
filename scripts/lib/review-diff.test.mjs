@@ -27,6 +27,40 @@ const routed = name =>
   );
 
 describe('readDiff', () => {
+  it('names each path before the change, and the deleted paths', () => {
+    const diff = [
+      'diff --git a/old/A.test.ts b/new/A.test.ts',
+      'similarity index 90%',
+      'rename from old/A.test.ts',
+      'rename to new/A.test.ts',
+      '--- a/old/A.test.ts',
+      '+++ b/new/A.test.ts',
+      '@@ -1 +1,2 @@',
+      ' a',
+      '+b',
+      'diff --git a/B.ts b/B.ts',
+      'new file mode 100644',
+      '--- /dev/null',
+      '+++ b/B.ts',
+      '@@ -0,0 +1 @@',
+      '+x',
+      'diff --git a/C.ts b/C.ts',
+      'deleted file mode 100644',
+      '--- a/C.ts',
+      '+++ /dev/null',
+      '@@ -1 +0,0 @@',
+      '-y',
+    ].join('\n');
+    const result = readDiff(diff);
+    expect(result.files).toEqual(['new/A.test.ts', 'B.ts', 'C.ts']);
+    expect(result.oldPathByFile).toEqual({
+      'new/A.test.ts': 'old/A.test.ts',
+      'B.ts': null,
+      'C.ts': 'C.ts',
+    });
+    expect(result.deletedFiles).toEqual(['C.ts']);
+  });
+
   it('reads a hunk line that starts with --- or +++ as content, and counts changed lines', () => {
     const diff = [
       'diff --git a/docs/a.md b/docs/a.md',
