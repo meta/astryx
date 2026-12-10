@@ -77,7 +77,8 @@ export const docs = {
     {
       name: 'scrollToMessage',
       type: '(el: HTMLElement) => void',
-      description: 'Scrolls so that the element is at the top of the visible area. The lock does not change.',
+      description:
+        'Scrolls so that the element is at the top of the visible area. The lock does not change, unless the scroll ends within lockThreshold of the bottom, which locks the view again.',
     },
     {
       name: 'lock',
@@ -142,7 +143,7 @@ export const docsDense = {
     isScrolledUp: 'reader is past buttonThreshold from the bottom',
     isLocked: 'view follows new content',
     scrollToBottom: "scroll to bottom + lock; behavior 'spring' (default) or 'instant'; reduced motion jumps",
-    scrollToMessage: 'element to top of visible area; lock unchanged',
+    scrollToMessage: 'element to top of visible area; lock unchanged unless the scroll ends within lockThreshold of the bottom',
     lock: 'lock + scroll to bottom',
     unlock: 'stop following',
     scrollIfLocked: 'scroll to bottom when locked; call on content growth',
