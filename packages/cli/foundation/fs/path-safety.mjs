@@ -131,8 +131,11 @@ export function assertWithin(targetPath, rootDir, options = {}) {
     }
   } catch (err) {
     if (err instanceof PathSafetyError) throw err;
-    // A symlink loop, a permission error, or a race; fall back to the lexical
-    // result already validated above rather than crash.
+    throw new PathSafetyError(
+      `Invalid ${label} "${targetPath}": could not verify canonical path (${err instanceof Error ? err.message : String(err)}).`,
+      ERROR_CODES.ERR_PATH_TRAVERSAL,
+      {viaSymlink: true},
+    );
   }
 
   return resolved;
@@ -283,7 +286,7 @@ function canonicalPath(target, hops = 0) {
   }
   const link = fs.readlinkSync(target);
   return canonicalPath(
-    path.resolve(fs.realpathSync.native(path.dirname(target)), link),
+    path.resolve(canonicalPath(path.dirname(target), hops + 1), link),
     hops + 1,
   );
 }
