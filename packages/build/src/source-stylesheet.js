@@ -430,14 +430,79 @@ function processRules(rules) {
   return stylexBabelPlugin().processStylexRules(keyRelations(rules), false);
 }
 
+/** Core's list of the defaults it declares again on a lowered page. */
+const LOWERED_SCHEME_TOKENS_FILE = 'theme/loweredSchemeCoreTokens.json';
+
+/**
+ * The names in Core's lowered-scheme list, read from Core's source folder,
+ * or null for a Core that has none.
+ */
+function loweredSchemeCoreTokens(coreSrcDir) {
+  const file = path.join(coreSrcDir, LOWERED_SCHEME_TOKENS_FILE);
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
+}
+
+/**
+ * Core's lowered-scheme rules, for its compiled rules `css` and the names in
+ * its list. A bundler that lowers `light-dark()` defines its light and dark
+ * switches only where a stylesheet declares `color-scheme`. Without one,
+ * every lowered value holds both sides and is invalid. The probe reads as
+ * both sides only when lowering happened; then, where no switch is defined,
+ * the body's children and each theme root get the light switches, and the
+ * body's children declare the listed defaults again so they resolve there.
+ * A page that declares a scheme defines the switches, so none of this
+ * applies. Each theme declares its own scheme-dependent tokens again
+ * (packages/core/src/theme/loweredScheme.ts).
+ */
+function coreLoweredSchemeRules(css, names) {
+  const defaults = new Map();
+  for (const block of css.matchAll(/:root,[^{}]*\{([^{}]*)\}/g)) {
+    for (const [, name, value] of block[1].matchAll(
+      /(--[\w-]+)\s*:\s*([^;{}]*?)\s*(?:;|$)/g,
+    )) {
+      defaults.set(name, value.trim());
+    }
+  }
+  const missing = names.filter(name => !defaults.has(name));
+  if (missing.length > 0) {
+    throw new Error(
+      `Core's stylesheet declares no default for ${missing.join(', ')}, which its lowered-scheme rules declare again.`,
+    );
+  }
+  const tokens = names
+    .map(name => `      ${name}: ${defaults.get(name)};\n`)
+    .join('');
+  return (
+    ':root { --_astryx-scheme-probe: light-dark(#010203, #040506); }\n' +
+    '@container (style(--_astryx-scheme-probe: #010203 #040506) or style(--_astryx-scheme-probe: #010203#040506)) {\n' +
+    '  @container not (style(--lightningcss-light) or style(--lightningcss-dark)) {\n' +
+    '    :where([data-astryx-theme], html > body > *) { --lightningcss-light: initial; --lightningcss-dark: ; }\n' +
+    (tokens ? `    :where(html) > body > * {\n${tokens}    }\n` : '') +
+    '  }\n' +
+    '}'
+  );
+}
+
+/**
+ * The rules Core's stylesheet ends with, for Core's compiled rules `css`, or
+ * none for a Core with no lowered-scheme list.
+ */
+function coreTrailer(css, coreSrcDir) {
+  const names = loweredSchemeCoreTokens(coreSrcDir);
+  return names ? coreLoweredSchemeRules(css, names) : '';
+}
+
 /**
  * Print a package's rules as its prebuilt stylesheet prints them, or nothing
  * when there are no rules. Each block carries the order, so the order holds
  * whichever block or chunk loads first. The product needs no line of its own.
+ * Core's block ends with its lowered-scheme rules.
  */
-function renderPackage(rules) {
+function renderPackage(rules, pkg) {
   const css = processRules(rules);
-  return css.trim() ? layerBlock(css) : '';
+  if (!css.trim()) return '';
+  const trailer = pkg?.name === CORE ? coreTrailer(css, pkg.srcDir) : '';
+  return layerBlock(trailer ? `${css}\n${trailer}` : css);
 }
 
 /**
@@ -455,7 +520,7 @@ async function sourceStylesheet({cwd}) {
     if (pkg.name === CORE) {
       provided = new Set([...modules].filter(file => STYLEX_MODULE.test(file)));
     }
-    blocks.push(renderPackage(rules));
+    blocks.push(renderPackage(rules, pkg));
   }
   return {css: blocks.filter(Boolean).join('\n'), packages};
 }
@@ -480,6 +545,8 @@ module.exports = {
   compileRules,
   processRules,
   layerBlock,
+  coreLoweredSchemeRules,
+  coreTrailer,
   renderPackage,
   resolveStyleXImport,
   sourceStylesheet,

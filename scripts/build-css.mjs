@@ -41,6 +41,7 @@ const {
   collectRules,
   processRules,
   layerBlock,
+  coreTrailer,
 } = createRequire(import.meta.url)(
   '../packages/build/src/source-stylesheet.js',
 );
@@ -48,70 +49,6 @@ const {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const CORE_SRC = path.resolve(ROOT, 'packages/core/src');
-
-/**
- * The scheme-dependent Core defaults that no first-party theme declares. A
- * theme's lowered-scheme block re-declares the tokens it declares itself;
- * Core's block re-declares these.
- */
-export const LOWERED_SCHEME_CORE_TOKENS = [
-  '--color-background-inverted',
-  '--color-background-error-inverted',
-  '--color-track',
-  '--color-data-neutral',
-  '--color-data-gray-5',
-  '--color-data-gray-4',
-  '--color-data-gray-3',
-  '--color-data-gray-2',
-  '--color-data-gray-1',
-  '--focus-outline-color',
-];
-
-/**
- * Core's lowered-scheme block, for its compiled rules `css`. A bundler that
- * lowers `light-dark()` defines its light and dark switches only where a
- * stylesheet declares `color-scheme`. Without one, every lowered value holds
- * both sides and is invalid. The probe reads as both sides only when
- * lowering happened; then, where no switch is defined, the body's children
- * and each theme root get the light switches, and the body's children
- * declare LOWERED_SCHEME_CORE_TOKENS again so they resolve there. A page's
- * own scheme still defines the switches. Each theme build re-declares its
- * own scheme-dependent tokens on the same elements
- * (packages/cli/api/theme/build/lowered-scheme.mjs).
- * @param {string} css
- * @returns {string}
- */
-export function coreLoweredSchemeRules(css) {
-  /** @type {Map<string, string>} */
-  const defaults = new Map();
-  for (const block of css.matchAll(/:root,[^{}]*\{([^{}]*)\}/g)) {
-    for (const [, name, value] of block[1].matchAll(
-      /(--[\w-]+)\s*:\s*([^;{}]*?)\s*(?:;|$)/g,
-    )) {
-      defaults.set(name, value.trim());
-    }
-  }
-  const missing = LOWERED_SCHEME_CORE_TOKENS.filter(
-    name => !defaults.has(name),
-  );
-  if (missing.length > 0) {
-    throw new Error(
-      `astryx.css declares no default for ${missing.join(', ')}, which its lowered-scheme block re-declares.`,
-    );
-  }
-  const tokens = LOWERED_SCHEME_CORE_TOKENS.map(
-    name => `      ${name}: ${defaults.get(name)};\n`,
-  ).join('');
-  return (
-    ':root { --_astryx-scheme-probe: light-dark(#010203, #040506); }\n' +
-    '@container (style(--_astryx-scheme-probe: #010203 #040506) or style(--_astryx-scheme-probe: #010203#040506)) {\n' +
-    `  :where(html) > body > * {\n${tokens.replace(/^ {6}/gm, '    ')}  }\n` +
-    '  @container not (style(--lightningcss-light) or style(--lightningcss-dark)) {\n' +
-    '    :where([data-astryx-theme], html > body > *) { --lightningcss-light: initial; --lightningcss-dark: ; }\n' +
-    '  }\n' +
-    '}'
-  );
-}
 
 // Per-package build targets. Each entry defines where source lives, where the
 // stylesheet is written, and any StyleX module-resolution aliases needed for
@@ -127,7 +64,7 @@ export const TARGETS = {
     // Dist consumers cannot retain its defineVars call, so astryx.css provides
     // this group even without a Core component import (spec:AST-066 FR3).
     stylexEntries: STYLEX_ENTRIES['@astryxdesign/core'],
-    trailer: coreLoweredSchemeRules,
+    trailer: css => coreTrailer(css, CORE_SRC),
   },
   lab: {
     src: path.resolve(ROOT, 'packages/lab/src'),

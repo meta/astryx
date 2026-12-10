@@ -26,6 +26,7 @@ export {
   type ThemeCSSOutput,
   type ThemeRulesSplit,
 } from './generateThemeRules';
+export {generateLoweredSchemeCSS} from './loweredScheme';
 export {
   registerTheme,
   getRegisteredTheme,

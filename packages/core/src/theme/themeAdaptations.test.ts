@@ -8,6 +8,7 @@
  */
 
 import {describe, expect, it} from 'vitest';
+import {SCHEME_PROBE_CONDITION} from './loweredScheme';
 import {
   DEFAULT_COMPACT_DEFINITION,
   DEFAULT_WIDTH_BREAKPOINTS,
@@ -38,6 +39,15 @@ function adaptationInput(
 
 function mediaPreludes(css: string): string[] {
   return [...css.matchAll(/@media ([^{]+) \{/g)].map(match => match[1]);
+}
+
+/**
+ * The theme's rules without the lowered-scheme rules at their end, which
+ * repeat each scheme-dependent root token for a page that lowers
+ * light-dark().
+ */
+function withoutLoweredScheme(css: string): string {
+  return css.split(`\n\n@container ${SCHEME_PROBE_CONDITION} {`)[0];
 }
 
 function count(haystack: string, needle: string): number {
@@ -457,7 +467,7 @@ describe('rule order and writes', () => {
       },
       onDark: {tokens: {'--color-text-blue': '#ffffff'}},
     });
-    const {component} = generateThemeCSS(theme);
+    const component = withoutLoweredScheme(generateThemeCSS(theme).component);
     const adaptationCss = generateAdaptationCSS(theme).component;
 
     // The root alias follows source-only adaptation writes through var(); the
@@ -490,7 +500,7 @@ describe('rule order and writes', () => {
       },
       onDark: {tokens: {'--color-text-blue': '#ffffff'}},
     });
-    const css = generateThemeCSS(theme).component;
+    const css = withoutLoweredScheme(generateThemeCSS(theme).component);
     const alias = '--color-text-info: var(--color-text-blue);';
     const authored = '--color-text-info: #123456;';
 

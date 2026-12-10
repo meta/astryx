@@ -76,6 +76,7 @@ import {PRESS_BELIEVED_SELECTOR} from '../privateAttributes/press';
 import {ROOT_SCHEME_UNNAMED, rootSchemeIs} from '../privateAttributes/scheme';
 import {mediaDarkPageIs} from '../privateAttributes/mediaDarkPage';
 import {darkPageSides} from './invertedSurfaceSide';
+import {generateLoweredSchemeCSS} from './loweredScheme';
 
 /**
  * Theme @scope selectors.
@@ -3290,6 +3291,13 @@ function generateThemeCSSWithContext(
     componentCss = componentCss
       ? `${componentCss}\n\n${onMediaCss}`
       : onMediaCss;
+  }
+
+  // Last: it declares the theme's scheme-dependent tokens again, so a page
+  // that lowers light-dark() and declares no scheme reads them.
+  const loweredSchemeCss = generateLoweredSchemeCSS(componentCss, theme.name);
+  if (loweredSchemeCss) {
+    componentCss = `${componentCss}\n\n${loweredSchemeCss}`;
   }
 
   return {prose: proseCss, component: componentCss};

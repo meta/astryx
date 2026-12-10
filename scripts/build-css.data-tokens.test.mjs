@@ -54,7 +54,7 @@ describe('prebuilt Core data variables (spec:AST-066)', () => {
       rootDeclarations(css).map(match => [match[1], normalize(match[2])]),
     );
     const block = css.match(
-      /@container \(style\(--_astryx-scheme-probe[^{]*\{\s*:where\(html\) > body > \* \{([^{}]*)\}/,
+      /--_astryx-scheme-probe: #010203 #040506\)[\s\S]*?:where\(html\) > body > \* \{([^{}]*)\}/,
     );
     expect(block).not.toBeNull();
     const repeated = [...block[1].matchAll(/(--[\w-]+)\s*:\s*([^;}]+)/g)];
