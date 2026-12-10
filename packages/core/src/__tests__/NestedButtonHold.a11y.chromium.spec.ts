@@ -9,9 +9,9 @@
  * @output Real-engine proof of `spec:AST-094` FR41 for a control's own
  *   box: a finger held 0.6 s, past the long-press threshold, on the Button's
  *   icon, its padding or its label, then lifted still, runs the Button once,
- *   runs the row never, and starts no text selection. On a touch-first page,
- *   a selection that is not a press, such as Select All, still takes the
- *   Button's label
+ *   runs the row never, and starts no text selection. Under a coarse
+ *   primary pointer, Select All takes the row's text but not the Button's
+ *   label
  * @position Accessibility spec. Mobile Safari on an iOS simulator is the
  *   other half of FR41's box row; it runs outside CI.
  */
@@ -130,7 +130,7 @@ for (const target of ['icon', 'padding', 'label'] as const) {
   }
 }
 
-test("on a touch-first page, Select All still takes the Button's label", async ({
+test("under a coarse primary pointer, Select All leaves out the Button's label", async ({
   browser,
 }) => {
   const context = await browser.newContext(PHONE);
@@ -150,7 +150,8 @@ test("on a touch-first page, Select All still takes the Button's label", async (
       getSelection()?.selectAllChildren(element.ownerDocument.body);
       return getSelection()?.toString() ?? '';
     });
-    expect(selected).toContain('Archive');
+    expect(selected).toContain('Open row');
+    expect(selected).not.toContain('Archive');
   } finally {
     await context.close();
   }

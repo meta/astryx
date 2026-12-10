@@ -798,8 +798,8 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
   text whose hold does nothing, such as a checkbox row's label, a long press
   selects natively, with the browser's handles; any other element follows its
   own record.
-  A finger held on a control's own box, text inside it included, starts no text selection; lifting it activates the control as a tap does. Text beside it keeps native selection.
-  Keyboard and assistive-technology selection are unchanged. A pen's hold
+  A finger held on a control's own box, text inside it included, starts no text selection; lifting it activates the control as a tap does. Under a coarse primary pointer a Button's label is not selectable at all (DEC-9). Android Chrome sends no click after its long-press menu, so a Button prevents that menu and activates once on the still lift, unless an element around it handles the long press. Text beside it keeps native selection.
+  Keyboard and assistive-technology selection are unchanged, except a Button's label under a coarse primary pointer. A pen's hold
   acts as a finger's; a mouse makes the context request by a right click, not
   a long press (FR43), and otherwise keeps its released behavior
   (`spec:AST-017` FR59; DEC-9). A mouse or pen drag that a recognizer claims
@@ -1300,9 +1300,13 @@ and controls and Android's long clicks do. A long press on a label or plain text
 hold does nothing selects natively, so labels stay selectable; other elements
 follow their own records. Text on a menu
 element is not selectable by a long press, and the system adds no Copy item,
-so a caller that wants copying puts a Copy action in its own menu.
+so a caller that wants copying puts a Copy action in its own menu. Under a
+coarse primary pointer a Button's label takes no selection at all, so a hold
+on a Button always activates it; a mouse keeps selecting the label (owner,
+2026-12-09: "Hmm can we use css no selection but on coarse pointer only?").
 
-Rejected: a system Copy item; suppressing selection on every press-tracked control.
+Rejected: a system Copy item; suppressing selection on every press-tracked
+control other than a Button.
 
 ### DEC-11 — Touch motion roles stay internal until the public set is decided
 

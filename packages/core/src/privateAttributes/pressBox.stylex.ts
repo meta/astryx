@@ -1,14 +1,12 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 /**
  * @file privateAttributes/pressBox.stylex.ts
- * @input A control's box: the non-text part around its input and indicator,
- *   or a Button's whole element, its label included
+ * @input A control's box: the non-text part around its input and indicator
  * @output pressBoxProps, which marks the box, pressBoxAt, which finds the
  *   marked box that a press starts in, and pressBoxesIn, which lists the
  *   marked boxes a surface owns
  * @position Owner module of the private press-box attribute: the only file
- *   that writes its name. Button, CheckboxInput and RadioListItem mark their
- *   boxes.
+ *   that writes its name. CheckboxInput and RadioListItem mark their boxes.
  *   utils/boxHold.ts reads the mark. The press controller and the container
  *   rule give a surface that owns a box the fine-pointer press. No package
  *   entry exports it.

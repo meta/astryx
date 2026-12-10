@@ -90,8 +90,6 @@ import {
 } from '../privateAttributes/press.stylex';
 import {groupEndStyles} from '../privateAttributes/tooltipDescription.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
-import {pressBoxProps} from '../privateAttributes/pressBox.stylex';
-import {registerBoxHold} from '../utils/boxHold';
 import type {ButtonVariantMap} from './index';
 import {
   registerEnglishFallback,
@@ -103,10 +101,49 @@ import {isApplePlatform} from '../utils/isApplePlatform';
 import {cutTextDirection, truncatedTextStyles} from '../utils/textDirection';
 
 registerEnglishFallback(english);
-// A finger held on a Button, its label included, starts no text selection, so
-// the lift still activates it. iOS Safari otherwise selects the label and
-// drops the click.
-registerBoxHold();
+
+// Android Chrome sends no click after a long press: its contextmenu takes the
+// press. Under a coarse primary pointer, a Button prevents that menu and its
+// lift clicks the Button when the browser does not. A long press that an
+// element around the Button handles, such as a context menu's trigger, keeps
+// it.
+let heldButton: HTMLElement | null = null;
+
+function holdWithoutMenu(event: {currentTarget: Element}): void {
+  const button = event.currentTarget as HTMLElement;
+  const view = button.ownerDocument.defaultView;
+  if (view?.matchMedia('(pointer: coarse)').matches !== true) {
+    return;
+  }
+  view.addEventListener(
+    'contextmenu',
+    menu => {
+      if (!menu.defaultPrevented) {
+        menu.preventDefault();
+        heldButton = button;
+      }
+    },
+    {once: true},
+  );
+}
+
+function clickAfterHold(event: {currentTarget: Element}): void {
+  const button = event.currentTarget;
+  if (heldButton !== button) {
+    return;
+  }
+  // A click the browser sends for the lift arrives before this task runs.
+  setTimeout(() => {
+    if (heldButton === button) {
+      heldButton = null;
+      (button as HTMLElement).click();
+    }
+  });
+}
+
+function endHold(): void {
+  heldButton = null;
+}
 
 /**
  * Written by the press controller or a group's tracker while a press is
@@ -131,6 +168,12 @@ const MENU_POPUPS: ReadonlySet<string> = new Set(['true', 'menu', 'listbox']);
  * https://stylexjs.com/docs/learn/styling-ui/defining-styles#pseudo-classes
  */
 const styles = stylex.create({
+  // Under a coarse primary pointer, a finger held on a Button selects none of
+  // its label, so the lift still activates it. A mouse keeps selection.
+  noHoldSelection: {
+    userSelect: {default: null, '@media (pointer: coarse)': 'none'},
+    WebkitUserSelect: {default: null, '@media (pointer: coarse)': 'none'},
+  },
   base: {
     // Kept as a public themeable var (documented in Button.doc.mjs) even though
     // it now defaults to the shared token: removing it would break any theme
@@ -956,6 +999,7 @@ export function Button({
     rowPressLayerStyles.cellOnImage,
     controlPressLayerStyles.control,
     isGroupTracked && styles.trackedOverlay,
+    !renderAsLink && styles.noHoldSelection,
     buttonDisabled && styles.inactive,
     isTrueDisabled && styles.disabled,
     buttonDisabled && styles.ariaDisabled,
@@ -1182,7 +1226,6 @@ export function Button({
           : undefined)}
         {...sharedMergedProps}
         {...pressFeedback}
-        {...(buttonDisabled ? undefined : pressBoxProps)}
         {...groupItemProps}
         {...callerProps}
         {...(isTrueDisabled ? {name: undefined} : null)}
@@ -1199,6 +1242,22 @@ export function Button({
         )}
         onFocus={composeEventHandlers(props.onFocus, cutLabel.onFocus)}
         onBlur={composeEventHandlers(props.onBlur, cutLabel.onBlur)}
+        onContextMenu={composeEventHandlers(
+          callerProps.onContextMenu,
+          holdWithoutMenu,
+        )}
+        onPointerUp={composeEventHandlers(
+          callerProps.onPointerUp,
+          clickAfterHold,
+        )}
+        onPointerCancel={composeEventHandlers(
+          callerProps.onPointerCancel,
+          endHold,
+        )}
+        onClickCapture={composeEventHandlers(
+          callerProps.onClickCapture,
+          endHold,
+        )}
         onClick={handleClick}
         onKeyDown={handleKeyDown}>
         {buttonContent}
