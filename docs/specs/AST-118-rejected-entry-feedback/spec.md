@@ -229,7 +229,10 @@ interface TimeInputEntryError {
   one member of a group holds a rejection, the group's status shows the message
   of the first of them in tree order that FR7 does not leave to its own `error`
   status; each other one sets `aria-invalid` on its input. Tree order is the
-  members' document order. Only a member's own group shows its rejection: a
+  members' document order, read each time a rejection in the group starts,
+  changes its message, or ends; rejected members that change places keep the
+  shown message until then, because InputGroup adds no observer or listener
+  (`component:InputGroup` PR1). Only a member's own group shows its rejection: a
   group around that group shows none of it. A shown status announces itself when
   its message appears or changes, and the field's alert carries only a message
   that no status announces: the message FR7 names where a caller status shows in
@@ -327,10 +330,9 @@ interface TimeInputEntryError {
   invalid state (FR1–FR3).
 - **AR2 — One announcement per rejection.** Each rejection that appears is
   announced once, at the urgency `spec:AST-086` FR5 gives an error (FR5, FR7).
-  One repeat stands: a group's status that newly shows a standing rejection's
-  message announces that change of its message, after an earlier member stops
-  revealing its rejection (FR6, FR10) or after the group's own `error` status
-  with a message ends (FR7).
+  One repeat stands: whenever a group's status newly shows a standing
+  rejection's message, because the message shown before it stops showing, the
+  status announces that change of its message (FR5, FR6, FR7, FR10).
 - **AR3 — Not by color alone.** In a standalone field, a rejection is a visible
   message tied to the control by `aria-describedby`, never only a text color
   (WCAG 2.2 1.4.1, 3.3.1). Where FR7 shows a caller `error` status in its
@@ -457,10 +459,6 @@ says otherwise:
   rejection.
 - FR7 gap: an InputGroup's `warning` or `success` status, or its `error` status
   without a message, stays shown while a grouped member's rejection stands.
-- FR5 gap, outside this fix: the group reads tree order only when a member
-  starts or stops holding a rejection, so two rejected members that change
-  places keep the shown message until then, because InputGroup adds no observer
-  or listener (`component:InputGroup` PR1).
 - AR3 gap (WCAG 2.2 3.3.1), outside this fix: inside an InputGroup, a rejection
   whose message the member's own `error` status with a message replaces (FR7)
   shows no visible message, because a grouped member's own `status` shows
