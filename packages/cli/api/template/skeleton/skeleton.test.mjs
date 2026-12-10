@@ -420,6 +420,35 @@ export default Page;
     ).toBe('<Banner />');
   });
 
+  it('follows callbacks, callees and arguments behind TypeScript assertions, and a page in an optional memo call', () => {
+    expect(
+      skeletonOf(`
+const renderRow = (row) => <Token key={row} />;
+export default React?.memo(function Page() {
+  return (
+    <VStack gap={2}>
+      {rows.map(((row) => <Card key={row} />) satisfies RowRenderer)}
+      {rows.map(renderRow as RowRenderer)}
+      {(renderRow as RowRenderer)(first)}
+      {renderRow!(first)}
+      {Array.from(items, ((item) => <Avatar key={item} />) as Fn)}
+    </VStack>
+  );
+});
+`),
+    ).toBe(
+      [
+        '<VStack gap={2}>',
+        '  <Card />',
+        '  <Token />',
+        '  <Token />',
+        '  <Token />',
+        '  <Avatar />',
+        '</VStack>',
+      ].join('\n'),
+    );
+  });
+
   it('prints a prop written over several lines on one line', () => {
     const skeleton = skeletonOf(`
 export default function Page() {

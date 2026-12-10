@@ -337,15 +337,14 @@ function jsxReader(refs) {
       }
       case 'CallExpression':
       case 'OptionalCallExpression': {
-        const {callee} = node;
+        const callee = unwrapExpression(node.callee);
         const method =
-          (callee.type === 'MemberExpression' ||
-            callee.type === 'OptionalMemberExpression') &&
-          !callee.computed
-            ? callee.property.name
+          callee.type === 'MemberExpression' ||
+          callee.type === 'OptionalMemberExpression'
+            ? propertyName(callee)
             : null;
         if (RENDERING_METHODS.has(method)) {
-          const callback = node.arguments[0];
+          const callback = unwrapExpression(node.arguments[0]);
           if (isFunction(callback)) {
             return returnedValues(callback).flatMap(value =>
               jsxIn(value, path),
@@ -359,11 +358,12 @@ function jsxReader(refs) {
         if (fn) return expand(fn, path);
         // Any other call, such as `Array.from(items, item => <Row />)` or
         // `layer.render(<Card />)`, renders the JSX its arguments carry.
-        return node.arguments.flatMap((/** @type {any} */ arg) =>
-          isFunction(arg)
+        return node.arguments.flatMap((/** @type {any} */ written) => {
+          const arg = unwrapExpression(written);
+          return isFunction(arg)
             ? returnedValues(arg).flatMap(value => jsxIn(value, path))
-            : jsxIn(arg, path),
-        );
+            : jsxIn(arg, path);
+        });
       }
       default:
         return [];
@@ -440,10 +440,17 @@ function containsJsx(node) {
  * @returns {any}
  */
 function wrappedPage(node) {
-  if (node?.type !== 'CallExpression') return null;
+  if (
+    node?.type !== 'CallExpression' &&
+    node?.type !== 'OptionalCallExpression'
+  )
+    return null;
   const callee = unwrapExpression(node.callee);
   const name =
-    callee?.type === 'MemberExpression' ? propertyName(callee) : callee?.name;
+    callee?.type === 'MemberExpression' ||
+    callee?.type === 'OptionalMemberExpression'
+      ? propertyName(callee)
+      : callee?.name;
   if (name !== 'memo' && name !== 'forwardRef') return null;
   const inner = unwrapExpression(node.arguments[0]);
   return isFunction(inner) ? inner : wrappedPage(inner);
