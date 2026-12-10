@@ -40,6 +40,9 @@ interface TestItem extends Record<string, unknown> {
   role: string;
 }
 
+/** A row type without an index signature, as a type alias gives. */
+type PlainRow = {id: string; name: string; role: string};
+
 const testData: TestItem[] = [
   {id: '1', name: 'Alice', role: 'engineer'},
   {id: '2', name: 'Bob', role: 'admin'},
@@ -775,6 +778,16 @@ describe('useTableColumnResize', () => {
           columns: castColumns,
         });
         const baseConfig: UseTableColumnResizeConfig = {columns: castColumns};
+        // An inline column that reads a row without an index signature by
+        // key, as released callers do.
+        const keys: string[] = ['name', 'role'];
+        const byKey = useTableColumnResize<PlainRow>({
+          columns: keys.map(key => ({
+            key,
+            renderCell: row => String(row[key]),
+          })),
+        });
+        expectTypeOf(byKey).toEqualTypeOf<TablePlugin<PlainRow>>();
         const fromBaseConfig: TablePlugin<TestItem> =
           useTableColumnResize(baseConfig);
         expectTypeOf(explicit).toEqualTypeOf<TablePlugin<TestItem>>();

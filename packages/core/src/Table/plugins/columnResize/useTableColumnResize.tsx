@@ -57,8 +57,8 @@ registerEnglishFallback(english);
 // Config Type
 // =============================================================================
 
-// Keeps T from being inferred from the config, so the caller's type argument
-// or the expected result type decides it.
+// The config does not decide T. The caller's type argument or the expected
+// result type decides it.
 type NoInferRow<T> = [T][T extends unknown ? 0 : never];
 
 export interface UseTableColumnResizeConfig<
@@ -111,7 +111,7 @@ export interface UseTableColumnResizeConfig<
    * When not provided, all columns are treated as pixel columns
    * and the global minWidth fallback (50px) is used.
    */
-  columns?: TableColumn<T>[];
+  columns?: TableColumn<T & Record<string, unknown>>[];
 }
 
 // =============================================================================
