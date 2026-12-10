@@ -103,7 +103,10 @@ import {cutTextDirection, truncatedTextStyles} from '../utils/textDirection';
 registerEnglishFallback(english);
 
 // Under a coarse primary pointer, a finger held on a button opens no context
-// menu. Android Chrome otherwise drops the click after its long-press menu.
+// menu, and its lift activates the button. Android Chrome sends no click after
+// a long press, so the lift clicks the button when the browser does not.
+let heldButton: HTMLElement | null = null;
+
 function preventHoldMenu(event: {
   preventDefault: () => void;
   currentTarget: Element;
@@ -111,7 +114,26 @@ function preventHoldMenu(event: {
   const view = event.currentTarget.ownerDocument.defaultView;
   if (view?.matchMedia('(pointer: coarse)').matches === true) {
     event.preventDefault();
+    heldButton = event.currentTarget as HTMLElement;
   }
+}
+
+function clickAfterHold(event: {currentTarget: Element}): void {
+  const button = event.currentTarget;
+  if (heldButton !== button) {
+    return;
+  }
+  // A click the browser sends for the lift arrives before this task runs.
+  setTimeout(() => {
+    if (heldButton === button) {
+      heldButton = null;
+      (button as HTMLElement).click();
+    }
+  });
+}
+
+function endHold(): void {
+  heldButton = null;
 }
 
 /**
@@ -1214,6 +1236,18 @@ export function Button({
         onContextMenu={composeEventHandlers(
           callerProps.onContextMenu,
           preventHoldMenu,
+        )}
+        onPointerUp={composeEventHandlers(
+          callerProps.onPointerUp,
+          clickAfterHold,
+        )}
+        onPointerCancel={composeEventHandlers(
+          callerProps.onPointerCancel,
+          endHold,
+        )}
+        onClickCapture={composeEventHandlers(
+          callerProps.onClickCapture,
+          endHold,
         )}
         onClick={handleClick}
         onKeyDown={handleKeyDown}>
