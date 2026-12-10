@@ -286,6 +286,12 @@ export function defineCommand(
     argSpec ? `${token} ${argSpec}` : token,
     hidden ? {hidden: true} : {},
   );
+  // A word past the documented arguments fails with ERR_INVALID_ARGUMENT.
+  // Commander drops it silently by default, so the run answers a question
+  // the caller did not ask. A group keeps its words: they name a subcommand,
+  // and its own action reports one it does not have.
+  cmd.allowExcessArguments(false);
+  if (parent.parent) parent.allowExcessArguments(true);
   Object.defineProperty(cmd, COMMAND_DOCS, {
     value: {doc, fn},
     configurable: true,
