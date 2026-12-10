@@ -737,9 +737,9 @@ export function ContextMenu({
     [getAnchorBaseRect, showMenu],
   );
 
-  // The headless context menu's open (createContextMenu.tsx). Its anchor is
-  // a fixed box in the factory's own container, at the request's client
-  // point. A key's request, and open() without a point, open at the
+  // The headless context menu's open (createContextMenu.tsx). Its anchor
+  // sits absolutely inside the factory's own container, a fixed box at the
+  // viewport's corner, at the request's client point. A key's request, and open() without a point, open at the
   // element's bottom-left corner, as the trigger's keyboard path does.
   // Focus returns to the element on close.
   const openAttached = useCallback(
