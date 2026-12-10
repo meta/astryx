@@ -620,9 +620,12 @@ page that renders the field.
 ### DEC-7 — The lazy-surface boundary's cost on pages that do not use it
 
 **Reference:** `architecture:component-import-boundaries/DEC-7`
-**Decider:** `PLACEHOLDER-OWNER`, `PLACEHOLDER-DATE`
+**Decider:** `cixzhang`, `2026-12-10 07:57 PT`
 
-> "PLACEHOLDER: the owner's exact words" — Owner decision, PLACEHOLDER-DATE
+> "Ship #14686; approve `utils/lazySurface` as an interim internal module
+> until #14688 moves these surfaces; accept up to +409 B on the five pages
+> listed." — Owner decision, 2026-12-10 07:57 PT (Cindy), the option she
+> chose, on the lazy-surface module and its cost
 
 A surface that loads through `React.lazy` throws its failed import while React
 renders. Without a boundary, the error reaches the root, and React unmounts
