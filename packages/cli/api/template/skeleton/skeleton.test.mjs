@@ -282,6 +282,24 @@ export default function Page() {
     );
   });
 
+  it('finds a page exported by name, reads a page that ends in if/else, and skips a hook call', () => {
+    expect(
+      skeletonOf(`
+function useBanner() {
+  return <Banner />;
+}
+function Page() {
+  if (loading) {
+    return <Spinner />;
+  } else {
+    return <Card>{useBanner()}</Card>;
+  }
+}
+export {Page as default};
+`),
+    ).toBe(['<Spinner />', '<Card />'].join('\n'));
+  });
+
   it('prints a prop written over several lines on one line', () => {
     const skeleton = skeletonOf(`
 export default function Page() {

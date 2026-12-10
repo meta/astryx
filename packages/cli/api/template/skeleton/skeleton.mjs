@@ -298,9 +298,9 @@ function jsxReader(refs) {
           const fn = declaredFunction(callback);
           return fn ? expand(fn, path) : [];
         }
+        if (isHookCall(node)) return [];
         const fn = declaredFunction(callee);
         if (fn) return expand(fn, path);
-        if (isHookCall(node)) return [];
         // Any other call, such as `Array.from(items, item => <Row />)` or
         // `layer.render(<Card />)`, renders the JSX its arguments carry.
         return node.arguments.flatMap((/** @type {any} */ arg) =>
@@ -323,9 +323,21 @@ function jsxReader(refs) {
  * @returns {any}
  */
 function defaultExportFunction(program) {
-  const exported = program.body.find(
+  /** @type {any} */
+  let exported = program.body.find(
     (/** @type {any} */ n) => n.type === 'ExportDefaultDeclaration',
   )?.declaration;
+  // `export {Page as default}` names the page by its local name.
+  if (!exported) {
+    const specifier = program.body
+      .filter((/** @type {any} */ n) => n.type === 'ExportNamedDeclaration')
+      .flatMap((/** @type {any} */ n) => n.specifiers ?? [])
+      .find(
+        (/** @type {any} */ sp) =>
+          (sp.exported?.name ?? sp.exported?.value) === 'default',
+      );
+    exported = specifier?.local ?? null;
+  }
   if (!exported) return null;
   if (exported.type !== 'Identifier') return exported;
   for (const statement of program.body) {
@@ -354,9 +366,13 @@ function defaultExportFunction(program) {
  * @returns {any[]}
  */
 function renderedJsx(fn, jsxIn) {
-  return jsxIn(
-    returnedValue(fn?.type === 'CallExpression' ? fn.arguments[0] : fn),
-  );
+  const page = fn?.type === 'CallExpression' ? fn.arguments[0] : fn;
+  const last = returnedValue(page);
+  // A page that ends in `if`/`else` or `switch` has no top-level return;
+  // then every return it makes is the page.
+  return last == null
+    ? returnedValues(page).flatMap(value => jsxIn(value))
+    : jsxIn(last);
 }
 
 /**
