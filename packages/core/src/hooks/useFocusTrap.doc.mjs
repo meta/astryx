@@ -21,7 +21,7 @@ export const docs = {
     {
       name: 'options.onEscape',
       type: '() => void',
-      description: 'Callback when Escape key is pressed inside the trapped container.',
+      description: 'Called when Escape is pressed anywhere in the document while this trap is the top-most dismissible layer. Nested layers close one per press. Without it, the trap does not take Escape and the press passes to the layer or page beneath.',
       required: false,
     },
   ],
@@ -39,7 +39,7 @@ export const docs = {
   ],
   usage: {
     description:
-      'Traps focus within a container element following the WAI-ARIA dialog focus trap pattern. Listens to focus events on the document and redirects focus back into the container if a Tab from inside it moves focus out. Handles both Tab and Shift+Tab wrapping. A Tab pressed while focus is outside the container is left to the page, so an open non-modal surface never takes over the focus order of the page. When the trap deactivates or unmounts, focus is restored to the element that was focused before activation, unless focus was already moved elsewhere or never entered the trap (so popups that keep focus on their trigger, like comboboxes, are unaffected). Mouse clicks outside the container are not intercepted; use a light-dismiss handler for that.',
+      'Traps focus within a container element following the WAI-ARIA dialog focus trap pattern. Listens to focus events on the document and redirects focus back into the container if a Tab from inside it moves focus out. Handles both Tab and Shift+Tab wrapping. A Tab pressed while focus is outside the container is left to the page, so an open non-modal surface never takes over the focus order of the page. When the trap deactivates or unmounts, focus is restored to the element that was focused before activation, unless focus was already moved elsewhere or never entered the trap (so popups that keep focus on their trigger, like comboboxes, are unaffected). Mouse clicks outside the container are not intercepted; use a light-dismiss handler for that. `hasActiveFocusTrapEscape()` is deprecated: it says whether an Escape-dismissible focus trap is active, but Escape now goes through one shared layer stack, so a layer that needs the same ordering should pass onEscape instead of asking.',
     bestPractices: [
       { guidance: true, description: 'Call focusFirst() when opening a dialog/modal to move focus into the trapped region.' },
       { guidance: true, description: 'Provide an onEscape callback to close the dialog when Escape is pressed.' },
@@ -47,7 +47,7 @@ export const docs = {
       { guidance: false, description: 'Use on non-modal content like tooltips or dropdowns; those need light-dismiss, not focus trapping.' },
     ],
   },
-  relatedComponents: ['Dialog', 'DatePicker'],
+  relatedComponents: ['Dialog', 'DateInput'],
   relatedHooks: ['useListFocus', 'useScrollLock'],
   importPath: '@astryxdesign/core/hooks',
   category: 'focus',
@@ -60,7 +60,7 @@ export const docsDense = {
   paramDescriptions: {
     options: 'config for focus trap.',
     'options.isActive': 'whether focus trap currently active.',
-    'options.onEscape': 'callback when Escape key pressed inside trapped container.',
+    'options.onEscape': 'called when Escape pressed anywhere in document while this trap is top-most dismissible layer; nested layers close one per press. Omit → trap does not take Escape.',
   },
   returnDescriptions: {
     containerRef: 'ref to attach to container element that should trap focus.',
@@ -68,7 +68,7 @@ export const docsDense = {
   },
   usage: {
     description:
-      'Traps focus within container element following WAI-ARIA dialog focus trap pattern. Listens to document focus events + redirects focus back into container if a Tab from inside moves focus out. Handles both Tab + Shift+Tab wrapping. Tab pressed while focus outside container left to the page. On deactivate/unmount, restores focus to the element focused before activation unless focus already moved elsewhere or never entered the trap. Mouse clicks outside container not intercepted; use light-dismiss handler for that.',
+      'Traps focus within container element following WAI-ARIA dialog focus trap pattern. Listens to document focus events + redirects focus back into container if a Tab from inside moves focus out. Handles both Tab + Shift+Tab wrapping. Tab pressed while focus outside container left to the page. On deactivate/unmount, restores focus to the element focused before activation unless focus already moved elsewhere or never entered the trap. Mouse clicks outside container not intercepted; use light-dismiss handler for that. `hasActiveFocusTrapEscape()` deprecated: Escape goes through one shared layer stack; pass onEscape instead of asking.',
     bestPractices: [
       { guidance: true, description: 'Call focusFirst() when opening dialog/modal to move focus into trapped region.' },
       { guidance: true, description: 'Provide onEscape callback to close dialog when Escape pressed.' },

@@ -84,7 +84,7 @@ export const docs = {
 //   <=768  nav collapses to MobileNav   (mobileNav "md")
 const isNarrow = useMediaQuery('(max-width: 1024px)');
 
-<AppShell sideNav={<SideNav />} mobileNav={{breakpoint: 'md'}}>
+<AppShell sideNav={<SideNav><SideNavItem label="Rows" href="/rows" /></SideNav>} mobileNav={{breakpoint: 'md'}}>
   <Layout
     content={<LayoutContent>{/* rows */}</LayoutContent>}
     end={isNarrow ? undefined : <LayoutPanel width={380} hasDivider />}
@@ -109,14 +109,16 @@ const isNarrow = useMediaQuery('(max-width: 1024px)');
           type: 'code',
           lang: 'tsx',
           label: 'Reflowing stat row versus a fixed week row',
-          code: `// Reflows: 4 columns on desktop, 3 in a 768px-wide grid, 1 on a phone.
+          code: `type Stat = {id: string; label: string; value: string};
+
+// Reflows: 4 columns on desktop, 3 in a 768px-wide grid, 1 on a phone.
 <Grid columns={{minWidth: 240, max: 4}} gap={3}>
-  {stats.map(stat => <StatCard key={stat.id} {...stat} />)}
+  {stats.map((stat: Stat) => <StatCard key={stat.id} {...stat} />)}
 </Grid>
 
 // Fixed: exactly 7 columns at every width (a number never reflows).
 <Grid columns={7} gap={1}>
-  {days.map(day => <DayCell key={day} day={day} />)}
+  {days.map((day: string) => <DayCell key={day} day={day} />)}
 </Grid>`,
         },
         {

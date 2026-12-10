@@ -69,4 +69,33 @@ export const docs = {
       default: 'false',
     },
   ],
+
+  components: [
+    {
+      name: 'WeightedIconSprite',
+      displayName: 'Weighted Icon Sprite',
+      description:
+        'Renders the drawings of each listed icon once, as hidden `<symbol>` elements, for the WeightedSVGIcon instances that pass `sprite`. Render it once per page, before or after the icons. Each symbol id is `weightedIconSymbolId(icon)`.',
+      props: [
+        {
+          name: 'icons',
+          type: 'readonly WeightedIconDef[]',
+          description:
+            'Every icon the page draws with `sprite`. An icon missing from the list draws nothing in sprite mode.',
+          required: true,
+        },
+      ],
+    },
+  ],
+
+  examples: [
+    {
+      label: 'Sprite mode',
+      code: `<>
+  <WeightedIconSprite icons={[heartWeightedIcon, starWeightedIcon]} />
+  <WeightedSVGIcon icon={heartWeightedIcon} sprite />
+  <WeightedSVGIcon icon={starWeightedIcon} sprite />
+</>`,
+    },
+  ],
 };

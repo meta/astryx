@@ -117,7 +117,7 @@ describe('swizzle proof samples', () => {
     };
     const real = await docOf(workspacePackages(), target);
     expect(missingSample(target, real, {samples: {}})).toContain(
-      'required prop(s) data, idKey, isItemExpandable, loadChildren, loadingLabel, errorLabel, retryLabel',
+      'required prop(s) config.data, config.idKey, config.isItemExpandable, config.loadChildren, config.loadingLabel, config.errorLabel, config.retryLabel',
     );
   });
 
