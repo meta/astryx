@@ -37,6 +37,7 @@ verified_by:
     "packages/core/src/gestures/contextRequest.ts",
     "packages/core/src/gestures/tapWobble.ts",
     "packages/core/src/hooks/usePager.ts",
+    "packages/core/src/motion/morphPath.ts",
     "packages/core/src/motion/rectMorph.ts",
     "packages/core/src/motion/uikit/segmented.ts",
     "packages/core/src/motion/uikit/slider.ts",

@@ -7,8 +7,7 @@
  *   them
  * @output Checks that the morph's curves put an element on its path's rect
  *   every frame. Checks that each presentation's model (popover, lifted
- *   preview, zoom, sub-menu parent card) is the same rect at every progress,
- *   within 0.5 px
+ *   preview, zoom) is the same rect at every progress, within 0.5 px
  * @position Testing; the rect morph's player has its own tests
  */
 
