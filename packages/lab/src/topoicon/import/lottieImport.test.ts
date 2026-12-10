@@ -14,7 +14,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 
-import {compile, controls, sample, type LottieAnimation} from './lottieImport';
+import {
+  compile,
+  controls,
+  sample,
+  type LottieAnimation,
+  type LottieShape,
+} from './lottieImport';
 
 const FIX = path.join(__dirname, '..', '__fixtures__', 'lottie');
 // Fixture JSON is untyped; the tests read nested fields directly.
@@ -211,6 +217,84 @@ describe('Lottie import', () => {
       stops.length > 0 && stops.every(v => v >= 0 && v <= 100),
       'no keyframe outside 0-100%',
     ).toBe(true);
+  });
+
+  it('skips hidden and non-shape layers and reports each skip', () => {
+    // On a fill, `r` is the fill rule, not a rotation: 2 is even-odd.
+    const evenOddFill = {
+      ty: 'fl',
+      r: 2,
+      c: {a: 0, k: [0, 0, 0, 1]},
+      o: {a: 0, k: 100},
+    } as unknown as LottieShape;
+    const rect: LottieShape = {
+      ty: 'gr',
+      it: [
+        {
+          ty: 'rc',
+          s: {a: 0, k: [10, 10]},
+          p: {a: 0, k: [12, 12]},
+          r: {a: 0, k: 0},
+        },
+        {ty: 'fl', c: {a: 0, k: [0, 0, 0, 1]}, o: {a: 0, k: 100}},
+        {ty: 'tr'},
+      ],
+    };
+    const json: LottieAnimation = {
+      fr: 30,
+      ip: 0,
+      op: 10,
+      w: 24,
+      h: 24,
+      layers: [
+        {ty: 1, nm: 'solid', ks: {}},
+        {ty: 13, nm: 'camera'},
+        {ty: 6, nm: 'audio'},
+        {ty: 4, nm: 'hidden', hd: true, ks: {}, shapes: [rect]},
+        {
+          ty: 4,
+          nm: 'shown',
+          ef: [{ty: 5}],
+          bm: 3,
+          ks: {},
+          shapes: [
+            {...rect, hd: true, nm: 'hiddenShape'},
+            {
+              ty: 'gr',
+              it: [
+                {ty: 'el', s: {a: 0, k: [8, 8]}, p: {a: 0, k: [12, 12]}},
+                evenOddFill,
+                {
+                  ty: 'st',
+                  d: [{n: 'd', v: {a: 0, k: 2}}],
+                  c: {a: 0, k: [0, 0, 0, 1]},
+                  o: {a: 0, k: 100},
+                  w: {a: 0, k: 2},
+                },
+                {ty: 'tr'},
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const out = compile(json, {name: 'x'});
+    const features = out.report.unsupported.map(u => u.feature);
+    for (const f of [
+      'solid layer',
+      'camera layer',
+      'audio layer',
+      'hidden layer',
+      'hidden shape',
+      'layer effects',
+      'blend mode',
+      'stroke dashes',
+    ]) {
+      expect(features, f).toContain(f);
+    }
+    // The hidden layer and the hidden shape draw nothing: one ellipse is left.
+    expect(out.svg.match(/<path /g)?.length).toBe(1);
+    expect(out.svg + out.css).toContain('fill-rule:evenodd');
   });
 
   it('unsupported features are reported with their handling', () => {
