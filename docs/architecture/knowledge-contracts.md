@@ -549,7 +549,7 @@ the rest:
   component's page may instead show a `kind: 'setup'` doc example, as code; a
   hook needs a live example (INV28). The docsite generator records what each
   page shows, and CI fails the pull request when a new export has no docs entry
-  or no example there (DEC-25). An export under a new name for a
+  or no example there (DEC-26). An export under a new name for a
   declaration the base already exported is not new. A public component or hook
   that already has no example is a docs gap (DEC-16). INV34 limit: the check
   reads the entries whose target is an object with a `source` naming a `.ts` or
@@ -1039,10 +1039,12 @@ this flow passes the historical review benchmark and is enforced on pull request
   mutation, and an ungated head never acquires a gate from review state alone.
   For an author whose live repository permission is write or admin, the
   review app named in the `REVIEW_APP` repository variable also satisfies the
-  engineering gate under DEC-11. Only that app's latest `APPROVED`,
+  engineering gate under DEC-11 outside React Native lab (DEC-25). Only that app's latest `APPROVED`,
   `CHANGES_REQUESTED`, or `DISMISSED` review that counts for the current head
   under the same rule counts. Both workflows read the author's permission at every evaluation
-  and publish the status with their own Actions token.
+  and publish the status with their own Actions token. The direct reconciler
+  also reads the pull request's changed files, and a list it cannot read in full
+  leaves the app's reviews without effect.
 
 ## Deciding specs
 
@@ -1246,6 +1248,8 @@ unset `REVIEW_APP`, an unreadable permission, or any lower permission leaves the
 app's reviews without effect. The status is published by the workflow's own
 identity, never by a person's account.
 
+In React Native lab (DEC-25), only an ENGOWNER approval clears the gate.
+
 Rejected: counting any app approval on the pull request, because an approval of
 an earlier head or one followed by a request for changes would keep the gate
 clear.
@@ -1407,7 +1411,7 @@ component-doc examples: it reports missing and non-conforming examples and never
 gates a merge or release (owner decision, 2026-09-30). A new public component or
 hook export from Core or Lab is the one exception: CI fails the pull request that adds it without
 an example, within INV34's limit, and review covers what the limit leaves out
-(INV34, DEC-25).
+(INV34, DEC-26).
 
 Rejected: an example that renders a component which calls the hook internally,
 because the reader never sees the hook wired.
@@ -1501,9 +1505,38 @@ caller rule is restated when its record next changes.
 
 Rejected: a caller rule that works around a limit Astryx has.
 
-### DEC-25 — New components and hooks ship with docsite examples
+### DEC-25 — React Native lab: an engineering owner's lab-only pull request needs no owner decision
 
 **Reference:** `architecture:knowledge-contracts/DEC-25`
+**Decider:** `imdreamrunner`, `2026-12-09`
+
+React Native lab is `packages/react-native/` and `packages/react-native-expo/`
+while their `package.json` carries `"astryx": {"canaryOnly": true}`
+(`spec:AST-033/FR4`): a lab space beside `packages/lab/`. The review gate reads
+it from the two folders.
+
+A pull request whose author is listed in `.github/ENGOWNERS`, and whose every
+changed path is in React Native lab, beside any Changesets and draft records,
+needs no owner decision (INV4) for the lab's behavior or API.
+
+Every other author's pull request that changes a path in React Native lab, a
+bot's included, follows the normal owner rules and is code-gated whatever it
+changes. Only an engineering owner's approval of the exact head clears its code
+gate; the review app's approval does not, since DEC-11 applies outside React
+Native lab. For a write-access author, the review app's approval does not start
+its heavy suites either, since they follow the review gate (`spec:AST-030`
+FR20); a maintainer-admitted fork keeps FR20's route, which starts the suites
+only and clears no gate.
+
+A current record that any of these pull requests changes still takes an
+engineering owner's `/approve-spec` at the head (DEC-14). The pull request that
+removes a package's canary-only metadata takes it out of React Native lab,
+removes its folder from the review gate's list, and follows the normal owner
+rules.
+
+### DEC-26 — New components and hooks ship with docsite examples
+
+**Reference:** `architecture:knowledge-contracts/DEC-26`
 **Decider:** `cixzhang`, `2026-12-08 14:42 PT`
 
 The owner said: "can we make sure all new components and hooks get examples
@@ -1535,6 +1568,7 @@ an example, because the direction names new components and hooks.
 | DEC-14                            | `.github/scripts/spec-owner-reconcile.test.mjs`, `.github/scripts/spec-owner-decision.test.mjs`, `.github/scripts/spec-owner-workflow.test.mjs`, and `.github/scripts/knowledge-paths.test.mjs`                          | A non-spec commit, base merge, rebase, or status flip resets approval; changed spec text or a new spec path keeps it; a command naming other spec content, a reaction, a non-owner act, or an author review approves; `review-required` succeeds while spec approval is missing or before the spec decision is published; a revoke or request for changes naming other spec content is ignored; a missing approval reports failure; an evaluation leaves its head without a terminal state; or a current record `check:knowledge` discovers, or an owner-gated Markdown file with no authority of its own, changes without an owner |
 | DEC-14 (design owner's own PR)    | `.github/scripts/spec-owner-reconcile.test.mjs` "accepts a DESIGNOWNER author's own /approve-spec on a design record"; the accessibility-requirement and deprecation limit has no gate check (the Current gap in DEC-14) | A DESIGNOWNER author's own `/approve-spec` does not approve a current design record on their own pull request; the accessibility-requirement and deprecation limit has no failure signal because the gate does not check it (Current gap)                                                                                                                                                                                                                                                                                                                                                                                           |
 | DEC-11                            | `.github/scripts/review-signal-decision.test.mjs`, `.github/scripts/review-clear-workflow.test.mjs`, and `.github/scripts/review-signal-workflow.test.mjs`                                                               | An app approval clears a read-only or fork author or an earlier head; a later app request for changes or dismissal leaves the gate clear; an app approval overrides an ENGOWNER request for changes; or an unset app or unreadable permission clears the gate                                                                                                                                                                                                                                                                                                                                                                       |
+| DEC-25                            | `.github/scripts/review-signal-decision.test.mjs`, `review-signal-workflow.test.mjs`, `review-clear-workflow.test.mjs` and `ci-review-pass.test.mjs`; review of owner, mixed-path and non-owner cases                    | The review app clears a non-owner's pull request in React Native lab (a write-access author's, a mixed-path one, or one whose file list cannot be read) or starts a write-access non-owner's heavy suites there, a non-owner's change in React Native lab (a design owner's low-risk one or a bot's included) is not code-gated, an engineering owner's approval does not clear it, or a reviewer asks for an owner decision on an engineering owner's lab-only pull request there or skips it on a mixed one                                                                                                                       |
 
 | Invariant            | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Failure signal                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1548,7 +1582,7 @@ an example, because the direction names new components and hooks.
 | INV31, DEC-18        | `scripts/check-knowledge.test.mjs` "approval line history"; `pnpm check:knowledge --base <base>` lists each changed approval line with its original decider; review and merge tooling outside the repository require that decider's exact-head approval (the INV31 enforcement gap below)                                                                                                                                                                        | A pull request that changes or removes an existing Decider or `approved_by` line is approved or merged without the original decider's exact-head approval, or a pull request that only adds a decision or an approver is held                                                                                                                                                                                                                                   |
 | INV32, DEC-20        | `scripts/lib/knowledge-status-phrases.test.mjs`; `pnpm check:knowledge` warns on each build-status or sequencing phrase in a spec or architecture record and does not fail (DEC-20); review of each changed record against rubric item R7 in `docs/contributing/spec-writing.md`, reported under `## Writing rubric results`                                                                                                                                     | A changed record states build status or work order outside a requirement gap or one status line, with no R7 finding; or a requirement gap in the `<FR or INV id> gap:` form, a single status line, or a template-required lifecycle field is reported as an R7 finding                                                                                                                                                                                          |
 | INV33, DEC-21        | `.github/scripts/api-tagalong.test.mjs`                                                                                                                                                                                                                                                                                                                                                                                                                          | An added or changed row whose component is outside the title scope and the `Components:` line, not named in a code span or the `Components:` line under `## Scope`, and not decided by a current record, is not listed as a tag-along; an in-scope, named, removed, or decided row is listed as a tag-along; a decided row outside the scope is missing from the summary; a row matches another package's components; or an unreadable API changes file exits 0 |
-| INV34, DEC-25        | `scripts/check-new-export-examples.test.mjs`, `scripts/lib/public-exports.test.mjs`, `apps/docsite/src/__tests__/example-index.test.ts` (the docsite generator's example index matches what each page shows), and the CI step that runs `node scripts/check-new-export-examples.mjs --base <base> --index <index>` after the generator; review of the exports INV34's limit leaves out                                                                           | A pull request that adds a public component or hook export to Core or Lab with no docs entry or no example on its docsite page passes, or a pull request fails for a component or hook the base already exported                                                                                                                                                                                                                                                |
+| INV34, DEC-26        | `scripts/check-new-export-examples.test.mjs`, `scripts/lib/public-exports.test.mjs`, `apps/docsite/src/__tests__/example-index.test.ts` (the docsite generator's example index matches what each page shows), and the CI step that runs `node scripts/check-new-export-examples.mjs --base <base> --index <index>` after the generator; review of the exports INV34's limit leaves out                                                                           | A pull request that adds a public component or hook export to Core or Lab with no docs entry or no example on its docsite page passes, or a pull request fails for a component or hook the base already exported                                                                                                                                                                                                                                                |
 | DEC-15               | `.github/scripts/knowledge-paths.test.mjs`, `.github/scripts/change-scope.test.mjs`, `scripts/check-knowledge.test.mjs`, `scripts/specs-for-file.test.mjs`, and `pnpm check:knowledge`                                                                                                                                                                                                                                                                           | A component or module record outside `docs/specs/components/<ComponentRoot>/`, a `*.spec.md` left in a component package's source tree or beside a Swift view, a record matched to the wrong package when two share a root, a record whose component root no registered package's source tree has, a platform record whose id or `platform_of` does not match its path, or a platform record change that skips the spec-owner gate                              |
 
 Evidence placement is enforced by contributors and reviewers. The local

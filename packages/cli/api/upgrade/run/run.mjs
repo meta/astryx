@@ -56,7 +56,10 @@ import {
   logCliBehindCore,
 } from '../status/status.mjs';
 import {semverGte} from '../../../foundation/env/semver.mjs';
-import {getCliInvocation} from '../../../foundation/env/package-manager.mjs';
+import {
+  getCliInvocation,
+  quoteCommandArgument,
+} from '../../../foundation/env/package-manager.mjs';
 import {isOutsideProject} from '../../../foundation/env/project-scope.mjs';
 import {ERROR_CODES} from '../../../foundation/response/error-codes.mjs';
 import {AstryxError} from '../../error.mjs';
@@ -709,6 +712,20 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
   // repair a config the strict loader would otherwise reject. Manual-migration
   // and regeneration outcomes they report are collected, not counted as errors.
   const initialOutcomes = withCodemodOutcomes(versionManifests, cwd);
+  // This run's own --from keeps a skipped optional codemod inside the range.
+  const optionalCommand = (/** @type {string} */ name) =>
+    [
+      getCliInvocation(),
+      'upgrade',
+      '--from',
+      quoteCommandArgument(currentVersion),
+      ...(options.force ? ['--force'] : []),
+      '--codemod',
+      quoteCommandArgument(name),
+      '--path',
+      quoteCommandArgument(path.relative(origin ?? cwd, path_) || '.'),
+      '--apply',
+    ].join(' ');
   const codemodResult = await runCoreCodemods(
     initialOutcomes.versionManifests,
     {
@@ -720,6 +737,7 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
       protection,
       coversTarget: !cliBehindCore,
       outcomes: initialOutcomes.outcomes,
+      optionalCommand,
     },
   );
   const coreResult =
@@ -935,7 +953,22 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
   }
 
   if (totalTransforms === 0 && totalOptional === 0) {
-    const msg = `Codemod "${options.codemod}" not found. Use --list to see available codemods.`;
+    const excluded = [
+      ...versionManifests.flatMap(({transforms}) =>
+        transforms.map(t => t.name),
+      ),
+      ...integrationVersionGroups.flatMap(({codemods}) =>
+        codemods.map(c => c.id),
+      ),
+    ].filter(
+      name =>
+        (!options.codemod || name === options.codemod) &&
+        skipCodemods.has(name),
+    );
+    const msg =
+      excluded.length > 0
+        ? `--skip-codemod excludes every codemod this run selects: ${[...new Set(excluded)].join(', ')}. Nothing is left to run.`
+        : `Codemod "${options.codemod}" not found. Use --list to see available codemods.`;
     logger.error(msg);
     logger.log('Aborted\n');
     throw new AstryxError(msg, undefined, ERROR_CODES.ERR_UNKNOWN_CODEMOD);

@@ -442,6 +442,21 @@ function registryExternalDependencySpecs() {
 
 // ── 1. Package Registry ────────────────────────────────────────────────
 
+/**
+ * The peers a package.json marks optional in `peerDependenciesMeta`, with
+ * their ranges. npm never installs them, so an install step names them.
+ * @param {{peerDependencies?: Record<string, string>, peerDependenciesMeta?: Record<string, {optional?: boolean}>}} manifest
+ * @returns {Record<string, string>}
+ */
+function optionalPeers(manifest) {
+  const meta = manifest.peerDependenciesMeta ?? {};
+  return Object.fromEntries(
+    Object.entries(manifest.peerDependencies ?? {}).filter(
+      ([name]) => meta[name]?.optional === true,
+    ),
+  );
+}
+
 function generatePackageRegistry() {
   console.log('Generating package registry...');
 
@@ -500,6 +515,10 @@ function generatePackageRegistry() {
         canaryOnly,
         packageExports: raw.exports ?? null,
         peerDependencies: raw.peerDependencies ?? {},
+        optionalPeerDependencies: optionalPeers(raw),
+        hasComponentSubpaths: Object.keys(raw.exports ?? {}).some(key =>
+          /^\.\/[A-Z]/.test(key),
+        ),
         hasReadme,
         hasChangelog,
         readme,
@@ -527,6 +546,10 @@ export interface PackageMeta {
   packagePath: string;
   canaryOnly: boolean;
   peerDependencies: Record<string, string>;
+  /** Peers \`peerDependenciesMeta\` marks optional: npm does not install them. */
+  optionalPeerDependencies: Record<string, string>;
+  /** Whether the exports map has a subpath per component (\`<pkg>/Button\`). */
+  hasComponentSubpaths: boolean;
   hasReadme: boolean;
   hasChangelog: boolean;
 }

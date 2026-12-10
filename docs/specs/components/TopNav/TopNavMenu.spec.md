@@ -72,8 +72,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 - **Motion under reduced motion.** The drawer group's height, the bar and
   drawer chevrons' rotation, the trigger's background and text color, and each
   bar item's background color still animate when reduced motion is requested;
-  `design:reduced-motion` DR1–DR3 allow no animated property for a fine pointer
-  and only a short opacity change for touch.
+  `design:reduced-motion` DR1 and DR2 allow only a short opacity change, under every pointer.
 - **The drawer trigger drops the ref.** In `drawer` mode the disclosure button
   receives the caller's other DOM props but not `ref`.
   `architecture:public-component-api` INV8 has the ref reach the element the
