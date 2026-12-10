@@ -10,13 +10,13 @@ const {
   classifyReviewSignalPaths,
   composeReviewGate,
   hasWritePermission,
-  isEngineeringOwnerOnlyPath,
-  needsEngineeringOwner,
+  isReactNativeLabPath,
   normalizeReviewApp,
   readCodeGate,
   readHeadPushedAt,
   readSpecGate,
   resolveReviewApprovals,
+  touchesReactNativeLab,
   TRAINER_WAITING_TEXT,
   needsTrainerPass,
   ownerRemovedLabelAtHead,
@@ -468,14 +468,14 @@ describe('review-app approval for write-access authors', () => {
   });
 });
 
-describe('changes only an engineering owner clears', () => {
-  it('names the two React Native packages and nothing else', () => {
+describe('React Native lab: only an engineering owner clears a change', () => {
+  it("names React Native lab's two folders and nothing else", () => {
     for (const filePath of [
       'packages/react-native/package.json',
       'packages/react-native/src/Button/Button.tsx',
       'packages/react-native-expo/app.plugin.js',
     ]) {
-      expect(isEngineeringOwnerOnlyPath(filePath)).toBe(true);
+      expect(isReactNativeLabPath(filePath)).toBe(true);
     }
     for (const filePath of [
       'packages/react-native-maps/package.json',
@@ -484,22 +484,22 @@ describe('changes only an engineering owner clears', () => {
       'apps/react-native/App.tsx',
       'docs/specs/AST-112-react-native-foundation/spec.md',
     ]) {
-      expect(isEngineeringOwnerOnlyPath(filePath)).toBe(false);
+      expect(isReactNativeLabPath(filePath)).toBe(false);
     }
   });
 
-  it('reads a mixed-path pull request as needing an engineering owner', () => {
+  it('reads a mixed-path pull request as a change in React Native lab', () => {
     expect(
-      needsEngineeringOwner([
+      touchesReactNativeLab([
         'packages/core/src/Button/Button.tsx',
         'packages/react-native/src/Button/Button.tsx',
       ]),
     ).toBe(true);
-    expect(needsEngineeringOwner(['README.md', undefined])).toBe(false);
-    expect(needsEngineeringOwner([])).toBe(false);
+    expect(touchesReactNativeLab(['README.md', undefined])).toBe(false);
+    expect(touchesReactNativeLab([])).toBe(false);
   });
 
-  it('reads both sides of a rename out of a React Native package', () => {
+  it('reads both sides of a rename out of React Native lab', () => {
     const {paths} = classifyReviewSignalPaths([
       {
         filename: 'packages/core/src/Toast/Toast.tsx',
@@ -507,7 +507,7 @@ describe('changes only an engineering owner clears', () => {
         status: 'renamed',
       },
     ]);
-    expect(needsEngineeringOwner(paths)).toBe(true);
+    expect(touchesReactNativeLab(paths)).toBe(true);
   });
 
   it("gives the review app's approval no effect", () => {

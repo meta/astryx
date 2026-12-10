@@ -585,7 +585,7 @@ describe('review-clear review-app approval for write-access authors', () => {
   });
 });
 
-describe('review-clear: only an engineering owner clears a React Native change', () => {
+describe('review-clear: only an engineering owner clears a change in React Native lab', () => {
   const statusesOf = calls =>
     calls.filter(call => call?.type === 'status').map(call => call.input);
   const nativeFile = {
@@ -616,7 +616,7 @@ describe('review-clear: only an engineering owner clears a React Native change',
     expect(mutations(h.calls)).toEqual([]);
   });
 
-  it('reads a rename out of a React Native package as a change there', async () => {
+  it('reads a rename out of React Native lab as a change there', async () => {
     const h = harness([appReview('APPROVED')], {
       reviewApp: APP,
       files: [
@@ -677,7 +677,7 @@ describe('review-clear: only an engineering owner clears a React Native change',
     );
   });
 
-  it('restores an app-cleared gate once the pull request changes a React Native package', async () => {
+  it('restores an app-cleared gate once the pull request changes React Native lab', async () => {
     const h = harness([appReview('APPROVED')], {
       reviewApp: APP,
       files: [nativeFile],

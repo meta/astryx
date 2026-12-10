@@ -12,9 +12,9 @@
  * passes the heavy turn (`heavyReviewPasses`): the spec half of the review
  * gate passes, and an engineering owner or the review app approved that exact
  * head. The app's approval counts for a write-access author and for a fork a
- * maintainer admitted with `ci:run`. On a React Native change by a write-access
- * author who is not an engineering owner, only an engineering owner's approval
- * starts them, as only it clears that author's gate.
+ * maintainer admitted with `ci:run`. In React Native lab, a write-access author
+ * who is not an engineering owner needs an engineering owner's approval to
+ * start them, as only it clears that author's gate there.
  * The heavy turn clears no gate: merging reads `review-required` (DEC-11,
  * unchanged). Then the deferred run is run again
  * in full, and a later attempt runs every suite. merge-guard's pre-merge
@@ -194,10 +194,10 @@ function isEngineeringOwner(pull, engOwners) {
 const LISTED_FILES_LIMIT = 3000;
 
 /**
- * Whether a pull request changes a path that only an engineering owner's
- * approval clears (`needsEngineeringOwner`). A file list that cannot be read
- * in full counts as such a change, so the review app's verdict never counts on
- * a list it cannot see.
+ * Whether a pull request changes a path in React Native lab
+ * (`touchesReactNativeLab`). A file list that cannot be read in full counts as
+ * such a change, so the review app's verdict never counts on a list it cannot
+ * see.
  * @param {{
  *   github: any,
  *   owner: string,
@@ -205,12 +205,7 @@ const LISTED_FILES_LIMIT = 3000;
  *   pull: {number: number, changed_files?: number},
  * }} input
  */
-export async function changesEngineeringOwnerOnlyPaths({
-  github,
-  owner,
-  repo,
-  pull,
-}) {
+export async function changesReactNativeLab({github, owner, repo, pull}) {
   try {
     const files = await github.paginate(github.rest.pulls.listFiles, {
       owner,
@@ -224,7 +219,7 @@ export async function changesEngineeringOwnerOnlyPaths({
         files.length !== pull.changed_files)
     )
       return true;
-    return reviewDecision.needsEngineeringOwner(
+    return reviewDecision.touchesReactNativeLab(
       files.flatMap(file => [file.filename, file.previous_filename]),
     );
   } catch {
@@ -282,7 +277,7 @@ export async function reviewPasses({
   const engineeringOwnerOnly =
     authorHasWrite &&
     !isEngineeringOwner(pull, engOwners) &&
-    (await changesEngineeringOwnerOnlyPaths({github, owner, repo, pull}));
+    (await changesReactNativeLab({github, owner, repo, pull}));
   return reviewDecision.resolveReviewApprovals({
     reviews,
     headSha: sha,
@@ -356,9 +351,9 @@ export function reviewAppOn(value) {
  * `review-required`. The spec half of the review gate passes at the head, and a
  * review of that exact head approves the code: an engineering owner, or the
  * review app's latest verdict when the author has write access or the pull
- * request comes from a fork a maintainer admitted with `ci:run`, except on a
- * React Native change by a write-access author who is not an engineering
- * owner. The workflow
+ * request comes from a fork a maintainer admitted with `ci:run`, except in
+ * React Native lab for a write-access author who is not an engineering owner.
+ * The workflow
  * token cannot see a reader's access (a private organization member shows as
  * a contributor), so the maintainer's label is the access signal. The author's
  * own review never counts.
@@ -429,13 +424,13 @@ export async function heavyReviewPasses({
       });
   }
   // For a write-access author the app's verdict stands in for the code gate,
-  // so on a React Native change it counts only when the author is an
-  // engineering owner. An admitted fork keeps the app's route: it starts the
+  // so in React Native lab it counts only when the author is an engineering
+  // owner. An admitted fork keeps the app's route: it starts the
   // suites and clears no gate.
   const engineeringOwnerOnly =
     authorHasWrite &&
     !isEngineeringOwner(pull, engOwners) &&
-    (await changesEngineeringOwnerOnlyPaths({github, owner, repo, pull}));
+    (await changesReactNativeLab({github, owner, repo, pull}));
   const headPushedAt = await reviewDecision.readHeadPushedAt({
     github,
     owner,
@@ -453,7 +448,7 @@ export async function heavyReviewPasses({
     engineeringOwnerOnly,
   }).codeApproved;
   const appVerdict = engineeringOwnerOnly
-    ? "the review app's verdict does not count on a React Native change"
+    ? "the review app's verdict does not count in React Native lab for this author"
     : `the review app's verdict ${appCounts ? 'counts' : 'does not count'} for this author`;
   onReason(
     approved

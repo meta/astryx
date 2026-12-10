@@ -735,7 +735,7 @@ describe('review-signal review-app approval for write-access authors', () => {
   });
 });
 
-describe('review-signal: only an engineering owner clears a React Native change', () => {
+describe('review-signal: only an engineering owner clears a change in React Native lab', () => {
   const APP = 'review-app[bot]';
   const appApproval = {
     user: {login: APP, type: 'Bot'},
@@ -783,7 +783,7 @@ describe('review-signal: only an engineering owner clears a React Native change'
     expect(gateStatus(mutations)).toEqual([
       {
         state: 'pending',
-        description: expect.stringContaining('React Native package'),
+        description: expect.stringContaining('React Native lab'),
       },
     ]);
   });
@@ -798,7 +798,7 @@ describe('review-signal: only an engineering owner clears a React Native change'
     expect(gateStatus(mutations)).toEqual([
       {
         state: 'pending',
-        description: 'Waiting on code review: React Native package',
+        description: 'Waiting on code review: React Native lab',
       },
     ]);
   });
@@ -831,7 +831,7 @@ describe('review-signal: only an engineering owner clears a React Native change'
       {
         state: 'pending',
         description:
-          'Waiting on code review: public API surface change, React Native package',
+          'Waiting on code review: public API surface change, React Native lab',
       },
     ]);
     expect(mutations.removeLabel).not.toHaveBeenCalledWith(

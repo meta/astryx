@@ -10,7 +10,7 @@
 # gate for a head that review-signal did not mark as code-gated.
 #
 # Entitled approvals: any ENGOWNER, or — only when the PR author has write or
-# admin permission and the PR changes nothing in the React Native packages —
+# admin permission and the PR changes nothing in React Native lab —
 # the review app named in vars.REVIEW_APP, judged by its latest exact-head
 # verdict. Statuses are written with this workflow's own token.
 #
@@ -184,9 +184,9 @@ jobs:
               }
             }
 
-            // Only an engineering owner clears a change to the React Native
-            // packages, so the app's verdict counts only once the full file
-            // list shows none. A list that cannot be read in full leaves the
+            // In React Native lab only an engineering owner clears a change, so
+            // the app's verdict counts only once the full file list shows no
+            // path there. A list that cannot be read in full leaves the
             // app's reviews without effect (fail closed).
             let engineeringOwnerOnly = true;
             if (reviewApp && authorHasWrite) {
@@ -197,7 +197,7 @@ jobs:
                 if (files.length !== full.changed_files) {
                   throw new Error(`GitHub returned ${files.length} of ${full.changed_files} changed files`);
                 }
-                engineeringOwnerOnly = decision.needsEngineeringOwner(
+                engineeringOwnerOnly = decision.touchesReactNativeLab(
                   files.flatMap((f) => [f.filename, f.previous_filename]),
                 );
               } catch (e) {
@@ -266,7 +266,7 @@ jobs:
             // A gate the review app cleared stays clear only while the app path
             // still approves this head. If it no longer does — the author lost
             // write access, the permission or the file list could not be read,
-            // the PR now changes the React Native packages, or REVIEW_APP was
+            // the PR now changes React Native lab, or REVIEW_APP was
             // unset — restore the pending gate (fail closed).
             if (!codeApproved && (appClearedStatus || shownSatisfied)) codeWithdrawn = true;
             if (!codeApproved && !codeWithdrawn) {

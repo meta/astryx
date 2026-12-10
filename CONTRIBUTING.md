@@ -971,9 +971,9 @@ Storybook story for anything you added or altered.
   `build` and `docsite-test` fail with "Heavy CI deferred". A spec-only or
   Lab-only change is never deferred, nor a pull request labelled
   `release-critical` when someone with write access applied the label last.
-  Once the review app (for an author with write access, except on a React
-  Native change by an author who is not an engineering owner) or an
-  engineering owner approves that exact head and the spec gate passes, the
+  Once the review app (for an author with write access; in React Native lab,
+  only for an engineering owner) or an engineering owner approves that exact
+  head and the spec gate passes, the
   `CI review pass` workflow runs that head's run again in full. The `review-required` check can
   show success earlier, at an engineering owner's own push; that does not start
   the full run. merge-guard's pre-merge re-run also runs everything. **Re-run

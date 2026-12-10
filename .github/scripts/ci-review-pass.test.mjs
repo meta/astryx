@@ -762,7 +762,7 @@ describe("the heavy turn's review (DEC-32)", () => {
   });
 });
 
-describe('the heavy turn on a React Native change', () => {
+describe('the heavy turn in React Native lab', () => {
   const NATIVE = [
     {
       filename: 'packages/react-native/src/Button/Button.tsx',
@@ -866,7 +866,7 @@ describe('the heavy turn on a React Native change', () => {
       onReason: text => (reason = text),
     });
     expect(reason).toMatch(
-      /; the review app's verdict does not count on a React Native change$/,
+      /; the review app's verdict does not count in React Native lab for this author$/,
     );
   });
 });
