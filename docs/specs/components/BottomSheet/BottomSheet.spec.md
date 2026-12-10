@@ -320,7 +320,8 @@ it. Consumer props and usage remain documented in `BottomSheet.doc.mjs`.
   has these elements, each with one job:
   - the dialog carries the sheet's dialog role, modality and the top layer
     when the sheet is modal, and hosts the panel at the bottom edge, so a
-    percentage `height` is a share of the viewport; a covered sheet's recede
+    standalone sheet's percentage `height` is a share of the viewport (a
+    `BottomSheetSwitcher` step's panel sits in its positioner instead); a covered sheet's recede
     (FR6) is this element's transform;
   - the panel paints the `bottom-sheet` target;
   - the grabber bar is the drag handle, and its `::before` draws the handle;
