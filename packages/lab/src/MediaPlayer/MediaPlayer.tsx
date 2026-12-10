@@ -518,7 +518,13 @@ export function MediaPlayer({
           return;
         }
         announceFullscreenChange(!state.isFullscreen);
-        actions.toggleFullscreen();
+        try {
+          actions.toggleFullscreen();
+        } catch {
+          // WebKit throws, and fires no full screen error, when it refuses
+          // video full screen, for example before the video loads.
+          stopFullscreenAnnouncementRef.current?.();
+        }
         break;
       case 'c':
       case 'C':
