@@ -318,3 +318,16 @@ export function getAllHookNames(coreDir, keep, tops) {
   const hooks = discoverHooks(coreDir, keep, tops);
   return Object.values(hooks).flat();
 }
+
+/**
+ * Whether a hook doc documents its options as `props`, as a component doc
+ * does, with no `params` or `returns`. A hook read prints such a doc the way a
+ * component read does, with the import the component read resolves.
+ * @param {any} docs
+ * @returns {boolean}
+ */
+export function isPropsShaped(docs) {
+  return (
+    Array.isArray(docs.props) && !('params' in docs) && !('returns' in docs)
+  );
+}

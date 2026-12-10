@@ -12,6 +12,7 @@
 import {
   discoverHooks,
   findHookDoc,
+  isPropsShaped,
 } from '../../../foundation/discovery/hook-discovery.mjs';
 import {loadDocs} from '../../../foundation/discovery/component-loader.mjs';
 import {
@@ -22,19 +23,6 @@ import {
   formatFull,
   mdCell,
 } from './component-format.mjs';
-
-/**
- * Whether a hook doc documents its options as `props`, as a component doc
- * does, with no `params` or `returns`. A read of such a doc prints it the
- * way a component read does, so its description, props and examples show.
- * @param {any} docs
- * @returns {boolean}
- */
-function isPropsShaped(docs) {
-  return (
-    Array.isArray(docs.props) && !('params' in docs) && !('returns' in docs)
-  );
-}
 
 /**
  * Build a signature string from hook docs.

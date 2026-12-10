@@ -18,6 +18,7 @@ import {coreContentDir} from '../../foundation/fs/paths.mjs';
 import {
   findHookDoc,
   getAllHookNames,
+  isPropsShaped,
 } from '../../foundation/discovery/hook-discovery.mjs';
 import {loadDocs} from '../../foundation/discovery/component-loader.mjs';
 import {resolveImportPath} from '../../foundation/discovery/component-discovery.mjs';
@@ -100,9 +101,7 @@ export async function resolveHookDoc(
  * @returns {any}
  */
 function withPropsShapedImport(docs, coreDir) {
-  const propsShaped =
-    Array.isArray(docs.props) && !('params' in docs) && !('returns' in docs);
-  if (!propsShaped || docs.importPath) return docs;
+  if (!isPropsShaped(docs) || docs.importPath) return docs;
   return {...docs, importPath: resolveImportPath(coreDir, docs.name)};
 }
 
