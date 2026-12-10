@@ -40,7 +40,7 @@ export const docs = {
       name: 'changeAction',
       type: '(value: string, e: ChangeEvent<HTMLInputElement>) => void | Promise<void>',
       description:
-        'Async action fired after onChange (if not prevented). Triggers optimistic update and shows a loading spinner while pending.',
+        'Async action fired after onChange (if not prevented). Triggers an optimistic update; while it is pending, the input shows a loading spinner only if the shown value differs from value, so not when onChange stores the value.',
     },
     {
       name: 'size',
@@ -301,7 +301,7 @@ export const docsZh = {
       name: 'changeAction',
       type: '(value: string, e: ChangeEvent<HTMLInputElement>) => void | Promise<void>',
       description:
-        '在 onChange 之后（如果未被阻止）触发的异步操作。触发乐观更新并在挂起时显示加载旋转器。',
+        '在 onChange 之后（如果未被阻止）触发的异步操作。触发乐观更新；挂起期间，只有显示的值与 value 不同时才显示加载旋转器，因此 onChange 保存新值时不会显示。',
     },
     {
       name: 'size',
@@ -548,7 +548,7 @@ export const docsDense = {
     label: 'Label text for input; always rendered for a11y.',
     value: 'Current input value.',
     onChange: 'Fired on input value change.',
-    changeAction: 'Async action after onChange (if not prevented). Triggers optimistic update+spinner while pending.',
+    changeAction: 'Async action after onChange (if not prevented). Optimistic update; spinner while pending only if the shown value differs from value (none when onChange stores it).',
     size: 'Control height, not width; defaults to the surrounding SizeProvider size, else md.',
     isLabelHidden: 'Visually hides label; keeps screen reader access.',
     description: 'Description text between label+input.',
