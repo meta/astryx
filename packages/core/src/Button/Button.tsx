@@ -102,6 +102,18 @@ import {cutTextDirection, truncatedTextStyles} from '../utils/textDirection';
 
 registerEnglishFallback(english);
 
+// Under a coarse primary pointer, a finger held on a button opens no context
+// menu. Android Chrome otherwise drops the click after its long-press menu.
+function preventHoldMenu(event: {
+  preventDefault: () => void;
+  currentTarget: Element;
+}): void {
+  const view = event.currentTarget.ownerDocument.defaultView;
+  if (view?.matchMedia('(pointer: coarse)').matches === true) {
+    event.preventDefault();
+  }
+}
+
 /**
  * Written by the press controller or a group's tracker while a press is
  * believed. Typed `string`, so StyleX reads it as a computed key.
@@ -1199,6 +1211,10 @@ export function Button({
         )}
         onFocus={composeEventHandlers(props.onFocus, cutLabel.onFocus)}
         onBlur={composeEventHandlers(props.onBlur, cutLabel.onBlur)}
+        onContextMenu={composeEventHandlers(
+          callerProps.onContextMenu,
+          preventHoldMenu,
+        )}
         onClick={handleClick}
         onKeyDown={handleKeyDown}>
         {buttonContent}
