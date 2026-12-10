@@ -923,9 +923,17 @@ function enclosingEditorFolder(dir, projectDir) {
  * @param {string} outputDir fork folder, relative to cwd
  * @param {string[]} files
  * @param {string} cwd
+ * @param {{astryxPackages?: boolean}} [options] `astryxPackages: false`
+ *   leaves `@astryxdesign/*` packages out of `missingPackages`, for a shared
+ *   `theme add`, which installs those itself from `missingAstryx`
  * @returns {{missingPackages: string[], installCommand: string | null, installGuidance: string | null, missingAstryx: string[]}}
  */
-export function forkNeeds(outputDir, files, cwd) {
+export function forkNeeds(
+  outputDir,
+  files,
+  cwd,
+  {astryxPackages = true} = {},
+) {
   const source = files
     .filter(
       name => /\.(?:[cm]?[jt]sx?)$/.test(name) && !/\.d\.[cm]?ts$/.test(name),
@@ -940,9 +948,7 @@ export function forkNeeds(outputDir, files, cwd) {
     .join('\n');
   const projectDir = findPackageRoot(cwd) ?? path.resolve(cwd);
   const {missingPackages, installCommand, installGuidance} =
-    analyzeTemplateNeeds(source, projectDir, projectDir, {
-      astryxPackages: false,
-    });
+    analyzeTemplateNeeds(source, projectDir, projectDir, {astryxPackages});
   /** @type {Record<string, string>} */
   let declared = {};
   try {
@@ -2010,7 +2016,7 @@ export async function addSharedThemeToApp(source, options) {
         takenSlugs: new Set(),
       });
       const install = installSharedThemeNeeds(
-        forkNeeds(outputDir, files, cwd),
+        forkNeeds(outputDir, files, cwd, {astryxPackages: false}),
         projectDir,
       );
       newlyInstalled = install.installed

@@ -77,7 +77,7 @@ describe('template.copy receipt — missing Astryx packages', () => {
     const res = await template(found.dirName, {targetPath: './dest', cwd: dir});
     expect(res.data.missingPackages).toContain('@astryxdesign/theme-neutral');
     expect(res.data.missingPackages).not.toContain('@astryxdesign/core');
-    expect(res.data.installCommand).toContain('@astryxdesign/theme-neutral');
+    expect(res.data.installCommand).toMatch(/@astryxdesign\/theme-neutral(?!@)/);
   }, SLOW);
 });
 

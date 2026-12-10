@@ -255,7 +255,8 @@ describe('analyzeTemplateNeeds', () => {
       '@astryxdesign/theme-neutral',
       'lucide-react',
     ]);
-    expect(result.installCommand).toMatch(/@astryxdesign\/theme-neutral/);
+    // At the range the CLI declares for it, not the project's Core release.
+    expect(result.installCommand).toMatch(/@astryxdesign\/theme-neutral(?!@)/);
     expect(result.installCommand).toMatch(/lucide-react/);
   });
 

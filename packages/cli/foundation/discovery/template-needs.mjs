@@ -4,9 +4,10 @@
  * @file Analyze what a scaffolded template needs that the target project lacks.
  *
  * Derives needs from the template's own source — its bare import specifiers —
- * rather than from a hand-maintained list. Every import that is not an Astryx
- * package, react/react-dom, or @stylexjs/stylex is external; the source is the
- * only authority on what a template uses.
+ * rather than from a hand-maintained list. Every import that is not
+ * @astryxdesign/core, the icon placeholder module, react/react-dom, or
+ * @stylexjs/stylex is external; the source is the only authority on what a
+ * template uses.
  *
  * Shared between `api/template/copy` (the scaffold receipt) and
  * `api/build/kit` (the start recommendation).
@@ -310,14 +311,18 @@ function cliPackageRanges() {
  * `doctor` name a theme ({@link coreMatchedAdd}). Any other package takes the
  * CLI workspace's range; a `*` range pins nothing, so the bare name says the
  * same in fewer bytes. `exact`: every package moves with Core, and the
- * project saves it exactly.
+ * project saves it exactly. With `coreMatched: false`, every package takes
+ * the CLI workspace's range, as a template's install command names it.
  * @param {string[]} packages
  * @param {string} cwd
+ * @param {{coreMatched?: boolean}} [options]
  * @returns {{specs: string[], guided: string[], exact: boolean}}
  */
-function installSpecs(packages, cwd) {
+function installSpecs(packages, cwd, {coreMatched = true} = {}) {
   const ranges = cliPackageRanges();
-  const matched = packages.map(p => coreMatchedAdd(cwd, p));
+  const matched = packages.map(p =>
+    coreMatched ? coreMatchedAdd(cwd, p) : null,
+  );
   return {
     specs: packages.map((p, i) => {
       const release = matched[i]?.release;
@@ -339,9 +344,13 @@ function installSpecs(packages, cwd) {
  * ({@link resolveInstallVerb}) and the versions {@link installSpecs} names.
  * @param {string[]} packages
  * @param {string} cwd
+ * @param {{coreMatched?: boolean}} [options]
  */
-function installPlan(packages, cwd) {
-  return {resolved: resolveInstallVerb(cwd), ...installSpecs(packages, cwd)};
+function installPlan(packages, cwd, options) {
+  return {
+    resolved: resolveInstallVerb(cwd),
+    ...installSpecs(packages, cwd, options),
+  };
 }
 
 const POWERSHELL_PATH_CHARACTERS = /["“”„‟$`]/u;
@@ -599,7 +608,9 @@ export function analyzeTemplateNeeds(
     targetPackage == null || missing.length === 0
       ? {installCommand: null, noCommandReason: null, installGuidance: null}
       : planCommand(
-          installPlan(missing, destination),
+          // Each package carries the range the CLI that ships the template
+          // declares for it, not the project's Core release.
+          installPlan(missing, destination, {coreMatched: false}),
           cwd,
           shownFrom,
           targetPackage === findPackageRoot(runDir) &&
