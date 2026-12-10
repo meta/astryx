@@ -66,6 +66,15 @@ block that, so it does not have to reach the non-text threshold itself.
   change with the state, an unchanged item label, or an ARIA attribute alone is
   not an independent visible state cue. A marker on one component does not
   exempt another component that has no such marker.
+- **DR8 — Cue choice belongs to the interface author.** Within the component's
+  contract, the person building the interface chooses how it conveys a control
+  or state. This record sets the outcome and evidence requirements, not a
+  default treatment. Review MUST assess the chosen complete presentation and
+  existing cues; it MUST NOT prescribe a stronger fill, text weight, or a
+  particular marker solely because another treatment is subtle. If the chosen
+  presentation lacks a qualifying cue, review reports the specific unmet
+  requirement for the author to resolve. Author choice does not waive DR3,
+  DR4, or the applicable contrast thresholds.
 
 ## Anatomy and hierarchy
 
