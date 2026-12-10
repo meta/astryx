@@ -44,7 +44,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Use status only to apply a semantic color (accent/success/warning/error); pass a custom icon for richer indicators.',
+          "Use status success, warning or error to mark a step's outcome: with indicator 'auto' it shows a matching glyph on every step but the current one, and in every indicator mode screen readers hear the status. accent shows only on 'number' badges and custom indicators. Pass an Icon as indicator for a fully custom glyph.",
       },
       {
         guidance: false,
@@ -66,9 +66,9 @@ export const docs = {
       },
       {
         name: 'Frame',
-        required: true,
+        required: false,
         description:
-          'The layout frame that groups the ordered steps with the optional compact summary shown at narrow widths.',
+          'Horizontal Steppers only. The layout frame that groups the ordered steps with the optional compact summary shown at narrow widths. A vertical Stepper renders the ordered list alone.',
       },
       {
         name: 'Compact summary',
@@ -290,22 +290,6 @@ export const docsDense = {
         xstyle: 'StyleX layout customization',
       },
     },
-    {
-      name: 'Step',
-      displayName: 'Step',
-      description: 'individual step w/ progress bar, indicator, label',
-      propDescriptions: {
-        step: 'zero-based step index',
-        label: 'step label text',
-        description: 'supporting text below label',
-        status: 'semantic color: accent/success/warning/error (color only)',
-        indicator: "'auto' | 'number' | 'none' | custom node",
-        isDisabled: 'disable interaction',
-        isOptional: 'append Optional affordance',
-        endContent: 'trailing content in label row',
-        density: 'per-step padding override',
-      },
-    },
   ],
 };
 
@@ -433,63 +417,6 @@ export const docsZh = {
           name: 'xstyle',
           type: 'StyleXStyles',
           description: '用于布局自定义的 StyleX 样式。',
-        },
-      ],
-    },
-    {
-      name: 'Step',
-      displayName: 'Step',
-      description: '步骤器中的单个步骤。渲染进度条、指示器和带可选描述的标签。',
-      props: [
-        {
-          name: 'step',
-          type: 'number',
-          description: '此步骤的从零开始的索引。',
-          required: true,
-        },
-        {
-          name: 'label',
-          type: 'string',
-          description: '步骤标签文本。',
-          required: true,
-        },
-        {
-          name: 'description',
-          type: 'string',
-          description: '标签下方的可选描述。',
-        },
-        {
-          name: 'status',
-          type: "'accent' | 'success' | 'warning' | 'error'",
-          description: '步骤的语义颜色，仅控制颜色。',
-        },
-        {
-          name: 'indicator',
-          type: "'auto' | 'number' | 'none' | ReactNode",
-          description: '指示器显示内容。',
-          default: "'auto'",
-        },
-        {
-          name: 'isDisabled',
-          type: 'boolean',
-          description: '禁用交互并使步骤指示器和标签变暗。',
-          default: 'false',
-        },
-        {
-          name: 'isOptional',
-          type: 'boolean',
-          description: '标记步骤为可选。',
-          default: 'false',
-        },
-        {
-          name: 'endContent',
-          type: 'ReactNode',
-          description: '标签行末尾的尾随内容。',
-        },
-        {
-          name: 'density',
-          type: "'compact' | 'balanced' | 'spacious'",
-          description: '步骤的内边距覆盖。',
         },
       ],
     },

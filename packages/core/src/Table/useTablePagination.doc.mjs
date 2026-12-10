@@ -13,7 +13,9 @@ export const docs = {
   examples: [
     {
       label: 'Typed rows, one page at a time',
-      code: `interface Walk extends Record<string, unknown> { id: string; name: string; km: number }
+      code: `import type {TableColumn} from '@astryxdesign/core/Table';
+
+interface Walk extends Record<string, unknown> { id: string; name: string; km: number }
 const columns: TableColumn<Walk>[] = [{key: 'name', header: 'Name'}, {key: 'km', header: 'Km'}];
 
 const pageSize = 20;

@@ -79,7 +79,7 @@ export const docs = {
     {
       name: 'isLabelHidden',
       type: 'boolean',
-      description: 'Visually hide the label (still accessible to screen readers).',
+      description: 'Visually hide the label and the description (both stay available to screen readers).',
       default: 'false',
     },
     {
@@ -96,7 +96,7 @@ export const docs = {
     {
       name: 'descriptionID',
       type: 'string',
-      description: 'ID for the description element (use for aria-describedby on the input).',
+      description: 'ID for the description element (use for aria-describedby on the input). Defaults to `${inputID}-desc` when description is set.',
     },
     {
       name: 'isOptional',
@@ -124,7 +124,7 @@ export const docs = {
     {
       name: 'status',
       type: "{type: 'warning' | 'error' | 'success', message?: string, messageID?: string}",
-      description: 'Status indicator with type and optional message. When message is set, displays a colored status box. messageID is for wiring aria-describedby on the input.',
+      description: 'Status indicator with type and optional message. When message is set, displays a colored status box. messageID is for wiring aria-describedby on the input; it defaults to `${inputID}-status` when message is set.',
     },
     {
       name: 'statusVariant',
@@ -135,7 +135,7 @@ export const docs = {
     {
       name: 'width',
       type: 'SizeValue',
-      description: 'Width of the field (number = pixels, string used as-is, e.g. "100%"). Sizes the whole field (label, control, and status) so they stay aligned. Prefer this over setting width via xstyle/className/style, which only size the inner control box. Without a width, a row can shrink the whole field below the natural width of its control, so filter bars shrink instead of overflowing.',
+      description: 'Width of the field (number = pixels, string used as-is, e.g. "100%"). Sizes the whole field (label, control, and status) so they stay aligned. No effect in a horizontal-labels FormLayout. Prefer this over setting width via xstyle/className/style, which only size the inner control box. Without a width, a row can shrink the whole field below the natural width of its control, so filter bars shrink instead of overflowing.',
     },
     {
       name: 'ref',

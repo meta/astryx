@@ -328,9 +328,16 @@ import {CommentThread} from '@astryxdesign/lab';
       code: `import {useState} from 'react';
 import {Button} from '@astryxdesign/core/Button';
 import {Popover} from '@astryxdesign/core/Popover';
-import {CommentThread} from '@astryxdesign/lab';
+import type {CommentUser} from '@astryxdesign/core/CommentPin';
+import {CommentThread, type CommentData} from '@astryxdesign/lab';
 
-function CommentPopover({thread, viewer}) {
+function CommentPopover({
+  thread,
+  viewer,
+}: {
+  thread: CommentData;
+  viewer: CommentUser;
+}) {
   const [isOpen, setIsOpen] = useState(false);
   return (
     <Popover

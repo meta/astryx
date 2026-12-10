@@ -498,7 +498,8 @@ export interface SideNavItemProps extends BaseProps<HTMLElement> {
    */
   children?: ReactNode;
   /**
-   * Enables collapse behavior for items with children.
+   * Collapse behavior for items with children. An item with children is
+   * collapsible by default; pass `false` to keep its children always shown.
    *
    * - `true` — collapsible, starts expanded
    * - Object — configured:
@@ -509,7 +510,7 @@ export interface SideNavItemProps extends BaseProps<HTMLElement> {
    * runs `onClick`, and a separate chevron button expands and collapses the
    * children. Without either, clicking the row toggles them.
    *
-   * @default false
+   * @default true for an item with children
    */
   collapsible?:
     | boolean

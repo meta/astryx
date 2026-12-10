@@ -88,8 +88,13 @@ export const docs = {
 export const docsDense = {
   usage: {
     description:
-      'App-level provider for overlay systems. Use LayerProvider at app root for toast/layer config; use Popover/HoverCard/Tooltip for most overlay UI. Layer content uses theme body defaults and exits ancestor surface/group membership; establish intentional groups and complete required providers inside it. The application subtree is unchanged.',
+      'App-level provider for overlay systems. Use LayerProvider at app root for toast/layer config; use Popover/HoverCard/Tooltip for most overlay UI. Layer content uses theme body defaults and exits ancestor surface/group membership; establish intentional groups and complete required providers inside it. The application subtree is unchanged. Every anchored layer keeps a viewport gutter (max of spacing-4 and the safe-area inset) and is capped to the viewport; it flips, then slides into view. LayerProvider inset (blockStart/blockEnd/inlineStart/inlineEnd, default 0) adds to each edge\u2019s gutter and moves the toast viewport; it is app config, not a theme value.',
     bestPractices: [
+      {
+        guidance: true,
+        description:
+          'Declare a persistent bar floating over the viewport once, as inset on LayerProvider; anchored layers and toasts stay clear of it.',
+      },
       {
         guidance: true,
         description:
