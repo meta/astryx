@@ -30,7 +30,6 @@ verified_by:
   [
     packages/core/src/utils/pressFeedback.test.ts,
     packages/core/src/privateAttributes/press.test.ts,
-    packages/core/src/privateAttributes/pressRecipeUsers.test.ts,
   ]
 deciding_specs: [spec:AST-094/FR5, spec:AST-094/FR11, spec:AST-094/DEC-21]
 ---

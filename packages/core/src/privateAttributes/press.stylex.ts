@@ -513,8 +513,8 @@ export const indicatorPressPaintStyles = stylex.create({
   },
 });
 
-// Each recipe option below is its own `stylex.create`, so a page that does
-// not use it does not load it.
+// Each recipe option below is its own `stylex.create`, so Vite and Rolldown
+// drop an option that a page does not use.
 export const ownerLayerPressStyles = stylex.create({
   /**
    * The press layer of a control that paints on a child element (Tab's
