@@ -30,14 +30,14 @@ export const doc = {
       name: 'name',
       type: 'string',
       description:
-        "Stable hook name exactly as exported, e.g. 'useMediaQuery', 'useFocusTrap'. Change `displayName`, not `name`, to edit the visible label; registry URLs derive from this identity by default.",
+        'Stable hook name exactly as exported, e.g. `useMediaQuery`, `useFocusTrap`. Change `displayName`, not `name`, to edit the visible label; registry URLs derive from this identity by default.',
       required: true,
     },
     {
       name: 'displayName',
       type: 'string',
       description:
-        "Human-readable display name. Hooks read better as the raw identifier ('useMediaQuery') than spaced, so keep the identifier verbatim.",
+        'Human-readable display name. Hooks read better as the raw identifier (`useMediaQuery`) than spaced, so keep the identifier verbatim.',
       required: true,
     },
     {

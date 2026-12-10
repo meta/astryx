@@ -30,14 +30,14 @@ export const doc = {
       name: 'name',
       type: 'string',
       description:
-        "Stable machine identity without the Astryx prefix, PascalCase. e.g. 'Button', 'TextInput', 'AppShell'. For an integration component it is the export apps import: the doc sits beside the file that exports it, and when that file exports nothing under its own name, `name` may name the export it does have. Change `displayName`, not `name`, to edit the visible label; registry URLs derive from this identity by default.",
+        'Stable machine identity without the Astryx prefix, PascalCase. e.g. `Button`, `TextInput`, `AppShell`. For an integration component it is the export apps import: the doc sits beside the file that exports it, and when that file exports nothing under its own name, `name` may name the export it does have. Change `displayName`, not `name`, to edit the visible label; registry URLs derive from this identity by default.',
       required: true,
     },
     {
       name: 'displayName',
       type: 'string',
       description:
-        "Human-readable display name with spaces between words ('AppShell' → 'App Shell'). Drives the docsite gallery and sidebar label.",
+        "Human-readable display name with spaces between words (`AppShell` → 'App Shell'). Drives the docsite gallery and sidebar label.",
       required: true,
     },
     {
