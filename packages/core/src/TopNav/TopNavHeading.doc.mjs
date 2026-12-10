@@ -95,7 +95,7 @@ export const docs = {
     {
       name: 'as',
       type: 'LinkComponentType',
-      description: 'Custom component to render instead of <a>. Overrides the provider-level default set by LinkProvider. Must accept href, className, style, and children props.',
+      description: 'Custom component to render instead of <a> for the logo and heading links. Overrides the provider-level default set by LinkProvider. Must accept href, className, style, and children props. Superheading and subheading links, and the heading link when superheadingHref or subheadingHref is set without a menu, render through Link with the LinkProvider default.',
     },
     {
       name: 'xstyle',
@@ -115,6 +115,11 @@ export const docsZh = {
       name: 'logo',
       type: 'ReactNode',
       description: '在标题文本前显示的标志元素。可以是图片、NavIcon 或任何 ReactNode。',
+    },
+    {
+      name: 'logoLabel',
+      type: 'string',
+      description: '标志带有链接（headingHref）且旁边没有可为其命名的文本时（例如只有标志的标题）使用的无障碍名称。默认为 heading（如有）。标志不是链接时忽略。',
     },
     {
       name: 'heading',
@@ -159,7 +164,7 @@ export const docsZh = {
     {
       name: 'as',
       type: 'LinkComponentType',
-      description: '用于替代 <a> 的自定义链接组件。覆盖 LinkProvider 设置的默认组件。必须接受 href、className、style 和 children 属性。',
+      description: '用于替代 <a> 渲染徽标和标题链接的自定义链接组件。覆盖 LinkProvider 设置的默认组件。必须接受 href、className、style 和 children 属性。上标题和副标题链接，以及在没有 menu 时设置了 superheadingHref 或 subheadingHref 的标题链接，通过 Link 使用 LinkProvider 的默认组件渲染。',
     },
     {
       name: 'xstyle',
@@ -184,7 +189,8 @@ export const docsDense = {
     subheadingHref: 'Link for subheading. Independent inline link when menu present.',
     headerEndContent: 'Trailing edge content (badge, status indicator).',
     menu: 'Popover dropdown content. Shows chevron auto. No hrefs → whole header triggers; with hrefs → chevron area triggers.',
-    as: 'Custom link component. Overrides LinkProvider default. Must accept href, className, style, children.',
+    as: 'Custom link component for logo + heading links. Overrides LinkProvider default. Must accept href, className, style, children. Super/subheading links (and heading link w/ super/subheadingHref, no menu) use Link + LinkProvider default.',
+    logoLabel: 'A11y name for a linked logo w/ no text beside it (e.g. logo-only). Defaults to heading. Ignored when logo is not a link.',
     xstyle: 'StyleX layout styles. Must be stylex.create() value.',
   },
 };
