@@ -163,6 +163,14 @@ intentional decision. A `current` contract contains no unresolved rows.
 - **PR2 — The row tracker comes with the handle.** A ListInput without an
   `animatedLayout` handle loads none of List's row tracker
   (`component:List` PR2, `architecture:component-import-boundaries` INV10).
+- **PR3 — A change applies through the records' ref callbacks.** ListInput
+  holds no Effect for a change's announcement and focus
+  (`architecture:react-component-runtime` INV3a). An added record attaching, or
+  a removed record detaching, starts one pass in a microtask after that
+  commit. The pass reads the committed value, announces each change it
+  applied, and moves focus for the latest one (FR5, AR2, AR3). The hand-off
+  follows the one Tokenizer's controls make in their ref callbacks
+  (`component:Tokenizer` FR16).
 
 Current measurements belong in the audit record; this subsection owns only
 durable constraints and their verification target.

@@ -710,13 +710,14 @@ export function ListInput<T>({
     },
     [],
   );
-  const {pendingChangesRef, requestChange} = useListInputPendingChanges({
-    value,
-    getItemKey,
-    announce,
-    groupRef,
-    resolveFocus,
-  });
+  const {pendingChangesRef, requestChange, recordChanged} =
+    useListInputPendingChanges({
+      value,
+      getItemKey,
+      announce,
+      groupRef,
+      resolveFocus,
+    });
   // Each record row reveals its row actions (Remove and, when reorderable, the
   // reorder handle) on hover or keyboard focus; touch keeps them visible.
   const {getContainerProps, getContentRevealProps} = useContainerReveal();
@@ -1113,6 +1114,7 @@ export function ListInput<T>({
                                 fieldsRef.current.set(itemKeyString, node);
                                 anchorAddedRecord(itemKeyString);
                               }
+                              recordChanged();
                             }}
                             {...stylex.props(
                               styles.fields,

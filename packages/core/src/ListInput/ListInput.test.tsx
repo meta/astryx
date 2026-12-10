@@ -347,6 +347,10 @@ afterEach(() => {
   }
 });
 
+// A change's announcement and focus move run in a microtask after the commit
+// that applies it, once every record of that commit has attached.
+const appliedChanges = async () => act(async () => {});
+
 describe('ListInput', () => {
   it('uses list semantics and shows field labels only on the first record', () => {
     renderListInput();
@@ -752,6 +756,7 @@ describe('ListInput', () => {
 
     const plain = render(<AnimatedList isAnimated={false} />);
     fireEvent.click(screen.getByRole('button', {name: 'Add guest'}));
+    await appliedChanges();
     expect(screen.getByDisplayValue('Linus')).toHaveFocus();
     expect(reported).not.toHaveBeenCalled();
     expect(animate).not.toHaveBeenCalled();
@@ -759,6 +764,7 @@ describe('ListInput', () => {
 
     render(<AnimatedList isAnimated />);
     fireEvent.click(screen.getByRole('button', {name: 'Add guest'}));
+    await appliedChanges();
     expect(screen.getByDisplayValue('Linus')).toHaveFocus();
     expect(reported).toHaveBeenCalled();
     const afterAdd = reported.mock.calls.length;
@@ -771,6 +777,7 @@ describe('ListInput', () => {
       'true',
     );
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    await appliedChanges();
     expect(screen.getByRole('button', {name: 'Remove guest 1'})).toHaveFocus();
     await waitFor(() => {
       expect(
@@ -919,7 +926,7 @@ describe('ListInput', () => {
     expect(classTokens(cell)).not.toEqual(expect.arrayContaining(reveal.grip));
   });
 
-  it("focuses an added record's first field, not the handle that starts it", () => {
+  it("focuses an added record's first field, not the handle that starts it", async () => {
     render(
       <OwnedList
         handle={{placement: 'start'}}
@@ -938,6 +945,7 @@ describe('ListInput', () => {
     );
     fireEvent.click(screen.getByRole('button', {name: 'Add guest'}));
 
+    await appliedChanges();
     expect(screen.getByRole('button', {name: /Linus/})).toHaveFocus();
   });
 
@@ -971,14 +979,15 @@ describe('ListInput', () => {
     }
   });
 
-  it('focuses the first field of an added record, not its grip', () => {
+  it('focuses the first field of an added record, not its grip', async () => {
     render(<OwnedList />);
     fireEvent.click(screen.getByRole('button', {name: 'Add guest'}));
 
+    await appliedChanges();
     expect(screen.getByDisplayValue('Linus')).toHaveFocus();
   });
 
-  it('supports consumer-owned validation that appears after blur', () => {
+  it('supports consumer-owned validation that appears after blur', async () => {
     function BlurValidatedList() {
       const [value, setValue] = useState<Guest[]>([guests[0]]);
       const [touchedItems, setTouchedItems] = useState<ReadonlySet<string>>(
@@ -1041,6 +1050,7 @@ describe('ListInput', () => {
     const addedInput = screen.getByRole('textbox', {
       name: 'Name, guest 2 of 2',
     });
+    await appliedChanges();
     expect(addedInput).toHaveFocus();
     expect(addedInput).not.toHaveAttribute('aria-invalid');
     expect(
@@ -1467,6 +1477,7 @@ describe('ListInput', () => {
 
     act(() => applyLater?.());
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    await appliedChanges();
     expect(screen.getByRole('button', {name: 'Remove guest 1'})).toHaveFocus();
     await waitFor(() => {
       expect(politeAnnouncements()).toContain('Removed guest 1.');
@@ -1515,6 +1526,7 @@ describe('ListInput', () => {
 
     act(() => saves[1]());
     expect(shownNames()).toEqual(['Linus']);
+    await appliedChanges();
     expect(screen.getByRole('button', {name: 'Remove guest 1'})).toHaveFocus();
     await waitFor(() => {
       expect(politeAnnouncements()).toContain('Removed guest 2.');
@@ -1565,7 +1577,7 @@ describe('ListInput', () => {
     frame.remove();
   });
 
-  it('moves focus when it rests on the root element as the owner applies a change later', () => {
+  it('moves focus when it rests on the root element as the owner applies a change later', async () => {
     let applyLater: (() => void) | undefined;
     function LaterList() {
       const [value, setValue] = useState(guests);
@@ -1595,6 +1607,7 @@ describe('ListInput', () => {
       expect(document.activeElement).toBe(root);
 
       act(() => applyLater?.());
+      await appliedChanges();
       expect(
         screen.getByRole('button', {name: 'Remove guest 1'}),
       ).toHaveFocus();
@@ -1643,6 +1656,7 @@ describe('ListInput', () => {
 
     act(() => applyAll?.());
     expect(shownNames()).toEqual(['Ada', 'Mae']);
+    await appliedChanges();
     expect(screen.getByRole('button', {name: 'Remove guest 2'})).toHaveFocus();
     await waitFor(() => {
       expect(politeAnnouncements()).toContain('Removed guest 2.');
@@ -1711,6 +1725,7 @@ describe('ListInput', () => {
     fireEvent.click(add);
 
     expect(shownNames()).toEqual(['', 'Ada', 'Grace']);
+    await appliedChanges();
     expect(screen.getAllByRole('textbox')[0]).toHaveFocus();
     await waitFor(() => {
       expect(politeAnnouncements()).toContain('Added guest 1.');
@@ -1743,6 +1758,7 @@ describe('ListInput', () => {
     fireEvent.click(remove);
 
     expect(shownNames()).toEqual(['']);
+    await appliedChanges();
     expect(screen.getByRole('button', {name: 'Add guest'})).toHaveFocus();
     await waitFor(() => {
       expect(politeAnnouncements()).toContain('Removed guest 1.');
