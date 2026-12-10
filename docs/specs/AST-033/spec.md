@@ -325,22 +325,22 @@ for each bug.
 - **FR24 — On `/docs` pages, a component name links only where the author
   marks it.** A `/docs` topic links a component or hook page only from the
   author's own markup. In its prose, list items and table cells, an inline
-  code span whose whole text is one documented component or hook name, that
-  name with an `XDS` prefix, or that name as one lone JSX tag (`<Theme>`,
-  `<Button />`) links to that name's component page. A code span that holds
-  anything else, such as `<Button open>` or `props Card`, links to no
-  component page, and matching is case-sensitive, so `button` links to none. A
-  Markdown link renders as written, to the destination its author gave, and a
-  label that is one code span renders as code inside that one link. A word in
-  prose, a list item, a table cell or a heading stays plain text even when it
-  spells a component name: the Tab key, text in general, a table of options
-  and a card in a sentence are ordinary words. Code inside a fenced block
-  never links. Component pages link component names the same way. The
-  changelog links every whole word that spells a documented component or hook
-  name, or that name with an `XDS` prefix, in its prose, list items, table
-  cells and headings. There no component link goes inside a code span, a
-  fenced code block or an explicit link, so a backticked name links to no
-  component page.
+  code span whose whole text is one documented component or hook name, or that
+  name with an `XDS` prefix, links to that name's component page, and so does
+  a span that is one lone JSX tag of such a name that starts with a capital
+  letter (`<Theme>`, `<XDSButton />`). A code span that holds anything else,
+  such as `<Button open>` or `props Card`, links to no component page, and
+  matching is case-sensitive, so `button` links to none. Inside a Markdown
+  link no component link is added, and a label that is one code span renders
+  as code inside that link. A word in prose, a list item, a table cell or a
+  heading stays plain text even when it spells a component name: the Tab key,
+  text in general, a table of options and a card in a sentence are ordinary
+  words. Code inside a fenced block never links. On component pages, text that
+  renders as Markdown links component names the same way. The changelog links
+  every whole word that spells a documented component or hook name, or that
+  name with an `XDS` prefix, in its prose, list items, table cells and
+  headings. There no component link goes inside a code span, a fenced code
+  block or a link.
 
 ### Authority routing
 
@@ -395,10 +395,12 @@ Known conformance gaps remain implementation work:
   Back/Forward, close, cancellation, and supersession matrix;
 - FR24 gap: `/docs` topic prose, list items and table cells link every
   whole word that spells a documented component or hook name; and
-- FR24 gap: where the changelog reads backticks differently from its renderer
-  (three backticks inside a sentence, a four-tick fence, a double-backtick
-  code span), it pairs later backticks wrongly, so it writes component link
-  syntax inside some code spans and leaves some bare names unlinked.
+- FR24 gap: the changelog finds code and links with its own text scan, which
+  reads some Markdown differently from its renderer (three backticks inside a
+  sentence, a four-tick or `~~~` fence, a double-backtick code span, a
+  reference-style link or link definition, emphasis around a name). So it
+  writes component link syntax inside some code and links, and leaves some
+  bare names unlinked.
 
 The Code tab, Open in Playground, the Sandbox code view, and the Docsite MCP's
 `component` showcase answer carry example source after the demo-content element
