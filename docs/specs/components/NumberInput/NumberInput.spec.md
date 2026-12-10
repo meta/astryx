@@ -36,7 +36,14 @@ architecture:
   ]
 contributing: []
 system_specs:
-  [spec:AST-085, spec:AST-086, spec:AST-102, spec:AST-117, spec:AST-118]
+  [
+    spec:AST-085,
+    spec:AST-086,
+    spec:AST-102,
+    spec:AST-117,
+    spec:AST-118,
+    spec:AST-120,
+  ]
 ---
 
 # NumberInput component contract
@@ -74,7 +81,9 @@ Consumer usage lives in `NumberInput.doc.mjs`.
   an unfinished draft shows no rejection, a draft that does not parse stays on
   blur while a form still posts the committed number (FR6), and a rejection
   shows a message (FR15, FR16): an accessibility behavior fix that ships in a
-  patch (`spec:AST-017` FR53, `spec:AST-118`); `onEntryErrorChange` is additive
+  patch (`spec:AST-017` FR53, `spec:AST-118`); `onEntryErrorChange` is additive;
+  a rejected draft stops a native form submission (FR18, `spec:AST-120`): a
+  breaking change that ships in a minor (`spec:AST-017` FR1, FR31)
 - Controlled/uncontrolled behavior: controlled only; `value` (`number`, `null`,
   or `undefined`) is the committed value, and NumberInput keeps only an
   uncommitted text draft of its own
@@ -146,6 +155,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 | FR15 | Its own rejections follow `spec:AST-118`. A typed number is complete only at commit, so while the person types it marks, shows, and announces nothing, whatever the draft (`spec:AST-118` FR1–FR3). At Enter or blur, a draft that does not parse, a fraction when integer-only, or any number when `min` is above `max` stays with its rejection, and after blur a form posts the committed value (FR6; `spec:AST-118` FR4); a number outside an ordinary range clamps and commits (FR3). Standalone, a rejection shows the invalid-number message as the error status unless FR16 shows a caller's, sets `aria-invalid`, colors the text secondary, and announces once; in an InputGroup it sets `aria-invalid` and the alert announces it. It clears when the draft is valid or empty (`spec:AST-118` FR5, FR6).                                                                                                                                                                                                                                                                                                                                                                                    | `spec:AST-118` FR1–FR6; current tests                                  |
 | FR16 | A caller `error` status with a message always shows in place of the field's message; an `error` status without one, or a `warning` or `success` status, never replaces a rejection's message. While the caller's error shows, `aria-invalid` stays set, and the alert announces the rejection's message once, or with the callback the caller's (`spec:AST-118` FR7). `onEntryErrorChange` receives a `NumberInputEntryError` when the revealed rejection changes, and `null` when it ends: `kind` is `unreadable`, `fractional`, or `outOfRange`; `text` is the typed text; `value` is its number, for `fractional` and `outOfRange`. Typing, Enter, blur, a new `value`, `min`, `max`, or `isIntegerOnly`, and disabling each report a change; an unchanged rejection never reports again; unmounting with one standing reports `null` (`spec:AST-118` FR8).                                                                                                                                                                                                                                                                                                                                         | `spec:AST-118` FR7, FR8; current tests                                 |
 | FR17 | Each stepper button carries `number-input-stepper` and reflects `data-direction` as `increment` or `decrement` (DEC-2). The target is a class and an attribute and sets no style.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Current source and `themeIndicatorSeams.test.tsx`                      |
+| FR18 | Native form submission follows `spec:AST-120`. While the field reveals a rejection and keeps its draft (FR15), its input fails constraint validation with the shown message, so a submit button, Enter, `requestSubmit()`, or `reportValidity()` does not submit the form and `onSubmit` does not run; a submission first commits a draft that is not committed, as blur does (FR3). When the field is the form's first invalid control, focus moves to it with no browser bubble; inside an InputGroup the alert announces the message once. A form with `noValidate`, a submitter with `formNoValidate`, and `form.submit()` still submit, and post as FR6 states (`spec:AST-120` FR1–FR4). Implementation gap: the input never fails constraint validation, so a native submission runs while a rejected draft stays.                                                                                                                                                                                                                                                                                                                                                                               | `spec:AST-120` FR1–FR4; proposal                                       |
 
 ### Allowed variation
 
@@ -226,6 +236,7 @@ anatomy-theming map.
 - `spec:AST-117` owns entry error behavior; FR14 projects its FR1–FR6.
 - `spec:AST-118` owns rejected-entry feedback; FR15 and FR16 project its
   FR1–FR8 and NumberInput's point of completion.
+- `spec:AST-120` owns rejected-entry submission; FR18 projects its FR1–FR4.
 - `architecture:internationalization` owns locale resolution the parser uses.
 - `component:TextInput` is the reference for the shared text-field behavior
   FR12 names.
@@ -250,6 +261,7 @@ anatomy-theming map.
 | FR14, AR2                | `NumberInput.rejectedEntry.test.tsx` "NumberInput entryErrorBehavior" cases; `Pagination.test.tsx` FormLayout case                                                                                                                                                          | `-`; `1a`; `150` in 10–100; each value; Enter and blur                                 | A signal before commit under `'blur-or-enter'`, a lone signal, an unannounced revert, or a change under `'complete'` fails.                                                                       | `audit:NumberInput/behavior`      |
 | FR15, AR2                | `NumberInput.rejectedEntry.test.tsx` "NumberInput rejected entry" suite; `numberInputCommit.test.ts` rejection cases                                                                                                                                                        | `-`; `1a`; integer-only `1.5`; `150` with `max={100}`; inverted range; typing; commit  | A mark or alert while typing, a missed rejection at commit, a dropped draft, or a lone signal fails.                                                                                              | `audit:NumberInput/behavior`      |
 | FR16                     | `NumberInput.rejectedEntry.test.tsx` "onEntryErrorChange" and "rejected entry and a caller status" suites                                                                                                                                                                   | Each kind; no, `error`, `warning`, `success` status; callback or none; unmount         | A missing or repeated report, a wrong `kind` or `value`, or the wrong message over a caller status fails.                                                                                         | `audit:NumberInput/behavior`      |
+| FR18                     | TBD (gap): `NumberInput.test.tsx` form-submission suites                                                                                                                                                                                                                    | Submit, Enter, `requestSubmit()`; an uncommitted draft; `noValidate`; `form.submit()`  | A submission while a rejected draft stays, a stopped valid one, a browser bubble, or focus left elsewhere fails.                                                                                  | `audit:NumberInput/behavior`      |
 
 ## Current-state impact
 
@@ -263,6 +275,9 @@ anatomy-theming map.
   shown only by color and an icon (WCAG 2.2 3.3.1), the color-only `detached` status without a message (WCAG 2.2 1.4.1),
   and the grouped description reference that `component:TextInput` records
   apply here.
+- **Rejected-entry submission (FR18).** The input never fails constraint
+  validation, so a native submission runs while a rejected draft stays
+  (`spec:AST-120` FR1–FR3).
 - **Stepper icon key.** The steppers resolve their icon through the
   `numberInput:stepperDown` extension key rather than the component-slot model,
   the known deviation `architecture:icon-resolution-and-component-slots` names;
