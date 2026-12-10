@@ -809,20 +809,23 @@ validate` and `integration check` list it as an `unknown_manifest_key` note
   `components` that `template.show` returns and that `template.skeleton`
   prints on its `# Components:` line list, sorted and each once, every tag the
   source renders that a named import binds to an `@astryxdesign/*` module, and
-  every filled icon placeholder. An icon placeholder, aliased or filled
-  (`spec:AST-084` FR22), reads as the library icon that draws it. Any other
-  Core tag is named by its own name when Core documents it, else by its family
-  root (the last folder of the module it comes from, when the name starts with
-  it) when Core documents that; a Core tag Core documents under neither name
-  is not listed, and where no Core can be read the imported name stays. Any
-  other tag, from another `@astryxdesign/*` package, keeps its imported name,
-  and any other aliased import is listed by its imported name. A member tag
-  (such as `Context.Provider`), a tag an import from any other module binds, a
-  tag no import binds, and text in a comment are not listed, and neither are
-  theme wrappers (`Theme`, `ThemeProvider`) and the parts almost every
-  template uses (`Text`, `Heading`, `Button`, `HStack`, `VStack`, `Link`,
-  `StackItem`, `Icon`). Page-template search and `astryx build`'s page ranking
-  read the same list.
+  every filled icon placeholder (an import of the icon the placeholder table
+  draws a placeholder's meaning with, from that look's library, under the
+  placeholder's name). An icon placeholder, aliased or filled (`spec:AST-084`
+  FR22), reads as the library icon that draws it; an icon set's icon under a
+  placeholder's name is not listed. Any other Core tag is named by its own
+  name when Core documents it, else by its family root (the last folder of the
+  module it comes from, when the name starts with it) when Core documents
+  that; a Core tag Core documents under neither name is not listed, and where
+  no Core can be read the imported name stays. Any other tag, from another
+  `@astryxdesign/*` package, keeps its imported name, and any other aliased
+  import is listed by its imported name. A member tag (such as
+  `Context.Provider`), a tag an import from any other module binds, a tag no
+  import binds, and text in a comment are not listed, and neither are theme
+  wrappers (`Theme`, `ThemeProvider`) and the parts almost every template uses
+  (`Text`, `Heading`, `Button`, `HStack`, `VStack`, `Link`, `StackItem`,
+  `Icon`). Page-template search and `astryx build`'s page ranking read the
+  same list.
 - INV46 gap: `components` lists the capitalized tags in the source text other
   than top-level declarations, theme wrappers and the ubiquitous parts, so a
   page names chart library parts, React's `Fragment`, helpers it declares
