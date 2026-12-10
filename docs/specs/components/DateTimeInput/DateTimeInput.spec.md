@@ -228,10 +228,10 @@ durable constraints and their verification target.
   or `success` status never replaces a rejection, as `component:DateInput` AR3
   states (`spec:AST-120` FR5). The field status announces itself, and the
   date segment's alert carries only the rejection message that no status
-  announces, so each message is announced once, and again only after a stopped
-  submission (FR17); a rejection that starts under
+  announces, so each message is announced once; a rejection that starts under
   an unchanged caller error message is announced once by that alert, as
-  `component:DateInput` AR3 states.
+  `component:DateInput` AR3 states. After a stopped submission, the alert
+  announces the message that `spec:AST-120` FR3 states (FR17).
   The pointer date segment's description names the calendar only when its
   resolved calendar differs from the provider's resolved calendar, else
   `gregory`, with `gregory` and `iso8601` as one calendar, both compared after the Gregorian fallback for a runtime without

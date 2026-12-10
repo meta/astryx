@@ -301,33 +301,32 @@ Consumer migration instructions belong in consumer docs and release notes.
 - **AR2 — Pointer combobox.** The typable field exposes combobox state and a dialog
   popup; ArrowDown and Alt+ArrowDown open it, Escape dismisses it outside active IME
   composition, and focus is not reclaimed from an intentional destination.
-- **AR3 — Validation.** Invalid typed or native selections are exposed without color
-  alone: in a standalone field each shows a message, sets `aria-invalid`, and
-  is announced once, together, as FR25 states, and never while the entry is
+- **AR3 — Validation.** Invalid typed or native selections are exposed without
+  color alone: in a standalone field each shows a message, sets `aria-invalid`,
+  and is announced once, together, as FR25 states, and never while the entry is
   unfinished; inside an InputGroup it sets `aria-invalid` and is announced.
   Unreadable text, a date the calendar does not have, and an out-of-range date
   each announce a different catalog message (`spec:AST-111` AR3) and show it as
   the field's error status, in place of a caller `warning` or `success` status,
   or an `error` status without a message, while the rejected text stays. Under
-  `entryErrorBehavior="blur-or-enter"`, every signal, the
-  `onEntryErrorChange` report included, waits for Enter or blur (FR24). A caller
-  `error` status with a message is the message that the field shows, with or
-  without `onEntryErrorChange`, and the field's own message applies only
-  without such a status; a `warning` or `success` status never replaces a
-  rejection
+  `entryErrorBehavior="blur-or-enter"`, every signal, the `onEntryErrorChange`
+  report included, waits for Enter or blur (FR24). A caller `error` status with
+  a message is the message that the field shows, with or without
+  `onEntryErrorChange`, and the field's own message applies only without such a
+  status; a `warning` or `success` status never replaces a rejection
   (`spec:AST-120` FR5). Without the callback, the field's alert announces the
   rejection's own message once; with it, the caller's message is the one
   announced. With the callback, a rejection that a prop change starts keeps the
   caller's status until the caller receives it, so the field's message never
-  shows just before the caller's message. Each message is announced once, and
-  again only after a stopped submission (FR26): a shown status announces
-  itself, and the field's alert carries only the message that no status
-  announces. A rejection that starts under an unchanged caller error message
-  changes no status, so the alert announces that message once; the repeat
-  ends when the shown message changes, because the status then announces the
-  change. Inside an InputGroup no Field announces the DateInput's own
-  status, so the alert carries whichever message wins. `aria-invalid` stays
-  set while a rejection stands.
+  shows just before the caller's message. Each message is announced once: a
+  shown status announces itself, and the field's alert carries only the message
+  that no status announces. After a stopped submission, the alert announces the
+  message that `spec:AST-120` FR3 states (FR26). A rejection that starts under
+  an unchanged caller error message changes no status, so the alert announces
+  that message once; the repeat ends when the shown message changes, because the
+  status then announces the change. Inside an InputGroup no Field announces the
+  DateInput's own status, so the alert carries whichever message wins.
+  `aria-invalid` stays set while a rejection stands.
 - **AR4 — Disabled and busy focus.** A disabled or busy field remains focusable and
   exposes its state on the focused control (`spec:AST-085/FR1, FR5`); a disabled
   reason, when given, describes the field's focusable controls while all value

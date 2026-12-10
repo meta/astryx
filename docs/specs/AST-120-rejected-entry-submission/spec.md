@@ -186,9 +186,10 @@ control's `validity` and `validationMessage`, its `invalid` event, and the
      its description (`spec:AST-118` FR5), so the field makes no new
      announcement. Inside an InputGroup, or when focus does not move, a
      submission whose commit announces no rejection for that field has the
-     field's alert announce the message FR1 states. A submission that Enter
-     starts again in a field that shows its rejection therefore announces the
-     message again.
+     field's alert announce the message FR1 states: the caller's `error` message
+     where FR5 shows it, with or without `onEntryErrorChange`, and otherwise the
+     rejection's message. A submission that Enter starts again in a field that
+     shows its rejection therefore announces the message again.
   3. When any other control of the form is invalid, no member moves focus or
      announces again: the browser moves focus to the first such control and
      shows its bubble there, also when a member's control comes before it.
@@ -205,14 +206,13 @@ control's `validity` and `validationMessage`, its `invalid` event, and the
   its own submit code.
 - **FR5 — A caller `error` status with a message wins on every member.** On
   every member, with or without `onEntryErrorChange`, a caller `error` status
-  with a message shows in place of the field's message while a rejection
-  stands; a `warning` or `success` status, or an `error` status without a
-  message, never replaces it (`spec:AST-118` FR7). While the caller's message
-  shows, `aria-invalid` stays set. Without the callback, the field's alert
-  announces the rejection's own message once, so the person still hears what
-  was rejected; with it, the caller's message is the one announced
-  (`spec:AST-118` FR7). Each is announced again only after a stopped submission
-  (FR3).
+  with a message shows in place of the field's message while a rejection stands;
+  a `warning` or `success` status, or an `error` status without a message, never
+  replaces it (`spec:AST-118` FR7). While the caller's message shows,
+  `aria-invalid` stays set. Without the callback, the field's alert announces
+  the rejection's own message once, so the person still hears what was rejected;
+  with it, the caller's message is the one announced (`spec:AST-118` FR7). After
+  a stopped submission, FR3 states which message the alert announces.
 
 ### Accessibility contract
 
