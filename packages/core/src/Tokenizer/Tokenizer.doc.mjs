@@ -338,7 +338,7 @@ export const docs = {
         name: 'Keyboard',
         category: 'Keyboard',
         description:
-          "Tab into the field focuses the input, even when focus first lands on a token's remove button. Shift+Tab from the input reaches each token's remove button. Backspace on an empty input removes the last removable token and announces it.",
+          "Tab into the field focuses the input, even when focus first lands on a token's remove button. Shift+Tab from the input reaches each token's remove button. Backspace on an empty input removes the last token and announces it; if a composing component has locked that token, nothing is removed.",
       },
     ],
     bestPractices: [
@@ -716,7 +716,7 @@ export const docsZh = {
         name: '键盘',
         category: 'Keyboard',
         description:
-          '按 Tab 进入字段时焦点移到输入框，即使焦点先落在标记的移除按钮上也是如此。在输入框中按 Shift+Tab 可到达每个标记的移除按钮。在空输入框中按 Backspace 会移除最后一个可移除的标记并进行播报。',
+          '按 Tab 进入字段时焦点移到输入框，即使焦点先落在标记的移除按钮上也是如此。在输入框中按 Shift+Tab 可到达每个标记的移除按钮。在空输入框中按 Backspace 会移除最后一个标记并进行播报；如果组合组件锁定了该标记，则不会移除任何内容。',
       },
     ],
     bestPractices: [
@@ -831,7 +831,7 @@ export const docsDense = {
         name: 'Keyboard',
         category: 'Keyboard',
         description:
-          'Tab into field -> input (skips token remove btns); Shift+Tab from input reaches each remove btn; Backspace on empty input removes + announces the last removable token.',
+          'Tab into field -> input (skips token remove btns); Shift+Tab from input reaches each remove btn; Backspace on empty input removes + announces the last token (nothing if a composing component locked it).',
       },
     ],
     bestPractices: [
