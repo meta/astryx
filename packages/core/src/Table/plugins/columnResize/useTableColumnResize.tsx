@@ -57,9 +57,14 @@ registerEnglishFallback(english);
 // Config Type
 // =============================================================================
 
-// The config does not decide T. The caller's type argument or the expected
-// result type decides it.
-type NoInferRow<T> = [T][T extends unknown ? 0 : never];
+// renderCell is a method here, so its parameter is bivariant: a column typed
+// by any row type fits the config, and the hook keeps its released signature.
+type ResizeColumn<T extends Record<string, unknown>> = Omit<
+  TableColumn<T>,
+  'renderCell'
+> & {
+  renderCell?(item: T): ReactNode;
+};
 
 export interface UseTableColumnResizeConfig<
   T extends Record<string, unknown> = Record<string, unknown>,
@@ -111,7 +116,7 @@ export interface UseTableColumnResizeConfig<
    * When not provided, all columns are treated as pixel columns
    * and the global minWidth fallback (50px) is used.
    */
-  columns?: TableColumn<T>[];
+  columns?: ResizeColumn<T>[];
 }
 
 // =============================================================================
@@ -401,7 +406,7 @@ function useWindowInlineExtent(): number | null {
   );
 }
 
-interface ResizeHandleProps<T extends Record<string, unknown>> {
+interface ResizeHandleProps {
   columnKey: string;
   columnHeader: ReactNode;
   currentWidth: number | undefined;
@@ -409,13 +414,13 @@ interface ResizeHandleProps<T extends Record<string, unknown>> {
   maxWidth: number;
   /** For proportional-preserving: the neighbor column to resize instead */
   neighborKey: string | null;
-  configRef: React.RefObject<UseTableColumnResizeConfig<T>>;
+  configRef: React.RefObject<UseTableColumnResizeConfig>;
   dragStateRef: React.RefObject<DragState | null>;
   isDraggingRef: React.RefObject<boolean>;
   tableRef: React.RefObject<HTMLTableElement | null>;
 }
 
-function ResizeHandle<T extends Record<string, unknown>>({
+function ResizeHandle({
   columnKey,
   columnHeader,
   currentWidth,
@@ -426,7 +431,7 @@ function ResizeHandle<T extends Record<string, unknown>>({
   dragStateRef,
   isDraggingRef,
   tableRef,
-}: ResizeHandleProps<T>) {
+}: ResizeHandleProps) {
   const t = useComponentTranslator();
   // The column's rendered width, which the handle announces. The shared
   // resize observer reports it after layout, so render never reads layout.
@@ -856,17 +861,8 @@ function ResizeHandle<T extends Record<string, unknown>>({
 // Hook
 // =============================================================================
 
-// The released signature comes first, so every call that compiled against it
-// still resolves to it. A call with columns typed by the row type resolves to
-// the second signature.
 export function useTableColumnResize<T extends Record<string, unknown>>(
   config: UseTableColumnResizeConfig,
-): TablePlugin<T>;
-export function useTableColumnResize<T extends Record<string, unknown>>(
-  config: UseTableColumnResizeConfig<NoInferRow<T>>,
-): TablePlugin<T>;
-export function useTableColumnResize<T extends Record<string, unknown>>(
-  config: UseTableColumnResizeConfig<NoInferRow<T>>,
 ): TablePlugin<T> {
   const configRef = useRef(config);
   // Syncs configRef with the committed render. A render that React discards,

@@ -770,6 +770,14 @@ describe('useTableColumnResize', () => {
         Record<string, unknown>
       >[];
 
+      // A generic wrapper keeps the hook's type parameter.
+      function withTrace<A extends unknown[], R>(
+        fn: (...args: A) => R,
+      ): (...args: A) => R {
+        return (...args) => fn(...args);
+      }
+      const useTracedResize = withTrace(useTableColumnResize);
+
       function TypedTable() {
         const explicit = useTableColumnResize<TestItem>({
           columns: typedColumns,
@@ -799,6 +807,10 @@ describe('useTableColumnResize', () => {
           ],
         });
         expectTypeOf(loose).toEqualTypeOf<TablePlugin<PlainRow>>();
+        const traced: TablePlugin<TestItem> = useTracedResize({
+          columns: castColumns,
+        });
+        expectTypeOf(traced).toEqualTypeOf<TablePlugin<TestItem>>();
         const fromBaseConfig: TablePlugin<TestItem> =
           useTableColumnResize(baseConfig);
         expectTypeOf(explicit).toEqualTypeOf<TablePlugin<TestItem>>();
