@@ -123,7 +123,7 @@ import pseudo from '@astryxdesign/core/locales/pseudo.generated.js';
         },
         {
           type: 'prose',
-          text: 'Astryx components never hardcode user-facing text: they read their strings through an internal component translator. In your own components, `useTranslator()` reads any astryx string.',
+          text: 'Core components never hardcode user-facing text: they read their strings through an internal component translator. Other astryx packages and your own components use `useTranslator()`, which reads any astryx string.',
         },
         {
           type: 'code',
