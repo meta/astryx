@@ -130,10 +130,9 @@ another implementation helper.
   FR15 for DateInput, DateTimeInput, NumberInput, and TimeInput: the status
   a shown rejection takes over a caller `status`, the alert that announces a
   message no shown status announces, and the `onEntryErrorChange` report
-  (`spec:AST-118` FR5, FR7, FR8). Each member passes its rejection and its
-  message; when an entry is rejected and what its message says stay with the
-  member. Implementation gap: each member also passes whether a caller `error`
-  status wins without the callback (`spec:AST-120` FR5 gap).
+  (`spec:AST-118` FR5, FR7, FR8; `spec:AST-120` FR5). Each member passes its
+  rejection and its message; when an entry is rejected and what its message
+  says stay with the member.
 - The internal hook `useValueReplacesEntry`
   (`packages/core/src/Field/useValueReplacesEntry.ts`) decides, for the same
   members, when a new `value` replaces a kept entry: a `value` that arrives in
@@ -460,11 +459,9 @@ DEC-6 does not require unrelated components to add a new floor.
   Android (its Gap 21). For the other members, `spec:AST-099` lists each gap.
 - **Rejected entries (FR15):** Inside an InputGroup, a member's own rejection
   shows no visible message. `spec:AST-118` lists each gap.
-- **Rejected-entry submission (FR15, FR16):** no member sets a custom error for
-  a rejected entry, so a native submission runs while typed text is rejected,
-  and DateInput and DateTimeInput's date segment show their own message over a
-  caller `error` status without `onEntryErrorChange`. `spec:AST-120` lists each
-  gap.
+- **Rejected-entry submission (FR16):** no member sets a custom error for a
+  rejected entry, so a native submission runs while typed text is rejected.
+  `spec:AST-120` lists each gap.
 - **Verification coverage:** current unit tests prove composition, semantics, and
   individual state behavior, but do not yet provide the complete real-browser
   inline-size/end-overlap matrix below. This current record names those
