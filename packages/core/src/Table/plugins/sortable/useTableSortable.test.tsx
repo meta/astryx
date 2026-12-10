@@ -1058,7 +1058,7 @@ describe('useTableSortable — the Sort button and its clickable header', () => 
         {key: 'age', header: 'Age', sortable: true},
       ];
       const resize = useTableColumnResize<Row>({
-        columns: columns as TableColumn<Record<string, unknown>>[],
+        columns,
       });
       return (
         <Table data={rows} columns={columns} plugins={{sortable, resize}} />

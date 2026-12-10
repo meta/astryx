@@ -57,8 +57,9 @@ registerEnglishFallback(english);
 // Config Type
 // =============================================================================
 
-// renderCell is a method here, so its parameter is bivariant: a column typed
-// by any row type fits the config, and the hook keeps its released signature.
+// renderCell is a method here. TypeScript checks a method's parameter in both
+// directions, so a column typed by any row type fits. The hook keeps its
+// released signature.
 type ResizeColumn<T extends Record<string, unknown>> = Omit<
   TableColumn<T>,
   'renderCell'
