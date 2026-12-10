@@ -188,6 +188,9 @@ intentional decision. A `current` contract contains no unresolved rows.
   through the assertive channel. Routine time updates and buffering are never
   announced.
 
+  AR4 gap: the play and pause shortcuts (Space, K) and the full screen shortcut
+  (F) change state without an announcement.
+
   AR4 gap: the seek announcement is the formatted position on its own, not a
   catalog message that carries the position.
 
