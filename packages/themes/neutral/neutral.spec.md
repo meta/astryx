@@ -121,16 +121,21 @@ Neutral's shared muted-accent fill, `--color-accent-muted`, is
 no change to text weight, indicators, borders, layout, or interaction. Other
 consumers retain the shared role.
 
-Selection evidence assesses the complete row and its existing visible markers,
-not just its text or background. A qualifying checkmark, radio dot, changed
-icon, or other state marker can carry selection with the background suppressed;
-no text-weight change is required solely because the fill is subtle
-(`design:non-text-contrast` DR3 and DR7). An unchanged decorative icon does not
-convey state. Known gap: in either mode, the restored row fill does not itself
-meet the state-cue threshold against the Neutral surface or page. A row without
-an independent visible state cue does not establish the required selection
-indication (`design:non-text-contrast` DR4); an ARIA attribute alone does not
-close this gap.
+Selection evidence assesses the complete row and the interface author's chosen
+state cue, including existing visible markers, not just its text or background.
+Neutral's row-fill mapping does not choose or add that cue. The author can use
+an existing component indicator or compose another presentation within the
+component contract; no particular fill, text weight, or marker is mandated by
+`design:non-text-contrast` DR8.
+
+A qualifying checkmark, radio dot, changed icon, or other state marker can carry
+selection with the background suppressed (`design:non-text-contrast` DR3 and
+DR7). An unchanged decorative icon does not convey state. In either mode, the
+restored row fill does not itself meet the state-cue threshold against the
+Neutral surface or page. A presentation without another qualifying state cue
+therefore has an unmet DR4 requirement; author choice and an ARIA attribute
+alone do not close it. This does not exempt or fail every row that shares the
+mapping: evidence names the actual presentation and its chosen cue.
 
 Text on the shared fill reads at 4.5:1 or more
 in both modes. In dark mode Neutral lifts `--color-text-secondary` to

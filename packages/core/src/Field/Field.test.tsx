@@ -16,7 +16,6 @@ import {Field} from './Field';
 import {FieldStatus} from '../FieldStatus/FieldStatus';
 import {FormLayoutContext} from '../FormLayout/FormLayoutContext';
 import {__resetLiveRegionsForTest} from '../hooks/useAnnounce';
-import {colorVars} from '../theme/tokens.stylex';
 
 const testStyles = stylex.create({
   root: {
