@@ -731,10 +731,14 @@ export function NativeDateField({
         )}
       </span>
       {/*
-          Announces the rejection message that the field status does not
-          announce. The field status announces the rest.
+          Announces the rejection message that no status announces. The field
+          status, or the group status of a grouped field, announces the rest.
         */}
-      <VisuallyHidden as="div" role="alert" aria-live="assertive">
+      <VisuallyHidden
+        as="div"
+        role="alert"
+        aria-live="assertive"
+        ref={rejection.alertRef}>
         {rejection.alertMessage}
       </VisuallyHidden>
       {hasClear && value !== undefined && !isEffectivelyDisabled && !isBusy && (

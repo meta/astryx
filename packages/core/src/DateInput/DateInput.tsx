@@ -344,7 +344,8 @@ export interface DateInputProps extends Omit<
    * shows its own error message in place of `status`. With `onEntryErrorChange`, an
    * `error` status with a message shows instead, and the field's own message
    * applies only without one. A `warning` or `success` status never replaces
-   * a rejection.
+   * a rejection. Inside an InputGroup, the field's own error message shows
+   * below the group, as the group's status.
    */
   status?: InputStatus;
 
@@ -739,6 +740,7 @@ function PointerDateField({
     isInvalid,
     fieldStatus,
     alertMessage,
+    alertRef,
     handleChange: handleTypedChange,
     commit: commitPendingInput,
     handleFocus,
@@ -1072,10 +1074,14 @@ function PointerDateField({
         />
       )}
       {/*
-          Announces the rejection message that the field status does not
-          announce. The field status announces the rest.
+          Announces the rejection message that no status announces. The field
+          status, or the group status of a grouped field, announces the rest.
         */}
-      <VisuallyHidden as="div" role="alert" aria-live="assertive">
+      <VisuallyHidden
+        as="div"
+        role="alert"
+        aria-live="assertive"
+        ref={alertRef}>
         {alertMessage}
       </VisuallyHidden>
       {isRenderable(typedDate.calendarDescription) && (

@@ -340,21 +340,6 @@ describe('NumberInput rejected entry', () => {
       );
     }
 
-    it('announces the rejection through the field alert and shows no message of its own', () => {
-      const {container} = render(grouped());
-      const input = getInput();
-      const alert = getAlert(container);
-      fireEvent.focus(input);
-      fireEvent.change(input, {target: {value: '1a'}});
-      expect(alert).toHaveTextContent('');
-      fireEvent.blur(input);
-
-      expect(alert).toHaveTextContent(MESSAGE);
-      expect(alert.textContent).toBe(MESSAGE);
-      expect(input).toHaveAttribute('aria-invalid', 'true');
-      expect(container.querySelector('.astryx-field-status')).toBeNull();
-    });
-
     it('announces the app error with the callback, and the field message without it', () => {
       const status = {type: 'error' as const, message: 'Pick 1 to 40 seats'};
       const {container, rerender} = render(

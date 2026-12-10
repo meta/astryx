@@ -370,6 +370,8 @@ interface NumberInputPropsBase extends Omit<
    * its own error message in place of `status`. An `error` status with a
    * message shows instead of the field's message. A `warning` or `success`
    * status, or an `error` status without a message, never replaces it.
+   * Inside an InputGroup, the field's own error message shows below the
+   * group, as the group's status.
    */
   status?: InputStatus;
   /**
@@ -817,14 +819,15 @@ export function NumberInput({
   // A held stepper shows a value on the grid, so it shows no rejection.
   const shownEntryError = holdDraft === null ? entryError : null;
   const invalidNumberMessage = t('@astryx.numberInput.invalidNumber');
-  const {fieldStatus, alertMessage, reportEntryError} = useEntryErrorReport({
-    entryError,
-    rejectionMessage: shownEntryError != null ? invalidNumberMessage : null,
-    status,
-    isStatusAnnounced: !inputGroup,
-    callerErrorPrecedence: 'always',
-    onEntryErrorChange,
-  });
+  const {fieldStatus, alertMessage, alertRef, reportEntryError} =
+    useEntryErrorReport({
+      entryError,
+      rejectionMessage: shownEntryError != null ? invalidNumberMessage : null,
+      status,
+      isStatusAnnounced: !inputGroup,
+      callerErrorPrecedence: 'always',
+      onEntryErrorChange,
+    });
 
   const endDraft = useCallback(() => {
     setPendingInput(null);
@@ -1462,10 +1465,14 @@ export function NumberInput({
         </span>
       )}
       {/*
-        Announces the rejection message that the field status does not
-        announce. The field status announces the rest.
+        Announces the rejection message that no status announces. The field
+        status, or the group status of a grouped field, announces the rest.
       */}
-      <VisuallyHidden as="div" role="alert" aria-live="assertive">
+      <VisuallyHidden
+        as="div"
+        role="alert"
+        aria-live="assertive"
+        ref={alertRef}>
         {alertMessage}
       </VisuallyHidden>
       {hasClear && value != null && !isDisabled && !isReadOnly && (

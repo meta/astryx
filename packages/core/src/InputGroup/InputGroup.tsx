@@ -6,6 +6,7 @@
  * @file InputGroup.tsx
  * @input Uses React, StyleX, theme tokens, InputGroupContext, Field
  * @output Exports InputGroup component with group label/description ARIA wiring
+ *   and a status that shows a grouped input's own rejection
  * @position Groups input with prefix/suffix addons; consumed by index.ts
  *
  * Compatible input children consume InputGroup context to remove competing
@@ -14,12 +15,21 @@
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/InputGroup/InputGroup.doc.mjs
  * - /packages/core/src/InputGroup/InputGroup.test.tsx
+ * - /packages/core/src/InputGroup/InputGroup.memberRejection.test.tsx
  * - /packages/core/src/InputGroup/index.ts
  * - /apps/storybook/stories/InputGroup.stories.tsx
  * - /packages/cli/assets/templates/blocks/components/InputGroup/
  */
 
-import {use, useId, useMemo, type ReactNode} from 'react';
+import {
+  use,
+  useCallback,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
 import {Field, type InputStatus} from '../Field';
@@ -27,7 +37,10 @@ import {SizeProvider, useSize} from '../SizeContext/SizeContext';
 import {mergeProps} from '../utils';
 import type {BaseProps} from '../BaseProps';
 import {InputGroupContext} from './InputGroupContext';
-import {InputGroupInternalContext} from './InputGroupInternalContext';
+import {
+  InputGroupInternalContext,
+  type InputGroupMemberRejection,
+} from './InputGroupInternalContext';
 import {themeProps} from '../utils/themeProps';
 
 export type InputGroupSize = 'sm' | 'md' | 'lg';
@@ -48,6 +61,69 @@ const styles = stylex.create({
 // so the row takes the one-line field height: the size, grown to a bordered
 // text line when the text is larger.
 const sizeStyles = inputRowSizeStyles;
+
+const NO_MEMBER_REJECTIONS: ReadonlyArray<InputGroupMemberRejection> = [];
+
+/** The members that hold a rejection, in document order. */
+function membersInTreeOrder(positions: Map<string, Element>): string[] {
+  return [...positions]
+    .sort(([, a], [, b]) =>
+      a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
+    )
+    .map(([memberID]) => memberID);
+}
+
+function inMemberOrder(
+  rejections: ReadonlyArray<InputGroupMemberRejection>,
+  memberIDs: string[],
+): ReadonlyArray<InputGroupMemberRejection> {
+  if (rejections.length === 0) {
+    return NO_MEMBER_REJECTIONS;
+  }
+  return [...rejections].sort(
+    (a, b) => memberIDs.indexOf(a.memberID) - memberIDs.indexOf(b.memberID),
+  );
+}
+
+/**
+ * The own rejections of the group's members, in tree order. A member holds
+ * its rejection here from its alert's ref callback and releases it with the
+ * cleanup. Each hold and each release reads the tree order again, because a
+ * member that moves in the row runs no ref callback.
+ */
+function useMemberRejections() {
+  const [held, setHeld] = useState(NO_MEMBER_REJECTIONS);
+  // Where each holding member sits in the tree. Only `hold` reads it.
+  const positionsRef = useRef<Map<string, Element> | null>(null);
+  const hold = useCallback(
+    (memberID: string, position: Element, message: string) => {
+      const positions = (positionsRef.current ??= new Map());
+      positions.set(memberID, position);
+      const holders = membersInTreeOrder(positions);
+      setHeld(prev =>
+        inMemberOrder(
+          [
+            ...prev.filter(entry => entry.memberID !== memberID),
+            {memberID, message},
+          ],
+          holders,
+        ),
+      );
+      return () => {
+        positions.delete(memberID);
+        const remaining = membersInTreeOrder(positions);
+        setHeld(prev =>
+          inMemberOrder(
+            prev.filter(entry => entry.memberID !== memberID),
+            remaining,
+          ),
+        );
+      };
+    },
+    [],
+  );
+  return {held, hold};
+}
 
 export interface InputGroupProps extends Omit<
   BaseProps<HTMLDivElement>,
@@ -103,7 +179,10 @@ export interface InputGroupProps extends Omit<
 
   /**
    * Validation status. Its message shows below the group. The group border
-   * does not change; a theme can style the row from `data-status`.
+   * does not change; a theme can style the row from `data-status`. While a
+   * grouped DateInput, TimeInput, or NumberInput rejects its own entry, the
+   * message of that rejection shows here as an error status. An error status
+   * with a message that the app passes stays shown in its place.
    */
   status?: InputStatus;
 
@@ -156,10 +235,23 @@ export function InputGroup({
   const descriptionID = useId();
   const statusMessageId = useId();
 
+  const {held, hold} = useMemberRejections();
+  // The app words its own error, so an error status with a message stays.
+  const shownMember =
+    status?.type === 'error' && status.message ? undefined : held[0];
+  const shownStatus: InputStatus | undefined =
+    shownMember != null
+      ? {type: 'error', message: shownMember.message}
+      : status;
+  const shownMemberID = shownMember?.memberID ?? null;
+  const statusKey = shownStatus?.message
+    ? `${shownStatus.type}:${shownStatus.message}`
+    : null;
+
   const describedByIDs =
     [
       description ? descriptionID : null,
-      status?.message ? statusMessageId : null,
+      shownStatus?.message ? statusMessageId : null,
     ]
       .filter(Boolean)
       .join(' ') || undefined;
@@ -168,7 +260,13 @@ export function InputGroup({
     () => ({isInGroup: true as const, labelID, describedByIDs}),
     [labelID, describedByIDs],
   );
-  const internalContextValue = useMemo(() => ({isDisabled}), [isDisabled]);
+  const internalContextValue = useMemo(
+    () => ({
+      isDisabled,
+      memberRejections: {held, shownMemberID, statusKey, hold},
+    }),
+    [isDisabled, held, shownMemberID, statusKey, hold],
+  );
 
   return (
     <InputGroupInternalContext value={internalContextValue}>
@@ -186,11 +284,13 @@ export function InputGroup({
             isRequired={isRequired}
             isDisabled={isDisabled}
             status={
-              status
+              shownStatus
                 ? {
-                    type: status.type,
-                    message: status.message,
-                    messageID: status.message ? statusMessageId : undefined,
+                    type: shownStatus.type,
+                    message: shownStatus.message,
+                    messageID: shownStatus.message
+                      ? statusMessageId
+                      : undefined,
                   }
                 : undefined
             }
@@ -207,7 +307,7 @@ export function InputGroup({
               {...mergeProps(
                 themeProps('input-group', {
                   size,
-                  status: status?.type ?? null,
+                  status: shownStatus?.type ?? null,
                 }),
                 stylex.props(
                   styles.group,
