@@ -12,7 +12,7 @@
  *   and opens no tooltip by default.
  */
 
-import * as React from 'react';
+import {useLayoutEffect, useRef} from 'react';
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
 import type * as RtlModule from '@testing-library/react';
 import type {TooltipOptions, TooltipReturn} from './useTooltip';
@@ -310,17 +310,18 @@ describe('useTooltip — first load', () => {
     const onShow = vi.fn();
     function ByHand({tick: renderTick}: {tick: number}) {
       const tooltip = useTooltip({onShow});
-      const buttonRef = React.useRef<HTMLButtonElement>(null);
-      React.useLayoutEffect(() => {
+      const buttonRef = useRef<HTMLButtonElement>(null);
+      useLayoutEffect(() => {
         tooltip.interactionRef(buttonRef.current);
         tooltip.positionRef(buttonRef.current);
       });
-      React.useLayoutEffect(
+      const {interactionRef, positionRef} = tooltip;
+      useLayoutEffect(
         () => () => {
-          tooltip.interactionRef(null);
-          tooltip.positionRef(null);
+          interactionRef(null);
+          positionRef(null);
         },
-        [tooltip.interactionRef, tooltip.positionRef],
+        [interactionRef, positionRef],
       );
       return (
         <div data-tick={renderTick}>
