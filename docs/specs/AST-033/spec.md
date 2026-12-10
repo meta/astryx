@@ -329,20 +329,21 @@ for each bug.
   trailing whitespace, is one documented component or hook name, that name
   with an `XDS` prefix, or one JSX tag of such a name that starts with a
   capital letter, written `<Name>` or `<Name />` with the name right after
-  `<`, `/>` written together and any space before it optional (`<Theme>`,
-  `<XDSButton />`); it links to that name's page. A code span that holds
-  anything else, such as `<Button open>` or `props Card`, links to no
-  component page, and matching is case-sensitive, so `button` links to none.
-  Inside a Markdown link no component link is added, and a label that is one
-  code span renders as code inside that link. A word in prose, a list item, a
-  table cell or a heading stays plain text even when it spells a component
-  name: the Tab key, text in general, a table of options and a card in a
-  sentence are ordinary words. Code inside a fenced block never links. On
-  component pages, code spans, links and bare words in text that renders as
-  Markdown link component names the same way. The changelog links every whole
-  word that spells a documented component or hook name, or that name with an
-  `XDS` prefix, in its prose, list items, table cells and headings. There no
-  component link goes inside a code span, a fenced code block or a link.
+  `<`, `/>` written together, and any whitespace allowed before the closing
+  `>` or `/>` (`<Theme>`, `<XDSButton />`); it links to that name's page. A
+  code span that holds anything else, such as `<Button open>` or `props Card`,
+  links to no component page, and matching is case-sensitive, so `button`
+  links to none. Inside a Markdown link no component link is added, and a
+  label that is one code span renders as code inside that link. A word in
+  prose, a list item, a table cell or a heading stays plain text even when it
+  spells a component name: the Tab key, text in general, a table of options
+  and a card in a sentence are ordinary words. Code inside a fenced block
+  never links. On component pages, code spans, links and bare words in text
+  that renders as Markdown link component names the same way. The changelog
+  links every whole word that spells a documented component or hook name, or
+  that name with an `XDS` prefix, in its prose, list items, table cells and
+  headings. There no component link goes inside a code span, a fenced code
+  block or a link.
 
 ### Authority routing
 
@@ -395,8 +396,9 @@ Known conformance gaps remain implementation work:
   activation can reach the same semantic action twice;
 - existing interaction tests do not yet cover the complete primary-selection,
   Back/Forward, close, cancellation, and supersession matrix;
-- FR24 gap: `/docs` topic prose, list items and table cells link every
-  whole word that spells a documented component or hook name; and
+- FR24 gap: `/docs` topic prose, list items and table cells link whole words
+  that spell a documented component or hook name, or that name with an `XDS`
+  prefix; and
 - FR24 gap: the changelog finds code and links with its own text scan, which
   reads some Markdown differently from its renderer (three backticks inside a
   sentence, a four-tick or `~~~` fence, a double-backtick code span, a
