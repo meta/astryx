@@ -75,6 +75,10 @@ export function glyphDrawing(
   return drawing;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
 function requestKey({variant, sizePx, axisValues}: GlyphRenderRequest) {
   const axes = Object.keys(axisValues)
     .filter(name => axisValues[name] !== undefined)
@@ -88,8 +92,14 @@ function buildDrawing(
   {set, variant, sizePx, axisValues}: GlyphRenderRequest,
 ): GlyphDrawing {
   const props: Record<string, unknown> = {variant, size: sizePx};
+  // Only the set's axes and the glyph's own axes reach the renderer. An axis
+  // named like a render option (size, title) cannot change the render.
+  const declared = new Set([
+    ...Object.keys(set.axes),
+    ...(isRecord(glyph.axes) ? Object.keys(glyph.axes) : []),
+  ]);
   for (const name of Object.keys(axisValues)) {
-    if (axisValues[name] !== undefined) {
+    if (axisValues[name] !== undefined && declared.has(name)) {
       props[name] = axisValues[name];
     }
   }
