@@ -344,7 +344,9 @@ describe('Lottie import', () => {
     const out = compile(load('loading'), {name: 'l'});
     const blocks =
       out.css.match(/@keyframes [^{]+\{(?:[^{}]*\{[^}]*\})+\}/g) ?? [];
-    const stops = blocks.map(block => block.match(/[\d.]+%(?=\{)/g) ?? []);
+    const stops = blocks.map(
+      (block): string[] => block.match(/[\d.]+%(?=\{)/g) ?? [],
+    );
     expect(stops).toContainEqual(['0%', '86.667%', '99.333%', '100%']);
     // The top layer becomes visible at frame 84, 56% of the animation.
     expect(stops.some(list => list.includes('56%'))).toBe(true);
