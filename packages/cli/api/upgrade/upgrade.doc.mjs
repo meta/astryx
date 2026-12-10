@@ -152,11 +152,11 @@ export const doc = {
     },
     {
       code: 'ERR_UNKNOWN_CODEMOD',
-      when: 'the version range has codemods but none remain selected: `codemod` names no codemod in the range, or `skipCodemod` excludes all of them',
+      when: 'the version range has codemods but none remain selected: `codemod` names no codemod in the range, or `skipCodemod` excludes all of them. A named integration whose codemods in the range fail to load fails the run with ERR_CODEMOD_FAILED instead, because the name may belong to that package',
     },
     {
       code: 'ERR_CODEMOD_FAILED',
-      when: "one or more codemods failed (including a generated file to regenerate that nothing protects, and an integration whose codemods fail to load: an invalid module or an id reused across version folders, which runs none of that package's codemods), or a post-codemod hook failed, and no protected file still needs a change (otherwise an upgrade.run receipt with complete: false is returned). The error carries the run's receipt on `receipt`: the files already changed, each failure in errors, complete: false",
+      when: "one or more codemods failed (including a generated file to regenerate that nothing protects, and a named integration whose codemods in the range fail to load: an invalid module or an id reused across version folders, which runs none of that package's codemods), or a post-codemod hook failed, and no protected file still needs a change (otherwise an upgrade.run receipt with complete: false is returned). The error carries the run's receipt on `receipt`: the files already changed, each failure in errors, complete: false",
     },
     {
       code: 'ERR_CODEMOD_PROTECTION_SOURCE',

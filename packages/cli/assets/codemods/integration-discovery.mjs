@@ -108,11 +108,22 @@ function collectCodemodFiles(versionDir) {
  * Discover file-based codemods contributed by configured integrations.
  *
  * @param {Array<{name?: string, codemods?: string, __spec?: string, __packageDir?: string}>} loadedIntegrations
+ * @param {{range?: {from: string, to: string}}} [options] With `range`, only
+ *   version folders in (from, to] are loaded and returned, and an id reused
+ *   across versions is an error only when one of its folders is in the range.
  * @returns {Promise<Map<string, Array<{id: string, type: 'code'|'config', codemod: object, package: string}>>>}
  *   Map keyed by version string; each value is the list of discovered codemods
  *   for that version (across all integrations).
  */
-export async function discoverIntegrationCodemods(loadedIntegrations = []) {
+export async function discoverIntegrationCodemods(
+  loadedIntegrations = [],
+  {range} = {},
+) {
+  /** @param {string} version */
+  const inRange = version =>
+    !range ||
+    (semverCompare(version, range.from) > 0 &&
+      semverCompare(version, range.to) <= 0);
   /** @type {Map<string, Array<{id: string, type: 'code'|'config', codemod: object, package: string}>>} */
   const byVersion = new Map();
 
@@ -154,7 +165,7 @@ export async function discoverIntegrationCodemods(loadedIntegrations = []) {
           : file;
         const label = `Integration "${pkgLabel}" codemod ${version}/${id} (${shown})`;
 
-        if (seenInVersion.has(id)) {
+        if (seenInVersion.has(id) && inRange(version)) {
           throw new Error(
             `Integration "${pkgLabel}" has a duplicate codemod id "${id}" within version ${version}.`,
           );
@@ -162,12 +173,17 @@ export async function discoverIntegrationCodemods(loadedIntegrations = []) {
         seenInVersion.add(id);
 
         const priorVersion = idToVersion.get(id);
-        if (priorVersion != null && priorVersion !== version) {
+        if (
+          priorVersion != null &&
+          priorVersion !== version &&
+          (inRange(priorVersion) || inRange(version))
+        ) {
           throw new Error(
             `Integration "${pkgLabel}" reuses codemod id "${id}" across versions ${priorVersion} and ${version}. Codemod ids must be unique within a package.`,
           );
         }
         idToVersion.set(id, version);
+        if (!inRange(version)) continue;
 
         const codemod = await loadModuleWithParser(file, parseCodemod, {
           label,

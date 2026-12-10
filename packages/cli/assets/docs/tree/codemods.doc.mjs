@@ -40,7 +40,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: "The first add declares `codemods: './codemods'` in `astryx.integration.mjs`. The codemod's id is its path inside the version folder, without the extension: `rename-delay`. An id must be unique across all version folders in the package. When two folders share an id, or a module is not a valid codemod, an app's `upgrade` runs none of the package's codemods and fails with `ERR_CODEMOD_FAILED`.",
+          text: "The first add declares `codemods: './codemods'` in `astryx.integration.mjs`. The codemod's id is its path inside the version folder, without the extension: `rename-delay`. An id must be unique across all version folders in the package. When an app's upgrade range includes a folder whose module is not a valid codemod, or whose id another folder also uses, that `upgrade` runs none of the package's codemods and fails with `ERR_CODEMOD_FAILED`.",
         },
         {
           type: 'prose',

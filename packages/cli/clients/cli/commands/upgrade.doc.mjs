@@ -54,7 +54,8 @@ export const doc = {
       param: 'options.codemod',
       description:
         'Run only the named codemod. Optional codemods run only when named here; a normal run skips them. ' +
-        'Also skips the check of ShadCN-copied compositions. An unknown name exits 1 with ERR_UNKNOWN_CODEMOD when the version range has codemods',
+        'Also skips the check of ShadCN-copied compositions. An unknown name exits 1 with ERR_UNKNOWN_CODEMOD when the version range has codemods, ' +
+        'or with ERR_CODEMOD_FAILED when a named integration\'s codemods in the range fail to load',
     },
     {
       flag: '--skip-codemod <name...>',

@@ -1183,9 +1183,12 @@ export async function warnIntegrationIssues(integrations, {iconSets} = {}) {
 
 /**
  * Discover + select the integration codemods that apply in the (from, to]
- * range. An integration whose codemods fail to load (an invalid module or a
- * duplicate id) contributes none of them, and gets one row in `failures`: the
- * run reports the row as a codemod error, so it never looks complete.
+ * range. Only version folders in the range load. An integration whose
+ * codemods in the range fail to load (an invalid module, or an id reused
+ * across versions) contributes none of them, and gets one row in `failures`:
+ * the run reports the row as a codemod error, so it never looks complete. A
+ * declared codemods folder that does not exist holds nothing to run, so that
+ * integration is skipped, and the integration-issue warning names it.
  * @param {Array<import('../../foundation/integrations/integrations.mjs').LoadedIntegration>} integrations
  * @param {string} from
  * @param {string} to
@@ -1204,8 +1207,12 @@ export async function selectIntegrationCodemodsFor(
   const integrationCodemodsByVersion = new Map();
   for (const integration of integrations) {
     if (!integration?.codemods) continue;
+    const folder = fs.statSync(integration.codemods, {throwIfNoEntry: false});
+    if (!folder?.isDirectory()) continue;
     try {
-      const byVersion = await discoverIntegrationCodemods([integration]);
+      const byVersion = await discoverIntegrationCodemods([integration], {
+        range: {from, to},
+      });
       for (const [version, rawList] of byVersion) {
         const list =
           /** @type {Array<import('../../authoring/codemod/type').CodemodEntry>} */ (
