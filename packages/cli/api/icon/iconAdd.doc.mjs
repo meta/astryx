@@ -36,7 +36,7 @@ export const doc = {
       name: 'options',
       type: 'IconAddOptions',
       description:
-        'Where the icon comes from and how it is added: the `options.*` fields below. Pass an object, even when it names no field.',
+        'Where the icon comes from and how it is added: the `options.*` fields below.',
       required: true,
     },
     {

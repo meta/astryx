@@ -4,7 +4,7 @@
 export const docs = {
   name: 'useImperativeAlertDialog',
   displayName: 'useImperativeAlertDialog',
-  group: 'AlertDialog',
+  group: 'Dialog',
   keywords: ['alert', 'dialog', 'confirm', 'imperative', 'show', 'hide'],
   params: [],
   returns: [
