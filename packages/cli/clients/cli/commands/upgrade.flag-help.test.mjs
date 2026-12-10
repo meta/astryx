@@ -130,6 +130,17 @@ describe('astryx upgrade flag interactions', () => {
     expect(normal.envelope.data.codemods).toBe(6);
   }, SLOW);
 
+  it('does not say the code is up to date when copied compositions are left unresolved', async () => {
+    installPackage('@astryxdesign/core', '0.0.15');
+    write('src/components/.astryx/broken.json', '{}');
+
+    const text = await runCli(['upgrade', '--from', '0.0.14'], tmpDir);
+
+    expect(text.status).toBe(1);
+    expect(`${text.stdout}\n${text.stderr}`).toMatch(/unresolved registry items/);
+    expect(`${text.stdout}\n${text.stderr}`).not.toMatch(/No changes needed/);
+  }, SLOW);
+
   it('--from: help names the legacy @xds/core target, which upgrade falls back to', async () => {
     const options = await upgradeOptions();
     expect(options['--from']).toMatch(/legacy @xds\/core/);

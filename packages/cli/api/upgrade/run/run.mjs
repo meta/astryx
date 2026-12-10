@@ -1339,10 +1339,12 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
     receipt.agentDocsRefreshed = completedAgentDocs.refreshed;
   }
 
-  // Nothing was written, every source was read, and no codemod found anything.
+  const registryOk = receipt.registryCompositions?.ok ?? true;
+  // Nothing was written, every source was read, and nothing was left to do.
   if (
     receipt.modifiedFiles.length === 0 &&
     sourcePathFound &&
+    registryOk &&
     protectedFiles.length === 0 &&
     declinedCandidates.length === 0 &&
     finalOutcomes.length === 0 &&
@@ -1351,7 +1353,6 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
     logUpToDate({silent: logger.silent});
   }
 
-  const registryOk = receipt.registryCompositions?.ok ?? true;
   if (cliBehindCore) logCliBehindCore(cliBehindCore, targetVersion);
   const done = cliBehindCore
     ? 'Upgrade incomplete'
