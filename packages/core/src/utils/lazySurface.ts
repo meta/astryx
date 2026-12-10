@@ -25,9 +25,11 @@ import {warnOnce} from './devWarning';
 // without Node's types type-check this file.
 declare const process: {readonly env: {readonly NODE_ENV?: string}};
 
-// Each failed import of a `lazySurface`, with the function that lets it load
-// again. Only these errors are caught; an error while the surface renders is not.
-const retries = new WeakMap<object, () => void>();
+// Each failed import of a `lazySurface`, with the functions that let each
+// surface that failed with it load again: surfaces that share one chunk request
+// fail with one error. Only these errors are caught; an error while the
+// surface renders is not.
+const retries = new WeakMap<object, (() => void)[]>();
 
 /**
  * A component that loads its module on first render, as `React.lazy` does.
@@ -41,7 +43,10 @@ export function lazySurface<T extends ComponentType<never>>(
   let current: ComponentType<object>;
   const importSurface = (async () =>
     load().catch((error: unknown) => {
-      retries.set(error as object, create);
+      retries.set(error as object, [
+        ...(retries.get(error as object) ?? []),
+        create,
+      ]);
       throw error;
     })) as unknown as () => Promise<{default: ComponentType<object>}>;
   const create = () => (current = lazy(importSurface));
@@ -80,7 +85,7 @@ export class LazySurfaceBoundary extends Component<
   componentDidCatch(error: unknown): void {
     const retry = retries.get(error as object);
     if (retry) {
-      retry();
+      retry.forEach(create => create());
       if (process.env.NODE_ENV !== 'production') {
         const detail = error instanceof Error ? error.message : String(error);
         warnOnce(

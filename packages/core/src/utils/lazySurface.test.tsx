@@ -8,8 +8,8 @@
  * @output Tests that a failed import shows the fallback and keeps the rest of
  *   the tree mounted, warns once, closes its host and imports again on the next
  *   open or in a new boundary, and passes a render error up the tree; and that
- *   the Timestamp and the ProgressBar keep their text and mark and import again
- *   on the next hover or focus
+ *   the Timestamp keeps its text and imports the card again on the next hover,
+ *   and the ProgressBar keeps its mark and keyboard focus on it
  * @position Unit test of utils/lazySurface
  */
 
@@ -188,7 +188,7 @@ describe('a surface that fails to import inside a component', () => {
     });
   });
 
-  it('keeps the ProgressBar mark, and imports the tooltip again on the next focus', async () => {
+  it('keeps the ProgressBar, its mark and keyboard focus on it when the tooltip fails to import', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const {ProgressBar} = await import('../ProgressBar/ProgressBar');
@@ -202,15 +202,17 @@ describe('a surface that fails to import inside a component', () => {
         />
       </main>,
     );
+    await waitFor(() => {
+      expect(imports.tooltip.calls).toBeGreaterThan(0);
+    });
     await flush();
     await flush();
     expect(screen.getByText('Sibling')).toBeTruthy();
     const mark = screen.getByRole('img', {name: 'Halfway'});
-    const failedCalls = imports.tooltip.calls;
-    imports.tooltip.fail = false;
-    fireEvent.focus(mark);
-    await waitFor(() => {
-      expect(imports.tooltip.calls).toBeGreaterThan(failedCalls);
+    act(() => {
+      mark.focus();
     });
+    await flush();
+    expect(document.activeElement).toBe(mark);
   });
 });

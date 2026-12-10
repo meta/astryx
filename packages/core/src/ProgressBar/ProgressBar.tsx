@@ -18,7 +18,13 @@
  * - /packages/cli/assets/templates/blocks/components/ProgressBar/ (showcase blocks)
  */
 
-import {useId, type CSSProperties} from 'react';
+import {
+  lazy,
+  Suspense,
+  useId,
+  type CSSProperties,
+  type ReactElement,
+} from 'react';
 import * as stylex from '@stylexjs/stylex';
 
 import {
@@ -34,8 +40,8 @@ import {mergeProps} from '../utils';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import type {BaseProps} from '../BaseProps';
 import {themeProps} from '../utils/themeProps';
-import {lazySurface} from '../utils/lazySurface';
-import {ProgressBarMarkWithTooltip} from './ProgressBarMarkWithTooltip';
+import {warnOnce} from '../utils/devWarning';
+import type {ProgressBarMarkTooltipProps} from './ProgressBarMarkTooltip';
 import {VisuallyHidden} from '../VisuallyHidden';
 import type {ProgressBarVariantMap} from './index';
 import {formatMotionRoleValue} from '../motion/roles';
@@ -50,9 +56,27 @@ import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 // lazily: a ProgressBar with no marks never bundles the Tooltip chunk. While it
 // loads, the Suspense fallback shows the bare mark, so nothing disappears; the
 // tooltip simply attaches once the chunk is ready.
-const LazyProgressBarMarkTooltip = lazySurface(
-  async () => import('./ProgressBarMarkTooltip'),
+// Bundlers replace `process.env.NODE_ENV` at build time. The declaration lets
+// a product without Node's types type-check this file.
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
+// A failed import leaves the bare mark, which keeps its accessible name, and
+// keeps the page mounted. The tooltip loads again when the bar mounts again.
+const LazyProgressBarMarkTooltip = lazy(async () =>
+  import('./ProgressBarMarkTooltip').catch((error: unknown) => {
+    if (process.env.NODE_ENV !== 'production') {
+      warnOnce(
+        'lazy-surface:ProgressBar',
+        'ProgressBar',
+        `The mark tooltips did not load, so they are not shown: ${String(error)}`,
+      );
+    }
+    return {default: BareMark};
+  }),
 );
+
+function BareMark({children}: ProgressBarMarkTooltipProps): ReactElement {
+  return children;
+}
 
 /**
  * Progress bar variant type — maps to semantic color tokens.
@@ -697,16 +721,16 @@ export function ProgressBar({
         {/* Marks overlay the fill but live outside the semantic progressbar.
           Their Tooltip descriptions remain independently reachable on focus. */}
         {resolvedMarks.map(mark => {
-          // The tick element. It is both the Tooltip's anchor and the
+          // The tick element. It is both the Tooltip's anchor and the Suspense
           // fallback shown while the lazy Tooltip chunk loads, so the tick is
           // always visible and the tooltip attaches once ready. The list `key`
-          // lives on the mapped mark, not here.
+          // lives on the mapped <Suspense>, not here.
           //
           // `placement` is reflected as `data-placement` (and a class) so a
           // theme can style the two cases separately on the
           // `progress-bar-mark` target; `variant` mirrors the fill's variant
           // for the same reason.
-          const renderMark = (retryTooltip?: () => void) => (
+          const markEl = (
             <span
               role="img"
               aria-label={mark.label}
@@ -727,18 +751,14 @@ export function ProgressBar({
                 ),
               )}
               style={{insetInlineStart: `${mark.pct}%`}}
-              {...(retryTooltip
-                ? {onPointerEnter: retryTooltip, onFocus: retryTooltip}
-                : null)}
             />
           );
           return (
-            <ProgressBarMarkWithTooltip
-              key={`${mark.value}:${mark.label}`}
-              label={mark.label}
-              renderMark={renderMark}
-              Tooltip={LazyProgressBarMarkTooltip}
-            />
+            <Suspense key={`${mark.value}:${mark.label}`} fallback={markEl}>
+              <LazyProgressBarMarkTooltip content={mark.label}>
+                {markEl}
+              </LazyProgressBarMarkTooltip>
+            </Suspense>
           );
         })}
       </div>

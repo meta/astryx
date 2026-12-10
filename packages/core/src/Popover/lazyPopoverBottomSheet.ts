@@ -37,7 +37,8 @@ const LazyBottomSheet = lazySurface(async () =>
  * can be the surface opens it at once.
  */
 export function preloadPopoverBottomSheet(): void {
-  void loadBottomSheet();
+  // A failed preload is silent: the open asks for the sheet again.
+  loadBottomSheet().catch(() => {});
 }
 
 export function PopoverBottomSheet(

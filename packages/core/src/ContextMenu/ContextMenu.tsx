@@ -130,9 +130,12 @@ const styles = stylex.create({
   // (and scrolls with it) instead of the page.
   trigger: {
     position: 'relative',
-    WebkitTouchCallout: 'none',
     WebkitUserSelect: 'none',
     userSelect: 'none',
+  },
+  // Off only while a failed sheet hands the long press to the browser.
+  noCallout: {
+    WebkitTouchCallout: 'none',
   },
   // 1px anchor placed at the cursor point within the trigger. The menu is
   // anchored to this element, so it sits under the cursor yet is positioned
@@ -410,9 +413,10 @@ export function ContextMenu({
   const openingGestureRef = useRef<number | null>(null);
 
   const [isOpen, setIsOpen] = useState(false);
-  // The sheet did not load: the next right-click or long press shows the
-  // browser's own menu, and the one after it asks for the sheet again.
-  const isSheetUnavailableRef = useRef(false);
+  // The sheet did not load. The next right-click or long press is the
+  // browser's own (its menu, or the iOS callout); the one after it asks for
+  // the sheet again.
+  const [isSheetUnavailable, setIsSheetUnavailable] = useState(false);
   // An open from the trigger moves focus into the menu once it shows: a frame
   // after the show, which for a first open comes as its layer attaches.
   const focusOnShowRef = useRef(false);
@@ -677,8 +681,8 @@ export function ContextMenu({
       if (isDisabled) {
         return;
       }
-      if (isSheetUnavailableRef.current) {
-        isSheetUnavailableRef.current = false;
+      if (isSheetUnavailable) {
+        setIsSheetUnavailable(false);
         return;
       }
       e.preventDefault();
@@ -711,7 +715,7 @@ export function ContextMenu({
           : null;
       openAtLocalPoint(localX, localY, e.currentTarget as HTMLElement);
     },
-    [isDisabled, openAtLocalPoint, getAnchorBaseRect],
+    [isDisabled, isSheetUnavailable, openAtLocalPoint, getAnchorBaseRect],
   );
 
   // Touch long-press invocation (menus-8). iOS Safari never synthesizes a
@@ -728,7 +732,7 @@ export function ContextMenu({
     onTouchEnd: handleLongPressTouchEnd,
     onTouchCancel: handleLongPressTouchCancel,
   } = useLongPress({
-    disabled: isDisabled || isAndroidPlatform(),
+    disabled: isDisabled || isAndroidPlatform() || isSheetUnavailable,
     onLongPress: useCallback(
       (point: {x: number; y: number}) => {
         const rect = getAnchorBaseRect();
@@ -772,9 +776,13 @@ export function ContextMenu({
   const handleTriggerTouchEnd = useCallback(
     (event: React.TouchEvent<HTMLElement>) => {
       handleLongPressTouchEnd(event);
+      // The touch that showed the iOS callout ends; the next one asks again.
+      if (isSheetUnavailable) {
+        setIsSheetUnavailable(false);
+      }
       onTouchEndProp?.(event);
     },
-    [handleLongPressTouchEnd, onTouchEndProp],
+    [handleLongPressTouchEnd, isSheetUnavailable, onTouchEndProp],
   );
   const handleTriggerTouchCancel = useCallback(
     (event: React.TouchEvent<HTMLElement>) => {
@@ -948,6 +956,7 @@ export function ContextMenu({
         data-testid={testId}
         {...stylex.props(
           styles.trigger,
+          !isSheetUnavailable && styles.noCallout,
           ...(triggerXstyle
             ? Array.isArray(triggerXstyle)
               ? triggerXstyle
@@ -971,9 +980,7 @@ export function ContextMenu({
         <SheetForContent
           isOpen={isOpen}
           onOpenChange={updateOpenState}
-          onLoadFailure={() => {
-            isSheetUnavailableRef.current = true;
-          }}
+          onLoadFailure={() => setIsSheetUnavailable(true)}
           label={sheetLabel}>
           {renderedBottomSheetContent}
         </SheetForContent>
