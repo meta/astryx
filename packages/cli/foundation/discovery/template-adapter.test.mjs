@@ -221,6 +221,22 @@ describe('extractComponents — other Astryx packages and member tags', () => {
   });
 });
 
+describe('extractComponents — filled placeholders', () => {
+  it('lists a filled placeholder from the table library, and not a placeholder-named import from elsewhere', () => {
+    const file = writePage(
+      'filled',
+      `import {TrashIcon as DeleteIcon} from '@heroicons/react/24/outline';
+      import {StarIcon} from './icons';
+      import {StarIcon as FavoriteIcon} from 'lucide-react';
+      import {BinIcon as RemoveIcon} from '@acme/icon-set';
+      export default function Page() {
+        return <><DeleteIcon /><StarIcon /><FavoriteIcon /><RemoveIcon /></>;
+      }`,
+    );
+    expect(extractComponents(file)).toEqual(['TrashIcon']);
+  });
+});
+
 describe('stripTemplateAssetRefs', () => {
   it('uses the last extension on dotted demo asset names', () => {
     const src = 'src="/template-assets/clip.min.mp4"';

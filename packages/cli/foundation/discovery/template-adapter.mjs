@@ -2025,7 +2025,7 @@ export function parsedComponents(src) {
         const meaning = placeholderMeaning(imported);
         const drawn = meaning == null ? null : placeholderSource(meaning, look);
         names.set(local, drawn?.export ?? imported);
-      } else if (drawsPlaceholder(local, imported)) {
+      } else if (fillsPlaceholder(local, module, imported)) {
         // A filled placeholder (`TrashIcon as DeleteIcon`) reads as the library
         // icon it imports, as the unfilled template does.
         names.set(local, imported);
@@ -2105,14 +2105,25 @@ function catalogNames(names) {
 }
 
 /**
- * Whether a placeholder name stands for a library export: the table draws
- * the placeholder's meaning with that export in some variant.
- * @param {string} placeholder
- * @param {string} exportName
+ * Whether an import is a filled placeholder, as a copy writes it: the local
+ * name is a placeholder's, and the module and the imported name are the
+ * library and the icon the table draws that placeholder's meaning with in
+ * one look (`TrashIcon as DeleteIcon` from `@heroicons/react/24/outline`).
+ * An icon set's icon under a placeholder's name is not a filled placeholder.
+ * @param {string} local
+ * @param {string} module
+ * @param {string} imported
  * @returns {boolean}
  */
-function drawsPlaceholder(placeholder, exportName) {
-  return placeholderDrawnNames(placeholder).includes(exportName);
+function fillsPlaceholder(local, module, imported) {
+  const meaning = placeholderMeaning(local);
+  if (meaning == null) return false;
+  const {looks} = placeholderTable();
+  return Object.keys(looks).some(
+    look =>
+      looks[look] === module &&
+      placeholderSource(meaning, look)?.export === imported,
+  );
 }
 
 /**
