@@ -77,11 +77,11 @@ keyboard model that moves through days; date fields compose it.
 
 ## Compatibility and migration
 
-- Released default preserved: `yes` — without a `calendar` prop or a
-  provider calendar, the grid shows Gregorian months — except DD1: `no`,
-  since Calendars in locales whose abbreviated names fit (English among them)
-  show those names, with no prop to keep the short names; and a provider locale
-  with an explicit `-u-ca-` keyword: `no`
+- Released default preserved: `yes` — without a `calendar` prop, a provider
+  `calendar`, or a `-u-ca-` keyword, the grid shows Gregorian months — except
+  DD1: `no`, since Calendars in locales whose abbreviated names fit (English
+  among them) show those names, with no prop to keep the short names; and a
+  provider locale with an explicit `-u-ca-` keyword: `no`
 - Compatibility class: additive optional `calendar` prop and hook option; no
   export or DOM structure change; the weekday header text follows DD1. A
   provider locale with an explicit `-u-ca-` keyword shows that calendar.
