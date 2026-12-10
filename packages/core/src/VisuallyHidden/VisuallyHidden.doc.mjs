@@ -14,6 +14,7 @@ export const docs = {
       name: 'children',
       type: 'ReactNode',
       description: 'Content exposed to assistive technology while hidden from sight.',
+      required: true,
     },
     {
       name: 'as',
