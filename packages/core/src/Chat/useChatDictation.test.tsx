@@ -392,9 +392,14 @@ describe('useChatDictation', () => {
   it('moves the partial transcript when inputRef moves to another composer', () => {
     const first = createRef<ChatComposerInputHandle>();
     const second = createRef<ChatComposerInputHandle>();
+    const onFirstChange = vi.fn();
     const {container} = render(
       <>
-        <ChatComposerInput handleRef={first} placeholder="Type here" />
+        <ChatComposerInput
+          handleRef={first}
+          placeholder="Type here"
+          onChange={onFirstChange}
+        />
         <ChatComposerInput handleRef={second} placeholder="Type here" />
       </>,
     );
@@ -418,6 +423,7 @@ describe('useChatDictation', () => {
       firstEditable.querySelector('[data-astryx-dictation-interim]')
         ?.textContent,
     ).toBe('hel');
+    onFirstChange.mockClear();
     inputRef.current = second.current;
     interim('hello');
     expect(
@@ -427,8 +433,10 @@ describe('useChatDictation', () => {
       secondEditable.querySelector('[data-astryx-dictation-interim]')
         ?.textContent,
     ).toBe('hello');
-    // The composer the words left shows its placeholder again.
+    // The composer the words left shows its placeholder again, and its
+    // value does not change, so it emits no change.
     expect(screen.getAllByText('Type here')).toHaveLength(1);
+    expect(onFirstChange).not.toHaveBeenCalled();
   });
 
   it('shows the placeholder again in a composer disabled during dictation', () => {

@@ -52,7 +52,7 @@ import {
 } from '../theme/tokens.stylex';
 import {mergeProps, isImeKeyEvent} from '../utils';
 import {useTriggerMenu} from './useTriggerMenu';
-import {linkComposerInputEditable} from './composerInputEditable';
+import {linkComposerInput} from './composerInputEditable';
 import {
   useChatComposerTokensInternal,
   isCustomToken,
@@ -556,9 +556,18 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
     getValue: () =>
       serialize(editableRef.current ?? document.createElement('div')),
   };
-  linkComposerInputEditable(handle, () => editableRef.current);
   selfRef.current = handle;
-  useImperativeHandle(handleRef, () => handle);
+  useImperativeHandle(handleRef, () => {
+    linkComposerInput(handle, {
+      getEditable: () => editableRef.current,
+      refreshEmpty: () => {
+        if (editableRef.current) {
+          setIsEmpty(isEditableEmpty(editableRef.current));
+        }
+      },
+    });
+    return handle;
+  });
 
   // Register a focus control with the composer shell so body-click-to-focus
   // works without the shell sniffing the input's DOM shape. Cleared on
@@ -726,11 +735,6 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
 
   const handleInput = useCallback(() => {
     if (isDisabled) {
-      // A disabled input emits no change, but content a tool removes, such as
-      // dictation's partial transcript, still decides the placeholder.
-      if (editableRef.current) {
-        setIsEmpty(isEditableEmpty(editableRef.current));
-      }
       return;
     }
     emitChange();

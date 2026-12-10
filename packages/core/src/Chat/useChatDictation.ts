@@ -16,7 +16,10 @@
 import {useState, useCallback, useEffect, useRef} from 'react';
 import type {ChatComposerInputHandle} from './ChatComposerInput';
 import {useSpeechRecognition} from './useSpeechRecognition';
-import {getComposerInputEditable} from './composerInputEditable';
+import {
+  getComposerInputEditable,
+  refreshComposerInputEmpty,
+} from './composerInputEditable';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 
 // =============================================================================
@@ -297,6 +300,8 @@ export function useChatDictation(
   const analyserRef = useRef<VolumeAnalyser | null>(null);
   const rafRef = useRef<number>(0);
   const interimSpanRef = useRef<HTMLSpanElement | null>(null);
+  // The handle whose editor holds the partial transcript.
+  const interimHandleRef = useRef<ChatComposerInputHandle | null>(null);
 
   const callbacksRef = useRef({
     onTranscriptProp,
@@ -384,12 +389,12 @@ export function useChatDictation(
     span.style.pointerEvents = 'none';
     editable.appendChild(span);
     interimSpanRef.current = span;
+    interimHandleRef.current = inputRef?.current ?? null;
     editable.dispatchEvent(new Event('input', {bubbles: true}));
-  }, [getEditable]);
+  }, [getEditable, inputRef]);
 
   const removeInterimSpan = useCallback(() => {
     const span = interimSpanRef.current;
-    const editable = span?.parentElement;
     if (span?.isConnected) {
       try {
         span.remove();
@@ -398,8 +403,13 @@ export function useChatDictation(
       }
     }
     interimSpanRef.current = null;
-    // The editor updates its empty state, so its placeholder comes back.
-    editable?.dispatchEvent(new Event('input', {bubbles: true}));
+    // The editor the words leave shows its placeholder again when it is
+    // empty. The value does not change, so no change is emitted.
+    const handle = interimHandleRef.current;
+    interimHandleRef.current = null;
+    if (handle) {
+      refreshComposerInputEmpty(handle);
+    }
   }, []);
 
   const transformTranscript = useCallback(
