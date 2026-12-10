@@ -232,7 +232,7 @@ record declares no anatomy-theming block rather than assign `heading` to Text.
 **Reference:** `component:Text/DEC-1`
 **Decider:** cixzhang, 2026-12-09
 
-A long word in a table or an auto-sized column keeps its own width, so the column lays out ordinary words whole rather than breaking them midway. The owner chose this over `anywhere` as the default: "oh I guess it does look bad on tables" and "okay you can use the var for now". The sites whose narrowest width is a word's own width keep `break-word`: untruncated Text and Heading, Blockquote, the Markdown root, the compact FileInput prompt, Table cells and the MetadataList value. A Core container that wraps its content with `anywhere` sets the private variable, so the Text and Heading inside it follow. Rejected: `anywhere` as the default, because a Blockquote or a column of text in a track sized to its content then narrows to a few characters a line.
+A long word in a table or an auto-sized column keeps its own width, so the column lays out ordinary words whole rather than breaking them midway. The owner chose this over `anywhere` as the default: "oh I guess it does look bad on tables" and "okay you can use the var for now". A Core container that wraps its content with `anywhere` sets the private variable, so the Text inside it follows. Rejected: `anywhere` as the default, because a column of text in a track sized to its content then narrows to a few characters a line.
 
 ## Open questions
 
