@@ -510,6 +510,7 @@ async function runProjectCodemod(
  * @param {{root: string, classify: (file: string) => import('../../foundation/fs/file-protection.mjs').FileProtection[]}} [options.protection] - Preloaded protection resolver
  * @param {boolean} [options.coversTarget] - False when these codemods stop before the installed target (the CLI is older than Core), so a run with no changes does not say the code is up to date. Default true.
  * @param {unknown[]} [options.outcomes] - Findings the transforms reported instead of changing a file (manual migrations, files to regenerate), filled while the run goes. A run with any does not say the code is up to date; the caller lists them.
+ * @param {(name: string) => string} [options.optionalCommand] - The command that runs one skipped optional codemod. The summary prints it below that codemod; without it, the summary names the codemod only.
  * @returns {Promise<{totalFilesChanged: number, totalTransformsApplied: number, totalValidationBlocked: number, changedFiles: string[], writtenFiles: string[], stagedContents: Map<string, string>, protectedFiles: import('../../authoring/codemod/type').CodemodRunResult['protectedFiles'], declinedCandidates: NonNullable<import('../../authoring/codemod/type').CodemodRunResult['declinedCandidates']>, errors: Array<{file: string, codemod: string, error: string}>, skippedOptional: Array<{name: string, meta: {title: string, description?: string, fileExtensions?: string[], codemodType?: string, mentions?: string[]}, version: string}>} | {ok: false, reason: string, resolvedPath: string}>}
  */
 export async function runCodemods(
@@ -524,6 +525,7 @@ export async function runCodemods(
     protection: providedProtection,
     coversTarget = true,
     outcomes,
+    optionalCommand,
   },
 ) {
   // No-op stub object so silent mode skips log output entirely without
@@ -783,9 +785,7 @@ export async function runCodemods(
       if (meta.description) {
         log.info(`    ${meta.description}`);
       }
-      log.info(
-        `    Run: astryx upgrade --codemod ${name} --path <dir> --apply`,
-      );
+      if (optionalCommand) log.info(`    Run: ${optionalCommand(name)}`);
     }
   }
 
