@@ -35,8 +35,11 @@ const meta: Meta<typeof ChartLegend> = {
   tags: ['autodocs'],
   argTypes: {
     position: {
-      control: 'inline-radio',
-      options: ['top', 'bottom', 'start', 'end'],
+      control: {
+        type: 'inline-radio',
+        labels: {bottom: 'bottom (row)', start: 'start (column)'},
+      },
+      options: ['bottom', 'start'],
     },
     alignment: {control: 'inline-radio', options: ['start', 'center', 'end']},
     items: {table: {disable: true}},
@@ -46,5 +49,11 @@ const meta: Meta<typeof ChartLegend> = {
 };
 export default meta;
 
-/** Standalone legend. Swatch shape follows the mark type (square for bar). */
+/**
+ * Standalone legend. Swatch shape follows the mark type (square for bar). On
+ * its own, `position` only sets the direction: `top` and `bottom` lay the items
+ * out in a row, and `start` and `end` in a column, so the control offers
+ * `bottom` and `start`. Inside a chart, the `legend` prop of `Chart` also
+ * places the legend on that side.
+ */
 export const Default: StoryObj = {};

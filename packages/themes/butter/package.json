@@ -1,6 +1,6 @@
 {
   "name": "@astryxdesign/theme-butter",
-  "version": "0.7.19",
+  "version": "0.7.23",
   "displayName": "Butter Theme",
   "private": false,
   "description": "Warm, creamy yellows with a friendly blue accent. Playful enough for consumer surfaces, soft enough to stay readable.",
@@ -82,11 +82,11 @@
     "lucide-react": "^1.66.0"
   },
   "peerDependencies": {
-    "@astryxdesign/core": "0.7.19",
+    "@astryxdesign/core": "0.7.23",
     "react": ">=19"
   },
   "devDependencies": {
-    "@astryxdesign/cli": "0.7.19"
+    "@astryxdesign/cli": "0.7.23"
   },
   "module": "./dist/source.mjs"
 }

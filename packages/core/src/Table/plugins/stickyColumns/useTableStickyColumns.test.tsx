@@ -13,6 +13,7 @@
  * jsdom-visible, plugin-owned signal that a column is pinned and at what offset.
  */
 
+import {createRef} from 'react';
 import {afterEach, describe, it, expect, vi} from 'vitest';
 import {render, screen} from '@testing-library/react';
 import {Table} from '../../Table';
@@ -20,7 +21,12 @@ import {useTableStickyColumns} from './useTableStickyColumns';
 import {useTableColumnResize} from '../columnResize/useTableColumnResize';
 import {useTableRowIndex} from '../rowIndex/useTableRowIndex';
 import {pixel, proportional, resolveColumnFloorWidths} from '../../columnUtils';
-import type {TableColumn} from '../../types';
+import type {
+  ScrollWrapperRenderProps,
+  TableColumn,
+  TablePlugin,
+  TableRenderContext,
+} from '../../types';
 import type * as ColumnUtils from '../../columnUtils';
 
 vi.mock('../../columnUtils', async importOriginal => {
@@ -238,6 +244,30 @@ describe('useTableStickyColumns', () => {
     const firstBodyCell = screen.getByText('Alice').closest('td');
     expect(firstBodyCell).not.toBeNull();
     expect(firstBodyCell!.style.insetInlineStart).toBe('0px');
+  });
+
+  it('leaves the scroll wrapper untouched in children mode', () => {
+    let plugin: TablePlugin<Row> | undefined;
+    function Capture() {
+      plugin = useTableStickyColumns<Row>({
+        startKeys: ['name'],
+        endKeys: ['status'],
+      });
+      return null;
+    }
+    render(<Capture />);
+    const wrapper: ScrollWrapperRenderProps = {htmlProps: {}, xstyle: []};
+    const context: TableRenderContext = {
+      mode: 'children',
+      rowModel: 'flat',
+      logicalRowCount: 0,
+      headerRowCount: 1,
+      viewport: createRef<HTMLDivElement>(),
+    };
+    expect(plugin?.transformScrollWrapper?.(wrapper, context)).toBe(wrapper);
+    expect(
+      plugin?.transformScrollWrapper?.(wrapper, {...context, mode: 'data'}),
+    ).not.toBe(wrapper);
   });
 
   it('is a no-op with an empty config — no cell gets an offset', () => {

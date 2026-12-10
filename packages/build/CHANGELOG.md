@@ -1,5 +1,31 @@
 # @astryxdesign/build
 
+# 0.7.22
+
+---
+
+# 0.7.21
+
+---
+
+# 0.7.20
+
+---
+
+# 0.7.19
+
+#### Fixes
+
+- Keep StyleX rules separate when multiple projects build concurrently with Astryx's PostCSS plugin.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @jonxsong
+
+---
+
 # 0.7.18
 
 #### Fixes

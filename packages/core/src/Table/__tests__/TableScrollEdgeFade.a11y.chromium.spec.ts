@@ -128,3 +128,25 @@ test('a pinned edge shows its own shadow and no fade, while the other edge fades
   expect(lengths.start).toBe('0px');
   expect(lengths.end).not.toBe('0px');
 });
+
+test('in children mode, a configured sticky edge fades as with no plugin', async ({
+  page,
+}) => {
+  await page.goto(
+    `${storybook.origin}/iframe.html?id=core-tablestickycolumns--children-mode-no-pin&viewMode=story`,
+  );
+  const viewport = page.locator('.astryx-table-scroll-wrapper').first();
+  await expect(viewport).toHaveAttribute('data-scrollable-inline', 'true');
+  // In the middle both edges hide content, so both fade; nothing is pinned.
+  await scrollTo(viewport, 'middle');
+  await expect.poll(async () => maskOf(viewport)).toContain('linear-gradient');
+  const fadeLength = async (edge: 'start' | 'end') =>
+    viewport.evaluate(
+      (element: HTMLElement, name) =>
+        getComputedStyle(element).getPropertyValue(name).trim(),
+      `--_scroll-fade-${edge}-1`,
+    );
+  await expect.poll(async () => fadeLength('start')).not.toBe('0px');
+  await expect.poll(async () => fadeLength('end')).not.toBe('0px');
+  await expect(page.locator('[data-astryx-table-pinned]')).toHaveCount(0);
+});

@@ -12,8 +12,12 @@
  * passes the heavy turn (`heavyReviewPasses`): the spec half of the review
  * gate passes, and an engineering owner or the review app approved that exact
  * head. The app's approval counts for a write-access author and for a fork a
- * maintainer admitted with `ci:run`. The heavy turn clears no gate: merging
- * reads `review-required` (DEC-11, unchanged). Then the deferred run is run again
+ * maintainer admitted with `ci:run`. In React Native lab, a write-access author
+ * who is not an engineering owner needs an engineering owner's approval to
+ * start them, as only it clears that author's gate there, unless a maintainer
+ * admitted the fork with `ci:run`.
+ * The heavy turn clears no gate: merging reads `review-required` (DEC-11,
+ * unchanged). Then the deferred run is run again
  * in full, and a later attempt runs every suite. merge-guard's pre-merge
  * re-run is such a later attempt too.
  */
@@ -71,6 +75,42 @@ export async function reviewStatus({github, owner, repo, sha}) {
 }
 
 /**
+ * The commit status a maintainer tool sets on a head that a push is about to
+ * replace. Heavy suites at that head would be thrown away, so they wait for
+ * the new head. The status is per commit, so the new head starts without it.
+ */
+export const PUSH_PENDING_STATUS = 'astryx/push-pending';
+
+/** A push-pending status older than this no longer holds the heavy suites back. */
+export const PUSH_PENDING_TTL_MS = 30 * 60_000;
+
+/**
+ * The newest PUSH_PENDING_STATUS on a commit when it is `pending` and younger
+ * than PUSH_PENDING_TTL_MS, or null. A status that cannot be read is null, so
+ * the heavy suites start as before.
+ * @param {{github: any, owner: string, repo: string, sha: string}} input
+ */
+export async function pushPending({github, owner, repo, sha}) {
+  try {
+    const {data} = await github.rest.repos.listCommitStatusesForRef({
+      owner,
+      repo,
+      ref: sha,
+      per_page: 100,
+    });
+    // GitHub lists a commit's statuses newest first.
+    const status = data.find(s => s.context === PUSH_PENDING_STATUS);
+    if (status?.state !== 'pending') return null;
+    const at = Date.parse(status.created_at ?? status.updated_at ?? '');
+    if (!Number.isFinite(at) || Date.now() - at > PUSH_PENDING_TTL_MS)
+      return null;
+    return status;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * The pull requests a CI run belongs to, by the shared lookup. A fork's run
  * names none, so a fork's open pull request is taken by the run's head
  * repository and branch, and only at the run's head.
@@ -87,6 +127,52 @@ export async function pullsForRun({github, owner, repo, run}) {
 }
 
 /**
+ * A checked-in roster's names as one line: `#` comments out the rest of a line,
+ * as the spec-owner gate reads `.github/ENGOWNERS`.
+ * @param {string | undefined} text
+ * @returns {string}
+ */
+export function rosterText(text) {
+  return String(text ?? '')
+    .split('\n')
+    .map(line => line.replace(/#.*/, '').trim())
+    .filter(Boolean)
+    .join(' ');
+}
+
+/**
+ * A checked-in roster (`.github/ENGOWNERS`, `.github/REVIEW_APP`) at a commit,
+ * for a run without repository variables: a fork's pull-request run gets none.
+ * Read on the pull request's base branch, the pull request cannot change it. A
+ * file that cannot be read is empty, so nothing counts from it.
+ * @param {{github: any, owner: string, repo: string, ref: string, path: string}} input
+ * @returns {Promise<string>}
+ */
+export async function baseRoster({github, owner, repo, ref, path}) {
+  try {
+    const {data} = await github.rest.repos.getContent({owner, repo, path, ref});
+    return rosterText(Buffer.from(data.content, 'base64').toString('utf8'));
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Whether a pull request comes from a fork. A head with no repository (a
+ * deleted fork) is a fork too.
+ * @param {{head?: {repo?: {full_name?: string} | null}}} pull
+ * @param {string} owner
+ * @param {string} repo
+ * @returns {boolean}
+ */
+export function isForkPull(pull, owner, repo) {
+  return (
+    pull?.head?.repo?.full_name?.toLowerCase() !==
+    `${owner}/${repo}`.toLowerCase()
+  );
+}
+
+/**
  * The handles in an owner variable such as `vars.ENGOWNERS`, lower-cased.
  * @param {string | undefined} text
  * @returns {string[]}
@@ -95,6 +181,51 @@ export function ownerHandles(text) {
   return (String(text ?? '').match(/@?[A-Za-z0-9-]+/g) ?? []).map(handle =>
     handle.replace(/^@/, '').toLowerCase(),
   );
+}
+
+/** Whether the pull request's author is in the engineering-owner list. */
+function isEngineeringOwner(pull, engOwners) {
+  const author = pull.user?.login?.toLowerCase();
+  return (
+    Boolean(author) && engOwners.some(handle => handle.toLowerCase() === author)
+  );
+}
+
+/** GitHub lists at most this many files of a pull request. */
+const LISTED_FILES_LIMIT = 3000;
+
+/**
+ * Whether a pull request changes a path in React Native lab
+ * (`touchesReactNativeLab`). A file list that cannot be read in full counts as
+ * such a change, so the review app's verdict never counts on a list it cannot
+ * see.
+ * @param {{
+ *   github: any,
+ *   owner: string,
+ *   repo: string,
+ *   pull: {number: number, changed_files?: number},
+ * }} input
+ */
+export async function changesReactNativeLab({github, owner, repo, pull}) {
+  try {
+    const files = await github.paginate(github.rest.pulls.listFiles, {
+      owner,
+      repo,
+      pull_number: pull.number,
+      per_page: 100,
+    });
+    if (
+      files.length >= LISTED_FILES_LIMIT ||
+      (Number.isInteger(pull.changed_files) &&
+        files.length !== pull.changed_files)
+    )
+      return true;
+    return reviewDecision.touchesReactNativeLab(
+      files.flatMap(file => [file.filename, file.previous_filename]),
+    );
+  } catch {
+    return true;
+  }
 }
 
 /**
@@ -144,6 +275,10 @@ export async function reviewPasses({
       // An unreadable permission leaves the app's verdict without effect.
     }
   }
+  const engineeringOwnerOnly =
+    authorHasWrite &&
+    !isEngineeringOwner(pull, engOwners) &&
+    (await changesReactNativeLab({github, owner, repo, pull}));
   return reviewDecision.resolveReviewApprovals({
     reviews,
     headSha: sha,
@@ -157,6 +292,7 @@ export async function reviewPasses({
     designOwners: [],
     reviewApp: app,
     authorHasWrite,
+    engineeringOwnerOnly,
   }).codeApproved;
 }
 
@@ -201,12 +337,25 @@ export async function maintainerAdmitted({github, owner, repo, number}) {
 }
 
 /**
+ * Whether a review-app value turns the app on: exactly one `name[bot]` login,
+ * read the way the review decision reads it.
+ * @param {string | undefined} value
+ * @returns {boolean}
+ */
+export function reviewAppOn(value) {
+  return reviewDecision.normalizeReviewApp(value) !== '';
+}
+
+/**
  * Whether a pull request's head may start its heavy suites (the heavy turn
  * only, spec:AST-030 FR20 and DEC-32). It clears no gate: merging still reads
  * `review-required`. The spec half of the review gate passes at the head, and a
  * review of that exact head approves the code: an engineering owner, or the
  * review app's latest verdict when the author has write access or the pull
- * request comes from a fork a maintainer admitted with `ci:run`. The workflow
+ * request comes from a fork a maintainer admitted with `ci:run`. In React
+ * Native lab a write-access author who is not an engineering owner needs an
+ * engineering owner's approval, unless a maintainer admitted the fork.
+ * The workflow
  * token cannot see a reader's access (a private organization member shows as
  * a contributor), so the maintainer's label is the access signal. The author's
  * own review never counts.
@@ -221,6 +370,7 @@ export async function maintainerAdmitted({github, owner, repo, number}) {
  *   },
  *   engOwners: string[],
  *   reviewApp?: string,
+ *   onReason?: (text: string) => void,
  * }} input
  */
 export async function heavyReviewPasses({
@@ -230,6 +380,7 @@ export async function heavyReviewPasses({
   pull,
   engOwners,
   reviewApp = '',
+  onReason = () => {},
 }) {
   const sha = pull.head.sha;
   const {data: statuses} = await github.rest.repos.listCommitStatusesForRef({
@@ -238,7 +389,10 @@ export async function heavyReviewPasses({
     ref: sha,
     per_page: 100,
   });
-  if (!reviewDecision.readSpecGate(statuses).satisfied) return false;
+  if (!reviewDecision.readSpecGate(statuses).satisfied) {
+    onReason('the spec gate is not satisfied at this head');
+    return false;
+  }
   const author = pull.user?.login?.toLowerCase() ?? '';
   const reviews = (
     await github.paginate(github.rest.pulls.listReviews, {
@@ -250,6 +404,7 @@ export async function heavyReviewPasses({
   ).filter(review => review.user?.login?.toLowerCase() !== author);
   const app = reviewDecision.normalizeReviewApp(reviewApp);
   let appCounts = false;
+  let authorHasWrite = false;
   if (app && author) {
     try {
       const {data} = await github.rest.repos.getCollaboratorPermissionLevel({
@@ -257,15 +412,12 @@ export async function heavyReviewPasses({
         repo,
         username: pull.user.login,
       });
-      appCounts = reviewDecision.hasWritePermission(data);
+      authorHasWrite = reviewDecision.hasWritePermission(data);
     } catch {
       // An unreadable permission leaves the app's verdict to the fork rule.
     }
-    // A head with no repository (a deleted fork) is a fork too.
-    const fork =
-      pull.head.repo?.full_name?.toLowerCase() !==
-      `${owner}/${repo}`.toLowerCase();
-    if (!appCounts && fork)
+    appCounts = authorHasWrite;
+    if (!appCounts && isForkPull(pull, owner, repo))
       appCounts = await maintainerAdmitted({
         github,
         owner,
@@ -273,27 +425,54 @@ export async function heavyReviewPasses({
         number: pull.number,
       });
   }
-  return reviewDecision.resolveReviewApprovals({
-    reviews,
-    headSha: sha,
-    headPushedAt: await reviewDecision.readHeadPushedAt({
+  // For a write-access author the app's verdict stands in for the code gate,
+  // so in React Native lab it counts only when the author is an engineering
+  // owner. An admitted fork keeps the app's route, whoever its author is: it
+  // starts the suites and clears no gate.
+  let engineeringOwnerOnly =
+    authorHasWrite &&
+    !isEngineeringOwner(pull, engOwners) &&
+    (await changesReactNativeLab({github, owner, repo, pull}));
+  if (engineeringOwnerOnly && isForkPull(pull, owner, repo))
+    engineeringOwnerOnly = !(await maintainerAdmitted({
       github,
       owner,
       repo,
-      sha,
-    }),
+      number: pull.number,
+    }));
+  const headPushedAt = await reviewDecision.readHeadPushedAt({
+    github,
+    owner,
+    repo,
+    sha,
+  });
+  const approved = reviewDecision.resolveReviewApprovals({
+    reviews,
+    headSha: sha,
+    headPushedAt,
     engOwners,
     designOwners: [],
     reviewApp: app,
     authorHasWrite: appCounts,
+    engineeringOwnerOnly,
   }).codeApproved;
+  const appVerdict = engineeringOwnerOnly
+    ? "the review app's verdict does not count in React Native lab for this author"
+    : `the review app's verdict ${appCounts ? 'counts' : 'does not count'} for this author`;
+  onReason(
+    approved
+      ? 'an approval of this head counts'
+      : `no approval of this head since its push (${headPushedAt ?? 'unknown'}) counts; ${app ? appVerdict : 'the review app is off'}`,
+  );
+  return approved;
 }
 
 /**
  * Starts the heavy suites for a pull request whose review passes at its head:
  * re-runs its newest CI run there in full while that run's latest attempt
- * still defers them (a failed-jobs re-run keeps the deferral). Returns what
- * it did, in words.
+ * still defers them (a failed-jobs re-run keeps the deferral), unless a push
+ * is about to replace that head (`pushPending`). Returns what it did, in
+ * words.
  * @param {{
  *   github: any,
  *   owner: string,
@@ -324,6 +503,9 @@ export async function startHeavy({
     }))
   )
     return `${at}: review has not passed`;
+  const waiting = await pushPending({github, owner, repo, sha});
+  if (waiting)
+    return `${at}: a push is pending (${waiting.description || 'no reason given'}), so its heavy suites wait for the new head`;
   const {data} = await github.rest.actions.listWorkflowRuns({
     owner,
     repo,

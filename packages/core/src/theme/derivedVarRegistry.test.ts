@@ -29,9 +29,11 @@
 
 import {describe, it, expect} from 'vitest';
 import {
+  CONTAINER_RADIUS_CORNER_VARS,
+  CONTAINER_RADIUS_VAR,
   derivedVarRegistry,
   getDerivedVars,
-  radiusCornerVars,
+  inlineSideVars,
 } from './derivedVarRegistry';
 import {readdirSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -52,7 +54,6 @@ type DerivedDocEntry = {
   property: string;
   vars?: string[];
   expand?: string;
-  corners?: boolean;
 };
 
 // ---------------------------------------------------------------------------
@@ -134,15 +135,6 @@ const STRUCTURAL_VARS = new Set([
   // every render and read by the fill's transform. Runtime state, never
   // authored by a theme.
   '--_progress-bar-fill',
-  // ProgressBar's touch layer (ProgressBarTouch) writes these inline on every
-  // render: the touch move's duration and curve, the three-step return offset
-  // and the touch minimum. The duration and curve are the progress table's
-  // motion roles, which no theme sets. Runtime state, never authored by a
-  // theme.
-  '--_progress-bar-move',
-  '--_progress-bar-curve',
-  '--_progress-bar-flip',
-  '--_progress-bar-min',
   // The reduced-motion pulse's duration, curve and floor, written inline from
   // the progress table on the indeterminate fill. Runtime state, never
   // authored by a theme.
@@ -320,6 +312,7 @@ const DIR_TO_REGISTRY_KEY: Record<string, string | string[]> = {
   Section: 'section',
   SegmentedControl: 'segmented-control',
   Switch: ['switch-field', 'switch-thumb'],
+  TabList: ['tab', 'tab-menu'],
   Table: 'table-row',
   TextArea: 'text-area',
 };
@@ -369,18 +362,11 @@ const PRIVATE_SYSTEM_VARS = new Set([
   '--_container-corner-start-end',
   '--_container-corner-end-start',
   '--_container-corner-end-end',
-  // A rounded host's radius, copied for the shared corner reading in
-  // Layout/containerCorners.stylex.ts. The host's own radius variables are
-  // the theme surface.
-  '--_container-host-radius',
-  '--_container-host-radius-top-left',
-  '--_container-host-radius-top-right',
-  '--_container-host-radius-bottom-right',
-  '--_container-host-radius-bottom-left',
-  '--_container-host-radius-start-start',
-  '--_container-host-radius-start-end',
-  '--_container-host-radius-end-start',
-  '--_container-host-radius-end-end',
+  // The container's radius: a rounded host sets the whole radius, and the
+  // theme pipeline writes each corner of a themed host radius
+  // (Layout/containerCorners.stylex.ts reads them).
+  CONTAINER_RADIUS_VAR,
+  ...CONTAINER_RADIUS_CORNER_VARS,
   // The container-padding record's block-edge bleed: a padding publisher
   // gives its block padding only to a direct first or last Table.
   '--_container-bleed-block-start',
@@ -393,6 +379,17 @@ const PRIVATE_SYSTEM_VARS = new Set([
   // clear band at the edge and the fade length on its viewport.
   '--_scroll-fade-inset',
   '--_scroll-fade-length',
+  // A TabList names the host inset its edge tabs move into for each edge treatment, and
+  // how far its strip reaches into it.
+  '--_tab-host-inset-start',
+  '--_tab-host-inset-end',
+  '--_tab-reach-start',
+  '--_tab-reach-end',
+  // The inset of the stops, which TabList's edge math reads. A theme's
+  // `paddingInline` or logical longhand in the base block of `tab` sets it
+  // (inlineSideVars).
+  '--_tab-list-inset-start',
+  '--_tab-list-inset-end',
 ]);
 
 const CROSS_COMPONENT_VARS: Record<string, string[]> = {
@@ -403,11 +400,7 @@ const CROSS_COMPONENT_VARS: Record<string, string[]> = {
   // owns and documents it (and sets it itself when it is the group root).
   AvatarGroup: ['--_avatar-group-overlap'],
   // BreadcrumbItem tunes the DropdownMenu it opens.
-  Breadcrumbs: [
-    '--_dropdown-menu-radius',
-    '--_dropdown-menu-padding',
-    ...radiusCornerVars('--_dropdown-menu-radius'),
-  ],
+  Breadcrumbs: ['--_dropdown-menu-radius', '--_dropdown-menu-padding'],
   // SelectableCard draws its selection ring through the Card shadow slot.
   SelectableCard: ['--_card-ring'],
   // Toolbar offsets the TabList indicator it hosts.
@@ -435,6 +428,12 @@ const CROSS_COMPONENT_VARS: Record<string, string[]> = {
  * name. The list should shrink over time, not grow.
  */
 const VARS_WITHOUT_DERIVED_MAPPING = new Set([
+  // The scroll bounds of each TransferList panel's body. The panel target is
+  // the panel, not the body that scrolls inside it, so no property a theme
+  // sets on a target maps onto them. A theme sets them through
+  // transferListVars.
+  '--transfer-list-panel-min-block-size',
+  '--transfer-list-panel-max-block-size',
   // No standard CSS property maps onto these — they are component behaviors.
   '--button-focus-offset',
   '--button-icon-only-aspect',
@@ -556,20 +555,11 @@ describe('component CSS vars are documented and themeable', () => {
 
   for (const {dir, sourceVars, docVars, docDerived} of components) {
     const crossVars = new Set(CROSS_COMPONENT_VARS[dir] || []);
-    // The theme pipeline writes each corner variable of a `corners` entry, so
-    // the entry documents them.
-    const cornerVars = new Set(
-      docDerived
-        .filter(d => d.corners)
-        .flatMap(d => (d.vars || []).flatMap(radiusCornerVars)),
-    );
-
     it(`${dir}: all source vars are in doc file`, () => {
       const undocumented = sourceVars.filter(
         v =>
           !docVars.includes(v) &&
           !crossVars.has(v) &&
-          !cornerVars.has(v) &&
           !PRIVATE_SYSTEM_VARS.has(v),
       );
       expect(
@@ -774,6 +764,19 @@ function readAllSource(dir: string): string {
 
 describe('registered derived vars are read by component styles', () => {
   const source = readAllSource(SRC_DIR);
+
+  for (const [component, {root}] of Object.entries(inlineSideVars)) {
+    for (const varName of root?.vars ?? []) {
+      it(`${component}: inline side ${varName} is read via var()`, () => {
+        expect(
+          source.includes(`var(${varName})`) ||
+            source.includes(`var(${varName},`),
+          `${varName} takes a side of \`${component}\`'s padding, but no ` +
+            `component reads it.`,
+        ).toBe(true);
+      });
+    }
+  }
 
   for (const [component, entries] of Object.entries(derivedVarRegistry)) {
     for (const varName of entries.flatMap(e => e.vars ?? [])) {

@@ -1,4 +1,4 @@
-Results for "icon set" (20 of 401)
+Results for "icon set" (20 of 409)
 name:        authoring/building-blocks/templates/build-the-template/template-assets/template-icons
 section:     use-astryx-icon
 domain:      doc
@@ -28,6 +28,10 @@ domain:      component
 package:     @astryxdesign/core
 import:      @astryxdesign/core/Icon
 command:     pnpm exec astryx component Icon
+name:        ChatComposerFlat
+domain:      template
+package:     @astryxdesign/core
+command:     pnpm exec astryx template ChatComposerFlat --type block
 name:        ToolbarTableFilter
 domain:      template
 package:     @astryxdesign/core
@@ -63,6 +67,12 @@ package:     @astryxdesign/core
 import:      @astryxdesign/core/hooks
 command:     pnpm exec astryx hook useInputStatusIcon
 name:        icons
+section:     available-names
+domain:      doc
+package:     @astryxdesign/cli
+command:     pnpm exec astryx docs icons available-names
+parent:      pnpm exec astryx docs icons --index
+name:        icons
 section:     component-icon-slots
 domain:      doc
 package:     @astryxdesign/cli
@@ -93,13 +103,3 @@ domain:      component
 package:     @astryxdesign/core
 import:      @astryxdesign/core/Chat
 command:     pnpm exec astryx component ChatLayout
-name:        ChatMessageList
-domain:      component
-package:     @astryxdesign/core
-import:      @astryxdesign/core/Chat
-command:     pnpm exec astryx component ChatMessageList
-name:        InternationalizationProvider
-domain:      component
-package:     @astryxdesign/core
-import:      @astryxdesign/core/i18n
-command:     pnpm exec astryx component InternationalizationProvider

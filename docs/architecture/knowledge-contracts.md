@@ -127,7 +127,10 @@ changed code or theme source
 
 A lookup can also start from any repository path. `pnpm specs:for <path>`
 lists every current record linked to that path, the system specs that decided
-those records, and the global claims the path's component triggers route; with
+those records, and the global claims the path's component triggers route, and
+for a JavaScript or TypeScript `*.test.*` or `*.spec.*` file those of the
+`testing` trigger too
+(DEC-23); with
 `--diff`, the claims the change's concerns route come first (INV20). It
 follows only links that records and files declare:
 
@@ -1011,10 +1014,12 @@ this flow passes the historical review benchmark and is enforced on pull request
   mutation, and an ungated head never acquires a gate from review state alone.
   For an author whose live repository permission is write or admin, the
   review app named in the `REVIEW_APP` repository variable also satisfies the
-  engineering gate under DEC-11. Only that app's latest `APPROVED`,
+  engineering gate under DEC-11 outside React Native lab (DEC-25). Only that app's latest `APPROVED`,
   `CHANGES_REQUESTED`, or `DISMISSED` review that counts for the current head
   under the same rule counts. Both workflows read the author's permission at every evaluation
-  and publish the status with their own Actions token.
+  and publish the status with their own Actions token. The direct reconciler
+  also reads the pull request's changed files, and a list it cannot read in full
+  leaves the app's reviews without effect.
 
 ## Deciding specs
 
@@ -1217,6 +1222,8 @@ time, not from owner lists, organization membership, or author association. An
 unset `REVIEW_APP`, an unreadable permission, or any lower permission leaves the
 app's reviews without effect. The status is published by the workflow's own
 identity, never by a person's account.
+
+In React Native lab (DEC-25), only an ENGOWNER approval clears the gate.
 
 Rejected: counting any app approval on the pull request, because an approval of
 an earlier head or one followed by a request for changes would keep the gate
@@ -1443,6 +1450,62 @@ are not enough.
 
 Rejected: treating every internal module or hook as a private helper.
 
+### DEC-23 — A lookup on a test file surfaces test sufficiency
+
+**Reference:** `architecture:knowledge-contracts/DEC-23`
+**Decider:** `cixzhang`, `2026-12-04`
+
+The owner said: "spec search on test files should surface it", about
+`architecture:component-test-sufficiency`. A test file is reviewed for test
+sufficiency whatever its component's other triggers are, so `pnpm specs:for` on
+a JavaScript or TypeScript `*.test.*` or `*.spec.*` file routes the `testing`
+trigger's global claims too.
+
+Rejected: a test file that lists only its component's triggers.
+
+### DEC-24 — A requirement states what Astryx delivers
+
+**Decider:** `cixzhang`, `2026-12-04 10:23 PT`
+
+The owner said: "We dont' spec anything that can't be implemented by the
+system". A requirement states what Astryx itself delivers; a record never places
+a rule on callers to work around a limit. Where Astryx can't deliver an outcome,
+the record states a present-tense gap (`<FR or INV id> gap: <observable
+mismatch>`) or limit (`<FR or INV id> limit: <what Astryx can't deliver>`). A
+record a pull request creates or changes states no caller rule; an existing
+caller rule is restated when its record next changes.
+
+Rejected: a caller rule that works around a limit Astryx has.
+
+### DEC-25 — React Native lab: an engineering owner's lab-only pull request needs no owner decision
+
+**Reference:** `architecture:knowledge-contracts/DEC-25`
+**Decider:** `imdreamrunner`, `2026-12-09`
+
+React Native lab is `packages/react-native/` and `packages/react-native-expo/`
+while their `package.json` carries `"astryx": {"canaryOnly": true}`
+(`spec:AST-033/FR4`): a lab space beside `packages/lab/`. The review gate reads
+it from the two folders.
+
+A pull request whose author is listed in `.github/ENGOWNERS`, and whose every
+changed path is in React Native lab, beside any Changesets and draft records,
+needs no owner decision (INV4) for the lab's behavior or API.
+
+Every other author's pull request that changes a path in React Native lab, a
+bot's included, follows the normal owner rules and is code-gated whatever it
+changes. Only an engineering owner's approval of the exact head clears its code
+gate; the review app's approval does not, since DEC-11 applies outside React
+Native lab. For a write-access author, the review app's approval does not start
+its heavy suites either, since they follow the review gate (`spec:AST-030`
+FR20); a maintainer-admitted fork keeps FR20's route, which starts the suites
+only and clears no gate.
+
+A current record that any of these pull requests changes still takes an
+engineering owner's `/approve-spec` at the head (DEC-14). The pull request that
+removes a package's canary-only metadata takes it out of React Native lab,
+removes its folder from the review gate's list, and follows the normal owner
+rules.
+
 ## Verification
 
 | Invariant                         | Evidence                                                                                                                                                                                                                 | Failure signal                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -1462,11 +1525,13 @@ Rejected: treating every internal module or hook as a private helper.
 | DEC-14                            | `.github/scripts/spec-owner-reconcile.test.mjs`, `.github/scripts/spec-owner-decision.test.mjs`, `.github/scripts/spec-owner-workflow.test.mjs`, and `.github/scripts/knowledge-paths.test.mjs`                          | A non-spec commit, base merge, rebase, or status flip resets approval; changed spec text or a new spec path keeps it; a command naming other spec content, a reaction, a non-owner act, or an author review approves; `review-required` succeeds while spec approval is missing or before the spec decision is published; a revoke or request for changes naming other spec content is ignored; a missing approval reports failure; an evaluation leaves its head without a terminal state; or a current record `check:knowledge` discovers, or an owner-gated Markdown file with no authority of its own, changes without an owner |
 | DEC-14 (design owner's own PR)    | `.github/scripts/spec-owner-reconcile.test.mjs` "accepts a DESIGNOWNER author's own /approve-spec on a design record"; the accessibility-requirement and deprecation limit has no gate check (the Current gap in DEC-14) | A DESIGNOWNER author's own `/approve-spec` does not approve a current design record on their own pull request; the accessibility-requirement and deprecation limit has no failure signal because the gate does not check it (Current gap)                                                                                                                                                                                                                                                                                                                                                                                           |
 | DEC-11                            | `.github/scripts/review-signal-decision.test.mjs`, `.github/scripts/review-clear-workflow.test.mjs`, and `.github/scripts/review-signal-workflow.test.mjs`                                                               | An app approval clears a read-only or fork author or an earlier head; a later app request for changes or dismissal leaves the gate clear; an app approval overrides an ENGOWNER request for changes; or an unset app or unreadable permission clears the gate                                                                                                                                                                                                                                                                                                                                                                       |
+| DEC-25                            | `.github/scripts/review-signal-decision.test.mjs`, `review-signal-workflow.test.mjs`, `review-clear-workflow.test.mjs` and `ci-review-pass.test.mjs`; review of owner, mixed-path and non-owner cases                    | The review app clears a non-owner's pull request in React Native lab (a write-access author's, a mixed-path one, or one whose file list cannot be read) or starts a write-access non-owner's heavy suites there, a non-owner's change in React Native lab (a design owner's low-risk one or a bot's included) is not code-gated, an engineering owner's approval does not clear it, or a reviewer asks for an owner decision on an engineering owner's lab-only pull request there or skips it on a mixed one                                                                                                                       |
 
 | Invariant            | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Failure signal                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | INV22–INV24          | Contributor/reviewer evidence inventory; public-link and byte verification; retained remote refs; unchanged fixture/baseline/media paths                                                                                                                                                                                                                                                                                                                         | Disposable captures enter the source tree, cleanup loses a referenced image, a temporary branch is called durable, or storage changes overwrite an owner's proof or retention contract                                                                                                                                                                                                                                                                          |
 | INV25, INV26, DEC-12 | `scripts/specs-for-file.test.mjs`, `scripts/check-knowledge.test.mjs`, and `pnpm check:knowledge`                                                                                                                                                                                                                                                                                                                                                                | A current record is reached by no tracked non-record path, a lookup infers a link from a name, a pattern matches nothing or the whole repository, or a pattern match widens a claim or outranks a narrower owner                                                                                                                                                                                                                                                |
+| DEC-23               | `scripts/specs-for-file.test.mjs`                                                                                                                                                                                                                                                                                                                                                                                                                                | A test file lists only its component's triggers, or a non-test file gains the `testing` trigger                                                                                                                                                                                                                                                                                                                                                                 |
 | INV27, DEC-13        | `scripts/check-knowledge.test.mjs`, `.github/scripts/change-scope.test.mjs`, and `pnpm check:knowledge`                                                                                                                                                                                                                                                                                                                                                          | A `*.spec.md` file or a Markdown file under a `specs` directory without valid record frontmatter, outside its kind's location, or following a package-local template passes                                                                                                                                                                                                                                                                                     |
 | INV28, DEC-16        | `apps/docsite/src/lib/exampleCoverage.mjs` over the built surface's hook rows and `apps/docsite/src/__tests__/example-coverage.test.ts` (advisory: the report prints and never gates), plus review of each hook example against INV28's criteria                                                                                                                                                                                                                 | The report omits a public hook that has no hook doc or no conforming example block, or a missing or non-conforming hook example fails a merge or release                                                                                                                                                                                                                                                                                                        |
 | INV29                | Baselined lint over comments in package source (`@astryx/no-comment-provenance`): record ids, pull request and issue numbers, date stamps, and long quote blocks fail in new comments, and existing sites are baselined. Review reports narration and file headers past about 12 lines as non-blocking findings. Cleanup lands in per-area pull requests with no behavior change, each with a `pnpm specs:for` comparison of every touched file before and after | A new comment cites a record, pull request, issue, or date, quotes a record, or narrates the code; a header grows past about 12 lines, with no lint failure or review finding; removing a comment drops a record or cited claim from a file's `pnpm specs:for` result because that comment was the file's only link to it; or cleanup removes or rewrites a directive a tool reads, such as a `@pr-a11y` line                                                   |
