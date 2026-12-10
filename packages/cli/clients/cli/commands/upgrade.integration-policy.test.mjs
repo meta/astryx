@@ -521,6 +521,30 @@ describe('upgrade integration error policy', () => {
     });
   });
 
+  it('gets past an invalid integration codemod that --skip-codemod names', async () => {
+    scaffoldIntegration({
+      '0.2.0/bad.mjs': `export default { not: 'a codemod' };\n`,
+      '0.2.0/drop-foo.mjs': `export default { type: 'code', title: 'Drop foo', transform: (file) => file.source.replace(/foo/g, 'bar') };\n`,
+    });
+    writeInstalledCore('0.2.0');
+    writeSource();
+
+    const result = await runJson([
+      '--json',
+      'upgrade',
+      '--from',
+      '0.1.0',
+      '--path',
+      'src',
+      '--apply',
+      '--skip-codemod',
+      'bad',
+    ]);
+
+    expect(exitCode).not.toBe(1);
+    expect(result.data).toMatchObject({complete: true, errors: [], filesChanged: 1});
+  });
+
   it('runs an integration whose broken codemod is outside the upgrade range', async () => {
     scaffoldIntegration({
       '0.1.0/bad.mjs': `export default { not: 'a codemod' };\n`,

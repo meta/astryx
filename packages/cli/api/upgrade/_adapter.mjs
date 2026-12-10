@@ -1192,16 +1192,17 @@ export async function warnIntegrationIssues(integrations, {iconSets} = {}) {
  * @param {Array<import('../../foundation/integrations/integrations.mjs').LoadedIntegration>} integrations
  * @param {string} from
  * @param {string} to
- * @param {{cwd?: string, failures?: Array<{file: string, codemod: string, error: string}>}} [options]
+ * @param {{cwd?: string, failures?: Array<{file: string, codemod: string, error: string}>, skip?: Set<string>}} [options]
  *   `failures` is filled while discovery goes; `cwd` names each row's codemods
- *   folder relative to the project
+ *   folder relative to the project; a codemod id in `skip` (the run's
+ *   `--skip-codemod`) is never loaded, so a rerun can get past its failure
  * @returns {Promise<Array<{version: string, codemods: import('../../authoring/codemod/type').CodemodEntry[]}>>}
  */
 export async function selectIntegrationCodemodsFor(
   integrations,
   from,
   to,
-  {cwd = process.cwd(), failures} = {},
+  {cwd = process.cwd(), failures, skip} = {},
 ) {
   /** @type {Map<string, Array<import('../../authoring/codemod/type').CodemodEntry>>} */
   const integrationCodemodsByVersion = new Map();
@@ -1212,6 +1213,7 @@ export async function selectIntegrationCodemodsFor(
     try {
       const byVersion = await discoverIntegrationCodemods([integration], {
         range: {from, to},
+        skip,
       });
       for (const [version, rawList] of byVersion) {
         const list =

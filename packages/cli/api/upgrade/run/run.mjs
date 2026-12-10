@@ -902,7 +902,7 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
     integrations,
     currentVersion,
     targetVersion,
-    {cwd, failures: integrationLoadErrors},
+    {cwd, failures: integrationLoadErrors, skip: skipCodemods},
   );
   for (const {error} of integrationLoadErrors) logger.error(error);
   const hasIntegrationCodemods = integrationVersionGroups.some(

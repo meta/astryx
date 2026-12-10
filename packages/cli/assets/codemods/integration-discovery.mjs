@@ -108,16 +108,17 @@ function collectCodemodFiles(versionDir) {
  * Discover file-based codemods contributed by configured integrations.
  *
  * @param {Array<{name?: string, codemods?: string, __spec?: string, __packageDir?: string}>} loadedIntegrations
- * @param {{range?: {from: string, to: string}}} [options] With `range`, only
- *   version folders in (from, to] are loaded and returned, and an id reused
- *   across versions is an error only when one of its folders is in the range.
+ * @param {{range?: {from: string, to: string}, skip?: Set<string>}} [options]
+ *   With `range`, only version folders in (from, to] are loaded and returned,
+ *   and an id reused across versions is an error only when one of its folders
+ *   is in the range. An id in `skip` is never loaded or checked.
  * @returns {Promise<Map<string, Array<{id: string, type: 'code'|'config', codemod: object, package: string}>>>}
  *   Map keyed by version string; each value is the list of discovered codemods
  *   for that version (across all integrations).
  */
 export async function discoverIntegrationCodemods(
   loadedIntegrations = [],
-  {range} = {},
+  {range, skip} = {},
 ) {
   /** @param {string} version */
   const inRange = version =>
@@ -157,6 +158,7 @@ export async function discoverIntegrationCodemods(
       const seenInVersion = new Set();
 
       for (const {id, file} of files) {
+        if (skip?.has(id)) continue;
         const shown = integration.__packageDir
           ? path
               .relative(integration.__packageDir, file)
