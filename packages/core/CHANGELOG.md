@@ -1,5 +1,57 @@
 # @astryxdesign/core
 
+# 0.7.23
+
+#### New Features
+
+- SelectableCardGroup takes `type="singleClearable"`: a single choice where a click, a tap or Space on the chosen card clears it and `onChange` receives `null`. Enter, the arrow keys and focus never clear, the group stays a radio group, and after a clear the cards are one Tab stop.
+- TabList: add `edge` with `padded`, `outset`, `outsetStart`, `outsetEnd` and `bleed`. `edge="outset"` puts the first tab label on the content line of the container around the TabList, and the last one too when the tabs reach the end of the row, so a tab bar lines up with the heading above it and the content below it. That holds when the container's padding is at least the tab's own inset; with less, the label moves only as far as that padding. The selected line moves with the label. The edge tabs keep their padding, so their hover, press and focus paint reaches into the container padding, while the TabList box and its `hasDivider` divider stay on the content line. Nothing else reaches past the edge tabs, so content beside the TabList stays clickable. `outsetStart` and `outsetEnd` do the same at one edge only: use `outsetStart` when other content comes after the tabs in the row, and `outsetEnd` when it comes before them. Outside a padded container, in a `layout="fill"` strip, in a toolbar and in a banner, the outset values place the tabs as before. `edge="bleed"` is the new name of `isFullBleed`, which still works and is deprecated (DEP-0019); run `astryx upgrade` to rename it. In a theme that sets `paddingInline`, `paddingInlineStart` or `paddingInlineEnd` on `tab` or `tab-menu`, two things change. The selected line now spans the label, with or without `edge`; before, it stayed 12px in from each side of the tab. Under the outset values, `bleed` and `isFullBleed`, the edge tabs move by the theme's padding, so their labels reach the content line when the container's padding is at least that padding; before, `isFullBleed` labels sat the theme padding less 12px off the line. A padding set only in a dark or light block sets the tab's own inset and selected line, but not how far the strip reaches, so under the outset values a wider one leaves its edge label the difference inside the line. Under the outset values, a state, size or `tab-menu` padding wider than the base `tab` padding moves its tab only as far as the base padding, so its label stays the difference inside the line. To choose another line inset, set `insetInline` on `tab-indicator`. A `paddingInline` of one or two values, `paddingInlineStart` and `paddingInlineEnd` set the insets that the line and the edge read, each side on its own; a `padding` shorthand moves the label, but the line and the edge keep the 12px inset. The default, `padded`, places the tabs as before.
+
+#### Fixes
+
+- CodeBlock: a screen reader no longer reads the line numbers between the lines of code; they stay visible. A wrapped line now breaks at its ordinary break points (a space, after a hyphen, between CJK characters), and inside a word only when that word alone is wider than the line, instead of splitting words midway. RichText's editor wraps its code blocks the same way, so a code block is as tall while editing as while reading.
+- Field labels draw in the medium weight again. A recent release drew them semibold, which with Arial, Helvetica and Liberation Sans meant bold; CheckboxInput and Switch labels, which share the label style, change back too. With a font that has no medium face, such as Arial, a label draws in that font's regular face.
+- Item: a disabled row with a parent role, such as an option or menu item, no longer runs onClick when clicked. (#14648)
+- A `useLayer` layer in fixed mode now opens at its `x` and `y` coordinates on a page whose document is right to left (`<html dir="rtl">`) and inside a vertical writing mode. Before, the browser drew it against the viewport's right edge on a right-to-left document, and away from its coordinates in a vertical writing mode. Insets that a caller sets on the layer still apply. Charts' and Lab's `ChartTooltip` and Lab's `RadialTooltip` use this mode.
+- For a Selector or MultiSelector rendered in its own page's document, a tap on a container around its open list that takes focus but is no Tab stop, such as a dialog's content box, returns focus to the field also when the browser moves focus to the container after the list has closed, as it can on a busy device. When that container is the host of a closed shadow root that holds the Selector, or sits inside that root, such a tap leaves focus on the container, as before.
+- Table: `useTableStickyColumns` no longer turns off a children-mode Table's scroll edge fade. In children mode the hook pins no cell, so the edges now fade as they do with no plugin.
+- Theme docs: the theme READMEs, Core's Quick Start and `astryx docs use-a-theme` now say that the module `astryx theme add` generates already imports the theme's `theme.css` and `fonts.css`. Import them in your own stylesheet only when you wire the theme by hand, or when your toolchain cannot import CSS from a JavaScript module. An app that did both registered each font face twice.
+
+#### Performance
+
+- A built theme's media surfaces write the base re-declarations both sides share once, apart from font sizes, in one rule for both sides, where each side and each dark-page copy wrote its own full list. The restatements under adaptation queries keep their copy in each side rule and dark-page copy. Neutral's theme CSS is about 20 KB smaller (57.5 KB to 37.2 KB raw). Every surface still gets the same values, with `light-dark()` kept or lowered.
+
+#### Documentation
+
+- Chat, CommandPalette, CommentPin, ComplexSelector, ContextMenu, DateInput, DateRangeInput, DateTimeInput and Dialog docs now match the code, and useChatStreamScroll has a doc (#14650)
+- Core's component docs now list 36 props their code declares that the tables left out, and mark `required` as the code does for 14 more. Every Core doc the drift check can pair with its source now agrees with it; the check still lets a table leave out `className`, `style`, `xstyle`, `data-testid`, `ref`, `key`, `@internal` props, and props inherited from React or the DOM. The new rows include the class name and inline style props of DateRangeInput, DateTimeInput, and TimeInput; TableCell's `scope`, `headers`, `colSpan`, `rowSpan`, and `contextMenuActions`; Table's `scrollWrapper`; TopNavItem's link props and `size`; and the `onKeyDown` of Tokenizer and Typeahead. The `required` flags of 14 props now match the code. Among them, DropdownMenu's `items` and ResizeHandle's `resizable` are optional, and Toast's `type` is required on the card (`useToast()`'s show function sets it to `'info'`).
+- Component docs now match the code: inherited size defaults, SideNavItem collapsing by default, the useCollapsible options object, Calendar and CollapsibleGroup onChange arguments, Avatar shape and tooltip focus, anatomy and placeholder text, and Chinese text that contradicted the English (#14647)
+- Component doc examples that named types they did not import, or left state and callbacks untyped, now compile in a TypeScript app with `strict: true`, and `useImperativeDialog` documents its `defaultOptions` parameter and lists `show`, `hide`, `isOpen` and `element` as its returns. (#14751)
+- Drawer through Link docs now match the code: props, defaults, keyboard and accessibility notes, and the Chinese and dense overlays. (#14654)
+- Hook, theme API, Resizable and Swipe docs now match their TypeScript signatures. 23 public hooks and components that had no doc get one: 18 hooks, such as `useAvatarGroup`, `useTabListContext` and `useIndicator`, get their own `astryx hook` page, and 5 components get an entry in their owning component doc. The theme authoring guide adds a reference table for 18 theme functions and constants. (#14655)
+- Correct ToggleButton's `onPressedChange` event type and Icon Swap block, and match the Token, Tokenizer, Toolbar, Tooltip, TopNav, TransferList, TreeList, Typeahead and VisuallyHidden docs and example blocks to what the components do. (#14646)
+- README: the Next.js + StyleX setup adds the StyleX compiler, the CDN page matches the one `astryx template --cdn` writes, and the CLI lines for `theme build` and `upgrade` take their required arguments. (#14643)
+- Spinner through Toast docs, overlays and examples now say what the components do. (#14656)
+- Stepper: the docs say horizontalOptions takes both minimumStepWidth and collapsedVariant when you pass it, and show a call that compiles. (#14666)
+- Table and TabList docs and blocks now match the code: hook types and callbacks, sub-component props, and the TabList anatomy. (#14670)
+- In the Chinese (`--zh`) and dense (`--dense`) docs, every overlay that translates a doc's props now has an entry for each component and each prop the English doc lists, apart from the standard `ref`, `xstyle`, `className`, `style` and `data-testid` (45 docs, including Stack, PowerSearch's token and editor, MarkdownPluginNodeRenderer and MobileNavToggle); the zh props left in English are translated, ComplexSelector's dense descriptions now print, and dense entries that named no prop are removed. Overlays that translate only usage text are unchanged. (#14745)
+- Toolbar, ToggleButton: the docs say only controls that read the surrounding size take the toolbar size; ToggleButton, ToggleButtonGroup and others such as ComplexSelector and Pagination need their size set explicitly. (#14677)
+- TopNavMenu: the docs say popover items with a non-empty accepted href render a plain anchor that LinkProvider does not reach, while drawer-mode items with an accepted href render through the LinkProvider link. (#14676)
+- `useImperativeAlertDialog` is documented as a hook that takes no parameters and returns `show`, `hide`, `isOpen` and `element`, and the `createSwipe`, `createDragToSnapPoints` and `useDragToSnapPoints` docs mark their `options` object required. (#14752)
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @imdreamrunner
+- @josephfarina
+- @kentonquatman
+- @marie-lucas
+- @nynexman4464
+
+---
+
 # 0.7.22
 
 #### New Features

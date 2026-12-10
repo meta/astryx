@@ -36,6 +36,7 @@ const registry = new Map([
   ['0.7.5', () => import('./transforms/v0.7.5/index.mjs')],
   ['0.7.8', () => import('./transforms/v0.7.8/index.mjs')],
   ['0.7.17', () => import('./transforms/v0.7.17/index.mjs')],
+  ['0.7.23', () => import('./transforms/v0.7.23/index.mjs')],
 ]);
 
 // Re-export from the shared utility so registry callers and other consumers
