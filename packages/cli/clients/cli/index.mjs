@@ -649,11 +649,10 @@ export async function createProgram({argv} = {}) {
   program
     .name('astryx')
     .version(pkg.version)
-    // These four change only the reads named in their text; every other
-    // command ignores them.
+    // These change the reads named in their text.
     .option(
       '--zh',
-      'Simplified Chinese for component reads and for docs topics that have a translation (English otherwise)',
+      'Simplified Chinese for component and hook reads and for docs topics that have a translation (English otherwise)',
     )
     .option(
       '--dense',
@@ -662,7 +661,7 @@ export async function createProgram({argv} = {}) {
     .addOption(
       new Option(
         '--lang <locale>',
-        'Language or format for component and docs reads: en (default), zh (as --zh), or dense (as --dense)',
+        'Language or format for component, hook and docs reads: en (default), zh (as --zh), or dense (as --dense)',
       ).choices(['en', 'zh', 'dense']),
     )
     .addOption(
