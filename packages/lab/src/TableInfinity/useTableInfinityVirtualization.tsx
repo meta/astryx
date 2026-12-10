@@ -5,13 +5,16 @@
 /**
  * @file useTableInfinityVirtualization.tsx
  * @input Row and column providers indexed by position, with fixed or per-item sizes
- * @output Bounded data and an ordinary Table plugin with two logical scroll axes
+ * @output useTableInfinityVirtualization and its TableInfinityOptions type:
+ *   bounded data and an ordinary Table plugin with two logical scroll axes
  * @position Experimental Table windowing in Lab; stable Table stays unchanged
  */
 import {
   useCallback,
   useId,
+  useLayoutEffect,
   useMemo,
+  useReducer,
   useRef,
   useState,
   type ComponentProps,
@@ -39,6 +42,7 @@ import {
   type ScrollGeometry,
 } from './scrollWindow';
 import {useTableInfinityScroll} from './useTableInfinityScroll';
+import type {TableInfinityMeasuredRows} from './useTableInfinityMeasuredRows';
 
 const styles = stylex.create({
   frame: {
@@ -89,7 +93,8 @@ function Viewport({
 /** One size in CSS pixels for every item, or each item's size by its zero-based index. */
 type ItemSize = number | ((index: number) => number);
 
-interface TableInfinityOptions<T extends Record<string, unknown>> {
+/** Options of `useTableInfinityVirtualization`. */
+export interface TableInfinityOptions<T extends Record<string, unknown>> {
   rowCount: number;
   columnCount: number;
   rowHeight: ItemSize;
@@ -108,6 +113,12 @@ interface TableInfinityOptions<T extends Record<string, unknown>> {
   dataGeneration?: string | number;
   /** Change it when a size function gives other sizes for the same data. */
   sizeGeneration?: string | number;
+  /**
+   * Rows take the height of one column's cell: pass the value of
+   * `useTableInfinityMeasuredRows`. `rowHeight` is the estimate until a row is
+   * measured.
+   */
+  measuredRows?: TableInfinityMeasuredRows;
   viewportWidth: number;
   /** Body viewport only; the header stays above it. */
   viewportHeight: number;
@@ -203,6 +214,7 @@ export function useTableInfinityVirtualization<
   minimumColumnWidth = DEFAULT_MINIMUM_COLUMN_WIDTH,
   dataGeneration,
   sizeGeneration,
+  measuredRows,
   viewportWidth,
   viewportHeight,
   headerHeight,
@@ -213,14 +225,18 @@ export function useTableInfinityVirtualization<
   getRow,
   getColumn,
 }: TableInfinityOptions<T>) {
-  const rowSize = useHeldSize(rowHeight, [dataGeneration, sizeGeneration]);
+  const heldRowSize = useHeldSize(rowHeight, [dataGeneration, sizeGeneration]);
+  const rowSize = useMemo(
+    () => measuredRows?.rowSize(heldRowSize, dataGeneration) ?? heldRowSize,
+    [heldRowSize, measuredRows, dataGeneration],
+  );
   const columnSize = useHeldSize(columnWidth, [dataGeneration, sizeGeneration]);
   // A generation rebuilds the axes even when a size function keeps its identity.
   const axes = useMemo(() => {
     // A size function has no fixed size to check here; its minimum is checked below.
     validateAxis({
       itemCount: rowCount,
-      itemHeight: typeof rowSize === 'number' ? rowSize : 1,
+      itemHeight: typeof heldRowSize === 'number' ? heldRowSize : 1,
       viewportHeight,
     });
     validateAxis({
@@ -242,6 +258,8 @@ export function useTableInfinityVirtualization<
           typeof columnSize === 'number' ? columnSize : minimumColumnWidth,
         isVariable: typeof columnSize !== 'number',
       },
+      // A measured column's copy is one more cell in each row.
+      measuredRows ? 1 : 0,
     );
     return {
       row: buildAxis(rowCount, rowSize, rowMinimum, viewportHeight),
@@ -250,8 +268,10 @@ export function useTableInfinityVirtualization<
   }, [
     rowCount,
     columnCount,
+    heldRowSize,
     rowSize,
     columnSize,
+    measuredRows,
     minimumRowHeight,
     minimumColumnWidth,
     viewportHeight,
@@ -273,7 +293,8 @@ export function useTableInfinityVirtualization<
   const table = useRef<HTMLTableElement>(null);
   const rowThumb = useRef<HTMLDivElement>(null);
   const columnThumb = useRef<HTMLDivElement>(null);
-  const rowThumbSize = thumbSize(axes.row);
+  // Measured rows change the axis length without new axes.
+  const rowThumbSize = thumbSize(measuredRows?.thumbAxis(axes.row) ?? axes.row);
   const columnThumbSize = thumbSize(axes.column);
   const paint: Parameters<typeof useTableInfinityScroll>[2] = useCallback(
     (position, range, sign) => {
@@ -282,6 +303,7 @@ export function useTableInfinityVirtualization<
       if (!node || !body) {
         return;
       }
+      measuredRows?.paint(range);
       const dx =
         itemDistance(axes.column, range.column.start, position.column.index) +
         position.column.offset;
@@ -307,10 +329,17 @@ export function useTableInfinityVirtualization<
           if (thumb.getAttribute('aria-valuenow') !== value) {
             thumb.setAttribute('aria-valuenow', value);
           }
+          // Measured rows move the end without a render.
+          const maximum = String(
+            logicalPosition(geometry, endPosition(geometry)),
+          );
+          if (thumb.getAttribute('aria-valuemax') !== maximum) {
+            thumb.setAttribute('aria-valuemax', maximum);
+          }
         }
       }
     },
-    [axes, columnThumbSize, rowThumbSize],
+    [axes, columnThumbSize, measuredRows, rowThumbSize],
   );
 
   const {
@@ -321,7 +350,33 @@ export function useTableInfinityVirtualization<
     moveAxis,
     readPosition,
     readInlineSign,
+    isRowAtEnd,
+    refreshRows,
+    startDrag,
+    dragAxis,
+    endDrag,
   } = useTableInfinityScroll(axes, direction, paint);
+  const [, refreshScrollbars] = useReducer((count: number) => count + 1, 0);
+  // Effect: synchronizes the ResizeObserver-backed measured-rows object with
+  // the table, the row axis and the scroll position after each commit, before
+  // the browser paints. Not a callback, ref callback or CSS because every
+  // commit can change them, and the object diffs what it gets, so it runs
+  // idempotently after each commit.
+  useLayoutEffect(() => {
+    measuredRows?.update({
+      table,
+      rowAxis: axes.row,
+      generation: dataGeneration,
+      isRowAtEnd,
+      refreshRows,
+      refreshScrollbars,
+    });
+  });
+  // Effect: releases the measured-rows object's ResizeObserver subscriptions,
+  // pending frame and written row heights when that object changes or goes.
+  // Not a callback, ref callback or CSS because the release follows the
+  // object's identity, which can change while the table frame stays mounted.
+  useLayoutEffect(() => () => measuredRows?.detach(), [measuredRows]);
   // A new data generation reads the rows again, even through the same getRow.
   const data = useMemo(
     () =>
@@ -330,17 +385,19 @@ export function useTableInfinityVirtualization<
       ),
     [getRow, range.row, dataGeneration],
   );
-  const columns = useMemo(
-    () =>
-      Array.from({length: range.column.end - range.column.start}, (_, i) => ({
+  const columns = useMemo(() => {
+    const window = Array.from(
+      {length: range.column.end - range.column.start},
+      (_, i) => ({
         ...getColumn(range.column.start + i),
         width: pixel(itemSize(axes.column, range.column.start + i)),
-      })),
-    [getColumn, range.column, axes.column],
-  );
+      }),
+    );
+    return measuredRows?.withCopy(window, getColumn, axes.column) ?? window;
+  }, [getColumn, range.column, axes.column, measuredRows]);
 
-  const plugin = useMemo<TablePlugin<T>>(
-    () => ({
+  const plugin = useMemo<TablePlugin<T>>(() => {
+    const base: TablePlugin<T> = {
       rowModel: 'flat',
       transformTable: render => ({
         ...render,
@@ -417,6 +474,9 @@ export function useTableInfinityVirtualization<
                 thumbRef={vertical ? rowThumb : columnThumb}
                 navigate={next => navigateAxis(axis, next)}
                 move={delta => moveAxis(axis, delta)}
+                onDragStart={() => startDrag(axis)}
+                onDrag={next => dragAxis(axis, next)}
+                onDragEnd={() => endDrag(axis)}
                 step={direction =>
                   navigateAxis(
                     axis,
@@ -431,30 +491,41 @@ export function useTableInfinityVirtualization<
           })}
         </div>
       ),
-    }),
-    [
-      attach,
-      axes,
-      columnCount,
-      columnScrollbarLabel,
-      columnThumbSize,
-      direction,
-      headerHeight,
-      id,
-      moveAxis,
-      navigateAxis,
-      range.column.end,
-      range.column.start,
-      range.row.start,
-      readPosition,
-      readInlineSign,
-      rowScrollbarLabel,
-      rowThumbSize,
-      viewportHeight,
-      viewportLabel,
-      viewportWidth,
-    ],
-  );
+    };
+    return (
+      measuredRows?.extend(
+        base,
+        range.column.start,
+        range.row.start,
+        axes.column,
+      ) ?? base
+    );
+  }, [
+    attach,
+    axes,
+    columnCount,
+    columnScrollbarLabel,
+    columnThumbSize,
+    direction,
+    dragAxis,
+    endDrag,
+    headerHeight,
+    id,
+    measuredRows,
+    moveAxis,
+    navigateAxis,
+    range.column.end,
+    range.column.start,
+    range.row.start,
+    readPosition,
+    readInlineSign,
+    rowScrollbarLabel,
+    rowThumbSize,
+    startDrag,
+    viewportHeight,
+    viewportLabel,
+    viewportWidth,
+  ]);
 
   const tableProps = {
     ref: table,
@@ -464,7 +535,8 @@ export function useTableInfinityVirtualization<
     rowIndexStart: range.row.start + 2,
     plugins: {infinity: plugin},
     scrollWrapper: Viewport,
-    textOverflow: 'truncate',
+    // Measured cells wrap; the measured rows truncate every other cell.
+    textOverflow: measuredRows ? 'wrap' : 'truncate',
     dividers: 'none',
   } satisfies Partial<TableProps<T>>;
   return {

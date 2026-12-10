@@ -57,8 +57,9 @@ export interface StackItemProps extends BaseProps<HTMLElement> {
    * region — it grows to fill the stack and scrolls its own overflow with
    * no extra style plumbing. Matches `isScrollable` on `LayoutContent`
    * and `LayoutPanel`. While its content overflows, a `div` or `span` item
-   * is a group named by the caller's `aria-label`, or by a translated
-   * "Content". Another element keeps its own role.
+   * with no `role` is a group named by the caller's `aria-label`, or by a
+   * translated "Content". A caller `role` is kept and takes only the caller's
+   * `aria-label`. Another element keeps its own role.
    * @default false
    */
   isScrollable?: boolean;

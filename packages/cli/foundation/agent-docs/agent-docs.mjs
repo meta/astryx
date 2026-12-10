@@ -518,6 +518,22 @@ export function resolveAgentPaths(targetDir, agent) {
   return {inject: [], create: [searchPaths[searchPaths.length - 1]]};
 }
 
+/** @param {ReadonlySet<string>} packages */
+export function hasStylexCompiler(packages) {
+  return [
+    '@stylexjs/babel-plugin',
+    '@stylexjs/rollup-plugin',
+    '@stylexjs/webpack-plugin',
+    '@stylexjs/nextjs-plugin',
+    '@stylexjs/unplugin',
+    'vite-plugin-stylex',
+    'unplugin-stylex',
+    '@stylexswc/unplugin',
+    '@stylexswc/nextjs-plugin',
+    'stylex-webpack',
+  ].some(name => packages.has(name));
+}
+
 /**
  * Detect which styling system the consumer project has wired up, so the agent
  * docs recommend a path that actually compiles in THIS project.
@@ -538,19 +554,7 @@ export function detectStylingSystem(targetDir) {
     const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
     const deps = {...pkg.dependencies, ...pkg.devDependencies};
     // Key off a StyleX *compiler* plugin — the runtime alone won't render.
-    const stylexCompilers = [
-      '@stylexjs/babel-plugin',
-      '@stylexjs/rollup-plugin',
-      '@stylexjs/webpack-plugin',
-      '@stylexjs/nextjs-plugin',
-      '@stylexjs/unplugin',
-      'vite-plugin-stylex',
-      'unplugin-stylex',
-      '@stylexswc/unplugin',
-      '@stylexswc/nextjs-plugin',
-      'stylex-webpack',
-    ];
-    if (stylexCompilers.some(d => d in deps)) return 'stylex';
+    if (hasStylexCompiler(new Set(Object.keys(deps)))) return 'stylex';
     if ('tailwindcss' in deps) return 'tailwind';
     return 'css';
   } catch {

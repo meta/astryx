@@ -273,6 +273,12 @@ export const docs = {
       description: 'Fires when focus leaves the tokenizer input.',
     },
     {
+      name: 'onKeyDown',
+      type: '(e: KeyboardEvent<HTMLElement>) => void',
+      description:
+        "Key handler. Runs after the built-in key handling, so it sees every key but cannot cancel navigation, selection, or token editing. It receives keys from the input and from the field's other controls (the clear button and tokens); in the sheet presentation, from the trigger button.",
+    },
+    {
       name: 'containerXstyle',
       type: 'StyleXStyles',
       description:

@@ -11,6 +11,7 @@
 import {describe, it, expect} from 'vitest';
 import * as path from 'node:path';
 import {loadComponentDoc, loadDocs, mergeTranslation} from './component-loader.mjs';
+import {overlayAuthoredDoc} from '../doc-compiler/overlays.mjs';
 
 /** Minimal HookDoc-shaped fixture with params + returns. */
 function hookDocs() {
@@ -104,6 +105,39 @@ describe('mergeTranslation — component prop descriptions (regression)', () => 
     expect(merged.usage.description).toBe('Dense.');
     expect(merged.props.find(p => p.name === 'variant').description).toBe('Vrnt.');
     expect(merged.props.find(p => p.name === 'disabled').description).toBe('Disabled state.');
+  });
+});
+
+describe('translation overlays — family docs', () => {
+  const family = {
+    name: 'Steps',
+    usage: {description: 'English.'},
+    components: [
+      {name: 'Steps', description: 'Steps.', props: [{name: 'active', type: 'number', description: 'Active step.'}]},
+      {name: 'Step', description: 'One step.'},
+    ],
+  };
+
+  it('adds no props key to a doc or member that has none', () => {
+    const merged = overlayAuthoredDoc(family, {
+      usage: {description: 'Translated.'},
+      props: [{name: 'stray', type: 'string', description: 'Not in the doc.'}],
+      components: [
+        {name: 'Steps', props: [{name: 'active', description: 'Translated step.'}]},
+        {name: 'Step', description: 'Translated one.'},
+      ],
+    });
+    expect('props' in merged).toBe(false);
+    expect('props' in merged.components[1]).toBe(false);
+    expect(merged.components[0].props[0].description).toBe('Translated step.');
+  });
+
+  it('matches member translations by name, never by position', () => {
+    const merged = mergeTranslation(family, {
+      components: [{name: 'Step', description: 'Dense step.'}],
+    });
+    expect(merged.components[0].description).toBe('Steps.');
+    expect(merged.components[1].description).toBe('Dense step.');
   });
 });
 
