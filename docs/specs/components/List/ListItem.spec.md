@@ -151,7 +151,8 @@ No component-local concept beyond the consumer props; row props are
 - **AR2 — Row semantics.** Item's interaction, disabled, and selected semantics
   apply unchanged; they are Item's shipped behavior, uncontracted here, except
   the current marker's place on an interactive row
-  (`family:navigation-destinations` FR9).
+  (`family:navigation-destinations` FR9). A selected row draws Item's selection
+  bar (`component:Item` FR11; `design:user-states` DR7).
 - **AR3 — Task state.** A task row's checkbox is read-only and labelled (FR4).
 
 ## Design relationships

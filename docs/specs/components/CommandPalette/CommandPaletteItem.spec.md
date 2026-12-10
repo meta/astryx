@@ -43,7 +43,7 @@ system_specs: [spec:AST-017, spec:AST-020]
 | Behavior                | Consumer click runs first; cancellation stops selection; successful activation reports locally, updates context, and closes; disabled items run no click callbacks. |
 | End-user impact         | Disabled commands cannot activate, and keyboard focus, selected value, and option identity remain distinct and consistently exposed.                                |
 | Builder impact          | None.                                                                                                                                                               |
-| Compatibility/readiness | Records shipped behavior; no public change. Two implementation gaps, listed under Current-state impact; two owner questions stay open.                              |
+| Compatibility/readiness | Records shipped behavior; no public change. Two implementation gaps, listed under Current-state impact; one owner question stays open.                              |
 | Review checks           | Reject disabled activation, dropped standalone DOM identity, highlight-as-selection ARIA, nested interactive children, or a second context scroll owner.            |
 | Governing rules         | `architecture:public-component-api/INV5,INV7`; `architecture:interaction-modality`; `spec:AST-017/FR1,FR3,FR5`; `spec:AST-020/FR1,FR2`; WAI-ARIA 1.2 `option`.      |
 
@@ -74,9 +74,9 @@ Consumer migration instructions belong in consumer docs and release notes.
   item exposes `role=option` and pointer activation but no owning listbox
   keyboard model, so a keyboard user cannot reach or activate it; WAI-ARIA 1.2
   options belong to a composite that owns their keyboard interaction (AR5, OQ1).
-- **Selected paint hides keyboard highlight.** When an item is both highlighted
-  and selected, the selected background masks the highlighted one, so the
-  keyboard position is not visible on that item (AV2, OQ2).
+- FR6 gap: a selected item draws no check, and its selected background masks
+  the highlighted one, so the keyboard position is not visible on an item that
+  is both (AV2).
 
 ## Ownership boundary
 
@@ -110,21 +110,21 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Behavioral and layout contract
 
-| ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                              | Basis                                                         |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| FR1 | Native props and `ref` reach the option root. The `option` role, selected state, and disabled state replace a caller's: inside CommandPalette because composite semantics are component-owned and replace passthrough, as `component:CommandPaletteInput` AR3 records, and standalone by this record's own rule. CommandPalette context owns the registered-item id and value marker; a standalone caller id persists. | Current source and tests; `architecture:public-component-api` |
-| FR2 | Pointer activation runs consumer `onClick`, then stops when prevented; otherwise it calls item `onSelect`, then context selection and close. Disabled items run none of those paths.                                                                                                                                                                                                                                   | Current source and tests                                      |
-| FR3 | Explicit `isHighlighted` and `isSelected` precede context-derived values, then false. Highlight paints active state only; selection alone drives `aria-selected`.                                                                                                                                                                                                                                                      | Current source, tests, and docs                               |
-| FR4 | Context owns highlighted-item scrolling. Outside context, a highlighted item scrolls nearest, except an initially highlighted item inside an inline Dialog does not scroll.                                                                                                                                                                                                                                            | Current source and tests                                      |
-| FR5 | Children provide the option's label and supporting presentation, without nested interactive descendants.                                                                                                                                                                                                                                                                                                               | Option semantics and `spec:AST-020/FR1,FR2`                   |
+| ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Basis                                                         |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| FR1 | Native props and `ref` reach the option root. The `option` role, selected state, and disabled state replace a caller's: inside CommandPalette because composite semantics are component-owned and replace passthrough, as `component:CommandPaletteInput` AR3 records, and standalone by this record's own rule. CommandPalette context owns the registered-item id and value marker; a standalone caller id persists.                                                                           | Current source and tests; `architecture:public-component-api` |
+| FR2 | Pointer activation runs consumer `onClick`, then stops when prevented; otherwise it calls item `onSelect`, then context selection and close. Disabled items run none of those paths.                                                                                                                                                                                                                                                                                                             | Current source and tests                                      |
+| FR3 | Explicit `isHighlighted` and `isSelected` precede context-derived values, then false. Highlight paints active state only; selection alone drives `aria-selected`.                                                                                                                                                                                                                                                                                                                                | Current source, tests, and docs                               |
+| FR4 | Context owns highlighted-item scrolling. Outside context, a highlighted item scrolls nearest, except an initially highlighted item inside an inline Dialog does not scroll.                                                                                                                                                                                                                                                                                                                      | Current source and tests                                      |
+| FR5 | Children provide the option's label and supporting presentation, without nested interactive descendants.                                                                                                                                                                                                                                                                                                                                                                                         | Option semantics and `spec:AST-020/FR1,FR2`                   |
+| FR6 | A selected item draws a check at its inline end, the theme's `check` indicator (`design:user-states` DR7), so selected items line up. The check styles through the `data-selected` state the `command-palette-item` target already reflects, with no new target or attribute. A highlighted item shows the highlight's look whether or not it is selected; the selected fill does not cover it, and the check stays (`design:user-states` DR9). The highlight's own look is outside this record. | `design:user-states` DEC-3                                    |
 
 ### Allowed variation
 
 - **AV1 — Content.** Labels, icons, descriptions, and shortcut hints may vary
   while remaining non-interactive.
 - **AV2 — Visual state.** Highlight, selection, and disabled state may occur
-  independently or together. The current selected paint masks highlighted paint
-  when both are true; OQ2 holds the visible-state remedy.
+  independently or together; a selected and highlighted item shows both (FR6).
 - **AV3 — Layout.** Consumer `xstyle`, class, and style may adjust the single
   root without replacing its option semantics.
 
@@ -173,10 +173,10 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Design relationships
 
-| Anatomy | Design requirement                                                                                                             | Representation authority       | Hierarchy role | Component contract |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------ | -------------- | ------------------ |
-| Item    | Paints enabled, highlighted, selected, disabled, and press states on one root. Selected masks highlight when both apply (OQ2). | Current source and public docs | Prominent      | FR1–FR4, AR1–AR3   |
-| Content | Supplies the option name and non-interactive supporting presentation.                                                          | Product callsite               | Supporting     | FR5, AR1, AR4      |
+| Anatomy | Design requirement                                                                                                           | Representation authority       | Hierarchy role | Component contract |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------ | -------------- | ------------------ |
+| Item    | Paints enabled, highlighted, selected, disabled, and press states on one root. Selected and highlighted show together (FR6). | Current source and public docs | Prominent      | FR1–FR4, AR1–AR3   |
+| Content | Supplies the option name and non-interactive supporting presentation.                                                        | Product callsite               | Supporting     | FR5, AR1, AR4      |
 
 ## Family and system relationships
 
@@ -194,15 +194,16 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Verification map
 
-| Contract          | Verification                                                        | Representative states                             | Mutation or failure expectation                                                                             | Audit section                            |
-| ----------------- | ------------------------------------------------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| FR1, FR3, AR1–AR2 | `CommandPaletteItem.test.tsx`, `CommandPalette.test.tsx`            | standalone; context highlighted/selected          | Dropped id/ref/native prop, clobberable role/state, or highlight-as-selection fails focused DOM assertions. | `audit:CommandPaletteItem/a11y`          |
-| FR2, AR3          | `CommandPaletteItem.test.tsx`                                       | enabled; disabled; consumer-cancelled; contextual | Disabled consumer activation, ignored cancellation, missing local report, selection, or close fails tests.  | `audit:CommandPaletteItem/behavior`      |
-| FR4, PR2          | `CommandPaletteItem.test.tsx`, `CommandPalette.test.tsx`            | standalone; inline initial; changed highlight     | Lost nearest scrolling, duplicate contextual scrolling, or initial inline scroll fails Effect assertions.   | `audit:CommandPaletteItem/behavior`      |
-| Theme/RTL         | focused class assertion, `themingTargets.test.ts`, RTL verified N/A | all visual states                                 | Target loss fails inventory/DOM tests; any new directional behavior requires a non-empty RTL dimension.     | `audit:CommandPaletteItem/theming`       |
-| FR5, AR4          | Source review                                                       | Item children                                     | Gap: no check fails if item children contain a nested interactive descendant.                               | `audit:CommandPaletteItem/accessibility` |
-| AR5               | Source review                                                       | Standalone item                                   | Gap: no standalone keyboard model exists to test (OQ1).                                                     | `audit:CommandPaletteItem/accessibility` |
-| PR1               | Source review                                                       | Inside CommandPalette                             | Gap: no automated check fails if context matching adds a listener, an observer, or per-item registry work.  | `audit:CommandPaletteItem/behavior`      |
+| Contract          | Verification                                                                                                                                                                                                                           | Representative states                             | Mutation or failure expectation                                                                             | Audit section                            |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| FR1, FR3, AR1–AR2 | `CommandPaletteItem.test.tsx`, `CommandPalette.test.tsx`                                                                                                                                                                               | standalone; context highlighted/selected          | Dropped id/ref/native prop, clobberable role/state, or highlight-as-selection fails focused DOM assertions. | `audit:CommandPaletteItem/a11y`          |
+| FR2, AR3          | `CommandPaletteItem.test.tsx`                                                                                                                                                                                                          | enabled; disabled; consumer-cancelled; contextual | Disabled consumer activation, ignored cancellation, missing local report, selection, or close fails tests.  | `audit:CommandPaletteItem/behavior`      |
+| FR4, PR2          | `CommandPaletteItem.test.tsx`, `CommandPalette.test.tsx`                                                                                                                                                                               | standalone; inline initial; changed highlight     | Lost nearest scrolling, duplicate contextual scrolling, or initial inline scroll fails Effect assertions.   | `audit:CommandPaletteItem/behavior`      |
+| Theme/RTL         | focused class assertion, `themingTargets.test.ts`, RTL verified N/A                                                                                                                                                                    | all visual states                                 | Target loss fails inventory/DOM tests; any new directional behavior requires a non-empty RTL dimension.     | `audit:CommandPaletteItem/theming`       |
+| FR5, AR4          | Source review                                                                                                                                                                                                                          | Item children                                     | Gap: no check fails if item children contain a nested interactive descendant.                               | `audit:CommandPaletteItem/accessibility` |
+| AR5               | Source review                                                                                                                                                                                                                          | Standalone item                                   | Gap: no standalone keyboard model exists to test (OQ1).                                                     | `audit:CommandPaletteItem/accessibility` |
+| FR6               | Evidence gap: no test renders the check. Required: a CommandPalette fixture with a chosen value and a different highlighted result, then the same item chosen and highlighted, with stills and pixel contrast; a forced-colors capture | Chosen; highlighted; both; forced colors          | A chosen item without a check, or a highlight hidden on a chosen item                                       | `audit:CommandPaletteItem/accessibility` |
+| PR1               | Source review                                                                                                                                                                                                                          | Inside CommandPalette                             | Gap: no automated check fails if context matching adds a listener, an observer, or per-item registry work.  | `audit:CommandPaletteItem/behavior`      |
 
 Read from source, with no focused test yet:
 
@@ -220,10 +221,6 @@ No component-local decision is recorded.
   but no owning listbox keyboard model. Decide whether a public composite owner
   must supply that model, the item should gain a different standalone role and
   interaction contract, or standalone activation should enter a migration path.
-- **OQ2 — How should keyboard highlight remain visible when the item is also
-  selected?** (`human-design`) Current selected background paint follows and
-  masks the highlighted background; any appearance remedy needs owner
-  direction.
 
 ## Content boundary
 
