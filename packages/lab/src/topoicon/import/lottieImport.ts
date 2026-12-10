@@ -69,9 +69,14 @@ export interface LottieShape extends LottieTransform {
   e?: LottieProp;
   lc?: number;
   lj?: number;
+  /** Miter limit of a stroke. */
+  ml?: number;
+  /** Trim mode: 1 at once, 2 one after another. */
+  m?: number;
+  bm?: number;
   hd?: boolean;
-  /** Stroke dashes. */
-  d?: unknown[];
+  /** Path direction (3 is reversed) on a shape; the dash list on a stroke. */
+  d?: unknown;
   [key: string]: unknown;
 }
 
@@ -93,6 +98,11 @@ export interface LottieLayer {
   hd?: boolean;
   ef?: unknown[];
   bm?: number;
+  ao?: number;
+  st?: number;
+  sr?: number;
+  sy?: unknown[];
+  td?: number;
   [key: string]: unknown;
 }
 
@@ -308,114 +318,168 @@ export function pathD(sh: LottiePath): string {
   return d;
 }
 
-function ellipseD(pos: unknown, size: unknown): string {
+/**
+ * An ellipse as Lottie draws it: it starts at the top and runs clockwise, or
+ * counter-clockwise when the direction is reversed (`d` 3). Trim paths
+ * depend on this start point and direction.
+ */
+function ellipseD(pos: unknown, size: unknown, reversed = false): string {
   const p = numbers(pos);
   const s = numbers(size);
   const cx = p[0];
   const cy = p[1];
   const rx = s[0] / 2;
   const ry = s[1] / 2;
+  const arc = ' 0 1 ' + (reversed ? '0 ' : '1 ');
   return (
     'M' +
-    r3(cx - rx) +
+    r3(cx) +
     ' ' +
-    r3(cy) +
+    r3(cy - ry) +
     'A' +
     r3(rx) +
     ' ' +
     r3(ry) +
-    ' 0 1 0 ' +
-    r3(cx + rx) +
+    arc +
+    r3(cx) +
     ' ' +
-    r3(cy) +
+    r3(cy + ry) +
     'A' +
     r3(rx) +
     ' ' +
     r3(ry) +
-    ' 0 1 0 ' +
-    r3(cx - rx) +
+    arc +
+    r3(cx) +
     ' ' +
-    r3(cy) +
+    r3(cy - ry) +
     'Z'
   );
 }
 
-function rectD(pos: unknown, size: unknown, radius: unknown): string {
+/**
+ * A rectangle as Lottie draws it: it starts at the top-right corner (below
+ * the corner arc when rounded) and runs clockwise, or counter-clockwise when
+ * the direction is reversed (`d` 3).
+ */
+function rectD(
+  pos: unknown,
+  size: unknown,
+  radius: unknown,
+  reversed = false,
+): string {
   const p = numbers(pos);
   const s = numbers(size);
-  const x = p[0] - s[0] / 2;
-  const y = p[1] - s[1] / 2;
-  const w = s[0];
-  const h = s[1];
-  const r = Math.min(Number(radius) || 0, w / 2, h / 2);
-  if (!r) {
-    return (
-      'M' +
-      r3(x) +
-      ' ' +
-      r3(y) +
-      'H' +
-      r3(x + w) +
-      'V' +
-      r3(y + h) +
-      'H' +
-      r3(x) +
-      'Z'
-    );
+  const x0 = p[0] - s[0] / 2;
+  const y0 = p[1] - s[1] / 2;
+  const x1 = x0 + s[0];
+  const y1 = y0 + s[1];
+  const r = Math.max(0, Math.min(Number(radius) || 0, s[0] / 2, s[1] / 2));
+  // Corner points in clockwise order from the top-right corner. Each corner
+  // has the point where its arc starts and the point where it ends.
+  const corners: Array<[number[], number[]]> = [
+    [
+      [x1 - r, y0],
+      [x1, y0 + r],
+    ],
+    [
+      [x1, y1 - r],
+      [x1 - r, y1],
+    ],
+    [
+      [x0 + r, y1],
+      [x0, y1 - r],
+    ],
+    [
+      [x0, y0 + r],
+      [x0 + r, y0],
+    ],
+  ];
+  const pt = (q: number[]): string => r3(q[0]) + ' ' + r3(q[1]);
+  const arc = (q: number[]): string =>
+    r
+      ? 'A' + r3(r) + ' ' + r3(r) + ' 0 0 ' + (reversed ? '0 ' : '1 ') + pt(q)
+      : '';
+  if (!reversed) {
+    let d = 'M' + pt(corners[0][1]);
+    for (const n of [1, 2, 3, 0]) {
+      d += 'L' + pt(corners[n][0]) + arc(corners[n][1]);
+    }
+    return d + 'Z';
   }
-  const arc = ' 0 0 1 ';
-  return (
-    'M' +
-    r3(x + r) +
-    ' ' +
-    r3(y) +
-    'H' +
-    r3(x + w - r) +
-    'A' +
-    r3(r) +
-    ' ' +
-    r3(r) +
-    arc +
-    r3(x + w) +
-    ' ' +
-    r3(y + r) +
-    'V' +
-    r3(y + h - r) +
-    'A' +
-    r3(r) +
-    ' ' +
-    r3(r) +
-    arc +
-    r3(x + w - r) +
-    ' ' +
-    r3(y + h) +
-    'H' +
-    r3(x + r) +
-    'A' +
-    r3(r) +
-    ' ' +
-    r3(r) +
-    arc +
-    r3(x) +
-    ' ' +
-    r3(y + h - r) +
-    'V' +
-    r3(y + r) +
-    'A' +
-    r3(r) +
-    ' ' +
-    r3(r) +
-    arc +
-    r3(x + r) +
-    ' ' +
-    r3(y) +
-    'Z'
-  );
+  let d = 'M' + pt(corners[0][0]);
+  for (const n of [3, 2, 1, 0]) {
+    d += 'L' + pt(corners[n][1]) + arc(corners[n][0]);
+  }
+  return d + 'Z';
+}
+
+/**
+ * A copy of a layer with each keyframe time in composition time. A layer
+ * keyframe at layer time `t` plays at `st + t * sr`.
+ */
+function retimeLayer(layer: LottieLayer): LottieLayer {
+  const start = Number(layer.st) || 0;
+  const stretch = layer.sr === undefined ? 1 : Number(layer.sr);
+  if (start === 0 && stretch === 1) {
+    return layer;
+  }
+  const retime = (value: unknown): unknown => {
+    if (Array.isArray(value)) {
+      return value.map(retime);
+    }
+    if (!isRecord(value)) {
+      return value;
+    }
+    const out: Record<string, unknown> = {};
+    for (const key of Object.keys(value)) {
+      out[key] = retime(value[key]);
+    }
+    if (isAnim(value as LottieProp)) {
+      out.k = (value.k as LottieKeyframe[]).map(kf =>
+        isRecord(kf) && typeof kf.t === 'number'
+          ? {...(retime(kf) as LottieKeyframe), t: start + kf.t * stretch}
+          : kf,
+      );
+    }
+    return out;
+  };
+  return {
+    ...layer,
+    ks: layer.ks ? (retime(layer.ks) as LottieTransform) : layer.ks,
+    shapes: layer.shapes
+      ? (retime(layer.shapes) as LottieShape[])
+      : layer.shapes,
+  };
+}
+
+/**
+ * The position properties of a transform. A position with separate
+ * dimensions (`s: true`) has its own x and y properties.
+ */
+function positionProps(tr: LottieTransform): Array<LottieProp | undefined> {
+  const p = tr.p;
+  if (p && p.s === true && isRecord(p.x) && isRecord(p.y)) {
+    return [p.x as LottieProp, p.y as LottieProp];
+  }
+  return [p];
+}
+
+/** The animated properties of a transform, for keyframe times. */
+function transformProps(tr: LottieTransform): Array<LottieProp | undefined> {
+  return [tr.a, ...positionProps(tr), tr.s, tr.r].filter(Boolean);
+}
+
+function positionAt(tr: LottieTransform, t: number): number[] {
+  const props = positionProps(tr);
+  if (props.length === 2) {
+    return [first(sample(props[0], t)), first(sample(props[1], t))];
+  }
+  return numbers(tr.p ? sample(tr.p, t) : [0, 0]);
 }
 
 function transformCSS(tr: LottieTransform, t: number): string {
   const a = numbers(tr.a ? sample(tr.a, t) : [0, 0]);
-  const p = numbers(tr.p ? sample(tr.p, t) : [0, 0]);
+  const p = positionAt(tr, t);
   const s = numbers(tr.s ? sample(tr.s, t) : [100, 100]);
   const r = tr.r ? sample(tr.r, t) : 0;
   // Always the same function list, so that keyframes interpolate each
@@ -490,6 +554,94 @@ export interface CompileResult {
   duration: number;
 }
 
+/** Layer keys the compiler reads, or that do not change the drawing. */
+const LAYER_KEYS = new Set([
+  'ty',
+  'nm',
+  'mn',
+  'ind',
+  'parent',
+  'ip',
+  'op',
+  'st',
+  'sr',
+  'ks',
+  'ao',
+  'ddd',
+  'hd',
+  'bm',
+  'cl',
+  'ln',
+  'tg',
+  'ct',
+  'hasMask',
+  'masksProperties',
+  'tt',
+  'tp',
+  'td',
+  'ef',
+  'sy',
+  'shapes',
+  'refId',
+  'w',
+  'h',
+  'tm',
+]);
+
+/** Shape item keys the compiler reads, or that do not change the drawing. */
+const SHAPE_KEYS = new Set([
+  'ty',
+  'nm',
+  'mn',
+  'hd',
+  'ix',
+  'ind',
+  'cix',
+  'bm',
+  'np',
+  'ln',
+  'cl',
+  'd',
+  'it',
+  'ks',
+  'p',
+  's',
+  'r',
+  'c',
+  'o',
+  'w',
+  'lc',
+  'lj',
+  'ml',
+  'ml2',
+  'e',
+  'm',
+  'g',
+  't',
+  'h',
+  'a',
+  'sk',
+  'sa',
+  'fillEnabled',
+]);
+
+/** Transform keys of a layer (`ks`) the compiler reads or reports. */
+const TRANSFORM_KEYS = new Set([
+  'a',
+  'p',
+  's',
+  'r',
+  'o',
+  'sk',
+  'sa',
+  'rx',
+  'ry',
+  'rz',
+  'or',
+  'ty',
+  'nm',
+]);
+
 /** Lottie layer types that never compile, by type number. */
 const LAYER_KINDS: Record<number, string> = {
   1: 'solid layer',
@@ -559,6 +711,72 @@ export function compile(
       }
     }
     return false;
+  }
+
+  /** Reports keys of a Lottie object that the compiler does not know. */
+  function flagUnknownKeys(
+    obj: Record<string, unknown>,
+    known: ReadonlySet<string>,
+    where: string,
+  ): void {
+    for (const key of Object.keys(obj)) {
+      if (!known.has(key) && obj[key] !== undefined && obj[key] !== null) {
+        flag('property ' + key, where, 'not compiled');
+      }
+    }
+  }
+
+  /** True when a property has a non-zero value at any time. */
+  function nonZero(p: LottieProp | undefined): boolean {
+    if (!p) {
+      return false;
+    }
+    if (isAnim(p)) {
+      return p.k.some(kf => numbers(kf.s ?? 0).some(v => v !== 0));
+    }
+    return numbers(p.k ?? 0).some(v => v !== 0);
+  }
+
+  /**
+   * Reports motion paths: position keys whose spatial tangents leave the
+   * straight line between two keys. Tangents along that line move the
+   * layer straight, as compiled.
+   */
+  function flagMotionPath(tr: LottieTransform, where: string): void {
+    const p = tr.p;
+    if (!isAnim(p)) {
+      return;
+    }
+    const keys = p.k as Array<LottieKeyframe & {to?: unknown; ti?: unknown}>;
+    const offLine = (
+      from: number[],
+      to: number[],
+      tangent: unknown,
+    ): boolean => {
+      if (tangent === undefined) {
+        return false;
+      }
+      const t = numbers(tangent);
+      const dx = (to[0] ?? 0) - (from[0] ?? 0);
+      const dy = (to[1] ?? 0) - (from[1] ?? 0);
+      const cross = dx * (t[1] ?? 0) - dy * (t[0] ?? 0);
+      const scale = Math.hypot(dx, dy) * Math.hypot(t[0] ?? 0, t[1] ?? 0);
+      return scale > 0
+        ? Math.abs(cross) / scale > 0.01
+        : Math.hypot(t[0] ?? 0, t[1] ?? 0) > 0.01;
+    };
+    for (let n = 0; n + 1 < keys.length; n++) {
+      const key = keys[n];
+      if (key.h) {
+        continue;
+      }
+      const from = numbers(key.s ?? [0, 0]);
+      const to = numbers(key.e ?? keys[n + 1].s ?? from);
+      if (offLine(from, to, key.to) || offLine(from, to, key.ti)) {
+        flag('motion path', where, 'moves in straight lines between keys');
+        return;
+      }
+    }
   }
 
   function colorRole(c: unknown): string {
@@ -706,6 +924,10 @@ export function compile(
         flag('hidden shape', w, 'skipped');
         return;
       }
+      flagUnknownKeys(it, SHAPE_KEYS, w);
+      if (it.bm) {
+        flag('blend mode', w, 'not compiled: draws as normal');
+      }
       switch (it.ty) {
         case 'sh':
         case 'el':
@@ -723,9 +945,17 @@ export function compile(
           paints.push(it);
           break;
         case 'tm':
+          if (it.m === 2) {
+            flag(
+              'individual trim',
+              w,
+              'trims every path at once, not one after another',
+            );
+          }
           trim = it;
           break;
         case 'tr':
+          flagMotionPath(it, w);
           tr = it;
           break;
         case 'mm':
@@ -764,9 +994,7 @@ export function compile(
           'not compiled (CSS skew differs from After Effects skew axis)',
         );
       }
-      const trProps = [groupTr.a, groupTr.p, groupTr.s, groupTr.r].filter(
-        Boolean,
-      );
+      const trProps = transformProps(groupTr);
       gAnim.push(
         animate(trProps, t => 'transform:' + transformCSS(groupTr, t), where),
       );
@@ -817,7 +1045,11 @@ export function compile(
         if (isAnim(it.p) || isAnim(it.s)) {
           flag('animated ellipse size', gi.where, 'compiled as its rest frame');
         }
-        d = ellipseD(valueAt0(it.p, [0, 0]), valueAt0(it.s, [0, 0]));
+        d = ellipseD(
+          valueAt0(it.p, [0, 0]),
+          valueAt0(it.s, [0, 0]),
+          it.d === 3,
+        );
       } else {
         if (isAnim(it.p) || isAnim(it.s) || isAnim(it.r)) {
           flag('animated rectangle', gi.where, 'compiled as its rest frame');
@@ -826,6 +1058,7 @@ export function compile(
           valueAt0(it.p, [0, 0]),
           valueAt0(it.s, [0, 0]),
           valueAt0(it.r, 0),
+          it.d === 3,
         );
       }
       for (const pt of paints) {
@@ -859,7 +1092,10 @@ export function compile(
               ';stroke-linecap:' +
               LINE_CAPS[pt.lc || 2] +
               ';stroke-linejoin:' +
-              LINE_JOINS[pt.lj || 2],
+              LINE_JOINS[pt.lj || 2] +
+              (typeof pt.ml === 'number' && pt.ml > 0
+                ? ';stroke-miterlimit:' + r3(pt.ml)
+                : ''),
           );
           if (isAnim(pt.w)) {
             flag(
@@ -940,10 +1176,13 @@ export function compile(
     return out + '</g>';
   }
 
+  // Keyframe times of a layer are in its own time. Move them to the
+  // composition's time: start time plus layer time times the stretch.
+  const timed = (json.layers || []).map(retimeLayer);
   // Lottie lists the top layer first.
-  const layers = (json.layers || []).slice().reverse();
+  const layers = timed.slice().reverse();
   const byInd = new Map<number, LottieLayer>();
-  for (const layer of json.layers || []) {
+  for (const layer of timed) {
     if (layer.ind !== undefined) {
       byInd.set(layer.ind, layer);
     }
@@ -998,6 +1237,27 @@ export function compile(
     if (layer.bm) {
       flag('blend mode', where, 'not compiled: draws as normal');
     }
+    flagUnknownKeys(layer, LAYER_KEYS, where);
+    if (layer.ks) {
+      flagUnknownKeys(
+        layer.ks as Record<string, unknown>,
+        TRANSFORM_KEYS,
+        where + ' transform',
+      );
+      flagMotionPath(layer.ks, where);
+      if (nonZero(layer.ks.sk)) {
+        flag('layer skew', where, 'not compiled');
+      }
+    }
+    if (layer.ao) {
+      flag('auto-orient', where, 'not compiled: the layer keeps its rotation');
+    }
+    if (Array.isArray(layer.sy) && layer.sy.length) {
+      flag('layer styles', where, 'not compiled');
+    }
+    if (layer.td) {
+      flag('matte source', where, 'drawn as a normal layer');
+    }
     if (layer.ddd) {
       flag('3D layer', where, 'flattened to 2D');
     }
@@ -1022,7 +1282,7 @@ export function compile(
     const ks = layer.ks || {};
     lAnim.push(
       animate(
-        [ks.a, ks.p, ks.s, ks.r].filter(Boolean),
+        transformProps(ks),
         t => 'transform:' + transformCSS(ks, t),
         where,
       ),
@@ -1075,7 +1335,7 @@ export function compile(
         flag('nested parenting', where, 'only one parent level is compiled');
       }
       const pAn = animate(
-        [pks.a, pks.p, pks.s, pks.r].filter(Boolean),
+        transformProps(pks),
         t => 'transform:' + transformCSS(pks, t),
         where + ' parent',
       );
