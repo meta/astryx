@@ -184,10 +184,11 @@ docs-only server that the docs site runs (FR7).
   `astryx docs working-with-ai`; the README command table.
 - The docs site's MCP endpoint serves FR7 and has no tools of its own.
 - FR3 gap: `CommandDoc` options and the manifest have no `textOnly` mark, so
-  `discover --components`, whose help says it has no effect on `--json` output,
-  is an input of the `discover` tool.
-- Compatibility: the manifest's `textOnly` field is additive, and a call that
-  still names a `textOnly` option keeps its answer (`spec:AST-017` FR5).
+  `discover --components`, `search --verbose` and `build --verbose`, which
+  change only text output, are inputs of their tools.
+- Compatibility: the manifest's `textOnly` field is additive (`spec:AST-017`
+  FR5), and a call that still names a `textOnly` option keeps its answer
+  (`spec:AST-017` FR4).
 
 ## Verification
 
