@@ -971,11 +971,11 @@ export function TouchDateField({
     [minMonthIndex, maxMonthIndex],
   );
 
-  // A range that narrows under the open sheet can hide the focused arrow with
-  // no move of the person's. As in moveMonth, focus then moves to the other
-  // arrow, or to the month-and-year button when both hide. The arrows'
-  // container takes a new ref callback when an arrow shows or hides, so this
-  // runs in the commit that hides it, before the browser blurs it.
+  // A range that narrows under the open sheet can hide the focused arrow.
+  // As in moveMonth, focus then moves to the other arrow, or to the
+  // month-and-year button when both hide. The ref callback changes when an
+  // arrow shows or hides. So it runs in the commit that hides the arrow,
+  // before the browser blurs it.
   const keepArrowFocus = useCallback(
     (arrows: HTMLElement | null) => {
       if (arrows == null) {
