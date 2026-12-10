@@ -13,7 +13,8 @@ owners: [nynexman4464]
 affects_architecture: []
 affects_families: [family:input-fields]
 affects_contributing: []
-affects_consumer_docs: [DateInput, DateTimeInput, TimeInput, NumberInput]
+affects_consumer_docs:
+  [DateInput, DateTimeInput, TimeInput, NumberInput, InputGroup]
 ---
 
 # Rejected entry feedback system spec
@@ -40,8 +41,8 @@ affects_consumer_docs: [DateInput, DateTimeInput, TimeInput, NumberInput]
 ## Intent
 
 When an input that checks its own entries refuses an entry, the person learns
-it once, in words they hear and, in a standalone field, see, and keeps what
-they typed so they can correct it. An entry the person has not finished is
+it once, in words they hear and see, and keeps what they typed so they can
+correct it. An entry the person has not finished is
 never flagged, so a lone `-` never flashes an error. Apps change no code: the
 committed value, `onChange`, and what a form posts keep working as they do.
 
@@ -59,9 +60,10 @@ it too.
 
 - A builder's choice to hold a member's rejections until commit for a form or a
   field, which `spec:AST-117` owns as `entryErrorBehavior`.
-- Where a member inside an InputGroup shows status. `component:InputGroup` FR1,
-  `component:TextInput` FR1, and `component:TimeInput` FR10 own it; FR5 states
-  how a grouped rejection is announced.
+- Where a member inside an InputGroup shows its own `status`.
+  `component:InputGroup` FR1, `component:TextInput` FR1, and
+  `component:TimeInput` FR10 own it; FR5 and FR7 state where a grouped member's
+  rejection shows and how it is announced.
 - Caller validation. A caller's `status`, `isRequired`, and form-library rules
   keep their meaning; FR7 states which message shows when a caller status and a
   rejection meet.
@@ -127,7 +129,14 @@ interface TimeInputEntryError {
   text that does not parse, and a fractional number in an integer-only field.
 - A **commit** is Enter in the field or blur, focus leaving the field.
 - An entry is **complete** when FR1 says so.
-- A **standalone field** is a member that is not inside an InputGroup.
+- A **grouped member** is a `DateInput`, `TimeInput`, or `NumberInput` inside
+  an InputGroup, up to the next layer boundary; InputGroup admits each of them
+  (`component:InputGroup` FR6). Its **group** is the nearest InputGroup around
+  it.
+- A **standalone field** is any other member: one that is not inside an
+  InputGroup, and a `DateTimeInput` anywhere. InputGroup does not admit
+  `DateTimeInput` (`family:input-fields`, current shipped facts), so inside one
+  it keeps its own field and status.
 
 ### Behavior
 
@@ -208,12 +217,23 @@ interface TimeInputEntryError {
   `aria-invalid="true"` on the control; and is announced once (`spec:AST-086`
   FR1, FR6, FR7). Any invalid styling of the entry's text appears with them.
   None of these appears before the others, and none stays after the others
-  clear. Inside an InputGroup, a member shows no status of its own and the group
-  shows only its own `status`, as the InputGroup, TextInput, and TimeInput
-  records state; there the rejection sets `aria-invalid` and is announced once
-  through the field's alert. A shown status announces itself, and the field's
-  alert carries only a message that no shown status announces: inside an
-  InputGroup, and where FR7 shows a caller status in place of the field's
+  clear. A grouped member shows no message box of its own, as the InputGroup,
+  TextInput, and TimeInput records state, so its rejection shows as its
+  group's status. While the rejection stands, the group's status area, the
+  detached message below the row, is an `error` status with the rejection's
+  message, except where FR7 shows a caller status in its place: the row
+  reflects `data-status="error"`, the row and each grouped input are described
+  by the message, and the status announces it once (`component:InputGroup`
+  FR7). The message shows there whatever the member's status placement,
+  `tooltip` included. The rejection sets `aria-invalid="true"` on the member's
+  own input. When more than one member of a group holds a rejection, the
+  group's status shows the message of the first of them in tree order; each
+  other one sets `aria-invalid` on its input and is announced through its own
+  alert when it appears. Only a member's own group shows its rejection: a
+  group around that group shows none of it. A shown status announces itself,
+  and the field's alert carries only a message that no shown status announces:
+  a grouped member's message that its group's status does not show, and the
+  message FR7 names where a caller status shows in place of the field's
   message. When both segments of a `DateTimeInput` hold a rejection, the field's
   status shows the date segment's message, which comes first; the time segment's
   rejection sets `aria-invalid` on its input and is announced once through the
@@ -229,7 +249,11 @@ interface TimeInputEntryError {
   a Calendar, sheet, or native picker, replaces the entry and clears its
   rejection, except a `value` that the caller passes in the same update as an
   Enter or blur that keeps the entry or its rejection, which leaves the entry
-  and its rejection in place (FR4, DEC-14).
+  and its rejection in place (FR4, DEC-14). When a grouped member's rejection
+  clears, its message leaves its group's status at once, and the status shows
+  the message of the next rejected member in tree order, or else the group's
+  own `status`. A message that the status newly shows is announced by the
+  status, as any change of a status message is.
 - **FR7 — A caller status never hides a rejection behind a warning.** A
   `warning` or `success` caller status never replaces a rejection's message, on
   any member, with or without `onEntryErrorChange`, and a caller `error` status
@@ -244,7 +268,18 @@ interface TimeInputEntryError {
   Without the callback, the field's alert announces the rejection's own message
   once; with it, the caller's message is the one announced, and a rejection
   that starts under an unchanged caller error message changes no status, so the
-  field's alert announces that message once.
+  field's alert announces that message once. An InputGroup's `status` follows
+  the same rule for a grouped member's rejection. A group `error` status with
+  a message shows in place of the member's message, and the member's alert
+  announces the rejection's own message once. A group `warning` or `success`
+  status, or a group `error` status without a message, never hides the
+  rejection: the member's message shows in its place while the rejection
+  stands. A grouped member's own `status` shows no message
+  (`component:TextInput` FR1, `component:TimeInput` FR10). Where this
+  requirement shows that `status` in place of the field's message, the group's
+  status shows no message for the rejection; the rejection sets
+  `aria-invalid`, and the member's alert announces it as this requirement
+  states.
 - **FR8 — `NumberInput` and `TimeInput` report their rejections.** Each takes an
   optional `onEntryErrorChange`, which receives a `NumberInputEntryError` or a
   `TimeInputEntryError` each time the rejection the field reveals changes, and
@@ -275,7 +310,8 @@ interface TimeInputEntryError {
   (`component:DateInput` FR12), reveals and reports that text's rejection again
   once it is editable. `NumberInput` and `TimeInput` drop a draft when they
   become disabled (`component:NumberInput` FR9, `component:TimeInput` FR9), so
-  no rejection returns.
+  no rejection returns. A grouped member that reveals no rejection shows none
+  in its group's status.
 
 ### Accessibility contract
 
@@ -283,13 +319,17 @@ interface TimeInputEntryError {
   invalid state (FR1–FR3).
 - **AR2 — One announcement per rejection.** Each rejection that appears is
   announced once, at the urgency `spec:AST-086` FR5 gives an error (FR5, FR7).
+  A group's status that newly shows a standing rejection's message, after an
+  earlier member's rejection clears, announces that change of its message
+  (FR6).
 - **AR3 — Not by color alone.** In a standalone field, a rejection is a visible
   message tied to the control by `aria-describedby`, never only a text color
   (WCAG 2.2 1.4.1, 3.3.1). Where FR7 shows a caller `error` status in its
   place, that status is the visible message, and the rejection is announced and
-  sets `aria-invalid`. Inside an InputGroup, the rejection is announced and sets
-  `aria-invalid`, and a visible message of the member's own is a gap the
-  InputGroup records own.
+  sets `aria-invalid`. Inside an InputGroup, the group's status is the visible
+  message, tied to the row and to each grouped input by `aria-describedby`: the
+  rejection's message, or the group's `error` status that FR7 shows in its
+  place (FR5).
 - **AR4 — Nothing is discarded silently.** A commit keeps rejected text with its
   message, and a native control that restores its committed value keeps the
   rejection revealed (FR4), so a person always learns that an entry was not
@@ -313,7 +353,9 @@ behavior made for accessibility conformance to FR53.
   text, and elsewhere the input that carries `name` on the release keeps it
   (FR4); and `NumberInput`,
   `TimeInput`, and `DateTimeInput`'s time segment keep a caller `error` status
-  with a message shown over their own message (FR7).
+  with a message shown over their own message (FR7). An InputGroup keeps its
+  own `error` status with a message shown over a grouped member's message
+  (FR7), and its props, types, and exports do not change.
 - `onEntryErrorChange` and its `NumberInputEntryError` and `TimeInputEntryError`
   types are optional public surface that FR53 admits under the rules for public
   additions (`spec:AST-017` FR5). Nothing is removed, renamed, or narrowed.
@@ -327,8 +369,12 @@ behavior made for accessibility conformance to FR53.
     restores its committed value at blur and drops the rejection.
   - Each of them also marks and announces an unfinished entry, such as a lone
     `-`, on each keystroke.
+  - Inside an InputGroup, a rejection's message reaches only the member's
+    assertive visually hidden region, and the group shows no message for it.
 - Behavior it ships, in all four members: in a standalone field, a visible
-  message tied to the field by `aria-describedby` (FR5, FR7); rejected text
+  message tied to the field by `aria-describedby` (FR5, FR7); inside an
+  InputGroup, for `DateInput`, `TimeInput`, and `NumberInput`, the same message
+  as the group's status (FR5, FR7); rejected text
   kept in the field at commit and never reverted, and a native restore that
   keeps its rejection revealed (FR4); and no invalid state or alert while an
   entry is unfinished, with unreadable text revealed at commit (FR1–FR3).
@@ -343,7 +389,9 @@ behavior made for accessibility conformance to FR53.
   - A `NumberInput`, `TimeInput`, or time segment with a caller `warning` or
     `success` status shows the rejection's message in place of that status
     while a rejection stands, because a field marked invalid must say why
-    (WCAG 2.2 3.3.1), as `DateInput` already does (FR7).
+    (WCAG 2.2 3.3.1), as `DateInput` already does (FR7). An InputGroup with a
+    `warning` or `success` status does the same for a grouped member's
+    rejection (FR7).
   - Unreadable `DateInput` and `DateTimeInput` date text stays at commit, and
     its message replaces a caller `status` while it stays, following the
     shipped `DateInput` rule that the field's own message wins; on the latest
@@ -380,6 +428,9 @@ behavior made for accessibility conformance to FR53.
   `component:TimeInput` FR13, `component:DateInput` FR24, and
   `component:DateTimeInput` FR15, reveal rejections under `'complete'` when
   these projections state, and keep rejected text under `'blur-or-enter'`.
+- `component:InputGroup` FR7 shows a grouped member's rejection as the group's
+  status, and `component:DateInput` FR25, `component:TimeInput` FR14, and
+  `component:NumberInput` FR15 point to it.
 - The `.doc.mjs` files of the four components describe when a rejection shows,
   that rejected text stays at commit, and which message wins over a caller
   `status`; the `NumberInput` and `TimeInput` docs describe
@@ -388,9 +439,16 @@ behavior made for accessibility conformance to FR53.
 Requirement gaps, each a WCAG 2.2 Level A mismatch that FR53 fixes unless it
 says otherwise:
 
-- AR3 gap (WCAG 2.2 3.3.1), outside this fix: inside an InputGroup, a member's
-  own rejection is announced and sets `aria-invalid` but shows no visible
-  message.
+- AR3 gap (WCAG 2.2 3.3.1): inside an InputGroup, a member's own rejection is
+  announced and sets `aria-invalid` but shows no visible message.
+- FR5 gap: an InputGroup's status never shows a grouped member's rejection.
+  The group shows only its own `status`, and the member's alert announces the
+  rejection.
+- FR7 gap: an InputGroup's `warning` or `success` status, or its `error` status
+  without a message, stays shown while a grouped member's rejection stands.
+- AR3 gap (WCAG 2.2 3.3.1), outside this fix: inside an InputGroup, a rejection
+  under the member's own `error` status with a message shows no visible
+  message, because a grouped member's own `status` shows none (FR7).
 
 ## Verification
 
@@ -399,7 +457,8 @@ says otherwise:
 | FR1      | Completeness unit cases per kind of entry     | Dates per `spec:AST-111` FR12; `1:3`, `1:30`, `1:30 PM`, `13:30` in 12- and 24-hour fields; `-`, `1a`, `150` with `max={100}` while typed and at commit; `0002-05-10`                                                               | An unfinished entry counts as complete, or a complete one waits                                                                              |
 | FR2, FR3 | Keystroke-by-keystroke suites                 | Each value and text rejection of each member; native date year typing; pasted text                                                                                                                                                  | A rejection appears before the entry is complete, a text rejection appears while typing, or a complete value rejection waits                 |
 | FR4      | Enter and blur suites; native form submission | Each rejection kind; empty entry; `NumberInput` past a bound; a kept `NumberInput` draft in a decimal-comma locale, posted focused and unfocused; a native restore; a form posted after Enter and after blur on each kept rejection | Text reverts or commits, `onChange` fires, a form posts other than FR4 says, a native restore drops its rejection, or a clamp is reported    |
-| FR5, FR7 | Accessibility-tree and live-region assertions | Standalone, horizontal-labels; InputGroup (alert only); each status placement; no caller `status`; an `error`, `warning`, and `success` status; callback or none                                                                    | The signals appear or clear apart, a `warning` or `success` status hides a rejection, the wrong message wins, or an announcement repeats     |
+| FR5, FR7 | Accessibility-tree and live-region assertions | Standalone, horizontal-labels; each status placement; no caller `status`; an `error`, `warning`, and `success` status; callback or none                                                                                             | The signals appear or clear apart, a `warning` or `success` status hides a rejection, the wrong message wins, or an announcement repeats     |
+| FR5, FR7 | TBD (gap)                                     | Each grouped member, typed and native; a second rejected member; no group `status`; a group `error` status with and without a message, `warning`, and `success`; a member's own `error` status; clearing; disabled                  | The message is missing below the row, the wrong message shows, the row or a grouped input is not described by it, or it is announced twice   |
 | FR6      | Edit suites after a shown rejection           | Edit to valid; to empty; to incomplete; to another rejection; caller `value` change, and one at each commit that keeps the entry; calendar pick                                                                                     | A fixed entry keeps its rejection, an incomplete edit clears it or announces it again, or a pick leaves it                                   |
 | FR8      | `NumberInput` and `TimeInput` callback suites | Each kind; the rejection ending by typing, a new `value`, or a new bound; disabling; unmount; an unchanged rejection; native and sheet surfaces                                                                                     | A report is missing, repeats an unchanged rejection, carries the wrong `kind` or `value`, or comes from a surface with no typed text         |
 | FR9      | Enter suites in a form                        | `TimeInput` and the `DateTimeInput` time segment with a rejected draft, a valid draft, and no draft; the preset-time list open                                                                                                      | Enter reveals nothing for a rejected draft, a closed time field prevents the form's submission, or Enter in the open list submits            |
@@ -448,8 +507,8 @@ keeps it and shows why (FR3, FR4).
 A rejection that is only announced, or only colors the text, leaves a sighted
 person without the reason and a screen-reader user with words no one else
 sees. In a standalone field, the field's error status carries the reason for
-everyone, and its announcement is the one announcement (FR5). DEC-10 covers a
-member inside an InputGroup.
+everyone, and its announcement is the one announcement (FR5). DEC-10 and DEC-15
+cover a member inside an InputGroup.
 
 ### DEC-5 — A caller error status keeps each member's precedence
 
@@ -518,6 +577,9 @@ give a member no message box of its own. A grouped member's rejection is
 announced and sets `aria-invalid`; a visible message there belongs to the
 InputGroup records (FR5, AR3).
 
+Amended by DEC-15: the group's status shows the rejection's message and
+announces it.
+
 ### DEC-11 — A warning or success status never hides a rejection
 
 **Reference:** `spec:AST-118/DEC-11`
@@ -574,6 +636,29 @@ its message, and reports no change; a later new `value` replaces the entry
 
 Rejected: sparing only the commit that reveals the rejection, because Enter
 and then a blur that restores the value would erase the text.
+
+### DEC-15 — A grouped member's rejection shows as its group's status
+
+**Reference:** `spec:AST-118/DEC-15`
+**Decider:** `nynexman4464`, `2026-12-10`
+
+A grouped rejection that is only announced leaves a sighted person without the
+reason, against WCAG 2.2 3.3.1. The group owns the only visible status of its
+row, so that status shows the rejection's message as an `error` status: the
+row and each grouped input are described by it, and its announcement is the
+one announcement. When more than one member holds a rejection, the first in
+tree order shows, as the date segment does in `DateTimeInput`. A group `error`
+status with a message keeps its place, because the app owns its wording, and
+no other group status hides a rejection. A grouped member's own `status` keeps
+its behavior, and InputGroup's props, types, and exports do not change, so the
+change belongs to the accessibility behavior fix under `spec:AST-017` FR53
+(FR5, FR6, FR7, FR10, AR3).
+
+Rejected: the browser's validation bubble for grouped members, because it shows
+only at a form submission or a script's request and then disappears.
+
+Rejected: a new message element inside the row, because the row is one
+connected shape and the group already owns a status area below it.
 
 ## Open questions
 
