@@ -301,12 +301,11 @@ export interface UseTouchTriggerInternalReturn extends UseTouchTriggerReturn {
    */
   answerTap: (tapEvent: Event | null) => void;
   /**
-   * Whether a mouse arrival on the trigger now comes from a finger, not a
-   * hovering pointer: the trigger's own pointer is a finger, the document's
-   * last pointer was a finger (a tap's compatibility mouse events also reach
-   * a trigger that moved under the finger), or, before the page has heard
-   * any pointer, the device has no pointer that can hover. Gate hover-opening on it; a leave keeps the trigger's own
-   * pointer check, so a mouse-opened layer still closes.
+   * Whether a mouse arrival on the trigger comes from a finger. The
+   * trigger's own finger counts, and so does a last document pointer that
+   * was a finger. Before the page hears any pointer, a device with no
+   * pointer that can hover counts. Gate hover-opening on it. A leave keeps
+   * the trigger's own check, so a mouse-opened layer still closes.
    */
   isTouchHover: () => boolean;
   /**
@@ -349,16 +348,6 @@ export function useTouchTrigger(
   };
 }
 
-/**
- * useTouchTrigger, plus the outside dismissal's arm that useTooltip's hold
- * uses to close on a press or scroll outside.
- *
- * @internal
- */
-/**
- * Whether the trigger's device has no pointer that can hover, as on a phone:
- * every mouse event there is a tap's compatibility event.
- */
 function windowOf(trigger: Element | null): Window | null {
   return (
     trigger?.ownerDocument.defaultView ??
@@ -378,11 +367,21 @@ function lastPointerTypeAt(trigger: Element | null): string | null {
 
 function ignorePointer(): void {}
 
+/**
+ * Whether the trigger's device has no pointer that can hover, as on a phone:
+ * every mouse event there is a tap's compatibility event.
+ */
 function hasNoHoverPointer(trigger: Element | null): boolean {
   const view = trigger?.ownerDocument.defaultView;
   return view?.matchMedia?.('(any-hover: none)').matches === true;
 }
 
+/**
+ * useTouchTrigger, plus the outside dismissal's arm that useTooltip's hold
+ * uses to close on a press or scroll outside.
+ *
+ * @internal
+ */
 export function useTouchTriggerInternal(
   options: UseTouchTriggerOptions,
   /**
