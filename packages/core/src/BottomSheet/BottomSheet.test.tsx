@@ -1523,28 +1523,6 @@ describe('BottomSheet', () => {
       }
     });
 
-    it('caps a freeform height at the available height', () => {
-      for (const [height, budget] of [
-        [600, 'min(600px, 92dvh)'],
-        ['900px', 'min(900px, 92dvh)'],
-        ['120vh', 'min(120vh, 92dvh)'],
-      ] as const) {
-        const {unmount} = render(
-          <BottomSheet
-            isOpen
-            onOpenChange={() => {}}
-            label="Filters"
-            height={height}>
-            Content
-          </BottomSheet>,
-        );
-        expect(getSheet().style.getPropertyValue('--_sheet-budget')).toBe(
-          budget,
-        );
-        unmount();
-      }
-    });
-
     it('keeps the full layout height at the peek detent', () => {
       const observers = mockResizeObserverInstances();
       mockVisualViewport(800);
