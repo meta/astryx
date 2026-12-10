@@ -9,11 +9,6 @@
  * @position Lab component; renders core Icon for names and components, and
  *   draws topoicon glyphs through the topoicon icon set renderer
  *
- * A semantic name or an SVG component goes to core `Icon` unchanged. A glyph
- * is rendered once per glyph and axis values into an SVG component, which core
- * `Icon` then renders, so size, color, label, ref, className, style, xstyle
- * and the `icon` theming target behave exactly as in core.
- *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/lab/src/IconNext/IconNext.doc.mjs (props, usage)
  * - /packages/lab/src/IconNext/IconNext.test.tsx

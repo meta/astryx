@@ -86,7 +86,7 @@ export const docs = {
   },
   usage: {
     description:
-      'Experimental successor to Icon. It does everything Icon does and also draws topoicon glyphs: one glyph renders at every weight, outline, filled or duotone, any size and on a pixel grid, with no separate file per variant.',
+      'Experimental successor to Icon. It does everything Icon does and also draws topoicon glyphs: one glyph renders outline, filled or duotone, at any size and on a pixel grid, and its outline and duotone at every weight, with no separate file per variant. A filled glyph draws at its drawn weight when its model carries no weight limits for the filled variant, as the starter and gallery models do.',
     bestPractices: [
       {
         guidance: true,
@@ -181,7 +181,7 @@ export const docsZh = {
   },
   usage: {
     description:
-      'Icon 的实验性继任者。它具备 Icon 的全部功能，并能绘制 topoicon 字形：同一个字形可以在任意粗细、线框/填充/双色、任意尺寸以及像素格上渲染，无需为每个变体单独提供文件。',
+      'Icon 的实验性继任者。它具备 Icon 的全部功能，并能绘制 topoicon 字形：同一个字形可以以线框、填充或双色、任意尺寸以及像素格渲染，线框和双色可用任意粗细，无需为每个变体单独提供文件。当模型没有为填充变体提供粗细限制时（如入门和图库模型），填充字形按其绘制粗细显示。',
     bestPractices: [
       {
         guidance: true,
@@ -204,7 +204,7 @@ export const docsZh = {
 /** @type {import('@astryxdesign/cli/authoring').ComponentTranslationDoc} */
 export const docsDense = {
   description:
-    'Icon plus topoicon glyphs: one glyph at any weight, outline/filled/duotone, size or pixel grid.',
+    'Icon plus topoicon glyphs: one glyph outline/filled/duotone at any size or pixel grid; outline and duotone at any weight.',
   usage: docs.usage,
   propDescriptions: {
     icon: 'Name, namespaced name, SVG component (as Icon), or topoicon glyph.',

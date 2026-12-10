@@ -223,6 +223,17 @@ describe('IconNext', () => {
     expect(named.getAttribute('aria-label')).toBe('Home');
   });
 
+  it('ignores axes the set and glyph do not declare, even ones named like render options', () => {
+    const plain = pathData(
+      render(<IconNext icon={bell} size="lg" />).container,
+    );
+    const stray = render(
+      <IconNext icon={bell} size="lg" axes={{size: 12, title: 7}} />,
+    ).container;
+    expect(pathData(stray)).toEqual(plain);
+    expect(svgOf(stray).getAttribute('aria-hidden')).toBe('true');
+  });
+
   it('tells glyphs from names and components', () => {
     expect(isTopoiconGlyph(bell)).toBe(true);
     expect(isTopoiconGlyph('bell')).toBe(false);

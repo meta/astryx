@@ -146,7 +146,7 @@ export const WeightAxis: Story = {
   },
 };
 
-/** Outline, filled and duotone, at each weight. Filled knockouts widen with the weight. */
+/** Outline, filled and duotone at three weights. These models carry no weight limits for filled variants, so filled glyphs draw at their drawn weight. */
 export const FillAxis: Story = {
   render: () => (
     <VStack gap={6}>
