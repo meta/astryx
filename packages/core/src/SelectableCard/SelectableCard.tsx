@@ -35,10 +35,9 @@ import {
   type ReactNode,
   type MouseEvent,
   type KeyboardEvent,
-  type PointerEvent,
   useRef,
   useCallback,
-  useState,
+  useMemo,
   use,
   type Ref,
 } from 'react';
@@ -74,7 +73,9 @@ import {usePressFeedback} from '../hooks/usePressFeedback';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useIndicator} from '../Indicator/useIndicator';
+import type {IndicatorState} from '../Indicator/types';
 import {SelectableCardInputContext} from './selectableCardInput';
+import {SelectableCardPartsContext} from './selectableCardParts';
 // =============================================================================
 // Styles — selection + interaction; Card handles the rest
 // =============================================================================
@@ -423,12 +424,17 @@ export interface SelectableCardProps extends Omit<BaseProps, 'onChange'> {
   children?: ReactNode;
 
   /**
-   * Draws the card's Indicator part, at its start before the content. Without
-   * it, the card draws `defaultIndicator`: the theme's radio for a radio input
-   * or checkbox for a checkbox input. `() => null` draws none. The part is
+   * Draws the card's Indicator part, at its start before the content. Its
+   * first argument is the props Core's `RadioIndicator` and `CheckboxIndicator`
+   * take, so `props => <RadioIndicator {...props} />` draws one. Without it,
+   * the card draws `defaultIndicator`: the theme's radio for a radio input or
+   * checkbox for a checkbox input. `() => null` draws none. The part is
    * decorative: the card's hidden input keeps the role, name and state.
    */
-  renderIndicator?: (props: SelectableCardRenderIndicatorProps) => ReactNode;
+  renderIndicator?: (
+    props: SelectableCardIndicatorProps,
+    details: SelectableCardIndicatorDetails,
+  ) => ReactNode;
 
   /**
    * Internal padding of the card using the spacing scale.
@@ -459,33 +465,21 @@ export interface SelectableCardProps extends Omit<BaseProps, 'onChange'> {
   maxWidth?: SizeValue;
 }
 
-/** What `renderIndicator` draws from. */
-// eslint-disable-next-line @astryx/require-base-props, @astryx/require-ref-prop -- the argument of a render callback, not props of an element
-export interface SelectableCardRenderIndicatorProps {
-  /** The card's selection, as Core's indicators take it. */
-  state: 'checked' | 'unchecked';
+/**
+ * The first argument of `renderIndicator`: the props Core's selection
+ * indicators take (`IndicatorProps`), with the same names and types, so
+ * `RadioIndicator` and `CheckboxIndicator` take them by spread.
+ */
+export type SelectableCardIndicatorProps = {
+  /** The card's selection. A card is never partly chosen. */
+  state: IndicatorState<'singleSelection'>;
+  isDisabled: boolean;
+};
+
+/** The second argument of `renderIndicator`. */
+export interface SelectableCardIndicatorDetails {
   /** The card's input: a radio in a single-choice group, else a checkbox. */
   inputType: 'radio' | 'checkbox';
-  /**
-   * Whether the last mouse or pen that entered the card has not left it. Any
-   * layer the card's content opens, such as a Tooltip, DropdownMenu or
-   * Selector surface, counts as part of the card. Touch and an unknown
-   * pointer never set it. A pointer that entered while the card had no
-   * `renderIndicator` counts only from its next enter.
-   */
-  isHovered: boolean;
-  /**
-   * Whether the card's input has focus. A focus that arrived while the card
-   * had no `renderIndicator` counts only from the input's next focus.
-   */
-  isFocused: boolean;
-  isDisabled: boolean;
-  /**
-   * The card's 0-based position among its group's members in DOM order,
-   * following a reorder; `undefined` on a standalone card and before the
-   * card mounts, as in server-rendered HTML.
-   */
-  index: number | undefined;
   /** The theme's indicator for `inputType`, drawn for this card's state. */
   defaultIndicator: ReactElement;
 }
@@ -654,35 +648,18 @@ export function SelectableCard({
   const defaultIndicator = (
     <DefaultIndicator state={state} isDisabled={isDisabled} />
   );
-  // Hover and focus turn on only for a caller's renderIndicator. They turn off
-  // whether or not it is set, so they are never left on.
-  const [hoverPointer, setHoverPointer] = useState<number | null>(null);
-  const isHovered = hoverPointer != null;
-  const [isFocused, setIsFocused] = useState(false);
-  const memberIndex =
-    memberValue == null ? -1 : (group?.memberOrder.indexOf(memberValue) ?? -1);
-  const index = memberIndex < 0 ? undefined : memberIndex;
-  const registerWithGroup = group?.registerMember;
-  const readsIndex = renderIndicator != null;
-  const registerMember = useCallback(
-    (element: HTMLInputElement | null) =>
-      element != null && registerWithGroup != null && memberValue != null
-        ? registerWithGroup(memberValue, element, readsIndex)
-        : undefined,
-    [registerWithGroup, memberValue, readsIndex],
+  const groupRef = group?.rootRef;
+  const parts = useMemo(
+    () => ({cardRef: containerRef, inputRef: interactiveRef, groupRef}),
+    [groupRef],
   );
   const indicator =
     renderIndicator == null
       ? defaultIndicator
-      : renderIndicator({
-          state,
-          inputType: isRadio ? 'radio' : 'checkbox',
-          isHovered,
-          isFocused,
-          isDisabled,
-          index,
-          defaultIndicator,
-        });
+      : renderIndicator(
+          {state, isDisabled},
+          {inputType: isRadio ? 'radio' : 'checkbox', defaultIndicator},
+        );
   const requestChange = useCallback(() => {
     if (memberValue == null) {
       onChange?.(!isSelected);
@@ -831,29 +808,8 @@ export function SelectableCard({
           ? chainEventHandlers(onPointerDown, onPointerDownProp)
           : onPointerDownProp
       }
-      onPointerEnter={
-        renderIndicator == null
-          ? onPointerEnterProp
-          : chainEventHandlers((event: PointerEvent<HTMLDivElement>) => {
-              // A finger cannot hover, so only a mouse or a pen sets hover.
-              // This is an input reason for a difference by input.
-              if (
-                event.pointerType === 'mouse' ||
-                event.pointerType === 'pen'
-              ) {
-                setHoverPointer(event.pointerId);
-              }
-            }, onPointerEnterProp)
-      }
-      onPointerLeave={chainEventHandlers(
-        (event: PointerEvent<HTMLDivElement>) => {
-          // Only the pointer that set hover ends it.
-          if (event.pointerId === hoverPointer) {
-            setHoverPointer(null);
-          }
-        },
-        onPointerLeaveProp,
-      )}
+      onPointerEnter={onPointerEnterProp}
+      onPointerLeave={onPointerLeaveProp}
       {...props}
       onClickCapture={
         !isDisabled && handleLayerClickCapture
@@ -864,7 +820,7 @@ export function SelectableCard({
           : props.onClickCapture
       }>
       <input
-        ref={useMergedRefs(interactiveRef, registerMember)}
+        ref={interactiveRef}
         type={isRadio ? 'radio' : 'checkbox'}
         name={group?.inputName}
         value={group == null ? undefined : memberValue}
@@ -887,8 +843,6 @@ export function SelectableCard({
           requestChange();
         }}
         onKeyDown={handleKeyDown}
-        onFocus={renderIndicator == null ? undefined : () => setIsFocused(true)}
-        onBlur={() => setIsFocused(false)}
         {...stylex.props(styles.srOnly)}
       />
       {group != null && isRadio && isSelected && !isDisabled ? (
@@ -899,7 +853,13 @@ export function SelectableCard({
       ) : (
         <div {...stylex.props(styles.withIndicator)}>
           <span aria-hidden="true" {...stylex.props(styles.indicator)}>
-            {indicator}
+            {renderIndicator == null ? (
+              indicator
+            ) : (
+              <SelectableCardPartsContext value={parts}>
+                {indicator}
+              </SelectableCardPartsContext>
+            )}
           </span>
           <div {...stylex.props(styles.content)}>{children}</div>
         </div>

@@ -3,11 +3,14 @@
 import type {Meta, StoryObj} from '@storybook/react';
 import {useState} from 'react';
 import {Badge} from '@astryxdesign/core/Badge';
+import {CheckboxIndicator, RadioIndicator} from '@astryxdesign/core/Indicator';
 import {Text} from '@astryxdesign/core/Text';
 import {VStack} from '@astryxdesign/core/Layout';
 import {
   SelectableCard,
-  type SelectableCardRenderIndicatorProps,
+  SelectableCardIndicatorState,
+  type SelectableCardIndicatorDetails,
+  type SelectableCardIndicatorProps,
 } from '@astryxdesign/core/SelectableCard';
 import {SelectableCardGroup} from '@astryxdesign/core/SelectableCardGroup';
 
@@ -92,17 +95,20 @@ export const SingleClearable: Story = {
  * A number badge that becomes the card's radio while the card is hovered,
  * focused or chosen. The badge is decorative: each radio keeps its name.
  */
-function numberThenIndicator({
-  state,
-  isFocused,
-  isHovered,
-  index,
-  defaultIndicator,
-}: SelectableCardRenderIndicatorProps) {
-  return state === 'checked' || isFocused || isHovered ? (
-    defaultIndicator
-  ) : (
-    <Badge label={String((index ?? 0) + 1)} variant="neutral" />
+function numberThenIndicator(
+  {state}: SelectableCardIndicatorProps,
+  {defaultIndicator}: SelectableCardIndicatorDetails,
+) {
+  return (
+    <SelectableCardIndicatorState>
+      {({isFocused, isHovered, index}) =>
+        state === 'checked' || isFocused || isHovered ? (
+          defaultIndicator
+        ) : (
+          <Badge label={String((index ?? 0) + 1)} variant="neutral" />
+        )
+      }
+    </SelectableCardIndicatorState>
   );
 }
 
@@ -127,6 +133,50 @@ export const NumberedIndicator: Story = {
           </SelectableCard>
         ))}
       </SelectableCardGroup>
+    );
+  },
+};
+
+/**
+ * Core's own radio and checkbox indicators, passed straight through: the
+ * card's indicator props are the props they take.
+ */
+export const CoreIndicators: Story = {
+  name: 'Core indicators through renderIndicator',
+  render: () => {
+    const [plan, setPlan] = useState<string | null>('pro');
+    const [addOns, setAddOns] = useState<string[]>(['basic']);
+    return (
+      <VStack gap={6}>
+        <SelectableCardGroup label="Plan" value={plan} onChange={setPlan}>
+          {PLANS.map(p => (
+            <SelectableCard
+              key={p.id}
+              value={p.id}
+              label={p.name}
+              width={160}
+              renderIndicator={props => <RadioIndicator {...props} />}>
+              <PlanContent name={p.name} price={p.price} />
+            </SelectableCard>
+          ))}
+        </SelectableCardGroup>
+        <SelectableCardGroup
+          label="Add-ons"
+          type="multiple"
+          value={addOns}
+          onChange={setAddOns}>
+          {PLANS.map(p => (
+            <SelectableCard
+              key={p.id}
+              value={p.id}
+              label={p.name}
+              width={160}
+              renderIndicator={props => <CheckboxIndicator {...props} />}>
+              <PlanContent name={p.name} price={p.price} />
+            </SelectableCard>
+          ))}
+        </SelectableCardGroup>
+      </VStack>
     );
   },
 };

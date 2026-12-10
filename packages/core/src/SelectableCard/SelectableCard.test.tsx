@@ -8,11 +8,22 @@
  * @position Local behavior coverage that remains after AST-021 migration.
  */
 
-import {Profiler, useState} from 'react';
+import {Profiler, useState, type ReactNode} from 'react';
 import {describe, it, expect, vi} from 'vitest';
-import {render, screen, fireEvent, waitFor} from '@testing-library/react';
-import {SelectableCard} from './SelectableCard';
+import {render, screen, fireEvent, waitFor, act} from '@testing-library/react';
+import {
+  SelectableCard,
+  type SelectableCardIndicatorDetails,
+  type SelectableCardIndicatorProps,
+} from './SelectableCard';
+import {
+  SelectableCardIndicatorState,
+  type SelectableCardIndicatorStateValue,
+} from './SelectableCardIndicatorState';
 import {SelectableCardGroup} from '../SelectableCardGroup/SelectableCardGroup';
+import {CheckboxIndicator} from '../Indicator/CheckboxIndicator';
+import {RadioIndicator} from '../Indicator/RadioIndicator';
+import type {IndicatorProps} from '../Indicator/types';
 import {getForcedColorsRules} from '../__tests__/forcedColors';
 import {
   afterPaintsPress,
@@ -468,11 +479,82 @@ describe('nested content (FR9)', () => {
   });
 });
 
+/** Draws an indicator from the card's props and its opt-in state. */
+function withState(
+  draw: (
+    props: SelectableCardIndicatorProps &
+      SelectableCardIndicatorDetails &
+      SelectableCardIndicatorStateValue,
+  ) => ReactNode,
+) {
+  return (
+    props: SelectableCardIndicatorProps,
+    details: SelectableCardIndicatorDetails,
+  ) => (
+    <SelectableCardIndicatorState>
+      {(state): ReactNode => draw({...props, ...details, ...state})}
+    </SelectableCardIndicatorState>
+  );
+}
+
+/** The opt-in state attaches after the commit. */
+async function settle() {
+  await act(async () => {});
+}
+
 describe('the Indicator part (FR10)', () => {
   const indicatorOf = (input: HTMLElement) =>
     input
       .closest('.astryx-selectable-card')
       ?.querySelector('[aria-hidden="true"]') ?? null;
+
+  it("Core's radio and checkbox indicators take renderIndicator's props by spread, with no mapping and nothing extra on their element", () => {
+    // The props are the selection indicator props, in both families.
+    const asProps = (props: SelectableCardIndicatorProps) => {
+      const radio: IndicatorProps<'singleSelection'> = props;
+      const checkbox: IndicatorProps<'multiSelection'> = props;
+      return [radio, checkbox];
+    };
+    expect(asProps({state: 'checked', isDisabled: false})).toHaveLength(2);
+    render(
+      <>
+        <SelectableCardGroup label="Plan" value="a" onChange={() => {}}>
+          <SelectableCard
+            value="a"
+            label="A"
+            renderIndicator={props => <RadioIndicator {...props} />}>
+            A
+          </SelectableCard>
+        </SelectableCardGroup>
+        <SelectableCardGroup
+          label="Add-ons"
+          type="multiple"
+          value={[]}
+          onChange={() => {}}
+          isDisabled>
+          <SelectableCard
+            value="b"
+            label="B"
+            renderIndicator={props => <CheckboxIndicator {...props} />}>
+            B
+          </SelectableCard>
+        </SelectableCardGroup>
+      </>,
+    );
+    const radio = indicatorOf(
+      screen.getByRole('radio', {name: 'A'}),
+    )?.querySelector('.astryx-radio-indicator');
+    const checkbox = indicatorOf(
+      screen.getByRole('checkbox', {name: 'B'}),
+    )?.querySelector('.astryx-checkbox-indicator');
+    expect(radio).toHaveAttribute('data-checked', 'checked');
+    expect(checkbox).toHaveAttribute('data-disabled', 'disabled');
+    expect(checkbox).not.toHaveAttribute('data-checked');
+    for (const part of [radio, checkbox]) {
+      expect(part).not.toHaveAttribute('inputtype');
+      expect(part).not.toHaveAttribute('defaultindicator');
+    }
+  });
 
   it('draws the theme checkbox for a standalone card and the radio in a single-choice group, hidden from assistive technology', () => {
     render(
@@ -551,9 +633,9 @@ describe('the Indicator part (FR10)', () => {
           key={key}
           value={key}
           label={key}
-          renderIndicator={({index}) => (
+          renderIndicator={withState(({index}) => (
             <span data-testid={`kept-${key}`}>{index}</span>
-          )}>
+          ))}>
           {key}
         </SelectableCard>,
       ]),
@@ -573,6 +655,7 @@ describe('the Indicator part (FR10)', () => {
       );
     }
     const {rerender} = render(<Kept order={['a', 'b', 'c']} />);
+    await settle();
     expect(screen.getByTestId('kept-c')).toHaveTextContent('2');
     rerender(<Kept order={['c', 'a', 'b']} />);
     await waitFor(() =>
@@ -590,9 +673,9 @@ describe('the Indicator part (FR10)', () => {
           key={key}
           value={key}
           label={key}
-          renderIndicator={({index}) => (
+          renderIndicator={withState(({index}) => (
             <span data-testid={`inline-${key}`}>{index}</span>
-          )}>
+          ))}>
           {key}
         </SelectableCard>,
       ]),
@@ -615,6 +698,7 @@ describe('the Indicator part (FR10)', () => {
       );
     }
     const {rerender} = render(<Kept order={['a', 'b', 'c']} />);
+    await settle();
     expect(screen.getByTestId('inline-c')).toHaveTextContent('2');
     rerender(<Kept order={['c', 'a', 'b']} />);
     await waitFor(() =>
@@ -624,18 +708,12 @@ describe('the Indicator part (FR10)', () => {
     expect(screen.getByTestId('inline-b')).toHaveTextContent('2');
   });
 
-  it('hover ends when its own pointer leaves and focus on any blur, also while renderIndicator is away; another pointer leaving keeps a mouse hover', () => {
-    const draw = ({
-      isHovered,
-      isFocused,
-    }: {
-      isHovered: boolean;
-      isFocused: boolean;
-    }) => (
+  it('another pointer leaving keeps a mouse hover; the state starts over when renderIndicator comes back, and reads focus the input already has', async () => {
+    const draw = withState(({isHovered, isFocused}) => (
       <span data-testid="state">
         {isHovered ? 'hovered' : 'rest'} {isFocused ? 'focused' : 'blurred'}
       </span>
-    );
+    ));
     function Toggle({hasIndicator}: {hasIndicator: boolean}) {
       return (
         <SelectableCard
@@ -648,26 +726,26 @@ describe('the Indicator part (FR10)', () => {
       );
     }
     const {rerender} = render(<Toggle hasIndicator />);
+    await settle();
     const input = screen.getByRole('checkbox', {name: 'Toggle'});
     const card = input.closest('.astryx-selectable-card');
     fireEvent.pointerEnter(card!, {pointerType: 'mouse', pointerId: 1});
     fireEvent.pointerLeave(card!, {pointerType: 'touch', pointerId: 2});
     fireEvent.pointerLeave(card!, {pointerType: 'pen', pointerId: 3});
     fireEvent.pointerLeave(card!, {pointerType: '', pointerId: 4});
-    expect(screen.getByTestId('state')).toHaveTextContent('hovered');
-    fireEvent.focus(input);
+    expect(screen.getByTestId('state')).toHaveTextContent('hovered blurred');
+    act(() => input.focus());
     expect(screen.getByTestId('state')).toHaveTextContent('hovered focused');
     rerender(<Toggle hasIndicator={false} />);
     rerender(<Toggle hasIndicator />);
-    expect(screen.getByTestId('state')).toHaveTextContent('hovered focused');
-    rerender(<Toggle hasIndicator={false} />);
-    fireEvent.pointerLeave(card!, {pointerType: 'mouse', pointerId: 1});
-    fireEvent.blur(input);
-    rerender(<Toggle hasIndicator />);
+    await settle();
+    // Hover is unknown until the pointer next enters; focus is read.
+    expect(screen.getByTestId('state')).toHaveTextContent('rest focused');
+    act(() => input.blur());
     expect(screen.getByTestId('state')).toHaveTextContent('rest blurred');
   });
 
-  it('a hover on a card with renderIndicator commits once, and an unknown pointer sets no hover', () => {
+  it('a hover on a card with renderIndicator commits once, and an unknown pointer sets no hover', async () => {
     let commits = 0;
     render(
       <Profiler id="hover" onRender={() => (commits += 1)}>
@@ -681,17 +759,18 @@ describe('the Indicator part (FR10)', () => {
               key={key}
               value={key}
               label={key}
-              renderIndicator={({isHovered}) => (
+              renderIndicator={withState(({isHovered}) => (
                 <span data-testid={`hover-${key}`}>
                   {isHovered ? 'on' : 'off'}
                 </span>
-              )}>
+              ))}>
               {key}
             </SelectableCard>
           ))}
         </SelectableCardGroup>
       </Profiler>,
     );
+    await settle();
     const card = screen
       .getByRole('radio', {name: 'a'})
       .closest('.astryx-selectable-card');
@@ -716,12 +795,12 @@ describe('the Indicator part (FR10)', () => {
               key={key}
               value={key}
               label={key}
-              renderIndicator={({index, isHovered}) => (
+              renderIndicator={withState(({index, isHovered}) => (
                 <span data-testid={`badge-${key}`}>
                   {index}
                   {isHovered ? ' hovered' : ''}
                 </span>
-              )}>
+              ))}>
               {key}
             </SelectableCard>
           ))}
@@ -729,6 +808,7 @@ describe('the Indicator part (FR10)', () => {
       );
     }
     const {rerender} = render(<Reorder order={['a', 'b', 'c']} />);
+    await settle();
     expect(screen.getByTestId('badge-a')).toHaveTextContent('0');
     rerender(<Reorder order={['c', 'a', 'b']} />);
     await waitFor(() =>
@@ -747,7 +827,7 @@ describe('the Indicator part (FR10)', () => {
     expect(screen.getByTestId('badge-b')).toHaveTextContent('2');
   });
 
-  it('passes state, input type, disabled, the default indicator and each member index in DOM order', () => {
+  it('passes state, input type, disabled, the default indicator and each member index in DOM order', async () => {
     const seen: Record<string, unknown> = {};
     const record =
       (label: string) =>
@@ -773,7 +853,7 @@ describe('the Indicator part (FR10)', () => {
           label="Alone"
           isSelected={false}
           onChange={() => {}}
-          renderIndicator={record('Alone')}>
+          renderIndicator={withState(record('Alone'))}>
           Alone
         </SelectableCard>
         <SelectableCardGroup
@@ -781,7 +861,10 @@ describe('the Indicator part (FR10)', () => {
           type="multiple"
           value={['b']}
           onChange={() => {}}>
-          <SelectableCard value="a" label="A" renderIndicator={record('A')}>
+          <SelectableCard
+            value="a"
+            label="A"
+            renderIndicator={withState(record('A'))}>
             A
           </SelectableCard>
           <div>
@@ -795,13 +878,14 @@ describe('the Indicator part (FR10)', () => {
               value="b"
               label="B"
               isDisabled
-              renderIndicator={record('B')}>
+              renderIndicator={withState(record('B'))}>
               B
             </SelectableCard>
           </div>
         </SelectableCardGroup>
       </>,
     );
+    await settle();
     expect(seen.Alone).toEqual({
       state: 'unchecked',
       inputType: 'checkbox',
@@ -828,7 +912,7 @@ describe('the Indicator part (FR10)', () => {
     ).not.toBeNull();
   });
 
-  it('reports hover from a mouse and focus on the card input, and a press on the indicator selects the card', () => {
+  it('reports hover from a mouse and focus on the card input, and a press on the indicator selects the card', async () => {
     const calls: [boolean, boolean][] = [];
     const onChange = vi.fn();
     render(
@@ -836,13 +920,16 @@ describe('the Indicator part (FR10)', () => {
         label="Pro"
         isSelected={false}
         onChange={onChange}
-        renderIndicator={({isHovered, isFocused, defaultIndicator}) => {
-          calls.push([isHovered, isFocused]);
-          return defaultIndicator;
-        }}>
+        renderIndicator={withState(
+          ({isHovered, isFocused, defaultIndicator}) => {
+            calls.push([isHovered, isFocused]);
+            return defaultIndicator;
+          },
+        )}>
         Pro
       </SelectableCard>,
     );
+    await settle();
     const input = screen.getByRole('checkbox', {name: 'Pro'});
     const card = input.closest('.astryx-selectable-card') as HTMLElement;
     fireEvent.pointerEnter(card, {pointerType: 'touch'});
