@@ -236,6 +236,8 @@ Thanks to everyone who contributed to this release:
 
 # 0.7.17
 
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
+
 #### Experimental APIs
 
 - `astryx experimental theme editor how` offers a font asked for on a part as its preset's whole stack ("monospace numbers in tables" gives `ui-monospace, "SF Mono", Menlo, Consolas, monospace`), so systems without its first family show the next one of its kind. It no longer offers `ui-monospace` alone, which only Apple systems draw.
@@ -3890,6 +3892,8 @@ Thanks to everyone who contributed to this release:
 
 # 0.7.0
 
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
+
 #### Breaking Changes
 
 - `theme add` now imports built themes; use `theme eject` to copy theme source. (#7138)
@@ -5061,7 +5065,7 @@ Thanks to everyone who contributed to this release:
 
 # 0.5.0
 
-> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx astryx upgrade --from <your previous version> --apply`. To run one codemod, add `--codemod <name>`.
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### Breaking Changes
 
@@ -5273,6 +5277,8 @@ Thanks to everyone who contributed to this release:
 
 # 0.4.0
 
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
+
 #### Breaking Changes
 
 - DropdownMenu's two item modes are peers again. Compound mode gains a `DropdownMenuDivider` component (aliased as `ContextMenuDivider` and `BreadcrumbMenuDivider`), which the data path also renders, so `{type: 'divider'}` and `<DropdownMenuDivider />` produce identical DOM, spacing, and theme target. Data mode gains `endContent` and `description`, so an `items` row can carry a shortcut hint or secondary text without dropping to compound mode. Its `label` widens from `string` to `ReactNode`, matching compound mode: the narrowing existed only because rows were keyed by label, and they no longer are (#4953).
@@ -5341,6 +5347,8 @@ Thanks to everyone who contributed to this release:
 ---
 
 # 0.3.0
+
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### Breaking Changes
 
@@ -5519,6 +5527,8 @@ Thanks to everyone who contributed to this release:
 
 # 0.1.8
 
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
+
 #### Breaking Changes
 
 - Avatar and AvatarGroup adopt Icon's abbreviated size scale — `size` now takes `xsm`/`sm`/`md`/`lg`/`xl` instead of `tiny`/`xsmall`/`small`/`medium`/`large`. Pixel values are unchanged (20/24/36/48/128px) and the default is now `md` (still 36px, formerly `small`). Avatar's tiers stay larger than Icon's because avatars align with media rather than glyphs. Run `astryx upgrade` to migrate call sites. (#2672)
@@ -5559,7 +5569,7 @@ Thanks to everyone who contributed to this release:
 
 # 0.1.7
 
-> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx astryx upgrade --from <your previous version> --apply`. To run one codemod, add `--codemod <name>`.
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### New Features
 
@@ -5732,6 +5742,8 @@ Thanks to everyone who contributed to this release:
 ---
 
 # 0.1.2
+
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### Breaking Changes
 
@@ -5938,7 +5950,7 @@ Thanks to everyone who contributed to this release:
 
 # 0.0.15
 
-> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx astryx upgrade --from <your previous version> --apply`. To run one codemod, add `--codemod <name>`.
+> **Correction:** `astryx upgrade` requires `--from`, and it has no `--codemod-only` flag. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`. `drop-xds-prefix-imports` is registered under 0.1.0, so it runs only when 0.1.0 or later is installed.
 
 #### Breaking Changes
 
@@ -6019,7 +6031,7 @@ Thanks to everyone who contributed to this release:
 
 # 0.0.13
 
-> **Correction:** `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx astryx upgrade --from <your previous version> --apply`. To run one codemod, add `--codemod <name>`.
+> **Correction:** Today's `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### Codemods
 
@@ -6055,7 +6067,7 @@ npx astryx upgrade --apply --to 0.0.13
 
 # 0.0.12
 
-> **Correction:** `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx astryx upgrade --from <your previous version> --apply`. To run one codemod, add `--codemod <name>`.
+> **Correction:** Today's `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### Codemods
 
@@ -6071,7 +6083,7 @@ npx astryx upgrade --apply --to 0.0.12
 
 # 0.0.10
 
-> **Correction:** `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx astryx upgrade --from <your previous version> --apply`. To run one codemod, add `--codemod <name>`.
+> **Correction:** Today's `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### Codemods
 
@@ -6087,7 +6099,7 @@ npx astryx upgrade --apply --to 0.0.10
 
 # 0.0.8
 
-> **Correction:** `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx astryx upgrade --from <your previous version> --apply`. To run one codemod, add `--codemod <name>`.
+> **Correction:** Today's `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### New Features
 
@@ -6109,7 +6121,7 @@ npx astryx upgrade --apply --to 0.0.8
 
 # 0.0.7
 
-> **Correction:** `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx astryx upgrade --from <your previous version> --apply`. To run one codemod, add `--codemod <name>`.
+> **Correction:** Today's `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### Codemods
 
@@ -6125,7 +6137,7 @@ npx astryx upgrade --apply --to 0.0.7
 
 # 0.0.6
 
-> **Correction:** `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx astryx upgrade --from <your previous version> --apply`. To run one codemod, add `--codemod <name>`.
+> **Correction:** Today's `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### Codemods
 
@@ -6146,7 +6158,7 @@ npx astryx upgrade --apply --to 0.0.6
 
 # 0.0.5
 
-> **Correction:** `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install 0.0.6 or later, run `npx astryx upgrade --from <your previous version> --apply`.
+> **Correction:** Today's `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install 0.0.6 or later, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### New Features
 
@@ -6183,7 +6195,7 @@ npx astryx upgrade --apply --to 0.0.6
 
 # 0.0.2
 
-> **Correction:** `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx astryx upgrade --from <your previous version> --apply`. To run one codemod, add `--codemod <name>`.
+> **Correction:** Today's `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### New Features
 
