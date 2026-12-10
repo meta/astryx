@@ -1,5 +1,58 @@
 # @astryxdesign/cli
 
+# 0.7.22
+
+---
+
+# 0.7.21
+
+---
+
+# 0.7.20
+
+#### Experimental APIs
+
+- `astryx experimental export` names the esbuild that built the page's script, and why: one `build:` line in its text answer, and `data.esbuild` (`build`, `version` and `reason`) in its `--json` answer.
+
+#### New Features
+
+- `astryx component Collapsible --blocks` lists a new "useCollapsible — Side Panel Trigger" block, where a separate button opens a Drawer through `useCollapsible`'s `triggerProps` and `regionProps`, and the "useCollapsible — Custom Disclosure" block now spreads those props instead of writing `aria-expanded`, `aria-controls` and an id by hand.
+- Change the single-line Text and Heading truncation default from `break-all` to `break-word`; pass `wordBreak="break-all"` to opt into splitting inside words
+
+#### Fixes
+
+- When templates from different packages share an ID, the start and alternative commands from `astryx build` and the template commands from `astryx search` select the intended package.
+- The Carousel blocks name their carousel with `label` instead of `aria-label`, and the chat composer drawer's attachments block names its carousel "Attachments".
+- Installing the CLI with pnpm 11 no longer stops on esbuild's install script; `astryx experimental export` uses a matching native esbuild that your project or the CLI's folder resolves, else a slower built-in one. The CLI now installs esbuild-wasm, which has no install script, instead of esbuild. `pnpm add @astryxdesign/cli` succeeds on pnpm 11 once Core's and the CLI's postinstall scripts are removed too, in a separate change. The export uses a native esbuild whose version satisfies the CLI's esbuild-wasm range, `^0.28.2` in this release: your project's own first, then one installed beside the CLI. Otherwise it uses esbuild-wasm, which may run about twice as slowly; for native speed, add `esbuild` as a dev dependency of your project.
+- A theme radius of different corners reaches a Card's or a Dialog's full-bleed child through the container's own corner variables: the theme pipeline writes each corner of a themed Card or Dialog radius there, and neither component keeps corner variables of its own. A full-bleed Table or a bleeding List still takes each corner as the container draws it. Pointer menu rows (DropdownMenu, its sub-menus and ContextMenu) take one radius again, the menu's radius less its padding, when the theme writes the menu's `borderRadius` as one length; a `borderRadius` of more than one value (even equal ones) draws every row square, and a corner longhand such as `borderStartStartRadius` on its own, with no `borderRadius`, leaves the rows at the default radius, except in a drilled-in sub-menu view with its own header or footer, whose rows keep the default corners. This is how rows drew before 0.7.17. Menus are outside the container corner geometry. The `corners` flag of the authoring type `ComponentThemingDerivedVar` keeps its shape and now names a rounded container host's radius entry, whose corners go to the container's corner variables.
+- `doctor({cwd})` no longer gives a false `button-actions` warning for a workspace member that the app imports by its package name when `cwd` goes through a symbolic link, for example `/tmp/app` on macOS. Before, the check compared the member's real folder with the linked project folder, read the member as an installed package, and judged buttons that the app gives an action to.
+- CLI: a `.hgignore` regexp pattern that backtracks catastrophically no longer hangs a command that edits files. Each match runs under a time limit; a path whose match runs past it is treated as protected, and the refusal names the `.hgignore` file, the line and the pattern. Real patterns match as before.
+- `astryx upgrade` no longer deletes working `swipeActions` from an `Item` or `ListItem` whose `swipe` may be `undefined`, such as `swipe={undefined}` or an optional prop. Core uses `swipeActions` whenever `swipe` is nullish, so the codemod removed a swipe panel that still worked. On a row that sets `swipe`, it now removes `swipeActions` and `swipeBehavior` only when it can prove `swipe` is set: a call to Core's `createSwipe`, an arrow React `useMemo` whose body is one, a `const` bound to either, or a conditional of those, set once, with no later spread that could unset it. Any other such row keeps them, with a TODO, except a lone `swipeBehavior`, which is still removed since Core ignores it without `swipeActions`, unless a spread may bring `swipeActions`. The codemods that share Core's import check also leave a component or helper name alone where a declaration the scope lookup misses, such as one in a `catch` body or a namespace's `import x =` alias, holds the use.
+- Template receipts count dependencies declared from the destination through its workspace root and scope installs to the receiving package. On Windows, paths that still require shell-specific quoting after workspace selection use PowerShell syntax.
+- `themeBuild(file, options, {cwd})` names a linked theme file that does not load by its path from the working folder when `cwd` goes through a symbolic link, for example `/tmp/app` on macOS. Before, the message and the suggested `theme build` command could name the file by a path that does not lead to it, for example `../../private/tmp/app/real/l.mjs` from any folder under the macOS temp folder; a working folder linked to a sibling folder, with no other link above them, already got a working path. On Windows the paths are named from the working folder as given, as before.
+
+#### Documentation
+
+- `astryx template` lists CommentPin's blocks among Core's component blocks: the "Avatar-first annotations" showcase and the "Host-owned placement" example.
+- `astryx template` lists SelectableCardGroup's blocks among Core's component blocks: the "Plan picker" showcase and the "Shipping speed" example, which import the group from `@astryxdesign/core`.
+- VisuallyHidden's docs and its Live Region block announce a change with `useAnnounce` instead of a hand-written `aria-live` region; VisuallyHidden adds no role or live region of its own. The VisuallyHidden showcase keeps its hidden summary without `aria-live`.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @bezabyte
+- @cixzhang
+- @dante01yoon
+- @ernestt
+- @HelloOjasMutreja
+- @jonxsong
+- @josephfarina
+- @Sunil56224972
+- @vjeux
+
+---
+
 # 0.7.19
 
 #### Fixes

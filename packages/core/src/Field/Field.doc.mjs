@@ -161,6 +161,18 @@ export const docs = {
   components: [
     {name: 'FieldLabel'},
     {name: 'FieldStatus'},
+    {
+      name: "InputClearButton",
+      displayName: "Input Clear Button",
+      description:
+        "The clear button the built-in inputs use, for a custom input that needs the same themed clear action. It shows the localized \"Clear\" tooltip and takes its accessible name from label.",
+      props: [
+        {name: "label", type: "string", description: "Accessible name, such as \"Clear search\". The tooltip always reads \"Clear\".", required: true},
+        {name: "onClick", type: "(e: React.MouseEvent<HTMLButtonElement>) => void", description: "Called when the button is pressed.", required: true},
+        {name: "xstyle", type: "StyleXStyles", description: "StyleX styles for the button."},
+        {name: "iconClassName", type: "string", description: "Extra class names on the clear glyph."},
+      ],
+    },
   ],
   usage: {
     description: 'Field is a low-level wrapper for custom, native, or third-party controls that do not already provide field label, description, and status UI. Use it when you need the Field shell around a control you own; use styled Astryx inputs like TextInput, Typeahead, and Select directly when they already expose label, description, and validation props.',

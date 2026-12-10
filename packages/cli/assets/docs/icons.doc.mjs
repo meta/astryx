@@ -20,7 +20,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Components that accept an icon prop use IconType: either a built-in meaning string or a direct SVG component. The built-in meanings below are resolved through the global icon registry.',
+          text: '`Icon`\'s `icon` prop takes a built-in meaning name or a direct SVG component (`IconType`). So do the icon slots that components render through `Icon`, such as TextInput\'s `startIcon` and a DropdownMenu item\'s `icon`; each component\'s props say which. Button and IconButton take an element, such as `<Icon icon="close" />`. The built-in meanings below are resolved through the global icon registry.',
         },
         {
           type: 'table',

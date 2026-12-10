@@ -775,6 +775,32 @@ describe('Item', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
+  it('does not fire onClick when a disabled row with a parent role is clicked', () => {
+    const onClick = vi.fn();
+    const {rerender} = render(
+      <Item
+        label="Disabled option"
+        role="option"
+        onClick={onClick}
+        isDisabled
+        data-testid="item"
+      />,
+    );
+    fireEvent.click(screen.getByTestId('item'));
+    expect(onClick).not.toHaveBeenCalled();
+
+    rerender(
+      <Item
+        label="Enabled option"
+        role="option"
+        onClick={onClick}
+        data-testid="item"
+      />,
+    );
+    fireEvent.click(screen.getByTestId('item'));
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
   it('does not set aria-disabled when not disabled', () => {
     render(<Item label="Item" data-testid="item" />);
     expect(screen.getByTestId('item')).not.toHaveAttribute('aria-disabled');
