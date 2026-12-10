@@ -215,7 +215,7 @@ interface TimeInputEntryError {
   through the field's alert. A shown status announces itself, and the field's
   alert carries only a message that no shown status announces: inside an
   InputGroup, and where FR7 shows a caller status in place of the field's
-  message. After a stopped submission the alert also repeats a shown message
+  message. After a stopped submission the alert can also repeat a shown message
   (`spec:AST-120` FR3). When both segments of a `DateTimeInput` hold a
   rejection, the field's
   status shows the date segment's message, which comes first; the time segment's
