@@ -38,7 +38,7 @@ export const doc = {
     " In global mode: with `cwd` outside a project, doc topics from integrations installed next to this CLI package globally are listed too; inside a project, only the project's own integrations count. See {@link namespace:global} and {@link generic:computer-integrations}.",
   importPath: '@astryxdesign/cli/api',
   signature:
-    'docs(topic?: string, section?: string, options?: DocsOptions): Promise<DocsListResponse | DocsIndexResponse | DocsDetailResponse | DocsDetailSectionResponse | DocsNodeResponse>',
+    'docs(topic?: string, section?: string, options?: DocsOptions & {images?: false}): Promise<DocsResponse>; docs(topic: string | undefined, section: string | undefined, options: DocsOptions & {images: true}): Promise<DocsResponseWithImages>; docs(topic: string | undefined, section: string | undefined, options: DocsOptions & {images?: boolean}): Promise<DocsResponse | DocsResponseWithImages>',
   keywords: [
     'docs',
     'documentation',

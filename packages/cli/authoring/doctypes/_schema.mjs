@@ -274,72 +274,45 @@ function buildDocSchemas() {
   const ReferenceSectionSchema = referenceSection(SectionContentBlockSchema);
 
   /**
-   * The file and text alternative of a picture in a doc the CLI ships. The
-   * path, extension, and doc-name rules are checked where the doc is read
-   * (`problemsInTopic`), which knows the doc's name.
+   * A picture in a doc the CLI ships: an image block, or a do or dont item
+   * with an image. The schema matches only its kind; every field is checked
+   * where the doc is read (`problemsInTopic`, foundation/discovery/doc-images.mjs),
+   * which knows the doc's name and names each mistake and its fix.
+   * @param {unknown} value
    */
-  const imageSourceFields = {
-    src: nonEmptyString,
-    darkSrc: nonEmptyString.optional(),
-  };
-  const ImageSourceSchema = z.union([
-    z
-      .object({
-        ...imageSourceFields,
-        alt: nonEmptyString,
-        decorative: z.never().optional(),
-      })
-      .strict(),
-    z
-      .object({
-        ...imageSourceFields,
-        decorative: z.literal(true),
-        alt: z.never().optional(),
-      })
-      .strict(),
-  ]);
-  const ImageBlockSchema = z.union([
-    z
-      .object({
-        type: z.literal('image'),
-        caption: nonEmptyString.optional(),
-        ...imageSourceFields,
-        alt: nonEmptyString,
-        decorative: z.never().optional(),
-      })
-      .strict(),
-    z
-      .object({
-        type: z.literal('image'),
-        caption: nonEmptyString.optional(),
-        ...imageSourceFields,
-        decorative: z.literal(true),
-        alt: z.never().optional(),
-      })
-      .strict(),
-  ]);
+  const isRecord = value =>
+    value != null && typeof value === 'object' && !Array.isArray(value);
+  const ImageBlockSchema =
+    /** @type {z.ZodType<import('./reference/cli-doc.js').ImageDocBlock>} */ (
+      z.custom(
+        value =>
+          isRecord(value) &&
+          /** @type {{type?: unknown}} */ (value).type === 'image',
+      )
+    );
+  const ImageItemSchema =
+    /** @type {z.ZodType<Exclude<import('./reference/cli-doc.js').GuidanceItem, string>>} */ (
+      z.custom(isRecord)
+    );
+  // An object item in an ordered or unordered list passes here, so that the
+  // read names the mistake ("only an item of a do or dont list may carry an
+  // image") instead of the schema's "Invalid input".
+  const MisplacedItemSchema = /** @type {z.ZodType<never>} */ (
+    /** @type {unknown} */ (z.custom(isRecord))
+  );
   const CliListBlockSchema = z.union([
     z
       .object({
         type: z.literal('list'),
         style: z.enum(['ordered', 'unordered']),
-        items: z.array(nonEmptyString).min(1),
+        items: z.array(z.union([nonEmptyString, MisplacedItemSchema])).min(1),
       })
       .strict(),
     z
       .object({
         type: z.literal('list'),
         style: z.enum(['do', 'dont']),
-        items: z
-          .array(
-            z.union([
-              nonEmptyString,
-              z
-                .object({text: nonEmptyString, image: ImageSourceSchema})
-                .strict(),
-            ]),
-          )
-          .min(1),
+        items: z.array(z.union([nonEmptyString, ImageItemSchema])).min(1),
       })
       .strict(),
   ]);

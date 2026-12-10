@@ -64,6 +64,41 @@ describe('linkableStrings', () => {
     ]);
   });
 
+  it("reads an image's caption and an item's text, not its alt or paths", () => {
+    const strings = linkableStrings({
+      name: 'pics',
+      description: 'Pictures.',
+      sections: [
+        {
+          title: 'Chart',
+          content: [
+            {
+              type: 'image',
+              src: 'pics/bars.png',
+              alt: 'Bars.',
+              caption: 'Read `astryx docs theme`.',
+            },
+            {
+              type: 'list',
+              style: 'do',
+              items: [
+                {
+                  text: 'Label each bar.',
+                  image: {src: 'pics/a.png', alt: 'A.'},
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    expect(strings).toEqual([
+      {text: 'Pictures.', section: null, field: 'description'},
+      {text: 'Read `astryx docs theme`.', section: 'Chart', field: null},
+      {text: 'Label each bar.', section: 'Chart', field: null},
+    ]);
+  });
+
   it("reads a component doc's text fields, not its names, types, defaults, or code", () => {
     const strings = linkableStrings({
       type: 'component',

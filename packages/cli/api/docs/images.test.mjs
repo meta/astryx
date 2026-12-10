@@ -669,6 +669,59 @@ describe('a token reference to a section with images', () => {
   );
 });
 
+describe('a mistake in an image of a doc the CLI ships', () => {
+  /** @param {any} block a block to put in a copy of PICTURES' first section */
+  const withBlock = block => ({
+    ...PICTURES,
+    sections: [{id: 'chart', title: 'Read the chart', content: [block]}],
+  });
+
+  for (const [mistake, block, message] of /** @type {const} */ ([
+    [
+      'an image with no alt',
+      {type: 'image', src: 'pics-guide/bars.png'},
+      '.alt: required; describe what the picture shows',
+    ],
+    [
+      'an image with alt and decorative',
+      {
+        type: 'image',
+        src: 'pics-guide/bars.png',
+        alt: 'Bars.',
+        decorative: true,
+      },
+      'sets both alt and decorative',
+    ],
+    [
+      'an object item in an ordered list',
+      {
+        type: 'list',
+        style: 'ordered',
+        items: [{text: 'Step.', image: {src: 'pics-guide/a.png', alt: 'A.'}}],
+      },
+      'only an item of a do or dont list may carry an image',
+    ],
+  ])) {
+    it(
+      `names ${mistake} and its fix, not the schema's "Invalid input"`,
+      async () => {
+        scaffold({
+          '@cli-stand-in/pics': {'pics-guide.doc.mjs': withBlock(block)},
+        });
+        const doctor = await runCli(
+          ['doctor', 'integration', 'docs', '@cli-stand-in/pics'],
+          tmpDir,
+        );
+        const output = doctor.stdout + doctor.stderr;
+        expect(output).toContain(message);
+        expect(output).not.toContain('Invalid input');
+        expect(doctor.status).not.toBe(0);
+      },
+      SLOW,
+    );
+  }
+});
+
 describe('an unstamped guide', () => {
   // A guide written before docs carried `type` (most of the CLI's tree).
   const {type: _stamp, ...UNSTAMPED} = PICTURES;

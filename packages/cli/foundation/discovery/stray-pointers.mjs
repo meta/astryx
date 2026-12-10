@@ -116,6 +116,9 @@ export function linkableStrings(doc) {
           (block.headers ?? []).forEach(add);
           for (const row of block.rows ?? []) row.forEach(add);
           break;
+        case 'image':
+          add(block.caption);
+          break;
         default:
           walk(block, title);
       }
