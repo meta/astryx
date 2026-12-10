@@ -5950,7 +5950,7 @@ Thanks to everyone who contributed to this release:
 
 # 0.0.15
 
-> **Correction:** `astryx upgrade` requires `--from`, and it has no `--codemod-only` flag. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`. `drop-xds-prefix-imports` is registered under 0.1.0, so it runs only when 0.1.0 or later is installed.
+> **Correction:** `astryx upgrade` requires `--from`, and it has no `--codemod-only` flag. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`. `drop-xds-prefix-imports` is registered under 0.1.0, so it runs only when 0.1.0 or later is installed. `migrate-theme-selectors-to-data-attrs` is optional; run it with `npx @astryxdesign/cli upgrade --from <your previous version> --codemod migrate-theme-selectors-to-data-attrs --apply`.
 
 #### Breaking Changes
 
@@ -6067,7 +6067,7 @@ npx astryx upgrade --apply --to 0.0.13
 
 # 0.0.12
 
-> **Correction:** Today's `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
+> **Correction:** Today's `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`. `add-is-icon-only` is optional, so name it: `npx @astryxdesign/cli upgrade --from <your previous version> --codemod add-is-icon-only --apply`.
 
 #### Codemods
 
