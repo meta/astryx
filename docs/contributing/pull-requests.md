@@ -160,16 +160,22 @@ changes it stops and exits 2. `--wrap <command>` (or `PREFLIGHT_WRAP`) runs each
 jobs.
 
 `--quick` runs `pnpm review:pre`, the typecheck of the changed packages alone,
-ESLint on the changed files, the changed test files alone, `pnpm check:knowledge`
-and `pnpm check:changesets`, in minutes. It is not CI-equivalent: it builds
-nothing, leaves out dependent packages, the tests the change reaches through an
-import, and the guards, and it ends with "run `pnpm preflight` before you flip"
-rather than "ready to flip". When every typecheck error names a workspace
-package's build output (`@astryxdesign/<package>/built` or a relative `dist` path), the
-typecheck reports SKIP ("workspace builds missing; run `pnpm build` first"),
-and the run ends "not checked" rather than a pass; any other TypeScript error
-fails it. A skipped typecheck checked nothing: run `pnpm build`, then run
-preflight again.
+ESLint on the changed files, `pnpm check:cli-structure` when the change touches
+`packages/cli/` (CI runs it in its node tests), the changed test files alone,
+`pnpm check:knowledge` and `pnpm check:changesets`, in minutes. It is not
+CI-equivalent: it builds nothing, leaves out dependent packages, the tests the
+change reaches through an import, and the guards, and it ends with "run `pnpm
+preflight` before you flip" rather than "ready to flip". When every typecheck
+error is a missing workspace build, the typecheck fails with "typecheck needs
+built packages: run `pnpm build` (or `pnpm preflight` without --quick)", and the
+run exits 1: a typecheck that cannot read its dependencies' types checked
+nothing. A missing build is an unresolved import that a workspace package's
+`exports` declares and whose types file is absent (such as
+`@astryxdesign/core/utils` or `@astryxdesign/<package>/built` before a build), or
+a relative `dist` path; an implicit-any error (TS7006, TS7031) in a file with
+such an import counts with it. Any other TypeScript error fails the typecheck
+with its own output: an undeclared subpath, an entry whose file exists, an
+implicit-any error in another file, or any other error code.
 
 Preflight is not a required step. It reproduces the pre-review checklist and
 CI's checks; it does not reproduce a reviewer's judgment.
@@ -188,8 +194,8 @@ CI's checks; it does not reproduce a reviewer's judgment.
 
 First apply the protocol above: one primary intent, no tagalongs, and
 specifications last. Then check each item that the report lists. Item d applies
-to every pull request. The report checks items i to l automatically and lists
-each finding at its file and line.
+to every pull request. The report checks items i to l automatically (item j
+in part, as it says) and lists each finding at its file and line.
 
 - **a. API delta.** A current record decides each added or changed row of the
   pull request's API delta, which the review bot posts at the start of its
@@ -264,9 +270,12 @@ each finding at its file and line.
   `subscribeInput`, `useDevWarning`, or `parentAcrossShadow`
   ([`architecture:react-component-runtime`](../architecture/react-component-runtime.md#boundaries-and-invariants)
   INV16).
-- **j. Effects (automatic).** Interaction logic lives in callbacks, and no
-  Effect reacts to interaction state. These are findings: an added Effect with
-  no comment that names the system it syncs; an Effect that only copies props
+- **j. Every Effect the change adds.** For each `useEffect`, `useLayoutEffect`, `useInsertionEffect` or `useIsomorphicLayoutEffect` that a pull request adds in a Core or Lab source file, suggest the callback, ref callback or CSS route that removes it, and allow it only when no other way works (`architecture:react-component-runtime` INV2, INV3, INV3a, INV16). The owner, 2026-12-05 22:04 PT: "Tell codebunny it needs to review against all effects find suggestions that don’t need it and only allow it if there’s no other way read the spec"; and 23:40 PT: "Thats fine then the check should only cover new ones" The report lists this item for each Core or Lab source file whose diff adds a line that calls one of those four hooks by name and is not a `//` or `*` comment line; the reviewer finds an Effect called through an alias. Interaction logic lives in callbacks, and no Effect reacts to interaction state, so the report also finds these automatically: in Core and Lab source, an
+  added Effect in a component (a component file, a hook file's helper
+  component, or code outside every hook) and an added hook Effect without its
+  reason comment, as the `no-new-effects` CI check
+  (`.github/scripts/no-new-effects.mjs`) judges them; elsewhere, an added
+  Effect with no comment that names the system it syncs; an Effect that only copies props
   or state into other state; an Effect that only copies a value into a ref
   (keep a latest prop or callback with `useCommittedRef` or
   `useCommittedRefInto` from `packages/core/src/hooks/useCommittedRef.ts`); a

@@ -45,6 +45,7 @@ import {
 } from '../theme/tokens.stylex';
 import {Field} from '../Field/Field';
 import {useTooltip} from '../Tooltip';
+import {tooltipIdOf} from '../Tooltip/tooltipPresentInterest';
 import {VisuallyHidden} from '../VisuallyHidden';
 import type {InputStatus} from '../Field/types';
 import {mergeProps, rtlStyles} from '../utils';
@@ -98,9 +99,9 @@ export interface SliderBaseProps extends Omit<
   /**
    * Explains why the slider is disabled. When set together with `isDisabled`,
    * the slider shows a tooltip with this text on hover and keyboard focus, and
-   * the thumb stays focusable (via `aria-disabled`) so the reason is
-   * discoverable by keyboard and assistive technology. Value changes stay
-   * blocked.
+   * the thumb is described by it, so the reason is discoverable by keyboard
+   * and assistive technology. A disabled thumb stays focusable with
+   * `aria-disabled` either way. Value changes stay blocked.
    *
    * Use this instead of wrapping a disabled slider in `Tooltip` — disabled
    * controls don't emit the pointer events an external tooltip needs.
@@ -157,18 +158,36 @@ export interface SliderBaseProps extends Omit<
 export interface SliderSingleProps extends SliderBaseProps {
   /** Current value (single thumb mode). */
   value: number;
-  /** Callback fired on value change during drag. */
+  /**
+   * Callback fired on each value step: through a pointer drag and a finger's
+   * coast, at once on a mouse press on the track, from the lift of a finger's
+   * or a pen's tap on the track, and on each keyboard step.
+   */
   onChange?: (value: number) => void;
-  /** Callback fired when drag ends (on pointer up or keyboard). */
+  /**
+   * Callback fired at most once when an interaction ends, usually at a
+   * pointer release (after a finger's coast or a track tap's spring settles)
+   * or a completed keyboard step. An interaction that ends without setting a
+   * value, or that a prop change interrupts, may report nothing.
+   */
   onChangeEnd?: (value: number) => void;
 }
 
 export interface SliderRangeProps extends SliderBaseProps {
   /** Current value (range mode: [min, max]). */
   value: [number, number];
-  /** Callback fired on value change during drag. */
+  /**
+   * Callback fired on each value step: through a pointer drag and a finger's
+   * coast, at once on a mouse press on the track, from the lift of a finger's
+   * or a pen's tap on the track, and on each keyboard step.
+   */
   onChange?: (value: [number, number]) => void;
-  /** Callback fired when drag ends (on pointer up or keyboard). */
+  /**
+   * Callback fired at most once when an interaction ends, usually at a
+   * pointer release (after a finger's coast or a track tap's spring settles)
+   * or a completed keyboard step. An interaction that ends without setting a
+   * value, or that a prop change interrupts, may report nothing.
+   */
   onChangeEnd?: (value: [number, number]) => void;
   /** Minimum number of steps between thumbs. */
   minStepsBetweenThumbs?: number;
@@ -506,6 +525,8 @@ const styles = stylex.create({
     cursor: 'default',
   },
   textValue: {
+    display: 'inline-block',
+    textAlign: 'end',
     fontFamily: typographyVars['--font-family-body'],
     fontSize: typeScaleVars['--text-label-size'],
     lineHeight: typeScaleVars['--text-label-leading'],
@@ -513,6 +534,8 @@ const styles = stylex.create({
     whiteSpace: 'nowrap',
     flexShrink: 0,
   },
+  // A floor wider than any text a step shows, so the box keeps one width.
+  textValueReserve: (minInlineSize: string) => ({minInlineSize}),
   marksContainer: {
     position: 'absolute',
   },
@@ -708,7 +731,10 @@ function SliderValueTooltip({
       if (element == null) {
         anchors.current.delete(index);
       } else {
-        anchors.current.set(index, {element, tooltipId: describedBy});
+        anchors.current.set(index, {
+          element,
+          tooltipId: tooltipIdOf(describedBy),
+        });
       }
     },
     [anchors, index, describedBy],
@@ -906,7 +932,7 @@ export function Slider({ref, ...props}: SliderProps) {
   if (conveysRequired) {
     describedByParts.push(requiredID);
   }
-  if (showsDisabledMessage) {
+  if (showsDisabledMessage && disabledMessageTooltip.describedBy) {
     describedByParts.push(disabledMessageTooltip.describedBy);
   }
   const ariaDescribedBy =
@@ -1673,10 +1699,44 @@ export function Slider({ref, ...props}: SliderProps) {
   const fillEnd = getPercent(values[isRange ? 1 : 0], min, max) / 100;
   const fillStyle: FillStyle = {[FILL_START]: fillStart, [FILL_END]: fillEnd};
 
-  // Text value display
-  const textDisplay =
-    valueDisplay === 'text' ? (
-      <span {...stylex.props(styles.textValue)}>
+  const longestText = useMemo(() => {
+    if (valueDisplay !== 'text') {
+      return 0;
+    }
+    const format = formatValue ?? String;
+    const count = step > 0 ? Math.floor((max - min) / step) : 0;
+    const shown =
+      count <= 200
+        ? Array.from({length: count + 1}, (_, i) => min + i * step)
+        : [min, min + step, max - step];
+    // End shows `max` itself, which can lie off the step grid.
+    return Math.max(
+      format(max).length,
+      ...shown.map(
+        value => format(clamp(snapToStep(value, min, step), min, max)).length,
+      ),
+    );
+  }, [valueDisplay, formatValue, min, max, step]);
+
+  // Text value display. The box has a floor of one ch per character of the
+  // longest text a value shows, plus one ch, and the text sits at its end. The
+  // track then keeps one length while the value changes and while a thumb is
+  // dragged, so the thumb stays under the pointer. Up to 200 steps, every
+  // value is formatted to find the longest text; above that, the ends and the
+  // values one step in from them. A range counts its catalog message with
+  // both values at that longest length.
+  let textDisplay = null;
+  if (valueDisplay === 'text') {
+    const longest = '0'.repeat(longestText);
+    const reservedText = isRange
+      ? t('@astryx.slider.rangeValue', {start: longest, end: longest})
+      : longest;
+    textDisplay = (
+      <span
+        {...stylex.props(
+          styles.textValue,
+          styles.textValueReserve(`${reservedText.length + 1}ch`),
+        )}>
         {isRange
           ? t('@astryx.slider.rangeValue', {
               start: displayValue(values[0]),
@@ -1684,7 +1744,8 @@ export function Slider({ref, ...props}: SliderProps) {
             })
           : displayValue(values[0])}
       </span>
-    ) : null;
+    );
+  }
 
   return (
     <Field

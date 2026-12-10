@@ -101,9 +101,10 @@
         "icon-registry",
         "building-a-theme-family",
         "token-utilities",
+        "theme-api-reference",
         "usetheme-hook"
       ],
-      "skeleton": "e41a8634edba6f179b0a455f1c76e213f04a4bed3a0662a3c6bff261d3c142d7",
+      "skeleton": "b1998b47b0625d29ecb2426fe852087d740a4d336d902317ffdd70cb9e08d461",
       "mentions": []
     },
     "browser-support": {
@@ -117,7 +118,7 @@
         "supporting-older-browsers",
         "how-these-tiers-move-over-time"
       ],
-      "skeleton": "463a740e90118dea23181c46a2cca01695d9295027863282835518f0bd655bdb",
+      "skeleton": "39f75a28e70dc8923b69c2979c5d4ae2f37084be07fa00d6a10e42af248d96d3",
       "mentions": []
     },
     "color": {
@@ -127,7 +128,7 @@
         "usage",
         "best-practices"
       ],
-      "skeleton": "904d7bbe31a404b5fc50f7e514f621cd49e51bb32f27e720cd40bd70b85157c2",
+      "skeleton": "52faf244c7e20708a32a8b1d458ecb2b1aa7243be32effe7faefcf2f03ee619f",
       "mentions": []
     },
     "elevation": {
@@ -166,7 +167,7 @@
         "component-and-library-icons",
         "component-icon-slots"
       ],
-      "skeleton": "206b12fc6081d11de22b5e9aa8c2cbf3755acf167da9442cab0f89c3080ca101",
+      "skeleton": "9b46e2eb5bbd3553e3f209954acd13e50e07e4efd71e26936f68c050e001eef2",
       "mentions": [
         "This lets you swap the icon set (e.g."
       ]
@@ -202,10 +203,11 @@
         "movement-principles",
         "respecting-user-preferences",
         "usage",
+        "own-css",
         "theme-motion",
         "best-practices"
       ],
-      "skeleton": "fd00e4ddb07bfdb6b20ba2d257fe04877d634ce3906fa2fae2a0c21da4161e2f",
+      "skeleton": "8a2a77f6eb2c4fe1f9238f9c12c3fad4ca21ebfdc4af699fac795c541dc9faca",
       "mentions": []
     },
     "principles": {
@@ -249,7 +251,7 @@
         "what-each-file-does",
         "further-reading"
       ],
-      "skeleton": "00b317a69c53bda5309c0d45cfdc3be3d7e2b55da08780e35a4de4e21d4bb4e4",
+      "skeleton": "3548d5dab5d6d962015e34774421aae0d61b08574ad8201b6484cb17ef371031",
       "mentions": []
     },
     "theme": {

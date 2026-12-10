@@ -9,7 +9,8 @@
  * @output watchOutsidePress, and useOutsidePress, one watch per component.
  *   noteOutsideDismissal and outsideDismissalCount keep a per-document count
  *   of layers that an outside press or focus move closed. The inside tests
- *   are isPressInsideOwnedLayer and isFocusInsideOwnedLayer
+ *   are isPressInsideOwnedLayer and isFocusInsideOwnedLayer. hasPanBegun is
+ *   the pan test that the watch and an anchored menu's outside hold share
  * @position Internal to Layer: the outside-press dismissal for a manual
  *   popover whose owner decides what counts as inside. Not exported.
  */
@@ -21,6 +22,19 @@ import {subscribeInput} from '../utils/inputStream';
 import {isElement, isNode} from '../utils/nodeType';
 import {touchActionAllowsPan} from '../utils/scrollView';
 import {sharedWeakMap} from '../utils/sharedRealm';
+
+/** Whether a press that went down at `start` has begun to pan at `point`. */
+export function hasPanBegun(
+  start: {readonly x: number; readonly y: number},
+  point: {readonly clientX: number; readonly clientY: number},
+): boolean {
+  return (
+    Math.max(
+      Math.abs(point.clientX - start.x),
+      Math.abs(point.clientY - start.y),
+    ) >= UIKIT_PAN.hysteresis.value
+  );
+}
 
 export interface OutsidePressOptions {
   /** The pointer types the watch follows; every type when omitted. */
@@ -60,6 +74,14 @@ export interface OutsidePressOptions {
    * document judges presses too, and an inner root's judgment stands.
    */
   readonly root?: Node | null;
+  /**
+   * Whether `onOutside` closes a layer, so the press counts as an outside
+   * dismissal that a modal host's backdrop press reads. False for an owner
+   * whose outside press closes no layer, such as an open still waiting for
+   * its layer to load: the backdrop press then still closes the host.
+   * Defaults to true.
+   */
+  readonly isDismissal?: boolean;
 }
 
 // A modal host's backdrop press reads this. A press that closed a layer above
@@ -102,6 +124,7 @@ export function watchOutsidePress(
     onPress,
     ignoresPans = false,
     root = null,
+    isDismissal = true,
   }: OutsidePressOptions = {},
 ): () => void {
   const doc = owner.ownerDocument;
@@ -116,7 +139,9 @@ export function watchOutsidePress(
   const close = () => {
     startedOutside = false;
     panStart = null;
-    noteOutsideDismissal(doc);
+    if (isDismissal) {
+      noteOutsideDismissal(doc);
+    }
     onOutside();
   };
 
@@ -145,13 +170,7 @@ export function watchOutsidePress(
     }
   };
   const handleMove = (event: PointerEvent) => {
-    if (
-      panStart?.id === event.pointerId &&
-      Math.max(
-        Math.abs(event.clientX - panStart.x),
-        Math.abs(event.clientY - panStart.y),
-      ) >= UIKIT_PAN.hysteresis.value
-    ) {
+    if (panStart?.id === event.pointerId && hasPanBegun(panStart, event)) {
       if (reportPan != null) {
         const axis =
           Math.abs(event.clientX - panStart.x) >=
@@ -187,7 +206,9 @@ export function watchOutsidePress(
     startedOutside = false;
     panStart = null;
     if (wasOutside && !isInside(event.composedPath())) {
-      noteOutsideDismissal(doc);
+      if (isDismissal) {
+        noteOutsideDismissal(doc);
+      }
       onOutside();
     }
   };

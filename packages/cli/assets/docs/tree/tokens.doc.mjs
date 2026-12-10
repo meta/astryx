@@ -2,7 +2,7 @@
 
 // AUTO-GENERATED — do not edit manually.
 // Run: node scripts/generate-token-docs.mjs
-// Total: 286 tokens across 15 categories.
+// Total: 287 tokens across 15 categories.
 
 /** @type {import('@astryxdesign/cli/authoring').NamespaceDoc} */
 export const docs = {
@@ -33,13 +33,14 @@ export const docs = {
         "Spacing: --spacing-0 to --spacing-12, plus --spacing-0-5 and --spacing-1-5",
         "Text color: --color-text-primary, --color-text-secondary, --color-text-accent; status text --color-text-<status>",
         "Surfaces: --color-background-body, --color-background-surface, --color-background-card, --color-background-muted",
-        "Borders: --color-border, --color-border-emphasized, --border-width",
+        "Borders: --color-border, --color-border-emphasized, --color-border-control (the edge of fields and checkbox and radio boxes), --border-width",
         "Accent and status fills: --color-accent with --color-on-accent; --color-<status> with --color-on-<status>, where <status> is info, success, warning, or error",
         "Radius: --radius-inner, --radius-element, --radius-container, --radius-page, --radius-full",
         "Control heights: --size-element-sm, --size-element-md, --size-element-lg",
         "Shadow: --shadow-low, --shadow-med, --shadow-high",
         "Type: --text-heading-1-size to --text-heading-6-size, --text-body-size, --font-weight-semibold",
-        "Charts: --color-data-categorical-<color> for each series, where <color> is blue, orange, purple, green, pink, cyan, red, teal, brown, or indigo, from dataVars in @astryxdesign/core/theme/dataTokens.stylex"
+        "Charts: --color-data-categorical-<color> for each series, where <color> is blue, orange, purple, green, pink, cyan, red, teal, brown, or indigo, from dataVars in @astryxdesign/core/theme/dataTokens.stylex; --color-data-neutral for labels and reference lines",
+        "Ordered scales and heatmaps: --color-data-<ramp>-1 (lightest) to --color-data-<ramp>-5 (darkest), where <ramp> is blue, shamrock, orange, pink, purple, red, teal, yellow, or gray"
       ]
     },
     {

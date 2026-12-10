@@ -18,7 +18,7 @@ const anatomy = [
     name: 'Icon-rendered start icon',
     required: false,
     description:
-      'Optional leading semantic icon or icon component rendered through Icon.',
+      'Optional leading icon, by built-in meaning or icon component, rendered through Icon.',
   },
   {
     name: 'Caller-rendered start content',
@@ -273,6 +273,12 @@ export const docs = {
       description: 'Callback when the dropdown opens or closes.',
     },
     {
+      name: 'onKeyDown',
+      type: '(e: KeyboardEvent<HTMLElement>) => void',
+      description:
+        "Key handler. Runs after the built-in key handling, so it sees every key but cannot cancel navigation or selection. It receives keys from the input and from the field's other controls, such as the clear button.",
+    },
+    {
       name: 'menu',
       type: 'BaseTypeaheadMenu',
       description:
@@ -293,7 +299,7 @@ export const docs = {
     {
       name: 'startIcon',
       type: 'ReactNode | IconType',
-      description: 'Icon displayed at the start of the input; pass a semantic icon name such as \'search\' (see `astryx docs icons`), an icon component, or an icon element.',
+      description: 'Icon displayed at the start of the input; pass a built-in meaning such as \'search\' (see `astryx docs icons`), an icon component, or an icon element.',
     },
     {
       name: 'containerXstyle',

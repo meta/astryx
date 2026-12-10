@@ -7,22 +7,14 @@
  * this file into the resolved version folder.
  */
 
-import migrateItemSwipeActionsToSwipe, {
-  meta as migrateItemSwipeActionsToSwipeMeta,
-} from './migrate-item-swipe-actions-to-swipe.mjs';
-import preserveChatRadius, {
-  meta as preserveChatRadiusMeta,
-} from './preserve-chat-radius.mjs';
+import migrateTabListFullBleedToEdge, {
+  meta as migrateTabListFullBleedToEdgeMeta,
+} from './migrate-tablist-full-bleed-to-edge.mjs';
 
 export default [
   {
-    name: 'migrate-item-swipe-actions-to-swipe',
-    transform: migrateItemSwipeActionsToSwipe,
-    meta: migrateItemSwipeActionsToSwipeMeta,
-  },
-  {
-    name: 'preserve-chat-radius',
-    transform: preserveChatRadius,
-    meta: preserveChatRadiusMeta,
+    name: 'migrate-tablist-full-bleed-to-edge',
+    transform: migrateTabListFullBleedToEdge,
+    meta: migrateTabListFullBleedToEdgeMeta,
   },
 ];

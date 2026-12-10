@@ -417,6 +417,7 @@ function listed(names) {
 const FAMILIES = {
   status: familyOf(/^--color-on-([a-z]+)-muted$/),
   color: familyOf(/^--color-data-categorical-([a-z]+)$/),
+  ramp: familyOf(/^--color-data-([a-z]+)-5$/),
 };
 
 const CORE_TOKEN_LINES = [
@@ -432,7 +433,10 @@ const CORE_TOKEN_LINES = [
     'Surfaces',
     '--color-background-body, --color-background-surface, --color-background-card, --color-background-muted',
   ],
-  ['Borders', '--color-border, --color-border-emphasized, --border-width'],
+  [
+    'Borders',
+    '--color-border, --color-border-emphasized, --color-border-control (the edge of fields and checkbox and radio boxes), --border-width',
+  ],
   [
     'Accent and status fills',
     `--color-accent with --color-on-accent; --color-<status> with --color-on-<status>, where <status> is ${listed(FAMILIES.status)}`,
@@ -452,7 +456,11 @@ const CORE_TOKEN_LINES = [
   ],
   [
     'Charts',
-    `--color-data-categorical-<color> for each series, where <color> is ${listed(FAMILIES.color)}, from dataVars in @astryxdesign/core/theme/dataTokens.stylex`,
+    `--color-data-categorical-<color> for each series, where <color> is ${listed(FAMILIES.color)}, from dataVars in @astryxdesign/core/theme/dataTokens.stylex; --color-data-neutral for labels and reference lines`,
+  ],
+  [
+    'Ordered scales and heatmaps',
+    `--color-data-<ramp>-1 (lightest) to --color-data-<ramp>-5 (darkest), where <ramp> is ${listed(FAMILIES.ramp)}`,
   ],
 ];
 

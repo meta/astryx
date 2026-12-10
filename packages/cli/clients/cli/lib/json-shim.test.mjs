@@ -137,18 +137,17 @@ describe('help <command words>', () => {
     );
   });
 
-  it('answers a four-level command under --json', async () => {
+  it('answers a command under a subgroup under --json', async () => {
     const {status, stdout} = await runCli([
       '--json',
       'help',
       'experimental',
-      'theme',
-      'editor',
-      'set',
+      'icon',
+      'new-definition',
     ]);
     expect(status).toBe(0);
     expect(parseJson(stdout).data.command).toBe(
-      'astryx experimental theme editor set',
+      'astryx experimental icon new-definition',
     );
   });
 
@@ -182,7 +181,7 @@ describe('--json shim: unknown subcommand emits error envelope', () => {
     expect(parsed.error).toMatch(/bogus-cmd/);
     // A word that names nothing gets the help, which lists every command.
     expect(parsed.suggestions).toEqual([
-      {name: 'astryx help', reason: 'every command, with what it does'},
+      {name: 'astryx help --json', reason: 'every command, with what it does'},
     ]);
   });
 });

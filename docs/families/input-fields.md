@@ -245,13 +245,15 @@ another implementation helper.
      (`role="radiogroup"` or `role="group"`); per-option props stay on the option
      API.
   2. The component's props type MUST NOT accept root `xstyle`, `className`, or
-     `style`; passing one is a type error. A development build warns when an
-     untyped caller passes one at runtime, and the value is not applied.
+     `style`; passing one is a type error, and a value an untyped caller passes at
+     runtime is not applied.
   3. `containerXstyle`, `containerClassName`, and `containerStyle` MUST reach the
-     Field box when one renders. Where none renders (inside InputGroup, and in
+     Field box when one renders. Where none renders (inside InputGroup, in
      horizontal-label FormLayout, where Field lays out its children directly in
-     the form's columns), they have no effect and a development build warns;
-     inside InputGroup the caller styles the group.
+     the form's columns, and inside a choice member's `labelField`
+     (`spec:AST-144` FR7)), they have no effect and a development build warns.
+     FR10 limit: Astryx renders no Field box there, so `container*` styles
+     nothing.
   4. `controlXstyle`, `controlClassName`, and `controlStyle` MUST reach the
      visual control box: the element that paints the field border and
      background and contains its icons and end controls. They never target the
@@ -442,25 +444,6 @@ DEC-6 does not require unrelated components to add a new floor.
   evidence of an attempted implementation that derives overlap from a descendant
   `data-size`; that mechanism does not by itself establish eligibility or root-size
   ownership.
-- **Prop targets:** current components do not yet meet FR10. Every component
-  below accepts root `xstyle`/`className`/`style`, and none accepts `container*`
-  or `control*`. Today's targets:
-
-  | Component      | Root styling reaches | Base props reach                       | Primary semantic control | Root styling migrates to |
-  | -------------- | -------------------- | -------------------------------------- | ------------------------ | ------------------------ |
-  | FileInput      | control box          | native file input                      | native file input        | `control*`               |
-  | DateRangeInput | control box          | control box; `ref` on a trigger button | range trigger            | `control*`               |
-  | Selector       | control box          | trigger button                         | trigger button           | `control*`               |
-  | Typeahead      | Field                | Field                                  | combobox input           | `container*`             |
-  | Tokenizer      | Field                | Field                                  | combobox input           | `container*`             |
-  | Slider         | Field                | not forwarded; `ref` on the track      | slider control           | `container*`             |
-
-  Conformance is an approved removal of root
-  styling; an `astryx upgrade` codemod rewrites each component's root styling to
-  the part it reaches today, per the last column. A codemod cannot follow
-  styling passed through a product wrapper's own props or spread; FR10's type
-  error surfaces those callsites.
-
 - **On-screen keyboard (FR13):** TextInput, TextArea, and NumberInput meet FR13
   through `spec:AST-099` FR9, apart from the missing scroll range (its Gap 11),
   a modal BottomSheet shorter than `tall` (its Gap 19), and Back in Firefox for
@@ -488,7 +471,7 @@ The exhaustive coverage obligation follows the membership and adoption tables.
 | FR7      | Typeahead/Tokenizer source-busy tests and real-browser geometry checks                                                                                                                                                                                                                                                   | direct BaseTypeahead, standalone wrappers, grouped Typeahead, selected/tokenized values                                           | Busy feedback is unnamed/duplicated, `aria-busy` is absent, or source loading changes row/inline geometry                                                                                                                                                                                                                                  |
 | FR8      | Representative member tests plus real-browser overlap/opacity/height checks                                                                                                                                                                                                                                              | eligible single-line direct controls; wrapped, custom, tall, and translucent controls; all three placements                       | Attached is missing where supported, appears where unsafe, or tooltip reaches direct FieldStatus                                                                                                                                                                                                                                           |
 | FR9      | `inputFontFloor.test.ts`, focused computed-style checks, and real iOS Safari focus evidence                                                                                                                                                                                                                              | iOS touch, non-iOS coarse pointer, and desktop fine pointer                                                                       | iOS renders below 16 CSS px or focus zooms, or a non-iOS coarse pointer receives the iOS-only floor                                                                                                                                                                                                                                        |
-| FR10     | A type test over every Field-composed component's props that fails if one accepts root `xstyle`, `className`, or `style`; per-component render tests for every base prop, `container*`, and `control*` prop and for both development warnings                                                                            | every Field-composed component standalone, in horizontal-label FormLayout, and inside InputGroup where admitted                   | A component type-checks with root styling, a base prop lands off the primary semantic control, `container*` lands off the Field box or on the control box, `control*` lands off the control box, or a warning is missing                                                                                                                   |
+| FR10     | A type test over every Field-composed component's props that fails if one accepts root `xstyle`, `className`, or `style`; per-component render tests for every base prop, `container*`, and `control*` prop and for the development warning when no Field box renders                                                    | every Field-composed component standalone, in horizontal-label FormLayout, and inside InputGroup where admitted                   | A component type-checks with root styling, a base prop lands off the primary semantic control, `container*` lands off the Field box or on the control box, `control*` lands off the control box, or the no-Field-box warning is missing                                                                                                    |
 | FR11     | `InputClearButton.test.tsx` tooltip and accessible-name assertions, plus real-Chromium hover captures                                                                                                                                                                                                                    | a long field label; a locale override; light and dark                                                                             | The tooltip repeats the field label, or the accessible name loses the field label                                                                                                                                                                                                                                                          |
 | FR12     | `Typeahead.test.tsx`, `BaseTypeahead.test.tsx`, `Tokenizer.test.tsx`, `Selector.test.tsx`, and `MultiSelector.test.tsx` cases for both attributes, with Enter keeping its member-owned effect; `SearchKeyboard.interaction.browser.spec.ts` on a touch-emulated phone, where the search input a tap focuses carries both | Typeahead; Tokenizer; Selector and MultiSelector search row; a phone viewport with touch emulation                                | A missing attribute, or an Enter whose effect changes with the label, fails                                                                                                                                                                                                                                                                |
 | FR13     | TBD (gap): the per-field keyboard focus tests and simulator evidence `spec:AST-099` FR9 names                                                                                                                                                                                                                            | each member FR13 covers, in the page, a sheet, a docked bar Core moves, a floating bar, and a bar with its own `translate`        | A focused field left under the keyboard in a scroller (including one inside a fixed container FR9 leaves to the app), a Core host, or a docked bar Core moves, or a public prop for the behavior; a field with no scroller between it and a floating, own-`translate`, or full-viewport host is the app's to position and is not a failure |
@@ -496,6 +479,11 @@ The exhaustive coverage obligation follows the membership and adoption tables.
 | FR15     | `NumberInput.rejectedEntry.test.tsx`; `TimeInput.test.tsx` and `NativeTimeInput.test.tsx` rejected-entry suites; the DateInput and DateTimeInput rejected-entry suites their records name                                                                                                                                | DateInput, DateTimeInput, TimeInput, and NumberInput, typed and native, standalone and grouped                                    | An unfinished entry is flagged, a commit drops rejected text, a rejection shows no message, or its signals part                                                                                                                                                                                                                            |
 
 ## Decision links
+
+- `spec:AST-144` — TextInput and TextArea fill a choice card's or option's
+  `labelField`, an answer in the person's own words in the label's place;
+  inside it, the member, a RadioListItem or a card, supplies the input's name
+  from its own `label`.
 
 ### DEC-1 — Selector is the standalone inline-size exception
 
