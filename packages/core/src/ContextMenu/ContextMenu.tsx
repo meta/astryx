@@ -678,48 +678,6 @@ export function ContextMenu({
     [getAnchorBaseRect, layer, updateOpenState, usesBottomSheet],
   );
 
-  const handleContextMenu = useCallback(
-    (e: React.MouseEvent) => {
-      if (isDisabled) {
-        return;
-      }
-      if (isSheetUnavailable) {
-        setIsSheetUnavailable(false);
-        return;
-      }
-      e.preventDefault();
-      const rect = getAnchorBaseRect();
-      // A keyboard-initiated contextmenu (Shift+F10 / the Menu key) fires a
-      // `contextmenu` event whose coordinates are (0, 0) in several browsers.
-      // Detect that and anchor the menu to the trigger's bottom-left instead,
-      // so the menu is reachable without a pointer (menus-8).
-      const isKeyboardInvoked =
-        e.clientX === 0 && e.clientY === 0 && e.detail === 0;
-      // Convert the viewport cursor point into the trigger's local space so
-      // the anchor lives inside the (scrollable) trigger context.
-      const trigger = triggerRef.current?.getBoundingClientRect();
-      let localX = 0;
-      let localY = rect?.height ?? 0;
-      if (rect && isKeyboardInvoked && trigger) {
-        localX = trigger.left - rect.left;
-        localY = trigger.bottom - rect.top;
-      } else if (rect && !isKeyboardInvoked) {
-        localX = e.clientX - rect.left;
-        localY = e.clientY - rect.top;
-      }
-      // A finger's long press reaches here as a pointer `contextmenu` where
-      // the browser sends one (Chromium); its compatibility mousedown then
-      // belongs to the opening press. A mouse or the keyboard opens without
-      // one, so every later mousedown is a press outside.
-      openingGestureRef.current =
-        (e.nativeEvent as Partial<PointerEvent>).pointerType === 'touch'
-          ? currentGesture()
-          : null;
-      openAtLocalPoint(localX, localY, e.currentTarget as HTMLElement);
-    },
-    [isDisabled, isSheetUnavailable, openAtLocalPoint, getAnchorBaseRect],
-  );
-
   // Touch long-press invocation (menus-8). iOS Safari never synthesizes a
   // `contextmenu` event on long-press, so a context menu is otherwise
   // unreachable on touch. Open the menu at the touch point once the press is
@@ -759,20 +717,66 @@ export function ContextMenu({
     ),
   });
 
+  const handleContextMenu = useCallback(
+    (e: React.MouseEvent) => {
+      if (isDisabled) {
+        return;
+      }
+      // The browser takes this press. A long press still pending on the same
+      // touch must not open the sheet beside the browser's menu.
+      if (isSheetUnavailable) {
+        setIsSheetUnavailable(false);
+        cancelLongPress();
+        return;
+      }
+      e.preventDefault();
+      const rect = getAnchorBaseRect();
+      // A keyboard-initiated contextmenu (Shift+F10 / the Menu key) fires a
+      // `contextmenu` event whose coordinates are (0, 0) in several browsers.
+      // Detect that and anchor the menu to the trigger's bottom-left instead,
+      // so the menu is reachable without a pointer (menus-8).
+      const isKeyboardInvoked =
+        e.clientX === 0 && e.clientY === 0 && e.detail === 0;
+      // Convert the viewport cursor point into the trigger's local space so
+      // the anchor lives inside the (scrollable) trigger context.
+      const trigger = triggerRef.current?.getBoundingClientRect();
+      let localX = 0;
+      let localY = rect?.height ?? 0;
+      if (rect && isKeyboardInvoked && trigger) {
+        localX = trigger.left - rect.left;
+        localY = trigger.bottom - rect.top;
+      } else if (rect && !isKeyboardInvoked) {
+        localX = e.clientX - rect.left;
+        localY = e.clientY - rect.top;
+      }
+      // A finger's long press reaches here as a pointer `contextmenu` where
+      // the browser sends one (Chromium); its compatibility mousedown then
+      // belongs to the opening press. A mouse or the keyboard opens without
+      // one, so every later mousedown is a press outside.
+      openingGestureRef.current =
+        (e.nativeEvent as Partial<PointerEvent>).pointerType === 'touch'
+          ? currentGesture()
+          : null;
+      openAtLocalPoint(localX, localY, e.currentTarget as HTMLElement);
+    },
+    [
+      isDisabled,
+      isSheetUnavailable,
+      cancelLongPress,
+      openAtLocalPoint,
+      getAnchorBaseRect,
+    ],
+  );
+
   // ContextMenu owns invocation and long-press cleanup. Consumer handlers are
   // notified too, but preventing their default does not cancel component-owned
   // behavior that the public API does not promise as cancelable.
   const handleTriggerContextMenu = useCallback(
     (event: React.MouseEvent<HTMLElement>) => {
-      // The browser takes this press. A long press still pending on the same
-      // touch must not open the sheet beside the browser's menu.
-      if (isSheetUnavailable) {
-        cancelLongPress();
-      }
       handleContextMenu(event);
       onContextMenuProp?.(event);
     },
-    [cancelLongPress, handleContextMenu, isSheetUnavailable, onContextMenuProp],
+    [handleContextMenu, onContextMenuProp],
   );
   const handleTriggerTouchStart = useCallback(
     (event: React.TouchEvent<HTMLElement>) => {
@@ -791,7 +795,7 @@ export function ContextMenu({
   );
   const endHandedPress = (event: React.TouchEvent<HTMLElement>) => {
     // The detector reports a press stamped past its hold at the lift.
-    if (event.touches.length === 0 && isHandedPressHeldRef.current) {
+    if (isHandedPressHeldRef.current && event.touches.length === 0) {
       isHandedPressHeldRef.current = false;
       setIsSheetUnavailable(false);
     }
