@@ -84,11 +84,7 @@ import {useMenuDrillIn} from '../DropdownMenu/useMenuDrillIn';
 import {useInternalListFocus} from '../hooks/useListFocus';
 import {useMenuPress} from '../hooks/useMenuPress';
 import {useTypeahead} from '../hooks/useTypeahead';
-import {useLongPress} from '../hooks/useLongPress';
-import {
-  LONG_PRESS_ALLOWABLE_MOVEMENT_PX,
-  LONG_PRESS_DURATION_MS,
-} from '../motion/uikit/longPress';
+import {useLongPressDetector} from '../hooks/useLongPress';
 import {isAndroidPlatform} from '../utils/isApplePlatform';
 import {layerAnimations} from '../Layer/layerAnimations.stylex';
 import {surfaceEdgeStyles} from '../Popover/surfaceEdge.stylex';
@@ -418,18 +414,11 @@ export function ContextMenu({
 
   const [isOpen, setIsOpen] = useState(false);
   // The sheet did not load. The next right-click or long press is the
-  // browser's own (its menu, or the iOS callout); the one after it asks for
+  // browser's own: its menu, or the iOS callout. The one after it asks for
   // the sheet again.
   const [isSheetUnavailable, setIsSheetUnavailable] = useState(false);
-  // A touch during the hand-off. Core's long press is off then, so the
-  // browser owns the press; a touch that holds still for a long press ends
-  // the hand-off as it lifts. A tap or a scroll keeps it.
-  const handedTouchRef = useRef<{
-    time: number;
-    x: number;
-    y: number;
-    isLongPress: boolean;
-  } | null>(null);
+  // A long press the browser took. Its lift ends the hand-off.
+  const isHandedPressHeldRef = useRef(false);
   // An open from the trigger moves focus into the menu once it shows: a frame
   // after the show, which for a first open comes as its layer attaches.
   const focusOnShowRef = useRef(false);
@@ -744,10 +733,17 @@ export function ContextMenu({
     onTouchMove: handleLongPressTouchMove,
     onTouchEnd: handleLongPressTouchEnd,
     onTouchCancel: handleLongPressTouchCancel,
-  } = useLongPress({
-    disabled: isDisabled || isAndroidPlatform() || isSheetUnavailable,
+  } = useLongPressDetector({
+    disabled: isDisabled || isAndroidPlatform(),
+    // During the hand-off, the press is the browser's: the detector reports
+    // it but claims nothing.
+    claimsPress: !isSheetUnavailable,
     onLongPress: useCallback(
       (point: {x: number; y: number}) => {
+        if (isSheetUnavailable) {
+          isHandedPressHeldRef.current = true;
+          return;
+        }
         const rect = getAnchorBaseRect();
         // The finger is still down: the compatibility mousedown iOS sends
         // mid-hold, or Chromium as it lifts, belongs to this press.
@@ -758,7 +754,7 @@ export function ContextMenu({
           triggerRef.current,
         );
       },
-      [openAtLocalPoint, getAnchorBaseRect],
+      [isSheetUnavailable, openAtLocalPoint, getAnchorBaseRect],
     ),
   });
 
@@ -774,56 +770,34 @@ export function ContextMenu({
   );
   const handleTriggerTouchStart = useCallback(
     (event: React.TouchEvent<HTMLElement>) => {
-      const touch = event.touches[0];
-      handedTouchRef.current =
-        isSheetUnavailable && touch
-          ? {
-              time: event.timeStamp,
-              x: touch.clientX,
-              y: touch.clientY,
-              isLongPress: true,
-            }
-          : null;
+      isHandedPressHeldRef.current = false;
       handleLongPressTouchStart(event);
       onTouchStartProp?.(event);
     },
-    [handleLongPressTouchStart, isSheetUnavailable, onTouchStartProp],
+    [handleLongPressTouchStart, onTouchStartProp],
   );
   const handleTriggerTouchMove = useCallback(
     (event: React.TouchEvent<HTMLElement>) => {
-      const handed = handedTouchRef.current;
-      const touch = event.touches[0];
-      if (
-        handed &&
-        touch &&
-        Math.hypot(touch.clientX - handed.x, touch.clientY - handed.y) >
-          LONG_PRESS_ALLOWABLE_MOVEMENT_PX
-      ) {
-        handed.isLongPress = false;
-      }
       handleLongPressTouchMove(event);
       onTouchMoveProp?.(event);
     },
     [handleLongPressTouchMove, onTouchMoveProp],
   );
-  const endHandedTouch = (event: React.TouchEvent<HTMLElement>) => {
-    const handed = handedTouchRef.current;
-    handedTouchRef.current = null;
-    if (
-      handed?.isLongPress &&
-      event.timeStamp - handed.time >= LONG_PRESS_DURATION_MS
-    ) {
+  const endHandedPress = (event: React.TouchEvent<HTMLElement>) => {
+    // The detector reports a press stamped past its hold at the lift.
+    if (event.touches.length === 0 && isHandedPressHeldRef.current) {
+      isHandedPressHeldRef.current = false;
       setIsSheetUnavailable(false);
     }
   };
   const handleTriggerTouchEnd = (event: React.TouchEvent<HTMLElement>) => {
-    endHandedTouch(event);
     handleLongPressTouchEnd(event);
+    endHandedPress(event);
     onTouchEndProp?.(event);
   };
   const handleTriggerTouchCancel = (event: React.TouchEvent<HTMLElement>) => {
-    endHandedTouch(event);
     handleLongPressTouchCancel(event);
+    endHandedPress(event);
     onTouchCancelProp?.(event);
   };
 

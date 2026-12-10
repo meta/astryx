@@ -43,6 +43,11 @@ export interface LongPressDetectorOptions {
   delayMs?: number;
   /** Movement past this distance (px, either axis) cancels the press. Defaults to 10. */
   moveCancelPx?: number;
+  /**
+   * When false, a press that fires still reports, but it claims nothing and
+   * leaves its lift to the browser. Defaults to true.
+   */
+  claimsPress?: boolean;
 }
 
 /**
@@ -140,6 +145,11 @@ export function createLongPressDetector(
   const fire = () => {
     const at = from;
     if (at == null) {
+      return;
+    }
+    if (options.claimsPress === false) {
+      cancel();
+      options.onLongPress({x: at.x, y: at.y});
       return;
     }
     liftClaimed = touchPress;

@@ -52,9 +52,9 @@ import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 // Bundlers replace `process.env.NODE_ENV` at build time. The declaration lets
 // a product without Node's types type-check this file.
 declare const process: {readonly env: {readonly NODE_ENV?: string}};
-// A failed import keeps the import pending, so the Suspense fallback, the bare
-// mark with its accessible name, stays in place: focus on it stays, and the
-// page stays mounted. The tooltip does not load again until the page reloads.
+// A failed import stays pending. The Suspense fallback, the bare mark with its
+// accessible name, then stays in place, and so does focus on it. The tooltip
+// does not load again until the page reloads.
 const LazyProgressBarMarkTooltip = lazy(async () =>
   import('./ProgressBarMarkTooltip').catch(async (error: unknown) => {
     if (process.env.NODE_ENV !== 'production') {

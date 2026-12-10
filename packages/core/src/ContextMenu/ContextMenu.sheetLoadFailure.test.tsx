@@ -86,13 +86,15 @@ it('leaves a held touch to the browser, and ends the hand-off as it lifts', asyn
   const handedClass = trigger.parentElement!.className;
   // The browser's long press: Core's own long press is off, so no sheet, and
   // the callout stays allowed until the finger lifts.
+  // It drifts 8 px on each axis: Core's long-press tolerance still counts it.
   fireEvent.touchStart(trigger, {touches: [{clientX: 5, clientY: 5}]});
+  fireEvent.touchMove(trigger, {touches: [{clientX: 13, clientY: 13}]});
   await act(async () => {
     await new Promise(resolve => setTimeout(resolve, 650));
   });
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(trigger.parentElement!.className).toBe(handedClass);
-  fireEvent.touchEnd(trigger, {changedTouches: [{clientX: 5, clientY: 5}]});
+  fireEvent.touchEnd(trigger, {changedTouches: [{clientX: 13, clientY: 13}]});
   await settle();
   expect(trigger.parentElement!.className).not.toBe(handedClass);
   // The hand-off is spent: Core takes the next right-click again.
