@@ -983,14 +983,14 @@ describe('activation key-only updates', () => {
   it('re-resolves each row once per render with inline callbacks', async () => {
     const count = 20;
     const data = createTestData(count);
-    const predicateCalls: Array<string> = [];
+    const predicateCalls: string[] = [];
     function Harness({activeKey}: {activeKey: string}) {
       // New identities every render, as the documented inline usage does.
       const plugin = useTableActivation<TestRow>({
         activeKey,
         onActivate: () => {},
         getIsItemActivatable: item => {
-          predicateCalls.push(item.id as string);
+          predicateCalls.push(item.id);
           return true;
         },
       });
