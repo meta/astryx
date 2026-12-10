@@ -513,13 +513,13 @@ export function useTouchTriggerInternal(
   useEffect(() => disarmOutsideDismiss, [disarmOutsideDismiss]);
 
   // A finger's compatibility arrival on a trigger that saw no pointer of its
-  // own: a tap moved the trigger under the finger. The trigger's own pointer,
-  // its mouse departure and a key press end it.
+  // own: a tap moved the trigger under the finger. A later pointer press, the
+  // trigger's own pointer, its mouse departure and a key press end it.
   const isFingerArrivalRef = useRef(false);
 
   // While a hover trigger is attached, the shared input stream hears
   // `pointerover` and `pointerdown` in the trigger's window. So it knows the
-  // last pointer's type. It also hears `keydown`, which ends a finger's
+  // last pointer's type. A `pointerdown` and a `keydown` end a finger's
   // arrival. A trigger that moves to another window subscribes there.
   const pointerStreamRef = useRef<{
     view: Window;
@@ -539,7 +539,9 @@ export function useTouchTriggerInternal(
       return;
     }
     const releaseOver = subscribeInput(view, 'pointerover', ignorePointer);
-    const releaseDown = subscribeInput(view, 'pointerdown', ignorePointer);
+    const releaseDown = subscribeInput(view, 'pointerdown', () => {
+      isFingerArrivalRef.current = false;
+    });
     const releaseKey = subscribeInput(view, 'keydown', event => {
       if (!event.metaKey && !event.altKey && !event.ctrlKey) {
         isFingerArrivalRef.current = false;
@@ -555,10 +557,11 @@ export function useTouchTriggerInternal(
     };
   }, [triggerRef]);
 
-  // Focus a finger press gave the trigger, with no navigation key since. A
-  // focus that script moves after a tap elsewhere is not one. The modality
-  // store can miss the press of a tap that mounted the trigger, so a finger's
-  // arrival decides on its own.
+  // Focus a finger press gave the trigger. For the trigger's own finger, no
+  // navigation key since. A finger's arrival decides on its own, because the
+  // modality store can miss the press of a tap that mounted the trigger. Any
+  // key without Ctrl, Alt or Meta ends that arrival. A focus that script
+  // moves after a tap elsewhere is not one.
   const isTouchInteraction = useCallback(
     () =>
       isFingerArrivalRef.current ||

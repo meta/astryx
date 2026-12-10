@@ -1792,6 +1792,43 @@ describe('HoverCard', () => {
       });
     });
 
+    it('opens on focus that the next tap moves in its pointerup after a tap left the trigger under the finger', async () => {
+      const onOpenChange = vi.fn();
+      render(
+        <>
+          <HoverCard
+            content={<span>Card content</span>}
+            onOpenChange={onOpenChange}
+            touchTrigger="none"
+            delay={0}>
+            Ruby Cheung
+          </HoverCard>
+          <button type="button">Composer pill</button>
+        </>,
+      );
+      const pill = screen.getByRole('button', {name: 'Composer pill'});
+      const trigger = screen.getByText('Ruby Cheung');
+      // The first tap leaves the trigger under the finger.
+      fireEvent.pointerOver(pill, {pointerType: 'touch'});
+      fireEvent.pointerDown(pill, {pointerType: 'touch'});
+      fireEvent.pointerUp(pill, {pointerType: 'touch'});
+      fireEvent.mouseOver(trigger);
+      fireEvent.mouseEnter(trigger);
+      fireEvent.focusIn(trigger);
+      fireEvent.focusOut(trigger);
+      await new Promise(resolve => setTimeout(resolve, 50));
+      expect(onOpenChange).not.toHaveBeenCalled();
+
+      // The next tap's pointerup handler moves focus to the trigger, before
+      // that tap's compatibility mouseleave.
+      fireEvent.pointerDown(pill, {pointerType: 'touch'});
+      fireEvent.pointerUp(pill, {pointerType: 'touch'});
+      fireEvent.focusIn(trigger);
+      await waitFor(() => {
+        expect(onOpenChange).toHaveBeenCalledWith(true);
+      });
+    });
+
     it('opens on keyboard focus after a tap elsewhere left the trigger under the finger', async () => {
       const onOpenChange = vi.fn();
       render(
