@@ -51,6 +51,54 @@ const VALUE_FACTORY =
 const PASS_THROUGH = /^Object\.freeze$/;
 
 /**
+ * The expression inside any parentheses, `as`, `satisfies` and type
+ * assertions.
+ * @param {ts.Expression} expression
+ * @returns {ts.Expression}
+ */
+function unwrap(expression) {
+  let inner = expression;
+  while (
+    ts.isAsExpression(inner) ||
+    ts.isSatisfiesExpression(inner) ||
+    ts.isParenthesizedExpression(inner) ||
+    ts.isTypeAssertionExpression(inner)
+  ) {
+    inner = inner.expression;
+  }
+  return inner;
+}
+
+/**
+ * Whether a class extends an error class: a base named `…Error`, or a base
+ * this reader can follow, through any files, to such a class.
+ * @param {Binding} binding the binding whose file declares the class
+ * @param {ts.ClassLikeDeclaration} classNode
+ * @param {(binding: Binding, local: string) => Binding | undefined} lookup
+ * @param {number} depth
+ * @returns {boolean}
+ */
+function extendsError(binding, classNode, lookup, depth) {
+  const heritage = classNode.heritageClauses?.find(
+    clause => clause.token === ts.SyntaxKind.ExtendsKeyword,
+  )?.types[0]?.expression;
+  if (!heritage) return false;
+  const base = unwrap(heritage);
+  if (/Error$/.test(base.getText(classNode.getSourceFile()))) return true;
+  if (!ts.isIdentifier(base) || depth > 5) return false;
+  const target = lookup(binding, base.text);
+  const node = target?.node;
+  if (!target || !node) return false;
+  const declared = ts.isVariableDeclaration(node)
+    ? node.initializer && unwrap(node.initializer)
+    : node;
+  return declared != null &&
+    (ts.isClassDeclaration(declared) || ts.isClassExpression(declared))
+    ? extendsError(target, declared, lookup, depth + 1)
+    : false;
+}
+
+/**
  * Every PascalCase value export is a component, except a name in capitals, a
  * `*Context`, an enum, a class that extends an error class, a literal (object,
  * array, string, number, template, boolean or regular expression), a `new`
@@ -83,17 +131,15 @@ function classify(name, binding, lookup, depth = 0) {
   // A chain too long to follow is judged by its name.
   if (depth > 5) return 'component';
   if (ts.isEnumDeclaration(node)) return 'value';
+  const initializer = ts.isVariableDeclaration(node)
+    ? node.initializer && unwrap(node.initializer)
+    : undefined;
   const classNode =
-    ts.isVariableDeclaration(node) &&
-    node.initializer &&
-    ts.isClassExpression(node.initializer)
-      ? node.initializer
-      : node;
+    initializer && ts.isClassExpression(initializer) ? initializer : node;
   if (ts.isClassDeclaration(classNode) || ts.isClassExpression(classNode)) {
-    const base = classNode.heritageClauses
-      ?.find(clause => clause.token === ts.SyntaxKind.ExtendsKeyword)
-      ?.types[0]?.expression.getText(classNode.getSourceFile());
-    return /Error$/.test(base ?? '') ? 'value' : 'component';
+    return extendsError(binding, classNode, lookup, depth)
+      ? 'value'
+      : 'component';
   }
   if (ts.isFunctionDeclaration(node)) return 'component';
   let init = ts.isVariableDeclaration(node)
@@ -104,14 +150,7 @@ function classify(name, binding, lookup, depth = 0) {
   // A declaration with no initializer, such as `export let Panel: FC;`, is
   // judged by its name.
   if (!init) return 'component';
-  while (
-    ts.isAsExpression(init) ||
-    ts.isSatisfiesExpression(init) ||
-    ts.isParenthesizedExpression(init) ||
-    ts.isTypeAssertionExpression(init)
-  ) {
-    init = init.expression;
-  }
+  init = unwrap(init);
   if (
     ts.isObjectLiteralExpression(init) ||
     ts.isArrayLiteralExpression(init) ||

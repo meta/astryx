@@ -310,6 +310,49 @@ describe('readPublicExports', () => {
     ).toEqual({ChipError: 'value', ChipPart: 'component'});
   });
 
+  it('counts a wrapped error class expression as a value', () => {
+    expect(
+      kinds({
+        'pkg/src/index.ts': [
+          'export const ParenError = (class extends Error {});',
+          'export const AsError = class extends Error {} as typeof Error;',
+          'export const SatisfiesError = class extends Error {} satisfies typeof Error;',
+          'export const WrappedPart = (class extends Base {});',
+        ].join('\n'),
+      }),
+    ).toEqual({
+      ParenError: 'value',
+      AsError: 'value',
+      SatisfiesError: 'value',
+      WrappedPart: 'component',
+    });
+  });
+
+  it('follows a base class to Error, across files', () => {
+    expect(
+      kinds({
+        'pkg/src/index.ts': [
+          "export * from './errors';",
+          "export * from './parse';",
+        ].join('\n'),
+        'pkg/src/errors.ts': [
+          'export class AstryxFailure extends Error {}',
+          'export class Widget extends Component {}',
+        ].join('\n'),
+        'pkg/src/parse.ts': [
+          "import {AstryxFailure, Widget} from './errors';",
+          'export class ParseFailure extends AstryxFailure {}',
+          'export class FancyWidget extends Widget {}',
+        ].join('\n'),
+      }),
+    ).toEqual({
+      AstryxFailure: 'value',
+      Widget: 'component',
+      ParseFailure: 'value',
+      FancyWidget: 'component',
+    });
+  });
+
   it('leaves out type-only exports and a module it cannot find', () => {
     expect(
       kinds({
