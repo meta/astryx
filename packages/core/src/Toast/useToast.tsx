@@ -32,10 +32,9 @@ import {sharedForReact} from '../utils/sharedForReact';
 import {sharedSequence} from '../utils/sharedRealm';
 
 /**
- * Theme's nesting context. `createSharedContext` returns the one context
- * registered under this name and version, so this is the context `Theme`
- * provides and reads, without loading `theme/Theme` and its rule generator.
- * Keep the name, version and default equal to `Theme.tsx`'s.
+ * The same registered context that `Theme` declares. It keeps `theme/Theme`
+ * and its rule generator out of this module. `useToast.themeNesting.test.ts`
+ * fails when the two declarations differ.
  */
 const ThemeNestingContext = createSharedContext(
   'ThemeNestingContext',
