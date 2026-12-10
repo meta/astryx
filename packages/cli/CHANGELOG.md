@@ -5061,6 +5061,8 @@ Thanks to everyone who contributed to this release:
 
 # 0.5.0
 
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx astryx upgrade --from <your previous version> --apply`. To run one codemod, add `--codemod <name>`.
+
 #### Breaking Changes
 
 - Banner: the collapse axis moves onto one `collapsible` prop, and content can opt out of collapsing (#5255)
@@ -5557,6 +5559,8 @@ Thanks to everyone who contributed to this release:
 
 # 0.1.7
 
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx astryx upgrade --from <your previous version> --apply`. To run one codemod, add `--codemod <name>`.
+
 #### New Features
 
 - Export the authoring factories from `@astryxdesign/core`: `createConfig` at `@astryxdesign/core/config` and `createIntegration`/`createPageTemplate`/`createBlockTemplate`/`createComponentDoc`/`createFunctionDoc`/`createDoc` at `@astryxdesign/core/authoring`. Authoring a config or integration no longer requires depending on the CLI. Existing `@astryxdesign/cli/*` imports keep working via re-export.
@@ -5934,6 +5938,8 @@ Thanks to everyone who contributed to this release:
 
 # 0.0.15
 
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx astryx upgrade --from <your previous version> --apply`. To run one codemod, add `--codemod <name>`.
+
 #### Breaking Changes
 
 - **New `astryx upgrade` codemods** — This release ships codemods for the DatePicker→Input rename (`rename-date-picker-to-input`), Stack `element`→`as` (`rename-stack-element-to-as`), Chat `isStreaming`→`isStopShown` (`rename-isStreaming-to-isStopShown`), imperative `ref`→`handleRef` (`rename-imperative-ref-to-handleRef`), the menu/selector `children`→`endContent` move (`migrate-item-children-to-endcontent`), and the selector function-children→`renderOption` move (`migrate-selector-children-to-render-option`). The bare-name migration (`drop-xds-prefix-imports`) and the theme `migrate-theme-selectors-to-data-attrs` codemod ship as optional, run them explicitly. (#2879, #2957)
@@ -6013,6 +6019,8 @@ Thanks to everyone who contributed to this release:
 
 # 0.0.13
 
+> **Correction:** `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx astryx upgrade --from <your previous version> --apply`. To run one codemod, add `--codemod <name>`.
+
 #### Codemods
 
 - `toolbar-density-to-size` — Migrate Toolbar `density` prop to `size` (#1448)
@@ -6047,6 +6055,8 @@ npx astryx upgrade --apply --to 0.0.13
 
 # 0.0.12
 
+> **Correction:** `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx astryx upgrade --from <your previous version> --apply`. To run one codemod, add `--codemod <name>`.
+
 #### Codemods
 
 - `add-is-icon-only` — Add `isIconOnly` to icon-only Button and ToggleButton usages (#1257)
@@ -6061,6 +6071,8 @@ npx astryx upgrade --apply --to 0.0.12
 
 # 0.0.10
 
+> **Correction:** `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx astryx upgrade --from <your previous version> --apply`. To run one codemod, add `--codemod <name>`.
+
 #### Codemods
 
 - `remove-size-props` — Remove `size` prop from StatusDot and ProgressBar (#966)
@@ -6074,6 +6086,8 @@ npx astryx upgrade --apply --to 0.0.10
 ---
 
 # 0.0.8
+
+> **Correction:** `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx astryx upgrade --from <your previous version> --apply`. To run one codemod, add `--codemod <name>`.
 
 #### New Features
 
@@ -6095,6 +6109,8 @@ npx astryx upgrade --apply --to 0.0.8
 
 # 0.0.7
 
+> **Correction:** `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx astryx upgrade --from <your previous version> --apply`. To run one codemod, add `--codemod <name>`.
+
 #### Codemods
 
 - `rename-banner-variant-to-container` — Banner `variant` → `container` (#814)
@@ -6108,6 +6124,8 @@ npx astryx upgrade --apply --to 0.0.7
 ---
 
 # 0.0.6
+
+> **Correction:** `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx astryx upgrade --from <your previous version> --apply`. To run one codemod, add `--codemod <name>`.
 
 #### Codemods
 
@@ -6127,6 +6145,8 @@ npx astryx upgrade --apply --to 0.0.6
 ---
 
 # 0.0.5
+
+> **Correction:** `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install 0.0.6 or later, run `npx astryx upgrade --from <your previous version> --apply`.
 
 #### New Features
 
@@ -6162,6 +6182,8 @@ npx astryx upgrade --apply --to 0.0.6
 ---
 
 # 0.0.2
+
+> **Correction:** `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx astryx upgrade --from <your previous version> --apply`. To run one codemod, add `--codemod <name>`.
 
 #### New Features
 
