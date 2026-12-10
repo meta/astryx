@@ -171,7 +171,7 @@ function readChangeValue(
   mask: string,
   inputType: string | undefined,
   caret: number | null,
-): {raw: string; caretCount: number} {
+): {raw: string; caretCount: number; insertedText: string} {
   // The caret marks the end of the edit. Bounding both ends by it keeps an
   // edit next to an equal character at the caret, not at the end of the run.
   const delta = nextDisplay.length - previousDisplay.length;
@@ -239,7 +239,11 @@ function readChangeValue(
     inserted +
     previousRaw.slice(end)
   ).slice(0, capacity);
-  return {raw, caretCount: Math.min(start + inserted.length, raw.length)};
+  return {
+    raw,
+    caretCount: Math.min(start + inserted.length, raw.length),
+    insertedText,
+  };
 }
 
 /**
@@ -320,7 +324,7 @@ export function applyMaskedEdit(
   const nextDisplay = input.value;
   const previousDisplay = formatMaskedValue(previousRaw, mask);
   const caret = input.selectionStart;
-  const {raw, caretCount} = readChangeValue(
+  const {raw, caretCount, insertedText} = readChangeValue(
     nextDisplay,
     previousDisplay,
     previousRaw,
@@ -330,8 +334,10 @@ export function applyMaskedEdit(
   );
   const display = formatMaskedValue(raw, mask);
   input.value = display;
+  // Cross a deleted separator run only when the edit inserted nothing; an
+  // edit that retyped a digit over a selection keeps the caret at the edit.
   const literals =
-    raw === previousRaw
+    raw === previousRaw && insertedText.length === 0
       ? removedLiteralRange(nextDisplay, previousDisplay, mask, caret)
       : null;
   let position = displayIndexForRawCount(caretCount, mask);

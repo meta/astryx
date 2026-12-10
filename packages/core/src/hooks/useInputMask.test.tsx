@@ -297,6 +297,22 @@ describe('useInputMask', () => {
     expect(event.target.selectionStart).toBe(2);
   });
 
+  it('keeps the caret after a digit retyped over a selected separator', () => {
+    const onChange = vi.fn();
+    const {result} = renderHook(() =>
+      useInputMask({mask: PHONE, value: '555123', onChange}),
+    );
+
+    // The selection held ') 1'; typing '1' over it leaves the browser text
+    // '(555123' with the same raw value, and the caret stays after the digit.
+    const event = changeEvent('(555123', 5, 'insertText');
+    act(() => result.current.inputProps.onChange(event.target.value, event));
+
+    expect(onChange).toHaveBeenCalledWith('555123', event);
+    expect(event.target.value).toBe('(555) 123');
+    expect(event.target.selectionStart).toBe(7);
+  });
+
   it('keeps the digits and moves the caret before a separator that Backspace removes', () => {
     const onChange = vi.fn();
     const {result} = renderHook(() =>
