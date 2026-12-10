@@ -69,7 +69,10 @@ import {
   PathSafetyError,
 } from '../../../foundation/fs/path-safety.mjs';
 import {createFileProtectionResolver} from '../../../foundation/fs/file-protection.mjs';
-import {withoutProtected} from '../../../assets/codemods/runner.mjs';
+import {
+  logUpToDate,
+  withoutProtected,
+} from '../../../assets/codemods/runner.mjs';
 import {compareText} from '../../../foundation/text/compare-text.mjs';
 
 /**
@@ -738,6 +741,8 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
       coversTarget: !cliBehindCore,
       outcomes: initialOutcomes.outcomes,
       optionalCommand,
+      // Integration codemods run later, and the run can still abort.
+      reportsUpToDate: false,
     },
   );
   const coreResult =
@@ -1368,6 +1373,27 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
   }
 
   const registryOk = receipt.registryCompositions?.ok ?? true;
+  const compositions = receipt.registryCompositions;
+  const compositionsChanged =
+    (compositions?.wouldUpdate ?? 0) +
+      (compositions?.wouldMerge ?? 0) +
+      (compositions?.wouldRefreshReceipt ?? 0) +
+      (compositions?.receiptsRefreshed ?? 0) >
+    0;
+  // Nothing was written, every source was read, and nothing was left to do.
+  if (
+    receipt.modifiedFiles.length === 0 &&
+    sourcePathFound &&
+    registryOk &&
+    !compositionsChanged &&
+    protectedFiles.length === 0 &&
+    declinedCandidates.length === 0 &&
+    finalOutcomes.length === 0 &&
+    !cliBehindCore
+  ) {
+    logUpToDate({silent: logger.silent});
+  }
+
   if (cliBehindCore) logCliBehindCore(cliBehindCore, targetVersion);
   const done = cliBehindCore
     ? 'Upgrade incomplete'

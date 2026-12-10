@@ -496,6 +496,18 @@ async function runProjectCodemod(
   };
 }
 
+/** The line a run prints when its codemods changed and found nothing. */
+export const UP_TO_DATE =
+  'No changes needed — your code is already up to date!';
+
+/**
+ * Print the up-to-date line, unless the run is silent.
+ * @param {{silent?: boolean}} [options]
+ */
+export function logUpToDate({silent = false} = {}) {
+  if (!silent) p.log.success(UP_TO_DATE);
+}
+
 /**
  * Run codemods against source files.
  *
@@ -511,6 +523,7 @@ async function runProjectCodemod(
  * @param {boolean} [options.coversTarget] - False when these codemods stop before the installed target (the CLI is older than Core), so a run with no changes does not say the code is up to date. Default true.
  * @param {unknown[]} [options.outcomes] - Findings the transforms reported instead of changing a file (manual migrations, files to regenerate), filled while the run goes. A run with any does not say the code is up to date; the caller lists them.
  * @param {(name: string) => string} [options.optionalCommand] - The command that runs one skipped optional codemod. The summary prints it below that codemod; without it, the summary names the codemod only.
+ * @param {boolean} [options.reportsUpToDate] - False when the caller runs more codemods after these, or can still abort; the caller then says the code is up to date itself. Default true.
  * @returns {Promise<{totalFilesChanged: number, totalTransformsApplied: number, totalValidationBlocked: number, changedFiles: string[], writtenFiles: string[], stagedContents: Map<string, string>, protectedFiles: import('../../authoring/codemod/type').CodemodRunResult['protectedFiles'], declinedCandidates: NonNullable<import('../../authoring/codemod/type').CodemodRunResult['declinedCandidates']>, errors: Array<{file: string, codemod: string, error: string}>, skippedOptional: Array<{name: string, meta: {title: string, description?: string, fileExtensions?: string[], codemodType?: string, mentions?: string[]}, version: string}>} | {ok: false, reason: string, resolvedPath: string}>}
  */
 export async function runCodemods(
@@ -526,6 +539,7 @@ export async function runCodemods(
     coversTarget = true,
     outcomes,
     optionalCommand,
+    reportsUpToDate = true,
   },
 ) {
   // No-op stub object so silent mode skips log output entirely without
@@ -752,8 +766,8 @@ export async function runCodemods(
   ) {
     // Codemods that stop before the installed target cannot vouch for the
     // code; the caller says what is missing.
-    if (coversTarget && !(outcomes && outcomes.length > 0)) {
-      log.success('No changes needed — your code is already up to date!');
+    if (reportsUpToDate && coversTarget && !(outcomes && outcomes.length > 0)) {
+      log.success(UP_TO_DATE);
     }
   } else if (apply && (protectedFiles.length > 0 || pendingRegeneration)) {
     log.warn(
