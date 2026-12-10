@@ -29,7 +29,7 @@ export const docs = {
     },
     {
       name: 'options',
-      type: 'SnapDragOptions',
+      type: 'DragToSnapPointsOptions',
       description:
         'The snap points and drag behavior: the `options.*` fields below.',
       required: true,
