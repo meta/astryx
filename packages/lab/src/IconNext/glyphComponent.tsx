@@ -92,8 +92,8 @@ function buildDrawing(
   {set, variant, sizePx, axisValues}: GlyphRenderRequest,
 ): GlyphDrawing {
   const props: Record<string, unknown> = {variant, size: sizePx};
-  // Only the set's axes and the glyph's own axes reach the renderer, so an
-  // axis named like a render option (size, title) cannot change the render.
+  // Only the set's axes and the glyph's own axes reach the renderer. An axis
+  // named like a render option (size, title) cannot change the render.
   const declared = new Set([
     ...Object.keys(set.axes),
     ...(isRecord(glyph.axes) ? Object.keys(glyph.axes) : []),
