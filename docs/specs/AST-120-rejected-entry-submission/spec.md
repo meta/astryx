@@ -317,7 +317,7 @@ option can be added later without a breaking change.
 ### DEC-5 — A caller error status with a message wins on every member
 
 **Reference:** `spec:AST-120/DEC-5`
-**Decider:** pending
+**Decider:** `nynexman4464`, `2026-12-09`
 
 The app owns its wording, and `onEntryErrorChange` gives it each rejection's
 kind, so a caller `error` message is the message all four members show. The
