@@ -200,7 +200,7 @@ export const docs = {
       name: 'presentation',
       type: "'popover' | 'bottom-sheet' | 'adaptive'",
       description:
-        "Presentation surface for data-driven items. 'popover' stays anchored, 'bottom-sheet' always renders the actions in a modal BottomSheet, and 'adaptive' uses a BottomSheet on compact coarse-pointer layouts while remaining anchored elsewhere. Compound children currently support popover only. Omitted, the menu is anchored, and under a finger or a pen, on every device, its trigger opens as it is pressed (inside a scroll view, after the 150 ms content-touch delay), and the opening finger picks after moving 10 px. Pass 'popover' to keep the pointer behavior on every device, a 500 ms hold included.",
+        "Presentation surface for data-driven items. 'popover' stays anchored, 'bottom-sheet' always renders the actions in a modal BottomSheet, and 'adaptive' uses a BottomSheet on a compact touch screen: a coarse primary pointer, and a viewport narrower than the theme `md` breakpoint (768px by default) or shorter than 500px, and stays anchored elsewhere. Compound children currently support popover only. Omitted, the menu is anchored, and under a finger or a pen, on every device, its trigger opens as it is pressed (inside a scroll view, after the 150 ms content-touch delay), and the opening finger picks after moving 10 px. Pass 'popover' to keep the pointer behavior on every device, a 500 ms hold included.",
     },
     {
       name: 'isMenuOpen',
@@ -349,7 +349,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Choose presentation explicitly in product code. A compact, coarse-pointer, hover-free media query is one useful policy, but DropdownMenu does not impose a universal device breakpoint.',
+          'Choose presentation explicitly in product code. `adaptive` applies one fixed rule: it uses a BottomSheet on a compact touch screen, which has a coarse primary pointer and a viewport narrower than the theme `md` breakpoint (768px by default) or shorter than 500px. For another device policy, choose popover or bottom-sheet yourself.',
       },
       {
         guidance: true,
@@ -426,7 +426,7 @@ export const docsZh = {
       {
         guidance: true,
         description:
-          '在产品代码中明确选择 presentation。紧凑、粗指针、无悬停的媒体查询是一种可用的策略，但 DropdownMenu 不强制统一的设备断点。',
+          '在产品代码中明确选择 presentation。`adaptive` 采用一条固定规则：在紧凑触控屏上使用 BottomSheet，即主指针为粗略指针，且视口宽度小于主题的 `md` 断点（默认 768px）或高度小于 500px。如需其他设备策略，请自行选择 popover 或 bottom-sheet。',
       },
       {
         guidance: true,
@@ -491,7 +491,7 @@ export const docsDense = {
       {
         guidance: true,
         description:
-          'Choose presentation explicitly in product code. A compact, coarse-pointer, hover-free media query is one useful policy, but DropdownMenu does not impose a universal device breakpoint.',
+          'Choose presentation explicitly in product code. `adaptive` applies one fixed rule: it uses a BottomSheet on a compact touch screen, which has a coarse primary pointer and a viewport narrower than the theme `md` breakpoint (768px by default) or shorter than 500px. For another device policy, choose popover or bottom-sheet yourself.',
       },
       {
         guidance: true,
