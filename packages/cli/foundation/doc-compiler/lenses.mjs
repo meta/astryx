@@ -13,6 +13,7 @@
  *   loads, merges, overlays, keys, or resolves a reference itself.
  */
 
+import {imagesAsText, imagesForSite} from '../discovery/doc-images.mjs';
 import {
   buildDocsIndexData,
   withSourceTitle,
@@ -42,11 +43,18 @@ export function readerSections(node) {
 }
 
 /**
+ * How a read shows images: `images` keeps them, with site paths; without it
+ * each image reads as its text.
+ * @typedef {{images?: boolean}} ImageRead
+ */
+
+/**
  * `docs.detail`: the whole topic, with every token reference inlined.
  * @param {import('./compile.mjs').CompiledReferenceNode} node a linked node
+ * @param {ImageRead} [read]
  * @returns {any}
  */
-export function detailView(node) {
+export function detailView(node, read = {}) {
   if (node.stage !== 'linked') {
     throw new Error(
       `"${node.id}" must be linked before its whole doc is read.`,
@@ -55,7 +63,7 @@ export function detailView(node) {
   // Assigning `sections` keeps it where the authored doc put it.
   const view = structuredClone({...node.doc, sections: []});
   view.sections = node.doc.sections.map((/** @type {any} */ section) =>
-    sectionView(node, section),
+    sectionView(node, section, read),
   );
   return view;
 }
@@ -76,11 +84,14 @@ export function indexView(node) {
  * section's content takes the token reference's place; the section takes the
  * preview type of the last reference that has one, unless it has its own. A
  * reference block becomes the content it includes (see referenceView).
+ * Images, the section's own and those a token reference includes, read as
+ * their text unless `read.images` asks for them.
  * @param {import('./compile.mjs').CompiledReferenceNode} node
  * @param {any} section a linked section of `node`
+ * @param {ImageRead} [read]
  * @returns {any}
  */
-export function sectionView(node, section) {
+export function sectionView(node, section, read = {}) {
   /** @type {any[]} */
   const content = [];
   /** @type {string | null} */
@@ -129,7 +140,7 @@ export function sectionView(node, section) {
       ? {...section, content: []}
       : {...section, previewType, content: []},
   );
-  view.content = content;
+  view.content = read.images ? imagesForSite(content) : imagesAsText(content);
   return withSourceTitle(view, authoredTitle(node, section));
 }
 

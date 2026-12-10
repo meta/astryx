@@ -19,6 +19,7 @@
  *   every read and every doctor check.
  */
 
+import {isImageItem} from '../discovery/doc-images.mjs';
 import {renderCommandTokens} from './doc-syntax.mjs';
 import {docPackageManager, docProjectDir} from '../env/package-manager.mjs';
 import {coreMatchedAdd, releaseSpec} from '../release/notices.mjs';
@@ -381,8 +382,25 @@ export async function linkBlocks(blocks, resolve, at = {}, include) {
       case 'heading':
         content.push({...block, text: await linkText(block.text)});
         break;
-      case 'list':
-        content.push({...block, items: await linkAll(block.items ?? [])});
+      case 'list': {
+        // An item that carries an image links its text; its alt is plain text.
+        const items = [];
+        for (const item of block.items ?? []) {
+          items.push(
+            isImageItem(item)
+              ? {...item, text: await linkText(item.text)}
+              : await linkText(item),
+          );
+        }
+        content.push({...block, items});
+        break;
+      }
+      case 'image':
+        content.push(
+          block.caption != null
+            ? {...block, caption: await linkText(block.caption)}
+            : block,
+        );
         break;
       case 'table': {
         const rows = [];

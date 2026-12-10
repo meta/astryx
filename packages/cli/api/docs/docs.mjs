@@ -82,7 +82,7 @@ const DETAILS = ['brief', 'compact', 'full'];
  * How far a docs-tree read goes, from the options: `depth` levels below the
  * node, or every level for `'all'`, and `detail` for each doc below it (brief
  * by default). `detail` alone reads one level down. Neither: the plain read.
- * @param {import('./docs.type.mjs').DocsOptions} options
+ * @param {import('./docs.type.mjs').DocsOptions & {images?: boolean}} options
  * @returns {import('./node/node.mjs').DepthRead | undefined}
  */
 function depthRead(options) {
@@ -110,9 +110,35 @@ function depthRead(options) {
     depth: depth === 'all' ? Infinity : (depth ?? 1),
     detail: /** @type {'brief' | 'compact' | 'full'} */ (detail ?? 'brief'),
     lang: options.lang || (options.dense ? 'dense' : options.zh ? 'zh' : null),
+    images: options.images === true,
   };
 }
 
+/**
+ * A read without `images`, or with `images: false`: every image reads as its
+ * text, so the response types are the released ones.
+ * @overload
+ * @param {string} [topic]
+ * @param {string} [section]
+ * @param {import('./docs.type.mjs').DocsOptions & {images?: false}} [options]
+ * @returns {Promise<import('./docs.type.mjs').DocsResponse>}
+ */
+/**
+ * A read with `images: true`: sections keep their images, with site paths.
+ * @overload
+ * @param {string | undefined} topic
+ * @param {string | undefined} section
+ * @param {import('./docs.type.mjs').DocsOptions & {images: true}} options
+ * @returns {Promise<import('./docs.type.mjs').DocsResponseWithImages>}
+ */
+/**
+ * A read whose `images` is known only when it runs.
+ * @overload
+ * @param {string | undefined} topic
+ * @param {string | undefined} section
+ * @param {import('./docs.type.mjs').DocsOptions & {images?: boolean}} options
+ * @returns {Promise<import('./docs.type.mjs').DocsResponse | import('./docs.type.mjs').DocsResponseWithImages>}
+ */
 /**
  * @param {string} [topic]
  * @param {string} [section]
@@ -128,15 +154,12 @@ function depthRead(options) {
  *   namespace to read; a doc with nothing below it reads the same at any depth
  * @param {'brief' | 'compact' | 'full'} [options.detail] how much of each doc
  *   below the named one a depth read returns (brief by default)
+ * @param {boolean} [options.images] keep each image in a section, with site
+ *   paths, instead of reading it as its text
  * @param {string} [options.cwd]
  * @returns {Promise<
- *   import('./docs.type.mjs').DocsListResponse |
- *   import('./docs.type.mjs').DocsIndexResponse |
- *   import('./docs.type.mjs').DocsDetailResponse |
- *   import('./docs.type.mjs').DocsDetailSectionResponse |
- *   import('./docs.type.mjs').DocsNodeResponse |
- *   import('./docs.type.mjs').DocsSkillsResponse |
- *   import('./docs.type.mjs').DocsSkillResponse
+ *   import('./docs.type.mjs').DocsResponse |
+ *   import('./docs.type.mjs').DocsResponseWithImages
  * >}
  */
 export async function docs(topic, section, options = {}) {

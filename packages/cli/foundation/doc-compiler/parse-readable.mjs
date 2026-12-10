@@ -11,14 +11,22 @@
  */
 
 import {parseDoc} from '../../authoring/doctypes/parse.mjs';
+import {parseCliReference} from '../../authoring/doctypes/reference/parse.mjs';
+import {parseCliLegacyDoc} from '../../authoring/doctypes/legacy.mjs';
 import {keptParse, storedParse} from './stored-docs.mjs';
+import {
+  IMAGE_IN_INTEGRATION_DOC,
+  docHasImages,
+} from '../discovery/doc-images.mjs';
 
 /**
  * @param {unknown} input
  * @param {string} [label]
+ * @param {{cli?: boolean}} [options] `cli`: the doc is one the CLI ships, so a
+ *   reference doc's sections may hold images, stamped or not
  * @returns {any}
  */
-export function parseReadableDoc(input, label = 'doc') {
+export function parseReadableDoc(input, label = 'doc', {cli = false} = {}) {
   const type =
     input && typeof input === 'object' && 'type' in input
       ? /** @type {{type?: unknown}} */ (input).type
@@ -29,5 +37,29 @@ export function parseReadableDoc(input, label = 'doc') {
   // A doc Astryx ships was parsed at publish (scripts/generate-stored-docs.mjs):
   // its stored parse is what parsing it gives. Another stored doc's parse is
   // kept for the user once it is made.
-  return storedParse(input) ?? keptParse(input, () => parseDoc(input, label));
+  const parse =
+    cli && type === 'generic'
+      ? () => parseCliReference(input, label)
+      : cli && type === undefined
+        ? () => parseCliLegacyDoc(input, label)
+        : () => parseOutsideCli(input, label);
+  return storedParse(input) ?? keptParse(input, parse);
+}
+
+/**
+ * parseDoc, naming why a doc outside the CLI fails when it authors an image,
+ * instead of the schema's message about an unknown block.
+ * @param {unknown} input
+ * @param {string} label
+ * @returns {any}
+ */
+function parseOutsideCli(input, label) {
+  try {
+    return parseDoc(input, label);
+  } catch (error) {
+    if (docHasImages(input)) {
+      throw new Error(`${label}: ${IMAGE_IN_INTEGRATION_DOC}`, {cause: error});
+    }
+    throw error;
+  }
 }

@@ -22,13 +22,40 @@ import {formatZodError} from '../_shared/errors.mjs';
  * @returns {ComponentDoc | HookDoc | ReferenceDoc}
  */
 export function parseLegacyDoc(input, label = 'doc') {
+  return /** @type {ComponentDoc | HookDoc | ReferenceDoc} */ (
+    parseLegacyWith(docSchemas().LegacyDocSchema, input, label)
+  );
+}
+
+/**
+ * Validate an unstamped doc the CLI ships, whose reference sections may hold
+ * images. Not exported from `@astryxdesign/cli/authoring`: an integration's
+ * docs author no images.
+ *
+ * @param {unknown} input
+ * @param {string} [label]
+ * @returns {ComponentDoc | HookDoc | import('./reference/cli-doc.js').CliReferenceDoc}
+ */
+export function parseCliLegacyDoc(input, label = 'doc') {
+  return /** @type {any} */ (
+    parseLegacyWith(docSchemas().CliLegacyDocSchema, input, label)
+  );
+}
+
+/**
+ * @param {import('zod').ZodType} schema
+ * @param {unknown} input
+ * @param {string} label
+ * @returns {unknown}
+ */
+function parseLegacyWith(schema, input, label) {
   const kinds = docSchemas().DocExampleKindsSchema.safeParse(input);
   if (!kinds.success) {
     throw new Error(formatZodError(label, kinds.error));
   }
-  const result = docSchemas().LegacyDocSchema.safeParse(input);
+  const result = /** @type {any} */ (schema).safeParse(input);
   if (!result.success) {
     throw new Error(formatZodError(label, result.error));
   }
-  return /** @type {ComponentDoc | HookDoc | ReferenceDoc} */ (result.data);
+  return result.data;
 }

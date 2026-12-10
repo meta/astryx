@@ -14,20 +14,20 @@ export const doc = {
   namespace: 'cli/api',
   displayName: 'docs()',
   summary:
-    'Read the reference docs: list every topic, one topic\'s sections, one section, or a whole topic.',
+    "Read the reference docs: list every topic, one topic's sections, one section, or a whole topic.",
   description:
     'No topic lists every reference-doc topic; a topic returns its whole ' +
     'ReferenceDoc, and `index: true` returns its section index (each ' +
-    'section\'s key, title, and summary); a topic plus a section returns ' +
+    "section's key, title, and summary); a topic plus a section returns " +
     'that one section. Token-ref blocks are ' +
-    'inlined in every read, and so is a section\'s reference block: the doc it ' +
-    'includes, then the command that opens that doc. The topic set is the CLI\'s own docs plus the ' +
-    'ones the project\'s configured integrations contribute, including any ' +
+    "inlined in every read, and so is a section's reference block: the doc it " +
+    "includes, then the command that opens that doc. The topic set is the CLI's own docs plus the " +
+    "ones the project's configured integrations contribute, including any " +
     'topic an integration replaces or extends, so it depends on the cwd. ' +
     'A route opens a node of the docs tree instead: a namespace such as ' +
     '`cli/api` returns its children one level down (`depth` reads as many ' +
     'levels as asked, and `detail` how much of each doc below), a typed doc such as ' +
-    "`cli/api/functions/search` returns its content, and a guide the tree " +
+    '`cli/api/functions/search` returns its content, and a guide the tree ' +
     'places (`authoring/quick-start`) reads like any topic. ' +
     'Every read but the list carries `links`, the commands that move from it: ' +
     '`up` to the level it sits in, `previous` and `next` to its neighbors, and, ' +
@@ -101,6 +101,12 @@ export const doc = {
       type: "'brief' | 'compact' | 'full'",
       description:
         "How much of each doc below the named one a depth read returns: brief (the default) is its identity; compact and full add its text (a guide's sections, a namespace's or typed doc's content). Given alone, it reads one level down. The topic list names each doc below a namespace by its identity whatever the detail.",
+    },
+    {
+      name: 'options.images',
+      type: 'boolean',
+      description:
+        "Keep the images in a section of a doc the CLI ships: an image block as {type: 'image', src, alt or decorative, caption?, darkSrc?}, and a do or dont item that carries a picture as {text, image}, each src and darkSrc a path the Astryx docsite serves (/docs-images/...). Without it, or with false, each image reads as its text (an Image: <alt> line, or an item's text then (Image: <alt>)), so the released response types are unchanged; with true, the topic, section, and node responses use their WithImages types. A depth read passes it to every guide below the node.",
     },
     {
       name: 'options.cwd',
@@ -180,7 +186,10 @@ export const doc = {
       label: 'A namespace and everything below it, in full',
       code: "await docs('authoring', undefined, {depth: 'all', detail: 'full'});",
     },
-    {label: 'One API function', code: "await docs('cli/api/functions/search');"},
+    {
+      label: 'One API function',
+      code: "await docs('cli/api/functions/search');",
+    },
     {
       label: 'A whole guide from the docs tree',
       code: "await docs('authoring/quick-start');",

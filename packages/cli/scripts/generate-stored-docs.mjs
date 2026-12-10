@@ -221,7 +221,9 @@ export async function storedDocsText() {
       if (!data[name] || typeof data[name] !== 'object') continue;
       let parsed;
       try {
-        parsed = parseReadableDoc(structuredClone(data[name]), file);
+        parsed = parseReadableDoc(structuredClone(data[name]), file, {
+          cli: true,
+        });
       } catch {
         // Parsed at run time, so it fails as it always did.
         continue;

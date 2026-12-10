@@ -18,6 +18,7 @@ import {z} from 'zod';
 /** @typedef {import('./reference/type.js').GraphContentBlock} GraphContentBlock */
 /** @typedef {import('./reference/type.js').ReferenceSection} ReferenceSection */
 /** @typedef {import('./reference/type.js').ReferenceDoc} ReferenceDoc */
+/** @typedef {import('./reference/cli-doc.js').CliReferenceSection} CliReferenceSection */
 /** @typedef {import('./component/type.js').SingleComponentDoc} SingleComponentDoc */
 /** @typedef {import('./base/type.js').ComponentPropDoc} ComponentPropDoc */
 /** @typedef {import('./base/type.js').ExampleKind} ExampleKind */
@@ -238,31 +239,135 @@ function buildDocSchemas() {
    * >} _SectionContentBlockDriftLock
    */
 
-  const ReferenceSectionSchema = z
-    .object({
-      id: nonEmptyString.optional(),
-      title: nonEmptyString,
-      category: z.string().optional(),
-      content: z.array(SectionContentBlockSchema),
-      // Where an extension adds this section to the topic it extends: before
-      // or after the section with this key. Ignored on any other section.
-      before: nonEmptyString.optional(),
-      after: nonEmptyString.optional(),
-      previewType: z
-        .enum([
-          'swatch',
-          'shadow-box',
-          'radius-box',
-          'spacing-bar',
-          'size-bar',
-          'border-line',
-          'duration-bar',
-          'easing-curve',
-          'font-sample',
-        ])
-        .optional(),
-    })
-    .strict();
+  /**
+   * A section whose blocks `contentSchema` checks.
+   * @template {z.ZodType} T
+   * @param {T} contentSchema
+   */
+  const referenceSection = contentSchema =>
+    z
+      .object({
+        id: nonEmptyString.optional(),
+        title: nonEmptyString,
+        category: z.string().optional(),
+        content: z.array(contentSchema),
+        // Where an extension adds this section to the topic it extends: before
+        // or after the section with this key. Ignored on any other section.
+        before: nonEmptyString.optional(),
+        after: nonEmptyString.optional(),
+        previewType: z
+          .enum([
+            'swatch',
+            'shadow-box',
+            'radius-box',
+            'spacing-bar',
+            'size-bar',
+            'border-line',
+            'duration-bar',
+            'easing-curve',
+            'font-sample',
+          ])
+          .optional(),
+      })
+      .strict();
+
+  const ReferenceSectionSchema = referenceSection(SectionContentBlockSchema);
+
+  /**
+   * The file and text alternative of a picture in a doc the CLI ships. The
+   * path, extension, and doc-name rules are checked where the doc is read
+   * (`problemsInTopic`), which knows the doc's name.
+   */
+  const imageSourceFields = {
+    src: nonEmptyString,
+    darkSrc: nonEmptyString.optional(),
+  };
+  const ImageSourceSchema = z.union([
+    z
+      .object({
+        ...imageSourceFields,
+        alt: nonEmptyString,
+        decorative: z.never().optional(),
+      })
+      .strict(),
+    z
+      .object({
+        ...imageSourceFields,
+        decorative: z.literal(true),
+        alt: z.never().optional(),
+      })
+      .strict(),
+  ]);
+  const ImageBlockSchema = z.union([
+    z
+      .object({
+        type: z.literal('image'),
+        caption: nonEmptyString.optional(),
+        ...imageSourceFields,
+        alt: nonEmptyString,
+        decorative: z.never().optional(),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('image'),
+        caption: nonEmptyString.optional(),
+        ...imageSourceFields,
+        decorative: z.literal(true),
+        alt: z.never().optional(),
+      })
+      .strict(),
+  ]);
+  const CliListBlockSchema = z.union([
+    z
+      .object({
+        type: z.literal('list'),
+        style: z.enum(['ordered', 'unordered']),
+        items: z.array(nonEmptyString).min(1),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('list'),
+        style: z.enum(['do', 'dont']),
+        items: z
+          .array(
+            z.union([
+              nonEmptyString,
+              z
+                .object({text: nonEmptyString, image: ImageSourceSchema})
+                .strict(),
+            ]),
+          )
+          .min(1),
+      })
+      .strict(),
+  ]);
+
+  /** A section block of a doc the CLI ships: the section blocks, and images. */
+  const CliSectionContentBlockSchema = z.union([
+    ProseBlockSchema,
+    HeadingBlockSchema,
+    CodeBlockSchema,
+    TableBlockSchema,
+    CliListBlockSchema,
+    TokenReferenceBlockSchema,
+    ReferenceBlockSchema,
+    ImageBlockSchema,
+  ]);
+
+  /**
+   * @typedef {import('../_shared/contract.js').Expect<
+   *   import('../_shared/contract.js').MutuallyAssignable<
+   *     z.infer<typeof CliSectionContentBlockSchema>,
+   *     CliReferenceSection['content'][number]
+   *   >
+   * >} _CliSectionContentBlockDriftLock
+   */
+
+  const CliReferenceSectionSchema = referenceSection(
+    CliSectionContentBlockSchema,
+  );
 
   const PropSchema = z
     .object({
@@ -484,49 +589,60 @@ function buildDocSchemas() {
    * shipped v0.3.0 factory-removal codemod. When present, all rich fields and
    * semantic blocks are validated.
    */
-  const GenericDocKindSchema = z
-    .object({
-      ...BaseDocFields,
-      type: z.literal('generic'),
-      title: nonEmptyString.optional(),
-      // Search terms the title and sections do not use; `astryx search` matches
-      // them as keywords of the whole topic (ReferenceDoc `keywords`).
-      keywords: z.array(z.string()).optional(),
-      sections: z.array(ReferenceSectionSchema).min(1).optional(),
-      replaces: nonEmptyString.optional(),
-      extends: nonEmptyString.optional(),
-      tokenCategory: z.string().optional(),
-      // The skill's own rules are checked where skills are gathered
-      // (authoring/doctypes/reference/skill.mjs), so a skill that breaks one
-      // is left out while the doc still loads; any value is accepted here,
-      // and skillProblem reports a wrong shape.
-      skill: /** @type {z.ZodType<{name: string, description: string}>} */ (
-        z.custom(() => true)
-      ).optional(),
-      searchable: z.literal(true).optional(),
-    })
-    .passthrough()
-    .superRefine((doc, context) => {
-      if (doc.replaces != null && doc.extends != null) {
-        context.addIssue({
-          code: 'custom',
-          path: ['extends'],
-          message: 'declares both `replaces` and `extends`; choose one',
-        });
-      }
-      const sectionIds = new Set();
-      doc.sections?.forEach((section, index) => {
-        if (section.id == null) return;
-        if (sectionIds.has(section.id)) {
+  /**
+   * A stamped generic doc whose sections `sectionSchema` checks.
+   * @template {z.ZodType<{id?: string}>} T
+   * @param {T} sectionSchema
+   */
+  const genericDocKind = sectionSchema =>
+    z
+      .object({
+        ...BaseDocFields,
+        type: z.literal('generic'),
+        title: nonEmptyString.optional(),
+        // Search terms the title and sections do not use; `astryx search` matches
+        // them as keywords of the whole topic (ReferenceDoc `keywords`).
+        keywords: z.array(z.string()).optional(),
+        sections: z.array(sectionSchema).min(1).optional(),
+        replaces: nonEmptyString.optional(),
+        extends: nonEmptyString.optional(),
+        tokenCategory: z.string().optional(),
+        // The skill's own rules are checked where skills are gathered
+        // (authoring/doctypes/reference/skill.mjs), so a skill that breaks one
+        // is left out while the doc still loads; any value is accepted here,
+        // and skillProblem reports a wrong shape.
+        skill: /** @type {z.ZodType<{name: string, description: string}>} */ (
+          z.custom(() => true)
+        ).optional(),
+        searchable: z.literal(true).optional(),
+      })
+      .passthrough()
+      .superRefine((doc, context) => {
+        if (doc.replaces != null && doc.extends != null) {
           context.addIssue({
             code: 'custom',
-            path: ['sections', index, 'id'],
-            message: `duplicate section id "${section.id}"`,
+            path: ['extends'],
+            message: 'declares both `replaces` and `extends`; choose one',
           });
         }
-        sectionIds.add(section.id);
+        const sectionIds = new Set();
+        doc.sections?.forEach((section, index) => {
+          if (section.id == null) return;
+          if (sectionIds.has(section.id)) {
+            context.addIssue({
+              code: 'custom',
+              path: ['sections', index, 'id'],
+              message: `duplicate section id "${section.id}"`,
+            });
+          }
+          sectionIds.add(section.id);
+        });
       });
-    });
+
+  const GenericDocKindSchema = genericDocKind(ReferenceSectionSchema);
+
+  /** A stamped generic doc the CLI ships: its sections may hold images. */
+  const CliGenericDocKindSchema = genericDocKind(CliReferenceSectionSchema);
 
   /**
    * A stamped generic doc as the load check accepts it. `title`, `description`
@@ -867,46 +983,54 @@ function buildDocSchemas() {
     relatedHooks: z.array(z.string()).optional(),
   });
 
-  const LegacyReferenceDocSchema = LegacyBaseDocSchema.extend({
-    title: nonEmptyString,
-    description: z.string(),
-    // As on the stamped schema: search terms for the whole topic.
-    keywords: z.array(z.string()).optional(),
-    sections: z.array(ReferenceSectionSchema).min(1),
-    replaces: nonEmptyString.optional(),
-    extends: nonEmptyString.optional(),
-    tokenCategory: z.string().optional(),
-    // The skill's own rules are checked where skills are gathered
-    // (authoring/doctypes/reference/skill.mjs), so a skill that breaks one
-    // is left out while the doc still loads; any value is accepted here,
-    // and skillProblem reports a wrong shape.
-    skill: /** @type {z.ZodType<{name: string, description: string}>} */ (
-      z.custom(() => true)
-    ).optional(),
-    searchable: z.literal(true).optional(),
-  })
-    .passthrough()
-    .superRefine((doc, context) => {
-      if (doc.replaces != null && doc.extends != null) {
-        context.addIssue({
-          code: 'custom',
-          path: ['extends'],
-          message: 'declares both `replaces` and `extends`; choose one',
-        });
-      }
-      const sectionIds = new Set();
-      doc.sections.forEach((section, index) => {
-        if (section.id == null) return;
-        if (sectionIds.has(section.id)) {
+  /**
+   * An unstamped reference doc whose sections `sectionSchema` checks.
+   * @template {z.ZodType<{id?: string}>} T
+   * @param {T} sectionSchema
+   */
+  const legacyReferenceDoc = sectionSchema =>
+    LegacyBaseDocSchema.extend({
+      title: nonEmptyString,
+      description: z.string(),
+      // As on the stamped schema: search terms for the whole topic.
+      keywords: z.array(z.string()).optional(),
+      sections: z.array(sectionSchema).min(1),
+      replaces: nonEmptyString.optional(),
+      extends: nonEmptyString.optional(),
+      tokenCategory: z.string().optional(),
+      // The skill's own rules are checked where skills are gathered
+      // (authoring/doctypes/reference/skill.mjs), so a skill that breaks one
+      // is left out while the doc still loads; any value is accepted here,
+      // and skillProblem reports a wrong shape.
+      skill: /** @type {z.ZodType<{name: string, description: string}>} */ (
+        z.custom(() => true)
+      ).optional(),
+      searchable: z.literal(true).optional(),
+    })
+      .passthrough()
+      .superRefine((doc, context) => {
+        if (doc.replaces != null && doc.extends != null) {
           context.addIssue({
             code: 'custom',
-            path: ['sections', index, 'id'],
-            message: `duplicate section id "${section.id}"`,
+            path: ['extends'],
+            message: 'declares both `replaces` and `extends`; choose one',
           });
         }
-        sectionIds.add(section.id);
+        const sectionIds = new Set();
+        doc.sections.forEach((section, index) => {
+          if (section.id == null) return;
+          if (sectionIds.has(section.id)) {
+            context.addIssue({
+              code: 'custom',
+              path: ['sections', index, 'id'],
+              message: `duplicate section id "${section.id}"`,
+            });
+          }
+          sectionIds.add(section.id);
+        });
       });
-    });
+
+  const LegacyReferenceDocSchema = legacyReferenceDoc(ReferenceSectionSchema);
 
   const LegacySingleComponentDocSchema = LegacyBaseDocSchema.extend({
     props: z.array(PropSchema),
@@ -939,6 +1063,15 @@ function buildDocSchemas() {
     LegacyReferenceDocSchema,
   ]);
 
+  /** The legacy union for a doc the CLI ships: a reference doc's sections may hold images. */
+  const CliLegacyDocSchema = z.union([
+    LegacySubComponentDocSchema,
+    LegacyHookDocSchema,
+    LegacyMultiComponentDocSchema,
+    LegacySingleComponentDocSchema,
+    legacyReferenceDoc(CliReferenceSectionSchema),
+  ]);
+
   return {
     AuthoredDocKindSchema,
     AuthoredDocGraphFields,
@@ -950,11 +1083,13 @@ function buildDocSchemas() {
     ComponentDocKindSchema,
     FunctionDocKindSchema,
     GenericDocKindSchema,
+    CliGenericDocKindSchema,
     SchemaDocKindSchema,
     CommandDocKindSchema,
     EnumDocKindSchema,
     NamespaceDocKindSchema,
     LegacyDocSchema,
+    CliLegacyDocSchema,
   };
 }
 

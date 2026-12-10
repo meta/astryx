@@ -42,6 +42,7 @@ import {
  * @property {number} depth
  * @property {'brief' | 'compact' | 'full'} detail
  * @property {string | null} lang
+ * @property {boolean} [images] keep the guides' images, with site paths
  */
 
 /**
@@ -139,7 +140,7 @@ async function slotsBelow(catalog, tree, slots, level, read) {
 async function childBelow(catalog, tree, child, level, read) {
   const view = childIdentity(tree, child);
   if (read.detail !== 'brief') {
-    Object.assign(view, await childText(catalog, tree, child, read.lang));
+    Object.assign(view, await childText(catalog, tree, child, read));
   }
   const slots = child.slots.filter(slot => slot.children.length > 0);
   if (slots.length > 0) {
@@ -158,10 +159,10 @@ async function childBelow(catalog, tree, child, level, read) {
  * @param {DocsCatalog} catalog
  * @param {DocsTree} tree
  * @param {TreeNode} child
- * @param {string | null} lang
+ * @param {DepthRead} read its language, and whether it keeps images
  * @returns {Promise<{content?: any[], sections?: any[]}>}
  */
-async function childText(catalog, tree, child, lang) {
+async function childText(catalog, tree, child, read) {
   if (child.kind === 'generic') {
     const entry = child.ref?.topicFile
       ? guideEntry(child)
@@ -170,7 +171,9 @@ async function childText(catalog, tree, child, lang) {
         : null;
     if (!entry) return {};
     return {
-      sections: detailView(await compileTopic(catalog, entry, lang)).sections,
+      sections: detailView(await compileTopic(catalog, entry, read.lang), {
+        images: read.images === true,
+      }).sections,
     };
   }
   const {content} = await nodeContent(catalog, tree, child);
@@ -273,7 +276,9 @@ export function typedEdges(tree, node) {
       }
       if (found.length === 1) routes.push(/** @type {string} */ (found[0]));
       else if (found.length === 0) {
-        unresolved.push(`${field} "${name}" names no ${kinds.join(' or ')} doc`);
+        unresolved.push(
+          `${field} "${name}" names no ${kinds.join(' or ')} doc`,
+        );
       } else {
         unresolved.push(
           `${field} "${name}" names more than one doc (${found.join(', ')})`,
