@@ -402,7 +402,7 @@ const headingLinks = createMarkdownHeadingLinks({
 });
 const plugins = [headingLinks];
 
-function Guide({source}) {
+function Guide({source}: {source: string}) {
   const items = useOutlineFromMarkdown(source, {plugins});
   return (
     <>
@@ -565,11 +565,13 @@ import {createMarkdownPlugin} from '@astryxdesign/core/Markdown/plugins';
 import {createMarkdownRemarkTransform} from '@astryxdesign/core/Markdown/remark';
 
 // A synchronous transform-only Remark plugin in the usual attacher shape.
+type TreeNode = {type: string; value?: string; children?: TreeNode[]};
+
 const remarkRename =
-  ({from, to}) =>
-  tree => {
-    const rename = node => {
-      if (node.type === 'text') {
+  ({from, to}: {from: string; to: string}) =>
+  (tree: TreeNode) => {
+    const rename = (node: TreeNode) => {
+      if (node.type === 'text' && node.value != null) {
         node.value = node.value.split(from).join(to);
       }
       node.children?.forEach(rename);
@@ -597,7 +599,7 @@ import {Link} from '@astryxdesign/core/Link';
 const entityPlugins = [
   {
     pattern: /\\b([A-Z][A-Z0-9]+-\\d+)\\b/g,
-    render: (match, key) => (
+    render: (match: RegExpMatchArray, key: string) => (
       <Link key={key} href={\`/entities/\${match[1]}\`}>
         {match[0]}
       </Link>
@@ -615,7 +617,13 @@ const entityPlugins = [
       code: `
 import {BlockMath, InlineMath} from 'react-katex';
 
-function MathExpression({value, display}) {
+function MathExpression({
+  value,
+  display,
+}: {
+  value: string;
+  display: 'inline' | 'block';
+}) {
   const Component = display === 'block' ? BlockMath : InlineMath;
   return <Component math={value} />;
 }

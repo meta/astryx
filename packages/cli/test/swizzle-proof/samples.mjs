@@ -827,6 +827,19 @@ export const samples = {
     }
     return React.createElement(Sample);
   },
+  // The hook returns a Table plugin, so the sample renders a Table with it.
+  lab__useTablePrefetch: ({React, mod, Core}) => {
+    function Sample() {
+      const prefetch = mod.useTablePrefetch({onPrefetch: noop});
+      return React.createElement(Core.Table, {
+        data: [{id: 'a', name: 'Ana'}],
+        columns: [{key: 'name', header: 'Name'}],
+        idKey: 'id',
+        plugins: {prefetch},
+      });
+    }
+    return React.createElement(Sample);
+  },
   // The hook throws by design without a positive count and whole-pixel
   // geometry, so the sample gives both, as an app does.
   lab__useTableInfinityVirtualization: ({React, mod, Core}) => {

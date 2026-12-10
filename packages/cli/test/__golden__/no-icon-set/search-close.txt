@@ -67,7 +67,7 @@ command:     pnpm exec astryx hook useImperativeAlertDialog
 name:        useImperativeDialog
 domain:      hook
 package:     @astryxdesign/core
-import:      @astryxdesign/core/hooks
+import:      @astryxdesign/core/Dialog
 command:     pnpm exec astryx hook useImperativeDialog
 name:        useKeyboardHint
 domain:      hook
