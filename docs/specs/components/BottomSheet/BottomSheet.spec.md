@@ -87,7 +87,7 @@ present-tense implementation gap note.
   medium touch throw travels less than it did, and a slow touch drag closes
   the sheet only past halfway from the lowest detent to closed, where it
   closed past 40 %. A mouse or pen drag is unchanged.
-- Freeform height (FR28): a numeric or CSS-length `height`, or a standalone sheet's percentage `height`, above 92% of the viewport opens shorter than it did. One that ran past the viewport's top edge now opens on screen, tagged `[fix]`. One between 92% and 100% of the viewport, which opened fully on screen, now opens at 92%, tagged `[feat]`; a caller keeps the old height by sizing the sheet through `style`.
+- Freeform height (FR28): a numeric or CSS-length `height`, or a standalone sheet's percentage `height`, above 92% of the viewport opens shorter than it did. One that ran past the viewport's top edge now opens on screen, tagged `[fix]`. One between 92% and 100% of the viewport, which opened fully on screen, now opens at 92%, tagged `[feat]`; a caller keeps the old height by sizing the sheet through `style` at that height plus 48px, the band the sheet reaches below the screen (`style={{height: 'calc(800px + 48px)'}}` for an old `height="800px"`).
 - Compatibility class: one optional prop, `renderConfirmation`, is added
   (FR21); no other public prop, type, default, or export changes.
   Stacking, the replace handoff, and non-modal top-layer hosting are behavior
