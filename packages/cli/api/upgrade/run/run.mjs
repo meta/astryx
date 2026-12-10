@@ -56,7 +56,10 @@ import {
   logCliBehindCore,
 } from '../status/status.mjs';
 import {semverGte} from '../../../foundation/env/semver.mjs';
-import {getCliInvocation} from '../../../foundation/env/package-manager.mjs';
+import {
+  getCliInvocation,
+  quoteCommandArgument,
+} from '../../../foundation/env/package-manager.mjs';
 import {isOutsideProject} from '../../../foundation/env/project-scope.mjs';
 import {ERROR_CODES} from '../../../foundation/response/error-codes.mjs';
 import {AstryxError} from '../../error.mjs';
@@ -68,7 +71,6 @@ import {
 import {createFileProtectionResolver} from '../../../foundation/fs/file-protection.mjs';
 import {withoutProtected} from '../../../assets/codemods/runner.mjs';
 import {compareText} from '../../../foundation/text/compare-text.mjs';
-import {shellArg} from '../../../foundation/text/shell-arg.mjs';
 
 /**
  * Collapse per-codemod protection hits into one stable row per file.
@@ -716,12 +718,12 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
       getCliInvocation(),
       'upgrade',
       '--from',
-      shellArg(currentVersion),
+      quoteCommandArgument(currentVersion),
       ...(options.force ? ['--force'] : []),
       '--codemod',
-      shellArg(name),
+      quoteCommandArgument(name),
       '--path',
-      shellArg(path.relative(origin ?? cwd, path_) || '.'),
+      quoteCommandArgument(path.relative(origin ?? cwd, path_) || '.'),
       '--apply',
     ].join(' ');
   const codemodResult = await runCoreCodemods(
