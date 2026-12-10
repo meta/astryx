@@ -4,7 +4,7 @@
 export const doc = {
   type: 'block',
   exampleFor: 'Tooltip',
-  alsoExampleFor: ['useTooltip'],
+  alsoExampleFor: ['Tooltip', 'useTooltip'],
   alsoShowcaseFor: ['useTooltip'],
   name: 'Tooltip — Hook Usage',
   displayName: 'Tooltip — Hook Usage',
