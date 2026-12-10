@@ -414,7 +414,8 @@ validate` and `integration check` list it as an `unknown_manifest_key` note
   protected-file receipt when a protected file still needs a change, with one
   `errors` row that names the package, its codemods folder and the load error.
   The upgrade does not load version folders outside its range, and they fail
-  nothing. A declared codemods folder that does not exist holds no codemod, so
+  nothing; nor does it load a codemod id the run's `--skip-codemod` names, so
+  a rerun gets past that failure. A declared codemods folder that does not exist holds no codemod, so
   the run degrades as INV11 says.
 - **INV39 — `astryx doctor` checks that an app loads Core's component
   styles.** `doctor` warns (`core-stylesheets`) when no project stylesheet,
