@@ -116,7 +116,7 @@ one pending load per module, caches a success, and resets after a failure.
   details card; ProgressBar's mark tooltips; the date range picker's popover Calendar and its touch counterpart, DateRangeInput's touch sheet (DEC-6); MobileNav's drawer; the touch sheets of DropdownMenu and
   ContextMenu, which share one menu sheet; the sheets of Selector and
   MultiSelector, which share one selector sheet; and the sheet presentations
-  of Popover, Tokenizer, and PowerSearch. In Lab: MediaPlayer's marker popover. These are the long-standing layer surfaces, and the touch sheet that DEC-6's third amendment adds beside the popover Calendar. Every other Core module loads statically, Tooltip and HoverCard code
+  of Popover, Tokenizer, and PowerSearch. In Lab: MediaPlayer's marker popover. These are the long-standing layer surfaces, and the touch sheet that DEC-6's third amendment adds beside the popover Calendar. Core's on-screen keyboard behavior for text-entry fields (the reveal, ride and follow in `keyboard/useMobileKeyboard`, `keyboard/keyboardTarget` and `keyboard/rideKeyboard`) also loads on demand, at the page's first touch on a touch device (`spec:AST-099` FR10; DEC-6, fifth amendment). Every other Core module loads statically, Tooltip and HoverCard code
   included, and so does Text's truncation tooltip path: the truncation
   tooltip of Text and Heading, the cut-text tooltip of Button and
   TableHeaderCell, and Lab's LineClamp (DEC-6). The one exception is
@@ -126,7 +126,8 @@ one pending load per module, caches a success, and resets after a failure.
   immediately visible, may join this list once cutting its cost has been
   weighed: the pull request that adds its load names the surface here and
   reports the payload work it weighed first (DEC-6, fourth amendment). No
-  other module joins the list.
+  other module joins the list, apart from the keyboard behavior above (DEC-6,
+  fifth amendment).
   INV11 governs Core modules; a Lab module's own data load, such as the
   emoji picker's data, is outside it. For a surface on this list, a public import reaches the
   deferred surface module only through `import()` behind the shared module
@@ -638,6 +639,20 @@ moment its own record names (INV2). Every other Core module loads statically
 neither tooltips nor layers that are not immediately visible, and it replaces
 the third amendment's rule that the list grows only by an owner decision
 recorded in DEC-6 with this rule.
+
+**Fifth amendment decider:** pending the owner's decision on this pull request.
+
+Core's on-screen keyboard behavior for text-entry fields loads on demand, at
+the page's first touch on a touch device (`spec:AST-099` FR10). It is not a
+tooltip or a hidden layer: it moves a visible field above the keyboard, so the
+fourth amendment's rule does not admit it, and this amendment does. Cutting its
+payload saves under 0.3 KB gzip, because one focus listener drives the whole
+reveal, ride and follow system. A page on a device with no on-screen keyboard
+never loads it. On a touch device the load usually starts before a field is
+focused, so the reveal is the same as with a static load. When a field is the
+page's first touch, the reveal waits for the download, and the focus intent is
+held (INV4). If the load fails, the field keeps its value and focus and is not
+moved, and the next focus loads again (INV6).
 
 ## Open questions
 
