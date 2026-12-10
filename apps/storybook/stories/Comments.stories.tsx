@@ -7,8 +7,8 @@ import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {Text} from '@astryxdesign/core/Text';
 import {Popover} from '@astryxdesign/core/Popover';
 import {Button} from '@astryxdesign/core/Button';
+import {ChatTypingIndicator, EmojiPicker} from '@astryxdesign/lab';
 import {
-  ChatTypingIndicator,
   Comment,
   CommentAvatarColumn,
   CommentComposer,
@@ -16,20 +16,19 @@ import {
   CommentComposerFooter,
   CommentList,
   CommentThread,
-  EmojiPicker,
   useCommentComposer,
   useCommentThread,
   type CommentThreadData,
   type CommentUser,
-} from '@astryxdesign/lab';
-import CommentComposerShowcase from '../../../packages/lab/blocks/CommentComposerShowcase';
-import CommentShowcase from '../../../packages/lab/blocks/CommentShowcase';
-import CommentThreadInPopover from '../../../packages/lab/blocks/CommentThreadInPopover';
-import CommentThreadShowcase from '../../../packages/lab/blocks/CommentThreadShowcase';
-import CommentsShowcase from '../../../packages/lab/blocks/CommentsShowcase';
+} from '@astryxdesign/core/Comments';
+import CommentComposerShowcase from '../../../packages/cli/assets/templates/blocks/components/CommentComposer/CommentComposerShowcase';
+import CommentShowcase from '../../../packages/cli/assets/templates/blocks/components/Comment/CommentShowcase';
+import CommentThreadInPopover from '../../../packages/cli/assets/templates/blocks/components/CommentThread/CommentThreadInPopover';
+import CommentThreadShowcase from '../../../packages/cli/assets/templates/blocks/components/CommentThread/CommentThreadShowcase';
+import CommentsShowcase from '../../../packages/cli/assets/templates/blocks/components/CommentList/CommentsShowcase';
 
 const meta: Meta = {
-  title: 'Lab/Comments',
+  title: 'Core/Comments',
   tags: ['autodocs'],
   parameters: {
     layout: 'centered',

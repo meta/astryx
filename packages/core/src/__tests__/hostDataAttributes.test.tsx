@@ -37,6 +37,7 @@ const BOX_LESS_COMPONENTS: ReadonlyMap<string, string> = new Map([
   ['InternationalizationProvider', 'provider; renders only its children'],
   ['LayerProvider', 'provider; renders only its children'],
   ['LinkProvider', 'provider; renders only its children'],
+  ['CommentsProvider', 'provider; renders only its children'],
   ['MediaTheme', 'provider; renders only its children'],
   ['SyntaxTheme', 'provider; renders only its children'],
   ['Theme', 'provider; renders only its children'],
@@ -49,6 +50,13 @@ const BOX_LESS_COMPONENTS: ReadonlyMap<string, string> = new Map([
 ]);
 
 const noop = () => {};
+
+const COMMENT = {
+  id: 'comment',
+  author: {id: 'ada', name: 'Ada Lovelace'},
+  body: 'Should this say three days?',
+  createdAt: '2026-09-30T19:00:00Z',
+};
 
 const searchSource = {search: () => [], bootstrap: () => []} as never;
 
@@ -210,6 +218,42 @@ const FIXTURES: Readonly<Record<string, (probe: Probe) => ReactElement>> = {
       <Core.Collapsible trigger="Section">Body</Core.Collapsible>
     </Core.CollapsibleGroup>
   ),
+  Comment: probe => <Core.Comment comment={COMMENT} {...probe} />,
+  CommentActions: probe => (
+    <Core.Comment comment={COMMENT}>
+      <Core.CommentActions {...probe} />
+    </Core.Comment>
+  ),
+  CommentComposerEmojiButton: probe => (
+    <Core.CommentComposer value="" onChange={noop} onSubmit={noop}>
+      <Core.CommentComposerFooter>
+        <Core.CommentComposerEmojiButton {...probe}>
+          <span>Picker</span>
+        </Core.CommentComposerEmojiButton>
+      </Core.CommentComposerFooter>
+    </Core.CommentComposer>
+  ),
+  CommentComposerFooter: probe => (
+    <Core.CommentComposer value="" onChange={noop} onSubmit={noop}>
+      <Core.CommentComposerFooter {...probe} />
+    </Core.CommentComposer>
+  ),
+  CommentEvent: probe => (
+    <Core.CommentEvent
+      event={{id: 'status', label: 'Status changed', createdAt: 0}}
+      {...probe}
+    />
+  ),
+  CommentHistoryVersion: probe => (
+    <Core.CommentHistoryVersion
+      version={{id: 'v1', body: 'Earlier', editedAt: 0}}
+      {...probe}
+    />
+  ),
+  CommentQuote: probe => (
+    <Core.CommentQuote anchor={{quote: 'Two days'}} {...probe} />
+  ),
+  CommentThread: probe => <Core.CommentThread comment={COMMENT} {...probe} />,
   CommentPin: probe => (
     <Core.CommentPin
       label="Open annotation from Ada"

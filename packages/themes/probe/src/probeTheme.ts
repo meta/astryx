@@ -1702,6 +1702,70 @@ export const probeTheme = defineTheme({
         outlineColor: 'hsl(274.2 86% 25%)',
       },
     },
+    comment: {
+      base: {
+        backgroundColor: 'hsl(211.0 89% 46%)',
+        color: 'hsl(196.3 75% 12%)',
+        borderColor: 'hsl(94.4 82% 25%)',
+        outlineColor: 'hsl(137.0 70% 25%)',
+      },
+    },
+    'comment-actions': {
+      base: {
+        backgroundColor: 'hsl(233.8 82% 47%)',
+        color: 'hsl(106.8 94% 12%)',
+        borderColor: 'hsl(328.5 75% 25%)',
+        outlineColor: 'hsl(259.8 72% 25%)',
+      },
+    },
+    'comment-avatar-column': {
+      base: {
+        backgroundColor: 'hsl(273.5 85% 53%)',
+        color: 'hsl(42.2 75% 12%)',
+        borderColor: 'hsl(163.2 75% 25%)',
+        outlineColor: 'hsl(319.1 83% 25%)',
+      },
+    },
+    'comment-composer': {
+      base: {
+        backgroundColor: 'hsl(298.6 80% 56%)',
+        color: 'hsl(25.1 79% 12%)',
+        borderColor: 'hsl(121.3 76% 25%)',
+        outlineColor: 'hsl(18.3 86% 25%)',
+      },
+    },
+    'comment-composer-footer': {
+      base: {
+        backgroundColor: 'hsl(326.6 74% 51%)',
+        color: 'hsl(164.0 73% 12%)',
+        borderColor: 'hsl(220.0 84% 25%)',
+        outlineColor: 'hsl(159.3 90% 25%)',
+      },
+    },
+    'comment-event': {
+      base: {
+        backgroundColor: 'hsl(327.2 75% 64%)',
+        color: 'hsl(163.4 70% 12%)',
+        borderColor: 'hsl(261.0 82% 25%)',
+        outlineColor: 'hsl(189.1 70% 25%)',
+      },
+    },
+    'comment-history-version': {
+      base: {
+        backgroundColor: 'hsl(228.3 79% 62%)',
+        color: 'hsl(270.7 79% 12%)',
+        borderColor: 'hsl(10.6 70% 25%)',
+        outlineColor: 'hsl(192.9 89% 25%)',
+      },
+    },
+    'comment-list': {
+      base: {
+        backgroundColor: 'hsl(285.4 94% 57%)',
+        color: 'hsl(213.5 79% 12%)',
+        borderColor: 'hsl(280.5 73% 25%)',
+        outlineColor: 'hsl(111.6 93% 25%)',
+      },
+    },
     'comment-pin': {
       base: {
         backgroundColor: 'hsl(97.4 74% 64%)',
@@ -1750,6 +1814,22 @@ export const probeTheme = defineTheme({
         color: 'hsl(310.8 82% 12%)',
         borderColor: 'hsl(126.4 81% 25%)',
         outlineColor: 'hsl(207.0 94% 25%)',
+      },
+    },
+    'comment-quote': {
+      base: {
+        backgroundColor: 'hsl(220.2 87% 53%)',
+        color: 'hsl(245.6 94% 12%)',
+        borderColor: 'hsl(171.9 76% 25%)',
+        outlineColor: 'hsl(233.9 71% 25%)',
+      },
+    },
+    'comment-thread': {
+      base: {
+        backgroundColor: 'hsl(262.9 87% 63%)',
+        color: 'hsl(307.1 86% 12%)',
+        borderColor: 'hsl(285.6 93% 25%)',
+        outlineColor: 'hsl(39.2 89% 25%)',
       },
     },
     'complex-selector': {

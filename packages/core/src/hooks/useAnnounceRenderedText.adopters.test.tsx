@@ -3,8 +3,9 @@
 /**
  * @file useAnnounceRenderedText.adopters.test.tsx
  * @input Every core component that announces its own rendered content,
- *   Spinner and Tooltip's show() hold included, with the shared own-content
- *   module replaced by a recorder
+ *   Spinner, Tooltip's show() hold and the Comments family's failures and
+ *   progress included, with the shared own-content module replaced by a
+ *   recorder
  * @output architecture:react-component-runtime INV10 test: each adopter hands
  *   its own-content announcement to the shared module and announces none of it
  *   itself
@@ -79,6 +80,8 @@ const {InfoTip} = await import('../InfoTip/InfoTip');
 const {ToastSurface} = await import('../Toast/Toast');
 const {TableSelectionToolbar} = await import('../Table/TableSelectionToolbar');
 const {TransferList} = await import('../TransferList/TransferList');
+const {CommentList} = await import('../Comments/CommentList');
+const {Comment} = await import('../Comments/Comment');
 // Tokenizer and PowerSearch load their sheets on demand. This file loads
 // both sheet modules before any test runs, so the sheet cases' waits and
 // time limits cover the open, not the module's load.
@@ -181,6 +184,48 @@ const ADOPTERS: Record<string, () => Promise<void>> = {
     );
     fireEvent.change(screen.getByRole('searchbox'), {target: {value: 'zzz'}});
     await expectDelegated('No column matches');
+  },
+  'Comments/CommentList.tsx': async () => {
+    render(
+      <CommentList
+        layout="embedded"
+        comments={[]}
+        loadError="Server unreachable"
+      />,
+    );
+    await expectDelegated('Server unreachable');
+  },
+  'Comments/CommentParts.tsx': async () => {
+    // A failure Banner says its title and description; a comment still being
+    // written says its progress label.
+    const viewer = {id: 'avery', name: 'Avery Kim'};
+    const {rerender} = render(
+      <Comment
+        comment={{
+          id: 'failed',
+          author: viewer,
+          body: 'Kept text',
+          createdAt: '2026-09-30T19:00:00Z',
+          status: 'error',
+          errorMessage: "Couldn't post this comment.",
+        }}
+        currentUser={viewer}
+      />,
+    );
+    await expectDelegated("Couldn't post this comment.");
+    rerender(
+      <Comment
+        comment={{
+          id: 'agent',
+          author: {id: 'assistant', name: 'Release Assistant', kind: 'agent'},
+          body: '',
+          createdAt: '2026-09-30T19:00:00Z',
+          progress: {label: 'Checking the rollout…'},
+        }}
+        currentUser={viewer}
+      />,
+    );
+    await expectDelegated('Checking the rollout…');
   },
   'EmptyState/EmptyState.tsx': async () => {
     render(<EmptyState title="Nothing here" description="Add an item" />);

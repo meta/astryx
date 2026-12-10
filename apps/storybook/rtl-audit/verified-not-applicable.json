@@ -375,51 +375,51 @@
     "reason": "CommentPin sets its fixed 2px speech-bubble corner with the logical border-end-start-radius longhand (the other corners use logical longhands too), so it mirrors under RTL by construction, and switches transform origin from left-bottom to right-bottom. A pin in a margin column places its inline-start edge at the anchor and translates only on the block axis, so its bottom-start placement mirrors with the layout. A pin over a photo, which does not mirror, uses a physical anchor and moves back by its own width in RTL, so its bottom-start corner stays on the same spot of the photo (component:CommentPin AV2). Its flex row, avatar overlap, and padding use logical properties; avatars and the numeric count have no directional glyph or keyboard semantics to reverse."
   },
   {
-    "component": "lab/CommentComposer",
+    "component": "core/CommentComposer",
     "reason": "CommentComposer stacks an optional quoted passage, the core ChatComposer input, and a footer row of attach, emoji, product controls, and the core ChatSendButton. Every inset, gap, and corner is a logical property or a flex gap, its glyphs (attach, emoji, close) are non-directional, and its only positioned affordances are core Popover and typeahead menus, which the core audit covers. Nothing it owns has a horizontal semantic to mirror."
   },
   {
-    "component": "lab/CommentThread",
+    "component": "core/CommentThread",
     "reason": "CommentThread is one Card or Section holding comment rows: an avatar column and a content column in a flex row whose order follows CSS direction, a block-axis avatar rail, header metadata and actions in wrap-capable flex rows, and a reply composer. Insets and the actions' negative bleed use logical properties, its glyphs (reply, resolve, add reaction, copy link, more) are non-directional, and its menus and tooltips are core overlays. Keyboard navigation is Tab order plus the core DropdownMenu, with no component-owned arrow-key semantics."
   },
   {
-    "component": "lab/CommentList",
+    "component": "core/CommentList",
     "reason": "CommentList is a block-axis timeline of CommentThread and CommentEvent rows inside the core ChatLayout and ChatMessageList, with the composer docked on the block axis. It adds no horizontal positioning, directional glyphs, or arrow-key behavior of its own: rows, rails, and dividers use logical properties, and the load-earlier control and error Banners are centered or full width."
   },
   {
-    "component": "lab/Comment",
+    "component": "core/Comment",
     "reason": "Comment is one comment row: an avatar column and a content column in a flex row whose order follows CSS direction, with header metadata and actions in wrap-capable flex rows. Its insets and the actions' negative bleed use logical properties, its glyphs are non-directional, and its menus and tooltips are core overlays. It has no component-owned arrow-key semantics."
   },
   {
-    "component": "lab/CommentActions",
+    "component": "core/CommentActions",
     "reason": "CommentActions is a flex row of icon buttons at the inline end of a comment's header; its order, bleed, and reveal follow logical properties and CSS direction. Its glyphs (resolve, add reaction, reply, copy link, more) are non-directional, and its menu and tooltips are core overlays. Keyboard navigation is Tab order plus the core DropdownMenu."
   },
   {
-    "component": "lab/CommentQuote",
+    "component": "core/CommentQuote",
     "reason": "CommentQuote is Markdown's blockquote style: a rule on the inline-start border and inline-start padding, both logical properties, so it mirrors with the text. Its Outdated badge sits in a flex row that follows CSS direction."
   },
   {
-    "component": "lab/CommentEvent",
+    "component": "core/CommentEvent",
     "reason": "CommentEvent is a core Item row with an icon in the start column and a time at the end; Item's logical layout mirrors it. The event glyph is non-directional, and the row has no component-owned positioning or arrow-key behavior."
   },
   {
-    "component": "lab/CommentHistoryVersion",
+    "component": "core/CommentHistoryVersion",
     "reason": "CommentHistoryVersion is a block-axis stack: a metadata line in a wrap-capable flex row above a Markdown body, with logical insets. It renders no directional glyph, physical inline placement, or keyboard behavior of its own."
   },
   {
-    "component": "lab/CommentAvatarColumn",
+    "component": "core/CommentAvatarColumn",
     "reason": "CommentAvatarColumn is a fixed inline-size column that centers its child; a flex row places it at the inline start under CSS direction. It adds no glyph, physical offset, or keyboard behavior."
   },
   {
-    "component": "lab/CommentComposerFooter",
+    "component": "core/CommentComposerFooter",
     "reason": "CommentComposerFooter is a flex row of controls at the inline start of a comment composer's footer, before the core ChatSendButton at the inline end; flex order and gaps follow CSS direction. The attach glyph is non-directional."
   },
   {
-    "component": "lab/CommentComposerEmojiButton",
+    "component": "core/CommentComposerEmojiButton",
     "reason": "CommentComposerEmojiButton is one icon button with a non-directional glyph that opens a core Popover above it; the Popover's placement mirrors through the core layer runtime, which the core audit covers."
   },
   {
-    "component": "lab/CommentsProvider",
+    "component": "core/CommentsProvider",
     "reason": "CommentsProvider renders no element: it holds behavior for the parts inside it, and its dialogs are core AlertDialog and Dialog overlays. It has nothing to mirror."
   },
   {
