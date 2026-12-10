@@ -176,7 +176,8 @@ intentional decision. A `current` contract contains no unresolved rows.
   announcement channel (`spec:AST-086`), as the state it leaves:
   - Play: "Playing", only once playback starts; a play the browser refuses
     announces nothing. Pause: "Paused".
-  - Fullscreen: "Full screen on" or "Full screen off".
+  - Full screen: "Full screen on" or "Full screen off", once the change
+    happens; a full screen request the browser refuses announces nothing.
   - Mute: "Muted" or "Unmuted". Captions: "Captions on" or "Captions off".
   - Seek: the new position, in words where the browser can and as a clock
     time otherwise. Volume: "Volume" with the percent. Speed: "Speed" with the
