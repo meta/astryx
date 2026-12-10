@@ -22,6 +22,12 @@ export const docs = {
         'Product-owned action controls aligned to the logical start. Child controls inherit the toolbar size.',
     },
     {
+      name: 'centerContent',
+      type: 'ReactNode',
+      description:
+        'Centered content. Switches to the three-lane layout: centered while each side lane fits in half of the width it leaves, and the row wraps when the lanes do not fit.',
+    },
+    {
       name: 'label',
       type: 'string',
       description: 'Accessible name for the action surface.',
@@ -53,6 +59,24 @@ export const docs = {
       type: 'SectionVariant',
       description: 'Toolbar surface variant.',
       default: 'muted',
+    },
+    {
+      name: 'gap',
+      type: '0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10',
+      description: 'Gap between items within each slot.',
+      default: '1',
+    },
+    {
+      name: 'orientation',
+      type: "'horizontal' | 'vertical'",
+      description:
+        'Orientation for keyboard navigation. Controls arrow key direction.',
+      default: "'horizontal'",
+    },
+    {
+      name: 'dividers',
+      type: "Array<'top' | 'bottom' | 'start' | 'end'>",
+      description: 'Sides that get a divider border.',
     },
     {
       name: 'xstyle',

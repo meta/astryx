@@ -85,14 +85,14 @@ export const docs = {
       name: 'isDisabled',
       type: 'boolean',
       description:
-        'Disables the input, preventing interaction and dimming the element.',
+        'Disables the input and dims it. The trigger stays focusable (aria-disabled), while the file picker and drops are blocked.',
       default: 'false',
     },
     {
       name: 'disabledMessage',
       type: 'string',
       description:
-        'Explains why the input is disabled. With isDisabled, shows a tooltip on hover/keyboard focus and keeps the trigger focusable via aria-disabled (opening the file picker stays blocked). Use this instead of wrapping a disabled FileInput in Tooltip; disabled controls swallow the hover events an external Tooltip needs.',
+        'Explains why the input is disabled. With isDisabled, shows a tooltip on hover or keyboard focus of the trigger, which stays focusable through aria-disabled. Use this instead of wrapping a disabled FileInput in Tooltip; disabled controls swallow the hover events an external Tooltip needs.',
     },
     {
       name: 'isLoading',
@@ -117,7 +117,7 @@ export const docs = {
       name: 'status',
       type: "{type: 'error' | 'warning' | 'success', message?: string}",
       description:
-        'Validation status: applies a colored border. If message is provided, displays a floating message below the input. Error type also sets aria-invalid.',
+        'Validation status: applies a colored border. If message is provided, displays a floating message below the input. Error type also sets aria-invalid. A status you pass replaces the built-in accept, maxSize and maxFiles rejection message, so that message is not shown or announced while status is set.',
     },
     {
       name: 'statusVariant',
@@ -136,7 +136,7 @@ export const docs = {
       name: 'width',
       type: 'SizeValue',
       description:
-        'Width of the field (number = pixels, string used as-is, e.g. "100%"). Sizes the whole field (label, control, and status) so they stay aligned.',
+        'Width of the field (number = pixels, string used as-is, e.g. "100%"). Sizes the whole field (label, control, and status) so they stay aligned. No effect in a horizontal-labels FormLayout.',
     },
     {
       name: 'containerXstyle',
@@ -182,7 +182,7 @@ export const docs = {
       'FileInput provides file upload with optional drag-and-drop support. Use it for single or multiple file selection with built-in validation for file type, size, and count. Pair with validation status for upload feedback.',
     bestPractices: [
       {guidance: true, description: 'Always specify an accept prop to guide users toward valid file types.'},
-      {guidance: true, description: 'Use maxSize and maxFiles to prevent oversized uploads; the component handles validation and error display automatically.'},
+      {guidance: true, description: 'Use maxSize and maxFiles to prevent oversized uploads; the component validates and shows the error itself while you pass no status.'},
       {guidance: true, description: 'Add a description to communicate constraints like file size limits or accepted formats.'},
       {guidance: true, description: 'Use changeAction for immediate upload workflows that benefit from optimistic UI.'},
       {guidance: false, description: "Don't use FileInput for directory or folder uploads; that is not supported in v1."},
@@ -261,14 +261,14 @@ export const docsZh = {
     {
       name: 'isDisabled',
       type: 'boolean',
-      description: '禁用输入框，阻止交互并使元素变暗。',
+      description: '禁用输入框并使其变暗。触发器保持可聚焦（aria-disabled），但文件选择器和拖放会被阻止。',
       default: 'false',
     },
     {
       name: 'disabledMessage',
       type: 'string',
       description:
-        '说明输入框被禁用的原因。与 isDisabled 一起使用时，在悬停/键盘聚焦时显示工具提示，并通过 aria-disabled 保持触发器可聚焦（打开文件选择器仍被阻止）。请使用此属性，而不是用 Tooltip 包裹已禁用的 FileInput。',
+        '说明输入框被禁用的原因。与 isDisabled 一起使用时，在悬停或键盘聚焦触发器时显示工具提示；触发器通过 aria-disabled 保持可聚焦。请使用此属性，而不是用 Tooltip 包裹已禁用的 FileInput。',
     },
     {
       name: 'isLoading',
@@ -290,7 +290,7 @@ export const docsZh = {
     {
       name: 'status',
       type: "{type: 'error' | 'warning' | 'success', message?: string}",
-      description: '验证状态。',
+      description: '验证状态。传入的 status 会替换内置的 accept、maxSize 和 maxFiles 拒绝消息；设置 status 时，该消息不会显示或播报。',
     },
     {
       name: 'statusVariant',
@@ -401,13 +401,13 @@ export const docsDense = {
     description: 'Description text between label+input.',
     isOptional: 'Shows "Optional" indicator.',
     isRequired: 'Shows "Required" indicator+SR-only trigger description.',
-    isDisabled: 'Disables input, prevents interaction.',
+    isDisabled: 'Disables + dims; trigger stays focusable (aria-disabled), picker and drops blocked.',
     disabledMessage:
-      'Explains why input is disabled. With isDisabled, shows tooltip on hover/focus + keeps trigger focusable via aria-disabled (opening picker stays blocked). Use instead of wrapping a disabled FileInput in Tooltip.',
+      'Explains why input is disabled. With isDisabled, shows tooltip on hover/focus of the (still focusable) trigger. Use instead of wrapping a disabled FileInput in Tooltip.',
     isLoading: 'Loading state w/ spinner+aria-busy.',
     placeholder: 'Placeholder when no files selected.',
     mode: "Visual mode: 'input' (compact) or 'dropzone' (drag-and-drop).",
-    status: 'Validation status; colored border. Message floats below.',
+    status: 'Validation status; colored border. Message floats below. Replaces the built-in accept/maxSize/maxFiles rejection message while set.',
     statusVariant: 'How status message is placed: attached overlaps below input; detached floats below w/ spacing; tooltip hides the box and shows it on the status icon. Dropzone: attached unsupported; defaults to detached (explicit attached kept until next minor).',
     labelTooltip: 'Tooltip in info icon at label end.',
   },

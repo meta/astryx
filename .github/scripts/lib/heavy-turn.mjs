@@ -123,6 +123,52 @@ export async function pullsForRun({github, owner, repo, run}) {
 }
 
 /**
+ * A checked-in roster's names as one line: `#` comments out the rest of a line,
+ * as the spec-owner gate reads `.github/ENGOWNERS`.
+ * @param {string | undefined} text
+ * @returns {string}
+ */
+export function rosterText(text) {
+  return String(text ?? '')
+    .split('\n')
+    .map(line => line.replace(/#.*/, '').trim())
+    .filter(Boolean)
+    .join(' ');
+}
+
+/**
+ * A checked-in roster (`.github/ENGOWNERS`, `.github/REVIEW_APP`) at a commit,
+ * for a run without repository variables: a fork's pull-request run gets none.
+ * Read on the pull request's base branch, the pull request cannot change it. A
+ * file that cannot be read is empty, so nothing counts from it.
+ * @param {{github: any, owner: string, repo: string, ref: string, path: string}} input
+ * @returns {Promise<string>}
+ */
+export async function baseRoster({github, owner, repo, ref, path}) {
+  try {
+    const {data} = await github.rest.repos.getContent({owner, repo, path, ref});
+    return rosterText(Buffer.from(data.content, 'base64').toString('utf8'));
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Whether a pull request comes from a fork. A head with no repository (a
+ * deleted fork) is a fork too.
+ * @param {{head?: {repo?: {full_name?: string} | null}}} pull
+ * @param {string} owner
+ * @param {string} repo
+ * @returns {boolean}
+ */
+export function isForkPull(pull, owner, repo) {
+  return (
+    pull?.head?.repo?.full_name?.toLowerCase() !==
+    `${owner}/${repo}`.toLowerCase()
+  );
+}
+
+/**
  * The handles in an owner variable such as `vars.ENGOWNERS`, lower-cased.
  * @param {string | undefined} text
  * @returns {string[]}
@@ -237,6 +283,16 @@ export async function maintainerAdmitted({github, owner, repo, number}) {
 }
 
 /**
+ * Whether a review-app value turns the app on: exactly one `name[bot]` login,
+ * read the way the review decision reads it.
+ * @param {string | undefined} value
+ * @returns {boolean}
+ */
+export function reviewAppOn(value) {
+  return reviewDecision.normalizeReviewApp(value) !== '';
+}
+
+/**
  * Whether a pull request's head may start its heavy suites (the heavy turn
  * only, spec:AST-030 FR20 and DEC-32). It clears no gate: merging still reads
  * `review-required`. The spec half of the review gate passes at the head, and a
@@ -257,6 +313,7 @@ export async function maintainerAdmitted({github, owner, repo, number}) {
  *   },
  *   engOwners: string[],
  *   reviewApp?: string,
+ *   onReason?: (text: string) => void,
  * }} input
  */
 export async function heavyReviewPasses({
@@ -266,6 +323,7 @@ export async function heavyReviewPasses({
   pull,
   engOwners,
   reviewApp = '',
+  onReason = () => {},
 }) {
   const sha = pull.head.sha;
   const {data: statuses} = await github.rest.repos.listCommitStatusesForRef({
@@ -274,7 +332,10 @@ export async function heavyReviewPasses({
     ref: sha,
     per_page: 100,
   });
-  if (!reviewDecision.readSpecGate(statuses).satisfied) return false;
+  if (!reviewDecision.readSpecGate(statuses).satisfied) {
+    onReason('the spec gate is not satisfied at this head');
+    return false;
+  }
   const author = pull.user?.login?.toLowerCase() ?? '';
   const reviews = (
     await github.paginate(github.rest.pulls.listReviews, {
@@ -297,11 +358,7 @@ export async function heavyReviewPasses({
     } catch {
       // An unreadable permission leaves the app's verdict to the fork rule.
     }
-    // A head with no repository (a deleted fork) is a fork too.
-    const fork =
-      pull.head.repo?.full_name?.toLowerCase() !==
-      `${owner}/${repo}`.toLowerCase();
-    if (!appCounts && fork)
+    if (!appCounts && isForkPull(pull, owner, repo))
       appCounts = await maintainerAdmitted({
         github,
         owner,
@@ -309,20 +366,27 @@ export async function heavyReviewPasses({
         number: pull.number,
       });
   }
-  return reviewDecision.resolveReviewApprovals({
+  const headPushedAt = await reviewDecision.readHeadPushedAt({
+    github,
+    owner,
+    repo,
+    sha,
+  });
+  const approved = reviewDecision.resolveReviewApprovals({
     reviews,
     headSha: sha,
-    headPushedAt: await reviewDecision.readHeadPushedAt({
-      github,
-      owner,
-      repo,
-      sha,
-    }),
+    headPushedAt,
     engOwners,
     designOwners: [],
     reviewApp: app,
     authorHasWrite: appCounts,
   }).codeApproved;
+  onReason(
+    approved
+      ? 'an approval of this head counts'
+      : `no approval of this head since its push (${headPushedAt ?? 'unknown'}) counts; ${app ? `the review app's verdict ${appCounts ? 'counts' : 'does not count'} for this author` : 'the review app is off'}`,
+  );
+  return approved;
 }
 
 /**

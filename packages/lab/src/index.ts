@@ -34,9 +34,6 @@ export {
   type EmojiCategory,
 } from './EmojiPicker';
 
-// CommentPin — avatar-first anchor for one or grouped annotation threads
-export {CommentPin, type CommentPinProps} from './CommentPin';
-
 // Comments family — a panel, standalone thread, and controlled composer
 export {
   Comments,
@@ -66,17 +63,6 @@ export {
   type CommentVersion,
   type CommentActivityEvent,
 } from './Comments';
-
-// TransferList — controlled dual-panel collection input
-export {
-  TransferList,
-  TransferListSelector,
-  transferListVars,
-  type TransferListOption,
-  type TransferListProps,
-  type TransferListSelectorCommitBehavior,
-  type TransferListSelectorProps,
-} from './TransferList';
 
 // LineClamp — clamp arbitrary content to N lines (facebook/astryx#4180)
 export {LineClamp, type LineClampProps} from './LineClamp';
@@ -330,7 +316,10 @@ export * from './CircularProgress';
 // ListInput — compact editor for short collections of simple records
 export * from './ListInput';
 
-export {useTableInfinityVirtualization} from './TableInfinity/useTableInfinityVirtualization';
+export {
+  useTableInfinityVirtualization,
+  type TableInfinityOptions,
+} from './TableInfinity/useTableInfinityVirtualization';
 export {
   useTableInfinityMeasuredRows,
   type TableInfinityMeasuredRows,
