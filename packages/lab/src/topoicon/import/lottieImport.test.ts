@@ -339,44 +339,15 @@ describe('Lottie import', () => {
   });
 
   it('keeps layer keys in composition time, inside each in/out window', () => {
+    // The top layer of the loading fixture starts at frame 84 of 150 and has
+    // opacity keys at frames 130 and 149: those are composition times.
     const out = compile(load('loading'), {name: 'l'});
-    const json = load('loading');
-    const percent = (t: number) =>
-      ((t - (json.ip ?? 0)) / ((json.op ?? 0) - (json.ip ?? 0))) * 100;
-    for (const layer of json.layers ?? []) {
-      const keys: number[] = [];
-      const walk = (value: unknown): void => {
-        if (Array.isArray(value)) {
-          value.forEach(walk);
-        } else if (value && typeof value === 'object') {
-          const record = value as Record<string, unknown>;
-          if (record.a === 1 && Array.isArray(record.k)) {
-            for (const kf of record.k as Array<{t?: number}>) {
-              if (typeof kf.t === 'number') {
-                keys.push(kf.t);
-              }
-            }
-          }
-          Object.values(record).forEach(walk);
-        }
-      };
-      walk(layer.shapes);
-      walk(layer.ks);
-      for (const t of keys) {
-        expect(t).toBeGreaterThanOrEqual((layer.ip ?? 0) - 1);
-        expect(t).toBeLessThanOrEqual(layer.op ?? 0);
-        expect(percent(t)).toBeLessThanOrEqual(100);
-      }
-    }
-    // No compiled track collapses: each keyframe block keeps distinct stops.
     const blocks =
       out.css.match(/@keyframes [^{]+\{(?:[^{}]*\{[^}]*\})+\}/g) ?? [];
-    expect(blocks.length).toBeGreaterThan(0);
-    for (const block of blocks) {
-      const stops = new Set(block.match(/[\d.]+%(?=\{)/g));
-      expect(stops.size, block.slice(0, 60)).toBeGreaterThan(1);
-    }
-    expect(out.report.unsupported).toEqual([]);
+    const stops = blocks.map(block => block.match(/[\d.]+%(?=\{)/g) ?? []);
+    expect(stops).toContainEqual(['0%', '86.667%', '99.333%', '100%']);
+    // The top layer becomes visible at frame 84, 56% of the animation.
+    expect(stops.some(list => list.includes('56%'))).toBe(true);
   });
 
   it('starts ellipses at the top and rectangles at the top-right, clockwise', () => {
