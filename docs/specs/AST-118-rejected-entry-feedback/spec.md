@@ -218,48 +218,49 @@ interface TimeInputEntryError {
   FR1, FR6, FR7). Any invalid styling of the entry's text appears with them.
   None of these appears before the others, and none stays after the others
   clear. A grouped member shows no message box of its own, as the InputGroup,
-  TextInput, and TimeInput records state, so its rejection shows as its
-  group's status. While the rejection stands, the group's status area, the
-  detached message below the row, is an `error` status with the rejection's
-  message, except where FR7 shows a caller status in its place: the row
-  reflects `data-status="error"`, the row and each grouped input are described
-  by the message, and the status announces it (`component:InputGroup` FR7).
-  The message shows there whatever the member's status placement, `tooltip`
-  included. The rejection sets `aria-invalid="true"` on the member's own
-  input. When more than one member of a group holds a rejection, the group's
-  status shows the message of the first of them in tree order that FR7 does
-  not leave to its own `error` status; each other one sets `aria-invalid` on
-  its input. Only a member's own group shows its rejection: a group around
-  that group shows none of it. A shown status announces itself when its
-  message appears or changes, and the field's alert carries only a message
-  that no status announces: the message FR7 names where a caller status shows
-  in place of the field's message, and a grouped member's message while no
-  status has announced that rejection. A grouped member's alert therefore
-  announces a rejection whose message the group's status does not show when
-  the rejection starts, and one whose message changes no status, because the
-  status already shows the same words for another member. A member whose
-  rejection the status has announced is not announced again when the status
-  gives its place to an earlier member's rejection or to the group's own
-  `error` status. When both segments of a `DateTimeInput` hold a rejection,
-  the field's status shows the date segment's message, which comes first; the
-  time segment's rejection sets `aria-invalid` on its input and is announced
-  once through the field's alert.
-- **FR6 — A shown rejection clears as soon as the entry is valid.** An edit
-  that makes the entry a value the member accepts, or empties it, clears the
-  rejection at once, without a commit. An edit that leaves the entry rejected
-  or incomplete keeps the shown rejection and does not announce it again. The
-  next commit, or the next complete entry, replaces it with the entry's current
+  TextInput, and TimeInput records state, so its rejection shows as its group's
+  status. While the rejection stands, the group's status area, the detached
+  message below the row, is an `error` status with the rejection's message,
+  except where FR7 shows a caller status in its place: the row reflects
+  `data-status="error"`, the row and each grouped input are described by the
+  message, and the status announces it (`component:InputGroup` FR7). The message
+  shows there whatever the member's status placement, `tooltip` included. The
+  rejection sets `aria-invalid="true"` on the member's own input. When more than
+  one member of a group holds a rejection, the group's status shows the message
+  of the first of them in tree order that FR7 does not leave to its own `error`
+  status; each other one sets `aria-invalid` on its input. Tree order is the
+  members' document order. Only a member's own group shows its rejection: a
+  group around that group shows none of it. A shown status announces itself when
+  its message appears or changes, and the field's alert carries only a message
+  that no status announces: the message FR7 names where a caller status shows in
+  place of the field's message, and a grouped member's message while no status
+  has announced that rejection. A grouped member's alert therefore announces a
+  rejection whose message the group's status does not show when the rejection
+  starts, and one whose message changes no status, because the status already
+  shows the same words for another member. A member whose rejection the status
+  has announced is not announced again when the status gives its place to an
+  earlier member's rejection or to the group's own `error` status. When both
+  segments of a `DateTimeInput` hold a rejection, the field's status shows the
+  date segment's message, which comes first; the time segment's rejection sets
+  `aria-invalid` on its input and is announced once through the field's alert.
+- **FR6 — A shown rejection clears as soon as the entry is valid.** An edit that
+  makes the entry a value the member accepts, or empties it, clears the
+  rejection at once, without a commit. An edit that leaves the entry rejected or
+  incomplete keeps the shown rejection and does not announce it again. The next
+  commit, or the next complete entry, replaces it with the entry's current
   rejection: a changed message, as when one complete wrong entry is edited into
-  another, is announced once, and the same message is not announced again. A
-  new `value` from the caller, or a date or time the member accepts picked from
-  a Calendar, sheet, or native picker, replaces the entry and clears its
+  another, is announced once, and the same message is not announced again. A new
+  `value` from the caller, or a date or time the member accepts picked from a
+  Calendar, sheet, or native picker, replaces the entry and clears its
   rejection, except a `value` that the caller passes in the same update as an
   Enter or blur that keeps the entry or its rejection, which leaves the entry
   and its rejection in place (FR4, DEC-14). When a grouped member's rejection
   clears, its message leaves its group's status at once, and the status shows
-  the message of the next rejected member in tree order, or else the group's
-  own `status`. A message that the status newly shows is announced by the
-  status, as any change of a status message is.
+  the message of the next rejected member in tree order that FR7 does not leave
+  to its own `error` status, or else the group's own `status`. A message that
+  changes the status's words is announced by the status, as any change of a
+  status message is; the same words shown for another member are not announced
+  again.
 - **FR7 — A caller status never hides a rejection behind a warning.** A
   `warning` or `success` caller status never replaces a rejection's message, on
   any member, with or without `onEntryErrorChange`, and a caller `error` status
@@ -326,10 +327,10 @@ interface TimeInputEntryError {
   invalid state (FR1–FR3).
 - **AR2 — One announcement per rejection.** Each rejection that appears is
   announced once, at the urgency `spec:AST-086` FR5 gives an error (FR5, FR7).
-  One repeat stands: a group's status that newly shows a standing
-  rejection's message announces that change of its message, after an earlier
-  member's rejection clears and after the group's own `error` status with a
-  message ends (FR6).
+  One repeat stands: a group's status that newly shows a standing rejection's
+  message announces that change of its message, after an earlier member stops
+  revealing its rejection (FR6, FR10) or after the group's own `error` status
+  with a message ends (FR7).
 - **AR3 — Not by color alone.** In a standalone field, a rejection is a visible
   message tied to the control by `aria-describedby`, never only a text color
   (WCAG 2.2 1.4.1, 3.3.1). Where FR7 shows a caller `error` status in its
@@ -441,7 +442,7 @@ behavior made for accessibility conformance to FR53.
 - `component:InputGroup` FR7 shows a grouped member's rejection as the group's
   status, and `component:DateInput` FR25, `component:TimeInput` FR14, and
   `component:NumberInput` FR15 point to it.
-- The `.doc.mjs` files of the four components describe when a rejection shows,
+- The `.doc.mjs` files of the four members describe when a rejection shows,
   that rejected text stays at commit, and which message wins over a caller
   `status`; the `NumberInput` and `TimeInput` docs describe
   `onEntryErrorChange`.
@@ -456,6 +457,10 @@ says otherwise:
   rejection.
 - FR7 gap: an InputGroup's `warning` or `success` status, or its `error` status
   without a message, stays shown while a grouped member's rejection stands.
+- FR5 gap, outside this fix: the group reads tree order only when a member
+  starts or stops holding a rejection, so two rejected members that change
+  places keep the shown message until then, because InputGroup adds no observer
+  or listener (`component:InputGroup` PR1).
 - AR3 gap (WCAG 2.2 3.3.1), outside this fix: inside an InputGroup, a rejection
   whose message the member's own `error` status with a message replaces (FR7)
   shows no visible message, because a grouped member's own `status` shows
