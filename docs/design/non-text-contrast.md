@@ -57,15 +57,22 @@ block that, so it does not have to reach the non-text threshold itself.
   merely describes the surrounding content. A hidden accessible name supplies
   no visible cue. Focus, selection, and checked state are reviewed separately;
   text that names a control does not necessarily identify its state.
-- **DR7 — State cues are not limited to text.** A visible checkmark, filled
-  radio dot, changed icon, indicator shape, or explicit state text can convey
-  checked or selected state. A review MUST inspect the complete component and
-  its associated visible markers before requiring a stronger background or
-  changing text weight. With the background suppressed, the marker MUST still
-  identify the state and meet DR3's applicable threshold. An icon that does not
-  change with the state, an unchanged item label, or an ARIA attribute alone is
-  not an independent visible state cue. A marker on one component does not
-  exempt another component that has no such marker.
+- **DR7 — The chosen visible cue can carry selection.** Selection may be
+  conveyed by a checkmark, radio dot, changed state icon, font-weight change,
+  explicit state text, or another clear visual cue. A font-weight change
+  qualifies only when it visibly distinguishes selected from unselected items
+  and communicates selection; heavier text that is unchanged across states
+  does not. The text still meets WCAG 2.2 1.4.3.
+
+  The selected-row background need not meet 3:1 when, with that background
+  suppressed, another chosen visible cue independently identifies selection
+  and meets DR3's applicable threshold. Review MUST inspect the complete
+  presentation and existing cues, not the background alone. This exempts the
+  background, not the requirement to convey selection. An unchanged decorative
+  icon, unchanged item label, or ARIA attribute alone is not such a cue. A cue
+  on one component does not exempt another component that has no qualifying
+  cue. Cue choice remains with the interface author under DR8.
+
 - **DR8 — Cue choice belongs to the interface author.** Within the component's
   contract, the person building the interface chooses how it conveys a control
   or state. This record sets the outcome and evidence requirements, not a
@@ -114,16 +121,17 @@ WCAG 2.2 completeness review in `spec:AST-020` and the theme evidence in
 
 ## Representative examples
 
-| Presentation                                                                                                     | Assessment                                                                                                                                                |
-| ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A borderless button whose visible action text and placement identify it                                          | The text meets WCAG 1.4.3; no additional 3:1 border or background is required.                                                                            |
-| A labeled field with a subtle border, whose label and layout still identify the field with the border suppressed | The identifying text meets WCAG 1.4.3; the resting border need not meet 3:1.                                                                              |
-| A field whose placeholder or entered text identifies the editable control without its boundary                   | The text meets WCAG 1.4.3. The empty state is checked separately when that text is absent.                                                                |
-| An empty field with no visible label, text, icon, or other identifying cue                                       | Its identifying boundary or background meets 3:1 against adjacent colors. An accessible name alone does not exempt it.                                    |
-| A selected row with a qualifying visible checkmark, filled radio dot, changed state icon, or explicit state text | The selection fill may be subtle; the independent state cue meets its own threshold. No text-weight change is required merely because the fill is subtle. |
-| A checked task row whose checkmark remains visible with its row background suppressed                            | The checkmark conveys checked state. Review the mark and its adjacent colors, not an unchanged row label or decorative fill.                              |
-| A selected row with an icon that is identical in selected and unselected states                                  | The unchanged icon does not convey selection. Another visible state cue must qualify.                                                                     |
-| A row whose unchanged label names the item but whose fill is the only visible indication of selection            | The label does not exempt the selection indicator. Selection is assessed separately from the row's resting identification.                                |
+| Presentation                                                                                                                         | Assessment                                                                                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A borderless button whose visible action text and placement identify it                                                              | The text meets WCAG 1.4.3; no additional 3:1 border or background is required.                                                                                                        |
+| A labeled field with a subtle border, whose label and layout still identify the field with the border suppressed                     | The identifying text meets WCAG 1.4.3; the resting border need not meet 3:1.                                                                                                          |
+| A field whose placeholder or entered text identifies the editable control without its boundary                                       | The text meets WCAG 1.4.3. The empty state is checked separately when that text is absent.                                                                                            |
+| An empty field with no visible label, text, icon, or other identifying cue                                                           | Its identifying boundary or background meets 3:1 against adjacent colors. An accessible name alone does not exempt it.                                                                |
+| A selected row with a qualifying visible checkmark, filled radio dot, changed state icon, font-weight change, or explicit state text | The selection fill may be subtle; the independent state cue meets its own threshold. The author chooses the cue; no text-weight change is required merely because the fill is subtle. |
+| A row whose chosen font-weight change visibly identifies selection with its background suppressed                                    | The background need not meet 3:1. The text meets WCAG 1.4.3, and the weight change is assessed against the unselected presentation; unchanged heavier text is not a selection cue.    |
+| A checked task row whose checkmark remains visible with its row background suppressed                                                | The checkmark conveys checked state. Review the mark and its adjacent colors, not an unchanged row label or decorative fill.                                                          |
+| A selected row with an icon that is identical in selected and unselected states                                                      | The unchanged icon does not convey selection. Another visible state cue must qualify.                                                                                                 |
+| A row whose unchanged label names the item but whose fill is the only visible indication of selection                                | The label does not exempt the selection indicator. Selection is assessed separately from the row's resting identification.                                                            |
 
 ## Visual references
 
