@@ -3,7 +3,7 @@
   "type": "search",
   "data": {
     "query": "icon set",
-    "matchCount": 401,
+    "matchCount": 409,
     "results": [
       {
         "domain": "doc",
@@ -68,6 +68,19 @@
         "description": "<text>",
         "import": "@astryxdesign/core/Icon",
         "command": "astryx component Icon",
+        "mentions": []
+      },
+      {
+        "domain": "template",
+        "name": "ChatComposerFlat",
+        "package": "@astryxdesign/core",
+        "score": "<text>",
+        "reason": "<text>",
+        "description": "<text>",
+        "displayName": "<text>",
+        "kind": "block",
+        "command": "astryx template ChatComposerFlat --type block",
+        "isReady": true,
         "mentions": []
       },
       {
@@ -159,6 +172,19 @@
         "description": "<text>",
         "section": "<text>",
         "title": "<text>",
+        "command": "astryx docs icons available-names",
+        "parent": "astryx docs icons --index",
+        "mentions": []
+      },
+      {
+        "domain": "doc",
+        "name": "icons",
+        "package": "@astryxdesign/cli",
+        "score": "<text>",
+        "reason": "<text>",
+        "description": "<text>",
+        "section": "<text>",
+        "title": "<text>",
         "command": "astryx docs icons component-icon-slots",
         "parent": "astryx docs icons --index",
         "mentions": []
@@ -220,28 +246,6 @@
         "description": "<text>",
         "import": "@astryxdesign/core/Chat",
         "command": "astryx component ChatLayout",
-        "mentions": []
-      },
-      {
-        "domain": "component",
-        "name": "ChatMessageList",
-        "package": "@astryxdesign/core",
-        "score": "<text>",
-        "reason": "<text>",
-        "description": "<text>",
-        "import": "@astryxdesign/core/Chat",
-        "command": "astryx component ChatMessageList",
-        "mentions": []
-      },
-      {
-        "domain": "component",
-        "name": "InternationalizationProvider",
-        "package": "@astryxdesign/core",
-        "score": "<text>",
-        "reason": "<text>",
-        "description": "<text>",
-        "import": "@astryxdesign/core/i18n",
-        "command": "astryx component InternationalizationProvider",
         "mentions": []
       }
     ]

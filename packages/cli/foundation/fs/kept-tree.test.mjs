@@ -13,6 +13,7 @@ import * as fs from 'node:fs';
 import {syncBuiltinESMExports} from 'node:module';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import {useTestCacheHome} from '../../test-utils/test-home.mjs';
 
 const SLOW = 30_000;
 
@@ -45,8 +46,8 @@ vi.mock('./paths.mjs', async importOriginal => ({
 
 /** @type {typeof import('./kept-tree.mjs').keptTreeSummary} */
 let keptTreeSummary;
-const savedCache = process.env.XDG_CACHE_HOME;
-const STORE = path.join(TEMP_ROOT, 'cache', 'astryx', 'catalogs');
+/** The kept store, in a home of the test file's own. */
+const STORE = useTestCacheHome(TEMP_ROOT);
 
 beforeAll(async () => {
   fs.mkdirSync(path.join(FAKE_CLI_ROOT, 'clients', 'cli'), {recursive: true});
@@ -54,16 +55,13 @@ beforeAll(async () => {
     path.join(FAKE_CLI_ROOT, 'clients', 'cli', 'build-id.generated.json'),
     JSON.stringify({id: 'kept-tree-test'}),
   );
-  process.env.XDG_CACHE_HOME = path.join(TEMP_ROOT, 'cache');
   // The kept gathers' store: used only once it exists, closed to others.
   fs.mkdirSync(STORE, {recursive: true, mode: 0o700});
-  fs.chmodSync(path.join(TEMP_ROOT, 'cache', 'astryx'), 0o700);
+  fs.chmodSync(path.dirname(STORE), 0o700);
   ({keptTreeSummary} = await import('./kept-tree.mjs'));
 });
 
 afterAll(() => {
-  if (savedCache === undefined) delete process.env.XDG_CACHE_HOME;
-  else process.env.XDG_CACHE_HOME = savedCache;
   fs.rmSync(TEMP_ROOT, {recursive: true, force: true});
 });
 

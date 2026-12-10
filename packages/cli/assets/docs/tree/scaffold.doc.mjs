@@ -123,13 +123,19 @@ export const docs = {
           lang: 'tsx',
           label: 'Navigation passed to AppShell',
           code: `// Default: product nav on the side.
-<AppShell sideNav={<SideNav>{/* items */}</SideNav>} />
+<AppShell sideNav={<SideNav><SideNavItem label="Home" href="/" /></SideNav>}>
+  {page}
+</AppShell>
 
 // Shallow, stable nav on a control-heavy page.
-<AppShell topNav={<TopNav>{/* items */}</TopNav>} />
+<AppShell topNav={<TopNav>{/* items */}</TopNav>}>{page}</AppShell>
 
 // Suite: ecosystem concerns on top, product nav on the side.
-<AppShell topNav={<TopNav />} sideNav={<SideNav />} />`,
+<AppShell
+  topNav={<TopNav />}
+  sideNav={<SideNav><SideNavItem label="Home" href="/" /></SideNav>}>
+  {page}
+</AppShell>`,
         },
         {
           type: 'prose',

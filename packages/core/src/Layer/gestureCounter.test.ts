@@ -15,12 +15,16 @@
  *   is in flight from its pointerup to its click or the next task, and
  *   afterRelease runs once, at that click or that task. A press mark names
  *   a pointer press, survives another pointer's press for its own pointer,
- *   and is null for a keystroke
+ *   and is null for a keystroke. The unclaimed mouse press in flight is its
+ *   pointerdown, and null for a finger, after a keystroke or once claimed.
+ *   afterGestureClick runs once, in the task after its own gesture's browser
+ *   click, and the next press or keystroke drops it
  * @position Unit test of packages/core/src/Layer/gestureCounter.ts
  */
 
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {
+  afterGestureClick,
   afterRelease,
   claimContextMenuPress,
   claimPress,
@@ -30,6 +34,7 @@ import {
   isReleaseInFlight,
   isReleaseWithoutClick,
   listenForGestures,
+  unclaimedMousePressInFlight,
 } from './gestureCounter';
 import {UIKIT_TAP} from '../motion/uikit/gestures';
 import {armClickGuard, disarmClickGuard} from '../utils/clickGuard';
@@ -656,6 +661,126 @@ describe('the release in flight and afterRelease', () => {
   });
 });
 
+describe('afterGestureClick', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    document.body.replaceChildren();
+  });
+
+  /** A touch press on a fresh element: down, then up, as the window sees them. */
+  function touchPress(pointerId = 7) {
+    const target = document.createElement('button');
+    document.body.append(target);
+    currentGesture();
+    target.dispatchEvent(touchPointerEvent('pointerdown', pointerId));
+    return {
+      target,
+      lift: () =>
+        target.dispatchEvent(touchPointerEvent('pointerup', pointerId)),
+    };
+  }
+
+  it("runs once, in the task after its own gesture's click", () => {
+    const {target, lift} = touchPress();
+    const callback = vi.fn();
+    afterGestureClick(callback);
+    lift();
+    browserClick(target);
+    expect(callback).not.toHaveBeenCalled();
+    vi.runOnlyPendingTimers();
+    expect(callback).toHaveBeenCalledTimes(1);
+    browserClick(target);
+    vi.runOnlyPendingTimers();
+    expect(callback).toHaveBeenCalledTimes(1);
+  });
+
+  it("runs after the click's own handlers have moved focus", () => {
+    const {target, lift} = touchPress();
+    const other = document.createElement('button');
+    document.body.append(other);
+    target.addEventListener('click', () => other.focus());
+    let focusInCallback: Element | null = null;
+    afterGestureClick(() => {
+      focusInCallback = document.activeElement;
+    });
+    lift();
+    browserClick(target);
+    vi.runOnlyPendingTimers();
+    expect(focusInCallback).toBe(other);
+  });
+
+  it('never runs at a click that a script dispatches', () => {
+    const {target, lift} = touchPress();
+    const callback = vi.fn();
+    afterGestureClick(callback);
+    lift();
+    target.click();
+    vi.runOnlyPendingTimers();
+    expect(callback).not.toHaveBeenCalled();
+  });
+
+  it('never runs for a press that brings no click, even at a later click', () => {
+    const {target} = touchPress(7);
+    const callback = vi.fn();
+    afterGestureClick(callback);
+    // The finger pans and the browser cancels the press: no click comes.
+    target.dispatchEvent(touchPointerEvent('pointercancel', 7));
+    // The next tap's press drops the waiter before that tap's click.
+    const next = touchPress(8);
+    next.lift();
+    browserClick(next.target);
+    vi.runOnlyPendingTimers();
+    expect(callback).not.toHaveBeenCalled();
+  });
+
+  it('is dropped by a keystroke before its click', () => {
+    const {target, lift} = touchPress();
+    const callback = vi.fn();
+    afterGestureClick(callback);
+    lift();
+    document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Tab'}));
+    browserClick(target);
+    vi.runOnlyPendingTimers();
+    expect(callback).not.toHaveBeenCalled();
+  });
+
+  it('does not run when a new press lands between the click and the next task', () => {
+    const {target, lift} = touchPress(7);
+    const callback = vi.fn();
+    afterGestureClick(callback);
+    lift();
+    browserClick(target);
+    touchPress(8);
+    vi.runOnlyPendingTimers();
+    expect(callback).not.toHaveBeenCalled();
+  });
+
+  it("calls nothing when the gesture's click has already run", () => {
+    const {target, lift} = touchPress();
+    lift();
+    browserClick(target);
+    const callback = vi.fn();
+    afterGestureClick(callback);
+    browserClick(target);
+    vi.runOnlyPendingTimers();
+    expect(callback).not.toHaveBeenCalled();
+  });
+
+  it('runs nothing once cancelled, also after its click', () => {
+    const {target, lift} = touchPress();
+    const callback = vi.fn();
+    const cancel = afterGestureClick(callback);
+    lift();
+    browserClick(target);
+    cancel();
+    vi.runOnlyPendingTimers();
+    expect(callback).not.toHaveBeenCalled();
+  });
+});
+
 describe('currentInputTarget', () => {
   it('names the element a press or a click landed on while that event is dispatched, and nothing after', () => {
     const button = document.createElement('button');
@@ -724,5 +849,62 @@ describe('listenForGestures', () => {
     expect(currentGesture()).toBe(before + 2);
     zone.dispatchEvent(framePointer('pointerup', 23));
     frame.remove();
+  });
+});
+
+/** A pointer event of `type` from a `pointerType` pointer, id 41. */
+function typedPointerEvent(type: string, pointerType: string): Event {
+  return Object.assign(
+    new MouseEvent(type, {bubbles: true, composed: true, button: 0}),
+    {pointerId: 41, pointerType},
+  );
+}
+
+describe('unclaimedMousePressInFlight', () => {
+  afterEach(() => {
+    document.body.dispatchEvent(typedPointerEvent('pointerup', 'mouse'));
+    document.body.dispatchEvent(typedPointerEvent('pointerup', 'touch'));
+  });
+
+  it('is the pointerdown of the mouse press in flight, until its release', () => {
+    listenForGestures(document);
+    const down = typedPointerEvent('pointerdown', 'mouse');
+    document.body.dispatchEvent(down);
+    expect(unclaimedMousePressInFlight()).toBe(down);
+    document.body.dispatchEvent(typedPointerEvent('pointerup', 'mouse'));
+    expect(unclaimedMousePressInFlight()).toBeNull();
+  });
+
+  it('is null for a finger, and after a keystroke during the press', () => {
+    listenForGestures(document);
+    document.body.dispatchEvent(typedPointerEvent('pointerdown', 'touch'));
+    expect(unclaimedMousePressInFlight()).toBeNull();
+    document.body.dispatchEvent(typedPointerEvent('pointerup', 'touch'));
+    document.body.dispatchEvent(typedPointerEvent('pointerdown', 'mouse'));
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', {key: 'a', bubbles: true}),
+    );
+    expect(unclaimedMousePressInFlight()).toBeNull();
+  });
+
+  it('is null once a layer claims the press', () => {
+    listenForGestures(document);
+    HTMLElement.prototype.setPointerCapture = vi.fn();
+    HTMLElement.prototype.hasPointerCapture = () => false;
+    HTMLElement.prototype.releasePointerCapture = vi.fn();
+    const layer = document.createElement('div');
+    document.body.append(layer);
+    try {
+      document.body.dispatchEvent(typedPointerEvent('pointerdown', 'mouse'));
+      expect(unclaimedMousePressInFlight()).not.toBeNull();
+      claimPress(layer);
+      expect(unclaimedMousePressInFlight()).toBeNull();
+    } finally {
+      layer.remove();
+      const proto = HTMLElement.prototype as Partial<HTMLElement>;
+      delete proto.setPointerCapture;
+      delete proto.hasPointerCapture;
+      delete proto.releasePointerCapture;
+    }
   });
 });

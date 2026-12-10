@@ -408,6 +408,24 @@ function formatTargetsTable(docs, themeData) {
 }
 
 /**
+ * The names a read's Import line imports. A family doc with no props of its
+ * own and no member under its own name documents a group: its name is not an
+ * export, so the line imports the members the doc lists.
+ * @param {any} docs
+ * @param {string} name - The name the read prints
+ * @returns {string[]}
+ */
+export function importNames(docs, name) {
+  /** @type {any[]} */
+  const members = Array.isArray(docs.components) ? docs.components : [];
+  const hasOwnProps = Array.isArray(docs.props) && docs.props.length > 0;
+  const member = members.find(m => m.name.toLowerCase() === name.toLowerCase());
+  if (member) return [member.name];
+  if (hasOwnProps || !members.length) return [name];
+  return members.map(m => m.name);
+}
+
+/**
  * Format full component docs (default mode, replaces cleanReadme).
  *
  * @param {any} docs - Component doc object
@@ -426,13 +444,12 @@ export function formatFull(docs, options = {}) {
   sections.push(desc + '\n');
 
   if (options.importHint) {
-    // Use the primary export (docs.name) for the import hint, not the first
-    // sub-component (docs.components[0].name). Showing a sub-component caused
-    // agents to conflate the primary with a sub-component and hallucinate props
-    // (origin/main #2860). Bare name per the un-prefix migration (P5a).
-    const displayName = docs.name;
+    // The doc's own name, never its first member: a member name made readers
+    // take the member's props for the doc's. A group doc's name is not an
+    // export, so its line imports the members instead.
+    const names = importNames(docs, docs.name).join(', ');
     sections.push(
-      `**Import:** \`import {${displayName}} from '${options.importHint}';\`\n`,
+      `**Import:** \`import {${names}} from '${options.importHint}';\`\n`,
     );
   }
 
@@ -593,7 +610,7 @@ export function formatFull(docs, options = {}) {
         const allExamples = [...derivedExamples, ...expandExamples];
         if (allExamples.length) {
           sections.push(
-            `Some properties are set via standard CSS in component overrides: \`components: {${varsKey}: {base: {${allExamples.join(', ')}}}}\`\n`,
+            `Some properties are set via standard CSS in component overrides: \`components: {'${varsKey}': {base: {${allExamples.join(', ')}}}}\`\n`,
           );
         }
       }
@@ -678,8 +695,15 @@ export function formatCompact(docs, componentName, importHint, options = {}) {
     ? componentName.slice(3)
     : componentName;
   if (importHint) {
+    // A name typed in another case imports the export's own spelling.
+    const readName =
+      typeof docs.name === 'string' &&
+      displayName.toLowerCase() === docs.name.toLowerCase()
+        ? docs.name
+        : displayName;
+    const names = importNames(docs, readName).join(', ');
     sections.push(
-      `**Import:** \`import { ${displayName} } from '${importHint}';\`\n`,
+      `**Import:** \`import { ${names} } from '${importHint}';\`\n`,
     );
   }
 

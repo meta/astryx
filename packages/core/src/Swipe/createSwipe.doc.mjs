@@ -21,6 +21,13 @@ export const docs = {
   ],
   params: [
     {
+      name: 'options',
+      type: 'CreateSwipeOptions<Id>',
+      description:
+        'The actions on each side and how a release acts: the `options.*` fields below. Pass an object, even when it names no field.',
+      required: true,
+    },
+    {
       name: 'options.leading',
       type: 'ReadonlyArray<SwipeAction<Id>>',
       description:
@@ -48,7 +55,7 @@ export const docs = {
       name: 'Swipe',
       type: 'Swipe<Id>',
       description:
-        'The row’s swipe actions, with nothing in them to read; its type carries the actions’ ids. Pass the value as `swipe` on `Item` or `ListItem`; a value made any other way swipes nothing. A new value with the same ids keeps an open row as it is, and one with other ids closes it.',
+        'The row’s swipe actions, with nothing in them to read; its type carries the actions’ ids. Pass the value as `swipe` on `Item` or `ListItem`; a value made any other way swipes nothing. Some rows do not swipe: a disabled row, a row rendered through a link component (`as` with `href`), a row that is the enlarged target of a nested control, and a row given a `role` other than `listitem` (such as `option` or `menuitem`). A row with no role swipes. A new value with the same ids keeps an open row as it is, and one with other ids closes it.',
     },
   ],
   usage: {
@@ -105,7 +112,7 @@ export const docsDense = {
       "'reveal' (rest open, entries tappable; default) or 'commit' (a full swipe fires the one entry of a side).",
   },
   returnDescriptions: {
-    Swipe: 'Opaque; pass as swipe.',
+    Swipe: 'Opaque; pass as swipe. Disabled rows, link-component rows (as + href), delegate rows + rows given a role other than listitem do not swipe; no role swipes.',
   },
   usage: {
     description:

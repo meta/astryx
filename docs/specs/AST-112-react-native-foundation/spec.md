@@ -342,22 +342,38 @@ shared icon names under FR17.
 
   FR11 gap: the package logs no warning on an unsupported platform.
 
-- **FR14 — One React Native release train.** `@astryxdesign/react-native`
-  releases on one version, and its capabilities and commands (`spec:AST-142`)
-  release with it.
-  `@astryxdesign/react-native-expo` releases on the same version, from the same tagged commit, under the rules below; its peer dependency on `@astryxdesign/react-native` is a normal version range.
-  - While it is canary-only, the package versions on its own, outside the
-    repository's fixed package group (`spec:AST-017` FR46): the version in its
-    `package.json` is its own next planned release. It joins the
-    release group in a planned minor once a platform is supported
-    (`spec:AST-082/FR15`).
-  - A release starts as release candidates, `<version>-rc.<n>`, each cut from
-    a tagged commit. A fix after a release candidate ships as the next release
-    candidate, and a fix after the release ships as a patch release.
-  - While it is canary-only, the package publishes only on the canary channel, under `spec:AST-082/FR15`: its release candidates and releases, and canaries that carry its own declared version with `-canary.<commit>`.
-  - Before 1.0, a minor version may change the API. Each release has a
-    changelog with migration steps for every rename and removal, and a
-    release records the packed tarball with its hash.
+- **FR14 — The React Native packages are in lab status and publish only as
+  canaries.** `@astryxdesign/react-native` (`packages/react-native`) and
+  `@astryxdesign/react-native-expo` (`packages/react-native-expo`) are in lab
+  status.
+  - Lab status comes from each package's metadata, as for `@astryxdesign/lab`
+    and `@astryxdesign/native`: its `package.json` sets `"private": true` and
+    `"astryx": {"canaryOnly": true}`. The canary-only metadata owns the
+    package's release channel (`spec:AST-033/FR4`).
+  - A lab package may change in any canary without notice: its entries (FR5),
+    its capability shape (FR7), and its contracts (DEC-14).
+  - Only canaries publish. The repository's canary publication, at most once
+    an hour from main's tip or on demand from main (`spec:AST-017` FR46),
+    stamps both packages with core's declared version, the version of main's
+    fixed package group, as `<declared version>-canary.<commit>`, and
+    publishes them under the `canary` dist-tag. Their dependencies on other
+    Astryx packages, the Expo package's peer dependency on
+    `@astryxdesign/react-native` included, name that same canary version.
+  - Stable publication skips both packages, so neither publishes a stable
+    release or publishes under the `latest` dist-tag.
+  - `@astryxdesign/react-native`'s capabilities and commands (`spec:AST-142`)
+    ship inside it. `@astryxdesign/react-native-expo` and any module package
+    (FR20) publish on the same canary version, from the same commit.
+  - The canary publication skips a canary-only package whose npm name does
+    not exist. Before a package's first canary, the npm organization's owner
+    claims its name and registers the repository's release workflow as its
+    trusted publisher.
+  - A package leaves lab status when a platform is supported
+    (`spec:AST-082/FR15`, DEC-8). In a planned minor it drops `private` and
+    the canary-only metadata and joins the fixed package group
+    (`spec:AST-017` FR46). From then on it releases with that group: each
+    release's changelog comes from its release branch (`spec:AST-017` FR47),
+    and every removal names its migration (`spec:AST-017` FR8).
 - **FR15 — Evidence matches the claim.**
   - Evidence for native behavior comes from the iOS Simulator, the Android
     emulator, and devices. The Simulator and the emulator are the source of
@@ -444,9 +460,10 @@ shared icon names under FR17.
   `@astryxdesign/react-native` instead of the Lab package until web's
   `NavigationStack` leaves Lab (FR23, DEC-20).
 - While canary-only, `@astryxdesign/react-native` and
-  `@astryxdesign/react-native-expo` version on their own, outside the fixed
-  package group of `spec:AST-017` FR46, and the repository's canary release
-  gives them their own declared version; they join the release group once a
+  `@astryxdesign/react-native-expo` stay outside the fixed package group of
+  `spec:AST-017` FR46, as other canary-only packages do: the repository's
+  canary publication stamps them with that group's declared version, and
+  stable publication skips them. They join the group in a planned minor once a
   platform is supported (FR14, `spec:AST-082/FR15`).
 - `spec:AST-140` owns the platform code's shared rules: how native pieces
   register and reach JavaScript (FR1), a missing piece (FR2), the result
@@ -491,7 +508,7 @@ shared icon names under FR17.
 | FR9      | Source check of platform public types; library tests of the mappings and the default hosts                                                                                                                                                                                                                                                                                                         | an icon name; a feedback moment; a theme change                                                                                                                                                                                                      | Astryx vocabulary in a generic capability type, or the app root without hosts                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | FR10     | Token comparison between the library and core's theme; a name check of each component against core; a type check of the native controls against the contracts' generated Swift and Kotlin; review of each component's record against its core contract                                                                                                                                             | every token; each component; each native control                                                                                                                                                                                                     | A token value that differs from core's, a component name that differs from core's, a native control whose types differ from the contracts', or a component that differs from its core contract with no gap line in its record                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | FR11     | The sample app built with `astryx rn shell` projects, with Expo's prebuild through `@astryxdesign/react-native-expo`, and with an app's own projects; a launch test per platform of the calls to the core's app-lifecycle entry; a source check of the core for Expo types and Expo modules API                                                                                                    | the sample with every capability opted in; each build system                                                                                                                                                                                         | A build that needs a manual native edit, one build system that writes declarations or lifecycle calls the others do not, `@astryxdesign/react-native` requiring an Expo library or holding Expo types or Expo modules API, native code or behavior in the Expo package beyond its plugin and declaration JSON, or a lifecycle entry that is not called at launch                                                                                                                                                                                                                                                                                                |
-| FR14     | Canary and release-candidate dry run                                                                                                                                                                                                                                                                                                                                                               | a release of the package set                                                                                                                                                                                                                         | A release without a changelog or the tarball's hash, a capability versioned apart, a package of the set on another version, or a release candidate or canary that carries a version other than the package's own                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| FR14     | Package manifest check of both packages' metadata; the canary publication's package list and stamped versions; the stable publication's package list                                                                                                                                                                                                                                               | each package's `package.json`; an hourly canary; an on-demand canary; a stable release                                                                                                                                                               | A package without `"private": true` or `"astryx": {"canaryOnly": true}`, a canary of either package on a version other than the fixed group's declared version or from another commit, an Astryx dependency on another version, a capability published apart, or either package in a stable release or under the `latest` dist-tag                                                                                                                                                                                                                                                                                                                              |
 | FR15     | Review of each native change's evidence; documentation drift check                                                                                                                                                                                                                                                                                                                                 | a native behavior change; a renamed API                                                                                                                                                                                                              | A native claim backed only by a build or by anything other than the Simulator, the emulator, or a device, or documentation that no longer matches                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | FR19     | VoiceOver and TalkBack checks on devices; runs at the largest text size and with reduced motion                                                                                                                                                                                                                                                                                                    | each native host and control                                                                                                                                                                                                                         | A missing name, role, state, or announcement, a wrong focus order, a target below the platform minimum, text that ignores the text-size setting, or motion that ignores reduced motion                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | FR20     | Dependency check of every Astryx component and `create` template; a generated app, an Expo app, and an app with its own native projects built with the core only; the build's size table                                                                                                                                                                                                           | each component and template; each of the three kinds of app; each capability                                                                                                                                                                         | A component or template that needs a third-party library, a native capability in the package that no Astryx component or template uses, app-shell pieces in an app with its own native projects or missing from a generated app, or a size table that lacks a capability                                                                                                                                                                                                                                                                                                                                                                                        |
@@ -569,9 +586,22 @@ module offers would cap the platform.
 **Decider:** imdreamrunner, 2026-11-09
 
 The library and platform layers change together, so they ship in one package
-on one version, released through release candidates. It stays on
-the canary channel until a platform is supported under `spec:AST-082/FR15`,
-and then joins the release group.
+on one version. It stays on the canary channel until a platform is supported
+under `spec:AST-082/FR15`, and then joins the release group.
+
+### DEC-21 — The React Native packages are lab packages on core's canary version
+
+**Reference:** `spec:AST-112/DEC-21`
+**Decider:** imdreamrunner, 2026-12-08 21:33 PT
+
+`@astryxdesign/react-native` and `@astryxdesign/react-native-expo` live at
+`packages/react-native` and `packages/react-native-expo` and take lab status
+from the same package metadata as `@astryxdesign/lab` and
+`@astryxdesign/native`, so the repository's canary and stable publication
+handle them with no rule of their own. Every canary carries core's
+declared version, so an app installs one matching set of Astryx packages from
+one canary, and the packages join the fixed package group when a platform is
+supported (FR14).
 
 ### DEC-9 — Astryx owns navigation, routing included
 
@@ -643,7 +673,7 @@ source falls back to the system photo picker, which needs no permission.
 **Decider:** imdreamrunner, 2026-11-17
 
 A contract's baseline is its shape in the first release that carries it after
-the package leaves the canary channel, release candidates included. Behavior added after that baseline is a named
+the package leaves the canary channel. Behavior added after that baseline is a named
 feature. A named feature says which behavior a binary has, so JavaScript asks
 for the behavior it is about to use and an older binary answers with a fallback
 or a loud refusal. A canary release is not

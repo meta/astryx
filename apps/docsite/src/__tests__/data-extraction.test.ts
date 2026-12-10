@@ -1502,7 +1502,7 @@ describe('DropdownMenu adaptive-presentation example', () => {
   it('registers the responsive presentation example on the related component pages', () => {
     const dropdownExamples = exampleRegistry['DropdownMenu'] ?? [];
     const bottomSheetExample = dropdownExamples.find(example =>
-      /Adaptive presentation/i.test(example.name),
+      /Presentation by media query/i.test(example.name),
     );
 
     expect(bottomSheetExample).toBeDefined();

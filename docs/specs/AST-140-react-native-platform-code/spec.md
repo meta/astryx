@@ -164,8 +164,8 @@ follows the same rules, so they live once, here.
 
 - **FR5 — Contracts grow by named features.**
   - Each contract starts from its baseline: its shape in the first release
-    that carries it after the package leaves the canary channel, release
-    candidates included (`spec:AST-112/DEC-14`). While the package is on the
+    that carries it after the package leaves the canary channel
+    (`spec:AST-112/DEC-14`). While the package is on the
     canary channel, each canary may reshape a contract (`spec:AST-112/FR14`).
   - Every behavior added after the baseline is a new optional method, a new
     optional prop, or a new value in a closed set, and it is a named feature,

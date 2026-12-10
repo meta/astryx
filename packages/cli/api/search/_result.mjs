@@ -77,7 +77,9 @@ export function toResult(
         ...base,
         displayName: c._displayName,
         kind: c._kind,
-        command: `astryx template ${c._commandName ?? c.name} --type ${c._kind}`,
+        command:
+          c._command ??
+          `astryx template ${c._commandName ?? c.name} --type ${c._kind}`,
         isReady: !c._notReady,
       };
       break;

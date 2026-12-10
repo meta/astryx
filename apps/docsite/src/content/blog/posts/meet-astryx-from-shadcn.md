@@ -11,8 +11,6 @@ tags:
   - 'Components'
   - 'Templates'
 relatedDocs:
-  - title: 'Use Astryx with shadcn'
-    href: '/docs/shadcn-compatibility'
   - title: 'Migration guide'
     href: '/docs/migration'
   - title: 'Components'

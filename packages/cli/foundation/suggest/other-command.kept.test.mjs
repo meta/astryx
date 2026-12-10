@@ -15,6 +15,7 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import {useTestCacheHome} from '../../test-utils/test-home.mjs';
 import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
 import {REPO_ROOT} from '../../test-utils/repo-root.mjs';
 
@@ -53,8 +54,8 @@ let findOtherCommand;
 let project;
 /** @type {string} */
 let source;
-const savedCache = process.env.XDG_CACHE_HOME;
-const STORE = path.join(TEMP_ROOT, 'cache', 'astryx', 'catalogs');
+/** The kept store, in a home of the test file's own. */
+const STORE = useTestCacheHome(TEMP_ROOT);
 
 beforeAll(async () => {
   fs.mkdirSync(path.join(FAKE_CLI_ROOT, 'clients', 'cli'), {recursive: true});
@@ -62,9 +63,8 @@ beforeAll(async () => {
     path.join(FAKE_CLI_ROOT, 'clients', 'cli', 'build-id.generated.json'),
     JSON.stringify({id: 'other-command-kept-test'}),
   );
-  process.env.XDG_CACHE_HOME = path.join(TEMP_ROOT, 'cache');
   fs.mkdirSync(STORE, {recursive: true, mode: 0o700});
-  fs.chmodSync(path.join(TEMP_ROOT, 'cache', 'astryx'), 0o700);
+  fs.chmodSync(path.dirname(STORE), 0o700);
 
   project = fs.mkdtempSync(path.join(REPO_ROOT, '.astryx-other-kept-'));
   fs.writeFileSync(
@@ -104,8 +104,6 @@ beforeAll(async () => {
 });
 
 afterAll(() => {
-  if (savedCache === undefined) delete process.env.XDG_CACHE_HOME;
-  else process.env.XDG_CACHE_HOME = savedCache;
   fs.rmSync(project, {recursive: true, force: true});
   fs.rmSync(TEMP_ROOT, {recursive: true, force: true});
 });

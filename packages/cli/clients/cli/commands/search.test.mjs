@@ -158,7 +158,7 @@ describe(
     });
 
     it('--type theme returns only themes, each with the command that adds it', async () => {
-      const {data} = await search('warm', {...OPTS, type: 'theme'});
+      const {data} = await search('restrained', {...OPTS, type: 'theme'});
       expect(data.results.map(r => r.name)).toContain('neutral');
       for (const r of data.results) {
         expect(r.domain).toBe('theme');
@@ -551,7 +551,7 @@ describe(
         );
         // A themes-only search needs no core, like a docs-only one.
         const themes = await runCli(
-          ['--json', 'search', 'warm', '--type', 'theme'],
+          ['--json', 'search', 'restrained', '--type', 'theme'],
           empty,
         );
         expect(themes.status).toBe(0);

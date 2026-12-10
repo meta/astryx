@@ -20,7 +20,7 @@ import {
   discoverAllResolved,
   discoverAllUnresolved,
   pkgOf,
-  templateLookupIds,
+  matchTemplateName,
 } from '../../foundation/discovery/template-adapter.mjs';
 import {
   docPackageManager,
@@ -226,15 +226,9 @@ async function templateRead(name, options = {}) {
   let pool = templates;
   if (type) pool = pool.filter(t => t.type === type);
   if (packageFilter) pool = pool.filter(t => pkgOf(t) === packageFilter);
-  // With no name there is nothing to replace; `--skeleton` alone must still
-  // fail as an unknown template.
-  const replacements =
-    packageFilter || name == null ? [] : pool.filter(t => t.replaces === name);
   let candidates = packageFilter
     ? pool.filter(t => t.dirName === (name ?? ''))
-    : replacements.length > 0
-      ? replacements
-      : pool.filter(t => templateLookupIds(t).includes(name ?? ''));
+    : matchTemplateName(pool, name ?? '');
 
   // A rejected same-id declaration must not displace Core for the bare command,
   // but a different-kind integration template remains reachable with --type.

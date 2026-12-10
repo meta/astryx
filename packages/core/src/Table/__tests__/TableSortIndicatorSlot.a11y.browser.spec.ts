@@ -8,8 +8,8 @@
  * @output Browser evidence that a theme's `table-sort-indicator` size request
  *   changes only the glyph (component:Table FR5): the Sort control and the
  *   header row keep the height they have with the default glyph; a hidden
- *   glyph leaves no gap beside the label
- * @position Regression proof for the sort indicator wrapper's fixed block size
+ *   glyph keeps the Sort control at its size
+ * @position Regression proof for the Sort control's fixed IconButton size
  */
 
 import {expect, test} from '@astryxdesign/a11y-spec/playwright';
@@ -63,24 +63,25 @@ test('a large sort indicator glyph keeps the Sort control and header height', as
   expect(large.header).toBeCloseTo(normal.header ?? 0, 1);
 });
 
-test('a hidden sort indicator leaves no gap beside the label', async ({
+test('a hidden sort indicator keeps the Sort control at its size', async ({
   page,
 }) => {
   await page.goto(
     `${storybook.origin}/iframe.html?id=core-tablesortable--indicator-slot-size&viewMode=story`,
   );
-  const control = page
-    .getByTestId('hidden-indicator')
-    .getByRole('columnheader', {name: 'Name'})
-    .getByRole('button', {name: 'Name'});
-  await expect(control).toBeVisible();
-  // The label is the control's only laid-out child: the empty indicator
-  // wrapper collapses, so the button's gap does not follow the label.
-  const laidOut = await control.evaluate(
-    button =>
-      [...button.children].filter(child => child.getClientRects().length > 0)
-        .length,
-  );
-  expect(laidOut).toBe(1);
-  await expect(control.locator('.astryx-icon')).toHaveCount(0);
+  const controlIn = (testId: string) =>
+    page
+      .getByTestId(testId)
+      .getByRole('columnheader', {name: 'Name'})
+      .getByRole('button', {name: 'Name'});
+  const hidden = controlIn('hidden-indicator');
+  // The Sort control stays, the same IconButton as with a glyph, with no glyph in it.
+  await expect(hidden).toBeVisible();
+  await expect(hidden.locator('.astryx-icon')).toHaveCount(0);
+  const [hiddenBox, defaultBox] = await Promise.all([
+    hidden.boundingBox(),
+    controlIn('default-indicator').boundingBox(),
+  ]);
+  expect(hiddenBox?.width).toBeCloseTo(defaultBox?.width ?? 0, 1);
+  expect(hiddenBox?.height).toBeCloseTo(defaultBox?.height ?? 0, 1);
 });

@@ -46,7 +46,7 @@ export default function ToggleButtonIconSwap() {
           isIconOnly
         />
         <ToggleButton
-          label={isMuted ? 'Unmute notifications' : 'Mute notifications'}
+          label="Mute notifications"
           icon={<Icon icon={NotificationIcon} />}
           pressedIcon={<Icon icon={NotificationOffIcon} />}
           isPressed={isMuted}

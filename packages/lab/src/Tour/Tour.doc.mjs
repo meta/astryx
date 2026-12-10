@@ -116,7 +116,7 @@ export const docs = {
   examples: [
     {
       label: 'Steps as data, with a conditional step',
-      code: `const [activeId, setActiveId] = useState(null);
+      code: `const [activeId, setActiveId] = useState<string | null>(null);
 const saveRef = useRef(null);
 const shareRef = useRef(null);
 
@@ -143,7 +143,7 @@ const steps = [
     {
       label: 'An intro dialog before the first step',
       code: `const [isIntroOpen, setIsIntroOpen] = useState(true);
-const [activeId, setActiveId] = useState(null);
+const [activeId, setActiveId] = useState<string | null>(null);
 
 <Dialog isOpen={isIntroOpen} onOpenChange={setIsIntroOpen}>
   <Layout

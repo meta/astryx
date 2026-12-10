@@ -10,6 +10,11 @@ import os from 'node:os';
 import path from 'node:path';
 
 import {
+  listAuditSpecs,
+  planDependentAudits,
+  readPrimitives,
+} from './a11y-dependent-audits.mjs';
+import {
   afterAll,
   afterEach,
   beforeAll,
@@ -107,6 +112,7 @@ describe('changedOnly (the default check runs changed specs)', () => {
         title: '',
       }),
       changed,
+      specs,
     );
 
   it('selects a spec the pull request adds, which no label-free run reached before', () => {
@@ -135,8 +141,25 @@ describe('changedOnly (the default check runs changed specs)', () => {
     );
   });
 
-  it('leaves a changed audit spec to its own component-audit pull request', () => {
-    expect(run([AUDIT])).toEqual([]);
+  it('runs a changed audit spec, only that file, unless the dependent-audit leg owes it', () => {
+    expect(run([AUDIT])).toEqual([{file: AUDIT, reason: 'audit spec changed'}]);
+    // An audit spec the dependent-audit leg owes is not run twice.
+    expect(
+      changedOnly(
+        selectSpecs({
+          specs,
+          isPullRequest: true,
+          changedPaths: [AUDIT],
+          components: [],
+          title: '',
+        }),
+        [AUDIT],
+        specs,
+        new Set([AUDIT]),
+      ),
+    ).toEqual([]);
+    // An unchanged audit spec still waits for its component-audit pull request.
+    expect(run([NEW_SPEC]).map(({file}) => file)).not.toContain(AUDIT);
   });
 
   it('runs at most the budget of files, in path order, and reports the rest as not run', () => {
@@ -152,6 +175,28 @@ describe('changedOnly (the default check runs changed specs)', () => {
     );
     expect(notRun).toHaveLength(2);
     expect(notRun[0].reason).toContain('ci:run-a11y');
+  });
+
+  it('names a changed audit spec past the file limit as not run, never drops it silently', () => {
+    const plain = Array.from(
+      {length: CHANGED_SPEC_LIMIT},
+      (_, i) => `packages/core/src/A${i}/__tests__/A${i}.a11y.chromium.spec.ts`,
+    );
+    const changed = [...plain, AUDIT];
+    const {run: ran, notRun} = withinBudget(
+      changedOnly(
+        plain.map(file => ({file, reason: 'spec changed'})),
+        changed,
+        specs,
+      ),
+    );
+    expect(ran.map(({file}) => file)).toEqual(plain);
+    expect(notRun.map(({file}) => file)).toEqual([AUDIT]);
+    // The label never selects an audit spec, so the reason names what does.
+    expect(notRun[0].reason).toContain(
+      'its "[Component Audit] <Name>:" pull request and main\'s accessibility contract shard run it',
+    );
+    expect(notRun[0].reason).not.toContain('ci:run-a11y');
   });
 
   it('widens to nothing else: a changed component folder selects no spec', () => {
@@ -524,6 +569,91 @@ describe('the default check of the touched components', () => {
       }
     } finally {
       fs.rmSync(dir, {recursive: true, force: true});
+    }
+  });
+
+  // Three runner starts, each listing every spec: longer than the project's 30 s default.
+  it('leaves a changed audit spec to the dependent-audit leg when it owes it, with the files CI copies', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'changed-audit-'));
+    const DRAWER_AUDIT =
+      'packages/core/src/Drawer/__tests__/DrawerAudit.a11y.chromium.spec.ts';
+    // The runner and its planner copied out of the tree, as CI's step copies them.
+    const runner = path.join(
+      dir,
+      'tools/.github/scripts/a11y-pr-contracts.mjs',
+    );
+    for (const file of [
+      '.github/scripts/a11y-pr-contracts.mjs',
+      '.github/scripts/a11y-dependent-audits.mjs',
+      '.github/scripts/lib/a11y-spec-files.mjs',
+      'scripts/lib/duration-split.mjs',
+    ]) {
+      fs.mkdirSync(path.dirname(path.join(dir, 'tools', file)), {
+        recursive: true,
+      });
+      fs.copyFileSync(path.join(root, file), path.join(dir, 'tools', file));
+    }
+    const plan = (specsChanged, filesChanged) => {
+      const specsFile = path.join(dir, 'specs.txt');
+      const filesFile = path.join(dir, 'files.txt');
+      fs.writeFileSync(specsFile, `${specsChanged.join('\n')}\n`);
+      fs.writeFileSync(filesFile, `${filesChanged.join('\n')}\n`);
+      return execFileSync(
+        process.execPath,
+        [
+          runner,
+          '--changed-only',
+          specsFile,
+          '--changed-files',
+          filesFile,
+          '--dry-run',
+        ],
+        {
+          cwd: root,
+          encoding: 'utf8',
+          env: {...process.env, BASE_SHA: 'HEAD', GITHUB_STEP_SUMMARY: ''},
+        },
+      );
+    };
+    try {
+      // The spec alone: no other run owes it, so the contract job runs it.
+      expect(plan([DRAWER_AUDIT], [DRAWER_AUDIT])).toContain(DRAWER_AUDIT);
+      // Its component changed too: the dependent-audit leg runs it.
+      expect(
+        plan(
+          [DRAWER_AUDIT],
+          [DRAWER_AUDIT, 'packages/core/src/Drawer/Drawer.tsx'],
+        ),
+      ).not.toContain(DRAWER_AUDIT);
+      // A primitive it renders changed: that leg runs it too. The folder that
+      // renders IconButton comes from the leg's own planner, not this test.
+      const PRIMITIVE = 'packages/core/src/IconButton/IconButton.tsx';
+      const owed = planDependentAudits({
+        changed: [PRIMITIVE],
+        primitives: readPrimitives(root),
+        specs: listAuditSpecs(root),
+        importers: importerGraph(root),
+        seconds: {},
+      }).owed.filter(file => !file.includes('/IconButton/'));
+      expect(owed.length).toBeGreaterThan(0);
+      expect(plan([owed[0]], [owed[0], PRIMITIVE])).not.toContain(owed[0]);
+    } finally {
+      fs.rmSync(dir, {recursive: true, force: true});
+    }
+  }, 90_000);
+
+  it('copies the dependent-audit planner beside the runner in CI', () => {
+    const step = fs.readFileSync(
+      path.join(root, '.github/workflows/ci.yml'),
+      'utf8',
+    );
+    for (const file of [
+      '.github/scripts/a11y-dependent-audits.mjs',
+      '.github/scripts/lib/a11y-spec-files.mjs',
+    ]) {
+      expect(step).toContain(
+        `git show "$WORKFLOW_SHA:${file}" > "$RUNNER_TEMP/a11y/${file}"`,
+      );
     }
   });
 
@@ -1373,7 +1503,7 @@ describe('repository specs', () => {
       }).length > 0;
     for (const changed of [
       'packages/lab/src/ListInput/ListInput.tsx',
-      'packages/lab/src/TransferList/TransferList.tsx',
+      'packages/core/src/TransferList/TransferList.tsx',
       'packages/core/src/List/listReorderEngine.tsx',
       'packages/core/src/internal/reorder.ts',
       'packages/core/src/reorderable/createReorderable.ts',

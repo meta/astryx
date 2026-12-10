@@ -9,5 +9,5 @@ export const doc = {
   description: 'Dictation button in idle, listening, and speaking states side by side. Shows the three visual phases of a voice input interaction.',
   isReady: true,
   aspectRatio: 16 / 9,
-  componentsUsed: ['ChatDictation', 'Layout', 'Text'],
+  componentsUsed: ['ChatDictationButton', 'Layout', 'Text'],
 };

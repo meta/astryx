@@ -11,7 +11,8 @@
  *   on (currentInputTarget), whether its click has run, whether a
  *   press is down or being released (afterRelease runs a callback once that
  *   release is handled), whether that release brings no click
- *   (isReleaseWithoutClick, afterPressEnd), the press claims (claimPress,
+ *   (isReleaseWithoutClick, afterPressEnd), a callback after the gesture's click
+ *   (afterGestureClick), the press claims (claimPress,
  *   claimContextMenuPress), counting in another document (listenForGestures),
  *   and the touch tap recognizer (useTapRecognizer, TOUCH_POINTER_TYPES)
  * @position Internal to the package, not exported. useLayer reads it to tell
@@ -41,6 +42,13 @@ import {clearTouchEndMark, isTouchEndCancelled} from '../utils/touchEndMark';
 // gestureCounter.test.ts checks that the two agree.
 const TAP_ALLOWABLE_MOVEMENT_PX = 45;
 
+/** A callback that waits for the click of its gesture (see afterGestureClick). */
+interface ClickWaiter {
+  readonly gesture: number;
+  readonly run: () => void;
+  isCancelled: boolean;
+}
+
 const state = sharedState('layer/gesture-counter/state', 1, () => ({
   gesture: 0,
   clickedGesture: null as number | null,
@@ -59,6 +67,8 @@ const state = sharedState('layer/gesture-counter/state', 1, () => ({
   releaseTravel: 0,
   // Called once when the press in flight ends (see afterPressEnd).
   pressEndWaiters: new Set<(bringsNoClick: boolean) => void>(),
+  // Called once after the click of their gesture (see afterGestureClick).
+  clickWaiters: new Set<ClickWaiter>(),
   claimedPress: null as {
     layer: HTMLElement;
     pointerId: number;
@@ -105,6 +115,9 @@ function ensureFields(): void {
   if (state.pressEndWaiters === undefined) {
     state.pressEndWaiters = new Set();
   }
+  if (state.clickWaiters === undefined) {
+    state.clickWaiters = new Set();
+  }
 }
 
 // The input in hand counts for as long as its own dispatch runs, which
@@ -116,7 +129,10 @@ function noteInputTarget(event: Event): void {
 }
 
 function advance(event?: Event) {
+  ensureFields();
   state.gesture += 1;
+  // A waiter for an earlier gesture's click never hears a later one.
+  state.clickWaiters.clear();
   if (event != null) {
     noteInputTarget(event);
   }
@@ -200,6 +216,32 @@ function markClicked(event: MouseEvent) {
   ) {
     state.releasingGesture = null;
   }
+  // A click a script dispatches has `detail` 0 and ends no press.
+  if (event.detail > 0) {
+    runAfterClick(state.gesture);
+  }
+}
+
+// Runs the gesture's waiters in the next task. The click's own handlers have
+// run by then, so focus that they move has moved. A press or keystroke in
+// between is a new gesture, and the waiters do not run for it.
+function runAfterClick(gesture: number) {
+  const due = [...state.clickWaiters].filter(
+    waiter => waiter.gesture === gesture,
+  );
+  if (due.length === 0) {
+    return;
+  }
+  for (const waiter of due) {
+    state.clickWaiters.delete(waiter);
+  }
+  setTimeout(() => {
+    for (const waiter of due) {
+      if (!waiter.isCancelled && state.gesture === gesture) {
+        waiter.run();
+      }
+    }
+  }, 0);
 }
 
 function endReleaseDispatch() {
@@ -362,6 +404,32 @@ export function isReleaseWithoutClick(): boolean {
 }
 
 /**
+ * Calls `callback` once, in the task after the click of the gesture in
+ * flight. By then the press and the click's handlers have moved focus, also
+ * on a touch, whose click follows the lift. Only the browser's click for a
+ * press counts, not one a script dispatches (`detail` 0). The next press or
+ * keystroke drops it: a gesture that brings no click never calls it, and no
+ * click after that press or keystroke does. When the gesture's click has
+ * already run, nothing is called. Returns the cancel.
+ */
+export function afterGestureClick(callback: () => void): () => void {
+  listen();
+  if (currentGestureHasClicked()) {
+    return () => {};
+  }
+  const waiter: ClickWaiter = {
+    gesture: state.gesture,
+    run: callback,
+    isCancelled: false,
+  };
+  state.clickWaiters.add(waiter);
+  return () => {
+    waiter.isCancelled = true;
+    state.clickWaiters.delete(waiter);
+  };
+}
+
+/**
  * Calls `callback` once, when the press in flight ends: `true` when its end
  * brings no click (a cancel, or a release `isReleaseWithoutClick` reads so).
  * With no press in flight, the callback runs at once with whether the release
@@ -388,6 +456,24 @@ export function isPressInFlight(): boolean {
 }
 
 /**
+ * The pointerdown of the mouse press in flight, when no layer claimed that
+ * press and no other input came after it; otherwise null. A menu that shows
+ * under that press can take it as its own.
+ */
+export function unclaimedMousePressInFlight(): PointerEvent | null {
+  ensureFields();
+  const {pressPointerId, inputEvent, claimedPress, gesture} = state;
+  if (pressPointerId === null || inputEvent?.type !== 'pointerdown') {
+    return null;
+  }
+  const down = inputEvent as PointerEvent;
+  if (down.pointerId !== pressPointerId || down.pointerType !== 'mouse') {
+    return null;
+  }
+  return claimedPress?.gesture === gesture ? null : down;
+}
+
+/**
  * Keeps the release of the press in flight from dismissing `layer`. The
  * browser's light dismiss reads a release outside every open popover as a
  * dismissal, also the release of the press that opened the popover. While the
@@ -398,8 +484,9 @@ export function isPressInFlight(): boolean {
  * press dismisses as usual. A second claim of the same press for the same
  * layer does nothing.
  *
- * `releaseTarget` is the control the press began on, which the caller keeps
- * as the popover's invoker. It holds the pointer while the pointer is over
+ * `releaseTarget` is the control the caller keeps as the popover's invoker:
+ * the trigger the press began on, or the trigger of a menu that took a press
+ * already down at its show. It holds the pointer while the pointer is over
  * it, so its own pointerup and click still reach it. It still gets them when
  * it moves away under a pointer that stays still.
  *
@@ -445,7 +532,9 @@ export function claimPress(
       // page), so no release can dismiss the layer.
     }
   };
-  // The press began on the release target, so the pointer is over it now.
+  // The release target holds the pointer first, as the press began on it.
+  // After a menu took a press already down at its show, the pointer can be
+  // elsewhere; its first move then gives the pointer to the right holder.
   holdCapture(releaseTarget ?? layer);
   // A move of the pointer reads no layout. The claim reads the layer's box,
   // and the box of each popover open in it (a sub-menu), once. It reads them

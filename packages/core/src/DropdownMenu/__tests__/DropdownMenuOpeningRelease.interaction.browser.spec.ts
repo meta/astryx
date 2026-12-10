@@ -11,7 +11,8 @@
  *   the menu, and a later press outside dismisses it. A plain click still
  *   aims its pointerup and click at the trigger. After a show that waited
  *   for another popover operation, a release on the trigger leaves the menu
- *   open, and a settled release outside closes it. After the menu closes, the
+ *   open, a quick release outside leaves it open, and a settled release
+ *   outside closes it. After the menu closes, the
  *   page listens as it did at rest.
  * @position Evidence for useMenuPress FR8's opening release with native light
  *   dismiss; the press model's own states are in menuPressGesture.test.ts
@@ -259,6 +260,24 @@ test('FORCED DEFERRAL: after a show that waited, a settled press released on the
   expect(await expectModelOutcome(page, trigger), 'the press settled').toBe(
     true,
   );
+});
+
+test('FORCED DEFERRAL: after a show that waited, a quick press released on the page leaves the menu open, as after a show accepted at once', async ({
+  page,
+}) => {
+  const trigger = await forceOneWaitingShow(page);
+  await installPressClock(page);
+  const start = centerOf(await boxOf(trigger));
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await expectReplayedShow(page, trigger);
+  await page.mouse.move(start.x, start.y + 300, {steps: 2});
+  await page.mouse.up();
+  await frames(page, 2);
+  expect(
+    await expectModelOutcome(page, trigger),
+    'the press did not settle',
+  ).toBe(false);
 });
 
 test('a plain click on the trigger still aims its pointerup and click at the trigger', async ({

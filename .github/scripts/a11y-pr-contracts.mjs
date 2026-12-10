@@ -52,7 +52,8 @@
  * component folders that render a touched folder or import a touched shared
  * module (`dependentSpecs`, nearest
  * first), in the time left. It reads no title and runs no component audit; a
- * changed `audit` spec still waits for its audit pull request. To stay inside the job's 15-minute budget
+ * changed `audit` spec runs as a changed file (only that file) unless the
+ * dependent-audit leg already owes it. To stay inside the job's 15-minute budget
  * it takes at most CHANGED_SPEC_LIMIT changed files, starts each file only
  * when the run still fits PLAN_BUDGET_MS at that file's recorded time
  * (.github/a11y-contract-durations.json), and stops at
@@ -351,7 +352,7 @@ const TITLE_DELIMITER = ' \u203A ';
 
 /**
  * Split a changed-only selection at the limit: the first files, in path order,
- * run; the rest are not run, with the label that runs them.
+ * run; the rest are not run, with the label or run that runs them.
  * @param {{file: string, reason: string}[]} selected
  * @param {number} [limit]
  */
@@ -359,9 +360,9 @@ export function withinBudget(selected, limit = CHANGED_SPEC_LIMIT) {
   const ordered = [...selected].sort((a, b) => a.file.localeCompare(b.file));
   return {
     run: ordered.slice(0, limit),
-    notRun: ordered.slice(limit).map(({file}) => ({
-      file,
-      reason: `over the default check's ${limit}-file budget; add ci:run-a11y to run it`,
+    notRun: ordered.slice(limit).map(entry => ({
+      file: entry.file,
+      reason: `over the default check's ${limit}-file budget; ${runsItLater(entry)}`,
     })),
   };
 }
@@ -935,7 +936,7 @@ export function planLegs(files, seconds, maxLegs) {
  * the order given (nearest first), within their own share of the time. A file
  * starts only when the run still fits the budget with that file at its
  * recorded time (with the margin). The other files are not run, with the
- * label that runs them.
+ * label or run that runs them.
  * @param {object} options
  * @param {{file: string, reason: string}[]} options.changed
  * @param {{file: string, reason: string}[]} options.owned
@@ -973,12 +974,12 @@ export function planDefaultCheck({
     if (STARTUP_MS + projectedMs(withFile, msOf, workers) > budgetMs) {
       notRun.push({
         file: entry.file,
-        reason: `${entry.reason}; its expected ${Math.round(secondsOf(entry.file))} s does not fit the default check's ${budgetMs / 60000}-minute plan; add ci:run-a11y to run it`,
+        reason: `${entry.reason}; its expected ${Math.round(secondsOf(entry.file))} s does not fit the default check's ${budgetMs / 60000}-minute plan; ${runsItLater(entry)}`,
       });
     } else if (!fits(withFile)) {
       notRun.push({
         file: entry.file,
-        reason: `${entry.reason}; its expected ${Math.round(secondsOf(entry.file))} s does not fit the ${limit}; add ci:run-a11y to run it`,
+        reason: `${entry.reason}; its expected ${Math.round(secondsOf(entry.file))} s does not fit the ${limit}; ${runsItLater(entry)}`,
       });
     } else {
       run.push(entry);
@@ -1047,17 +1048,55 @@ export function summaryMarkdown({
   return `${lines.join('\n')}\n`;
 }
 
+/** Why the default check runs a changed `audit` spec. */
+export const AUDIT_SPEC_CHANGED = 'audit spec changed';
+
+/**
+ * What runs a spec the default check leaves out. The labelled run selects an
+ * `audit` spec only on its component-audit pull request, so the label is no
+ * remedy for one.
+ * @param {{reason: string}} entry
+ */
+export function runsItLater(entry) {
+  return entry.reason === AUDIT_SPEC_CHANGED
+    ? 'its "[Component Audit] <Name>:" pull request and main\'s accessibility contract shard run it'
+    : 'add ci:run-a11y to run it';
+}
+
 /**
  * The changed-only selection: of the specs the routing selects, only those the
- * pull request itself adds or modifies, each because it changed.
+ * pull request itself adds or modifies, each because it changed. A changed
+ * `audit` spec runs too, unless the dependent-audit leg already owes it (a
+ * changed component's audits, or a changed primitive's and those of the
+ * folders that render it), so it does not run twice. Only the changed file
+ * runs, never the rest of the audit class.
  * @param {{file: string, reason: string}[]} selected
  * @param {string[]} changedPaths
+ * @param {{file: string, routing: {mode: string}}[]} [specs]
+ * @param {Set<string>} [owedByDependentLeg] audit spec files that leg runs
  */
-export function changedOnly(selected, changedPaths) {
+export function changedOnly(
+  selected,
+  changedPaths,
+  specs = [],
+  owedByDependentLeg = new Set(),
+) {
   const changed = new Set(changedPaths);
-  return selected
+  const picked = selected
     .filter(({file}) => changed.has(file))
     .map(({file}) => ({file, reason: 'spec changed'}));
+  const seen = new Set(picked.map(({file}) => file));
+  for (const {file, routing} of specs) {
+    if (
+      routing.mode === 'audit' &&
+      changed.has(file) &&
+      !seen.has(file) &&
+      !owedByDependentLeg.has(file)
+    ) {
+      picked.push({file, reason: AUDIT_SPEC_CHANGED});
+    }
+  }
+  return picked;
 }
 
 /**
@@ -1263,7 +1302,47 @@ function listSpecs(root) {
   );
 }
 
-function main() {
+/**
+ * The audit spec files the dependent-audit leg owes for these changed paths,
+ * from that leg's own planner. The two plans agree while the head and the
+ * merge commit agree on the import graph and the spec's routing line (DEC-25).
+ * Imported when needed: the planner imports this module.
+ * @param {string} root
+ * @param {string[]} changed every changed path
+ */
+async function dependentLegAudits(root, changed, policySha) {
+  // A planner that cannot load or plan owes nothing: the changed spec then runs
+  // here, perhaps twice, and never fails the job.
+  try {
+    const {listAuditSpecs, planDependentAudits, readPrimitives} =
+      await import('./a11y-dependent-audits.mjs');
+    // The leg reads the primitive list at the merge commit, as this does.
+    const primitives = policySha
+      ? JSON.parse(
+          readPolicySource(
+            root,
+            '.github/a11y-shared-primitives.json',
+            policySha,
+          ),
+        ).primitives
+      : readPrimitives(root);
+    const plan = planDependentAudits({
+      changed,
+      primitives,
+      specs: listAuditSpecs(root),
+      importers: importerGraph(root),
+      seconds: {},
+    });
+    return new Set(plan.owed);
+  } catch (error) {
+    console.log(
+      `::warning::The dependent-audit planner could not run (${error.message}); a changed audit spec runs here.`,
+    );
+    return new Set();
+  }
+}
+
+async function main() {
   const root = process.cwd();
   const argv = process.argv.slice(2);
   const isPullRequest = process.env.GITHUB_EVENT_NAME
@@ -1355,9 +1434,24 @@ function main() {
     (dependentsOf.length > 0 || sharedModuleFiles.length > 0)
       ? renderingFolders(importerGraph(root), dependentsOf, sharedModuleFiles)
       : [];
+  const allChangedPaths = readLines(changedFilesFile) ?? changedPaths;
+  const changedAuditSpec =
+    changedOnlyFile != null &&
+    specs.some(
+      ({file, routing}) =>
+        routing.mode === 'audit' && changedPaths.includes(file),
+    );
+  const owedByDependentLeg = changedAuditSpec
+    ? await dependentLegAudits(root, allChangedPaths, policySha)
+    : new Set();
   const budgeted = (() => {
     if (changedOnlyFile == null) return {run: routed, notRun: []};
-    const changed = changedOnly(routed, changedPaths);
+    const changed = changedOnly(
+      routed,
+      changedPaths,
+      specs,
+      owedByDependentLeg,
+    );
     const owned = ownedSpecs({
       specs,
       components: ownedBy,
@@ -1573,7 +1667,15 @@ function main() {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  process.exitCode = main();
+  main().then(
+    code => {
+      process.exitCode = code;
+    },
+    error => {
+      console.error(`::error::${error.message}`);
+      process.exitCode = 1;
+    },
+  );
 }
 
 /**

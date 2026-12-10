@@ -19,6 +19,12 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import {
+  pointUserFolders,
+  restoreUserFolders,
+  useTestCacheHome,
+} from '../../test-utils/test-home.mjs';
+import {userCacheDir} from '../env/user-dirs.mjs';
 import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
 
 const SLOW = 60_000;
@@ -30,9 +36,11 @@ const {TEMP_ROOT} = await vi.hoisted(async () => {
   const nodeFs = await import('node:fs');
   const nodeOs = await import('node:os');
   const nodePath = await import('node:path');
+  // The real path: on macOS the temp folder is under a link (/var to
+  // /private/var), and an imported module is stamped at its real path.
   return {
-    TEMP_ROOT: nodeFs.mkdtempSync(
-      nodePath.join(nodeOs.tmpdir(), 'astryx-name-index-'),
+    TEMP_ROOT: nodeFs.realpathSync(
+      nodeFs.mkdtempSync(nodePath.join(nodeOs.tmpdir(), 'astryx-name-index-')),
     ),
   };
 });
@@ -58,9 +66,8 @@ let Project;
 let project;
 /** @type {string} */
 let pkgDir;
-const savedCache = process.env.XDG_CACHE_HOME;
-const CACHE = path.join(TEMP_ROOT, 'cache');
-const STORE = path.join(CACHE, 'astryx', 'catalogs');
+/** The kept store, in a home of the test file's own. */
+const STORE = useTestCacheHome(TEMP_ROOT);
 
 beforeAll(async () => {
   fs.mkdirSync(path.join(FAKE_CLI_ROOT, 'clients', 'cli'), {recursive: true});
@@ -69,7 +76,6 @@ beforeAll(async () => {
     JSON.stringify({id: 'name-index-test'}),
   );
   // No kept gathers' folder yet: the first miss makes it.
-  process.env.XDG_CACHE_HOME = CACHE;
 
   // Outside the repository, whose folder other tests change while this one
   // waits for its stamps to settle.
@@ -122,8 +128,6 @@ beforeAll(async () => {
 });
 
 afterAll(() => {
-  if (savedCache === undefined) delete process.env.XDG_CACHE_HOME;
-  else process.env.XDG_CACHE_HOME = savedCache;
   fs.rmSync(project, {recursive: true, force: true});
   fs.rmSync(TEMP_ROOT, {recursive: true, force: true});
 });
@@ -237,8 +241,9 @@ describe('the name index', () => {
       // The folder is the per-user cache folder's own; the project is as it
       // was.
       expect(fs.statSync(STORE).mode & 0o777).toBe(0o700);
-      expect(treeOf(CACHE)).toEqual(
-        expect.arrayContaining(['astryx', path.join('astryx', 'catalogs')]),
+      const own = path.basename(path.dirname(STORE));
+      expect(treeOf(path.dirname(path.dirname(STORE)))).toEqual(
+        expect.arrayContaining([own, path.join(own, 'catalogs')]),
       );
       expect(treeOf(project)).toEqual(projectTree);
       expect(keptIndexes()).toBe(1);
@@ -549,18 +554,20 @@ describe('the name index', () => {
   it(
     'answers as before when the folder cannot be made',
     async () => {
-      const blocked = path.join(TEMP_ROOT, 'blocked-cache');
-      // A file where the cache folder would go: nothing can be made under it.
-      fs.writeFileSync(blocked, '');
-      process.env.XDG_CACHE_HOME = blocked;
+      const blockedHome = pointUserFolders(path.join(TEMP_ROOT, 'blocked'));
       try {
+        const blocked = path.dirname(userCacheDir());
+        // A file where the cache folder would go: nothing can be made under
+        // it.
+        fs.mkdirSync(path.dirname(blocked), {recursive: true});
+        fs.writeFileSync(blocked, '');
         const projectTree = treeOf(project);
         expect(await hint('GlintCard')).toBe('astryx component GlintCard');
         expect(await hint('zorbletwobble')).toBeNull();
         expect(fs.statSync(blocked).isFile()).toBe(true);
         expect(treeOf(project)).toEqual(projectTree);
       } finally {
-        process.env.XDG_CACHE_HOME = CACHE;
+        restoreUserFolders(blockedHome);
       }
     },
     SLOW,
@@ -569,19 +576,18 @@ describe('the name index', () => {
   it.skipIf(process.getuid?.() === 0)(
     'answers as before when the folder cannot be written',
     async () => {
-      const readOnly = path.join(TEMP_ROOT, 'read-only-cache');
-      const store = path.join(readOnly, 'astryx', 'catalogs');
-      fs.mkdirSync(store, {recursive: true, mode: 0o700});
-      fs.chmodSync(store, 0o500);
-      process.env.XDG_CACHE_HOME = readOnly;
+      const readOnlyHome = pointUserFolders(path.join(TEMP_ROOT, 'read-only'));
+      const store = path.join(userCacheDir(), 'catalogs');
       try {
+        fs.mkdirSync(store, {recursive: true, mode: 0o700});
+        fs.chmodSync(store, 0o500);
         await sleep(SETTLE_WAIT_MS);
         expect(await hint('GlintCard')).toBe('astryx component GlintCard');
         expect(await hint('zorbletwobble')).toBeNull();
         expect(fs.readdirSync(store)).toEqual([]);
       } finally {
-        fs.chmodSync(store, 0o700);
-        process.env.XDG_CACHE_HOME = CACHE;
+        restoreUserFolders(readOnlyHome);
+        if (fs.existsSync(store)) fs.chmodSync(store, 0o700);
       }
     },
     SLOW,

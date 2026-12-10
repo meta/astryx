@@ -45,7 +45,13 @@ beforeAll(async () => {
   );
   expect(result.code, `${result.stdout}\n${result.stderr}`).toBe(0);
   themeCSS = await fs.readFile(path.join(dir, 'override.css'), 'utf8');
-  expect(themeCSS.match(/--color-data-[\w-]+:/g)).toHaveLength(1);
+  // Each media surface re-declares the scheme-dependent token so it resolves
+  // under the surface's own scheme; outside them the theme declares it once.
+  const outsideMedia = themeCSS.replace(
+    /[^{}]*\[data-astryx-media[^{]*\{[^}]*\}/g,
+    '',
+  );
+  expect(outsideMedia.match(/--color-data-[\w-]+:/g)).toHaveLength(1);
   expect(themeCSS).not.toMatch(/:root\s*\{[^}]*--color-data-/s);
   browser = await chromium.launch({args: ['--no-sandbox']});
 }, 200_000);

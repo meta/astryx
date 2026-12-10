@@ -30,6 +30,7 @@ import {fileURLToPath} from 'node:url';
 import {readDocView} from '../doc-compiler/read.mjs';
 import {importDocModule} from '../doc-compiler/import.mjs';
 import {readStore, storedKey} from '../doc-compiler/stored-docs.mjs';
+import {quoteCommandArgument} from '../env/package-manager.mjs';
 import {CLI_ROOT, discoverExternalPackages, realDir} from '../fs/paths.mjs';
 import {listDirEntries, withListingCache} from '../fs/listing-cache.mjs';
 import {CORE_PROVIDER_ID} from '../identity/providers.mjs';
@@ -99,6 +100,38 @@ export function templateLookupIds(template) {
     return [template.dirName, template.replaces];
   }
   return [template.dirName];
+}
+
+/**
+ * Match a name without a package filter. A replacement owns its target ID.
+ * @param {DiscoveredTemplate[]} templates
+ * @param {string} name
+ */
+export function matchTemplateName(templates, name) {
+  const replacements = templates.filter(t => t.replaces === name);
+  return replacements.length > 0
+    ? replacements
+    : templates.filter(t => templateLookupIds(t).includes(name));
+}
+
+/**
+ * Select the template by its package if the typed lookup cannot select it alone.
+ * @param {DiscoveredTemplate} template
+ * @param {DiscoveredTemplate[]} templates The default discovery view.
+ */
+export function templateCommand(template, templates) {
+  const {dirName, type, replaces} = template;
+  const id = replaces ?? dirName;
+  const matches = matchTemplateName(
+    templates.filter(t => t.type === type),
+    id,
+  );
+  const unqualified = matches.length === 1 && matches[0] === template;
+  const name = quoteCommandArgument(unqualified ? id : dirName);
+  const scope = unqualified
+    ? ''
+    : ` --package ${quoteCommandArgument(pkgOf(template))}`;
+  return `astryx template ${name} --type ${type}${scope}`;
 }
 
 /**
@@ -889,6 +922,12 @@ async function discoverBlocks() {
       ...(typeof doc?.exampleFor === 'string'
         ? {exampleFor: doc.exampleFor}
         : {}),
+      ...(doc?.alsoExampleFor?.length
+        ? {alsoExampleFor: doc.alsoExampleFor}
+        : {}),
+      ...(doc?.alsoShowcaseFor?.length
+        ? {alsoShowcaseFor: doc.alsoShowcaseFor}
+        : {}),
       filePath: tsxPath,
       docPath,
       category: relPath,
@@ -1659,10 +1698,14 @@ async function declaredReplacement(docPath, id) {
  */
 export async function findRelatedBlocks(componentName, cwd) {
   const blocks = await discoverAllBlocks(cwd);
-  return blocks.filter(b =>
-    (b.componentsUsed ?? []).some(
-      c => c.toLowerCase() === componentName.toLowerCase(),
-    ),
+  const lc = componentName.toLowerCase();
+  const names = (/** @type {string[] | undefined} */ list) =>
+    (list ?? []).some(c => c.toLowerCase() === lc);
+  return blocks.filter(
+    b =>
+      names(b.componentsUsed) ||
+      names(b.alsoExampleFor) ||
+      names(b.alsoShowcaseFor),
   );
 }
 
@@ -1709,6 +1752,15 @@ export async function findShowcase(componentName, cwd, options) {
     (b.componentsUsed ?? []).some(c => c.toLowerCase() === lc),
   );
   if (usedMatch) return toResult(usedMatch);
+
+  // Priority 3: a block that names the component in alsoShowcaseFor, which
+  // reuses another component's block as this page's showcase.
+  const alsoMatch = blocks.find(
+    b =>
+      (!packageFilter || b.package === packageFilter) &&
+      (b.alsoShowcaseFor ?? []).some(c => c.toLowerCase() === lc),
+  );
+  if (alsoMatch) return toResult(alsoMatch);
 
   return null;
 }

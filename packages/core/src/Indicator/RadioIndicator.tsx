@@ -120,29 +120,31 @@ const circleSizeStyles = stylex.create({
 // sits behind `@supports`, so a browser without `round()` keeps the exact
 // share instead of dropping the declaration (a value holding `var()` is only
 // checked once the variable is substituted).
-const share = (s: string) =>
-  `calc((100% + 2 * ${borderVars['--border-width']}) * ${s})`;
+//
+// The shares are written in full inside `stylex.create`. An app's own Babel
+// preset can lower a helper function to a function expression, which StyleX
+// cannot evaluate. A module-level constant stays in the built JavaScript.
 const ROUND = '@supports (width: round(1px, 1px))';
 
 const dotSizeStyles = stylex.create({
   sm: {
     width: {
-      default: share('8 / 20'),
-      [ROUND]: `round(${share('8 / 20')}, 1px)`,
+      default: `calc((100% + 2 * ${borderVars['--border-width']}) * 8 / 20)`,
+      [ROUND]: `round(calc((100% + 2 * ${borderVars['--border-width']}) * 8 / 20), 1px)`,
     },
     height: {
-      default: share('8 / 20'),
-      [ROUND]: `round(${share('8 / 20')}, 1px)`,
+      default: `calc((100% + 2 * ${borderVars['--border-width']}) * 8 / 20)`,
+      [ROUND]: `round(calc((100% + 2 * ${borderVars['--border-width']}) * 8 / 20), 1px)`,
     },
   },
   md: {
     width: {
-      default: share('10 / 24'),
-      [ROUND]: `round(${share('10 / 24')}, 1px)`,
+      default: `calc((100% + 2 * ${borderVars['--border-width']}) * 10 / 24)`,
+      [ROUND]: `round(calc((100% + 2 * ${borderVars['--border-width']}) * 10 / 24), 1px)`,
     },
     height: {
-      default: share('10 / 24'),
-      [ROUND]: `round(${share('10 / 24')}, 1px)`,
+      default: `calc((100% + 2 * ${borderVars['--border-width']}) * 10 / 24)`,
+      [ROUND]: `round(calc((100% + 2 * ${borderVars['--border-width']}) * 10 / 24), 1px)`,
     },
   },
 });

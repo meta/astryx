@@ -63,9 +63,10 @@ its bar. The band link carries color only; the error-bar link carries the x
 position only. Only `follow()` carries the resolver code.
 
 This record contracts those two links. `module:Chart/referenceLine` owns the
-vertical reference line and x range. Other utility-mark behavior (the
-horizontal reference line, the band's geometry, and the error bar's bounds,
-color and caps) stays with `component:Chart` and is uncontracted here.
+reference line: its vertical and horizontal lines, its x and y ranges, and how
+it takes part in the axis ranges. Other utility-mark behavior (the band's
+geometry, and the error bar's bounds, color and caps) stays with
+`component:Chart` and is uncontracted here.
 
 ## Compatibility and migration
 
@@ -109,9 +110,8 @@ Consumer migration instructions belong in consumer docs and release notes.
 - Bound values in the tooltip and the data table — a separate accessibility
   decision with `spec:AST-115` FR2 and FR5–FR8.
 - Owner visibility: filtering out a line does not remove its band.
-- The vertical reference line and x range — owned by
-  `module:Chart/referenceLine`; the horizontal reference line, and the error
-  bar's bounds, color and caps — uncontracted.
+- Reference lines and ranges — owned by `module:Chart/referenceLine`; the
+  error bar's bounds, color and caps — uncontracted.
 - A color link for error bars — uncontracted; an error bar keeps its own color.
 - A stack top as an error bar's bound — not inferred; the bounds stay `high`
   and `low`.

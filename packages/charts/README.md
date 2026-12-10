@@ -46,7 +46,45 @@ import '@astryxdesign/charts/charts.css';
 npm install @astryxdesign/charts@canary @astryxdesign/core@canary
 ```
 
-> Canary builds follow `main`'s tip, published at most once an hour and on demand (`0.x.y-canary.<sha>`). They can break between any two versions — pin an exact version if you need stability.
+> Canary builds follow `main`'s tip, published at most once an hour and on demand (`<core version>-canary.g<short-sha>`, such as `0.7.22-canary.gabc1234`). They can break between any two versions — pin an exact version if you need stability.
+
+## Marks, hooks and helpers
+
+Each mark factory has its own reference, with its options and defaults:
+`astryx component bar` (or `line`, `dot`, `area`, `band`, `candlestick`,
+`errorBar`, `referenceLine`, `trendLine`, `dotGL`, `dotGLInteractive`,
+`heatmapGL`, `streamGL`). Each returns a `SeriesDef` for one chart's `series`.
+`follow(series)` makes the handle that the `series` option of `band()` and
+`errorBar()` takes, so the band takes the line's color and each whisker sits on
+its bar.
+
+The package also exports these helpers:
+
+| Export                       | Signature                                                                       | What it does                                                                                                                                                                                                  |
+| ---------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `useChart`                   | `useChart(): ChartContext`                                                      | Inside `Chart`, returns the chart's size, margin, data, `xKey`, scales, resolved points, `onPointer` subscription and SVG ref, for custom marks and interaction layers. Throws outside a `Chart`.             |
+| `useChartColors`             | `useChartColors(): ChartColorsAPI`                                              | Returns the data-visualization colors of the current theme and color mode. The result stays the same object until the theme or mode changes.                                                                  |
+| `getChartColors`             | `getChartColors(theme: DefinedTheme, mode?: 'light' \| 'dark'): ChartColorsAPI` | The same colors for a given theme and mode, outside React. `mode` defaults to `'light'`.                                                                                                                      |
+| `getChartColorsFromResolver` | `getChartColorsFromResolver(resolve: (name: string) => string): ChartColorsAPI` | The same colors from your own function that maps a token name to its value.                                                                                                                                   |
+| `compactNumber`              | `compactNumber(value, locale)`                                                  | Compact number, such as `1.2K` or `1.5M`.                                                                                                                                                                     |
+| `currency`                   | `currency(symbol?: string, locale?: Locale)`                                    | Returns a format that writes the amount after the symbol, in compact form for large amounts, such as `$1.5K` or `-$1.5K`. `symbol` defaults to `'$'`. A locale given here wins over the one the chart passes. |
+| `percent`                    | `percent(value, locale)`                                                        | Percent, where `0.25` reads `25%`.                                                                                                                                                                            |
+| `shortDate`                  | `shortDate(value, locale, calendar?)`                                           | Short date, such as `Jan 5`. `calendar` defaults to Gregorian.                                                                                                                                                |
+| `monthYear`                  | `monthYear(value, locale, calendar?)`                                           | Month and year, such as `Jan 2024`. `calendar` defaults to Gregorian.                                                                                                                                         |
+| `isBandScale`                | `isBandScale(scale: ChartScale): scale is ScaleBand<string>`                    | Whether a chart scale is categorical.                                                                                                                                                                         |
+| `xPixel`                     | `xPixel(datum, xKey, xScale): number`                                           | The x pixel of a data row: the band center on a categorical scale, and `NaN` when the value has no position.                                                                                                  |
+
+The formatters are `ChartValueFormat` functions, so you can pass them to a
+series `formatValue`, `Chart`'s `formatXValue` or `ChartAxis`'s `formatTick`.
+Each returns `undefined` for a `null` or `undefined` value, which reads "No
+data", and returns any other value it cannot format as text unchanged.
+
+`ChartColorsAPI` has `categorical(n)`; `sequential[hue](n)` for `blue`,
+`shamrock`, `orange`, `pink`, `purple`, `red`, `teal`, `yellow` and `gray`;
+`diverging.positiveNegative(n)`, `diverging.coldHot(n)` and
+`diverging.custom(negativeHue, positiveHue, n, midpoint?)`; the `semantic`
+colors `positive`, `negative`, `warning` and `neutral`; the `structural` colors
+`axis`, `grid`, `tick` and `label`; and `alpha(hex, opacity)`.
 
 ## Why no stable release?
 

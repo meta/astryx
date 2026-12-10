@@ -40,6 +40,7 @@ import {
   withStorybook,
 } from '@astryxdesign/interaction-harness';
 import {jogInterval} from '../pageControlModel';
+import {holdBegin, type HeldClock, type TimerTask} from './holdBegin';
 
 const storybook = withStorybook(test);
 
@@ -56,42 +57,8 @@ const DOT_SCALE = 0.967;
 const MIN_JUDGED_FRAMES = 4;
 /** The one-slot slides the busy proof judges as one pool. */
 const BUSY_SLIDES = 3;
-/** UIPageControl's interaction delay, ms. */
-const HOLD_MS = 155;
 /** One frame at 60 Hz, ms. */
 const FRAME_MS = 1000 / 60;
-/** WebKit's page clocks keep whole milliseconds. */
-const CLOCK_SLOP_MS = 2;
-
-/** A timer the page ran, on the page's clock. */
-interface TimerTask {
-  id: number;
-  delay: number;
-  due: number;
-  ranAt: number | null;
-  scheduledAt: number;
-  /** The timer task that set it, if any. */
-  parentId: number | null;
-}
-
-/** What the held-finger proof records on the page, on the page's clock. */
-interface HeldClock {
-  /** The landing's pointer and touch event timeStamps. */
-  landings: number[];
-  /** When the page dispatched the landing, on the same clock. */
-  dispatchedAt: number;
-  /** The timer task that runs now. */
-  task: TimerTask | null;
-  timers: TimerTask[];
-  frames: number[];
-  flip: {
-    at: number;
-    task: TimerTask | null;
-    /** The pointer or touch event being dispatched at the commit, if any. */
-    input: {type: string; timeStamp: number} | null;
-    fadedAt: number | null;
-  } | null;
-}
 
 /**
  * Opens a PageControl story. The phone projects have a coarse primary
@@ -565,32 +532,11 @@ test('a held finger shows the platter, the pressed overlay, and dims the other i
   if (flip == null) {
     throw new Error('The held look never showed.');
   }
-  // The hold begins where the gesture arena learns its deadline has passed.
-  // That is the hold timer's own task, or the one 0 ms task the arena sets
-  // after the deadline when that timer ran late. It is also any input dated
-  // after the deadline that the page dispatches first. The look commits there.
-  const task = flip.task;
-  const parent = clock.timers.find(timer => timer.id === task?.parentId);
-  // The deadline is 155 ms after the landing, as the gesture arena dates it.
-  // The arena's clock never runs back, so a busy page that dispatches the
-  // landing late can date it as late as that dispatch.
-  const earliest = Math.min(...clock.landings) + HOLD_MS;
-  const latest = Math.max(clock.dispatchedAt, ...clock.landings) + HOLD_MS;
-  const holdTimer =
-    task != null &&
-    task.delay === 0 &&
-    parent != null &&
-    task.scheduledAt >= earliest
-      ? parent
-      : task;
-  const isHoldTimer =
-    holdTimer != null &&
-    holdTimer.due >= earliest - CLOCK_SLOP_MS &&
-    holdTimer.due <= latest + CLOCK_SLOP_MS;
-  const isLateInput =
-    !isHoldTimer &&
-    flip.input != null &&
-    flip.input.timeStamp >= earliest - CLOCK_SLOP_MS;
+  const {task, parent, earliest, holdTimer, isLateInput} = holdBegin(
+    clock,
+    flip,
+  );
+  const isHoldTimer = holdTimer != null;
   expect(
     isHoldTimer || isLateInput,
     `the held look commits where the hold begins: landing ${JSON.stringify(clock.landings)}, dispatched at ${clock.dispatchedAt}, commit task ${JSON.stringify(task)}, its parent ${JSON.stringify(parent ?? null)}, input ${JSON.stringify(flip.input)}`,

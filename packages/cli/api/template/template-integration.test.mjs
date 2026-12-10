@@ -46,15 +46,15 @@ function makeConsumer() {
 }
 
 /**
- * Install an @acme/widgets integration package that declares a templates root.
+ * Install an integration package that declares a templates root.
  * @returns the package dir.
  */
-function installWidgets(consumerDir) {
-  const pkgDir = path.join(consumerDir, 'node_modules', '@acme', 'widgets');
+function installWidgets(consumerDir, name = '@acme/widgets') {
+  const pkgDir = path.join(consumerDir, 'node_modules', name);
   fs.mkdirSync(pkgDir, {recursive: true});
   fs.writeFileSync(
     path.join(pkgDir, 'package.json'),
-    JSON.stringify({name: '@acme/widgets', version: '2.0.0'}),
+    JSON.stringify({name, version: '2.0.0'}),
   );
   fs.writeFileSync(
     path.join(pkgDir, 'astryx.integration.mjs'),
@@ -1293,6 +1293,61 @@ describe('build names a start its command selects', () => {
       template('contact-form', {show: true, cwd: tmpDir}),
     ).rejects.toMatchObject({code: 'ERR_AMBIGUOUS_TEMPLATE'});
   });
+
+  it.each([true, false])(
+    'scaffolds the recommended page when a same-id page has isReady=%s',
+    async otherReady => {
+      const packages = ['@acme/pricing-a', '@acme/pricing-b'];
+      fs.writeFileSync(
+        path.join(tmpDir, 'astryx.config.mjs'),
+        `export default { integrations: ${JSON.stringify(packages)} };\n`,
+      );
+      for (const [index, name] of packages.entries()) {
+        const doc = {
+          type: 'page',
+          name: 'Catalog',
+          description: 'Catalog pricing inventory dashboard.',
+          isReady: index === 0 || otherReady,
+        };
+        writeTemplate(installWidgets(tmpDir, name), 'catalog', {
+          kind: 'page',
+          body: `export default ${JSON.stringify(doc)};\n`,
+          source: `export default function Catalog() { return '${name}'; }\n`,
+        });
+      }
+
+      const kit = await build('catalog pricing inventory', {cwd: tmpDir});
+      if (kit.type !== 'build.kit' || !kit.data.start)
+        throw new Error('expected a build start');
+      const start = kit.data.start;
+      expect(start.name).toBe('catalog');
+      expect(otherReady ? packages : packages.slice(0, 1)).toContain(
+        start.package,
+      );
+      const copy = await runCli(
+        ['--json', ...start.command.split(' ').slice(1)],
+        tmpDir,
+      );
+      expect(copy.status, `${copy.stdout}\n${copy.stderr}`).toBe(0);
+      expect(
+        fs.readFileSync(path.join(tmpDir, 'src/pages/catalog.tsx'), 'utf8'),
+      ).toContain(`return '${start.package}'`);
+
+      const found = await search('catalog', {cwd: tmpDir, type: 'template'});
+      expect(found.data.results).toEqual(
+        expect.arrayContaining(
+          packages.map(name =>
+            expect.objectContaining({
+              name: 'catalog',
+              kind: 'page',
+              package: name,
+              command: `astryx template catalog --type page --package ${name}`,
+            }),
+          ),
+        ),
+      );
+    },
+  );
 
   it('resolves chained template aliases without the layout command', async () => {
     const [firstTarget, secondTarget] = (await discoverCoreTemplates()).filter(

@@ -66,11 +66,9 @@ export function registerHook(program) {
       const run = getCliInvocation();
       const zh = program.opts().zh || false;
       const lang = program.opts().lang || null;
-      const detailSource = program.getOptionValueSource('detail');
       const isListView = options.list || options.category || !name;
       // Default detail level is full for single-hook view, brief for list views.
-      let detail = program.opts().detail || 'full';
-      if (isListView && detailSource === 'default') detail = 'brief';
+      const detail = program.opts().detail || (isListView ? 'brief' : 'full');
       const json = program.opts().json || false;
 
       const validDetails = ['full', 'compact', 'brief'];

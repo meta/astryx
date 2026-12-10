@@ -47,6 +47,7 @@ import {type AnnounceFn, __resetLiveRegionsForTest} from '../hooks/useAnnounce';
 import {Button} from '../Button';
 import type {ToastProps} from './Toast';
 import {ToastViewport} from './ToastViewport';
+import {getAllInjectedCss} from '../__tests__/forcedColors';
 import {useToast} from './useToast';
 import type {ToastOptions} from './types';
 
@@ -335,6 +336,19 @@ describe('Toast responsive layout', () => {
       expect(viewport.style[edge], `${position} ${edge}`).toBe('');
       cleanup();
     }
+  });
+});
+
+describe('ToastViewport bottom gutter', () => {
+  // jsdom matches no platform query, so this reads the compiled rules.
+  it('adds the 34 px floor on iOS and iPadOS only, the same under every pointer', () => {
+    const css = getAllInjectedCss();
+    expect(css).toMatch(
+      /@supports \(-webkit-touch-callout: none\) \{\s*[^}]*\{ padding-bottom: [^}]*34px/,
+    );
+    expect(css).not.toMatch(
+      /pointer: coarse\) \{\s*[^}]*\{ padding-bottom: [^}]*34px/,
+    );
   });
 });
 

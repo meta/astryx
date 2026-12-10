@@ -89,7 +89,7 @@ export const docs = {
 });
 const tree = useTableTreeData({
   ...treeConfig,
-  getRowLabel: item => item.name,
+  getRowLabel: item => String(item.name),
 });
 
 <Table data={visibleData} columns={columns} idKey="id" plugins={{tree}} />;`,

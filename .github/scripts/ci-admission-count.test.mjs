@@ -58,6 +58,19 @@ describe("a pull request's peak", () => {
     // A label that adds no suite adds no jobs.
     expect(pullRequestPeak(workflow, ['CLA Signed'])).toBe(base);
   });
+
+  it("adds an unlabelled pull request's own swizzle legs, as admission does, and not with ci:run-swizzle", () => {
+    const base = pullRequestPeak(workflow, []);
+    const legs = JSON.parse(/label-legs: '([^']*)'/.exec(workflow)[1]);
+    expect(pullRequestPeak(workflow, [], 8)).toBe(base + 8);
+    expect(pullRequestPeak(workflow, ['ci:run-visual'], 8)).toBe(
+      base + legs['ci:run-visual'] + 8,
+    );
+    // The label's own reservation replaces the auto legs.
+    expect(pullRequestPeak(workflow, ['ci:run-swizzle'], 8)).toBe(
+      base + (legs['ci:run-swizzle'] ?? 0),
+    );
+  });
 });
 
 describe('the count command', () => {
@@ -122,6 +135,8 @@ describe('the count command', () => {
         ...Array.from({length: 20}, () => ({status: 'in_progress', steps: []})),
       ],
     },
+    // Before pulls/7: the stub answers the first key a route starts with.
+    'repos/o/r/pulls/7/files': [{filename: 'docs/x.md'}],
     'repos/o/r/pulls/7': {labels: [{name: 'CLA Signed'}]},
   };
   const run = (args, data = fixture) =>
@@ -143,9 +158,20 @@ describe('the count command', () => {
       ceiling: CI_CEILING,
       fits: 20 + SMALL_MOST + 5 + peak <= CI_CEILING,
       mainWaiting: false,
-      // Two run listings, one CI run's jobs and the pull request's labels.
-      calls: 4,
+      // Two run listings, one CI run's jobs, the pull request's labels and
+      // its files (for its own swizzle legs).
+      calls: 5,
     });
+    // A Core source change adds the swizzle legs admission counts for it.
+    const core = JSON.parse(
+      run(['--repo', 'o/r', '--pr', '7'], {
+        ...fixture,
+        'repos/o/r/pulls/7/files': [
+          {filename: 'packages/core/src/Button/Button.tsx'},
+        ],
+      }).stdout,
+    );
+    expect(core.peak).toBe(pullRequestPeak(workflow, ['CLA Signed'], 8));
     // Reservations that fill CI leave no room: 20 + 18 + 90 is over the
     // ceiling before the peak.
     const full = JSON.parse(

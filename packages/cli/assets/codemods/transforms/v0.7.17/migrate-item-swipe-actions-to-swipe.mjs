@@ -23,8 +23,14 @@
  * with an entry that spreads, or one entry against none on a side. Rows with
  * the same options in one place share one definition. A
  * `swipeBehavior={B}` joins the options; a static `'reveal'`, the default, is
- * dropped. On a row that already sets `swipe`, the deprecated props do
- * nothing, so they are removed, and so is a lone `swipeBehavior`. The
+ * dropped. On a row whose `swipe` is proven set (a call to Core's
+ * `createSwipe`, an arrow React `useMemo` whose body is one, a `const` bound
+ * to either, or a conditional of those) and that no later spread can unset,
+ * the deprecated props do nothing, so they are removed. Core uses them when
+ * `swipe` is nullish, so on any other `swipe` they stay, with a TODO. A lone
+ * `swipeBehavior` is removed, since Core ignores it without `swipeActions`,
+ * unless a spread may bring `swipeActions`: then it stays, with a TODO.
+ * The
  * `ItemSwipe*` types stay as they are.
  *
  * It does not follow helpers, wrappers, or types. Where it cannot see every
@@ -36,7 +42,12 @@
  */
 
 import {
+  blockOf,
+  declaredBesides,
+  misreadDeclaredWithin,
   importedComponents,
+  isInside,
+  lookupScope,
   resolveImportedComponent,
 } from '../../transform-prop.mjs';
 
@@ -63,6 +74,11 @@ const VALUE_COMMENT =
   'swipeBehavior})} instead, with an id on each action; this swipeActions ' +
   'value does not show every entry as an object literal, so it was left ' +
   'unchanged. ';
+const UNSET_SWIPE_COMMENT =
+  ' TODO(astryx upgrade): swipeActions and swipeBehavior are deprecated ' +
+  '(DEP-0017). This row sets swipe, but the upgrade cannot prove it is ' +
+  'always set, and Core uses these props when swipe is undefined, so they ' +
+  'were left unchanged. Remove them once swipe is always set. ';
 const SPREAD_COMMENT =
   ' TODO(astryx upgrade): swipeActions and swipeBehavior are deprecated ' +
   '(DEP-0017), and this row spreads props that may carry them, so it was ' +
@@ -114,6 +130,10 @@ const SKIPPED_KEYS = new Set([
   'trailingComments',
   'original',
 ]);
+
+/** The Core export that proves a swipe set, and React's memo hook. */
+const SWIPE_FACTORY = new Map([['createSwipe', new Set()]]);
+const MEMO_HOOK = new Map([['useMemo', new Set()]]);
 
 const TYPE_WRAPPERS = new Set([
   'TSAsExpression',
@@ -719,16 +739,6 @@ function swipeName(ids, positional) {
   );
 }
 
-/** Whether `node` lies inside `outer` in the source. @param {any} node @param {any} outer */
-function within(node, outer) {
-  return (
-    typeof node?.start === 'number' &&
-    typeof outer?.start === 'number' &&
-    node.start >= outer.start &&
-    node.end <= outer.end
-  );
-}
-
 /**
  * Whether an identifier reads a variable. A property key, a member name, and
  * a binding do not.
@@ -929,7 +939,7 @@ function fixedWhereDefined(j, objectPath, created, owner = null) {
     if (node?.type !== 'Identifier') {
       return false;
     }
-    const bindings = p.scope?.lookup(node.name)?.getBindings()[node.name] ?? [];
+    const bindings = lookupScope(p, node.name)?.getBindings()[node.name] ?? [];
     return (
       bindings.length > 0 &&
       bindings.every(
@@ -940,18 +950,18 @@ function fixedWhereDefined(j, objectPath, created, owner = null) {
   };
   /** Whether a name is one of the owner's locals: a dependency of its memo. */
   const ownerLocal = (/** @type {any} */ p, /** @type {string} */ name) =>
-    owner != null && p.scope?.lookup(name)?.path.node === owner;
+    owner != null && lookupScope(p, name)?.path.node === owner;
   /**
    * Whether an owner's local can change between renders, so its memo
    * depends on it. A ref or a setter is stable and stays out of the
    * dependencies: a ref's `current` read at render would freeze.
    */
   const changingLocal = (/** @type {any} */ p, /** @type {string} */ name) =>
-    ownerLocal(p, name) && !isStable(p.scope.lookup(name), name);
+    ownerLocal(p, name) && !isStable(lookupScope(p, name), name);
   /** Whether a name is bound inside the options, as a callback's parameter. */
   const ownBinding = (/** @type {any} */ p, /** @type {string} */ name) => {
-    const scope = p.scope?.lookup(name);
-    return scope != null && within(scope.path.node, object);
+    const scope = lookupScope(p, name);
+    return scope != null && isInside(scope.path.node, object);
   };
   /** The identifier a chain of member reads and calls starts from, or null. */
   const chainStart = (/** @type {any} */ node) => {
@@ -997,7 +1007,7 @@ function fixedWhereDefined(j, objectPath, created, owner = null) {
       if (ownerLocal(p, p.node.name) || ownBinding(p, p.node.name)) {
         return;
       }
-      const scope = p.scope?.lookup(p.node.name);
+      const scope = lookupScope(p, p.node.name);
       if (scope == null) {
         fixed = FIXED_GLOBALS.has(p.node.name);
         return;
@@ -1171,8 +1181,8 @@ function placementOf(j, root, rowPath, objectPath, created, swipeOptions) {
       movable = false;
       return;
     }
-    const scope = p.scope?.lookup(p.node.name);
-    if (scope != null && !within(scope.path.node, object)) {
+    const scope = lookupScope(p, p.node.name);
+    if (scope != null && !isInside(scope.path.node, object)) {
       outer.push({
         name: p.node.name,
         scope,
@@ -1265,7 +1275,7 @@ function placementOf(j, root, rowPath, objectPath, created, swipeOptions) {
   }
   const isParam = (/** @type {string} */ name) =>
     (owner.scope.getBindings()[name] ?? []).every((/** @type {any} */ b) =>
-      fn.params.some((/** @type {any} */ param) => within(b.node, param)),
+      fn.params.some((/** @type {any} */ param) => isInside(b.node, param)),
     );
   const statements = fn.body.type === 'BlockStatement' ? fn.body.body : null;
   const row =
@@ -1368,7 +1378,10 @@ function reachedAbove(j, body, index, row) {
  * @param {any} j @param {any} scope @param {string} name @param {boolean} through @param {Set<any>} options @param {Set<any>} created
  */
 function reassigned(j, scope, name, through, options, created) {
-  if ((scope.getBindings()[name] ?? []).length > 1) {
+  if (
+    (scope.getBindings()[name] ?? []).length > 1 ||
+    redeclaredInside(scope, name)
+  ) {
     return true;
   }
   return (
@@ -1377,7 +1390,8 @@ function reassigned(j, scope, name, through, options, created) {
       .filter(
         (/** @type {any} */ p) =>
           !created.has(p.node) &&
-          p.scope?.lookup(name)?.path.node === scope.path.node &&
+          // A reference whose scope the lookup cannot tell may be a write.
+          (lookupScope(p, name) ?? scope).path.node === scope.path.node &&
           written(p, through, options),
       )
       .size() > 0
@@ -1708,33 +1722,309 @@ function ensureUseMemo(j, root) {
 
 /**
  * Whether a spread provably carries no swipe prop: it spreads a `const` bound
- * to such an object literal, or what an array literal's `map` callback takes
- * when every element gives it one.
- * @param {any} spread @param {any} rowPath
+ * to such an object literal, declared in a block that holds the spread, or
+ * what a one-parameter `map` callback over an array literal takes when every
+ * element gives it one. Every other use of the name must be another spread
+ * or a property read that is not called, written or deleted, so no other
+ * code can reach the object, and no scope inside may declare the name again.
+ * @param {any} spread @param {any} rowPath @param {any} j
+ * @param {Set<any>} created
  */
-function carriesNoSwipeProps(spread, rowPath) {
+function carriesNoSwipeProps(spread, rowPath, j, created) {
   const argument = unwrap(spread.argument);
   if (argument?.type !== 'Identifier') {
     return false;
   }
-  const bindings =
-    rowPath.scope?.lookup(argument.name)?.getBindings()[argument.name] ?? [];
+  const {name} = argument;
+  const bindings = lookupScope(rowPath, name)?.getBindings()[name] ?? [];
   if (bindings.length !== 1) {
     return false;
   }
-  const declarator = bindings[0].parent?.node;
+  const [binding] = bindings;
+  const onlySpreadsAndReads = () =>
+    bindingProof(created, binding, 'onlySpreadOrRead', () =>
+      onlySpreadOrRead(j, binding, name, created),
+    );
+  const declarator = binding.parent?.node;
   if (declarator?.type !== 'VariableDeclarator') {
-    return mappedValuesHaveNoSwipeKey(bindings[0]);
+    return mappedValuesHaveNoSwipeKey(j, binding) && onlySpreadsAndReads();
   }
   return (
-    declarator.id === bindings[0].node &&
-    bindings[0].parent.parent?.node?.kind === 'const' &&
+    declarator.id === binding.node &&
+    binding.parent.parent?.node?.kind === 'const' &&
+    isInside(spread, blockOf(binding.parent.parent)) &&
+    !bindingProof(created, binding, 'isExported', () =>
+      isExported(j, binding, name),
+    ) &&
+    onlySpreadsAndReads() &&
+    !bindingProof(created, binding, 'reassigned', () =>
+      reassigned(j, binding.scope, name, true, new Set(), created),
+    ) &&
     hasNoSwipeKey(declarator.init)
   );
 }
 
 /**
- * Whether a node is an object literal with no spread and no swipe key.
+ * Proofs that read a binding's whole scope, kept per run and per binding, so
+ * a file with many rows that spread one binding walks its scope once. A kept
+ * answer that lets a row through stays right for the run: the nodes the
+ * codemod adds are in `created` and count for nothing, and it adds no write
+ * or use of a file binding. A kept refusal can only be stricter than a fresh
+ * one.
+ * @type {WeakMap<Set<any>, WeakMap<any, Map<string, boolean>>>}
+ */
+const bindingProofs = new WeakMap();
+
+/**
+ * The proof `kind` for `binding` in the run that `created` belongs to,
+ * computed once.
+ * @param {Set<any>} created @param {any} binding @param {string} kind
+ * @param {() => boolean} prove
+ * @returns {boolean}
+ */
+function bindingProof(created, binding, kind, prove) {
+  let byBinding = bindingProofs.get(created);
+  if (byBinding == null) {
+    byBinding = new WeakMap();
+    bindingProofs.set(created, byBinding);
+  }
+  let proofs = byBinding.get(binding.node);
+  if (proofs == null) {
+    proofs = new Map();
+    byBinding.set(binding.node, proofs);
+  }
+  let proof = proofs.get(kind);
+  if (proof == null) {
+    proof = prove();
+    proofs.set(kind, proof);
+  }
+  return proof;
+}
+
+/**
+ * Whether the expression at `path` is a swipe that is always set: a call to
+ * `createSwipe` imported from Core, an arrow `useMemo` imported from React
+ * whose body is one, a `const` bound to either, or a conditional whose
+ * branches both are. Each name resolves in the scope where it appears. Core
+ * falls back to the deprecated props when `swipe` is nullish, so anything
+ * else (`undefined`, a prop, a helper call) is not proven set.
+ * @param {any} path
+ * @param {{factories: any, memos: any}} proof the file's `createSwipe` and
+ *   `useMemo` imports, as `importedComponents` reads them
+ * @param {number} [depth]
+ * @returns {boolean}
+ */
+function isSetSwipe(path, proof, depth = 0) {
+  let current = path;
+  while (current?.node != null && TYPE_WRAPPERS.has(current.node.type)) {
+    current = current.get('expression');
+  }
+  const value = current?.node;
+  if (value == null || depth > 4) {
+    return false;
+  }
+  if (value.type === 'ConditionalExpression') {
+    return (
+      isSetSwipe(current.get('consequent'), proof, depth + 1) &&
+      isSetSwipe(current.get('alternate'), proof, depth + 1)
+    );
+  }
+  if (value.type === 'CallExpression') {
+    if (resolveImportedComponent(value.callee, current, proof.factories)) {
+      return true;
+    }
+    if (resolveImportedComponent(value.callee, current, proof.memos)) {
+      const factory = current.get('arguments', 0);
+      return (
+        factory.node?.type === 'ArrowFunctionExpression' &&
+        factory.node.body.type !== 'BlockStatement' &&
+        isSetSwipe(factory.get('body'), proof, depth + 1)
+      );
+    }
+    return false;
+  }
+  if (value.type === 'Identifier') {
+    const bindings =
+      lookupScope(current, value.name)?.getBindings()[value.name] ?? [];
+    if (
+      bindings.length !== 1 ||
+      declaredBesides(current, value.name, new Set([bindings[0].node]))
+    ) {
+      return false;
+    }
+    const declarator = bindings[0].parent;
+    return (
+      declarator?.node?.type === 'VariableDeclarator' &&
+      declarator.node.id === bindings[0].node &&
+      declarator.parent?.node?.kind === 'const' &&
+      isInside(value, blockOf(declarator.parent)) &&
+      isSetSwipe(declarator.get('init'), proof, depth + 1)
+    );
+  }
+  return false;
+}
+
+/**
+ * Whether every reference to `binding` is a JSX spread argument or a property
+ * read that is not called, written or deleted. Any other use hands the object
+ * to code that may add `swipe` or `swipeActions` to it.
+ * @param {any} j @param {any} binding @param {string} name
+ * @param {Set<any>} created
+ * @returns {boolean}
+ */
+function onlySpreadOrRead(j, binding, name, created) {
+  const scope = binding.scope;
+  if (redeclaredInside(scope, name)) {
+    return false;
+  }
+  return (
+    j(scope.path)
+      .find(j.Identifier, {name})
+      .filter((/** @type {any} */ p) => {
+        if (p.node === binding.node || created.has(p.node)) {
+          return false;
+        }
+        const owner = lookupScope(p, name);
+        // A reference whose scope the lookup cannot tell counts as a use.
+        if (owner != null && owner.path.node !== scope.path.node) {
+          return false;
+        }
+        const parent = p.parent?.node;
+        // A property name or an object key, not a reference.
+        if (
+          ((parent?.type === 'MemberExpression' ||
+            parent?.type === 'OptionalMemberExpression') &&
+            parent.property === p.node &&
+            !parent.computed) ||
+          ((parent?.type === 'ObjectProperty' || parent?.type === 'Property') &&
+            parent.key === p.node &&
+            parent.value !== p.node &&
+            !parent.computed)
+        ) {
+          return false;
+        }
+        return !isSpreadOrRead(p);
+      })
+      .size() === 0
+  );
+}
+
+/**
+ * Whether a declaration of `name` that the scope lookup puts in the wrong
+ * scope sits inside `scope`, other than the binding itself. A reference under
+ * it may mean that name, and the lookup cannot tell, so no proof can tell the
+ * references apart: it refuses. A declaration the lookup scopes correctly,
+ * such as a parameter of the same name, changes nothing.
+ * @param {any} scope @param {string} name
+ * @returns {boolean}
+ */
+function redeclaredInside(scope, name) {
+  const own = new Set(
+    (scope.getBindings()[name] ?? []).map((/** @type {any} */ b) => b.node),
+  );
+  return misreadDeclaredWithin(scope.path, name, own);
+}
+
+/**
+ * Whether the reference at `path` is a JSX spread argument, through any
+ * TypeScript wrapper, or the object of a property read that is not called,
+ * written or deleted.
+ * @param {any} path
+ * @returns {boolean}
+ */
+function isSpreadOrRead(path) {
+  let child = path;
+  while (TYPE_WRAPPERS.has(child.parent?.node?.type)) {
+    child = child.parent;
+  }
+  const parent = child.parent?.node;
+  if (parent?.type === 'JSXSpreadAttribute') {
+    return parent.argument === child.node;
+  }
+  if (
+    (parent?.type !== 'MemberExpression' &&
+      parent?.type !== 'OptionalMemberExpression') ||
+    parent.object !== child.node
+  ) {
+    return false;
+  }
+  let member = child.parent;
+  while (TYPE_WRAPPERS.has(member.parent?.node?.type)) {
+    member = member.parent;
+  }
+  const use = member.parent?.node;
+  switch (use?.type) {
+    case 'CallExpression':
+    case 'OptionalCallExpression':
+    case 'NewExpression':
+      return use.callee !== member.node;
+    case 'TaggedTemplateExpression':
+      return use.tag !== member.node;
+    case 'AssignmentExpression':
+      return use.left !== member.node;
+    case 'UpdateExpression':
+      return false;
+    case 'UnaryExpression':
+      return use.operator !== 'delete';
+    case 'ForInStatement':
+    case 'ForOfStatement':
+      return use.left !== member.node;
+    // A destructuring target is a write.
+    case 'ArrayPattern':
+    case 'RestElement':
+      return false;
+    case 'AssignmentPattern':
+      return use.left !== member.node;
+    case 'ObjectProperty':
+    case 'Property':
+      return (
+        member.parent.parent?.node?.type !== 'ObjectPattern' ||
+        use.value !== member.node
+      );
+    default:
+      return true;
+  }
+}
+
+/**
+ * Whether a module-scope binding is exported, so another module can write
+ * through it: `export const`, `export {name}` or `export default name`.
+ * @param {any} j @param {any} binding @param {string} name
+ * @returns {boolean}
+ */
+function isExported(j, binding, name) {
+  const scope = binding.scope;
+  if (scope?.path.node.type !== 'Program') {
+    return false;
+  }
+  if (binding.parent?.parent?.parent?.node?.type === 'ExportNamedDeclaration') {
+    return true;
+  }
+  const program = j(scope.path);
+  return (
+    program
+      .find(j.ExportSpecifier)
+      .filter(
+        (/** @type {any} */ p) =>
+          p.parent.node.source == null && p.node.local?.name === name,
+      )
+      .size() > 0 ||
+    program
+      .find(j.ExportDefaultDeclaration)
+      .filter(
+        (/** @type {any} */ p) =>
+          p.node.declaration?.type === 'Identifier' &&
+          p.node.declaration.name === name,
+      )
+      .size() > 0
+  );
+}
+
+/**
+ * Whether a node is an object literal of plain properties and methods, none
+ * of them a swipe key. A getter or setter runs when the object is read or
+ * spread and can add a swipe prop, and a `__proto__` key brings another
+ * object's properties, so neither counts.
  * @param {any} node
  */
 function hasNoSwipeKey(node) {
@@ -1742,21 +2032,25 @@ function hasNoSwipeKey(node) {
   return (
     object?.type === 'ObjectExpression' &&
     object.properties.every((/** @type {any} */ p) => {
+      const isPlain =
+        ((p.type === 'ObjectProperty' || p.type === 'Property') &&
+          (p.kind == null || p.kind === 'init')) ||
+        (p.type === 'ObjectMethod' && p.kind === 'method');
       const key =
-        keyOf(p) ??
-        (p.type === 'ObjectMethod' && !p.computed ? p.key?.name : null);
-      return key != null && !SWIPE_PROPS.has(key);
+        isPlain && !p.computed ? (p.key?.name ?? p.key?.value ?? null) : null;
+      return key != null && key !== '__proto__' && !SWIPE_PROPS.has(key);
     })
   );
 }
 
 /**
- * Whether a `map` callback's first parameter, or one place in its array
+ * Whether a `map` callback's only parameter, or one place in its array
  * pattern, is such an object literal in every element of the array literal it
- * maps.
- * @param {any} binding
+ * maps. A second parameter or `arguments` would reach the same element by
+ * another name.
+ * @param {any} j @param {any} binding
  */
-function mappedValuesHaveNoSwipeKey(binding) {
+function mappedValuesHaveNoSwipeKey(j, binding) {
   const pattern = binding.parent?.node;
   const place =
     pattern?.type === 'ArrayPattern'
@@ -1771,7 +2065,9 @@ function mappedValuesHaveNoSwipeKey(binding) {
     !['ArrowFunctionExpression', 'FunctionExpression'].includes(
       callback?.type,
     ) ||
+    callback.params.length !== 1 ||
     callback.params[0] !== param.node ||
+    j(param.parent).find(j.Identifier, {name: 'arguments'}).size() > 0 ||
     call?.type !== 'CallExpression' ||
     call.arguments[0] !== callback ||
     callee?.type !== 'MemberExpression' ||
@@ -1849,7 +2145,7 @@ function chainRoot(node) {
 function readItemKey(j, rowPath, objectPath, sides, keyAttribute, created) {
   const key = chain(attributeValue(keyAttribute));
   const keyRoot = chainRoot(key);
-  const keyScope = keyRoot == null ? null : rowPath.scope?.lookup(keyRoot.name);
+  const keyScope = keyRoot == null ? null : lookupScope(rowPath, keyRoot.name);
   if (keyScope == null || keyScope.path.node.type === 'Program') {
     return;
   }
@@ -1883,7 +2179,7 @@ function readItemKey(j, rowPath, objectPath, sides, keyAttribute, created) {
           (/** @type {any} */ p) =>
             sameChain(p.node, key) &&
             (key.type !== 'Identifier' || isReference(p)) &&
-            p.scope?.lookup(keyRoot.name)?.path.node === keyScope.path.node,
+            lookupScope(p, keyRoot.name)?.path.node === keyScope.path.node,
         )
         .paths();
       if (reads.length === 0) {
@@ -1939,6 +2235,8 @@ export default function transformer(file, api) {
   const rewrites = [];
   /** Nodes this codemod made, which read nothing from the file. */
   const created = new Set();
+  /** The local name of `createSwipe`, found or imported at the first rewrite. */
+  let createLocal = null;
   /**
    * Every object a row's `swipeActions` holds. A value stored in one is that
    * row's own, not one handed on.
@@ -1982,6 +2280,16 @@ export default function transformer(file, api) {
     matchesImport: source => CORE_IMPORT_RE.test(source),
     components: COMPONENTS,
   });
+  const proof = {
+    factories: importedComponents(root, j, {
+      matchesImport: source => CORE_IMPORT_RE.test(source),
+      components: SWIPE_FACTORY,
+    }),
+    memos: importedComponents(root, j, {
+      matchesImport: source => source === 'react',
+      components: MEMO_HOOK,
+    }),
+  };
   if (imports.direct.size > 0 || imports.namespaces.size > 0) {
     root.find(j.JSXOpeningElement).forEach((/** @type {any} */ rowPath) => {
       const resolved = resolveImportedComponent(
@@ -2002,10 +2310,49 @@ export default function transformer(file, api) {
       const actions = named('swipeActions');
       const behavior = named('swipeBehavior');
       const swipe = named('swipe');
+      // JSX keeps the last of a repeated attribute.
+      const isSwipeRepeated =
+        attributes.filter(
+          (/** @type {any} */ a) =>
+            a.type === 'JSXAttribute' && a.name?.name === 'swipe',
+        ).length > 1;
       const spreads = attributes.filter(
         (/** @type {any} */ a) => a.type === 'JSXSpreadAttribute',
       );
       if (swipe != null) {
+        const swipeIndex = attributes.indexOf(swipe);
+        const swipeValue = rowPath.get('attributes', swipeIndex, 'value');
+        // A later spread can set `swipe` to undefined: its value wins.
+        const isUnsetLater = attributes
+          .slice(swipeIndex + 1)
+          .some(
+            (/** @type {any} */ a) =>
+              a.type === 'JSXSpreadAttribute' &&
+              !carriesNoSwipeProps(a, rowPath, j, created),
+          );
+        const isSet =
+          !isSwipeRepeated &&
+          swipe.value?.type === 'JSXExpressionContainer' &&
+          isSetSwipe(swipeValue.get('expression'), proof);
+        if (actions != null && (isUnsetLater || !isSet)) {
+          // Core uses `swipeActions` when `swipe` is nullish, and this one
+          // may be, so they stay.
+          hasChanges = addComment(j, swipe, UNSET_SWIPE_COMMENT) || hasChanges;
+          return;
+        }
+        // A spread may bring `swipeActions`, which then use this
+        // `swipeBehavior` while `swipe` is nullish.
+        if (
+          actions == null &&
+          behavior != null &&
+          spreads.some(
+            (/** @type {any} */ s) =>
+              !carriesNoSwipeProps(s, rowPath, j, created),
+          )
+        ) {
+          hasChanges = addComment(j, behavior, SPREAD_COMMENT) || hasChanges;
+          return;
+        }
         // `swipe` wins at run time: the deprecated props do nothing here.
         if (actions != null || behavior != null) {
           rewrites.push(() => {
@@ -2017,7 +2364,10 @@ export default function transformer(file, api) {
         return;
       }
       if (
-        spreads.some((/** @type {any} */ s) => !carriesNoSwipeProps(s, rowPath))
+        spreads.some(
+          (/** @type {any} */ s) =>
+            !carriesNoSwipeProps(s, rowPath, j, created),
+        )
       ) {
         hasChanges =
           addComment(j, actions ?? behavior ?? spreads[0], SPREAD_COMMENT) ||
@@ -2056,7 +2406,9 @@ export default function transformer(file, api) {
       const placeComment =
         resolved.component === 'ListItem' ? PLACE_COMMENT : ITEM_PLACE_COMMENT;
       rewrites.push(() => {
-        const create = ensureCreateImport(j, root);
+        // Every rewrite uses one import, so the file is searched once.
+        createLocal ??= ensureCreateImport(j, root);
+        const create = createLocal;
         let expression = unwrap(value);
         for (const [index, {object, sides, replace}] of objects.entries()) {
           const objectPath = j(rowPath)

@@ -233,10 +233,12 @@ export function useMultiComboboxInternal({
   ]);
 
   // The scroll effect lives here, the highlight owner, so the hover/keyboard
-  // split is shared instead of re-implemented in MultiSelector.tsx (#6077).
+  // split is shared instead of re-implemented in MultiSelector.tsx (#6077). It
+  // follows the shown list. A held open's options mount later, so the opening
+  // option scrolls into view then.
   const {highlightFromHover: highlightOnHover, holdHighlight} =
     useHighlightedOptionHover({
-      isOpen,
+      isOpen: isListShown,
       highlightedIndex,
       setHighlightedIndex,
       getOptionId: getItemId,

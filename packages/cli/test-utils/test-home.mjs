@@ -6,14 +6,17 @@
  * @input The run's home and temp folders, and the environment to change.
  * @output `moveUserHome` moves them; `foldersOutside` names a per-user folder
  *   outside the run's home; `playwrightBrowsersFolder` and `gitGlobalConfig`
- *   name what keeps being read in place.
+ *   name what keeps being read in place; `useTestCacheHome` gives one test
+ *   file a home of its own.
  * @position Used by vitest.global-setup.node.mjs (before the workers fork)
- *   and vitest.setup.node.mjs (refuses a worker outside the run's home).
+ *   and vitest.setup.node.mjs (refuses a worker outside the run's home), and
+ *   by tests that need per-user folders of their own.
  */
 
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import {aroundAll} from 'vitest';
 import {inside} from '../foundation/agent-docs/folder-scope.mjs';
 import {
   absoluteDirSetting,
@@ -163,6 +166,33 @@ export function restoreUserFolders(replaced, env = process.env) {
     if (value === undefined) delete env[key];
     else env[key] = value;
   }
+}
+
+/**
+ * Gives a test file a home of its own for the CLI's per-user folders, from
+ * before its first test to after its last. On macOS the CLI keeps its cache
+ * under the home and does not read XDG_CACHE_HOME, so the folder comes from
+ * `userCacheDir`, as the CLI finds it.
+ * @param {string} tempRoot the test file's temp folder; the home goes in it
+ * @param {string} [sub] a folder in the CLI's cache folder
+ * @returns {string} that folder, as the CLI finds it in the test's home
+ */
+export function useTestCacheHome(tempRoot, sub = 'catalogs') {
+  const home = path.join(tempRoot, 'home');
+  /** @type {Record<string, string | undefined>} */
+  const env = {...process.env};
+  pointUserFolders(home, env);
+  // Around the file's own hooks: the folders come back even when one of
+  // them fails.
+  aroundAll(async runSuite => {
+    const replaced = pointUserFolders(home);
+    try {
+      await runSuite();
+    } finally {
+      restoreUserFolders(replaced);
+    }
+  });
+  return path.join(userCacheDir({home, env}), sub);
 }
 
 /** The git settings a test run adds: automatic maintenance off. */

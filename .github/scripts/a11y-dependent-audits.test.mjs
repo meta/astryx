@@ -116,14 +116,22 @@ describe("a Button change runs its dependents' audits", () => {
     );
   });
 
-  it('fits at most three legs of ten minutes at the recorded times', () => {
-    const {count, shares, longestMs, files} = plan([
+  it('fits three legs of ten minutes, or four that run every owed audit, at the recorded times', () => {
+    const {count, shares, longestMs, files, complete} = plan([
       'packages/core/src/Button/Button.tsx',
     ]);
     expect(count).toBeGreaterThan(0);
-    expect(count).toBeLessThanOrEqual(MAX_LEGS);
+    expect(count).toBeLessThanOrEqual(COMPLETING_MAX_LEGS);
     expect(longestMs).toBeLessThanOrEqual(LEG_BUDGET_MS);
     expect(shares.flat().sort()).toEqual([...files].sort());
+    // A fourth leg only when three legs of ten minutes cannot hold the
+    // audits and the four run every owed one.
+    if (count > MAX_LEGS) {
+      expect(complete).toBe(true);
+      expect(fitLegs(files, seconds, MAX_LEGS).longestMs).toBeGreaterThan(
+        LEG_BUDGET_MS,
+      );
+    }
   });
 
   it('plans nothing for a change to no component source', () => {

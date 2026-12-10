@@ -32,6 +32,7 @@ const meta: Meta<typeof Chart> = {
   title: 'Charts/Marks/WebGL',
   component: Chart,
   tags: ['autodocs'],
+  parameters: {controls: {disable: true}},
 };
 export default meta;
 
