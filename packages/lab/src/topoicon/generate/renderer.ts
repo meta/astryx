@@ -197,7 +197,11 @@ export function applyOpsz(
   }
   for (const d of skipped) {
     warnings.push(
-      'opsz: ' + d.kind + ' death at ' + d.size_px + 'px not applied',
+      'opsz: ' +
+        d.kind +
+        ' death at ' +
+        d.size_px +
+        'px not applied (needs a boolean merge/closure)',
     );
   }
   if (!dead.length) {
@@ -466,7 +470,9 @@ export function containMaster(
     shift: [mx[1], my[1]],
     flag:
       k < CONTAIN_MIN_SCALE
-        ? 'containment: shrunk to ' + k.toFixed(3) + '; ship the drawn master'
+        ? 'containment: shrunk to ' +
+          k.toFixed(3) +
+          ' to fit the safe area; ship the drawn master'
         : null,
   };
 }
@@ -593,10 +599,10 @@ export function renderIcon(opts: RenderOptions): RenderResult {
   const size: unknown = opts.size === undefined ? GRID : opts.size;
   const weight: unknown = opts.weight === undefined ? 0 : opts.weight;
   if (typeof size !== 'number' || !isFinite(size) || size <= 0) {
-    throw new TypeError('size must be a positive number');
+    throw new TypeError('size must be a positive finite number of px');
   }
   if (typeof weight !== 'number' || !isFinite(weight)) {
-    throw new TypeError('weight must be a finite number');
+    throw new TypeError('weight must be a finite number (SVG units)');
   }
   const colors = opts.colors || {};
   const ink = colors.ink || DEFAULT_INK;
@@ -608,7 +614,7 @@ export function renderIcon(opts: RenderOptions): RenderResult {
 
   const icon: unknown = opts.icon;
   if (!icon || typeof icon !== 'object') {
-    throw new TypeError('icon is required');
+    throw new TypeError("icon is required: one icon's data from the model");
   }
   const variants: unknown = variantsOf(icon as SourceIcon);
   if (!variants || typeof variants !== 'object') {
@@ -629,11 +635,15 @@ export function renderIcon(opts: RenderOptions): RenderResult {
     const baseName = coloring.base || 'outline';
     source = variantMap[baseName] || variantMap.outline;
     if (!source) {
-      throw new Error('icon has no duotone base or outline master');
+      throw new Error(
+        'duotone base "' +
+          baseName +
+          '" not found and no outline master to fall back to',
+      );
     }
     if (!variantMap[baseName]) {
       warnings.push(
-        'duotone base ' + baseName + ' missing; fell back to outline',
+        'duotone base "' + baseName + '" missing; fell back to outline master',
       );
     }
   }
@@ -650,7 +660,9 @@ export function renderIcon(opts: RenderOptions): RenderResult {
     const canGenerate = source.surfaces.length > 0;
     if ((weight === 0 && ownSize) || !canGenerate) {
       if (!canGenerate && (weight !== 0 || !ownSize)) {
-        warnings.push('exact master has no topology; rendered unchanged');
+        warnings.push(
+          'master has exact data but no topology; rendered unchanged (resolve the request to an anchor master to generate)',
+        );
       }
       return exactResult(
         exactSource,
@@ -710,7 +722,7 @@ export function renderIcon(opts: RenderOptions): RenderResult {
     if (delta < -1) {
       delta = -1;
       deltaCapped = true;
-      capReason = 'negative-weight floor (-1u)';
+      capReason = 'negative-weight floor (-1u; no stored erosion bound)';
     }
     const filledRule =
       opts.filledRule !== undefined
@@ -733,7 +745,8 @@ export function renderIcon(opts: RenderOptions): RenderResult {
             baseArea > 0 &&
             inkArea(res.master) < 0.2 * baseArea
           ) {
-            lastReason = 'erosion to ' + attempt + 'u removes >80% of the ink';
+            lastReason =
+              'erosion to delta ' + attempt + ' would remove >80% of the ink';
             attempt /= 2;
             continue;
           }
@@ -761,7 +774,9 @@ export function renderIcon(opts: RenderOptions): RenderResult {
         master = applied;
       } else {
         warnings.push(
-          'weight offset failed (' + lastReason + '); rendered unweighted',
+          'weight offset failed even at small delta (' +
+            lastReason +
+            '); rendered unweighted',
         );
         delta = 0;
         deltaCapped = true;
@@ -780,7 +795,9 @@ export function renderIcon(opts: RenderOptions): RenderResult {
       );
     }
   } else if (weight !== 0 || size < GRID) {
-    warnings.push('no critical data: weight and size skipped');
+    warnings.push(
+      'no critical data for this variant: weight/size transforms skipped, full master rendered',
+    );
   }
 
   // The wash bits index the original holes, so the wash is selected after
@@ -795,7 +812,7 @@ export function renderIcon(opts: RenderOptions): RenderResult {
           washBits.length +
           ') do not match hole count (' +
           holes +
-          ')',
+          '); extra bits ignored, missing bits treated as unwashed',
       );
     }
     let flatIndex = 0;
@@ -881,7 +898,11 @@ export function renderIcon(opts: RenderOptions): RenderResult {
 
   // (e) Emit.
   if (!master.surfaces.length) {
-    warnings.push('no surfaces left at ' + size + 'px');
+    warnings.push(
+      'no surfaces left after opsz at size ' +
+        size +
+        'px; emitting an empty icon',
+    );
   }
   const secondary = colors.secondary || DEFAULT_SECONDARY;
   const inner = emitPaths(
