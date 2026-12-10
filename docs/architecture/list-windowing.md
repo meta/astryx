@@ -168,7 +168,10 @@ module stays private while OQ1 is open.
 Every virtualizer works inside a container scroll area and with page
 (document) scroll (INV4, FR4). No scroll-ref API is required.
 
-Rejected: a caller-provided scroll ref.
+Rejected: a caller-provided scroll ref that a virtualizer requires.
+
+Amended by DEC-7: Table takes an optional ref through `scrollContainer`
+(`component:Table` FR37); no virtualizer requires one.
 
 ### DEC-3 — Common engine requirements
 

@@ -131,7 +131,12 @@ the behavior.
   inline-start or inline-end participant MUST use the nearest effective inline
   owner. A non-overflowing candidate and a candidate effective only on the other
   axis MUST be skipped. Arbitrary Sticky placement in flowing content MUST remain
-  possible; fixed header/footer slots are not a general substitute.
+  possible; fixed header/footer slots are not a general substitute. Exception:
+  in a Table whose `scrollContainer` names a container outside the Table, while
+  the Table's own Scroll region scrolls its columns inline, the Table's header
+  and footer stay in flow. CSS makes that region their nearest scroll container
+  on both axes, and Table adds no fallback positioning (`component:Table` FR38,
+  DEC-14).
 - **FR11 — Native CSS sticky is conditional implementation detail.** Native
   `position: sticky` MAY be used when the browser's nearest CSS scroll container
   is also the system's effective owner on the requested axis. The implementation
