@@ -655,7 +655,8 @@ add(
     const axe = await checkAxe(page, check);
     // With none chosen, focus the first card, write each radio's name again
     // (what a React commit does on a re-render), then press Tab. AR1 expects
-    // focus to leave the group. Recorded, not checked: the fix is separate.
+    // focus to leave the group. Recorded, not checked here:
+    // SelectableCardGroup.test.tsx checks the re-render Tab stop.
     const afterRerender = await page.evaluate(() => {
       const radios = Array.from(
         document.querySelectorAll<HTMLInputElement>(
