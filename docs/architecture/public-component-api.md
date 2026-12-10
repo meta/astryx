@@ -372,7 +372,10 @@ guidance owns the process used to propose and test APIs.
   (`spec:AST-082` FR4). A `create…` equivalent (INV22) keeps the option's
   name and takes any object with a `current` element, so code outside React
   can pass one. A shipped input that breaks this rule changes only under INV9
-  and INV21a.
+  and INV21a. Exception: Table's `scrollContainer` accepts `'table' | 'page'`
+  or a ref, by the owner's decision (`component:Table` DEC-14; 2026-12-10,
+  "Can we include ref and container without two competing props?"). The
+  exception covers that prop only; every other ref input follows this rule.
 - **INV30 — Public-API review holds each new name to the system.** For each
   added or changed row of a pull request's API delta (INV24), public-API
   review finds the components and hooks that already have a prop, option, or

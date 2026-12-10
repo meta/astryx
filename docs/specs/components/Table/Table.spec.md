@@ -828,9 +828,8 @@ Table scrolls as FR1 and FR19 say. The header, the footer, row windowing,
 sticky columns and intersection roots all use that one container. A ref reuses
 the element ScrollableArea already exposes, so no scroll-container hook exists
 beside `useScrollableArea`. One prop holds the ref beside the two names, so no
-two props compete; this departs from `architecture:public-component-api`
-INV29, under which a prop that takes a ref ends in `Ref` and holds nothing
-else.
+two props compete; `architecture:public-component-api` INV29 names this prop
+as its one exception.
 
 Rejected: a ref alone, because it cannot name the page, and a Table that scrolls
 its own rows then needs the caller's own ScrollableArea. Rejected: `'nearest'`
