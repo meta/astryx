@@ -4411,6 +4411,45 @@ describe('a layer that keeps its anchor clear (spec:AST-059 FR4)', () => {
     expect(renders - rendersBefore).toBe(1);
   });
 
+  it('places it afresh at a scroll stop after the caller replaces its trigger while it is open', async () => {
+    const view = window as {onscrollend?: unknown};
+    view.onscrollend = null;
+    try {
+      function ReplacingHarness({generation}: {generation: number}) {
+        const layer = useLayerInternal({mode: 'context'});
+        useEffect(() => {
+          layer.show();
+        }, [layer]);
+        return (
+          <>
+            <button type="button" key={generation} ref={layer.ref}>
+              {`Trigger ${generation}`}
+            </button>
+            {layer.render(<span>Layer content</span>, {
+              placement: 'below',
+              alignment: 'start',
+            })}
+          </>
+        );
+      }
+      placeBoxes(TRIGGER, rect(330, 400, 100, 200));
+      const {getByText, rerender} = render(<ReplacingHarness generation={1} />);
+      await waitFor(() => {
+        expect(document.querySelector('[popover]')).toBeTruthy();
+      });
+      rerender(<ReplacingHarness generation={2} />);
+      expect(getByText('Trigger 2')).toBeTruthy();
+      vi.mocked(preserveAnimations).mockClear();
+      act(() => {
+        document.dispatchEvent(new Event('scrollend'));
+      });
+      await afterNextPaint();
+      expect(placedAfresh()).toBe(1);
+    } finally {
+      delete view.onscrollend;
+    }
+  });
+
   it('gives a layer remounted while open by a moved render call the same treatment', async () => {
     function MovingClearHarness({unsafe}: {unsafe: boolean}) {
       const layer = useLayerInternal({

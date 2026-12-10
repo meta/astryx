@@ -1541,16 +1541,14 @@ export function Selector<T extends SelectorOptionType>(
   const isPanelEmpty = surface.isOpen && isListEmpty;
   useAnnounceRenderedText(emptyStateRef, isPanelEmpty, searchQuery);
 
-  const {
-    marginBlockStart: rawMarginBlockStart,
-    isPositioned: rawIsPositioned,
-  } = useSelectedItemOverlayMargin({
-    isOpen: popover.isOpen && shouldOverlaySelectedItem,
-    selectedItemIndex,
-    listboxId,
-    listboxRef,
-    anchorRef,
-  });
+  const {marginBlockStart: rawMarginBlockStart, isPositioned: rawIsPositioned} =
+    useSelectedItemOverlayMargin({
+      isOpen: popover.isOpen && shouldOverlaySelectedItem,
+      selectedItemIndex,
+      listboxId,
+      listboxRef,
+      anchorRef,
+    });
 
   const isPositioned = shouldOverlaySelectedItem ? rawIsPositioned : true;
   const popoverPlacement = placement ?? 'below';

@@ -1407,12 +1407,38 @@ function useLayerImplementation(
     stopOutsideWatchRef.current?.();
     stopOutsideWatchRef.current = null;
   }, []);
-  // Stops the open layer's scroll-stop watch (`observeScrollStop`).
   const stopScrollStopRef = useRef<(() => void) | null>(null);
   const stopScrollStop = useCallback(() => {
     stopScrollStopRef.current?.();
     stopScrollStopRef.current = null;
   }, []);
+  // A scroll only moves an anchored layer by the scroll distance: the browser
+  // keeps the `anchor()` insets it resolved at the last placement, so a
+  // clamped inset does not follow the scroll. At each scroll stop of a scroll
+  // that carries `anchor`, the open layer is placed afresh (`placeAfresh`),
+  // which reads no box and writes no position. Nothing reads or forces layout
+  // during the scroll. The watch reads the layer element when it fires, so a
+  // remount while open needs no new watch; a replaced trigger does.
+  const watchScrollStop = useCallback(
+    (anchor: HTMLElement) => {
+      stopScrollStop();
+      const view = anchor.ownerDocument.defaultView;
+      if (view == null) {
+        return;
+      }
+      stopScrollStopRef.current = observeScrollStop(view, anchor, () => {
+        const layer = popoverRef.current;
+        if (
+          layer != null &&
+          isOpenRef.current &&
+          layer.hasAttribute(LAYER_ANCHORED_ATTRIBUTE)
+        ) {
+          placeAfresh(layer);
+        }
+      });
+    },
+    [stopScrollStop],
+  );
   // The owner's watch closes the layer through this. It is filled in once
   // `hide` and the dismissal memory exist.
   const dismissFromOutsideRef = useRef<() => void>(() => {});
@@ -1698,26 +1724,8 @@ function useLayerImplementation(
           dismissFromOutside,
         );
       }
-      // A scroll only moves an anchored layer by the scroll distance: the
-      // browser keeps the `anchor()` insets it resolved at the last
-      // placement, so a clamped inset does not follow the scroll. At each
-      // scroll stop the layer is placed afresh (`placeAfresh`), which reads no
-      // box and writes no position. Nothing reads or forces layout during the
-      // scroll. The watch reads the layer element when it fires, so a remount
-      // while open needs no new watch.
-      stopScrollStop();
-      const view = popover.ownerDocument.defaultView;
-      if (anchor != null && view != null) {
-        stopScrollStopRef.current = observeScrollStop(view, anchor, () => {
-          const layer = popoverRef.current;
-          if (
-            layer != null &&
-            isOpenRef.current &&
-            layer.hasAttribute(LAYER_ANCHORED_ATTRIBUTE)
-          ) {
-            placeAfresh(layer);
-          }
-        });
+      if (anchor != null) {
+        watchScrollStop(anchor);
       }
       if (!writesEntranceSide) {
         writeEntranceSide(popover, triggerRef.current);
@@ -1734,6 +1742,7 @@ function useLayerImplementation(
     watchesOutside,
     stopOutsideWatch,
     stopScrollStop,
+    watchScrollStop,
     dismissFromOutside,
     requestContextMount,
     applyDeferredWritingContext,
@@ -2086,7 +2095,16 @@ function useLayerImplementation(
         addAnchorName(el, anchorId);
       }
 
+      const previous = triggerRef.current;
       triggerRef.current = el;
+      // The open layer's scroll-stop watch follows a replaced trigger.
+      if (
+        previous !== el &&
+        isOpenRef.current &&
+        stopScrollStopRef.current != null
+      ) {
+        watchScrollStop(el);
+      }
       // A trigger in another document (a frame, a pop-out window) has its
       // presses counted there too, before its first press.
       listenForGestures(el.ownerDocument);
@@ -2110,7 +2128,7 @@ function useLayerImplementation(
         });
       }
     },
-    [anchorId, cancelPendingAnchorWait, waitsForAnchorRef],
+    [anchorId, cancelPendingAnchorWait, waitsForAnchorRef, watchScrollStop],
   );
 
   // Arm only when the dismissing gesture's click is still ahead of us. Some
