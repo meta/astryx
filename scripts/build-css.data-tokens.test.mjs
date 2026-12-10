@@ -3,8 +3,10 @@
 /**
  * @file build-css.data-tokens.test.mjs
  * @input Built Core CSS and the generated compatibility view of dataVars
- * @output Proves the prebuilt stylesheet owns exactly one canonical data group
- * @position Distribution regression guard for spec:AST-066 FR3/FR12
+ * @output Proves the prebuilt stylesheet owns exactly one canonical data group,
+ *   and that its lowered-scheme block repeats only `:root` values, unchanged
+ * @position Distribution regression guard for spec:AST-066 FR3/FR12 and
+ *   architecture:theme-compilation INV22
  */
 
 import fs from 'node:fs/promises';
@@ -16,6 +18,13 @@ import {ensureCoreBuilt} from '../packages/cli/clients/cli/commands/ensure-core-
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const normalize = value => value.replace(/\s+/g, '').toLowerCase();
+
+/** The custom-property declarations of the `:root, .x` default blocks. */
+function rootDeclarations(css) {
+  return [...css.matchAll(/([^{}]+)\{([^{}]+)\}/g)]
+    .filter(match => /^:root,\s*\.\w+$/.test(match[1].trim()))
+    .flatMap(match => [...match[2].matchAll(/(--[\w-]+)\s*:\s*([^;}]+)/g)]);
+}
 
 describe('prebuilt Core data variables (spec:AST-066)', () => {
   let css;
@@ -29,12 +38,30 @@ describe('prebuilt Core data variables (spec:AST-066)', () => {
 
   it('defines all 56 defaults exactly once with canonical values', () => {
     expect(Object.keys(dataTokenDefaults)).toHaveLength(56);
-    const declarations = [...css.matchAll(/(--color-data-[\w-]+):([^;}]+)/g)];
+    const declarations = rootDeclarations(css).filter(match =>
+      match[1].startsWith('--color-data-'),
+    );
     expect(declarations).toHaveLength(56);
     for (const [name, value] of Object.entries(dataTokenDefaults)) {
       const matches = declarations.filter(match => match[1] === name);
       expect(matches, name).toHaveLength(1);
       expect(normalize(matches[0][2]), name).toBe(normalize(value));
+    }
+  });
+
+  it('re-declares, in its lowered-scheme block, only :root values, unchanged', () => {
+    const root = new Map(
+      rootDeclarations(css).map(match => [match[1], normalize(match[2])]),
+    );
+    const block = css.match(
+      /@container \(style\(--_astryx-scheme-probe[^{]*\{\s*:where\(html\) > body > \* \{([^{}]*)\}/,
+    );
+    expect(block).not.toBeNull();
+    const repeated = [...block[1].matchAll(/(--[\w-]+)\s*:\s*([^;}]+)/g)];
+    expect(repeated.length).toBeGreaterThan(0);
+    for (const [, name, value] of repeated) {
+      expect(root.has(name), name).toBe(true);
+      expect(normalize(value), name).toBe(root.get(name));
     }
   });
 

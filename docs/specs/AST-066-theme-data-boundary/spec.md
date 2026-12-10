@@ -415,7 +415,9 @@ pruning. PostCSS integration verification MUST run the documented configuration
 over a product that does not import `dataVars`, in development and production
 modes, and compare the output with the canonical source: every name and value
 exactly once, declared on `:root` inside `@layer astryx-base`. Distribution verification MUST prove Core's
-prebuilt stylesheet defines all 56 canonical values exactly once and a
+prebuilt stylesheet defines all 56 canonical values exactly once on `:root`;
+the lowered-scheme re-declaration of `architecture:theme-compilation` INV22
+repeats only values `:root` defines, unchanged. It MUST also prove a
 satellite/provider pair does not duplicate the group. A production application
 using only the prebuilt CSS and the compiled public `dataVars` entry MUST paint
 canonical and authored values in both light/dark modes and both stylesheet load
