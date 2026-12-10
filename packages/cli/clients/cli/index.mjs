@@ -661,7 +661,7 @@ export async function createProgram({argv} = {}) {
     .addOption(
       new Option(
         '--lang <locale>',
-        'Language or format for component, hook and docs reads: en (default), zh (as --zh), or dense (as --dense)',
+        'Language or format for component, hook and docs reads: en (default), zh (as --zh), or dense (as --dense for component and docs reads; a hook read prints its dense text only through --lang dense)',
       ).choices(['en', 'zh', 'dense']),
     )
     .addOption(
