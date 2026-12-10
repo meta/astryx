@@ -638,6 +638,24 @@ describe('ChartAxis formatTick calendar', () => {
     expect(tickLabels('bottom axis')).toEqual(monthYearIn('persian'));
   });
 
+  it('passes the calendar that a -u-ca- keyword in the provider locale names', () => {
+    vi.stubGlobal('Temporal', TemporalPolyfill);
+    const calendars: unknown[] = [];
+    renderInProvider(
+      <ChartAxis
+        position="bottom"
+        formatTick={(value, locale, calendar) => {
+          calendars.push(calendar);
+          return monthYear(value, locale, calendar);
+        }}
+      />,
+      DATES,
+      {locale: 'en-u-ca-persian'},
+    );
+    expect(new Set(calendars)).toEqual(new Set(['persian']));
+    expect(tickLabels('bottom axis')).toEqual(monthYearIn('persian'));
+  });
+
   it('passes gregory when the runtime cannot show the provider calendar', () => {
     vi.stubGlobal('Temporal', undefined);
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
