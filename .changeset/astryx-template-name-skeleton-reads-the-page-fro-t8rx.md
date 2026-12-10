@@ -2,5 +2,5 @@
 '@astryxdesign/cli': patch
 ---
 
-[fix] `astryx template <name> --skeleton` reads the page from its parsed JSX instead of text lines, so each element keeps its own layout props, the outline starts at the page's own return, and a structural component or stack nests the layout it holds, with its JSX-valued props as slots. (#14726)
+[fix] `astryx template <name> --skeleton` reads the page's layout from its parsed JSX instead of text lines. Each printed element shows its own layout props, and the outline no longer starts inside an Effect or a callback, prints a one-line page as empty, flattens a tree at a JSX prop, or drops a stack that sets no spacing. (#14726)
 @imdreamrunner

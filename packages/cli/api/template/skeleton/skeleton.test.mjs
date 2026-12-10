@@ -329,6 +329,24 @@ export default function Page() {
     );
   });
 
+  it('skips optional and computed hook calls, and reads a numeric style key', () => {
+    expect(
+      skeletonOf(`
+export default function Page() {
+  return (
+    <VStack gap={2}>
+      <div style={{0: 1, padding: 4}} />
+      {React?.useMemo(() => <Card />, [])}
+      {React['useMemo'](() => <Banner />, [])}
+    </VStack>
+  );
+}
+`),
+    ).toBe(
+      ['<VStack gap={2}>', '  /* div: padding: 4 */', '</VStack>'].join('\n'),
+    );
+  });
+
   it('prints a prop written over several lines on one line', () => {
     const skeleton = skeletonOf(`
 export default function Page() {

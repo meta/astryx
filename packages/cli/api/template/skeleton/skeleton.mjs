@@ -121,12 +121,23 @@ const isFunction = node =>
  * @param {any} node
  */
 function isHookCall(node) {
-  if (node?.type !== 'CallExpression') return false;
+  if (
+    node?.type !== 'CallExpression' &&
+    node?.type !== 'OptionalCallExpression'
+  )
+    return false;
   const callee =
-    node.callee.type === 'MemberExpression'
+    node.callee.type === 'MemberExpression' ||
+    node.callee.type === 'OptionalMemberExpression'
       ? node.callee.property
       : node.callee;
-  return callee?.type === 'Identifier' && /^use[A-Z]/.test(callee.name);
+  const name =
+    callee?.type === 'Identifier'
+      ? callee.name
+      : callee?.type === 'StringLiteral'
+        ? callee.value
+        : '';
+  return /^use[A-Z]/.test(name);
 }
 
 /**
@@ -395,7 +406,7 @@ function divStyle(opening, source) {
       (/** @type {any} */ p) =>
         p.type === 'ObjectProperty' &&
         DIV_STYLE_PROPS.some(name =>
-          (p.key.name ?? p.key.value ?? '').startsWith(name),
+          String(p.key.name ?? p.key.value ?? '').startsWith(name),
         ),
     )
     .map(
