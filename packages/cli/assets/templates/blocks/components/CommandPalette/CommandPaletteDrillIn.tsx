@@ -791,7 +791,6 @@ export default function CommandPaletteDrillIn() {
                         </Text>
                       )}
                     </StackItem>
-                    <JobStatusMark job={job} />
                     {isHighlighted || isTouch ? (
                       <IconButton
                         label={`Actions for ${job.id}`}
