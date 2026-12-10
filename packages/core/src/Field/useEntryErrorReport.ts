@@ -88,7 +88,7 @@ export function useGroupRejectionMessage(
     group?.held.find(entry => entry.memberID === memberID)?.message === message;
   const isShown = isHeld && group?.shownMemberID === memberID;
   // The status announces a rejection when the status starts to show the
-  // message and its words change. `statusKey` is the status of the last
+  // message and its words change. `heard.statusKey` is the status of the last
   // render in which the status did not show this rejection.
   const [heard, setHeard] = useState<{
     message: string | null;
