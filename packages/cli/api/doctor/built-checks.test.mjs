@@ -284,6 +284,14 @@ describe('built-color-scheme', () => {
     write({'dist/assets/index.css': CORE_CSS});
     expect(check('dist').scheme).toBeUndefined();
   });
+
+  it('warns when built CSS carries the variables a bundler lowers light-dark() to', () => {
+    write({
+      'dist/assets/index.css':
+        '@layer astryx-base{.x1a{display:flex}.x{background:var(--lightningcss-light, #fff) var(--lightningcss-dark, #000)}}',
+    });
+    expect(check('dist').scheme?.status).toBe('warn');
+  });
 });
 
 describe('built-astryx-purity', () => {

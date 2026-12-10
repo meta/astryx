@@ -14,7 +14,10 @@
  *   stylesheet in built CSS or HTML. `built-astryx-styles`: warns when output
  *   that uses Astryx holds built stylesheets or pages but none carries Core's
  *   component styles, so its components render unstyled; an app that compiles
- *   Core from source is not checked. `built-astryx-purity`: warns with the
+ *   Core from source is not checked. `built-color-scheme`: warns when built
+ *   styles use `light-dark()` or its lowered `--lightningcss-*` variables but
+ *   none declares `color-scheme: light dark`; left out when no built style
+ *   uses either. `built-astryx-purity`: warns with the
  *   findings of the source check in `astryx docs is-my-code-good` (raw
  *   elements Astryx has a component for, raw SVG and icon-library icons,
  *   inline styles, classes, StyleX declarations and imported stylesheets,
@@ -269,7 +272,7 @@ const ICON_PACKAGES = [
  *   import Core's component styles, which a build then carries
  * @property {string[]} coreStyleLinks pages that link Core's component styles
  * @property {string[]} lightDarkStyles built stylesheets and pages with a
- *   `light-dark()` value
+ *   `light-dark()` value or one of its lowered `--lightningcss-*` variables
  * @property {boolean} declaresLightDarkScheme whether any built stylesheet
  *   or page declares `color-scheme: light dark`
  * @property {BuiltFinding[]} findings
@@ -755,7 +758,13 @@ export function scanBuilt(target, packages, {fileLimit} = {}) {
       if (ext === '.css' || ext === '.html' || ext === '.htm') {
         scan.styleFiles++;
         if (CORE_STYLES_MARK.test(styles)) scan.coreStyles.push(rel);
-        if (styles.includes('light-dark(')) scan.lightDarkStyles.push(rel);
+        if (
+          styles.includes('light-dark(') ||
+          styles.includes('--lightningcss-light') ||
+          styles.includes('--lightningcss-dark')
+        ) {
+          scan.lightDarkStyles.push(rel);
+        }
         if (/color-scheme\s*:\s*(?:light\s+dark|dark\s+light)\b/.test(styles)) {
           scan.declaresLightDarkScheme = true;
         }
@@ -956,14 +965,14 @@ function colorSchemeCheck(scan) {
       id: 'built-color-scheme',
       label,
       status: 'pass',
-      message: `Built styles use light-dark() in ${shown}${more}, and a built stylesheet or page declares color-scheme: light dark.`,
+      message: `Built styles use light-dark() or its lowered lightningcss variables in ${shown}${more}, and a built stylesheet or page declares color-scheme: light dark.`,
     };
   }
   return {
     id: 'built-color-scheme',
     label,
     status: 'warn',
-    message: `Built styles use light-dark() in ${shown}${more}, but no built stylesheet or page declares color-scheme: light dark. A bundler that lowers light-dark() for older targets then emits toggle variables nothing defines, and themed surfaces render transparent in system mode.`,
+    message: `Built styles use light-dark() or its lowered lightningcss variables in ${shown}${more}, but no built stylesheet or page declares color-scheme: light dark. A bundler that lowers light-dark() for older targets then emits toggle variables nothing defines, and themed surfaces render transparent in system mode.`,
     fix: "Import Core's reset stylesheet once (`@import '@astryxdesign/core/reset.css';`), or declare `html { color-scheme: light dark; }` in the app's global stylesheet. Then build again.",
   };
 }
