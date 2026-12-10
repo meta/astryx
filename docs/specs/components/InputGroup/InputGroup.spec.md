@@ -25,22 +25,22 @@ architecture:
     architecture:public-component-api,
   ]
 contributing: []
-system_specs: [spec:AST-038, spec:AST-085, spec:AST-102]
+system_specs: [spec:AST-038, spec:AST-085, spec:AST-102, spec:AST-118]
 ---
 
 # InputGroup component contract
 
 ## Contract at a glance
 
-| Area                    | Contract                                                                                                                                                                                                                         |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public contract         | None changes. InputGroup takes `label`, `isLabelHidden`, `description`, `isOptional`, `isRequired`, `isDisabled`, `size`, `status`, `labelTooltip`, and input and addon children.                                                |
-| Behavior                | One Field-labelled `role="group"` row at the shared element height that joins admitted inputs, InputGroupText addons, and Button addons into one connected shape, and gives each grouped input the group's name and description. |
-| End-user impact         | People see a prefix, input, and suffix as one field, and screen-reader users hear the group label with each input's own label. A disabled group disables its inputs and Button addons together.                                  |
-| Builder impact          | None.                                                                                                                                                                                                                            |
-| Compatibility/readiness | Records shipped behavior; no API or DOM change and no changed prop value. Button addons scale under reduced motion, and the row accepts root styling against FR10's scope; all are listed under Current-state impact.            |
-| Review checks           | Reject a grouped input that loses the group label or description, inner corners that round, a disabled group whose compatible children stay operable, or an internal input button reshaped as an addon.                          |
-| Governing rules         | `family:input-fields` FR3, AV3; `architecture:component-size-cascade` INV3–INV8; `spec:AST-085` FR7; `spec:AST-038` FR7, FR8; `spec:AST-102` FR4; `design:reduced-motion` DR1.                                                   |
+| Area                    | Contract                                                                                                                                                                                                                                                                                                                                         |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Public contract         | None changes. InputGroup takes `label`, `isLabelHidden`, `description`, `isOptional`, `isRequired`, `isDisabled`, `size`, `status`, `labelTooltip`, and input and addon children.                                                                                                                                                                |
+| Behavior                | One Field-labelled `role="group"` row at the shared element height that joins admitted inputs, InputGroupText addons, and Button addons into one connected shape, and gives each grouped input the group's name and description. Its status shows a grouped member's own rejection (FR7).                                                        |
+| End-user impact         | People see a prefix, input, and suffix as one field, and screen-reader users hear the group label with each input's own label. A disabled group disables its inputs and Button addons together. A person reads, below the row, why a grouped input refused an entry.                                                                             |
+| Builder impact          | None.                                                                                                                                                                                                                                                                                                                                            |
+| Compatibility/readiness | Records shipped behavior, and FR7, an accessibility behavior fix that ships in a patch (`spec:AST-017` FR53); no API change and no changed prop value. Button addons scale under reduced motion, the row accepts root styling against FR10's scope, and the group's status shows no member rejection; all are listed under Current-state impact. |
+| Review checks           | Reject a grouped input that loses the group label or description, inner corners that round, a disabled group whose compatible children stay operable, an internal input button reshaped as an addon, or a grouped rejection with no message below the row.                                                                                       |
+| Governing rules         | `family:input-fields` FR3, AV3; `architecture:component-size-cascade` INV3–INV8; `spec:AST-085` FR7; `spec:AST-038` FR7, FR8; `spec:AST-102` FR4; `spec:AST-118` FR5–FR7; `design:reduced-motion` DR1.                                                                                                                                           |
 
 This table is a review projection; the body below is authoritative.
 
@@ -54,8 +54,9 @@ Consumer usage lives in `InputGroup.doc.mjs`.
 ## Compatibility and migration
 
 - Released default preserved: `yes`; `size="md"`, label visible, not disabled
-- Compatibility class: records shipped behavior; no public prop, default,
-  export, or DOM change
+- Compatibility class: records shipped behavior; no public prop, default, or
+  export change. FR7 is an accessibility behavior fix that ships in a patch
+  (`spec:AST-017` FR53), as `spec:AST-118` Compatibility states
 - Controlled/uncontrolled behavior: not applicable
 - Migration decision: none
 
@@ -67,6 +68,8 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 - The group Field (label, description, optional or required marker, label
   tooltip, detached status message) and the `role="group"` row.
+- Showing a grouped member's own rejection as the group's status (FR7), under
+  the rule that `spec:AST-118` owns.
 - The row height and the size it provides to descendants up to the next layer boundary.
 - The group context that tells admitted children they are grouped and which
   label and description ids to compose.
@@ -101,6 +104,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 | FR4 | Direct Button addons join the shape: no inner corner rounding toward a neighbour, full row height, and their keyboard focus ring raised above the adjacent member. Buttons deeper inside a grouped input (clear, calendar, disclosure), and a Button addon wrapped in a Tooltip or HoverCard (not a direct child), keep their own shape. A following popover, template, or dialog element does not count as a neighbour. Addons are `component:Button`s outside a ButtonGroup, so their press scale MUST NOT apply under reduced motion (`design:reduced-motion` DR1). Implementation gap: it still applies under reduced motion.                                                                                   | Current source; `design:reduced-motion` DR1                                         |
 | FR5 | The `role="group"` row inside the Field box carries `astryx-input-group` and reflects `data-size` and `data-status`. `ref`, `data-testid`, and other DOM props reach the row. InputGroup composes Field, so `family:input-fields` FR10 forbids root `xstyle`, `className`, and `style`. Implementation gap: they are accepted and reach the row.                                                                                                                                                                                                                                                                                                                                                                    | `architecture:component-theming-surface`; `family:input-fields` FR10; current tests |
 | FR6 | The group is disabled when its own `isDisabled` or an enclosing InputGroup's is true. A disabled group sets `aria-disabled="true"` on the row, dims it to half opacity with the default cursor, passes the disabled state to the group Field, and disables every compatible child (TextInput, NumberInput, Selector, MultiSelector, DateInput, TimeInput, Typeahead, Tokenizer as an admitted member under `family:input-fields` FR3, and Button addons) and nested group up to the next layer boundary; each child then follows its own disabled contract. A child or nested group that disables itself stays disabled when the group is enabled. Caller-owned controls that do not read the group are unaffected. | `spec:AST-085` FR7; `spec:AST-038` FR7, FR8; current tests                          |
+| FR7 | While a grouped member's own rejection stands, FR1's status is an `error` status with that rejection's message, except where `spec:AST-118` FR7 shows a caller status in its place; the group's own `error` status with a message stays shown. The message shows detached below the row, the row reflects `data-status="error"`, the row and each grouped input are described by it (FR2), and the status announces it once. With more than one rejected member, the first in tree order shows. A group shows no rejection from a group nested in it. When no member reveals a rejection, the status is the group's `status` again. Implementation gap: the group shows only its own `status`.                      | `spec:AST-118` FR5–FR7, FR10, DEC-15                                                |
 
 ### Allowed variation
 
@@ -117,12 +121,15 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Input + Button suffix       | Button full height, square toward the input.                     | Variant.          |
 | With description and status | Group and inputs described by both; message detached below.      | —                 |
 | Hidden label                | Label visually hidden; still names the group.                    | —                 |
+| Member rejection            | Its message shows below the row as an `error` status.            | Group `status`.   |
 
 ### Transformation and precedence order
 
 - **ORD1 — Size.** Explicit `size`, then outer provider, then `md`; a grouped
   input's own explicit `size` still wins for that input.
 - **ORD2 — Description.** Group description, then group status message.
+- **ORD3 — Status.** The group's `error` status with a message, then the first
+  rejected member's message in tree order, then the group's `status`.
 
 ### Performance and resources
 
@@ -137,6 +144,9 @@ Consumer migration instructions belong in consumer docs and release notes.
   own label, so its purpose stays specific (FR2).
 - **AR3 — Focus.** A focused member is raised above its neighbours so its
   focus presentation is not covered.
+- **AR4 — Error identification.** A grouped member's rejection is identified
+  in text below the row, and that text describes the row and each grouped
+  input (FR7; WCAG 2.2 3.3.1).
 
 ## Design relationships
 
@@ -159,6 +169,8 @@ map.
 - `component:InputGroupText` supplies the text addon.
 - `component:Button` applies FR4's addon geometry from the group context.
 - `architecture:component-size-cascade` owns size inheritance (FR3).
+- `spec:AST-118` owns rejected-entry feedback; FR7 projects its FR5, FR6, FR7,
+  and FR10 for grouped members.
 
 ## Verification map
 
@@ -171,10 +183,15 @@ map.
 | FR6                    | `InputGroup.test.tsx` disabled-propagation cases                                                                                                                                                                                                             | Every compatible input and Button addon; nested groups; re-enabled group with an explicitly disabled child | A child that stays operable in a disabled group, a nested group that opts out, or a re-enabled explicitly disabled child fails.                                                                                                                                     | `audit:InputGroup/behavior`      |
 | FR3, ORD1              | `InputGroup.test.tsx` size-precedence case; `InputGroupAudit.a11y.chromium.spec.ts` row-height check; `InputGroupTextGrowth.a11y.chromium.spec.ts` (row height per size at the default text size, and a row that grows at 200% with every member filling it) | Explicit `size`, outer provider, and no `size` given; `sm`, `md`, `lg` rows                                | A size that ignores the prop or the provider, an input that does not take the group's size, or rows that do not grow from `sm` to `lg` fails. A row off its size at the default text size, one that cuts its line at 200%, or a member shorter than the row, fails. | `audit:InputGroup/layout`        |
 | FR6 (paint), ORD2, AR3 | `InputGroupAudit.a11y.chromium.spec.ts` disabled, description and focus cases; `InputGroup.test.tsx` description-order case                                                                                                                                  | Disabled group; description then status; keyboard focus on each of two adjacent members                    | A disabled row that is not half opacity with the arrow cursor, a status message before the description, or a focused member that is not above every unfocused member fails.                                                                                         | `audit:InputGroup/behavior`      |
+| FR7, ORD3, AR4         | TBD (gap)                                                                                                                                                                                                                                                    | Each rejecting member; two rejected members; each group `status`; clearing; disabled; nested groups        | A missing message below the row, a wrong `data-status`, a row or grouped input the message does not describe, the wrong member's message, a status order against ORD3, or a second announcement fails.                                                              | `audit:InputGroup/accessibility` |
 | PR1                    | Evidence gap: no test asserts the absence of observers                                                                                                                                                                                                       | —                                                                                                          | —                                                                                                                                                                                                                                                                   | `audit:InputGroup/behavior`      |
 
 ## Current-state impact
 
+- **Member rejection (FR7).** The group shows only its own `status`. A grouped
+  member's rejection sets `aria-invalid` and is announced through the member's
+  alert, and no message shows below the row (`spec:AST-118` AR3, WCAG 2.2
+  3.3.1).
 - **Addon press under reduced motion (FR4).** A Button addon scales to 0.98 on a
   press when the person prefers reduced motion, as `component:Button` FR15
   records, against `design:reduced-motion` DR1.
@@ -187,7 +204,8 @@ map.
 
 ## Decision log
 
-No component-local decision. InputGroup applies `family:input-fields`.
+No component-local decision. InputGroup applies `family:input-fields`, and
+`spec:AST-118` DEC-15 decides FR7.
 
 ## Open questions
 
