@@ -324,22 +324,23 @@ for each bug.
 
 - **FR24 — On `/docs` pages, a component name links only where the author
   marks it.** A `/docs` topic links a component or hook page only from the
-  author's own markup. An inline code span whose whole text is one documented
-  component or hook name, that name with an `XDS` prefix, or that name as one
-  lone JSX tag (`<Theme>`, `<Button />`) links to that name's component page.
-  A code span that holds anything else, such as `<Button open>` or
-  `props Card`, links to no component page, and matching is case-sensitive, so
-  `button` links to none. A Markdown link renders as written, to the
-  destination its author gave, and a code span inside its label stays plain
-  code inside that one link. A word in prose, a list item, a table cell or a
-  heading stays plain text even when it spells a component name: the Tab key,
-  text in general, a table of options and a card in a sentence are ordinary
-  words. Code inside a fenced block never links. Component pages link
-  component names the same way. The changelog links every whole word that
-  spells a documented component or hook name, or that name with an `XDS`
-  prefix, in its prose, list items, table cells and headings. There a code
-  span, a fenced code block and an explicit link stay as the author wrote
-  them, so a backticked name stays plain code.
+  author's own markup. In its prose, list items and table cells, an inline
+  code span whose whole text is one documented component or hook name, that
+  name with an `XDS` prefix, or that name as one lone JSX tag (`<Theme>`,
+  `<Button />`) links to that name's component page. A code span that holds
+  anything else, such as `<Button open>` or `props Card`, links to no
+  component page, and matching is case-sensitive, so `button` links to none. A
+  Markdown link renders as written, to the destination its author gave, and a
+  label that is one code span renders as code inside that one link. A word in
+  prose, a list item, a table cell or a heading stays plain text even when it
+  spells a component name: the Tab key, text in general, a table of options
+  and a card in a sentence are ordinary words. Code inside a fenced block
+  never links. Component pages link component names the same way. The
+  changelog links every whole word that spells a documented component or hook
+  name, or that name with an `XDS` prefix, in its prose, list items, table
+  cells and headings. There no component link goes inside a code span, a
+  fenced code block or an explicit link, so a backticked name links to no
+  component page.
 
 ### Authority routing
 
@@ -394,9 +395,10 @@ Known conformance gaps remain implementation work:
   Back/Forward, close, cancellation, and supersession matrix;
 - FR24 gap: `/docs` topic prose, list items and table cells link every
   whole word that spells a documented component or hook name; and
-- FR24 gap: a run of three backticks inside changelog prose shifts which
-  backticks the changelog reads as code spans, so it writes link syntax inside
-  some code spans.
+- FR24 gap: where the changelog reads backticks differently from its renderer
+  (three backticks inside a sentence, a four-tick fence, a double-backtick
+  code span), it pairs later backticks wrongly, so it writes component link
+  syntax inside some code spans and leaves some bare names unlinked.
 
 The Code tab, Open in Playground, the Sandbox code view, and the Docsite MCP's
 `component` showcase answer carry example source after the demo-content element
@@ -428,7 +430,7 @@ exact source already serving those public surfaces.
 | FR17–FR21 | exact-head Vercel build, route/asset probes, metadata checks, and Pages landing contract                                                                                                                    | production and PR Preview; Storybook manager/frame; Sandbox route/embed; old root/deep path; desktop/mobile; light/dark                                                                                                                                                                                                                                                                                                                                                         | one app is absent or stale, a direct asset/route fails, metadata claims the wrong owner, identity drifts, or Pages hosts more than the compatibility page                                                                                                                                                                                                                                                                                                                                                       |
 | FR22      | `e2e/blog-live-examples.spec.ts` (real-browser post, plain-text route, feed, sitemap, and index checks) and `blog-live-examples.test.tsx` (fence rule, static fallback, fixture listing, runner)            | a post with a `tsx live` block; that post's plain-text route; a block importing a post-local asset; a block that fails to compile or throws; live fences in a blockquote, a list item, and quoted inside a longer fence                                                                                                                                                                                                                                                         | the live block does not run in the browser, the text route shows anything but the source fallback for a fence the page runs, a post-local import fails to resolve, a broken example breaks the page outside its frame, or the feed, sitemap, or index lists the fixture                                                                                                                                                                                                                                         |
 | FR23      | Output checks for each surface plus real-browser live-example check                                                                                                                                         | a motion or gesture example whose `Card` wraps a demo-content element; one whose `Card` sits in a docs-only hint wrapper; its Code tab and copied text; its Open in Playground source; its Sandbox code view and copied source; the Docsite MCP's `component` showcase answer and `template` answer; its shadcn registry item and the `.astryx/<item>.json` receipt it installs; an example with fixture media; an integration-package block's displayed code; its live preview | any of those surfaces still references a demo-content element or the code that defines it, or keeps a docs-only wrapper or its hint text; the outer component or its props change; fixture media changes on a surface that only hands out source; the shadcn registry item, the Docsite MCP's `template` answer, or an integration-package block's displayed code still references `/template-assets/`, or the installed receipt is not the released v2 shape; or the live preview stops rendering the original |
-| FR24      | `docs-page-component-links.test.ts`, `code-linkifiers.test.ts`, `markdown-text-links.test.tsx` and `changelog-component-links.test.tsx`, plus a rendered-page check of a `/docs` topic and a changelog page | on `/docs`: a bare word that spells a component name in prose, a list item, a table cell and a heading; the same name as a code span, with an `XDS` prefix, as a lone JSX tag, as a code span inside a link label and inside a fenced block; a code span that holds a snippet; an explicit link. In the changelog: a bare name, a backticked name, and a run of three backticks in prose                                                                                        | a `/docs` bare word renders as a link, a marked name renders without its link, a changelog bare name loses its link or a backticked one gains one, a link renders inside a code span or as literal link syntax, or an explicit link changes its destination                                                                                                                                                                                                                                                     |
+| FR24      | `docs-page-component-links.test.ts`, `code-linkifiers.test.ts`, `markdown-text-links.test.tsx` and `changelog-component-links.test.tsx`, plus a rendered-page check of a `/docs` topic and a changelog page | on `/docs`: a bare word that spells a component name in prose, a list item, a table cell and a heading; the same name as a code span, with an `XDS` prefix, as a lone JSX tag, as a link label that is one code span, and inside a fenced block; a code span that holds a snippet; an explicit link. In the changelog: a bare name, a backticked name, and a run of three backticks in prose                                                                                    | a `/docs` bare word renders as a link, a marked name renders without its link, a changelog bare name loses its link or a backticked one gains one, a link renders inside a code span or as literal link syntax, or an explicit link changes its destination                                                                                                                                                                                                                                                     |
 
 ## Decision log
 
@@ -577,8 +579,8 @@ Rejected: a docs-only duplicate of each example, which adds documents to keep in
 
 A `/docs` page links a component name only where its author wrote the name as
 code or as a link, so ordinary words that spell a component name, such as the
-Tab key, read as words. The changelog links bare component names and leaves
-code as written (FR24).
+Tab key, read as words. The changelog links bare component names and puts no
+component link inside code (FR24).
 
 Rejected: linking every whole word that spells a component or hook name on `/docs` pages.
 
