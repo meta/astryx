@@ -194,13 +194,13 @@ and remains available through explicit Core package selection.
   subcommand's `CommandDoc` declares `outsideProject`, which the manifest
   publishes (`spec:AST-081` FR4). A `CommandDoc` marks text that names other
   commands or options as `pointers`: a command's pointers follow its summary,
-  and an option's `pointers` are the parts that continue its description,
-  each plain text or a pointer with the command paths it names. Help leaves
-  out a pointer when the run's base does not serve every path it names; the
-  manifest, `astryx docs`, and search read the whole text. A `CommandDoc`
-  marks an option `textOnly` when it changes only the command's text output and
-  never its `--json` answer. Help and `astryx docs` show the option as before,
-  and the manifest publishes the mark. A component doc's optional
+  and an option's `pointers` are the parts that continue its description, each
+  plain text or a pointer with the command paths it names. Help leaves out a
+  pointer when the run's base does not serve every path it names; the manifest,
+  `astryx docs`, and search read the whole text. A `CommandDoc` marks an option
+  `textOnly` when it changes only the command's text output and never its
+  `--json` answer. Help and `astryx docs` show a `textOnly` option like any
+  other option, and the manifest publishes the mark. A component doc's optional
   `playground.mobile` holds the props of its render at a phone viewport, merged
   over `defaults`.
   INV7 gap: no `CommandDoc` option carries `textOnly`, and the manifest has no
