@@ -182,7 +182,9 @@ function readChangeValue(
   const insertedByData =
     data != null &&
     data.length > 0 &&
-    (inputType === 'insertText' || inputType === 'insertReplacementText')
+    (inputType === 'insertText' ||
+      inputType === 'insertReplacementText' ||
+      inputType === 'insertCompositionText')
       ? data.length
       : 0;
   const prefixLimit =

@@ -330,6 +330,22 @@ describe('useInputMask', () => {
     expect(event.target.selectionStart).toBe(5);
   });
 
+  it('keeps a digit composed over a selection that starts on an equal literal digit', () => {
+    const onChange = vi.fn();
+    const {result} = renderHook(() =>
+      useInputMask({mask: '##-0##', value: '1200', onChange}),
+    );
+
+    // Composing '0' over the literal '0' and the digit after it keeps that
+    // digit, as typing it does, and the caret stays after the composed digit.
+    const event = changeEvent('12-00', 4, 'insertCompositionText', '0');
+    act(() => result.current.inputProps.onChange(event.target.value, event));
+
+    expect(onChange).toHaveBeenCalledWith('1200', event);
+    expect(event.target.value).toBe('12-000');
+    expect(event.target.selectionStart).toBe(5);
+  });
+
   it('keeps the digits and moves the caret before a separator that Backspace removes', () => {
     const onChange = vi.fn();
     const {result} = renderHook(() =>
