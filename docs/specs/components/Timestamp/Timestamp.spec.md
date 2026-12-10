@@ -61,7 +61,8 @@ the exact time.
 
 ## Compatibility and migration
 
-- Released default preserved: `yes`
+- Released default preserved: `yes`, except under a provider locale with an
+  explicit `-u-ca-` keyword
 - Compatibility class: additive link props (FR11); without them, no public
   prop, default, DOM, or styling change;
   date-bearing text follows the provider's calendar, which is Gregorian unless
@@ -75,7 +76,8 @@ the exact time.
   `componentIcons['timestamp-copy']`; with no entry, the glyph is unchanged.
 - Additive link (FR11): `href`, `as`, `target`, and `rel` make the timestamp a
   link. Without `href`, the output is unchanged.
-- Migration decision: none
+- Migration decision: set the provider's `calendar="gregory"` to keep Gregorian
+  dates under a locale with an explicit `-u-ca-` keyword
 
 Consumer migration instructions belong in consumer docs and release notes.
 
