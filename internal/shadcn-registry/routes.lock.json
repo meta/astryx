@@ -302,10 +302,95 @@
       "aliases": []
     },
     {
+      "name": "component-comment",
+      "path": "components/comment",
+      "aliases": [
+        "components/lab/comment"
+      ]
+    },
+    {
+      "name": "component-comment-actions",
+      "path": "components/comment-actions",
+      "aliases": [
+        "components/lab/comment-actions"
+      ]
+    },
+    {
+      "name": "component-comment-avatar-column",
+      "path": "components/comment-avatar-column",
+      "aliases": [
+        "components/lab/comment-avatar-column"
+      ]
+    },
+    {
+      "name": "component-comment-composer",
+      "path": "components/comment-composer",
+      "aliases": [
+        "components/lab/comment-composer"
+      ]
+    },
+    {
+      "name": "component-comment-composer-emoji-button",
+      "path": "components/comment-composer-emoji-button",
+      "aliases": [
+        "components/lab/comment-composer-emoji-button"
+      ]
+    },
+    {
+      "name": "component-comment-composer-footer",
+      "path": "components/comment-composer-footer",
+      "aliases": [
+        "components/lab/comment-composer-footer"
+      ]
+    },
+    {
+      "name": "component-comment-event",
+      "path": "components/comment-event",
+      "aliases": [
+        "components/lab/comment-event"
+      ]
+    },
+    {
+      "name": "component-comment-history-version",
+      "path": "components/comment-history-version",
+      "aliases": [
+        "components/lab/comment-history-version"
+      ]
+    },
+    {
+      "name": "component-comment-list",
+      "path": "components/comment-list",
+      "aliases": [
+        "components/lab/comment-list",
+        "components/lab/comments"
+      ]
+    },
+    {
       "name": "component-comment-pin",
       "path": "components/comment-pin",
       "aliases": [
         "components/lab/comment-pin"
+      ]
+    },
+    {
+      "name": "component-comment-quote",
+      "path": "components/comment-quote",
+      "aliases": [
+        "components/lab/comment-quote"
+      ]
+    },
+    {
+      "name": "component-comment-thread",
+      "path": "components/comment-thread",
+      "aliases": [
+        "components/lab/comment-thread"
+      ]
+    },
+    {
+      "name": "component-comments-provider",
+      "path": "components/comments-provider",
+      "aliases": [
+        "components/lab/comments-provider"
       ]
     },
     {
@@ -607,66 +692,6 @@
     {
       "name": "component-lab-code-editor",
       "path": "components/lab/code-editor",
-      "aliases": []
-    },
-    {
-      "name": "component-lab-comment",
-      "path": "components/lab/comment",
-      "aliases": []
-    },
-    {
-      "name": "component-lab-comment-actions",
-      "path": "components/lab/comment-actions",
-      "aliases": []
-    },
-    {
-      "name": "component-lab-comment-avatar-column",
-      "path": "components/lab/comment-avatar-column",
-      "aliases": []
-    },
-    {
-      "name": "component-lab-comment-composer",
-      "path": "components/lab/comment-composer",
-      "aliases": []
-    },
-    {
-      "name": "component-lab-comment-composer-emoji-button",
-      "path": "components/lab/comment-composer-emoji-button",
-      "aliases": []
-    },
-    {
-      "name": "component-lab-comment-composer-footer",
-      "path": "components/lab/comment-composer-footer",
-      "aliases": []
-    },
-    {
-      "name": "component-lab-comment-event",
-      "path": "components/lab/comment-event",
-      "aliases": []
-    },
-    {
-      "name": "component-lab-comment-history-version",
-      "path": "components/lab/comment-history-version",
-      "aliases": []
-    },
-    {
-      "name": "component-lab-comment-list",
-      "path": "components/lab/comment-list",
-      "aliases": []
-    },
-    {
-      "name": "component-lab-comment-quote",
-      "path": "components/lab/comment-quote",
-      "aliases": []
-    },
-    {
-      "name": "component-lab-comment-thread",
-      "path": "components/lab/comment-thread",
-      "aliases": []
-    },
-    {
-      "name": "component-lab-comments-provider",
-      "path": "components/lab/comments-provider",
       "aliases": []
     },
     {
@@ -2195,12 +2220,16 @@
     {
       "name": "example-comment-list-inline-comments",
       "path": "examples/comment-list/inline-comments",
-      "aliases": []
+      "aliases": [
+        "examples/comments/inline-comments"
+      ]
     },
     {
       "name": "example-comment-list-inside-a-card",
       "path": "examples/comment-list/inside-a-card",
-      "aliases": []
+      "aliases": [
+        "examples/comments/inside-a-card"
+      ]
     },
     {
       "name": "example-comment-pin-host-owned-placement",
@@ -4403,21 +4432,6 @@
       "aliases": []
     },
     {
-      "name": "hook-lab-use-comment-composer",
-      "path": "hooks/lab/use-comment-composer",
-      "aliases": []
-    },
-    {
-      "name": "hook-lab-use-comment-history",
-      "path": "hooks/lab/use-comment-history",
-      "aliases": []
-    },
-    {
-      "name": "hook-lab-use-comment-thread",
-      "path": "hooks/lab/use-comment-thread",
-      "aliases": []
-    },
-    {
       "name": "hook-lab-use-media-playback-time",
       "path": "hooks/lab/use-media-playback-time",
       "aliases": []
@@ -4566,6 +4580,27 @@
       "name": "hook-use-command-palette-context",
       "path": "hooks/use-command-palette-context",
       "aliases": []
+    },
+    {
+      "name": "hook-use-comment-composer",
+      "path": "hooks/use-comment-composer",
+      "aliases": [
+        "hooks/lab/use-comment-composer"
+      ]
+    },
+    {
+      "name": "hook-use-comment-history",
+      "path": "hooks/use-comment-history",
+      "aliases": [
+        "hooks/lab/use-comment-history"
+      ]
+    },
+    {
+      "name": "hook-use-comment-thread",
+      "path": "hooks/use-comment-thread",
+      "aliases": [
+        "hooks/lab/use-comment-thread"
+      ]
     },
     {
       "name": "hook-use-container-reveal",
@@ -5260,7 +5295,9 @@
     {
       "name": "showcase-comment-list-comments-panel",
       "path": "showcases/comment-list/comments-panel",
-      "aliases": []
+      "aliases": [
+        "showcases/comments/panel"
+      ]
     },
     {
       "name": "showcase-comment-pin-avatar-first-annotations",

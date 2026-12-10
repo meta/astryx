@@ -299,6 +299,11 @@
       "types": "./dist/CommentPin/index.d.ts",
       "default": "./dist/CommentPin/index.js"
     },
+    "./Comments": {
+      "source": "./src/Comments/index.ts",
+      "types": "./dist/Comments/index.d.ts",
+      "default": "./dist/Comments/index.js"
+    },
     "./ComplexSelector": {
       "source": "./src/ComplexSelector/index.ts",
       "types": "./dist/ComplexSelector/index.d.ts",
@@ -898,11 +903,6 @@
       "source": "./src/internal/dialog-context.ts",
       "types": "./dist/internal/dialog-context.d.ts",
       "default": "./dist/internal/dialog-context.js"
-    },
-    "./internal/layout-container": {
-      "source": "./src/internal/layout-container.ts",
-      "types": "./dist/internal/layout-container.d.ts",
-      "default": "./dist/internal/layout-container.js"
     },
     "./internal/scroll-anchoring": {
       "source": "./src/internal/scroll-anchoring.ts",

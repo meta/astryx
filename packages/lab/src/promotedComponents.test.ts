@@ -4,7 +4,8 @@
  * @file promotedComponents.test.ts
  * @input The Lab package entry
  * @output Tests that a component promoted to Core under the same name has no
- *   Lab export (InfoTip, SelectableCardGroup)
+ *   Lab export (InfoTip, SelectableCardGroup, CommentPin, TransferList and the
+ *   Comments family)
  * @position Testing; validates index.ts
  */
 
@@ -73,5 +74,56 @@ describe('Lab entry, TransferList', () => {
     expectTypeOf<LabTransferListSelectorProps>().toBeAny();
     expectTypeOf<LabTransferListOption>().toBeAny();
     expectTypeOf<LabCommitBehavior>().toBeAny();
+  });
+});
+
+// The type checker fails these lines if the Lab entry exports a Comments type.
+// @ts-expect-error Lab exports no CommentListProps; Core owns it.
+type LabCommentListProps = LabEntry.CommentListProps;
+// @ts-expect-error Lab exports no CommentThreadProps; Core owns it.
+type LabCommentThreadProps = LabEntry.CommentThreadProps;
+// @ts-expect-error Lab exports no CommentProps; Core owns it.
+type LabCommentProps = LabEntry.CommentProps;
+// @ts-expect-error Lab exports no CommentComposerProps; Core owns it.
+type LabCommentComposerProps = LabEntry.CommentComposerProps;
+// @ts-expect-error Lab exports no CommentsProviderProps; Core owns it.
+type LabCommentsProviderProps = LabEntry.CommentsProviderProps;
+// @ts-expect-error Lab exports no CommentThreadData; Core owns it.
+type LabCommentThreadData = LabEntry.CommentThreadData;
+
+describe('Lab entry, Comments', () => {
+  it('exports none of the Comments family, which Core owns', () => {
+    const names = Object.keys(lab);
+    for (const name of [
+      'Comments',
+      'CommentList',
+      'CommentThread',
+      'Comment',
+      'CommentComposer',
+      'CommentsProvider',
+      'CommentActions',
+      'CommentQuote',
+      'CommentEvent',
+      'CommentHistoryVersion',
+      'CommentAvatarColumn',
+      'CommentComposerFooter',
+      'CommentComposerEmojiButton',
+      'useCommentThread',
+      'useCommentComposer',
+      'useCommentHistory',
+      'DEFAULT_COMMENT_REACTIONS',
+      'COMMENT_ICON_KEYS',
+    ]) {
+      expect(names, name).not.toContain(name);
+    }
+  });
+
+  it('exports no Comments types', () => {
+    expectTypeOf<LabCommentListProps>().toBeAny();
+    expectTypeOf<LabCommentThreadProps>().toBeAny();
+    expectTypeOf<LabCommentProps>().toBeAny();
+    expectTypeOf<LabCommentComposerProps>().toBeAny();
+    expectTypeOf<LabCommentsProviderProps>().toBeAny();
+    expectTypeOf<LabCommentThreadData>().toBeAny();
   });
 });
