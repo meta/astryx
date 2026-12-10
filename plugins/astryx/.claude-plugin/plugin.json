@@ -1,7 +1,6 @@
 {
   "name": "astryx",
   "version": "0.1.1",
-  "displayName": "Astryx",
   "description": "Teaches coding agents that Astryx is available through the astryx command, when to use it, and where to start. Use when building or changing UI, choosing components, layout, styling or theming, or working with @astryxdesign packages.",
   "author": {
     "name": "Astryx",
@@ -18,6 +17,5 @@
     "cli",
     "stylex",
     "coding-agents"
-  ],
-  "icon": "./assets/logo.svg"
+  ]
 }
