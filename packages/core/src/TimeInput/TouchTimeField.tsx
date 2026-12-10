@@ -448,7 +448,7 @@ export function TouchTimeField({
           if (!SHEET_OPEN_KEYS.has(e.key) || e.ctrlKey || e.metaKey) {
             return;
           }
-          // Of the modifiers, only Alt with ArrowDown opens the sheet.
+          // A modified press keeps its default action; Alt+ArrowDown opens.
           if (e.shiftKey || (e.altKey && e.key !== 'ArrowDown')) {
             return;
           }
