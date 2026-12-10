@@ -43,7 +43,7 @@ export const docs = {
               'Tier 1: Full fidelity',
               'Current Baseline (2026)',
               'Chrome 125+, Edge 125+, Safari 26+, Firefox 147+',
-              "Everything works, including CSS anchor positioning. This is the reference target. Two Safari gaps remain: in Safari 26.0–26.3 a theme's overrides that select an `<input>` or `<textarea>` element do not apply, and in Safari 26 its overrides on slotted shadow-tree elements do not apply.",
+              "Everything works, including CSS anchor positioning. This is the reference target. Two Safari `@scope` gaps remain: in Safari 26.0–26.3 a theme's rules do not apply to `<input>` or `<textarea>` elements, and in Safari 26.4 and later 26 releases they do not apply to elements slotted into a shadow tree.",
             ],
             [
               'Tier 2: Functional',
@@ -55,7 +55,7 @@ export const docs = {
               'Tier 3: Below Tier 2',
               'Older than Baseline − 2',
               'Anything older',
-              'Best-effort. The only guarantee is "does not crash." Without `light-dark()`, no token color applies, Core\'s defaults included, so backgrounds and borders lose their colors. Without `@scope`, the theme\'s rules do not apply.',
+              'Best-effort. The only guarantee is "does not crash." Without `light-dark()`, Core\'s token colors and every light and dark color pair do not apply, so backgrounds and borders lose those colors; a theme color written as one value still applies where `@scope` works. Without `@scope`, the theme\'s rules do not apply.',
             ],
           ],
         },
@@ -94,7 +94,7 @@ export const docs = {
             [
               'CSS `@scope`',
               "Scopes a theme stylesheet's rules (its tokens, prose styles, component overrides and adaptations) to the `Theme` component that renders it. Without it, none of those rules applies.",
-              "Chrome 118, Safari 17.4, Firefox 146: later than the Tier 2 floor in Firefox only. Safari 26.0–26.3 apply no `@scope` rule to `<input>` or `<textarea>` (fixed in 26.4), and Safari before 27 none to slotted shadow-tree elements, so a theme's overrides on those elements are lost there.",
+              "Chrome 118, Safari 17.4, Firefox 146: later than the Tier 2 floor in Firefox only. Safari 17.4–18.6 support it fully. Safari 26.0–26.3 apply no `@scope` rule to `<input>` or `<textarea>` (fixed in 26.4), and Safari 26.4 and later 26 releases none to elements slotted into a shadow tree from outside it (fixed in 27), so a theme's rules on those elements are lost there.",
             ],
           ],
         },
@@ -141,7 +141,7 @@ export const docs = {
           items: [
             'Components never throw on missing platform APIs. Where a browser lacks the `Popover` API, layers fall back to plain visibility instead of crashing.',
             'Tier 1 and Tier 2 are officially supported and tested.',
-            "Non-layered components render correctly down to Tier 2. In Firefox 125–145 they render with Core's default tokens in place of the theme. In Safari 26.0–26.3, theme overrides that select an `<input>` or `<textarea>` element do not apply.",
+            "Non-layered components render correctly down to Tier 2. In Firefox 125–145 they render with Core's default tokens in place of the theme. In Safari 26.0–26.3, theme rules do not apply to `<input>` or `<textarea>` elements, and in Safari 26.4 and later 26 releases they do not apply to elements slotted into a shadow tree.",
           ],
         },
         {
