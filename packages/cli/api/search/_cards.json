@@ -3757,7 +3757,7 @@
 "size",
 "layout",
 "hasDivider",
-"isFullBleed",
+"edge",
 "role",
 "overflow",
 "children"

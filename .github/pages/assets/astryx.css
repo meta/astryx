@@ -23,6 +23,7 @@
   @property --x-animationDelay { syntax: "*"; inherits: false;}
   @property --x-aspectRatio { syntax: "*"; inherits: false;}
   @property --x-backgroundColor { syntax: "*"; inherits: false;}
+  @property --x-blockSize { syntax: "*"; inherits: false;}
   @property --x-borderWidth { syntax: "*"; inherits: false;}
   @property --x-bottom { syntax: "*"; inherits: false;}
   @property --x-bzn8up { syntax: "*"; inherits: false;}
@@ -254,8 +255,22 @@
   .x69vvuq{--_spinner-box-size:calc(var(--_spinner-ring-diameter) + var(--_spinner-ring-stroke) * 2)}
   .x2lq4xu{--_spinner-ring-diameter:var(--spinner-diameter)}
   .x10qssua{--_spinner-ring-stroke:var(--spinner-stroke-width)}
+  .xxtv4ce{--_tab-host-inset-end:0px}
+  .xbg6gk3{--_tab-host-inset-end:min(var(--_tab-list-inset-end),var(--container-padding-inline-end,0px))}
+  .x94vegz{--_tab-host-inset-end:var(--container-padding-inline-end,0px)}
+  .xc4v795{--_tab-host-inset-start:0px}
+  .xgqgz6r{--_tab-host-inset-start:min(var(--_tab-list-inset-start),var(--container-padding-inline-start,0px))}
+  .xd4x3qf{--_tab-host-inset-start:var(--container-padding-inline-start,0px)}
   .xficto1{--_tab-indicator-bottom:calc(-1 * (var(--spacing-1) + var(--border-width)))}
   .xbrl7fg{--_tab-indicator-bottom:var(--x---_tab-indicator-bottom)}
+  .x1b5o9fa{--_tab-inset-inline-end:var(--spacing-3)}
+  .x54k003{--_tab-inset-inline-start:var(--spacing-3)}
+  .xg69tmn{--_tab-list-inset-end:var(--spacing-3)}
+  .xan2xip{--_tab-list-inset-start:var(--spacing-3)}
+  .x1dl15c{--_tab-reach-end:0px}
+  .x1442bbt{--_tab-reach-end:var(--_tab-host-inset-end)}
+  .x16iwks7{--_tab-reach-start:0px}
+  .x19ecqtn{--_tab-reach-start:var(--_tab-host-inset-start)}
   .x78b515{--_tab-strip-bleed:0px}
   .x1jo0iki{--_table-bleed-block-end:0px}
   .x1vhegpj{--_table-bleed-block-start:0px}
@@ -557,6 +572,8 @@
   .x1z42dm:focus-within{--_reveal-delay-reduced:0s,0s}
   .xi33vf3:focus-within{--_reveal-opacity:1}
   .xoa21yc:focus-within{--_reveal-position:static}
+  .xhwnlxu:is([role="toolbar"] :where(.xhwnlxu), .astryx-banner :where(.xhwnlxu)):not(:is([role="toolbar"], .astryx-banner) :is(dialog, [popover]) *){--_tab-host-inset-end:0px}
+  .x9x46lp:is([role="toolbar"] :where(.x9x46lp), .astryx-banner :where(.x9x46lp)):not(:is([role="toolbar"], .astryx-banner) :is(dialog, [popover]) *){--_tab-host-inset-start:0px}
   .xayfdo3:not([data-astryx-travelling]:not([aria-selected="true"],[aria-current="true"],[data-selected])){--_travelling-surface:initial}
   .x1sk5w8o:focus-visible{--_tree-focus-z:2}
   .x11woleg:focus-visible{--indicator-color:var(--color-accent)}
@@ -768,7 +785,6 @@
   .x1g06x3t:not(#\#):not(#\#){margin-block:var(--spacing-2)}
   .x1oqu0vw:not(#\#):not(#\#){margin-block:var(--x-marginBlock)}
   .xvueqy4:not(#\#):not(#\#){margin-inline:auto}
-  .xi5l473:not(#\#):not(#\#){margin-inline:calc(-1 * (var(--_tab-strip-bleed)))}
   .xtedp8i:not(#\#):not(#\#){margin-inline:calc(-1 * var(--spacing-1))}
   .x1ng9b9t:not(#\#):not(#\#){margin-inline:calc(-1 * var(--spacing-4))}
   .xhrcg97:not(#\#):not(#\#){margin-inline:var(--spacing-1)}
@@ -806,7 +822,7 @@
   .x2hg6jq:not(#\#):not(#\#){padding-inline:calc(var(--spacing-1) + var(--border-width))}
   .x1xd259c:not(#\#):not(#\#){padding-inline:calc(var(--spacing-1) + var(--spacing-1))}
   .xaip428:not(#\#):not(#\#){padding-inline:var(--_item-inset-inline)}
-  .x1kpkw9v:not(#\#):not(#\#){padding-inline:var(--_tab-strip-bleed)}
+  .xgrg5dm:not(#\#):not(#\#){padding-inline:var(--_tab-inset-inline-start) var(--_tab-inset-inline-end)}
   .xlz1w5s:not(#\#):not(#\#){padding-inline:var(--_table-header-inline)}
   .x1w6f3ag:not(#\#):not(#\#){padding-inline:var(--_textarea-inline-padding)}
   .xkjnx3w:not(#\#):not(#\#){padding-inline:var(--spacing-0-5)}
@@ -1167,6 +1183,7 @@
   .x108lcm5:not(#\#):not(#\#):not(#\#){color-scheme:light dark}
   .x19aimcq:not(#\#):not(#\#):not(#\#){color-scheme:light}
   .x1o1pmfc:not(#\#):not(#\#):not(#\#){column-gap:0}
+  .x1qgv0r9:not(#\#):not(#\#):not(#\#){column-gap:24px}
   .xf5zn4v:not(#\#):not(#\#):not(#\#){column-gap:calc(var(--spacing-3) + var(--border-width) + var(--spacing-4))}
   .x1kihgfc:not(#\#):not(#\#):not(#\#){column-gap:var(--spacing-0-5)}
   .x1o57wo1:not(#\#):not(#\#):not(#\#){column-gap:var(--spacing-0)}
@@ -1349,7 +1366,9 @@
   .xt5bzs0:not(#\#):not(#\#):not(#\#){inset-inline-end:anchor(inside)}
   .x1rmahmk:not(#\#):not(#\#):not(#\#){inset-inline-end:anchor(outside)}
   .x1woyocn:not(#\#):not(#\#):not(#\#){inset-inline-end:auto}
+  .xnqwfdb:not(#\#):not(#\#):not(#\#){inset-inline-end:calc(-1 * var(--_tab-reach-end))}
   .x1sii5lc:not(#\#):not(#\#):not(#\#){inset-inline-end:max(calc(var(--spacing-4) + max(var(--astryx-layer-inset-inline-start, 0px), var(--astryx-layer-inset-inline-end, 0px))),anchor(inside));inset-inline-end:max(calc(max(var(--spacing-4), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)) + max(var(--astryx-layer-inset-inline-start, 0px), var(--astryx-layer-inset-inline-end, 0px))),anchor(inside))}
+  .x13rtypr:not(#\#):not(#\#):not(#\#){inset-inline-end:var(--_tab-inset-inline-end)}
   .x13oyzgk:not(#\#):not(#\#):not(#\#){inset-inline-end:var(--_textarea-inline-padding)}
   .xu9ngte:not(#\#):not(#\#):not(#\#){inset-inline-end:var(--astryx-layer-inset-inline-end,0px)}
   .xy3asu9:not(#\#):not(#\#):not(#\#){inset-inline-end:var(--spacing-1)}
@@ -1365,9 +1384,11 @@
   .xgn968y:not(#\#):not(#\#):not(#\#){inset-inline-start:anchor(outside)}
   .xhi6v0a:not(#\#):not(#\#):not(#\#){inset-inline-start:auto}
   .xmt1zuk:not(#\#):not(#\#):not(#\#){inset-inline-start:calc(-1 * (var(--spacing-1) - 1px))}
+  .x1f1sjkn:not(#\#):not(#\#):not(#\#){inset-inline-start:calc(-1 * var(--_tab-reach-start))}
   .x94kg92:not(#\#):not(#\#):not(#\#){inset-inline-start:calc(50% - 10px)}
   .xxlu9r6:not(#\#):not(#\#):not(#\#){inset-inline-start:calc(var(--_slider-progress) * (100cqi - 20px))}
   .xjlsgp1:not(#\#):not(#\#):not(#\#){inset-inline-start:max(calc(var(--spacing-4) + max(var(--astryx-layer-inset-inline-start, 0px), var(--astryx-layer-inset-inline-end, 0px))),anchor(inside));inset-inline-start:max(calc(max(var(--spacing-4), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)) + max(var(--astryx-layer-inset-inline-start, 0px), var(--astryx-layer-inset-inline-end, 0px))),anchor(inside))}
+  .x1c2g26a:not(#\#):not(#\#):not(#\#){inset-inline-start:var(--_tab-inset-inline-start)}
   .x1kiyvbf:not(#\#):not(#\#):not(#\#){inset-inline-start:var(--_textarea-inline-padding)}
   .xsrzrpt:not(#\#):not(#\#):not(#\#){inset-inline-start:var(--astryx-layer-inset-inline-start,0px)}
   .x1mzz43t:not(#\#):not(#\#):not(#\#){inset-inline-start:var(--spacing-1)}
@@ -1415,8 +1436,10 @@
   .xf74fhv:not(#\#):not(#\#):not(#\#){line-height:var(--text-large-leading)}
   .x1ltkj2j:not(#\#):not(#\#):not(#\#){line-height:var(--text-supporting-leading)}
   .x3ct3a4:not(#\#):not(#\#):not(#\#){list-style-type:none}
+  .xule2z1:not(#\#):not(#\#):not(#\#){margin-inline-end:-24px}
   .x14z9mp:not(#\#):not(#\#):not(#\#){margin-inline-end:0}
   .x11t971q:not(#\#):not(#\#):not(#\#){margin-inline-end:auto}
+  .x1hk914w:not(#\#):not(#\#):not(#\#){margin-inline-end:calc(-1 * (var(--_tab-strip-bleed,0px) + var(--_tab-reach-end)))}
   .x1yet40c:not(#\#):not(#\#):not(#\#){margin-inline-end:calc(-1 * calc(1rem + max(4px, (24px - 1rem) / 2)))}
   .x1f2qa26:not(#\#):not(#\#):not(#\#){margin-inline-end:calc(-1 * min(calc(calc(1rem + max(4px, (24px - 1rem) / 2)) + max(4px, (24px - 1rem) / 2)),var(--container-padding-inline-end,0px)))}
   .x1gsqvtj:not(#\#):not(#\#):not(#\#){margin-inline-end:calc(-1 * min(calc(calc(calc(1rem + max(4px, (24px - 1rem) / 2)) + max(4px, (24px - 1rem) / 2)) - var(--spacing-2)),var(--container-padding-inline-end,0px)))}
@@ -1442,6 +1465,7 @@
   .x1qfufaz:not(#\#):not(#\#):not(#\#){margin-inline-start:-8px}
   .x1lziwak:not(#\#):not(#\#):not(#\#){margin-inline-start:0}
   .xvc5jky:not(#\#):not(#\#):not(#\#){margin-inline-start:auto}
+  .x182o6ns:not(#\#):not(#\#):not(#\#){margin-inline-start:calc(-1 * (var(--_tab-strip-bleed,0px) + var(--_tab-reach-start)))}
   .x1w3lst5:not(#\#):not(#\#):not(#\#){margin-inline-start:calc(-1 * (var(--spacing-1) + var(--spacing-1)))}
   .xp04b4k:not(#\#):not(#\#):not(#\#){margin-inline-start:calc(-1 * 2px)}
   .xhi70hz:not(#\#):not(#\#):not(#\#){margin-inline-start:calc(-1 * calc(1rem + max(4px, (24px - 1rem) / 2)))}
@@ -1522,7 +1546,7 @@
   .x6jpvq5:not(#\#):not(#\#):not(#\#){padding-inline-end:calc(calc(calc(1rem + max(4px, (24px - 1rem) / 2)) + max(4px, (24px - 1rem) / 2)) - var(--spacing-2))}
   .x4nf9bo:not(#\#):not(#\#):not(#\#){padding-inline-end:calc(calc(calc(1rem + max(4px, (24px - 1rem) / 2)) + max(4px, (24px - 1rem) / 2)) - var(--spacing-3))}
   .xx0flbe:not(#\#):not(#\#):not(#\#){padding-inline-end:calc(calc(var(--spacing-1) - 1px) + var(--_tokenizer-end-lane-reserve,0px))}
-  .xtvv6yu:not(#\#):not(#\#):not(#\#){padding-inline-end:calc(var(--_tab-strip-bleed,0px) + max(var(--container-padding-inline-end,0px) - var(--spacing-3),0px))}
+  .x1iicn7m:not(#\#):not(#\#):not(#\#){padding-inline-end:calc(var(--_tab-strip-bleed,0px) + max(var(--_tab-host-inset-end) - var(--_tab-list-inset-end),0px))}
   .x1g2apga:not(#\#):not(#\#):not(#\#){padding-inline-end:calc(var(--_textarea-inline-padding) + var(--spacing-12))}
   .xp2dy4z:not(#\#):not(#\#):not(#\#){padding-inline-end:calc(var(--_textarea-inline-padding) + var(--spacing-6))}
   .x12frdag:not(#\#):not(#\#):not(#\#){padding-inline-end:calc(var(--container-padding-inline-end) - var(--border-width))}
@@ -1560,7 +1584,7 @@
   .xvroj7z:not(#\#):not(#\#):not(#\#){padding-inline-start:calc(calc(calc(1rem + max(4px, (24px - 1rem) / 2)) + max(4px, (24px - 1rem) / 2)) - var(--spacing-2))}
   .xr1v251:not(#\#):not(#\#):not(#\#){padding-inline-start:calc(calc(calc(1rem + max(4px, (24px - 1rem) / 2)) + max(4px, (24px - 1rem) / 2)) - var(--spacing-3))}
   .xmu3wpz:not(#\#):not(#\#):not(#\#){padding-inline-start:calc(max(var(--_reorder-bleed-start,0px),var(--_item-inset-inline)) + var(--_reorder-shown,1) * calc(max(0px,calc(var(--_reorder-reach,4px) - var(--_item-inset-inline))) + 1rem + var(--spacing-2)))}
-  .xwb75os:not(#\#):not(#\#):not(#\#){padding-inline-start:calc(var(--_tab-strip-bleed,0px) + max(var(--container-padding-inline-start,0px) - var(--spacing-3),0px))}
+  .xellvng:not(#\#):not(#\#):not(#\#){padding-inline-start:calc(var(--_tab-strip-bleed,0px) + max(var(--_tab-host-inset-start) - var(--_tab-list-inset-start),0px))}
   .x1b6te9z:not(#\#):not(#\#):not(#\#){padding-inline-start:calc(var(--_textarea-inline-padding) + var(--spacing-6))}
   .xs19ii7:not(#\#):not(#\#):not(#\#){padding-inline-start:calc(var(--container-padding-inline-start) - var(--border-width))}
   .x2a0j69:not(#\#):not(#\#):not(#\#){padding-inline-start:calc(var(--spacing-2) - var(--spacing-1) + 1px)}
@@ -1989,6 +2013,7 @@
   .x1pf40mn:first-child:not(#\#):not(#\#):not(#\#){border-start-start-radius:var(--container-corner-start-start,0px)}
   .x8eehn2:first-child:not(#\#):not(#\#):not(#\#){border-start-start-radius:var(--radius-element)}
   .x1pwwqoy:first-child:not(#\#):not(#\#):not(#\#){margin-inline-start:0}
+  .x1unzp6t:first-child:not(#\#):not(#\#):not(#\#){margin-inline-start:calc(min(var(--_tab-list-inset-start),var(--_tab-host-inset-start)) - min(var(--_tab-inset-inline-start),var(--_tab-host-inset-start)))}
   .x5uh4xs:first-child:not(#\#):not(#\#):not(#\#){padding-inline-start:max(var(--container-padding-inline-start,var(--spacing-2)),var(--spacing-2))}
   .x9bi00s:first-child:not(#\#):not(#\#):not(#\#){padding-inline-start:max(var(--container-padding-inline-start,var(--spacing-3)),var(--spacing-2))}
   .x18c6q21:first-child:not(#\#):not(#\#):not(#\#){padding-inline-start:max(var(--container-padding-inline-start,var(--spacing-4)),var(--spacing-2))}
@@ -2005,6 +2030,7 @@
   .x15o7vnv:nth-last-child(1 of :not([popover]):not(template):not(dialog):not([data-astryx-tooltip-description])):not(#\#):not(#\#):not(#\#){border-end-end-radius:var(--radius-element)}
   .xi8h2ke:nth-last-child(1 of :not([popover]):not(template):not(dialog):not([data-astryx-tooltip-description])):not(#\#):not(#\#):not(#\#){border-end-start-radius:var(--radius-element)}
   .xjyyrs3:nth-last-child(1 of :not([popover]):not(template):not(dialog):not([data-astryx-tooltip-description])):not(#\#):not(#\#):not(#\#){border-start-end-radius:var(--radius-element)}
+  .xh19j2e:nth-last-child(1 of [data-tab-value], [data-tab-menu]):not(#\#):not(#\#):not(#\#){margin-inline-end:calc(min(var(--_tab-list-inset-end),var(--_tab-host-inset-end)) - min(var(--_tab-inset-inline-end),var(--_tab-host-inset-end)))}
   .xjl7jj:empty:not(#\#):not(#\#):not(#\#){display:none}
   .x1e0d1ib:empty:not(#\#):not(#\#):not(#\#){padding-inline-start:0}
   .x1yc0pmc:dir(rtl):focus-visible:not(#\#):not(#\#):not(#\#){mask-image:none}
@@ -2375,6 +2401,7 @@
   .x18to7ep:not(#\#):not(#\#):not(#\#):not(#\#){height:var(--spacing-8)}
   .x1seg80s:not(#\#):not(#\#):not(#\#):not(#\#){height:var(--text-large-size)}
   .x15rwvks:not(#\#):not(#\#):not(#\#):not(#\#){height:var(--text-supporting-size)}
+  .xyq6l7l:not(#\#):not(#\#):not(#\#):not(#\#){height:var(--x-blockSize)}
   .x16ye13r:not(#\#):not(#\#):not(#\#):not(#\#){height:var(--x-height)}
   .x1nrll8i:not(#\#):not(#\#):not(#\#):not(#\#){left:50%}
   .x1jyxor1:not(#\#):not(#\#):not(#\#):not(#\#){margin-bottom:-1px}

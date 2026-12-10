@@ -173,6 +173,7 @@ export const docsDense = {
     size: 'controls min-width + item padding',
     minWidth: 'minimum width override; wins over size',
     ref: 'ref to menu element',
+    children: 'menu items',
   },
   components: [
     {
