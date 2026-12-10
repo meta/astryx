@@ -366,6 +366,9 @@ an allowlist row does.
   system model's allowed crossings. This 1.4 KB is over INV10's allowance on
   a page that renders only Text. Button, IconButton, Link, and Table reach it the same way
   through Text.
+- INV10 gap: Button's and IconButton's imports reach the tooltip trigger
+  part (`Tooltip/tooltipTrigger`), 1.7 KB gzip, with or without a `tooltip`
+  prop. The tooltip's layer loads on demand (INV1).
 - INV10 gap: Link's import reaches the Tooltip component and its trigger
   part, 3.2 KB gzip, with or without a `tooltip` prop. The tooltip's layer
   loads on demand (INV1).
