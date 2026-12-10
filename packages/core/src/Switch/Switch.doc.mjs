@@ -84,13 +84,13 @@ export const docs = {
       name: 'changeAction',
       type: '(checked: boolean, e: ChangeEvent<HTMLInputElement>) => void | Promise<void>',
       description:
-        'Async action fired after onChange. Triggers optimistic UI and shows a loading spinner until the promise resolves.',
+        'Async action fired after onChange. The switch shows the new state at once (optimistic UI). While the shown state differs from value, the switch is busy, as with isLoading: until value takes the new state, or until the action settles. When onChange stores the new value, the switch is not busy. Skipped when onChange calls e.preventDefault().',
     },
     {
       name: 'isLoading',
       type: 'boolean',
       description:
-        'Whether the switch is in a loading state, showing a spinner inside the thumb.',
+        'Whether the switch is in a loading state, showing a spinner inside the thumb. While busy (isLoading, or a pending changeAction whose new state value does not show yet) the switch ignores toggles, sets aria-busy, and announces "Loading" once.',
       default: 'false',
     },
     {
@@ -108,7 +108,8 @@ export const docs = {
     {
       name: 'isDisabled',
       type: 'boolean',
-      description: 'Whether the switch is disabled.',
+      description:
+        'Blocks toggling while the switch stays focusable: it is announced as unavailable through aria-disabled instead of the native disabled attribute, and it is left out of form submission.',
       default: 'false',
     },
     {
@@ -128,7 +129,7 @@ export const docs = {
       name: 'disabledMessage',
       type: 'string',
       description:
-        'Explains why the switch is disabled. With isDisabled, shows a tooltip on hover/keyboard focus and keeps the switch focusable via aria-disabled (toggling stays blocked). Use this instead of wrapping a disabled Switch in Tooltip. Disabled controls swallow the hover events an external Tooltip needs.',
+        'Explains why the switch is disabled. With isDisabled, shows the reason in a tooltip on hover and keyboard focus. Use this instead of wrapping a disabled Switch in Tooltip.',
     },
     {
       name: 'isOptional',
@@ -148,7 +149,7 @@ export const docs = {
       name: 'status',
       type: "{type: 'warning' | 'error' | 'success', message?: string}",
       description:
-        'Status indicator with type and message. Displays a colored message box below the switch and sets aria-invalid when type is "error".',
+        'Status indicator with type and optional message. When status.message is set, displays a colored message below the switch; type "error" sets aria-invalid.',
     },
     {
       name: 'onFocus',
@@ -278,7 +279,7 @@ export const docs = {
       {
         guidance: false,
         description:
-          'Wrap a disabled switch in Tooltip to explain why it is disabled; disabled controls swallow the hover events the wrapper needs. Use the disabledMessage prop instead.',
+          'Wrap a disabled switch in Tooltip to explain why it is disabled. Use the disabledMessage prop instead: it shows the reason on hover and keyboard focus.',
       },
     ],
   },
@@ -315,12 +316,13 @@ export const docsZh = {
       name: 'changeAction',
       type: '(checked: boolean, e: ChangeEvent<HTMLInputElement>) => void | Promise<void>',
       description:
-        '在 onChange 之后触发的异步操作。触发乐观 UI 并显示加载旋转器直到 Promise 完成。',
+        '在 onChange 之后触发的异步操作。开关立即显示新状态（乐观 UI）。显示的状态与 value 不同时，开关处于忙碌状态，与 isLoading 相同：直到 value 变为新状态，或操作完成。onChange 保存新值时，开关不会进入忙碌状态。onChange 调用 e.preventDefault() 时不会执行。',
     },
     {
       name: 'isLoading',
       type: 'boolean',
-      description: '开关是否处于加载状态，在滑块内显示旋转器。',
+      description:
+        '开关是否处于加载状态，在滑块内显示旋转器。忙碌期间（isLoading，或 changeAction 尚未完成且 value 还未显示新状态）开关忽略切换、设置 aria-busy，并播报一次“加载中”。',
       default: 'false',
     },
     {
@@ -337,7 +339,8 @@ export const docsZh = {
     {
       name: 'isDisabled',
       type: 'boolean',
-      description: '开关是否被禁用。',
+      description:
+        '阻止切换，但开关仍可聚焦：通过 aria-disabled（而非原生 disabled 属性）播报为不可用，并且不参与表单提交。',
       default: 'false',
     },
     {
@@ -350,7 +353,7 @@ export const docsZh = {
       name: 'disabledMessage',
       type: 'string',
       description:
-        'Explains why the switch is disabled. With isDisabled, shows a tooltip on hover/keyboard focus and keeps the switch focusable via aria-disabled (toggling stays blocked). Use this instead of wrapping a disabled Switch in Tooltip. Disabled controls swallow the hover events an external Tooltip needs.',
+        '说明开关被禁用的原因。与 isDisabled 一起使用时，在悬停和键盘聚焦时以工具提示显示原因。请使用此属性，而不要将禁用的 Switch 包裹在 Tooltip 中。',
     },
     {
       name: 'isOptional',
@@ -368,7 +371,7 @@ export const docsZh = {
       name: 'status',
       type: "{type: 'warning' | 'error' | 'success', message?: string}",
       description:
-        '带类型和消息的状态指示器。在开关下方显示彩色消息框，当类型为 "error" 时设置 aria-invalid。',
+        '带类型和可选消息的状态指示器。设置 status.message 时在开关下方显示彩色消息；类型为 "error" 时设置 aria-invalid。',
     },
     {
       name: 'onFocus',
@@ -401,7 +404,7 @@ export const docsZh = {
       name: 'labelSpacing',
       type: "'hug' | 'spread'",
       description:
-        '标签和开关之间的间距行为。"hug" 将它们并排放置；"spread" 将它们推到容器的两端（全宽）。"default" 是 "hug" 的已弃用别名。',
+        '标签和开关之间的间距行为。"hug" 将它们并排放置；"spread" 将它们推到容器的两端（全宽）。',
       default: "'hug'",
     },
   ],
@@ -478,7 +481,7 @@ export const docsZh = {
       {
         guidance: false,
         description:
-          'Wrap a disabled switch in Tooltip to explain why it is disabled; disabled controls swallow the hover events the wrapper needs. Use the disabledMessage prop instead.',
+          '将禁用的开关包裹在 Tooltip 中来说明禁用原因。请改用 disabledMessage 属性：它会在悬停和键盘聚焦时显示原因。',
       },
     ],
   },
@@ -514,7 +517,7 @@ export const docsDense = {
       {
         guidance: false,
         description:
-          'Wrap a disabled switch in Tooltip to explain why it is disabled; disabled controls swallow the hover events the wrapper needs. Use the disabledMessage prop instead.',
+          'Wrap a disabled switch in Tooltip to explain why; use disabledMessage instead (shows the reason on hover + keyboard focus).',
       },
     ],
   },
@@ -524,16 +527,18 @@ export const docsDense = {
     value: 'Whether switch is on or off.',
     onChange: 'Fired when switch state changes.',
     changeAction:
-      'Async action after onChange; triggers optimistic UI + loading spinner until resolved.',
-    isLoading: 'Loading state; shows spinner in thumb.',
+      'Async action after onChange; optimistic UI; busy (spinner) while the shown state differs from value, so not busy when onChange stores the value; skipped when onChange calls e.preventDefault().',
+    isLoading:
+      'Loading state; spinner in thumb. While busy (or a pending changeAction whose state value does not show yet) ignores toggles, sets aria-busy, announces Loading once.',
     isLabelHidden: 'Visually hides label; still accessible to screen readers.',
     description: 'Description text below label.',
-    isDisabled: 'Whether switch is disabled.',
+    isDisabled:
+      'blocks toggling; stays focusable, announced unavailable via aria-disabled; not submitted with the form',
     htmlName: 'HTML name attr for the checkbox; submits "on" when on.',
     isOptional: 'Whether field is optional; mutually exclusive w/ isRequired.',
     isRequired: 'Whether switch is required; mutually exclusive w/ isOptional.',
     status:
-      'Status indicator w/ type + message; colored message box, sets aria-invalid on error.',
+      'Status w/ type + optional message; message renders colored below; error sets aria-invalid.',
     onFocus: 'Fired when switch receives focus.',
     onBlur: 'Fired when switch loses focus.',
     labelIcon:

@@ -103,7 +103,7 @@ export const docs = {
         name: 'Spinner',
         required: false,
         description:
-          'Replaces trailing content during loading to show an async action is in progress.',
+          'Shown before the clear button and status icon while isLoading is set, or while a pending changeAction shows a value that value does not have yet (a new time, or an empty field after a clear), to show an async action is in progress.',
       },
     ],
   },
@@ -131,14 +131,14 @@ export const docs = {
       name: 'isOptional',
       type: 'boolean',
       description:
-        'Shows an "(optional)" indicator next to the label. Mutually exclusive with isRequired.',
+        'Shows an "Optional" indicator next to the label. Mutually exclusive with isRequired. Inside a FormLayout, its defaultOptionality decides which marker shows and whether unmarked fields are aria-required.',
       default: 'false',
     },
     {
       name: 'isRequired',
       type: 'boolean',
       description:
-        'Marks the field as required and sets aria-required. Mutually exclusive with isOptional.',
+        'Marks the field as required: shows a "Required" indicator next to the label and sets aria-required. Mutually exclusive with isOptional. Inside a FormLayout, its defaultOptionality decides which marker shows and whether unmarked fields are aria-required.',
       default: 'false',
     },
     {
@@ -157,7 +157,8 @@ export const docs = {
     {
       name: 'value',
       type: 'ISOTimeString',
-      description: 'Controlled time value in ISO format (HH:MM or HH:MM:SS).',
+      description:
+        "Controlled time value in ISO format (HH:MM or HH:MM:SS). ISOTimeString is a branded string: build one with createISOTimeString('09:00'), exported from @astryxdesign/core, which returns null for an invalid time.",
     },
     {
       name: 'onChange',
@@ -169,25 +170,26 @@ export const docs = {
       name: 'changeAction',
       type: '(value: ISOTimeString | undefined) => void | Promise<void>',
       description:
-        'Async action fired after onChange. Wrapped in a React transition to provide optimistic UI; triggers the loading spinner while pending.',
+        'Async action fired after onChange. Wrapped in a React transition to provide optimistic UI; while it is pending, the spinner shows only if the shown time differs from value, so not when onChange stores the value.',
     },
     {
       name: 'isLoading',
       type: 'boolean',
-      description: 'Puts the input into a loading state, displaying a spinner.',
+      description:
+        'Puts the input into a loading state, displaying a spinner. The typed field stays editable. On the bottom-sheet surface, loading also locks the field: it is announced as disabled, the sheet does not open, and the clear button hides.',
       default: 'false',
     },
     {
       name: 'min',
       type: 'ISOTimeString',
       description:
-        'Minimum selectable time in ISO format. Values outside the range are rejected.',
+        'Minimum selectable time in ISO format, as an ISOTimeString (see value). Values outside the range are rejected.',
     },
     {
       name: 'max',
       type: 'ISOTimeString',
       description:
-        'Maximum selectable time in ISO format. Values outside the range are rejected.',
+        'Maximum selectable time in ISO format, as an ISOTimeString (see value). Values outside the range are rejected.',
     },
     {
       name: 'hasSeconds',
@@ -199,7 +201,7 @@ export const docs = {
       name: 'hasClear',
       type: 'boolean',
       description:
-        'Shows a clear button when a value is set and the input is not disabled.',
+        'Shows a clear button when a value is set and the input is not disabled. On the bottom-sheet surface it also hides while loading.',
       default: 'false',
     },
     {
@@ -213,7 +215,7 @@ export const docs = {
       name: 'increment',
       type: 'number',
       description:
-        'Number of minutes to add or subtract when the user presses the up or down arrow key. Steps are whole minutes; a fractional value leaves the time unchanged.',
+        'Number of minutes to add or subtract when the user presses the up or down arrow key in the typed field. Steps are whole minutes; a fractional value leaves the time unchanged. With no value, the first press steps from the current time. The bottom-sheet wheels ignore it.',
       default: '1',
     },
     {
@@ -234,7 +236,7 @@ export const docs = {
       name: 'placeholder',
       type: 'string',
       description:
-        'Placeholder text shown when no time is selected. When the input is focused and empty, a format hint overrides this text.',
+        'Placeholder text shown when no time is selected. When the typed field is focused, empty and enabled, a format hint overrides this text. The native and bottom-sheet surfaces never show the hint.',
       default: "'Select a time'",
     },
     {
@@ -247,7 +249,7 @@ export const docs = {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
       description: 'Controls the height of the input element.',
-      default: "'md'",
+      default: "the surrounding SizeProvider size, else 'md'",
     },
     {
       name: 'status',
@@ -362,13 +364,15 @@ export const docsZh = {
     {
       name: 'isOptional',
       type: 'boolean',
-      description: '在标签旁显示"（可选）"指示器。与 isRequired 互斥。',
+      description:
+        '在标签旁显示"可选"指示器。与 isRequired 互斥。在 FormLayout 内，由其 defaultOptionality 决定显示哪个标记，以及未标记的字段是否设置 aria-required。',
       default: 'false',
     },
     {
       name: 'isRequired',
       type: 'boolean',
-      description: '将字段标记为必填并设置 aria-required。与 isOptional 互斥。',
+      description:
+        '将字段标记为必填：在标签旁显示"必填"指示器并设置 aria-required。与 isOptional 互斥。在 FormLayout 内，由其 defaultOptionality 决定显示哪个标记，以及未标记的字段是否设置 aria-required。',
       default: 'false',
     },
     {
@@ -387,7 +391,8 @@ export const docsZh = {
     {
       name: 'value',
       type: 'ISOTimeString',
-      description: 'ISO 格式的受控时间值（HH:MM 或 HH:MM:SS）。',
+      description:
+        "ISO 格式的受控时间值（HH:MM 或 HH:MM:SS）。ISOTimeString 是带品牌标记的字符串：使用从 @astryxdesign/core 导出的 createISOTimeString('09:00') 创建，时间无效时返回 null。",
     },
     {
       name: 'onChange',
@@ -398,23 +403,26 @@ export const docsZh = {
       name: 'changeAction',
       type: '(value: ISOTimeString | undefined) => void | Promise<void>',
       description:
-        '在 onChange 之后触发的异步操作。包装在 React transition 中以提供乐观 UI；挂起时触发加载旋转器。',
+        '在 onChange 之后触发的异步操作。包装在 React transition 中以提供乐观 UI；挂起期间，只有显示的时间与 value 不同时才显示加载旋转器，因此 onChange 保存新值时不会显示。',
     },
     {
       name: 'isLoading',
       type: 'boolean',
-      description: '使输入框进入加载状态，显示旋转器。',
+      description:
+        '使输入框进入加载状态，显示旋转器。文本字段仍可编辑。在底部滚轮界面上，加载还会锁定字段：字段被播报为已禁用，面板不会打开，清除按钮隐藏。',
       default: 'false',
     },
     {
       name: 'min',
       type: 'ISOTimeString',
-      description: 'ISO 格式的最小可选时间。超出范围的值将被拒绝。',
+      description:
+        'ISO 格式的最小可选时间，类型为 ISOTimeString（见 value）。超出范围的值将被拒绝。',
     },
     {
       name: 'max',
       type: 'ISOTimeString',
-      description: 'ISO 格式的最大可选时间。超出范围的值将被拒绝。',
+      description:
+        'ISO 格式的最大可选时间，类型为 ISOTimeString（见 value）。超出范围的值将被拒绝。',
     },
     {
       name: 'hasSeconds',
@@ -425,7 +433,8 @@ export const docsZh = {
     {
       name: 'hasClear',
       type: 'boolean',
-      description: '当有值且输入框未被禁用时显示清除按钮。',
+      description:
+        '当有值且输入框未被禁用时显示清除按钮。在底部滚轮界面上，加载期间也会隐藏。',
       default: 'false',
     },
     {
@@ -439,7 +448,7 @@ export const docsZh = {
       name: 'increment',
       type: 'number',
       description:
-        '用户按上或下方向键时增加或减少的分钟数。步长为整分钟；传入小数时时间保持不变。',
+        '用户在文本字段中按上或下方向键时增加或减少的分钟数。步长为整分钟；传入小数时时间保持不变。没有值时，第一次按键从当前时间开始步进。底部滚轮选择器会忽略此属性。',
       default: '1',
     },
     {
@@ -460,14 +469,14 @@ export const docsZh = {
       name: 'placeholder',
       type: 'string',
       description:
-        '未选择时间时显示的占位符文本。当输入框聚焦且为空时，格式提示会覆盖此文本。',
+        '未选择时间时显示的占位符文本。当文本字段聚焦、为空且未禁用时，格式提示会覆盖此文本。原生界面和底部滚轮界面从不显示格式提示。',
       default: "'Select a time'",
     },
     {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
       description: '控制输入框元素的高度。',
-      default: "'md'",
+      default: "外层 SizeProvider 的尺寸，否则为 'md'",
     },
     {
       name: 'status',
@@ -578,6 +587,11 @@ export const docsZh = {
           'Enable hasClear when the field is optional, so users can remove a previously selected time.',
       },
       {
+        guidance: true,
+        description:
+          '当时间需要单行的前缀或后缀附加内容（如开始/结束标签或时区标记）时，将 TimeInput 放在 InputGroup 中。',
+      },
+      {
         guidance: false,
         description:
           "Don't use TimeInput for combined date-and-time selection; pair it with a separate DateInput instead.",
@@ -622,7 +636,7 @@ export const docsZh = {
         name: 'Spinner',
         required: false,
         description:
-          'Replaces trailing content during loading to show an async action is in progress.',
+          '在设置 isLoading 时，或 changeAction 尚未完成且显示的时间与 value 不同时，显示在清除按钮和状态图标之前，表示异步操作正在进行。',
       },
     ],
   },
@@ -687,31 +701,35 @@ export const docsDense = {
     isLabelHidden: 'Visually hides label; keeps screen reader access.',
     description: 'Description text between label+input.',
     isOptional:
-      'Shows "(optional)" indicator. Mutually exclusive w/ isRequired.',
+      'Shows "Optional" indicator. Mutually exclusive w/ isRequired. In a FormLayout, defaultOptionality decides the marker + aria-required of unmarked fields.',
     isRequired:
-      'Marks required+sets aria-required. Mutually exclusive w/ isOptional.',
+      'Marks required ("Required" indicator)+sets aria-required. Mutually exclusive w/ isOptional. In a FormLayout, defaultOptionality decides the marker + aria-required of unmarked fields.',
     isDisabled: 'Disables input, suppresses interactions.',
     disabledMessage:
       'Reason shown in a tooltip on hover/focus when disabled; describes the input.',
-    value: 'Controlled time in ISO format (HH:MM or HH:MM:SS).',
+    value:
+      "Controlled time in ISO format (HH:MM or HH:MM:SS); branded ISOTimeString, build with createISOTimeString('09:00') (null if invalid).",
     onChange: 'Fired on time change. Receives undefined when cleared.',
     changeAction:
-      'Async action after onChange in React transition; triggers spinner while pending.',
-    isLoading: 'Loading state w/ spinner.',
+      'Async action after onChange in React transition; spinner while pending only if the shown time differs from value (none when onChange stores it).',
+    isLoading:
+      'Loading state w/ spinner. Typed field stays editable; bottom-sheet surface locks (aria-disabled, no sheet, no clear button).',
     min: 'Min selectable time in ISO format. Out-of-range rejected.',
     max: 'Max selectable time in ISO format. Out-of-range rejected.',
     hasSeconds: 'Includes seconds in display+parsing.',
-    hasClear: 'Shows clear button when value set+not disabled.',
+    hasClear:
+      'Shows clear button when value set+not disabled (bottom-sheet: also hidden while loading).',
     hourFormat:
       "Display format. '12h' shows the locale's day period; '24h' uses 24-hour notation. Unset follows the provider locale's hour cycle (a -u-hc- tag carries a user preference).",
     increment:
-      'Minutes to add/subtract on arrow up/down. Whole minutes only; a fractional value leaves the time unchanged.',
+      'Minutes to add/subtract on arrow up/down in the typed field. Whole minutes only; a fractional value leaves the time unchanged. No value: first press steps from now. Bottom-sheet wheels ignore it.',
     presentation:
       "picker surface: 'adaptive-native' (default) = typed field fine / browser/OS coarse (hasSeconds or increment!=1 retains typed); 'native' = browser/OS always, no fallback; 'adaptive-bottom-sheet' = typed fine / Astryx wheel sheet coarse; 'bottom-sheet' = sheet always; 'text-input'/'popover' = typed field only.",
     nativePicker:
       "deprecated, use presentation: 'touch'='adaptive-native', 'always'='native', 'never'='text-input'. still works as released; presentation wins if both set.",
-    placeholder: 'Placeholder when empty. Focused+empty shows format hint.',
-    size: 'Input element height.',
+    placeholder:
+      'Placeholder when empty. Typed field focused+empty+enabled shows a format hint instead; native + bottom-sheet surfaces never do.',
+    size: 'Input element height; defaults to the surrounding SizeProvider size, else md.',
     status:
       'Colored border+icon. Message rendered below input. A rejected typed time or native edit outside min/max shows its own error instead; an error status w/ message wins (rejection still announced); warning/success never hide a rejection.',
     onEntryErrorChange:
@@ -721,6 +739,7 @@ export const docsDense = {
     statusVariant:
       'How status message is placed: attached overlaps below input; detached floats below w/ spacing; tooltip hides the box and shows it on the status icon.',
     labelTooltip: 'Tooltip as info icon at label row end.',
+    hasAutoFocus: 'Auto-focus input on mount.',
     containerXstyle:
       'Field box (label+control+status); also containerClassName/containerStyle. no effect in InputGroup or horizontal-labels FormLayout',
     containerClassName:
