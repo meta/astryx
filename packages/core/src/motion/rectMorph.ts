@@ -102,7 +102,12 @@ function startValues(path: MorphPath, opacity?: number): MotionValues {
   return values;
 }
 
-/** The morph's own inline properties, left on an element only while it moves. */
+/**
+ * The morph's own inline properties. A present that settles on its box clears
+ * them; one whose path rests off its box (a lifted preview, a sub-menu's
+ * parent card) keeps them, and a path that ends below full opacity keeps
+ * opacity.
+ */
 const INLINE_PROPERTIES = ['translate', 'scale', 'transform-origin'] as const;
 
 /**

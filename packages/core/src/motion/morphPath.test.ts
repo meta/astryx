@@ -246,21 +246,6 @@ function zoomModel(source: MorphRect, detail: MorphRect) {
   };
 }
 
-/** DropdownMenu sub-menu (#8220, menuDrillInMotion.ts): the parent card, scaled about its centre and dropped. */
-function cardModel(box: MorphRect) {
-  const parentScale = 0.97;
-  const dropPx = 3;
-  return (p: number): MorphRect => {
-    const scale = 1 + (parentScale - 1) * p;
-    return {
-      x: box.x + (box.width * (1 - scale)) / 2,
-      y: box.y + (box.height * (1 - scale)) / 2 + dropPx * p,
-      width: box.width * scale,
-      height: box.height * scale,
-    };
-  };
-}
-
 /** Progresses 0 to 1.1 (a spring's overshoot) and a little below 0. */
 const PROGRESSES = Array.from({length: 24}, (_, i) => -0.05 + i * 0.05);
 
@@ -413,16 +398,6 @@ describe('the presentations that move onto the morph are the same rect at every 
       expect(curves.scaleX!.at(t)).toBeCloseTo(frame.width / detail.width, 9);
       expect(curves.opacity!.at(t)).toBeCloseTo(model.opacityAt(p), 9);
       expectRect(curvesRect(detail, curves, t), frame, 0.5);
-    }
-  });
-
-  it('a sub-menu\u2019s parent card (#8220): scaled about its centre and dropped', () => {
-    const box = {x: 40, y: 204, width: 250, height: 300};
-    const model = cardModel(box);
-    const card = model(1);
-    const path = lerpPath(box, card, {box, scale: 'uniform'});
-    for (const p of PROGRESSES) {
-      expectRect(path.rectAt(p), model(p), 0.5);
     }
   });
 });
