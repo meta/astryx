@@ -263,7 +263,7 @@ record carries no anatomy-theming map.
   takes the size of its nearest size scope, a size provider such as a
   ButtonGroup or a Toolbar, or its ToggleButtonGroup's `size`, so it is the
   same height as the Buttons beside it (FR10; `architecture:component-size-cascade`
-  INV2, INV4). Decider: `imdreamrunner`, `2026-12-09`. Rejected: `md` inside
+  INV2, INV4). Decider: pending owner approval. Rejected: `md` inside
   every provider, because a toggle then differs in height from the Buttons in
   the same row.
 
