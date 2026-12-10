@@ -141,11 +141,53 @@ export default function Page() {
         '  </TopNav>',
         '  /* sideNav: */',
         '  <SideNav />',
+        '  /* children: */',
         '  <VStack gap={4}>',
         '    <Heading />',
         '  </VStack>',
         '</AppShell>',
       ].join('\n'),
+    );
+  });
+
+  it('outlines JSX the page binds to a const', () => {
+    const skeleton = skeletonOf(`
+const footer = <LayoutFooter padding={3} />;
+export default function Page() {
+  const sideNav = isOpen ? <SideNav density="compact" /> : null;
+  return <AppShell sideNav={sideNav}><Layout footer={footer} /></AppShell>;
+}
+`);
+    expect(skeleton).toBe(
+      [
+        '<AppShell>',
+        '  /* sideNav: */',
+        '  <SideNav density="compact" />',
+        '  /* children: */',
+        '  <Layout>',
+        '    /* footer: */',
+        '    <LayoutFooter padding={3} />',
+        '  </Layout>',
+        '</AppShell>',
+      ].join('\n'),
+    );
+  });
+
+  it('prints a prop written over several lines on one line', () => {
+    const skeleton = skeletonOf(`
+export default function Page() {
+  return (
+    <Table
+      columns={[
+        {key: 'date'},
+        {key: 'amount'},
+      ]}
+    />
+  );
+}
+`);
+    expect(skeleton).toBe(
+      "<Table columns={[ {key: 'date'}, {key: 'amount'}, ]} />",
     );
   });
 
@@ -180,18 +222,26 @@ export default function Page() {
 });
 
 describe('template --skeleton on shipped templates', () => {
-  it('opens the AppShell block with its nav slots and nested content', async () => {
-    const result = await template('AppShellTopNavWithSideNav', {
-      skeleton: true,
-    });
-    const lines = result.data.skeleton.split('\n');
-    expect(lines[0]).toBe('<AppShell contentPadding={6}>');
-    expect(lines).toContain('  /* topNav: */');
-    expect(lines.at(-1)).toBe('</AppShell>');
-  }, SLOW);
+  it(
+    'opens the AppShell block with its nav slots and nested content',
+    async () => {
+      const result = await template('AppShellTopNavWithSideNav', {
+        skeleton: true,
+      });
+      const lines = result.data.skeleton.split('\n');
+      expect(lines[0]).toBe('<AppShell contentPadding={6}>');
+      expect(lines).toContain('  /* topNav: */');
+      expect(lines.at(-1)).toBe('</AppShell>');
+    },
+    SLOW,
+  );
 
-  it('outlines documentation-design', async () => {
-    const result = await template('documentation-design', {skeleton: true});
-    expect(result.data.skeleton.trim()).not.toBe('');
-  }, SLOW);
+  it(
+    'outlines documentation-design',
+    async () => {
+      const result = await template('documentation-design', {skeleton: true});
+      expect(result.data.skeleton.trim()).not.toBe('');
+    },
+    SLOW,
+  );
 });

@@ -19,7 +19,6 @@ import {
 } from '../../../foundation/discovery/template-adapter.mjs';
 import {parseTemplateSource} from '../../../foundation/discovery/template-source-tree.mjs';
 
-
 const STRUCTURAL = new Set([
   'AppShell',
   'Layout',
@@ -64,7 +63,13 @@ const SPATIAL_PROPS = new Set([
   'maxWidth',
 ]);
 
-const DIV_STYLE_PROPS = ['padding', 'maxWidth', 'gap', 'margin', 'marginInline'];
+const DIV_STYLE_PROPS = [
+  'padding',
+  'maxWidth',
+  'gap',
+  'margin',
+  'marginInline',
+];
 
 const MAX_LINES = 35;
 
@@ -73,8 +78,8 @@ const isJsx = node =>
   node?.type === 'JSXElement' || node?.type === 'JSXFragment';
 
 /**
- * The JSX element name as authored, or null for a member name such as
- * `Foo.Bar` that is printed whole.
+ * The JSX element name as authored; a member name such as `Foo.Bar` is
+ * printed whole.
  * @param {any} name
  * @returns {string}
  */
@@ -86,30 +91,84 @@ function elementName(name) {
   return `${name.namespace.name}:${name.name.name}`;
 }
 
+const SKIPPED_KEYS = new Set([
+  'loc',
+  'leadingComments',
+  'trailingComments',
+  'innerComments',
+]);
+
+/** Initializers a name can stand for in the skeleton: JSX, or a choice of it. */
+const JSX_HOLDERS = new Set([
+  'JSXElement',
+  'JSXFragment',
+  'ConditionalExpression',
+  'LogicalExpression',
+]);
+
 /**
- * The outermost JSX nodes inside an expression, such as the element a
- * `.map()` callback or a `cond && <X />` returns.
- * @param {any} node
- * @returns {any[]}
+ * A reader of the outermost JSX nodes inside an expression, such as the
+ * element a `.map()` callback or a `cond && <X />` returns. A name bound by a
+ * `const` to JSX, such as `const sideNav = <SideNav />`, reads as that JSX.
+ * @param {Map<string, any>} bindings `const` initializers by name
+ * @returns {(node: any) => any[]}
  */
-function jsxIn(node) {
-  if (node == null || typeof node !== 'object') return [];
-  if (Array.isArray(node)) return node.flatMap(jsxIn);
-  if (isJsx(node)) return [node];
-  /** @type {any[]} */
-  const found = [];
-  for (const [key, value] of Object.entries(node)) {
-    if (
-      key === 'loc' ||
-      key === 'leadingComments' ||
-      key === 'trailingComments' ||
-      key === 'innerComments'
-    ) {
-      continue;
+function jsxReader(bindings) {
+  /** @type {Set<string>} */
+  const following = new Set();
+  /**
+   * @param {any} node
+   * @returns {any[]}
+   */
+  const jsxIn = node => {
+    if (node == null || typeof node !== 'object') return [];
+    if (Array.isArray(node)) return node.flatMap(jsxIn);
+    if (isJsx(node)) return [node];
+    if (node.type === 'Identifier') {
+      const init = bindings.get(node.name);
+      if (!init || following.has(node.name)) return [];
+      following.add(node.name);
+      const found = jsxIn(init);
+      following.delete(node.name);
+      return found;
     }
-    if (value && typeof value === 'object') found.push(...jsxIn(value));
+    if (node.type === 'MemberExpression' && !node.computed) {
+      return jsxIn(node.object);
+    }
+    /** @type {any[]} */
+    const found = [];
+    for (const [key, value] of Object.entries(node)) {
+      if (SKIPPED_KEYS.has(key)) continue;
+      if (key === 'key' && node.type === 'ObjectProperty' && !node.computed)
+        continue;
+      if (value && typeof value === 'object') found.push(...jsxIn(value));
+    }
+    return found;
+  };
+  return jsxIn;
+}
+
+/**
+ * The `const` names in `statements` bound to JSX, with their initializers.
+ * @param {any[]} statements
+ * @param {Map<string, any>} into
+ */
+function collectJsxBindings(statements, into) {
+  for (const statement of statements) {
+    const node =
+      statement.type === 'ExportNamedDeclaration'
+        ? statement.declaration
+        : statement;
+    if (node?.type !== 'VariableDeclaration' || node.kind !== 'const') continue;
+    for (const declarator of node.declarations) {
+      if (
+        declarator.id.type === 'Identifier' &&
+        JSX_HOLDERS.has(declarator.init?.type)
+      ) {
+        into.set(declarator.id.name, declarator.init);
+      }
+    }
   }
-  return found;
 }
 
 /**
@@ -146,17 +205,20 @@ function defaultExportFunction(program) {
  * statement in its own body, so a return inside an Effect or a callback is
  * never read as the page.
  * @param {any} fn
- * @returns {any[]}
+ * @param {Map<string, any>} bindings module `const` initializers; the
+ *   function's own are added
+ * @returns {{roots: any[], jsxIn: (node: any) => any[]}}
  */
-function renderedJsx(fn) {
-  if (!fn) return [];
-  const body = fn.type === 'CallExpression' ? fn.arguments[0]?.body : fn.body;
-  if (!body) return [];
-  if (body.type !== 'BlockStatement') return jsxIn(body);
+function renderedJsx(fn, bindings) {
+  const body = fn?.type === 'CallExpression' ? fn.arguments[0]?.body : fn?.body;
+  if (body?.type === 'BlockStatement') collectJsxBindings(body.body, bindings);
+  const jsxIn = jsxReader(bindings);
+  if (!body) return {roots: [], jsxIn};
+  if (body.type !== 'BlockStatement') return {roots: jsxIn(body), jsxIn};
   const returns = body.body.filter(
     (/** @type {any} */ n) => n.type === 'ReturnStatement' && n.argument,
   );
-  return jsxIn(returns.at(-1)?.argument);
+  return {roots: jsxIn(returns.at(-1)?.argument), jsxIn};
 }
 
 /**
@@ -168,7 +230,8 @@ function renderedJsx(fn) {
  */
 function divStyle(opening, source) {
   const style = opening.attributes.find(
-    (/** @type {any} */ a) => a.type === 'JSXAttribute' && a.name.name === 'style',
+    (/** @type {any} */ a) =>
+      a.type === 'JSXAttribute' && a.name.name === 'style',
   );
   const object = style?.value?.expression;
   if (object?.type !== 'ObjectExpression') return [];
@@ -201,6 +264,13 @@ function extractSkeleton(source) {
   } catch {
     return '';
   }
+  /** @type {Map<string, any>} */
+  const bindings = new Map();
+  collectJsxBindings(file.program.body, bindings);
+  const {roots, jsxIn} = renderedJsx(
+    defaultExportFunction(file.program),
+    bindings,
+  );
   /** @type {string[]} */
   const out = [];
   let full = false;
@@ -219,7 +289,11 @@ function extractSkeleton(source) {
   /** @param {any[]} children */
   const childJsx = children =>
     children.flatMap((/** @type {any} */ c) =>
-      isJsx(c) ? [c] : c.type === 'JSXExpressionContainer' ? jsxIn(c.expression) : [],
+      isJsx(c)
+        ? [c]
+        : c.type === 'JSXExpressionContainer'
+          ? jsxIn(c.expression)
+          : [],
     );
 
   /**
@@ -256,7 +330,8 @@ function extractSkeleton(source) {
     const children = childJsx(node.children);
     if (!/^[A-Z]/.test(authored)) {
       const style = divStyle(opening, source);
-      if (style.length > 0) emit(`/* ${authored}: ${style.join(', ')} */`, depth);
+      if (style.length > 0)
+        emit(`/* ${authored}: ${style.join(', ')} */`, depth);
       for (const child of children) walk(child, depth);
       return;
     }
@@ -269,11 +344,15 @@ function extractSkeleton(source) {
       if (attr.type !== 'JSXAttribute') continue;
       const name = attr.name.type === 'JSXIdentifier' ? attr.name.name : '';
       const expression = attr.value?.expression;
-      const slotJsx = expression ? jsxIn(expression) : isJsx(attr.value) ? [attr.value] : [];
+      const slotJsx = expression
+        ? jsxIn(expression)
+        : isJsx(attr.value)
+          ? [attr.value]
+          : [];
       if (slotJsx.length > 0 && !SPATIAL_PROPS.has(name)) {
         slots.push({name, nodes: slotJsx});
       } else if (SPATIAL_PROPS.has(name)) {
-        props.push(source.slice(attr.start, attr.end));
+        props.push(source.slice(attr.start, attr.end).replace(/\s+/g, ' '));
       }
     }
     const propStr = props.length > 0 ? ' ' + props.join(' ') : '';
@@ -290,13 +369,14 @@ function extractSkeleton(source) {
       emit(`/* ${slot.name}: */`, depth + 1);
       for (const child of slot.nodes) walk(child, depth + 1);
     }
+    if (slots.length > 0 && children.length > 0) {
+      emit('/* children: */', depth + 1);
+    }
     for (const child of children) walk(child, depth + 1);
     emit(`</${comp}>`, depth);
   };
 
-  for (const root of renderedJsx(defaultExportFunction(file.program))) {
-    walk(root, 0);
-  }
+  for (const root of roots) walk(root, 0);
   return out.join('\n');
 }
 
