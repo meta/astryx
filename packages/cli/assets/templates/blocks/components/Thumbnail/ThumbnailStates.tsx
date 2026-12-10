@@ -20,7 +20,7 @@ export default function ThumbnailStates() {
         </Text>
         <Stack direction="horizontal" gap={3} vAlign="end">
           <Stack direction="vertical" gap={1} hAlign="center">
-            <Thumbnail label="report.pdf" />
+            <Thumbnail label="photo.jpg" />
             <Text type="supporting" color="secondary">
               Placeholder
             </Text>
