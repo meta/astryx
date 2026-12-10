@@ -325,8 +325,9 @@ Consumer migration instructions belong in consumer docs and release notes.
   that starts under an unchanged caller error message changes no status, so the
   alert announces that message once; the repeat ends when the shown message
   changes, because the status then announces the change. Inside an InputGroup no
-  Field announces the DateInput's own status, so the alert carries whichever
-  message wins. `aria-invalid` stays set while a rejection stands.
+  Field announces the DateInput's own status, so the alert carries the
+  rejection's message, or with the callback the caller's `error` message when
+  the caller sets one. `aria-invalid` stays set while a rejection stands.
 - **AR4 — Disabled and busy focus.** A disabled or busy field remains focusable and
   exposes its state on the focused control (`spec:AST-085/FR1, FR5`); a disabled
   reason, when given, describes the field's focusable controls while all value
