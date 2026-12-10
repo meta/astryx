@@ -733,6 +733,7 @@ export function ContextMenu({
     onTouchMove: handleLongPressTouchMove,
     onTouchEnd: handleLongPressTouchEnd,
     onTouchCancel: handleLongPressTouchCancel,
+    cancel: cancelLongPress,
   } = useLongPressDetector({
     disabled: isDisabled || isAndroidPlatform(),
     // During the hand-off, the press is the browser's: the detector reports
@@ -763,10 +764,15 @@ export function ContextMenu({
   // behavior that the public API does not promise as cancelable.
   const handleTriggerContextMenu = useCallback(
     (event: React.MouseEvent<HTMLElement>) => {
+      // The browser takes this press. A long press still pending on the same
+      // touch must not open the sheet beside the browser's menu.
+      if (isSheetUnavailable) {
+        cancelLongPress();
+      }
       handleContextMenu(event);
       onContextMenuProp?.(event);
     },
-    [handleContextMenu, onContextMenuProp],
+    [cancelLongPress, handleContextMenu, isSheetUnavailable, onContextMenuProp],
   );
   const handleTriggerTouchStart = useCallback(
     (event: React.TouchEvent<HTMLElement>) => {

@@ -8,7 +8,8 @@
  *   sheet that never opened, gives the next right-click to the browser's own
  *   menu even after a tap or a slow scroll, and that the right-click after it
  *   asks for the sheet again and opens it once the import succeeds; and that a
- *   held touch opens no sheet and ends the hand-off as it lifts
+ *   held touch opens no sheet and ends the hand-off as it lifts, and that a
+ *   right-click during a held touch opens no sheet beside the browser's menu
  * @position Core tests; validates ContextMenu.tsx with
  *   DropdownMenu/lazyMenuBottomSheet.ts and utils/lazySurface.ts
  */
@@ -99,6 +100,37 @@ it('leaves a held touch to the browser, and ends the hand-off as it lifts', asyn
   expect(trigger.parentElement!.className).not.toBe(handedClass);
   // The hand-off is spent: Core takes the next right-click again.
   expect(fireEvent.contextMenu(trigger)).toBe(false);
+});
+
+it('opens no sheet when the browser right-click lands during a held touch', async () => {
+  const onOpenChange = vi.fn<(isOpen: boolean) => void>();
+  render(
+    <ContextMenu
+      presentation="bottom-sheet"
+      label="Row actions"
+      onOpenChange={onOpenChange}
+      menuContent={<button type="button">Custom action</button>}>
+      <div>Right-click me</div>
+    </ContextMenu>,
+  );
+  await waitFor(
+    () => {
+      expect(console.warn).toHaveBeenCalled();
+    },
+    {timeout: 20_000},
+  );
+  const trigger = screen.getByText('Right-click me');
+  sheetImport.fail = false;
+  // Chromium sends `contextmenu` while the finger is still down.
+  fireEvent.touchStart(trigger, {touches: [{clientX: 5, clientY: 5}]});
+  expect(fireEvent.contextMenu(trigger)).toBe(true);
+  await act(async () => {
+    await new Promise(resolve => setTimeout(resolve, 650));
+  });
+  fireEvent.touchEnd(trigger, {changedTouches: [{clientX: 5, clientY: 5}]});
+  await settle();
+  // Core never opened its sheet on that press.
+  expect(onOpenChange).not.toHaveBeenCalledWith(true);
 });
 
 it('gives the next right-click to the browser after a failed sheet import, then asks again', async () => {

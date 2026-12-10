@@ -630,14 +630,15 @@ the whole app, against INV6. `utils/lazySurface` puts an error boundary around
 each such surface. The boundary shows the surface's fallback, closes an open
 sheet, gives one right-click or long press back to the browser after a failed
 ContextMenu sheet, and lets the next intent import again. On pages that do not
-use these surfaces it costs, in gzip: 381 B on the menu page, 370 B on the
-table page, 403 B on a page that renders only ContextMenu, and 358 B on a page
-that renders only Timestamp, each over INV10's 307 B allowance; and 303 B on a
-page that renders only Item, within it. The cost belongs to surfaces that load
-through `React.lazy`; a surface that loads through the shared module loader
-needs no boundary. Rejected: dropping INV6 behavior (the sheet close, the
-browser's own menu or callout after a failed ContextMenu sheet, or the retry
-on the next intent) to fit the allowance.
+use these surfaces it costs, in gzip: 397 B on the menu page, 386 B on the
+table page, 409 B on a page that renders only ContextMenu, 331 B on a page
+that renders only DropdownMenu, and 358 B on a page that renders only
+Timestamp, each over INV10's 307 B allowance; and 303 B on a page that renders
+only Item and 299 B on a page that renders only Selector, within it. The cost
+belongs to surfaces that load through `React.lazy`; a surface that loads
+through the shared module loader needs no boundary. Rejected: dropping INV6
+behavior (the sheet close, the browser's own menu or callout after a failed
+ContextMenu sheet, or the retry on the next intent) to fit the allowance.
 
 ## Open questions
 

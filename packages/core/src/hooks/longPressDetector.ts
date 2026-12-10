@@ -147,17 +147,15 @@ export function createLongPressDetector(
     if (at == null) {
       return;
     }
-    if (options.claimsPress === false) {
-      cancel();
-      options.onLongPress({x: at.x, y: at.y});
-      return;
-    }
-    liftClaimed = touchPress;
-    liftTouchId = touchPress ? pressTouchId : null;
+    const claims = options.claimsPress !== false;
+    liftClaimed = claims && touchPress;
+    liftTouchId = liftClaimed ? pressTouchId : null;
     cancel();
     // The press acted, so its lift is not a tap: a box under the finger adds
     // no click of its own.
-    claimPress();
+    if (claims) {
+      claimPress();
+    }
     options.onLongPress({x: at.x, y: at.y});
   };
 
