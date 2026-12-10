@@ -5,7 +5,6 @@ import * as stylex from '@stylexjs/stylex';
 import {useEffect, useState} from 'react';
 import {
   AudioPlayer,
-  CommentThread,
   MediaPlayButton,
   MediaPlayer,
   MediaPlaybackRate,
@@ -17,6 +16,7 @@ import {
   useMediaPlaybackTime,
   useMediaPlayer,
 } from '@astryxdesign/lab';
+import {CommentThread} from '@astryxdesign/core/Comments';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {Text} from '@astryxdesign/core/Text';
 import {MediaTheme} from '@astryxdesign/core/theme';
