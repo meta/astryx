@@ -306,14 +306,17 @@ const styles = stylex.create({
     ),
   },
   // The position marker takes no layout, also when an app rule displays
-  // every child of its row, such as `.row > * { display: inline-flex }`. A
-  // displayed marker takes the row's spacing and moves the next item. StyleX
-  // emits this class in the `astryx-base` layer. An unlayered app rule beats
-  // a layered rule, but a layered `!important` rule beats every normal rule
-  // and every unlayered `!important` rule. An `!important` app rule in an
-  // earlier layer still wins.
+  // every child of its row, such as `.row > * { display: inline-flex }`: an
+  // absolutely positioned box with no size takes no flex or grid gap and no
+  // inline space, so the next item keeps its place. App CSS still wins every
+  // property it sets; a rule that also sets `position` puts the marker back
+  // in flow.
   marker: {
-    display: 'none !important',
+    display: 'none',
+    position: 'absolute',
+    width: 0,
+    height: 0,
+    overflow: 'hidden',
   },
 });
 

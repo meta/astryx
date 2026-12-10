@@ -6,11 +6,12 @@
  * @input HoverCard's default story in a built Storybook, Chromium, with an app
  *   rule that displays every child of the trigger's row injected last
  * @output Real-engine proof that the layer's position marker takes no layout:
- *   under a normal and an important `display` rule the marker computes to
- *   `display: none`, and the item after the trigger sits one gap away
+ *   under a normal and an important `display` rule the app's display wins,
+ *   the marker stays absolutely positioned, and the item after the trigger
+ *   sits one gap away
  * @position Run with `pnpm test:a11y-contract`. jsdom applies no rule inside
- *   a cascade layer and ignores `!important` in this cascade, so only a real
- *   engine can show the marker's StyleX class winning
+ *   a cascade layer and lays nothing out, so only a real engine can show the
+ *   marker taking no space
  */
 
 import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
@@ -41,7 +42,7 @@ const GAP = 12;
 async function rowAfterAppRule(
   page: Page,
   important: boolean,
-): Promise<{display: string; gap: number}> {
+): Promise<{display: string; position: string; gap: number}> {
   return page.evaluate(
     ({gap, important}) => {
       const marker = document.querySelector('#storybook-root template');
@@ -59,8 +60,10 @@ async function rowAfterAppRule(
         important ? ' !important' : ''
       }; margin-inline-start: ${gap}px; }`;
       document.head.append(sheet);
+      const style = getComputedStyle(marker);
       return {
-        display: getComputedStyle(marker).display,
+        display: style.display,
+        position: style.position,
         gap: Math.round(
           next.getBoundingClientRect().left -
             trigger.getBoundingClientRect().right,
@@ -82,8 +85,11 @@ for (const important of [false, true]) {
     await expect(
       page.locator('#storybook-root template').first(),
     ).toBeAttached();
-    const {display, gap} = await rowAfterAppRule(page, important);
-    expect(display).toBe('none');
+    const {display, position, gap} = await rowAfterAppRule(page, important);
+    // The app rule wins `display`; the marker stays out of flow, so the
+    // engine blockifies `inline-flex` to `flex`.
+    expect(display).toBe('flex');
+    expect(position).toBe('absolute');
     expect(gap).toBe(GAP);
   });
 }
