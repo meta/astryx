@@ -15,6 +15,9 @@ import {createRequire} from 'node:module';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 
 const INDEX = fileURLToPath(new URL('./index.ts', import.meta.url));
+const BASE = fileURLToPath(
+  new URL('../../foundation/response/base.d.ts', import.meta.url),
+);
 const TSC = createRequire(import.meta.url).resolve('typescript/bin/tsc');
 
 const FIXTURE = `
@@ -51,6 +54,31 @@ export const version: number = assertResponse(raw, 'manifest').apiVersion;
 `;
 
 const FUNCTION_DOCS = ['parseResponse', 'isError', 'assertResponse'];
+
+/**
+ * The declaration `base.d.ts` gives a function, on one line: the name, type
+ * parameters, parameters and return type, without `export function`.
+ * @param {string} name
+ */
+function declaredSignature(name) {
+  const source = fs.readFileSync(BASE, 'utf-8');
+  const match = source.match(
+    new RegExp(`export function ${name}\\b([\\s\\S]*?);\\n`),
+  );
+  if (!match) throw new Error(`base.d.ts declares no ${name}`);
+  return (name + match[1])
+    .replace(/\s+/g, ' ')
+    .replace(/\( /g, '(')
+    .replace(/,? \)/g, ')');
+}
+
+/** @param {string} name */
+async function loadFunctionDoc(name) {
+  const url = pathToFileURL(
+    fileURLToPath(new URL(`./${name}.doc.mjs`, import.meta.url)),
+  ).href;
+  return (await import(url)).doc;
+}
 
 /**
  * One fixture module per function doc example: the example's own imports
@@ -119,12 +147,17 @@ describe('@astryxdesign/cli/json envelope types', () => {
   });
 
   it.each(FUNCTION_DOCS)(
+    "%s's doc prints the signature the types entry declares",
+    async name => {
+      const doc = await loadFunctionDoc(name);
+      expect(doc.signature).toBe(declaredSignature(name));
+    },
+  );
+
+  it.each(FUNCTION_DOCS)(
     "%s's doc examples type-check against the types entry",
     async name => {
-      const url = pathToFileURL(
-        fileURLToPath(new URL(`./${name}.doc.mjs`, import.meta.url)),
-      ).href;
-      const {doc} = await import(url);
+      const doc = await loadFunctionDoc(name);
       expect(doc.examples.length).toBeGreaterThan(0);
       for (const example of doc.examples) {
         const {output, status} = typecheck(exampleFixture(example.code));
