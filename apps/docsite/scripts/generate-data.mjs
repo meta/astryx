@@ -2191,6 +2191,8 @@ export interface DocTopic {
   category: string | null;
   /** Slug of the page the sidebar shows this page under, if any */
   parent?: string;
+  /** A canary-only test page: served, but listed nowhere, not even the sitemap */
+  fixture?: true;
   /** Full doc sections with content blocks */
   sections: DocSection[];
 }

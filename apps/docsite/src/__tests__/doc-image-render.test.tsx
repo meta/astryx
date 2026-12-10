@@ -3,7 +3,9 @@
 /**
  * @file How a docs page renders a picture, as the static build does (server
  * markup): an image block is an `<img>` with its alt, its size and lazy
- * loading, a figure when it has a caption; a do/don't item's picture renders
+ * loading, a figure when it has a caption, and a `<picture>` whose dark
+ * source the browser picks in dark mode when it has a dark file; a do/don't
+ * item's picture renders
  * below its text in its own row; a string item renders as before.
  *
  * Run: pnpm -F @astryxdesign/docsite test
@@ -55,6 +57,25 @@ describe('an image block', () => {
     expect(html).toMatch(
       /<figcaption>.*The caption\..*<\/figcaption><\/figure>$/,
     );
+  });
+
+  it("renders a dark file as a source the browser picks in dark mode, at the light file's size", () => {
+    const html = renderToStaticMarkup(
+      <ContentBlockRenderer
+        block={{
+          type: 'image',
+          src: '/docs-images/pics/a@2x.png',
+          darkSrc: '/docs-images/pics/a@2x.dark.png',
+          alt: 'Four bars.',
+        }}
+      />,
+    );
+    expect(html).toMatch(
+      /^<picture><source srcSet="\/docs-images\/pics\/a@2x\.dark\.png" media="\(prefers-color-scheme: dark\)"\/><img src="\/docs-images\/pics\/a@2x\.png"/,
+    );
+    expect(html).toContain('width="320"');
+    expect(html).toContain('height="160"');
+    expect(html).toMatch(/<\/picture>$/);
   });
 
   it('renders a decorative image with an empty alt and no figure', () => {

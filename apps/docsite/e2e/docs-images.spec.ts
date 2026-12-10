@@ -27,6 +27,17 @@ const PICTURES = [
   {alt: 'A red panel.', file: 'color-dont.png'},
 ];
 
+/**
+ * Open the fixture page once the site has resolved its color mode. Until
+ * then a picture with a dark file is a `<picture>` the browser chooses from;
+ * the resolved mode replaces it with one `<img>`, so an element taken before
+ * that is gone.
+ */
+async function open(page: Page): Promise<void> {
+  await page.goto(PAGE);
+  await page.locator('html[data-theme]').waitFor({state: 'attached'});
+}
+
 function article(page: Page): Locator {
   return page.locator('#astryx-app-shell-main');
 }
@@ -56,7 +67,7 @@ const currentFile = (image: Locator) =>
 test('every docs image loads with its text alternative and its size', async ({
   page,
 }) => {
-  await page.goto(PAGE);
+  await open(page);
   await expect(article(page).getByRole('heading', {level: 1})).toHaveText(
     'Docs images fixture',
   );
@@ -75,7 +86,7 @@ test('every docs image loads with its text alternative and its size', async ({
 test('an @2x picture shows at half its pixel size, and never wider than its column', async ({
   page,
 }) => {
-  await page.goto(PAGE);
+  await open(page);
   const chart = await loaded(page, 'chart@2x.png');
   const natural = await chart.evaluate(
     img => (img as HTMLImageElement).naturalWidth,
@@ -85,7 +96,7 @@ test('an @2x picture shows at half its pixel size, and never wider than its colu
   await expect(chart).toHaveAttribute('width', String(natural / 2));
 
   await page.setViewportSize({width: 300, height: 800});
-  await page.goto(PAGE);
+  await open(page);
   const narrow = await loaded(page, 'chart@2x.png');
   const narrowBox = await narrow.boundingBox();
   const column = await narrow.evaluate(
@@ -99,7 +110,7 @@ test('an @2x picture shows at half its pixel size, and never wider than its colu
 });
 
 test('a captioned image block is a figure with its caption', async ({page}) => {
-  await page.goto(PAGE);
+  await open(page);
   const figure = article(page)
     .locator('figure')
     .filter({has: page.locator('img[alt^="A light panel"]')});
@@ -112,7 +123,7 @@ test('a captioned image block is a figure with its caption', async ({page}) => {
 test("a do or don't item's picture shows below its text, in its own row", async ({
   page,
 }) => {
-  await page.goto(PAGE);
+  await open(page);
   for (const [label, text, alt] of [
     ['Do', 'A do with its own picture.', 'A green panel.'],
     ["Don't", "A don't with its own picture.", 'A red panel.'],
@@ -141,7 +152,7 @@ test('a dark file follows the system mode until the visitor picks one', async ({
   page,
 }) => {
   await page.emulateMedia({colorScheme: 'dark'});
-  await page.goto(PAGE);
+  await open(page);
   const chart = await loaded(page, 'chart@2x');
   await expect.poll(() => currentFile(chart)).toBe('chart@2x.dark.png');
   const item = await loaded(page, 'label-do');
@@ -159,7 +170,7 @@ test('a dark file follows the system mode until the visitor picks one', async ({
 
 test('a manual dark choice wins over a light system', async ({page}) => {
   await page.emulateMedia({colorScheme: 'light'});
-  await page.goto(PAGE);
+  await open(page);
   await expect
     .poll(async () => currentFile(await loaded(page, 'chart@2x')))
     .toBe('chart@2x.png');
@@ -174,7 +185,7 @@ test('an image with no dark file shows the same file in both modes', async ({
 }) => {
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({colorScheme});
-    await page.goto(PAGE);
+    await open(page);
     expect(await currentFile(await loaded(page, 'color-dont.png'))).toBe(
       'color-dont.png',
     );

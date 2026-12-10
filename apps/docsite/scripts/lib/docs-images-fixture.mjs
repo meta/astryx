@@ -6,7 +6,8 @@
  * every form of image, read through the CLI's docs API with `{images: true}`
  * as a doc the CLI ships, so the page proves the whole path from the read to
  * the rendered picture. It is served at /docs/docs-images-fixture and listed
- * nowhere (no category), like the blog's fixture posts.
+ * nowhere (no category, and `fixture` keeps it out of the sitemap), like the
+ * blog's fixture posts.
  *
  * @input The docs reader, the docsite's `public` folder, and whether the
  *   build is the canary one.
@@ -32,7 +33,7 @@ export const DOCS_IMAGES_FIXTURE = 'docs-images-fixture';
 /**
  * @param {(topic: string, section: undefined, options: object) => Promise<any>} readDocs
  * @param {{canary: boolean, publicDir: string}} options
- * @returns {Promise<{topic: string, title: string, description: string, category: null, sections: any[]} | null>}
+ * @returns {Promise<{topic: string, title: string, description: string, category: null, fixture: true, sections: any[]} | null>}
  */
 export async function docsImagesFixturePage(readDocs, {canary, publicDir}) {
   const images = path.join(publicDir, 'docs-images', DOCS_IMAGES_FIXTURE);
@@ -74,6 +75,7 @@ export async function docsImagesFixturePage(readDocs, {canary, publicDir}) {
       title: read.data.title,
       description: read.data.description,
       category: null,
+      fixture: true,
       sections: read.data.sections,
     };
   } finally {
