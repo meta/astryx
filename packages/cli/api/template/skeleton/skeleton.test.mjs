@@ -244,6 +244,44 @@ export default function Page() {
     );
   });
 
+  it('reads JSX passed to other calls and spread into a list, and a name bound alone', () => {
+    const skeleton = skeletonOf(`
+const [first, second] = [<Card />, <Section />];
+function panel() {
+  const api = {
+    render() {
+      return <Spinner />;
+    },
+  };
+  return <Banner />;
+}
+export default function Page() {
+  return (
+    <Layout>
+      {Array.from({length: 2}, (_, i) => <Avatar key={i} />)}
+      {[<Badge key="a" />, ...FIELDS.map(field => <TextInput key={field} />)]}
+      {layer.render(<Popover />)}
+      {rows?.map(row => <Token key={row} />)}
+      {first}
+      {panel()}
+    </Layout>
+  );
+}
+`);
+    expect(skeleton).toBe(
+      [
+        '<Layout>',
+        '  <Avatar />',
+        '  <Badge />',
+        '  <TextInput />',
+        '  <Popover />',
+        '  <Token />',
+        '  <Banner />',
+        '</Layout>',
+      ].join('\n'),
+    );
+  });
+
   it('prints a prop written over several lines on one line', () => {
     const skeleton = skeletonOf(`
 export default function Page() {

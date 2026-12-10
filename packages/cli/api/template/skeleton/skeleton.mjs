@@ -166,7 +166,13 @@ function returnedValues(fn) {
       node.forEach(visit);
       return;
     }
-    if (isFunction(node) || node.type === 'ClassMethod') return;
+    if (
+      isFunction(node) ||
+      node.type === 'ObjectMethod' ||
+      node.type === 'ClassMethod' ||
+      node.type === 'ClassPrivateMethod'
+    )
+      return;
     if (node.type === 'ReturnStatement') {
       if (node.argument) found.push(node.argument);
       return;
@@ -256,12 +262,15 @@ function jsxReader(refs) {
           : [...jsxIn(node.left, path), ...jsxIn(node.right, path)];
       case 'ArrayExpression':
         return node.elements.flatMap((/** @type {any} */ e) => jsxIn(e, path));
+      case 'SpreadElement':
+        return jsxIn(node.argument, path);
       case 'Identifier': {
         const binding = refs.get(node);
         const declarator = binding?.node;
         if (
           binding?.kind !== 'const' ||
           declarator?.type !== 'VariableDeclarator' ||
+          declarator.id.type !== 'Identifier' ||
           isFunction(declarator.init) ||
           isHookCall(declarator.init) ||
           path.has(declarator)
@@ -270,13 +279,16 @@ function jsxReader(refs) {
         }
         return jsxIn(declarator.init, new Set(path).add(declarator));
       }
-      case 'CallExpression': {
+      case 'CallExpression':
+      case 'OptionalCallExpression': {
         const {callee} = node;
-        if (
-          callee.type === 'MemberExpression' &&
-          !callee.computed &&
-          RENDERING_METHODS.has(callee.property.name)
-        ) {
+        const method =
+          (callee.type === 'MemberExpression' ||
+            callee.type === 'OptionalMemberExpression') &&
+          !callee.computed
+            ? callee.property.name
+            : null;
+        if (RENDERING_METHODS.has(method)) {
           const callback = node.arguments[0];
           if (isFunction(callback)) {
             return returnedValues(callback).flatMap(value =>
@@ -287,7 +299,15 @@ function jsxReader(refs) {
           return fn ? expand(fn, path) : [];
         }
         const fn = declaredFunction(callee);
-        return fn ? expand(fn, path) : [];
+        if (fn) return expand(fn, path);
+        if (isHookCall(node)) return [];
+        // Any other call, such as `Array.from(items, item => <Row />)` or
+        // `layer.render(<Card />)`, renders the JSX its arguments carry.
+        return node.arguments.flatMap((/** @type {any} */ arg) =>
+          isFunction(arg)
+            ? returnedValues(arg).flatMap(value => jsxIn(value, path))
+            : jsxIn(arg, path),
+        );
       }
       default:
         return [];
