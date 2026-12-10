@@ -319,7 +319,12 @@ async function trackAcrossSwitch(page: Page, restart: boolean) {
   let falling = 0;
   let worstStep = 0;
   for (let i = 1; i < tracked.length; i++) {
-    const dy = tracked[i].box!.y - tracked[i - 1].box!.y;
+    const box = tracked[i].box;
+    const previousBox = tracked[i - 1].box;
+    if (box == null || previousBox == null) {
+      continue;
+    }
+    const dy = box.y - previousBox.y;
     if (dy < -0.5) {
       rising++;
     }
