@@ -32,6 +32,11 @@ import {
   showsLayerPress,
 } from '../__tests__/pressState';
 import {PRESS_FADE_MS} from '../utils/pressGesture';
+import {BROWSER_CLICK_WAIT_MS} from '../utils/browserClickWait';
+import {
+  __resetClickGuardForTest,
+  __setEventTrustForTest,
+} from '../utils/clickGuard';
 import {Badge} from '../Badge/Badge';
 import {ButtonGroup} from '../ButtonGroup';
 import {InputGroup} from '../InputGroup';
@@ -1394,7 +1399,30 @@ describe('Button', () => {
 });
 
 describe('Button long press under a finger', () => {
-  /** Makes the primary pointer coarse, as on a phone, for this test. */
+  /** Sends a long press's contextmenu, as Chrome does, from `pointerType`. */
+  function holdMenu(target: Element, pointerType = 'touch'): MouseEvent {
+    const menu = new MouseEvent('contextmenu', {
+      bubbles: true,
+      cancelable: true,
+    });
+    Object.assign(menu, {pointerType});
+    target.dispatchEvent(menu);
+    return menu;
+  }
+
+  function lift(target: Element): void {
+    target.dispatchEvent(
+      new Event('pointerup', {bubbles: true, cancelable: true}),
+    );
+  }
+
+  function advance(ms: number): void {
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
+  }
+
+  /** Makes the primary pointer coarse, as on a touch-first device. */
   function makePointerCoarse(): void {
     const matchMedia = window.matchMedia.bind(window);
     vi.spyOn(window, 'matchMedia').mockImplementation(query => {
@@ -1408,68 +1436,67 @@ describe('Button long press under a finger', () => {
     });
   }
 
-  /** Sends the long press's contextmenu, as Android Chrome does. */
-  function holdMenu(target: Element): MouseEvent {
-    const menu = new MouseEvent('contextmenu', {
-      bubbles: true,
-      cancelable: true,
-    });
-    target.dispatchEvent(menu);
-    return menu;
-  }
-
-  function lift(target: Element): void {
-    target.dispatchEvent(
-      new Event('pointerup', {bubbles: true, cancelable: true}),
-    );
-  }
-
-  function runTimers(): void {
-    act(() => {
-      vi.runAllTimers();
-    });
-  }
-
-  it('prevents the long-press menu and clicks the Button once on the lift when the browser sends no click, as on Android', () => {
-    makePointerCoarse();
+  function runOnFakeClock(): void {
     vi.useFakeTimers();
     onTestFinished(() => {
       vi.useRealTimers();
     });
+  }
+
+  it('prevents the long-press menu and clicks the Button once on the lift when the browser sends no click, as on Android', () => {
+    runOnFakeClock();
     const onClick = vi.fn();
     render(<Button label="Archive" onClick={onClick} />);
     const label = screen.getByText('Archive');
     expect(holdMenu(label).defaultPrevented).toBe(true);
     lift(label);
-    runTimers();
+    advance(BROWSER_CLICK_WAIT_MS);
     expect(onClick).toHaveBeenCalledTimes(1);
     lift(label);
-    runTimers();
+    advance(BROWSER_CLICK_WAIT_MS);
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it('runs the Button once when the browser clicks for the lift itself', () => {
-    makePointerCoarse();
-    vi.useFakeTimers();
+  it('runs the Button once when the browser clicks late, after the stand-in click', () => {
+    runOnFakeClock();
+    const browserClicks = new WeakSet<Event>();
+    __setEventTrustForTest(event => browserClicks.has(event));
     onTestFinished(() => {
-      vi.useRealTimers();
+      __setEventTrustForTest(null);
+      __resetClickGuardForTest();
     });
     const onClick = vi.fn();
     render(<Button label="Archive" onClick={onClick} />);
     const button = screen.getByRole('button', {name: 'Archive'});
     holdMenu(button);
     lift(button);
-    fireEvent.click(button);
-    runTimers();
+    advance(BROWSER_CLICK_WAIT_MS);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    advance(100);
+    const lateClick = new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      detail: 1,
+    });
+    browserClicks.add(lateClick);
+    button.dispatchEvent(lateClick);
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it('leaves a long press that an element around the Button handles, such as a context menu trigger, to that element', () => {
+  it('keeps the browser menu and runs nothing for a mouse right click, on a touch-first device too', () => {
+    runOnFakeClock();
     makePointerCoarse();
-    vi.useFakeTimers();
-    onTestFinished(() => {
-      vi.useRealTimers();
-    });
+    const onClick = vi.fn();
+    render(<Button label="Archive" onClick={onClick} />);
+    const button = screen.getByRole('button', {name: 'Archive'});
+    expect(holdMenu(button, 'mouse').defaultPrevented).toBe(false);
+    lift(button);
+    advance(BROWSER_CLICK_WAIT_MS);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('leaves a long press that an element around the Button handles, such as a context menu trigger, to that element', () => {
+    runOnFakeClock();
     const onClick = vi.fn();
     const onMenu = vi.fn();
     render(
@@ -1484,29 +1511,34 @@ describe('Button long press under a finger', () => {
     const label = screen.getByText('Archive');
     holdMenu(label);
     lift(label);
-    runTimers();
+    advance(BROWSER_CLICK_WAIT_MS);
     expect(onMenu).toHaveBeenCalledTimes(1);
     expect(onClick).not.toHaveBeenCalled();
   });
 
-  it('keeps the browser menu and clicks nothing for a mouse, and for a link Button under a finger', () => {
-    vi.useFakeTimers();
-    onTestFinished(() => {
-      vi.useRealTimers();
-    });
-    const onClick = vi.fn();
-    const {unmount} = render(<Button label="Archive" onClick={onClick} />);
-    const button = screen.getByRole('button', {name: 'Archive'});
-    expect(holdMenu(button).defaultPrevented).toBe(false);
-    lift(button);
-    runTimers();
-    unmount();
+  it('leaves no listener behind when an element around the Button stops the menu, so the page keeps its next menu', () => {
+    runOnFakeClock();
     makePointerCoarse();
+    const {unmount} = render(
+      <div onContextMenu={event => event.stopPropagation()}>
+        <Button label="Archive" />
+      </div>,
+    );
+    const button = screen.getByRole('button', {name: 'Archive'});
+    holdMenu(button);
+    unmount();
+    lift(document.body);
+    expect(holdMenu(document.body, 'mouse').defaultPrevented).toBe(false);
+  });
+
+  it('keeps the browser menu and clicks nothing for a link Button under a finger', () => {
+    runOnFakeClock();
+    const onClick = vi.fn();
     render(<Button label="Docs" href="#docs" onClick={onClick} />);
     const link = screen.getByText('Docs');
     expect(holdMenu(link).defaultPrevented).toBe(false);
     lift(link);
-    runTimers();
+    advance(BROWSER_CLICK_WAIT_MS);
     expect(onClick).not.toHaveBeenCalled();
   });
 });

@@ -90,6 +90,8 @@ import {
 } from '../privateAttributes/press.stylex';
 import {groupEndStyles} from '../privateAttributes/tooltipDescription.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
+import {awaitBrowserClick, clickForLift} from '../utils/browserClickWait';
+import {subscribeInput} from '../utils/inputStream';
 import type {ButtonVariantMap} from './index';
 import {
   registerEnglishFallback,
@@ -103,46 +105,53 @@ import {cutTextDirection, truncatedTextStyles} from '../utils/textDirection';
 registerEnglishFallback(english);
 
 // Android Chrome sends no click after a long press: its contextmenu takes the
-// press. Under a coarse primary pointer, a Button prevents that menu and its
-// lift clicks the Button when the browser does not. A long press that an
-// element around the Button handles, such as a context menu's trigger, keeps
-// it.
-let heldButton: HTMLElement | null = null;
-
-function holdWithoutMenu(event: {currentTarget: Element}): void {
+// press. A finger's or a pen's long press on a Button prevents that menu, and
+// a lift then clicks the Button if the browser sends no click. A long press
+// that an element around the Button handles, such as a context menu's
+// trigger, stays that element's. A mouse's right click keeps the browser menu.
+function holdWithoutMenu(event: {
+  currentTarget: Element;
+  nativeEvent: Event;
+}): void {
+  const {pointerType} = event.nativeEvent as Partial<PointerEvent>;
   const button = event.currentTarget as HTMLElement;
   const view = button.ownerDocument.defaultView;
-  if (view?.matchMedia('(pointer: coarse)').matches !== true) {
+  if ((pointerType !== 'touch' && pointerType !== 'pen') || view == null) {
     return;
   }
-  view.addEventListener(
-    'contextmenu',
-    menu => {
-      if (!menu.defaultPrevented) {
-        menu.preventDefault();
-        heldButton = button;
-      }
-    },
-    {once: true},
-  );
-}
-
-function clickAfterHold(event: {currentTarget: Element}): void {
-  const button = event.currentTarget;
-  if (heldButton !== button) {
-    return;
-  }
-  // A click the browser sends for the lift arrives before this task runs.
-  setTimeout(() => {
-    if (heldButton === button) {
-      heldButton = null;
-      (button as HTMLElement).click();
+  // The window hears the menu after every element around the Button. Every
+  // listener ends with the press, so none outlives it or the Button.
+  let isHeld = false;
+  const onMenu = (menu: Event) => {
+    view.removeEventListener('contextmenu', onMenu);
+    if (!menu.defaultPrevented) {
+      menu.preventDefault();
+      isHeld = true;
     }
-  });
-}
-
-function endHold(): void {
-  heldButton = null;
+  };
+  const stops = [
+    () => view.removeEventListener('contextmenu', onMenu),
+    subscribeInput(view, 'pointerup', () => {
+      end();
+      if (isHeld && button.isConnected) {
+        awaitBrowserClick(button, {
+          onClicked: () => {},
+          onNoClick: () => {
+            if (button.isConnected) {
+              clickForLift(button);
+            }
+          },
+        });
+      }
+    }),
+    subscribeInput(view, 'pointercancel', () => end()),
+  ];
+  const end = () => {
+    for (const stop of stops) {
+      stop();
+    }
+  };
+  view.addEventListener('contextmenu', onMenu);
 }
 
 /**
@@ -169,7 +178,8 @@ const MENU_POPUPS: ReadonlySet<string> = new Set(['true', 'menu', 'listbox']);
  */
 const styles = stylex.create({
   // Under a coarse primary pointer, a finger held on a Button selects none of
-  // its label, so the lift still activates it. A mouse keeps selection.
+  // its label, so the lift still activates it. Under a fine primary pointer
+  // the label selects as before.
   noHoldSelection: {
     userSelect: {default: null, '@media (pointer: coarse)': 'none'},
     WebkitUserSelect: {default: null, '@media (pointer: coarse)': 'none'},
@@ -1245,18 +1255,6 @@ export function Button({
         onContextMenu={composeEventHandlers(
           callerProps.onContextMenu,
           holdWithoutMenu,
-        )}
-        onPointerUp={composeEventHandlers(
-          callerProps.onPointerUp,
-          clickAfterHold,
-        )}
-        onPointerCancel={composeEventHandlers(
-          callerProps.onPointerCancel,
-          endHold,
-        )}
-        onClickCapture={composeEventHandlers(
-          callerProps.onClickCapture,
-          endHold,
         )}
         onClick={handleClick}
         onKeyDown={handleKeyDown}>
