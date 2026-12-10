@@ -7,8 +7,9 @@
  *   rule that displays every child of the trigger's row injected last
  * @output Real-engine proof that the layer's position marker takes no layout:
  *   under a normal and an important chip-style rule on every child, the app's
- *   display wins, the marker stays absolutely positioned and hidden, the item
- *   after the trigger sits one gap away, and a press on its start reaches it
+ *   display wins, the marker stays fixed and hidden, the item after the
+ *   trigger sits one gap away, a press on its start reaches it, and neither a
+ *   clipping nor a scrolling row makes the page wider
  * @position Run with `pnpm test:a11y-contract`. jsdom applies no rule inside
  *   a cascade layer and lays nothing out, so only a real engine can show the
  *   marker taking no space
@@ -100,11 +101,49 @@ for (const important of [false, true]) {
     // The app rule wins `display`; the marker stays out of flow, so the
     // engine blockifies `inline-flex` to `flex`.
     expect(display).toBe('flex');
-    expect(position).toBe('absolute');
+    expect(position).toBe('fixed');
     expect(visibility).toBe('hidden');
     expect(gap).toBe(GAP);
     // The marker's padded box sits over the next chip's start; a press there
     // reaches the chip.
     expect(nextTakesPress).toBe(true);
+  });
+}
+
+for (const overflow of ['hidden', 'auto']) {
+  test(`the layer marker adds no page overflow from an overflow: ${overflow} row`, async ({
+    page,
+  }) => {
+    await page.goto(
+      `${storybook.origin}/iframe.html?id=core-hovercard--default&viewMode=story`,
+      {waitUntil: 'load'},
+    );
+    await expect(
+      page.locator('#storybook-root template').first(),
+    ).toBeAttached();
+    const {withMarker, withoutMarker} = await page.evaluate(overflow => {
+      const marker = document.querySelector('#storybook-root template');
+      const row = marker?.parentElement;
+      if (marker == null || row == null) {
+        throw new Error('no layer marker');
+      }
+      row.setAttribute('data-marker-row', '');
+      row.style.overflow = overflow;
+      row.style.width = '120px';
+      row.style.whiteSpace = 'nowrap';
+      const filler = document.createElement('span');
+      filler.textContent = 'Wide content '.repeat(80);
+      row.prepend(filler);
+      const sheet = document.createElement('style');
+      sheet.textContent =
+        '[data-marker-row] > * { display: inline-flex; padding: 4px 8px; }';
+      document.head.append(sheet);
+      const scroller = document.scrollingElement ?? document.documentElement;
+      const withMarker = scroller.scrollWidth;
+      marker.remove();
+      const withoutMarker = scroller.scrollWidth;
+      return {withMarker, withoutMarker};
+    }, overflow);
+    expect(withMarker).toBe(withoutMarker);
   });
 }

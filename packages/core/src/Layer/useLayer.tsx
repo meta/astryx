@@ -305,16 +305,20 @@ const styles = stylex.create({
       `calc(${layerViewportInset.gutterBlockFallback})`,
     ),
   },
-  // The position marker takes no layout, paints nothing and takes no press,
-  // also when an app rule styles every child of its row, such as
-  // `.row > * { display: inline-flex; padding: 4px 8px }`. The app's rule
-  // still wins `display`, but an absolutely positioned, hidden box with no
-  // size takes no gap or inline space, draws nothing over its neighbours, and
-  // lets a press through. An app rule that also sets `position`,
-  // `visibility` or `pointer-events` on every child wins that property too.
+  // The position marker takes no layout, paints nothing, takes no press and
+  // adds no overflow, also when an app rule styles every child of its row,
+  // such as `.row > * { display: inline-flex; padding: 4px 8px }`. The app's
+  // rule still wins `display`, but a fixed, hidden box pinned to the
+  // viewport's start takes no gap or inline space, draws nothing over its
+  // neighbours, lets a press through, and never widens a clipping or
+  // scrolling row or the page. An app rule that also sets `position`, the
+  // insets, `visibility` or `pointer-events` on every child wins that
+  // property too.
   marker: {
     display: 'none',
-    position: 'absolute',
+    position: 'fixed',
+    insetInlineStart: 0,
+    insetBlockStart: 0,
     width: 0,
     height: 0,
     overflow: 'hidden',
