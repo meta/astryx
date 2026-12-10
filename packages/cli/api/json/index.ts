@@ -9,7 +9,9 @@
  * uses) plus the shared response contract: the envelope/error/suggestion base
  * (foundation/response/base), the error-code union (foundation/response/error-codes),
  * and the manifest types (clients/cli/lib/manifest). This keeps `./json` and
- * `./api` describing the same data from one source, with no drift.
+ * `./api` describing the same data from one source, with no drift. It also
+ * declares parseResponse, isError and assertResponse as values, so TypeScript
+ * callers can call the functions that parse.mjs implements.
  */
 
 export type * from '../component/component.type.mjs';
@@ -30,5 +32,10 @@ export type * from '../integration/validate-integration.type.mjs';
 export type * from '../integration/authoring-checks.type.mjs';
 export type * from '../integration/pack-check.type.mjs';
 export type * from '../../foundation/response/base';
+export {
+  assertResponse,
+  isError,
+  parseResponse,
+} from '../../foundation/response/base';
 export type * from '../../foundation/response/error-codes';
 export type * from '../../clients/cli/lib/manifest';
