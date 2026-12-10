@@ -3013,7 +3013,7 @@ test('with a mouse a drag that leaves the control and lets go below it commits t
   }
 });
 
-test('with a mouse or a pen under Reduce Motion, a drag’s release lands the selection at once, with no fade (design:reduced-motion DR3)', async ({
+test('with a mouse or a pen under Reduce Motion, a drag’s release cross-fades the selection, as under a finger (design:reduced-motion DR3)', async ({
   browser,
 }) => {
   const {context, page, group, centerOf, lensShown} =
@@ -3068,7 +3068,7 @@ test('with a mouse or a pen under Reduce Motion, a drag’s release lands the se
       'true',
     );
     await expect.poll(lensShown, {timeout: 3000}).toBe(false);
-    expect(await stopSampling()).toEqual([]);
+    expect((await stopSampling()).length).toBeGreaterThan(0);
     // A pen, where the engine has one: back from Table to Grid.
     const driver = await webInputDriver(page);
     if (driver.pens) {
@@ -3085,7 +3085,7 @@ test('with a mouse or a pen under Reduce Motion, a drag’s release lands the se
         'true',
       );
       await expect.poll(lensShown, {timeout: 3000}).toBe(false);
-      expect(await stopSampling()).toEqual([]);
+      expect((await stopSampling()).length).toBeGreaterThan(0);
     }
   } finally {
     await context.close();

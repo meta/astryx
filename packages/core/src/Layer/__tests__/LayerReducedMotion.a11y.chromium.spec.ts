@@ -185,7 +185,9 @@ for (const {name, story, trigger, layer} of cases) {
   });
 
   test.describe(`${name} under a mouse with Reduce Motion`, () => {
-    test('still appears at once', async ({page}) => {
+    test('fades in, opacity only, in 200 ms or less, as under a finger', async ({
+      page,
+    }) => {
       await page.emulateMedia({reducedMotion: 'reduce'});
       await page.goto(
         `${storybook.origin}/iframe.html?id=${story}&viewMode=story`,
@@ -196,7 +198,9 @@ for (const {name, story, trigger, layer} of cases) {
       ).toBe(false);
       await page.getByText(trigger, {exact: true}).hover();
       const entrance = await entranceOf(page, layer);
-      expect(entrance.name).toBe('none');
+      expect(entrance.properties).toEqual(['opacity']);
+      expect(entrance.duration).toBeGreaterThan(0);
+      expect(entrance.duration).toBeLessThanOrEqual(0.2);
     });
   });
 }

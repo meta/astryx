@@ -434,8 +434,7 @@ function defaultNow(): number {
  * Under Reduced Motion, a held lens still follows the pointer: that is direct
  * movement, not a transition. Nothing else chases, travels, lifts or scales.
  * The lens fades in at the new segment while ::after, painted with the old
- * surface, fades out in place. With a fine pointer under Reduce Motion, a change shows
- * through the theme's transition.
+ * surface, fades out in place, on every pointer.
  */
 export class SegmentedSelectionMotion {
   private track: HTMLElement | null = null;
@@ -612,12 +611,6 @@ export class SegmentedSelectionMotion {
       }
       return;
     }
-    if (!this.slidesChanges()) {
-      // A fine pointer under Reduce Motion: the theme's transition shows the
-      // change.
-      this.settle();
-      return;
-    }
     if (destination == null) {
       // Nothing is selected any more: no surface to carry.
       this.settle();
@@ -641,14 +634,6 @@ export class SegmentedSelectionMotion {
     const at = this.carry(destination, to_, from_, destination);
     // A programmatic or keyboard change: the whole box slides.
     this.settleLens(destination, {at});
-  }
-
-  /**
-   * Whether a change of value slides the lens. A fine pointer under Reduce
-   * Motion leaves the change to the theme's transition.
-   */
-  private slidesChanges(): boolean {
-    return this.isPresenting || this.animator.reducedMotion() === 'off';
   }
 
   /**
@@ -928,8 +913,7 @@ export class SegmentedSelectionMotion {
     // moves once it has run, on the box the destination has then. A held
     // lens settles there; a tap (or a drag that started elsewhere) slides
     // there from the selected segment.
-    // A fine pointer under Reduce Motion moves only a held lens.
-    if (isHeld || (selected != null && this.slidesChanges())) {
+    if (isHeld || selected != null) {
       this.pending = {
         destination,
         box,
@@ -1380,8 +1364,7 @@ export class SegmentedSelectionMotion {
 
   /**
    * The lens settles on `segment`, at its resting size. Under Reduced Motion
-   * a finger's release (`touchRelease`) cross-fades on any primary pointer. A
-   * mouse's or a pen's lands at once under a fine one.
+   * every release cross-fades, on every pointer.
    */
   private moveLensTo(
     segment: HTMLElement,

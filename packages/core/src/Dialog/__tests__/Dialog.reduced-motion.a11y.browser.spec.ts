@@ -6,8 +6,8 @@
  * @input Built Dialog and AlertDialog stories in Chromium and WebKit, with
  *   reduced motion emulated and a coarse (touch) or fine (mouse) pointer
  * @output Browser evidence for docs/design/reduced-motion.md: on a touch
- *   screen the dialog's entrance is an opacity-only cross-fade of 200 ms or
- *   less (DR1, DR2); with a mouse it appears at once (DR3)
+ *   screen and with a mouse the dialog's entrance is an opacity-only
+ *   cross-fade of 200 ms or less (DR1, DR2)
  * @position Cross-browser proof; jsdom computes no CSS animations.
  *
  * The checks are the record's Verification rows: the animations the browser
@@ -271,19 +271,21 @@ test.describe('with reduced motion on a touch screen (coarse pointer)', () => {
 
 test.describe('with reduced motion and a mouse (fine pointer)', () => {
   for (const dialogCase of cases) {
-    test(`${dialogCase.story}: the dialog appears at once, with no animated property (DR3)`, async ({
+    test(`${dialogCase.story}: the dialog fades in where it lands, opacity only, in 200 ms or less, as on a touch screen (DR3)`, async ({
       page,
     }) => {
       await page.emulateMedia({reducedMotion: 'reduce'});
       expect(
         await page.evaluate(() => matchMedia('(pointer: fine)').matches),
       ).toBe(true);
-      const {animations, firstFrameOpacity} = await openDialog(
-        page,
-        dialogCase,
-      );
-      expect(animations).toEqual([]);
-      expect(firstFrameOpacity).toBe(1);
+      const {animations} = await openDialog(page, dialogCase);
+      expect(animations.length).toBeGreaterThan(0);
+      for (const animation of animations) {
+        expect(animation.properties).toEqual(['opacity']);
+        expect(animation.delayMs + animation.durationMs).toBeLessThanOrEqual(
+          200,
+        );
+      }
     });
   }
 });

@@ -327,7 +327,7 @@ describe('the press reaches the surface the finger landed on', () => {
     expect(rows[0].hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
   });
 
-  it('ends a mouse press on a fine-pointer surface at once on release under Reduce Motion', () => {
+  it('fades a mouse press on a fine-pointer surface on release under Reduce Motion, as a finger’s', () => {
     ownBox(rows[0]);
     const matchMedia = window.matchMedia;
     window.matchMedia = (query: string) => ({
@@ -340,6 +340,8 @@ describe('the press reaches the surface the finger landed on', () => {
       press(rows[0], 'pointerdown', 10, 10, 'mouse');
       expect(rows[0].getAttribute(PRESSED_ATTRIBUTE)).toBe('on');
       press(rows[0], 'pointerup', 10, 10, 'mouse');
+      expect(rows[0].getAttribute(PRESSED_ATTRIBUTE)).toBe('fading');
+      vi.advanceTimersByTime(PRESS_FADE_MS * 4);
       expect(rows[0].hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
     } finally {
       window.matchMedia = matchMedia;

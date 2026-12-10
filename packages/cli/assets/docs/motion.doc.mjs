@@ -6,14 +6,13 @@ export const docs = {
   name: 'motion',
   title: 'Motion',
   category: 'foundations',
-  description:
-    'Duration and easing tokens for animations and transitions.',
+  description: 'Duration and easing tokens for animations and transitions.',
   tokenCategory: 'duration',
 
   sections: [
     {
       title: 'Overview',
-  category: 'foundations',
+      category: 'foundations',
       content: [
         {
           type: 'prose',
@@ -21,7 +20,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'At the same time, well-tuned motion gives an application a sense of craft and polish that users notice, even if they can\'t name it.',
+          text: "At the same time, well-tuned motion gives an application a sense of craft and polish that users notice, even if they can't name it.",
         },
         {
           type: 'prose',
@@ -31,7 +30,7 @@ export const docs = {
     },
     {
       title: 'Duration',
-  category: 'foundations',
+      category: 'foundations',
       content: [
         {
           type: 'prose',
@@ -46,7 +45,7 @@ export const docs = {
     },
     {
       title: 'Easing',
-  category: 'foundations',
+      category: 'foundations',
       content: [
         {
           type: 'prose',
@@ -61,7 +60,7 @@ export const docs = {
     },
     {
       title: 'Where Motion Helps',
-  category: 'foundations',
+      category: 'foundations',
       content: [
         {
           type: 'prose',
@@ -75,11 +74,11 @@ export const docs = {
     },
     {
       title: 'Where Motion Hurts',
-  category: 'foundations',
+      category: 'foundations',
       content: [
         {
           type: 'prose',
-          text: 'Table row hovers. List item highlights. Anything the user does dozens of times per minute. Adding perceptible duration to these interactions makes the interface feel like it\'s catching up to the cursor. Keep these fast enough that the user never notices a delay.',
+          text: "Table row hovers. List item highlights. Anything the user does dozens of times per minute. Adding perceptible duration to these interactions makes the interface feel like it's catching up to the cursor. Keep these fast enough that the user never notices a delay.",
         },
         {
           type: 'prose',
@@ -89,34 +88,34 @@ export const docs = {
     },
     {
       title: 'Movement Principles',
-  category: 'foundations',
+      category: 'foundations',
       content: [
         {
           type: 'list',
           style: 'unordered',
           items: [
-            'Not everything needs an animated exit. Elements the user is moving away from, such as tooltips, hover cards, and dropdown menus, can disappear instantly. The user has already shifted their attention. Animate the exit only when it helps orient the user, like a panel closing or a dialog dismissing to reveal what\'s underneath.',
+            "Not everything needs an animated exit. Elements the user is moving away from, such as tooltips, hover cards, and dropdown menus, can disappear instantly. The user has already shifted their attention. Animate the exit only when it helps orient the user, like a panel closing or a dialog dismissing to reveal what's underneath.",
             'When you do animate exit, match the entrance. A panel that slides in from the right should slide back out to the right.',
             'Direction should match the action. Navigating deeper into content should feel like moving forward. Going back should feel like returning. This keeps the user oriented in the structure of the application.',
-            'Contextual UI should feel connected to its trigger. A dropdown should expand from the button that opened it. A popover should appear near the element it describes. This doesn\'t apply to global UI like command palettes or toasts, which have their own fixed positions.',
+            "Contextual UI should feel connected to its trigger. A dropdown should expand from the button that opened it. A popover should appear near the element it describes. This doesn't apply to global UI like command palettes or toasts, which have their own fixed positions.",
           ],
         },
       ],
     },
     {
       title: 'Respecting User Preferences',
-  category: 'foundations',
+      category: 'foundations',
       content: [
         {
           type: 'prose',
-          text: 'Some users experience motion sensitivity; animation that feels polished to one person can cause discomfort for another. When the OS reduced-motion setting is on, Astryx components change at once under a mouse or trackpad, and under a finger they cross-fade instead of moving: opacity only, in 200 ms or less. A value that changes in place, such as a progress fill, takes its new value at once under any pointer. Do the same in your own animations with `@media (prefers-reduced-motion: reduce)`, adding `(pointer: coarse)` for the touch cross-fade.',
+          text: 'Some users experience motion sensitivity; animation that feels polished to one person can cause discomfort for another. When the OS reduced-motion setting is on, Astryx components cross-fade instead of moving, under every pointer: opacity only, in 200 ms or less. A value that changes in place, such as a progress fill, takes its new value at once. Do the same in your own animations with `@media (prefers-reduced-motion: reduce)`.',
         },
       ],
     },
     {
       id: 'usage',
       title: 'Animate with motion tokens',
-  category: 'foundations',
+      category: 'foundations',
       content: [
         {
           type: 'prose',
@@ -150,7 +149,7 @@ const styles = stylex.create({
       content: [
         {
           type: 'prose',
-          text: "The motion tokens are CSS custom properties, so plain CSS reads them with `var()`; for the Web Animations API, read a token's value with `getComputedStyle` first. Time an animation with a `--duration-*` token and ease it with an `--ease-*` token, so it follows the theme's motion. Under Reduce Motion, keep the change but drop the travel: nothing moves, scales or clips. With a mouse or trackpad the change happens at once; under a finger it cross-fades, opacity only, in 200 ms or less.",
+          text: "The motion tokens are CSS custom properties, so plain CSS reads them with `var()`; for the Web Animations API, read a token's value with `getComputedStyle` first. Time an animation with a `--duration-*` token and ease it with an `--ease-*` token, so it follows the theme's motion. Under Reduce Motion, keep the change but drop the travel: nothing moves, scales or clips. On every pointer it cross-fades, opacity only, in 200 ms or less.",
         },
         {
           type: 'code',
@@ -171,18 +170,10 @@ const styles = stylex.create({
 }
 
 @media (prefers-reduced-motion: reduce) {
-  /* No travel: the panel appears in its final place. */
+  /* No travel: a short cross-fade in the final place, both ways. */
   .panel,
   .panel[data-hidden] {
     transform: none;
-    transition: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) and (pointer: coarse) {
-  /* Under a finger, a short cross-fade instead, both ways. */
-  .panel,
-  .panel[data-hidden] {
     transition: opacity 200ms linear;
   }
 }`,
@@ -227,7 +218,7 @@ const styles = stylex.create({
     },
     {
       title: 'Best Practices',
-  category: 'foundations',
+      category: 'foundations',
       content: [
         {
           type: 'list',
@@ -242,9 +233,9 @@ const styles = stylex.create({
           type: 'list',
           style: 'dont',
           items: [
-            'Let hover states or high-frequency interactions feel like they\'re lagging behind the user.',
+            "Let hover states or high-frequency interactions feel like they're lagging behind the user.",
             'Let animation delay when a user can interact with new content. The transition should complete before (or not block) the next action.',
-            'Move elements in ways that contradict where they came from or where they\'re going.',
+            "Move elements in ways that contradict where they came from or where they're going.",
           ],
         },
       ],

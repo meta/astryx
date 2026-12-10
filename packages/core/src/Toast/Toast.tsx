@@ -99,12 +99,21 @@ const styles = stylex.create({
     lineHeight: typeScaleDefaults['--text-body-leading'],
     transform:
       'translateY(var(--_toast-swipe-y, 0px)) scale(var(--_toast-swipe-scale, 1))',
-    transitionProperty: 'opacity, transform',
+    // Under reduced motion the card does not slide: it fades in and out in
+    // place in 200 ms on easeInOut.
+    transitionProperty: {
+      default: 'opacity, transform',
+      '@media (prefers-reduced-motion: reduce)': 'opacity',
+    },
     transitionDuration: {
       default: `calc(${durationVars['--duration-fast']} * ${reducedMotionTransform.factor} + ${reducedMotionTransform.settle})`,
-      '@media (prefers-reduced-motion: reduce)': '0.01ms',
+      '@media (prefers-reduced-motion: reduce)': '200ms',
     },
-    transitionTimingFunction: easeVars['--ease-standard'],
+    transitionTimingFunction: {
+      default: easeVars['--ease-standard'],
+      '@media (prefers-reduced-motion: reduce)':
+        'cubic-bezier(0.42, 0, 0.58, 1)',
+    },
   },
   // A card enters from its edge only when it first renders. A move between
   // modal outlets renders it again, and it must not enter again.
@@ -150,7 +159,12 @@ const styles = stylex.create({
   },
   exiting: {
     opacity: 0,
-    transform: `translateY(var(--_toast-swipe-exit-y, var(--_toast-swipe-y, var(--_toast-slide-y, ${TOAST_EDGE_DRIFT})))) scale(var(--_toast-swipe-scale, 1))`,
+    // Under reduced motion the card fades where it is.
+    transform: {
+      default: `translateY(var(--_toast-swipe-exit-y, var(--_toast-swipe-y, var(--_toast-slide-y, ${TOAST_EDGE_DRIFT})))) scale(var(--_toast-swipe-scale, 1))`,
+      '@media (prefers-reduced-motion: reduce)':
+        'translateY(var(--_toast-swipe-y, 0px)) scale(var(--_toast-swipe-scale, 1))',
+    },
   },
   // The close button draws in the card's text color, the color the card's
   // body text inherits.

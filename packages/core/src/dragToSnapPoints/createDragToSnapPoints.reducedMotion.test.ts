@@ -148,21 +148,23 @@ describe('the release under Reduce Motion on a fine pointer (DR2, DR3)', () => {
   });
 
   it.each(['mouse', 'pen'] as const)(
-    'a %s drag\u2019s release lands at once',
+    'a %s drag\u2019s release cross-fades the same way',
     async pointerType => {
       const {element, onSettle} = drawer();
       release(element, 300, 0, pointerType);
-      expect(fades()).toBe(false);
-      await vi.advanceTimersByTimeAsync(0);
+      expect(fades()).toBe(true);
+      expect(travels()).toBe(false);
+      await vi.advanceTimersByTimeAsync(1000);
       expect(onSettle).toHaveBeenCalledWith(1);
     },
   );
 
-  it('settleTo lands at once', async () => {
+  it('settleTo cross-fades too', async () => {
     const {onSettle, snap} = drawer();
     snap.settleTo(2);
-    expect(fades()).toBe(false);
-    await vi.advanceTimersByTimeAsync(0);
+    expect(fades()).toBe(true);
+    expect(travels()).toBe(false);
+    await vi.advanceTimersByTimeAsync(1000);
     expect(onSettle).toHaveBeenCalledWith(2);
   });
 });

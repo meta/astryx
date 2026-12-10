@@ -2269,7 +2269,7 @@ test.describe('under a trackpad or a mouse wheel (a desktop context)', () => {
     expect(await page.evaluate(() => String(getSelection()))).toBe('');
   });
 
-  test('under Reduce Motion a trackpad’s release lands the row at once on a fine pointer, with no fade (design:reduced-motion DR3, spec:AST-094 FR43)', async ({
+  test('under Reduce Motion a trackpad’s release cross-fades the row on a fine pointer, as a finger’s does (design:reduced-motion DR2, spec:AST-094 FR43)', async ({
     page,
     browserName,
   }) => {
@@ -2282,13 +2282,8 @@ test.describe('under a trackpad or a mouse wheel (a desktop context)', () => {
       await driver.wheel({...at, dx: 8});
     }
     await expect.poll(async () => xOf(row)).toBeCloseTo(-openWidth, 0);
-    await waitForRest(row);
-    // No opacity animation on the row: the release landed at once.
-    expect(
-      await page.evaluate(
-        () => (window as unknown as {__swipeFades: Fade[]}).__swipeFades,
-      ),
-    ).toEqual([]);
+    // The release dips the row, opacity only, and lands it while transparent.
+    await expectCrossFadeSince(page, row, -openWidth, 0);
   });
 
   test('a mouse click on the content of a row a trackpad opened reaches the row, and the row stays open: only a touch tap closes it (spec:AST-057 FR7)', async ({

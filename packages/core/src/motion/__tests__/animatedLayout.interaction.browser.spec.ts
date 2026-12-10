@@ -3846,13 +3846,17 @@ test.describe('spec:AST-105 FR5 and FR4 under a fine pointer', () => {
     expect(await page.evaluate(() => window.motionOf('#a'))).toHaveLength(1);
   });
 
-  test('under Reduce Motion with a fine pointer the change is immediate (FR4)', async ({
+  test('under Reduce Motion with a fine pointer, both cross-fade with no travel, as under a finger (FR4)', async ({
     page,
   }) => {
     await page.emulateMedia({reducedMotion: 'reduce'});
     await open(page, PAGE);
     await change(page);
-    expect(await page.evaluate(() => window.motionOf('#grow'))).toEqual([]);
-    expect(await page.evaluate(() => window.motionOf('#a'))).toEqual([]);
+    for (const id of ['#grow', '#a']) {
+      const [motion] = await page.evaluate(s => window.motionOf(s), id);
+      expect(motion.first, id).toBeNull();
+      expect(motion.opacity, id).toBe('0');
+      expect(motion.duration, id).toBeLessThanOrEqual(200);
+    }
   });
 });

@@ -562,12 +562,18 @@ describe('SideNav rail motion (component:SideNav FR6, component:AppShell FR17)',
     expect(railWidth()).toBe(COLLAPSED);
   });
 
-  it('changes at once under Reduce Motion with a fine pointer (design:reduced-motion DR3)', async () => {
+  it('only cross-fades under Reduce Motion with a fine pointer too (design:reduced-motion DR3)', async () => {
     media['(prefers-reduced-motion: reduce)'] = true;
     render(<Shell />);
     await toggle();
-    expect(recorded).toEqual([]);
-    expect(copies()).toEqual([]);
+    expect(recorded.length).toBeGreaterThan(0);
+    for (const entry of recorded) {
+      for (const frame of entry.keyframes) {
+        expect(Object.keys(frame).filter(key => key !== 'offset')).toEqual([
+          'opacity',
+        ]);
+      }
+    }
   });
 
   it('only cross-fades under Reduce Motion with a coarse pointer (design:reduced-motion DR2)', async () => {
