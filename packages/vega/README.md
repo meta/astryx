@@ -41,6 +41,9 @@ the wrapper reads the active `<Theme>` from core to resolve tokens to concrete
 values. A canary pins both peers to its own build, so install them from the
 same `@canary` tag.
 
+`vega`, `vega-lite` and `vega-util` are peer dependencies too, so you choose
+their versions. The `logger` fields in `compileOptions` and `viewOptions` take `vega-util`'s `LoggerInterface`.
+
 > Canary builds follow `main`'s tip, published at most once an hour and on demand (`0.x.y-canary.g<sha>`). They can break between any two versions — pin an exact version if you need stability.
 
 ## Usage
