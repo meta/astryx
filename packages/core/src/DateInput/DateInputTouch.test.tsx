@@ -897,6 +897,31 @@ describe('DateInput — calendar surface', () => {
     });
   });
 
+  it('moves focus to the other month arrow when a narrowed max hides the focused one', () => {
+    withLayout(() => {
+      const ui = (max: ISODateString) => (
+        <Controlled initial="2026-03-21" max={max} />
+      );
+      const {rerender} = render(ui('2026-12-31'));
+      fireEvent.click(field());
+      const next = screen.getByRole('button', {name: 'Next month'});
+      fireEvent.click(next);
+      fireEvent.click(next);
+      fireEvent.click(next);
+      act(() => {
+        next.focus();
+      });
+      expect(next).toHaveFocus();
+
+      rerender(ui('2026-04-30'));
+
+      expect(screen.getByText('April 2026')).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', {name: 'Previous month'}),
+      ).toHaveFocus();
+    });
+  });
+
   it('opens on the selected month', () => {
     renderAndOpen();
     expect(pane('March 2026')).toBeInTheDocument();

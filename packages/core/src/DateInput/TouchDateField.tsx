@@ -139,6 +139,7 @@ import {
   createMonthModel,
   dateInMonth,
 } from './monthGeometry';
+import {useBrowsedMonth} from './useBrowsedMonth';
 import {dateInputTouchSizes, dateInputTouchGeometry} from './tokens.stylex';
 import {
   registerEnglishFallback,
@@ -755,27 +756,13 @@ export function TouchDateField({
       ? monthModel.indexOf(plainDateFromISO(max))
       : anchorMonthIndex + DEFAULT_MONTH_REACH;
 
-  // Set once the person moves the month; until then the opening month.
-  const [chosenMonthIndex, setMonthIndex] = useState<number | null>(() =>
-    anchoredMonthIndex == null
-      ? null
-      : clampIndex(anchoredMonthIndex, minMonthIndex, maxMonthIndex),
+  // The opening month until the person moves it, kept in range.
+  const [monthIndex, setMonthIndex] = useBrowsedMonth(
+    anchoredMonthIndex,
+    anchorMonthIndex,
+    minMonthIndex,
+    maxMonthIndex,
   );
-  // min/max can narrow underneath the mounted sheet. Keep the visible month in
-  // range during render, so no commit shows an out-of-range month; the month
-  // scroller is keyed on the range and remounts at the clamped month.
-  const clampedChosenMonthIndex =
-    chosenMonthIndex == null
-      ? null
-      : clampIndex(chosenMonthIndex, minMonthIndex, maxMonthIndex);
-  // Object.is: a NaN index would otherwise never compare equal and re-render
-  // forever.
-  if (!Object.is(clampedChosenMonthIndex, chosenMonthIndex)) {
-    setMonthIndex(clampedChosenMonthIndex);
-  }
-  const monthIndex =
-    clampedChosenMonthIndex ??
-    clampIndex(anchorMonthIndex, minMonthIndex, maxMonthIndex);
 
   const weekdayHeaders = useMemo(
     () => getWeekdayHeaders(locale, weekStartsOn),
@@ -906,6 +893,7 @@ export function TouchDateField({
     monthIndex,
     minMonthIndex,
     maxMonthIndex,
+    setMonthIndex,
   ]);
 
   // Selection commits on the tap and leaves the sheet up, so a mistake can be
@@ -943,7 +931,7 @@ export function TouchDateField({
       setMonthIndex(target);
       scrollerHandleRef.current?.scrollToMonth(target, 'smooth');
     },
-    [monthIndex, minMonthIndex, maxMonthIndex],
+    [monthIndex, minMonthIndex, maxMonthIndex, setMonthIndex],
   );
 
   // An arrow at the range end hides, and a hidden element loses focus. So
@@ -983,6 +971,41 @@ export function TouchDateField({
     [minMonthIndex, maxMonthIndex],
   );
 
+  // A range that narrows under the open sheet can hide the focused arrow with
+  // no move of the person's. As in moveMonth, focus then moves to the other
+  // arrow, or to the month-and-year button when both hide. The arrows'
+  // container takes a new ref callback when an arrow shows or hides, so this
+  // runs in the commit that hides it, before the browser blurs it.
+  const keepArrowFocus = useCallback(
+    (arrows: HTMLElement | null) => {
+      if (arrows == null) {
+        return;
+      }
+      const previousArrow = previousArrowRef.current;
+      const nextArrow = nextArrowRef.current;
+      const onPrevious = canStepBack ? null : noteFocusWithin(previousArrow);
+      const onNext = canStepForward ? null : noteFocusWithin(nextArrow);
+      const left = onPrevious ?? onNext;
+      if (left == null) {
+        return;
+      }
+      const otherArrow =
+        onPrevious != null
+          ? canStepForward
+            ? nextArrow
+            : null
+          : canStepBack
+            ? previousArrow
+            : null;
+      moveFocusLeftBehind(
+        left,
+        otherArrow ?? monthYearButtonRef.current,
+        left.container,
+      );
+    },
+    [canStepBack, canStepForward],
+  );
+
   const stepMonthFromArrow = useCallback(
     (delta: -1 | 1) => {
       const target = clampIndex(
@@ -1018,7 +1041,16 @@ export function TouchDateField({
         fireChange(plainDateToISO(moved));
       }
     },
-    [isTouch, selectedDate, monthModel, min, max, isDateDisabled, fireChange],
+    [
+      isTouch,
+      selectedDate,
+      monthModel,
+      min,
+      max,
+      isDateDisabled,
+      fireChange,
+      setMonthIndex,
+    ],
   );
 
   /**
@@ -1047,7 +1079,7 @@ export function TouchDateField({
       // A swipe to the range end hides an arrow, as a press does.
       moveMonth(next, () => setMonthIndex(next));
     },
-    [isWheelOpen, moveMonth],
+    [isWheelOpen, moveMonth, setMonthIndex],
   );
 
   /**
@@ -1151,6 +1183,7 @@ export function TouchDateField({
             month, which sits on the right when the inline axis runs that way,
             and the panes mirror with it. */}
         <span
+          ref={keepArrowFocus}
           data-arrows="months"
           // `inert` as well as the hidden styling: the fade keeps them
           // `visible` until it finishes, and a control that is on its way out
