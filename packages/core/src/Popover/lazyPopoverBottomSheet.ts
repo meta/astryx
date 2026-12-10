@@ -49,7 +49,6 @@ export function PopoverBottomSheet(
   return createElement(
     LazySurfaceBoundary,
     {
-      component: 'Popover',
       resetKey: props.isOpen,
       onLoadFailure: () => {
         if (props.isOpen) {

@@ -687,7 +687,6 @@ export function Timestamp({
       </Text>
       {showTooltip && (
         <LazySurfaceBoundary
-          component="Timestamp"
           resetKey={!isCardUnavailable}
           onLoadFailure={() => setIsCardUnavailable(true)}>
           <LazyTimestampHoverCard

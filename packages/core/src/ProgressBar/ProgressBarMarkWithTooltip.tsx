@@ -36,7 +36,6 @@ export function ProgressBarMarkWithTooltip({
   );
   return (
     <LazySurfaceBoundary
-      component="ProgressBar"
       fallback={markEl}
       resetKey={!isTooltipUnavailable}
       onLoadFailure={() => setIsTooltipUnavailable(true)}>

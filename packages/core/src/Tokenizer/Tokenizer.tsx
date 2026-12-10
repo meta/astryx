@@ -805,7 +805,6 @@ function TokenizerSheetHost<T extends SearchableItem>({
   >;
   return (
     <LazySurfaceBoundary
-      component="Tokenizer"
       resetKey={props.isOpen}
       onLoadFailure={() => {
         props.onOpenChange(false);

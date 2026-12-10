@@ -327,7 +327,6 @@ function PowerSearchSheetHost({
   }
   return (
     <LazySurfaceBoundary
-      component="PowerSearch"
       resetKey={props.isOpen}
       onLoadFailure={() => {
         props.onOpenChange(false);

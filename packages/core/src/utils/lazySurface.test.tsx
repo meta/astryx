@@ -65,7 +65,7 @@ describe('LazySurfaceBoundary', () => {
     render(
       <main>
         <p>Sibling</p>
-        <LazySurfaceBoundary component="Example" fallback={<span>Plain</span>}>
+        <LazySurfaceBoundary fallback={<span>Plain</span>}>
           <Lazy label="Loaded" />
         </LazySurfaceBoundary>
       </main>,
@@ -89,7 +89,6 @@ describe('LazySurfaceBoundary', () => {
     const onOpenChange = vi.fn<(isOpen: boolean) => void>();
     const tree = (isOpen: boolean) => (
       <LazySurfaceBoundary
-        component="Example"
         resetKey={isOpen}
         onLoadFailure={() => onOpenChange(false)}>
         <Lazy label="Loaded" />
@@ -118,14 +117,14 @@ describe('LazySurfaceBoundary', () => {
       .mockResolvedValue({default: Surface});
     const Lazy = lazySurface(load);
     const first = render(
-      <LazySurfaceBoundary component="Example">
+      <LazySurfaceBoundary>
         <Lazy label="Loaded" />
       </LazySurfaceBoundary>,
     );
     await flush();
     first.unmount();
     render(
-      <LazySurfaceBoundary component="Example">
+      <LazySurfaceBoundary>
         <Lazy label="Loaded" />
       </LazySurfaceBoundary>,
     );
@@ -155,7 +154,7 @@ describe('LazySurfaceBoundary', () => {
     const Lazy = lazySurface(async () => ({default: Broken}));
     render(
       <Outer>
-        <LazySurfaceBoundary component="Example">
+        <LazySurfaceBoundary>
           <Lazy />
         </LazySurfaceBoundary>
       </Outer>,

@@ -21,6 +21,10 @@ import {
 } from 'react';
 import {warnOnce} from './devWarning';
 
+// Bundlers replace this value at build time. The declaration lets a product
+// without Node's types type-check this file.
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
+
 // Each failed import of a `lazySurface`, with the function that lets it load
 // again. Only these errors are caught; an error while the surface renders is not.
 const retries = new WeakMap<object, () => void>();
@@ -46,8 +50,6 @@ export function lazySurface<T extends ComponentType<never>>(
 }
 
 interface LazySurfaceBoundaryProps {
-  /** The component the development warning names. */
-  component: string;
   /** Shows while the surface loads and after its import fails. */
   fallback?: ReactNode;
   /**
@@ -80,10 +82,11 @@ export class LazySurfaceBoundary extends Component<
     if (retry) {
       retry();
       if (process.env.NODE_ENV !== 'production') {
+        const detail = error instanceof Error ? error.message : String(error);
         warnOnce(
-          `lazy-surface:${this.props.component}`,
-          this.props.component,
-          'Part of this component did not load, so it is not shown.',
+          `lazy-surface:${detail}`,
+          'LazySurfaceBoundary',
+          `Part of a component did not load, so it is not shown: ${detail}`,
         );
       }
       this.props.onLoadFailure?.();

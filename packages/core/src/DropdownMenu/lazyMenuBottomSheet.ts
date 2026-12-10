@@ -113,7 +113,6 @@ function renderSheet(
   return createElement(
     LazySurfaceBoundary,
     {
-      component: 'MenuBottomSheet',
       resetKey: props.isOpen,
       onLoadFailure: () => {
         if (props.isOpen) {
@@ -152,7 +151,7 @@ export function MenuBottomSheetActionList(
   }
   return createElement(
     LazySurfaceBoundary,
-    {component: 'MenuBottomSheet'},
+    {},
     createElement(LoadedActionList ?? LazyMenuBottomSheetActionList, props),
   );
 }

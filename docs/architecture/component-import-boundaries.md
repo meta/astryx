@@ -276,6 +276,13 @@ one pending load per module, caches a success, and resets after a failure.
   engineering owner accepts its cost, 2026-12-07 (`component:BottomSheet`
   DEC-5).
 
+  Named entry: the lazy-surface boundary (`utils/lazySurface`), which keeps
+  the page mounted when a surface that loads through `React.lazy` fails to
+  import (INV6), costs under 0.35 KB gzip on the table page. The table page
+  reaches it only through the `Table/tableContextMenu` → `ContextMenu`
+  allowlist row (INV1). It stays within the allowance on the menu page. An
+  engineering owner accepts its cost over the allowance (DEC-7).
+
 - **INV11 — Core adds no deferred load.** Outside INV1's list, a Core
   module reaches every module it uses through a static import. Core has no
   `import()`, `React.lazy`, or shared module-loader call outside that list.
@@ -601,6 +608,27 @@ surface does (INV2–INV6). The list grows only by an owner decision recorded
 in DEC-6. Rejected: loading the sheet with the field, which adds its months,
 its list windows, and BottomSheet's touch runtime to the first load of every
 page that renders the field.
+
+### DEC-7 — The lazy-surface boundary's cost on the table page
+
+**Reference:** `architecture:component-import-boundaries/DEC-7`
+**Decider:** `PLACEHOLDER-OWNER`, `PLACEHOLDER-DATE`
+
+> "PLACEHOLDER: the owner's exact words" — Owner decision, PLACEHOLDER-DATE
+
+A surface that loads through `React.lazy` throws its failed import while React
+renders. Without a boundary, the error reaches the root, and React unmounts
+the whole app, against INV6. `utils/lazySurface` puts an error boundary around
+each such surface. The boundary shows the surface's fallback, closes an open
+sheet, and lets the next intent import again. It costs 0.33 KB gzip on the
+table page, 26 B over INV10's allowance, and 0.30 KB on the menu page, within
+it. The table page reaches it only through the `Table/tableContextMenu` →
+`ContextMenu` allowlist row (INV1); without that crossing, the table page pays
+nothing for it. The cost belongs to surfaces that load through `React.lazy`; a
+surface that loads through the shared module loader needs no boundary.
+Rejected: dropping INV6 behavior (the sheet close, the browser's own menu
+after a failed ContextMenu sheet, or the retry on the next intent) to fit the
+allowance.
 
 ## Open questions
 

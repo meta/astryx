@@ -1163,7 +1163,7 @@ export function Item({
           nothing; at rest a panel shows nothing. */}
       {swipeAttachment?.layer}
       {hasDeprecatedSwipe && (
-        <LazySurfaceBoundary component="Item">
+        <LazySurfaceBoundary>
           <DeprecatedSwipeLayer
             onBridge={setSwipeBridge}
             leading={deprecatedLeading}
