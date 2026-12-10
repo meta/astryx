@@ -34,3 +34,12 @@ The captures use the compiled implementation that precedes later specification-o
 - [all-after-light.png](all-after-light.png)
 - [all-before-dark.png](all-before-dark.png)
 - [all-after-dark.png](all-after-dark.png)
+
+## Checked-in contextual-border regression
+
+The final Field story is verified by four Chromium tests in light and dark mode. It covers visible, hidden, empty, whitespace-only, and group labels; horizontal layout; nested fields and themes; a per-control fallback; real TextInput, Selector, and Tokenizer shells; label updates; disabled fallback; and preserved focus/status paint. The screenshots below are from the final checked-in fixture, not handwritten replacement styles. The original implementation colors and geometry are unchanged by this test-and-record correction.
+
+Three deliberate mutations of copies of the compiled CSS each fail the expected painted-border assertion: removing shell cue consumption, removing the nested reset, and allowing hidden/group cue borrowing. These checks prove the regression tests observe the relevant paint; they do not establish universal contextual accessibility. The boxed popup-search reset is not in this fixture and retains its separate earlier audit evidence.
+
+- [field-borders-light.png](field-borders-light.png)
+- [field-borders-dark.png](field-borders-dark.png)
