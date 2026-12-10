@@ -406,50 +406,11 @@ function rectD(
     }
     return d + 'Z';
   }
-  let d = 'M' + pt(corners[0][0]);
-  for (const n of [3, 2, 1, 0]) {
+  let d = 'M' + pt(corners[0][1]) + arc(corners[0][0]);
+  for (const n of [3, 2, 1]) {
     d += 'L' + pt(corners[n][1]) + arc(corners[n][0]);
   }
-  return d + 'Z';
-}
-
-/**
- * A copy of a layer with each keyframe time in composition time. A layer
- * keyframe at layer time `t` plays at `st + t * sr`.
- */
-function retimeLayer(layer: LottieLayer): LottieLayer {
-  const start = Number(layer.st) || 0;
-  const stretch = layer.sr === undefined ? 1 : Number(layer.sr);
-  if (start === 0 && stretch === 1) {
-    return layer;
-  }
-  const retime = (value: unknown): unknown => {
-    if (Array.isArray(value)) {
-      return value.map(retime);
-    }
-    if (!isRecord(value)) {
-      return value;
-    }
-    const out: Record<string, unknown> = {};
-    for (const key of Object.keys(value)) {
-      out[key] = retime(value[key]);
-    }
-    if (isAnim(value as LottieProp)) {
-      out.k = (value.k as LottieKeyframe[]).map(kf =>
-        isRecord(kf) && typeof kf.t === 'number'
-          ? {...(retime(kf) as LottieKeyframe), t: start + kf.t * stretch}
-          : kf,
-      );
-    }
-    return out;
-  };
-  return {
-    ...layer,
-    ks: layer.ks ? (retime(layer.ks) as LottieTransform) : layer.ks,
-    shapes: layer.shapes
-      ? (retime(layer.shapes) as LottieShape[])
-      : layer.shapes,
-  };
+  return d + 'L' + pt(corners[0][1]) + 'Z';
 }
 
 /**
@@ -1176,9 +1137,8 @@ export function compile(
     return out + '</g>';
   }
 
-  // Keyframe times of a layer are in its own time. Move them to the
-  // composition's time: start time plus layer time times the stretch.
-  const timed = (json.layers || []).map(retimeLayer);
+  // Lottie stores layer keyframes in composition time.
+  const timed = json.layers || [];
   // Lottie lists the top layer first.
   const layers = timed.slice().reverse();
   const byInd = new Map<number, LottieLayer>();
