@@ -15,7 +15,9 @@ export const docs = {
   examples: [
     {
       label: 'Let useTableSortableState sort the rows',
-      code: `interface User extends Record<string, unknown> {
+      code: `import type {TableColumn} from '@astryxdesign/core/Table';
+
+interface User extends Record<string, unknown> {
   id: string;
   name: string;
   age: number;
@@ -35,7 +37,14 @@ const sortPlugin = useTableSortable<User>(sortConfig);
     },
     {
       label: 'Sort the rows yourself from the sort state',
-      code: `// User and columns as in the example above.
+      code: `import type {TableSortState} from '@astryxdesign/core/Table';
+
+// columns as in the example above.
+interface User extends Record<string, unknown> {
+  id: string;
+  name: string;
+  age: number;
+}
 const [sort, setSort] = useState<TableSortState>([{sortKey: 'name', direction: 'ascending'}]);
 // Pass the row type: TypeScript cannot infer it from the config.
 const sortPlugin = useTableSortable<User>({sort, onSortChange: setSort});
@@ -56,7 +65,9 @@ const sortedUsers = useMemo(() => {
     },
     {
       label: 'Custom order: a status rank and a tags array',
-      code: `interface Task extends Record<string, unknown> {
+      code: `import type {TableColumn} from '@astryxdesign/core/Table';
+
+interface Task extends Record<string, unknown> {
   id: string;
   title: string;
   status: 'blocked' | 'active' | 'done';

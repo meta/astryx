@@ -209,7 +209,13 @@ const plugins = [
   createMarkdownHeadingLinks({headingIdPrefix: markdownRootId}),
 ];
 
-function MarkdownOutline({markdown, isStreaming}) {
+function MarkdownOutline({
+  markdown,
+  isStreaming,
+}: {
+  markdown: string;
+  isStreaming: boolean;
+}) {
   // Pass the same plugin entry and finality to Markdown and Outline. Nested
   // headings consume the shared depth-first sequence, while Outline continues
   // to return root headings only.
@@ -256,7 +262,7 @@ import {useState} from 'react';
 import {Outline} from '@astryxdesign/core/Outline';
 
 function FlashOnArrival() {
-  const [flashId, setFlashId] = useState(null);
+  const [flashId, setFlashId] = useState<string | null>(null);
 
   // onNavigateEnd fires once the smooth scroll settles - and once per
   // onNavigateStart even if the user scrolls away mid-jump, so this never

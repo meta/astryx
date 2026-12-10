@@ -159,7 +159,7 @@
         "score": "<text>",
         "reason": "<text>",
         "description": "<text>",
-        "import": "@astryxdesign/core/hooks",
+        "import": "@astryxdesign/core/Dialog",
         "command": "astryx hook useImperativeDialog",
         "mentions": []
       },
