@@ -273,6 +273,12 @@ export const docs = {
       description: 'Callback when the dropdown opens or closes.',
     },
     {
+      name: 'onKeyDown',
+      type: '(e: KeyboardEvent<HTMLElement>) => void',
+      description:
+        "Key handler. Runs after the built-in key handling, so it sees every key but cannot cancel navigation or selection. It receives keys from the input and from the field's other controls, such as the clear button.",
+    },
+    {
       name: 'menu',
       type: 'BaseTypeaheadMenu',
       description:

@@ -254,29 +254,49 @@ describe('duration-balanced Node legs', () => {
   });
 
   it('starts a file with a leg of its own last in its leg, after the light files', async () => {
-    const spec = file => ({
-      project: {
-        name: 'node',
-        config: {sequence: {groupOrder: 0}, isolate: true},
-      },
-      moduleId: path.join(ROOT, file),
-    });
-    const own =
-      'packages/cli/api/theme-edit/theme-edit-border-added-size.test.mjs';
-    expect(takesOwnNodeLeg(own)).toBe(true);
-    const light = slowest.filter(file => !drawsInRealChrome(file)).slice(-4);
-    const sequencer = new DurationShardSequencer({
-      config: {root: ROOT, shard: {index: 1, count: 1}},
-      cache: {
-        getFileTestResults: () => undefined,
-        getFileStats: () => undefined,
-      },
-    });
-    const order = (await sequencer.sort([own, ...light].map(spec))).map(item =>
-      path.relative(ROOT, item.moduleId),
-    );
-    expect(order).toHaveLength(5);
-    expect(order[order.length - 1]).toBe(own);
+    // The sequencer reads a file's mark from the repository root, so the
+    // fixture files sit in a folder there that git ignores.
+    const scratch = path.join(ROOT, 'node_modules', '.cache');
+    fs.mkdirSync(scratch, {recursive: true});
+    const dir = fs.mkdtempSync(path.join(scratch, 'sequencer-own-leg-'));
+    // Built in two pieces, so this file's own source does not read as one
+    // that draws in a real Chrome.
+    const draws = 'realRenders' + '(true);\n';
+    const at = name => path.relative(ROOT, path.join(dir, name));
+    const own = at('own.test.mjs');
+    const light = ['a', 'b', 'c', 'd'].map(name => at(`${name}.test.mjs`));
+    try {
+      fs.writeFileSync(path.join(ROOT, own), `// node-leg: own\n${draws}`);
+      for (const file of light)
+        fs.writeFileSync(path.join(ROOT, file), 'it();\n');
+      expect(takesOwnNodeLeg(own)).toBe(true);
+      const spec = file => ({
+        project: {
+          name: 'node',
+          config: {sequence: {groupOrder: 0}, isolate: true},
+        },
+        moduleId: path.join(ROOT, file),
+      });
+      const sequencer = new DurationShardSequencer({
+        config: {root: ROOT, shard: {index: 1, count: 1}},
+        cache: {
+          getFileTestResults: () => undefined,
+          getFileStats: () => undefined,
+        },
+      });
+      for (const first of [
+        [own, ...light],
+        [...light, own],
+      ]) {
+        const order = (await sequencer.sort(first.map(spec))).map(item =>
+          path.relative(ROOT, item.moduleId),
+        );
+        expect(order).toHaveLength(5);
+        expect(order[order.length - 1]).toBe(own);
+      }
+    } finally {
+      fs.rmSync(dir, {recursive: true, force: true});
+    }
   });
 
   it('is the sequencer every Vitest run uses', () => {

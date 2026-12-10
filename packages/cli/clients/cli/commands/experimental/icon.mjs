@@ -59,6 +59,7 @@ import {doc as iconNewDefinitionFn} from '../../../../api/icon/iconNewDefinition
 import {NO_RESULT_SET} from '../../../../foundation/debug/index.mjs';
 import {templateMeaningsLine} from '../../../../foundation/text/template-meanings-line.mjs';
 import {defaultVariantText} from '../../../../foundation/text/default-variant.mjs';
+import {limitArg} from '../../lib/limit-arg.mjs';
 
 /**
  * The lowest search score of a whole-word match: an exact name or meaning
@@ -305,7 +306,7 @@ export function registerExperimentalIcon(group, program) {
               : {}),
             ...(look
               ? {
-                  look: `no ${look.asked} variant; draws ${look.used ?? 'its own export'}`,
+                  look: `no ${look.asked} look; draws ${look.used ?? 'its one look'}`,
                 }
               : {}),
             ...(variants.length > 0
@@ -447,8 +448,7 @@ export function registerExperimentalIcon(group, program) {
       /** @type {{list?: boolean, set?: string, limit?: string, allIcons?: boolean, definitions?: boolean}} */ options,
     ) => {
       const query = Array.isArray(words) ? words.join(' ') : words;
-      // Number(), not parseInt(): the API refuses `1.5` and `5abc`.
-      const limit = options.limit != null ? Number(options.limit) : undefined;
+      const limit = options.limit != null ? limitArg(options.limit) : undefined;
 
       /** @type {Awaited<ReturnType<typeof iconApi>>} */
       let result;
@@ -602,14 +602,14 @@ export function registerExperimentalIcon(group, program) {
               ? [
                   text(
                     variantChanged
-                      ? `[ok] experimental.iconVariant is now "${data.variant}"${data.previousVariant ? ` (it was "${data.previousVariant}")` : ''}: every icon draws its ${data.variant} variant where its set has one.`
+                      ? `[ok] experimental.iconVariant is now "${data.variant}"${data.previousVariant ? ` (it was "${data.previousVariant}")` : ''}: every icon draws its ${data.variant} look where its set has one.`
                       : `[ok] experimental.iconVariant already names "${data.variant}".`,
                   ),
                 ]
               : data.previousVariant
                 ? [
                     text(
-                      `[ok] Removed experimental.iconVariant (it was "${data.previousVariant}"): each set draws its default variant.`,
+                      `[ok] Removed experimental.iconVariant (it was "${data.previousVariant}"): each set draws its default look.`,
                     ),
                   ]
                 : []),
@@ -618,14 +618,14 @@ export function registerExperimentalIcon(group, program) {
               .map(look =>
                 text(
                   look.variant
-                    ? `[note] ${look.set} declares no "${data.variant}" variant: its icons draw its default variant, ${look.variant}.`
-                    : `[note] ${look.set} declares no variants, so its icons draw as they are.`,
+                    ? `[note] ${look.set} declares no "${data.variant}" variant: its icons draw its default look, ${look.variant}.`
+                    : `[note] ${look.set} declares no variants: its icons draw its one look.`,
                 ),
               ),
             ...(data.themeMap
               ? [
                   text(
-                    `A theme draws the built-in icons in this variant with \`icons: ${data.themeMap.export}\` (import {${data.themeMap.export}} from '${data.themeMap.module}').`,
+                    `A theme draws the built-in icons in this look with \`icons: ${data.themeMap.export}\` (import {${data.themeMap.export}} from '${data.themeMap.module}').`,
                   ),
                 ]
               : []),
@@ -774,7 +774,7 @@ export function registerExperimentalIcon(group, program) {
               ...(variant
                 ? [
                     text(
-                      `The set already has this glyph in another variant. Add this one as its variant: ${formatCliCommand(variant)}`,
+                      `The set already has this glyph in another look. Add this one as its variant: ${formatCliCommand(variant)}`,
                     ),
                   ]
                 : []),

@@ -9,7 +9,8 @@
  * Categorical colors follow a pastel-on-dark pattern (light backgrounds
  * with dark text) — same in any system color preference.
  *
- * Uses Manufacturing Consent for headings and Fustat for body text.
+ * Uses Fustat for headings and body text, and Manufacturing Consent for
+ * display sizes.
  */
 
 import {defineTheme, defineSyntaxTheme} from '@astryxdesign/core/theme';
@@ -273,6 +274,7 @@ export const gothicTheme = defineTheme({
 
     '--color-border': withAlpha(neutral.dark[95], '1a'),
     '--color-border-emphasized': neutral.dark[40],
+    '--color-border-control': neutral.dark[55],
 
     '--color-skeleton': neutral.dark[40],
     '--color-shadow': withAlpha(neutral.dark[0], '4d'),

@@ -37,6 +37,7 @@ import {LayerContentBoundary} from './layerScopedContext';
 import {layerClickBoundary} from './layerClickBoundary';
 import {addAnchorName, readAnchorNames, removeAnchorName} from './anchorName';
 import {
+  afterPressEnd,
   afterRelease,
   claimContextMenuPress,
   currentGesture,
@@ -135,9 +136,14 @@ const styles = stylex.create({
     // Override browser default [popover] background (canvas color)
     backgroundColor: 'transparent',
   },
-  // Fixed positioning mode
+  // The coordinates are physical viewport coordinates. The browser's popover
+  // style sets every inset to 0. Then a right-to-left page ignores `left`. A
+  // vertical writing mode centers the box. Release all four physical insets.
+  // StyleX compiles `insetBlockStart` and `insetBlockEnd` to `top` and
+  // `bottom`, so logical longhands miss `right` in a vertical writing mode.
   fixed: {
     position: 'fixed',
+    inset: 'auto',
   },
   // Margins on the placement axis: the anchor clearance on the edge facing
   // the anchor, the viewport gutter on the far edge (spec:AST-059 FR1, FR6).
@@ -2353,14 +2359,30 @@ function useLayerImplementation(
     if (currentGestureHasClicked()) {
       return;
     }
-    dismissedByGestureRef.current = currentGesture();
+    const gesture = currentGesture();
+    dismissedByGestureRef.current = gesture;
     dismissedTriggerRef.current = triggerRef.current;
     const view = doc.defaultView;
     let forgetTimer: number | null = null;
+    // A dismissing press that composes no click (a cancelled touch, a touch
+    // that travels too far for a tap) never reaches scheduleForget. So its
+    // end forgets the dismissal. Any other release keeps it until its click,
+    // which can come later than the next task.
+    const forgetWithoutClick = () => {
+      if (
+        forgetDismissalRef.current === forget &&
+        currentGesture() === gesture &&
+        !currentGestureHasClicked()
+      ) {
+        forget();
+      }
+    };
+    let stopPressEnd = () => {};
     const forget = () => {
       dismissedByGestureRef.current = null;
       dismissedTriggerRef.current = null;
       doc.removeEventListener('click', scheduleForget, true);
+      stopPressEnd();
       if (forgetTimer !== null) {
         view?.clearTimeout(forgetTimer);
         forgetTimer = null;
@@ -2385,6 +2407,14 @@ function useLayerImplementation(
     };
     doc.addEventListener('click', scheduleForget, true);
     forgetDismissalRef.current = forget;
+    // A dismissal after the press ended, with its click not yet come (the
+    // engines that close before the click), stays until that click, unless
+    // the release brings none.
+    stopPressEnd = afterPressEnd(bringsNoClick => {
+      if (bringsNoClick) {
+        forgetWithoutClick();
+      }
+    });
   }, []);
   // A press outside is absorbed as the browser's own light dismiss is: the
   // click of that press must not reopen the layer it closed.

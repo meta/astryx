@@ -11,6 +11,7 @@
 import {describe, it, expect, vi} from 'vitest';
 import {render, screen, fireEvent} from '@testing-library/react';
 import {SelectableCard} from './SelectableCard';
+import {SelectableCardGroup} from '../SelectableCardGroup/SelectableCardGroup';
 import {getForcedColorsRules} from '../__tests__/forcedColors';
 import {
   afterPaintsPress,
@@ -364,5 +365,104 @@ describe('SelectableCard forced colors (FR3)', () => {
     const css = getForcedColorsRules();
     expect(css).toMatch(/::after\s*\{[^}]*border-color: highlight/);
     expect(css).toMatch(/::after\s*\{[^}]*border-width: 2px/);
+  });
+});
+
+describe("SelectableCard — a form control's label inside the card", () => {
+  it('toggles the control and does not change the selection', () => {
+    const onChange = vi.fn();
+    render(
+      <SelectableCard label="Plan" isSelected={false} onChange={onChange}>
+        <label>
+          <input type="checkbox" /> Auto-renew
+        </label>
+      </SelectableCard>,
+    );
+    fireEvent.click(screen.getByText('Auto-renew'));
+    expect(screen.getByRole('checkbox', {name: 'Auto-renew'})).toBeChecked();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('nested content (FR9)', () => {
+  function Controls({name}: {name: string}) {
+    return (
+      <>
+        <button type="button">{`${name} details`}</button>
+        <a href="#terms">{`${name} terms`}</a>
+        <input aria-label={`${name} note`} />
+        <input type="checkbox" aria-label={`${name} gift`} />
+        <div
+          contentEditable
+          suppressContentEditableWarning
+          role="textbox"
+          aria-label={`${name} message`}>
+          Message
+        </div>
+      </>
+    );
+  }
+
+  function Cards({
+    onStandalone,
+    onGroup,
+  }: {
+    onStandalone: (isSelected: boolean) => void;
+    onGroup: (value: string | null) => void;
+  }) {
+    return (
+      <>
+        <SelectableCard
+          label="Standalone"
+          isSelected={false}
+          onChange={onStandalone}>
+          <Controls name="Standalone" />
+        </SelectableCard>
+        <SelectableCardGroup label="Plan" value="basic" onChange={onGroup}>
+          <SelectableCard value="basic" label="Basic">
+            <Controls name="Basic" />
+          </SelectableCard>
+          <SelectableCard value="pro" label="Pro">
+            <Controls name="Pro" />
+          </SelectableCard>
+        </SelectableCardGroup>
+      </>
+    );
+  }
+
+  it('a click, Space, Enter or an arrow key in a nested control changes no selection, standalone or in a group', () => {
+    const onStandalone = vi.fn();
+    const onGroup = vi.fn();
+    render(<Cards onStandalone={onStandalone} onGroup={onGroup} />);
+    for (const card of ['Standalone', 'Pro']) {
+      const controls = [
+        screen.getByRole('button', {name: `${card} details`}),
+        screen.getByRole('link', {name: `${card} terms`}),
+        screen.getByRole('textbox', {name: `${card} note`}),
+        screen.getByRole('checkbox', {name: `${card} gift`}),
+        screen.getByRole('textbox', {name: `${card} message`}),
+      ];
+      for (const control of controls) {
+        control.focus();
+        fireEvent.click(control);
+        for (const key of [' ', 'Enter', 'ArrowRight', 'ArrowDown']) {
+          fireEvent.keyDown(control, {key});
+          fireEvent.keyUp(control, {key});
+        }
+      }
+    }
+    expect(onStandalone).not.toHaveBeenCalled();
+    expect(onGroup).not.toHaveBeenCalled();
+    expect(screen.getByRole('radio', {name: 'Basic'})).toBeChecked();
+  });
+
+  it("the card's own input still selects", () => {
+    const onStandalone = vi.fn();
+    const onGroup = vi.fn();
+    render(<Cards onStandalone={onStandalone} onGroup={onGroup} />);
+    fireEvent.click(screen.getByRole('checkbox', {name: 'Standalone'}));
+    fireEvent.click(screen.getByRole('radio', {name: 'Pro'}));
+    expect(onStandalone).toHaveBeenCalledWith(true);
+    expect(onGroup).toHaveBeenCalledWith('pro');
   });
 });

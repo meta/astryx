@@ -288,7 +288,10 @@ export default defineConfig(
           caughtErrorsIgnorePattern: '^_',
         },
       ],
-      'no-console': ['warn', {allow: ['warn', 'error']}],
+      'no-console': [
+        isStrictMode ? 'error' : 'warn',
+        {allow: ['warn', 'error']},
+      ],
       curly: isStrictMode ? 'error' : 'warn',
       '@typescript-eslint/no-non-null-assertion': 'warn',
       '@typescript-eslint/consistent-type-assertions': [
@@ -349,7 +352,8 @@ export default defineConfig(
     },
   },
   // Core's internal subpaths (`@astryxdesign/core/internal/*`) and its
-  // gesture, motion and touch-support source are for Core and Lab only.
+  // gesture, motion and touch-support source are for Core and Lab. Charts
+  // may import the one internal subpath that the next block allows.
   {
     files: ['**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
     ignores: ['packages/core/**', 'packages/lab/**', '**/dist/**'],
@@ -358,6 +362,21 @@ export default defineConfig(
     },
     rules: {
       '@astryx/no-core-internal-import': 'error',
+    },
+  },
+  // Charts reads the calendar that Core resolves, the one its date
+  // components show, from Core's calendar entry.
+  {
+    files: ['packages/charts/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
+    ignores: ['**/dist/**'],
+    plugins: {
+      '@astryx': astryxEslintPlugin,
+    },
+    rules: {
+      '@astryx/no-core-internal-import': [
+        'error',
+        {allow: ['@astryxdesign/core/internal/calendar-system']},
+      ],
     },
   },
   // Copyright header — all source files must have the Meta copyright notice
@@ -1097,7 +1116,6 @@ export default defineConfig(
     files: ['packages/richtext/src/**/*.{ts,tsx}'],
     rules: {
       // React 19 ref-in-props migration for the editor's public props.
-      '@astryx/require-ref-prop': 'warn',
       '@eslint-react/no-forward-ref': 'warn',
       // Public API shape, settled with the package's stable-API decision.
       '@astryx/boolean-prop-naming': 'warn',

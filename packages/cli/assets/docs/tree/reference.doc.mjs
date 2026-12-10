@@ -156,7 +156,7 @@ export const docs = {
           style: 'unordered',
           items: [
             "Which version answers: in a project, the project's own CLI (with only Core, the astryx command you started); outside one, your global version. {@link generic:who-answers}",
-            'Commands that change a project write nothing outside one; `doctor`, `init`, and `theme add` do something else there. {@link namespace:commands}',
+            'Commands that change a project write nothing outside one; a few, `upgrade` among them, do something else there, and {@link namespace:commands} lists them.',
             'Integrations installed globally work only outside projects. {@link generic:computer-integrations}',
             'The programmatic API runs in your process with the package you import and never hands off to another version; with `cwd` outside a project, its functions answer as the commands do there. {@link namespace:api}',
           ],

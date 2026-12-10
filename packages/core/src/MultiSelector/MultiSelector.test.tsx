@@ -998,6 +998,101 @@ describe('MultiSelector', () => {
     expect(activeId).toBeTruthy();
   });
 
+  function FruitHost({hasSearch = false}: {hasSearch?: boolean}) {
+    const [value, setValue] = useState<string[]>([]);
+    return (
+      <MultiSelector
+        label="Fruit"
+        options={['Apple', 'Banana', 'Orange', 'Blueberry']}
+        value={value}
+        onChange={setValue}
+        hasSearch={hasSearch}
+      />
+    );
+  }
+
+  it('keeps focus on the trigger after a mouse press on an option, so arrows still move the highlight', async () => {
+    const user = userEvent.setup();
+    render(<FruitHost />);
+    const trigger = screen.getByRole('combobox');
+    await user.tab();
+    await user.keyboard('{ArrowDown}');
+    await user.click(
+      screen.getByRole('option', {name: 'Banana', hidden: true}),
+    );
+    expect(
+      screen.getByRole('option', {name: 'Banana', hidden: true}),
+    ).toHaveAttribute('aria-selected', 'true');
+    expect(trigger).toHaveFocus();
+    const before = trigger.getAttribute('aria-activedescendant');
+    await user.keyboard('{ArrowDown}');
+    expect(trigger.getAttribute('aria-activedescendant')).not.toBe(before);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('keeps focus in the search input after a mouse press on an option, so typing still filters', async () => {
+    const user = userEvent.setup();
+    render(<FruitHost hasSearch />);
+    await user.click(screen.getByRole('button', {name: 'Fruit'}));
+    // Opening moves focus into the search input.
+    const search = document.activeElement as HTMLElement;
+    expect(search.tagName).toBe('INPUT');
+    await user.click(screen.getByRole('option', {name: 'Apple', hidden: true}));
+    expect(search).toHaveFocus();
+    await user.keyboard('Blue');
+    expect(
+      screen.getAllByRole('option', h).map(option => option.textContent),
+    ).toEqual(['Blueberry']);
+  });
+
+  it.each(['caller trigger', 'bottom sheet'] as const)(
+    'keeps focus in the search input after a mouse press on an option with a %s',
+    async setup => {
+      const user = userEvent.setup();
+      function Host() {
+        const [value, setValue] = useState<string[]>([]);
+        const shared = {
+          label: 'Fruit',
+          options: ['Apple', 'Banana', 'Orange', 'Blueberry'],
+          value,
+          onChange: setValue,
+          hasSearch: true,
+        };
+        return setup === 'bottom sheet' ? (
+          <MultiSelector {...shared} presentation="bottom-sheet" />
+        ) : (
+          <MultiSelector
+            {...shared}
+            renderTrigger={props => (
+              <button type="button" {...props}>
+                Pick fruit
+              </button>
+            )}
+          />
+        );
+      }
+      render(<Host />);
+      await user.click(
+        screen.getByRole('button', {
+          name: setup === 'bottom sheet' ? 'Fruit' : 'Pick fruit',
+        }),
+      );
+      const search = await waitFor(() => {
+        const active = document.activeElement as HTMLElement;
+        expect(active.tagName).toBe('INPUT');
+        return active;
+      });
+      await user.click(
+        screen.getByRole('option', {name: 'Apple', hidden: true}),
+      );
+      expect(search).toHaveFocus();
+      await user.keyboard('Blue');
+      expect(
+        screen.getAllByRole('option', h).map(option => option.textContent),
+      ).toEqual(['Blueberry']);
+    },
+  );
+
   it('End/Home jump the highlight to the last/first option (non-search)', async () => {
     const user = userEvent.setup();
     render(
@@ -4151,6 +4246,49 @@ describe('MultiSelector built-in trigger focus on close', () => {
 describe('MultiSelector light dismiss focus', () => {
   const OPTIONS = ['Apple', 'Banana', 'Cherry'];
 
+  function closeByLightDismiss() {
+    const popover = document.querySelector('[popover]') as HTMLElement;
+    act(() => {
+      popover.dispatchEvent(
+        Object.assign(new Event('toggle'), {
+          oldState: 'open',
+          newState: 'closed',
+        }),
+      );
+    });
+  }
+
+  it('returns focus to the trigger when a tap on a focusable container moves focus after the list closed', async () => {
+    const user = userEvent.setup();
+    render(
+      <div tabIndex={-1} data-testid="container">
+        <MultiSelector
+          label="Fruits"
+          options={OPTIONS}
+          value={[]}
+          onChange={() => {}}
+        />
+      </div>,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    const container = screen.getByTestId('container');
+    // A busy device: the tap's lift closes the list, and the close's focus
+    // check runs, before the tap's compat mousedown moves focus.
+    fireEvent.pointerDown(container, {pointerType: 'touch', pointerId: 9});
+    fireEvent.pointerUp(container, {pointerType: 'touch', pointerId: 9});
+    closeByLightDismiss();
+    act(() => {
+      container.focus();
+    });
+    fireEvent.click(container, {detail: 1});
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+
+    expect(trigger).toHaveFocus();
+  });
+
   it('returns focus to the trigger after a press on a focusable container around the list', async () => {
     const user = userEvent.setup();
     render(
@@ -4201,8 +4339,10 @@ describe('MultiSelector light dismiss focus', () => {
     await user.click(
       screen.getByRole('option', {name: 'Banana', hidden: true}),
     );
-    // The press on the option moved focus to the container, and the list
-    // stays open.
+    // The press on the option keeps focus on the trigger. A press outside
+    // the rows then moves focus to the container, and the list stays open.
+    expect(trigger).toHaveFocus();
+    act(() => screen.getByTestId('container').focus());
     expect(screen.getByTestId('container')).toHaveFocus();
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
 
@@ -4333,6 +4473,10 @@ describe('MultiSelector light dismiss focus', () => {
     await user.click(
       screen.getByRole('option', {name: 'Banana', hidden: true}),
     );
+    // The press keeps focus on the trigger; a press outside the rows moves
+    // it to the container.
+    expect(trigger).toHaveFocus();
+    act(() => screen.getByTestId('container').focus());
     expect(screen.getByTestId('container')).toHaveFocus();
     const popover = document.querySelector('[popover]') as HTMLElement;
     act(() => {
@@ -4365,6 +4509,10 @@ describe('MultiSelector light dismiss focus', () => {
     await user.click(
       screen.getByRole('option', {name: 'Banana', hidden: true}),
     );
+    // The press keeps focus on the trigger; a press outside the rows moves
+    // it to the container.
+    expect(trigger).toHaveFocus();
+    act(() => screen.getByTestId('container').focus());
     expect(screen.getByTestId('container')).toHaveFocus();
     // The key moves focus from the container, so the list stays open.
     await user.tab();
@@ -4651,59 +4799,122 @@ describe('MultiSelector trigger render prop', () => {
 });
 
 describe('MultiSelector renderTrigger — read-only', () => {
-  it("a read-only selector advertises no panel on the caller's control", () => {
-    // spec:AST-011 FR4. A read-only selector has no surface to open, so a
-    // control that says "collapsed, has popup" sends a screen-reader user
-    // to press Enter on something that cannot respond — with nothing to
-    // tell them the value is read-only rather than the control broken.
-    const onOpen = vi.fn();
+  it('exposes a read-only combobox and description without stale surface links', () => {
     render(
       <MultiSelector
-        label="Labels"
-        value={['a']}
+        label="Fruit"
+        options={['Apple', 'Banana']}
+        value={['Apple']}
         onChange={() => {}}
         isReadOnly
-        options={[
-          {value: 'a', label: 'Alpha'},
-          {value: 'b', label: 'Beta'},
-        ]}
+        aria-controls="caller-panel"
+        aria-activedescendant="caller-option"
         renderTrigger={props => (
-          <button type="button" {...props} onClick={onOpen}>
-            Labels
+          <button type="button" {...props}>
+            Fruit
           </button>
         )}
       />,
     );
 
-    const trigger = screen.getByRole('button', {name: 'Labels'});
+    const trigger = screen.getByRole('combobox', {name: 'Fruit'});
+    expect(trigger).toHaveTextContent('Fruit');
+    expect(trigger).toHaveAccessibleDescription('Read only');
+    expect(trigger).toHaveAttribute('aria-readonly', 'true');
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     expect(trigger).not.toHaveAttribute('aria-haspopup');
     expect(trigger).not.toHaveAttribute('aria-controls');
-    // Withholding the disclosure attributes stops the control lying about a
-    // panel; this says why it does not open, which the field path conveys
-    // through chrome the caller's control does not have.
-    expect(trigger).toHaveAttribute('aria-readonly', 'true');
+    expect(trigger).not.toHaveAttribute('aria-activedescendant');
   });
 
-  it('still advertises the panel when the selector is not read-only', () => {
+  it('joins the localized read-only description with the caller description in search mode', () => {
+    render(
+      <InternationalizationProvider
+        locale="fr"
+        overrides={{fr: {'@astryx.input.readOnly': 'Lecture seule'}}}>
+        <p id="fruit-hint">From your profile.</p>
+        <MultiSelector
+          label="Fruit"
+          options={['Apple', 'Banana']}
+          value={['Apple']}
+          onChange={() => {}}
+          isReadOnly
+          hasSearch
+          aria-label="Profile fruit"
+          aria-describedby="fruit-hint"
+          renderTrigger={props => (
+            <button type="button" {...props}>
+              Apple
+            </button>
+          )}
+        />
+      </InternationalizationProvider>,
+    );
+
+    const trigger = screen.getByRole('combobox', {name: 'Profile fruit'});
+    expect(trigger).toHaveAccessibleDescription(
+      'From your profile. Lecture seule',
+    );
+  });
+
+  it('preserves the caller role and description when read-only ends', () => {
+    const selector = (isReadOnly: boolean) => (
+      <>
+        <p id="fruit-name">Saved fruit</p>
+        <p id="fruit-hint">From your profile.</p>
+        <MultiSelector
+          label="Fruit"
+          options={['Apple', 'Banana']}
+          value={['Apple']}
+          onChange={() => {}}
+          isReadOnly={isReadOnly}
+          aria-labelledby="fruit-name"
+          aria-describedby="fruit-hint"
+          aria-activedescendant="caller-option"
+          renderTrigger={props => (
+            <button type="button" role="combobox" {...props}>
+              Apple
+            </button>
+          )}
+        />
+      </>
+    );
+    const {rerender} = render(selector(true));
+    const trigger = screen.getByRole('combobox', {name: 'Saved fruit'});
+    expect(trigger).not.toHaveAttribute('aria-label');
+
+    rerender(selector(false));
+
+    expect(screen.getByRole('combobox', {name: 'Saved fruit'})).toBe(trigger);
+    expect(trigger).not.toHaveAttribute('aria-readonly');
+    expect(trigger).toHaveAccessibleDescription('From your profile.');
+    expect(trigger).toHaveAttribute('aria-haspopup', 'listbox');
+    expect(trigger).toHaveAttribute('aria-controls');
+    expect(trigger).toHaveAttribute('aria-activedescendant', 'caller-option');
+    expect(screen.queryByText('Read only')).not.toBeInTheDocument();
+  });
+
+  it('does not add read-only semantics when disabled takes precedence', () => {
     render(
       <MultiSelector
-        label="Labels"
-        value={[]}
+        label="Fruit"
+        options={['Apple', 'Banana']}
+        value={['Apple']}
         onChange={() => {}}
-        options={[{value: 'a', label: 'Alpha'}]}
+        isReadOnly
+        isDisabled
         renderTrigger={props => (
-          <button type="button" {...props}>
-            Labels
+          <button type="button" {...props} aria-label="Fruit">
+            Apple
           </button>
         )}
       />,
     );
 
-    const trigger = screen.getByRole('button', {name: 'Labels'});
-    expect(trigger).toHaveAttribute('aria-haspopup', 'listbox');
-    expect(trigger).toHaveAttribute('aria-expanded', 'false');
-    expect(trigger).toHaveAttribute('aria-controls');
+    expect(screen.getByRole('button', {name: 'Fruit'})).not.toHaveAttribute(
+      'aria-readonly',
+    );
+    expect(screen.queryByText('Read only')).not.toBeInTheDocument();
   });
 });
 
@@ -5262,6 +5473,25 @@ describe('MultiSelector option actions (grid)', () => {
   ];
   beforeEach(() => {
     edit.mockClear();
+  });
+
+  it('lets a press on an action cell move focus to its control', async () => {
+    const user = userEvent.setup();
+    render(
+      <MultiSelector
+        label="Labels"
+        options={OPTIONS}
+        value={[]}
+        onChange={() => {}}
+      />,
+    );
+    await user.click(screen.getByRole('combobox'));
+    const editButton = screen.getByRole('button', {
+      name: 'Edit Bug',
+      hidden: true,
+    });
+    await user.click(editButton);
+    expect(editButton).toHaveFocus();
   });
 
   it('stays a listbox when no option carries an action, and action: null is none', async () => {

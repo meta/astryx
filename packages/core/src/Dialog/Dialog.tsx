@@ -82,7 +82,7 @@ import {
 import type {SpacingStep} from '../utils/types';
 import {mergeProps} from '../utils/mergeProps';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
-import {createDevWarnings, devMissingCallback} from '../utils/devWarning';
+import {createDevWarnings} from '../utils/devWarning';
 import {DialogContext} from './DialogContext';
 import {themeProps} from '../utils/themeProps';
 import {LayoutContainerContext} from '../Layout/LayoutContainerContext';
@@ -101,7 +101,7 @@ import {
   type LayerFocusRecord,
 } from '../utils/focusReturn';
 import {ModalAnnounceProvider} from '../hooks/ModalAnnounceProvider';
-import {isHTMLElement} from '../utils/nodeType';
+import {isHTMLElement, isNode} from '../utils/nodeType';
 import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 import {
   reducesMotion,
@@ -110,10 +110,6 @@ import {
 } from '../privateAttributes/reducedMotion.stylex';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
-
-// Bundlers replace this value at build time. The declaration lets a product
-// without Node's types type-check this file.
-declare const process: {readonly env: {readonly NODE_ENV?: string}};
 
 type PointerHandler = (event: React.PointerEvent<HTMLDialogElement>) => void;
 
@@ -241,16 +237,6 @@ const styles = stylex.create({
     // that sets no color of its own (a selected nav row) needs this.
     color: colorVars['--color-text-primary'],
     '--_dialog-radius': radiusVars['--radius-container'],
-    // Theme corner variables inherit. Reset them, so a nested surface that the
-    // theme does not style hands out its own radius.
-    '--_dialog-radius-top-left': 'initial',
-    '--_dialog-radius-top-right': 'initial',
-    '--_dialog-radius-bottom-right': 'initial',
-    '--_dialog-radius-bottom-left': 'initial',
-    '--_dialog-radius-start-start': 'initial',
-    '--_dialog-radius-start-end': 'initial',
-    '--_dialog-radius-end-start': 'initial',
-    '--_dialog-radius-end-end': 'initial',
     borderRadius: 'var(--_dialog-radius)',
     boxShadow: shadowVars['--shadow-high'],
     display: 'none',
@@ -344,32 +330,13 @@ const styles = stylex.create({
   },
   // A full-bleed child takes the dialog's radius, each corner as drawn.
   innerCorners: {
-    '--_container-host-radius': 'var(--_dialog-radius)',
-    '--_container-host-radius-top-left': 'var(--_dialog-radius-top-left)',
-    '--_container-host-radius-top-right': 'var(--_dialog-radius-top-right)',
-    '--_container-host-radius-bottom-right':
-      'var(--_dialog-radius-bottom-right)',
-    '--_container-host-radius-bottom-left': 'var(--_dialog-radius-bottom-left)',
-    '--_container-host-radius-start-start': 'var(--_dialog-radius-start-start)',
-    '--_container-host-radius-start-end': 'var(--_dialog-radius-start-end)',
-    '--_container-host-radius-end-start': 'var(--_dialog-radius-end-start)',
-    '--_container-host-radius-end-end': 'var(--_dialog-radius-end-end)',
+    '--_container-radius': 'var(--_dialog-radius)',
   },
   // Inline wrapper mirrors the dialog's visual styles without <dialog> behavior
   inlineWrapper: {
     padding: 0,
     backgroundColor: colorVars['--color-background-surface'],
     '--_dialog-radius': radiusVars['--radius-container'],
-    // Theme corner variables inherit. Reset them, so a nested surface that the
-    // theme does not style hands out its own radius.
-    '--_dialog-radius-top-left': 'initial',
-    '--_dialog-radius-top-right': 'initial',
-    '--_dialog-radius-bottom-right': 'initial',
-    '--_dialog-radius-bottom-left': 'initial',
-    '--_dialog-radius-start-start': 'initial',
-    '--_dialog-radius-start-end': 'initial',
-    '--_dialog-radius-end-start': 'initial',
-    '--_dialog-radius-end-end': 'initial',
     borderRadius: 'var(--_dialog-radius)',
     boxShadow: shadowVars['--shadow-high'],
     // Forced colors removes box-shadow, which is this surface's only edge.
@@ -584,16 +551,6 @@ export function Dialog({
   ref,
   ...props
 }: DialogProps) {
-  if (
-    process.env.NODE_ENV !== 'production' &&
-    typeof onOpenChange !== 'function'
-  ) {
-    onOpenChange = devMissingCallback(
-      'Dialog',
-      'onOpenChange',
-      'is required to close the dialog, for example onOpenChange={setIsOpen}. Dialog has no onClose prop.',
-    );
-  }
   // A modal dialog open on the server renders closed until hydration, and
   // opens in the render after it, the first one that can call showModal(): a
   // <dialog> painted open with aria-modal before it is modal claims a state it
@@ -707,6 +664,10 @@ export function Dialog({
   // survives the replay. It starts false, so a dialog first mounted open still
   // captures.
   const wasOpenRef = useRef(false);
+  // A field with `autoFocus` takes focus while React commits it, before the
+  // layout effect below runs. The focus event it fires names the element that
+  // lost focus, which is the opener.
+  const autoFocusOpenerRef = useRef<Element | null>(null);
   useLayoutEffect(() => {
     const isOpenNow = !isInline && isOpen;
     if (isOpenNow && !wasOpenRef.current) {
@@ -718,7 +679,13 @@ export function Dialog({
       // opens such a dialog leaves focus in the page.
       const dialogDocument = dialogRef.current?.ownerDocument ?? document;
       const doc = dialogDocument.hasFocus() ? dialogDocument : document;
-      triggerElementRef.current = doc.activeElement as HTMLElement | null;
+      const focused = doc.activeElement as HTMLElement | null;
+      const movedIn =
+        focused != null && dialogRef.current?.contains(focused) === true;
+      triggerElementRef.current =
+        movedIn && isHTMLElement(autoFocusOpenerRef.current)
+          ? autoFocusOpenerRef.current
+          : focused;
       if (focusRecordRef.current != null) {
         cancelLayerFocus(focusRecordRef.current);
       }
@@ -735,6 +702,7 @@ export function Dialog({
         },
       });
     }
+    autoFocusOpenerRef.current = null;
     wasOpenRef.current = isOpenNow;
   }, [isOpen, isInline]);
 
@@ -1049,6 +1017,7 @@ export function Dialog({
             layerTextReset.reset,
             layerStructureReset.reset,
             styles.inlineWrapper,
+            containerCornerStyles.ownRadius,
             overlayPaddingReset.reset,
             standardSizing &&
               dynamicStyles.sizing(
@@ -1079,12 +1048,27 @@ export function Dialog({
     <dialog
       ref={mergedDialogRef}
       {...safeProps}
+      onFocusCapture={(event: React.FocusEvent<HTMLDialogElement>) => {
+        const from = event.relatedTarget;
+        if (
+          isOpen &&
+          !wasOpenRef.current &&
+          autoFocusOpenerRef.current == null &&
+          !(isNode(from) && event.currentTarget.contains(from))
+        ) {
+          autoFocusOpenerRef.current = from;
+        }
+        (
+          safeProps as {onFocusCapture?: React.FocusEventHandler}
+        ).onFocusCapture?.(event);
+      }}
       {...mergeProps(
         themeProps('dialog', {variant}),
         focusOutlineProps.focusVisible(
           layerTextReset.reset,
           layerStructureReset.reset,
           styles.dialog,
+          containerCornerStyles.ownRadius,
           overlayPaddingReset.reset,
           isOpen && styles.open,
           styles.backdrop,

@@ -8,7 +8,8 @@
  * @output Tests that a caller's renderTrigger control starts the sheet's load
  *   on a pointer down and on a mouse entering it, each on its own, that a
  *   held open stays collapsed and names no listbox or option until the sheet
- *   renders them, and that a sheet trigger names the listbox only while the
+ *   renders them, that the highlight keys and a typed letter leave it at the
+ *   opening option, and that a sheet trigger names the listbox only while the
  *   sheet is open
  * @position Tests; MultiSelector's touch presentation, alongside
  *   MultiSelector.test.tsx
@@ -130,6 +131,7 @@ describe('MultiSelector bottom-sheet load', () => {
             action: <button type="button">Edit Bug</button>,
           },
           {value: 'feature', label: 'Feature'},
+          {value: 'usability', label: 'Usability'},
         ]}
         value={[]}
         onChange={onChange}
@@ -159,6 +161,8 @@ describe('MultiSelector bottom-sheet load', () => {
     // In a grid the inline arrows cannot reach the row's action either.
     fireEvent.keyDown(trigger, {key: 'ArrowRight'});
     fireEvent.keyDown(trigger, {key: 'ArrowRight'});
+    // Type-to-select has no list to move across either.
+    fireEvent.keyDown(trigger, {key: 'f'});
     expect(onChange).not.toHaveBeenCalled();
 
     await act(async () => {
@@ -173,8 +177,8 @@ describe('MultiSelector bottom-sheet load', () => {
       'role',
       'grid',
     );
-    // The sheet opens on the opening row, not where the keys would have taken
-    // the highlight, and not on its action cell.
+    // The sheet opens on the opening row, not where the keys or the typed
+    // letter would have taken the highlight, and not on its action cell.
     const active = document.getElementById(
       trigger.getAttribute('aria-activedescendant') ?? '',
     );
@@ -182,6 +186,15 @@ describe('MultiSelector bottom-sheet load', () => {
     expect(active).toHaveTextContent('Bug');
     expect(screen.getAllByRole('dialog', {hidden: true})).toHaveLength(1);
     expect(onChange).not.toHaveBeenCalled();
+
+    // The held letter is not kept for the next search: `u` alone finds
+    // Usability, where `fu` would have found nothing.
+    fireEvent.keyDown(trigger, {key: 'u'});
+    expect(
+      document.getElementById(
+        trigger.getAttribute('aria-activedescendant') ?? '',
+      ),
+    ).toHaveTextContent('Usability');
   });
 
   it("starts the load on a pointer down on a caller's control", () => {

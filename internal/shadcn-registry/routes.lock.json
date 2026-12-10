@@ -302,6 +302,13 @@
       "aliases": []
     },
     {
+      "name": "component-comment-pin",
+      "path": "components/comment-pin",
+      "aliases": [
+        "components/lab/comment-pin"
+      ]
+    },
+    {
       "name": "component-complex-selector",
       "path": "components/complex-selector",
       "aliases": []
@@ -473,6 +480,11 @@
       ]
     },
     {
+      "name": "component-input-clear-button",
+      "path": "components/input-clear-button",
+      "aliases": []
+    },
+    {
       "name": "component-input-group",
       "path": "components/input-group",
       "aliases": []
@@ -530,6 +542,11 @@
     {
       "name": "component-lab-chart-dot-gl-interactive",
       "path": "components/lab/chart-dot-gl-interactive",
+      "aliases": []
+    },
+    {
+      "name": "component-lab-chart-error-bar",
+      "path": "components/lab/chart-error-bar",
       "aliases": []
     },
     {
@@ -595,11 +612,6 @@
     {
       "name": "component-lab-comment-composer",
       "path": "components/lab/comment-composer",
-      "aliases": []
-    },
-    {
-      "name": "component-lab-comment-pin",
-      "path": "components/lab/comment-pin",
       "aliases": []
     },
     {
@@ -708,8 +720,33 @@
       "aliases": []
     },
     {
+      "name": "component-lab-radial-area",
+      "path": "components/lab/radial-area",
+      "aliases": []
+    },
+    {
+      "name": "component-lab-radial-axis",
+      "path": "components/lab/radial-axis",
+      "aliases": []
+    },
+    {
       "name": "component-lab-radial-chart",
       "path": "components/lab/radial-chart",
+      "aliases": []
+    },
+    {
+      "name": "component-lab-radial-grid",
+      "path": "components/lab/radial-grid",
+      "aliases": []
+    },
+    {
+      "name": "component-lab-radial-slice",
+      "path": "components/lab/radial-slice",
+      "aliases": []
+    },
+    {
+      "name": "component-lab-radial-tooltip",
+      "path": "components/lab/radial-tooltip",
       "aliases": []
     },
     {
@@ -718,13 +755,28 @@
       "aliases": []
     },
     {
-      "name": "component-lab-schedule",
-      "path": "components/lab/schedule",
+      "name": "component-lab-sankey-grid",
+      "path": "components/lab/sankey-grid",
       "aliases": []
     },
     {
-      "name": "component-lab-selectable-card-group",
-      "path": "components/lab/selectable-card-group",
+      "name": "component-lab-sankey-label",
+      "path": "components/lab/sankey-label",
+      "aliases": []
+    },
+    {
+      "name": "component-lab-sankey-link",
+      "path": "components/lab/sankey-link",
+      "aliases": []
+    },
+    {
+      "name": "component-lab-sankey-node",
+      "path": "components/lab/sankey-node",
+      "aliases": []
+    },
+    {
+      "name": "component-lab-schedule",
+      "path": "components/lab/schedule",
       "aliases": []
     },
     {
@@ -753,6 +805,11 @@
       "aliases": []
     },
     {
+      "name": "component-lab-three-d-axis",
+      "path": "components/lab/three-d-axis",
+      "aliases": []
+    },
+    {
       "name": "component-lab-three-d-bar",
       "path": "components/lab/three-d-bar",
       "aliases": []
@@ -760,6 +817,11 @@
     {
       "name": "component-lab-three-d-chart",
       "path": "components/lab/three-d-chart",
+      "aliases": []
+    },
+    {
+      "name": "component-lab-three-d-grid",
+      "path": "components/lab/three-d-grid",
       "aliases": []
     },
     {
@@ -785,23 +847,23 @@
       ]
     },
     {
-      "name": "component-lab-transfer-list",
-      "path": "components/lab/transfer-list",
-      "aliases": []
-    },
-    {
-      "name": "component-lab-transfer-list-selector",
-      "path": "components/lab/transfer-list-selector",
-      "aliases": []
-    },
-    {
       "name": "component-lab-video-player",
       "path": "components/lab/video-player",
       "aliases": []
     },
     {
+      "name": "component-lab-weighted-icon-sprite",
+      "path": "components/lab/weighted-icon-sprite",
+      "aliases": []
+    },
+    {
       "name": "component-lab-weighted-svg-icon",
       "path": "components/lab/weighted-svg-icon",
+      "aliases": []
+    },
+    {
+      "name": "component-layer-depth-provider",
+      "path": "components/layer-depth-provider",
       "aliases": []
     },
     {
@@ -862,6 +924,11 @@
     {
       "name": "component-markdown",
       "path": "components/markdown",
+      "aliases": []
+    },
+    {
+      "name": "component-markdown-plugin-node-renderer",
+      "path": "components/markdown-plugin-node-renderer",
       "aliases": []
     },
     {
@@ -950,6 +1017,16 @@
       "aliases": []
     },
     {
+      "name": "component-power-search-filter-editor",
+      "path": "components/power-search-filter-editor",
+      "aliases": []
+    },
+    {
+      "name": "component-power-search-token",
+      "path": "components/power-search-token",
+      "aliases": []
+    },
+    {
       "name": "component-progress-bar",
       "path": "components/progress-bar",
       "aliases": []
@@ -1018,6 +1095,13 @@
       "name": "component-selectable-card",
       "path": "components/selectable-card",
       "aliases": []
+    },
+    {
+      "name": "component-selectable-card-group",
+      "path": "components/selectable-card-group",
+      "aliases": [
+        "components/lab/selectable-card-group"
+      ]
     },
     {
       "name": "component-selector",
@@ -1267,6 +1351,16 @@
     {
       "name": "component-top-nav-menu",
       "path": "components/top-nav-menu",
+      "aliases": []
+    },
+    {
+      "name": "component-transfer-list",
+      "path": "components/transfer-list",
+      "aliases": []
+    },
+    {
+      "name": "component-transfer-list-selector",
+      "path": "components/transfer-list-selector",
       "aliases": []
     },
     {
@@ -3304,6 +3398,11 @@
       "aliases": []
     },
     {
+      "name": "example-table-custom-row",
+      "path": "examples/table/custom-row",
+      "aliases": []
+    },
+    {
       "name": "example-table-grid-dividers",
       "path": "examples/table/grid-dividers",
       "aliases": []
@@ -3864,6 +3963,11 @@
       "aliases": []
     },
     {
+      "name": "example-use-collapsible-side-panel-trigger",
+      "path": "examples/use-collapsible/side-panel-trigger",
+      "aliases": []
+    },
+    {
       "name": "example-use-collator-locale-aware-name-sort",
       "path": "examples/use-collator/locale-aware-name-sort",
       "aliases": []
@@ -4094,9 +4198,11 @@
       "aliases": []
     },
     {
-      "name": "example-use-table-row-expansion-tree-table",
-      "path": "examples/use-table-row-expansion/tree-table",
-      "aliases": []
+      "name": "example-use-table-row-expansion-order-details",
+      "path": "examples/use-table-row-expansion/order-details",
+      "aliases": [
+        "examples/use-table-row-expansion/tree-table"
+      ]
     },
     {
       "name": "example-use-table-row-index-numbered-rows",
@@ -4229,6 +4335,21 @@
       "aliases": []
     },
     {
+      "name": "hook-lab-create-event-from-iso",
+      "path": "hooks/lab/create-event-from-iso",
+      "aliases": []
+    },
+    {
+      "name": "hook-lab-use-chart-colors",
+      "path": "hooks/lab/use-chart-colors",
+      "aliases": []
+    },
+    {
+      "name": "hook-lab-use-chart-range",
+      "path": "hooks/lab/use-chart-range",
+      "aliases": []
+    },
+    {
       "name": "hook-lab-use-media-playback-time",
       "path": "hooks/lab/use-media-playback-time",
       "aliases": []
@@ -4236,6 +4357,36 @@
     {
       "name": "hook-lab-use-media-player",
       "path": "hooks/lab/use-media-player",
+      "aliases": []
+    },
+    {
+      "name": "hook-lab-use-navigation-stack",
+      "path": "hooks/lab/use-navigation-stack",
+      "aliases": []
+    },
+    {
+      "name": "hook-lab-use-radial",
+      "path": "hooks/lab/use-radial",
+      "aliases": []
+    },
+    {
+      "name": "hook-lab-use-sankey",
+      "path": "hooks/lab/use-sankey",
+      "aliases": []
+    },
+    {
+      "name": "hook-lab-use-schedule-pagination-plugin",
+      "path": "hooks/lab/use-schedule-pagination-plugin",
+      "aliases": []
+    },
+    {
+      "name": "hook-lab-use-schedule-view-selector-plugin",
+      "path": "hooks/lab/use-schedule-view-selector-plugin",
+      "aliases": []
+    },
+    {
+      "name": "hook-lab-use3-d",
+      "path": "hooks/lab/use3-d",
       "aliases": []
     },
     {
@@ -4259,6 +4410,16 @@
       "aliases": []
     },
     {
+      "name": "hook-use-avatar-group",
+      "path": "hooks/use-avatar-group",
+      "aliases": []
+    },
+    {
+      "name": "hook-use-button-group",
+      "path": "hooks/use-button-group",
+      "aliases": []
+    },
+    {
       "name": "hook-use-calendar-constraints",
       "path": "hooks/use-calendar-constraints",
       "aliases": []
@@ -4274,8 +4435,28 @@
       "aliases": []
     },
     {
+      "name": "hook-use-chat-composer-context",
+      "path": "hooks/use-chat-composer-context",
+      "aliases": []
+    },
+    {
+      "name": "hook-use-chat-composer-tokens",
+      "path": "hooks/use-chat-composer-tokens",
+      "aliases": []
+    },
+    {
       "name": "hook-use-chat-dictation",
       "path": "hooks/use-chat-dictation",
+      "aliases": []
+    },
+    {
+      "name": "hook-use-chat-layout-context",
+      "path": "hooks/use-chat-layout-context",
+      "aliases": []
+    },
+    {
+      "name": "hook-use-chat-new-messages",
+      "path": "hooks/use-chat-new-messages",
       "aliases": []
     },
     {
@@ -4309,6 +4490,11 @@
       "aliases": []
     },
     {
+      "name": "hook-use-command-palette-context",
+      "path": "hooks/use-command-palette-context",
+      "aliases": []
+    },
+    {
       "name": "hook-use-container-reveal",
       "path": "hooks/use-container-reveal",
       "aliases": []
@@ -4326,6 +4512,11 @@
     {
       "name": "hook-use-drag-to-snap-points",
       "path": "hooks/use-drag-to-snap-points",
+      "aliases": []
+    },
+    {
+      "name": "hook-use-dropdown-menu-context",
+      "path": "hooks/use-dropdown-menu-context",
       "aliases": []
     },
     {
@@ -4374,6 +4565,11 @@
       "aliases": []
     },
     {
+      "name": "hook-use-indicator",
+      "path": "hooks/use-indicator",
+      "aliases": []
+    },
+    {
       "name": "hook-use-indicator-focus-ring",
       "path": "hooks/use-indicator-focus-ring",
       "aliases": []
@@ -4381,6 +4577,11 @@
     {
       "name": "hook-use-input-container",
       "path": "hooks/use-input-container",
+      "aliases": []
+    },
+    {
+      "name": "hook-use-input-group",
+      "path": "hooks/use-input-group",
       "aliases": []
     },
     {
@@ -4454,6 +4655,16 @@
       "aliases": []
     },
     {
+      "name": "hook-use-nav-heading-close-context",
+      "path": "hooks/use-nav-heading-close-context",
+      "aliases": []
+    },
+    {
+      "name": "hook-use-nav-heading-menu-context",
+      "path": "hooks/use-nav-heading-menu-context",
+      "aliases": []
+    },
+    {
       "name": "hook-use-outline-from-dom",
       "path": "hooks/use-outline-from-dom",
       "aliases": []
@@ -4514,6 +4725,21 @@
       "aliases": []
     },
     {
+      "name": "hook-use-selected-item-offset",
+      "path": "hooks/use-selected-item-offset",
+      "aliases": []
+    },
+    {
+      "name": "hook-use-side-nav-collapse",
+      "path": "hooks/use-side-nav-collapse",
+      "aliases": []
+    },
+    {
+      "name": "hook-use-side-nav-render-mode",
+      "path": "hooks/use-side-nav-render-mode",
+      "aliases": []
+    },
+    {
       "name": "hook-use-snap-paging",
       "path": "hooks/use-snap-paging",
       "aliases": []
@@ -4524,6 +4750,11 @@
       "aliases": []
     },
     {
+      "name": "hook-use-stepper-context",
+      "path": "hooks/use-stepper-context",
+      "aliases": []
+    },
+    {
       "name": "hook-use-streaming-text",
       "path": "hooks/use-streaming-text",
       "aliases": []
@@ -4531,6 +4762,11 @@
     {
       "name": "hook-use-syntax-theme",
       "path": "hooks/use-syntax-theme",
+      "aliases": []
+    },
+    {
+      "name": "hook-use-tab-list-context",
+      "path": "hooks/use-tab-list-context",
       "aliases": []
     },
     {
@@ -4651,6 +4887,11 @@
     {
       "name": "hook-use-tooltip",
       "path": "hooks/use-tooltip",
+      "aliases": []
+    },
+    {
+      "name": "hook-use-top-nav-render-mode",
+      "path": "hooks/use-top-nav-render-mode",
       "aliases": []
     },
     {

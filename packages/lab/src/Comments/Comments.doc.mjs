@@ -120,6 +120,11 @@ export const docs = {
         description:
           'Assume `selectedThreadId` moves focus or opens a composer. It reveals and scrolls the controlled thread without interrupting the viewer; only their Reply action opens the reply composer.',
       },
+      {
+        guidance: true,
+        description:
+          "Replace a Comments glyph through the theme's icon registry by its key, for example `defineTheme({icons: {'comment:reply': <MyReplyIcon />}})`. The keys are comment:addReaction, comment:reply, comment:copyLink, comment:resolve, comment:edit, comment:delete, comment:attach, comment:emoji and comment:event; the exported COMMENT_ICON_KEYS maps each name to its key.",
+      },
     ],
     accessibility: [
       {
@@ -153,7 +158,7 @@ export const docs = {
         category: 'Keyboard',
         criterion: '2.4.3 Focus Order',
         description:
-          'Focus never drops to the page. After a delete it moves to the next thread, or to the thread when a reply was deleted. Load earlier comments keeps focus on itself, or on the Retry that replaces it when loading fails. A thread selected when the panel mounts opens without taking focus.',
+          'Focus never drops to the page. Mark as resolved and Reopen hand focus to each other. When the header has no room for the one that replaces it, focus goes to the more menu button that holds it. When one picked from the more menu is replaced by a header button, that button takes focus; if the menu still holds other actions, focus returns to the more menu button. After a delete it moves to the next thread, or to the thread when a reply was deleted. Load earlier comments keeps focus on itself, or on the Retry that replaces it when loading fails. A thread selected when the panel mounts opens without taking focus.',
       },
       {
         name: 'Busy actions',

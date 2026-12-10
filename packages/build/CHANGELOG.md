@@ -1,5 +1,56 @@
 # @astryxdesign/build
 
+# 0.7.22
+
+---
+
+# 0.7.21
+
+---
+
+# 0.7.20
+
+---
+
+# 0.7.19
+
+#### Fixes
+
+- Keep StyleX rules separate when multiple projects build concurrently with Astryx's PostCSS plugin.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @jonxsong
+
+---
+
+# 0.7.18
+
+#### Fixes
+
+- With a relative Vite `base` (`'./'` or `''`), the stylesheet link the plugin adds to a page in a nested folder now points to the shared StyleX stylesheet by a path from that page's folder, instead of resolving inside the nested folder.
+- Normalize backslash path separators on Windows before pattern matching so Astryx library packages are recognized correctly.
+
+#### Performance
+
+- Astryx's stylesheets restyle less when a hover, a focus or a press changes. Each StyleX relation that ends in a bare `*`, such as the one `stylex.when.ancestor(':hover')` prints, now names its rule's own class: `:where(.marker:hover :where(.c))` instead of `:where(.marker:hover *)`. Chromium keeps one invalidation set for each pseudo-class for the whole document. One such relation makes it restyle the whole subtree of every element whose state changes. The prebuilt stylesheets, the source builds, and the app rules that the PostCSS and Vite integrations compile print the keyed form. Each rule matches the same elements with the same specificity. A relation that ends in a bare `*` in any other stylesheet on the page still restyles whole subtrees. No API changes.
+
+#### Documentation
+
+- Each package's CHANGELOG now starts with that package's own name, and older entries name packages by their current `@astryxdesign/*` names.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @jaideepkrishna2008-ui
+- @vjeux
+
+---
+
 # 0.7.17
 
 #### Fixes
