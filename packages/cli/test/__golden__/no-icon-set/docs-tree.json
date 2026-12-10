@@ -271,7 +271,9 @@
       "place-a-doc",
       "fix-a-failed-placement"
     ],
-    "mentions": []
+    "mentions": [
+      "Its bare name still opens it while no other guide has that name, unless the guide is experimental: an experimental guide opens only by its route."
+    ]
   },
   "authoring/building-blocks/docs/short-and-findable": {
     "type": "docs.detail",
