@@ -1,5 +1,24 @@
 # @astryxdesign/richtext
 
+# 0.7.23
+
+#### Fixes
+
+- CodeBlock: a screen reader no longer reads the line numbers between the lines of code; they stay visible. A wrapped line now breaks at its ordinary break points (a space, after a hyphen, between CJK characters), and inside a word only when that word alone is wider than the line, instead of splitting words midway. RichText's editor wraps its code blocks the same way, so a code block is as tall while editing as while reading.
+
+#### Documentation
+
+- The RichTextEditor transformers prop names its real default, the Astryx set, and says that it drives shortcut typing and getMarkdown(); sanitizeUrl and validateUrl are documented. (#14653)
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @imdreamrunner
+
+---
+
 # 0.7.22
 
 ---
