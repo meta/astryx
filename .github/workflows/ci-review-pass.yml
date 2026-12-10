@@ -4,7 +4,9 @@
 # (spec:AST-030/DEC-32, FR20, heavy-turn.mjs). A push runs only the fast
 # checks in its CI run's first attempt. Once the spec half of the review gate
 # passes and an engineering owner, or the review app (for a write-access author
-# or a fork a maintainer admitted with `ci:run`), approves that exact head,
+# or a fork a maintainer admitted with `ci:run`; not for a write-access author
+# who is not an engineering owner on a React Native change), approves that
+# exact head,
 # this workflow runs the deferred run again in full, and a later attempt runs
 # every suite. This clears no gate: merging still needs review-required. An
 # author's own review never counts (architecture:knowledge-contracts DEC-11). It
