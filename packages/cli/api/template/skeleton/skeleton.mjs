@@ -245,11 +245,13 @@ const RENDERING_METHODS = new Set(['map', 'flatMap']);
 
 /**
  * A reader of the JSX an expression renders: an element or fragment, either
- * branch of `?:`, the right side of `&&`, an array's elements, what a
- * `.map()` callback returns, a `const` holding any of these, and what a
- * function the source declares returns when it is called (or passed to
- * `.map()`). Data does not render: a member read, an object, a parameter, a
- * function value and a hook's result read as nothing. Each element it
+ * branch of `?:`, both sides of `||` and `??` and the right side of `&&`, an
+ * array's elements and spreads, what a `.map()` or `.flatMap()` callback
+ * returns, the JSX any other call's arguments carry, a `const` holding any of
+ * these, and what a function the source declares returns when it is called
+ * (or passed to `.map()`), each through any TypeScript assertion. Data does
+ * not render: a member read, an object, a parameter, a function value and a
+ * hook call read as nothing. Each element it
  * returns remembers the helpers expanded to reach it, so a helper that calls
  * itself is expanded once on each path.
  * @param {WeakMap<object, {kind: string, node: any}>} refs
