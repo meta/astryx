@@ -62,8 +62,8 @@ requiring product code to reconstruct TreeList behavior.
   FR8 gap: only under a coarse pointer today), and a Guide line ends at the last
   row it joins instead of running on beside an expanded last row's children
   (DD5), and a control in a row's Start or End content is no longer a Tab
-  stop, F2 on the row reaches it, and while it has focus the tree's arrows,
-  typeahead, Enter and Space no longer act on the row (AR3)
+  stop, F2 on the row reaches it, and while it has focus the tree's arrows, Home,
+  End, typeahead, Enter and Space no longer act on the row (AR3)
 - Compatibility class: additive optional public API, plus FR8's group motion and DD5's Guide lines under every pointer and AR3's keyboard path to row controls; no other
   default rendering, DOM, styling, or interaction changes when the inputs are
   absent
@@ -200,11 +200,11 @@ replace component-owned semantic or interaction props.
   last one leaves the tree, as Tab on the row does, and Shift+Tab on the first
   one, Escape, and F2 move focus back to the row, which then holds the Tab
   stop. While focus is on a row control, every other key belongs to that
-  control: the tree's arrows, typeahead, and Enter and Space do not act on the
+  control: the tree's arrows, Home, End, typeahead, and Enter and Space do not act on the
   row. F2 does nothing on a row without such a control. Enter and Space on the
   row keep AR1's activation (DEC-3). AR3 gap: row controls are extra Tab
   stops, one for each control in a visible row; F2 and Escape do nothing on a
-  row; and while a row control has focus, the tree's arrows, typeahead, Enter
+  row; and while a row control has focus, the tree's arrows, Home, End, typeahead, Enter
   and Space act on the row, so Enter on an End content button clicks the
   row's first link or button.
 
