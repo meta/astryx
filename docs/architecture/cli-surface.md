@@ -797,15 +797,15 @@ validate` and `integration check` list it as an `unknown_manifest_key` note
   name in this order: Core's hook doc of that name, matched exactly, with `use`
   added, or with case folded; then a hook doc (`type: 'function'`) that an
   integration the project loads documents under that name, matched the same way,
-  from the first such integration in load order; then Core's hook within three
-  edits of the name. A read of an integration's hook names that integration's
-  package in its envelope (INV28), and, where its compact text prints an import
-  line (INV4), it imports the hook from the doc's `importPath`, else from that
-  package. An integration doc that fails to load is skipped, so a name nothing
-  else matches still fails with `ERR_UNKNOWN_HOOK` (INV11). When the project's
-  config cannot load, the read answers from Core alone, and `astryx doctor`
-  reports the config (INV29). `hook --list` lists the run's base hooks only, as
-  INV28 states.
+  from the first such integration in load order; then Core's nearest hook within
+  three edits of the name. A read of an integration's hook names that
+  integration's package in its envelope (INV28), and, where its compact text
+  prints an import line (INV4), it imports the hook from the doc's `importPath`,
+  else from that package. An integration doc that fails to load is skipped, so a
+  name nothing else matches still fails with `ERR_UNKNOWN_HOOK` (INV11). When
+  the project's config cannot load, the read answers from Core alone, and
+  `astryx doctor` reports the config (INV29). `hook --list` lists the run's base
+  hooks only, as INV28 states.
 - **INV40 — A template names its components for one read.** The
   `template.copy` receipt's `components` and the `template.show` response's
   `componentsToRead` list the components the source uses that
