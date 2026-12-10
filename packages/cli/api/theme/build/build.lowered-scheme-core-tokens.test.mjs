@@ -11,6 +11,7 @@
  */
 
 import * as fs from 'node:fs';
+import {createRequire} from 'node:module';
 import * as path from 'node:path';
 import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 import {loweredSchemeCoreTokens} from '../../../../../scripts/generate-lowered-scheme-tokens.mjs';
@@ -18,14 +19,11 @@ import {themeBuild} from './build.mjs';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../../..');
 const THEMES_DIR = path.join(REPO_ROOT, 'packages/themes');
-const LIST = JSON.parse(
-  fs.readFileSync(
-    path.join(
-      REPO_ROOT,
-      'packages/core/src/theme/loweredSchemeCoreTokens.json',
-    ),
-    'utf8',
-  ),
+const {loweredSchemeCoreTokens: readList} = createRequire(import.meta.url)(
+  '../../../../build/src/source-stylesheet.js',
+);
+const LIST = readList(path.join(REPO_ROOT, 'packages/core/src')).map(
+  ({name}) => name,
 );
 
 const THEMES = fs
@@ -66,7 +64,7 @@ afterAll(() => {
 
 describe('Core’s lowered-scheme list', () => {
   it('is the list the generator computes now', () => {
-    expect(LIST).toEqual(loweredSchemeCoreTokens());
+    expect(LIST).toEqual(loweredSchemeCoreTokens().map(([name]) => name));
   });
 
   it.each(THEMES)('holds no token the %s theme build declares', name => {

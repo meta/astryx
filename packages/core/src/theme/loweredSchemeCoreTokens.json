@@ -1,10 +1,10 @@
 [
-  "--color-track",
-  "--focus-outline-color",
-  "--color-data-neutral",
-  "--color-data-gray-5",
-  "--color-data-gray-4",
-  "--color-data-gray-3",
-  "--color-data-gray-2",
-  "--color-data-gray-1"
+  ["--color-track", "#ccd3db #5a5e66"],
+  ["--focus-outline-color", "#0064e0 #0171e3", "var(--color-accent)"],
+  ["--color-data-neutral", "#8494a3 #8c939b"],
+  ["--color-data-gray-5", "#25363f #333338"],
+  ["--color-data-gray-4", "#5d6c7b #666a72"],
+  ["--color-data-gray-3", "#afb9c4 #b2b8be"],
+  ["--color-data-gray-2", "#ccd3db #d0d3d6"],
+  ["--color-data-gray-1", "#f1f4f7 #f2f4f6"]
 ]

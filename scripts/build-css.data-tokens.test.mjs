@@ -53,15 +53,20 @@ describe('prebuilt Core data variables (spec:AST-066)', () => {
     const root = new Map(
       rootDeclarations(css).map(match => [match[1], normalize(match[2])]),
     );
-    const block = css.match(
-      /--_astryx-scheme-probe: #010203 #040506\)[\s\S]*?:where\(html\) > body > \* \{([^{}]*)\}/,
-    );
-    expect(block).not.toBeNull();
-    const repeated = [...block[1].matchAll(/(--[\w-]+)\s*:\s*([^;}]+)/g)];
+    const probe = css.indexOf('--_astryx-scheme-probe: #010203 #040506)');
+    expect(probe).toBeGreaterThan(0);
+    const repeated = [
+      ...css
+        .slice(probe)
+        .matchAll(/> body > \* \{ (--[\w-]+)\s*:\s*([^;}]+);/g),
+    ];
     expect(repeated.length).toBeGreaterThan(0);
     for (const [, name, value] of repeated) {
       expect(root.has(name), name).toBe(true);
-      expect(normalize(value), name).toBe(root.get(name));
+      // Hex case is not a different value.
+      expect(normalize(value).toLowerCase(), name).toBe(
+        root.get(name).toLowerCase(),
+      );
     }
   });
 

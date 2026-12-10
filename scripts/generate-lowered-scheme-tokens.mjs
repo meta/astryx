@@ -5,13 +5,16 @@
  * @input Core's token defaults (tokens.stylex.ts and the data tokens), the
  *   roles a theme build repeats, and every published first-party theme source
  * @output packages/core/src/theme/loweredSchemeCoreTokens.json: the
- *   scheme-dependent Core defaults that no first-party theme names. Core's
- *   stylesheet declares them again on a lowered page with no color scheme.
+ *   scheme-dependent Core defaults that no first-party theme names, each with
+ *   the value a page inherits when a bundler lowers it and no scheme is set,
+ *   and its value when that is not light-dark() of the same pair. Core's
+ *   stylesheet build reads it.
  * @position Run with `pnpm generate:lowered-scheme-tokens`; `--check` fails
  *   when the file is stale (pnpm check runs it)
  */
 
 import fs from 'node:fs';
+import {createRequire} from 'node:module';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -23,6 +26,11 @@ const TOKEN_DEFAULTS = path.join(THEME_DIR, 'tokenDefaults.ts');
 const THEMES = path.join(ROOT, 'packages/themes');
 const STATUS_ROLES = path.join(THEME_DIR, 'statusRoleDefaults.ts');
 export const OUTPUT = path.join(THEME_DIR, 'loweredSchemeCoreTokens.json');
+
+// Lightning CSS is a dependency of @astryxdesign/build.
+const lightningcss = createRequire(
+  path.join(ROOT, 'packages/build/package.json'),
+)('lightningcss');
 
 /**
  * The entries of `const <name> = { ... } as const` in `source`, in order.
@@ -161,17 +169,87 @@ export function repeatedRoleNames() {
   return new Set([...block[1].matchAll(/\['(--[\w-]+)'/g)].map(m => m[1]));
 }
 
+/**
+ * Each default as Lightning CSS lowers it, with no switch defined: a
+ * `var(--lightningcss-light, <a>)` reads `<a>`, a dark one reads its value,
+ * and a Core reference reads that default the same way.
+ * @param {[string, string][]} entries
+ * @param {boolean} minify
+ */
+function unswitchedValues(entries, minify) {
+  const code = `:root{${entries.map(([n, v]) => `${n}:${v};`).join('')}}`;
+  const out = lightningcss
+    .transform({
+      filename: 'core.css',
+      code: Buffer.from(code),
+      minify,
+      targets: {safari: 15 << 16},
+    })
+    .code.toString();
+  const lowered = new Map(
+    [...out.matchAll(/(--[\w-]+)\s*:\s*([^;{}]*?)\s*(?:;|\})/g)].map(m => [
+      m[1],
+      m[2].trim(),
+    ]),
+  );
+  /** @param {string} name @param {Set<string>} seen */
+  const resolve = (name, seen = new Set()) => {
+    if (seen.has(name)) throw new Error(`${name} refers to itself`);
+    seen.add(name);
+    return lowered
+      .get(name)
+      .replace(/var\(--lightningcss-(?:light|dark),\s*([^()]*)\)/g, '$1')
+      .replace(/var\((--[\w-]+)\)/g, (_, ref) => resolve(ref, new Set(seen)))
+      .trim();
+  };
+  return resolve;
+}
+
+/** @returns {([string, string] | [string, string, string])[]} */
 export function loweredSchemeCoreTokens() {
   const entries = coreDefaults();
   const dependent = schemeDependent(entries);
   const named = new Set([...themeTokenNames(), ...repeatedRoleNames()]);
+  const values = new Map(entries);
+  const plain = unswitchedValues(entries, false);
+  const minified = unswitchedValues(entries, true);
   return entries
     .map(([name]) => name)
-    .filter(name => dependent.has(name) && !named.has(name));
+    .filter(name => dependent.has(name) && !named.has(name))
+    .map(name => {
+      const inherited = plain(name);
+      if (minified(name) !== inherited.replace(/ /g, '')) {
+        throw new Error(
+          `${name}: the minified value is not the plain one without spaces`,
+        );
+      }
+      const value = values.get(name);
+      return value === lightDarkOf(inherited)
+        ? [name, inherited]
+        : [name, inherited, value];
+    });
+}
+
+/**
+ * The `light-dark()` value an inherited pair comes from, in the form Core's
+ * source writes it (upper-case hex).
+ * @param {string} inherited
+ */
+export function lightDarkOf(inherited) {
+  const [light, dark] = inherited.toUpperCase().split(' ');
+  return `light-dark(${light}, ${dark})`;
+}
+
+/** @param {([string, string] | [string, string, string])[]} tokens */
+export function renderLoweredSchemeCoreTokens(tokens) {
+  const rows = tokens.map(
+    row => `  [${row.map(value => JSON.stringify(value)).join(', ')}]`,
+  );
+  return `[\n${rows.join(',\n')}\n]\n`;
 }
 
 function main() {
-  const text = `${JSON.stringify(loweredSchemeCoreTokens(), null, 2)}\n`;
+  const text = renderLoweredSchemeCoreTokens(loweredSchemeCoreTokens());
   if (process.argv.includes('--check')) {
     const current = fs.existsSync(OUTPUT)
       ? fs.readFileSync(OUTPUT, 'utf8')

@@ -434,50 +434,77 @@ function processRules(rules) {
 const LOWERED_SCHEME_TOKENS_FILE = 'theme/loweredSchemeCoreTokens.json';
 
 /**
- * The names in Core's lowered-scheme list, read from Core's source folder,
+ * The entries of Core's lowered-scheme list, read from Core's source folder,
  * or null for a Core that has none.
  */
 function loweredSchemeCoreTokens(coreSrcDir) {
   const file = path.join(coreSrcDir, LOWERED_SCHEME_TOKENS_FILE);
-  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
+  if (!fs.existsSync(file)) return null;
+  return JSON.parse(fs.readFileSync(file, 'utf8')).map(
+    ([name, inherited, value]) => {
+      const [light, dark] = inherited.split(' ');
+      return {name, inherited, value: value ?? `light-dark(${light}, ${dark})`};
+    },
+  );
 }
 
 /**
- * Core's lowered-scheme rules, for its compiled rules `css` and the names in
- * its list. A bundler that lowers `light-dark()` defines its light and dark
- * switches only where a stylesheet declares `color-scheme`. Without one,
- * every lowered value holds both sides and is invalid. The probe reads as
- * both sides only when lowering happened; then, where no switch is defined,
- * the body's children and each theme root get the light switches, and the
- * body's children declare the listed defaults again so they resolve there.
- * A page that declares a scheme defines the switches, so none of this
- * applies. Each theme declares its own scheme-dependent tokens again
+ * A rule that declares a listed default on `selector` only where the parent
+ * inherits it as a bundler lowers it with no scheme set, with or without the
+ * space a minifier removes. A value an app, a theme or a family sets instead
+ * never matches, so the rule never replaces it.
+ */
+function inheritedDefaultRule(selector, {name, inherited, value}, indent) {
+  const minified = inherited.replace(/ /g, '');
+  return (
+    `${indent}@container (style(${name}: ${inherited}) or style(${name}: ${minified})) {\n` +
+    `${indent}  ${selector} { ${name}: ${value}; }\n` +
+    `${indent}}\n`
+  );
+}
+
+/**
+ * Core's lowered-scheme rules, for its compiled rules `css` and its list. A
+ * bundler that lowers `light-dark()` defines its light and dark switches only
+ * where a stylesheet declares `color-scheme`. Without one, every lowered
+ * value holds both sides and is invalid. The probe reads as both sides only
+ * when lowering happened; then, where no switch is defined, the body's
+ * children and each theme root get the light switches, and the body's
+ * children declare each listed default again where they inherit it
+ * unchanged. A page that declares a scheme defines the switches, so none of
+ * this applies. A theme declares its own scheme-dependent tokens again
  * (packages/core/src/theme/loweredScheme.ts).
  */
-function coreLoweredSchemeRules(css, names) {
+function coreLoweredSchemeRules(css, tokens) {
   const defaults = new Map();
   for (const block of css.matchAll(/:root,[^{}]*\{([^{}]*)\}/g)) {
     for (const [, name, value] of block[1].matchAll(
       /(--[\w-]+)\s*:\s*([^;{}]*?)\s*(?:;|$)/g,
     )) {
-      defaults.set(name, value.trim());
+      defaults.set(name, value.trim().replace(/\s+/g, ' '));
     }
   }
-  const missing = names.filter(name => !defaults.has(name));
-  if (missing.length > 0) {
+  const stale = tokens.filter(
+    ({name, value}) =>
+      defaults.get(name)?.toLowerCase() !==
+      value.replace(/\s+/g, ' ').toLowerCase(),
+  );
+  if (stale.length > 0) {
     throw new Error(
-      `Core's stylesheet declares no default for ${missing.join(', ')}, which its lowered-scheme rules declare again.`,
+      `Core's lowered-scheme list does not match its stylesheet for ${stale.map(({name}) => name).join(', ')}. Run pnpm generate:lowered-scheme-tokens.`,
     );
   }
-  const tokens = names
-    .map(name => `      ${name}: ${defaults.get(name)};\n`)
+  const redeclared = tokens
+    .map(token =>
+      inheritedDefaultRule(':where(html) > body > *', token, '    '),
+    )
     .join('');
   return (
     ':root { --_astryx-scheme-probe: light-dark(#010203, #040506); }\n' +
     '@container (style(--_astryx-scheme-probe: #010203 #040506) or style(--_astryx-scheme-probe: #010203#040506)) {\n' +
     '  @container not (style(--lightningcss-light) or style(--lightningcss-dark)) {\n' +
     '    :where([data-astryx-theme], html > body > *) { --lightningcss-light: initial; --lightningcss-dark: ; }\n' +
-    (tokens ? `    :where(html) > body > * {\n${tokens}    }\n` : '') +
+    redeclared +
     '  }\n' +
     '}'
   );
@@ -488,8 +515,8 @@ function coreLoweredSchemeRules(css, names) {
  * none for a Core with no lowered-scheme list.
  */
 function coreTrailer(css, coreSrcDir) {
-  const names = loweredSchemeCoreTokens(coreSrcDir);
-  return names ? coreLoweredSchemeRules(css, names) : '';
+  const tokens = loweredSchemeCoreTokens(coreSrcDir);
+  return tokens ? coreLoweredSchemeRules(css, tokens) : '';
 }
 
 /**
@@ -545,6 +572,7 @@ module.exports = {
   compileRules,
   processRules,
   layerBlock,
+  loweredSchemeCoreTokens,
   coreLoweredSchemeRules,
   coreTrailer,
   renderPackage,

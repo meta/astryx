@@ -3,9 +3,9 @@
 /**
  * @file loweredScheme.test.ts
  * @input loweredScheme.ts and generateThemeCSS
- * @output The rules declare a theme's own scheme-dependent tokens again,
- *   each adaptation in its own condition, under the probe condition; runtime
- *   Theme output carries them last
+ * @output The rules declare a theme's own scheme-dependent tokens again, each
+ *   adaptation in its own condition, under the probe and no-switch
+ *   conditions; runtime Theme output carries them last
  * @position Theme compilation unit tests; the browser proof is the CLI's
  *   build.lowered-scheme.browser.test.mjs
  */
@@ -18,43 +18,49 @@ import {
   generateLoweredSchemeCSS,
 } from './loweredScheme';
 
+const ROOT = ':where(html[data-astryx-theme="sea"]) > body > *';
 const scoped = (body: string, name = 'sea') =>
   `@scope ([data-astryx-theme="${name}"]) to ([data-astryx-theme]) {\n${body}\n}`;
 
 describe('generateLoweredSchemeCSS', () => {
-  it('declares only the theme’s own scheme-dependent tokens again', () => {
-    const css = scoped(
-      ':scope {\n  --color-accent: light-dark(#003366, #99ccff);\n  --spacing-1: 6px;\n}',
+  it('applies only on a lowered page where no switch is defined', () => {
+    const out = generateLoweredSchemeCSS(
+      scoped(':scope {\n  --color-accent: light-dark(#003366, #99ccff);\n}'),
+      'sea',
     );
-    expect(generateLoweredSchemeCSS(css, 'sea')).toBe(
-      `@container ${SCHEME_PROBE_CONDITION} {\n` +
-        '  :where(html[data-astryx-theme="sea"]) > body > * {\n' +
-        '    --color-accent: light-dark(#003366, #99ccff);\n' +
-        '  }\n}',
-    );
+    expect(
+      out.startsWith(
+        `@container ${SCHEME_PROBE_CONDITION} {\n@container not (style(--lightningcss-light) or style(--lightningcss-dark)) {\n`,
+      ),
+    ).toBe(true);
   });
 
-  it('keeps a token that shadows a scheme-dependent Core default or reads one', () => {
-    const css = scoped(
-      ':scope {\n  --color-text-accent: #123456;\n  --x-local: var(--color-track);\n}',
+  it('declares the theme’s own scheme-dependent tokens again, and no others', () => {
+    const out = generateLoweredSchemeCSS(
+      scoped(
+        ':scope {\n  --color-accent: light-dark(#003366, #99ccff);\n  --x-alias: var(--color-accent);\n  --spacing-1: 6px;\n}',
+      ),
+      'sea',
     );
-    const out = generateLoweredSchemeCSS(css, 'sea');
     expect(out).toContain(
-      '    --color-text-accent: #123456;\n    --x-local: var(--color-track);\n',
+      `${ROOT} { --color-accent: light-dark(#003366, #99ccff); --x-alias: var(--color-accent); }`,
     );
-    expect(out).not.toContain(':where(html) > body > *');
+    expect(out).not.toContain('--spacing-1');
   });
 
   it('wraps an adaptation block in its own condition', () => {
-    const css = scoped(
-      ':scope {\n  --spacing-1: 6px;\n}\n@media (pointer: coarse) {\n:scope {\n  --color-track: light-dark(#dddddd, #444444);\n}\n}',
+    const out = generateLoweredSchemeCSS(
+      scoped(
+        '@media (pointer: coarse) {\n:scope {\n  --color-accent: light-dark(#dddddd, #444444);\n}\n}',
+      ),
+      'sea',
     );
-    expect(generateLoweredSchemeCSS(css, 'sea')).toContain(
-      '  @media (pointer: coarse) {\n  :where(html[data-astryx-theme="sea"]) > body > * {\n    --color-track: light-dark(#dddddd, #444444);\n  }\n  }\n',
+    expect(out).toContain(
+      `@media (pointer: coarse) { ${ROOT} { --color-accent: light-dark(#dddddd, #444444); } }`,
     );
   });
 
-  it('emits nothing when no token depends on the scheme', () => {
+  it('emits nothing for a theme with no scheme-dependent token', () => {
     expect(
       generateLoweredSchemeCSS(
         scoped(':scope {\n  --spacing-1: 6px;\n}'),
@@ -64,11 +70,14 @@ describe('generateLoweredSchemeCSS', () => {
   });
 
   it('reads only the named theme’s scope', () => {
-    const css = scoped(
-      ':scope {\n  --color-accent: light-dark(#003366, #99ccff);\n}',
-      'lake',
+    const out = generateLoweredSchemeCSS(
+      scoped(
+        ':scope {\n  --color-accent: light-dark(#003366, #99ccff);\n}',
+        'lake',
+      ),
+      'sea',
     );
-    expect(generateLoweredSchemeCSS(css, 'sea')).toBe('');
+    expect(out).not.toContain('--color-accent: light-dark');
   });
 });
 
@@ -79,11 +88,13 @@ describe('runtime Theme output', () => {
       tokens: {'--color-accent': 'light-dark(#003366, #99ccff)'},
     });
     const {component} = generateThemeCSS(theme);
-    expect(
-      component.endsWith(generateLoweredSchemeCSS(component, theme.name)),
-    ).toBe(true);
-    expect(component).toContain(
-      ':where(html[data-astryx-theme="lowered-runtime"]) > body > * {\n    --color-accent: light-dark(#003366, #99ccff);',
+    const rules = generateLoweredSchemeCSS(
+      component.split(`\n\n@container ${SCHEME_PROBE_CONDITION} {`)[0],
+      theme.name,
+    );
+    expect(component.endsWith(`\n\n${rules}`)).toBe(true);
+    expect(rules).toContain(
+      ':where(html[data-astryx-theme="lowered-runtime"]) > body > * { --color-accent: light-dark(#003366, #99ccff); }',
     );
   });
 });

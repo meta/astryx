@@ -2,10 +2,10 @@
 
 /**
  * @file Unit tests for Core's lowered-scheme rules.
- * @input source-stylesheet.js's coreLoweredSchemeRules and coreTrailer, and
- *   Core's lowered-scheme list
- * @output The rules declare the listed defaults again only where no switch
- *   is defined, with Core's own values, and a Core with no list gets none
+ * @input source-stylesheet.js's lowered-scheme functions and Core's list
+ * @output Core declares a listed default again only where no switch is
+ *   defined and only where the default is inherited unchanged, with Core's
+ *   value; a Core with no list gets no rules
  * @position The prebuilt and source builds of Core both print these rules
  */
 
@@ -16,28 +16,42 @@ import {createRequire} from 'node:module';
 import {describe, expect, it} from 'vitest';
 
 const require = createRequire(import.meta.url);
-const {coreLoweredSchemeRules, coreTrailer} = require('./source-stylesheet.js');
+const {
+  coreLoweredSchemeRules,
+  coreTrailer,
+  loweredSchemeCoreTokens,
+} = require('./source-stylesheet.js');
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const CORE_SRC = path.join(ROOT, 'packages/core/src');
 const CSS =
   ':root, .x1 {--color-track: light-dark(#CCD3DB, #5A5E66);--focus-outline-color: var(--color-accent);--spacing-1: 4px;}';
+const TOKENS = [
+  {
+    name: '--color-track',
+    inherited: '#ccd3db #5a5e66',
+    value: 'light-dark(#ccd3db, #5a5e66)',
+  },
+  {
+    name: '--focus-outline-color',
+    inherited: '#0064e0 #0171e3',
+    value: 'var(--color-accent)',
+  },
+];
 
 describe('coreLoweredSchemeRules', () => {
-  const rules = coreLoweredSchemeRules(CSS, [
-    '--color-track',
-    '--focus-outline-color',
-  ]);
+  const rules = coreLoweredSchemeRules(CSS, TOKENS);
 
-  it('declares the listed defaults again, with Core’s values, only where no switch is defined', () => {
+  it('declares a listed default again where no switch is defined and the default is inherited unchanged', () => {
     const inner = rules.slice(
       rules.indexOf(
         '@container not (style(--lightningcss-light) or style(--lightningcss-dark)) {',
       ),
     );
     expect(inner).toContain(
-      '    :where(html) > body > * {\n      --color-track: light-dark(#CCD3DB, #5A5E66);\n      --focus-outline-color: var(--color-accent);\n    }\n',
+      '    @container (style(--color-track: #ccd3db #5a5e66) or style(--color-track: #ccd3db#5a5e66)) {\n      :where(html) > body > * { --color-track: light-dark(#ccd3db, #5a5e66); }\n    }\n',
     );
+    expect(inner).toContain('{ --focus-outline-color: var(--color-accent); }');
     expect(rules).not.toContain('--spacing-1');
   });
 
@@ -51,23 +65,27 @@ describe('coreLoweredSchemeRules', () => {
     expect(rules).not.toMatch(/color-scheme\s*:/);
   });
 
-  it('fails the build when Core has no default for a listed name', () => {
-    expect(() => coreLoweredSchemeRules(CSS, ['--color-data-neutral'])).toThrow(
-      /declares no default for --color-data-neutral/,
-    );
+  it('fails the build when the list does not match Core’s defaults', () => {
+    expect(() =>
+      coreLoweredSchemeRules(CSS, [
+        {
+          name: '--color-track',
+          inherited: '#000 #fff',
+          value: 'light-dark(#000, #fff)',
+        },
+      ]),
+    ).toThrow(/does not match its stylesheet for --color-track/);
   });
 });
 
 describe('coreTrailer', () => {
-  it('reads Core’s list', () => {
-    const names = JSON.parse(
-      fs.readFileSync(
-        path.join(CORE_SRC, 'theme/loweredSchemeCoreTokens.json'),
-        'utf8',
-      ),
+  it('reads Core’s generated list', () => {
+    const tokens = loweredSchemeCoreTokens(CORE_SRC);
+    expect(tokens.length).toBeGreaterThan(0);
+    const css = `:root, .x1 {${tokens.map(({name, value}) => `${name}: ${value};`).join('')}}`;
+    expect(coreTrailer(css, CORE_SRC)).toBe(
+      coreLoweredSchemeRules(css, tokens),
     );
-    const css = `:root, .x1 {${names.map(n => `${n}: red;`).join('')}}`;
-    expect(coreTrailer(css, CORE_SRC)).toBe(coreLoweredSchemeRules(css, names));
   });
 
   it('prints nothing for a Core with no list', () => {
