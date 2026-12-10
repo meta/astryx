@@ -75,8 +75,9 @@ permissions: {}
 # classifier) and skips its work, reporting success, when nothing in its scope
 # changed; anything undecidable runs everything. The one scope job,
 # swizzle-proof-scope, reads the swizzle proof's own scope, so its eight legs
-# start only when the change proves a target, and on a pull request only with
-# the `ci:run-swizzle` label: the proof runs on main (spec:AST-110/DEC-3).
+# start only when the change proves a target. A pull request proves the Core
+# targets its own change reaches; the `ci:run-swizzle` label proves every
+# package's, and main and every release check prove theirs (spec:AST-110/DEC-3).
 #
 # Visual, accessibility and RTL owners (pr-a11y*, visual-scout, pr-visual,
 # pr-rtl*) do not run on pull request updates (a shared primitive's dependent
@@ -124,7 +125,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' || (inputs.recheck && github.triggering_actor == 'github-actions[bot]') }}
 
 jobs:
-  # Admit the whole run under CI's ceiling of about ninety concurrent jobs
+  # Admit the whole run under CI's ceiling of about 120 concurrent jobs
   # (spec:AST-030 FR16, DEC-16), in two jobs (slim on a pull request, standard
   # on a dispatch): `room` waits until the
   # Storybook build has room and starts it, and `admission` waits for the rest
@@ -170,6 +171,8 @@ jobs:
       node-shards: ${{ steps.node-legs.outputs.shards }}
       node-fits: ${{ steps.node-legs.outputs.fits }}
       node-reason: ${{ steps.node-legs.outputs.reason }}
+      # The swizzle-proof legs a pull request without ci:run-swizzle starts.
+      swizzle-legs: ${{ steps.swizzle-legs.outcome == 'failure' && '8' || steps.swizzle-legs.outputs.legs || '0' }}
     steps:
       - name: Check out the admission action
         id: checkout
@@ -181,12 +184,16 @@ jobs:
           # planner, the modules it imports and the recorded Node times;
           # .github/scripts/lib holds the glob matcher it shares, and brings
           # the .github/scripts files the release-critical label check reads
-          # (run-labels.cjs and review-signal-decision.cjs).
+          # (run-labels.cjs and review-signal-decision.cjs) and the swizzle
+          # leg planner (swizzle-legs.mjs), which reads the proof's scope rule
+          # from packages/cli/test/swizzle-proof and the swizzle copy's modules.
           sparse-checkout: |
             .github/actions/ci-admission
             .github/actions/superseded-runs
             .github/scripts/lib
             scripts/lib
+            packages/cli/test/swizzle-proof
+            packages/cli/api/swizzle
           path: .ci-admission
           persist-credentials: false
 
@@ -202,6 +209,8 @@ jobs:
             .github/actions/superseded-runs
             .github/scripts/lib
             scripts/lib
+            packages/cli/test/swizzle-proof
+            packages/cli/api/swizzle
           path: .ci-admission
           persist-credentials: false
 
@@ -245,6 +254,27 @@ jobs:
         if: steps.node-legs.outputs.widen != ''
         run: echo "At full width the legs add ${{ steps.node-legs.outputs.widen }} jobs."
 
+      # A pull request without the ci:run-swizzle label proves the Core targets
+      # its own change reaches (spec:AST-110/DEC-3). This counts the legs that
+      # start, by the proof's own scope rule, so the run waits for room for
+      # them too (spec:AST-030 DEC-16); a step that fails counts every leg.
+      - name: Plan the swizzle legs
+        id: swizzle-legs
+        if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:run-swizzle')
+        continue-on-error: true
+        timeout-minutes: 3
+        working-directory: .ci-admission
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node .github/scripts/swizzle-legs.mjs
+
+      # Another run's admission reads from this step's name how many jobs the
+      # swizzle legs add (count.mjs).
+      - name: Hold ${{ steps.swizzle-legs.outcome == 'failure' && '8' || steps.swizzle-legs.outputs.legs }} more jobs for the swizzle proof
+        if: steps.swizzle-legs.outcome == 'failure' || (steps.swizzle-legs.outputs.legs != '' && steps.swizzle-legs.outputs.legs != '0')
+        run: echo "The swizzle proof adds ${{ steps.swizzle-legs.outcome == 'failure' && '8' || steps.swizzle-legs.outputs.legs }} jobs."
+
       - name: Wait for room under the CI ceiling
         id: room
         uses: ./.ci-admission/.github/actions/ci-admission
@@ -252,11 +282,12 @@ jobs:
         timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 125 || 13 }}
         with:
           phase: room
-          peak: ${{ github.event_name == 'workflow_dispatch' && 47 || 19 }}
+          peak: ${{ github.event_name == 'workflow_dispatch' && 48 || 20 }}
           main: ${{ github.event_name == 'workflow_dispatch' }}
           max-wait-minutes: ${{ github.event_name == 'workflow_dispatch' && 120 || 12 }}
           max-looks: ${{ github.event_name == 'workflow_dispatch' && 30 || 2 }}
-          label-legs: '{"ci:run-visual": 6, "ci:run-rtl": 9, "ci:run-a11y": 8, "ci:run-swizzle": 8}'
+          label-legs: '{"ci:run-visual": 6, "ci:run-rtl": 9, "ci:run-a11y": 13, "ci:run-swizzle": 8}'
+          auto-legs: ${{ steps.swizzle-legs.outcome == 'failure' && '8' || steps.swizzle-legs.outputs.legs || '0' }}
           # A dispatch runs neither widening matrix.
           leg-widths: ${{ github.event_name == 'workflow_dispatch' && '{}' || steps.node-legs.outputs.leg-widths }}
 
@@ -340,11 +371,12 @@ jobs:
           looks: ${{ needs.room.outputs.looks }}
           next: ${{ needs.room.outputs.next }}
           wide: ${{ needs.room.outputs.wide }}
-          peak: ${{ github.event_name == 'workflow_dispatch' && 47 || 19 }}
+          peak: ${{ github.event_name == 'workflow_dispatch' && 48 || 20 }}
           main: ${{ github.event_name == 'workflow_dispatch' }}
           max-wait-minutes: ${{ github.event_name == 'workflow_dispatch' && 120 || 12 }}
           max-looks: ${{ github.event_name == 'workflow_dispatch' && 30 || 2 }}
-          label-legs: '{"ci:run-visual": 6, "ci:run-rtl": 9, "ci:run-a11y": 8, "ci:run-swizzle": 8}'
+          label-legs: '{"ci:run-visual": 6, "ci:run-rtl": 9, "ci:run-a11y": 13, "ci:run-swizzle": 8}'
+          auto-legs: ${{ needs.room.outputs.swizzle-legs || '0' }}
           # A dispatch runs neither widening matrix.
           leg-widths: ${{ github.event_name == 'workflow_dispatch' && '{}' || needs.room.outputs.leg-widths }}
 
@@ -741,7 +773,7 @@ jobs:
   # required checks fail with the reason until review passes: at the first
   # head whose review and spec gates pass, ci-review-pass.yml runs the run
   # again in full, and so does merge-guard before merge (any later attempt
-  # runs everything). A spec-only or Lab-only change is never deferred, nor a
+  # runs everything). A spec-only, docs-only or Lab-only change is never deferred, nor a
   # release merge-back, a release-branch pull request or a pull request whose
   # release-critical label someone with write access applied last.
   # Every other run skips this job at once, so it delays nothing; every job
@@ -754,6 +786,8 @@ jobs:
     runs-on: ubuntu-slim
     timeout-minutes: 6
     permissions:
+      # checks: read lets the review read when the head was pushed.
+      checks: read
       contents: read
       pull-requests: read
       statuses: read
@@ -813,9 +847,22 @@ jobs:
           script: |
             const {pathToFileURL} = await import('node:url');
             let passes = false;
+            let pending = false;
             try {
               const turn = await import(pathToFileURL(process.env.HEAVY_MODULE).href);
+              // A fork's run gets no repository variables: there, and only there,
+              // read the checked-in rosters on the base branch, which the pull
+              // request cannot change. Elsewhere an empty variable names nobody
+              // (an unset REVIEW_APP turns the review app off).
+              const pull = context.payload.pull_request;
+              const fork = turn.isForkPull(pull, context.repo.owner, context.repo.repo);
+              // At the base branch, not the base sha: a pull request opened before
+              // a roster file existed keeps that older base sha.
+              const roster = path => turn.baseRoster({github, ...context.repo, ref: pull.base.ref, path});
+              const engOwnersText = fork ? await roster('.github/ENGOWNERS') : process.env.ENG_OWNERS;
+              const reviewApp = fork ? await roster('.github/REVIEW_APP') : process.env.REVIEW_APP;
               let status = null;
+              let reason = 'not read';
               for (let look = 0; look < 12; look += 1) {
                 status = await turn.reviewStatus({github, ...context.repo, sha: process.env.HEAD_SHA});
                 if (status != null && status.state !== 'pending') break;
@@ -829,22 +876,40 @@ jobs:
                   github,
                   ...context.repo,
                   pull: context.payload.pull_request,
-                  engOwners: turn.ownerHandles(process.env.ENG_OWNERS),
-                  reviewApp: process.env.REVIEW_APP,
+                  engOwners: turn.ownerHandles(engOwnersText),
+                  reviewApp,
+                  onReason: text => (reason = text),
                 }));
+              // A head a queued push will replace defers its heavy suites to
+              // the replacing head (DEC-32, heavy-turn.mjs pushPending).
+              if (passes) {
+                const waiting = await turn.pushPending({github, ...context.repo, sha: process.env.HEAD_SHA});
+                if (waiting) {
+                  passes = false;
+                  pending = true;
+                  core.info(`A push is pending at this head (${waiting.description || 'no reason given'}): its heavy suites wait for the new head.`);
+                }
+              }
+              // One line a reader can check the decision against.
+              core.info(
+                `Review gate: fork=${fork}; rosters ${fork ? `from ${pull.base.ref}` : 'from the repository variables'} (review app ${turn.reviewAppOn(reviewApp) ? 'on' : 'off'}, ${turn.ownerHandles(engOwnersText).filter(Boolean).length} owners); review-required=${status?.state ?? 'absent'}; heavy turn: ${status == null ? 'not asked (no review-required status)' : reason}; push pending=${pending}; passes=${passes}.`,
+              );
             } catch (error) {
               core.warning(`Could not read the review gate: ${error.message}`);
             }
             core.setOutput('passes', String(passes));
+            core.setOutput('push_pending', String(pending));
 
-      - name: Defer the heavy suites unless the change is spec-only or Lab-only
+      - name: Defer the heavy suites unless the change is spec-only, docs-only or Lab-only
         id: decide
         env:
           SPEC_ONLY: ${{ steps.scope.outputs.spec_only }}
           LAB_ONLY: ${{ steps.scope.outputs.lab_only }}
           RELEASE_CRITICAL: ${{ steps.release.outputs.counts }}
           REVIEW_PASSES: ${{ steps.gate.outputs.passes }}
+          PUSH_PENDING: ${{ steps.gate.outputs.push_pending }}
         run: |
+          # A docs-only change arrives as spec-only: it builds and tests nothing.
           # A Lab-only change runs only fast work, so nothing is deferred (FR26).
           # Nor is a pull request whose release-critical label counts (DEC-30),
           # or a head whose review gate already passes (DEC-32).
@@ -853,7 +918,13 @@ jobs:
             exit 0
           fi
           echo 'deferred=true' >> "$GITHUB_OUTPUT"
-          echo "::notice title=Heavy CI deferred::Heavy CI deferred: runs when review passes and before merge. It starts on its own once the review app or an engineering owner approves this exact head and the spec gate passes; re-run all jobs of this run to run everything now."
+          # A head a queued push will replace waits for that push (DEC-32), not for a review.
+          if [ "$PUSH_PENDING" = true ]; then
+            echo "::notice title=Heavy CI deferred::Heavy CI deferred: a push will replace this head (astryx/push-pending), so the replacing head runs the heavy suites."
+            echo "Heavy CI deferred: a push will replace this head; the replacing head runs the heavy suites." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "::notice title=Heavy CI deferred::Heavy CI deferred: runs when review passes and before merge. It starts on its own once the review app or an engineering owner approves this exact head (in React Native lab, only an engineering owner for a write-access author who is not one, unless a maintainer admitted the fork with its ci:run label) and the spec gate passes, while this run is at most six hours old. After that, mark the pull request draft, then ready, for a fresh run on the current main (a fork head needs its ci:run label first); a push or a main merge also works."
           echo "Heavy CI deferred: runs when review passes and before merge." >> "$GITHUB_STEP_SUMMARY"
 
   docsite-build:
@@ -873,6 +944,9 @@ jobs:
       NEXT_PUBLIC_DOCS_ACCESS_CHECK_ORIGIN: https://probe.example.test
     outputs:
       lab_only: ${{ steps.scope.outputs.lab_only }}
+      # No package or docsite code changed: the required join says it is not
+      # affected. This job runs in every attempt, a re-run included.
+      docs_only: ${{ steps.scope.outputs.docs_only }}
       # The browser contracts apply: the docsite was built, and the change is
       # shared infrastructure or more than component tests, stories, spec
       # records and changesets.
@@ -1198,6 +1272,15 @@ jobs:
         run: |
           echo "::error title=Superseded head::This run's head is no longer the pull request's head. The run for the current head reports this check."
           exit 1
+
+      # No package or docsite code changed (spec:AST-030 FR2): nothing here
+      # has work, so the check passes at once and says why. This is its own
+      # success, never the deferral path below.
+      - name: 'Not affected: no package or docsite changes'
+        if: needs.docsite-build.outputs.docs_only == 'true'
+        run: |
+          echo "::notice title=Not affected::Not affected: no package or docsite changes: this change touches only documentation, records or release notes, so there is nothing to build or test."
+          echo "Not affected: no package or docsite changes. This change touches only documentation, records or release notes, so there is nothing to build or test." >> "$GITHUB_STEP_SUMMARY"
 
       # A push defers the heavy suites until review passes (spec:AST-030 FR20): the
       # required check fails with the reason, never passes as skipped.
@@ -1591,12 +1674,12 @@ jobs:
       # (its `leg-widths`).
       max-parallel: ${{ fromJSON(needs.admission.outputs.widths)['test-node'] }}
       # As many legs as the recorded Node times need for each leg to finish
-      # inside the job limit, at most twelve (room's Node leg plan,
+      # inside the job limit, at most fifteen (room's Node leg plan,
       # scripts/vitest-node-legs.mjs). The fallback, the most legs a plan
       # gives, applies only when room did not plan, and then every leg stops
       # before any setup.
       matrix:
-        shard: ${{ fromJSON(needs.room.outputs.node-shards || '[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]') }}
+        shard: ${{ fromJSON(needs.room.outputs.node-shards || '[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]') }}
     # Vitest runs one test file per CPU beyond the first, so the 2-core runner
     # ran this suite one file at a time (~23 min). Four cores give it three.
     runs-on: ubuntu-latest
@@ -1821,17 +1904,18 @@ jobs:
         if: always() && github.event_name == 'pull_request' && steps.node-tests.outcome != 'skipped'
         run: node .github/scripts/node-time-drift.mjs --times "$RUNNER_TEMP/node-file-times.json" --changed HEAD^1
 
-      # A Lab-only change may carry a Lab component's CLI discovery entry; the
-      # committed list must match its generator (spec:AST-030 FR26).
+      # A Lab-only change can change the CLI's official package list, which the
+      # CLI derives when it is packed: the list must still build from the
+      # repository (spec:AST-030 FR26).
       - name: 'Lab-only: CLI official-packages check'
         if: matrix.shard == 1 && steps.scope.outputs.lab_only == 'true'
         # One Node-project test file: Vitest finds its project from the path.
-        run: pnpm exec vitest run scripts/check-cli-official-packages.test.mjs --maxWorkers=1
+        run: pnpm exec vitest run packages/cli/scripts/generate-official-packages.test.mjs --maxWorkers=1
 
   # The Node project's browser contracts run in a job of their own, beside the
   # Node legs: theme-family compilation (owned by `theme-build`, not Build,
-  # until that surface has an admitted lane of its own), offline-media's
-  # real-browser cases and the theme editor's render case. No Node leg runs a
+  # until that surface has an admitted lane of its own) and offline-media's
+  # real-browser cases. No Node leg runs a
   # step the others don't, so the legs split the Node files evenly. Same scope
   # as the Node tests; `test` requires it.
   node-browser-contracts:
@@ -1921,16 +2005,6 @@ jobs:
         # One Node-project test file: Vitest finds its project from the path.
         run: pnpm exec vitest run .github/scripts/lib/offline-media.test.mjs --maxWorkers=1
 
-      # theme-real-bases.test.mjs's text-direction render case skips in the
-      # Node legs, which run without a browser. This runs it in the
-      # pinned Chromium once that is in place; with ASTRYX_THEME_EDITOR_BROWSER
-      # set, a missing browser fails it.
-      - name: Theme editor browser case
-        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
-        env:
-          ASTRYX_THEME_EDITOR_BROWSER: '1'
-        run: pnpm exec vitest run packages/cli/api/theme-edit/theme-real-bases.test.mjs -t 'renders own and editor sides|names what it waited on' --maxWorkers=1
-
       # render.charts.browser.test.mjs shows a rendered page's charts at a
       # phone's, a tablet's and a desktop's width. The Node legs run without
       # a browser and skip it; with ASTRYX_RENDER_CHART_BROWSER set, a
@@ -2005,12 +2079,14 @@ jobs:
           fi
           exit "$rc"
 
-  # The swizzle proof (spec:AST-110 FR7) runs on main: Main's Node legs prove
-  # the targets each validated main commit affects, and the release re-check
-  # proves every target before a cut (spec:AST-110/DEC-3). A pull request runs
-  # it only with the `ci:run-swizzle` label (run-labels), for a change to the
-  # swizzle tooling; it then runs in legs of its own, one slice each, beside
-  # the Node legs rather than inside them. When a change reaches every copy,
+  # The swizzle proof (spec:AST-110 FR7) blocks a merge: a pull request proves
+  # the Core targets its own change reaches, without a label
+  # (SWIZZLE_PROOF_PACKAGES=core). The `ci:run-swizzle` label (run-labels), for
+  # a change to the swizzle tooling, proves every package's targets the change
+  # reaches. Main's Node legs prove the targets each validated main commit
+  # affects, and the release re-check proves every target before a cut
+  # (spec:AST-110/DEC-3). The proof runs in legs of its own, one slice each,
+  # beside the Node legs rather than inside them. When a change reaches every copy,
   # its slices take about 2,300 s of test time, more than the Node legs hold
   # under their limit with the rest of the suite. This job reads the proof's
   # scope first, with Node alone and nothing installed; the legs start only
@@ -2060,7 +2136,7 @@ jobs:
 
       - name: Check out the repository
         id: checkout_2
-        if: (github.event_name != 'pull_request' || needs.run-labels.outputs.swizzle == 'true') && steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true'
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true'
         uses: actions/checkout@v7
         timeout-minutes: 4
         continue-on-error: true
@@ -2069,7 +2145,7 @@ jobs:
 
       - name: Check out the repository (second try)
         id: checkout_2_again
-        if: ((github.event_name != 'pull_request' || needs.run-labels.outputs.swizzle == 'true') && steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
         timeout-minutes: 4
         continue-on-error: true
@@ -2077,24 +2153,21 @@ jobs:
           fetch-depth: 2
 
       - name: Stop when the checkout failed twice
-        if: ((github.event_name != 'pull_request' || needs.run-labels.outputs.swizzle == 'true') && steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
+        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
-      # A pull request without the ci:run-swizzle label proves no target here:
-      # main proves them. A docsite-only or spec-only change runs no Node
+      # A pull request without the ci:run-swizzle label proves the Core targets
+      # its own change reaches. A docsite-only or spec-only change runs no Node
       # test, so no slice.
       - name: Decide the proof's scope
         id: proof
         env:
-          OPTED_OUT: ${{ github.event_name == 'pull_request' && needs.run-labels.outputs.swizzle != 'true' }}
+          SWIZZLE_PROOF_PACKAGES: ${{ github.event_name == 'pull_request' && needs.run-labels.outputs.swizzle != 'true' && 'core' || '' }}
           SPECIALIZED: ${{ steps.scope.outputs.docsite_only == 'true' || steps.scope.outputs.spec_only == 'true' }}
         run: |
-          if [ "$OPTED_OUT" = true ]; then
-            echo "The swizzle proof runs on main: Main's Node legs prove the targets each main commit affects, and the release re-check proves every target. A pull request that changes the swizzle tooling runs it here with the ci:run-swizzle label."
-            echo 'mode=none' >> "$GITHUB_OUTPUT"
-          elif [ "$SPECIALIZED" = true ]; then
+          if [ "$SPECIALIZED" = true ]; then
             echo "Specialized PR lane: the swizzle proof proves no target"
             echo 'mode=none' >> "$GITHUB_OUTPUT"
           else
@@ -2103,7 +2176,7 @@ jobs:
 
   swizzle-proof:
     name: swizzle-proof (${{ matrix.slice }}/${{ strategy.job-total }})
-    needs: [admission, heavy-ci, swizzle-proof-scope]
+    needs: [admission, heavy-ci, run-labels, swizzle-proof-scope]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch' && (needs.swizzle-proof-scope.outputs.mode == 'affected' || needs.swizzle-proof-scope.outputs.mode == 'all')))) }}
     strategy:
       fail-fast: false
@@ -2153,6 +2226,8 @@ jobs:
         id: slice
         env:
           VITEST_SHARD_TIMES_FILE: ${{ runner.temp }}/node-file-times.json
+          # Without the ci:run-swizzle label a pull request proves Core's targets.
+          SWIZZLE_PROOF_PACKAGES: ${{ github.event_name == 'pull_request' && needs.run-labels.outputs.swizzle != 'true' && 'core' || '' }}
         run: |
           started=$(ps -o etimes= -C Runner.Worker 2>/dev/null | sort -n | tail -1 | tr -d ' ')
           VITEST_SHARD_WATCHDOG_SECONDS=$(( 14 * 60 - ${started:-180} ))
@@ -2169,8 +2244,8 @@ jobs:
   # Every release proves every swizzle target (spec:AST-110 FR7, DEC-3): the
   # release-check of the commit a release is cut from runs the full swizzle
   # proof, Chromium included, one slice per leg, and release-check requires
-  # every leg. A pull request runs the proof only with ci:run-swizzle
-  # (swizzle-proof, above), and Main's Node legs prove the targets each main
+  # every leg. A pull request proves the Core targets its own change reaches
+  # (swizzle-proof, above; every package's with ci:run-swizzle), and Main's Node legs prove the targets each main
   # commit affects; this is the one run that proves them all before a cut.
   release-swizzle-proof:
     name: release-swizzle-proof (${{ matrix.slice }}/${{ strategy.job-total }})
@@ -2302,7 +2377,27 @@ jobs:
       # so a change to them runs on its own pull request.
       - name: Build and test each native Swift package
         if: needs.native-swift-runner.outputs.applies == 'true'
+        env:
+          ASTRYX_SCREENSHOT_DIR: ${{ runner.temp }}/native-screenshots
         run: bash .github/scripts/native-swift.sh
+
+      # Each component state the Swift packages draw on the iOS Simulator, in
+      # light and dark, as <package>/<Component>/<state>-<scheme>.png. Named
+      # with the head SHA so captures line up with the web screenshots of the
+      # same commit.
+      - name: Upload native component screenshots
+        # Also after a failed test, when the captures show what went wrong.
+        if: ${{ !cancelled() && needs.native-swift-runner.outputs.applies == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: native-screenshots-${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
+          path: ${{ runner.temp }}/native-screenshots
+          if-no-files-found: warn
+          # A re-run attempt of the same run uploads the same name again.
+          overwrite: true
+          # PNGs are compressed already, so the archive does not compress them.
+          compression-level: 0
+          retention-days: 7
 
   # The full shadcn registry install, preview and hidden production legs
   # (spec:AST-026 FR10, draft): every item through the pinned client. It runs
@@ -2388,6 +2483,92 @@ jobs:
           ASTRYX_SHADCN_USE_PUBLISHED_PACKAGES: '1'
         run: node internal/shadcn-registry/verify-full-catalog.mjs --mode ${{ matrix.mode }}
 
+  # No new Effects (architecture:react-component-runtime INV3, INV3a): a
+  # component takes no new Effect; an Effect added in a hook needs its reason
+  # comment directly above it; a hook that held no Effect at the merge base
+  # must be on the record's approved-hook list. It runs the base's copy of
+  # the script, or main's tip copy when the base's predates main's list, and
+  # takes the approved hooks from the base's record and main's tip; a pull
+  # request that leaves this workflow unchanged cannot change the check or the
+  # list that judge it. Only the pull request that adds the script runs its
+  # own copy. The test join fails when it fails.
+  no-new-effects:
+    needs: [admission, heavy-ci]
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && needs.admission.result == 'success' && github.event_name == 'pull_request') }}
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the base
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Check for new Effects
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          MERGE_BASE=$(curl -fsSL --retry 2 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' "https://api.github.com/repos/$REPO/compare/$BASE_SHA...$HEAD_SHA" | node -e "process.stdout.write(JSON.parse(require('fs').readFileSync(0, 'utf8')).merge_base_commit.sha)")
+          git fetch --no-tags --depth=1 origin "$MERGE_BASE" "$HEAD_SHA"
+          script=.github/scripts/no-new-effects.mjs
+          bootstrap=
+          if [ ! -f "$script" ]; then
+            # A branch cut before the check landed has it on neither side.
+            if ! git cat-file -e "$HEAD_SHA:$script" 2>/dev/null; then
+              echo "No new Effects: neither the base nor the head has $script, so there is nothing to check." | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            git show "$HEAD_SHA:$script" > "$RUNNER_TEMP/no-new-effects.mjs"
+            script=$RUNNER_TEMP/no-new-effects.mjs
+            bootstrap=--bootstrap
+          fi
+          # The parser only, at the lockfile's exact version, with no install scripts.
+          ts_version=$(sed -nE 's/^  typescript@([0-9][0-9.]*):$/\1/p' pnpm-lock.yaml | head -1)
+          npm install --prefix "$RUNNER_TEMP/ts" --no-save --ignore-scripts --no-audit --no-fund --loglevel=error "typescript@$ts_version"
+          # The approved hooks come from the base and from main's tip, never the head. A release branch is cut
+          # from an older commit, so main's tip adds an approval the branch lacks. If main's record cannot be read,
+          # the base's list stands alone, which is stricter.
+          record_main=()
+          if git fetch --no-tags --depth=1 origin refs/heads/main:refs/remotes/origin/main &&
+            git show origin/main:docs/architecture/react-component-runtime.md > "$RUNNER_TEMP/record-main.md"; then
+            record_main=(--record-main "$RUNNER_TEMP/record-main.md")
+          else
+            echo "::warning title=No new Effects::main's react-component-runtime record could not be read; the approved hooks come from the base alone."
+          fi
+          # A base cut before this list was read (a release branch) has a copy that ignores --record-main. Main's tip
+          # copy reads it; main's tip is not the pull request's, so it keeps the guarantee above.
+          if [ "${#record_main[@]}" -gt 0 ] && [ -z "$bootstrap" ] && ! grep -q -- '--record-main' "$script"; then
+            if git show origin/main:.github/scripts/no-new-effects.mjs > "$RUNNER_TEMP/no-new-effects-main.mjs" &&
+              grep -q -- '--record-main' "$RUNNER_TEMP/no-new-effects-main.mjs"; then
+              script=$RUNNER_TEMP/no-new-effects-main.mjs
+              echo "No new Effects: the base's copy of this check predates main's approved-hook list, so this run uses main's copy." | tee -a "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::warning title=No new Effects::the base's copy of this check ignores main's approved hooks, and main's copy could not be read; the approved hooks come from the base alone."
+            fi
+          fi
+          node "$script" --base "$MERGE_BASE" --head "$HEAD_SHA" \
+            --typescript "$RUNNER_TEMP/ts" \
+            --record docs/architecture/react-component-runtime.md "${record_main[@]}" \
+            --out "$RUNNER_TEMP/no-new-effects.json" $bootstrap
+      - name: Keep the flagged sites
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: no-new-effects
+          path: ${{ runner.temp }}/no-new-effects.json
+          if-no-files-found: ignore
+          retention-days: 30
+
   # Historical required check name. The Vitest lanes, the Build test owner,
   # native Swift and the interaction proofs (Chromium and WebKit) always
   # report (each skips its own work outside its scope), so this join projects
@@ -2411,6 +2592,8 @@ jobs:
         pr-component-a11y-contracts,
         a11y-dependent-audits-plan,
         pr-a11y-dependent-audits,
+        pr-visual,
+        no-new-effects,
       ]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name != 'workflow_dispatch' && always() && !cancelled()) }}
     runs-on: ubuntu-slim
@@ -2528,6 +2711,15 @@ jobs:
         id: scope
         uses: ./.test-scope/.github/actions/test-scope
 
+      # No package or docsite code changed (spec:AST-030 FR2): nothing here
+      # has work, so the check passes at once and says why. This is its own
+      # success, never the deferral path below.
+      - name: 'Not affected: no package or docsite changes'
+        if: steps.scope.outputs.docs_only == 'true'
+        run: |
+          echo "::notice title=Not affected::Not affected: no package or docsite changes: this change touches only documentation, records or release notes, so there is nothing to build or test."
+          echo "Not affected: no package or docsite changes. This change touches only documentation, records or release notes, so there is nothing to build or test." >> "$GITHUB_STEP_SUMMARY"
+
       - name: 'Lab-only: Lab tests + Storybook build'
         if: steps.scope.outputs.lab_only == 'true'
         run: |
@@ -2539,26 +2731,69 @@ jobs:
       # plan's check, which fails test-node, is the check that gates it.
       - name: Check out the repository
         id: checkout_3
-        if: steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true'
+        if: steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true'
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
 
       - name: Check out the repository (second try)
         id: checkout_3_again
-        if: (steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
+        if: (steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
 
       - name: Stop when the checkout failed twice
-        if: (steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped' && steps.checkout_3_again.outcome != 'success'
+        if: (steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped' && steps.checkout_3_again.outcome != 'success'
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
+      # A screenshot the check captures that moves, without a baseline
+      # update and not main's change, fails the check, and so does the pull
+      # request's own incomplete visual run, a capture that never started
+      # included (spec:AST-030 FR12); pr-visual's step summary names each one.
+      # A main-side read it could not make blocks nothing.
+      - name: Fail on the pull request's own screenshot changes
+        if: needs.pr-visual.outputs.visual_blocks == 'true'
+        env:
+          REASON: ${{ needs.pr-visual.outputs.visual_block_reason }}
+        run: |
+          if [ "$REASON" = incomplete ]; then
+            echo "::error title=Visual run incomplete::This pull request's visual run is incomplete: its capture failed or never started, or its verdict cannot be read; pr-visual's step summary names what failed (spec:AST-030 FR12)."
+          else
+            echo "::error title=Screenshot change::This pull request moves screenshots that do not match their reviewed baseline: either it does not update the baseline, or the updated baseline still differs; pr-visual's step summary lists them (spec:AST-030 FR12)."
+          fi
+          exit 1
+
+      # A pr-visual that ran but never decided (it timed out or was cancelled,
+      # or its decision step crashed) is the pull request's own incomplete run
+      # while the base turns blocking on (spec:AST-030 FR12).
+      - name: Fail when pr-visual ran but never decided
+        if: github.event_name == 'pull_request' && (needs.pr-visual.result == 'cancelled' || needs.pr-visual.result == 'failure') && needs.pr-visual.outputs.visual_block_reason == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          VISUAL_JOB: ${{ needs.pr-visual.result }}
+        run: |
+          config=$(curl -fsSL --retry 2 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github.raw' "https://api.github.com/repos/$REPO/contents/.github/scripts/visual-gate/visual-gate.config.json?ref=$BASE_REF" 2>/dev/null || true)
+          if printf '%s' "$config" | grep -Eq '"prBlocksOwnChanges"[[:space:]]*:[[:space:]]*true'; then
+            echo "::error title=Visual run incomplete::pr-visual ended ($VISUAL_JOB) before it decided, so this pull request's visual run is incomplete (spec:AST-030 FR12)."
+            exit 1
+          fi
+          echo "pr-visual ended ($VISUAL_JOB) before it decided; blocking is off, so this reports only."
+
+      - name: Fail on new Effects
+        if: github.event_name == 'pull_request' && needs.no-new-effects.result != 'success'
+        env:
+          RESULT: ${{ needs.no-new-effects.result }}
+        run: |
+          echo "::error title=New Effects::no-new-effects ended '$RESULT': this pull request adds an Effect that does not pass, or the check could not run. Its summary lists each site and what to do (architecture:react-component-runtime INV3, INV3a)."
+          exit 1
+
       - name: Require expected test-owner outcomes
-        if: steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true'
+        if: steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true'
         env:
           RELEASE_BUMP: ${{ steps.scope.outputs.release_bump }}
           RELEASE_BUMP_RESULT: ${{ needs.release-bump.result }}
@@ -2649,6 +2884,9 @@ jobs:
       short_hash: ${{ steps.release.outputs.short_hash || steps.urls.outputs.short_hash }}
       pr_number: ${{ steps.urls.outputs.pr_number }}
       lab_only: ${{ steps.scope.outputs.lab_only }}
+      # No package or docsite code changed: the required join says it is not
+      # affected. This job runs in every attempt, a re-run included.
+      docs_only: ${{ steps.scope.outputs.docs_only }}
     env:
       # A release interaction check compares a release candidate with
       # release/interaction-check-base, a throwaway cut far behind main: an
@@ -2756,8 +2994,7 @@ jobs:
       # can run beside it.
       # Main's size records, the merge-base build and the API changes against
       # an interaction check's throwaway base say nothing about the release
-      # candidate, so its merge base is not searched and they are skipped. Every
-      # other pull request still fails by name without a merge base.
+      # candidate, so its merge base is not searched and they are skipped.
       - name: 'Interaction check: skip the merge-base comparisons'
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && github.event_name == 'pull_request' && env.INTERACTION_CHECK_BASE == 'true'
         run: echo "::notice title=Interaction check::The base is release/interaction-check-base, a throwaway cut far behind main. The merge base, main's size records, the merge-base build and the API changes against it are skipped."
@@ -2767,14 +3004,35 @@ jobs:
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && github.event_name == 'pull_request' && env.INTERACTION_CHECK_BASE != 'true'
         env:
           BASE_REF: ${{ github.base_ref }}
-        # Up to five deepens of 200 commits. A branch further behind fails
-        # here by name, instead of skipping main's size records and API
-        # surface without a word.
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        # Up to five deepens of 200 commits. A branch further behind gets its
+        # merge base from GitHub's compare, and that one commit is fetched, so
+        # how far a branch is behind never fails the job. The size records,
+        # the merge-base build, the component analysis, the Lab-only route
+        # lock and the API comparison read it. When neither finds it (the
+        # compare call or the fetch failed), the size and API comparisons are
+        # skipped, the component analysis stops by name, and a notice and the
+        # job summary say to re-run the job.
         run: |
           sha=$(.github/scripts/merge-base.sh "$BASE_REF" 'the size comparisons' 5 || true)
           if [ -z "$sha" ]; then
-            echo "::error::Merge base not within 1000 commits of $BASE_REF: merge $BASE_REF into this branch."
-            exit 1
+            sha=$(curl -fsS --max-time 60 -H "Authorization: Bearer $GH_TOKEN" \
+              "https://api.github.com/repos/$REPO/compare/$BASE_REF...$HEAD_SHA" |
+              node -e 'let d = ""; process.stdin.on("data", c => (d += c)).on("end", () => { try { process.stdout.write(JSON.parse(d).merge_base_commit?.sha ?? "") } catch {} })' ||
+              true)
+            if [ -n "$sha" ] && git fetch -q --depth=1 origin "$sha"; then
+              echo "::notice title=Merge base::The merge base ${sha:0:8} is beyond the fetched history; GitHub's compare named it and it was fetched."
+              echo "Merge base ${sha:0:8} found via GitHub compare, fetched at depth 1." >> "$GITHUB_STEP_SUMMARY"
+            else
+              sha=""
+            fi
+          fi
+          if [ -z "$sha" ]; then
+            echo "::notice title=No merge base::No merge base with $BASE_REF was found: GitHub's compare or the fetch of its merge base failed. The size and API comparisons are skipped, and the component analysis stops by name. Re-run this job."
+            echo "No merge base with $BASE_REF was found (GitHub's compare or the fetch of its merge base failed): the size and API comparisons are skipped, and the component analysis stops by name. Re-run this job." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
@@ -3012,17 +3270,30 @@ jobs:
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && github.event_name == 'pull_request'
         env:
           FULL_SUITE: ${{ steps.scope.outputs.full_suite }}
+          MERGE_BASE: ${{ steps.merge-base.outputs.sha }}
+          MERGE_BASE_SEARCH: ${{ steps.merge-base.outcome }}
         run: |
           # Browser audits follow the changed components and their reverse
           # dependents, unless the change touches shared infrastructure.
           FORCE_FULL=()
           if [ "$FULL_SUITE" != false ]; then FORCE_FULL=(--force-full); fi
+          # The merge base found above, locally or through GitHub's compare,
+          # gives an exact three-dot diff. When the search ran and found none,
+          # no exact component list exists and the audits cannot be scoped, so
+          # the step stops by name (spec:AST-030 FR4, FR13).
+          BASE=origin/${{ github.base_ref }}
+          if [ -n "$MERGE_BASE" ]; then
+            BASE=$MERGE_BASE
+          elif [ "$MERGE_BASE_SEARCH" = success ]; then
+            echo "::error title=No merge base::No exact component list without a merge base: GitHub's compare or the fetch of the merge base failed. Re-run this job."
+            exit 1
+          fi
           BASE_RECORD=()
           if [ -f .component-size-base/component-size.json ]; then
             BASE_RECORD=(--base-record .component-size-base/component-size.json)
           fi
           node .github/scripts/analyze-pr.js \
-            --base origin/${{ github.base_ref }} \
+            --base "$BASE" \
             --head HEAD \
             --output analysis.json \
             "${BASE_RECORD[@]}" \
@@ -3232,6 +3503,38 @@ jobs:
         uses: ./.github/actions/setup
 
       # The doc, template and CLI typechecks resolve the built package types.
+      # A pull request typechecks the packages its change reaches
+      # (typecheck-scope.mjs). A shared or unknown change, or a scope it
+      # cannot read (no merge base, no package list), typechecks every
+      # package. Every package still builds: a typecheck reads its
+      # dependencies' built types.
+      - name: Find the merge base for the typecheck scope
+        id: typecheck-base
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && github.event_name == 'pull_request' && steps.scope.outputs.full_suite == 'false'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ ! -f .github/scripts/merge-base.sh ]; then
+            echo "::notice title=Typecheck scope::This head predates merge-base.sh, so every package is typechecked."
+            exit 0
+          fi
+          sha=$(.github/scripts/merge-base.sh "$BASE_REF" 'the typecheck scope' 5 || true)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Choose the packages to typecheck
+        id: typecheck-scope
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true'
+        env:
+          FULL_SUITE: ${{ github.event_name == 'pull_request' && steps.scope.outputs.full_suite || 'true' }}
+          MERGE_BASE: ${{ steps.typecheck-base.outputs.sha }}
+        run: |
+          if [ ! -f .github/scripts/typecheck-scope.mjs ]; then
+            echo "::notice title=Typecheck scope::This head predates typecheck-scope.mjs, so every package is typechecked."
+            echo 'mode=all' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          node .github/scripts/typecheck-scope.mjs
+
       - name: Build packages
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true'
         run: pnpm build
@@ -3241,11 +3544,23 @@ jobs:
       # or tsconfig joins by defining or extending that script, not this job.
       # A PR head cut before `pnpm typecheck` existed runs the previous list,
       # loaded from the merge commit these steps come from.
-      - name: Typecheck every package
+      - name: Typecheck the packages in scope
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true'
         env:
           WORKFLOW_SHA: ${{ github.sha }}
+          SCOPE_MODE: ${{ steps.typecheck-scope.outputs.mode }}
+          SCOPE_FILTERS: ${{ steps.typecheck-scope.outputs.filters }}
         run: |
+          if [ "$SCOPE_MODE" = none ]; then
+            echo "::notice title=Not affected::Not affected: this change touches no package that is typechecked."
+            exit 0
+          fi
+          if [ "$SCOPE_MODE" = some ]; then
+            # Word splitting is wanted: one --filter=<package> per word.
+            # shellcheck disable=SC2086
+            pnpm -r --no-bail --workspace-concurrency=1 --if-present $SCOPE_FILTERS run typecheck
+            exit
+          fi
           if node -e "process.exit(require('./package.json').scripts?.typecheck ? 0 : 1)"; then
             pnpm typecheck
           else
@@ -3322,6 +3637,15 @@ jobs:
         run: |
           echo "::error title=Superseded head::This run's head is no longer the pull request's head. The run for the current head reports this check."
           exit 1
+
+      # No package or docsite code changed (spec:AST-030 FR2): nothing here
+      # has work, so the check passes at once and says why. This is its own
+      # success, never the deferral path below.
+      - name: 'Not affected: no package or docsite changes'
+        if: needs.build-storybook.outputs.docs_only == 'true'
+        run: |
+          echo "::notice title=Not affected::Not affected: no package or docsite changes: this change touches only documentation, records or release notes, so there is nothing to build or test."
+          echo "Not affected: no package or docsite changes. This change touches only documentation, records or release notes, so there is nothing to build or test." >> "$GITHUB_STEP_SUMMARY"
 
       # A push defers the heavy suites until review passes (spec:AST-030 FR20): the
       # required check fails with the reason, never passes as skipped.
@@ -3669,8 +3993,8 @@ jobs:
   # Plans the browser accessibility specs once: this pull request's component
   # scope, the specs it selects and each leg's share, from the specs' recorded
   # times. Only the legs it plans start, so a selection that needs one leg
-  # starts one. It fails here, by name, when even five legs would leave one
-  # past the time a leg's job has. A release check plans one leg with every
+  # starts one, and a wide selection gets up to ten. It fails here, by name,
+  # when even ten legs would leave one past the time a leg's job has. A release check plans one leg with every
   # spec.
   pr-a11y-plan:
     name: pr-a11y (plan the browser specs)
@@ -3789,7 +4113,7 @@ jobs:
           git show "$WORKFLOW_SHA:scripts/lib/duration-split.mjs" > "$RUNNER_TEMP/a11y/scripts/lib/duration-split.mjs"
           BASE_SHA=$(git rev-parse "$WORKFLOW_SHA^1")
           export BASE_SHA
-          node "$runner" --count-legs ${{ github.event_name == 'workflow_dispatch' && 1 || 5 }}
+          node "$runner" --count-legs ${{ github.event_name == 'workflow_dispatch' && 1 || 10 }}
 
   # Browser accessibility specs get their own budget. The scoped axe sweep and
   # the always-on Chromium guards consume most of a pull request's 15-minute
@@ -3803,9 +4127,9 @@ jobs:
     if: (((github.event_name == 'pull_request' && needs.run-labels.outputs.a11y == 'true') || (github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check'))) && !cancelled() && needs.build-storybook.result == 'success' && needs.run-labels.result == 'success' && needs.pr-a11y-plan.result == 'success'
     runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check' && github.triggering_actor != 'github-actions[bot]') && '2-core-ubuntu-arm' || 'ubuntu-24.04-arm' }}
     timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 360 || 15 }}
-    # A pull request's selection splits into up to five legs by recorded time,
-    # each about ten minutes or less on one worker, and only the legs the plan
-    # needs start. A release check runs every spec in one job.
+    # A pull request's selection splits into as many legs as keep each at ten
+    # minutes or less of recorded time on one worker, up to ten, and only the
+    # legs the plan needs start. A release check runs every spec in one job.
     strategy:
       fail-fast: false
       matrix:
@@ -3948,13 +4272,16 @@ jobs:
     # A status check: heavy-ci, which skips on every run but an agent push,
     # is an ancestor (spec:AST-030 FR20); its skip must not skip this job.
     if: (github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check') && !cancelled() && needs.admission.result == 'success' && needs.build-storybook.result == 'success'
-    # Six legs: at three, the slowest leg took ~20 minutes, held by its longest
+    # Seven legs: at three, the slowest leg took ~20 minutes, held by its longest
     # spec file; files longer than a leg's share are now cut across legs
-    # (spec:AST-030 FR23).
+    # (spec:AST-030 FR23). One leg is the isolated Table virtualization spec;
+    # the other six plan at about 8 minutes of tests each, leaving room under
+    # the 15-minute job for setup and a slow runner.
+    # a11y-contract-shard.yml splits the same number of ways.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7]
     # One core per worker: on two cores, four workers starved the CPU-bound
     # "every expectation" specs past their timeouts.
     runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check' && github.triggering_actor != 'github-actions[bot]') && '4-core-ubuntu' || 'ubuntu-latest' }}
@@ -4020,6 +4347,21 @@ jobs:
           set -euo pipefail
           node .github/scripts/a11y-contract-shard.mjs --shard "${{ matrix.shard }}/${{ strategy.job-total }}" > contract-tests.txt
           pnpm exec playwright test --test-list contract-tests.txt --config playwright.config.ts --project chromium
+
+      # The JSON reporter keeps each spec's attached accessibility report, and
+      # the Schedule specs write their receipts beside it. Every leg uploads
+      # its own, whether its specs pass or fail.
+      - name: Upload the accessibility reports
+        if: always() && steps.contracts.outcome != 'skipped'
+        uses: actions/upload-artifact@v7
+        with:
+          name: a11y-reports-contracts-${{ matrix.shard }}-${{ github.run_attempt }}
+          path: |
+            test-results/a11y-report.json
+            test-results/schedule-time-grid-evidence/
+          # Every leg runs specs, so a missing file means the reporter failed.
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Upload pressed-state pixel evidence
         if: always() && github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check'
@@ -4134,6 +4476,8 @@ jobs:
       chromium: ${{ steps.matrix.outputs.chromium }}
       webkit: ${{ steps.matrix.outputs.webkit }}
       chromium_specs: ${{ steps.select-chromium.outputs.specs }}
+      # Whether pr-firefox-hover runs (true when the scope cannot be decided).
+      firefox: ${{ steps.scope-firefox.outputs.applies }}
     steps:
       - name: Check out the scope action
         uses: actions/checkout@v7
@@ -4181,6 +4525,17 @@ jobs:
           lab-only-specs: '\.interaction\.browser\.spec\.ts$'
           # Lists the changed files, so the planner adds a changed spec.
           component-audit: 'true'
+
+      # The Firefox hover specs (pr-firefox-hover): a change to the five hover
+      # components' code or specs, or to the shared hover and dismiss code,
+      # the Firefox spec list, its known failures or its report.
+      - name: Decide the Firefox hover specs' scope
+        id: scope-firefox
+        uses: ./.test-scope/.github/actions/test-scope
+        with:
+          paths: '^(packages/core/src/(?:DropdownMenu|HoverCard|InfoTip|NavMenu|Tooltip)/(?!.*(?:\.test\.[^/]+|\.doc\.mjs|\.md|\.stories\.[^/]+|\.interaction\.browser\.spec\.ts)$)|packages/core/src/hooks/useMenuHover\.ts$|packages/core/src/Layer/(?:useLayer|useLayerDismissal|useTouchTrigger|layerSurfacePress|outsidePress)\.tsx?$|packages/core/src/utils/(?:interactionModality|triggerFocus|focusReturn)\.ts$|playwright\.config\.ts$|internal/a11y-spec/|\.github/firefox-known-failures\.json$|\.github/scripts/firefox-hover-report\.mjs$|\.github/scripts/lib/a11y-spec-files\.mjs$)'
+          outside-pull-request: skip
+          requires-head-file: playwright.config.ts
 
       - name: Keep the leg planner from the workflow's commit
         if: steps.scope-chromium.outputs.applies == 'true' || steps.scope-webkit.outputs.applies == 'true'
@@ -4685,6 +5040,20 @@ jobs:
         with:
           name: interaction-evidence-${{ matrix.leg }}
           path: test-results/interaction-evidence
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # A proof that keeps its failure output (BottomSheetDragRestyle: its
+      # Playwright trace and screenshot) uploads it here. Its rendering
+      # events go with the interaction evidence above.
+      - name: Upload failure traces
+        if: failure() && steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: interaction-failure-traces-${{ matrix.leg }}-${{ github.run_attempt }}
+          path: |
+            interaction-proof-output/**/trace.zip
+            interaction-proof-output/**/test-failed-*.png
           if-no-files-found: ignore
           retention-days: 7
 
@@ -5231,16 +5600,241 @@ jobs:
           if-no-files-found: ignore
           retention-days: 90
 
+  # The weekly run's Firefox hover specs: playwright.config.ts's `firefox`
+  # project (FIREFOX_HOVER_SPECS). Firefox orders pointer and mouse events
+  # differently from Chromium and WebKit. Report-only, like the WebKit
+  # accessibility contracts: the specs cannot fail this job, and
+  # webkit-weekly-verdict does not read it. The report counts the failures
+  # .github/firefox-known-failures.json lists apart from new ones.
+  firefox-weekly-hover:
+    needs: [webkit-weekly-request, build-storybook]
+    if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.operation == 'webkit-weekly' && !cancelled() && needs.webkit-weekly-request.result == 'success' && needs.build-storybook.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The Playwright image the WebKit legs use: Firefox and its system
+    # libraries are already installed.
+    container:
+      image: mcr.microsoft.com/playwright:v1.61.1-noble
+      options: --ipc=host
+    defaults:
+      run:
+        shell: bash
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Checkout (second try)
+        id: checkout_again
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Stop when the checkout failed twice
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
+        run: |
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
+          exit 1
+
+      - name: Trust the checkout in the container
+        env:
+          # The same HOME as the spec step's, so the specs' git reads it.
+          HOME: /root
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Setup Node and pnpm
+        uses: ./.github/actions/setup
+        with:
+          install: 'false'
+
+      - name: Download Storybook artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: storybook-${{ needs.build-storybook.outputs.short_hash }}
+          path: apps/storybook/dist
+
+      - name: Install Playwright Firefox
+        run: pnpm install --frozen-lockfile && npx playwright install firefox
+
+      # Report-only: a failing spec leaves this step red and the job green.
+      - name: Run the Firefox hover specs
+        id: specs
+        continue-on-error: true
+        env:
+          # The image runs as root, and a container job's HOME is a folder the
+          # runner's user owns: Firefox does not start as root there.
+          HOME: /root
+          A11Y_CONTRACT_WORKERS: '4'
+          PLAYWRIGHT_JSON_OUTPUT_NAME: firefox-hover.json
+        run: pnpm exec playwright test --config playwright.config.ts --project firefox --reporter list,json --output firefox-hover-output
+
+      - name: Report the Firefox hover results
+        if: always()
+        run: |
+          node .github/scripts/firefox-hover-report.mjs firefox-hover.json firefox-hover-report
+          cat firefox-hover-report/report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the Firefox hover report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: firefox-weekly-hover-report
+          path: |
+            firefox-hover-report
+            firefox-hover-output
+          if-no-files-found: ignore
+          retention-days: 90
+
+  # A pull request's Firefox hover specs, when it changes what they reach
+  # (interaction-legs decides it). Report-only: the specs cannot fail this job,
+  # no join reads it, and no check requires it. The report counts the failures
+  # .github/firefox-known-failures.json lists apart from new ones, and annotates
+  # each new one as an error, so a change that adds a Firefox failure shows in
+  # review. It runs only once the heavy suites run (spec:AST-030 FR20) and waits
+  # for room like the other heavy legs (FR16).
+  pr-firefox-hover:
+    needs: [room, admission, heavy-ci, build-storybook, interaction-legs]
+    if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) && !cancelled() && needs.heavy-ci.outputs.deferred != 'true' && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true' && needs.build-storybook.result == 'success' && needs.interaction-legs.outputs.firefox == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The Playwright image the WebKit legs use: Firefox and its system
+    # libraries are already installed.
+    container:
+      image: mcr.microsoft.com/playwright:v1.61.1-noble
+      options: --ipc=host
+    defaults:
+      run:
+        shell: bash
+    # Report-only, so no per-author heavy-suite cap holds it (FR16 caps the
+    # interaction proofs and the Build contracts).
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Checkout (second try)
+        id: checkout_again
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Stop when the checkout failed twice
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
+        run: |
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
+          exit 1
+
+      - name: Trust the checkout in the container
+        env:
+          # The same HOME as the spec step's, so the specs' git reads it.
+          HOME: /root
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      # A head from before the Firefox project has no Firefox specs to run.
+      - name: Find the Firefox project in the head
+        id: project
+        run: |
+          if grep -q "name: 'firefox'" playwright.config.ts; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Node and pnpm
+        if: steps.project.outputs.present == 'true'
+        uses: ./.github/actions/setup
+        with:
+          install: 'false'
+
+      - name: Download Storybook artifact
+        if: steps.project.outputs.present == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: storybook-${{ needs.build-storybook.outputs.short_hash }}
+          path: apps/storybook/dist
+
+      - name: Install Playwright Firefox
+        if: steps.project.outputs.present == 'true'
+        run: pnpm install --frozen-lockfile && npx playwright install firefox
+
+      # Report-only: a failing spec leaves this step red and the job green.
+      - name: Run the Firefox hover specs
+        id: specs
+        if: steps.project.outputs.present == 'true'
+        continue-on-error: true
+        env:
+          # The image runs as root, and a container job's HOME is a folder the
+          # runner's user owns: Firefox does not start as root there.
+          HOME: /root
+          ASTRYX_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          A11Y_CONTRACT_WORKERS: '4'
+          PLAYWRIGHT_JSON_OUTPUT_NAME: firefox-hover.json
+        run: pnpm exec playwright test --config playwright.config.ts --project firefox --reporter list,json --output firefox-hover-output
+
+      - name: Name a head without the Firefox project
+        if: always() && steps.project.outputs.present != 'true'
+        run: echo "::notice::This head predates the Firefox hover specs; merge main to run them."
+
+      - name: Name a head without the Firefox hover report
+        if: (always()) && hashFiles('.github/scripts/firefox-hover-report.mjs') == ''
+        run: echo "::notice::This head has no Firefox hover report; merge main for the report."
+
+      - name: Report the Firefox hover results
+        if: always() && hashFiles('.github/scripts/firefox-hover-report.mjs') != ''
+        env:
+          # The head this job checked out, not GitHub's test merge commit.
+          ASTRYX_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          node .github/scripts/firefox-hover-report.mjs firefox-hover.json firefox-hover-report
+          cat firefox-hover-report/report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the Firefox hover report
+        if: always() && steps.project.outputs.present == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: firefox-hover-report-${{ github.run_attempt }}
+          path: |
+            firefox-hover-report
+            firefox-hover-output
+          if-no-files-found: ignore
+          retention-days: 14
+
   # Build package test owner. The plugin's production CSS partition is a Build
   # integration contract: source inspection cannot prove which declaration
   # paints after Vite emits the final bundle. The `test-build` name makes that
   # package ownership explicit; the historical `test` join above projects its
   # result. Until runtime:build has a specialized route, broad CI dispatches it.
+  # It runs in two parts, each inside ten minutes: the Build package's
+  # contracts, and the vibe-tests fixtures that need the same Playwright setup.
   test-build:
     needs: [admission, heavy-ci]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [contracts, fixtures]
     permissions:
       # The heavy-suite caps read the author's pull requests and runs.
       actions: read
@@ -5277,9 +5871,29 @@ jobs:
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
+      # Each part names the paths its tests read (test-build-scope.mjs; its
+      # test proves the lists complete). A shared or unknown change runs both.
       - name: Decide this job's scope
         id: scope
         uses: ./.test-scope/.github/actions/test-scope
+        with:
+          paths: ${{ matrix.part == 'contracts' && '^(?:packages/build/|packages/core/|packages/lab/|packages/charts/|packages/richtext/|packages/cli/|\.github/scripts/theme-layer-cascade\.js$|scripts/build-css\.data-tokens\.browser\.test\.mjs$|scripts/stylex-module-resolution\.browser\.test\.mjs$|scripts/stylex-size-boundary\.browser\.test\.mjs$)' || '^(?:internal/vibe-tests/|packages/cli/|packages/core/|packages/themes/|scripts/lib/workspace-globs\.mjs$)' }}
+
+      - name: Decide whether this part's inputs changed
+        id: part
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true'
+        env:
+          FULL_SUITE: ${{ steps.scope.outputs.full_suite }}
+          TOUCHES: ${{ steps.scope.outputs.touches }}
+          PART: ${{ matrix.part }}
+        run: |
+          if [ "$FULL_SUITE" = true ] || [ "$TOUCHES" = true ]; then
+            echo 'run=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo 'run=false' >> "$GITHUB_OUTPUT"
+          echo "::notice title=Not affected::Not affected: no input of test-build (${PART}) changed, so this part has nothing to test."
+          echo "Not affected: no input of test-build (${PART}) changed, so this part has nothing to test." >> "$GITHUB_STEP_SUMMARY"
 
       - name: 'Lab-only: Lab tests + Storybook build'
         if: steps.scope.outputs.lab_only == 'true'
@@ -5288,57 +5902,56 @@ jobs:
 
       - name: Check out the repository
         id: checkout_2
-        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true'
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.part.outputs.run == 'true'
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
 
       - name: Check out the repository (second try)
         id: checkout_2_again
-        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.part.outputs.run == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
 
       - name: Stop when the checkout failed twice
-        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
+        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.part.outputs.run == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - name: Per-author heavy-suite caps
-        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true'
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.part.outputs.run == 'true'
         uses: ./.github/actions/heavy-caps
 
       # The daily heavy-run cap counts this step (spec:AST-030 FR16).
       - name: Heavy suite runs
-        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true'
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.part.outputs.run == 'true'
         run: 'true'
 
       - uses: ./.github/actions/setup
-        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true'
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.part.outputs.run == 'true'
       - name: Install Playwright
-        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true'
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.part.outputs.run == 'true'
         run: npx playwright install chromium
 
       # The Build package's contracts: the packed consumer's dependencies, the
       # production CSS-layer cascade, and cross-package StyleX markers in a
       # real browser. `pnpm test:build` owns the list.
       - name: Run Build package contracts
-        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true'
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.part.outputs.run == 'true' && matrix.part == 'contracts'
         run: pnpm test:build
 
-      # The vibe-tests fixtures share this Playwright-equipped runner: the
-      # canonical setup compositions and the guest fixture contrast need a
-      # production browser render.
+      # The fixtures part: the vibe-tests canonical setup compositions and the
+      # guest fixture contrast need a production browser render.
       - name: Verify canonical setup compositions
-        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true'
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.part.outputs.run == 'true' && matrix.part == 'fixtures'
         env:
           ASTRYX_CANONICAL_SETUP_BROWSER: '1'
         run: pnpm vitest run internal/vibe-tests/setup-test/setup-canonical.test.ts --project node --maxWorkers=1
 
       - name: Verify guest fixture contrast
-        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true'
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.part.outputs.run == 'true' && matrix.part == 'fixtures'
         run: pnpm -F @astryxdesign/vibe-tests fixtures:contrast
 
   # The full visual plan first loads every Core story to learn which theming
@@ -5552,7 +6165,14 @@ jobs:
          (needs.maintenance-request.result == 'success' && inputs.operation == 'capture')))))
     runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check' && github.triggering_actor != 'github-actions[bot]') && '2-core-ubuntu-arm' || 'ubuntu-24.04-arm' }}
     timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 360 || 15 }}
+    # `test` fails on `visual_blocks` (spec:AST-030 FR12); it is true only
+    # while the base's visual-gate.config.json sets prBlocksOwnChanges.
+    outputs:
+      visual_blocks: ${{ steps.blocking.outputs.blocks }}
+      visual_block_reason: ${{ steps.blocking.outputs.reason }}
     permissions:
+      # Reads main's latest green release report for the blocking decision.
+      actions: read
       contents: read
       pull-requests: read
     steps:
@@ -5681,11 +6301,11 @@ jobs:
           name: pr-analysis
 
       # Without ci:run-visual a pull request gets the default touched check:
-      # only the Core components it touches, never their reverse dependents
-      # and never the release plan; a wide change skips it (spec:AST-030
-      # FR12).
-      # A wide change writes a skipped verdict naming ci:run-visual, so the
-      # pull-request comment says how to run the full suite.
+      # the Core components it touches, never their reverse dependents and
+      # never the release plan. A wide change is checked within the screenshot
+      # cap, its most affected components first (spec:AST-030 FR12). It first
+      # writes a skipped verdict naming ci:run-visual; the capped check replaces
+      # it, and a capped check that captures nothing removes it.
       - name: Decide the default touched visual check
         id: touched
         if: github.event_name == 'pull_request' && needs.run-labels.outputs.visual != 'true' && steps.visual-scope.outputs.has_stable_visual == 'true'
@@ -5834,14 +6454,21 @@ jobs:
       # and 2 a change for review. A scope that plans no shot or has no stable
       # story leaves no verdict, which reads as not-run; anything else is an
       # infrastructure failure.
+      # A wide change (more than five components, or a foundation) is checked
+      # within a cap of 120 shots, its most affected components first
+      # (spec:AST-030 FR12).
       - name: Visual check for the default touched components
-        if: steps.touched.outputs.has_components == 'true' && steps.touched.outputs.visual_components != ''
+        id: touched-check
+        if: steps.touched.outputs.visual_components != ''
         env:
           COMPONENTS: ${{ steps.touched.outputs.visual_components }}
+          SHOT_CAP: ${{ steps.touched.outputs.visual_shot_cap }}
           ASTRYX_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           ASTRYX_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           ASTRYX_VISUAL_SCOPE: touched
         run: |
+          CAP_ARGS=()
+          if [ -n "$SHOT_CAP" ]; then CAP_ARGS=(--shot-cap "$SHOT_CAP"); fi
           set +e
           node .github/scripts/visual-gate/gate.mjs check \
             --storybook-dir apps/storybook/dist \
@@ -5849,23 +6476,114 @@ jobs:
             --out .visual-run \
             --tiers component \
             --components "$COMPONENTS" \
+            ${CAP_ARGS[@]+"${CAP_ARGS[@]}"} \
             --no-scout \
             --summary-output visual-summary.md 2> >(tee visual-gate.err >&2)
           code=$?
           set -e
+          # Only exit 3 (nothing to capture in scope) leaves no verdict; any
+          # other failure, a crash included, is the pull request's own
+          # incomplete run (spec:AST-030 FR12).
           case "$code" in
             0|2) ;;
-            1)
-              if grep -qE 'planned no shots|no stable visual representative' visual-gate.err; then
-                rm -f .visual-run/verdict.json
-              else
-                exit 1
-              fi
-              ;;
             3) rm -f .visual-run/verdict.json ;;
             *) exit "$code" ;;
           esac
           if [ -f visual-summary.md ]; then cat visual-summary.md >> "$GITHUB_STEP_SUMMARY"; fi
+
+      # A changed shot fails as the pull request's own change unless the pull
+      # request updates its baseline. One whose baseline it leaves alone is
+      # main's, reported only, when main's latest green release report lists it
+      # with the same new image or main re-baselined it to that image after the
+      # branch point (spec:AST-030 FR12).
+      # `test` fails on it only while the base's visual-gate.config.json sets
+      # prBlocksOwnChanges; the pull request cannot flip that switch.
+      - name: Decide which visual changes block
+        id: blocking
+        # It runs on every pull request, after any earlier failure: a run whose
+        # scope or capture never completed is the pull request's own incomplete
+        # run and fails the check, while an unreadable main-side input only
+        # reports (spec:AST-030 FR12). It decides nothing only when the scope
+        # steps succeeded and found nothing to capture, or the capture
+        # succeeded and planned no shot. A touched component with no stable
+        # story (Stack, say) is left out of the check, so a pull request that
+        # touches only such components captures nothing.
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCOPE_OUTCOME: ${{ steps.visual-scope.outcome }}
+          HAS_STABLE_VISUAL: ${{ steps.visual-scope.outputs.has_stable_visual }}
+          FULL_CHECK: ${{ needs.run-labels.outputs.visual }}
+          TOUCHED_OUTCOME: ${{ steps.touched.outcome }}
+          TOUCHED_COMPONENTS: ${{ steps.touched.outputs.visual_components }}
+          CAPTURE_OUTCOME: ${{ needs.run-labels.outputs.visual == 'true' && steps.visual.outcome || steps.touched-check.outcome }}
+          REPO: ${{ github.repository }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
+        run: |
+          set -u
+          api() { curl -fsSL --retry 2 -H "Authorization: Bearer $GH_TOKEN" -H "${2:-Accept: application/vnd.github+json}" "https://api.github.com/repos/$REPO/$1"; }
+          # What this run should have captured. A scope step that did not succeed
+          # leaves the capture never started; scope steps that found nothing to
+          # capture decide nothing.
+          capture=$CAPTURE_OUTCOME
+          if [ "$SCOPE_OUTCOME" != success ]; then
+            capture=skipped
+          elif [ "$HAS_STABLE_VISUAL" != true ]; then
+            echo 'No stable visual scope: nothing to decide.'; printf 'blocks=false\nreason=none\n' >> "$GITHUB_OUTPUT"; exit 0
+          elif [ "$FULL_CHECK" != true ] && [ "$TOUCHED_OUTCOME" != success ]; then
+            capture=skipped
+          elif [ "$FULL_CHECK" != true ] && [ -z "$TOUCHED_COMPONENTS" ]; then
+            echo 'No touched component to capture: nothing to decide.'; printf 'blocks=false\nreason=none\n' >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          api "contents/.github/scripts/visual-gate/visual-gate.config.json?ref=$BASE_REF" 'Accept: application/vnd.github.raw' > .base-visual-config.json 2>/dev/null || rm -f .base-visual-config.json
+          # Without the checkout the decision script is missing: the run is still the pull request's own incomplete run.
+          if [ ! -f .github/scripts/visual-gate/blocking.mjs ]; then
+            enforced=$(jq -r '.prBlocksOwnChanges == true' .base-visual-config.json 2>/dev/null || echo false)
+            echo "::error title=Visual run incomplete::pr-visual stopped before its visual check could run."
+            printf 'blocks=%s\nreason=incomplete\n' "$enforced" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # The baseline the branch started from: a refresh on main after the branch point is not this pull request's.
+          # Without the merge base the base baseline is unknown, and no baseline update is credited.
+          MERGE_BASE=$(api "compare/$BASE_SHA...$HEAD_SHA" | jq -r '.merge_base_commit.sha // empty' 2>/dev/null)
+          rm -f .base-visual-baseline.json
+          [ -z "$MERGE_BASE" ] || api "contents/.github/visual-baseline/manifest.json?ref=$MERGE_BASE" 'Accept: application/vnd.github.raw' > .base-visual-baseline.json 2>/dev/null || rm -f .base-visual-baseline.json
+          # The base branch's current baseline (its tip, not the event's base sha, which can predate a refresh): a shot
+          # this pull request leaves alone and captures as the image main re-baselined it to is main's.
+          api "contents/.github/visual-baseline/manifest.json?ref=$BASE_REF" 'Accept: application/vnd.github.raw' > .main-visual-baseline.json 2>/dev/null || rm -f .main-visual-baseline.json
+          # main's latest green release check that kept its report.
+          mkdir -p .main-visual-report
+          for run in $(api 'actions/workflows/ci.yml/runs?branch=main&event=workflow_dispatch&status=success&per_page=20' | jq -r '.workflow_runs[].id' 2>/dev/null); do
+            # A run whose artifact list cannot be read may hold the latest report: stop there, with no report.
+            if ! list=$(api "actions/runs/$run/artifacts?name=visual-release-report") || ! artifact=$(jq -re '[.artifacts[] | select(.expired | not)][0].id // ""' <<<"$list" 2>/dev/null); then
+              echo "main's release report: the artifact list of run $run could not be read."
+              break
+            fi
+            [ -n "$artifact" ] || continue
+            # The newest run that kept a report holds main's latest one. If it
+            # fails to download or unpack, the report is unreadable and the run
+            # reports only; an older report never stands in (spec:AST-030 FR12).
+            if api "actions/artifacts/$artifact/zip" > .main-visual-report.zip 2>/dev/null && unzip -qo .main-visual-report.zip verdict.json manifest.json -d .main-visual-report; then
+              echo "main's release report: run $run"
+            else
+              rm -f .main-visual-report/verdict.json .main-visual-report/manifest.json
+              echo "main's release report from run $run could not be read."
+            fi
+            break
+          done
+          node .github/scripts/visual-gate/blocking.mjs \
+            --verdict .visual-run/verdict.json \
+            --manifest .visual-run/manifest.json \
+            --base-baseline .base-visual-baseline.json \
+            --head-baseline .head-visual-baseline/.github/visual-baseline/manifest.json \
+            --main-baseline .main-visual-baseline.json \
+            --main-report .main-visual-report \
+            --base-config .base-visual-config.json \
+            --capture-outcome "$capture" \
+            --out .visual-run/blocking.json \
+            --summary-output "$GITHUB_STEP_SUMMARY"
 
       - name: Upload visual verdict and report
         if: (always() && github.event_name == 'pull_request') && steps.visual-scope.outputs.has_stable_visual == 'true'
@@ -5875,6 +6593,7 @@ jobs:
           path: |
             .visual-run/verdict.json
             .visual-run/manifest.json
+            .visual-run/blocking.json
             .visual-run/shots/
             .visual-run/report/
           retention-days: 30
@@ -6864,9 +7583,10 @@ jobs:
 
       # The same touched components as the touched-components job. Their own
       # specs run even for a wide change (more than five components, or shared
-      # styles), and then the specs of the folders that render them, inside
-      # this job's budget; what does not fit is reported as not run
-      # (spec:AST-030 FR12).
+      # styles), and then the specs of the folders that render them or import
+      # a touched module under packages/core/src/hooks/ or utils/, inside this
+      # job's budget; what does not fit is reported as not run (spec:AST-030
+      # FR12).
       - name: Decide the touched components
         id: touched
         if: steps.scope.outputs.applies == 'true'
@@ -6904,7 +7624,7 @@ jobs:
           fi
 
       - name: Skip when no contract applies
-        if: steps.scope.outputs.applies == 'true' && steps.touched.outputs.contract_owners == '' && steps.specs.outputs.has_specs != 'true'
+        if: steps.scope.outputs.applies == 'true' && steps.touched.outputs.contract_owners == '' && steps.touched.outputs.contract_shared == '' && steps.specs.outputs.has_specs != 'true'
         env:
           WIDE: ${{ steps.touched.outputs.wide_change }}
           COUNT: ${{ steps.touched.outputs.component_count }}
@@ -6921,7 +7641,7 @@ jobs:
       # job of the post-merge and release checks.
       - name: Check out the head that built the Storybook
         id: checkout_3
-        if: steps.touched.outputs.contract_owners != '' || steps.specs.outputs.has_specs == 'true'
+        if: steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true'
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
@@ -6931,7 +7651,7 @@ jobs:
 
       - name: Check out the head that built the Storybook (second try)
         id: checkout_3_again
-        if: (steps.touched.outputs.contract_owners != '' || steps.specs.outputs.has_specs == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
+        if: (steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
@@ -6940,7 +7660,7 @@ jobs:
           persist-credentials: false
 
       - name: Stop when the checkout failed twice
-        if: (steps.touched.outputs.contract_owners != '' || steps.specs.outputs.has_specs == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped' && steps.checkout_3_again.outcome != 'success'
+        if: (steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped' && steps.checkout_3_again.outcome != 'success'
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
@@ -6948,27 +7668,27 @@ jobs:
       # The head's specs run in this lane's environment, which comes from the
       # merge commit. A head older than that environment stops here.
       - name: Require this lane's environment in the branch
-        if: steps.touched.outputs.contract_owners != '' || steps.specs.outputs.has_specs == 'true'
+        if: steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true'
         run: >-
           node "$RUNNER_TEMP/lane-environment/.github/scripts/lane-environment.mjs" check --lane a11y-contracts
           --workflow "$RUNNER_TEMP/lane-environment/.github/lane-environments.json"
           --head .github/lane-environments.json
 
       - name: Setup Node and pnpm
-        if: steps.touched.outputs.contract_owners != '' || steps.specs.outputs.has_specs == 'true'
+        if: steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true'
         uses: ./.github/actions/setup
         with:
           install: 'false'
 
       - name: Download Storybook artifact
-        if: steps.touched.outputs.contract_owners != '' || steps.specs.outputs.has_specs == 'true'
+        if: steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true'
         uses: actions/download-artifact@v8
         with:
           name: storybook-${{ needs.build-storybook.outputs.short_hash }}
           path: apps/storybook/dist
 
       - name: Install Playwright
-        if: steps.touched.outputs.contract_owners != '' || steps.specs.outputs.has_specs == 'true'
+        if: steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true'
         run: pnpm install --frozen-lockfile && npx playwright install chromium
 
       # The runner and the routing lines come from the merge commit, so an
@@ -6978,7 +7698,7 @@ jobs:
       # that does not fit the budget is not run and does not fail the job.
       - name: Run the touched components' accessibility contracts
         id: contracts
-        if: steps.touched.outputs.contract_owners != '' || steps.specs.outputs.has_specs == 'true'
+        if: steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true'
         # The runner stops at eight minutes; this bounds a hung browser and
         # the spec listing inside the job's 15 minutes.
         timeout-minutes: 10
@@ -6989,15 +7709,21 @@ jobs:
           FILES_PATH: ${{ steps.scope.outputs.changed_files_path || steps.everything.outputs.path }}
           OWNERS: ${{ steps.touched.outputs.contract_owners }}
           FOLDERS: ${{ steps.touched.outputs.contract_folders }}
+          SHARED: ${{ steps.touched.outputs.contract_shared }}
           A11Y_CONTRACT_WORKERS: 4
         run: |
           runner="$RUNNER_TEMP/a11y/.github/scripts/a11y-pr-contracts.mjs"
-          mkdir -p "$RUNNER_TEMP/a11y/.github/scripts" "$RUNNER_TEMP/a11y/scripts/lib"
+          mkdir -p "$RUNNER_TEMP/a11y/.github/scripts/lib" "$RUNNER_TEMP/a11y/scripts/lib"
           git cat-file -e "$WORKFLOW_SHA^{commit}" 2>/dev/null || git fetch --quiet --no-tags --depth=1 origin "$WORKFLOW_SHA"
           git show "$WORKFLOW_SHA:.github/scripts/a11y-pr-contracts.mjs" > "$runner"
           git show "$WORKFLOW_SHA:scripts/lib/duration-split.mjs" > "$RUNNER_TEMP/a11y/scripts/lib/duration-split.mjs"
-          node "$runner" --changed-only "$SPECS_PATH" --changed-files "$FILES_PATH" --owned-by "$OWNERS" --dependents-of "$FOLDERS"
+          # The dependent-audit planner, so a changed audit spec that leg owes is not run twice.
+          git show "$WORKFLOW_SHA:.github/scripts/a11y-dependent-audits.mjs" > "$RUNNER_TEMP/a11y/.github/scripts/a11y-dependent-audits.mjs"
+          git show "$WORKFLOW_SHA:.github/scripts/lib/a11y-spec-files.mjs" > "$RUNNER_TEMP/a11y/.github/scripts/lib/a11y-spec-files.mjs"
+          node "$runner" --changed-only "$SPECS_PATH" --changed-files "$FILES_PATH" --owned-by "$OWNERS" --dependents-of "$FOLDERS" --shared-modules "$SHARED"
 
+      # The Schedule specs write each time-grid measurement to their receipts,
+      # not to the JSON report.
       - name: Upload contract evidence
         if: always() && (steps.contracts.outcome == 'success' || steps.contracts.outcome == 'failure')
         uses: actions/upload-artifact@v7
@@ -7006,6 +7732,7 @@ jobs:
           path: |
             pr-a11y-evidence/
             pr-a11y-output/
+            test-results/schedule-time-grid-evidence/
           if-no-files-found: ignore
           retention-days: 7
 
@@ -7214,6 +7941,7 @@ jobs:
       # The job never drops a planned spec (spec:AST-030 FR32): one the head
       # lacks, or one outside the config's spec globs, fails here by name.
       - name: Run the planned release specs
+        id: specs
         env:
           ASTRYX_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           SPECS: ${{ toJSON(matrix.specs) }}
@@ -7248,6 +7976,36 @@ jobs:
           # check gives an isolated timing proof a contract leg of its own.
           pnpm exec playwright test "${RUN[@]}" --config playwright.config.ts --project chromium --workers=1
 
+      # The JSON reporter keeps each spec's attached accessibility report, and
+      # the Schedule specs write their receipts beside it. Every shard whose
+      # config writes the report uploads it, whether its specs pass or fail.
+      # The specs run with the head's playwright.config.ts: a head whose config
+      # has no JSON reporter writes no report file, although its specs ran, so
+      # the upload is skipped with a notice and the job stays green.
+      - name: Check that the head's config writes the accessibility report
+        id: report
+        if: always() && steps.specs.outcome != 'skipped'
+        run: |
+          if grep -q 'test-results/a11y-report.json' playwright.config.ts; then
+            echo "writes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "writes=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=No accessibility report on this branch::This branch's playwright.config.ts predates the accessibility JSON report (#13888), so there is no report to upload. Merge main to include it."
+          fi
+
+      - name: Upload the accessibility reports
+        if: always() && steps.specs.outcome != 'skipped' && steps.report.outputs.writes == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: a11y-reports-release-specs-${{ matrix.shard }}-${{ github.run_attempt }}
+          path: |
+            test-results/a11y-report.json
+            test-results/schedule-time-grid-evidence/
+          # A shard that reached Playwright wrote the file, and one that did
+          # not has already failed, so a missing file is a failure either way.
+          if-no-files-found: error
+          retention-days: 7
+
   # The check merge-guard waits for when a pull request triggers it: it
   # passes only when every release-spec shard passed.
   release-specs-changed:
@@ -7270,10 +8028,13 @@ jobs:
   # Dependent audits (spec:AST-030 FR12): a change to a component's source runs
   # that component's own `audit` specs, and a change to a shared primitive that
   # .github/a11y-shared-primitives.json lists also runs the `audit` specs of
-  # the components that use it. These otherwise run only in their own
-  # component-audit pull request and in the release check. The plan job reads
+  # the components that use it. Otherwise these run in their own
+  # component-audit pull request, in the release check, and in the default
+  # contract check when the pull request changes the spec file and this leg
+  # does not owe it. The plan job reads
   # the changed files and the import graph at the merge commit and splits the
-  # audits into at most three legs of about ten minutes each by recorded time.
+  # audits into at most three legs of about ten minutes each by recorded time,
+  # or four on a first run when a fourth runs every owed audit.
   # It waits for the Storybook build, which the legs need anyway.
   a11y-dependent-audits-plan:
     needs: [room, admission, heavy-ci, build-storybook]
@@ -7343,15 +8104,18 @@ jobs:
           echo "::error::The scope step could not list the changed files, so the dependent audits to run are unknown. Re-run the job."
           exit 1
 
-      # A first run fits what it can into three legs of about ten minutes and
-      # names the rest as not yet run; a later run at the same head (a re-run
-      # of all jobs) runs every owed audit.
+      # A first run fits what it can into three legs of about ten minutes, or
+      # four when a fourth runs every owed audit, and names the rest as not
+      # yet run, with the audits-at-head dispatch that runs them at this head;
+      # a later run at the same head (a re-run of all jobs) runs every owed
+      # audit.
       - name: Plan the dependent audits
         id: plan
         if: steps.scope.outputs.applies == 'true'
         env:
           CHANGED_FILES: ${{ steps.scope.outputs.changed_files_path }}
           ASTRYX_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           RUN_ATTEMPT: ${{ github.run_attempt }}
           TRUNCATED: ${{ steps.scope.outputs.truncated }}
         run: |
@@ -7389,10 +8153,11 @@ jobs:
     # An empty count (the plan skipped) compares as 0.
     runs-on: ${{ needs.a11y-dependent-audits-plan.outputs.count >= matrix.leg && 'ubuntu-latest' || 'ubuntu-slim' }}
     timeout-minutes: 15
-    # A first run plans at most three legs; a later run at the same head may
-    # plan up to six to run every owed audit. The matrix starts only the
-    # planned legs; a plan that owes no audit starts none (the condition above),
-    # and a plan that did not succeed starts exactly one, which fails.
+    # A first run plans at most three legs, or four when that runs every owed
+    # audit; a later run at the same head may plan up to six to run them all.
+    # The matrix starts only the planned legs; a plan that owes no audit
+    # starts none (the condition above), and a plan that did not succeed
+    # starts exactly one, which fails.
     strategy:
       fail-fast: false
       matrix:
@@ -7528,6 +8293,7 @@ jobs:
         env:
           SHARES: ${{ needs.a11y-dependent-audits-plan.outputs.shares }}
           LEG: ${{ matrix.leg }}
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/pr-a11y-dependent-output/a11y-report.json
         run: |
           node -e 'for (const f of JSON.parse(process.env.SHARES)[Number(process.env.LEG) - 1] ?? []) console.log(f)' > "$RUNNER_TEMP/dependent-audits.txt"
           FILES=()
@@ -7539,7 +8305,19 @@ jobs:
             exit 0
           fi
           printf 'Dependent audits in this leg:\n'; printf '  %s\n' "${FILES[@]}"
-          pnpm exec playwright test "${FILES[@]}" --config playwright.config.ts --project chromium --reporter list,github --output pr-a11y-dependent-output
+          pnpm exec playwright test "${FILES[@]}" --config playwright.config.ts --project chromium --reporter list,github,json --output pr-a11y-dependent-output
+
+      # The JSON reporter keeps each spec's attached accessibility report.
+      - name: Upload the accessibility reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: a11y-reports-dependent-${{ matrix.leg }}-${{ github.run_attempt }}
+          path: |
+            pr-a11y-dependent-output/a11y-report.json
+          # A leg with no audit spec file exits before Playwright writes one.
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload dependent-audit evidence
         if: always() && (steps.audits.outcome == 'success' || steps.audits.outcome == 'failure')

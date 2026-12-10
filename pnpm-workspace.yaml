@@ -23,7 +23,6 @@ linkWorkspacePackages: true
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
   - '@astryxdesign/*'
-  - 'dompurify'
 
 # Single source of truth for the workspace's vite version: every consumer
 # (root test config, packages/build) declares "vite": "catalog:", so a bump
@@ -57,6 +56,10 @@ catalog:
   '@testing-library/jest-dom': ^6.6.0
   prettier: ^3.9.10
   esbuild: ^0.28.2
+  # The CLI's `experimental export` builds with a native esbuild in this
+  # range, the project's own or one beside the CLI, else with this one, which
+  # has no install script.
+  esbuild-wasm: ^0.28.2
 
 # Moved from package.json's "pnpm" field: pnpm 11 no longer reads
 # pnpm.overrides / pnpm.onlyBuiltDependencies from package.json.
@@ -77,8 +80,6 @@ overrides:
   # forces.
   # next@15 pins postcss 8.4.31. Drop when Next raises its postcss dep.
   postcss: ^8.5.23
-  # monaco-editor@0.55 pins dompurify 3.2.7. Drop when it catches up.
-  dompurify: ^3.4.17
   # tsup@8.5 resolves esbuild 0.27.7. Drop when tsup raises its range.
   esbuild: '>=0.28.1'
   # read-yaml-file 1.x is stuck on js-yaml 3.x (`safeLoad`, no CVE-2026-53550
@@ -88,10 +89,15 @@ overrides:
   # consumer in the graph already resolves inside ^4 on its own.
   read-yaml-file: ^2.1.0
   read-yaml-file>js-yaml: ^4.3.1
-  # next's optional sharp stays on 0.34.5, inheriting four libvips advisories
-  # patched only in 0.35 — out of reach of its own ^0.34 range. Drop when next
-  # depends on 0.35 itself.
-  sharp: ^0.35.3
+  # minimizer-webpack-plugin 5.14 and vite's terser peer keep terser 5.51.2.
+  # Drop when a lockfile refresh resolves them to 5.51.3 or later on its own.
+  terser: ^5.51.3
+  # postcss 8.5.25 keeps source-map-js 1.2.1. Drop when postcss resolves 1.2.2
+  # or later on its own.
+  source-map-js: ^1.2.2
+  # happy-dom 20.14 keeps ws 8.22.0 beside the fix, inside its own ^8.21.0. Drop
+  # when a lockfile refresh resolves it to 8.23.0 or later on its own.
+  ws: ^8.23.0
 
 # pnpm 11 replaced the onlyBuiltDependencies allowlist with an allowBuilds map
 # (managed via `pnpm approve-builds`). These are the same packages previously

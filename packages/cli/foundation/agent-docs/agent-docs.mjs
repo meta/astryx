@@ -518,6 +518,22 @@ export function resolveAgentPaths(targetDir, agent) {
   return {inject: [], create: [searchPaths[searchPaths.length - 1]]};
 }
 
+/** @param {ReadonlySet<string>} packages */
+export function hasStylexCompiler(packages) {
+  return [
+    '@stylexjs/babel-plugin',
+    '@stylexjs/rollup-plugin',
+    '@stylexjs/webpack-plugin',
+    '@stylexjs/nextjs-plugin',
+    '@stylexjs/unplugin',
+    'vite-plugin-stylex',
+    'unplugin-stylex',
+    '@stylexswc/unplugin',
+    '@stylexswc/nextjs-plugin',
+    'stylex-webpack',
+  ].some(name => packages.has(name));
+}
+
 /**
  * Detect which styling system the consumer project has wired up, so the agent
  * docs recommend a path that actually compiles in THIS project.
@@ -538,19 +554,7 @@ export function detectStylingSystem(targetDir) {
     const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
     const deps = {...pkg.dependencies, ...pkg.devDependencies};
     // Key off a StyleX *compiler* plugin — the runtime alone won't render.
-    const stylexCompilers = [
-      '@stylexjs/babel-plugin',
-      '@stylexjs/rollup-plugin',
-      '@stylexjs/webpack-plugin',
-      '@stylexjs/nextjs-plugin',
-      '@stylexjs/unplugin',
-      'vite-plugin-stylex',
-      'unplugin-stylex',
-      '@stylexswc/unplugin',
-      '@stylexswc/nextjs-plugin',
-      'stylex-webpack',
-    ];
-    if (stylexCompilers.some(d => d in deps)) return 'stylex';
+    if (hasStylexCompiler(new Set(Object.keys(deps)))) return 'stylex';
     if ('tailwindcss' in deps) return 'tailwind';
     return 'css';
   } catch {
@@ -752,7 +756,7 @@ export function generateCompressedIndex(
   } else {
     lines.push("- Style with component props first, then tokens (var(--color-*|--spacing-*|--radius-*)). No raw hex/px. No StyleX/Tailwind compiler here — don't use xstyle/utility classes directly. Some templates use StyleX and need a compiler plugin; see `astryx docs styling-overview`.");
   }
-  lines.push('- THEMES: palettes and custom colors go through the theme, never :root overrides; so does a denser or roomier app (`editor set <name> spacing tight`), never gap and padding changes page by page. A change to one kind of part (the sidebar, its selected item, the gaps in a form) is a theme change too, not props on one page: `editor how "<ask>"` names the `set … --on <part>` line. No app yet: `astryx experimental theme preview app <dir>` makes a starter app that shows the theme. To make or change a theme (colors, fonts, corners, spacing, a look from a picture), prefer the experimental theme editor over hand-written theme files: `astryx experimental theme editor new <name> --like neutral`, then `editor set <name> <thing> <value>` or `editor how "<what you want>"`; wire it with `astryx theme add <name>`; after each change look at it with `astryx experimental theme editor show <name> --png` (takes pictures of real components) and open the PNGs it writes; a theme change is not done until you have looked at the pictures. In code, extend an imported theme to customize it; `theme eject <slug>` only forks source. See `astryx docs theme`.');
+  lines.push('- Palettes and custom colors go through the theme, never :root overrides; so does a denser or roomier app, never gap and padding changes page by page. A change to one kind of part (the sidebar, its selected item, the gaps in a form) is a theme change too, not props on one page. Run `astryx theme add <slug>` to import; in code, extend an imported theme to customize it; `theme eject <slug>` only forks source. See `astryx docs theme`.');
   // Self-check — post-generation pass. Validated via vibe tests (internal/vibe-tests/
   // prompt-purity-test): on complex multi-step UIs the rules above alone still leave raw
   // CSS in ~11-13% of runs; a re-read-and-fix pass cuts that ~4x at negligible token cost.

@@ -7,8 +7,9 @@ import {
   ChartGrid,
   ChartAxis,
   compactNumber,
+  type LineOptions,
 } from '@astryxdesign/charts';
-import {Grid, useLocale} from '@astryxdesign/core';
+import {Grid} from '@astryxdesign/core';
 import {
   dailyVisitorsData,
   dailyVisitorsWithGapData,
@@ -16,21 +17,33 @@ import {
   subscriberGrowthData,
 } from './_data';
 
+/**
+ * `line()` connects the values of a series in data row order, so sort the rows
+ * by x first when the order matters. This page shows one series, dots on each
+ * point, several series, curve options and missing values. Use a line for a
+ * trend over ordered x values, such as time.
+ */
 const meta: Meta<typeof Chart> = {
   title: 'Charts/Marks/Line',
   component: Chart,
+  tags: ['autodocs'],
+  parameters: {controls: {disable: true}},
 };
 export default meta;
 
+type LineCurve = NonNullable<LineOptions['curve']>;
+const LINE_CURVES: readonly LineCurve[] = [
+  'linear',
+  'monotone',
+  'natural',
+  'step',
+];
+
 function CompactAxes() {
-  const locale = useLocale();
   return (
     <>
       <ChartAxis position="bottom" />
-      <ChartAxis
-        position="left"
-        tickFormat={value => compactNumber(value, locale)}
-      />
+      <ChartAxis position="left" formatTick={compactNumber} />
     </>
   );
 }
@@ -47,14 +60,20 @@ const axes = (
  * (June 7–8 and 14–15). Check: the y axis fits the data instead of starting
  * at 0, and the tooltip shows each day's count.
  */
-export const Default: StoryObj = {
-  render: () => (
+export const Default: StoryObj<{curve: LineCurve; dots: boolean}> = {
+  args: {curve: 'linear', dots: false},
+  argTypes: {
+    curve: {control: 'select', options: LINE_CURVES},
+    dots: {control: 'boolean'},
+  },
+  parameters: {controls: {disable: false, include: ['curve', 'dots']}},
+  render: ({curve, dots}) => (
     <Chart
       data={dailyVisitorsData}
       xKey="day"
       title="Daily website visitors"
       subtitle="Unique visitors per day, June 2–15"
-      series={[line('visitors', {color: '#3b82f6', label: 'Visitors'})]}
+      series={[line('visitors', {label: 'Visitors', curve, dots})]}
       tooltip
       grid={<ChartGrid />}
       axes={<CompactAxes />}
@@ -76,7 +95,6 @@ export const WithDots: StoryObj = {
       subtitle="Unique visitors per day, June 2–15"
       series={[
         line('visitors', {
-          color: '#3b82f6',
           label: 'Visitors',
           dots: true,
           strokeWidth: 2,
@@ -102,9 +120,9 @@ export const MultiSeries: StoryObj = {
       title="Page load time"
       subtitle="Milliseconds, by hour of day, every 2 hours"
       series={[
-        line('median', {color: '#3b82f6', label: 'Median'}),
-        line('p75', {color: '#f59e0b', label: '75th percentile'}),
-        line('p95', {color: '#6b1efd', label: '95th percentile'}),
+        line('median', {label: 'Median'}),
+        line('p75', {label: '75th percentile'}),
+        line('p95', {label: '95th percentile'}),
       ]}
       legend
       grid={<ChartGrid />}
@@ -115,16 +133,16 @@ export const MultiSeries: StoryObj = {
 };
 
 const CURVES = [
-  {curve: 'linear', note: 'Straight segments between points'},
-  {curve: 'monotone', note: 'Default. Smooth, with no overshoot'},
+  {curve: 'linear', note: 'Default. Straight segments between points'},
+  {curve: 'monotone', note: 'Smooth, with no overshoot'},
   {curve: 'natural', note: 'Smooth, can overshoot the data'},
   {curve: 'step', note: 'Changes value halfway between points'},
 ] as const;
 
 /**
  * Each chart draws the same series with a different `curve`. Straight
- * segments (`linear`) show the data most accurately. `monotone` is the
- * default. Check: all four lines pass through the same 12 points; between the
+ * segments (`linear`) show the data most accurately and are the default.
+ * Check: all four lines pass through the same 12 points; between the
  * March spike and the May drop, `natural` overshoots and `step` jumps
  * halfway between months.
  */
@@ -140,7 +158,6 @@ export const Curves: StoryObj = {
           subtitle={`${note}. Newsletter subscribers, January to December`}
           series={[
             line('subscribers', {
-              color: '#3b82f6',
               curve,
               label: 'Subscribers',
             }),
@@ -167,9 +184,7 @@ export const MissingData: StoryObj = {
       xKey="day"
       title="Daily website visitors"
       subtitle="Unique visitors per day, June 2–15. No data for June 10–11 (tracking outage)"
-      series={[
-        line('visitors', {color: '#3b82f6', label: 'Visitors', dots: true}),
-      ]}
+      series={[line('visitors', {label: 'Visitors', dots: true})]}
       tooltip
       grid={<ChartGrid />}
       axes={<CompactAxes />}

@@ -68,6 +68,7 @@ import {
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/CodeBlock/CodeBlock.generated';
 import {devPropError} from '../utils/devWarning';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 
 // Bundlers replace this value at build time. The declaration lets a product
 // without Node's types type-check this file.
@@ -262,7 +263,10 @@ const styles = stylex.create({
   // rotates and the element a theme targets, so one selector reaches both.
   collapseChevronIcon: {
     transitionProperty: 'transform',
-    transitionDuration: durationVars['--duration-fast'],
+    transitionDuration: {
+      default: `calc(${durationVars['--duration-fast']} * ${reducedMotionTransform.factor})`,
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
   collapseChevronExpanded: {
@@ -305,8 +309,12 @@ const styles = stylex.create({
     // Wrapped lines never overflow, and max-content would stop them wrapping.
     minWidth: 'auto',
     whiteSpace: 'pre-wrap',
-    wordBreak: 'break-all',
-    overflowWrap: 'break-word',
+    // A line wraps at its ordinary break points (a space, after a hyphen,
+    // between CJK characters). It breaks inside a run only where no break
+    // point fits.
+    wordBreak: 'normal',
+    overflowWrap: 'anywhere',
+    '--_astryx-text-overflow-wrap': 'anywhere',
   },
   // With line numbers on, the <code> element hosts the full-height divider
   // between the number gutter and the code. It spans the code's block padding
@@ -340,7 +348,10 @@ const styles = stylex.create({
     gridTemplateColumns: 'var(--_codeblock-gutter-width) 1fr',
     columnGap: `calc(${spacingVars['--spacing-3']} + ${borderVars['--border-width']} + ${spacingVars['--spacing-4']})`,
     '::before': {
-      content: 'attr(data-line)',
+      // The alternative text "" keeps the number out of the accessibility
+      // tree, so a screen reader reads the code alone. An engine without it
+      // takes the plain value.
+      content: stylex.firstThatWorks('attr(data-line) / ""', 'attr(data-line)'),
       gridColumn: '1',
       alignSelf: 'start',
       textAlign: 'end',

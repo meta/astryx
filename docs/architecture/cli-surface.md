@@ -199,8 +199,7 @@ and remains available through explicit Core package selection.
   out a pointer when the run's base does not serve every path it names; the
   manifest, `astryx docs`, and search read the whole text. A component doc's
   optional `playground.mobile` holds the props of its render at a phone
-  viewport, merged over `defaults`; the theme editor's part census renders it
-  as the component's mobile layout.
+  viewport, merged over `defaults`.
 - **INV8 — Exit codes do not depend on the output mode.** The same condition
   exits the same way with and without `--json`, so a command works as a gate
   without parsing stdout.
@@ -345,7 +344,12 @@ validate` MUST warn on a PascalCase `.tsx` at the top of the components root
   Reading it so is a compatible `[fix]`. The one HTML file
   `astryx experimental export` writes may also go
   to an absolute path the caller names with `--out`, in any folder; it never
-  replaces a file that a render did not write (DEC-16).
+  replaces a file that a render did not write (DEC-16). With `--pictures`, the
+  pictures it takes of that file go into a new folder it makes in the system
+  temp folder, the same temp folder a template's scratch copy may use, and
+  stay there for the caller to read; the browser that takes them keeps its
+  profile in a folder of its own in `os.tmpdir()`, removed when it is done
+  (DEC-21).
 - **INV10a — Refusing a write outside its confined root is a compatible fix.**
   When a current record already confines the writes of a CLI operation (a
   command or its programmatic API) to a root, a change that makes the operation
@@ -993,19 +997,27 @@ non-interactive guarantee.
   the block (INV31).
 - `foundation/render/remote-images.mjs` and `foundation/render/image-attributes.mjs` — the https images a file `astryx experimental export` carries (DEC-18): how a render fetches them, and where an element shows an image.
 - `foundation/render/client-bundle.mjs` — the script of a file `astryx experimental export` writes; where a viewer's frame blocks them, it stands in for storage (in memory) and for the Clipboard API (the copy command).
-- `foundation/render/render-page.mjs` — the CSS a file `astryx experimental export` writes: Core's and the page's stylesheets cut to the classes the first paint uses and the names in the page's script, each name also as the class Core's naming module (`@astryxdesign/core/naming`) builds from it, so a theme's rules for every Core part the script can draw stay in the file; a Core without the naming module keeps the cut to the first paint and the script's names. The export also drops each web font face that no character in the page, its stylesheet or its script reaches; the theme editor's renders keep every face, because the text typed into them is not known ahead of time.
+- `foundation/render/render-page.mjs` — the CSS a file `astryx experimental export` writes: Core's and the page's stylesheets cut to the classes the first paint uses and the names in the page's script, each name also as the class Core's naming module (`@astryxdesign/core/naming`) builds from it, so a theme's rules for every Core part the script can draw stay in the file; a Core without the naming module keeps the cut to the first paint and the script's names. The export also drops each web font face that no character in the page, its stylesheet or its script reaches.
 - `api/index.mjs` — the public programmatic API, `@astryxdesign/cli/api`, which
   re-exports every subject's functions.
 - `api/<subject>/…` — the scriptable functions the commands wrap, laid out as
   INV20 describes; each owns the `type` on its own envelope.
 - `api/<subject>/_adapter.mjs` — the subject's only access to the environment
   (INV21).
+- `foundation/pictures/pictures.mjs` — pictures of HTML pages through a
+  browser on the machine, for `astryx experimental export --pictures`
+  (DEC-21).
 - `foundation/render/render-page.mjs` sizes and `clients/cli/commands/experimental/render-output.mjs`
   — the size output of `astryx experimental export`: a `bytes` line, with a
   note when the page's script is more than half of the file, then one line per
   part under its JSON key (`scriptBytes`, `cssBytes`, `markupBytes`,
   `sourceBytes`); `markupBytes` (the markup with its inlined images) and
   `sourceBytes` (the embedded source) are experimental fields.
+- `foundation/render/esbuild-dependency.mjs` — which esbuild builds the script
+  of a file `astryx experimental export` writes, and why (DEC-22).
+  `foundation/render/render-page.mjs` carries that choice as `data.esbuild`,
+  and `clients/cli/commands/experimental/render-output.mjs` prints it on the
+  `build:` line.
 - `authoring/example/preview.mjs` — `previewableExample`, the rule for whether
   a component example runs on its own, which Doctor and preview tools share
   (DEC-14).
@@ -1389,8 +1401,7 @@ dark page or light text is dark), and no stylesheet that names the theme sets a
 page or text color under a light or dark condition. A media surface's own
 colors (`data-astryx-media`) do not count.
 Every other theme, and a page with no theme, keeps both schemes, and its file
-is written as before. The theme editor's previews keep both schemes, because
-the editor shows each mode itself.
+is written as before.
 
 Rejected: following the viewer for every page (a one-mode theme is unreadable
 in the other scheme), and running the theme module to read its modes (a render
@@ -1418,6 +1429,46 @@ destination as an absolute path, which DEC-15 accepts as a scratch copy.
 
 Rejected: writing the named destination from the current folder (it leaves the
 folder a template write is confined to).
+
+### DEC-21 — An export can take pictures of the file it wrote
+
+**Decider:** `josephfarina`, `2026-11-21`
+
+Agents that share an exported page want to see it first: in blind runs, most
+asked for a picture of the page on a phone. An agent can open the file in a
+browser of its own, but that costs many steps. So `astryx experimental export
+--pictures` takes them with a browser already on the machine: a 375 by 812
+pixel phone with touch, in light and in dark, as the export's share guide and
+its chart warning model a phone, and a 1280 by 900 desktop window.
+It narrows the command's own work, as its checks do: both look at the written
+file before it is shared, and neither changes it. The pictures are to check,
+not to send, so they go into a new folder in the system temp folder (INV10).
+The flag names what the caller gets: three pictures of one page. With no
+browser, the export says why in one line and writes the file as usual.
+
+Rejected: pictures beside the file (an agent could share them with it).
+
+### DEC-22 — An export builds with a matching native esbuild it can resolve, else esbuild-wasm
+
+**Decider:** `cixzhang`, `2026-12-06 05:31 PT`
+
+`astryx experimental export` builds the page's script with esbuild. The CLI
+depends on esbuild-wasm, not on esbuild, so installing the CLI runs no
+esbuild install script. The export uses a native esbuild whose version
+satisfies the CLI's esbuild-wasm range: the one the project resolves, else the
+one the CLI's folder resolves. A copy nested under another package is not
+found. Otherwise esbuild-wasm builds the same output, about twice as slowly.
+The `render.page` envelope's `data.esbuild` gives which esbuild built the
+script, its version and why (`build`, `version`, `reason`), and the text
+answer prints them on its `build:` line. A markup-only render builds no script
+and has no esbuild choice. When the CLI's esbuild-wasm is missing and no
+native esbuild in the range resolves, the render fails with
+`ERR_RENDER_MISSING_DEPENDENCY`; its message names each native esbuild it
+passed over and the fixes.
+
+Rejected: always esbuild-wasm (about twice as slow as a native esbuild), and a
+native esbuild dependency (pnpm 11 fails the CLI's install on esbuild's
+install script).
 
 ## Verification
 

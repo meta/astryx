@@ -123,27 +123,6 @@ export const JSON_SUPPORTED = new Set([
   'experimental icon new-definition',
   'experimental export',
   'experimental import',
-  // The groups answer --json with their own help, as the root does.
-  'experimental theme',
-  'experimental theme editor',
-  'experimental theme preview',
-  'experimental theme editor new',
-  'experimental theme editor set',
-  'experimental theme editor undo',
-  'experimental theme editor show',
-  'experimental theme editor how',
-  'experimental theme preview add',
-  'experimental theme preview app',
-  'experimental theme preview list',
-  'experimental theme preview remove',
-  'experimental theme compile',
-  'experimental theme list',
-  'experimental theme add',
-  'experimental theme remove',
-  'experimental theme use',
-  'experimental theme eject',
-  'experimental theme template',
-  'experimental theme targets',
   'build',
   'swizzle',
   'gap-report',
@@ -659,50 +638,43 @@ export async function createProgram({argv} = {}) {
   );
   addBaseHelpText(program);
 
-  // The theme editor paragraph names commands, so help shows it only where
-  // the run's base serves them.
   describeCommand(program, [
     'Design system CLI — components, themes, and tooling',
     {
-      commands: [
-        'experimental theme editor new',
-        'experimental theme editor set',
-        'experimental theme editor how',
-        'experimental theme editor show',
-        'experimental theme preview app',
-      ],
-      text: '\n\nMaking or changing a theme? Use the experimental theme editor: astryx experimental theme editor new <name> --like neutral, then editor set / editor how "<what you want>"; after each change look at it with astryx experimental theme editor show <name> --png (takes pictures of real components): a theme change is not done until you have looked. No app yet: astryx experimental theme preview app <dir>.',
+      commands: ['docs'],
+      text: '\n\nMaking or changing a theme? Read astryx docs author-a-theme.',
     },
   ]);
 
   program
     .name('astryx')
     .version(pkg.version)
-    // These four change only the reads named in their text; every other
-    // command ignores them.
+    // These change the reads named in their text.
     .option(
       '--zh',
-      'Simplified Chinese for component reads and for docs topics that have a translation (English otherwise)',
+      'Simplified Chinese for component and hook reads and for docs topics that have a translation (English otherwise)',
     )
-    .option('--dense', 'Token-efficient dense text for component <Name> and docs <topic> reads')
+    .option(
+      '--dense',
+      'Dense text for component <Name> and docs <topic> reads, for a doc that has a dense variant (the default text otherwise)',
+    )
     .addOption(
       new Option(
         '--lang <locale>',
-        'Language or format for component and docs reads: en (default), zh (as --zh), or dense (as --dense)',
+        'Language or format for component, hook and docs reads: en (default), zh (as --zh), or dense (as --dense for component and docs reads; a hook read prints its dense text only through --lang dense)',
       ).choices(['en', 'zh', 'dense']),
     )
     .addOption(
       describeOption(new Option('--detail <level>'), [
         'Detail level for component, hook, and docs tree reads (e.g. docs cli/commands/build)',
         {commands: ['theme build'], text: ', and for theme build reports'},
-        '. Lists default to brief, and a component read to compact',
+        '. Lists default to brief, a component read to compact, and a hook or docs read to full',
         {
           commands: ['theme build'],
           text: '; theme build prints one line per built theme unless full, which adds the install example and font recipe',
         },
       ])
-        .choices(['full', 'compact', 'brief'])
-        .default('full'),
+        .choices(['full', 'compact', 'brief']),
     )
     .option(
       '--base <package>',
@@ -835,13 +807,12 @@ export async function createProgram({argv} = {}) {
       await loadProjectOnce();
       const names = servedSubcommands(actionCommand).map(child => child.name());
       if (fullName === 'theme' || fullName === 'experimental') {
-        // The theme groups name whole commands, closest first, and point at
-        // `experimental theme <word>` when the word is one of its commands.
+        // The theme and experimental groups name whole commands, closest
+        // first.
         const {message, suggestions} = themeGroupUnknownSubcommand(
           fullName,
           String(unknown),
           names,
-          actionCommand,
         );
         cliError(message, {
           code: ERROR_CODES.ERR_UNKNOWN_SUBCOMMAND,

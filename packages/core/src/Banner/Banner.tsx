@@ -4,7 +4,7 @@
 
 /**
  * @file Banner.tsx
- * @input Uses React useState/useRef/useId, useCollapsible, Button, Icon (with registry string names), StyleX
+ * @input Uses React useState/useRef, useCollapsible, Button, Icon (with registry string names), StyleX
  * @output Exports Banner component, BannerProps, BannerStatus, BannerContainer types
  * @position Core implementation; consumed by index.ts, tested by Banner.test.tsx
  *
@@ -52,10 +52,11 @@
  * - /packages/cli/assets/templates/blocks/components/Banner/ (showcase blocks)
  */
 
-import {useId, useRef, useState, type ReactNode} from 'react';
+import {useRef, useState, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {BaseProps} from '../BaseProps';
 import {Button} from '../Button';
+import {ButtonTooltipInNameContext} from '../Button/Button';
 import {Icon} from '../Icon';
 import type {IconName, IconColor} from '../Icon';
 import {
@@ -81,6 +82,7 @@ import {
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/Banner/Banner.generated';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 
 registerEnglishFallback(english);
 
@@ -362,7 +364,7 @@ const styles = stylex.create({
   chevron: {
     transitionProperty: 'transform',
     transitionDuration: {
-      default: durationVars['--duration-fast'],
+      default: `calc(${durationVars['--duration-fast']} * ${reducedMotionTransform.factor})`,
       '@media (prefers-reduced-motion: reduce)': '0s',
     },
     transitionTimingFunction: easeVars['--ease-standard'],
@@ -564,6 +566,7 @@ export function Banner({
     isEnabled: isCollapsible,
     isOpen: isExpanded,
     toggle: handleToggleExpand,
+    regionProps: expandRegionProps,
   } = useCollapsible({
     isCollapsible: collapsible !== false && {
       ...collapsibleConfig,
@@ -580,7 +583,7 @@ export function Banner({
   // (disclosure pattern). The region is conditionally rendered, so aria-controls
   // below is set only while it's mounted to avoid a dangling reference. A
   // non-collapsible banner has no toggle, so neither end of the link is used.
-  const contentId = useId();
+  const contentId = expandRegionProps.id;
   const defaultIconName = defaultIconNames[status];
   const iconColor = statusIconColor[status];
   const hasChildren = isRenderable(children);
@@ -800,23 +803,25 @@ export function Banner({
               />
             )}
             {isDismissable && (
-              <Button
-                variant="ghost"
-                size="sm"
-                label={dismissName}
-                tooltip={dismissTooltip}
-                icon={<Icon icon="close" size="sm" color="inherit" />}
-                onClick={handleDismiss}
-                className={
-                  mergeProps(
-                    themeProps('banner-close'),
-                    hasStatusStyle(status)
-                      ? stylex.props(statusControlStyles[status])
-                      : {},
-                  ).className
-                }
-                isIconOnly
-              />
+              <ButtonTooltipInNameContext value>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  label={dismissName}
+                  tooltip={dismissTooltip}
+                  icon={<Icon icon="close" size="sm" color="inherit" />}
+                  onClick={handleDismiss}
+                  className={
+                    mergeProps(
+                      themeProps('banner-close'),
+                      hasStatusStyle(status)
+                        ? stylex.props(statusControlStyles[status])
+                        : {},
+                    ).className
+                  }
+                  isIconOnly
+                />
+              </ButtonTooltipInNameContext>
             )}
           </div>
         )}

@@ -251,6 +251,11 @@ export const docs = {
       {
         guidance: false,
         description:
+          'Assume an anchored popover rises above the page in a browser without the Popover API. It then stays in the page flow. Content with a higher `z-index` can cover it, and an ancestor that clips overflow can clip it.',
+      },
+      {
+        guidance: false,
+        description:
           "Assume input complexity alone determines the presentation; evaluate the task's focus, space, and interaction requirements.",
       },
       {
@@ -474,6 +479,11 @@ export const docsZh = {
       {
         guidance: false,
         description:
+          'Assume an anchored popover rises above the page in a browser without the Popover API. It then stays in the page flow. Content with a higher `z-index` can cover it, and an ancestor that clips overflow can clip it.',
+      },
+      {
+        guidance: false,
+        description:
           "Assume input complexity alone determines the presentation; evaluate the task's focus, space, and interaction requirements.",
       },
       {
@@ -543,6 +553,11 @@ export const docsDense = {
         guidance: false,
         description:
           'Nest popovers inside other popovers; it creates confusing focus and navigation.',
+      },
+      {
+        guidance: false,
+        description:
+          'Assume an anchored popover rises above page without Popover API. It stays in page flow: a higher `z-index` can cover it; an overflow-clipping ancestor can clip it.',
       },
       {
         guidance: false,
@@ -619,6 +634,9 @@ export const docsDense = {
           'Escape dismisses; full effect only with hasLightDismiss=false.',
         presentation:
           "Surface: 'popover' (anchored), 'bottom-sheet' (modal BottomSheet), or 'adaptive' (BottomSheet on a coarse pointer on a compact screen, popover elsewhere); chosen on open, kept until close.",
+        padding: 'surface padding, spacing scale (0-10), like Card/Stack padding; 0 for a flush surface whose content owns its edges; a theme padding on the target replaces it',
+        role: 'ARIA role of the wrapper; dialog for dialog-style popovers, none when content has its own role (menu, listbox)',
+        isModal: 'sets aria-modal on a dialog-style popover; only with role dialog',
       },
     },
   ],
