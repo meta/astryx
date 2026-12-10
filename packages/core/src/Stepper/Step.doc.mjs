@@ -138,7 +138,8 @@ export const docsDense = {
     status:
       "semantic status: 'auto' swaps in a success/warning/error glyph on every step but the current one (accent shows nothing); 'number' fills reached badges in the status color; custom indicators take the color; every mode reads the status (error/warning/completed) to screen readers",
     indicator: "'auto' | 'number' | 'none' | custom node",
-    isDisabled: 'disable interaction',
+    isDisabled:
+      'block activation; a clickable step stays focusable (aria-disabled)',
     isOptional: 'append Optional affordance',
     endContent: 'trailing content in label row',
     density: 'per-step padding override',
@@ -191,7 +192,8 @@ export const docsZh = {
     {
       name: 'isDisabled',
       type: 'boolean',
-      description: '禁用交互并使步骤指示器和标签变暗。',
+      description:
+        '阻止激活并使步骤指示器和标签变暗。可点击的步骤仍可获得焦点，并被读作已禁用（aria-disabled）。',
       default: 'false',
     },
     {
