@@ -4,9 +4,9 @@
  * Astryx theme template — every `defineTheme` field, with a note on what it
  * does and when to reach for it.
  *
- * Only `name` is required. The values here are examples, not the built-in
- * defaults: each field you leave in changes the theme. Delete every field you
- * do not mean to set.
+ * Only `name` is required. Most values here are examples that change the
+ * theme; `radius` and the accent, on-accent, page-body and focus-ring tokens
+ * repeat the built-in defaults. Delete every field you do not mean to set.
  *
  * Each section names the CLI command that prints the authoritative reference
  * for it. These comments are a map; the CLI is the territory — it reads the
