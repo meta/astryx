@@ -371,7 +371,9 @@ interface NumberInputPropsBase extends Omit<
    * message shows instead of the field's message. A `warning` or `success`
    * status, or an `error` status without a message, never replaces it.
    * Inside an InputGroup, the field's own error message shows below the
-   * group, as the group's status.
+   * group, as the group's status, unless the group has an `error`
+   * status with a message or an earlier field of the group already shows its
+   * rejection there.
    */
   status?: InputStatus;
   /**

@@ -345,7 +345,9 @@ export interface DateInputProps extends Omit<
    * `error` status with a message shows instead, and the field's own message
    * applies only without one. A `warning` or `success` status never replaces
    * a rejection. Inside an InputGroup, the field's own error message shows
-   * below the group, as the group's status.
+   * below the group, as the group's status, unless the group has an `error`
+   * status with a message or an earlier field of the group already shows its
+   * rejection there.
    */
   status?: InputStatus;
 

@@ -368,7 +368,9 @@ export interface TimeInputProps extends Omit<
    * place of `status`. An `error` status with a message shows instead, and
    * the rejection is still announced. A `warning` or `success` status never
    * replaces a rejection. Inside an InputGroup, the field's own error message
-   * shows below the group, as the group's status.
+   * shows below the group, as the group's status, unless the group has an `error`
+   * status with a message or an earlier field of the group already shows its
+   * rejection there.
    */
   status?: InputStatus;
 
