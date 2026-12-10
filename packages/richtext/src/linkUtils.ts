@@ -3,8 +3,8 @@
 /**
  * @file linkUtils.ts
  * @input Uses only the DOM URL constructor (guarded via try/catch for SSR/edge).
- * @output Exports `sanitizeUrl`, `validateUrl`, and the URL/email matcher regexes
- *   used by the AutoLink wiring.
+ * @output Exports `sanitizeUrl`, `validateUrl`, `isAllowedLinkTarget`, and the
+ *   URL/email matcher regexes used by the AutoLink wiring.
  * @position @astryxdesign/richtext helper shared by RichTextEditorToolbar (link
  *   button) and the AutoLink matchers in RichTextEditor. Kept dependency-free so
  *   both can import it without pulling in extra `@lexical/*` surface.
@@ -83,6 +83,24 @@ export function sanitizeUrl(url: string): string {
     return parsed.href;
   } catch {
     return 'about:blank';
+  }
+}
+
+// A relative target resolves against this base, so it reads as https.
+const RELATIVE_TARGET_BASE = 'https://relative.invalid/';
+
+/**
+ * Whether `url`, as written, is a link target with an allowed scheme: an
+ * absolute URL with one of the {@link SAFE_PROTOCOLS}, or a relative target
+ * (`/path`, `#anchor`). The URL parser reads the scheme as a browser does, so
+ * a scheme with whitespace or control characters in it is read correctly.
+ */
+export function isAllowedLinkTarget(url: string): boolean {
+  try {
+    const parsed = new URL(url, RELATIVE_TARGET_BASE);
+    return SAFE_PROTOCOLS.has(parsed.protocol.toLowerCase());
+  } catch {
+    return false;
   }
 }
 
