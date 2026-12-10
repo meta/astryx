@@ -761,7 +761,12 @@ export function render(options: RenderOptions): ModifierResult {
   const variants: Record<string, unknown> = isRecord(iconVariants)
     ? iconVariants
     : (opts.icon as Record<string, unknown>);
-  const master = variants[base.variant] || variants.outline;
+  const drawn = variants[base.variant] || variants.outline;
+  // A duotone coloring has no surfaces of its own: read its base master.
+  const master =
+    isRecord(drawn) && typeof drawn.base === 'string' && variants[drawn.base]
+      ? variants[drawn.base]
+      : drawn;
   const critical = isRecord(master) ? master.critical : undefined;
   const baseStroke = baseStrokeOf(critical);
   const stroke = markStrokeOf(base, critical);

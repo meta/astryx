@@ -487,7 +487,7 @@ export interface CompileResult {
 const LINE_CAPS = ['butt', 'butt', 'round', 'square'];
 const LINE_JOINS = ['miter', 'miter', 'round', 'bevel'];
 
-/** A finite positive number, or the fallback. Keeps file values out of markup. */
+/** Keeps file values out of markup. */
 function positiveNumber(value: unknown, fallback: number): number {
   const n = Number(value);
   return Number.isFinite(n) && n > 0 ? n : fallback;
