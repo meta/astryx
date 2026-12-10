@@ -10,6 +10,13 @@ export default {
   relatedHooks: ['useTableTreeData', 'useTableTreeState'],
   params: [
     {
+      name: 'config',
+      type: 'UseTableTreeDataSourceConfig<T>',
+      description:
+        'The tree rows and how children load: the `config.*` fields below.',
+      required: true,
+    },
+    {
       name: 'config.data',
       type: 'T[]',
       description:
