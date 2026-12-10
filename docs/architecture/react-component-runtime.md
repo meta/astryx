@@ -169,7 +169,9 @@ those contracts, and one user-facing rule that no component owns: how a
   committed, goes through Core's one shared draft hook, never a copy written
   during render and never a per-component Effect. A concern Core already owns
   is used from its owner (INV16) (DEC-5). Approved governing hooks: `useDraftState`, Core's one shared draft hook
-  (DEC-6). The owner's approval of a hook adds it here. INV3a gap: about 330 Effects remain
+  (DEC-6); `useTableAccessibilityGrid`, which uses one layout Effect to restore the row Tab
+  stop and repair DOM focus after the full commit, including commits that only
+  remove rows. The owner's approval of a hook adds it here. INV3a gap: about 330 Effects remain
   in Core and Lab component files and hook helper components, including the
   announcement Effect INV10 keeps in ChatTypingIndicator; about 230 Effects in
   hooks and other modules lack the comment;
