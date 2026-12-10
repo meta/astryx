@@ -8,7 +8,7 @@
 
 import {describe, expect, it} from 'vitest';
 import {problemsInTopic} from './docs-discovery.mjs';
-import {docImagePaths, imagesAsText, imagesForSite} from './doc-images.mjs';
+import {docImageSources, imagesAsText, imagesForSite} from './doc-images.mjs';
 import {parseReadableDoc} from '../doc-compiler/parse-readable.mjs';
 
 /**
@@ -278,14 +278,13 @@ describe('a read of images', () => {
     expect(kept[5]).toBe(blocks[5]);
   });
 
-  it('names every file the doc’s images use', () => {
-    expect(docImagePaths(doc(blocks))).toEqual([
-      'pics/a.png',
-      'pics/a.dark.png',
-      'pics/rule.png',
-      'pics/rule.png',
-      'pics/p.png',
-      'pics/d.png',
+  it('names every image the doc shows, with its files and its section', () => {
+    expect(docImageSources(doc(blocks))).toEqual([
+      {src: 'pics/a.png', darkSrc: 'pics/a.dark.png', section: 'One'},
+      {src: 'pics/rule.png', section: 'One'},
+      {src: 'pics/rule.png', section: 'One'},
+      {src: 'pics/p.png', section: 'One'},
+      {src: 'pics/d.png', section: 'One'},
     ]);
   });
 });

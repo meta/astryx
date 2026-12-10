@@ -354,19 +354,25 @@ function withSitePaths(image) {
 }
 
 /**
- * Every file path, below `public/docs-images/`, that a doc's images name.
+ * Every image a doc's sections show, in order: the image blocks and the
+ * images of do and dont items, each with its files and the title of the
+ * section that shows it. The docsite's build checks each file it names.
  * @param {any} doc
- * @returns {string[]}
+ * @returns {Array<{src: string, darkSrc?: string, section: string}>}
  */
-export function docImagePaths(doc) {
-  /** @type {string[]} */
-  const paths = [];
-  /** @param {any} image */
-  const add = image => {
-    if (typeof image?.src === 'string') paths.push(image.src);
-    if (typeof image?.darkSrc === 'string') paths.push(image.darkSrc);
-  };
+export function docImageSources(doc) {
+  /** @type {Array<{src: string, darkSrc?: string, section: string}>} */
+  const sources = [];
   for (const section of doc?.sections ?? []) {
+    /** @param {any} image */
+    const add = image => {
+      if (typeof image?.src !== 'string') return;
+      sources.push({
+        src: image.src,
+        ...(typeof image.darkSrc === 'string' ? {darkSrc: image.darkSrc} : {}),
+        section: section?.title ?? '',
+      });
+    };
     for (const block of section?.content ?? []) {
       if (block?.type === 'image') add(block);
       if (block?.type === 'list') {
@@ -375,5 +381,5 @@ export function docImagePaths(doc) {
       }
     }
   }
-  return paths;
+  return sources;
 }
