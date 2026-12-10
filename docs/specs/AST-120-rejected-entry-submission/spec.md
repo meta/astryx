@@ -330,7 +330,7 @@ then never word a `NumberInput` or `TimeInput` rejection.
 ### DEC-6 — Both changes are breaking and ship in a minor
 
 **Reference:** `spec:AST-120/DEC-6`
-**Decider:** pending
+**Decider:** `nynexman4464`, `2026-12-09`
 
 Each change makes a valid released scenario change its code (`spec:AST-017`
 FR1), and neither is needed for conformance (`spec:AST-017` FR53), so each ships
