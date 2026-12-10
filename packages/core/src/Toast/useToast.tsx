@@ -29,7 +29,7 @@ import type {
   ToastEntry,
 } from './types';
 import {sharedForReact} from '../utils/sharedForReact';
-import {sharedSequence, sharedState} from '../utils/sharedRealm';
+import {sharedSequence} from '../utils/sharedRealm';
 
 // One fallback viewport per React for every copy of Core, so toasts from a
 // swizzled copy and from the package show in one stack. It holds a React
@@ -52,14 +52,16 @@ async function importViewport(): Promise<{
   return import('./ToastViewport');
 }
 
-// The viewport load's state, one per page for every copy of Core: the toasts
-// shown while the viewport has not loaded, with the toast context that holds
-// each one, and the next try after a failed load.
-const viewportLoad = sharedState('toast/use-toast/viewport-load', 1, () => ({
+// The viewport load's state, one per React for every copy of Core, as the
+// fallback is: the toasts shown while no viewport serves this React, with the
+// toast context that holds each one, the next try after a failed load, and
+// the viewport a copy on this React loaded.
+const viewportLoad = sharedForReact('toast/use-toast/viewport-load', 1, () => ({
   waiting: new Map<string, {entry: ToastEntry; context: ToastContextValue}>(),
   retryTimer: null as ReturnType<typeof setTimeout> | null,
   retryIndex: 0,
   isWaitingForOnline: false,
+  viewport: null as typeof ToastViewportComponent | null,
 }));
 const waitingForViewport = viewportLoad.waiting;
 
@@ -107,7 +109,12 @@ function preloadViewportWhenIdle(): void {
     return;
   }
   const preload = () => {
-    viewportModule.load().catch(() => {});
+    viewportModule
+      .load()
+      .then(({ToastViewport}) => {
+        viewportLoad.viewport ??= ToastViewport;
+      })
+      .catch(() => {});
   };
   const whenIdle = () => {
     if (typeof window.requestIdleCallback === 'function') {
@@ -161,9 +168,15 @@ function requestViewport(): void {
   void viewportModule.tryLoad().then(isLoaded => {
     const loaded = viewportModule.loaded();
     if (isLoaded && loaded != null) {
+      viewportLoad.viewport ??= loaded.ToastViewport;
+    }
+    // Another copy's viewport also serves this React's queues, so a copy
+    // whose own chunk failed still shows its toasts as cards.
+    const {viewport} = viewportLoad;
+    if (viewport != null) {
       waitingForViewport.clear();
       clearPlainToasts();
-      renderFallbackViewport(loaded.ToastViewport);
+      renderFallbackViewport(viewport);
       return;
     }
     // Until the viewport loads, each waiting toast shows as plain text, so
@@ -299,7 +312,7 @@ export function useToast(): ShowToastFn {
           : null),
       };
       ctx.addToast(entry);
-      if (viewportModule.loaded() == null) {
+      if (viewportLoad.viewport == null) {
         // A waiting toast meets a namesake as its queue does: an ignored one
         // never waits, and an overwrite takes the old one's place.
         const held = [...waitingForViewport.values()]

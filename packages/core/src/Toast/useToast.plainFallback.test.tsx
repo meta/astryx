@@ -26,6 +26,12 @@ beforeEach(async () => {
   document.body.innerHTML = '';
   const {__resetToastHostForTest} = await import('../Layer/toastHost');
   __resetToastHostForTest();
+  // Forget the viewport an earlier test loaded, as a fresh page would.
+  const {sharedKey} = await import('../utils/sharedRealm');
+  Reflect.deleteProperty(
+    globalThis,
+    sharedKey('react/toast/use-toast/viewport-load', 1),
+  );
 });
 
 afterEach(async () => {
