@@ -21,6 +21,13 @@ export const docs = {
   ],
   params: [
     {
+      name: 'options',
+      type: 'CreateSwipeOptions<Id>',
+      description:
+        'The actions on each side and how a release acts: the `options.*` fields below. Pass an object, even when it names no field.',
+      required: true,
+    },
+    {
       name: 'options.leading',
       type: 'ReadonlyArray<SwipeAction<Id>>',
       description:
