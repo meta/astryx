@@ -1368,6 +1368,11 @@ function useLayerImplementation(
   // The resolved mount reaches the slot through this store, never through
   // state on this hook, so placing the layer renders the slot alone.
   const [mountStore] = useState(createContextLayerMountStore);
+  // A state update on this hook when a mount replaces an earlier one. The
+  // store alone re-renders only the slot, and that render does not commit in
+  // the press's own task, so a layer asked to open by a press would paint a
+  // frame late. This update commits the replacement in the same task.
+  const [, setMountGeneration] = useState(0);
   // A show() that cannot run yet is remembered here and replayed: one that
   // arrives before the final layer mounts runs when its popover ref attaches;
   // one that arrives while another popover is mid show/hide runs once that
@@ -1608,8 +1613,12 @@ function useLayerImplementation(
             ? readPortalWritingContext(sentinel, portalTarget)
             : null,
     };
+    const replaced = contextMountRef.current !== null;
     contextMountRef.current = mount;
     mountStore.set(mount);
+    if (replaced) {
+      setMountGeneration(generation => generation + 1);
+    }
   }, [mode, mountStore]);
 
   // Reads the writing context a closed layer's mount deferred, before the
