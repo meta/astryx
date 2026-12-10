@@ -37,7 +37,7 @@ system_specs: [spec:AST-059, spec:AST-038]
 | Behavior                | The outermost provider supplies layer configuration and renders the one toast viewport once it loads (`component:Toast` FR16). A nested provider renders its children unchanged, except that a nested `inset` narrows the inset for layers in its subtree. |
 | End-user impact         | Toasts appear in one configured corner, and anchored layers and toasts stay clear of a declared floating bar.                                                                                                                                              |
 | Builder impact          | None.                                                                                                                                                                                                                                                      |
-| Compatibility/readiness | Records shipped behavior, except that the toast viewport waits for a Toast import (FR1); no public change.                                                                                                                                                 |
+| Compatibility/readiness | Records shipped behavior, except that the toast viewport waits for its load moment (FR1, `component:Toast` FR16); no public change.                                                                                                                        |
 | Review checks           | Reject a second toast viewport from a nested provider, a provider that hosts trigger-associated layers, or a default provider that renders layers differently from no provider.                                                                            |
 | Governing rules         | `spec:AST-059` FR6 (the inset); `architecture:layer-runtime` INV10–INV11; `component:Toast`.                                                                                                                                                               |
 
@@ -54,7 +54,8 @@ This record owns what the provider itself renders.
 
 - Released default preserved: `yes`
 - Compatibility class: records shipped behavior, except that the toast
-  viewport waits for a Toast import (FR1); no public change
+  viewport waits for its load moment (FR1, `component:Toast` FR16); no public
+  change
 - Controlled/uncontrolled behavior: not applicable
 - Migration decision: none
 
