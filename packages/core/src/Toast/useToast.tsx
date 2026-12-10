@@ -29,7 +29,7 @@ import type {
   ToastEntry,
 } from './types';
 import {sharedForReact} from '../utils/sharedForReact';
-import {sharedSequence} from '../utils/sharedRealm';
+import {sharedSequence, sharedState} from '../utils/sharedRealm';
 
 // One fallback viewport per React for every copy of Core, so toasts from a
 // swizzled copy and from the package show in one stack. It holds a React
@@ -52,12 +52,16 @@ async function importViewport(): Promise<{
   return import('./ToastViewport');
 }
 
-// Toasts shown while the viewport has not loaded, with the toast context that
-// holds each one.
-const waitingForViewport = new Map<
-  string,
-  {entry: ToastEntry; context: ToastContextValue}
->();
+// The viewport load's state, one per page for every copy of Core: the toasts
+// shown while the viewport has not loaded, with the toast context that holds
+// each one, and the next try after a failed load.
+const viewportLoad = sharedState('toast/use-toast/viewport-load', 1, () => ({
+  waiting: new Map<string, {entry: ToastEntry; context: ToastContextValue}>(),
+  retryTimer: null as ReturnType<typeof setTimeout> | null,
+  retryIndex: 0,
+  isWaitingForOnline: false,
+}));
+const waitingForViewport = viewportLoad.waiting;
 
 // The viewport, its cards and the swipe load with the first toast or once the
 // page is idle, not with the page: the viewport shows nothing until a toast
@@ -123,32 +127,28 @@ preloadViewportWhenIdle();
 /** The waits before the next tries, after a failed load, in ms. */
 const RETRY_DELAYS_MS: ReadonlyArray<number> = [1000, 4000];
 
-let retryTimer: ReturnType<typeof setTimeout> | null = null;
-let retryIndex = 0;
-let isWaitingForOnline = false;
-
 // Tries again after a failed load: after each wait in RETRY_DELAYS_MS, then
 // when the network comes back. A toast in between tries at once.
 function retryViewportLater(): void {
-  if (retryTimer != null || typeof window === 'undefined') {
+  if (viewportLoad.retryTimer != null || typeof window === 'undefined') {
     return;
   }
-  const delay = RETRY_DELAYS_MS[retryIndex];
+  const delay = RETRY_DELAYS_MS[viewportLoad.retryIndex];
   if (delay != null) {
-    retryIndex += 1;
-    retryTimer = setTimeout(() => {
-      retryTimer = null;
+    viewportLoad.retryIndex += 1;
+    viewportLoad.retryTimer = setTimeout(() => {
+      viewportLoad.retryTimer = null;
       requestViewport();
     }, delay);
     return;
   }
-  if (!isWaitingForOnline) {
-    isWaitingForOnline = true;
+  if (!viewportLoad.isWaitingForOnline) {
+    viewportLoad.isWaitingForOnline = true;
     window.addEventListener(
       'online',
       () => {
-        isWaitingForOnline = false;
-        retryIndex = 0;
+        viewportLoad.isWaitingForOnline = false;
+        viewportLoad.retryIndex = 0;
         requestViewport();
       },
       {once: true},

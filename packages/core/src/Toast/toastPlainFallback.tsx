@@ -26,6 +26,7 @@ import {
   subscribeModalOutlets,
 } from '../Layer/modalOutlet';
 import type {ToastEntry} from './types';
+import {sharedForReact} from '../utils/sharedForReact';
 
 // The strip is a manual popover: it shows in the top layer, above the page,
 // without covering it with a box of its own. The popover's own box styles
@@ -56,31 +57,35 @@ const styles = stylex.create({
   },
 });
 
-let container: HTMLDivElement | null = null;
-let root: Root | null = null;
-let stopPlacing: (() => void) | null = null;
-let shown: ToastEntry[] = [];
-const spoken = new Set<string>();
+// One strip per React for every copy of Core, so a swizzled copy's toasts
+// and the package's show in one place and each is announced once.
+const plain = sharedForReact('toast/plain-fallback', 1, () => ({
+  container: null as HTMLDivElement | null,
+  root: null as Root | null,
+  stopPlacing: null as (() => void) | null,
+  shown: [] as ToastEntry[],
+  spoken: new Set<string>(),
+}));
 
 // An open modal makes the rest of the page inert and covers it. So the text
 // goes into the latest open modal, as the viewport's host does, and enters
 // the top layer again to show above the modal that just opened.
 function place(): void {
-  if (container?.parentNode == null) {
+  if (plain.container?.parentNode == null) {
     return;
   }
   const parent = getActiveModalOutlet() ?? document.body;
-  if (container.parentNode !== parent) {
-    parent.appendChild(container);
+  if (plain.container.parentNode !== parent) {
+    parent.appendChild(plain.container);
   }
-  if (typeof container.showPopover !== 'function') {
+  if (typeof plain.container.showPopover !== 'function') {
     return;
   }
   try {
-    if (container.matches(':popover-open')) {
-      container.hidePopover();
+    if (plain.container.matches(':popover-open')) {
+      plain.container.hidePopover();
     }
-    container.showPopover();
+    plain.container.showPopover();
   } catch {
     /* the popover API is not supported */
   }
@@ -89,10 +94,10 @@ function place(): void {
 // The card carries no live role. Its words go through the shared announcer,
 // or the region of the modal it sits in, as a viewport toast's words do.
 function speak(entry: ToastEntry, element: HTMLElement | null): void {
-  if (element == null || spoken.has(entry.id)) {
+  if (element == null || plain.spoken.has(entry.id)) {
     return;
   }
-  spoken.add(entry.id);
+  plain.spoken.add(entry.id);
   const text = element.textContent?.trim() ?? '';
   if (text === '') {
     return;
@@ -107,25 +112,25 @@ function speak(entry: ToastEntry, element: HTMLElement | null): void {
 }
 
 function render(): void {
-  if (container == null) {
-    container = document.createElement('div');
-    container.setAttribute('popover', 'manual');
-    container.className = stylex.props(styles.strip).className ?? '';
-    root = createRoot(container);
+  if (plain.container == null) {
+    plain.container = document.createElement('div');
+    plain.container.setAttribute('popover', 'manual');
+    plain.container.className = stylex.props(styles.strip).className ?? '';
+    plain.root = createRoot(plain.container);
   }
-  if (shown.length === 0) {
-    stopPlacing?.();
-    stopPlacing = null;
-    container.remove();
+  if (plain.shown.length === 0) {
+    plain.stopPlacing?.();
+    plain.stopPlacing = null;
+    plain.container.remove();
   } else {
-    if (container.parentNode == null) {
-      document.body.appendChild(container);
+    if (plain.container.parentNode == null) {
+      document.body.appendChild(plain.container);
       place();
     }
-    stopPlacing ??= subscribeModalOutlets(place);
+    plain.stopPlacing ??= subscribeModalOutlets(place);
   }
-  root?.render(
-    shown.map(entry => (
+  plain.root?.render(
+    plain.shown.map(entry => (
       <div
         key={entry.id}
         ref={element => speak(entry, element)}
@@ -145,10 +150,10 @@ export function showPlainToasts(
     return;
   }
   for (const entry of entries) {
-    if (shown.some(item => item.id === entry.id)) {
+    if (plain.shown.some(item => item.id === entry.id)) {
       continue;
     }
-    shown = [...shown, entry];
+    plain.shown = [...plain.shown, entry];
     // The viewport that may load later shows this toast without announcing it.
     entry.isAnnounced = true;
     const {
@@ -167,16 +172,16 @@ export function showPlainToasts(
 }
 
 export function hidePlainToast(id: string): void {
-  if (shown.some(entry => entry.id === id)) {
-    shown = shown.filter(entry => entry.id !== id);
+  if (plain.shown.some(entry => entry.id === id)) {
+    plain.shown = plain.shown.filter(entry => entry.id !== id);
     render();
   }
 }
 
 /** Removes every plain toast once the viewport takes the toasts. */
 export function clearPlainToasts(): void {
-  if (shown.length > 0) {
-    shown = [];
+  if (plain.shown.length > 0) {
+    plain.shown = [];
     render();
   }
 }
