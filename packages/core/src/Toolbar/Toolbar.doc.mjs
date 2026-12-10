@@ -127,7 +127,7 @@ export const docs = {
           name: 'size',
           type: "'sm' | 'md' | 'lg'",
           description:
-            'Size of the toolbar. Controls minimum height and coordinates with Button, TextInput, TabList, and Selector; children inherit this size as their default via SizeContext.',
+            'Default size for child controls that read SizeContext, such as Button, IconButton, TextInput, TabList and Selector. Others, such as ToggleButton, ToggleButtonGroup, ComplexSelector, Pagination, Switch and CheckboxInput, keep their own default; set their size explicitly. The toolbar\'s own minimum height and block padding are the same at every size.',
           default: "'md'",
         },
         {
@@ -140,7 +140,7 @@ export const docs = {
           name: 'orientation',
           type: "'horizontal' | 'vertical'",
           description:
-            'Orientation for keyboard navigation. Controls arrow key direction.',
+            'Layout and keyboard direction. horizontal uses Left/Right arrows. vertical uses Up/Down arrows and stacks the slots in a column; with centerContent the three lanes stay side by side and stretch across the cross axis.',
           default: "'horizontal'",
         },
         {
@@ -165,14 +165,22 @@ export const docs = {
   usage: {
     anatomy,
     description:
-      'Toolbar is a horizontal bar with left, center, and right areas. Use it for contextual actions within a content area (above a table, inside a card, or in a panel), not as a page-level header. Set the size once on the toolbar and all buttons, inputs, and tabs inside it match automatically.',
+      'Toolbar is a horizontal bar with left, center, and right areas. Use it for contextual actions within a content area (above a table, inside a card, or in a panel), not as a page-level header. Set the size once on the toolbar and the controls that read the surrounding size, such as Button, IconButton, TextInput, TabList and Selector, match automatically; other controls, such as ToggleButton and ComplexSelector, need their own size prop.',
+    accessibility: [
+      {
+        name: 'Keyboard',
+        category: 'Keyboard',
+        description:
+          'The toolbar\'s buttons, inputs, links and elements with a tabindex share one Tab stop; a textarea, native select or contenteditable region without a tabindex keeps its own Tab stop, and arrow keys skip it. Arrow keys move between the shared controls and wrap at the ends; Left and Right swap in right-to-left layouts. Home and End jump to the first and last control. Arrow keys do not move focus out of a text input while its caret is mid-text or text is selected, and there Home and End move focus only when the caret is already at the matching edge. An email or number input, and a contenteditable region that holds text, keep every arrow, Home and End key, so focus never leaves them by arrow key. On first keyboard focus a short arrow-key hint shows until the first arrow key, Escape or focus leaving the toolbar.',
+      },
+    ],
     bestPractices: [
       {guidance: true, description: 'Put secondary actions like "Back" on the left, and primary actions like "Save" on the right.'},
       {guidance: true, description: 'Make temporary toolbars like bulk selection visually distinct so users can tell they\'re contextual, for example with a background color or border.'},
       {guidance: true, description: 'Visually separate the toolbar from the content below it, with a divider, a background variant, or both.'},
       {guidance: true, description: 'Use Toolbar as a card header when the header has interactive actions like filter or add; it gives you slot layout, keyboard navigation, and size cascading. If the header is just a title with no actions, a LayoutHeader or Section is enough.'},
       {guidance: false, description: 'Put too many actions in one toolbar; move less common items into a MoreMenu.'},
-      {guidance: false, description: 'Set size on individual child buttons; set it once on the toolbar and it cascades automatically.'},
+      {guidance: false, description: 'Set size on individual child buttons; set it once on the toolbar and it cascades to the controls that read the surrounding size. Give other controls, such as ToggleButton, ToggleButtonGroup, ComplexSelector and Pagination, the same size prop as the toolbar (Pagination goes up to md).'},
       {guidance: false, description: 'Use Toolbar for app-wide navigation like main menu links or sign out; use TopNav or LayoutHeader for that.'},
     ],
   },
@@ -190,9 +198,9 @@ export const docsZh = {
         startContent: '起始内容（LTR 中靠左对齐）。',
         centerContent: '居中内容。切换为三栏布局：两侧各栏都能放进中间栏剩余宽度的一半时居中；各栏放不下时换行。',
         endContent: '结束内容（LTR 中靠右对齐）。',
-        size: '工具栏尺寸。控制最小高度，子组件通过 SizeContext 继承此尺寸作为默认值。',
+        size: '读取 SizeContext 的子控件（如 Button、IconButton、TextInput、TabList 和 Selector）会以此尺寸作为默认值。ToggleButton、ToggleButtonGroup、ComplexSelector、Pagination、Switch 和 CheckboxInput 等控件保持自身默认值，请显式设置其 size。工具栏自身的最小高度和块向内边距在所有尺寸下相同。',
         gap: '插槽内项目间距。',
-        orientation: '键盘导航方向。控制方向键方向。',
+        orientation: '布局和键盘方向。horizontal 使用左右方向键。vertical 使用上下方向键，并将插槽纵向堆叠；设置 centerContent 时三栏仍并排，并在交叉轴上拉伸。',
         variant: '传递给 Section 的视觉变体。',
         xstyle: '用于布局自定义的 StyleX 样式。必须是 stylex.create() 的值。',
       },
@@ -201,14 +209,22 @@ export const docsZh = {
   usage: {
     anatomy,
     description:
-      'Toolbar is a horizontal bar with left, center, and right areas. Use it for contextual actions within a content area (above a table, inside a card, or in a panel), not as a page-level header. Set the size once on the toolbar and all buttons, inputs, and tabs inside it match automatically.',
+      'Toolbar is a horizontal bar with left, center, and right areas. Use it for contextual actions within a content area (above a table, inside a card, or in a panel), not as a page-level header. Set the size once on the toolbar and the controls that read the surrounding size, such as Button, IconButton, TextInput, TabList and Selector, match automatically; other controls, such as ToggleButton and ComplexSelector, need their own size prop.',
+    accessibility: [
+      {
+        name: '键盘',
+        category: 'Keyboard',
+        description:
+          '工具栏中的按钮、输入框、链接和带有 tabindex 的元素共用一个 Tab 停靠点；没有 tabindex 的 textarea、原生 select 或 contenteditable 区域保留自己的 Tab 停靠点，方向键会跳过它们。方向键在共用停靠点的控件之间移动，到两端时循环；在从右到左布局中左右方向键互换。Home 和 End 跳到第一个和最后一个控件。当文本输入框中的光标位于文本中间或有文本被选中时，方向键不会把焦点移出该输入框；在输入框中，只有光标已在相应边缘时 Home 和 End 才会移动焦点。email 或 number 输入框，以及包含文本的 contenteditable 区域，会保留所有方向键、Home 和 End，焦点不会通过方向键离开它们。首次通过键盘获得焦点时会显示简短的方向键提示，直到按下第一个方向键、按 Escape 或焦点离开工具栏。',
+      },
+    ],
     bestPractices: [
       {guidance: true, description: 'Put secondary actions like "Back" on the left, and primary actions like "Save" on the right.'},
       {guidance: true, description: 'Make temporary toolbars like bulk selection visually distinct so users can tell they\'re contextual, for example with a background color or border.'},
       {guidance: true, description: 'Visually separate the toolbar from the content below it, with a divider, a background variant, or both.'},
       {guidance: true, description: 'Use Toolbar as a card header when the header has interactive actions like filter or add; it gives you slot layout, keyboard navigation, and size cascading. If the header is just a title with no actions, a LayoutHeader or Section is enough.'},
       {guidance: false, description: 'Put too many actions in one toolbar; move less common items into a MoreMenu.'},
-      {guidance: false, description: 'Set size on individual child buttons; set it once on the toolbar and it cascades automatically.'},
+      {guidance: false, description: 'Set size on individual child buttons; set it once on the toolbar and it cascades to the controls that read the surrounding size. Give other controls, such as ToggleButton, ToggleButtonGroup, ComplexSelector and Pagination, the same size prop as the toolbar (Pagination goes up to md).'},
       {guidance: false, description: 'Use Toolbar for app-wide navigation like main menu links or sign out; use TopNav or LayoutHeader for that.'},
     ],
   },
@@ -216,18 +232,26 @@ export const docsZh = {
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentTranslationDoc} */
 export const docsDense = {
-  description: 'Horizontal bar w/ left, center, right areas. For contextual actions in content, not page headers. Size cascades to children.',
+  description: 'Horizontal bar w/ left, center, right areas. For contextual actions in content, not page headers. Size cascades to children that read SizeContext (not e.g. ToggleButton, ComplexSelector, Pagination).',
   usage: {
     anatomy,
     description:
-      'Horizontal bar w/ left, optional center, right. For contextual actions within content (tables, cards, panels), not page-level headers. Size cascades to children.',
+      'Horizontal bar w/ left, optional center, right. For contextual actions within content (tables, cards, panels), not page-level headers. Size cascades to children that read SizeContext (not e.g. ToggleButton, ComplexSelector, Pagination).',
+    accessibility: [
+      {
+        name: 'Keyboard',
+        category: 'Keyboard',
+        description:
+          'Buttons/inputs/links/[tabindex] elements share one Tab stop (textarea, native select, contenteditable w/o tabindex keep their own; arrows skip them); arrows move between controls + wrap (Left/Right swap in RTL); Home/End jump to ends; arrows do not leave a text input while its caret is mid-text or text is selected, and Home/End leave it only from the matching edge; email/number inputs and a contenteditable holding text keep all arrow/Home/End keys; brief arrow-key hint on first keyboard focus.',
+      },
+    ],
     bestPractices: [
       {guidance: true, description: 'Secondary actions (Back) left, primary actions (Save) right.'},
       {guidance: true, description: 'Make temporary toolbars (bulk selection) visually distinct, e.g. background color or border.'},
       {guidance: true, description: 'Separate toolbar from content: divider, background variant, or both.'},
       {guidance: true, description: 'Use Toolbar as card header when it has actions (filter, add). Just a title? Use LayoutHeader/Section.'},
       {guidance: false, description: 'Overload with actions; use MoreMenu for overflow.'},
-      {guidance: false, description: 'Set size on child buttons; set once on toolbar, it cascades.'},
+      {guidance: false, description: 'Set size on child buttons; set once on toolbar, it cascades to SizeContext readers (set it on e.g. ToggleButton, ComplexSelector, Pagination).'},
       {guidance: false, description: 'Use for app-wide nav (menu links, sign out); use TopNav/LayoutHeader.'},
     ],
   },
@@ -241,9 +265,9 @@ export const docsDense = {
         startContent: 'Start-aligned content.',
         centerContent: 'Centered content; three lanes, wraps when they do not fit.',
         endContent: 'End-aligned content.',
-        size: 'Toolbar size; controls min-height + cascades to children via SizeContext.',
+        size: 'Default size for children that read SizeContext (not e.g. ToggleButton, ToggleButtonGroup, ComplexSelector, Pagination, Switch, CheckboxInput); toolbar min-height + padding same at every size.',
         gap: 'Gap between slot items.',
-        orientation: 'Keyboard nav direction.',
+        orientation: 'Layout + keyboard direction: vertical stacks slots in a column (centerContent lanes stay side by side, stretched) + Up/Down; horizontal Left/Right.',
         variant: 'Visual variant for Section.',
         xstyle: 'StyleX layout styles. Must be stylex.create() value.',
       },

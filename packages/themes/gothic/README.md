@@ -1,6 +1,6 @@
 # @astryxdesign/theme-gothic
 
-**Dark-only** atmospheric gothic theme for Astryx — deep blue-gray surfaces, distressed display heading, and pastel categorical accents that glow against the dark page like illuminated panels. Uses Manufacturing Consent for headings, Fustat for body text, and [Lucide](https://lucide.dev) icons.
+**Dark-only** atmospheric gothic theme for Astryx — deep blue-gray surfaces, a distressed blackletter display face, and pastel categorical accents that glow against the dark page like illuminated panels. Uses Fustat for headings and body text, Manufacturing Consent for display sizes, and [Lucide](https://lucide.dev) icons.
 
 > Gothic is a single-mode theme: it always renders dark, regardless of the user's system color preference. For best browser-chrome integration (scrollbars, native form controls), pass `mode="dark"` to your `Theme` provider.
 
@@ -45,6 +45,11 @@ Add the theme CSS to your stylesheet:
 @import '@astryxdesign/theme-gothic/theme.css';
 ```
 
+With `astryx theme add gothic`, the generated `astryx-themes` module already
+imports `theme.css`. Import it yourself only when you wire the theme by hand,
+or when your toolchain cannot import CSS from a JavaScript module; not in both
+places.
+
 ## Aesthetic
 
 Gothic is dark-only by design: every token is a single value, and the
@@ -59,7 +64,7 @@ whether the user prefers light or dark.
 | Categorical | Pastel-on-dark: light backgrounds, dark text    |
 | Radius      | Subtle rounding (2–24px)                        |
 | Motion      | Slower / theatrical (150ms → 800ms, 0.75 ratio) |
-| Type scale  | 14px base, 1.2 ratio                            |
+| Type scale  | 16px base, 1.25 ratio                           |
 
 ## Fonts
 
@@ -68,22 +73,24 @@ This theme uses custom typefaces:
 | Role    | Font                  | Vibe               |
 | ------- | --------------------- | ------------------ |
 | Body    | Fustat                | Clean modern sans  |
-| Heading | Manufacturing Consent | Distressed display |
+| Heading | Fustat                | Clean modern sans  |
+| Display | Manufacturing Consent | Distressed display |
 | Code    | JetBrains Mono        | Crisp, monospaced  |
 
-**These fonts must be loaded separately.** The theme references them by name but does not bundle the font files.
+**Load them with the theme's font stylesheet.** It loads each font from font files shipped in this package (in `fonts/`, with their licenses), each with `font-display: fallback`, so a page never waits on a network; served from the same machine or a fast connection, the text first draws in the theme's fonts (a face that takes more than about 3 s leaves that page in the fallback font) (an offline machine, a sandbox, CI):
 
-Add this to your HTML `<head>`:
-
-```html
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link
-  rel="stylesheet"
-  href="https://fonts.googleapis.com/css2?family=Fustat:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Manufacturing+Consent&display=swap" />
+```css
+@import '@astryxdesign/theme-gothic/fonts.css';
 ```
 
-Without this, the theme falls back to system fonts (heading falls through Manufacturing Consent → UnifrakturMaguntia → Old English Text MT → serif).
+With `astryx theme add gothic`, the generated `astryx-themes` module already
+imports this stylesheet. Import it yourself only when you wire the theme by
+hand, or when your toolchain cannot import CSS from a JavaScript module; not
+in both places: two imports register each font face twice.
+
+To use Google Fonts' CDN instead, add its stylesheet to your page in place of the import: `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fustat:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Manufacturing+Consent&family=UnifrakturMaguntia&display=swap" />`.
+
+Without it, the theme falls back to system fonts (display text falls through Manufacturing Consent → UnifrakturMaguntia → Old English Text MT → serif).
 
 ## Reviewed palette and compatibility ramp
 

@@ -204,14 +204,56 @@ export default function InvoicePreviewSplit() {
           description:
             'Key for persisting sizes and collapse state to localStorage.',
         },
+        {
+          name: 'containerRef',
+          type: 'RefObject<HTMLElement | null>',
+          description:
+            'The element a percentage size is a share of. Omit it to use the viewport.',
+        },
+        {
+          name: 'direction',
+          type: "'horizontal' | 'vertical'",
+          description:
+            "Axis the region resizes along. Must match the ResizeHandle's direction.",
+          default: "'horizontal'",
+        },
+        {
+          name: 'defaultIsCollapsed',
+          type: 'boolean',
+          description:
+            'Initial collapse state (uncontrolled). A persisted entry wins over it.',
+          default: 'false',
+        },
+        {
+          name: 'isCollapsed',
+          type: 'boolean',
+          description:
+            'Controlled collapse state. Collapse and expand requests then report through onCollapseChange.',
+        },
+        {
+          name: 'onCollapseChange',
+          type: '(isCollapsed: boolean) => void',
+          description: 'Called once per collapse state change.',
+        },
+        {
+          name: 'onSizeChange',
+          type: '(size: number) => void',
+          description: 'Called with the new pixel size on every move of a drag and when its release moves the size again (a snap, a collapse or a reopen), on a key step, and on collapse(), expand() or resize(). Initialization and the re-clamp after a container or viewport resize do not call it.',
+        },
+        {
+          name: 'regions',
+          type: 'Record<string, ResizableRegionConfig>',
+          description:
+            'Multi-region form: one sizing config per key. The hook then returns one region per key; direction, containerRef and autoSaveId are shared.',
+        },
       ],
     },
     {
       name: 'ResizeHandle',
       displayName: 'Resize Handle',
       description:
-        'Draggable separator between panels. Pill-grip design: invisible at rest, ' +
-        'visible on hover (0.6 opacity), fully opaque during drag (1.0). Keyboard-accessible.',
+        'Draggable separator between panels. Pill grip: shown at rest unless `isAlwaysVisible` is false; ' +
+        'then shown only on hover, keyboard focus and drag. Keyboard-accessible.',
       props: [
         {
           name: 'direction',
@@ -219,6 +261,13 @@ export default function InvoicePreviewSplit() {
           description:
             'Layout direction: determines cursor and indicator orientation.',
           default: "'horizontal'",
+        },
+        {
+          name: 'position',
+          type: "'inline' | 'overlay'",
+          description:
+            "Positioning mode. 'inline' puts the handle in the flex flow between siblings. 'overlay' positions it absolutely inside the parent panel's bounds, for a parent with overflow: clip. hasDivider is ignored in overlay mode.",
+          default: "'inline'",
         },
         {
           name: 'isReversed',
@@ -244,7 +293,7 @@ export default function InvoicePreviewSplit() {
           name: 'isAlwaysVisible',
           type: 'boolean',
           description:
-            'Show the pill grip at rest instead of only on hover. Use when discoverability is important.',
+            'Show the pill grip at rest. When false, the pill shows only on hover, keyboard focus and drag. Use true when discoverability is important.',
           default: 'true',
         },
         {
@@ -252,7 +301,7 @@ export default function InvoicePreviewSplit() {
           type: "'start' | 'end' | 'center' | 'auto'",
           description:
             'Which side of the divider the pill sits on. ' +
-            'auto = content side (derived from isReversed), flips when collapsed. ' +
+            'auto = the panel side (derived from isReversed), and the other side while the panel is collapsed. ' +
             'start = left/top, end = right/bottom, center = centered on divider. ' +
             'It moves only the pill, which a drag can still take wherever it sits; the grab zone stays centred on the divider.',
           default: "'auto'",
@@ -267,8 +316,7 @@ export default function InvoicePreviewSplit() {
           name: 'resizable',
           type: 'ResizableRegion | ResizableProps',
           description:
-            "The output of useResizable, or its props: connects handle to panel. Carries the region's axis ('horizontal' | 'vertical'), which must match this handle's direction.",
-          required: true,
+            "The output of useResizable, or its props: connects handle to panel. Carries the region's axis ('horizontal' | 'vertical'), which must match this handle's direction. Without it, the handle is not connected to a panel and resizes nothing.",
         },
         {
           name: 'children',
@@ -330,26 +378,35 @@ export const docsDense = {
         snaps: 'px values to snap to during resize',
         shrinkOrder: 'cascade priority: lower number shrinks first',
         autoSaveId: 'key for persisting sizes + collapse state to localStorage',
+        containerRef: 'element a percentage is a share of; omitted = viewport',
+        direction: "axis; must match ResizeHandle direction. Default 'horizontal'",
+        defaultIsCollapsed: 'initial collapse state (uncontrolled); persisted entry wins',
+        isCollapsed: 'controlled collapse state; requests report via onCollapseChange',
+        onCollapseChange: 'called once per collapse state change',
+        onSizeChange: 'called w/ new px size on each drag move + when release moves it again (snap/collapse/reopen), key step, collapse(), expand(), resize(); not on init or re-clamp',
+        regions: 'multi-region form: per-key sizing configs → one region per key',
       },
     },
     {
       name: 'ResizeHandle',
       description:
-        'Draggable separator between panels. Pill-grip: invisible at rest, visible on hover (0.6 opacity), fully opaque during drag (1.0). Keyboard-accessible.',
+        'Draggable separator between panels. Pill grip: shown at rest unless `isAlwaysVisible` is false; then shown only on hover, keyboard focus and drag. Keyboard-accessible.',
       propDescriptions: {
         direction:
           'layout direction: determines cursor + indicator orientation',
+        position:
+          "'inline' (default, flex flow) | 'overlay' (absolute inside parent panel, for overflow: clip; ignores hasDivider)",
         isReversed:
           'reverse drag direction. Use when handle controls panel on end/right/bottom side',
         isDisabled: 'handle interactive?',
         hasDivider:
           'show full-length 1px divider line through handle. Use when adjacent panels share same background',
         isAlwaysVisible:
-          'show pill grip at rest instead of only on hover. Use when discoverability important',
+          'show pill grip at rest; false shows it only on hover, keyboard focus and drag. Use when discoverability important',
         pillPlacement:
-          'which side of divider pill sits on. auto = content side (derived from isReversed), flips when collapsed; start = left/top, end = right/bottom, center = centered on divider. Moves only the pill (still draggable); grab zone stays on the divider',
+          'which side of divider pill sits on. auto = panel side (derived from isReversed), other side while collapsed; start = left/top, end = right/bottom, center = centered on divider. Moves only the pill (still draggable); grab zone stays on the divider',
         label: 'accessible label for separator',
-        resizable: 'useResizable output or its props: connects handle to panel',
+        resizable: 'useResizable output or its props: connects handle to panel; omitted = resizes nothing',
       },
     },
   ],

@@ -183,7 +183,9 @@ describe('canonical capture and checked-in baseline separation', () => {
     expect(capture.run).not.toMatch(
       /--(?:sample|only|components|themes|max-shots|tiers)\b/,
     );
+    // actions: read lists main's release reports for the blocking decision.
     expect(visual.permissions).toEqual({
+      actions: 'read',
       contents: 'read',
       'pull-requests': 'read',
     });

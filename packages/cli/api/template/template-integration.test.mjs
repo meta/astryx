@@ -46,15 +46,15 @@ function makeConsumer() {
 }
 
 /**
- * Install an @acme/widgets integration package that declares a templates root.
+ * Install an integration package that declares a templates root.
  * @returns the package dir.
  */
-function installWidgets(consumerDir) {
-  const pkgDir = path.join(consumerDir, 'node_modules', '@acme', 'widgets');
+function installWidgets(consumerDir, name = '@acme/widgets') {
+  const pkgDir = path.join(consumerDir, 'node_modules', name);
   fs.mkdirSync(pkgDir, {recursive: true});
   fs.writeFileSync(
     path.join(pkgDir, 'package.json'),
-    JSON.stringify({name: '@acme/widgets', version: '2.0.0'}),
+    JSON.stringify({name, version: '2.0.0'}),
   );
   fs.writeFileSync(
     path.join(pkgDir, 'astryx.integration.mjs'),
@@ -298,6 +298,47 @@ describe('integration template discovery', () => {
     });
     expect(result.type).toBe('template.show');
     expect(result.data.type).toBe('page');
+  });
+
+  it('names no run-from-its-folder command for an integration template, which a folder outside the project cannot find', async () => {
+    const pkgDir = installWidgets(tmpDir);
+    writeTemplate(pkgDir, 'pricing', {kind: 'page'});
+    const outside = path.join(
+      path.dirname(tmpDir),
+      `astryx-no-such-folder-${path.basename(tmpDir)}`,
+      'pricing.tsx',
+    );
+
+    const err = await template('pricing', {
+      type: 'page',
+      targetPath: outside,
+      cwd: tmpDir,
+    }).catch(e => e);
+    expect(err.code).toBe('ERR_PATH_TRAVERSAL');
+    expect(err.suggestions.length).toBeGreaterThan(0);
+    expect(err.suggestions.some(s => s.name.startsWith('cd '))).toBe(false);
+    expect(fs.existsSync(path.dirname(outside))).toBe(false);
+  });
+
+  it('names no run-from-its-folder command for a Core template an integration replaces, even asked for by package', async () => {
+    const pkgDir = installWidgets(tmpDir);
+    writeTemplate(pkgDir, 'acme-app-shell', {kind: 'page'});
+    declareReplaces(pkgDir, {'acme-app-shell': 'shell-side-nav'});
+    const outside = path.join(
+      path.dirname(tmpDir),
+      `astryx-no-such-folder-${path.basename(tmpDir)}`,
+      'shell.tsx',
+    );
+    for (const options of [{}, {package: '@astryxdesign/core'}]) {
+      const err = await template('shell-side-nav', {
+        type: 'page',
+        ...options,
+        targetPath: outside,
+        cwd: tmpDir,
+      }).catch(e => e);
+      expect(err.code, JSON.stringify(options)).toBe('ERR_PATH_TRAVERSAL');
+      expect(err.suggestions.some(s => s.name.startsWith('cd '))).toBe(false);
+    }
   });
 
   it('copies a page template into a directory as page.tsx', async () => {
@@ -636,7 +677,10 @@ describe('integration template discovery', () => {
         ]),
       );
     }
-    const selected = await template('shell-side-nav', {show: true, cwd: tmpDir});
+    const selected = await template('shell-side-nav', {
+      show: true,
+      cwd: tmpDir,
+    });
     expect(selected.data.template).toBe('shell-side-nav');
   });
 
@@ -662,7 +706,10 @@ describe('integration template discovery', () => {
         }),
       ]),
     );
-    const selected = await template('shell-side-nav', {show: true, cwd: tmpDir});
+    const selected = await template('shell-side-nav', {
+      show: true,
+      cwd: tmpDir,
+    });
     expect(selected.data.template).toBe('shell-side-nav');
   });
 
@@ -688,7 +735,10 @@ describe('integration template discovery', () => {
     const discovered = await discoverAllWithErrors(tmpDir);
     expect(discovered.errors).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({template: 'acme-shell', replacementTarget: 'dashboard'}),
+        expect.objectContaining({
+          template: 'acme-shell',
+          replacementTarget: 'dashboard',
+        }),
       ]),
     );
   });
@@ -1210,7 +1260,7 @@ describe('build names a start its command selects', () => {
     expect(kit.data.start).toMatchObject({
       name: 'acme-app-shell',
       command:
-        'astryx template shell-side-nav --type page src/pages/acme-app-shell',
+        'astryx template shell-side-nav --type page src/pages/acme-app-shell.tsx',
     });
     const selected = await template('shell-side-nav', {
       type: 'page',
@@ -1230,7 +1280,7 @@ describe('build names a start its command selects', () => {
     expect(kit.data.start).toMatchObject({
       name: 'contact-form',
       command:
-        'astryx template contact-form --type page src/pages/contact-form',
+        'astryx template contact-form --type page src/pages/contact-form.tsx',
     });
     const selected = await template('contact-form', {
       type: 'page',
@@ -1243,6 +1293,61 @@ describe('build names a start its command selects', () => {
       template('contact-form', {show: true, cwd: tmpDir}),
     ).rejects.toMatchObject({code: 'ERR_AMBIGUOUS_TEMPLATE'});
   });
+
+  it.each([true, false])(
+    'scaffolds the recommended page when a same-id page has isReady=%s',
+    async otherReady => {
+      const packages = ['@acme/pricing-a', '@acme/pricing-b'];
+      fs.writeFileSync(
+        path.join(tmpDir, 'astryx.config.mjs'),
+        `export default { integrations: ${JSON.stringify(packages)} };\n`,
+      );
+      for (const [index, name] of packages.entries()) {
+        const doc = {
+          type: 'page',
+          name: 'Catalog',
+          description: 'Catalog pricing inventory dashboard.',
+          isReady: index === 0 || otherReady,
+        };
+        writeTemplate(installWidgets(tmpDir, name), 'catalog', {
+          kind: 'page',
+          body: `export default ${JSON.stringify(doc)};\n`,
+          source: `export default function Catalog() { return '${name}'; }\n`,
+        });
+      }
+
+      const kit = await build('catalog pricing inventory', {cwd: tmpDir});
+      if (kit.type !== 'build.kit' || !kit.data.start)
+        throw new Error('expected a build start');
+      const start = kit.data.start;
+      expect(start.name).toBe('catalog');
+      expect(otherReady ? packages : packages.slice(0, 1)).toContain(
+        start.package,
+      );
+      const copy = await runCli(
+        ['--json', ...start.command.split(' ').slice(1)],
+        tmpDir,
+      );
+      expect(copy.status, `${copy.stdout}\n${copy.stderr}`).toBe(0);
+      expect(
+        fs.readFileSync(path.join(tmpDir, 'src/pages/catalog.tsx'), 'utf8'),
+      ).toContain(`return '${start.package}'`);
+
+      const found = await search('catalog', {cwd: tmpDir, type: 'template'});
+      expect(found.data.results).toEqual(
+        expect.arrayContaining(
+          packages.map(name =>
+            expect.objectContaining({
+              name: 'catalog',
+              kind: 'page',
+              package: name,
+              command: `astryx template catalog --type page --package ${name}`,
+            }),
+          ),
+        ),
+      );
+    },
+  );
 
   it('resolves chained template aliases without the layout command', async () => {
     const [firstTarget, secondTarget] = (await discoverCoreTemplates()).filter(
@@ -1279,5 +1384,4 @@ describe('build names a start its command selects', () => {
     });
     expect(secondTemplate.data.source).toContain('Final chain replacement');
   }, 30_000);
-
 });

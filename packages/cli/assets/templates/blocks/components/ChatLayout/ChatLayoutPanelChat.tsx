@@ -15,6 +15,7 @@ import type {CSSProperties} from 'react';
 
 const panel: CSSProperties = {
   width: 450,
+  maxWidth: '100%',
   height: 600,
   borderRadius: 8,
   overflow: 'hidden',
@@ -25,10 +26,11 @@ export default function ChatLayoutPanelChat() {
   return (
     <div style={panel}>
       <ChatLayout
+        density="compact"
         composer={
           <ChatComposer onSubmit={() => {}} placeholder="Ask something..." />
         }>
-        <ChatMessageList>
+        <ChatMessageList density="compact">
           <ChatSystemMessage variant="divider">Today</ChatSystemMessage>
 
           <ChatMessage sender="user">

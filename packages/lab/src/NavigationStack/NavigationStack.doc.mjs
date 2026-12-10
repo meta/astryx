@@ -25,7 +25,7 @@ export const docs = {
       name: 'NavigationStack',
       displayName: 'Navigation Stack',
       description:
-        "The navigator. You own the path: pass the entries pushed on the root screen and update them in onPathChange. The stack renders the root screen and one screen per entry, the top one last, keeps covered screens and their scroll positions alive, and makes them inert. The bar shows the top screen's title, its end content and a round Back button with a chevron, named by the screen it returns to. A push moves focus to the new screen's title; a pop returns it to the control that pushed the screen. Under a finger the bar paints no background and no hairline, as iOS 26's does. Once a screen's content has moved 10px under the bar, a veil of the body colour fades in at the top of that screen. Each screen keeps its own veil through a push, a pop or a back swipe. With a mouse the bar keeps its surface and hairline.",
+        "The navigator. You own the path: pass the entries pushed on the root screen and update them in onPathChange. The stack renders the root screen and one screen per entry, the top one last, keeps covered screens and their scroll positions alive, and makes them inert. The bar shows the top screen's title, its end content and a round Back button with a chevron, named by the screen it returns to. A push moves focus to the new screen's title, unless focus is already in that screen; a pop returns it to the control that pushed the screen. Under a finger the bar paints no background and no hairline, as iOS 26's does. Once a screen's content has moved 10px under the bar, a veil of the body colour fades in at the top of that screen. Each screen keeps its own veil through a push, a pop or a back swipe. With a mouse the bar keeps its surface and hairline.",
       props: [
         {
           name: 'root',
@@ -113,6 +113,36 @@ export const docs = {
             "The screen's content. It scrolls on its own and keeps its scroll position while covered.",
         },
       ],
+    },
+    {
+      name: 'useNavigationStack',
+      displayName: 'useNavigationStack',
+      description:
+        'Returns the enclosing NavigationStack’s navigation API, for a row or control inside one of its screens. Throws when called outside a NavigationStack.',
+      returns: [
+        {
+          name: 'push',
+          type: '(entry: T, options?: {source?: Element | null}) => void',
+          description:
+            'Pushes a screen for the entry. The control that started the push (the click or key press being handled, or options.source) gets focus back when that screen pops.',
+        },
+        {
+          name: 'pop',
+          type: '() => void',
+          description: 'Pops the top screen. Does nothing at the root.',
+        },
+        {
+          name: 'popToRoot',
+          type: '() => void',
+          description: 'Pops back to the root screen.',
+        },
+        {
+          name: 'depth',
+          type: 'number',
+          description: 'How many screens are pushed on top of the root.',
+        },
+      ],
+      relatedComponents: ['NavigationStack'],
     },
   ],
   usage: {

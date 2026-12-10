@@ -75,6 +75,17 @@
       },
       {
         "domain": "hook",
+        "name": "useCommandPaletteContext",
+        "package": "@astryxdesign/core",
+        "score": "<text>",
+        "reason": "<text>",
+        "description": "<text>",
+        "import": "@astryxdesign/core/CommandPalette",
+        "command": "astryx hook useCommandPaletteContext",
+        "mentions": []
+      },
+      {
+        "domain": "hook",
         "name": "usePowerSearchConfig",
         "package": "@astryxdesign/core",
         "score": "<text>",
@@ -237,18 +248,6 @@
         "mentions": [
           "Declares which integrations to load, where to route issue links, post-codemod hooks, local debug-log and gap-report handlers, a discover source, and experimental layout components.…"
         ]
-      },
-      {
-        "domain": "doc",
-        "name": "cli/api/enums/response-types",
-        "package": "@astryxdesign/cli",
-        "score": "<text>",
-        "reason": "<text>",
-        "description": "<text>",
-        "title": "<text>",
-        "command": "astryx docs cli/api/enums/response-types",
-        "parent": "astryx docs cli/api/enums",
-        "mentions": []
       }
     ]
   },

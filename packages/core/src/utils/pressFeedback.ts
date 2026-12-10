@@ -64,9 +64,11 @@ import {isInsideScrollView} from './scrollView';
 import {msSinceInput} from './inputAge';
 import {TOUCH_QUERY} from './touchPresentation';
 import {pressBoxesIn} from '../privateAttributes/pressBox.stylex';
+import {pressDelegateRow} from '../privateAttributes/pressDelegate.stylex';
 import {isPrimaryClick} from './primaryClick';
 import {holdsPressThroughDrag} from '../privateAttributes/pressHoldsDrag.stylex';
 import {isTrackedByGroup} from '../privateAttributes/pressGroupItem.stylex';
+import {reducesMotion} from '../privateAttributes/reducedMotion.stylex';
 
 /**
  * The marker the controller finds with `closest()`. Every Astryx component
@@ -221,9 +223,7 @@ const TIMER_MS: Record<NonNullable<PressStep['timer']>, number> = {
 export function pressFadeMs(element: Element): number {
   const exit =
     readThemeTokens(element, {duration: '--duration-exit'}).ms ?? PRESS_FADE_MS;
-  const reduced =
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = reducesMotion(element);
   const bound = parseMotionRoleValue(
     'duration',
     reducedMotionFadeConsts.duration,
@@ -397,25 +397,45 @@ function apply(slot: Slot, step: PressStep, sinceEventMs = 0): void {
  * Innermost wins: a button inside a pressable row takes the press, the way a
  * button inside a native cell takes the highlight instead of the cell. A
  * disabled surface takes it and paints nothing, so a press on a disabled
- * control does not light the row around it.
+ * control does not light the row around it. A pointer's press on a row's
+ * delegated control goes to the row.
  */
-function surfaceAt(target: EventTarget | null): HTMLElement | null {
+function surfaceAt(
+  target: EventTarget | null,
+  followsDelegate = true,
+): HTMLElement | null {
   if (!(target instanceof Element)) {
     return null;
   }
-  const found = target.closest(`[${PRESSABLE_ATTRIBUTE}]`);
-  // A held surface (an open swipe row) is read as a disabled one: it takes
-  // the press and paints nothing (privateAttributes/pressHeld.stylex.ts). So
-  // is server markup that React has not hydrated yet.
-  if (
-    !(found instanceof HTMLElement) ||
-    found.matches(DISABLED) ||
-    isPressHeld(found) ||
-    isAwaitingHydration(found)
-  ) {
+  const marked = target.closest(`[${PRESSABLE_ATTRIBUTE}]`);
+  if (!isLiveSurface(marked)) {
     return null;
   }
-  return found;
+  // A pointer's press on the control a row delegates to is the row's press,
+  // so the row paints it (privateAttributes/pressDelegate.stylex.ts). A key's
+  // press stays on the control, which paints its own press until release. The
+  // disabled-or-held check comes first: that control takes the press and
+  // paints nothing.
+  const row = followsDelegate ? pressDelegateRow(marked) : null;
+  if (row == null) {
+    return marked;
+  }
+  return isLiveSurface(row) ? row : null;
+}
+
+/**
+ * Whether `element` is a surface that paints a press. A held surface (an open
+ * swipe row) is read as a disabled one: it takes the press and paints nothing
+ * (privateAttributes/pressHeld.stylex.ts). So is server markup that React has
+ * not hydrated yet.
+ */
+function isLiveSurface(element: Element | null): element is HTMLElement {
+  return (
+    element instanceof HTMLElement &&
+    !element.matches(DISABLED) &&
+    !isPressHeld(element) &&
+    !isAwaitingHydration(element)
+  );
 }
 
 const REACT_PROPS_KEY = '__reactProps$';
@@ -567,7 +587,7 @@ function buttonSurfaceAt(
   target: EventTarget | null,
   pointerId: number | null,
 ): HTMLElement | null {
-  const element = surfaceAt(target);
+  const element = surfaceAt(target, pointerId != null);
   if (element == null || element.closest(MENU_PRESS_ROOT) != null) {
     return null;
   }
@@ -607,8 +627,7 @@ function releasesAtOnce(element: Element): boolean {
   return (
     paintsFinePointerPress(element) &&
     !stylesheetDroppedActive() &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    reducesMotion(element)
   );
 }
 

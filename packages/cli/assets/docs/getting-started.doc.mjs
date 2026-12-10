@@ -54,7 +54,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: "Then run `{@command init}` to install the AI agent cheat sheet (AGENTS.md/CLAUDE.md). It's non-interactive; no prompts; so it's safe for AI agents, CI, and scripts. Add `--all` for pointers to the theme and page-building workflows.",
+          text: "Then run `{@command init}` to install the AI agent cheat sheet: AGENTS.md, plus a GEMINI.md import of it, and the same block in CLAUDE.md when the project has one. It's non-interactive; no prompts; so it's safe for AI agents, CI, and scripts. Add `--all` for pointers to the theme and page-building workflows.",
         },
         {
           type: 'code',
@@ -267,7 +267,7 @@ cd astryx/apps/example-nextjs
           lang: 'bash',
           label: 'Terminal',
           code: `{@command component}          # list all components
-{@command component Button}   # props, usage, theming for Button
+{@command component Button}   # import, usage and props for Button (--detail full adds theming)
 {@command docs}               # list all doc topics
 {@command template --list}    # available page templates
 {@command docs tokens}        # spacing, color, radius reference`,

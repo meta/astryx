@@ -22,7 +22,7 @@ export const docs = {
     targets: [
       {className: 'astryx-top-nav', states: ['mode']},
       {className: 'astryx-top-nav-item', states: ['mode', 'selected']},
-      {className: 'astryx-top-nav-heading'},
+      {className: 'astryx-top-nav-heading', states: ['mode']},
       {className: 'astryx-top-nav-mega-menu', states: ['mode']},
       {className: 'astryx-top-nav-mega-menu-item', states: ['mode']},
       {className: 'astryx-top-nav-mega-menu-featured-card'},
@@ -63,7 +63,7 @@ export const docs = {
     {
       name: 'children',
       type: 'ReactNode',
-      description: 'Alias for startContent. Prefer startContent when composing with heading, centerContent, or endContent; children keeps the common React nav-item pattern from silently dropping items.',
+      description: 'Alias for startContent. Prefer startContent when composing with heading, centerContent, or endContent; children keeps the common React nav-item pattern from silently dropping items. If startContent is also set, startContent wins and children are ignored.',
       slotElements: [
         {
           __element: 'TopNavItem',
@@ -137,11 +137,12 @@ export const docs = {
       {guidance: true, description: 'Limit primary navigation items to 5 or fewer for quick scanning and minimal cognitive load.'},
       {guidance: false, description: 'Avoid using TopNav to filter page content; use Tabs or filter controls instead.'},
       {guidance: false, description: 'Avoid deeply nested navigation hierarchies; keep menus to one level of depth.'},
+      {guidance: true, description: "Expect a compact bar in AppShell's mobile layout: it keeps the heading, endContent and, when there is drawer content and AppShell's auto toggle is on, a menu toggle; startContent and centerContent move into the drawer, where TopNavMenu and TopNavMegaMenu render as expandable sections. Custom slot content can read the mode ('default', 'mobile-bar' or 'drawer') with useTopNavRenderMode."},
     ],
     anatomy: [
       {name: 'Product icon and name', required: true, description: 'Identifies the product in the navigation bar.'},
       {name: 'Navigation items', required: true, description: 'Primary links for product-level destinations.'},
-      {name: 'More menu', required: false, description: 'Overflow menu for additional navigation items.'},
+      {name: 'More menu', required: false, description: 'A TopNavMenu or TopNavMegaMenu you add to group items. Items that do not fit wrap onto another line; nothing moves into an overflow menu automatically.'},
       {name: 'Flex area', required: false, description: 'Flexible region for search, primary action buttons, or other controls.'},
     ],
   },
@@ -157,11 +158,12 @@ export const docsZh = {
       {guidance: true, description: 'Limit primary navigation items to 5 or fewer for quick scanning and minimal cognitive load.'},
       {guidance: false, description: 'Avoid using TopNav to filter page content; use Tabs or filter controls instead.'},
       {guidance: false, description: 'Avoid deeply nested navigation hierarchies; keep menus to one level of depth.'},
+      {guidance: true, description: '在 AppShell 的移动端布局中，导航栏会变为紧凑形式：保留 heading、endContent，以及在有抽屉内容且 AppShell 的自动切换开启时显示的菜单切换按钮；startContent 和 centerContent 移入抽屉，TopNavMenu 和 TopNavMegaMenu 在抽屉中显示为可展开的分区。自定义插槽内容可通过 useTopNavRenderMode 读取当前模式（default、mobile-bar 或 drawer）。'},
     ],
     anatomy: [
       {name: 'Product icon and name', required: true, description: 'Identifies the product in the navigation bar.'},
       {name: 'Navigation items', required: true, description: 'Primary links for product-level destinations.'},
-      {name: 'More menu', required: false, description: 'Overflow menu for additional navigation items.'},
+      {name: 'More menu', required: false, description: '你添加的 TopNavMenu 或 TopNavMegaMenu，用于对项目分组。放不下的项目会换到下一行；不会自动把项目移入溢出菜单。'},
       {name: 'Flex area', required: false, description: 'Flexible region for search, primary action buttons, or other controls.'},
     ],
   },
@@ -178,11 +180,12 @@ export const docsDense = {
       {guidance: true, description: 'Limit primary navigation items to 5 or fewer for quick scanning and minimal cognitive load.'},
       {guidance: false, description: 'Avoid using TopNav to filter page content; use Tabs or filter controls instead.'},
       {guidance: false, description: 'Avoid deeply nested navigation hierarchies; keep menus to one level of depth.'},
+      {guidance: true, description: "In AppShell mobile layout the bar keeps heading + endContent + menu toggle (only w/ drawer content and AppShell auto toggle on); startContent/centerContent move into the drawer (menus become expandable sections). useTopNavRenderMode() returns 'default'|'mobile-bar'|'drawer' for custom slot content."},
     ],
     anatomy: [
       {name: 'Product icon and name', required: true, description: 'Identifies the product in the navigation bar.'},
       {name: 'Navigation items', required: true, description: 'Primary links for product-level destinations.'},
-      {name: 'More menu', required: false, description: 'Overflow menu for additional navigation items.'},
+      {name: 'More menu', required: false, description: 'TopNavMenu/TopNavMegaMenu you add to group items; items that do not fit wrap, no automatic overflow menu.'},
       {name: 'Flex area', required: false, description: 'Flexible region for search, primary action buttons, or other controls.'},
     ],
   },

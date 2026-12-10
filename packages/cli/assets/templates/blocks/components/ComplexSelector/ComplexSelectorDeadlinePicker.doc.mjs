@@ -7,7 +7,7 @@ export const doc = {
   name: 'ComplexSelector — Deadline Picker',
   displayName: 'Complex Selector — Deadline Picker',
   description:
-    'A multi-step deadline field: pick a preset like Today or Next week, or switch to a custom date and time before applying. The popup stays open until the user commits, so the content owns the Apply action.',
+    'A multi-step deadline field: pick a preset like Today or Next week, or switch to a custom date and time before applying. Edits stay in a draft until Apply commits them and closes the popup; dismissing the popup discards them.',
   isReady: true,
   aspectRatio: 4 / 3,
   componentsUsed: [
