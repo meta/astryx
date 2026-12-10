@@ -15,6 +15,7 @@ import {
   createMarkdownTextTransform,
 } from '@astryxdesign/core/Markdown/plugins';
 import type {MarkdownPluginEntry} from '@astryxdesign/core/Markdown/plugins';
+import {componentLinkTargets} from './changelogLinkify';
 
 export function createChangelogComponentLinks(
   names: readonly string[],
@@ -22,21 +23,13 @@ export function createChangelogComponentLinks(
   if (names.length === 0) {
     return null;
   }
-  const hrefs = new Map<string, string>();
-  for (const name of names) {
-    hrefs.set(name, `/components/${name}`);
-    hrefs.set(`XDS${name}`, `/components/${name}`);
-  }
-  // Longest first, so `TabList` wins over `Tab` at the same position.
-  const alternatives = [...hrefs.keys()]
-    .sort((a, b) => b.length - a.length)
-    .map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const {hrefs, alternation} = componentLinkTargets(names);
 
   return createMarkdownPlugin({
     name: 'docsite-changelog-component-links',
     apiVersion: 1,
     transform: createMarkdownTextTransform({
-      pattern: new RegExp(`\\b(?:${alternatives.join('|')})\\b`, 'g'),
+      pattern: new RegExp(`\\b(?:${alternation})\\b`, 'g'),
       replace: match => ({
         type: 'link',
         url: hrefs.get(match[0]) ?? '',

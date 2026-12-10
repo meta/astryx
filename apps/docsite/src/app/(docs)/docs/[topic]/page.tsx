@@ -23,8 +23,7 @@ import {linkifyDocSections} from '../../../../components/docs/docsLinkify';
 import {packageText} from '../../../../lib/packageText';
 import {pageMetadata} from '../../../../lib/pageMetadata';
 
-// Every documented component and hook name, for the prose auto-linker. Same
-// list the changelog passes to linkifyComponents.
+// Every documented component and hook name, for the prose auto-linker.
 const componentNames = Object.values(components)
   .flat()
   .map(c => c.name);

@@ -51,6 +51,28 @@ export function linkifyContributors(markdown: string): string {
  */
 const OPAQUE_SPAN = /```[\s\S]*?```|`[^`]+`|\[[^\]]*\]\([^)]*\)/g;
 
+/**
+ * The page each documented name links to, for the name and its XDS alias, and
+ * an alternation that matches any of them, longest first so `TabList` wins
+ * over `Tab` at the same position. The docs linker and the changelog's
+ * Markdown plugin (changelogComponentLinks.ts) both link through it.
+ */
+export function componentLinkTargets(names: readonly string[]): {
+  hrefs: ReadonlyMap<string, string>;
+  alternation: string;
+} {
+  const hrefs = new Map<string, string>();
+  for (const name of names) {
+    hrefs.set(name, `/components/${name}`);
+    hrefs.set('XDS' + name, `/components/${name}`);
+  }
+  const alternation = [...hrefs.keys()]
+    .sort((a, b) => b.length - a.length)
+    .map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('|');
+  return {hrefs, alternation};
+}
+
 export interface LinkifyComponentsOptions {
   /**
    * Emit a backticked label — `` [`Button`](/components/Button) `` — so the
@@ -69,16 +91,9 @@ export function linkifyComponents(
     return markdown;
   }
 
-  const nameToHref = new Map<string, string>();
-  for (const name of names) {
-    nameToHref.set(name, `/components/${name}`);
-    nameToHref.set('XDS' + name, `/components/${name}`);
-  }
-
-  const sorted = [...nameToHref.keys()].sort((a, b) => b.length - a.length);
-  const escaped = sorted.map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const {hrefs: nameToHref, alternation} = componentLinkTargets(names);
   const pattern = new RegExp(
-    '(?<!`|\\[)\\b(' + escaped.join('|') + ')\\b(?!`|\\])',
+    '(?<!`|\\[)\\b(' + alternation + ')\\b(?!`|\\])',
     'g',
   );
 
