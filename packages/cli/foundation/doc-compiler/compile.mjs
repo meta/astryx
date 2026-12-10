@@ -517,7 +517,7 @@ function overlayImageProblems(doc, translation) {
  * The parser that checks a root's docs. Templates and themes have their own;
  * every other root dispatches on the stamped type.
  * @param {string} root
- * @returns {(input: unknown, label?: string) => any}
+ * @returns {(input: unknown, label?: string, options?: {cli?: boolean}) => any}
  */
 export function parserFor(root) {
   if (root === 'themes') return parseTheme;
@@ -627,7 +627,9 @@ export function lowerDoc(input, {check = true, node: wantNode = true} = {}) {
     input.root === 'themes' || input.root === 'icon-definitions';
   if (check || staticRoot) {
     try {
-      const parsed = parserFor(input.root)(file.doc, input.label ?? file.file);
+      const parsed = parserFor(input.root)(file.doc, input.label ?? file.file, {
+        cli: file.cli === true,
+      });
       if (input.useParsed || staticRoot) view = parsed;
     } catch (error) {
       result.failed = true;

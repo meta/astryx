@@ -194,7 +194,9 @@ export async function readDocView(file, options) {
           ? await missingDocProblem(file, options, exported)
           : null;
       if (problem) throw new Error(`${options.label ?? file} ${problem}`);
-      parserFor(options.root)(result.missingValue, options.label ?? file);
+      parserFor(options.root)(result.missingValue, options.label ?? file, {
+        cli: isCliDocFile(file),
+      });
     }
     return result.missingValue;
   }
@@ -268,11 +270,12 @@ async function loadAuthored(file, options, lang) {
       return {file: name, error};
     }
   }
+  const cli = isCliDocFile(file);
   let mod;
   try {
     mod = await LOADERS[options.loader ?? 'user'](file);
   } catch (error) {
-    return {file: name, error};
+    return {file: name, cli, error};
   }
   // `a ?? b ?? c`, exactly: the first value that is not null or undefined,
   // else the last one.
@@ -283,7 +286,7 @@ async function loadAuthored(file, options, lang) {
     lang && (options.root === 'components' || options.root === 'hooks')
       ? translationFor(mod, lang)
       : null;
-  return overlay ? {file: name, doc, overlay} : {file: name, doc};
+  return overlay ? {file: name, cli, doc, overlay} : {file: name, cli, doc};
 }
 
 /**

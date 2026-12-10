@@ -699,7 +699,7 @@ describe('a mistake in an image of a doc the CLI ships', () => {
         style: 'ordered',
         items: [{text: 'Step.', image: {src: 'pics-guide/a.png', alt: 'A.'}}],
       },
-      'only an item of a do or dont list may carry an image',
+      'only an item of a do or dont list may carry an image; an item of an ordered list is a string',
     ],
   ])) {
     it(

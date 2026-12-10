@@ -199,7 +199,7 @@ export function listItemProblems(block, at, docName) {
       }
       if (!guidance) {
         problems.push(
-          `${itemAt}: only an item of a do or dont list may carry an image; an item of a ${block.style} list is a string`,
+          `${itemAt}: only an item of a do or dont list may carry an image; an item of an ${block.style} list is a string`,
         );
         return;
       }
