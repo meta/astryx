@@ -800,7 +800,7 @@ export const docsDense = {
       'How status message is placed: attached overlaps below input; detached floats below w/ spacing; tooltip hides the box and shows it on the status icon.',
     min: 'Minimum value allowed.',
     max: 'Maximum value allowed.',
-    step: 'Step size: arrows, wheel and steppers move one point on the step grid from min (else 0; also 0 when integer-only with a fractional min): 5 with step 2 goes to 6; stays within min/max. Non-finite or non-positive step, or fractional when integer-only, = 1. Empty field: up to min, down to max, else 0; integer-only rounds up from min, down from max; a step that would leave a fraction does nothing.',
+    step: 'Step size: arrows, wheel and steppers move one point on the step grid from min (else 0; also 0 when integer-only with a fractional min): 5 with step 2 goes to 6; stays within min/max. Non-finite or non-positive step, or fractional when integer-only, = 1. Empty field: up to min, down to max, else 0; integer-only rounds up from min, down from max; an integer-only step that would leave a fraction does nothing.',
     formatValue:
       'Formats committed value at rest; plain number (locale decimal separator) is shown while editing.',
     isWheelEnabled:
