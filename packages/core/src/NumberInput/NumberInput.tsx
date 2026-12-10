@@ -61,6 +61,7 @@ import {joinAriaIDs} from '../utils/inputAria';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
+import {useCommittedRef} from '../hooks/useCommittedRef';
 import {lockSelection, locksSelectionFor} from '../utils/selectionLock';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {
@@ -1317,6 +1318,10 @@ export function NumberInput({
   // React's delegated wheel listener can be passive, so use a native,
   // explicitly non-passive listener to prevent page scrolling only when this
   // focused input is intentionally consuming the gesture to step its value.
+  // The listener reads the latest state, so the input's ref keeps its
+  // identity while the person types: a caller's ref stays attached, and the
+  // form's submit listener keeps its place.
+  const wheelStateRef = useCommittedRef({isDisabled, isReadOnly, stepValue});
   const wheelListenerRef = useCallback(
     (input: HTMLInputElement | null) => {
       if (input == null || !isWheelEnabled) {
@@ -1324,12 +1329,13 @@ export function NumberInput({
       }
 
       const handleWheel = (event: WheelEvent) => {
+        const state = wheelStateRef.current;
         // Bail before preventDefault so a read-only input never swallows the
         // page scroll it cannot act on.
         if (
           document.activeElement !== input ||
-          isDisabled ||
-          isReadOnly ||
+          state.isDisabled ||
+          state.isReadOnly ||
           event.deltaY === 0 ||
           event.altKey ||
           event.ctrlKey ||
@@ -1340,13 +1346,13 @@ export function NumberInput({
         }
         event.preventDefault();
         event.stopPropagation();
-        stepValue(event.deltaY < 0 ? 1 : -1);
+        state.stepValue(event.deltaY < 0 ? 1 : -1);
       };
 
       input.addEventListener('wheel', handleWheel, {passive: false});
       return () => input.removeEventListener('wheel', handleWheel);
     },
-    [isDisabled, isReadOnly, isWheelEnabled, stepValue],
+    [isWheelEnabled, wheelStateRef],
   );
 
   const mergedInputRef = useMemo(
@@ -1401,6 +1407,7 @@ export function NumberInput({
         // Handlers are gated internally by isEnabled, and anchor names
         // compose, so attaching unconditionally is safe.
         disabledMessageTooltip.ref(el);
+        validity.validityRef(el);
       }}
       onClick={handleWrapperClick}
       onMouseUp={handleWrapperMouseUp}

@@ -984,6 +984,29 @@ describe('NumberInput entryErrorBehavior', () => {
   });
 });
 
+it("keeps a caller's callback ref attached while the person types and a rejection shows and clears", () => {
+  const ref = vi.fn();
+  const {unmount} = render(
+    <NumberInput
+      label="Seats"
+      value={2}
+      onChange={() => {}}
+      isIntegerOnly
+      ref={ref}
+    />,
+  );
+  const input = screen.getByRole<HTMLInputElement>('spinbutton');
+  fireEvent.change(input, {target: {value: '1.5'}});
+  fireEvent.keyDown(input, {key: 'Enter'});
+  expect(input.validationMessage).toBe(MESSAGE);
+  fireEvent.blur(input);
+  fireEvent.change(input, {target: {value: '7'}});
+  expect(input.validity.valid).toBe(true);
+  expect(ref.mock.calls).toEqual([[input]]);
+  unmount();
+  expect(ref.mock.calls).toEqual([[input], [null]]);
+});
+
 describeRejectedEntrySubmission({
   renderMember: props => (
     <NumberInput

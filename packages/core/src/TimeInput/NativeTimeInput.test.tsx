@@ -565,6 +565,18 @@ describe('TimeInput native rejected entries', () => {
       expect(input.validity.customError).toBe(true);
     });
 
+    it('carries no custom error once a new value ends the rejection, also after Enter in the control', () => {
+      const {rerender, input} = renderInForm();
+      fireEvent.focus(input);
+      fireEvent.change(input, {target: {value: '18:00'}});
+      expect(input.validity.customError).toBe(true);
+      rerender({value: '10:00' as ISOTimeString});
+      expect(input).not.toHaveAttribute('aria-invalid');
+      expect(input.validity.customError).toBe(false);
+      fireEvent.keyDown(input, {key: 'Enter'});
+      expect(input.validity.customError).toBe(false);
+    });
+
     it('carries no custom error while busy or disabled', () => {
       const {rerender, input} = renderInForm();
       fireEvent.focus(input);

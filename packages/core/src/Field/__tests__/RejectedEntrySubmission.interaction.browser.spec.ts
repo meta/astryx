@@ -3,11 +3,13 @@
 /**
  * @file RejectedEntrySubmission.interaction.browser.spec.ts
  * @input The built "In A Form" stories of NumberInput and TimeInput: one
- *   field, a Save button, and a count of the form's submissions
+ *   field, a second field in an InputGroup, a Save button, and a count of
+ *   the form's submissions
  * @output Proof in a browser that a rejected entry stops a native submission,
  *   that after a person's press or Enter the field cancels the browser's
- *   report and takes focus, that a script call keeps the browser's report,
- *   and that a valid entry and a noValidate form submit
+ *   report and the first rejected field takes focus, that a script call
+ *   keeps the browser's report, and that a valid entry, a noValidate form,
+ *   and form.submit() submit
  * @position Interaction tests of Field/useRejectedEntryValidity.ts through
  *   NumberInput.tsx and TimeInput.tsx, run by `pnpm test:interaction`
  */
@@ -26,6 +28,7 @@ const members = [
     rejected: '1.5',
     valid: '7',
     message: 'Invalid number',
+    posted: 'seats',
   },
   {
     name: 'TimeInput',
@@ -35,6 +38,7 @@ const members = [
     rejected: '25:99',
     valid: '2:30 PM',
     message: 'Invalid time',
+    posted: 'start',
   },
 ] as const;
 
@@ -62,7 +66,13 @@ for (const member of members) {
     });
     const field = (page: Page) =>
       page.getByRole(member.role, {name: member.label});
+    const groupedField = (page: Page) => page.getByRole(member.role).nth(1);
+    const save = (page: Page) => page.getByRole('button', {name: 'Save'});
     const submissions = (page: Page) => page.locator('output');
+    const alertText = async (input: ReturnType<typeof field>) =>
+      input
+        .locator('xpath=following-sibling::*[@role="alert"]')
+        .evaluate(alert => alert.textContent);
 
     test('Enter and a press on Save submit nothing, cancel the browser report, and leave focus in the field', async ({
       page,
@@ -73,7 +83,7 @@ for (const member of members) {
       await expect(page.getByText(member.message).first()).toBeVisible();
       expect(await canceled()).toEqual([true]);
 
-      await page.getByRole('button', {name: 'Save'}).click();
+      await save(page).click();
       await expect(field(page)).toBeFocused();
       expect(await canceled()).toEqual([true, true]);
       await expect(submissions(page)).toHaveText('Submissions: 0');
@@ -90,6 +100,65 @@ for (const member of members) {
       await expect(alert).toHaveText('');
       await field(page).press('Enter');
       await expect(alert).toHaveText(member.message);
+    });
+
+    test('a press on Save with an entry that is not committed stops the submission and returns focus to the field', async ({
+      page,
+    }) => {
+      const canceled = await recordInvalid(page);
+      await field(page).pressSequentially(member.rejected);
+      await save(page).click();
+      await expect(field(page)).toBeFocused();
+      expect(await canceled()).toEqual([true]);
+      await expect(page.getByText(member.message).first()).toBeVisible();
+      await expect(submissions(page)).toHaveText('Submissions: 0');
+    });
+
+    test('with two rejected fields, focus moves to the first, then to the second once the first is valid', async ({
+      page,
+    }) => {
+      await field(page).pressSequentially(member.rejected);
+      await groupedField(page).pressSequentially(member.rejected);
+      await save(page).click();
+      await expect(field(page)).toBeFocused();
+
+      await field(page).fill(member.valid);
+      await save(page).click();
+      await expect(groupedField(page)).toBeFocused();
+      await expect(submissions(page)).toHaveText('Submissions: 0');
+    });
+
+    test('inside an InputGroup, a press on Save repeats the message after Tab revealed the rejection', async ({
+      page,
+    }) => {
+      const grouped = groupedField(page);
+      await grouped.pressSequentially(member.rejected);
+      await grouped.press('Tab');
+      await expect(save(page)).toBeFocused();
+      await expect.poll(async () => alertText(grouped)).toBe(member.message);
+
+      await save(page).click();
+      await expect(grouped).toBeFocused();
+      await expect
+        .poll(async () => alertText(grouped))
+        .toBe(`${member.message}\u00A0`);
+      expect(
+        await grouped.evaluate(
+          (input: HTMLInputElement) => input.validationMessage,
+        ),
+      ).toBe(member.message);
+    });
+
+    test('form.submit() posts the typed text of a rejected entry', async ({
+      page,
+    }) => {
+      await field(page).pressSequentially(member.rejected);
+      await field(page).press('Enter');
+      await expect(page.getByText(member.message).first()).toBeVisible();
+      await page.evaluate(() => document.querySelector('form')?.submit());
+      await page.waitForURL(
+        url => url.searchParams.get(member.posted) === member.rejected,
+      );
     });
 
     test('requestSubmit() stops at the submit event for an entry that is not committed', async ({
@@ -109,7 +178,7 @@ for (const member of members) {
       page,
     }) => {
       await field(page).pressSequentially(member.rejected);
-      await page.getByRole('button', {name: 'Save'}).focus();
+      await save(page).focus();
       const canceled = await recordInvalid(page);
       const isValid = await page.evaluate(
         async () =>
@@ -125,7 +194,7 @@ for (const member of members) {
       await expect(field(page)).toBeFocused();
     });
 
-    test('a valid entry submits, and a noValidate form submits a rejected one', async ({
+    test('a valid entry submits, and a noValidate form and a formNoValidate button submit a rejected one', async ({
       page,
     }) => {
       await field(page).pressSequentially(member.valid);
@@ -138,6 +207,15 @@ for (const member of members) {
       });
       await field(page).press('Enter');
       await expect(submissions(page)).toHaveText('Submissions: 2');
+
+      await page.evaluate(() => {
+        (document.querySelector('form') as HTMLFormElement).noValidate = false;
+      });
+      await save(page).evaluate((button: HTMLButtonElement) => {
+        button.formNoValidate = true;
+      });
+      await save(page).click();
+      await expect(submissions(page)).toHaveText('Submissions: 3');
       expect(
         await field(page).evaluate(
           (input: HTMLInputElement) => input.validationMessage,

@@ -17,13 +17,14 @@
  * - /packages/core/src/TimeInput/TimeInput.tsx
  */
 
-import {useCallback, useState, type RefCallback} from 'react';
+import {useCallback, useRef, useState, type RefCallback} from 'react';
 import {useCommittedRef} from '../hooks/useCommittedRef';
 import {sharedWeakMap} from '../utils/sharedRealm';
 import type {InputStatus} from './types';
 
 /** What a member's listeners read when an event arrives. */
 interface MemberBehavior {
+  message: string | null;
   isInGroup: boolean;
   commitRejectedEntry: () => boolean;
 }
@@ -31,11 +32,10 @@ interface MemberBehavior {
 interface Member {
   /** The custom validity message that the member wrote, or `''` for none. */
   message: string;
-  /**
-   * The person's submission whose commit revealed the message, or the submit
-   * button whose press did.
-   */
-  revealedBy: object | null;
+  /** The person's submission whose commit revealed the message. */
+  revealedIn: PersonSubmission | null;
+  /** The submit button that took focus at the blur that revealed the message. */
+  revealedByPress: Element | null;
   behavior: {readonly current: MemberBehavior};
   announceAgain: (message: string) => void;
 }
@@ -67,15 +67,6 @@ const formListeners = sharedWeakMap<HTMLFormElement, FormListeners>(
 // A live region announces a change of its text. The space makes each repeat
 // of the same message a change.
 const NO_BREAK_SPACE = '\u00A0';
-
-/**
- * Whether a member reports a person's stopped submission in place of the
- * browser's bubble and focus move. Inside an InputGroup the field shows no
- * message, and its alert carries the message.
- */
-function replacesBrowserReport(_isInGroup: boolean): boolean {
-  return true;
-}
 
 /**
  * The message of a rejected entry for constraint validation: the caller's
@@ -129,31 +120,42 @@ function endPersonSubmission(
   personSubmissions.delete(form);
   for (const control of Array.from(form.elements)) {
     const member = members.get(control);
-    if (
-      member != null &&
-      (member.revealedBy === submission ||
-        member.revealedBy === submission.submitter)
-    ) {
-      member.revealedBy = null;
+    if (member?.revealedIn === submission) {
+      member.revealedIn = null;
+    }
+    if (member != null && member.revealedByPress === submission.submitter) {
+      member.revealedByPress = null;
     }
   }
 }
 
 /**
- * Marks a person's submission of the form. A new press or key starts a new
- * submission. The events that one key causes after its `keydown`, a
- * `keypress` and the click of the default button, join the submission of
- * that key.
+ * A new key or pointer press ends the person's submission before it. A blur
+ * that an earlier gesture caused, such as Tab to the submit button, then
+ * counts for no later press.
+ */
+function startGesture(form: HTMLFormElement): void {
+  const live = personSubmissions.get(form);
+  if (live != null) {
+    endPersonSubmission(form, live);
+  }
+  for (const control of Array.from(form.elements)) {
+    const member = members.get(control);
+    if (member != null) {
+      member.revealedByPress = null;
+    }
+  }
+}
+
+/**
+ * Marks a person's submission of the form. The events that one key causes
+ * after its `keydown`, a `keypress` and the click of the default button,
+ * join the submission of that key.
  */
 function startPersonSubmission(
   form: HTMLFormElement,
   submitter: Element | null,
-  isNewGesture: boolean,
-): void {
-  const live = personSubmissions.get(form);
-  if (live != null && isNewGesture) {
-    endPersonSubmission(form, live);
-  }
+): PersonSubmission {
   const submission = personSubmissions.get(form) ?? {
     submitter: null,
     isReported: false,
@@ -163,15 +165,12 @@ function startPersonSubmission(
   // A browser validates after the microtasks of the press or key, so only a
   // new task ends the submission.
   setTimeout(() => endPersonSubmission(form, submission), 0);
+  return submission;
 }
 
 function holdsReportedEntry(control: Element): boolean {
   const member = members.get(control);
-  return (
-    member != null &&
-    member.message !== '' &&
-    replacesBrowserReport(member.behavior.current.isInGroup)
-  );
+  return member != null && member.message !== '';
 }
 
 // A read-only control can carry a custom error and still take no part in
@@ -216,9 +215,9 @@ function handleInvalid(event: Event): void {
   // The commit that reveals a message announces it. Focus that moves to a
   // standalone field reads the message as the field's description.
   const isRevealedNow =
-    member.revealedBy != null &&
-    (member.revealedBy === submission ||
-      member.revealedBy === submission.submitter);
+    member.revealedIn === submission ||
+    (member.revealedByPress != null &&
+      member.revealedByPress === submission.submitter);
   if ((hadFocus || member.behavior.current.isInGroup) && !isRevealedNow) {
     member.announceAgain(member.message);
   }
@@ -256,29 +255,30 @@ function retainFormListeners(form: HTMLFormElement): () => void {
     const handleClick = (event: Event) => {
       const submitter = submitButtonOf(event.target, form);
       if (submitter != null) {
-        // A click with no pointer comes from a key or from script.
-        const isPointerPress = (event as MouseEvent).detail > 0;
-        startPersonSubmission(form, submitter, isPointerPress);
+        startPersonSubmission(form, submitter);
       }
     };
     const handleKey = (event: Event) => {
-      const isKeyDown = event.type === 'keydown';
-      const live = personSubmissions.get(form);
-      if (isKeyDown && live != null) {
-        endPersonSubmission(form, live);
+      const key = event as KeyboardEvent;
+      if (key.type === 'keydown') {
+        startGesture(form);
       }
-      const field = event.target as Partial<HTMLInputElement> | null;
+      const field = key.target as Partial<HTMLInputElement> | null;
       if (
-        (event as KeyboardEvent).key === 'Enter' &&
+        key.key === 'Enter' &&
         field?.localName === 'input' &&
         field.form === form
       ) {
-        startPersonSubmission(form, null, isKeyDown);
+        const submission = startPersonSubmission(form, null);
+        // A held key repeats its events, and the key reports once.
+        submission.isReported ||= key.repeat;
       }
     };
+    const handlePointerDown = () => startGesture(form);
     const handleSubmit = (event: Event) =>
       stopRejectedSubmission(event as SubmitEvent, form);
     root.addEventListener('click', handleClick, true);
+    root.addEventListener('pointerdown', handlePointerDown, true);
     root.addEventListener('keydown', handleKey, true);
     // An engine can run the key's default action, which validates, in the
     // task of `keypress`.
@@ -288,6 +288,7 @@ function retainFormListeners(form: HTMLFormElement): () => void {
       memberCount: 0,
       remove: () => {
         root.removeEventListener('click', handleClick, true);
+        root.removeEventListener('pointerdown', handlePointerDown, true);
         root.removeEventListener('keydown', handleKey, true);
         root.removeEventListener('keypress', handleKey, true);
         form.removeEventListener('submit', handleSubmit, true);
@@ -323,10 +324,12 @@ export function commitRejectedEntryValidity(
   const isRevealed = message != null && message !== member.message;
   writeValidity(control, member, message);
   const form = control.form;
-  member.revealedBy =
-    !isRevealed || form == null
-      ? null
-      : (personSubmissions.get(form) ?? submitButtonOf(focusTarget, form));
+  const live = form == null ? undefined : personSubmissions.get(form);
+  member.revealedIn = isRevealed && live != null ? live : null;
+  member.revealedByPress =
+    isRevealed && live == null && form != null
+      ? submitButtonOf(focusTarget, form)
+      : null;
 }
 
 export interface UseRejectedEntryValidityOptions {
@@ -350,6 +353,11 @@ export interface UseRejectedEntryValidityOptions {
 export interface RejectedEntryValidity {
   /** The ref of the member's control: its typed input or its native control. */
   controlRef: RefCallback<HTMLInputElement>;
+  /**
+   * The ref of an element that the member renders around or after its
+   * control. It keeps the control's validity right after each render.
+   */
+  validityRef: RefCallback<Element>;
   /** The text of the field's alert, which repeats a message after a stopped submission. */
   alertMessage: string;
 }
@@ -366,19 +374,31 @@ export function useRejectedEntryValidity(
 ): RejectedEntryValidity {
   const {message, isInGroup, alertMessage, commitRejectedEntry} = options;
   const behavior = useCommittedRef<MemberBehavior>({
+    message,
     isInGroup,
     commitRejectedEntry,
   });
+  const controlNodeRef = useRef<HTMLInputElement | null>(null);
   const [repeat, setRepeat] = useState({message: '', count: 0});
+  // The repeat ends with the rejection, so a later rejection is announced
+  // once, by the status or by the alert.
+  if (message == null && repeat.count > 0) {
+    setRepeat({message: '', count: 0});
+  }
 
+  // The ref stays the same for the life of the control. A caller's ref that
+  // is merged with it then stays attached, and the form's submit listener
+  // keeps its place before the listeners an app adds later.
   const controlRef = useCallback(
     (control: HTMLInputElement | null) => {
       if (control == null) {
         return undefined;
       }
+      controlNodeRef.current = control;
       const member = members.get(control) ?? {
         message: '',
-        revealedBy: null,
+        revealedIn: null,
+        revealedByPress: null,
         behavior,
         announceAgain: () => {},
       };
@@ -389,18 +409,30 @@ export function useRejectedEntryValidity(
           count: prev.message === said ? prev.count + 1 : 1,
         }));
       members.set(control, member);
-      // Keeps the validity right after a render that changes it: a new
-      // value, new bounds, a disabled or busy field.
-      writeValidity(control, member, message);
+      writeValidity(control, member, behavior.current.message);
       control.addEventListener('invalid', handleInvalid);
       const releaseFormListeners =
         control.form == null ? null : retainFormListeners(control.form);
       return () => {
+        controlNodeRef.current = null;
         control.removeEventListener('invalid', handleInvalid);
         releaseFormListeners?.();
       };
     },
-    [behavior, message],
+    [behavior],
+  );
+
+  // Keeps the validity right after a render that changes it: a new value,
+  // new bounds, a disabled or busy field.
+  const validityRef = useCallback(
+    (owned: Element | null) => {
+      const control = controlNodeRef.current;
+      const member = control == null ? undefined : members.get(control);
+      if (owned != null && control != null && member != null) {
+        writeValidity(control, member, message);
+      }
+    },
+    [message],
   );
 
   const repeatCount =
@@ -409,5 +441,5 @@ export function useRejectedEntryValidity(
   if (message != null && repeatCount > 0) {
     alertText = repeatCount % 2 === 1 ? message + NO_BREAK_SPACE : message;
   }
-  return {controlRef, alertMessage: alertText};
+  return {controlRef, validityRef, alertMessage: alertText};
 }

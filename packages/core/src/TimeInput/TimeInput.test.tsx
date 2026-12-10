@@ -1171,10 +1171,11 @@ describe('TimeInput rejected entries', () => {
 
   describe('in a form', () => {
     const named = {name: 'start'} as object;
-    function renderInForm(props: Props) {
+    function renderInForm(props: Props, formProps: object = {}) {
       const posted: FormDataEntryValue[] = [];
       const view = render(
         <form
+          {...formProps}
           onSubmit={event => {
             event.preventDefault();
             posted.push(new FormData(event.currentTarget).get('start') ?? '');
@@ -1187,10 +1188,10 @@ describe('TimeInput rejected entries', () => {
       return {...view, posted, formValue};
     }
 
-    it('Enter commits and submits with a valid draft or no draft, and a rejected draft stops the submission', async () => {
+    it('Enter commits, and a noValidate form posts a valid draft, no draft, or the typed text of a rejected draft', async () => {
       const user = userEvent.setup();
       const onChange = vi.fn();
-      const {container, posted} = renderInForm({onChange});
+      const {container, posted} = renderInForm({onChange}, {noValidate: true});
       const input = screen.getByRole('textbox');
       await user.type(input, '2:30 PM{Enter}');
       expect(onChange).toHaveBeenLastCalledWith('14:30');
@@ -1201,7 +1202,7 @@ describe('TimeInput rejected entries', () => {
       await user.type(input, '25:99{Enter}');
       expect(statusText(container)).toBe('Invalid time');
       // The caller keeps no value, so the field shows none after blur.
-      expect(posted).toEqual(['2:30 PM', '']);
+      expect(posted).toEqual(['2:30 PM', '', '25:99']);
     });
 
     it('posts the committed time from a hidden input while blur keeps a rejected draft, until an edit or a new value', () => {
@@ -1532,6 +1533,22 @@ describeRejectedEntrySubmission({
 });
 
 describe('TimeInput rejected entry validity', () => {
+  it("keeps a caller's callback ref attached while a rejection shows and clears", () => {
+    const ref = vi.fn();
+    const {unmount} = render(
+      <TimeInput label="Time" onChange={() => {}} ref={ref} />,
+    );
+    const input = screen.getByRole<HTMLInputElement>('textbox');
+    fireEvent.change(input, {target: {value: '25:99'}});
+    fireEvent.keyDown(input, {key: 'Enter'});
+    expect(input.validationMessage).toBe('Invalid time');
+    fireEvent.change(input, {target: {value: '2:30 PM'}});
+    expect(input.validity.valid).toBe(true);
+    expect(ref.mock.calls).toEqual([[input]]);
+    unmount();
+    expect(ref.mock.calls).toEqual([[input], [null]]);
+  });
+
   const ranged = (entryErrorBehavior: 'complete' | 'blur-or-enter') => (
     <TimeInput
       label="Time"

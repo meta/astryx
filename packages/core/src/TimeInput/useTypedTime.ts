@@ -324,6 +324,8 @@ export function useTypedTime({
     isDraftRejected: draft.rejection != null,
     /** A native control's rejection shows: a locked field hides it. */
     isSurfaceRejectionShown,
+    /** A native control's rejection stands, shown or waiting for a commit. */
+    hasSurfaceRejection: surfaceRejection !== 'none',
     setSurfaceRejected,
     /** Shows a native control's rejection that waits, at Enter or blur. */
     commitSurface,

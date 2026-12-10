@@ -611,28 +611,43 @@ export const StylingParts: Story = {
 };
 
 /**
- * A native form. A rejected entry stops the submission, and the field takes
- * focus with its message; a time the field reads submits.
+ * A native form. A rejected entry stops the submission, and the first
+ * rejected field takes focus; times the fields read submit. Save sits beside
+ * the fields, so a message that appears under a field does not move it.
  */
 export const InAForm: Story = {
   render: function InAFormStory(args) {
-    const [value, setValue] = useState<ISOTimeString | undefined>(undefined);
+    const [start, setStart] = useState<ISOTimeString | undefined>(undefined);
+    const [end, setEnd] = useState<ISOTimeString | undefined>(undefined);
     const [submissions, setSubmissions] = useState(0);
     return (
       <form
-        style={{display: 'grid', gap: 16, width: 280}}
+        style={{display: 'flex', gap: 16, alignItems: 'flex-start'}}
         onSubmit={event => {
           event.preventDefault();
           setSubmissions(count => count + 1);
         }}>
-        <TimeInput
-          {...args}
-          label="Start time"
-          value={value}
-          onChange={setValue}
-        />
-        <button type="submit">Save</button>
-        <output>Submissions: {submissions}</output>
+        <div style={{display: 'grid', gap: 16, width: 200}}>
+          <TimeInput
+            {...args}
+            {...{name: 'start'}}
+            label="Start time"
+            value={start}
+            onChange={setStart}
+          />
+          <InputGroup label="Ends">
+            <TimeInput
+              {...args}
+              label="End time"
+              value={end}
+              onChange={setEnd}
+            />
+          </InputGroup>
+        </div>
+        <div style={{display: 'grid', gap: 8}}>
+          <button type="submit">Save</button>
+          <output>Submissions: {submissions}</output>
+        </div>
       </form>
     );
   },

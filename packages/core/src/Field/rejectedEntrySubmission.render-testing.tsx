@@ -134,34 +134,56 @@ export function describeRejectedEntrySubmission({
       expect(control().validationMessage).toBe('');
     });
 
-    describe.each(['committed', 'not committed'] as const)(
-      'with an entry that is %s',
-      commitState => {
-        it.each(['a submit-button press', 'Enter', 'requestSubmit()'] as const)(
-          'stops %s',
-          async trigger => {
-            const {form, save, onSubmit, user} = renderForm(
-              renderMember({label: 'First'}),
-            );
-            await user.type(control(), rejectedText);
-            if (commitState === 'committed') {
-              await user.tab();
-              await user.click(control());
-            }
-            if (trigger === 'a submit-button press') {
-              await user.click(save);
-            } else if (trigger === 'Enter') {
-              await user.keyboard('{Enter}');
-            } else {
-              act(() => form.requestSubmit());
-            }
-            expect(onSubmit).not.toHaveBeenCalled();
-            expect(control().validationMessage).toBe(message);
-            expect(control()).toHaveAttribute('aria-invalid', 'true');
-          },
+    // An entry that is not committed is judged at blur, at Enter, or at the
+    // submit event. A committed one fails validation whatever the trigger.
+    it.each([
+      ['a submit-button press', 'not committed'],
+      ['Enter', 'not committed'],
+      ['requestSubmit()', 'not committed'],
+      ['a submit-button press', 'committed'],
+    ] as const)(
+      'stops %s with an entry that is %s',
+      async (trigger, commitState) => {
+        const {form, save, onSubmit, user} = renderForm(
+          renderMember({label: 'First'}),
         );
+        await user.type(control(), rejectedText);
+        if (commitState === 'committed') {
+          await user.tab();
+          await user.click(control());
+        }
+        if (trigger === 'a submit-button press') {
+          await user.click(save);
+        } else if (trigger === 'Enter') {
+          await user.keyboard('{Enter}');
+        } else {
+          act(() => form.requestSubmit());
+        }
+        expect(onSubmit).not.toHaveBeenCalled();
+        expect(control().validationMessage).toBe(message);
+        expect(control()).toHaveAttribute('aria-invalid', 'true');
       },
     );
+
+    it('stops the submit event before a capture listener that the app adds to the form after the field mounts', async () => {
+      const {form, onSubmit, user} = renderForm(renderMember({label: 'First'}));
+      const lateListener = vi.fn();
+      form.addEventListener('submit', lateListener, true);
+      await user.type(control(), rejectedText);
+      act(() => form.requestSubmit());
+      expect(lateListener).not.toHaveBeenCalled();
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it('follows a caller error message that arrives while the rejection shows', async () => {
+      const {user, rerender} = renderForm(renderMember({label: 'First'}));
+      await user.type(control(), `${rejectedText}{Enter}`);
+      const status = {type: 'error', message: 'Fix this entry'};
+      rerender(renderMember({label: 'First', status}));
+      expect(control().validationMessage).toBe('Fix this entry');
+      rerender(renderMember({label: 'First'}));
+      expect(control().validationMessage).toBe(message);
+    });
 
     it('submits a valid draft', async () => {
       const {save, onSubmit, user} = renderForm(renderMember({label: 'First'}));
@@ -199,19 +221,6 @@ export function describeRejectedEntrySubmission({
       const saveDraft = screen.getByRole('button', {name: 'Save draft'});
       act(() => form.requestSubmit(saveDraft));
       expect(onSubmit).toHaveBeenCalledTimes(1);
-    });
-
-    it('takes no part in form.submit()', async () => {
-      const {form, user} = renderForm(renderMember({label: 'First'}));
-      await user.type(control(), rejectedText);
-      await user.tab();
-      const invalid = recordInvalid(control());
-      const onSubmitEvent = vi.fn();
-      form.addEventListener('submit', onSubmitEvent);
-      // jsdom does not navigate. It fires no event here, as a browser does.
-      form.submit();
-      expect(invalid).toHaveLength(0);
-      expect(onSubmitEvent).not.toHaveBeenCalled();
     });
 
     it("moves focus to the first rejected field after a person's press, and cancels each invalid event", async () => {
@@ -319,6 +328,19 @@ export function describeRejectedEntrySubmission({
       // The blur of this press revealed the rejection, which the alert said.
       expect(alertOf(control())?.textContent).toBe(message);
 
+      await user.click(save);
+      expect(control()).toHaveFocus();
+      expect(alertOf(control())?.textContent).toBe(message + NO_BREAK_SPACE);
+    });
+
+    it('inside an InputGroup, repeats the message for a press on Save after Tab revealed the rejection', async () => {
+      const {save, user} = renderForm(
+        <InputGroup label="Group">{renderMember({label: 'First'})}</InputGroup>,
+      );
+      await user.type(control(), rejectedText);
+      await user.tab();
+      expect(save).toHaveFocus();
+      expect(alertOf(control())?.textContent).toBe(message);
       await user.click(save);
       expect(control()).toHaveFocus();
       expect(alertOf(control())?.textContent).toBe(message + NO_BREAK_SPACE);

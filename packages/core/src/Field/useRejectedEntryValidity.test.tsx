@@ -12,8 +12,10 @@
  */
 
 import {afterEach, describe, expect, it, vi} from 'vitest';
+import {useMemo, type RefCallback} from 'react';
 import {act, fireEvent, render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {mergeRefs} from '../utils/mergeRefs';
 import {
   commitRejectedEntryValidity,
   rejectedEntryMessage,
@@ -26,6 +28,9 @@ interface MemberProps {
   form?: string;
   isRequired?: boolean;
   commitRejectedEntry?: () => boolean;
+  callerRef?: RefCallback<HTMLInputElement>;
+  /** A new key mounts a new control and keeps the rest of the member. */
+  controlKey?: string;
 }
 
 const rejectNothing = () => false;
@@ -36,6 +41,8 @@ function Member({
   form,
   isRequired,
   commitRejectedEntry = rejectNothing,
+  callerRef,
+  controlKey,
 }: MemberProps) {
   const validity = useRejectedEntryValidity({
     message,
@@ -43,15 +50,22 @@ function Member({
     alertMessage: '',
     commitRejectedEntry,
   });
+  const controlRef = useMemo(
+    () => mergeRefs(callerRef, validity.controlRef),
+    [callerRef, validity.controlRef],
+  );
   return (
     <>
       <input
+        key={controlKey}
         aria-label={label}
-        ref={validity.controlRef}
+        ref={controlRef}
         form={form}
         required={isRequired}
       />
-      <div role="alert">{validity.alertMessage}</div>
+      <div role="alert" ref={validity.validityRef}>
+        {validity.alertMessage}
+      </div>
     </>
   );
 }
@@ -67,31 +81,91 @@ function recordInvalid(control: HTMLElement): Event[] {
 afterEach(() => vi.restoreAllMocks());
 
 describe('useRejectedEntryValidity', () => {
-  it('adds one set of form listeners for the members of a form, and removes it with the last member', () => {
-    const add = vi.spyOn(HTMLFormElement.prototype, 'addEventListener');
-    const remove = vi.spyOn(HTMLFormElement.prototype, 'removeEventListener');
-    const count = (spy: typeof add) =>
-      spy.mock.calls.filter(
-        ([type, , capture]) => type === 'submit' && capture === true,
-      ).length;
-    const tree = (labels: string[], message: string | null = null) => (
-      <form>
+  it('judges each member once for each submit event, while members join and leave the form', () => {
+    const judge = vi.fn(() => false);
+    const tree = (labels: string[]) => (
+      <form onSubmit={event => event.preventDefault()}>
         {labels.map(label => (
-          <Member key={label} label={label} message={message} />
+          <Member key={label} label={label} commitRejectedEntry={judge} />
         ))}
       </form>
     );
-    const {rerender} = render(tree(['First', 'Second']));
-    expect(count(add)).toBe(1);
-    rerender(tree(['First']));
-    expect(count(remove)).toBe(0);
-    rerender(tree([]));
-    expect([count(add), count(remove)]).toEqual([1, 1]);
+    const {container, rerender} = render(tree(['First', 'Second']));
+    const form = container.querySelector('form') as HTMLFormElement;
+    act(() => form.requestSubmit());
+    expect(judge).toHaveBeenCalledTimes(2);
 
-    rerender(tree(['First']));
-    rerender(tree(['First'], 'Rejected'));
-    rerender(tree([], 'Rejected'));
-    expect(count(add)).toBe(count(remove));
+    rerender(tree(['Second']));
+    act(() => form.requestSubmit());
+    expect(judge).toHaveBeenCalledTimes(3);
+
+    // A form that lost its last member and gets a new one hears once again.
+    rerender(tree([]));
+    rerender(tree(['Third']));
+    act(() => form.requestSubmit());
+    expect(judge).toHaveBeenCalledTimes(4);
+  });
+
+  describe('while a rejection shows and clears', () => {
+    const callerRef = vi.fn();
+    const tree = (message: string | null, controlKey = 'a') => (
+      <form>
+        <Member
+          controlKey={controlKey}
+          label="First"
+          message={message}
+          callerRef={callerRef}
+          commitRejectedEntry={() => true}
+        />
+      </form>
+    );
+
+    it("keeps the caller's ref attached", () => {
+      callerRef.mockClear();
+      const {rerender, unmount} = render(tree(null));
+      const control = input('First');
+      rerender(tree('Rejected'));
+      expect(control.validationMessage).toBe('Rejected');
+      rerender(tree(null));
+      expect(control.validity.valid).toBe(true);
+      expect(callerRef.mock.calls).toEqual([[control]]);
+      unmount();
+      expect(callerRef.mock.calls).toEqual([[control], [null]]);
+    });
+
+    it('keeps its submit listener before a capture listener that the app adds to the form after the member mounts', () => {
+      const {rerender} = render(tree(null));
+      const form = input('First').form as HTMLFormElement;
+      const lateListener = vi.fn();
+      form.addEventListener('submit', lateListener, true);
+      rerender(tree('Rejected'));
+      rerender(tree(null));
+      act(() => form.requestSubmit());
+      expect(lateListener).not.toHaveBeenCalled();
+    });
+
+    it('marks a control that mounts while the rejection stands', () => {
+      const {rerender} = render(tree('Rejected'));
+      rerender(tree('Rejected', 'b'));
+      expect(input('First').validationMessage).toBe('Rejected');
+    });
+  });
+
+  it('announces a later rejection once: the repeat ends with the rejection', () => {
+    const tree = (message: string | null) => (
+      <form>
+        <Member label="First" message={message} />
+        <button type="submit">Save</button>
+      </form>
+    );
+    const {rerender} = render(tree('Rejected'));
+    act(() => input('First').focus());
+    fireEvent.keyDown(input('First'), {key: 'Enter'});
+    fireEvent.click(screen.getByRole('button', {name: 'Save'}));
+    expect(screen.getByRole('alert').textContent).toBe('Rejected\u00A0');
+    rerender(tree(null));
+    rerender(tree('Rejected'));
+    expect(screen.getByRole('alert').textContent).toBe('');
   });
 
   it('counts a press on a submit button that belongs to the form from outside it', async () => {
@@ -136,6 +210,13 @@ describe('useRejectedEntryValidity', () => {
     // Another key is a new gesture too: Space on the button clicks it.
     fireEvent.keyDown(save, {key: ' '});
     fireEvent.click(save);
+    expect(screen.getByRole('alert').textContent).toBe('Rejected\u00A0');
+    // A held key repeats its keydown: the key reports once.
+    const invalid = recordInvalid(control);
+    fireEvent.keyDown(control, {key: 'Enter', repeat: true});
+    fireEvent.keyPress(control, {key: 'Enter', charCode: 13, repeat: true});
+    fireEvent.click(save);
+    expect(invalid.map(event => event.defaultPrevented)).toEqual([true]);
     expect(screen.getByRole('alert').textContent).toBe('Rejected\u00A0');
   });
 

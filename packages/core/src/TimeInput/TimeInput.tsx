@@ -640,7 +640,7 @@ function TimeField({
   // Enter shows a rejection that waits for a commit.
   const handleSurfaceCommit = () => {
     typedTime.commitSurface();
-    if (isRefusedTimeHeld && !isLocked) {
+    if (isRefusedTimeHeld && typedTime.hasSurfaceRejection && !isLocked) {
       commitRejectedEntryValidity(inputRef.current, validityMessage);
     }
   };
@@ -873,6 +873,7 @@ function TimeField({
         // Handlers are gated internally by isEnabled, so attaching
         // unconditionally is safe.
         disabledMessageTooltip.ref(el);
+        validity.validityRef(el);
       }}
       onClick={usesNativeTimePicker ? undefined : handleWrapperClick}
       onMouseUp={usesNativeTimePicker ? undefined : handleWrapperMouseUp}
