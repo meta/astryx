@@ -4467,10 +4467,9 @@ export default function TableFilterTemplate() {
                             )}
 
                             {/* `tooltip` is stated rather than left to
-                              isIconOnly: the automatic tooltip the prop
-                              documents does not reach Button, so an icon-only
-                              button shows nothing on hover without it. Same for
-                              the Saved views toggle below. */}
+                              isIconOnly: an icon-only button adds no tooltip
+                              of its own, so it shows nothing on hover without
+                              it. Same for the Saved views toggle below. */}
                             <IconButton
                               label="Create saved view"
                               tooltip="Create saved view"
