@@ -13,7 +13,8 @@ import {
   ToastQueueConnector,
   type ToastQueue,
 } from '../Layer/toastHost';
-import {ThemeNestingContext, ThemeSourceContext} from '../theme/useTheme';
+import {ThemeSourceContext} from '../theme/useTheme';
+import {createSharedContext} from '../utils/sharedContext';
 import {warnOnce} from '../utils/devWarning';
 import {createModuleLoader} from '../utils/moduleLoader';
 import {
@@ -29,6 +30,18 @@ import type {
 } from './types';
 import {sharedForReact} from '../utils/sharedForReact';
 import {sharedSequence} from '../utils/sharedRealm';
+
+/**
+ * Theme's nesting context. `createSharedContext` returns the one context
+ * registered under this name and version, so this is the context `Theme`
+ * provides and reads, without loading `theme/Theme` and its rule generator.
+ * Keep the name, version and default equal to `Theme.tsx`'s.
+ */
+const ThemeNestingContext = createSharedContext(
+  'ThemeNestingContext',
+  1,
+  false,
+);
 
 // One fallback viewport per React for every copy of Core, so toasts from a
 // swizzled copy and from the package show in one stack. It holds a React
