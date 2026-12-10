@@ -54,7 +54,7 @@
 
 import {useRef, useState, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {StaticInteractiveHost} from '../internal/interactiveHost';
+import {StaticInteractiveHost} from '../internal/StaticInteractiveHost';
 import type {BaseProps} from '../BaseProps';
 import {Button} from '../Button';
 import {ButtonTooltipInNameContext} from '../Button/Button';

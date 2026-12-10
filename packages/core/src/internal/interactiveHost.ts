@@ -5,8 +5,7 @@
 /**
  * @file interactiveHost.ts
  * @input createLayerScopedContext, use
- * @output InteractiveHostContext, StaticInteractiveHost, useIsInsideInteractiveHost
- *   and useHostOwnsTap
+ * @output InteractiveHostContext, useIsInsideInteractiveHost and useHostOwnsTap
  * @position Internal signal: Core controls that render caller content inside
  *   their own control element provide it; StatusDot reads it. It is not
  *   exported from the package.
@@ -17,7 +16,7 @@
  * content carries that content in its accessible name.
  */
 
-import {createElement, use, type ReactNode} from 'react';
+import {use} from 'react';
 import {createLayerScopedContext} from '../Layer/layerScopedContext';
 
 /**
@@ -40,21 +39,4 @@ export function useIsInsideInteractiveHost(): boolean {
 /** Whether a tap on the caller belongs to the Astryx control around it. */
 export function useHostOwnsTap(): boolean {
   return use(InteractiveHostContext) === true;
-}
-
-/**
- * Marks a slot that is not a control but must not hold a focus stop. Inside a
- * control, the control keeps the tap.
- */
-export function StaticInteractiveHost({
-  children,
-}: {
-  children?: ReactNode;
-}): ReactNode {
-  const parent = use(InteractiveHostContext);
-  return createElement(
-    InteractiveHostContext,
-    {value: parent === true ? true : 'static'},
-    children,
-  );
 }

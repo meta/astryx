@@ -29,10 +29,8 @@ import {
 } from 'react';
 import type {BaseProps} from '../BaseProps';
 import * as stylex from '@stylexjs/stylex';
-import {
-  InteractiveHostContext,
-  StaticInteractiveHost,
-} from '../internal/interactiveHost';
+import {InteractiveHostContext} from '../internal/interactiveHost';
+import {StaticInteractiveHost} from '../internal/StaticInteractiveHost';
 import {avatarRing} from './avatarRing.stylex';
 import {
   colorVars,

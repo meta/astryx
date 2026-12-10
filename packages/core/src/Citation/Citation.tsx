@@ -19,10 +19,8 @@
 import type React from 'react';
 import type {ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {
-  InteractiveHostContext,
-  StaticInteractiveHost,
-} from '../internal/interactiveHost';
+import {InteractiveHostContext} from '../internal/interactiveHost';
+import {StaticInteractiveHost} from '../internal/StaticInteractiveHost';
 import {
   colorVars,
   spacingVars,
