@@ -38,15 +38,15 @@ system_specs: [spec:AST-085, spec:AST-038]
 
 ## Contract at a glance
 
-| Area                    | Contract                                                                                                                                                                               |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public contract         | None changes. ToggleButtonGroup takes `label`, `type` (`single` or `multiple`), a controlled `value` and `onChange`, `orientation`, `size`, `isDisabled`, `xstyle`, and `data-testid`. |
-| Behavior                | A labelled `role="group"` of separate ToggleButtons. Valued members show the group's selection and ask the group to toggle; the group reports the next selection through `onChange`.   |
-| End-user impact         | People pick one or several options; a touch press can slide across, and only the lifted toggle toggles. Each member is its own Tab stop, and a disabled group's members keep theirs.   |
-| Builder impact          | None.                                                                                                                                                                                  |
-| Compatibility/readiness | No API change. A group with no `size` gives its members the nearest size provider's size (FR7, `component:ToggleButton` DEC-3). One current-state gap.                                 |
-| Review checks           | Reject a group without a name, a member whose pressed state disagrees with `value`, a member Action started by group activation, a wrapper shadow, or connected surfaces.              |
-| Governing rules         | `family:buttons` FR8, FR11, FR12, AV5; `spec:AST-085` FR1, FR7; `architecture:component-size-cascade` INV4, INV7.                                                                      |
+| Area                    | Contract                                                                                                                                                                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public contract         | None changes. ToggleButtonGroup takes `label`, `type` (`single` or `multiple`), a controlled `value` and `onChange`, `orientation`, `size`, `isDisabled`, `xstyle`, and `data-testid`.                                                      |
+| Behavior                | A labelled `role="group"` of separate ToggleButtons. Valued members show the group's selection and ask the group to toggle; the group reports the next selection through `onChange`.                                                        |
+| End-user impact         | People pick one or several options; a touch press can slide across, and only the lifted toggle toggles. Each member is its own Tab stop, and a disabled group's members keep theirs.                                                        |
+| Builder impact          | None.                                                                                                                                                                                                                                       |
+| Compatibility/readiness | No API change. A group with no `size` gives its members the nearest size provider's size, and a size provider between a sized group and a member wins over the group's `size` (FR7, `component:ToggleButton` DEC-3). One current-state gap. |
+| Review checks           | Reject a group without a name, a member whose pressed state disagrees with `value`, a member Action started by group activation, a wrapper shadow, or connected surfaces.                                                                   |
+| Governing rules         | `family:buttons` FR8, FR11, FR12, AV5; `spec:AST-085` FR1, FR7; `architecture:component-size-cascade` INV4, INV7.                                                                                                                           |
 
 This table is a review projection; the body below is authoritative.
 
@@ -60,7 +60,9 @@ assigns. Consumer usage lives in `ToggleButtonGroup.doc.mjs`.
 
 - Released default preserved: `no`; under the touch presentation a press
   gains the slide across the toggles, and inside a size provider a group with
-  no `size` gives its members the provider's size instead of `md` (FR7,
+  no `size` gives its members the provider's size instead of `md`, and a
+  size provider between a sized group and a member gives that member the
+  provider's size (`md` under a `null` provider) instead of the group's (FR7,
   `component:ToggleButton` DEC-3); `type="single"`,
   `orientation="horizontal"`, and `isDisabled={false}` stay the defaults
 - Compatibility class: no public prop or export change; under the
@@ -103,13 +105,13 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Public concepts
 
-| Concept     | Closed values or states      | Meaning                          | Availability by variant/orientation/state | Default                                         | Owner                         | Stability | Invalid-value behavior                                                   |
-| ----------- | ---------------------------- | -------------------------------- | ----------------------------------------- | ----------------------------------------------- | ----------------------------- | --------- | ------------------------------------------------------------------------ |
-| Type        | `single`, `multiple`         | How many members may be pressed. | Always; fixes the `value` shape.          | `single`                                        | `component:ToggleButtonGroup` | Stable    | TypeScript rejects a `value` or `onChange` that does not match the type. |
-| Value       | `string \| null`, `string[]` | The selected member values.      | Always; required.                         | required                                        | `component:ToggleButtonGroup` | Stable    | A value no member carries selects nothing visible.                       |
-| Orientation | `horizontal`, `vertical`     | Row or column layout.            | Always.                                   | `horizontal`                                    | `component:ToggleButtonGroup` | Stable    | TypeScript rejects other values.                                         |
-| Size        | `sm`, `md`, `lg`             | Default member size.             | Always; a member's own `size` wins.       | The nearest size provider's, else members' `md` | `family:buttons`              | Stable    | TypeScript rejects other values.                                         |
-| Disabled    | off, on                      | Every member is disabled.        | Always.                                   | off                                             | `component:ToggleButtonGroup` | Stable    | Not applicable.                                                          |
+| Concept     | Closed values or states      | Meaning                          | Availability by variant/orientation/state                                               | Default                                         | Owner                         | Stability | Invalid-value behavior                                                   |
+| ----------- | ---------------------------- | -------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------- | ----------------------------- | --------- | ------------------------------------------------------------------------ |
+| Type        | `single`, `multiple`         | How many members may be pressed. | Always; fixes the `value` shape.                                                        | `single`                                        | `component:ToggleButtonGroup` | Stable    | TypeScript rejects a `value` or `onChange` that does not match the type. |
+| Value       | `string \| null`, `string[]` | The selected member values.      | Always; required.                                                                       | required                                        | `component:ToggleButtonGroup` | Stable    | A value no member carries selects nothing visible.                       |
+| Orientation | `horizontal`, `vertical`     | Row or column layout.            | Always.                                                                                 | `horizontal`                                    | `component:ToggleButtonGroup` | Stable    | TypeScript rejects other values.                                         |
+| Size        | `sm`, `md`, `lg`             | Default member size.             | Always; a member's own `size` and a size provider between the group and the member win. | The nearest size provider's, else members' `md` | `family:buttons`              | Stable    | TypeScript rejects other values.                                         |
+| Disabled    | off, on                      | Every member is disabled.        | Always.                                                                                 | off                                             | `component:ToggleButtonGroup` | Stable    | Not applicable.                                                          |
 
 ## Behavioral and layout contract
 
