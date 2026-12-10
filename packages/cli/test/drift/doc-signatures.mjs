@@ -465,15 +465,18 @@ function signatureParamNames(signature) {
     const ch = signature[k];
     if (ch === ')' && depth === 0) break;
     if ('{[(<'.includes(ch)) depth++;
-    if ('}])>'.includes(ch)) depth--;
+    // The `>` of an arrow (`=>`) closes nothing.
+    if ('}])>'.includes(ch) && !(ch === '>' && signature[k - 1] === '=')) {
+      depth--;
+    }
     inner += ch;
   }
   const parts = [];
   let cur = '';
   depth = 0;
-  for (const ch of inner) {
+  for (const [k, ch] of [...inner].entries()) {
     if ('{[(<'.includes(ch)) depth++;
-    if ('}])>'.includes(ch)) depth--;
+    if ('}])>'.includes(ch) && !(ch === '>' && inner[k - 1] === '=')) depth--;
     if (ch === ',' && depth === 0) {
       parts.push(cur);
       cur = '';
