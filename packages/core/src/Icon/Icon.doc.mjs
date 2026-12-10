@@ -216,7 +216,7 @@ export const docs = {
       {
         guidance: false,
         description:
-          'Pass a `name` prop; Icon uses `icon` (not `name`) to specify which icon to render.',
+          'Pass a `name` prop; Icon uses `icon` (not `name`) to specify which icon to render (a `name`-only call renders that glyph but warns in development).',
       },
     ],
   },
@@ -352,7 +352,7 @@ export const docsZh = {
       {
         guidance: false,
         description:
-          'Pass a `name` prop; Icon uses `icon` (not `name`) to specify which icon to render.',
+          '传入 `name` 属性；Icon 通过 `icon`（而不是 `name`）指定要渲染的图标（只传 `name` 时仍会渲染该图标，但会在开发环境中发出警告）。',
       },
     ],
   },
@@ -425,7 +425,7 @@ export const docsDense = {
       {
         guidance: false,
         description:
-          '`name` prop, which does not exist. Use `icon` to specify which icon to render.',
+          'Pass `name`; Icon reads `icon` (a `name`-only call renders but warns in development).',
       },
     ],
   },
