@@ -237,6 +237,54 @@ describe('analyzeTemplateNeeds', () => {
     expect(result.notes[0]).toMatch(/Install missing dependencies/);
   });
 
+  it('names an Astryx package other than Core that the project lacks', () => {
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({
+        dependencies: {react: '^19.0.0', '@astryxdesign/core': '^0.6.0'},
+      }),
+    );
+    const source = `
+      import {Button} from '@astryxdesign/core/Button';
+      import {neutralTheme} from '@astryxdesign/theme-neutral/built';
+      import {DeleteIcon} from '@astryxdesign/template-icons';
+      import {Trash} from 'lucide-react';
+    `;
+    const result = analyzeTemplateNeeds(source, dir);
+    expect(result.missingPackages).toEqual([
+      '@astryxdesign/theme-neutral',
+      'lucide-react',
+    ]);
+    expect(result.installCommand).toMatch(/@astryxdesign\/theme-neutral/);
+    expect(result.installCommand).toMatch(/lucide-react/);
+  });
+
+  it('does not name an Astryx package the project declares', () => {
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({
+        dependencies: {
+          '@astryxdesign/core': '^0.6.0',
+          '@astryxdesign/theme-neutral': '^0.6.0',
+        },
+      }),
+    );
+    const source = `import {neutralTheme} from '@astryxdesign/theme-neutral/built';`;
+    expect(analyzeTemplateNeeds(source, dir).missingPackages).toEqual([]);
+  });
+
+  it('leaves Astryx packages out for a caller that installs them itself', () => {
+    fs.writeFileSync(path.join(dir, 'package.json'), '{}');
+    const source = `
+      import {neutralTheme} from '@astryxdesign/theme-neutral/built';
+      import {Trash} from 'lucide-react';
+    `;
+    const result = analyzeTemplateNeeds(source, dir, dir, {
+      astryxPackages: false,
+    });
+    expect(result.missingPackages).toEqual(['lucide-react']);
+  });
+
   it('reports nothing when all packages are installed', () => {
     fs.writeFileSync(
       path.join(dir, 'package.json'),

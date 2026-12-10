@@ -940,7 +940,9 @@ export function forkNeeds(outputDir, files, cwd) {
     .join('\n');
   const projectDir = findPackageRoot(cwd) ?? path.resolve(cwd);
   const {missingPackages, installCommand, installGuidance} =
-    analyzeTemplateNeeds(source, projectDir);
+    analyzeTemplateNeeds(source, projectDir, projectDir, {
+      astryxPackages: false,
+    });
   /** @type {Record<string, string>} */
   let declared = {};
   try {

@@ -39,6 +39,7 @@ import {
 import {writtenString} from '../text/written-string.mjs';
 import {hasStylexCompiler} from '../agent-docs/agent-docs.mjs';
 import {hostedPagePackages} from '../runtime/package-root.mjs';
+import {PLACEHOLDER_MODULE} from './template-placeholders.mjs';
 import {runChoice} from '../release/run-context.mjs';
 import {installGuidanceFor} from '../env/cli-command.mjs';
 import {
@@ -53,10 +54,13 @@ import {
 } from '../env/package-manager.mjs';
 
 // ── Known packages that a template may import without the user installing them.
-// react and react-dom are the framework; @astryxdesign/* is the design system
-// the CLI already told the user to install; @stylexjs/stylex is a peer of Core.
+// react and react-dom are the framework; @astryxdesign/core is the design
+// system the CLI already told the user to install; @stylexjs/stylex is a peer
+// of Core. A copy rewrites the placeholder icon module to a real icon library.
+// Any other @astryxdesign/* package, such as a theme, is a real dependency.
 const FRAMEWORK_PREFIXES = ['react', 'react-dom'];
 const DESIGN_SYSTEM_SCOPE = '@astryxdesign/';
+const DESIGN_SYSTEM_CORE = '@astryxdesign/core';
 const STYLEX_RUNTIME = '@stylexjs/stylex';
 
 // Node builtins: anything with a `node:` prefix or in builtinModules.
@@ -549,6 +553,8 @@ export function installStepFor(packages, cwd) {
  * @param {string} source Template source code
  * @param {string} cwd Working directory of the command
  * @param {string} [targetDir] Directory that receives the source, if different
+ * @param {{astryxPackages?: boolean}} [options] `astryxPackages: false` leaves
+ *   every @astryxdesign/* package out, for a caller that installs those itself
  * @returns {{
  *   notes: string[],
  *   missingPackages: string[],
@@ -556,16 +562,23 @@ export function installStepFor(packages, cwd) {
  *   installGuidance: string | null,
  * }}
  */
-export function analyzeTemplateNeeds(source, cwd, targetDir = cwd) {
+export function analyzeTemplateNeeds(
+  source,
+  cwd,
+  targetDir = cwd,
+  {astryxPackages = true} = {},
+) {
   const runDir = realDir(cwd);
   const destination = targetDir === cwd ? runDir : realDir(targetDir);
   const imported = extractImportedPackages(source);
 
-  // ── External packages (not framework / design system / stylex runtime) ──
+  // ── External packages (not framework / Core / stylex runtime) ──────────
   const external = [...imported].filter(
     name =>
       !FRAMEWORK_PREFIXES.includes(name) &&
-      !name.startsWith(DESIGN_SYSTEM_SCOPE) &&
+      name !== DESIGN_SYSTEM_CORE &&
+      name !== PLACEHOLDER_MODULE &&
+      (astryxPackages || !name.startsWith(DESIGN_SYSTEM_SCOPE)) &&
       name !== STYLEX_RUNTIME,
   );
 
