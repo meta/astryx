@@ -217,6 +217,7 @@ function jsxReader(refs) {
     if (!binding) return null;
     if (binding.node.type === 'FunctionDeclaration') return binding.node;
     if (
+      binding.kind === 'const' &&
       binding.node.type === 'VariableDeclarator' &&
       isFunction(binding.node.init)
     )
@@ -399,7 +400,7 @@ function divStyle(opening, source) {
     )
     .map(
       (/** @type {any} */ p) =>
-        `${p.key.name ?? p.key.value}: ${source.slice(p.value.start, p.value.end)}`,
+        `${p.key.name ?? p.key.value}: ${source.slice(p.value.start, p.value.end).replace(/\s+/g, ' ')}`,
     );
 }
 

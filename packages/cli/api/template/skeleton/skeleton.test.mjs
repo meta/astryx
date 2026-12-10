@@ -300,6 +300,35 @@ export {Page as default};
     ).toBe(['<Spinner />', '<Card />'].join('\n'));
   });
 
+  it('follows a function only from a const or a declaration, and prints a style value on one line', () => {
+    expect(
+      skeletonOf(`
+let render = () => <Card />;
+render = () => <Banner />;
+export default function Page() {
+  return (
+    <VStack gap={2}>
+      <div
+        style={{
+          padding: compact
+            ? 8
+            : 16,
+        }}
+      />
+      {render()}
+    </VStack>
+  );
+}
+`),
+    ).toBe(
+      [
+        '<VStack gap={2}>',
+        '  /* div: padding: compact ? 8 : 16 */',
+        '</VStack>',
+      ].join('\n'),
+    );
+  });
+
   it('prints a prop written over several lines on one line', () => {
     const skeleton = skeletonOf(`
 export default function Page() {
