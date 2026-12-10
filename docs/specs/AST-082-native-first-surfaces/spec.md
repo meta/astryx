@@ -44,8 +44,8 @@ and the CLI show the same split.
 `@astryxdesign/core` serves the web. `@astryxdesign/native` serves the native
 platforms and reads core in one direction only, so web users install nothing
 native and native apps load nothing web. A team defines its visual identity once,
-in one Astryx theme; a token value that belongs to one platform is written as a
-platform rule of that theme (`spec:AST-012` FR2), native-only visual intent is
+in one Astryx theme; a token value that belongs to iOS or Android is written as
+a platform rule of that theme (`spec:AST-012` FR2), native-only visual intent is
 written as durable outcomes that keep their meaning as platforms change, and any
 other visual intent tied to one platform or OS version is written only inside
 that platform's entry.
