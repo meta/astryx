@@ -4444,6 +4444,12 @@ export const probeTheme = defineTheme({
         borderColor: 'hsl(184.8 83% 25%)',
         outlineColor: 'hsl(181.2 94% 25%)',
       },
+      'type:singleClearable': {
+        backgroundColor: 'hsl(281.4 84% 45%)',
+        color: 'hsl(41.6 70% 12%)',
+        borderColor: 'hsl(118.7 80% 25%)',
+        outlineColor: 'hsl(264.5 81% 25%)',
+      },
       'type:multiple': {
         backgroundColor: 'hsl(219.3 77% 55%)',
         color: 'hsl(123.6 79% 12%)',

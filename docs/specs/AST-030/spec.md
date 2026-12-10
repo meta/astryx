@@ -242,12 +242,9 @@ they are separately named.
   wide change. Every change, a wide one included, also gets an
   accessibility audit, new violations only, of each story file it adds or
   changes that no other audit in the pull request covers. Nothing starts a full suite on its own; for a wide change's accessibility and
-  RTL, the full suites are behind the labels. No required context depends on the touched check's accessibility and RTL parts, and it records each touched component's pass, fail, changed,
-  reverify or not-run result per suite, or that the change was wide and how many
-  components it touched, for the pull-request comment. `reverify` marks an RTL
-  verified-not-applicable entry that an applicable RTL check now contradicts,
-  when every applicable check passes; a failing check and a coverage gap stay
-  `fail`. Beside the default check, one contract job runs, in Chromium, the
+  RTL, the full suites are behind the labels. No required context depends on the touched check's accessibility and RTL parts, and it records each touched component's pass, fail, changed
+  or not-run result per suite, or that the change was wide and how many
+  components it touched, for the pull-request comment. Beside the default check, one contract job runs, in Chromium, the
   browser accessibility contracts of the components the change touches. It
   needs only the pull request's Storybook build. First it runs the browser
   accessibility spec files the change adds or modifies, at most four, in path

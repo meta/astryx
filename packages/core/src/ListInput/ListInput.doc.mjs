@@ -301,6 +301,7 @@ export const docs = {
       label: 'Tag options',
       code: `import {createReorderable} from '@astryxdesign/core';
 import {Selector} from '@astryxdesign/core/Selector';
+import type {ListInputColumn} from '@astryxdesign/lab';
 import {proportional} from '@astryxdesign/core/Table';
 import {TextInput} from '@astryxdesign/core/TextInput';
 
@@ -347,7 +348,7 @@ const reorderable = useMemo(
   () =>
     createReorderable({
       onReorder: ({key, to}) =>
-        setTags(tags => {
+        setTags((tags: TagOption[]) => {
           const rest = tags.filter(tag => tag.id !== key);
           return [...rest.slice(0, to), ...tags.filter(tag => tag.id === key), ...rest.slice(to)];
         }),
@@ -361,7 +362,7 @@ const reorderable = useMemo(
   value={tags}
   onChange={setTags}
   getItemKey={tag => tag.id}
-  createItem={() => ({id: crypto.randomUUID(), color: 'blue', label: ''})}
+  createItem={(): TagOption => ({id: crypto.randomUUID(), color: 'blue', label: ''})}
   columns={columns}
   reorderable={reorderable}
   status={
@@ -380,6 +381,7 @@ const reorderable = useMemo(
       label: 'Controlled guest list',
       code: `import {createReorderable} from '@astryxdesign/core';
 import {proportional} from '@astryxdesign/core/Table';
+import type {ListInputColumn} from '@astryxdesign/lab';
 
 type Guest = {id: string; name: string; email: string};
 
@@ -426,7 +428,7 @@ const reorderable = useMemo(
   () =>
     createReorderable({
       onReorder: ({key, to}) =>
-        setGuests(guests => {
+        setGuests((guests: Guest[]) => {
           const rest = guests.filter(guest => guest.id !== key);
           return [...rest.slice(0, to), ...guests.filter(guest => guest.id === key), ...rest.slice(to)];
         }),
@@ -440,7 +442,7 @@ const reorderable = useMemo(
   value={guests}
   onChange={setGuests}
   getItemKey={guest => guest.id}
-  createItem={() => ({id: crypto.randomUUID(), name: '', email: ''})}
+  createItem={(): Guest => ({id: crypto.randomUUID(), name: '', email: ''})}
   columns={columns}
   reorderable={reorderable}
   maxItems={6}
@@ -459,6 +461,7 @@ const reorderable = useMemo(
     {
       label: 'Mailing list',
       code: `import {TextInput} from '@astryxdesign/core/TextInput';
+import type {ListInputColumn} from '@astryxdesign/lab';
 
 type Subscriber = {id: string; email: string};
 
@@ -468,7 +471,7 @@ type Subscriber = {id: string; email: string};
   value={subscribers}
   onChange={setSubscribers}
   getItemKey={subscriber => subscriber.id}
-  createItem={() => ({id: crypto.randomUUID(), email: ''})}
+  createItem={(): Subscriber => ({id: crypto.randomUUID(), email: ''})}
   columns={[
     {
       key: 'email',
@@ -501,6 +504,7 @@ type Subscriber = {id: string; email: string};
       code: `import {NumberInput} from '@astryxdesign/core/NumberInput';
 import {Selector} from '@astryxdesign/core/Selector';
 import {pixel, proportional} from '@astryxdesign/core/Table';
+import type {ListInputColumn} from '@astryxdesign/lab';
 
 type Allocation = {id: string; team: string; percent: number | null};
 
@@ -551,7 +555,7 @@ const columns = [
   value={allocations}
   onChange={setAllocations}
   getItemKey={allocation => allocation.id}
-  createItem={() => ({id: crypto.randomUUID(), team: '', percent: null})}
+  createItem={(): Allocation => ({id: crypto.randomUUID(), team: '', percent: null})}
   columns={columns}
   maxItems={4}
   status={
@@ -567,6 +571,15 @@ const columns = [
 import {Selector} from '@astryxdesign/core/Selector';
 import {pixel, proportional} from '@astryxdesign/core/Table';
 import {TextInput} from '@astryxdesign/core/TextInput';
+import type {ISODateString} from '@astryxdesign/core/utils';
+import type {ListInputColumn} from '@astryxdesign/lab';
+
+type FamilyMember = {
+  id: string;
+  fullName: string;
+  relationship: string;
+  dateOfBirth: ISODateString | undefined;
+};
 
 const columns = [
   {
@@ -626,7 +639,7 @@ const columns = [
   value={members}
   onChange={setMembers}
   getItemKey={member => member.id}
-  createItem={() => ({
+  createItem={(): FamilyMember => ({
     id: crypto.randomUUID(),
     fullName: '',
     relationship: '',
@@ -659,7 +672,8 @@ export const docsDense = {
       'Per-field resolver; complete status plus tooltip variant are forwarded to the rendered input.',
     reorderable:
       "createReorderable object keyed by getItemKey: core List's reorder handle at each record's end (after Remove), revealed on hover/focus, shown on touch: hold then drag (touch), drag (mouse), activate for reorder mode then arrows (keys), with a hint showing the moves and Done; the record dims while a copy follows and a line marks the drop, the other records stay still; each move goes to the object's onReorder({key, to}); its isReorderable keeps a record in place; handles stay focusable but inert while disabled or loading.",
-    isDisabled: 'Disables collection, actions, and rendered inputs.',
+    isDisabled:
+      'Disables collection + built-in actions; passes isDisabled to renderers (forward it to the input).',
     isLoading: 'Marks busy and prevents changes.',
     maxItems: 'Makes Add unavailable at the limit.',
     isLabelHidden: 'Visually hides label only.',

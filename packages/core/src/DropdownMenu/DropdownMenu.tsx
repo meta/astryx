@@ -46,6 +46,7 @@ import React, {
   type ReactNode,
 } from 'react';
 import {useCommittedRef, useCommittedRefInto} from '../hooks/useCommittedRef';
+import {useDraftState} from '../hooks/useDraftState';
 import {labelledByText, readAccessibleName} from '../utils/accessibleName';
 import * as stylex from '@stylexjs/stylex';
 import {usePopoverInternal} from '../Popover/usePopover';
@@ -483,9 +484,12 @@ interface DropdownMenuBaseProps extends BaseProps {
 
 interface DropdownMenuDataProps extends DropdownMenuBaseProps {
   /**
-   * Surface used to present the actions. Pass a value selected by product
-   * policy (for example, a compact-touch media query) when the presentation
-   * should adapt. Bottom-sheet presentation is intended for short action sets.
+   * Surface used to present the actions. `'adaptive'` applies one fixed rule:
+   * a BottomSheet on a compact touch screen, which has a coarse primary
+   * pointer and a viewport narrower than the theme `md` breakpoint (768px by
+   * default) or shorter than 500px, and the anchored popover elsewhere. For
+   * another device policy, pass `'popover'` or `'bottom-sheet'` yourself.
+   * Bottom-sheet presentation is intended for short action sets.
    * Omitted, the menu is the anchored popover. On every device, a finger or
    * a pen opens it as it presses the trigger, as UIMenu's pull-down button
    * does. The finger that opened it picks once it has moved. `'popover'`
@@ -644,25 +648,21 @@ function DropdownMenuBottomSheet({
   const viewHeadingRef = useRef<HTMLHeadingElement>(null);
   const previousSubmenuDepthRef = useRef(0);
   const [internalIsOpen, setInternalIsOpen] = useState(false);
+  const isControlled = controlledIsOpen !== undefined;
+  const isOpen = isControlled ? controlledIsOpen : internalIsOpen;
   // The open sub-menus, outermost first, as keys into the current `items`:
   // the row's `id`, else its position. The rows render from the current
   // `items`, so a re-render shows a sub-menu's new labels and checks.
-  const [submenuPath, setSubmenuPath] = useState<SubmenuKey[]>([]);
   // A level whose label is not a string is named by the label's text, read
-  // from its row when the level opened.
-  const [submenuTitles, setSubmenuTitles] = useState<(string | undefined)[]>(
-    [],
-  );
-  const isControlled = controlledIsOpen !== undefined;
-  const isOpen = isControlled ? controlledIsOpen : internalIsOpen;
-  const [previousIsOpen, setPreviousIsOpen] = useState(isOpen);
-  if (previousIsOpen !== isOpen) {
-    setPreviousIsOpen(isOpen);
-    if (!isOpen && submenuPath.length > 0) {
-      setSubmenuPath([]);
-      setSubmenuTitles([]);
-    }
-  }
+  // from its row when the level opened. Both start again at each open.
+  const [submenuPath, setSubmenuPath, resetSubmenuPath] = useDraftState<
+    boolean,
+    SubmenuKey[]
+  >(isOpen, emptyPath);
+  const [submenuTitles, setSubmenuTitles, resetSubmenuTitles] = useDraftState<
+    boolean,
+    (string | undefined)[]
+  >(isOpen, emptyTitles);
   // The closed sheet renders nothing, so load its rows at rest: the first
   // open shows the actions at once. The preload's result says whether they
   // loaded; after a failure the first open loads them.
@@ -705,8 +705,8 @@ function DropdownMenuBottomSheet({
   const setOpen = useCallback(
     (nextIsOpen: boolean) => {
       if (!nextIsOpen) {
-        setSubmenuPath([]);
-        setSubmenuTitles([]);
+        resetSubmenuPath();
+        resetSubmenuTitles();
         prepareFocusReturn();
       } else {
         resetFocusReturn();
@@ -716,7 +716,14 @@ function DropdownMenuBottomSheet({
         setInternalIsOpen(nextIsOpen);
       }
     },
-    [isControlled, onOpenChange, prepareFocusReturn, resetFocusReturn],
+    [
+      isControlled,
+      onOpenChange,
+      prepareFocusReturn,
+      resetFocusReturn,
+      resetSubmenuPath,
+      resetSubmenuTitles,
+    ],
   );
 
   const handleSelect = useCallback(
@@ -2107,6 +2114,11 @@ function DropdownMenuPopover({
     </>
   );
 }
+
+const EMPTY_PATH: SubmenuKey[] = [];
+const EMPTY_TITLES: (string | undefined)[] = [];
+const emptyPath = (): SubmenuKey[] => EMPTY_PATH;
+const emptyTitles = (): (string | undefined)[] => EMPTY_TITLES;
 
 export function DropdownMenu(props: DropdownMenuProps) {
   const {onOpenChange} = props;

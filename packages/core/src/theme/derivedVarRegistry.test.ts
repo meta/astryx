@@ -33,6 +33,7 @@ import {
   CONTAINER_RADIUS_VAR,
   derivedVarRegistry,
   getDerivedVars,
+  inlineSideVars,
 } from './derivedVarRegistry';
 import {readdirSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -311,6 +312,7 @@ const DIR_TO_REGISTRY_KEY: Record<string, string | string[]> = {
   Section: 'section',
   SegmentedControl: 'segmented-control',
   Switch: ['switch-field', 'switch-thumb'],
+  TabList: ['tab', 'tab-menu'],
   Table: 'table-row',
   TextArea: 'text-area',
 };
@@ -377,6 +379,17 @@ const PRIVATE_SYSTEM_VARS = new Set([
   // clear band at the edge and the fade length on its viewport.
   '--_scroll-fade-inset',
   '--_scroll-fade-length',
+  // A TabList names the host inset its edge tabs move into for each edge treatment, and
+  // how far its strip reaches into it.
+  '--_tab-host-inset-start',
+  '--_tab-host-inset-end',
+  '--_tab-reach-start',
+  '--_tab-reach-end',
+  // The inset of the stops, which TabList's edge math reads. A theme's
+  // `paddingInline` or logical longhand in the base block of `tab` sets it
+  // (inlineSideVars).
+  '--_tab-list-inset-start',
+  '--_tab-list-inset-end',
 ]);
 
 const CROSS_COMPONENT_VARS: Record<string, string[]> = {
@@ -754,6 +767,19 @@ function readAllSource(dir: string): string {
 
 describe('registered derived vars are read by component styles', () => {
   const source = readAllSource(SRC_DIR);
+
+  for (const [component, {root}] of Object.entries(inlineSideVars)) {
+    for (const varName of root?.vars ?? []) {
+      it(`${component}: inline side ${varName} is read via var()`, () => {
+        expect(
+          source.includes(`var(${varName})`) ||
+            source.includes(`var(${varName},`),
+          `${varName} takes a side of \`${component}\`'s padding, but no ` +
+            `component reads it.`,
+        ).toBe(true);
+      });
+    }
+  }
 
   for (const [component, entries] of Object.entries(derivedVarRegistry)) {
     for (const varName of entries.flatMap(e => e.vars ?? [])) {

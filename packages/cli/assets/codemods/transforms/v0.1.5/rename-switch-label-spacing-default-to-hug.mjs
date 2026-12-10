@@ -7,9 +7,9 @@
  * The `labelSpacing="default"` value is renamed to `labelSpacing="hug"` so
  * the name describes the behavior (label and switch hug each other), matching
  * the behavioral register of the sibling `spread` value and the existing
- * `hug`/`fill` layout vocabulary on TabList and SegmentedControl. The old
- * `default` value keeps working as a deprecated alias, so this codemod is a
- * cleanup, not a build fix.
+ * `hug`/`fill` layout vocabulary on TabList and SegmentedControl. Core 0.3.0
+ * removed the old `default` value, so code that still passes it no longer
+ * type-checks.
  *
  * Transforms (scoped to Switch):
  * - <Switch labelSpacing="default" />            → <Switch labelSpacing="hug" />
@@ -29,7 +29,7 @@ export const meta = {
   title: 'Rename Switch labelSpacing "default" to "hug"',
   description:
     'Renames the `labelSpacing="default"` value to `labelSpacing="hug"` on ' +
-    'Switch. The old value keeps working as a deprecated alias. Also updates ' +
+    'Switch. The old value was removed in 0.3.0. Also updates ' +
     'Storybook labelSpacing argTypes options and object-literal `labelSpacing` ' +
     'props in files that import Switch.',
   pr: '#2889',

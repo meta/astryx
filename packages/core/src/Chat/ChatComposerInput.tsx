@@ -557,32 +557,56 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
     };
   }, [inputControlRef, focusEditableAtEnd]);
 
-  // Syncs the contentEditable DOM with the controlled `value`.
-  useEffect(() => {
-    if (controlledValue === undefined || !editableRef.current) {
-      return;
-    }
-    const pendingEchoes = pendingEchoesRef.current;
-    if (pendingEchoes[0] === controlledValue) {
-      pendingEchoes.shift();
-      return;
-    }
-    const editable = editableRef.current;
-    if (serialize(editable) !== controlledValue) {
-      pendingEchoes.length = 0;
-      const wasFocused = document.activeElement === editable;
-      restoreValueRef.current(controlledValue);
-      // Replacing the children moves any caret in the editable to offset 0.
-      // If the editable had focus, put the caret at the end.
-      // The next keystroke then appends.
-      if (wasFocused) {
-        placeCaretAtEnd(editable);
+  // Syncs the contentEditable DOM with the controlled `value`. The callback
+  // changes with the value, so React calls it at each commit that changes the
+  // value, before paint. The text and the empty state then change in the same
+  // frame, and the placeholder never shows over the text.
+  // React attaches the same node with the same callback again on a Suspense
+  // or Activity reveal and in a StrictMode replay. Nothing changed then. A
+  // sync would write the old value over an uncommitted draft.
+  const lastSyncRef = useRef<{
+    editable: HTMLDivElement | null;
+    callback: unknown;
+  }>({editable: null, callback: null});
+  const editableCallbackRef = useCallback(
+    (editable: HTMLDivElement | null) => {
+      editableRef.current = editable;
+      if (editable == null) {
+        return;
       }
-      setIsEmpty(controlledValue.length === 0);
-    } else {
-      pendingEchoes.length = 0;
-    }
-  }, [controlledValue]);
+      const lastSync = lastSyncRef.current;
+      if (
+        lastSync.editable === editable &&
+        lastSync.callback === editableCallbackRef
+      ) {
+        return;
+      }
+      lastSyncRef.current = {editable, callback: editableCallbackRef};
+      if (controlledValue === undefined) {
+        return;
+      }
+      const pendingEchoes = pendingEchoesRef.current;
+      if (pendingEchoes[0] === controlledValue) {
+        pendingEchoes.shift();
+        return;
+      }
+      if (serialize(editable) !== controlledValue) {
+        pendingEchoes.length = 0;
+        const wasFocused = document.activeElement === editable;
+        restoreValueRef.current(controlledValue);
+        // Replacing the children moves any caret in the editable to offset 0.
+        // If the editable had focus, put the caret at the end.
+        // The next keystroke then appends.
+        if (wasFocused) {
+          placeCaretAtEnd(editable);
+        }
+        setIsEmpty(controlledValue.length === 0);
+      } else {
+        pendingEchoes.length = 0;
+      }
+    },
+    [controlledValue],
+  );
 
   const cleanupPortalsRef = useRef<(() => void) | null>(null);
   const emitChangeVersionRef = useRef(0);
@@ -946,7 +970,7 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
         </div>
       )}
       <div
-        ref={editableRef}
+        ref={editableCallbackRef}
         aria-label={label}
         aria-describedby={rest['aria-describedby']}
         // Explicit in both states: losing editability must not lose focus.
