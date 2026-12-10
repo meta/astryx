@@ -22,8 +22,9 @@ import {
 } from '../utils/calendarSystem';
 import {warnOnce} from '../utils/devWarning';
 
-// ECMA-402 resolves a `-u-ca-islamic` keyword to `islamic-tbla`. A `calendar`
-// prop takes only canonical identifiers, so the alias applies to the keyword.
+// TC39's Intl era and monthCode proposal resolves the `islamic` keyword to
+// `islamic-tbla`. A `calendar` prop takes only canonical identifiers, so the
+// alias applies to the keyword.
 const LOCALE_CALENDAR_ALIASES: Readonly<Record<string, CalendarSystem>> = {
   islamic: 'islamic-tbla',
 };

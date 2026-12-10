@@ -133,11 +133,11 @@ optional `calendar` argument that defaults to `gregory` (FR18). The public
   calendar goes by its CLDR name (DEC-8).
 - **FR2 — The application selects the calendar.** A date component uses, in
   order: its own `calendar` prop; the `calendar` prop of its
-  `InternationalizationProvider`; an explicit `-u-ca-` keyword in the
-  provider's `locale`; otherwise `gregory`. A locale's default calendar never
-  applies. The keyword `islamic` resolves to `islamic-tbla`, as ECMA-402
-  resolves it, and any other keyword outside FR1 resolves as FR1 says. The
-  calendar is independent of language, numbering, and direction:
+  `InternationalizationProvider`; an explicit `-u-ca-` keyword in the provider's
+  `locale`; otherwise `gregory`. A locale's default calendar never applies. The
+  keyword `islamic` resolves to `islamic-tbla`, as TC39's Intl era and monthCode
+  proposal resolves it, and any other keyword outside FR1 resolves as FR1 says.
+  The calendar is independent of language, numbering, and direction:
   `locale="en" calendar="persian"` shows Persian dates in English, and
   `locale="fa-IR"` with no calendar shows Gregorian dates in Persian.
 - **FR3 — Values stay Gregorian ISO.** The calendar never changes what a
@@ -467,8 +467,7 @@ minor release, and `calendar="gregory"` restores Gregorian dates.
 Rejected: honoring the keyword in a patch as the application's explicit
 request, because `spec:AST-017` FR6 does not let an approval reclassify a
 change FR1 calls breaking. Rejected: a `calendar="from-locale"` opt-in, because
-it adds a public value whose only job is to repeat what a later minor release
-makes the default.
+it adds a public value whose only job is to name the default.
 
 ### DEC-3 — Temporal does the calendar arithmetic, and the application loads any polyfill
 
