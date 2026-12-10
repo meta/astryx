@@ -99,6 +99,16 @@ describe('calendar resolution order', () => {
     expect(renderProbe({locale: 'th-TH-u-ca-buddhist'}).shown).toBe('buddhist');
   });
 
+  it('reads a -u-ca- keyword in the canonical form that Intl.Locale gives it', () => {
+    silenceWarnings();
+    expect(renderProbe({locale: 'en-US-u-ca-islamicc'}).requested).toBe(
+      'islamic-civil',
+    );
+    expect(renderProbe({locale: 'am-u-ca-ethiopic-amete-alem'}).requested).toBe(
+      'ethioaa',
+    );
+  });
+
   it('resolves an unsupported -u-ca- keyword to gregory and warns', () => {
     const warn = silenceWarnings();
     expect(renderProbe({locale: 'ar-SA-u-ca-islamic-rgsa'}).requested).toBe(

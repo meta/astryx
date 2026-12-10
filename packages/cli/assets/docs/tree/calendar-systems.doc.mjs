@@ -78,7 +78,7 @@ import {Calendar} from '@astryxdesign/core/Calendar';
         },
         {
           type: 'prose',
-          text: 'Any other `calendar` value, such as `islamic`, shows Gregorian dates and warns once in development. In a locale, the keyword `-u-ca-islamic` shows `islamic-tbla`; any other unsupported keyword shows Gregorian dates and warns once.',
+          text: 'Any other `calendar` value, such as `islamic`, shows Gregorian dates and warns once in development. In a locale, the keyword is read in its canonical form, so `-u-ca-islamicc` shows `islamic-civil`. The keyword `-u-ca-islamic` shows `islamic-tbla`; any other keyword that names no supported calendar shows Gregorian dates and warns once.',
         },
       ],
     },

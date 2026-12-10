@@ -129,14 +129,16 @@ optional `calendar` argument that defaults to `gregory` (FR18). The public
   `buddhist`, `roc`, `japanese`, `persian`, `indian`, `hebrew`, `chinese`,
   `dangi`, `coptic`, `ethiopic`, `ethioaa`, `islamic-civil`, `islamic-tbla`, or
   `islamic-umalqura`: the calendars that ECMA-402 and Temporal require. Any
-  other identifier resolves to `gregory` (FR2 names the one keyword alias). Each
-  calendar goes by its CLDR name (DEC-8).
+  other identifier resolves to `gregory` (FR2 states how a `-u-ca-` keyword is
+  read). Each calendar goes by its CLDR name (DEC-8).
 - **FR2 — The application selects the calendar.** A date component uses, in
   order: its own `calendar` prop; the `calendar` prop of its
   `InternationalizationProvider`; an explicit `-u-ca-` keyword in the provider's
   `locale`; otherwise `gregory`. A locale's default calendar never applies. The
-  keyword `islamic` resolves to `islamic-tbla`, as TC39's Intl era and monthCode
-  proposal resolves it, and any other keyword outside FR1 resolves as FR1 says.
+  keyword is read in the canonical form that `Intl.Locale` gives it, so an alias
+  such as `islamicc` selects `islamic-civil`. The keyword `islamic` resolves to
+  `islamic-tbla`, as TC39's Intl era and monthCode proposal resolves it, and any
+  other keyword whose canonical form is outside FR1 resolves as FR1 says.
   The calendar is independent of language, numbering, and direction:
   `locale="en" calendar="persian"` shows Persian dates in English, and
   `locale="fa-IR"` with no calendar shows Gregorian dates in Persian.

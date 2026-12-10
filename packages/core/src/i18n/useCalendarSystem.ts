@@ -23,8 +23,8 @@ import {
 import {warnOnce} from '../utils/devWarning';
 
 // TC39's Intl era and monthCode proposal resolves the `islamic` keyword to
-// `islamic-tbla`. A `calendar` prop takes only canonical identifiers, so the
-// alias applies to the keyword.
+// `islamic-tbla`. A `calendar` prop takes only `CalendarSystem` identifiers, so
+// the alias applies to the keyword.
 const LOCALE_CALENDAR_ALIASES: Readonly<Record<string, CalendarSystem>> = {
   islamic: 'islamic-tbla',
 };
