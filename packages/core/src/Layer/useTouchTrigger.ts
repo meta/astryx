@@ -512,10 +512,14 @@ export function useTouchTriggerInternal(
   // Releases the outside-dismiss listener on unmount.
   useEffect(() => disarmOutsideDismiss, [disarmOutsideDismiss]);
 
+  // A finger's compatibility arrival on a trigger that saw no pointer of its
+  // own: a tap moved the trigger under the finger. A key press ends it.
+  const isFingerArrivalRef = useRef(false);
+
   // While a hover trigger is attached, the shared input stream hears
   // `pointerover` and `pointerdown` in the trigger's window, so it knows the
-  // last pointer's type. A trigger that moves to another window subscribes
-  // there.
+  // last pointer's type, and `keydown`, which ends a finger's arrival. A
+  // trigger that moves to another window subscribes there.
   const pointerStreamRef = useRef<{
     view: Window;
     release: () => void;
@@ -529,29 +533,39 @@ export function useTouchTriggerInternal(
     }
     held?.release();
     pointerStreamRef.current = null;
+    isFingerArrivalRef.current = false;
     if (view == null) {
       return;
     }
     const releaseOver = subscribeInput(view, 'pointerover', ignorePointer);
     const releaseDown = subscribeInput(view, 'pointerdown', ignorePointer);
+    const releaseKey = subscribeInput(view, 'keydown', event => {
+      if (!event.metaKey && !event.altKey && !event.ctrlKey) {
+        isFingerArrivalRef.current = false;
+      }
+    });
     pointerStreamRef.current = {
       view,
       release: () => {
         releaseOver();
         releaseDown();
+        releaseKey();
       },
     };
   }, [triggerRef]);
-  // A finger's compatibility arrival on a trigger that saw no pointer of its
-  // own: a tap moved the trigger under the finger.
-  const isFingerArrivalRef = useRef(false);
 
   // Focus a finger press gave the trigger, with no navigation key since. A
   // focus that script moves after a tap elsewhere is not one.
   const isTouchInteraction = useCallback(() => {
     const trigger = triggerRef.current;
+    const lastPointerType = lastPointerTypeAt(trigger);
+    // Before the page hears any pointer, the modality store did not hear the
+    // tap's press either. Then the arrival alone decides.
+    if (isFingerArrivalRef.current && lastPointerType == null) {
+      return true;
+    }
     const isFingerArrival =
-      isFingerArrivalRef.current && lastPointerTypeAt(trigger) === 'touch';
+      isFingerArrivalRef.current && lastPointerType === 'touch';
     return (
       (isTouchPointerRef.current || isFingerArrival) &&
       isTextEntrySincePointer(trigger)

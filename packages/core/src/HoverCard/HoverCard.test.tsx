@@ -1855,6 +1855,60 @@ describe('HoverCard', () => {
       });
     });
 
+    it('opens nothing on the focus a tap gives a trigger it mounted under the finger on a page that heard no pointer', async () => {
+      // A window whose input stream and modality store heard no pointer: a
+      // phone's tap on a control outside Core mounted the page's first
+      // HoverCard under the finger.
+      const frame = document.createElement('iframe');
+      document.body.append(frame);
+      const frameWindow = frame.contentWindow!;
+      Object.defineProperty(frameWindow, 'matchMedia', {
+        configurable: true,
+        value: (query: string) => ({
+          matches: query === '(any-hover: none)',
+          media: query,
+          onchange: null,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          addListener: () => {},
+          removeListener: () => {},
+          dispatchEvent: () => false,
+        }),
+      });
+      const onOpenChange = vi.fn();
+      const view = render(
+        <HoverCard
+          content={<span>Card content</span>}
+          onOpenChange={onOpenChange}
+          touchTrigger="none"
+          delay={0}>
+          Ruby Cheung
+        </HoverCard>,
+        {container: frameWindow.document.body},
+      );
+      try {
+        const trigger = view.getByText('Ruby Cheung');
+        // The tap's compatibility mouse events, and the focus that Chromium's
+        // compatibility mousedown gives the trigger.
+        fireEvent.mouseOver(trigger);
+        fireEvent.mouseEnter(trigger);
+        fireEvent.focusIn(trigger);
+        await new Promise(resolve => setTimeout(resolve, 50));
+        expect(onOpenChange).not.toHaveBeenCalled();
+
+        // A navigation key since the tap makes the next focus a keyboard one.
+        fireEvent.focusOut(trigger);
+        fireEvent.keyDown(frameWindow.document.body, {key: 'Tab'});
+        fireEvent.focusIn(trigger);
+        await waitFor(() => {
+          expect(onOpenChange).toHaveBeenCalledWith(true);
+        });
+      } finally {
+        view.unmount();
+        frame.remove();
+      }
+    });
+
     it('opens nothing on a mouse arrival when the device has no pointer that can hover', async () => {
       const noHover = (query: string) => ({
         matches: query === '(any-hover: none)',
