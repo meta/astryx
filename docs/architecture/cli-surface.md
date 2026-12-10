@@ -872,6 +872,12 @@ validate` and `integration check` list it as an `unknown_manifest_key` note
 Some modules predate INV20–INV23 and do not meet them yet; `spec:AST-042` lists
 the known gaps.
 
+## Current-state impact
+
+- INV43 gap: an upgrade that names an integration whose codemods in its range
+  cannot load runs none of them and still reports a complete upgrade:
+  `complete: true`, no `errors`, exit 0.
+
 ## Deprecation and cleanup records
 
 ### CLN-0029 — The CLI's Core peer names its own release
