@@ -5,7 +5,8 @@
  * @input Built BottomSheet stories in a phone-sized Chromium
  * @output Browser evidence that a sheet given a CSS-length `height` taller
  *   than the viewport opens with its top edge and grab bar on screen, capped
- *   at 92% of the viewport, and that a height below that cap keeps its length
+ *   at 92% of the viewport, also after a rotation, and that a height below
+ *   that cap keeps its length
  * @position Chromium proof of component:BottomSheet FR28
  */
 
@@ -104,6 +105,25 @@ test.describe('a phone held upright (390 × 844)', () => {
     const reading = await read(page);
     expect(
       Math.abs(reading.viewportHeight - reading.panelTop - 600),
+    ).toBeLessThanOrEqual(1);
+  });
+
+  test('turned sideways while open, the sheet applies the cap to the new viewport', async ({
+    page,
+  }) => {
+    await openWithHeight(page, '600px');
+    await page.setViewportSize({width: 844, height: 390});
+    await page.waitForTimeout(800); // the resize settles
+    const reading = await read(page);
+    expect(reading.viewportHeight).toBe(390);
+    expect(reading.panelTop).toBeGreaterThanOrEqual(0);
+    expect(reading.barTop).toBeGreaterThanOrEqual(0);
+    expect(
+      Math.abs(
+        reading.viewportHeight -
+          reading.panelTop -
+          reading.viewportHeight * 0.92,
+      ),
     ).toBeLessThanOrEqual(1);
   });
 });
