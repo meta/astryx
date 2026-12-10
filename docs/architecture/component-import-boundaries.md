@@ -308,7 +308,7 @@ one pending load per module, caches a success, and resets after a failure.
   module reaches every module it uses through a static import. Core has no
   `import()`, `React.lazy`, or shared module-loader call outside that list.
   No Core module load waits for the page's first paint or for idle time,
-  except a listed surface's load at a moment its own record names (INV1), and
+  except a listed surface's load at a moment its own record names (INV2), and
   no module outside the list loads on intent. A feature keeps its cost down by
   slimming: it lives in its own module, which a page that does not import it
   does not pay for (INV7), or it stays within INV10's allowance. An app that
@@ -516,7 +516,9 @@ Rejected: loading with the page, because every page pays for code before
 anyone hovers.
 
 Superseded by DEC-6, which changes each tooltip clause above: no tooltip
-code waits for the first paint; the `Tooltip` and `HoverCard` surfaces
+code outside INV1's list waits for the first paint, and a listed tooltip
+loads at its first intent or at a moment its own record names (INV2); the
+`Tooltip` and `HoverCard` surfaces
 outside INV1's list load statically, every component's own tooltip
 included; and Text's truncation tooltip path loads statically with the
 page (DEC-6 and its second 2026-12-03 amendment).
@@ -655,7 +657,7 @@ reducing the payload (INV11). For a tooltip, and for a layer that is not
 immediately visible, deferred load is an allowed strategy. Such a surface joins
 INV1's list in the pull request that adds its load, which reports the payload
 work it weighed first. A listed surface loads at its first intent or at a
-moment its own record names (INV1). Every other Core module loads statically
+moment its own record names (INV2). Every other Core module loads statically
 (INV11). This narrows
 the second amendment's "never by deferring" to modules that are neither
 tooltips nor layers that are not immediately visible, and it replaces the
