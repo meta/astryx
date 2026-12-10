@@ -5,13 +5,12 @@ export const doc = {
   name: 'Mixed Gallery',
   displayName: 'Mixed Gallery',
   description:
-    'Masonry grid of variable-height tiles that pack against each other instead of cropping to a shared ratio, captioned per tile. Irregular rhythm, unlike the uniform gallery.',
+    'Featured grid: one wide 3:1 hero beside a 3:2 tile, over a row of three 3:2 tiles, with equal row heights and no captions. Mixed tile sizes, unlike the uniform gallery.',
   keywords: [
     'photos',
     'images',
     'pictures',
     'portfolio',
-    'masonry',
     'media',
     'wall',
   ],

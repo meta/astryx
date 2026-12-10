@@ -6,7 +6,7 @@ export const doc = {
   name: 'Analytics Dashboard',
   displayName: 'Analytics Dashboard',
   description:
-    'Three-band analytics: a row of headline tiles, then charts, then supporting tables, all re-reading from one global filter bar. Breadth over depth, a summary surface rather than a drill-down.',
+    'Three-band analytics: an active-users chart, then a row of headline tiles with sparklines, then demographic bars and top-pages and top-events tables. Breadth over depth, a summary surface rather than a drill-down.',
   keywords: [
     'dashboard',
     'overview',
