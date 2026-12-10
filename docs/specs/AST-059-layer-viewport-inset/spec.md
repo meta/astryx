@@ -272,7 +272,8 @@ the app reaches every layer instead of the components that happen to read it.
   resizing. FR4 gap: the runtime runs a don't-cover check — whether the box
   covers its anchor or, while the anchor is in view, leaves the viewport on
   the block axis — when the layer shows or remounts, on ResizeObserver
-  reports and on window resize, and a check that fails places the layer
+  reports, on window resize and at a scroll stop with the anchor out of view,
+  and a check that fails places the layer
   afresh from the combined list in the same task. Across the scroll-stop
   step every CSS animation and transition of the layer and its content keeps every writable member the engine exposes
   on it and its effect, its timing, keyframes, play and replace state, and its

@@ -223,7 +223,8 @@ decides (`architecture:knowledge-contracts` INV2).
   first paint and observed while open, and a layer whose anchor is out of view
   is held with held insets and an `unsafe` self-alignment switch; a
   keep-clear layer's cover check runs in `show()`, the open-remount path,
-  ResizeObserver callbacks and resize events, all before paint, and its
+  ResizeObserver callbacks, resize events and a scroll stop with the anchor
+  out of view, all before paint, and its
   observers move to a replaced anchor. INV21 states the gap these reads
   leave against `spec:AST-059` DEC-11.
 
@@ -537,7 +538,9 @@ layers use Layer rendering without joining Escape/platform dismissal.
   forces layout, and the runtime polls nothing. INV12 gap: at each
   scroll stop with the anchor in view the runtime makes the engine choose the
   layer's position option afresh, with a forced layout that reads the layer's
-  box (`placeAfresh` in `Layer/useLayer.tsx`).
+  box (`placeAfresh` in `Layer/useLayer.tsx`); for a layer that keeps its
+  anchor clear whose anchor is out of view, it runs the cover check, which
+  reads the anchor's and the layer's boxes (`keepAnchorClear`).
 - **INV13 — One exit copy per closing layer.** A layer's close plays on at most
   one exit copy, made by `placeLayerExitCopy`: drawn where the layer was drawn,
   inert, hidden from assistive technology, without ids, form names, or form
