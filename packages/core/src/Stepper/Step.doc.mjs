@@ -13,7 +13,7 @@ export const docs = {
     "Individual step within a Stepper. Renders a progress-bar segment, an indicator, and a label with optional description. Progress (completed/active/not-started) is derived from the parent Stepper's activeStep and this step's step index.",
   usage: {
     description:
-      "Use one Step per stage inside a Stepper. Each step reads its progress from its `step` index against the Stepper's `activeStep`; give the Stepper `onStepClick` to make steps buttons that ask to go to their stage.",
+      "Use one Step per stage inside a Stepper. Each step reads its progress from its `step` index against the Stepper's `activeStep`; give the Stepper `onStepClick` to make steps buttons that ask to go to their stage (a compact horizontal Stepper renders no step buttons).",
     bestPractices: [
       {
         guidance: true,
@@ -23,7 +23,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          "Give a disabled step a `description` that says why. In a clickable Stepper the description describes the step's button, so the reason reaches assistive technology.",
+          "Give a disabled step a `description` that says why. In a clickable Stepper outside compact mode the description describes the step's button, so the reason reaches assistive technology.",
       },
       {
         guidance: false,
@@ -82,7 +82,7 @@ export const docs = {
       name: 'isDisabled',
       type: 'boolean',
       description:
-        'Dims the step indicator and label and blocks activation. In a clickable Stepper the step keeps its button, focusable and announced as disabled, so keyboard users still reach it.',
+        'Dims the step indicator and label and blocks activation. In a clickable Stepper outside compact mode the step keeps its button, focusable and announced as disabled, so keyboard users still reach it.',
       default: 'false',
     },
     {
@@ -139,7 +139,7 @@ export const docsDense = {
       "semantic status: 'auto' swaps in a success/warning/error glyph on every step but the current one (accent shows nothing); 'number' fills reached badges in the status color; custom indicators take the color; every mode reads the status (error/warning/completed) to screen readers",
     indicator: "'auto' | 'number' | 'none' | custom node",
     isDisabled:
-      'block activation; a clickable step stays focusable (aria-disabled)',
+      'block activation; a clickable step outside compact mode stays focusable (aria-disabled)',
     isOptional: 'append Optional affordance',
     endContent: 'trailing content in label row',
     density: 'per-step padding override',
@@ -193,7 +193,7 @@ export const docsZh = {
       name: 'isDisabled',
       type: 'boolean',
       description:
-        '阻止激活并使步骤指示器和标签变暗。可点击的步骤仍可获得焦点，并被读作已禁用（aria-disabled）。',
+        '阻止激活并使步骤指示器和标签变暗。在非紧凑模式的可点击步骤器中，步骤仍可获得焦点，并被读作已禁用（aria-disabled）。',
       default: 'false',
     },
     {

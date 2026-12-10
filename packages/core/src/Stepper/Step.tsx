@@ -125,8 +125,8 @@ export interface StepProps extends BaseProps<HTMLLIElement> {
    */
   status?: StepStatus;
   /**
-   * Block activation of this step. In a clickable Stepper the step keeps its
-   * button, focusable and announced as disabled.
+   * Block activation of this step. In a clickable Stepper outside compact mode
+   * the step keeps its button, focusable and announced as disabled.
    * @default false
    */
   isDisabled?: boolean;
