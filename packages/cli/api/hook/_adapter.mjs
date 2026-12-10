@@ -123,12 +123,17 @@ async function findIntegrationHook(name, {zh, lang, cwd}) {
   let integrations;
   let discovery;
   try {
+    const {mayHaveIntegrations} =
+      await import('../../foundation/integrations/may-have-integrations.mjs');
+    // Where no integration can load, the project's modules are not imported.
+    if (!mayHaveIntegrations(cwd)) return null;
     const [{Project}, componentDiscovery] = await Promise.all([
       import('../../foundation/config/project.mjs'),
       import('../../foundation/discovery/component-discovery.mjs'),
     ]);
     discovery = componentDiscovery;
-    integrations = (await Project.load(cwd)).loadedIntegrations;
+    integrations = (Project.lastLoaded(cwd) ?? (await Project.load(cwd)))
+      .loadedIntegrations;
   } catch {
     return null;
   }
