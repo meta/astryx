@@ -807,6 +807,60 @@ describe("an integration doc's translation with an object list item", () => {
   );
 });
 
+describe('a translation that writes a picture the base doc does not have', () => {
+  /** A translation whose Do list entry carries its own picture. */
+  const withPicture = zh({
+    description: '一些步骤。',
+    sections: [
+      {
+        section: 'Steps',
+        title: '步骤',
+        content: [
+          {
+            type: 'list',
+            items: [
+              {text: '一。', image: {src: 'steps/one.png', alt: '一。'}},
+              '二。',
+            ],
+          },
+        ],
+      },
+    ],
+  });
+  const STEPS = {
+    type: 'generic',
+    name: 'steps',
+    title: 'Steps',
+    description: 'Some steps.',
+    sections: [
+      {
+        id: 'steps',
+        title: 'Steps',
+        content: [{type: 'list', style: 'do', items: ['One.', 'Two.']}],
+      },
+    ],
+  };
+
+  for (const [where, pkg] of /** @type {const} */ ([
+    ['a CLI doc', '@cli-stand-in/steps'],
+    ['an integration doc', '@acme/steps'],
+  ])) {
+    it(
+      `shows no picture in ${where}: the entry reads as its text`,
+      async () => {
+        scaffold({
+          [pkg]: {'steps.doc.mjs': STEPS, 'steps.doc.zh.mjs': withPicture},
+        });
+        for (const images of [false, true]) {
+          const doc = await read('steps', undefined, {zh: true, images});
+          expect(doc.sections[0].content[0].items).toEqual(['一。', '二。']);
+        }
+      },
+      SLOW,
+    );
+  }
+});
+
 describe('an integration doc that authors an image', () => {
   /** @param {object} doc */
   const kitWith = doc =>

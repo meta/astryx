@@ -380,7 +380,7 @@ function applyOverlay(docs, translation) {
             if (tb.type === 'list' && block.type === 'list') {
               return (block.items ?? []).some(isImageItem)
                 ? {...block, items: translatedItems(block.items, tb.items)}
-                : {...block, items: tb.items};
+                : {...block, items: withoutTranslatedImages(tb.items)};
             }
             if (tb.type === 'image' && block.type === 'image') {
               return {
@@ -400,6 +400,18 @@ function applyOverlay(docs, translation) {
       return withSourceTitle(localized, section.title);
     }),
   };
+}
+
+/**
+ * A translation's items over a list with no image, with any image a
+ * translated entry writes left out: a picture comes only from the base doc,
+ * so such an entry reads as its text. Every other entry is kept as written.
+ * @param {unknown} items
+ * @returns {unknown}
+ */
+function withoutTranslatedImages(items) {
+  if (!Array.isArray(items)) return items;
+  return items.map(entry => (isImageItem(entry) ? itemText(entry) : entry));
 }
 
 /**
