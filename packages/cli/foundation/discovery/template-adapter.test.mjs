@@ -203,6 +203,24 @@ describe('extractComponents — only Astryx components', () => {
   });
 });
 
+describe('extractComponents — other Astryx packages and member tags', () => {
+  it('keeps a tag from another Astryx package by its imported name, and leaves a member tag out', () => {
+    const file = writePage(
+      'other-package',
+      `import {LineChart as Chart} from '@astryxdesign/charts';
+      import {AppShellMobileContext} from '@astryxdesign/core/AppShell';
+      export default function Page() {
+        return (
+          <AppShellMobileContext.Provider value={null}>
+            <Chart />
+          </AppShellMobileContext.Provider>
+        );
+      }`,
+    );
+    expect(extractComponents(file)).toEqual(['LineChart']);
+  });
+});
+
 describe('stripTemplateAssetRefs', () => {
   it('uses the last extension on dotted demo asset names', () => {
     const src = 'src="/template-assets/clip.min.mp4"';
