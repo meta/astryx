@@ -173,9 +173,8 @@ export function postAdjustLayer(
         if (!isStarted) {
           return;
         }
-        // The clamp sets only the layer's position, so the size `write`
-        // read is the size after it, and a write never resizes the layer:
-        // the resize watch does not loop.
+        // The clamp moves the layer and never resizes it. So the size `write`
+        // read still holds, and the resize watch does not loop.
         let lastBlockSize = write(layer, latest);
         writeLayerEntranceSide(layer, readLayerEntranceSide(layer, anchor));
         stopResize = observeResize(layer, () => {
