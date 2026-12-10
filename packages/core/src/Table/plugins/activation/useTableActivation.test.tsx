@@ -10,7 +10,7 @@
 
 import {describe, it, expect, vi, afterEach} from 'vitest';
 import {StrictMode, useMemo, useState} from 'react';
-import type {MouseEvent as ReactMouseEvent} from 'react';
+import type {MouseEvent as ReactMouseEvent, ReactNode} from 'react';
 import {render, renderHook, screen, fireEvent} from '@testing-library/react';
 import {createPortal} from 'react-dom';
 import {Table} from '../../Table';
@@ -2194,6 +2194,198 @@ describe('review follow-ups, round five', () => {
         warn.mock.calls.some(call =>
           String(call[0]).includes('whole-row ownership'),
         ),
+      ).toBe(true);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});
+
+// =============================================================================
+// Review follow-ups, round six
+// =============================================================================
+
+describe('review follow-ups, round six', () => {
+  function GuardHarness({
+    onActivate,
+    cell,
+  }: {
+    onActivate: (item: Member, key: string | number) => void;
+    cell: (item: Member) => ReactNode;
+  }) {
+    const plugin = useTableActivation<Member>({
+      activeKey: null,
+      onActivate,
+    });
+    const columns: TableColumn<Member>[] = [
+      {key: 'name', header: 'Name'},
+      {key: 'control', header: 'Control', renderCell: cell},
+    ];
+    return (
+      <Table
+        data={members}
+        columns={columns}
+        idKey="id"
+        plugins={{activation: plugin}}
+      />
+    );
+  }
+
+  it.each([
+    ['a disclosure summary', 'summary'],
+    ['a menu checkbox', 'menuitemcheckbox'],
+    ['a menu radio', 'menuitemradio'],
+  ] as const)('does not activate on a click on %s', (_name, kind) => {
+    const onActivate = vi.fn();
+    render(
+      <GuardHarness
+        onActivate={onActivate}
+        cell={item =>
+          kind === 'summary' ? (
+            <details>
+              <summary data-testid={`control-${item.id}`}>{item.name}</summary>
+            </details>
+          ) : (
+            <span
+              role={kind}
+              aria-checked="false"
+              tabIndex={0}
+              data-testid={`control-${item.id}`}>
+              {item.name}
+            </span>
+          )
+        }
+      />,
+    );
+    fireEvent.click(screen.getByTestId('control-1'));
+    expect(onActivate).not.toHaveBeenCalled();
+  });
+
+  it('does not activate on a click on a form control label', () => {
+    const onActivate = vi.fn();
+    const onToggle = vi.fn();
+    render(
+      <GuardHarness
+        onActivate={onActivate}
+        cell={item => (
+          <label>
+            {`Pick ${item.name}`}
+            <input type="checkbox" onChange={onToggle} />
+          </label>
+        )}
+      />,
+    );
+    // The browser sends a label click to its control, so the press belongs
+    // to the control, not the row.
+    fireEvent.click(screen.getByText('Pick Ada'));
+    expect(onActivate).not.toHaveBeenCalled();
+  });
+
+  it('keeps a later focus owner tab stop at mount', () => {
+    const later: TablePlugin<Member> = {
+      rowModel: 'flat',
+      transformBodyRow: props => ({
+        ...props,
+        htmlProps: {...props.htmlProps, tabIndex: -1},
+      }),
+    };
+    function Harness() {
+      const plugin = useTableActivation<Member>({
+        activeKey: null,
+        onActivate: () => {},
+      });
+      return (
+        <Table
+          data={members}
+          columns={memberColumns}
+          idKey="id"
+          plugins={{activation: plugin, later}}
+        />
+      );
+    }
+    render(<Harness />);
+    // The row takes presses but keeps the later owner's stop: activation
+    // writes its default only when the row has none.
+    for (const row of bodyRows()) {
+      expect(row.getAttribute('tabindex')).toBe('-1');
+    }
+  });
+
+  it('removes only its own tab stop when eligibility flips', () => {
+    let eligible = true;
+    const isActivatable = () => eligible;
+    function Harness() {
+      const plugin = useTableActivation<Member>({
+        activeKey: '1',
+        onActivate: () => {},
+        getIsItemActivatable: isActivatable,
+      });
+      // The later owner declares its stop through props, so the activation
+      // transform never sees it in its snapshot.
+      const later: TablePlugin<Member> = {
+        rowModel: 'flat',
+        transformBodyRow: props => ({
+          ...props,
+          htmlProps: {...props.htmlProps, tabIndex: -1},
+        }),
+      };
+      return (
+        <Table
+          data={members}
+          columns={memberColumns}
+          idKey="id"
+          plugins={{activation: plugin, later}}
+        />
+      );
+    }
+    const view = render(<Harness />);
+    expect(bodyRows()[0].getAttribute('tabindex')).toBe('-1');
+    eligible = false;
+    // A new predicate identity notifies every bucket, so the flip applies
+    // without a row update; the row keeps the later owner's stop.
+    view.rerender(<Harness />);
+    expect(bodyRows()[0].getAttribute('tabindex')).toBe('-1');
+    view.unmount();
+  });
+
+  it('warns when a later current-state owner makes a row inert', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    __resetDevWarnings();
+    const onActivate = vi.fn();
+    const later: TablePlugin<Member> = {
+      rowModel: 'flat',
+      transformBodyRow: props => ({
+        ...props,
+        htmlProps: {...props.htmlProps, 'aria-current': 'page'},
+      }),
+    };
+    function Harness() {
+      const plugin = useTableActivation<Member>({
+        activeKey: '1',
+        onActivate,
+      });
+      return (
+        <Table
+          data={members}
+          columns={memberColumns}
+          idKey="id"
+          plugins={{activation: plugin, later}}
+        />
+      );
+    }
+    try {
+      render(<Harness />);
+      const rows = bodyRows();
+      // Every row stays inert (no tab stop, no active paint) and presses
+      // never fire, but the diagnostic names the competing state.
+      for (const row of rows) {
+        expect(row.hasAttribute('tabindex')).toBe(false);
+        expect(row.hasAttribute('data-active')).toBe(false);
+      }
+      fireEvent.click(rows[0]);
+      expect(onActivate).not.toHaveBeenCalled();
+      expect(
+        warn.mock.calls.some(call => String(call[0]).includes('aria-current')),
       ).toBe(true);
     } finally {
       warn.mockRestore();
