@@ -193,8 +193,8 @@ export interface ToggleButtonProps extends BaseProps<HTMLButtonElement> {
   icon?: ReactNode;
 
   /**
-   * When true, renders as a square icon-only button with `label` as aria-label
-   * and an automatic tooltip from the label.
+   * When true, renders as a square icon-only button with `label` as aria-label.
+   * It adds no tooltip of its own; set `tooltip` to show one.
    * @default false
    */
   isIconOnly?: boolean;
