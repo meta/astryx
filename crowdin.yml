@@ -25,8 +25,10 @@
 # below sets a custom, public-safe message, and `append_commit_message:
 # false` stops Crowdin from appending that default text (and its
 # `[ci skip]` marker) after it. Connecting that integration included a
-# one-time import of the repository's existing translations — a setup
-# step, already complete, that is not part of ongoing operation.
+# one-time import of the repository's existing translations. Since then, a
+# translation merged into main reaches Crowdin through the `translations` job
+# of .github/workflows/crowdin-upload.yml, once Crowdin's copy of en.json has
+# its key; that job fails and names any message whose key it lacks.
 #
 # Env vars come from the GitHub workflow that sets file-level context; the
 # native integration authenticates through its own GitHub OAuth integration:

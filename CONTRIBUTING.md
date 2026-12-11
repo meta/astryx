@@ -1100,7 +1100,10 @@ Astryx accepts community translations via Crowdin. To help translate astryx
 into your language, visit <https://crowdin.com/project/astryx>. New locales are
 picked up automatically after a maintainer reviews the auto-generated
 translations PR. Direct PRs against `packages/core/locales/*.json` also work if
-you prefer that flow.
+you prefer that flow. After such a PR merges, a workflow uploads the messages it
+added or changed to Crowdin as approved translations, so the next Crowdin export
+keeps them. A message whose key Crowdin does not have yet fails that run, which
+names it; a maintainer re-runs the workflow after Crowdin syncs `en.json`.
 
 Calendar’s compact weekday labels, such as `Su` and `Mo`, are generated from
 Unicode CLDR data because browsers do not provide that format.
