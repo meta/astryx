@@ -60,6 +60,14 @@ deciding_specs: []
 }
 ```
 
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": [".github/scripts/touched-components.mjs"]
+}
+```
+
 ## Contract at a glance
 
 | Area                    | Contract                                                                                                                                                                                                                                                                                                                                                                                                                           |

@@ -65,6 +65,14 @@ deciding_specs: []
       "INV28",
       "INV31"
     ]
+  },
+  "concerns": {
+    "cross-folder-internal-module": {
+      "patterns": [
+        "from\\s+['\"]\\.\\./([A-Z]\\w*)/(?!\\1['\"])[A-Za-z]\\w*['\"]"
+      ],
+      "claims": ["DEC-22"]
+    }
   }
 }
 ```
