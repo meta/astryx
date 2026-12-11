@@ -10,12 +10,14 @@
  */
 
 import {describe, expect, it} from 'vitest';
+import {SWATCH_GRAMMAR as CLI_GRAMMAR} from '../../../../packages/cli/foundation/doc-compiler/swatch.mjs';
 import {
   swatchColorsSource,
   swatchProblemsInPages,
 } from '../../scripts/docs-swatches.mjs';
 import {docTopics} from '../generated/docsRegistry';
 import {swatchColors} from '../generated/swatchColors';
+import {SWATCH_GRAMMAR} from '../generated/swatchGrammar';
 
 const page = (content: unknown[]) => ({
   topic: 'colors',
@@ -103,5 +105,11 @@ describe('the generated pages', () => {
       '#1B1B1B',
     ]);
     expect(swatchColors['--color-border-gray']).toEqual(['#D4D4D4', '#262626']);
+  });
+});
+
+describe('the generated grammar', () => {
+  it("is the CLI's own tag and escape patterns", () => {
+    expect(SWATCH_GRAMMAR).toEqual({...CLI_GRAMMAR});
   });
 });

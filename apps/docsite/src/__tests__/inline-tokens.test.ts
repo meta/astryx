@@ -7,6 +7,10 @@
  */
 
 import {describe, it, expect} from 'vitest';
+import {
+  renderSwatches,
+  swatchValue,
+} from '../../../../packages/cli/foundation/doc-compiler/swatch.mjs';
 import {tokenizeInline} from '../components/docs/inlineTokens';
 
 describe('tokenizeInline', () => {
@@ -127,5 +131,39 @@ describe('tokenizeInline', () => {
         isCodeLabel: false,
       },
     ]);
+  });
+});
+
+describe('the tag parse', () => {
+  // The CLI's own read is the oracle: each tag the page draws must be a tag
+  // the CLI renders as its value, and each other text the CLI's text.
+  const texts = [
+    'Fill {@swatch --color-text-primary light}, then {@swatch --color-text-primary dark}.',
+    '{@swatch   --color-border   dark   }',
+    '{@swatch\t--color-border\tdark}',
+    '{@swatch --color-border light extra}',
+    '{@swatch --color-border}',
+    '{@swatch --color-Border light}',
+    '{@swatch --spacing-1 light}',
+    '{@swatch--color-border light}',
+    '{@swatch --color-border LIGHT}',
+    '{@swatch --color-border light',
+    'Escaped {@@swatch --color-border light} and {@@@swatch --color-border dark}.',
+    '{@@swatch} alone, {@@@@swatch x}',
+  ];
+
+  it('matches the CLI on every tag and escape', () => {
+    for (const text of texts) {
+      const drawn = tokenizeInline(text)
+        .map(token => {
+          if (token.type === 'swatch') {
+            const found = swatchValue(token.token, token.mode);
+            return 'value' in found ? found.value : `<${token.token}>`;
+          }
+          return token.type === 'text' ? token.value : `<${token.type}>`;
+        })
+        .join('');
+      expect(drawn, text).toBe(renderSwatches(text));
+    }
   });
 });

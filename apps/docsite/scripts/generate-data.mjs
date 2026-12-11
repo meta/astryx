@@ -69,7 +69,11 @@ import {
 } from '../../../packages/cli/foundation/discovery/template-adapter.mjs';
 import {fillTemplatePlaceholders} from '../../../packages/cli/foundation/discovery/template-placeholders.mjs';
 import docsiteConfig from '../astryx.config.mjs';
-import {swatchColorsSource, swatchProblemsInPages} from './docs-swatches.mjs';
+import {
+  swatchColorsSource,
+  swatchGrammarSource,
+  swatchProblemsInPages,
+} from './docs-swatches.mjs';
 import {
   integrationContentEnabled,
   integrationPackagesForTarget,
@@ -2130,6 +2134,7 @@ async function generateDocsRegistry() {
     );
   }
   writeRegistry('swatchColors.ts', swatchColorsSource(docTopics));
+  writeRegistry('swatchGrammar.ts', swatchGrammarSource());
   // Docs write commands as bare `astryx ...`. The site shows them as
   // `npx @astryxdesign/cli ...`, which runs before any install, and as plain
   // `astryx ...` on the global mode page, whose readers installed it. Each is

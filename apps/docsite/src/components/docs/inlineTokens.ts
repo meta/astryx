@@ -9,12 +9,20 @@
  * transform).
  *
  * Deliberately not a markdown parser. Nesting beyond "the label is one code
- * span" stays literal, matching what doc authors actually write.
+ * span" stays literal, matching what doc authors actually write. The swatch
+ * tag grammar is the CLI's own, which the build writes to swatchGrammar.ts.
  */
+
+import {SWATCH_GRAMMAR} from '../../generated/swatchGrammar';
+
+/** A swatch tag, or the plain text around it. */
+export type SwatchTextToken =
+  | {type: 'text'; value: string}
+  | {type: 'swatch'; token: string; mode: 'light' | 'dark'};
 
 /** One piece of an authored inline string. */
 export type InlineToken =
-  | {type: 'text'; value: string}
+  | SwatchTextToken
   | {type: 'code'; value: string}
   | {
       type: 'link';
@@ -23,11 +31,19 @@ export type InlineToken =
       label: string;
       /** True when the entire label was a single code span. */
       isCodeLabel: boolean;
-    }
-  | {type: 'swatch'; token: string; mode: 'light' | 'dark'};
+    };
 
-const TOKEN =
-  /`([^`]+)`|\[([^\]]+)\]\(([^)]+)\)|\{@swatch +(--color-[a-z0-9-]+) +(light|dark) *\}|\{@@(@*)swatch/g;
+/** How an escaped tag shows: with one `@` fewer. */
+export function unescapedSwatch(extraAts: string): string {
+  return `{@${extraAts}swatch`;
+}
+
+// Group order: code, link label, link href, swatch token, swatch mode,
+// escaped tag's extra `@`s. The swatch groups come from the CLI's grammar.
+const TOKEN = new RegExp(
+  `\`([^\`]+)\`|\\[([^\\]]+)\\]\\(([^)]+)\\)|${SWATCH_GRAMMAR.tag}|${SWATCH_GRAMMAR.escaped}`,
+  'g',
+);
 
 /** A link label that is entirely one code span, e.g. [`<Theme>`](/x). */
 const CODE_LABEL = /^`([^`]+)`$/;
@@ -58,7 +74,7 @@ export function tokenizeInline(text: string): InlineToken[] {
     if (token != null && mode != null) {
       tokens.push({type: 'swatch', token, mode: mode as 'light' | 'dark'});
     } else if (escapedAts != null) {
-      pushText(`{@${escapedAts}swatch`);
+      pushText(unescapedSwatch(escapedAts));
     } else if (code != null) {
       tokens.push({type: 'code', value: code});
     } else if (linkLabel != null && linkHref != null) {
