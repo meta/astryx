@@ -292,6 +292,20 @@ describe('componentNameBound', () => {
     ).toEqual(expect.arrayContaining(['Card', 'XMarkIcon']));
   });
 
+  it.each([
+    'const HINT = `Wrap code in \\` marks`;',
+    'const TICK = /`/g;',
+    'const LEADING = /^\\/*/;',
+    'const HELP = <Text>Press ` to open</Text>;',
+    'const HELP = <Text>Matches src/*.tsx</Text>;',
+  ])('reads an import below code the scan cannot parse: %s', code => {
+    expect(
+      expectBound(
+        `${code}\nimport {Card} from '@astryxdesign/core';\nimport {CloseIcon} from '@astryxdesign/template-icons';\nexport default () => <Text>Total<Card /><Text>Close<CloseIcon /></Text></Text>;`,
+      ),
+    ).toEqual(expect.arrayContaining(['Card', 'XMarkIcon']));
+  });
+
   it('reads many comments in linear time', () => {
     const comments = Array.from(
       {length: 400},

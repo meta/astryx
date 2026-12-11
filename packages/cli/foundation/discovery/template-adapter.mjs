@@ -1771,87 +1771,68 @@ export async function findShowcase(componentName, cwd, options) {
 /** The npm scope of every Astryx package. */
 const ASTRYX_PACKAGE_SCOPE = '@astryxdesign/';
 
+/** An `import` keyword. */
+const IMPORT_KEYWORD = /(?<![\w$])import(?![\w$])/gu;
+
 /**
- * The text inside each named import's braces, without its comments. One
- * pass over the source skips comments and strings, so an `import` inside
- * either starts nothing. From each `import` keyword it skips white space,
- * comments, a default name, `type` and commas up to `{`, then reads to the
- * `}` that is not inside a comment or a string. Every character is read once,
- * so the scan takes linear time.
+ * The text inside each named import's braces, without its comments. A scan
+ * starts at every `import` keyword, one inside a comment or a string too, so
+ * code the scan cannot read only adds names. Each scan skips white space,
+ * comments, a default name, `type` and commas up to `{`, then reads to `}`,
+ * and stops at the next `import` keyword, so an import commented out with
+ * its braces open hides no later import. A scan reads at
+ * most up to the next keyword, so all scans together take linear time.
  * @param {string} src
  * @returns {string[]}
  */
 function namedImportBraces(src) {
   /** @type {string[]} */
   const found = [];
+  const starts = Array.from(src.matchAll(IMPORT_KEYWORD), m => m.index ?? 0);
   /**
-   * The index after the comment or string that starts at `i`, or `i`. A
-   * quoted string ends at its quote or at the end of its line.
+   * The index after the comment that starts at `i`, or `i`; a comment that
+   * runs past `stop` ends there, so no scan reads past the next keyword.
    * @param {number} i
+   * @param {number} stop
    */
-  const skip = i => {
-    if (src.startsWith('/*', i)) {
-      const end = src.indexOf('*/', i + 2);
-      return end < 0 ? src.length : end + 2;
-    }
-    if (src.startsWith('//', i)) {
-      const end = src.indexOf('\n', i);
-      return end < 0 ? src.length : end;
-    }
-    const quote = src[i];
-    if (quote === '`') {
-      const end = src.indexOf('`', i + 1);
-      return end < 0 ? src.length : end + 1;
-    }
-    if (quote === "'" || quote === '"') {
-      let k = i + 1;
-      while (k < src.length && src[k] !== quote && src[k] !== '\n') {
-        k += src[k] === '\\' ? 2 : 1;
+  const skipComment = (i, stop) => {
+    const block = src.startsWith('/*', i);
+    if (!block && !src.startsWith('//', i)) return i;
+    let k = i + 2;
+    while (k < stop) {
+      if (block ? src.startsWith('*/', k) : src[k] === '\n') {
+        return block ? k + 2 : k;
       }
-      return Math.min(k + 1, src.length);
+      k += 1;
     }
-    return i;
+    return stop;
   };
-  /** @param {number} i */
-  const startsImport = i =>
-    src.startsWith('import', i) &&
-    !/[\w$]/u.test(src[i - 1] ?? '') &&
-    !/[\w$]/u.test(src[i + 6] ?? '');
-  let i = 0;
-  while (i < src.length) {
-    const next = skip(i);
-    if (next !== i) {
-      i = next;
-      continue;
-    }
-    if (!startsImport(i)) {
-      i += 1;
-      continue;
-    }
-    i += 6;
+  starts.forEach((start, n) => {
+    const stop = starts[n + 1] ?? src.length;
+    let i = start + 'import'.length;
     // Up to the braces: anything but a string, `;`, `*`, `(` or `}` may come
     // first.
-    while (i < src.length && src[i] !== '{') {
-      const after = /["'`]/u.test(src[i]) ? i : skip(i);
-      if (after !== i) i = after;
-      else if (/["'`;*}()]/u.test(src[i])) break;
+    while (i < stop && src[i] !== '{') {
+      const next = skipComment(i, stop);
+      if (next !== i) i = next;
+      else if (/["'`;*}()]/u.test(src[i])) return;
       else i += 1;
     }
-    if (src[i] !== '{') continue;
+    if (i >= stop || src[i] !== '{') return;
     i += 1;
     let text = '';
-    while (i < src.length && src[i] !== '}') {
-      const after = skip(i);
-      if (after === i) {
+    while (i < stop && src[i] !== '}') {
+      const next = skipComment(i, stop);
+      if (next !== i) {
+        text += ' ';
+        i = next;
+      } else {
         text += src[i];
         i += 1;
-      } else {
-        text += /["'`]/u.test(src[i]) ? src.slice(i, after) : ' ';
-        i = after;
       }
     }
     found.push(text);
-  }
+  });
   return found;
 }
 
