@@ -392,16 +392,17 @@ dark` or `dark light` with a dark reader. The theme compiler, which runtime
   theme writes with `light-dark()`, or of one that refers to such a colour,
   takes the theme's value on the body's children; an override of a colour
   the theme sets as one fixed value, or leaves to Core, is kept. A dark scheme
-  set only by `<meta name="color-scheme">` gets light values, not dark. A
-  surface whose colours a theme leaves to Core, outside a runtime Theme
-  wrapper, keeps transparent fills: cards and menus under a theme that sets
-  no Core colour, and a portal under a theme that sets only some. A family
-  build, a wrapper theme's surfaces read from a portal outside it, the focus
-  ring (`--focus-outline-color`) under a theme that sets its accent, such as
-  neutral, a dark scheme the page sets on an
-  element below `body` in a layer before `astryx-base`, and browsers without
-  container style queries on custom properties (Safari before 18, Firefox
-  before 151) keep the invalid values.
+  set only by `<meta name="color-scheme">`, on an element below the body's
+  children, or on a body child in a layer before `astryx-base` gets light
+  values, not dark. A surface whose colours a theme leaves to Core, outside a
+  runtime Theme wrapper, keeps transparent fills: cards and menus under a
+  theme that sets no Core colour, and a portal under a theme that sets only
+  some. Under a theme on `html`, a family build and the focus ring
+  (`--focus-outline-color`, as under neutral) keep the invalid values; under a
+  wrapper theme, the focus ring takes the theme's accent. A wrapper theme's
+  surfaces read from a portal outside it, and browsers without container
+  style queries on custom properties (Safari before 18, Firefox before 151),
+  keep the invalid values.
 
 This record does not own:
 
