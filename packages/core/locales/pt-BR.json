@@ -632,15 +632,15 @@
     "description": "Screen-reader announcement after each move of a List row in reorder mode. `{label}` is the row's text, `{position}` its new 1-based place, `{total}` the number of rows, and `{previous}` and `{next}` the texts of the rows now before and after it (e.g. \"Milk, position 3 of 5, after Eggs, before Bread\")."
   },
   "@astryx.list.reorderPlaceTop": {
-    "defaultMessage": "{label}, posição {position, number} de {total, number}, no início da lista, antes de {next}",
+    "defaultMessage": "{label}, posição {position, number} de {total, number}, no início, antes de {next}",
     "description": "Screen-reader announcement after a List row in reorder mode moves to the first place. `{label}` is the row's text, `{position}` its 1-based place, `{total}` the number of rows, and `{next}` the text of the row now after it (e.g. \"Milk, position 1 of 5, at the top, before Eggs\")."
   },
   "@astryx.list.reorderPlaceEnd": {
-    "defaultMessage": "{label}, posição {position, number} de {total, number}, no fim da lista, depois de {previous}",
+    "defaultMessage": "{label}, posição {position, number} de {total, number}, depois de {previous}, no fim",
     "description": "Screen-reader announcement after a List row in reorder mode moves to the last place. `{label}` is the row's text, `{position}` its 1-based place, `{total}` the number of rows, and `{previous}` the text of the row now before it (e.g. \"Milk, position 5 of 5, after Bread, at the end\")."
   },
   "@astryx.list.reorderRefused": {
-    "defaultMessage": "Não é possível mover o item para além de {label}",
+    "defaultMessage": "Não é possível mover além de {label}",
     "description": "Screen-reader announcement when an arrow key in reorder mode would move a List row past a row that keeps its place. `{label}` is that row's text (e.g. \"Can't move past Pinned\")."
   },
   "@astryx.list.reorderItemAt": {
@@ -660,19 +660,19 @@
     "description": "Button in the hint a List row's reorder mode shows: it ends the mode and keeps the moves, as Escape does."
   },
   "@astryx.list.reorderModeDone": {
-    "defaultMessage": "Reordenação concluída. {label} na posição {position, number} de {total, number}",
+    "defaultMessage": "Concluído, {label} na posição {position, number} de {total, number}",
     "description": "Screen-reader announcement when a List row's reorder mode ends (Escape, the handle again, or Done), keeping its moves. `{label}` is the row's text, `{position}` its 1-based place, `{total}` the number of rows (e.g. \"Done, Milk at position 3 of 5\")."
   },
   "@astryx.list.reorderPickedUp": {
-    "defaultMessage": "Item selecionado para mover, posição {position, number} de {total, number}.",
+    "defaultMessage": "Item pronto para mover, posição {position, number} de {total, number}.",
     "description": "Screen-reader announcement when a drag picks up a row of a List to reorder it. `{position}` is the row's 1-based place, `{total}` the number of rows."
   },
   "@astryx.list.reorderDropped": {
-    "defaultMessage": "Item movido, posição {position, number} de {total, number}",
+    "defaultMessage": "Item solto, posição {position, number} de {total, number}",
     "description": "Screen-reader announcement when a row being reordered in a List is dropped. `{position}` is its new 1-based place, `{total}` the number of rows."
   },
   "@astryx.list.reorderCancelled": {
-    "defaultMessage": "Reordenação cancelada. O item voltou à posição {position, number} de {total, number}",
+    "defaultMessage": "Reordenação cancelada, de volta à posição {position, number} de {total, number}",
     "description": "Screen-reader announcement when a reorder in a List is cancelled and the row returns to where it was. `{position}` is that 1-based place, `{total}` the number of rows."
   },
   "@astryx.listInput.defaultItemName": {
