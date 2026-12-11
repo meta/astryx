@@ -91,6 +91,43 @@ describe('interactionModality', () => {
     ).toHaveLength(1);
   });
 
+  it('records whether the last pointer press was a finger or a pen', async () => {
+    vi.stubGlobal('document', isolatedDocument);
+    const tracker = await loadTracker();
+    const stopTracking = tracker.__startInteractionModalityTrackingForTest();
+    tracker.__resetInteractionModalityForTest();
+    const press = (pointerType: string) => {
+      const event = new Event('pointerdown');
+      Object.defineProperty(event, 'pointerType', {value: pointerType});
+      isolatedDocument.dispatchEvent(event);
+    };
+
+    expect(tracker.isLastPointerPressTouch()).toBeUndefined();
+    press('touch');
+    expect(tracker.isLastPointerPressTouch()).toBe(true);
+    press('pen');
+    expect(tracker.isLastPointerPressTouch()).toBe(true);
+    press('mouse');
+    expect(tracker.isLastPointerPressTouch()).toBe(false);
+    tracker.__resetInteractionModalityForTest();
+    expect(tracker.isLastPointerPressTouch()).toBeUndefined();
+    stopTracking();
+  });
+
+  it('answers no press type for a second document', async () => {
+    const pageDocument = document.implementation.createHTMLDocument();
+    const secondDocument = document.implementation.createHTMLDocument();
+    vi.stubGlobal('document', pageDocument);
+    const tracker = await loadTracker();
+    tracker.__startInteractionModalityTrackingForTest();
+    tracker.__trackInteractionModalityInForTest(secondDocument);
+    const event = new Event('pointerdown');
+    Object.defineProperty(event, 'pointerType', {value: 'touch'});
+    secondDocument.dispatchEvent(event);
+
+    expect(tracker.isLastPointerPressTouch(secondDocument)).toBeUndefined();
+  });
+
   it("keeps a second document's input apart from the page's", async () => {
     const pageDocument = document.implementation.createHTMLDocument();
     const secondDocument = document.implementation.createHTMLDocument();

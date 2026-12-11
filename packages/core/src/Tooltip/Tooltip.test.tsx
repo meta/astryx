@@ -1517,6 +1517,29 @@ describe('script focus after a pointer press that focused nothing', () => {
     });
   });
 
+  it('opens nothing on a text-field trigger that a finger focused from outside it', async () => {
+    const onOpenChange = vi.fn();
+    render(
+      <>
+        <Tooltip
+          content="Amount in euros"
+          onOpenChange={onOpenChange}
+          delay={0}>
+          <input type="text" aria-label="Amount" />
+        </Tooltip>
+        <button type="button">Edit</button>
+      </>,
+    );
+    // An app's Edit button moves focus into the field; the soft keyboard
+    // rises over the place a tooltip would open.
+    fireEvent.pointerDown(screen.getByRole('button', {name: 'Edit'}), {
+      pointerType: 'touch',
+    });
+    focusByScript(screen.getByLabelText('Amount'));
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(onOpenChange).not.toHaveBeenCalledWith(true);
+  });
+
   it('still opens on a button trigger when a key press came after the pointer press', async () => {
     const onOpenChange = vi.fn();
     render(
