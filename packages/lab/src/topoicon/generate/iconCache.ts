@@ -315,5 +315,22 @@ export function create<Result>(
   };
 }
 
-/** One cache for the whole page. */
-export const shared = create();
+function isIconCache(value: unknown): value is IconCache<RenderResult> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as {render?: unknown}).render === 'function' &&
+    typeof (value as {warm?: unknown}).warm === 'function' &&
+    typeof (value as {key?: unknown}).key === 'function'
+  );
+}
+
+/**
+ * One cache for the whole page. Every copy of this module in the page uses
+ * the same cache.
+ */
+export const shared = realmValue(
+  Symbol.for('@astryxdesign/lab/topoicon/render-cache/v1'),
+  () => create(),
+  isIconCache,
+);

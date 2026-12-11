@@ -70,6 +70,15 @@ function lcg(seed: number): () => number {
 }
 
 describe('render fast paths', () => {
+  it('keeps the page cache and object ids under realm keys, so every copy shares them', () => {
+    const realm = globalThis as unknown as Record<symbol, unknown>;
+    expect(
+      realm[Symbol.for('@astryxdesign/lab/topoicon/render-cache/v1')],
+    ).toBe(C.shared);
+    const ids = realm[Symbol.for('@astryxdesign/lab/topoicon/object-ids/v1')];
+    expect(ids).toEqual(expect.objectContaining({next: expect.any(Number)}));
+  });
+
   it('lists every icon with lazy decode and decodes one only when it is read', () => {
     const eager = decodeModel(parse(bytes));
     const lazy = lazyModel();
