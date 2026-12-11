@@ -31,16 +31,6 @@ export const docs = {
   ],
   sections: [
     {
-      title: 'Chart types',
-      content: [
-        {
-          type: 'prose',
-          text: "Each chart type below says what it's for and the rules it follows, then lists do's and don'ts.",
-        },
-      ],
-      id: 'chart-types',
-    },
-    {
       title: 'Bar charts',
       content: [
         {

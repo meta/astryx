@@ -182,9 +182,9 @@ describe('route resolution', () => {
   it('shows the chart-types guide on the Chart types page, with its guide slug redirecting into it', () => {
     const page = pageBySlug.get('visualization-chart-types-and-anatomy');
     const titles = page?.sections.map(section => section.title) ?? [];
-    // The page opens with the guide; the namespace has no intro.
+    // The page opens with the guide's first chart type; the namespace has no
+    // intro.
     expect(titles).toEqual([
-      'Chart types',
       'Bar charts',
       'Line charts',
       'Area charts',
@@ -193,7 +193,7 @@ describe('route resolution', () => {
     ]);
     expect(
       docRedirects['visualization-chart-types-and-anatomy-chart-types'],
-    ).toBe('/docs/visualization-chart-types-and-anatomy#chart-types');
+    ).toBe('/docs/visualization-chart-types-and-anatomy#bar-charts');
   });
 
   it('opens the choose-a-chart and chart-anatomy guides on the data visualization page, from their old slugs and anchors too', () => {

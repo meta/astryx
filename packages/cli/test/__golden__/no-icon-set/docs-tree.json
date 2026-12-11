@@ -1518,7 +1518,6 @@
   "visualization/chart-types-and-anatomy/chart-types": {
     "type": "docs.detail",
     "sections": [
-      "chart-types",
       "bar-charts",
       "line-charts",
       "area-charts",
