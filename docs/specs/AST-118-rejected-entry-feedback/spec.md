@@ -672,16 +672,16 @@ and then a blur that restores the value would erase the text.
 
 A grouped rejection that is only announced leaves a sighted person without the
 reason, against WCAG 2.2 3.3.1. The group owns the only visible status of its
-row, so that status shows the rejection's message as an `error` status: the
-row and each grouped input are described by it, and the status announces it in
-place of the member's alert; AR2 names the one repeat. When more than one
-member holds a rejection, the first in tree order shows, as the date segment
-does in `DateTimeInput`. A group `error`
-status with a message keeps its place, because the app owns its wording, and
-no other group status hides a rejection. A grouped member's own `status` keeps
-its behavior, and InputGroup's props, types, and exports do not change, so the
-change belongs to the accessibility behavior fix under `spec:AST-017` FR53
-(FR5, FR6, FR7, FR10, AR3).
+row, so that status shows the rejection's message as an `error` status: the row
+and each grouped input are described by it, and the status announces it in place
+of the member's alert; AR2 names the one repeat. When more than one member holds
+a rejection, the first in tree order that FR7 does not leave to its own `error`
+status shows, as the date segment does in `DateTimeInput`. A group `error`
+status with a message keeps its place, because the app owns its wording, and no
+other group status hides a rejection. A grouped member's own `status` keeps its
+behavior, and InputGroup's props, types, and exports do not change, so the
+change belongs to the accessibility behavior fix under `spec:AST-017` FR53 (FR5,
+FR6, FR7, FR10, AR3).
 
 Rejected: the browser's validation bubble for grouped members, because it shows
 only at a form submission or a script's request and then disappears.
