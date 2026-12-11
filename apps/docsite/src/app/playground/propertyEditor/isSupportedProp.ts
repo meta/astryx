@@ -34,10 +34,11 @@ export function isEditable(
 // hidden entirely (ReactNode parses to a string control but isn't meaningfully
 // editable here; StyleXStyles/AriaRole have no control at all).
 //
-// Matched as an EXACT type string. A doc that widens one of these into a union
-// — say `false | MobileNavConfig | ReactNode` — no longer matches and falls
-// through to the parse below, so keep the bare name in the doc if the intent is
-// to hide the prop. See AppShell.doc.mjs's `mobileNav`.
+// Matched as an exact type string. A union that holds one of these falls
+// through to the parse below. A prop with `slotElements` (AppShell's
+// `mobileNav`) or an icon prop name gets an element control, which the editor
+// does not show; another union such as `labelIcon: ReactNode | IconType`
+// keeps the string control it parses to.
 const UNSUPPORTED_PROP_TYPES = new Set([
   'ReactNode',
   'StyleXStyles',
