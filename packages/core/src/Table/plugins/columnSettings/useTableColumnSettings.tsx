@@ -103,7 +103,6 @@ export function useTableColumnSettings<
     (): TablePlugin<T> => ({
       transformColumns(columns: TableColumn<T>[]): TableColumn<T>[] {
         const activeSet = new Set(nextKeys);
-        // Build a map for ordering by activeColumnKeys position
         const orderMap = new Map(nextKeys.map((key, index) => [key, index]));
         return columns
           .filter(col => activeSet.has(col.key as TColumnKey))

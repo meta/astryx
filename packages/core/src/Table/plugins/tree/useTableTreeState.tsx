@@ -132,7 +132,6 @@ export function useTableTreeState<T extends Record<string, unknown>>(
     ReadonlySet<string>
   >(() => new Set(defaultExpandedIds));
 
-  // Resolve controlled vs uncontrolled
   const isControlled = controlledExpandedIds !== undefined;
   const expandedIds = isControlled
     ? controlledExpandedIds

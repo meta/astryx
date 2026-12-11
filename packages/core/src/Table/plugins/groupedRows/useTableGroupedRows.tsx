@@ -126,7 +126,6 @@ const styles = stylex.create({
     },
     userSelect: 'none',
     backgroundColor: colorVars['--color-background-muted'],
-    // Divider beneath each group header row (Ernest review #2).
     borderBottomWidth: '1px',
     borderBottomStyle: 'solid',
     borderBottomColor: colorVars['--color-border'],
@@ -145,8 +144,6 @@ const styles = stylex.create({
     display: 'flex',
     alignItems: 'center',
     gap: spacingVars['--spacing-1'],
-    // No inline start padding on the cell, so the chevron aligns with the
-    // table's leading edge (Ernest review #1).
     paddingInlineStart: spacingVars['--spacing-1'],
   },
   // The built-in heading moves with its chevron and can safely shrink-wrap.
@@ -163,8 +160,8 @@ const styles = stylex.create({
     zIndex: 1,
   },
   // Standalone chevron button with no heavy chrome (transparent, borderless,
-  // zero padding) so the icon sits flush with the start of the table
-  // (Ernest review #1) while staying keyboard-operable.
+  // zero padding) so the icon sits flush with the start of the table while
+  // staying keyboard-operable.
   chevron: {
     display: 'inline-flex',
     alignItems: 'center',
@@ -209,7 +206,6 @@ const styles = stylex.create({
       ':is([dir="rtl"] *)': 'scaleX(-1) rotate(90deg)',
     },
   },
-  // Emphasized body text — same size as body, heavier weight (Ernest #3).
   label: {
     fontWeight: fontWeightVars['--font-weight-semibold'],
     color: colorVars['--color-text-primary'],
@@ -310,7 +306,6 @@ export function useTableGroupedRows<T extends Record<string, unknown>>(
       }
     }
 
-    // Determine iteration order.
     let keys = [...groups.keys()];
     if (groupOrder && groupOrder.length > 0) {
       const ordered = groupOrder.filter(k => groups.has(k));

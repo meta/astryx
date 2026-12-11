@@ -426,9 +426,7 @@ export function useTableSelection<T extends Record<string, unknown>>(
               config.hasRowHighlight ?? true,
             );
           };
-          // Apply initial style
           applyStyle();
-          // Subscribe for future changes
           const unsub = store.subscribe(() => {
             if (!el.isConnected) {
               unsub();
