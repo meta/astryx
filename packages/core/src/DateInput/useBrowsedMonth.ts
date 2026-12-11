@@ -11,7 +11,7 @@
  *   TouchDateTimeField, so both sheets keep their browsed month in range the
  *   same way.
  */
-import {useState} from 'react';
+import {useDraftState} from '../hooks/useDraftState';
 import {clampIndex} from './monthGeometry';
 
 /**
@@ -19,8 +19,9 @@ import {clampIndex} from './monthGeometry';
  * (the opening month) and follows `setMonthIndex` once the person moves the
  * month. `minMonthIndex` and `maxMonthIndex` can narrow while the sheet is
  * mounted: the browsed month then moves into range during render, so no
- * commit shows an out-of-range month. The month scroller is keyed on the
- * range and remounts at the clamped month.
+ * commit shows an out-of-range month. A range that widens again keeps that
+ * month. The month scroller is keyed on the range and remounts at the clamped
+ * month.
  */
 export function useBrowsedMonth(
   anchoredMonthIndex: number | null,
@@ -28,27 +29,22 @@ export function useBrowsedMonth(
   minMonthIndex: number,
   maxMonthIndex: number,
 ): readonly [number, (index: number | null) => void] {
-  const [chosenMonthIndex, setMonthIndex] = useState<number | null>(() =>
-    anchoredMonthIndex == null
-      ? null
-      : clampIndex(anchoredMonthIndex, minMonthIndex, maxMonthIndex),
+  // The opening month is the draft's source. A hydrated sheet learns it after
+  // the first render, and the draft then starts again at that month.
+  const [draftMonthIndex, setMonthIndex] = useDraftState<number | null>(
+    anchoredMonthIndex,
   );
-  // A hydrated sheet learns its opening month after the first render. It
-  // stores that month as soon as it is known, as a browser-rendered sheet does
-  // in its first render. Then a range that narrows and widens again keeps the
-  // month it moved to.
-  const knownMonthIndex = chosenMonthIndex ?? anchoredMonthIndex;
-  const clampedChosenMonthIndex =
-    knownMonthIndex == null
+  const clampedMonthIndex =
+    draftMonthIndex == null
       ? null
-      : clampIndex(knownMonthIndex, minMonthIndex, maxMonthIndex);
+      : clampIndex(draftMonthIndex, minMonthIndex, maxMonthIndex);
   // Object.is: a NaN index would otherwise never compare equal and render
   // again without end.
-  if (!Object.is(clampedChosenMonthIndex, chosenMonthIndex)) {
-    setMonthIndex(clampedChosenMonthIndex);
+  if (!Object.is(clampedMonthIndex, draftMonthIndex)) {
+    setMonthIndex(clampedMonthIndex);
   }
   const monthIndex =
-    clampedChosenMonthIndex ??
+    clampedMonthIndex ??
     clampIndex(anchorMonthIndex, minMonthIndex, maxMonthIndex);
   return [monthIndex, setMonthIndex];
 }
