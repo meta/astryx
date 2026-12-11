@@ -60,7 +60,7 @@
  * astryx --json hook <name>
  * @typedef {object} HookDetailResponse
  * @property {'hook.detail'} type
- * @property {string} package `@astryxdesign/core`, the only package that ships hooks.
+ * @property {string} package The package that documents the hook: `@astryxdesign/core`, or the installed integration whose hook doc it is.
  * @property {HookDoc} data
  */
 
@@ -68,7 +68,7 @@
  * astryx --json hook <name> --params
  * @typedef {object} HookDetailParamsResponse
  * @property {'hook.detail.params'} type
- * @property {string} package `@astryxdesign/core`, the only package that ships hooks.
+ * @property {string} package The package that documents the hook: `@astryxdesign/core`, or the installed integration whose hook doc it is.
  * @property {HookParamDoc[]} data
  */
 

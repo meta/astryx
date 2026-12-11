@@ -210,26 +210,40 @@ function readHookKeywords(docPath) {
 }
 
 /**
+ * The names a hook lookup tries for `name`, in order: the name, the name with
+ * `use` and a capital, and the name with `use` (so 'MediaQuery' and
+ * 'mediaQuery' find 'useMediaQuery'). A lookup that folds case compares
+ * against the first two in lower case.
+ * @param {string} name
+ * @returns {{candidates: string[], withUse: string}}
+ */
+export function hookNameCandidates(name) {
+  const normalized = name.replace(/^use/, '');
+  const withUse =
+    'use' + normalized.charAt(0).toUpperCase() + normalized.slice(1);
+  return {
+    candidates: [...new Set([name, withUse, 'use' + normalized])],
+    withUse,
+  };
+}
+
+/**
  * Find the .doc.mjs file for a hook by name.
  * Searches hooks/ directory and component directories.
  * Matches both exact name and with 'use' prefix stripped.
  *
  * @param {string | null} coreDir null in a run that reads no Core
  * @param {string} name - Hook name (e.g. 'useMediaQuery', 'MediaQuery', 'mediaquery')
+ * @param {{fuzzy?: boolean}} [options] - `fuzzy: false` skips the near-name
+ *   fallback, so only an exact or case-folded name matches
  * @returns {string|null} Path to the .doc.mjs file, or null
  */
-export function findHookDoc(coreDir, name) {
+export function findHookDoc(coreDir, name, {fuzzy = true} = {}) {
   if (coreDir == null) return null;
   const srcDir = path.join(coreDir, 'src');
   const hooksDir = path.join(srcDir, 'hooks');
 
-  // Normalize: ensure we have both 'useFoo' and 'Foo' variants
-  const normalized = name.replace(/^use/, '');
-  const withUse = 'use' + normalized.charAt(0).toUpperCase() + normalized.slice(1);
-  const candidates = [name, withUse, 'use' + normalized];
-
-  // Deduplicate candidates
-  const uniqueCandidates = [...new Set(candidates)];
+  const {candidates: uniqueCandidates, withUse} = hookNameCandidates(name);
 
   // 1. Check src/hooks/{name}.doc.mjs first
   for (const candidate of uniqueCandidates) {
@@ -259,6 +273,8 @@ export function findHookDoc(coreDir, name) {
       if (found) return found;
     }
   }
+
+  if (!fuzzy) return null;
 
   // 4. Fuzzy fallback: levenshtein distance on discovered hooks
   const allHooks = discoverHooks(coreDir);
