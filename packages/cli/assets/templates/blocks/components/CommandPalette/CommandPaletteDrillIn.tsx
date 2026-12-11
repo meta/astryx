@@ -46,6 +46,7 @@ import {
   colorVars,
   durationVars,
   easeVars,
+  sizeVars,
 } from '@astryxdesign/core/theme/tokens.stylex';
 import {rtlStyles} from '@astryxdesign/core/utils';
 import {EyeIcon, UserAddIcon} from '@astryxdesign/template-icons';
@@ -853,29 +854,35 @@ export default function CommandPaletteDrillIn() {
                           </Text>
                         )}
                       </StackItem>
-                      {isHighlighted || isTouch ? (
-                        <IconButton
-                          label={`Actions for ${job.id}`}
-                          tooltip="Actions"
-                          variant="ghost"
-                          size="sm"
-                          tabIndex={-1}
-                          icon={
-                            <Icon
-                              icon="chevronRight"
-                              color="secondary"
-                              xstyle={rtlStyles.mirror}
+                      <StackItem size="static">
+                        <HStack
+                          width={sizeVars['--size-element-sm']}
+                          height={sizeVars['--size-element-sm']}>
+                          {isHighlighted || isTouch ? (
+                            <IconButton
+                              label={`Actions for ${job.id}`}
+                              tooltip="Actions"
+                              variant="ghost"
+                              size="sm"
+                              tabIndex={-1}
+                              icon={
+                                <Icon
+                                  icon="chevronRight"
+                                  color="secondary"
+                                  xstyle={rtlStyles.mirror}
+                                />
+                              }
+                              onPointerDown={event => {
+                                event.stopPropagation();
+                              }}
+                              onClick={event => {
+                                event.stopPropagation();
+                                openActions(job);
+                              }}
                             />
-                          }
-                          onPointerDown={event => {
-                            event.stopPropagation();
-                          }}
-                          onClick={event => {
-                            event.stopPropagation();
-                            openActions(job);
-                          }}
-                        />
-                      ) : null}
+                          ) : null}
+                        </HStack>
+                      </StackItem>
                     </HStack>
                   </CommandPaletteItem>
                 );
