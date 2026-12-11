@@ -640,6 +640,11 @@
       "aliases": []
     },
     {
+      "name": "component-lab-icon-next",
+      "path": "components/lab/icon-next",
+      "aliases": []
+    },
+    {
       "name": "component-lab-line-clamp",
       "path": "components/lab/line-clamp",
       "aliases": []
@@ -5355,6 +5360,11 @@
     {
       "name": "showcase-icon-button-default",
       "path": "showcases/icon-button/default",
+      "aliases": []
+    },
+    {
+      "name": "showcase-icon-next-default",
+      "path": "showcases/icon-next/default",
       "aliases": []
     },
     {
