@@ -154,7 +154,6 @@ layerInset layerInset Layer/Layer.doc.mjs Layer/layerInset.ts
 layerScopedContext layerScopedContext Layer/Layer.doc.mjs Layer/layerScopedContext.tsx
 layerSlideRules layerSlideRules Layer/Layer.doc.mjs Layer/layerSlideRules.ts
 layerStack layerStack Layer/Layer.doc.mjs Layer/layerStack.ts
-layerSurfacePress layerSurfacePress Layer/Layer.doc.mjs Layer/layerSurfacePress.ts
 layoutReset layoutReset Layout/Layout.doc.mjs Layout/layoutReset.ts
 lazyMenuBottomSheet lazyMenuBottomSheet DropdownMenu/DropdownMenu.doc.mjs DropdownMenu/lazyMenuBottomSheet.ts
 lazyPopoverBottomSheet lazyPopoverBottomSheet Popover/Popover.doc.mjs Popover/lazyPopoverBottomSheet.ts

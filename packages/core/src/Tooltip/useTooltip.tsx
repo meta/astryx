@@ -53,9 +53,7 @@ import {
   type LayerTouchTrigger,
 } from '../Layer/useTouchTrigger';
 import {useAnnounceRenderedText} from '../hooks/useAnnounceRenderedText';
-import {useMergedRefs} from '../hooks/useMergedRefs';
 import {layerAnimations} from '../Layer/layerAnimations.stylex';
-import {registerLayerSurface} from '../Layer/layerSurfacePress';
 import {noteOutsideDismissal} from '../Layer/outsidePress';
 import {useLayerDismissal} from '../Layer/useLayerDismissal';
 import {themeProps} from '../utils/themeProps';
@@ -587,10 +585,6 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
   // description.
   const contentRef = useRef<HTMLDivElement | null>(null);
   useAnnounceRenderedText(contentRef, isHoldShown, 'pinned');
-  const contentRefs = useMergedRefs<HTMLDivElement>(
-    contentRef,
-    registerLayerSurface,
-  );
 
   // Schedule show with delay (suppressed when isOpen is false)
   const scheduleShow = useCallback(() => {
@@ -1180,14 +1174,9 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       return (
         <>
           {renderLayer(
-            // FR11: React bubbles a press on the surface to the trigger's
-            // ancestors, portaled or not. A registered surface counts as
-            // something else in the shared interactive-ancestor walk, so a
-            // clickable container around the trigger leaves the press alone
-            // while document listeners still see it.
             // The hold's announcement reads this element's text.
             <div
-              ref={contentRefs}
+              ref={contentRef}
               // Once the layer is mounted, its content is the trigger's
               // description, so the text renders once.
               id={describes ? descriptionId : undefined}
@@ -1224,7 +1213,6 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       popoverXstyle,
       cancelHide,
       scheduleHide,
-      contentRefs,
     ],
   );
 

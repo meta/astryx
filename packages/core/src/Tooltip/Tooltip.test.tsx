@@ -31,6 +31,7 @@ import {Tooltip} from './Tooltip';
 import {ClickableCard} from '../ClickableCard/ClickableCard';
 import {Item} from '../Item/Item';
 import {Token} from '../Token/Token';
+import {hasInteractiveAncestor} from '../hooks/useClickableContainer';
 import {useTooltip} from './useTooltip';
 import {__resetInteractionModalityForTest} from '../utils/interactionModality';
 import userEvent from '@testing-library/user-event';
@@ -1685,6 +1686,27 @@ describe('Tooltip surface press', () => {
     // Positive control: a click on the label's own text still toggles it.
     fireEvent.click(screen.getByText('Accept'));
     expect(screen.getByRole('checkbox')).toBeChecked();
+  });
+
+  it('is no interactive ancestor of its own text: the layer root stops the press instead (CLN-0028)', () => {
+    render(
+      <div data-testid="container">
+        <Tooltip content="Tooltip text" isOpen>
+          <button type="button">Trigger</button>
+        </Tooltip>
+      </div>,
+    );
+    const container = screen.getByTestId('container');
+    expect(
+      hasInteractiveAncestor(screen.getByText('Tooltip text'), container),
+    ).toBe(false);
+    // Positive control: the trigger is a control.
+    expect(
+      hasInteractiveAncestor(
+        screen.getByRole('button', {name: 'Trigger'}),
+        container,
+      ),
+    ).toBe(true);
   });
 });
 

@@ -37,7 +37,6 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from 'react';
-import {isLayerSurface} from '../Layer/layerSurfacePress';
 import {isSafeUrl} from '../utils/safeUrl';
 import {cancelPress} from '../utils/pressFeedback';
 import {subscribeInput} from '../utils/inputStream';
@@ -136,10 +135,8 @@ export function innermostInteractive(
  * the walk keeps one definition of "this click belongs to something else"
  * instead of a short hand-rolled selector list per caller.
  *
- * A press inside an open Tooltip or HoverCard surface also answers true: it
- * belongs to that surface, not the container around its trigger. So does a
- * press on the label of a form control: the browser sends the label's click
- * to that control.
+ * A press on the label of a form control also answers true: the browser
+ * sends the label's click to that control.
  */
 export function hasInteractiveAncestor(el: Element, rootEl: Element): boolean {
   return innermostInteractive(el, rootEl, belongsToSomethingElse) != null;
@@ -159,17 +156,10 @@ export function pressBelongsToControl(target: Element, row: Element): boolean {
   );
 }
 
-// hasInteractiveAncestor documents this answer until the next minor.
-// A layer root stops such a press before any bubble-phase React handler.
-// A native listener or a capture-phase handler still sees it.
 // The browser sends a click on a form control's label to that control, so
 // the press belongs to the control too.
 function belongsToSomethingElse(element: Element): boolean {
-  return (
-    matchesInteractiveSelectors(element) ||
-    isLayerSurface(element) ||
-    isControlLabel(element)
-  );
+  return matchesInteractiveSelectors(element) || isControlLabel(element);
 }
 
 // The label's own window can differ (a same-origin iframe, a Picture-in-Picture
