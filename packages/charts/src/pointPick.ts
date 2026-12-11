@@ -15,7 +15,7 @@
 import {chartsSlot} from './sharedSlot';
 import type {ChartScale, ResolvedPoint, SeriesDef} from './types';
 import {isUtilityMarkType} from './types';
-import {isBandScale, xPixel} from './utils';
+import {isBandScale, isMissingX, xPixel} from './utils';
 
 /** Where a dot mark paints: inside the chart's SVG, or on the WebGL overlay. */
 export type DotSurface = 'svg' | 'webgl-overlay';
@@ -145,18 +145,6 @@ export interface EligibilityContext {
   /** Plot width and height in CSS px; the plot clip is [0, width] x [0, height]. */
   readonly width: number;
   readonly height: number;
-}
-
-/**
- * A null, undefined, boolean or blank x is missing. A mark can still draw it,
- * at 0 or 1 on a continuous scale or as its own category on a band scale.
- */
-function isMissingX(x: unknown): boolean {
-  return (
-    x == null ||
-    typeof x === 'boolean' ||
-    (typeof x === 'string' && x.trim() === '')
-  );
 }
 
 /**

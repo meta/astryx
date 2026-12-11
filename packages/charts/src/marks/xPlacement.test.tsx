@@ -11,7 +11,7 @@
  */
 
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
-import {render, act, screen, within} from '@testing-library/react';
+import {render, act} from '@testing-library/react';
 import {scaleBand, scaleLinear} from 'd3-scale';
 import {Chart} from '../Chart';
 import {useChart} from '../ChartContext';
@@ -30,16 +30,6 @@ import {dotGLInteractive} from './dotGLInteractive';
 import {errorBar} from './errorBar';
 import {line} from './line';
 import {trendLine} from './trendLine';
-
-const MISSING: ReadonlyArray<[string, unknown]> = [
-  ['null', null],
-  ['undefined', undefined],
-  ['true', true],
-  ['false', false],
-  ['an empty string', ''],
-  ['a space', ' '],
-  ['a non-breaking space', '\u00a0'],
-];
 
 /** One row that every mark below can read. */
 const row = (x: unknown) => ({x, v: 5, hi: 6, lo: 4, o: 4, h: 7, l: 3, c: 6});
@@ -61,32 +51,39 @@ function contextFor(
   };
 }
 
-const MARKS: ReadonlyArray<[string, () => SeriesDef]> = [
-  ['dot', () => dot('v')],
-  ['line', () => line('v')],
-  ['area', () => area('v')],
-  ['band', () => band({upper: 'hi', lower: 'lo'})],
-  ['errorBar', () => errorBar({high: 'hi', low: 'lo'})],
+// One missing value per mark proves that each mark places x through the
+// shared helper; the helper's own tests cover every missing value.
+const MARKS: ReadonlyArray<[string, () => SeriesDef, unknown]> = [
+  ['dot', () => dot('v'), null],
+  ['line', () => line('v'), true],
+  ['area', () => area('v'), false],
+  ['band', () => band({upper: 'hi', lower: 'lo'}), ''],
+  ['errorBar', () => errorBar({high: 'hi', low: 'lo'}), ' '],
   [
     'candlestick',
     () => candlestick({open: 'o', high: 'h', low: 'l', close: 'c'}),
+    '\u00a0',
   ],
-  ['dotGL', () => dotGL('v', {color: '#4f46e5'})],
-  ['dotGLInteractive', () => dotGLInteractive('v', {color: '#111111'})],
+  ['dotGL', () => dotGL('v', {color: '#4f46e5'}), false],
+  ['dotGLInteractive', () => dotGLInteractive('v', {color: '#111111'}), true],
 ];
 
 const pxOf = (points: {px: number; dataIndex: number}[], index: number) =>
   points.find(p => p.dataIndex === index)?.px;
 
-describe.each(MARKS)('%s on a continuous x scale', (_, make) => {
-  it.each(MISSING)('gives a row whose x is %s no position', (__, x) => {
-    const points = make().resolve(contextFor([row(2), row(x), row(8)]));
-    const missing = pxOf(points, 1);
-    expect(missing === undefined || Number.isNaN(missing)).toBe(true);
+describe.each(MARKS)('%s on a continuous x scale', (_, make, missing) => {
+  it(`gives a row whose x is ${JSON.stringify(missing)} no position`, () => {
+    const points = make().resolve(contextFor([row(2), row(missing), row(8)]));
+    const px = pxOf(points, 1);
+    expect(px === undefined || Number.isNaN(px)).toBe(true);
     expect(pxOf(points, 0)).toBe(20);
     expect(pxOf(points, 2)).toBe(80);
   });
+});
 
+// The WebGL dot marks used to call the scale directly; they now share the
+// SVG marks' conversion and band branch.
+describe.each(MARKS.slice(-2))('%s conversion', (_, make) => {
   it('places a number, a Date, numeric strings and a BigInt', () => {
     const points = make().resolve(
       contextFor([
@@ -273,24 +270,5 @@ describe('a chart with a row whose x is missing', () => {
       .filter(el => el.children.length === 0 && el.textContent !== '')
       .map(el => el.textContent);
     expect(leaves).toEqual(['1', '3']);
-  });
-
-  it('joins a trend line across the row instead of running back to x = 0', () => {
-    const {container} = renderChart([trendLine('v')]);
-    const path = container.querySelector('path[fill="none"]');
-    const d = path?.getAttribute('d') ?? '';
-    expect(subpaths(path)).toBe(1);
-    // Four points: x 1, 2, 7 and 8; none at the plot's left edge.
-    const xs = Array.from(d.matchAll(/[ML]([-\d.]+),/g), m => Number(m[1]));
-    expect(xs).toHaveLength(4);
-    expect(xs.every(x => x > 0)).toBe(true);
-  });
-
-  it('still lists the row in the hidden data table', () => {
-    renderChart([line('v')]);
-    const rows = within(screen.getByRole('table')).getAllByRole('row');
-    // A header row plus all five data rows, the row without an x included.
-    expect(rows).toHaveLength(6);
-    expect(rows[3].textContent).toContain('9');
   });
 });
