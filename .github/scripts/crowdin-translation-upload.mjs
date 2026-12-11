@@ -32,15 +32,21 @@ export function isTranslationFile(file) {
   );
 }
 
+// The subjects a Crowdin export lands with on main: the integration's pull
+// request title, and its commit message from crowdin.yml (`commit_message`).
+const CROWDIN_EXPORT_SUBJECTS = [
+  /^New Crowdin updates( \(#\d+\))?$/,
+  /^New translations for en\.json \((?:[^()]|\([^()]*\))+\)( \(#\d+\))?$/,
+];
+
 /**
  * Whether a commit subject is a Crowdin export. Its messages already come from
  * Crowdin; sending them back would replace newer Crowdin work with older text.
+ * The whole subject must match, so a pull request titled like one is not
+ * skipped.
  */
 export function isCrowdinExport(subject) {
-  return (
-    subject.startsWith('New Crowdin updates') ||
-    subject.startsWith('New translations for ')
-  );
+  return CROWDIN_EXPORT_SUBJECTS.some(pattern => pattern.test(subject));
 }
 
 /**

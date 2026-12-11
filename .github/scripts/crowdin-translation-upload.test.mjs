@@ -59,9 +59,31 @@ describe('isTranslationFile', () => {
 });
 
 describe('isCrowdinExport', () => {
-  it('names the subjects of Crowdin export commits', () => {
+  it('matches the whole subject of a Crowdin export', () => {
     expect(isCrowdinExport('New Crowdin updates (#7626)')).toBe(true);
-    expect(isCrowdinExport('New translations for en.json (French)')).toBe(true);
+    expect(isCrowdinExport('New Crowdin updates')).toBe(true);
+    expect(isCrowdinExport('New translations for en.json (Romanian)')).toBe(
+      true,
+    );
+    expect(
+      isCrowdinExport(
+        'New translations for en.json (Portuguese, Brazilian) (#9)',
+      ),
+    ).toBe(true);
+    expect(
+      isCrowdinExport('New translations for en.json (Serbian (Cyrillic))'),
+    ).toBe(true);
+  });
+
+  it('does not skip a pull request titled like one', () => {
+    expect(isCrowdinExport('New translations for Dutch')).toBe(false);
+    expect(
+      isCrowdinExport('New translations for nl-NL.json (Dutch) (#123)'),
+    ).toBe(false);
+    expect(
+      isCrowdinExport('New translations for Brazilian Portuguese (#102)'),
+    ).toBe(false);
+    expect(isCrowdinExport('New Crowdin updates for pt-BR (#5)')).toBe(false);
     expect(
       isCrowdinExport('i18n: translate list reorder strings (#14782)'),
     ).toBe(false);
@@ -509,6 +531,19 @@ describe('crowdin-translation-upload.mjs in a repository', () => {
     ]);
     expect(run(dir, shas[0], shas[1], {GITHUB_EVENT_NAME: 'push'})).toMatch(
       /^Skipped: .* is a Crowdin export/,
+    );
+  });
+
+  it('uploads a pull request titled like an export', () => {
+    const {dir, shas} = repository([
+      {subject: 'base', files: base},
+      {
+        subject: 'New translations for Brazilian Portuguese (#102)',
+        files: added,
+      },
+    ]);
+    expect(run(dir, shas[0], shas[1], {GITHUB_EVENT_NAME: 'push'})).toBe(
+      'packages/core/locales/pt-BR.json: @astryx.list.reorderMoveUp\n',
     );
   });
 
