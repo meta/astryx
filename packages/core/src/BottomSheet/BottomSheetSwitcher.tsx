@@ -70,7 +70,6 @@ import {useBackdropPress} from '../Layer/useBackdropPress';
 import {composeEventHandlers} from '../utils';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {mergeRefs} from '../utils/mergeRefs';
-import {isElement, isHTMLElement} from '../utils/nodeType';
 import {useModalOutletWithoutRef} from '../Layer/modalOutlet';
 import {BottomSheetHostContext} from './BottomSheetHostContext';
 import {
@@ -103,6 +102,7 @@ import {
   returnFocusForLastInput,
   revealReturnTarget,
 } from '../utils/focusReturn';
+import {layerOpener} from '../utils/focusReturnOpener';
 
 const styles = stylex.create({
   // A scrim flow's dialogs live in the top layer; the wrapper has no box.
@@ -356,10 +356,6 @@ export function BottomSheetSwitcher({
   const presentationCounterRef = useRef(0);
   const modalFlowRef = useRef(false);
   const triggerRef = useRef<HTMLElement | null>(null);
-  // A field with `autoFocus` takes focus while React commits it, before the
-  // flow records its opener. The focus event it fires names the element that
-  // lost focus, which is the opener.
-  const autoFocusOpenerRef = useRef<EventTarget | null>(null);
   const sheetElementsRef = useRef(new Map<string, HTMLElement>());
   const committedActiveSheetRef = useRef(activeSheet);
   const scrimOpacityRef = useRef(1);
@@ -578,15 +574,11 @@ export function BottomSheetSwitcher({
         )),
     [],
   );
-  const captureOpener = useCallback(() => {
+  const captureOpener = useCallback((dialog: HTMLDialogElement) => {
     if (triggerRef.current == null) {
-      const focused = document.activeElement as HTMLElement | null;
-      const opener = autoFocusOpenerRef.current;
-      triggerRef.current =
-        holdsFocus(focused) && isHTMLElement(opener) ? opener : focused;
+      triggerRef.current = layerOpener(dialog) as HTMLElement | null;
     }
-    autoFocusOpenerRef.current = null;
-  }, [holdsFocus]);
+  }, []);
   // Focus return is native per dialog: each showModal() records the focused
   // element and close() focuses it again. That serves a one-sheet flow, but
   // the second sheet of a flow records a control inside the first, which is
@@ -597,8 +589,8 @@ export function BottomSheetSwitcher({
   // the page element; hosts present in their own layout effects, which run
   // before the one below, so the restore follows the last dialog's close.
   const onBeforeSheetPresent = useCallback(
-    (sheetId: string) => {
-      captureOpener();
+    (sheetId: string, dialog: HTMLDialogElement) => {
+      captureOpener(dialog);
       modalFlowRef.current = true;
       presentationCounterRef.current += 1;
       presentationOrderRef.current.set(sheetId, presentationCounterRef.current);
@@ -616,14 +608,12 @@ export function BottomSheetSwitcher({
     const wasOpen = previousActiveSheetRef.current != null;
     previousActiveSheetRef.current = activeSheet;
     if (wasOpen && activeSheet == null) {
-      hadFocusAtCloseRef.current = holdsFocus(document.activeElement);
+      // The flow's own document: in a frame, the page reports only the frame.
+      const flowDocument = flowRef.current?.ownerDocument ?? document;
+      hadFocusAtCloseRef.current = holdsFocus(flowDocument.activeElement);
     }
   }, [activeSheet, holdsFocus]);
-  const onBeforeSheetShow = useCallback(() => {
-    if (triggerRef.current == null) {
-      triggerRef.current = document.activeElement as HTMLElement | null;
-    }
-  }, []);
+  const onBeforeSheetShow = captureOpener;
   // Syncs document focus with the flow's visibility. When the flow hides, focus
   // goes to the opener, to the sheet now on top, or to the target of the
   // registry.
@@ -667,9 +657,10 @@ export function BottomSheetSwitcher({
       // A flow without the scrim keeps the native dialog's return rule: focus
       // goes back to the opener only while it is still inside the flow.
       const trigger = triggerRef.current;
-      const active = document.activeElement;
+      const flowDocument = flowRef.current?.ownerDocument ?? document;
+      const active = flowDocument.activeElement;
       const isFocusLeftInFlow =
-        active == null || active === document.body || holdsFocus(active);
+        active == null || active === flowDocument.body || holdsFocus(active);
       if (
         hadFocusAtCloseRef.current &&
         isFocusLeftInFlow &&
@@ -680,7 +671,6 @@ export function BottomSheetSwitcher({
     }
     hadFocusAtCloseRef.current = false;
     triggerRef.current = null;
-    autoFocusOpenerRef.current = null;
     modalFlowRef.current = false;
     presentationOrderRef.current.clear();
   }, [hasScrim, holdsFocus, isFlowVisible]);
@@ -733,7 +723,7 @@ export function BottomSheetSwitcher({
             ([, candidate]) => candidate === dialog,
           )?.[0];
           if (hostId != null) {
-            onBeforeSheetPresent(hostId);
+            onBeforeSheetPresent(hostId, dialog);
           }
           const ownsFlowScrim =
             hostId != null && hostId === scrimOwnerRef.current;
@@ -1215,17 +1205,6 @@ export function BottomSheetSwitcher({
     <BottomSheetSwitcherContext value={contextValue}>
       <div
         ref={flowRef}
-        onFocusCapture={event => {
-          const from = event.relatedTarget;
-          if (
-            activeSheet != null &&
-            triggerRef.current == null &&
-            autoFocusOpenerRef.current == null &&
-            !holdsFocus(isElement(from) ? from : null)
-          ) {
-            autoFocusOpenerRef.current = from;
-          }
-        }}
         {...stylex.props(
           styles.flow,
           !hasScrim && isFlowVisible && styles.flowNonModal,
