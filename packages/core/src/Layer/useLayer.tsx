@@ -1714,8 +1714,8 @@ function useLayerImplementation(
         return false;
       }
       const expectedParent =
-        mount.portalTarget ?? sentinelRef.current?.parentElement ?? null;
-      return popover.parentElement === expectedParent;
+        mount.portalTarget ?? sentinelRef.current?.parentNode ?? null;
+      return popover.parentNode === expectedParent;
     },
     [mode],
   );
@@ -1727,7 +1727,11 @@ function useLayerImplementation(
 
     const sentinel = sentinelRef.current;
     const inlineParent = sentinel?.parentElement ?? null;
-    if (!sentinel || !inlineParent) {
+    // A layer rendered straight into a shadow root has that root, which is
+    // not an element, as its parent. It stays inline there.
+    const isInShadowRoot =
+      inlineParent == null && isShadowRoot(sentinel?.parentNode);
+    if (!sentinel || (!inlineParent && !isInShadowRoot)) {
       return;
     }
 

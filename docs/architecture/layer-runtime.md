@@ -550,7 +550,8 @@ layers use Layer rendering without joining Escape/platform dismissal.
 
 - **INV1 — Corrective portals preserve locality.** A context layer stays inline
   when safe and otherwise moves only outside the outermost unsafe ancestor
-  (see INV19 for renderer-managed DOM).
+  (see INV19 for renderer-managed DOM). A layer whose host is a shadow root itself, as when
+  a web component portals straight into its root, stays inline in that root.
 - **INV2 — Hosting and promotion are separate.** A React portal moves DOM. Native
   Popover or modal Dialog APIs control top-layer participation and modal
   boundaries.
