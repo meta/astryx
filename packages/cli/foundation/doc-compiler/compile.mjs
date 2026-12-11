@@ -449,8 +449,9 @@ function translatedItems(base, translated) {
 }
 
 /**
- * What a translation says about images that it may not: an `alt` for a
- * decorative image, or for an item that carries no image.
+ * What a translation of a doc the CLI ships says that it may not: an `alt`
+ * for a decorative image or for an item that carries no image, or a list
+ * whose entries do not match the list's items one for one.
  * @param {any} doc the base doc
  * @param {any} translation
  * @returns {string[]}
@@ -479,6 +480,12 @@ function overlayImageProblems(doc, translation) {
           block?.type === 'list' &&
           Array.isArray(tb.items)
         ) {
+          const count = (block.items ?? []).length;
+          if (tb.items.length !== count) {
+            problems.push(
+              `${at}.items: the translation has ${tb.items.length} items and the list has ${count}; give one entry per item, null to keep an item`,
+            );
+          }
           tb.items.forEach(
             (/** @type {any} */ entry, /** @type {number} */ i) => {
               if (

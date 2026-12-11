@@ -948,6 +948,50 @@ describe("a CLI doc's translation with an object list item", () => {
     SLOW,
   );
 
+  for (const [length, items] of /** @type {const} */ ([
+    ['shorter', ['一。']],
+    ['longer', ['一。', '二。', '三。']],
+  ])) {
+    it(
+      `fails that language's read when its list is ${length} than the base`,
+      async () => {
+        scaffold({
+          '@cli-stand-in/steps': {
+            'steps.doc.mjs': {
+              type: 'generic',
+              name: 'steps',
+              title: 'Steps',
+              description: 'Some steps.',
+              sections: [
+                {
+                  id: 'steps',
+                  title: 'Steps',
+                  content: [
+                    {type: 'list', style: 'ordered', items: ['One.', 'Two.']},
+                  ],
+                },
+              ],
+            },
+            'steps.doc.zh.mjs': zh({
+              description: '一些步骤。',
+              sections: [
+                {
+                  section: 'Steps',
+                  title: '步骤',
+                  content: [{type: 'list', items}],
+                },
+              ],
+            }),
+          },
+        });
+        await expect(read('steps', undefined, {zh: true})).rejects.toThrow(
+          `items: the translation has ${items.length} items and the list has 2`,
+        );
+      },
+      SLOW,
+    );
+  }
+
   it(
     'keeps the base item where an entry is null or blank',
     async () => {
