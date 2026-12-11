@@ -482,8 +482,10 @@ function inlineScheme(scheme) {
  * attribute on `html` (a bundler never reads it) gives them the dark switches
  * when it is dark, or dark with a dark reader. Under a theme on `html`, the
  * body's children declare each listed default again where they inherit it
- * unchanged. A page with no theme on `html` keeps the defaults it inherits,
- * so a default never lands without the defaults it pairs with. A scheme in a
+ * unchanged, and so does a theme root below `html`, whose switches would
+ * otherwise resolve the theme's own tokens without Core's. A page with no
+ * theme keeps the defaults it inherits, so a default never lands without the
+ * defaults it pairs with. A scheme in a
  * stylesheet the bundler reads defines the switches, so none of this applies.
  * A theme declares its own scheme-dependent tokens again
  * (generateLoweredSchemeCSS, packages/core/src/theme/generateThemeRules.ts).
@@ -513,7 +515,7 @@ function coreLoweredSchemeRules(css, tokens, {strict = true} = {}) {
     .filter(matches)
     .map(token =>
       inheritedDefaultRule(
-        ':where(html[data-astryx-theme]) > body > *',
+        ':where(html[data-astryx-theme]) > body > *, :where([data-astryx-theme]:not(html))',
         token,
         '    ',
       ),

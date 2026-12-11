@@ -371,13 +371,14 @@ var(--text-body-leading)` for its own theme (`component:Theme` FR1), so text
   compiler, which runtime Theme and the theme build share
   (`generateLoweredSchemeCSS`), declares each theme's scheme-dependent root
   and adaptation tokens again on the body's children, with the status roles
-  each adaptation derives. Under a theme on `html`, Core's stylesheet
-  declares its listed defaults again there (`theme/loweredSchemeCoreTokens.json`,
-  which a script generates: the scheme-dependent defaults that not every
-  first-party theme names, and the text colour of each listed fill), each
-  only where the body's children inherit Core's own lowered default
-  unchanged, so a listed default the page, a family or another theme sets is
-  kept. A scheme in a stylesheet the bundler reads, on `html` or `body`
+  each adaptation derives. Core's stylesheet declares its listed defaults
+  again on the body's children under a theme on `html`, and on each theme
+  root below `html` (`theme/loweredSchemeCoreTokens.json`, which a script
+  generates: the scheme-dependent defaults that not every first-party theme
+  names, and the text colour of each listed fill), each only where that
+  element inherits Core's own lowered default unchanged, so a listed default
+  the page, a family or another theme sets is kept, and a listed fill never
+  lands without its text colour. A scheme in a stylesheet the bundler reads, on `html` or `body`
   (`reset.css` or the page's own CSS in any layer), defines the switches, so
   that page renders as it does without these rules. These rules make
   `--lightningcss-light` and `--lightningcss-dark`, the switch names
@@ -388,8 +389,8 @@ var(--text-body-leading)` for its own theme (`component:Theme` FR1), so text
   the body's children instead of the page's. A dark scheme set only by
   `<meta name="color-scheme">` gets light values, not dark. A theme that
   sets no Core colour keeps transparent cards and menus. A family build, a
-  wrapper theme's surfaces read from a portal outside it, Core's defaults on
-  a page with no theme on `html`, the focus ring under a theme that sets its
+  wrapper theme's surfaces read from a portal outside it, a page with no
+  theme, the focus ring under a theme that sets its
   accent, a dark scheme the page sets on an element below `body` in a layer
   before `astryx-base`, and browsers without container style queries on
   custom properties (Safari before 18, Firefox before 151) keep the invalid

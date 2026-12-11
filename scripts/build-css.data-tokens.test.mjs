@@ -58,7 +58,9 @@ describe('prebuilt Core data variables (spec:AST-066)', () => {
     const repeated = [
       ...css
         .slice(probe)
-        .matchAll(/> body > \* \{ (--[\w-]+)\s*:\s*([^;}]+);/g),
+        .matchAll(
+          /> body > \*(?:, :where\(\[data-astryx-theme\]:not\(html\)\))? \{ (--[\w-]+)\s*:\s*([^;}]+);/g,
+        ),
     ];
     expect(repeated.length).toBeGreaterThan(0);
     for (const [, name, value] of repeated) {

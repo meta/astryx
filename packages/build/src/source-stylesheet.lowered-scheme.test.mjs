@@ -43,14 +43,14 @@ const TOKENS = [
 describe('coreLoweredSchemeRules', () => {
   const rules = coreLoweredSchemeRules(CSS, TOKENS);
 
-  it('declares a listed default again under a theme on html, where no switch is defined and the default is inherited unchanged', () => {
+  it('declares a listed default again under a theme on html and on a theme root below it, where no switch is defined and the default is inherited unchanged', () => {
     const inner = rules.slice(
       rules.indexOf(
         '@container not (style(--lightningcss-light) or style(--lightningcss-dark)) {',
       ),
     );
     expect(inner).toContain(
-      '    @container (style(--color-track: #ccd3db #5a5e66) or style(--color-track: #ccd3db#5a5e66)) {\n      :where(html[data-astryx-theme]) > body > * { --color-track: light-dark(#ccd3db, #5a5e66); }\n    }\n',
+      '    @container (style(--color-track: #ccd3db #5a5e66) or style(--color-track: #ccd3db#5a5e66)) {\n      :where(html[data-astryx-theme]) > body > *, :where([data-astryx-theme]:not(html)) { --color-track: light-dark(#ccd3db, #5a5e66); }\n    }\n',
     );
     expect(inner).toContain('{ --focus-outline-color: var(--color-accent); }');
     expect(rules).not.toContain('--spacing-1');
