@@ -19,7 +19,9 @@ import {
   CommentComposer,
   CommentComposerEmojiButton,
   CommentComposerFooter,
+  CommentLayout,
   CommentList,
+  CommentsProvider,
   useCommentComposer,
   type CommentAnchor,
   type CommentData,
@@ -284,25 +286,11 @@ export default function CommentsInline() {
       </Card>
 
       <Card width={360} height={620} padding={0}>
-        <CommentList
-          label="Comments on Launch plan"
-          comments={comments}
+        <CommentsProvider
           currentUser={VIEWER}
-          density="compact"
           selectedThreadId={selectedThreadId}
           onSelectedThreadChange={setSelectedThreadId}
           onSubmit={post}
-          composer={
-            <CommentComposer
-              anchor={composerAnchor}
-              onAnchorDismiss={() => setComposerAnchor(undefined)}>
-              <CommentComposerFooter>
-                <CommentComposerEmojiButton>
-                  <Picker />
-                </CommentComposerEmojiButton>
-              </CommentComposerFooter>
-            </CommentComposer>
-          }
           onResolveThread={commentId =>
             setComments(current =>
               updateComment(current, commentId, comment => ({
@@ -320,8 +308,23 @@ export default function CommentsInline() {
                 resolvedBy: undefined,
               })),
             )
-          }
-        />
+          }>
+          <CommentLayout
+            density="compact"
+            composer={
+              <CommentComposer
+                anchor={composerAnchor}
+                onAnchorDismiss={() => setComposerAnchor(undefined)}>
+                <CommentComposerFooter>
+                  <CommentComposerEmojiButton>
+                    <Picker />
+                  </CommentComposerEmojiButton>
+                </CommentComposerFooter>
+              </CommentComposer>
+            }>
+            <CommentList label="Comments on Launch plan" comments={comments} />
+          </CommentLayout>
+        </CommentsProvider>
       </Card>
     </HStack>
   );

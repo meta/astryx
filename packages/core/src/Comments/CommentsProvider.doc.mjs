@@ -14,7 +14,7 @@ export const docs = {
     'Holds the Comments family’s behavior for the parts inside it: the viewer, the mode, the actions (post, edit, delete, react, retry, resolve, reopen), drafts, selection, and edit history. Renders no element of its own.',
   usage: {
     description:
-      'Use it to arrange the parts yourself, such as a thread with a composer below it, or a composer above an embedded list. A CommentList, CommentThread, or Comment with no provider around it takes the same props and holds the behavior itself.',
+      'Use it when parts you place apart share one viewer, set of actions, drafts, and selection: a CommentLayout’s docked composer and the CommentList it holds, a thread with a composer below it, or threads in a document’s margin beside a side list. Every part takes the same behavior props, each optional. With no provider around it, a part shows its content and offers only the behavior whose props it gets. Inside a provider, a part reads each behavior it does not get from the provider, and a prop passed to a part wins over the provider’s value for that part. Selection and drafts are the exception: the provider alone owns them, so a part’s own selection props are ignored inside it, with a development warning.',
   },
   props: [
     {
@@ -157,6 +157,21 @@ export const docs = {
     },
   ],
   examples: [
+    {
+      label: 'A comments pane',
+      code: `import {
+  CommentComposer,
+  CommentLayout,
+  CommentList,
+  CommentsProvider,
+} from '@astryxdesign/core';
+
+<CommentsProvider currentUser={viewer} onSubmit={post} onReact={react}>
+  <CommentLayout composer={<CommentComposer />}>
+    <CommentList comments={comments} />
+  </CommentLayout>
+</CommentsProvider>`,
+    },
     {
       label: 'A thread with a composer below it',
       code: `import {CommentComposer, CommentThread, CommentsProvider} from '@astryxdesign/core';

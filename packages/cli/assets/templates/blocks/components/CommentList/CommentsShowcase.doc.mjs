@@ -10,6 +10,8 @@ export const doc = {
   exampleFor: 'CommentList',
   registry: {aliases: ['comments/panel']},
   alsoExampleFor: [
+    'CommentLayout',
+    'CommentsProvider',
     'CommentThread',
     'CommentEvent',
     'CommentComposerFooter',
@@ -21,6 +23,8 @@ export const doc = {
   isShowcase: true,
   aspectRatio: 3 / 4,
   componentsUsed: [
+    'CommentsProvider',
+    'CommentLayout',
     'CommentList',
     'CommentThread',
     'Comment',

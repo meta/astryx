@@ -11,7 +11,10 @@ export const doc = {
   registry: {aliases: ['comments/inside-a-card']},
   isReady: true,
   aspectRatio: 3 / 4,
+  alsoExampleFor: ['CommentLayout'],
   componentsUsed: [
+    'CommentsProvider',
+    'CommentLayout',
     'CommentList',
     'CommentComposer',
     'CommentComposerFooter',

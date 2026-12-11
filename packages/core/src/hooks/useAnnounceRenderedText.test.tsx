@@ -129,3 +129,38 @@ describe('renderedText reads block boxes apart (AST-086 FR7)', () => {
     );
   });
 });
+
+function LoggedStatus({
+  isShown,
+  speaksInsideLiveContainer,
+}: {
+  isShown: boolean;
+  speaksInsideLiveContainer?: boolean;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useAnnounceRenderedText(ref, isShown, '', {
+    skipFirstRender: true,
+    speaksInsideLiveContainer,
+  });
+  return (
+    <div role="log">
+      <div ref={ref}>{isShown ? 'Upload failed' : null}</div>
+    </div>
+  );
+}
+
+describe('useAnnounceRenderedText inside a live container', () => {
+  it('leaves text that appears inside a live container to the container', () => {
+    const {rerender} = render(<LoggedStatus isShown={false} />);
+    rerender(<LoggedStatus isShown />);
+    expect(announce).not.toHaveBeenCalled();
+  });
+
+  it('speaks text that appears inside a live container when the element asks to', () => {
+    const {rerender} = render(
+      <LoggedStatus isShown={false} speaksInsideLiveContainer />,
+    );
+    rerender(<LoggedStatus isShown speaksInsideLiveContainer />);
+    expect(announce).toHaveBeenCalledExactlyOnceWith('Upload failed', 'polite');
+  });
+});

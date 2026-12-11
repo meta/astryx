@@ -358,6 +358,13 @@
       ]
     },
     {
+      "name": "component-comment-layout",
+      "path": "components/comment-layout",
+      "aliases": [
+        "components/lab/comment-layout"
+      ]
+    },
+    {
       "name": "component-comment-list",
       "path": "components/comment-list",
       "aliases": [

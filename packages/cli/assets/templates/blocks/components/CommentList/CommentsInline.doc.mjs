@@ -14,6 +14,8 @@ export const doc = {
   componentsUsed: [
     'Button',
     'Card',
+    'CommentsProvider',
+    'CommentLayout',
     'CommentList',
     'CommentComposer',
     'CommentComposerFooter',
