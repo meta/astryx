@@ -39,17 +39,21 @@ function sameWinding(loops: Loop[]): Loop[] {
 // repetition and no redundant separators. The browser rebuilds the same
 // 0.01u points. Its float accumulation can move an anti-aliased edge pixel
 // by a few levels, never the geometry.
+// The coordinate buffers are scratch space. Each loop writes them before it
+// reads them, so each module copy can keep its own.
 let emitX = new Float64Array(512);
 let emitY = new Float64Array(512);
-/** The previous number in the run: -1 none, 0 without '.', 1 with '.'. */
-let lastDot = -1;
+interface NumberRun {
+  /** The previous number in the run: -1 none, 0 without '.', 1 with '.'. */
+  lastDot: number;
+}
 
 /**
  * The shortest decimal text for integer hundredths, with a separator only
  * when it is necessary. A '-' sign separates, and so does a leading '.'
  * after a number that has a fraction.
  */
-function numText(h: number): string {
+function numText(h: number, run: NumberRun): string {
   const neg = h < 0;
   const a = neg ? -h : h;
   const whole = Math.floor(a / 100);
@@ -60,8 +64,8 @@ function numText(h: number): string {
   } else if (!whole) {
     t = '0';
   }
-  const prev = lastDot;
-  lastDot = frac ? 1 : 0;
+  const prev = run.lastDot;
+  run.lastDot = frac ? 1 : 0;
   if (neg) {
     return '-' + t;
   }
@@ -76,6 +80,7 @@ function numText(h: number): string {
 
 /** Path data for the loops. Degenerate loops are skipped. */
 export function loopsToD(loops: Array<Loop | null | undefined>): string {
+  const run: NumberRun = {lastDot: -1};
   let d = '';
   for (const pts of loops) {
     if (!pts || pts.length < 3) {
@@ -105,11 +110,13 @@ export function loopsToD(loops: Array<Loop | null | undefined>): string {
     if (k < 3) {
       continue;
     }
-    lastDot = -1;
-    d += 'M' + numText(emitX[0]) + numText(emitY[0]) + 'l';
-    lastDot = -1;
+    run.lastDot = -1;
+    d += 'M' + numText(emitX[0], run) + numText(emitY[0], run) + 'l';
+    run.lastDot = -1;
     for (let m = 1; m < k; m++) {
-      d += numText(emitX[m] - emitX[m - 1]) + numText(emitY[m] - emitY[m - 1]);
+      d +=
+        numText(emitX[m] - emitX[m - 1], run) +
+        numText(emitY[m] - emitY[m - 1], run);
     }
     d += 'z';
   }
