@@ -30,7 +30,7 @@ function isIconName(value: string): value is IconName {
   return semanticIconNames.has(value as IconName);
 }
 
-function renderCellContent(value: string, header: string) {
+function renderCellContent(value: string, header: string, rich?: boolean) {
   if (header === 'Name' && isIconName(value)) {
     return (
       <HStack gap={2} align="center" xstyle={styles.iconNameCell}>
@@ -42,15 +42,17 @@ function renderCellContent(value: string, header: string) {
     );
   }
 
-  return <Text>{renderInlineMarkdown(value)}</Text>;
+  return <Text>{renderInlineMarkdown(value, rich)}</Text>;
 }
 
 export function TableBlock({
   headers,
   rows,
+  rich,
 }: {
   headers: string[];
   rows: string[][];
+  rich?: boolean;
 }) {
   const data = rows.map((row, i) => {
     const obj: Record<string, unknown> = {_idx: i};
@@ -69,7 +71,7 @@ export function TableBlock({
     // on mobile instead. The `Name` column is a fixed reference column.
     width: h === 'Name' ? pixel(220) : proportional(1),
     renderCell: (item: Record<string, unknown>) =>
-      renderCellContent((item[h] as string) ?? '', h),
+      renderCellContent((item[h] as string) ?? '', h, rich),
   }));
 
   return (

@@ -1510,7 +1510,28 @@
   "visualization/foundations": {
     "type": "docs.node",
     "children": [
-      "visualization/foundations/data-colors-in-renderers"
+      "visualization/foundations/data-colors-in-renderers",
+      "visualization/foundations/chart-color-guidance"
+    ],
+    "mentions": []
+  },
+  "visualization/foundations/chart-color-guidance": {
+    "type": "docs.detail",
+    "sections": [
+      "guidelines-overview",
+      "guidelines-use-colors-across-themes",
+      "guidelines-custom-colors",
+      "guidelines-color-sets",
+      "guidelines-chart-styling",
+      "implementation-use-astryx-data-colors-in-chart-renderers",
+      "implementation-assign-colors-to-series",
+      "implementation-use-your-own-colors",
+      "implementation-assign-colors-to-numeric-ranges",
+      "implementation-apply-the-same-roles-in-other-renderers",
+      "implementation-style-a-recharts-chart-with-theme-tokens",
+      "accessibility-never-rely-on-color-alone",
+      "accessibility-check-color-contrast",
+      "accessibility-keep-chart-text-readable"
     ],
     "mentions": []
   },

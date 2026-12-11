@@ -13,6 +13,7 @@
 import {Fragment, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {Code} from '@astryxdesign/core/CodeBlock';
+import {Markdown} from '@astryxdesign/core/Markdown';
 import {InlineCode} from '../InlineCode';
 import {proseLinkStyles} from '../proseLink';
 import {tokenizeInline, type InlineToken} from './inlineTokens';
@@ -45,7 +46,15 @@ function renderLink(token: LinkToken): ReactNode {
 
 // Render a small inline markdown subset for authored docs: code spans, links,
 // and a code span used as a whole link label ([`Name`](href)).
-export function renderInlineMarkdown(text: string) {
+export function renderInlineMarkdown(text: string, rich = false) {
+  if (rich) {
+    return text.split('\n').map((line, i) => (
+      <Fragment key={i}>
+        {i > 0 ? <br /> : null}
+        <Markdown display="inline">{line}</Markdown>
+      </Fragment>
+    ));
+  }
   return tokenizeInline(text).map((token, i) => (
     <Fragment key={i}>
       {token.type === 'code' ? (
