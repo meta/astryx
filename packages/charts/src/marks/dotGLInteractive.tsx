@@ -22,7 +22,7 @@ import {
   type ReactNode,
 } from 'react';
 import type {SeriesDef, ResolvedPoint} from '../types';
-import type {ScaleBand} from 'd3-scale';
+import {xPixel} from '../utils';
 import {
   hexToGL,
   createProgram,
@@ -638,14 +638,7 @@ export function dotGLInteractive(
       const points: ResolvedPoint[] = [];
       for (let i = 0; i < data.length; i++) {
         const d = data[i];
-        let px: number;
-        if ('bandwidth' in xScale) {
-          px =
-            ((xScale as ScaleBand<string>)(String(d[xKey])) ?? 0) +
-            (xScale as ScaleBand<string>).bandwidth() / 2;
-        } else {
-          px = xScale(d[xKey] as number);
-        }
+        const px = xPixel(d, xKey, xScale);
         const v = typeof d[dataKey] === 'number' ? (d[dataKey] as number) : 0;
         points.push({px, py: yScale(v), py0: yScale(0), dataIndex: i});
       }
