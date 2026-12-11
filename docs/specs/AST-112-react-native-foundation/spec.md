@@ -414,8 +414,8 @@ shared icon names under FR17.
     - Public entries carry the compatibility promise (FR5); `./unstable/*`
       names stay experimental and internal entries such as `./internal`
       carry none, as in lab.
-    - A renamed or dropped public name goes through a deprecation path, with
-      its period decided as part of leaving lab.
+    - A renamed or dropped public name follows `spec:AST-017` FR28 and FR31,
+      as for every published package.
     - Each release's changelog comes from its release branch
       (`spec:AST-017` FR47) and lists renamed or removed names, and every
       removal names its migration (`spec:AST-017` FR8).
@@ -491,8 +491,8 @@ shared icon names under FR17.
   exported only under `./unstable/*` (FR5), and moves to `./navigation` when
   web's `NavigationStack` leaves Lab (DEC-20). It follows the web's Lab-to-Core
   lifecycle (`spec:AST-017` FR27), as amended in Current-state impact. A pull
-  request that changes the lab folder runs CI as any mixed pull request does
-  (`spec:AST-030` FR13).
+  request that changes the lab folder is routed as any other change to the
+  package (`spec:AST-030` FR33).
 
 ### Platform support
 
