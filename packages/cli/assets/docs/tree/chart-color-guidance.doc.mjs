@@ -293,241 +293,213 @@ export const docs = {
         },
         {
           type: 'heading',
-          level: 4,
+          level: 3,
           text: 'Chart surface',
         },
         {
           type: 'table',
-          headers: ['Element', 'Guidance'],
+          headers: ['Part', 'Appearance', 'Spacing'],
           rows: [
             [
-              'Chart in a default Card',
-              'Use the Card’s default background.\nRound the outer card, not the plot area inside it.\nShape:\ncontainer radius\nSpacing:\nspacing step 4 padding inside the chart container',
-            ],
-            [
-              'Title and description block',
-              'Keep the title and its description together.\nSpacing:\n4px from title to description; spacing step 4 to the plot',
+              'Chart card',
+              'Use `--color-background-card` and round the card with `--radius-container`.',
+              'Use `--spacing-4` for inner padding.',
             ],
             [
               'Chart on an existing surface',
-              'Match the existing surface. Keep the plot transparent when no separate background is needed.\nSpacing:\nUse the containing layout’s spacing.',
+              'Use the surrounding background and corners.',
+              'Follow the surrounding layout.',
             ],
             [
               'Plot area',
-              'Keep the plot rectangular inside its containing surface.\nShape:\nno corner rounding\nSpacing:\nPlot margins depend on the renderer and label space.',
+              'Keep it square-cornered (`--radius-none`) and transparent unless it needs its own background.',
+              'Leave room for axis labels.',
+            ],
+            [
+              'Title and description',
+              'See [Typography](/docs/visualization-foundations?tab=guidelines#chart-styling-typography) for text styles.',
+              'Use `--spacing-1` between the title and description and `--spacing-4` before the plot.',
             ],
           ],
         },
         {
-          type: 'prose',
-          text: 'See the [token reference](/docs/visualization-references#chart-surface) for this element’s tokens, spacing, and light/dark colors.',
-        },
-        {
           type: 'heading',
-          level: 4,
+          level: 3,
           text: 'Typography',
         },
         {
           type: 'table',
-          headers: ['Text', 'Guidance'],
+          headers: ['Chart text', 'Typography', 'Color'],
           rows: [
             [
-              'Font family',
-              'body font\nUse the active theme’s body font and regular UI text size.',
-            ],
-            [
-              'Title',
-              'primary text color\nAstryx Heading; choose a style that fits the page hierarchy\nUse primary text for the title.',
+              'Chart title',
+              'Choose an Astryx `Heading` style that fits the page hierarchy. It uses `--font-family-heading` and the selected style’s size, weight, and line-height tokens.',
+              '`--color-text-primary`',
             ],
             [
               'Exact values',
-              'primary text color\nUse primary text for exact values.',
+              '`--font-family-body`, `--text-body-size`, `--text-body-weight`, `--text-body-leading`',
+              '`--color-text-primary`',
             ],
             [
-              'Subtitle',
-              'secondary text color\nbody text size\nUse secondary text for these supporting labels.',
+              'Supporting text: subtitles, axis titles and tick labels, legend labels, reference line labels, and annotations',
+              '`--font-family-body`, `--text-body-size`, `--text-body-weight`, `--text-body-leading`',
+              '`--color-text-secondary`',
             ],
             [
-              'Tick labels and axis titles',
-              'secondary text color\nbody text size\nUse secondary text for these supporting labels.',
-            ],
-            [
-              'Legend labels',
-              'secondary text color\nbody text size\nUse the regular UI text size for legend labels.',
-            ],
-            [
-              'Tooltip text',
-              'Title and values: primary text color. Series labels: secondary text color\nbody text size; title and key values in semibold weight\nUse semibold for tooltip titles and key values.',
-            ],
-            [
-              'Reference line label',
-              'secondary text color\nbody text size\nUse the regular UI text size for supporting labels.',
-            ],
-            [
-              'Annotation labels',
-              'secondary text color\nbody text size\nUse the regular UI text size for supporting labels.',
+              'Tooltips',
+              '`--font-family-body`, `--text-body-size`, `--text-body-leading`. Use `--font-weight-semibold` for the title and key values, and `--text-body-weight` for other text.',
+              'Title and values: `--color-text-primary`. Series labels: `--color-text-secondary`.',
             ],
           ],
         },
         {
-          type: 'prose',
-          text: 'See the [token reference](/docs/visualization-references#typography) for this element’s tokens, spacing, and light/dark colors.',
-        },
-        {
           type: 'heading',
-          level: 4,
+          level: 3,
           text: 'Axes and gridlines',
         },
         {
           type: 'table',
-          headers: ['Element', 'Guidance'],
+          headers: ['Part', 'Appearance', 'Spacing'],
           rows: [
             [
               'Axis line and zero line',
-              'Keep the axis and zero line visually stronger than the grid.\nSpacing:\nPosition follows the chart domain.',
+              'Use `--color-border-emphasized` so the axis stands out from the grid. Draw it at the bottom, or at zero when the scale crosses zero. Draw side axes only if they show ticks.',
+              'Follow the chart scale.',
             ],
             [
               'Tick labels and axis titles',
-              'See [Typography](/docs/visualization-foundations?tab=guidelines#chart-styling-typography) for text style.\nSpacing:\nspacing step 2 between a label and its axis',
+              'Use `--color-text-secondary`. See [Typography](/docs/visualization-foundations?tab=guidelines#chart-styling-typography).',
+              '`--spacing-2` between the label and axis.',
             ],
             [
-              'Other grid lines',
-              'Use quieter guides so the axis stays distinct.\nSpacing:\nPosition follows the data scale.',
+              'Gridlines',
+              'Use `--color-border` so the grid stays quieter than the axis.',
+              'Follow the data scale.',
             ],
           ],
         },
         {
-          type: 'prose',
-          text: 'See the [token reference](/docs/visualization-references#axes-and-gridlines) for this element’s tokens, spacing, and light/dark colors.',
-        },
-        {
           type: 'heading',
-          level: 4,
+          level: 3,
           text: 'Chart marks',
         },
         {
           type: 'table',
-          headers: ['Element', 'Guidance'],
+          headers: ['Part', 'Appearance'],
           rows: [
-            ['Line', 'Series token, 2px stroke.'],
+            [
+              'Line',
+              'Draw the stroke in the series color. Show dots only when individual points matter.',
+            ],
             [
               'Dots on a line',
-              'Use the series token fill.\nShape:\nCircular; 3px radius',
+              'Use circular dots filled with the series color.',
             ],
             [
               'Hovered point',
-              'Use a surface background color fill and a 2px stroke in the series color.\nShape:\nCircular; 4px dot',
+              'Fill the dot with `--color-background-surface` and outline it in the series color.',
             ],
             [
               'Bar',
-              'Use the series token fill. Round the end away from the baseline and keep the baseline square. Apply the [shared corner limit](/docs/visualization-foundations?tab=guidelines#chart-styling-corner-radius-limits); this changes the corners, not the bar’s length.\nShape:\nelement radius',
+              'Fill with the series color. Use `--radius-element` on the end away from the baseline and apply [shared corner limit](/docs/visualization-foundations?tab=guidelines#chart-styling-corner-radius-limits). Keep the baseline square and the bar length unchanged.',
             ],
             [
               'Area',
-              'Series token fill at 30% opacity, or a gradient from 30% at the top to transparent at the baseline. A 2px outline in the series color on the top edge only.\nShape:\nFollows the data shape',
-            ],
-            [
-              'Layer order',
-              'From bottom to top: bars, reference ranges, confidence bands, reference and target lines, lines, then error bars.',
+              'Fill with the series color at 30% opacity, or fade from 30% at the top to transparent at the baseline. Outline the top edge only in the series color.',
             ],
             [
               'Hover region on bar charts',
-              'A translucent overlay on the hovered band. It does not replace a series color.\nKeep the hover highlight rectangular.\nShape:\nno corner rounding',
+              'Use `--color-overlay-hover` and `--radius-none` to highlight the band without changing the series color.',
+            ],
+            [
+              'Crosshair on line charts',
+              'Draw a vertical line using `--color-text-primary` and `--border-width` at the hovered x value.',
             ],
           ],
         },
         {
           type: 'prose',
-          text: 'See the [token reference](/docs/visualization-references#chart-marks) for this element’s tokens, spacing, and light/dark colors.',
+          text: 'Layer order, bottom to top: bars, reference ranges, confidence bands, reference and target lines, lines, then error bars.',
         },
         {
           type: 'heading',
-          level: 4,
+          level: 3,
           text: 'Legends',
         },
         {
           type: 'table',
-          headers: ['Element', 'Guidance'],
+          headers: ['Part', 'Appearance'],
           rows: [
             [
               'Legend labels',
-              'Use secondary text for these supporting labels.\nSee [Typography](/docs/visualization-foundations?tab=guidelines#chart-styling-typography) for text style.\nSpacing:\nspacing step 3 between items; spacing step 1 from key to label; spacing step 4 to the plot',
+              'Use `--color-text-secondary`. See [Typography](/docs/visualization-foundations?tab=guidelines#chart-styling-typography).',
             ],
             [
-              'Filled legend keys',
-              'Match the series color and non-color cue. Apply the [shared corner limit](/docs/visualization-foundations?tab=guidelines#chart-styling-corner-radius-limits). An 8×8px key with 4px corners becomes a circle; use a smaller visual cap when the key needs to remain a rounded square.\nShape:\nelement radius\nSpacing:\n—',
+              'Filled keys',
+              'Match the series color and any non-color cue. Use `--radius-element` within [shared corner limit](/docs/visualization-foundations?tab=guidelines#chart-styling-corner-radius-limits). To keep a square key from becoming a circle, keep the radius below half its width.',
             ],
             [
-              'Line and point legend keys',
-              'Use the same line, dash pattern, or point shape as the plotted mark.\nShape:\nMatches plotted mark\nSpacing:\n—',
+              'Line and point keys',
+              'Match the plotted mark’s color, line, dash pattern, or point shape.',
             ],
           ],
         },
         {
           type: 'prose',
-          text: 'See the [token reference](/docs/visualization-references#legends) for this element’s tokens, spacing, and light/dark colors.',
+          text: 'Spacing: `--spacing-1` between a key and its label, `--spacing-3` between legend items, and `--spacing-4` between the legend and plot.',
         },
         {
           type: 'heading',
-          level: 4,
+          level: 3,
           text: 'Tooltips',
         },
         {
           type: 'table',
-          headers: ['Element', 'Guidance'],
+          headers: ['Part', 'Appearance'],
           rows: [
             [
-              'Tooltip background and border',
-              'The tooltip reads as a card above the chart.\nRender the tooltip in an Astryx Card with container radius, like HoverCard.\nmedium shadow\nShape:\ncontainer radius\nSpacing:\nspacing step 3 padding; spacing step 2 between rows',
+              'Tooltip card',
+              'Use an Astryx `Card` with `--color-background-surface`, `--color-border`, `--radius-container`, and `--shadow-med` for the same surface treatment as `HoverCard`.',
             ],
             [
-              'Tooltip text',
-              'Use readable text roles for the tooltip’s labels and values.\nSee [Typography](/docs/visualization-foundations?tab=guidelines#chart-styling-typography) for text style.\nSpacing:\n—',
+              'Text',
+              'Show exact values and units. Use `--color-text-primary` for the title and values and `--color-text-secondary` for series labels. See [Typography](/docs/visualization-foundations?tab=guidelines#chart-styling-typography).',
             ],
             [
-              'Tooltip keys',
-              'Repeat its non-color cue too.\nShape:\nMatches plotted mark\nSpacing:\n—',
+              'Keys',
+              'Match the plotted mark’s shape, series color, and any non-color cue.',
             ],
           ],
         },
         {
           type: 'prose',
-          text: 'See the [token reference](/docs/visualization-references#tooltips) for this element’s tokens, spacing, and light/dark colors.',
+          text: 'Spacing: `--spacing-3` for inner padding and `--spacing-2` between rows.',
         },
         {
           type: 'heading',
-          level: 4,
+          level: 3,
           text: 'Annotations',
         },
         {
           type: 'table',
-          headers: ['Element', 'Guidance'],
+          headers: ['Part', 'Appearance'],
           rows: [
             [
               'Target, threshold, or reference line',
-              'Label the target or threshold value and use a distinct line treatment. See [Reference](/docs/visualization-foundations?tab=guidelines#color-sets-reference).',
-            ],
-            [
-              'Reference line label',
-              'Use secondary text for these supporting labels.\nSee [Typography](/docs/visualization-foundations?tab=guidelines#chart-styling-typography) for text style.',
+              'Use `--color-data-neutral` and a distinct line style. Label the target or threshold value. See [Reference colors](/docs/visualization-references#reference).',
             ],
             [
               'Annotation labels',
-              'Use secondary text for supporting annotation labels.\nSee [Typography](/docs/visualization-foundations?tab=guidelines#chart-styling-typography) for text style.',
+              'Use `--color-text-secondary`. Put reference line labels inside the plot at the end of the line. See [Typography](/docs/visualization-foundations?tab=guidelines#chart-styling-typography).',
             ],
-            [
-              'Uncertainty: error bars or a confidence band',
-              'Error bars in primary text color. A band in the series color at 15% opacity',
-            ],
+            ['Error bars', 'Use `--color-text-primary`.'],
+            ['Confidence band', 'Use the series color at 15% opacity.'],
           ],
         },
         {
-          type: 'prose',
-          text: 'See the [token reference](/docs/visualization-references#annotations) for this element’s tokens, spacing, and light/dark colors.',
-        },
-        {
           type: 'heading',
-          level: 4,
+          level: 3,
           text: 'Corner radius limits',
         },
         {
