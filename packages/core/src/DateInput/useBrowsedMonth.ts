@@ -11,6 +11,7 @@
  *   TouchDateTimeField, so both sheets keep their browsed month in range the
  *   same way.
  */
+import {useCallback} from 'react';
 import {useDraftState} from '../hooks/useDraftState';
 import {clampIndex} from './monthGeometry';
 
@@ -29,10 +30,17 @@ export function useBrowsedMonth(
   minMonthIndex: number,
   maxMonthIndex: number,
 ): readonly [number, (index: number | null) => void] {
-  // The opening month is the draft's source. A hydrated sheet learns it after
-  // the first render, and the draft then starts again at that month.
-  const [draftMonthIndex, setMonthIndex] = useDraftState<number | null>(
-    anchoredMonthIndex,
+  // The draft has no source that changes. A hydrated sheet learns its opening
+  // month after the first render: the draft then reads that month, and the
+  // clamp below stores it in that same render. A source change would drop
+  // that render's edit.
+  const openingMonthIndex = useCallback(
+    () => anchoredMonthIndex,
+    [anchoredMonthIndex],
+  );
+  const [draftMonthIndex, setMonthIndex] = useDraftState<null, number | null>(
+    null,
+    openingMonthIndex,
   );
   const clampedMonthIndex =
     draftMonthIndex == null

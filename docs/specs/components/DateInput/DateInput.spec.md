@@ -155,8 +155,8 @@ Consumer migration instructions belong in consumer docs and release notes.
   month. DateInput's and DateTimeInput's
   sheets both call it, so the two keep their month the same way.
   The hook keeps the browsed month in Core's shared draft hook
-  (`useDraftState`), with the opening month as its source, and clamps it
-  through the draft's setter during render. `DateInput/monthGeometry.ts` holds
+  (`useDraftState`), which starts at the opening month, and clamps it through
+  the draft's setter during render. `DateInput/monthGeometry.ts` holds
   only the month arithmetic both sheets share (`clampIndex`, the month model),
   which cannot hold state.
 - `DateInput/useOwnScrollGesture.ts`, which keeps a finger that lands on a

@@ -196,6 +196,64 @@ describe('sheet date fields after hydration, across a month-end midnight', () =>
     expect(after).toContain('November 2026');
   });
 
+  async function hydrateNarrowedOpenThenWiden(
+    opener: string,
+    field: (max: string) => React.ReactElement,
+  ) {
+    process.env.TZ = 'UTC';
+    let setMax!: (max: string) => void;
+    function Host() {
+      const [max, setMaxState] = useState('2026-10-31');
+      setMax = setMaxState;
+      return field(max);
+    }
+    const container = document.createElement('div');
+    container.innerHTML = renderToString(<Host />);
+    document.body.appendChild(container);
+    let root!: ReturnType<typeof hydrateRoot>;
+    await act(async () => {
+      root = hydrateRoot(container, <Host />);
+    });
+    withLayout(() => fireEvent.click(container.querySelector(opener)!));
+    const opened = monthTitle();
+    withLayout(() => act(() => setMax('2026-12-31')));
+    const widened = monthTitle();
+    act(() => root.unmount());
+    return {opened, widened};
+  }
+
+  it('keeps the in-range month a hydrated DateInput sheet opened on, when a range that left out today widens', async () => {
+    const {opened, widened} = await hydrateNarrowedOpenThenWiden(
+      '[role="combobox"]',
+      max => (
+        <DateInput
+          label="Due"
+          presentation="bottom-sheet"
+          max={max as ISODateString}
+          onChange={() => {}}
+        />
+      ),
+    );
+    expect(opened).toContain('October 2026');
+    expect(widened).toContain('October 2026');
+  });
+
+  it('keeps the in-range month a hydrated DateTimeInput sheet opened on, when a range that left out today widens', async () => {
+    const {opened, widened} = await hydrateNarrowedOpenThenWiden(
+      'input[inputmode="none"]',
+      max => (
+        <DateTimeInput
+          label="Starts"
+          presentation="bottom-sheet"
+          max={`${max}T23:59` as ISODateTimeString}
+          onChange={() => {}}
+        />
+      ),
+    );
+    expect(opened).toContain('October 2026');
+    expect(widened).toContain('October 2026');
+  });
+
   async function openNarrowThenWiden(
     opener: string,
     field: (max: string) => React.ReactElement,
