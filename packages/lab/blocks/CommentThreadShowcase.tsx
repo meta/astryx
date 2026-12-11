@@ -40,7 +40,6 @@ export default function CommentThreadShowcase() {
       <CommentThread
         comment={thread}
         currentUser={VIEWER}
-        container="card"
         onSubmit={body =>
           setThread(current => ({
             ...current,

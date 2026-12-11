@@ -2253,23 +2253,18 @@
   "packages/lab/src/Comments/CommentActions.tsx": [
     "architecture:react-component-runtime/INV2"
   ],
-  "packages/lab/src/Comments/CommentComposer.tsx": ["AST-086", "FR6"],
   "packages/lab/src/Comments/CommentParts.tsx": [
     "FR1",
     "FR2",
     "FR2",
-    "FR3",
     "FR4",
     "FR4",
     "FR5",
     "FR6",
     "spec:AST-085",
     "spec:AST-086",
-    "spec:AST-086",
     "spec:AST-086"
   ],
-  "packages/lab/src/Comments/CommentRow.tsx": ["INV1"],
-  "packages/lab/src/Comments/Comments.tsx": ["FR2", "FR5", "spec:AST-086"],
   "packages/lab/src/Comments/CommentsContext.tsx": [
     "AST-086",
     "FR1",

@@ -60,7 +60,7 @@ import type {AnnouncePoliteness} from '@astryxdesign/core/hooks';
 import {useTranslator} from '@astryxdesign/core/i18n';
 import {useLayerDismissal} from '@astryxdesign/core/Layer';
 import {useTheme} from '@astryxdesign/core/theme';
-import type {CommentsContextValue} from './CommentsContext';
+import type {CommentsContextValue} from './CommentsScope';
 import {commentAnchorId, replyComposerId} from './utils';
 
 /** A reply or edit holding text the viewer would lose on dismissal. */
