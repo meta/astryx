@@ -23,8 +23,8 @@ on:
         description: >-
           Optional full commit SHA. Send Crowdin the translated messages that
           main changed after this commit. Pick a commit after the last Crowdin
-          export merge, so the range holds no export and Crowdin work is not
-          replaced.
+          export merge. Every message the range changed is sent again,
+          approved, and replaces a Crowdin edit made to it since.
         required: false
         type: string
 
