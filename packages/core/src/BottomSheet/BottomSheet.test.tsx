@@ -38,6 +38,7 @@ import {__focusTakeoverCallersForTest} from '../keyboard/keyboardHeight';
 import {__resetRevealsAtReportForTest} from '../keyboard/useMobileKeyboard';
 import {getKeyboardLayoutGuide} from '../keyboard/keyboardLayoutGuide';
 import {animatorFor} from '../motion/animator';
+import {keyboard as androidKeyboard} from '../motion/android/keyboard';
 
 // A press that starts and ends on the scrim: the browser targets the dialog
 // element with the pointer events and with the click.
@@ -2988,6 +2989,21 @@ describe('BottomSheet', () => {
     });
 
     describe('on Gboard\u2019s slides in Chrome on Android (spec:AST-099 FR8)', () => {
+      // One clock for event times and the reads of the guide, the ride and
+      // the animator, as in a browser. jsdom stamps events with `Date.now()`,
+      // so each slide then lasts its own time.
+      let restoreNow: (() => void) | null = null;
+      beforeEach(() => {
+        const now = vi
+          .spyOn(window.performance, 'now')
+          .mockImplementation(() => Date.now());
+        restoreNow = () => now.mockRestore();
+      });
+      afterEach(() => {
+        restoreNow?.();
+        restoreNow = null;
+      });
+
       // A Tall sheet in Chrome on Android. Its body, from top 100 to bottom
       // 800, holds 800 px of content and the room after it. So the last
       // field's reveal scrolls into the room. The body's scroll stays within
@@ -3066,6 +3082,18 @@ describe('BottomSheet', () => {
           await new Promise(resolve => setTimeout(resolve, 400));
         });
 
+      // Half of Gboard's slide down after Chrome reports it: the guide dates
+      // the hide back by the lag measured on blurs.
+      const halfwayThroughTheHide = async () =>
+        act(async () => {
+          await new Promise(resolve =>
+            setTimeout(
+              resolve,
+              androidKeyboard.hideMs / 2 - androidKeyboard.hideReportLagMs,
+            ),
+          );
+        });
+
       it('lands the body at once at the keyboard\u2019s report, and the content\u2019s ride ends with no translate left', async () => {
         const {body, content, input, report, scrollBy} = renderChromeSheet();
         act(() => input.focus());
@@ -3100,6 +3128,11 @@ describe('BottomSheet', () => {
         expect(keyboardInsetOf(body)).toBe(348);
         expect(body.scrollTop).toBe(248);
         expect(content.style.translate).toBe('0px 248px');
+
+        // Halfway through the slide, the room and the ride are still there.
+        await halfwayThroughTheHide();
+        expect(keyboardInsetOf(body)).toBe(348);
+        expect(content.style.translate).not.toBe('');
 
         await afterTheSlide();
         // At rest, in one commit, the room drops, the body's scroll goes back
@@ -3188,19 +3221,6 @@ describe('BottomSheet', () => {
       });
 
       describe('on a slow phone, whose reports of the hide come after Gboard\u2019s slide', () => {
-        // One clock for event times and the guide's own reads, as in a
-        // browser, so the guide's check after the slide runs on time.
-        let restoreNow: (() => void) | null = null;
-        beforeEach(() => {
-          const now = vi
-            .spyOn(window.performance, 'now')
-            .mockImplementation(() => Date.now());
-          restoreNow = () => now.mockRestore();
-        });
-        afterEach(() => {
-          restoreNow?.();
-          restoreNow = null;
-        });
         const wait = async (ms: number) =>
           act(async () => {
             await new Promise(resolve => setTimeout(resolve, ms));
