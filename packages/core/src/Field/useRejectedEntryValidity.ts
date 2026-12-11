@@ -514,18 +514,18 @@ export function useRejectedEntryValidity(
     [behavior],
   );
 
-  // Keeps the validity right after a render that changes it: a new value,
-  // new bounds, a disabled or busy field.
-  const validityRef = useCallback(
-    (owned: Element | null) => {
-      const control = controlNodeRef.current;
-      const member = control == null ? undefined : members.get(control);
-      if (owned != null && control != null && member != null) {
-        writeValidity(control, member, message);
-      }
-    },
-    [message],
-  );
+  // Keeps the validity right after each render: a new value, new bounds, a
+  // disabled or busy field. A commit writes the validity in its handler, and
+  // an edit in the same update can end the rejection that the commit kept.
+  // The message is then the message of the render before, so the ref is a
+  // new function at each render, and each render writes the validity.
+  const validityRef = (owned: Element | null) => {
+    const control = controlNodeRef.current;
+    const member = control == null ? undefined : members.get(control);
+    if (owned != null && control != null && member != null) {
+      writeValidity(control, member, message);
+    }
+  };
 
   const commitValidity = useCallback(
     (committed: string | null, focusTarget: EventTarget | null = null) =>

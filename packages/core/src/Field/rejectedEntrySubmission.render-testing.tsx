@@ -108,6 +108,17 @@ export function describeRejectedEntrySubmission({
       expect(control().validationMessage).toBe('');
     });
 
+    it('holds a custom error only while the field shows a rejection, after an edit in the update of a blur commit', async () => {
+      const {user} = renderForm(renderMember({label: 'First'}));
+      await user.type(control(), rejectedText);
+      act(() => {
+        fireEvent.blur(control());
+        fireEvent.change(control(), {target: {value: validText}});
+      });
+      const showsRejection = control().getAttribute('aria-invalid') === 'true';
+      expect(control().validity.customError).toBe(showsRejection);
+    });
+
     it('writes the validity in the handler of the commit, before React renders again', async () => {
       const {user} = renderForm(renderMember({label: 'First'}));
       await user.type(control(), rejectedText);
