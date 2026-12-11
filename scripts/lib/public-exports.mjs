@@ -242,7 +242,7 @@ export function readPublicExports(reader, entries) {
     if (!texts.has(file)) texts.set(file, reader.read(file));
     return texts.get(file) ?? null;
   };
-  /** @type {Map<string, {exports: Map<string, Binding>, locals: Map<string, Binding>, imports: Map<string, {from: string | null, name: string, typeOnly: boolean}>, stars: string[], named: Array<{from: string | null, source: string | null, external: boolean, name: string, exported: string, typeOnly: boolean}>, defaultExpression: ts.Expression | null}>} */
+  /** @type {Map<string, {exports: Map<string, Binding>, locals: Map<string, Binding>, imports: Map<string, {from: string | null, source: string, name: string, typeOnly: boolean}>, stars: string[], named: Array<{from: string | null, source: string | null, external: boolean, name: string, exported: string, typeOnly: boolean}>, defaultExpression: ts.Expression | null}>} */
   const modules = new Map();
   /** @type {Map<string, Map<string, Binding>>} */
   const resolved = new Map();
@@ -348,11 +348,13 @@ export function readPublicExports(reader, entries) {
         ts.isStringLiteral(statement.moduleSpecifier) &&
         statement.importClause
       ) {
-        const from = resolveSpecifier(file, statement.moduleSpecifier.text);
+        const source = statement.moduleSpecifier.text;
+        const from = resolveSpecifier(file, source);
         const bindings = statement.importClause.namedBindings;
         if (statement.importClause.name) {
           info.imports.set(statement.importClause.name.text, {
             from,
+            source,
             name: 'default',
             typeOnly: statement.importClause.isTypeOnly,
           });
@@ -360,6 +362,7 @@ export function readPublicExports(reader, entries) {
         if (bindings && ts.isNamespaceImport(bindings)) {
           info.imports.set(bindings.name.text, {
             from: null,
+            source,
             name: '*',
             typeOnly: statement.importClause.isTypeOnly,
           });
@@ -368,6 +371,7 @@ export function readPublicExports(reader, entries) {
           for (const el of bindings.elements) {
             info.imports.set(el.name.text, {
               from,
+              source,
               name: (el.propertyName ?? el.name).text,
               typeOnly: statement.importClause.isTypeOnly || el.isTypeOnly,
             });
@@ -450,6 +454,17 @@ export function readPublicExports(reader, entries) {
           binding = {space: 'type', file, local: item.name, node: null};
         } else if (!binding && imported?.from) {
           binding = exportsOf(imported.from, visiting).get(imported.name);
+        } else if (
+          !binding &&
+          imported &&
+          isPackageSpecifier(imported.source)
+        ) {
+          binding = {
+            space: 'unknown',
+            file: imported.source,
+            local: imported.name,
+            node: null,
+          };
         }
       }
       binding ??= {

@@ -209,6 +209,26 @@ describe('new public components and hooks need a docsite example', () => {
     ).toEqual([]);
   });
 
+  it('ignores the same package export imported, then exported in another entry', () => {
+    expect(
+      gapsFor(
+        {
+          'packages/core/package.json': JSON.stringify({
+            name: '@astryxdesign/core',
+            exports: {
+              '.': {source: './src/index.ts'},
+              './Extra': {source: './src/Extra/index.ts'},
+            },
+          }),
+          'packages/core/src/Extra/index.ts':
+            "import {Tile} from 'tile-kit';\nexport {Tile as Tiles};\n",
+        },
+        {},
+        TILE_BASE,
+      ),
+    ).toEqual([]);
+  });
+
   it('reads every exports entry with a source except ./internal/*', () => {
     expect(
       gapsFor(
