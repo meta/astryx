@@ -65,6 +65,7 @@ import {
   typeScaleVars,
 } from '../theme/tokens.stylex';
 import {tooltipDescriptionProps} from '../privateAttributes/tooltipDescription.stylex';
+import {hoverSurfaceProps} from '../privateAttributes/hoverSurface.stylex';
 
 /**
  * Whether `element` is a text field in any state: a text-like `<input>`, a
@@ -1185,6 +1186,9 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
               // readable: its text is announced and the pinning button
               // controls it.
               aria-hidden={describes || isHoldShown ? undefined : true}
+              // Core's press rule reads this mark, so a press on the surface
+              // paints no row or card around the trigger.
+              {...hoverSurfaceProps}
               {...stylex.props(styles.content)}>
               {children}
             </div>,

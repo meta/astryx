@@ -37,6 +37,7 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from 'react';
+import {isHoverSurface} from '../privateAttributes/hoverSurface.stylex';
 import {isSafeUrl} from '../utils/safeUrl';
 import {cancelPress} from '../utils/pressFeedback';
 import {subscribeInput} from '../utils/inputStream';
@@ -152,7 +153,22 @@ export function hasInteractiveAncestor(el: Element, rootEl: Element): boolean {
 export function pressBelongsToControl(target: Element, row: Element): boolean {
   return (
     target.closest('button, a, input, select, textarea') != null ||
-    hasInteractiveAncestor(target, row)
+    belongsToNestedPress(target, row)
+  );
+}
+
+/**
+ * Core's own press rule: what `hasInteractiveAncestor` counts, and an open
+ * Tooltip or HoverCard surface. A press on such a surface does not activate
+ * the row or card around its trigger, so that row or card paints none.
+ */
+function belongsToNestedPress(target: Element, container: Element): boolean {
+  return (
+    innermostInteractive(
+      target,
+      container,
+      element => belongsToSomethingElse(element) || isHoverSurface(element),
+    ) != null
   );
 }
 
@@ -246,7 +262,7 @@ export function cancelNestedPress(
   belongsToControl: (
     target: Element,
     container: Element,
-  ) => boolean = hasInteractiveAncestor,
+  ) => boolean = belongsToNestedPress,
 ): void {
   const target = event.target;
   // A mark that outlived its press, such as one whose release the page never
@@ -411,9 +427,10 @@ interface ClickableContainerProxyOptions extends UseClickableContainerOptions {
   ignoresPressFrom?: string;
   /**
    * Whether a press on `target` belongs to a control inside `container`, so
-   * it does not activate or paint the container. Defaults to
-   * `hasInteractiveAncestor`; a container whose record counts more elements
-   * as nested controls passes a wider test.
+   * it does not activate or paint the container. Defaults to Core's own
+   * press rule, `hasInteractiveAncestor` plus an open Tooltip or HoverCard
+   * surface; a container whose record counts more elements as nested
+   * controls passes a wider test.
    */
   belongsToControl?: (target: Element, container: Element) => boolean;
 }
@@ -452,7 +469,7 @@ export function useClickableContainerProxy({
   disabled = false,
   isPaddingTouchOnly = false,
   ignoresPressFrom,
-  belongsToControl = hasInteractiveAncestor,
+  belongsToControl = belongsToNestedPress,
 }: ClickableContainerProxyOptions): ClickableContainerProxyResult {
   // Where the press that ends in the next click started, and with which
   // pointer.

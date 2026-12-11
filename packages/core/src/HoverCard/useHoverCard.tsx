@@ -33,6 +33,7 @@ import {
   type LayerTouchTrigger,
 } from '../Layer/useTouchTrigger';
 import {layerAnimations} from '../Layer/layerAnimations.stylex';
+import {hoverSurfaceProps} from '../privateAttributes/hoverSurface.stylex';
 import {useKeyedLayerDismissal} from '../Layer/useLayerDismissal';
 import {
   colorVars,
@@ -699,6 +700,9 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
 
       return renderLayer(
         <div
+          // Core's press rule reads this mark, so a press on the card paints
+          // no row or card around the trigger.
+          {...hoverSurfaceProps}
           {...stylex.props(styles.content)}
           onMouseEnter={() => {
             // Touch synthesizes these over the card too; letting a tap inside
