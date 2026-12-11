@@ -473,7 +473,11 @@ skill `<name>`: <description> Read it with `astryx docs skills/<name>`.``,
     responses whose sections, at any depth, may hold the image block and
     `do` and `dont` lists whose items may hold an image; and with a
     `boolean` known only when the program runs, the union of the two. A
-    program that does not ask for images sees no new member. A depth read (FR14) MUST pass the option to
+    call that does not ask for images sees no new member. TypeScript reads
+    the last overload for `typeof docs`, so `ReturnType<typeof docs>` is
+    that union and `Parameters<typeof docs>` names all three arguments; a
+    program that needs the released types names `DocsResponse` and
+    `DocsOptions`, which the package exports. A depth read (FR14) MUST pass the option to
     every guide below the node it reads, so a root or nested namespace page
     carries its guides' images. No CLI option asks for images. Search MUST
     index each `alt` and `caption` as the section's text, and FR8's size
@@ -688,7 +692,7 @@ reader sees as "Unorganized".
 ### DEC-9 — An image's pixels live with the docsite, and its text travels with the doc
 
 **Reference:** `spec:AST-046/DEC-9`
-**Decider:** `josephfarina`, `<YYYY-MM-DD>`
+**Decider:** `marie-lucas`, `2026-12-10`
 
 Only the docsite shows pixels; every other reader of the CLI's docs reads text.
 So the image files sit in the docsite's own static folder, beside the blog's
@@ -707,7 +711,7 @@ and its text is neither checked nor translated with the doc.
 ### DEC-10 — A read returns an image as text unless the caller asks for it
 
 **Reference:** `spec:AST-046/DEC-10`
-**Decider:** `josephfarina`, `<YYYY-MM-DD>`
+**Decider:** `marie-lucas`, `2026-12-10`
 
 Programs that read the docs switch over the stable `ReferenceContentBlock`
 union and read a list's items as strings, and a new member or a new item shape
@@ -730,7 +734,7 @@ picture's tie to its item would rest on adjacency a renderer has to infer.
 ### DEC-11 — Every image states its text alternative, or says it has none
 
 **Reference:** `spec:AST-046/DEC-11`
-**Decider:** `josephfarina`, `<YYYY-MM-DD>`
+**Decider:** `marie-lucas`, `2026-12-10`
 
 An agent and a screen reader know a picture only by its `alt`, so a doc cannot
 load with an image that has none. An image that adds nothing beyond its
