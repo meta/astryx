@@ -29,8 +29,9 @@
  * Standard runners come with different CPU models, and a timing metric (long
  * tasks, interaction latency) can double from one model to another on the
  * same commit. So a timing metric is compared only with the runs recorded on
- * the same CPU model. With fewer than three of those in the window it has no
- * baseline: the report and the summary list it as such, so a CPU change never
+ * the same CPU model in the thirty days before this one: runners rotate across
+ * several models, so a seven-day window rarely holds three runs on one. With
+ * fewer than three of those it has no baseline: the report and the summary list it as such, so a CPU change never
  * passes silently. Count metrics are compared with every
  * recorded run in the window. Each run records its CPU model and a fixed
  * calibration score; the score is kept for reference and gates nothing.
@@ -50,6 +51,7 @@ import {pathToFileURL} from 'node:url';
 
 export const THRESHOLD = 0.1;
 export const WINDOW_DAYS = 7;
+export const TIMING_WINDOW_DAYS = 30;
 export const MIN_BASELINE_RUNS = 3;
 export const HISTORY_LIMIT = 120;
 
@@ -96,22 +98,26 @@ export function isRecordable({event, ref, repository}) {
 }
 
 /**
- * scene → metric → {median, runs} over recorded runs in the window before
- * `at`. A timing metric counts only runs recorded on `cpu`; with no `cpu`, it
- * counts none.
+ * scene → metric → {median, runs} over recorded runs before `at`: a count
+ * metric over the WINDOW_DAYS before it, a timing metric over the
+ * TIMING_WINDOW_DAYS before it and only on runs recorded on `cpu` (with no
+ * `cpu`, it counts none).
  */
 export function baselineMedians(history, at, cpu = null) {
   const end = Date.parse(at);
-  const start = end - WINDOW_DAYS * DAY_MS;
   const values = {};
   for (const run of history.runs) {
     const time = Date.parse(run.date);
-    if (!(time >= start && time < end)) continue;
+    if (!(time < end)) continue;
+    const age = end - time;
     const sameCpu = cpu != null && run.runner?.cpu === cpu;
     for (const [scene, metrics] of Object.entries(run.scenes)) {
       for (const [metric, value] of Object.entries(metrics)) {
         if (typeof value !== 'number') continue;
-        if (METRICS[metric]?.timing && !sameCpu) continue;
+        const timing = METRICS[metric]?.timing;
+        if (age > (timing ? TIMING_WINDOW_DAYS : WINDOW_DAYS) * DAY_MS)
+          continue;
+        if (timing && !sameCpu) continue;
         ((values[scene] ??= {})[metric] ??= []).push(value);
       }
     }
@@ -302,10 +308,10 @@ export function renderSummary({
       ? []
       : [
           '',
-          `${noBaseline.length} timing metric(s) have no baseline on ${cpu} (fewer than ${MIN_BASELINE_RUNS} recorded runs on it in 7 days), so they are not compared (no baseline).`,
+          `${noBaseline.length} timing metric(s) have no baseline on ${cpu} (fewer than ${MIN_BASELINE_RUNS} recorded runs on it in ${TIMING_WINDOW_DAYS} days), so they are not compared (no baseline).`,
         ]),
     '',
-    `Runner: ${cpu}${runner.calibrationMs == null ? '' : `, calibration ${runner.calibrationMs} ms`}. Timing metrics compare with runs on the same CPU model.`,
+    `Runner: ${cpu}${runner.calibrationMs == null ? '' : `, calibration ${runner.calibrationMs} ms`}. Timing metrics compare with runs on the same CPU model over ${TIMING_WINDOW_DAYS} days; count metrics with every run over ${WINDOW_DAYS} days.`,
     '',
     `| Scene | ${Object.values(METRICS)
       .map(m => m.label)
@@ -321,7 +327,7 @@ export function renderSummary({
       const mark = confirmed.has(key) ? ' ⚠️' : first.has(key) ? ' ⏳' : '';
       if (missing.has(key)) return `${format(metric, value)} (no baseline)`;
       return base && base.runs >= MIN_BASELINE_RUNS
-        ? `${format(metric, value)} (7d ${format(metric, base.median)})${mark}`
+        ? `${format(metric, value)} (${METRICS[metric].timing ? TIMING_WINDOW_DAYS : WINDOW_DAYS}d ${format(metric, base.median)})${mark}`
         : format(metric, value);
     });
     lines.push(`| ${scene} | ${cells.join(' | ')} |`);

@@ -484,8 +484,9 @@ they are separately named.
   nightly or dispatched run on `main` is compared with the median of `main`'s
   recorded runs in the seven days before it, as follows: each run records its
   CPU model and a calibration score; a timing metric (mount long tasks,
-  interaction latency) is compared only with those runs recorded on the same
-  CPU model, and with fewer than three of them, that metric has no baseline,
+  interaction latency) is compared instead with the runs recorded on the same
+  CPU model in the thirty days before it, and with fewer than three of them,
+  that metric has no baseline,
   informational and never a pass; a calibration-normalized comparison may be
   shown beside it but gates nothing; count metrics are compared with all of
   them. A metric more than 10% worse, and
