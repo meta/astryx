@@ -1829,6 +1829,117 @@ describe('HoverCard', () => {
       });
     });
 
+    describe('after a tap leaves the trigger under the finger', () => {
+      const nextTask = async () =>
+        new Promise(resolve => setTimeout(resolve, 0));
+      const windows: {
+        name: string;
+        opens: boolean;
+        act: (trigger: HTMLElement, pill: HTMLElement) => Promise<void>;
+      }[] = [
+        {
+          name: "the tap's own compatibility focus",
+          opens: false,
+          act: async trigger => {
+            fireEvent.focusIn(trigger);
+          },
+        },
+        {
+          name: "focus that script moves after the tap's click",
+          opens: true,
+          act: async trigger => {
+            fireEvent.click(trigger);
+            await nextTask();
+            fireEvent.focusIn(trigger);
+          },
+        },
+        {
+          name: 'focus that script moves later, when no click came',
+          opens: true,
+          act: async trigger => {
+            await new Promise(resolve => setTimeout(resolve, 1100));
+            fireEvent.focusIn(trigger);
+          },
+        },
+        {
+          name: 'focus that the next tap moves in its pointerdown',
+          opens: true,
+          act: async (trigger, pill) => {
+            fireEvent.pointerDown(pill, {pointerType: 'touch'});
+            fireEvent.focusIn(trigger);
+          },
+        },
+        {
+          name: 'focus that the next tap moves in its pointerup',
+          opens: true,
+          act: async (trigger, pill) => {
+            fireEvent.pointerDown(pill, {pointerType: 'touch'});
+            fireEvent.pointerUp(pill, {pointerType: 'touch'});
+            fireEvent.focusIn(trigger);
+          },
+        },
+        {
+          name: 'keyboard focus after a Tab',
+          opens: true,
+          act: async trigger => {
+            fireEvent.keyDown(document.body, {key: 'Tab'});
+            fireEvent.focusIn(trigger);
+          },
+        },
+        {
+          name: 'focus that script moves after a scroll',
+          opens: true,
+          act: async (trigger, pill) => {
+            fireEvent.pointerDown(pill, {pointerType: 'touch'});
+            fireEvent.pointerCancel(pill, {pointerType: 'touch'});
+            fireEvent.focusIn(trigger);
+          },
+        },
+        {
+          name: 'a mouse that hovers the trigger',
+          opens: true,
+          act: async trigger => {
+            fireEvent.mouseLeave(trigger);
+            fireEvent.pointerOver(trigger, {pointerType: 'mouse'});
+            fireEvent.mouseEnter(trigger);
+          },
+        },
+      ];
+
+      it.each(windows)('$name opens the card: $opens', async ({opens, act}) => {
+        const onOpenChange = vi.fn();
+        render(
+          <>
+            <HoverCard
+              content={<span>Card content</span>}
+              onOpenChange={onOpenChange}
+              touchTrigger="none"
+              delay={0}>
+              Ruby Cheung
+            </HoverCard>
+            <button type="button">Composer pill</button>
+          </>,
+        );
+        const pill = screen.getByRole('button', {name: 'Composer pill'});
+        const trigger = screen.getByText('Ruby Cheung');
+        fireEvent.pointerOver(pill, {pointerType: 'touch'});
+        fireEvent.pointerDown(pill, {pointerType: 'touch'});
+        fireEvent.pointerUp(pill, {pointerType: 'touch'});
+        fireEvent.mouseOver(trigger);
+        fireEvent.mouseEnter(trigger);
+
+        await act(trigger, pill);
+        if (opens) {
+          await waitFor(() => {
+            expect(onOpenChange).toHaveBeenCalledWith(true);
+          });
+        } else {
+          await new Promise(resolve => setTimeout(resolve, 50));
+          expect(onOpenChange).not.toHaveBeenCalled();
+        }
+      });
+    });
+
     it('opens on keyboard focus after a tap elsewhere left the trigger under the finger', async () => {
       const onOpenChange = vi.fn();
       render(

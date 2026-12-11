@@ -375,6 +375,13 @@ function lastPointerTypeAt(trigger: Element | null): string | null {
 function ignorePointer(): void {}
 
 /**
+ * How long a finger's arrival lasts when no click ends its tap. iOS WebKit
+ * can wait for page changes after a tap's compatibility mouseover before it
+ * sends the rest of the tap's mouse events.
+ */
+const FINGER_ARRIVAL_MS = 1000;
+
+/**
  * Whether the trigger's device has no pointer that can hover, as on a phone:
  * every mouse event there is a tap's compatibility event.
  */
@@ -513,14 +520,36 @@ export function useTouchTriggerInternal(
   useEffect(() => disarmOutsideDismiss, [disarmOutsideDismiss]);
 
   // A finger's compatibility arrival on a trigger that saw no pointer of its
-  // own: a tap moved the trigger under the finger. A later pointer press, the
-  // trigger's own pointer, its mouse departure and a key press end it.
+  // own: a tap moved the trigger under the finger. It lasts while that tap's
+  // compatibility events run: until one task after the tap's click, or for
+  // FINGER_ARRIVAL_MS when no click comes. A pointercancel, a later pointer
+  // press, the trigger's own pointer, its mouse departure and a key press end
+  // it sooner.
   const isFingerArrivalRef = useRef(false);
+  const fingerArrivalTimerRef = useRef<{view: Window; id: number} | null>(null);
+  const endFingerArrival = useCallback(() => {
+    isFingerArrivalRef.current = false;
+    const timer = fingerArrivalTimerRef.current;
+    fingerArrivalTimerRef.current = null;
+    timer?.view.clearTimeout(timer.id);
+  }, []);
+  const endFingerArrivalAfter = useCallback(
+    (view: Window, ms: number) => {
+      const timer = fingerArrivalTimerRef.current;
+      timer?.view.clearTimeout(timer.id);
+      fingerArrivalTimerRef.current = {
+        view,
+        id: view.setTimeout(endFingerArrival, ms),
+      };
+    },
+    [endFingerArrival],
+  );
 
   // While a hover trigger is attached, the shared input stream hears
   // `pointerover` and `pointerdown` in the trigger's window. So it knows the
-  // last pointer's type. A `pointerdown` and a `keydown` end a finger's
-  // arrival. A trigger that moves to another window subscribes there.
+  // last pointer's type. The stream also hears what ends a finger's arrival:
+  // a `pointerdown`, a `pointercancel`, a `keydown` and the tap's `click`. A
+  // trigger that moves to another window subscribes there.
   const pointerStreamRef = useRef<{
     view: Window;
     release: () => void;
@@ -534,17 +563,25 @@ export function useTouchTriggerInternal(
     }
     held?.release();
     pointerStreamRef.current = null;
-    isFingerArrivalRef.current = false;
+    endFingerArrival();
     if (view == null) {
       return;
     }
     const releaseOver = subscribeInput(view, 'pointerover', ignorePointer);
-    const releaseDown = subscribeInput(view, 'pointerdown', () => {
-      isFingerArrivalRef.current = false;
-    });
+    const releaseDown = subscribeInput(view, 'pointerdown', endFingerArrival);
+    const releaseCancel = subscribeInput(
+      view,
+      'pointercancel',
+      endFingerArrival,
+    );
     const releaseKey = subscribeInput(view, 'keydown', event => {
       if (!event.metaKey && !event.altKey && !event.ctrlKey) {
-        isFingerArrivalRef.current = false;
+        endFingerArrival();
+      }
+    });
+    const releaseClick = subscribeInput(view, 'click', () => {
+      if (isFingerArrivalRef.current) {
+        endFingerArrivalAfter(view, 0);
       }
     });
     pointerStreamRef.current = {
@@ -552,16 +589,18 @@ export function useTouchTriggerInternal(
       release: () => {
         releaseOver();
         releaseDown();
+        releaseCancel();
         releaseKey();
+        releaseClick();
       },
     };
-  }, [triggerRef]);
+  }, [triggerRef, endFingerArrival, endFingerArrivalAfter]);
 
   // Focus a finger press gave the trigger. For the trigger's own finger, no
-  // navigation key since. A finger's arrival decides on its own, because the
-  // modality store can miss the press of a tap that mounted the trigger. Any
-  // key without Ctrl, Alt or Meta ends that arrival. A focus that script
-  // moves after a tap elsewhere is not one.
+  // navigation key since. A finger's arrival decides on its own while it
+  // lasts, because the modality store can miss the press of a tap that
+  // mounted the trigger. A focus that script moves after a tap elsewhere is
+  // not one.
   const isTouchInteraction = useCallback(
     () =>
       isFingerArrivalRef.current ||
@@ -585,22 +624,29 @@ export function useTouchTriggerInternal(
 
   const handleMouseArrival = useCallback(() => {
     const isFinger = isTouchHover();
-    isFingerArrivalRef.current = isFinger && !isTouchPointerRef.current;
+    const view = windowOf(triggerRef.current);
+    if (isFinger && !isTouchPointerRef.current && view != null) {
+      isFingerArrivalRef.current = true;
+      endFingerArrivalAfter(view, FINGER_ARRIVAL_MS);
+    } else {
+      endFingerArrival();
+    }
     return isFinger;
-  }, [isTouchHover]);
+  }, [isTouchHover, triggerRef, endFingerArrival, endFingerArrivalAfter]);
 
-  const handleMouseDeparture = useCallback(() => {
-    isFingerArrivalRef.current = false;
-  }, []);
+  const handleMouseDeparture = endFingerArrival;
 
-  const handlePointerEnter = useCallback((event: PointerEvent) => {
-    // Only a finger is hoverless on arrival. A pen in detection range hovers
-    // like a mouse, and treating its arrival as touch would bail out of the
-    // hover path and leave a stylus user with no tooltip at all. A pen that
-    // presses is a tap, and `handlePointerDown` still reads it as one.
-    isTouchPointerRef.current = event.pointerType === 'touch';
-    isFingerArrivalRef.current = false;
-  }, []);
+  const handlePointerEnter = useCallback(
+    (event: PointerEvent) => {
+      // Only a finger is hoverless on arrival. A pen in detection range hovers
+      // like a mouse, and treating its arrival as touch would bail out of the
+      // hover path and leave a stylus user with no tooltip at all. A pen that
+      // presses is a tap, and `handlePointerDown` still reads it as one.
+      isTouchPointerRef.current = event.pointerType === 'touch';
+      endFingerArrival();
+    },
+    [endFingerArrival],
+  );
 
   // A tap's `click` runs this after a commit. It reads that commit's props
   // through `answerTapRef`.
@@ -654,7 +700,7 @@ export function useTouchTriggerInternal(
     (event: PointerEvent): boolean => {
       const isTouch = TOUCH_POINTER_TYPES.has(event.pointerType);
       isTouchPointerRef.current = isTouch;
-      isFingerArrivalRef.current = false;
+      endFingerArrival();
       if (!isTouch || isControlled) {
         tapRecognizer.forget();
         return false;
@@ -668,7 +714,7 @@ export function useTouchTriggerInternal(
       );
       return true;
     },
-    [isControlled, triggerRef, tapRecognizer, answerTapRef],
+    [isControlled, triggerRef, tapRecognizer, answerTapRef, endFingerArrival],
   );
 
   // A layer closed by any other path (Escape, a consumer, the browser) leaves
