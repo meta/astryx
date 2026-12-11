@@ -43,8 +43,11 @@ import {
   resolveBuiltPath,
 } from './_adapter.mjs';
 import {formatCliCommand} from '../../foundation/env/package-manager.mjs';
-import {splitSelectors} from '../../foundation/render/css-cut.mjs';
-import {babelParse as parseModule} from '../../foundation/runtime/lazy-dependencies.mjs';
+import {
+  babelParse as parseModule,
+  postcss,
+  selectorParser,
+} from '../../foundation/runtime/lazy-dependencies.mjs';
 import {compareText} from '../../foundation/text/compare-text.mjs';
 import * as path from 'node:path';
 
@@ -776,11 +779,11 @@ export function scanBuilt(target, packages, {fileLimit} = {}) {
           scan.lightDarkStyles.push(rel);
         }
         if (lowered) scan.loweredStyles.push(rel);
-        const schemeText = schemeScanText(styles, ext);
-        if (declaresRootLightDarkScheme(schemeText)) {
+        const rootRules = rootRuleDeclarations(schemeScanText(styles, ext));
+        if (declaresRootLightDarkScheme(rootRules)) {
           scan.declaresLightDarkScheme = true;
         }
-        if (declaresRootLightningToggles(schemeText)) {
+        if (declaresRootLightningToggles(rootRules)) {
           scan.declaresLightningToggles = true;
         }
       }
@@ -955,56 +958,11 @@ function coreStylesCheck(scan, target, cwd, sourceBuild) {
   };
 }
 
-const ROOT_QUALIFIER = String.raw`(?:\[[^\]]*\]|[.#][\w-]+|:[A-Za-z][\w-]*(?:\((?:[^()]|\([^()]*\))*\))?)`;
-const ROOT_SELECTOR = new RegExp(`^(?:html|:root)(?:${ROOT_QUALIFIER})*$`, 'i');
-const ROOT_REST = new RegExp(`^(?:${ROOT_QUALIFIER})*$`, 'i');
-
-/**
- * Whether one selector branch targets the root: `html` or `:root` bare or
- * qualified (`html.app`, `html:root`, `:root:dir(ltr)`), or one root branch
- * of a leading `:where()`/`:is()` list (`:where(html, body)`), with only
- * qualifiers after it.
- * @param {string} branch one comma-separated selector branch
- * @returns {boolean}
- */
-function isRootSelectorBranch(branch) {
-  const selector = branch.trim();
-  const wrapper = /^:(?:where|is)\(/i.exec(selector);
-  if (wrapper) {
-    let depth = 0;
-    let end = -1;
-    for (
-      let index = wrapper[0].length - 1;
-      index < selector.length;
-      index += 1
-    ) {
-      if (selector[index] === '\\') {
-        index += 1;
-      } else if (selector[index] === '(') {
-        depth += 1;
-      } else if (selector[index] === ')') {
-        depth -= 1;
-        if (depth === 0) {
-          end = index;
-          break;
-        }
-      }
-    }
-    if (end < 0) return false;
-    if (!ROOT_REST.test(selector.slice(end + 1))) return false;
-    return splitSelectors(selector.slice(wrapper[0].length, end)).some(
-      argument => isRootSelectorBranch(argument),
-    );
-  }
-  return ROOT_SELECTOR.test(selector);
-}
-
 /**
  * The text a root scheme declaration can live in: a page's `<style>`
- * contents for built pages (an inline `style` attribute is outside it),
- * minus statement at-rules in either source (`@layer`, `@charset`,
- * `@import`), whose preludes would otherwise be read as the next rule's
- * selector.
+ * contents for built pages (an inline `style` attribute is outside it), or
+ * a stylesheet as written. Statement at-rules need no stripping: the parse
+ * in `rootRuleDeclarations` reads them as statements, `data:` URLs included.
  * @param {string} styles comment-stripped text of one built file
  * @param {string} ext lowercased extension of the file
  * @returns {string}
@@ -1013,57 +971,151 @@ function schemeScanText(styles, ext) {
   if (ext === '.html' || ext === '.htm') {
     return [...styles.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)]
       .map(match => match[1])
-      .join('\n')
-      .replace(/@[\w-]+[^;{}]*;/g, '');
+      .join('\n');
   }
-  return styles.replace(/@[\w-]+[^;{}]*;/g, '');
+  return styles;
 }
 
 /**
- * Whether a rule targets the root for a declaration on `html`
- * or `:root` — bare, as a root branch of a `:where()` or `:is()` list, or with a qualifier such
- * as `:not([data-theme])`, the forms the reset stylesheet uses. A scoped
- * declaration (Core's styles carry one for nested system themes) defines no
- * root toggles and does not count.
- * @param {string} text stylesheet or `<style>` text to scan
- * @returns {string[]} bodies of the rules that target the root
- */
-function rootRuleBodies(text) {
-  const rule = /([^{}]+)\{([^{}]*)\}/g;
-  const bodies = [];
-  let match;
-  while ((match = rule.exec(text)) !== null) {
-    if (splitSelectors(match[1]).some(branch => isRootSelectorBranch(branch))) {
-      bodies.push(match[2]);
-    }
-  }
-  return bodies;
-}
-
-/**
- * Whether the text declares `color-scheme: light dark` on `html` or `:root`.
- * @param {string} text stylesheet or `<style>` text to scan
+ * Whether one parsed selector branch is a single compound whose subject is
+ * the root: `html` or `:root`, bare or qualified (`html:root`, `*:root`,
+ * `html[data-theme]`), or a `:where()`/`:is()` list holding such a branch.
+ * A branch with a combinator targets an element below the root.
+ * @param {any} branch one branch of a parsed selector list
  * @returns {boolean}
  */
-function declaresRootLightDarkScheme(text) {
-  const declaration = /color-scheme\s*:\s*(?:light\s+dark|dark\s+light)\b/i;
-  return rootRuleBodies(text).some(body => declaration.test(body));
+function isRootBranch(branch) {
+  const nodes = branch.nodes.filter(node => node.type !== 'comment');
+  if (nodes.some(node => node.type === 'combinator')) return false;
+  let subject = nodes[0];
+  if (subject?.type === 'universal') subject = nodes[1];
+  if (!subject) return false;
+  if (subject.type === 'tag') return subject.value.toLowerCase() === 'html';
+  if (subject.type !== 'pseudo') return false;
+  const name = subject.value.toLowerCase();
+  if (name === ':root') return true;
+  if ((name === ':where' || name === ':is') && subject.nodes) {
+    return subject.nodes.some(argument => isRootBranch(argument));
+  }
+  return false;
+}
+
+/**
+ * Whether a rule's selector targets the root on any branch of its list.
+ * @param {string} selector the rule's selector text
+ * @returns {boolean}
+ */
+function isRootSelector(selector) {
+  let parsed;
+  try {
+    parsed = selectorParser()().astSync(selector);
+  } catch {
+    return false;
+  }
+  return parsed.nodes.some(branch => isRootBranch(branch));
+}
+
+/**
+ * Declarations that belong to a container itself: its own declarations,
+ * those under nested at-rules (`@media`, `@layer`), and those under nested
+ * `&` rules, which restate the container's selector. A nested rule without
+ * `&` targets a descendant, so its declarations are left out.
+ * @param {any} container a parsed rule or at-rule
+ * @param {any[]} into declarations collected so far
+ * @returns {void}
+ */
+function ownDeclarations(container, into) {
+  for (const node of container.nodes ?? []) {
+    if (node.type === 'decl') {
+      into.push(node);
+    } else if (node.type === 'atrule') {
+      ownDeclarations(node, into);
+    } else if (node.type === 'rule' && node.selector.trim().startsWith('&')) {
+      ownDeclarations(node, into);
+    }
+  }
+}
+
+/**
+ * Declarations of every rule that targets the root (`html` or `:root`, in
+ * any qualified or listed form), one list per rule. Parsing keeps a nested
+ * rule or an `@import` statement from hiding a declaration, and only a
+ * declaration whose property is exactly `color-scheme` can declare the
+ * pair. A scoped declaration (Core's styles carry one for nested system
+ * themes) targets no root rule and defines no root toggles.
+ * @param {string} text stylesheet or `<style>` text to scan
+ * @returns {any[][]}
+ */
+function rootRuleDeclarations(text) {
+  if (!/color-scheme/i.test(text)) return [];
+  let stylesheet;
+  try {
+    stylesheet = postcss().parse(text);
+  } catch {
+    return [];
+  }
+  /** @type {any[][]} */
+  const rules = [];
+  stylesheet.walkRules(rule => {
+    /** @type {any[]} */
+    const declarations = [];
+    ownDeclarations(rule, declarations);
+    if (
+      declarations.some(
+        declaration => declaration.prop.toLowerCase() === 'color-scheme',
+      ) &&
+      isRootSelector(rule.selector)
+    ) {
+      rules.push(declarations);
+    }
+  });
+  return rules;
+}
+
+/**
+ * Whether a declaration value names both schemes of the pair.
+ * @param {string} value
+ * @returns {boolean}
+ */
+function isLightDarkPair(value) {
+  const tokens = value
+    .toLowerCase()
+    .split(/[\s,]+/)
+    .filter(Boolean);
+  return tokens.includes('light') && tokens.includes('dark');
+}
+
+/**
+ * Whether any of the root rules declares `color-scheme: light dark`.
+ * @param {any[][]} rules declarations per root rule, from rootRuleDeclarations
+ * @returns {boolean}
+ */
+function declaresRootLightDarkScheme(rules) {
+  return rules.some(declarations =>
+    declarations.some(
+      declaration =>
+        declaration.prop.toLowerCase() === 'color-scheme' &&
+        isLightDarkPair(declaration.value),
+    ),
+  );
 }
 
 /**
  * Whether a single root rule both declares `color-scheme: light dark` and
  * sets `--lightningcss-light`, the toggle a bundler emits for lowered
  * `light-dark()` values in the rule it lowers.
- * @param {string} text stylesheet or `<style>` text to scan
+ * @param {any[][]} rules declarations per root rule, from rootRuleDeclarations
  * @returns {boolean}
  */
-function declaresRootLightningToggles(text) {
-  const declaration = /color-scheme\s*:\s*(?:light\s+dark|dark\s+light)\b/i;
-  return rootRuleBodies(text).some(
-    body => declaration.test(body) && /--lightningcss-light\s*:/.test(body),
+function declaresRootLightningToggles(rules) {
+  return rules.some(
+    declarations =>
+      declaresRootLightDarkScheme([declarations]) &&
+      declarations.some(
+        declaration => declaration.prop === '--lightningcss-light',
+      ),
   );
 }
-
 /**
  * Whether built output that uses `light-dark()` also declares the scheme it
  * follows on the root. A bundler that lowers `light-dark()` for older targets

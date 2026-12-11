@@ -412,6 +412,60 @@ describe('built-color-scheme', () => {
     });
     expect(check('dist').scheme?.status).toBe('pass');
   });
+
+  it('passes on a root rule that holds a nested rule', () => {
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS +
+        CORE_CSS +
+        'html{color-scheme:light dark;&:not(.x){color:red}}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS +
+        CORE_CSS +
+        '@import url("data:text/css;base64,YSB7fQ==");:root{color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+  });
+
+  it('warns when only a custom property ends in color-scheme', () => {
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS + CORE_CSS + ':root{--app-color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('warn');
+  });
+
+  it('passes on further qualified root selector forms', () => {
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS +
+        CORE_CSS +
+        'html:not(:where(:has(.x))){color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS +
+        CORE_CSS +
+        'html:-webkit-full-screen{color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS +
+        CORE_CSS +
+        'html[data-x="a]b"]{color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS + CORE_CSS + '*:root{color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+  });
 });
 
 describe('built-astryx-purity', () => {
