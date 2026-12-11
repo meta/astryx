@@ -499,6 +499,10 @@
     "defaultMessage": "Dữ liệu {label}",
     "description": "Screen-reader-only caption for the small-data table that mirrors a Chart. `{label}` is the Chart's resolved accessible name."
   },
+  "@astryx.chart.noData": {
+    "defaultMessage": "Không có dữ liệu",
+    "description": "Text shown in a Chart's tooltip and read in its screen-reader data table in place of a value that is missing from the data. Short phrase meaning no value was recorded for this point; not a zero."
+  },
   "@astryx.chartLegend.label": {
     "defaultMessage": "Chú giải biểu đồ",
     "description": "Screen-reader-only accessible name for the list of series labels and swatches rendered by ChartLegend."
@@ -671,13 +675,17 @@
     "defaultMessage": "Đã hủy sắp xếp lại, quay về vị trí {position, number} trên {total, number}",
     "description": "Screen-reader announcement when a reorder in a List is cancelled and the row returns to where it was. `{position}` is that 1-based place, `{total}` the number of rows."
   },
+  "@astryx.listInput.defaultItemName": {
+    "defaultMessage": "mục",
+    "description": "The noun for one record in a lab ListInput when the app gives no noun of its own. The other ListInput messages put it in their `{itemName}` placeholder, as in \"Add item\" and \"Remove item 2\". Give the form of the noun that fits there."
+  },
   "@astryx.listInput.emptyTitle": {
-    "defaultMessage": "Chưa có {itemName} nào",
-    "description": "EmptyState title shown inside a lab ListInput when its collection has no records. `{itemName}` is the consumer's singular noun for one record (e.g. \"guest\"); the source appends a literal \"s\" to pluralize it, which only works for regular English plurals. If your language cannot pluralize an interpolated noun this way, rephrase around `{itemName}` instead (e.g. \"No {itemName} added yet\")."
+    "defaultMessage": "Chưa có {itemName} nào được thêm",
+    "description": "EmptyState title shown inside a lab ListInput when its collection has no records. `{itemName}` is the singular noun for one record, from the app or the catalog (e.g. \"guest\" or \"email address\"). The noun can be any word, so the message uses it as given, with no plural ending or article. Write your translation so that it also needs none (e.g. \"No guest added yet\")."
   },
   "@astryx.listInput.emptyDescription": {
-    "defaultMessage": "Thêm {itemName} để bắt đầu.",
-    "description": "EmptyState supporting text shown inside a lab ListInput when its collection has no records. `{itemName}` is the consumer's singular noun for one record (e.g. \"guest\")."
+    "defaultMessage": "Mỗi {itemName} bạn thêm sẽ xuất hiện ở đây.",
+    "description": "EmptyState supporting text shown inside a lab ListInput when its collection has no records, above the button that adds one. `{itemName}` is the singular noun for one record, from the app or the catalog (e.g. \"guest\" or \"email address\"). Use it as given, with no plural ending or article (e.g. \"Each guest you add appears here.\")."
   },
   "@astryx.listInput.addItem": {
     "defaultMessage": "Thêm {itemName}",
@@ -1017,7 +1025,7 @@
   },
   "@astryx.sideNav.heading.openMenu": {
     "defaultMessage": "{heading}, Mở menu",
-    "description": "Screen-reader-only label on the `⋯` overflow-menu button embedded in a SideNav section heading. Same string as `topNav.heading.openMenu` — translations may share."
+    "description": "Accessible name of the chevron menu button in SideNavHeading. `{heading}` is the visible product or workspace name and must be included unchanged."
   },
   "@astryx.slider.minimumThumb": {
     "defaultMessage": "Giá trị tối thiểu",
@@ -1161,7 +1169,7 @@
   },
   "@astryx.topNav.heading.openMenu": {
     "defaultMessage": "{hasHeading, select, true {{heading}, } other {}}Mở menu",
-    "description": "Screen-reader-only label on the `⋯` overflow button in a TopNav section heading. Kept separate from `sideNav.heading.openMenu` so translations may diverge."
+    "description": "Accessible name of the chevron menu button in TopNavHeading. When `hasHeading` is `true`, include the visible product or workspace name `{heading}` unchanged; otherwise use the generic menu action without a separator."
   },
   "@astryx.topNav.landmarkLabel": {
     "defaultMessage": "Điều hướng trên cùng",
@@ -1177,7 +1185,7 @@
   },
   "@astryx.typeahead.loading": {
     "defaultMessage": "Đang tải",
-    "description": "Screen-reader-only name for a spinner shown inside a Typeahead dropdown while suggestions are being fetched. Present-progressive form."
+    "description": "Screen-reader-only name for the spinner a Typeahead, Tokenizer or directly used BaseTypeahead shows while suggestions are being fetched; also announced once through the shared announcement channel when each search starts. Present-progressive form."
   },
   "@astryx.typeahead.searchResults": {
     "defaultMessage": "Kết quả tìm kiếm",
@@ -1257,7 +1265,7 @@
   },
   "@astryx.dateInput.invalidDate": {
     "defaultMessage": "Ngày không hợp lệ",
-    "description": "Screen-reader-only live-region alert in DateInput / DateTimeInput when the typed date cannot be parsed. The field silently reverts on blur, so this is the only rejection feedback a screen-reader user gets."
+    "description": "Error in DateInput / DateTimeInput, shown below the field and announced, when Enter or blur keeps typed text that cannot be read as a date. Text the field cannot finish, such as a one-digit year, shows it too."
   },
   "@astryx.dateInput.nonexistentDate": {
     "defaultMessage": "{named, select, yes {Nhập một ngày có thật ({calendar})} other {Nhập một ngày có thật}}",
@@ -1301,11 +1309,11 @@
   },
   "@astryx.dateTimeInput.timeHint12h": {
     "defaultMessage": "ví dụ: 2:30 CH",
-    "description": "Placeholder hint shown in the DateTimeInput time field when focused and empty with 12-hour format. Gives an example of expected input format."
+    "description": "Placeholder hint shown in the TimeInput and DateTimeInput time fields when focused and empty with 12-hour format. Gives an example of expected input format; write the example time as your locale writes 12-hour time."
   },
   "@astryx.dateTimeInput.timeHint24h": {
     "defaultMessage": "ví dụ: 14:30",
-    "description": "Placeholder hint shown in the DateTimeInput time field when focused and empty with 24-hour format. Gives an example of expected input format."
+    "description": "Placeholder hint shown in the TimeInput and DateTimeInput time fields when focused and empty with 24-hour format. Gives an example of expected input format; write the example time as your locale writes 24-hour time."
   },
   "@astryx.dateTimeInput.timeSuffix": {
     "defaultMessage": "Giờ {label}",
@@ -1330,6 +1338,10 @@
   "@astryx.dateRangeInput.rangeValue": {
     "defaultMessage": "{start} – {end}",
     "description": "The selected range on the date range field trigger. `{start}` and `{end}` are already formatted dates. Example: `Mar 1 – Mar 10`."
+  },
+  "@astryx.dateRangeInput.apply": {
+    "defaultMessage": "Áp dụng",
+    "description": "Full-width primary button pinned at the bottom of the mobile date range picker. It saves the chosen start and end dates and closes the picker; until it is pressed, the field keeps its earlier dates. Imperative verb."
   },
   "@astryx.dateTimeInput.placeholder": {
     "defaultMessage": "Chọn ngày",
@@ -1419,6 +1431,18 @@
     "defaultMessage": "Đã xóa các bộ lọc có thể chỉnh sửa",
     "description": "Screen-reader announcement after a PowerSearch field's Clear all removes the filters the user can edit and keeps its read-only filters. Used instead of @astryx.powersearch.allFiltersRemoved while a read-only filter remains."
   },
+  "@astryx.powersearch.valueOnlyMatch.text": {
+    "defaultMessage": "{field} {operator} \"{value}\"",
+    "description": "A typeahead suggestion for text typed with no field name before it: the complete filter that searches a text field for the typed text (for example 'Title contains \"partner\"'). field is the field label, operator the operator label, value the typed text, shown in quotation marks. Translators may reorder the parts."
+  },
+  "@astryx.powersearch.valueOnlyMatch.value": {
+    "defaultMessage": "{field} {operator} {value}",
+    "description": "A typeahead suggestion for text typed with no field name before it: a complete filter for one value that matches the text (for example \"Genre is Fiction\" or \"Owner is Jane Doe\"). field is the field label, operator the operator label, value the matching value's label. Translators may reorder the parts."
+  },
+  "@astryx.powersearch.valueOnlyMatch.more": {
+    "defaultMessage": "Thêm {field} khớp với ''{text}''",
+    "description": "The last typeahead suggestion of a field that has more matches for the typed text than the list shows; choosing it opens that field's value editor on the text (for example \"More Owner matching 'jane'\"). field is the field label, text the typed text. In ICU syntax two apostrophes write one apostrophe."
+  },
   "@astryx.resizable.collapsed": {
     "defaultMessage": "Đã thu gọn",
     "description": "aria-valuetext for the Resizable drag handle (role=separator) while its panel is collapsed to zero size. Replaces the numeric value announcement, since the numeric value is clamped to the minimum while collapsed. Adjective describing the panel state, not a verb/command."
@@ -1453,7 +1477,7 @@
   },
   "@astryx.timeInput.invalidTime": {
     "defaultMessage": "Giờ không hợp lệ",
-    "description": "Screen-reader-only live-region alert in TimeInput / DateTimeInput when the typed time cannot be parsed. \"Time\" = clock time (HH:MM). The field silently reverts on blur, so this is the only rejection feedback a screen-reader user gets."
+    "description": "Error message in TimeInput / DateTimeInput for a typed time that cannot be parsed or is outside the allowed range, shown below the field and announced to screen readers. \"Time\" = clock time (HH:MM). The typed text stays in the field so the person can correct it."
   },
   "@astryx.timeInput.openPicker": {
     "defaultMessage": "Mở {label}",
@@ -1481,7 +1505,7 @@
   },
   "@astryx.spinner.loading": {
     "defaultMessage": "Đang tải",
-    "description": "Screen-reader-only default name for a standalone Spinner's role=\"status\" element, used when the consumer supplies neither `aria-label` nor a visible string label. Present-progressive form. Kept separate from `button.loading` and `typeahead.loading` — translations may diverge."
+    "description": "Screen-reader-only default name for a standalone Spinner's role=\"status\" element, used when the consumer supplies neither `aria-label` nor a visible string label; also announced once when a busy input or selector starts loading, in place of its decorative Spinner. Present-progressive form. Kept separate from `button.loading` and `typeahead.loading` — translations may diverge."
   },
   "@astryx.scrollRegion.label": {
     "defaultMessage": "Nội dung",
@@ -2169,11 +2193,11 @@
   },
   "@astryx.transferList.selectedLabel": {
     "defaultMessage": "Đã chọn",
-    "description": "Default heading above the right-hand panel of a lab TransferList, which holds the options the user has chosen. Consumers usually override this with a domain noun (e.g. \"Shown columns\")."
+    "description": "Default heading above the first panel of a TransferList (at the inline start), which holds the options the user has chosen. Consumers usually override this with a domain noun (e.g. \"Shown columns\")."
   },
   "@astryx.transferList.availableLabel": {
     "defaultMessage": "Có sẵn",
-    "description": "Default heading above the left-hand panel of a lab TransferList, which holds the options not yet chosen. Consumers usually override this with a domain noun (e.g. \"Hidden columns\")."
+    "description": "Default heading above the second panel of a TransferList, which holds the options not yet chosen. Consumers usually override this with a domain noun (e.g. \"Hidden columns\")."
   },
   "@astryx.transferList.ungroupedLabel": {
     "defaultMessage": "Khác",
@@ -2181,107 +2205,107 @@
   },
   "@astryx.transferList.searchPlaceholder": {
     "defaultMessage": "Tìm kiếm…",
-    "description": "Placeholder in the single search field that filters both panels of a lab TransferList. Same English as `selector.searchPlaceholder` but a separate key so it can be phrased for two lists."
+    "description": "Placeholder in the single search field that filters both panels of a TransferList. Same English as `selector.searchPlaceholder` but a separate key so it can be phrased for two lists."
   },
   "@astryx.transferList.searchLabel": {
     "defaultMessage": "Tìm kiếm {label}",
-    "description": "Screen-reader-only label on the search field of a lab TransferList, naming what is being searched. `{label}` is the component's own label (e.g. \"Search Table columns\")."
+    "description": "Screen-reader-only label on the search field of a TransferList, naming what is being searched. `{label}` is the component's own label (e.g. \"Search Table columns\")."
   },
   "@astryx.transferList.selectedEmpty": {
     "defaultMessage": "Chưa chọn tùy chọn nào",
-    "description": "Message shown inside the selected panel of a lab TransferList when the user has chosen nothing yet."
+    "description": "Message shown inside the selected panel of a TransferList when the user has chosen nothing yet."
   },
   "@astryx.transferList.availableEmpty": {
     "defaultMessage": "Không có tùy chọn có sẵn",
-    "description": "Message shown inside the available panel of a lab TransferList when every option has already been moved to the selected panel."
+    "description": "Message shown inside the available panel of a TransferList when every option has already been moved to the selected panel."
   },
   "@astryx.transferList.noResults": {
     "defaultMessage": "Không có kết quả",
-    "description": "Message shown inside either panel of a lab TransferList when the search query matches nothing in that panel."
+    "description": "Message shown inside either panel of a TransferList when the search query matches nothing in that panel."
   },
   "@astryx.transferList.clear": {
     "defaultMessage": "Xóa",
-    "description": "Label on the bulk action in a lab TransferList's selected-panel header that removes every option that is allowed to be removed. Locked options stay."
+    "description": "Label on the bulk action in a TransferList's selected-panel header that removes every option that is allowed to be removed. Locked options stay."
   },
   "@astryx.transferList.addAll": {
     "defaultMessage": "Thêm tất cả",
-    "description": "Label on the bulk action in a lab TransferList's available-panel header that moves every remaining option into the selected panel."
+    "description": "Label on the bulk action in a TransferList's available-panel header that moves every remaining option into the selected panel."
   },
   "@astryx.transferList.addOption": {
     "defaultMessage": "Thêm {label}",
-    "description": "Accessible label on the per-row + button that moves one option into the selected panel of a lab TransferList. `{label}` is that option's visible text (e.g. \"Add Owner\")."
+    "description": "Accessible label on the per-row + button that moves one option into the selected panel of a TransferList. `{label}` is that option's visible text (e.g. \"Add Owner\")."
   },
   "@astryx.transferList.removeOption": {
     "defaultMessage": "Xóa {label}",
-    "description": "Accessible label on the per-row × button that moves one option out of the selected panel of a lab TransferList. `{label}` is that option's visible text (e.g. \"Remove Name\")."
+    "description": "Accessible label on the per-row × button that moves one option out of the selected panel of a TransferList. `{label}` is that option's visible text (e.g. \"Remove Name\")."
   },
   "@astryx.transferList.reorderOption": {
     "defaultMessage": "Sắp xếp lại {label}",
-    "description": "Accessible label on the per-row drag handle that reorders one option within the selected panel of a lab TransferList. `{label}` is that option's visible text (e.g. \"Reorder Name\")."
+    "description": "Accessible label on the per-row drag handle that reorders one option within the selected panel of a TransferList. `{label}` is that option's visible text (e.g. \"Reorder Name\")."
   },
   "@astryx.transferList.transferDisabled": {
     "defaultMessage": "Không thể di chuyển {label}",
-    "description": "Default tooltip explaining why a locked option in a lab TransferList cannot be transferred between panels. `{label}` is the option's visible text. Consumers may override per option."
+    "description": "Default tooltip explaining why a locked option in a TransferList cannot be transferred between panels. `{label}` is the option's visible text. Consumers may override per option."
   },
   "@astryx.transferList.reorderDisabled": {
     "defaultMessage": "Không thể sắp xếp lại {label}",
-    "description": "Default tooltip explaining why a locked option in a lab TransferList cannot be moved within the selected panel. `{label}` is the option's visible text. Consumers may override per option."
+    "description": "Default tooltip explaining why a locked option in a TransferList cannot be moved within the selected panel. `{label}` is the option's visible text. Consumers may override per option."
   },
   "@astryx.transferList.reorderInstructions": {
     "defaultMessage": "Nhấn Space hoặc Enter để nhấc một mục lên. Dùng Arrow Up, Arrow Down, Home hoặc End để di chuyển. Nhấn Space hoặc Enter để thả, hoặc Escape để hủy.",
-    "description": "Screen-reader-only instructions describing the keyboard reorder contract, referenced by every drag handle in a lab TransferList. Never shown on screen. Name the actual keys your locale's users press."
+    "description": "Screen-reader-only instructions describing the keyboard reorder contract, referenced by every drag handle in a TransferList. Never shown on screen. Name the actual keys your locale's users press."
   },
   "@astryx.transferList.announceAdded": {
     "defaultMessage": "Đã thêm {label}. Đã chọn {count, number} {count, plural, other {mục}}.",
-    "description": "Polite screen-reader announcement after one option moves into the selected panel of a lab TransferList. Live-region text, never shown on screen; `{label}` is the option's visible text and `{count}` is the new selected total."
+    "description": "Polite screen-reader announcement after one option moves into the selected panel of a TransferList. Live-region text, never shown on screen; `{label}` is the option's visible text and `{count}` is the new selected total."
   },
   "@astryx.transferList.announceRemoved": {
     "defaultMessage": "Đã xóa {label}. Đã chọn {count, number} {count, plural, other {mục}}.",
-    "description": "Polite screen-reader announcement after one option moves out of the selected panel of a lab TransferList. Live-region text, never shown on screen; `{label}` is the option's visible text and `{count}` is the new selected total."
+    "description": "Polite screen-reader announcement after one option moves out of the selected panel of a TransferList. Live-region text, never shown on screen; `{label}` is the option's visible text and `{count}` is the new selected total."
   },
   "@astryx.transferList.announceBulkAdded": {
     "defaultMessage": "Đã thêm {count, number} {count, plural, other {mục}}.",
-    "description": "Polite screen-reader announcement after the Add all bulk action in a lab TransferList. Live-region text, never shown on screen; `{count}` is how many options moved."
+    "description": "Polite screen-reader announcement after the Add all bulk action in a TransferList. Live-region text, never shown on screen; `{count}` is how many options moved."
   },
   "@astryx.transferList.announceBulkRemoved": {
     "defaultMessage": "Đã xóa {count, number} {count, plural, other {mục}}.",
-    "description": "Polite screen-reader announcement after the Clear bulk action in a lab TransferList. Live-region text, never shown on screen; `{count}` is how many options moved."
+    "description": "Polite screen-reader announcement after the Clear bulk action in a TransferList. Live-region text, never shown on screen; `{count}` is how many options moved."
   },
   "@astryx.transferList.announceGrabbed": {
     "defaultMessage": "Đã nhấc {label}, vị trí {position, number} trên {total, number}. Dùng phím mũi tên để di chuyển, Space hoặc Enter để thả, hoặc Escape để hủy.",
-    "description": "Polite screen-reader announcement when a lab TransferList row enters keyboard reorder mode. Live-region text, never shown on screen; `{position}` is 1-based within the selected panel."
+    "description": "Polite screen-reader announcement when a TransferList row enters keyboard reorder mode. Live-region text, never shown on screen; `{position}` is 1-based within the selected panel."
   },
   "@astryx.transferList.announceMoveCancelled": {
     "defaultMessage": "Đã hủy di chuyển {label}.",
-    "description": "Polite screen-reader announcement when a lab TransferList reorder is abandoned with Escape or a cancelled pointer drag, restoring the original order. Live-region text, never shown on screen."
+    "description": "Polite screen-reader announcement when a TransferList reorder is abandoned with Escape or a cancelled pointer drag, restoring the original order. Live-region text, never shown on screen."
   },
   "@astryx.transferList.announceDropped": {
     "defaultMessage": "Đã thả {label} tại vị trí {position, number} trên {total, number}.",
-    "description": "Polite screen-reader announcement when a lab TransferList reorder commits at a new position. Live-region text, never shown on screen; `{position}` is 1-based within the selected panel."
+    "description": "Polite screen-reader announcement when a TransferList reorder commits at a new position. Live-region text, never shown on screen; `{position}` is 1-based within the selected panel."
   },
   "@astryx.transferList.announceReturned": {
     "defaultMessage": "Đã đưa {label} về vị trí {position, number}.",
-    "description": "Polite screen-reader announcement when a lab TransferList pointer drag ends where it began, so the order did not change. Live-region text, never shown on screen; `{position}` is 1-based."
+    "description": "Polite screen-reader announcement when a TransferList pointer drag ends where it began, so the order did not change. Live-region text, never shown on screen; `{position}` is 1-based."
   },
   "@astryx.transferList.announceMovedToPosition": {
     "defaultMessage": "{label}, vị trí {position, number} trên {total, number}.",
-    "description": "Polite screen-reader announcement after each arrow-key step of an in-progress lab TransferList reorder. Live-region text, never shown on screen; `{position}` is 1-based within the selected panel."
+    "description": "Polite screen-reader announcement after each arrow-key step of an in-progress TransferList reorder. Live-region text, never shown on screen; `{position}` is 1-based within the selected panel."
   },
   "@astryx.transferList.announceSearchResults": {
     "defaultMessage": "Đã tìm thấy {count, number} {count, plural, other {mục}}.",
-    "description": "Polite screen-reader announcement of how many options a lab TransferList search matched across both panels. Live-region text, never shown on screen."
+    "description": "Polite screen-reader announcement of how many options a TransferList search matched across both panels. Live-region text, never shown on screen."
   },
   "@astryx.transferListSelector.apply": {
     "defaultMessage": "Áp dụng",
-    "description": "Label on the button that commits the staged draft of a lab TransferListSelector and closes it. Only rendered in staged commit mode."
+    "description": "Label on the button that commits the staged draft of a TransferListSelector and closes it. Only rendered in staged commit mode."
   },
   "@astryx.transferListSelector.cancel": {
     "defaultMessage": "Hủy",
-    "description": "Label on the button that discards the staged draft of a lab TransferListSelector and closes it. Only rendered in staged commit mode."
+    "description": "Label on the button that discards the staged draft of a TransferListSelector and closes it. Only rendered in staged commit mode."
   },
   "@astryx.transferListSelector.triggerLabel": {
     "defaultMessage": "Đã chọn {count, number}",
-    "description": "Default summary on the closed trigger of a lab TransferListSelector, stating how many options are currently chosen. Consumers usually override this with a domain phrase (e.g. \"7 columns\")."
+    "description": "Default summary on the closed trigger of a TransferListSelector, stating how many options are currently chosen. Consumers usually override this with a domain phrase (e.g. \"7 columns\")."
   },
   "@astryx.emojiPicker.label": {
     "defaultMessage": "Biểu tượng cảm xúc",
@@ -2363,6 +2387,14 @@
     "defaultMessage": "Agent",
     "description": "Accessible name of a lab CommentComposer's slash-command menu, which lists the AI agents a comment can address."
   },
+  "@astryx.commentComposer.agentCommandUsage": {
+    "defaultMessage": "/{command} '<lời nhắc>'",
+    "description": "First line of an AI agent in a lab CommentComposer's slash-command menu: how to address the agent. {command} is the command after the slash, such as ask. Keep /{command}. Translate only the word prompt, the placeholder for what the viewer asks; the apostrophes keep the angle brackets as text."
+  },
+  "@astryx.commentComposer.agentCommandSummary": {
+    "defaultMessage": "{name} · {description}",
+    "description": "Second line of an AI agent in a lab CommentComposer's slash-command menu. {name} is the agent's name and {description} says what asking it does; the app writes both."
+  },
   "@astryx.commentComposer.uploadFailed": {
     "defaultMessage": "Không thể thêm hình ảnh",
     "description": "Error Banner title in a lab CommentComposer when uploading attached images failed; a Retry action follows."
@@ -2404,7 +2436,7 @@
     "description": "Button on a comment in a lab Comments panel that opens the set of reactions to choose from."
   },
   "@astryx.comments.agentBadge": {
-    "defaultMessage": "Agent",
+    "defaultMessage": "Tác nhân",
     "description": "Badge beside the name of a comment author in a lab Comments panel that is an AI agent rather than a person."
   },
   "@astryx.comments.agentLogo": {
