@@ -11,10 +11,12 @@ import {
   type TableColumn,
 } from '@astryxdesign/core/Table';
 import {Card} from '@astryxdesign/core/Card';
-import {HStack} from '@astryxdesign/core/Layout';
+import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {Icon, getIconRegistry} from '@astryxdesign/core/Icon';
 import type {IconName} from '@astryxdesign/core/Icon';
+import {ContextSwatch} from '../tokens/ColorTokenTable';
 import {renderInlineMarkdown} from './inlineMarkdown';
+import {getReferenceColors, referenceSwatchRadius} from './referenceColors';
 
 const styles = stylex.create({
   tableCard: {maxWidth: 'var(--docs-table-max-width)'},
@@ -45,12 +47,39 @@ function renderCellContent(value: string, header: string) {
   return <Text>{renderInlineMarkdown(value)}</Text>;
 }
 
+function renderColorValues(
+  colors: ReturnType<typeof getReferenceColors>,
+  mode: 'light' | 'dark',
+) {
+  if (colors.length === 0) {
+    return <Text color="secondary">—</Text>;
+  }
+  return (
+    <VStack gap={2}>
+      {colors.map(color => (
+        <HStack gap={2} vAlign="center" key={color.name}>
+          <ContextSwatch
+            value={color[mode]}
+            surface={mode}
+            radius={referenceSwatchRadius}
+          />
+          <Text type="code" color="secondary">
+            {color[mode]}
+          </Text>
+        </HStack>
+      ))}
+    </VStack>
+  );
+}
+
 export function TableBlock({
   headers,
   rows,
+  showColorSwatches,
 }: {
   headers: string[];
   rows: string[][];
+  showColorSwatches?: boolean;
 }) {
   const data = rows.map((row, i) => {
     const obj: Record<string, unknown> = {_idx: i};
@@ -60,6 +89,17 @@ export function TableBlock({
     return obj;
   });
 
+  const isAppearanceTable = showColorSwatches && headers.includes('Appearance');
+  const isChartTypographyTable =
+    headers.length === 3 &&
+    headers[0] === 'Chart text' &&
+    headers[1] === 'Typography' &&
+    headers[2] === 'Color';
+  const wideColumn = isAppearanceTable
+    ? 'Appearance'
+    : isChartTypographyTable
+      ? 'Typography'
+      : undefined;
   const columns: TableColumn<Record<string, unknown>>[] = headers.map(h => ({
     key: h,
     header: h,
@@ -67,10 +107,39 @@ export function TableBlock({
     // one, text-heavy columns squish to near-zero and character-wrap on narrow
     // viewports; with a floor, the table's horizontal scroll wrapper takes over
     // on mobile instead. The `Name` column is a fixed reference column.
-    width: h === 'Name' ? pixel(220) : proportional(1),
-    renderCell: (item: Record<string, unknown>) =>
-      renderCellContent((item[h] as string) ?? '', h),
+    width: h === 'Name' ? pixel(220) : proportional(h === wideColumn ? 2 : 1),
+    renderCell: item => {
+      const value = (item[h] as string) ?? '';
+      const content =
+        isAppearanceTable && h === 'Appearance'
+          ? value
+              .replace(
+                /`[^`]+ docs visualization\/references\/chart-typography-tokens`/g,
+                '[Typography](#typography)',
+              )
+              .replace(
+                /`[^`]+ docs visualization\/references\/chart-reference-colors`/g,
+                '[Reference colors](#reference)',
+              )
+          : value;
+      return renderCellContent(content, h);
+    },
   }));
+
+  if (showColorSwatches && !isAppearanceTable) {
+    const colorsByRow = rows.map(getReferenceColors);
+    if (colorsByRow.some(colors => colors.length > 0)) {
+      for (const mode of ['light', 'dark'] as const) {
+        columns.push({
+          key: `__${mode}_colors`,
+          header: mode === 'light' ? 'Light mode' : 'Dark mode',
+          width: pixel(144),
+          renderCell: item =>
+            renderColorValues(colorsByRow[Number(item._idx)] ?? [], mode),
+        });
+      }
+    }
+  }
 
   return (
     <Card xstyle={styles.tableCard}>

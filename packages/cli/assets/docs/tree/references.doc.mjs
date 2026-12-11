@@ -9,7 +9,7 @@ export const docs = {
   type: 'namespace',
   name: 'references',
   placement: {parent: 'namespace:visualization', slot: 'guides', order: 50},
-  title: 'References',
+  title: 'Token reference',
   summary:
     'Astryx tokens for chart styling. See Foundations for guidance on choosing and using chart colors.',
   keywords: ['chart tokens', 'data visualization tokens', 'chart styling'],

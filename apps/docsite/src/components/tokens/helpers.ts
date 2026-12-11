@@ -34,7 +34,7 @@ function resolveValue(value: TokenValue, mode: 'light' | 'dark'): string {
   return value;
 }
 
-function buildTokenMap(
+export function buildTokenMap(
   rawTheme: {
     tokens: Record<string, string>;
     __inputTokens?: Partial<Record<string, TokenValue>>;

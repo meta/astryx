@@ -30,32 +30,18 @@ export const docs = {
       content: [
         {
           type: 'table',
-          headers: ['Element', 'Tokens and type', 'Treatment', 'Color'],
+          headers: ['Part', 'Appearance'],
           rows: [
             [
               'Target, threshold, or reference line',
-              '`--color-data-neutral`',
-              'Label the target or threshold value and use a distinct line treatment. See {@link generic:chart-reference-colors}.',
-              '`--color-data-neutral`',
-            ],
-            [
-              'Reference line label',
-              '`--color-text-secondary`',
-              'Use secondary text for these supporting labels. Inside the plot, at the end of the line. See {@link generic:chart-typography-tokens} for text style.',
-              '`--color-text-secondary`',
+              'Use `--color-data-neutral` and a distinct line style. Label the target or threshold value. See {@link generic:chart-reference-colors}.',
             ],
             [
               'Annotation labels',
-              '`--color-text-secondary`',
-              'Use secondary text for supporting annotation labels. See {@link generic:chart-typography-tokens} for text style.',
-              '`--color-text-secondary`',
+              'Use `--color-text-secondary`. Put reference line labels inside the plot at the end of the line. See {@link generic:chart-typography-tokens}.',
             ],
-            [
-              'Uncertainty: error bars or a confidence band',
-              'Error bars: `--color-text-primary`. Confidence band: series data token.',
-              'Error bars in `--color-text-primary`. A band in the series color at 15% opacity. Example: A band around a forecast line shows its range.',
-              'Error bars: `--color-text-primary`. Band matches series',
-            ],
+            ['Error bars', 'Use `--color-text-primary`.'],
+            ['Confidence band', 'Use the series color at 15% opacity.'],
           ],
         },
       ],

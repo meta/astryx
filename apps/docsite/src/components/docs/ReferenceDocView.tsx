@@ -2,6 +2,8 @@
 
 'use client';
 
+import {Banner} from '@astryxdesign/core/Banner';
+import {Button} from '@astryxdesign/core/Button';
 import {VStack} from '@astryxdesign/core/Layout';
 import {AnchorHeading} from './AnchorHeading';
 import {AnchorRedirect} from './AnchorRedirect';
@@ -64,13 +66,15 @@ export function ReferenceDocView({
   sections,
   sectionOverrides,
   movedAnchors,
+  showColorSwatches,
 }: {
   title: string;
-  description: string;
+  description: ReactNode;
   sections: DocSection[];
   sectionOverrides?: SectionOverrides;
   /** Saved anchors whose sections moved to another page, each to its new URL. */
   movedAnchors?: Record<string, string>;
+  showColorSwatches?: boolean;
 }) {
   const {sectionIds, blockIds, outline} = buildOutline(sections);
   const headings = showsSectionHeadings(sections);
@@ -86,6 +90,21 @@ export function ReferenceDocView({
         const override = sectionOverrides?.[section.title];
         return (
           <VStack gap={4} key={section.title}>
+            {showColorSwatches && id === 'chart-surface' ? (
+              <Banner
+                status="warning"
+                title="For review: Chart surface and the sections below"
+                description="Should any of the guidance below live in Chart types & anatomy instead?"
+                endContent={
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    label="Chart types & anatomy"
+                    href="/docs/visualization-chart-types-and-anatomy"
+                  />
+                }
+              />
+            ) : null}
             {override ? (
               override(section, id)
             ) : isBestPracticesSection(section) ? (
@@ -142,7 +161,13 @@ export function ReferenceDocView({
                     );
                   }
                   return (
-                    <ContentBlockRenderer key={blockIndex} block={block} />
+                    <ContentBlockRenderer
+                      key={blockIndex}
+                      block={block}
+                      showColorSwatches={
+                        showColorSwatches && id !== 'typography'
+                      }
+                    />
                   );
                 })}
               </>

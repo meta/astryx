@@ -123,7 +123,7 @@ export function DocPageLayout({
   outline,
 }: {
   title: string;
-  description?: string;
+  description?: ReactNode;
   children: ReactNode;
   /**
    * Optional on-this-page navigation items. When non-empty, an Outline aside
