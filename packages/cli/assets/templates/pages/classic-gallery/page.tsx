@@ -4,6 +4,7 @@
 
 import {useState, type CSSProperties} from 'react';
 import {VStack, Layout, LayoutContent} from '@astryxdesign/core/Layout';
+import {AspectRatio} from '@astryxdesign/core/AspectRatio';
 import {Center} from '@astryxdesign/core/Center';
 import {Text, Heading} from '@astryxdesign/core/Text';
 import {Grid} from '@astryxdesign/core/Grid';
@@ -18,11 +19,8 @@ const outer: CSSProperties = {
   paddingInline: 'var(--spacing-6)',
   paddingBlock: 'var(--spacing-8)',
 };
-const imageWrapper: CSSProperties = {
-  position: 'relative',
-  aspectRatio: '3/2',
+const imageFrame: CSSProperties = {
   borderRadius: 'var(--radius-container)',
-  overflow: 'clip',
 };
 const textCenter: CSSProperties = {
   textAlign: 'center',
@@ -147,9 +145,9 @@ export default function ClassicGalleryTemplate() {
               {/* Gallery Grid */}
               <Grid columns={{minWidth: 260, repeat: 'fit'}} gap={4}>
                 {filteredImages.map((image, i) => (
-                  <div key={i} style={imageWrapper}>
+                  <AspectRatio key={i} ratio={3 / 2} style={imageFrame}>
                     <img src={image.src} alt={image.alt} style={imgFill} />
-                  </div>
+                  </AspectRatio>
                 ))}
               </Grid>
             </VStack>

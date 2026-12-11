@@ -31,12 +31,16 @@ block that, so it does not have to reach the non-text threshold itself.
 - **DR1 — Contrast follows the necessary visual information.** For WCAG 2.2
   1.4.11, the 3:1 threshold applies to the visual information a person needs to
   identify a component or a state, and to the parts of a graphic a person needs
-  to understand its content.
+  to understand its content. Measure the necessary cue against its adjacent
+  colors in the rendered state. WCAG 2.2 1.4.11 does not require 3:1 between
+  separate renderings of the same control in different states, such as
+  selected and unselected.
 - **DR2 — Suppression decides what is necessary.** A review MUST suppress the
-  treatment under review, or inspect an equivalent rendering without it. If the
-  component or state becomes materially less identifiable, or the graphic
-  becomes materially less understandable, the treatment carries necessary
-  information.
+  treatment under review, or inspect an equivalent rendering without it. The
+  treatment carries necessary information only when the remaining presentation
+  does not identify the component or state, or does not convey the graphic's
+  necessary meaning. Making a control easier to notice or outlining its hit
+  area does not, by itself, make that treatment necessary.
 - **DR3 — An independent cue can carry the information.** A treatment need not
   itself meet 3:1 only when, with that treatment suppressed, another
   independent cue carries the same necessary information and meets its own
@@ -45,6 +49,42 @@ block that, so it does not have to reach the non-text threshold itself.
 - **DR4 — One qualifying cue is always present.** At least one cue that
   identifies each component or state MUST meet its applicable threshold.
   Several cues below their thresholds MUST NOT exempt one another.
+- **DR6 — Resting controls are reviewed in their complete context.** Visible
+  labels, placeholder or entered text, icons, placement, and surrounding
+  context can identify a control without a contrasting boundary. A field is
+  reviewed by the same rule as a borderless button. A boundary or background
+  need not meet 3:1 when the remaining presentation identifies the control
+  and DR3's qualifying cue meets its own threshold. A low-contrast fill alone
+  does not establish that a border is necessary. A label's presence alone is
+  not an exemption: the review confirms that it identifies the control, not
+  merely describes the surrounding content. A hidden accessible name supplies
+  no visible cue. Focus, selection, and checked state are reviewed separately;
+  text that names a control does not necessarily identify its state.
+- **DR7 — The chosen visible cue can carry selection.** Selection may be
+  conveyed by a checkmark, radio dot, changed state icon, font-weight change,
+  explicit state text, or another clear visual cue. A font-weight change
+  qualifies only when it visibly distinguishes selected from unselected items
+  and communicates selection; heavier text that is unchanged across states
+  does not. The text still meets WCAG 2.2 1.4.3.
+
+  The selected-row background need not meet 3:1 when, with that background
+  suppressed, another chosen visible cue independently identifies selection
+  and meets DR3's applicable threshold. Review MUST inspect the complete
+  presentation and existing cues, not the background alone. This exempts the
+  background, not the requirement to convey selection. An unchanged decorative
+  icon, unchanged item label, or ARIA attribute alone is not such a cue. A cue
+  on one component does not exempt another component that has no qualifying
+  cue. Cue choice remains with the interface author under DR8.
+
+- **DR8 — Cue choice belongs to the interface author.** Within the component's
+  contract, the person building the interface chooses how it conveys a control
+  or state. This record sets the outcome and evidence requirements, not a
+  default treatment. Review MUST assess the chosen complete presentation and
+  existing cues; it MUST NOT prescribe a stronger fill, text weight, or a
+  particular marker solely because another treatment is subtle. If the chosen
+  presentation lacks a qualifying cue, review reports the specific unmet
+  requirement for the author to resolve. Author choice does not waive DR3,
+  DR4, or the applicable contrast thresholds.
 
 ## Anatomy and hierarchy
 
@@ -70,9 +110,11 @@ block that, so it does not have to reach the non-text threshold itself.
   treatment under review; the independent cue and its measured contrast, when
   DR3 is used; and the visual or manual evidence layer. Where the treatment
   and its adjacent colors are theme tokens, the evidence MUST include a scripted
-  test that computes their contrast in each mode and state it names. A visual or
-  manual review covers only what such a test cannot compute, such as the DR2
-  suppression judgment.
+  test that computes their contrast in each mode and state it names. For a
+  treatment exempted under DR3, the scripted check verifies the independent
+  cue's applicable threshold; it does not impose 3:1 on the exempted treatment.
+  A visual or manual review covers only what such a test cannot compute,
+  such as the DR2 suppression judgment.
 
 ## Accessibility intent
 
@@ -82,11 +124,24 @@ WCAG 2.2 completeness review in `spec:AST-020` and the theme evidence in
 
 ## Representative examples
 
-None.
+| Presentation                                                                                                                         | Assessment                                                                                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A borderless button whose visible action text and placement identify it                                                              | The text meets WCAG 1.4.3; no additional 3:1 border or background is required.                                                                                                        |
+| A labeled field with a subtle border, whose label and layout still identify the field with the border suppressed                     | The identifying text meets WCAG 1.4.3; the resting border need not meet 3:1.                                                                                                          |
+| A field whose placeholder or entered text identifies the editable control without its boundary                                       | The text meets WCAG 1.4.3. The empty state is checked separately when that text is absent.                                                                                            |
+| An empty field with no visible label, text, icon, or other identifying cue                                                           | Its identifying boundary or background meets 3:1 against adjacent colors. An accessible name alone does not exempt it.                                                                |
+| A selected row with a qualifying visible checkmark, filled radio dot, changed state icon, font-weight change, or explicit state text | The selection fill may be subtle; the independent state cue meets its own threshold. The author chooses the cue; no text-weight change is required merely because the fill is subtle. |
+| A row whose chosen font-weight change visibly identifies selection with its background suppressed                                    | The background need not meet 3:1. The text meets WCAG 1.4.3, and the weight change is assessed against the unselected presentation; unchanged heavier text is not a selection cue.    |
+| A checked task row whose checkmark remains visible with its row background suppressed                                                | The checkmark conveys checked state. Review the mark and its adjacent colors, not an unchanged row label or decorative fill.                                                          |
+| A selected row with an icon that is identical in selected and unselected states                                                      | The unchanged icon does not convey selection. Another visible state cue must qualify.                                                                                                 |
+| A row whose unchanged label names the item but whose fill is the only visible indication of selection                                | The label does not exempt the selection indicator. Selection is assessed separately from the row's resting identification.                                                            |
 
 ## Visual references
 
-None.
+[WCAG 2.2, Understanding SC 1.4.11: Boundaries](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html#boundaries)
+explains that a control's visible content and context can identify it without
+an outline of its hit area. Its text-input failure example has no label or
+other indication; its border is therefore required to identify the input.
 
 ## Component contract links
 

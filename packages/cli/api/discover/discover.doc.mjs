@@ -141,7 +141,10 @@ export const doc = {
     },
   ],
   examples: [
-    {label: 'List packages', code: 'const {data, meta} = await discover();'},
+    {
+      label: 'List packages',
+      code: "const r = await discover();\nif (r.type === 'discover.list') console.log(r.data, r.meta);",
+    },
     {label: 'Browse a package', code: "await discover('@acme/ui');"},
     {label: 'One version', code: "await discover('@acme/ui@2.1.0');"},
     {label: 'Show a component doc', code: "await discover('@acme/ui/Button');"},

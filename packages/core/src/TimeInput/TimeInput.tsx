@@ -271,7 +271,9 @@ export interface TimeInputProps extends Omit<
   max?: ISOTimeString;
 
   /**
-   * Whether to include seconds in the time input.
+   * Whether to include seconds in the time input. `presentation="native"`
+   * keeps the browser/OS time control, which takes no seconds, so seconds
+   * cannot be entered there.
    * @default false
    */
   hasSeconds?: boolean;

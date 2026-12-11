@@ -15,20 +15,21 @@ export const doc = {
     "Run inside an icon-set package. Sets `map[definition] = icon` in the set's data file, or removes the entry. The meaning must be Astryx's or one the set declares, named by its name or kebab id. The icon must be in the set, named by its id, its export name in any case, or another name its library exports it as (`trash-2` or `Trash2`), never by one word of its id; the entry records its id. The file is written in one fixed shape, `map` keys sorted. `integration check` suggests these commands for meanings the set has a fitting icon for. Experimental: it may change or be removed in a patch release.",
   importPath: '@astryxdesign/cli/api',
   signature:
-    'iconMap(definition: string | undefined, icon?: string, options?: IconMapOptions): Promise<IconMapResponse | IconMapManyResponse>',
+    'iconMap(definition: string | undefined, icon: string | undefined, options?: IconMapOptions): Promise<IconMapResponse | IconMapManyResponse>',
   keywords: ['icon', 'icon set', 'map', 'icon definition', 'register'],
   params: [
     {
       name: 'definition',
       type: 'string | undefined',
-      description: 'The icon meaning. Omit with `options.pairs`.',
-      required: false,
+      description: 'The icon meaning. Pass `undefined` with `options.pairs`.',
+      required: true,
     },
     {
       name: 'icon',
-      type: 'string',
+      type: 'string | undefined',
       description:
-        'An icon in the set, named by its id, its export name in any case (`TrashIcon`, `trashicon`), or another name its library exports it as, as an id or as the library spells it (`trash-2`, `Trash2`); never one word of its id. Omit with `remove`.',
+        'An icon in the set, named by its id, its export name in any case (`TrashIcon`, `trashicon`), or another name its library exports it as, as an id or as the library spells it (`trash-2`, `Trash2`); never one word of its id. Pass `undefined` with `remove` or `options.pairs`.',
+      required: true,
     },
     {
       name: 'options.cwd',

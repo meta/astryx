@@ -14,6 +14,7 @@ verified_by:
   [
     packages/core/src/CheckboxInput/__tests__/Checkbox.a11y.test.tsx,
     packages/core/src/CheckboxInput/__tests__/Checkbox.a11y.chromium.spec.ts,
+    packages/core/src/CheckboxInput/__tests__/Checkbox.inventory.a11y.chromium.spec.ts,
     packages/core/src/__tests__/CardPress.a11y.chromium.spec.ts,
     packages/core/src/__tests__/FocusRingOwner.a11y.chromium.spec.ts,
     packages/core/src/__tests__/ReducedMotionPress.a11y.chromium.spec.ts,

@@ -22,6 +22,12 @@ export const docs = {
         'Product-owned action controls aligned to the logical start. Child controls inherit the toolbar size.',
     },
     {
+      name: 'centerContent',
+      type: 'ReactNode',
+      description:
+        'Centered content. Switches to the three-lane layout: centered while each side lane fits in half of the width it leaves, and the row wraps when the lanes do not fit.',
+    },
+    {
       name: 'label',
       type: 'string',
       description: 'Accessible name for the action surface.',
@@ -53,6 +59,24 @@ export const docs = {
       type: 'SectionVariant',
       description: 'Toolbar surface variant.',
       default: 'muted',
+    },
+    {
+      name: 'gap',
+      type: '0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10',
+      description: 'Gap between items within each slot.',
+      default: '1',
+    },
+    {
+      name: 'orientation',
+      type: "'horizontal' | 'vertical'",
+      description:
+        'Orientation for keyboard navigation. Controls arrow key direction.',
+      default: "'horizontal'",
+    },
+    {
+      name: 'dividers',
+      type: "Array<'top' | 'bottom' | 'start' | 'end'>",
+      description: 'Sides that get a divider border.',
     },
     {
       name: 'xstyle',
@@ -90,10 +114,11 @@ export const docs = {
 // "every matching row, minus the ones the person unticked", so rows on pages
 // that never loaded are selected too. Table and the toolbar only show it.
 const [isAllMatching, setIsAllMatching] = useState(false);
-const [picked, setPicked] = useState(new Set()); // chosen one by one
-const [excluded, setExcluded] = useState(new Set()); // unticked in all mode
+const [picked, setPicked] = useState(new Set<string>()); // chosen one by one
+const [excluded, setExcluded] = useState(new Set<string>()); // unticked in all mode
 
-const isSelected = row =>
+type Row = {id: string};
+const isSelected = (row: Row) =>
   isAllMatching ? !excluded.has(row.id) : picked.has(row.id);
 const isPageSelected = pageRows.every(isSelected);
 const selectedCount = isAllMatching ? total - excluded.size : picked.size;
@@ -109,7 +134,7 @@ const selectionPlugin = useTableSelection({
 <TableSelectionToolbar
   selection={{
     // Only the loaded rows: the full set is not on the client.
-    selectedKeys: new Set(pageRows.filter(isSelected).map(row => row.id)),
+    selectedKeys: new Set(pageRows.filter(isSelected).map((row: Row) => row.id)),
     selectedCount, // the app's own count
     hasSelection: selectedCount > 0,
     clearSelection: () => {
@@ -143,7 +168,7 @@ const selectionPlugin = useTableSelection({
             if (isAllMatching) {
               // Every row on this page, so the label stays true and the
               // focused button stays mounted.
-              setPicked(new Set(pageRows.map(row => row.id)));
+              setPicked(new Set(pageRows.map((row: Row) => row.id)));
               setExcluded(new Set());
             }
             setIsAllMatching(!isAllMatching);
@@ -176,5 +201,9 @@ export const docsDense = {
     size: 'Toolbar size; defaults to sm and cascades to child controls',
     variant: 'Toolbar surface; defaults to muted',
     xstyle: 'caller-owned layout/positioning styles',
+    centerContent: 'centered content; three-lane layout, centered while each side lane fits half the remaining width, wraps when lanes do not fit',
+    gap: 'gap between items in each slot',
+    orientation: 'keyboard navigation orientation (arrow keys)',
+    dividers: 'sides with a divider border',
   },
 };

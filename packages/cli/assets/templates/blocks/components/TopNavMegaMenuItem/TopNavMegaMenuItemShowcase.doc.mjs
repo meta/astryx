@@ -6,9 +6,9 @@ export const doc = {
   exampleFor: 'TopNavMegaMenuItem',
   name: 'TopNavMegaMenuItem',
   displayName: 'Top Nav Mega Menu Item',
-  description: 'Demonstrates TopNavMegaMenuItem with icons, titles, and descriptions inside a mega menu.',
+  description: 'Demonstrates TopNavMegaMenuItem with icons, titles, and descriptions in a two-column grid, as the mega menu panel lays them out.',
   isReady: true,
   isShowcase: true,
   aspectRatio: 16 / 9,
-  componentsUsed: ['TopNav', 'TopNavMegaMenu', 'TopNavMegaMenuItem'],
+  componentsUsed: ['TopNavMegaMenuItem', 'Grid'],
 };

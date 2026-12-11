@@ -47,11 +47,16 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Drive every ChartAxis prop against one stable categorical/linear chart. */
+/**
+ * Drive the ChartAxis props against one stable categorical/linear chart.
+ * `tickCount` applies to a numeric axis, so set `position` to `left` to see
+ * it. `formatTick` takes a function and is listed for reference only.
+ */
 export const Playground: Story = {};
 
 /** Compare all four physical plot-edge placements in one chart. */
 export const AllPositions: Story = {
+  parameters: {controls: {disable: true}},
   render: () => (
     <Chart
       data={DATA}
@@ -72,6 +77,7 @@ export const AllPositions: Story = {
 
 /** Truncation keeps each user-perceived character intact before the ellipsis. */
 export const GraphemeTruncation: Story = {
+  parameters: {controls: {disable: true}},
   args: {
     position: 'bottom',
     truncate: 1,

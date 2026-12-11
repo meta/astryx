@@ -10,5 +10,5 @@ export const doc = {
     'The composer is raised by default (`elevation="low"`). Set `elevation="none"` to flatten it; it then draws a border with the same rest / hover / focus treatment as a text input.',
   isReady: true,
   aspectRatio: 16 / 9,
-  componentsUsed: ['ChatComposer', 'Layout', 'Text'],
+  componentsUsed: ['ChatComposer', 'Button', 'DropdownMenu', 'Icon', 'Layout', 'Text', 'Toast'],
 };

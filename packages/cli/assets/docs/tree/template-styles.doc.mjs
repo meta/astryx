@@ -32,7 +32,7 @@ export const docs = {
           type: 'list',
           style: 'unordered',
           items: [
-            'Use Stack and Grid spacing props instead of margins between children.',
+            'Use `Stack` and `Grid` spacing props instead of margins between children.',
             'Use component variants, sizes, padding, and alignment props before restyling internals.',
             'Use public theme token exports for a value that Astryx does not expose as a prop.',
             'Do not copy private generated class names or target component internals with selectors.',
