@@ -372,10 +372,11 @@ they are separately named.
   merge-group entries and `release-check` dispatches always run the full suite,
   and release checks keep FR12's full scope. The React Native jobs are the one
   exception to every full-suite rule here: they follow their own path rules
-  (FR33), so `main`, `release-check` dispatches and a pull request into
-  `main` that touches none of those paths run none of them, and a merge-group
-  entry, a release-branch candidate (FR30) or a scope that cannot be decided
-  runs all three.
+  (FR33), so `main`, `release-check` dispatches, the generated version pull
+  request and a pull request into `main` that touches none of those paths run
+  none of them, and a merge-group
+  entry, a non-generated release-branch candidate (FR30) or a scope that
+  cannot be decided runs all three.
 - **FR14 — Every workflow declares when it runs, as an allowlist.** Each
   workflow in `.github/workflows` states the positive condition that makes it
   relevant, and runs only when that condition holds. A workflow whose push or
@@ -763,7 +764,7 @@ they are separately named.
   component folder.
 
 - **FR33 — A React Native-only pull request runs the React Native jobs.** A
-  pull request that changes the React Native packages
+  pull request into `main` that changes the React Native packages
   (`packages/react-native/` and `packages/react-native-expo/`) and no other
   path except Changesets runs the React Native jobs, the two packages' one
   test lane (FR11): the JavaScript checks (the package's typecheck, generated-file
@@ -800,11 +801,13 @@ they are separately named.
   applies fails or does not run, or when the decision of which jobs apply
   fails. A job that does not apply leaves it green.
 
-  On every other pull request the same path rules add the React Native jobs
-  to its CI, and the JavaScript job also runs for a lockfile change. A change
+  On every other pull request into `main` the same path rules add the React
+  Native jobs to its CI, and the JavaScript job also runs for a lockfile
+  change. A change
   to the lane's script (`.github/scripts/react-native.sh`) or to the scope
-  action runs all three, and so does a merge-queue entry, a release-branch
-  candidate (FR30) or a scope that cannot be decided. A pull request into
+  action runs all three, and so does a merge-queue entry, a non-generated
+  release-branch candidate (FR30) or a scope that cannot be decided; the
+  generated version pull request runs none. A pull request into
   `main` that touches none of these paths runs none of them (FR13), and
   neither do `main`'s full runs or the release-check. A change beside any other path than a Changeset, a rename into or out
   of the two packages, an incomplete file list, or a base whose classifier has
@@ -916,7 +919,7 @@ The daily minimum-Node run and the daily platform-only run, which runs path-safe
 | FR31                 | a replay of the `vjeux` lane's spike set: each selective plan against its full run's failures. FR31 gap: the replay validation has no committed record yet                                    | every failure a full run caught in that set                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | a failure that a full run caught is outside the selective plan                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | FR32                 | workflow contract tests for the `release-specs (changed)` job                                                                                                                                 | an added, a changed, and an unchanged release spec; a changed module a release spec imports; a spec tagged `@pr-a11y release-only`; a changed component a spec visits by story id or sandbox path, and an unresolvable visit; a Lab-only pull request; merge-guard's required-when-triggered check with a missing, skipped, and stale-head result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | a changed release spec not run, a skipped or stale result that passes, or a timing miss retried automatically                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | FR33                 | `change-scope.test.mjs` React Native-only cases; `test-scope-action.test.mjs` React Native-only case                                                                                          | a change only to the two packages, their manifests and configuration included, with and without a Changeset; a Changeset alone; the packages beside Core, Lab, the lane's script, a workflow, the lockfile, the root manifest, root configuration, another package (one whose folder name begins with `react-native` included) and a spec record; a rename from Core into the packages; an incomplete and an empty list; the scope step on a React Native-only change and on a mixed one                                                                                                                                                                                                                                                                                                                                                                              | a mixed, renamed-in, incomplete or empty change, or a Changeset alone, takes the lane; a React Native-only change misses it or runs full CI; a path-scoped job applies on the lane, or the scope step stops reporting what the lane's change touches                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| FR33                 | the CI workflow contract for the React Native jobs, the deferral step and the `test` join                                                                                                     | a React Native-only change to JavaScript only, to iOS sources, to Android sources, to the shared native sources and to the shell generator; a mixed change with and without the packages; a lockfile change; a change to the lane's script; a merge-queue entry; a release-branch candidate; a push; an undecided scope; a failed runner decision; a failing job                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | a job runs outside its paths or misses a change in them; a React Native-only push defers; a failing job, one that applies and does not run, or a failed runner decision leaves `test` green; or a job that does not apply fails `test`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| FR33                 | the CI workflow contract for the React Native jobs, the deferral step and the `test` join                                                                                                     | a React Native-only change to JavaScript only, to iOS sources, to Android sources, to the shared native sources and to the shell generator; a mixed change with and without the packages; a lockfile change; a change to the lane's script; a merge-queue entry; a non-generated release-branch candidate and the generated version pull request; a push; an undecided scope; a failed runner decision; a failing job                                                                                                                                                                                                                                                                                                                                                                                                                                                 | a job runs outside its paths or misses a change in them; the generated version pull request runs one; a React Native-only push defers; a failing job, one that applies and does not run, or a failed runner decision leaves `test` green; or a job that does not apply fails `test`                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 ## Decision log
 
@@ -1656,9 +1659,10 @@ which keeps them out of every stable release (`spec:AST-033` FR4), and no
 other package or application imports them. A change inside them reaches no
 other package or application, so it runs their own checks and skips the work
 that checks the web packages and applications: the docsite, the full
-typecheck, the Build package's contracts and the browser suites. The
-JavaScript checks run on every change. The iOS and Android compiles run only
-when their native sources or the shell generator change.
+typecheck, the Build package's contracts and the browser suites. On a pull
+request into `main`, the JavaScript checks run on every change, and the iOS
+and Android compiles run only when their native sources or the shell
+generator change.
 
 What checks the whole repository stays, as for a Lab-only change (DEC-21):
 lint, the repository guards, the source-reading guard tests and the Storybook
