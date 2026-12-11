@@ -840,12 +840,7 @@ function ColorRow({
           </button>
         </Popover>
         {override ? (
-          <Button
-            label="reset"
-            variant="ghost"
-            size="sm"
-            onClick={onReset}
-          />
+          <Button label="reset" variant="ghost" size="sm" onClick={onReset} />
         ) : match && (match.verdict === 'near' || match.verdict === 'off') ? (
           // "Snap to nearest ramp step" — surfaces the auto-detected
           // closest match as a one-click action so the user doesn't

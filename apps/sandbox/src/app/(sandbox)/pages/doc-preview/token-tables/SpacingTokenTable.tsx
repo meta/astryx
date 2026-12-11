@@ -38,8 +38,13 @@ export function SpacingTokenTable({theme}: TokenTableProps) {
           header: 'Value',
           renderCell: (item: Record<string, unknown>) => (
             <HStack gap={2} align="center">
-              <div {...stylex.props(styles.bar)} style={{width: item.value as string}} />
-              <Text type="code" color="secondary">{item.value as string}</Text>
+              <div
+                {...stylex.props(styles.bar)}
+                style={{width: item.value as string}}
+              />
+              <Text type="code" color="secondary">
+                {item.value as string}
+              </Text>
             </HStack>
           ),
         },

@@ -16,9 +16,7 @@ export interface BlockDocMeta {
 export function ShowcasePreview({children}: {children: React.ReactNode}) {
   return (
     <Center width="100%" height="100vh">
-      <Card
-        variant="muted"
-        style={{width: '100%', maxWidth: 968, height: 360}}>
+      <Card variant="muted" style={{width: '100%', maxWidth: 968, height: 360}}>
         <Center width="100%" height="100%">
           {children}
         </Center>

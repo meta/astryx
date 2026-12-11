@@ -87,9 +87,7 @@ module.exports = {
   plugins: {
     '@stylexjs/postcss-plugin': {
       include: ['src/**/*.{js,jsx,ts,tsx}'],
-      babelConfig: {
-        /* ... */
-      },
+      babelConfig: {/* ... */},
       useCSSLayers: {
         before: ['reset', 'astryx-base', 'astryx-theme'],
       },
