@@ -63,7 +63,10 @@ describe('prebuilt Core data variables (spec:AST-066)', () => {
         ),
     ];
     expect(repeated.length).toBeGreaterThan(0);
-    for (const [, name, value] of repeated) {
+    // The switches are not tokens; the switch rules set only them.
+    for (const [, name, value] of repeated.filter(
+      ([, name]) => !name.startsWith('--lightningcss-'),
+    )) {
       expect(root.has(name), name).toBe(true);
       // Hex case is not a different value.
       expect(normalize(value).toLowerCase(), name).toBe(
