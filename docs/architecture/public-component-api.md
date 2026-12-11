@@ -418,7 +418,9 @@ guidance owns the process used to propose and test APIs.
   needs something the pattern does not show, it composes those parts. The
   pattern does not gain a prop that passes one product's piece through: no
   replacement slot, no render override, and no layout number such as a column
-  width. A pattern keeps a prop only for behavior it owns. A single larger
+  width. A pattern keeps a prop only for behavior it owns. A named element prop,
+  which takes the product's element by name and places it where the pattern
+  says (such as an empty state or a composer), is not a pass-through. A single larger
   component is acceptable in two cases (DEC-16): its behavior must be owned in
   one place, as one state machine, one keyboard and focus model, or one
   accessibility tree across what it shows, as in PowerSearch and Markdown's
@@ -718,7 +720,8 @@ The owner said: "large composed patterns like comments seem poorly designed if
 we keep needing to add these exceptions. Prefer functionsl patterns that able
 for composition instead", and on when one larger component is fine: "maybe with
 tightly coordinated behaviors or plugins". INV33 states the rule and its two
-exceptions. Comments, whose parts share no single state machine or plugin seam,
+exceptions. On 2026-12-10 the owner added that a named element prop, such as
+an empty state the product passes, is not a pass-through. Comments, whose parts share no single state machine or plugin seam,
 is built from parts; PowerSearch and Markdown's tables keep one component for
 their coordinated behavior; RichTextEditor and Table extend through plugins.
 
