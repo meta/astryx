@@ -3,8 +3,8 @@
 /**
  * @file ListInput.stories.tsx
  * @input Uses ListInput with controlled data, Astryx field controls, column width helpers, the Theme provider, React, and StyleX
- * @output Storybook examples spanning realistic use cases, validation scopes, density, responsiveness, tokenized collection motion, reordering, the disabled and loading states, row volume, and a pinned light/dark theme matrix
- * @position Lab component stories; documents the consumer-facing ListInput API
+ * @output Storybook examples spanning realistic use cases, validation scopes, density, responsiveness, add and remove motion with an animatedLayout handle, reordering, the disabled and loading states, row volume, and a pinned light/dark theme matrix
+ * @position Core component stories; documents the consumer-facing ListInput API
  */
 
 import * as stylex from '@stylexjs/stylex';
@@ -12,6 +12,7 @@ import type {Meta, StoryObj} from '@storybook/react';
 import {
   useCallback,
   useMemo,
+  useRef,
   useState,
   type Dispatch,
   type SetStateAction,
@@ -31,7 +32,8 @@ import {TextInput} from '@astryxdesign/core/TextInput';
 import {Theme} from '@astryxdesign/core';
 import {colorVars} from '@astryxdesign/core/theme/tokens.stylex';
 import {neutralTheme} from '@astryxdesign/theme-neutral';
-import {ListInput, type ListInputColumn} from '@astryxdesign/lab';
+import {useAnimatedLayout} from '@astryxdesign/core/hooks';
+import {ListInput, type ListInputColumn} from '@astryxdesign/core/ListInput';
 const storyStyles = stylex.create({
   canvas: {
     width: 680,
@@ -64,7 +66,7 @@ const storyStyles = stylex.create({
 });
 
 const meta: Meta<typeof ListInput> = {
-  title: 'Lab/ListInput',
+  title: 'Core/ListInput',
   component: ListInput,
   tags: ['autodocs'],
   parameters: {
@@ -231,9 +233,11 @@ function useRecordReorder<T extends {id: string}>(
 function TagOptionsExample({
   isReorderable,
   handle,
+  animatedLayout,
 }: {
   isReorderable?: boolean;
   handle?: ReorderHandle;
+  animatedLayout?: ReturnType<typeof useAnimatedLayout>;
 }) {
   const [tags, setTags] = useState(INITIAL_TAGS);
   const reorderable = useRecordReorder(setTags, handle);
@@ -282,7 +286,19 @@ function TagOptionsExample({
           : undefined
       }
       reorderable={isReorderable ? reorderable : undefined}
+      animatedLayout={animatedLayout}
     />
+  );
+}
+
+/** The container the handle's motion stays inside. */
+function AnimatedTagOptionsExample() {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const animatedLayout = useAnimatedLayout({containerRef});
+  return (
+    <div ref={containerRef}>
+      <TagOptionsExample isReorderable animatedLayout={animatedLayout} />
+    </div>
   );
 }
 
@@ -326,7 +342,20 @@ export const TagOptions: Story = {
     docs: {
       description: {
         story:
-          'Pointer-activate Add near the bottom of the viewport to keep the action under the pointer while available scroll containers absorb the inserted row from nearest to outermost. The new row receives focus and uses a live translate entrance. Remove one to see stable-size survivors close the gap; reduced-motion preferences use an instant change.',
+          'Pointer-activate Add near the bottom of the viewport to keep the action under the pointer while available scroll containers absorb the inserted row from nearest to outermost. The new row receives focus. Without an animatedLayout handle the list changes at once; the Animated add and remove story passes one.',
+      },
+    },
+  },
+};
+
+/** Tag options with an animatedLayout handle: adds and removals animate. */
+export const AnimatedAddAndRemove: Story = {
+  render: () => <AnimatedTagOptionsExample />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Passes the handle from useAnimatedLayout({containerRef}). An added record enters, a removed record collapses in place, and the records and Add glide to their new places, on the same shared motion as List. Under Reduce Motion it cross-fades under a finger; with a mouse it changes at once for now.',
       },
     },
   },
