@@ -293,7 +293,7 @@ anatomy-theming map.
   press or key, except after a press or key whose default action an app
   prevented, and where the form or the pressed button skips validation. An input
   that joins its form after it mounts is not judged at the `submit` event unless
-  another TimeInput or NumberInput mounted in that form and is still in it
+  another member's control mounted in that form and is still in it
   (`spec:AST-120` FR1, FR2, and FR3 gaps).
 - **Typed parsing (FR3, AV2).** The typed field commits a parsed prefix, so a
   typed time can commit a different time, against
