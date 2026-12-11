@@ -231,7 +231,8 @@ const sevenOrders = manyOrders.slice(0, 7);
  * sets one on the tbody's bottom (`tbody`) or as the top of the fifth order's
  * cells (`top`), each of which wins the collapse and glides with its row;
  * `wideBorder` sets a theme's 2 px green divider on every row; `muted` sets
- * `panelVariant="muted"`, whose wash slides in with the panel's content.
+ * `panelVariant="muted"`, whose wash slides in with the panel's content;
+ * `pinEnd` also pins the Placed column to the end.
  */
 export const GlidingRows: StoryObj<{
   themed?: boolean;
@@ -240,6 +241,7 @@ export const GlidingRows: StoryObj<{
   edgeBorder?: 'none' | 'tbody' | 'top';
   dividers?: 'rows' | 'columns' | 'grid';
   muted?: boolean;
+  pinEnd?: boolean;
 }> = {
   args: {
     themed: false,
@@ -248,8 +250,17 @@ export const GlidingRows: StoryObj<{
     edgeBorder: 'none',
     dividers: 'rows',
     muted: false,
+    pinEnd: false,
   },
-  render: ({themed, rowBorder, wideBorder, edgeBorder, dividers, muted}) => {
+  render: ({
+    themed,
+    rowBorder,
+    wideBorder,
+    edgeBorder,
+    dividers,
+    muted,
+    pinEnd,
+  }) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const animatedLayout = useAnimatedLayout({containerRef});
     const [expandedKeys, setExpandedKeys] = useState<Set<string>>(
@@ -263,7 +274,10 @@ export const GlidingRows: StoryObj<{
       animatedLayout,
       panelVariant: muted === true ? 'muted' : 'transparent',
     });
-    const sticky = useTableStickyColumns<Order>({startKeys: ['customer']});
+    const sticky = useTableStickyColumns<Order>({
+      startKeys: ['customer'],
+      endKeys: pinEnd === true ? ['placed'] : undefined,
+    });
     const wideColumns = useMemo(
       () => columns.map(column => ({...column, width: pixel(220)})),
       [],
