@@ -16,7 +16,7 @@
  * - /packages/cli/assets/templates/blocks/components/Spinner/ (showcase blocks)
  */
 
-import {use, useId, useMemo, useRef, type ReactNode} from 'react';
+import {use, useMemo, useRef, type ReactNode} from 'react';
 import {SpinnerOwnerContext} from './SpinnerOwnerContext';
 import * as stylex from '@stylexjs/stylex';
 import {colorVars, spacingVars} from '../theme/tokens.stylex';
@@ -26,6 +26,7 @@ import {mergeProps} from '../utils/mergeProps';
 import {mergeRefs} from '../utils/mergeRefs';
 import {useAnnounceRenderedText} from '../hooks/useAnnounceRenderedText';
 import {themeProps} from '../utils/themeProps';
+import {isRenderable} from '../utils/isRenderable';
 import {
   registerEnglishFallback,
   useComponentTranslator,
@@ -366,10 +367,9 @@ export interface SpinnerProps extends BaseProps<HTMLSpanElement> {
    * Visible content displayed below the spinner.
    * Accepts a string or ReactNode for rich content.
    *
-   * When `label` is a string that is not empty or blank, the visible text
-   * also provides the accessible name of the progressbar (via
-   * aria-labelledby, avoiding a duplicate announcement) unless an
-   * `aria-label` that is not empty or blank is set.
+   * When `label` is a string with text, it is also the progressbar's
+   * `aria-label`, unless an `aria-label` with text is set. An empty or blank
+   * string renders as no label.
    *
    * @example
    * ```
@@ -386,6 +386,38 @@ export interface SpinnerProps extends BaseProps<HTMLSpanElement> {
 
 function hasText(value: unknown): value is string {
   return typeof value === 'string' && value.trim() !== '';
+}
+
+type SpinnerHtmlProps = Omit<
+  SpinnerProps,
+  | 'size'
+  | 'shade'
+  | 'label'
+  | 'xstyle'
+  | 'className'
+  | 'style'
+  | 'aria-label'
+  | 'data-testid'
+  | 'ref'
+>;
+
+/**
+ * Splits a labelled Spinner's caller props: the ARIA attributes, except
+ * `aria-hidden`, go to the indicator; the rest stay on the wrapper.
+ */
+function splitIndicatorAria(
+  props: SpinnerHtmlProps,
+): [wrapper: SpinnerHtmlProps, indicator: SpinnerHtmlProps] {
+  const wrapper: Record<string, unknown> = {};
+  const indicator: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(props)) {
+    if (key.startsWith('aria-') && key !== 'aria-hidden') {
+      indicator[key] = value;
+    } else {
+      wrapper[key] = value;
+    }
+  }
+  return [wrapper as SpinnerHtmlProps, indicator as SpinnerHtmlProps];
 }
 
 // =============================================================================
@@ -420,8 +452,10 @@ export function Spinner({
   const frameSize = diameter + border * 2;
   const circumference = Math.PI * diameter;
   const arcLength = circumference * ARC_FRACTION;
-  const hasLabel = label != null;
-  const labelId = useId();
+  // An empty or blank string label has nothing to show, so it renders as no
+  // label.
+  const hasLabel =
+    isRenderable(label) && (typeof label !== 'string' || hasText(label));
   const t = useComponentTranslator();
   const spinnerRef = useRef<HTMLSpanElement>(null);
   const rootRef = useMemo(() => mergeRefs(spinnerRef, ref), [ref]);
@@ -430,10 +464,6 @@ export function Spinner({
   // in the order applies.
   const callerAriaLabel = hasText(ariaLabel) ? ariaLabel : undefined;
   const stringLabel = hasText(label) ? label : undefined;
-
-  // A visible string label names the indicator through aria-labelledby. Do
-  // not repeat it as aria-label: screen readers then say it twice.
-  const namedByVisibleLabel = stringLabel != null && callerAriaLabel == null;
 
   // The translated default is assistive-technology text, so it comes from
   // the catalog.
@@ -450,6 +480,7 @@ export function Spinner({
   const isHidden =
     restProps['aria-hidden'] === true || restProps['aria-hidden'] === 'true';
   const callerRole = restProps.role;
+  const callerAriaLabelledBy = restProps['aria-labelledby'];
   const hasShippedSilentRole =
     callerRole != null && callerRole !== 'progressbar';
   useAnnounceRenderedText(
@@ -459,8 +490,18 @@ export function Spinner({
     {
       skipFirstRender: true,
       fallbackText: resolvedAriaLabel,
+      // With a label, the caller's aria-labelledby names the indicator, not
+      // the root this hook reads.
+      fallbackLabelledBy: hasLabel ? callerAriaLabelledBy : undefined,
     },
   );
+
+  // With a label, the wrapper takes the caller's props, but the caller's ARIA
+  // describes the indicator, so it goes there. `aria-hidden` stays on the
+  // wrapper: it hides the label text too.
+  const [wrapperProps, indicatorAria] = hasLabel
+    ? splitIndicatorAria(restProps)
+    : [undefined, restProps];
 
   const ThemeSpinner = useThemeIndicator('spinner');
   const spinner = (
@@ -468,10 +509,9 @@ export function Spinner({
       ref={hasLabel ? undefined : rootRef}
       // An indeterminate progress indicator, so no aria-valuenow.
       role="progressbar"
-      aria-label={namedByVisibleLabel ? undefined : resolvedAriaLabel}
-      aria-labelledby={namedByVisibleLabel ? labelId : undefined}
+      aria-label={resolvedAriaLabel}
       data-testid={hasLabel ? undefined : testId}
-      {...(hasLabel ? {} : restProps)}
+      {...indicatorAria}
       {...mergeProps(
         hasLabel ? '' : themeProps('spinner', {size, shade}),
         stylex.props(
@@ -555,7 +595,7 @@ export function Spinner({
     <div
       ref={rootRef}
       data-testid={testId}
-      {...restProps}
+      {...wrapperProps}
       {...mergeProps(
         themeProps('spinner', {size, shade}),
         stylex.props(
@@ -569,7 +609,7 @@ export function Spinner({
       )}>
       {spinner}
       {typeof label === 'string' ? (
-        <Text id={labelId} type="body" weight="bold">
+        <Text type="body" weight="bold">
           {label}
         </Text>
       ) : (

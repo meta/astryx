@@ -213,9 +213,9 @@ async function readSpinners(page: Page) {
       const [track, arc] = Array.from(element.querySelectorAll('circle'));
       const svgs = Array.from(element.querySelectorAll('svg'));
       const rotor = svgs[1]?.parentElement ?? null;
-      const labelledBy = element.getAttribute('aria-labelledby');
-      const label =
-        labelledBy == null ? null : document.getElementById(labelledBy);
+      // A labelled Spinner's visible label follows the indicator in its
+      // wrapper.
+      const label = element.nextElementSibling;
       const labelBox = label?.getBoundingClientRect() ?? null;
       const arcColor =
         arc == null ? null : normalize(getComputedStyle(arc).stroke);
@@ -243,7 +243,8 @@ async function readSpinners(page: Page) {
         hasTarget: target != null,
         targetIsIndicator: target === element,
         ariaLabel: element.getAttribute('aria-label'),
-        labelledByText: label == null ? null : (label.textContent ?? '').trim(),
+        labelledBy: element.getAttribute('aria-labelledby'),
+        labelText: label == null ? null : (label.textContent ?? '').trim(),
         hasValueNow: element.hasAttribute('aria-valuenow'),
         box: {
           left: box.left,
@@ -404,8 +405,8 @@ add('shades', async (page, check, frame) => {
   await frame('rest', {spinners, axe});
 });
 
-// A string label names the indicator through the visible text and sits
-// below the ring; a rich label leaves the caller's aria-label as the name.
+// A string label names the indicator through aria-label and sits below the
+// ring; a rich label leaves the caller's aria-label as the name.
 add('label', async (page, check, frame) => {
   const spinners = await readSpinners(page);
   check(spinners.length === 2, `${spinners.length} progressbars`);
@@ -414,9 +415,10 @@ add('label', async (page, check, frame) => {
     checkRing(check, stringLabel, 'string label');
     check(!stringLabel.targetIsIndicator, 'the wrapper carries no target');
     check(
-      stringLabel.ariaLabel == null &&
-        stringLabel.labelledByText === 'Loading...',
-      `string label name: aria-label "${stringLabel.ariaLabel}", labelledby "${stringLabel.labelledByText}"`,
+      stringLabel.ariaLabel === 'Loading...' &&
+        stringLabel.labelledBy == null &&
+        stringLabel.labelText === 'Loading...',
+      `string label name: aria-label "${stringLabel.ariaLabel}", labelledby "${stringLabel.labelledBy}", label "${stringLabel.labelText}"`,
     );
     check(
       stringLabel.labelBox != null &&

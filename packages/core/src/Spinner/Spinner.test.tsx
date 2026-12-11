@@ -135,11 +135,11 @@ describe('Spinner', () => {
     );
   });
 
-  it('does not duplicate a visible string label as aria-label', () => {
+  it('names the indicator from a string label, not from the visible text', () => {
     render(<Spinner label="Fetching data" data-testid="spinner" />);
-    const image = screen.getByRole('progressbar', {name: 'Fetching data'});
-    expect(image).not.toHaveAttribute('aria-label');
-    expect(image).toHaveAttribute('aria-labelledby');
+    const indicator = screen.getByRole('progressbar', {name: 'Fetching data'});
+    expect(indicator).toHaveAttribute('aria-label', 'Fetching data');
+    expect(indicator).not.toHaveAttribute('aria-labelledby');
   });
 
   it('uses explicit aria-label over string label', () => {
@@ -404,6 +404,16 @@ describe('Spinner ring', () => {
     render(<Spinner data-testid="spinner" />);
     expect(ring()).not.toBeNull();
     expect(raf).not.toHaveBeenCalled();
+  });
+
+  it('draws a themed arc fraction through the public var', () => {
+    render(<Spinner data-testid="spinner" />);
+    const arc = rotor().querySelector('circle') as SVGCircleElement;
+    // The stylesheet dash, which replaces the attribute, is a fraction of the
+    // resolved diameter, so `--spinner-arc-fraction` changes the arc.
+    expect(declaredValue(arc, 'stroke-dasharray')).toContain(
+      'var(--spinner-arc-fraction)',
+    );
   });
 
   it('draws the arc at the shared rotor fraction', () => {
@@ -831,6 +841,25 @@ describe('shared announcement lifecycle', () => {
     ]);
   });
 
+  it('announces a caller aria-labelledby name beside a label that renders no text', () => {
+    render(
+      <>
+        <Spinner
+          aria-labelledby="upload-label"
+          label={<span aria-hidden="true">•••</span>}
+        />
+        <span id="upload-label">Uploading files</span>
+      </>,
+    );
+    expect(screen.getByRole('progressbar')).toHaveAccessibleName(
+      'Uploading files',
+    );
+    expect(announce).toHaveBeenCalledExactlyOnceWith(
+      'Uploading files',
+      'polite',
+    );
+  });
+
   it('announces the translated default for an empty aria-label', () => {
     render(<Spinner aria-label="" />);
     expect(announce).toHaveBeenCalledExactlyOnceWith('Loading', 'polite');
@@ -857,7 +886,49 @@ describe('Spinner accessible name', () => {
     render(<Spinner aria-label="" label="Saving" />);
     const indicator = screen.getByRole('progressbar');
     expect(indicator).toHaveAccessibleName('Saving');
-    expect(indicator).not.toHaveAttribute('aria-label');
+    expect(indicator).toHaveAttribute('aria-label', 'Saving');
+  });
+
+  it('gives a caller aria-labelledby to the indicator beside a label', () => {
+    render(
+      <>
+        <h2 id="upload-title">Uploading photos</h2>
+        <Spinner label="Saving" aria-labelledby="upload-title" />
+      </>,
+    );
+    const indicator = screen.getByRole('progressbar');
+    expect(indicator).toHaveAttribute('aria-labelledby', 'upload-title');
+    expect(indicator).toHaveAccessibleName('Uploading photos');
+  });
+
+  it('gives a caller aria-describedby to the indicator beside a label', () => {
+    render(
+      <>
+        <p id="upload-hint">This takes a minute</p>
+        <Spinner
+          label="Saving"
+          aria-describedby="upload-hint"
+          data-testid="spinner"
+        />
+      </>,
+    );
+    const indicator = screen.getByRole('progressbar');
+    expect(indicator).toHaveAccessibleDescription('This takes a minute');
+    expect(screen.getByTestId('spinner')).not.toHaveAttribute(
+      'aria-describedby',
+    );
+  });
+
+  it.each([
+    ['an empty string', ''],
+    ['a blank string', '   '],
+    ['false', false],
+    ['true', true],
+  ])('renders no label for %s as label', (_, label) => {
+    render(<Spinner label={label} data-testid="spinner" />);
+    const indicator = screen.getByRole('progressbar', {name: 'Loading'});
+    // Without a label to show, the indicator is the root, as without `label`.
+    expect(screen.getByTestId('spinner')).toBe(indicator);
   });
 });
 
