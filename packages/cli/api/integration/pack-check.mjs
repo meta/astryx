@@ -32,6 +32,12 @@ import {
   swatchTagsIn,
   swatchTexts,
 } from '../../foundation/doc-compiler/swatch.mjs';
+import {importDocModule} from '../../foundation/doc-compiler/import.mjs';
+import {
+  OVERLAY_LANGUAGES,
+  overlayPath,
+} from '../../foundation/doc-compiler/read.mjs';
+import {translationFor} from '../../foundation/doc-compiler/overlays.mjs';
 import {resolvePackageDir} from '../../foundation/integrations/integrations.mjs';
 import {
   literalThemeName,
@@ -355,19 +361,25 @@ function writesDocTokens(files) {
 }
 
 /**
- * Whether any of these doc files writes a swatch tag where one renders: a
- * section's prose, list items, or table cells. A tag in a title, a
- * description, a heading, or code is literal text, and an escaped
- * `{@@swatch …}` is not one.
+ * Whether any of these doc files, or a translation one ships, writes a
+ * swatch tag where one renders: a section's prose, list items, table cells,
+ * or image captions. A tag in a title, a description, a heading, or code is
+ * literal text, and an escaped `{@@swatch …}` is not one.
  * @param {unknown[]} files
  * @returns {Promise<boolean>}
  */
 async function writesSwatchTags(files) {
+  /** @param {unknown} doc */
+  const hasTag = doc =>
+    swatchTexts(doc).some(({text}) => swatchTagsIn(text).length > 0);
   for (const file of files) {
     if (typeof file !== 'string') continue;
-    const doc = await loadTopicModule(file).catch(() => null);
-    if (swatchTexts(doc).some(({text}) => swatchTagsIn(text).length > 0)) {
-      return true;
+    if (hasTag(await loadTopicModule(file).catch(() => null))) return true;
+    for (const lang of OVERLAY_LANGUAGES) {
+      const translationFile = overlayPath(file, lang);
+      if (!fs.existsSync(translationFile)) continue;
+      const mod = await importDocModule(translationFile).catch(() => null);
+      if (hasTag(translationFor(mod, lang))) return true;
     }
   }
   return false;

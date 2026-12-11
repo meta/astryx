@@ -612,6 +612,24 @@ describe('a section summary', () => {
   );
 
   it(
+    'keeps a tag as written in an --index read with swatches: true',
+    async () => {
+      scaffold({'@acme/kit': {'swatch-summaries.doc.mjs': SUMMARIES}});
+      const index = await read('swatch-summaries', undefined, {
+        index: true,
+        swatches: true,
+      });
+      expect(
+        index.sections.map((/** @type {any} */ entry) => entry.summary),
+      ).toEqual([
+        `Grid lines are ${BORDER_DARK} in dark mode.`,
+        'Write {@@swatch --color-border light} for a tag.',
+      ]);
+    },
+    SLOW,
+  );
+
+  it(
     'shows a tag as its value in a search hit',
     async () => {
       scaffold({'@acme/kit': {'swatch-summaries.doc.mjs': SUMMARIES}});
@@ -633,6 +651,23 @@ describe('a typed doc', () => {
       const result = await runCli(['docs', 'cli/api/functions/docs'], tmpDir);
       expect(result.stdout).toContain('({@swatch <token> <mode>})');
       expect(result.stdout).not.toContain('{@@swatch');
+    },
+    SLOW,
+  );
+
+  it(
+    'keeps an escaped tag as written with swatches: true',
+    async () => {
+      scaffold({});
+      const shown = JSON.stringify(
+        await read('cli/api/functions/docs', undefined),
+      );
+      expect(shown).toContain('({@swatch <token> <mode>})');
+      expect(shown).not.toContain('{@@swatch');
+      const kept = JSON.stringify(
+        await read('cli/api/functions/docs', undefined, {swatches: true}),
+      );
+      expect(kept).toContain('({@@swatch <token> <mode>})');
     },
     SLOW,
   );

@@ -1909,17 +1909,23 @@ const typedDocIndexes = new WeakMap();
  * @param {DocsCatalog} catalog
  * @param {DocsTree} tree
  * @param {TreeNode} node
+ * @param {{swatches?: boolean}} [read] `swatches` keeps each swatch tag as
+ *   written
  * @returns {Promise<{content: any[], problems: LinkProblem[]}>}
  */
-export async function nodeContent(catalog, tree, node) {
+export async function nodeContent(catalog, tree, node, read = {}) {
   if (!node.ref?.selfDoc) return {content: [], problems: []};
   const resolve = await linkResolver(catalog, node.providerId);
   const linked = await linkBlocks(
     cliDocSection(node.ref.selfDoc, typedDocIndex(tree)).content,
     resolve,
   );
-  // Linking keeps escaped swatch tags; a typed doc shows tags as values.
-  return {...linked, content: swatchesInBlocks(linked.content)};
+  // Linking keeps escaped swatch tags; a typed doc shows tags as values
+  // unless the read keeps them.
+  return {
+    ...linked,
+    content: swatchesInBlocks(linked.content, {keep: read.swatches === true}),
+  };
 }
 
 /**

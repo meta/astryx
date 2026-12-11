@@ -241,7 +241,13 @@ async function docsRead(topic, section, options = {}) {
       type: 'docs.node',
       // The docs tree names each node's npm package as its provider.
       package: found.node.provider,
-      data: await nodeView(found.catalog, found.tree, found.node, read),
+      data: await nodeView(
+        found.catalog,
+        found.tree,
+        found.node,
+        read,
+        options.swatches === true,
+      ),
     };
   }
   if (section) return sectionLeaf(topic, section, options);

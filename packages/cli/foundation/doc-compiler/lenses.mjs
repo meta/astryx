@@ -73,16 +73,20 @@ export function detailView(node, read = {}) {
 
 /**
  * `docs.index`: what the topic is, and each section's key, title and summary.
- * The index leaf adds the moves. A summary shows each swatch tag as its value.
+ * The index leaf adds the moves. A summary shows each swatch tag as its value
+ * unless `read.swatches` keeps the tags.
  * @param {import('./compile.mjs').CompiledReferenceNode} node
+ * @param {DocRead} [read]
  * @returns {Omit<import('../../api/docs/docs.type.mjs').DocsIndex, 'links' | 'sections'> & {sections: import('../../api/docs/docs.type.mjs').DocsIndexEntry[]}}
  */
-export function indexView(node) {
+export function indexView(node, read = {}) {
   return buildDocsIndexData({
     ...node.doc,
     sections: node.doc.sections.map((/** @type {any} */ section) => ({
       ...section,
-      content: swatchesInBlocks(section.content ?? []),
+      content: swatchesInBlocks(section.content ?? [], {
+        keep: read.swatches === true,
+      }),
     })),
   });
 }

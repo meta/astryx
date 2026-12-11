@@ -2069,6 +2069,21 @@ describe('integrationPackCheck', () => {
     ]);
     peer(`>=${SWATCH_TAGS_CLI}`);
     expect(await found()).toEqual([]);
+    // A tag that only a translation writes needs the same CLI.
+    peer('>=0.7.4');
+    fs.rmSync(path.join(tmpDir, 'docs', 'rendered.doc.mjs'));
+    expect(await found()).toEqual([]);
+    fs.writeFileSync(
+      path.join(tmpDir, 'docs', 'literal.doc.zh.mjs'),
+      `export const docsZh = ${JSON.stringify({
+        sections: [
+          {section: 'Colors', content: [{type: 'prose', text: `颜色 ${tag}`}]},
+        ],
+      })};\n`,
+    );
+    expect(await found()).toEqual([
+      expect.stringContaining('writes swatch tags'),
+    ]);
   }, 120_000);
 
   it('fails a package with a template that sets replaces on a CLI range that rejects the field', async () => {

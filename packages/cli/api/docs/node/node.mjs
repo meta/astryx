@@ -53,10 +53,17 @@ import {
  * @param {DocsTree} tree
  * @param {TreeNode} node
  * @param {DepthRead} [read] how far down to go, and how much of each doc below
+ * @param {boolean} [swatches] keep the node's own swatch tags as written
  * @returns {Promise<import('../docs.type.mjs').DocsNode>}
  */
-export async function nodeView(catalog, tree, node, read) {
-  const {content} = await nodeContent(catalog, tree, node);
+export async function nodeView(
+  catalog,
+  tree,
+  node,
+  read,
+  swatches = read?.swatches === true,
+) {
+  const {content} = await nodeContent(catalog, tree, node, {swatches});
   const slots = node.slots.filter(slot => slot.children.length > 0);
   /** @type {import('../docs.type.mjs').DocsNode} */
   const view = {
@@ -179,7 +186,9 @@ async function childText(catalog, tree, child, read) {
       }).sections,
     };
   }
-  const {content} = await nodeContent(catalog, tree, child);
+  const {content} = await nodeContent(catalog, tree, child, {
+    swatches: read.swatches === true,
+  });
   return {content};
 }
 
@@ -297,7 +306,7 @@ export function typedEdges(tree, node) {
 
 /**
  * @param {string} route
- * @param {{cwd?: string}} [options]
+ * @param {{cwd?: string, swatches?: boolean}} [options]
  * @returns {Promise<import('../docs.type.mjs').DocsNodeResponse>}
  */
 export async function node(route, options = {}) {
@@ -308,6 +317,12 @@ export async function node(route, options = {}) {
     type: 'docs.node',
     // The docs tree names each node's npm package as its provider.
     package: found.node.provider,
-    data: await nodeView(found.catalog, found.tree, found.node),
+    data: await nodeView(
+      found.catalog,
+      found.tree,
+      found.node,
+      undefined,
+      options.swatches === true,
+    ),
   };
 }
