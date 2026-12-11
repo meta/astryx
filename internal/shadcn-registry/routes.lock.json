@@ -790,11 +790,6 @@
       "aliases": []
     },
     {
-      "name": "component-lab-svg-icon",
-      "path": "components/lab/svg-icon",
-      "aliases": []
-    },
-    {
       "name": "component-lab-tab-bar",
       "path": "components/lab/tab-bar",
       "aliases": []
@@ -854,16 +849,6 @@
     {
       "name": "component-lab-video-player",
       "path": "components/lab/video-player",
-      "aliases": []
-    },
-    {
-      "name": "component-lab-weighted-icon-sprite",
-      "path": "components/lab/weighted-icon-sprite",
-      "aliases": []
-    },
-    {
-      "name": "component-lab-weighted-svg-icon",
-      "path": "components/lab/weighted-svg-icon",
       "aliases": []
     },
     {
