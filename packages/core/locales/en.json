@@ -2791,6 +2791,14 @@
     "defaultMessage": "Try again",
     "description": "Label of the button that loads the media again after a lab media player failed to play it."
   },
+  "@astryx.mediaPlayer.announcePlaying": {
+    "defaultMessage": "Playing",
+    "description": "Screen reader announcement after a keyboard shortcut starts playback in a lab media player."
+  },
+  "@astryx.mediaPlayer.announcePaused": {
+    "defaultMessage": "Paused",
+    "description": "Screen reader announcement after a keyboard shortcut pauses playback in a lab media player."
+  },
   "@astryx.mediaPlayer.announceMuted": {
     "defaultMessage": "Muted",
     "description": "Screen reader announcement after a keyboard shortcut silences a lab media player."
@@ -2806,6 +2814,14 @@
   "@astryx.mediaPlayer.announceCaptionsOff": {
     "defaultMessage": "Captions off",
     "description": "Screen reader announcement after a keyboard shortcut turns captions off in a lab video player."
+  },
+  "@astryx.mediaPlayer.announceFullscreenOn": {
+    "defaultMessage": "Full screen on",
+    "description": "Screen reader announcement after a keyboard shortcut shows a lab video player over the whole screen."
+  },
+  "@astryx.mediaPlayer.announceFullscreenOff": {
+    "defaultMessage": "Full screen off",
+    "description": "Screen reader announcement after a keyboard shortcut leaves full screen in a lab video player."
   },
   "@astryx.mediaPlayer.announceVolume": {
     "defaultMessage": "Volume {percent}",
