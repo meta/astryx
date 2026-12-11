@@ -145,7 +145,7 @@ function depthRead(options) {
  * @overload
  * @param {string} [topic]
  * @param {string} [section]
- * @param {import('./docs.type.mjs').DocsOptions & {images?: false}} [options]
+ * @param {import('./docs.type.mjs').DocsOptions} [options]
  * @returns {Promise<import('./docs.type.mjs').DocsResponse>}
  */
 /**

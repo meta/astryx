@@ -19,6 +19,7 @@ import {docs} from './docs.mjs';
  * @typedef {import('../../authoring/_shared/contract.js').Equal<A, B>} Equal
  */
 /** @typedef {import('./docs.type.mjs').DocsResponse} DocsResponse */
+/** @typedef {import('./docs.type.mjs').DocsOptions} DocsOptions */
 /** @typedef {import('./docs.type.mjs').DocsResponseWithImages} DocsResponseWithImages */
 /** @typedef {import('./docs.type.mjs').DocsImageBlock} DocsImageBlock */
 /** @typedef {import('./docs.type.mjs').DocsContentBlockWithImages} DocsContentBlockWithImages */
@@ -58,6 +59,8 @@ export async function __docsImagesTypeGuards(flag, maybe, flagOrUnset) {
   const typeofReturnIsReleased = true;
   /** @type {Expect<Equal<Parameters<typeof docs>[0], string | undefined>>} */
   const typeofTopicIsOptional = true;
+  /** @type {Expect<Equal<Parameters<typeof docs>[2], DocsOptions | undefined>>} */
+  const typeofOptionsAreReleased = true;
   /** @type {Parameters<typeof docs>} */
   const noArguments = [];
   void [
@@ -70,6 +73,7 @@ export async function __docsImagesTypeGuards(flag, maybe, flagOrUnset) {
     imagesAreBlocks,
     typeofReturnIsReleased,
     typeofTopicIsOptional,
+    typeofOptionsAreReleased,
     noArguments,
   ];
 }
