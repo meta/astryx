@@ -104,11 +104,14 @@ const limitOf = async (page: Page) =>
 const cases: {
   name: string;
   story: string;
+  // On this phone, a Selector with no presentation opens a bottom sheet.
+  args?: Readonly<Record<string, string>>;
   open: (page: Page) => Promise<Locator>;
 }[] = [
   {
     name: 'Selector',
     story: 'core-selector--default',
+    args: {presentation: 'popover'},
     open: async page => {
       await page.locator('button[aria-haspopup="listbox"]').first().click();
       return page.getByRole('listbox');
@@ -125,6 +128,7 @@ const cases: {
   {
     name: 'A searchable Selector',
     story: 'core-selector--searchable',
+    args: {presentation: 'popover'},
     open: async page => {
       await page.locator('button[aria-haspopup="listbox"]').first().click();
       // The keyboard is up for the search field, whose row stays above the list.
@@ -169,12 +173,12 @@ const cases: {
   },
 ];
 
-for (const {name, story, open} of cases) {
+for (const {name, story, args, open} of cases) {
   test(`${name}: its list ends ${LAYER_KEYBOARD_CLEARANCE_PX} px above the keyboard once the keyboard caps its layer`, async ({
     page,
   }) => {
     await installKeyboard(page);
-    await openStory(page, storybook(), story);
+    await openStory(page, storybook(), story, args);
     const list = await open(page);
     await expect(list).toBeVisible();
     const layer = page.locator('[popover]').filter({has: list}).first();

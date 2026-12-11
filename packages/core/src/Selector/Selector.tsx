@@ -907,10 +907,10 @@ interface SelectorPropsBase<
 
   /**
    * How the option list is presented.
-   * - 'popover': anchored to the trigger
-   * - 'bottom-sheet': modal sheet suited to compact touch screens
    * - 'adaptive': bottom sheet on compact coarse-pointer screens, otherwise popover
-   * @default 'popover'
+   * - 'popover': anchored to the trigger on every device
+   * - 'bottom-sheet': modal sheet on every device
+   * @default 'adaptive'
    */
   presentation?: SelectorPresentation;
 
@@ -1220,7 +1220,7 @@ export function Selector<T extends SelectorOptionType>(
     emptyText: emptyTextFromProps,
     emptySearchText: emptySearchTextFromProps,
     placement,
-    presentation = 'popover',
+    presentation = 'adaptive',
     isDefaultOpen = false,
     width,
     containerXstyle,

@@ -37,6 +37,7 @@ const TAP_AFTER_PAN_MS = 500;
 interface Surface {
   readonly name: string;
   readonly story: string;
+  readonly args?: Readonly<Record<string, string>>;
   readonly role: 'button' | 'combobox';
   readonly trigger: string;
 }
@@ -51,6 +52,8 @@ const SURFACES: ReadonlyArray<Surface> = [
   {
     name: 'Selector',
     story: 'core-selector--default',
+    // On this phone, a Selector with no presentation opens a bottom sheet.
+    args: {presentation: 'popover'},
     role: 'combobox',
     trigger: 'Fruit',
   },
@@ -116,7 +119,7 @@ async function openSurface(
   page: Page,
   surface: Surface,
 ): Promise<{driver: TouchDriver; outside: Point}> {
-  await openStory(page, storybook(), surface.story);
+  await openStory(page, storybook(), surface.story, surface.args);
   await preparePage(page);
   const driver = await touchDriver(page);
   const trigger = page.getByRole(surface.role, {name: surface.trigger});

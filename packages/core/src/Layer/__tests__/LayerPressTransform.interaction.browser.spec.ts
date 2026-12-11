@@ -470,7 +470,11 @@ test.describe('with a finger', () => {
       browserName !== 'chromium',
       'Playwright WebKit makes no click from a raw touch press and lift, so the list does not open',
     );
-    await openStory(page, storybook(), 'core-selector--ghost-variant');
+    // On this phone, a Selector with no presentation opens a bottom sheet.
+    await openStory(page, storybook(), 'core-selector--default', {
+      variant: 'ghost',
+      presentation: 'popover',
+    });
     const trigger = page.getByRole('combobox').first();
     const unpressed = await unpressedSelectorOpen(page, trigger);
 

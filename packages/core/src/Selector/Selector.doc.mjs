@@ -348,8 +348,8 @@ export const docs = {
       name: 'presentation',
       type: "'popover' | 'bottom-sheet' | 'adaptive'",
       description:
-        'How the option list is presented. adaptive uses a bottom sheet on compact touch screens and an anchored popover otherwise.',
-      default: "'popover'",
+        'How the option list is presented. adaptive uses a modal bottom sheet on a compact touch screen (a coarse primary pointer, and a viewport narrower than the theme md width point or shorter than 500px) and an anchored popover otherwise. popover keeps the anchored popover on every device, as the default did before 0.8.0 (DEP-0011); bottom-sheet uses the sheet on every device.',
+      default: "'adaptive'",
     },
     {
       name: 'placement',
@@ -483,7 +483,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Use presentation="adaptive" when the selector should become a bottom sheet on compact touch screens.',
+          'Keep the default presentation: a phone gets a bottom sheet, and a tablet, mouse or trackpad gets the anchored popover. Pass presentation="popover" only when product policy needs the anchored popover on every device.',
       },
       {
         guidance: false,
