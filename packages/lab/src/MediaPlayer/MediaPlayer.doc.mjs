@@ -388,6 +388,12 @@ export const docs = {
             'For video, asks the browser to play inside the page instead of in its own fullscreen player.',
           default: 'true',
         },
+        {
+          name: 'children',
+          type: 'ReactNode',
+          description:
+            'Rendered inside the media element: `<track>` caption and subtitle elements for video, or `<source>` elements for alternative formats.',
+        },
         ...styleProps,
       ],
     },
@@ -401,8 +407,9 @@ export const docs = {
         sizeProp,
         {
           name: 'variant',
-          type: "'primary' | 'secondary' | 'ghost'",
-          description: 'Button emphasis.',
+          type: 'ButtonVariant',
+          description:
+            "Button emphasis: any Button variant ('primary', 'secondary', 'ghost', 'destructive', or a variant your theme adds).",
           default: "'ghost'",
         },
         ...styleProps,
@@ -535,10 +542,16 @@ export const docs = {
             'isPaused, isEnded, isWaiting, hasStarted, currentTime, duration (0 before metadata, Infinity when live), bufferedEnd, volume, isMuted, playbackRate, isFullscreen, canFullscreen, canSetVolume, textTracks, activeTextTrackId, and error.',
         },
         {
-          name: 'play / pause / togglePaused',
+          name: 'play',
+          type: '() => Promise<void>',
+          description:
+            'Starts playback. The promise resolves after the browser accepts or refuses.',
+        },
+        {
+          name: 'pause / togglePaused',
           type: '() => void',
           description:
-            'Start and stop playback. `play` resolves after the browser accepts or refuses.',
+            'Stops playback, or switches between playing and paused.',
         },
         {
           name: 'seek / seekBy',

@@ -38,6 +38,7 @@ import {
 import {heatmapGL, type HeatmapGLOptions} from './heatmapGL';
 import {streamGL, type StreamGLHandle, type StreamGLOptions} from './streamGL';
 import type {ChartValueFormat, SeriesDef} from '../types';
+import {readOverlayCanvas} from '../pointPick';
 
 const DATA = [
   {m: 'A', v: 4},
@@ -508,6 +509,38 @@ describe('GL marks without WebGL', () => {
     unmount();
   });
 
+  it('keeps a dotGL canvas in its overlay position when a new definition replaces it', () => {
+    const second = dotGL('w', {color: '#16a34a'});
+    const data = DATA.map((d, i) => ({...d, w: i}));
+    const first = dotGL('v', {color: '#4f46e5'});
+    const {container, rerender, unmount} = renderMarks([first, second], data);
+    const [canvasA, canvasB] = Array.from(container.querySelectorAll('canvas'));
+    const next = dotGL('v', {color: '#4f46e5'});
+    rerender(<Chart data={data} xKey="m" series={[next, second]} />);
+    const after = Array.from(container.querySelectorAll('canvas'));
+    expect(after).toHaveLength(2);
+    expect(after[0]).toBe(canvasA);
+    expect(after[1]).toBe(canvasB);
+    expect(readOverlayCanvas(next)).toBe(canvasA);
+    expect(readOverlayCanvas(first)).toBeNull();
+    unmount();
+  });
+
+  it('registers a dotGL canvas that mounts after a first layout with no plot area', () => {
+    const def = dotGL('v', {color: '#4f46e5'});
+    const {container, unmount} = render(
+      <Chart data={DATA} xKey="m" series={[def]} />,
+    );
+    // Narrower than the side margins: the plot has no width, so no canvas.
+    reportWidth(10);
+    expect(container.querySelector('canvas')).toBeNull();
+    reportWidth(600);
+    const canvas = container.querySelector('canvas');
+    expect(canvas).not.toBeNull();
+    expect(readOverlayCanvas(def)).toBe(canvas);
+    unmount();
+  });
+
   it('heatmapGL mounts its cell canvas when both axes are categorical', () => {
     const heat = [
       {hour: '0', day: 'Mon', count: 1},
@@ -587,15 +620,15 @@ describe('GL marks without WebGL', () => {
     expect(handleRef).toHaveBeenLastCalledWith(null);
   });
 
-  it('dotGLInteractive renders its two canvases and hover hit area without crashing', () => {
+  it('dotGLInteractive renders one canvas and no hit target of its own', () => {
     const {plot, unmount} = renderMarks([
       dotGLInteractive('v', {color: '#111111'}),
     ]);
     const foreignObjects = plot.querySelectorAll('foreignObject');
-    expect(foreignObjects).toHaveLength(2); // visible + offscreen pick canvas
+    expect(foreignObjects).toHaveLength(1);
     expect(foreignObjects[0].querySelector('canvas')).not.toBeNull();
-    expect(foreignObjects[1].querySelector('canvas')).not.toBeNull();
-    expect(plot.querySelector('rect[fill="transparent"]')).not.toBeNull();
+    // Hover belongs to ChartTooltip; the mark adds no pointer target.
+    expect(plot.querySelector('rect[fill="transparent"]')).toBeNull();
     unmount();
   });
 });

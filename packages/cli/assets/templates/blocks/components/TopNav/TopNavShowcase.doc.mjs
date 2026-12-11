@@ -9,5 +9,5 @@ export const doc = {
   isReady: true,
   aspectRatio: 3,
   isShowcase: true,
-  componentsUsed: ['Button', 'Icon', 'TopNav'],
+  componentsUsed: ['Button', 'Icon', 'TopNav', 'TopNavHeading', 'TopNavItem', 'NavIcon'],
 };

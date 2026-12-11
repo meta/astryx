@@ -27,8 +27,17 @@ const meta: Meta<typeof Chart> = {
   title: 'Charts/Marks/Bar',
   component: Chart,
   tags: ['autodocs'],
+  parameters: {controls: {disable: true}},
 };
 export default meta;
+
+const BAR_COLOR_TOKENS = [
+  '--color-data-categorical-teal',
+  '--color-data-categorical-blue',
+  '--color-data-categorical-purple',
+  '--color-data-categorical-orange',
+] as const;
+type BarColorToken = (typeof BAR_COLOR_TOKENS)[number];
 
 function CurrencyAxes() {
   return (
@@ -55,11 +64,17 @@ function CompactAxes() {
  * color wins over the theme palette; most other chart stories omit `color`
  * and get palette colors in series order. `formatValue: currency('$')` makes
  * the tooltip and the hidden data table read in dollars, like the axis.
- * Check: bars start at $0, every bar is teal, and the tooltip shows each
- * month's revenue, such as "$152.3K" for December.
+ * Check: bars start at $0, every bar is teal with the default color, and the
+ * tooltip shows each month's revenue, such as "$152.3K" for December.
  */
-export const Default: StoryObj = {
-  render: () => (
+export const Default: StoryObj<{color: BarColorToken; radius: number}> = {
+  args: {color: '--color-data-categorical-teal', radius: 4},
+  argTypes: {
+    color: {control: 'select', options: BAR_COLOR_TOKENS},
+    radius: {control: {type: 'range', min: 0, max: 12, step: 1}},
+  },
+  parameters: {controls: {disable: false, include: ['color', 'radius']}},
+  render: ({color, radius}) => (
     <Chart
       data={monthlyRevenueData}
       xKey="month"
@@ -67,7 +82,8 @@ export const Default: StoryObj = {
       subtitle="US dollars, January to December"
       series={[
         bar('revenue', {
-          color: dataVars['--color-data-categorical-teal'],
+          color: dataVars[color],
+          radius,
           label: 'Revenue',
           formatValue: currency('$'),
         }),

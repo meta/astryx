@@ -87,20 +87,21 @@ export const docs = {
 export const docsZh = {
   usage: {
     description:
-      'ChatToolCalls displays tool or function call invocations from an LLM response. Pass an array of calls and the component handles the rest: a single call renders inline, while multiple calls collapse into a summary with the latest call visible at the surface. Use it anywhere an AI agent shows what actions it took.',
+      'ChatToolCalls 显示 LLM 响应中的工具或函数调用。传入调用数组，其余由组件处理：单个调用以行内方式渲染，多个调用折叠为摘要，并在表面显示最新的调用。在 AI 代理展示其执行了哪些操作的任何地方使用。',
     bestPractices: [
-      {guidance: true, description: 'Include a target string on every call so the user can see what the tool acted on: a file path, a shell command, or a search query.'},
-      {guidance: true, description: 'Show a duration on completed calls so users can judge which tools are slow and understand why a response took time.'},
-      {guidance: true, description: 'Provide a group label when the automatic count does not explain what the calls represent.'},
-      {guidance: true, description: 'Provide resultDetail with a code block for calls that produce output (diffs for edits, terminal output for shell commands) so users can inspect results inline.'},
-      {guidance: true, description: 'Set a unique key on each call item when streaming so React can animate additions without re-mounting completed rows.'},
-      {guidance: false, description: "Don't omit the status field. Without it the call defaults to complete, which is misleading for calls that are still running or have failed."},
-      {guidance: false, description: "Don't display tool calls outside a chat message context; they are designed to sit inside an assistant message, not as standalone UI."},
-      {guidance: false, description: "Don't use custom wrappers around individual calls; the component handles single vs. grouped layout automatically based on the array length."},
+      {guidance: true, description: '为每个调用提供 target 字符串，让用户看到工具作用的对象：文件路径、shell 命令或搜索查询。'},
+      {guidance: true, description: '在已完成的调用上显示 duration，让用户判断哪些工具较慢，并理解响应为何耗时。'},
+      {guidance: true, description: '当自动计数无法说明这些调用代表什么时，提供组标签。'},
+      {guidance: true, description: '为产生输出的调用（编辑的 diff、shell 命令的终端输出）提供带代码块的 resultDetail，让用户在行内查看结果。'},
+      {guidance: true, description: '流式输出时为每个调用项设置唯一的 key，让 React 为新增项添加动画，而不重新挂载已完成的行。'},
+      {guidance: false, description: '不要省略 status 字段。省略时调用默认为 complete，对仍在运行或已失败的调用会产生误导。'},
+      {guidance: false, description: '不要在聊天消息上下文之外显示工具调用；它们设计为放在助手消息中，而不是独立的界面。'},
+      {guidance: false, description: '不要为单个调用添加自定义包装；组件会根据数组长度自动处理单个与分组布局。'},
     ],
   },
   propDescriptions: {
-    calls: '工具调用数据数组。每项包含 name、status、target、duration、node、additions、deletions、stats、resultDetail。',
+    calls:
+      "工具调用数据数组。每项包含 name、status、target、duration、node、additions、deletions、stats、errorMessage、resultDetail、key 和 data。status 为 'pending'、'running'、'complete' 或 'error'（默认 'complete'）。",
     label: '组的自定义摘要标签。省略时从数量自动生成。',
     isExpanded: '受控展开状态。',
     defaultIsExpanded: '默认展开状态（非受控）。',
@@ -126,7 +127,7 @@ export const docsDense = {
     ],
   },
   propDescriptions: {
-    calls: 'tool call data array; name+status+target+duration+node+additions+deletions+resultDetail',
+    calls: "tool call data array; name+status ('pending'|'running'|'complete'|'error', default 'complete')+target+duration+node+additions+deletions+stats+errorMessage+resultDetail+key+data",
     label: 'custom summary label; auto from count if omitted',
     isExpanded: 'controlled expanded state',
     defaultIsExpanded: 'default expanded state (uncontrolled)',

@@ -453,8 +453,9 @@ describe('per-component results', () => {
         },
       ]),
     ).toEqual({result: 'fail', detail: 'RTL coverage-gap'});
-    // A verified-N/A reason that an applicable check now contradicts needs a
-    // new look when that check passes, and still fails when it fails.
+    // A verified-N/A reason that an applicable check now contradicts fails,
+    // whether that check passes or fails, until the entry is removed or
+    // replaced (architecture:rtl-audit-evidence OQ1, INV8).
     const stale = verdict => [
       {
         autoDiscovery: {
@@ -466,12 +467,12 @@ describe('per-component results', () => {
       },
     ];
     expect(rtlResult(button, stale('pass'))).toEqual({
-      result: 'reverify',
+      result: 'fail',
       detail: 'RTL stale-verified-na',
     });
     expect(rtlResult(button, stale('fail'))).toEqual({
       result: 'fail',
-      detail: '1 RTL check(s) failed',
+      detail: 'RTL stale-verified-na',
     });
     expect(rtlResult(button, [], 'failure').result).toBe('fail');
     expect(rtlResult(button, [], 'success').result).toBe('not-run');

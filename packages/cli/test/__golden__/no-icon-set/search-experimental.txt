@@ -1,4 +1,10 @@
-Results for "experimental" (7)
+Results for "experimental" (8)
+name:        authoring/building-blocks/docs/sections-and-placement
+section:     place-a-doc
+domain:      doc
+package:     @astryxdesign/cli
+command:     pnpm exec astryx docs authoring/building-blocks/docs/sections-and-placement place-a-doc
+parent:      pnpm exec astryx docs authoring/building-blocks/docs/sections-and-placement --index
 name:        authoring/field-reference
 section:     config
 domain:      doc

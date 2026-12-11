@@ -9,5 +9,5 @@ export const doc = {
   description: 'Number input with a percentage unit suffix and valid range',
   isReady: true,
   aspectRatio: 16 / 9,
-  componentsUsed: ['NumberInput', 'Center'],
+  componentsUsed: ['NumberInput'],
 };

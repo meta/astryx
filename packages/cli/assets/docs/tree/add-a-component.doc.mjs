@@ -40,7 +40,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Run `integration add component` in your package with the name. It writes the component, its doc file, and the public import apps use.',
+          text: 'Run `integration add component` in your package with the name. It writes the component and its doc file, and adds the public import apps use only to a `package.json` with an `exports` map.',
         },
         {
           type: 'code',
@@ -54,7 +54,7 @@ export const docs = {
 
 [ok] AcmeCarousel
 
-Declare component root ./components in astryx.integration.mjs.
+Declared component root ./components in astryx.integration.mjs.
 
 - components/AcmeCarousel.doc.mjs
 - components/AcmeCarousel.tsx

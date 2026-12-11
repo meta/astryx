@@ -25,8 +25,19 @@
 # below sets a custom, public-safe message, and `append_commit_message:
 # false` stops Crowdin from appending that default text (and its
 # `[ci skip]` marker) after it. Connecting that integration included a
-# one-time import of the repository's existing translations — a setup
-# step, already complete, that is not part of ongoing operation.
+# one-time import of the repository's existing translations. Since then, a
+# translation merged into main reaches Crowdin through the `translations` job
+# of .github/workflows/crowdin-upload.yml. That job fails when it cannot
+# upload a message, and names the message when the cause is that message's
+# (a key Crowdin's en.json lacks, a locale with no Crowdin language, a refused
+# import). It skips a push that merges a pull request titled exactly like a
+# Crowdin export, alone or in a land batch. A push of more than 300 files, or
+# one whose commit message carries a GitHub skip instruction such as
+# `[skip ci]`, does not start it; any two runs that send the same message can
+# reach Crowdin in either order; and a message whose English text changes in
+# the same push depends on Crowdin's setting for changed source strings. A
+# manual run with `since` set to the commit before that push covers these, if
+# no Crowdin export has merged since; a re-run of the failed run does not.
 #
 # Env vars come from the GitHub workflow that sets file-level context; the
 # native integration authenticates through its own GitHub OAuth integration:

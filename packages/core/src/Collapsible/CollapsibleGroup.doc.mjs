@@ -28,7 +28,7 @@ export const docs = {
     {
       name: 'onChange',
       type: '(value: string | string[]) => void',
-      description: 'Callback invoked when the set of open items changes.',
+      description: 'Callback invoked when the set of open items changes. Single mode passes the open value, or "" (empty string) when the open item closes. Multiple mode passes the array of open values.',
     },
     {
       name: 'hasDividers',
@@ -120,7 +120,7 @@ export const docsZh = {
     {
       name: 'onChange',
       type: '(value: string | string[]) => void',
-      description: '展开项目集合变更时调用的回调。',
+      description: '展开项目集合变更时调用的回调。single 模式传入展开项的 value，展开项关闭时传入 ""（空字符串）。multiple 模式传入所有展开项 value 的数组。',
     },
     {
       name: 'hasDividers',
@@ -157,7 +157,7 @@ export const docsDense = {
     type: 'one or many items open simultaneously',
     defaultValue: 'default open item(s) (uncontrolled); string for single, array for multiple',
     value: 'controlled open item(s)',
-    onChange: 'callback on open items change',
+    onChange: 'callback on open items change; single: open value or "" when it closes; multiple: string[]',
     hasDividers: "draw hairline dividers between items; enables wrapper div + 'balanced' density; use bare Collapsible children",
     density: "row padding 'compact' | 'balanced' | 'spacious'; defaults 'balanced' with dividers, else unpadded",
     chevronPosition: "logical chevron position for direct items: 'end' (default trailing, down/up) | 'start' (leading, inward/down with RTL mirroring); per-item prop wins",

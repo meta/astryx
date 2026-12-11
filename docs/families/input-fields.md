@@ -248,10 +248,12 @@ another implementation helper.
      `style`; passing one is a type error, and a value an untyped caller passes at
      runtime is not applied.
   3. `containerXstyle`, `containerClassName`, and `containerStyle` MUST reach the
-     Field box when one renders. Where none renders (inside InputGroup, and in
+     Field box when one renders. Where none renders (inside InputGroup, in
      horizontal-label FormLayout, where Field lays out its children directly in
-     the form's columns), they have no effect and a development build warns;
-     inside InputGroup the caller styles the group.
+     the form's columns, and inside a choice member's `labelField`
+     (`spec:AST-144` FR7)), they have no effect and a development build warns.
+     FR10 limit: Astryx renders no Field box there, so `container*` styles
+     nothing.
   4. `controlXstyle`, `controlClassName`, and `controlStyle` MUST reach the
      visual control box: the element that paints the field border and
      background and contains its icons and end controls. They never target the
@@ -477,6 +479,11 @@ The exhaustive coverage obligation follows the membership and adoption tables.
 | FR15     | `NumberInput.rejectedEntry.test.tsx`; `TimeInput.test.tsx` and `NativeTimeInput.test.tsx` rejected-entry suites; the DateInput and DateTimeInput rejected-entry suites their records name                                                                                                                                | DateInput, DateTimeInput, TimeInput, and NumberInput, typed and native, standalone and grouped                                    | An unfinished entry is flagged, a commit drops rejected text, a rejection shows no message, or its signals part                                                                                                                                                                                                                            |
 
 ## Decision links
+
+- `spec:AST-144` — TextInput and TextArea fill a choice card's or option's
+  `labelField`, an answer in the person's own words in the label's place;
+  inside it, the member, a RadioListItem or a card, supplies the input's name
+  from its own `label`.
 
 ### DEC-1 — Selector is the standalone inline-size exception
 

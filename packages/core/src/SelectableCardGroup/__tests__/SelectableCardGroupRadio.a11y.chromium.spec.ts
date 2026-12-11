@@ -102,6 +102,32 @@ test.describe('SelectableCardGroup, single choice', () => {
     expect(await checkedName(page)).toBe('Pro');
   });
 
+  test('with none chosen, a re-render while a card has focus adds no Tab stop', async ({
+    page,
+  }) => {
+    await page.goto(
+      `${storybook.origin}/iframe.html?id=core-selectablecardgroup--vertical&viewMode=story`,
+      {waitUntil: 'load'},
+    );
+    const group = page.getByRole('radiogroup', {name: 'Plan'});
+    await group.waitFor();
+    await page.keyboard.press('Tab');
+    expect(await focusedName(page)).toBe('Basic');
+    // A React commit writes each radio's name again. With none checked,
+    // Chromium then stops the next Tab on the next radio.
+    await page.evaluate(() => {
+      for (const radio of document.querySelectorAll<HTMLInputElement>(
+        '#storybook-root input[type="radio"]',
+      )) {
+        radio.setAttribute('name', radio.name);
+      }
+    });
+    await page.keyboard.press('Tab');
+    expect(
+      await group.evaluate(element => element.contains(document.activeElement)),
+    ).toBe(false);
+  });
+
   test('Space selects the focused card; a click on the chosen card keeps it', async ({
     page,
   }) => {

@@ -65,7 +65,8 @@ export const docs = {
           type: 'code',
           lang: 'tsx',
           label: 'Astryx + react-intl side by side',
-          code: `import {InternationalizationProvider} from '@astryxdesign/core/i18n';
+          code: `import {useState} from 'react';
+import {InternationalizationProvider} from '@astryxdesign/core/i18n';
 import {Selector} from '@astryxdesign/core/Selector';
 import {Button} from '@astryxdesign/core/Button';
 import {FormattedMessage, IntlProvider, useIntl} from 'react-intl';
@@ -75,6 +76,7 @@ import appFr from './locales/app/fr.json';       // your app strings, in French
 function Pricing() {
   // Consumer strings — resolved by react-intl.
   const intl = useIntl();
+  const [region, setRegion] = useState<string | null>(null);
 
   return (
     <section>
@@ -89,6 +91,8 @@ function Pricing() {
           {value: 'na', label: intl.formatMessage({id: 'pricing.region.na'})},
           {value: 'eu', label: intl.formatMessage({id: 'pricing.region.eu'})},
         ]}
+        value={region}
+        onChange={setRegion}
         hasSearch
         hasClear
       />

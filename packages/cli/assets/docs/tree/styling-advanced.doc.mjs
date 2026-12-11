@@ -66,7 +66,7 @@ const overrides = stylex.create({
         },
         {
           type: 'prose',
-          text: 'The pattern: the parent component (Dialog) controls structure and behavior, child components (Layout, Header, Button) control their own appearance. Style each piece where it lives.',
+          text: 'The pattern: the parent component (`Dialog`) controls structure and behavior, child components (`Layout`, Header, `Button`) control their own appearance. Style each piece where it lives.',
         },
       ],
     },
@@ -100,8 +100,8 @@ const overrides = stylex.create({
           code: `// <Button variant="primary" size="sm" />
 // preferred selector attrs: data-variant="primary" data-size="sm"
 
-// <Card variant="elevated" />
-// preferred selector attrs: data-variant="elevated"
+// <Card variant="muted" />
+// preferred selector attrs: data-variant="muted"
 
 // <Heading level={2} />
 // preferred selector attrs: data-level="2"`,

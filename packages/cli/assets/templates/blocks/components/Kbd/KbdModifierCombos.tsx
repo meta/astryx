@@ -28,7 +28,6 @@ export default function KbdModifierCombos() {
         <Kbd keys="return" />
         <Kbd keys="backspace" />
         <Kbd keys="tab" />
-        <Kbd keys="space" />
       </HStack>
     </VStack>
   );
