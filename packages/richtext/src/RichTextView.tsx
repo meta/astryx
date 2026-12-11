@@ -52,6 +52,7 @@ import type {
 } from 'lexical';
 import {defineExtension} from 'lexical';
 import {TextSemanticsExtension} from './textSemantics';
+import {refusedLinksExtension} from './markdownCharacterReferences';
 // The same node set as the editor, so anything it writes renders here.
 import {DEFAULT_NODES} from './editorNodes';
 
@@ -300,14 +301,15 @@ export function RichTextView({
   }
 
   if (extensionRef.current === null) {
+    const viewNodes = nodes ? [...DEFAULT_NODES, ...nodes] : [...DEFAULT_NODES];
     extensionRef.current = defineExtension({
       name: '@astryxdesign/richtext/RichTextView',
       namespace,
       theme: themeRef.current,
       editable: false,
-      nodes: nodes ? [...DEFAULT_NODES, ...nodes] : [...DEFAULT_NODES],
-      // Struck text is a deletion.
-      dependencies: [TextSemanticsExtension],
+      nodes: viewNodes,
+      // Struck text is a deletion; a link core Markdown refuses is its text.
+      dependencies: [TextSemanticsExtension, refusedLinksExtension(viewNodes)],
       $initialEditorState: value,
       // A read-only view renders persisted content; a bad node/schema should not
       // crash the host. Surface it via onParseError + fallback instead of re-throwing.
